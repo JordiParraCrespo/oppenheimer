@@ -41,22 +41,24 @@ func (BotHomeGit) Init(ctx context.Context, gitDir, workTree, exclude string) er
 	return os.WriteFile(filepath.Join(info, "exclude"), []byte(exclude), 0o600)
 }
 
-// Commit records everything that changed since the last commit.
-func (BotHomeGit) Commit(ctx context.Context, gitDir, workTree, message string) (bool, error) {
+// Commit records everything that changed since the last commit and answers
+// the new commit's hash, or "" when nothing changed.
+func (BotHomeGit) Commit(ctx context.Context, gitDir, workTree, message string) (string, error) {
 	if _, err := homeGit(ctx, gitDir, workTree, "add", "--all"); err != nil {
-		return false, err
+		return "", err
 	}
 	status, err := homeGit(ctx, gitDir, workTree, "status", "--porcelain")
 	if err != nil {
-		return false, err
+		return "", err
 	}
 	if strings.TrimSpace(status) == "" {
-		return false, nil
+		return "", nil
 	}
 	if _, err := homeGit(ctx, gitDir, workTree, "commit", "--quiet", "--no-verify", "-m", message); err != nil {
-		return false, err
+		return "", err
 	}
-	return true, nil
+	head, err := homeGit(ctx, gitDir, workTree, "rev-parse", "HEAD")
+	return strings.TrimSpace(head), err
 }
 
 func homeGit(ctx context.Context, gitDir, workTree string, args ...string) (string, error) {

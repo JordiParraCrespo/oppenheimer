@@ -7,8 +7,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 )
@@ -68,20 +70,121 @@ func (s *Service) prepareHome(ctx context.Context, dir string, files domain.BotH
 }
 
 // finishHome puts back what the runner owns and commits what the turn
-// changed. A failure here is the runner's, not the turn's: the turn already
-// ran, so it is returned for the log and the turn still ends.
-func (s *Service) finishHome(ctx context.Context, dir string, files domain.BotHomeFiles) error {
+// changed, answering the commit ("" when nothing changed). A failure here is
+// the runner's, not the turn's: the turn already ran, so it is returned for
+// the log and the turn still ends.
+func (s *Service) finishHome(ctx context.Context, dir string, files domain.BotHomeFiles) (string, error) {
 	errs := []error{writeRewritten(dir, files), linkManual(dir)}
 	if err := resetRunnerFolders(dir); err != nil {
 		errs = append(errs, err)
 	} else {
 		errs = append(errs, linkSkills(dir))
 	}
+	commit := ""
 	if s.homeRepo != nil {
-		_, err := s.homeRepo.Commit(ctx, s.homeGitDir(filepath.Base(dir)), dir, domain.BotHomeCommitMessage(files.TurnID))
+		var err error
+		commit, err = s.homeRepo.Commit(ctx, s.homeGitDir(filepath.Base(dir)), dir, domain.BotHomeCommitMessage(files.TurnID))
 		errs = append(errs, err)
 	}
-	return errors.Join(errs...)
+	return commit, errors.Join(errs...)
+}
+
+// homeBackup reads what a home holds for its backup: each document whole
+// (one past the cap, or not text, is left out), and a listing of the folders
+// BotHomeListed names, walked without following a link.
+func homeBackup(dir, bot, commit, step string) *domain.BotHomeBackup {
+	backup := &domain.BotHomeBackup{Bot: bot, Commit: commit, Step: step, Documents: map[string]string{}}
+	for key, name := range domain.BotHomeBackupDocuments {
+		path := filepath.Join(dir, name)
+		info, err := os.Lstat(path)
+		if err != nil || !info.Mode().IsRegular() || info.Size() > domain.BotHomeDocumentMax {
+			continue
+		}
+		body, err := os.ReadFile(path)
+		if err == nil && utf8.Valid(body) {
+			backup.Documents[key] = string(body)
+		}
+	}
+	for _, folder := range domain.BotHomeListed() {
+		root := filepath.Join(dir, folder)
+		_ = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+			if err != nil || len(backup.Entries) >= domain.BotHomeBackupEntriesMax {
+				return filepath.SkipDir
+			}
+			if entry.IsDir() {
+				switch entry.Name() {
+				case ".venv", "node_modules", "__pycache__", ".git":
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			info, err := entry.Info()
+			if err != nil || !info.Mode().IsRegular() {
+				return nil
+			}
+			rel, err := filepath.Rel(dir, path)
+			if err == nil {
+				backup.Entries = append(backup.Entries, domain.BotHomeFileEntry{Path: filepath.ToSlash(rel), Bytes: info.Size()})
+			}
+			return nil
+		})
+	}
+	return backup
+}
+
+// WriteHomeFile writes one of a bot's documents into its home from Settings
+// (`bot.home.write`), as a step of its own: it waits for a turn running in
+// that home to end, or for ctx, writes the file, commits it as
+// `settings <step>` and answers the commit with the home's backup. A home
+// not laid out yet is ErrBotHomeMissing: its first turn seeds the file.
+func (s *Service) WriteHomeFile(ctx context.Context, home, bot, file, content, step string) (string, *domain.BotHomeBackup, error) {
+	if s.workspace == "" {
+		return "", nil, domain.ErrBotTurnFolder.WithDetail("this runner has no workspaces folder")
+	}
+	if err := domain.CheckExecHome(home); err != nil {
+		return "", nil, domain.ErrBotTurnFolder.WithDetail("%v", err).WithCause(err)
+	}
+	if !slices.Contains(domain.BotHomeSettingsFiles, file) {
+		return "", nil, domain.ErrBotTurnFolder.WithDetail("%s is not a document Settings writes", file)
+	}
+	dir := filepath.Join(s.workspace, domain.BotsDir, home)
+	for _, path := range []string{filepath.Dir(dir), dir, filepath.Join(dir, ".oppenheimer")} {
+		if info, err := os.Lstat(path); err != nil || !info.IsDir() {
+			return "", nil, domain.ErrBotHomeMissing
+		}
+	}
+	if err := s.waitForHome(ctx, home); err != nil {
+		return "", nil, domain.ErrBotTurnBusy.WithDetail("the bot is still working; save again when its turn ends").WithCause(err)
+	}
+	defer s.releaseTurn(home)
+	if err := writeFile(filepath.Join(dir, file), content); err != nil {
+		return "", nil, domain.ErrBotTurnFolder.WithDetail("write %s: %v", file, err).WithCause(err)
+	}
+	if s.homeRepo == nil {
+		return "", homeBackup(dir, bot, "", domain.BotHomeSettingsMessage(step)), nil
+	}
+	commit, err := s.homeRepo.Commit(context.WithoutCancel(ctx), s.homeGitDir(home), dir, domain.BotHomeSettingsMessage(step))
+	if err != nil {
+		return "", nil, domain.ErrBotTurnFolder.WithDetail("commit %s: %v", file, err).WithCause(err)
+	}
+	return commit, homeBackup(dir, bot, commit, domain.BotHomeSettingsMessage(step)), nil
+}
+
+// homeWaitEvery is how often a write from Settings looks again for the end
+// of the turn it waits for.
+const homeWaitEvery = 250 * time.Millisecond
+
+// waitForHome claims the home as soon as no turn holds it, or gives up with
+// ctx.
+func (s *Service) waitForHome(ctx context.Context, home string) error {
+	for !s.claimTurn(home) {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(homeWaitEvery):
+		}
+	}
+	return nil
 }
 
 // fileCommandsLeftovers moves what the bot's commands left in the folder

@@ -127,6 +127,11 @@ func (h *Handler) Handle(msg link.Message) {
 			onLink := h.turns.linkNow()
 			h.port.Run(laneBotTurn+m.CommandID, func() { h.botTurn(m, onLink) })
 		}
+	case link.TypeBotHomeWrite:
+		var m link.BotHomeWrite
+		if msg.Decode(&m) == nil {
+			h.port.Run(laneBotTurn+m.CommandID, func() { h.botHomeWrite(m) })
+		}
 	case link.TypeBotTurnStop:
 		var m link.BotTurnStop
 		if msg.Decode(&m) == nil {

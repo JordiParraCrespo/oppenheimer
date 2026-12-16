@@ -99,8 +99,8 @@ type BotHomeRepo interface {
 	// file; an existing one keeps its history.
 	Init(ctx context.Context, gitDir, workTree, exclude string) error
 	// Commit records everything that changed since the last commit, and
-	// says whether there was anything to record.
-	Commit(ctx context.Context, gitDir, workTree, message string) (bool, error)
+	// answers the new commit's hash, or "" when there was nothing to record.
+	Commit(ctx context.Context, gitDir, workTree, message string) (string, error)
 }
 
 // ComputerPolicies is where the host keeps whether bots may use its screen:

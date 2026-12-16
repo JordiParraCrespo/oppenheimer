@@ -16,6 +16,7 @@ var (
 	ErrBotTurnFolder    = problem.New("BOTTURN_003", http.StatusBadRequest, "The bot's folder is not usable")
 	ErrBotTurnStart     = problem.New("BOTTURN_004", http.StatusFailedDependency, "The bot's turn could not be started")
 	ErrBotTurnBusy      = problem.New("BOTTURN_005", http.StatusConflict, "The bot already has a turn running on this host")
+	ErrBotHomeMissing   = problem.New("BOTTURN_006", http.StatusNotFound, "The bot has no home on this host yet")
 )
 
 // BotTurnRequest is one turn of a bot: a headless Claude Code run in the
@@ -53,6 +54,9 @@ type BotTurnEnd struct {
 	// Stderr is the last of what it printed there.
 	Stderr   string
 	Duration time.Duration
+	// Backup is what the home holds after the turn's commit, nil for a
+	// turn outside a home or a commit that failed.
+	Backup *BotHomeBackup
 }
 
 // BotTurnProcess is the program a turn runs, as it is started.

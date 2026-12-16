@@ -147,3 +147,73 @@ export const botTurnStopSchema = z.object({
 });
 
 export type BotTurnStopMessage = z.infer<typeof botTurnStopSchema>;
+
+/** The most bytes of one document a home's backup carries. */
+export const BOT_HOME_DOCUMENT_MAX_CHARS = 32_768;
+
+/** The most entries a home's backup lists. */
+export const BOT_HOME_BACKUP_ENTRIES_MAX = 2_000;
+
+/** The documents a home keeps that Settings also edits, by their file in the home. */
+export const BOT_HOME_SETTINGS_FILES = ['SOUL.md', 'INSTRUCTIONS.md'] as const;
+
+/**
+ * What a home holds after a step the runner committed (a turn, a write from
+ * Settings), sent unasked by a runner naming `bot.home.write`: its documents
+ * whole, the rest as a listing of paths and sizes. A document over
+ * `BOT_HOME_DOCUMENT_MAX_CHARS` is left out, not cut. The control plane keeps
+ * the documents as Settings shows them; the home is the source.
+ */
+export const botHomeBackupSchema = z.object({
+  type: z.literal('bot.home.backup'),
+  bot: z.uuid(),
+  /** The commit the backup is of, as the home's git names it. */
+  commit: z.string().regex(/^[0-9a-f]{7,64}$/),
+  /** The commit's message: `turn <id>` or `settings <id>`. */
+  step: z.string().min(1).max(120),
+  /** Each document, or null when the home has none fit to send (missing, too long, not text). */
+  documents: z.object({
+    soul: z.string().max(BOT_HOME_DOCUMENT_MAX_CHARS).nullable(),
+    instructions: z.string().max(BOT_HOME_DOCUMENT_MAX_CHARS).nullable(),
+    memory: z.string().max(BOT_HOME_DOCUMENT_MAX_CHARS).nullable(),
+  }),
+  entries: z
+    .array(z.object({ path: z.string().min(1).max(512), bytes: z.number().int().min(0) }))
+    .max(BOT_HOME_BACKUP_ENTRIES_MAX),
+});
+
+export type BotHomeBackupMessage = z.infer<typeof botHomeBackupSchema>;
+
+/**
+ * Write one of the bot's documents into its home from Settings, as a step of
+ * its own: the runner waits for a turn running in that home to end, writes
+ * the file, commits it as `settings <step>` and answers `bot.home.written`
+ * (then sends the backup). A home not laid out yet is answered
+ * `command.failed` with `NO_HOME`: its first turn seeds the file from the
+ * record instead.
+ */
+export const botHomeWriteSchema = z.object({
+  type: z.literal('bot.home.write'),
+  commandId: commandIdSchema,
+  home: z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[a-z0-9][a-z0-9-]*$/),
+  /** The bot whose home it is, named in the backup that follows. */
+  bot: z.uuid(),
+  file: z.enum(BOT_HOME_SETTINGS_FILES),
+  content: z.string().max(BOT_HOME_DOCUMENT_MAX_CHARS),
+  step: z.uuid(),
+});
+
+export type BotHomeWriteMessage = z.infer<typeof botHomeWriteSchema>;
+
+/** The write is on disk; `commit` is empty when the file already held it. */
+export const botHomeWrittenSchema = z.object({
+  type: z.literal('bot.home.written'),
+  commandId: commandIdSchema,
+  commit: z.string().max(64),
+});
+
+export type BotHomeWrittenMessage = z.infer<typeof botHomeWrittenSchema>;

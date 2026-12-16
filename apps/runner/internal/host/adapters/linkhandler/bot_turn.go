@@ -178,6 +178,52 @@ func (h *Handler) botTurn(m link.BotTurn, onLink uint64) {
 		ExitCode: exitCode, Stopped: end.Stopped || h.turns.wasStopped(turn), TimedOut: end.TimedOut,
 		Outputs: out.sentCount(), Stderr: end.Stderr, DurationMs: end.Duration.Milliseconds(),
 	})
+	h.sendBackup(end.Backup)
+}
+
+// botHomeWriteWait is how long a write from Settings waits for the bot's
+// running turn to end; the control plane waits a little longer for the answer.
+const botHomeWriteWait = 2 * time.Minute
+
+// botHomeWrite is `bot.home.write`: a document from Settings into the
+// home, answered `bot.home.written`, then the home's backup.
+func (h *Handler) botHomeWrite(m link.BotHomeWrite) {
+	ctx, cancel := context.WithTimeout(h.port.Life(), botHomeWriteWait)
+	defer cancel()
+	commit, backup, err := h.host.WriteHomeFile(ctx, m.Home, m.Bot, m.File, m.Content, m.Step)
+	if err != nil {
+		h.port.Fail(m.CommandID, err)
+		return
+	}
+	_ = h.port.Send(link.BotHomeWritten{Type: link.TypeBotHomeWritten, CommandID: m.CommandID, Commit: commit})
+	h.sendBackup(backup)
+}
+
+// document is a backup's document, or nil when the home had none to send.
+func document(backup *domain.BotHomeBackup, key string) *string {
+	if content, ok := backup.Documents[key]; ok {
+		return &content
+	}
+	return nil
+}
+
+// sendBackup sends what a home holds after a commit. One lost while the
+// link is down is replaced by the next commit's.
+func (h *Handler) sendBackup(backup *domain.BotHomeBackup) {
+	if backup == nil {
+		return
+	}
+	entries := make([]link.BotHomeBackupEntries, 0, len(backup.Entries))
+	for _, entry := range backup.Entries {
+		entries = append(entries, link.BotHomeBackupEntries{Path: entry.Path, Bytes: entry.Bytes})
+	}
+	_ = h.port.Send(link.BotHomeBackup{
+		Type: link.TypeBotHomeBackup, Bot: backup.Bot, Commit: backup.Commit, Step: backup.Step,
+		Documents: link.BotHomeBackupDocuments{
+			Soul: document(backup, "soul"), Instructions: document(backup, "instructions"), Memory: document(backup, "memory"),
+		},
+		Entries: entries,
+	})
 }
 
 // turnOutput batches a turn's lines into `bot.turn.output` messages: sent
