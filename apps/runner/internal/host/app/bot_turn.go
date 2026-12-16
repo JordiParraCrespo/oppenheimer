@@ -48,6 +48,13 @@ func (s *Service) BotTurn(ctx context.Context, req domain.BotTurnRequest, line f
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return domain.BotTurnEnd{}, domain.ErrBotTurnFolder.WithDetail("make %s: %v", dir, err).WithCause(err)
 	}
+	// A turn could swap its folder, or bots/, for a link elsewhere; the
+	// runner then would lay out, reset and commit wherever that points.
+	for _, path := range []string{filepath.Dir(dir), dir} {
+		if info, err := os.Lstat(path); err != nil || !info.IsDir() {
+			return domain.BotTurnEnd{}, domain.ErrBotTurnFolder.WithDetail("%s is not a folder of its own; the person on this host can move it aside", path)
+		}
+	}
 
 	env := req.Env(os.Environ())
 	if req.HomeFiles != nil {

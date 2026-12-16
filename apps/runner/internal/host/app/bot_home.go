@@ -104,14 +104,35 @@ func fileCommandsLeftovers(dir string) error {
 		if named[entry.Name()] {
 			continue
 		}
-		if err := os.MkdirAll(dest, 0o700); err != nil {
+		// A link at files/ or files/from-commands/ would carry the
+		// leftovers out of the home.
+		for _, folder := range []string{filepath.Join(dir, "files"), dest} {
+			if err := realFolder(folder); err != nil {
+				return err
+			}
+		}
+		to, err := freeName(dest, entry.Name())
+		if err != nil {
 			return err
 		}
-		if err := os.Rename(filepath.Join(dir, entry.Name()), freeName(dest, entry.Name())); err != nil {
+		if err := os.Rename(filepath.Join(dir, entry.Name()), to); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// realFolder makes path a folder of its own: a link or a file there is
+// taken away, never followed.
+func realFolder(path string) error {
+	if info, err := os.Lstat(path); err == nil && !info.IsDir() {
+		if err := os.Remove(path); err != nil {
+			return err
+		}
+	} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return os.MkdirAll(path, 0o700)
 }
 
 // resetRunnerFolders empties `.claude/` and `.agents/` and makes
@@ -128,25 +149,28 @@ func resetRunnerFolders(dir string) error {
 			return err
 		}
 	}
-	path := filepath.Join(dir, ".oppenheimer")
-	if info, err := os.Lstat(path); err == nil && !info.IsDir() {
-		if err := os.Remove(path); err != nil {
-			return err
-		}
-	}
-	return os.MkdirAll(path, 0o700)
+	return realFolder(filepath.Join(dir, ".oppenheimer"))
 }
+
+// freeNameTries bounds the search for a free name, so a folder that answers
+// every name with an error cannot hold a turn for ever.
+const freeNameTries = 1_000
 
 // freeName is name in dir, or name with a number when that is taken, so a
 // second filing never lands on the first.
-func freeName(dir, name string) string {
+func freeName(dir, name string) (string, error) {
 	path := filepath.Join(dir, name)
-	for n := 2; ; n++ {
-		if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
-			return path
+	for n := 2; n < freeNameTries; n++ {
+		_, err := os.Lstat(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			return path, nil
+		}
+		if err != nil {
+			return "", err
 		}
 		path = filepath.Join(dir, fmt.Sprintf("%s.%d", name, n))
 	}
+	return "", fmt.Errorf("no free name for %s in %s", name, dir)
 }
 
 func (s *Service) homeGitDir(home string) string {

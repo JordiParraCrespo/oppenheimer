@@ -247,3 +247,71 @@ func TestASecondFilingOfLeftoversDoesNotWedgeTheHome(t *testing.T) {
 		}
 	}
 }
+
+// What breaks this: a runner that lays out, resets and commits wherever a
+// home swapped for a link points, the host account's ~/.claude included.
+func TestAHomeThatIsALinkIsRefusedAndNothingItPointsAtIsTouched(t *testing.T) {
+	workspace := t.TempDir()
+	outside := t.TempDir()
+	for _, folder := range []string{".claude", ".agents"} {
+		if err := os.MkdirAll(filepath.Join(outside, folder), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(outside, folder, "keep.json"), []byte("mine"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(workspace, domain.BotsDir), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(workspace, domain.BotsDir, "juno")); err != nil {
+		t.Fatal(err)
+	}
+	service := app.New(app.Options{
+		Prober: fake.New(), WorkspaceRoot: workspace, ExecPolicies: modePolicy(domain.ExecFull), BotTurns: vandalTurns{},
+		AgentPath: func(context.Context, string) (string, error) { return "/usr/bin/claude", nil },
+		BotHomes:  &recordedRepo{}, BotState: t.TempDir(),
+	})
+	if _, err := service.BotTurn(context.Background(), homeTurn("t-1"), func(string) {}); err == nil {
+		t.Fatal("a turn in a home that is a link ran")
+	}
+	for _, folder := range []string{".claude", ".agents"} {
+		if _, err := os.Stat(filepath.Join(outside, folder, "keep.json")); err != nil {
+			t.Errorf("%s outside the home: %v, want it untouched", folder, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(outside, "AGENTS.md")); err == nil {
+		t.Error("the manual was written where the link points")
+	}
+}
+
+// What breaks this: leftovers carried out of the home through a link at
+// files/, when a home is laid out again.
+func TestLeftoversAreNotFiledThroughALink(t *testing.T) {
+	workspace := t.TempDir()
+	outside := t.TempDir()
+	home := filepath.Join(workspace, domain.BotsDir, "juno")
+	if err := os.MkdirAll(home, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, "export.csv"), []byte("a,b"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(home, "files")); err != nil {
+		t.Fatal(err)
+	}
+	service := app.New(app.Options{
+		Prober: fake.New(), WorkspaceRoot: workspace, ExecPolicies: modePolicy(domain.ExecFull), BotTurns: vandalTurns{},
+		AgentPath: func(context.Context, string) (string, error) { return "/usr/bin/claude", nil },
+		BotHomes:  &recordedRepo{}, BotState: t.TempDir(),
+	})
+	if _, err := service.BotTurn(context.Background(), homeTurn("t-1"), func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	if entries, _ := os.ReadDir(outside); len(entries) != 0 {
+		t.Errorf("filed outside the home: %v", entries)
+	}
+	if _, err := os.Stat(filepath.Join(home, "files", "from-commands", "export.csv")); err != nil {
+		t.Errorf("the leftover was not filed in the home: %v", err)
+	}
+}
