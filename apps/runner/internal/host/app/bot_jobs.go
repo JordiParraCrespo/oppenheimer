@@ -196,43 +196,51 @@ func (s *Service) SweepJobs(ctx context.Context, report func(domain.BotJobEnd) e
 }
 
 // settleJob answers a job's end once it has ended, ending it first when it
-// ran out of time; false while it still runs.
+// was cancelled or ran out of time; false while it still runs, or while its
+// home is busy (the next sweep tries again, and other homes are not held up).
 func (s *Service) settleJob(ctx context.Context, job domain.BotJob) (domain.BotJobEnd, bool) {
 	if job.Ended() {
 		return s.endOf(job, nil), true
 	}
-	code, exited := s.readExit(job.Home, job.ID)
+	// The group first, then the code: the shell writes the code as its last
+	// act, so a group gone with no code is truly gone without one.
 	alive := s.sameBoot(job) && s.jobs.Alive(job.PID)
+	code, exited := s.readExit(job.Home, job.ID)
 	switch {
-	case job.Cancel && !alive:
-		// Ending the group ends the shell that would have written the code.
-		var codePtr *int
-		if exited {
-			codePtr = &code
+	case exited:
+		// Final, whatever holds the group now: a cancelled job's leftovers
+		// are ended, anything else's are its own business.
+		if alive && job.Cancel {
+			s.endProcess(job)
 		}
-		return s.finishJob(ctx, job, domain.BotJobCancelled, codePtr, "cancelled")
-	case exited && !alive:
-	case !exited && !alive:
-		// Its process is gone and it left no code: a reboot, or a kill
-		// from outside. Nothing it wrote is trusted.
-		return s.finishJob(ctx, job, domain.BotJobLost, nil, "its process ended without an exit code (a restart of the host?)")
+		state := domain.BotJobFailed
+		if code == 0 {
+			state = domain.BotJobSucceeded
+		}
+		return s.finishJob(ctx, job, state, &code)
+	case !alive:
+		// Gone without a code: ended by the watcher, or a reboot or a kill
+		// from outside, when nothing it wrote is trusted.
+		return s.finishJob(ctx, job, domain.BotJobLost, nil)
 	case job.Cancel:
-		// Still there after the polite signal a cancel sent: for good now.
 		s.endProcess(job)
-		return s.finishJob(ctx, job, domain.BotJobCancelled, nil, "cancelled")
+		return s.finishJob(ctx, job, domain.BotJobCancelled, nil)
 	case s.now().Sub(job.StartedAt) > domain.BotJobMaxDuration:
+		// Marked before it is ended, so a sweep that finds it gone says why.
+		s.jobsMu.Lock()
+		fresh, err := s.Job(job.Home, job.ID)
+		if err == nil && !fresh.Ended() {
+			fresh.Overdue = true
+			err = s.saveJob(fresh)
+		}
+		s.jobsMu.Unlock()
+		if err != nil {
+			return domain.BotJobEnd{}, false
+		}
 		s.endProcess(job)
-		return s.finishJob(ctx, job, domain.BotJobTimedOut, nil, fmt.Sprintf("it ran past %s", domain.BotJobMaxDuration))
+		return s.finishJob(ctx, job, domain.BotJobTimedOut, nil)
 	default:
 		return domain.BotJobEnd{}, false
-	}
-	switch {
-	case job.Cancel:
-		return s.finishJob(ctx, job, domain.BotJobCancelled, &code, "cancelled")
-	case code == 0:
-		return s.finishJob(ctx, job, domain.BotJobSucceeded, &code, "")
-	default:
-		return s.finishJob(ctx, job, domain.BotJobFailed, &code, "")
 	}
 }
 
@@ -245,24 +253,47 @@ func (s *Service) endProcess(job domain.BotJob) {
 	}
 	if s.jobs.Alive(job.PID) {
 		_ = s.jobs.End(job.PID, true)
+		// Killed is not yet gone: wait for the group to be reaped, briefly.
+		for gone := time.Now().Add(2 * time.Second); s.jobs.Alive(job.PID) && time.Now().Before(gone); {
+			time.Sleep(50 * time.Millisecond)
+		}
 	}
 }
 
-// finishJob is a job's end as a step in the bot's queue: it waits for the
-// home (a turn running there ends first), moves what a successful job named
-// into place, commits `job <id>` and records the end.
-func (s *Service) finishJob(ctx context.Context, job domain.BotJob, state domain.BotJobState, code *int, reason string) (domain.BotJobEnd, bool) {
-	if err := s.waitForHome(ctx, job.Home); err != nil {
+// finishJob is a job's end as a step in the bot's queue: with the home to
+// itself (a busy home is tried on the next sweep), it reads the job again,
+// since a cancel may have come while it was looked at, moves what a
+// successful job named into place, commits `job <id>` and records the end.
+func (s *Service) finishJob(ctx context.Context, seen domain.BotJob, state domain.BotJobState, code *int) (domain.BotJobEnd, bool) {
+	if !s.claimTurn(seen.Home) {
 		return domain.BotJobEnd{}, false
 	}
-	defer s.releaseTurn(job.Home)
+	defer s.releaseTurn(seen.Home)
+	s.jobsMu.Lock()
+	job, err := s.Job(seen.Home, seen.ID)
+	s.jobsMu.Unlock()
+	if err != nil {
+		return domain.BotJobEnd{}, false
+	}
+	if job.Ended() {
+		return s.endOf(job, nil), true
+	}
+	reason := ""
+	switch {
+	case job.Overdue:
+		state, reason = domain.BotJobTimedOut, fmt.Sprintf("it ran past %s", domain.BotJobMaxDuration)
+	case job.Cancel:
+		// A cancel wins over however it ended: nothing it made is published.
+		state, reason = domain.BotJobCancelled, "cancelled"
+	case state == domain.BotJobLost:
+		reason = "its process ended without an exit code (a restart of the host?)"
+	}
 
 	ended := s.now().UTC()
 	job.State, job.ExitCode, job.EndedAt, job.Reason = state, code, &ended, reason
 	dir := s.homeDir(job.Home)
 	var published []string
 	if state == domain.BotJobSucceeded {
-		var err error
 		published, err = publishJob(dir, job)
 		if err != nil {
 			// What it made cannot be put in place: the job did not do what it
@@ -271,19 +302,47 @@ func (s *Service) finishJob(ctx context.Context, job domain.BotJob, state domain
 		}
 	}
 	s.jobsMu.Lock()
-	err := s.saveJob(job)
+	err = s.saveJob(job)
 	s.jobsMu.Unlock()
 	if err != nil {
 		return domain.BotJobEnd{}, false
 	}
 	var backup *domain.BotHomeBackup
 	if s.homeRepo != nil && isRealDir(dir) {
-		commit, err := s.homeRepo.Commit(context.WithoutCancel(ctx), s.homeGitDir(job.Home), dir, domain.BotJobCommitMessage(job.ID))
+		commitCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), homeCommitWait)
+		commit, err := s.homeRepo.Commit(commitCtx, s.homeGitDir(job.Home), dir, domain.BotJobCommitMessage(job.ID))
+		cancel()
 		if err == nil && commit != "" {
 			backup = homeBackup(dir, job.Bot, commit, domain.BotJobCommitMessage(job.ID))
 		}
 	}
 	return s.endOf(job, backup, published...), true
+}
+
+// RecentJobEnds are the ends of the jobs that ended since a time, told or
+// not: a new link tells them again, since a frame queued on the link before
+// it dropped may never have left. The control plane wakes a bot once a job.
+func (s *Service) RecentJobEnds(since time.Time) []domain.BotJobEnd {
+	if s.jobs == nil || s.botState == "" {
+		return nil
+	}
+	homes, err := os.ReadDir(s.botState)
+	if err != nil {
+		return nil
+	}
+	var ends []domain.BotJobEnd
+	for _, entry := range homes {
+		if !entry.IsDir() || domain.CheckExecHome(entry.Name()) != nil {
+			continue
+		}
+		jobs, _ := s.readJobs(entry.Name())
+		for _, job := range jobs {
+			if job.Reported && job.EndedAt != nil && job.EndedAt.After(since) {
+				ends = append(ends, s.endOf(job, nil))
+			}
+		}
+	}
+	return ends
 }
 
 func (s *Service) endOf(job domain.BotJob, backup *domain.BotHomeBackup, published ...string) domain.BotJobEnd {

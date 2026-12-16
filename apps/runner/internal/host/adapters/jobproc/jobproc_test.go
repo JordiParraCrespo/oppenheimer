@@ -49,6 +49,29 @@ type fixture struct {
 	service *app.Service
 	home    string
 	repo    *commits
+	turns   *heldTurns
+	state   string
+}
+
+type fullExec struct{}
+
+func (fullExec) Load() (domain.ExecPolicy, error) {
+	return domain.ExecPolicy{Mode: domain.ExecFull}, nil
+}
+func (fullExec) Save(domain.ExecPolicy) error { return nil }
+
+// heldTurns is a bot's turn that keeps its home until hold is closed.
+type heldTurns struct {
+	started chan struct{}
+	hold    chan struct{}
+}
+
+func (h *heldTurns) Run(_ context.Context, _ domain.BotTurnProcess, line func(string)) (domain.BotTurnEnd, error) {
+	h.started <- struct{}{}
+	<-h.hold
+	line(`{"type":"result"}`)
+	code := 0
+	return domain.BotTurnEnd{ExitCode: &code}, nil
 }
 
 func newFixture(t *testing.T) fixture {
@@ -59,9 +82,13 @@ func newFixture(t *testing.T) fixture {
 		t.Fatal(err)
 	}
 	repo := &commits{}
+	state := t.TempDir()
+	turns := &heldTurns{started: make(chan struct{}, 1), hold: make(chan struct{})}
 	service := app.New(app.Options{
-		Prober: fake.New(), WorkspaceRoot: workspace, BotHomes: repo, BotState: t.TempDir(),
+		Prober: fake.New(), WorkspaceRoot: workspace, BotHomes: repo, BotState: state,
 		BotJobs: jobproc.Processes{}, RunnerPath: "/usr/local/bin/runner",
+		ExecPolicies: fullExec{}, BotTurns: turns,
+		AgentPath: func(context.Context, string) (string, error) { return "/usr/bin/claude", nil },
 	})
 	t.Cleanup(func() {
 		jobs, _ := service.Jobs("juno")
@@ -69,7 +96,7 @@ func newFixture(t *testing.T) fixture {
 			_ = jobproc.Processes{}.End(job.PID, true)
 		}
 	})
-	return fixture{service: service, home: home, repo: repo}
+	return fixture{service: service, home: home, repo: repo, turns: turns, state: state}
 }
 
 func (f fixture) start(t *testing.T, name string, publish []string, command ...string) domain.BotJob {
@@ -86,7 +113,7 @@ func (f fixture) start(t *testing.T, name string, publish []string, command ...s
 // settle sweeps until the job is reported, and answers its end.
 func (f fixture) settle(t *testing.T, id string) domain.BotJobEnd {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
 		var found *domain.BotJobEnd
 		f.service.SweepJobs(context.Background(), func(end domain.BotJobEnd) error {
@@ -220,4 +247,73 @@ func TestPublishingNeverFollowsALinkOutOfTheHome(t *testing.T) {
 	if _, err := os.Lstat(filepath.Join(f.home, "files", "secret")); err == nil {
 		t.Error("a file from outside the home was published into it")
 	}
+}
+
+// What breaks this: a job that ends while its bot's turn runs is looked at,
+// the person cancels it, and once the turn ends the job is published and
+// reported as succeeded from the copy read before the cancel.
+func TestACancelThatComesWhileTheHomeIsBusyWinsOverTheJobsOwnEnd(t *testing.T) {
+	f := newFixture(t)
+	turnDone := make(chan error, 1)
+	go func() {
+		_, err := f.service.BotTurn(context.Background(), domain.BotTurnRequest{Home: "juno", Message: "hi", Model: "m"}, func(string) {})
+		turnDone <- err
+	}()
+	<-f.turns.started
+	job := f.start(t, "export", []string{"files/out.txt"}, "sh", "-c", `mkdir -p "$OPPENHEIMER_JOB_OUT/files" && echo done > "$OPPENHEIMER_JOB_OUT/files/out.txt"`)
+	exitFile := waitForExit(t, f, job.ID)
+
+	reported := 0
+	f.service.SweepJobs(context.Background(), func(domain.BotJobEnd) error { reported++; return nil })
+	if reported != 0 {
+		t.Fatalf("a job's end was reported while its home was busy")
+	}
+	if _, err := f.service.CancelJob("juno", job.ID); err != nil {
+		t.Fatal(err)
+	}
+	close(f.turns.hold)
+	if err := <-turnDone; err != nil {
+		t.Fatal(err)
+	}
+	end := f.settle(t, job.ID)
+	if end.Job.State != domain.BotJobCancelled {
+		t.Errorf("state = %s, want cancelled (exit file %s)", end.Job.State, exitFile)
+	}
+	if _, err := os.Stat(filepath.Join(f.home, "files", "out.txt")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a cancelled job published: %v", err)
+	}
+}
+
+// What breaks this: a cancel that ends the job's shell but leaves a child
+// that ignores SIGTERM running past the cap and the 24 hours.
+func TestACancelEndsAChildThatIgnoresTheSignal(t *testing.T) {
+	f := newFixture(t)
+	job := f.start(t, "stubborn", nil, "sh", "-c", `trap "" TERM; sleep 120 & wait`)
+	time.Sleep(300 * time.Millisecond)
+	if _, err := f.service.CancelJob("juno", job.ID); err != nil {
+		t.Fatal(err)
+	}
+	end := f.settle(t, job.ID)
+	if end.Job.State != domain.BotJobCancelled {
+		t.Errorf("state = %s, want cancelled", end.Job.State)
+	}
+	if (jobproc.Processes{}).Alive(job.PID) {
+		t.Errorf("the job's group is still running after its cancel")
+	}
+}
+
+// waitForExit waits until the job's command has ended and its shell has
+// written its code, and answers where.
+func waitForExit(t *testing.T, f fixture, id string) string {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		matches, _ := filepath.Glob(filepath.Join(f.state, "juno", "jobs", id+".exit"))
+		if len(matches) == 1 {
+			return matches[0]
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatalf("job %s never wrote its exit code", id)
+	return ""
 }

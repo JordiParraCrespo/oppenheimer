@@ -56,7 +56,9 @@ func (Processes) Alive(pid int) bool {
 	if pid <= 0 {
 		return false
 	}
-	err := syscall.Kill(pid, 0)
+	// The group, not its leader: a child that outlived the shell (one that
+	// ignored a cancel's SIGTERM) still counts, and is ended with it.
+	err := syscall.Kill(-pid, 0)
 	return err == nil || errors.Is(err, syscall.EPERM)
 }
 

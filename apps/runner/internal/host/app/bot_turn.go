@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 )
@@ -39,7 +40,13 @@ func (s *Service) BotTurn(ctx context.Context, req domain.BotTurnRequest, line f
 			"the person on this host can install it with `runner agents install claude`").WithCause(err)
 	}
 
-	if !s.claimTurn(req.Home) {
+	// A job's end or a Settings write holds the home for a moment; a turn
+	// waits that out rather than failing as busy. Another turn holds it
+	// longer, and is still refused.
+	claimCtx, cancelClaim := context.WithTimeout(ctx, turnClaimWait)
+	claimed := s.waitForHome(claimCtx, req.Home) == nil
+	cancelClaim()
+	if !claimed {
 		return domain.BotTurnEnd{}, domain.ErrBotTurnBusy
 	}
 	defer s.releaseTurn(req.Home)
@@ -100,6 +107,10 @@ func (s *Service) BotTurn(ctx context.Context, req domain.BotTurnRequest, line f
 	}
 	return end, nil
 }
+
+// turnClaimWait is how long a turn waits for a job's end or a Settings write
+// to let its home go.
+const turnClaimWait = 30 * time.Second
 
 func (s *Service) claimTurn(home string) bool {
 	s.turningMu.Lock()

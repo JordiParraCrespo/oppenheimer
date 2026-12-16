@@ -31,6 +31,19 @@ func (h *Handler) watchJobs(ctx context.Context) {
 	}
 }
 
+// jobRetellWindow is how far back a new link tells the jobs' ends again.
+const jobRetellWindow = time.Hour
+
+// retellJobs tells a new link the ends of the last hour's jobs again: one
+// told on the link before may have been queued and dropped with it. The
+// control plane keys a job's wake by its id, so a repeat wakes nobody.
+func (h *Handler) retellJobs() {
+	for _, end := range h.host.RecentJobEnds(time.Now().Add(-jobRetellWindow)) {
+		end.Backup = nil
+		_ = h.reportJob(end)
+	}
+}
+
 func (h *Handler) reportJob(end domain.BotJobEnd) error {
 	job := end.Job
 	var turn *string
@@ -61,10 +74,30 @@ func commandLine(argv []string) string {
 	return cut(strings.Join(argv, " "), 1_000)
 }
 
+// cut shortens text to max UTF-16 units, as the control plane's schema
+// counts them, so an emoji-heavy command still fits its frame.
 func cut(text string, max int) string {
-	runes := []rune(strings.ToValidUTF8(text, "�"))
-	if len(runes) <= max {
-		return string(runes)
+	text = strings.ToValidUTF8(text, "\uFFFD")
+	if utf16Len(text) <= max {
+		return text
 	}
-	return string(runes[:max-1]) + "…"
+	units := 0
+	for i, r := range text {
+		units += utf16Len(string(r))
+		if units > max-1 {
+			return text[:i] + "…"
+		}
+	}
+	return text
+}
+
+func utf16Len(text string) int {
+	n := 0
+	for _, r := range text {
+		n++
+		if r > 0xFFFF {
+			n++
+		}
+	}
+	return n
 }

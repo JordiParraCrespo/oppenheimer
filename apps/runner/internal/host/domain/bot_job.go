@@ -77,6 +77,8 @@ type BotJob struct {
 	Boot string `json:"boot"`
 	// Cancel asks the watcher to end it.
 	Cancel bool `json:"cancel,omitempty"`
+	// Overdue says the watcher ended it for running past its time.
+	Overdue bool `json:"overdue,omitempty"`
 	// Reported is set once the control plane has been told of its end.
 	Reported bool `json:"reported,omitempty"`
 }
@@ -125,7 +127,13 @@ func (s BotJobStart) Check() error {
 
 // CheckBotJobPublish accepts a path under `files/` or `state/`, relative and
 // clean, the only places a job's output is moved into.
+// BotJobPublishPathMax is the longest path a job publishes, as the link carries it.
+const BotJobPublishPathMax = 512
+
 func CheckBotJobPublish(p string) error {
+	if len(p) > BotJobPublishPathMax {
+		return ErrBotJobInvalid.WithDetail("a published path is at most %d bytes", BotJobPublishPathMax)
+	}
 	clean := path.Clean(p)
 	if p == "" || clean != p || path.IsAbs(p) || strings.Contains(p, `\`) || strings.ContainsRune(p, 0) {
 		return ErrBotJobInvalid.WithDetail("%q is not a clean relative path", p)

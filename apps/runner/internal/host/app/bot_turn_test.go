@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/fake"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
@@ -163,7 +164,11 @@ func TestABotHasOneTurnAtATime(t *testing.T) {
 	}()
 	<-turns.started
 
-	if _, err := svc.BotTurn(context.Background(), aTurn, func(string) {}); codeOf(err) != domain.ErrBotTurnBusy.Code {
+	// A turn waits a moment for its home (a job's end holds it briefly), then
+	// says it is busy; the control plane's deadline cuts that wait here.
+	waitCtx, cancelWait := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancelWait()
+	if _, err := svc.BotTurn(waitCtx, aTurn, func(string) {}); codeOf(err) != domain.ErrBotTurnBusy.Code {
 		t.Fatalf("second turn: err = %v, want %s", err, domain.ErrBotTurnBusy.Code)
 	}
 	other := aTurn

@@ -98,6 +98,7 @@ func (h *Handler) Capabilities() []string { return nil }
 func (h *Handler) LinkUp() {
 	h.turns.stopAll()
 	h.jobsWatched.Do(func() { go h.watchJobs(h.port.Life()) })
+	go h.retellJobs()
 }
 
 // Handle runs each command on the daemon's context, not the link's: a run

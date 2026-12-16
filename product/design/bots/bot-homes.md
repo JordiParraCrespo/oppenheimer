@@ -615,9 +615,12 @@ Jobs (§4.3), as designed, with these differences:
   already leaves its children alone on a restart (`KillMode=process`,
   `AbandonProcessGroup`), so a job outlives a runner restart without tmux.
   The runner sweeps its jobs every two seconds, and on start it picks them
-  up again by the pid and the boot they started in. A job whose pid is gone
-  with no exit file, or whose boot is not this one, is `lost`. A cancel
-  signals the whole group, and a cancelled job is never reported as lost.
+  up again by the pid and the boot they started in. A job whose group is
+  gone with no exit file, or whose boot is not this one, is `lost`. The exit
+  file is final, whatever holds the pid since. A cancel or the 24 hours
+  sends SIGTERM to the whole group, then SIGKILL after ten seconds, so a
+  child that ignores the first still ends. A cancel wins over however the
+  job ended, up to the moment its end is recorded.
 - **Where it writes.** `$OPPENHEIMER_JOB_OUT` is
   `scratch.noindex/jobs/<id>/`. A `--publish files/<path>` moves
   `$OPPENHEIMER_JOB_OUT/files/<path>` into place, never through a link, and
@@ -628,7 +631,11 @@ Jobs (§4.3), as designed, with these differences:
   `job:<id>`, so a report sent again after a reconnect queues nothing more.
   That turn runs in the conversation, with the scopes and the time zone, of
   the turn that started the job. Only the bot's home host is heard. A job
-  started outside a turn wakes nobody.
+  started outside a turn wakes nobody. A busy home is tried again on the
+  next sweep, so one long turn holds up no other bot's jobs. A turn that
+  finds its home held by a job's end waits for it, up to 30 seconds. Each
+  new link is told the last hour's ends again, since a frame queued on a
+  link that dropped may never have left.
 - **In the chat** it is a line, "Job slow-report finished in 41s" (its
   command on hover), and a row in the activity panel. Its status and log are
   `opp job` on the host until the Computer tab (slice 7).

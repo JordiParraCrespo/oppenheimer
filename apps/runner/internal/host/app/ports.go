@@ -110,7 +110,7 @@ type BotJobProcesses interface {
 	// the exit code written to exitPath when it ends; it answers the group's
 	// leader without waiting.
 	Start(argv []string, dir string, env []string, logPath, exitPath string) (pid int, err error)
-	// Alive says whether the process is still there.
+	// Alive says whether any process of the job's group is still there.
 	Alive(pid int) bool
 	// End signals the whole group: politely, or for good when force is set.
 	End(pid int, force bool) error
