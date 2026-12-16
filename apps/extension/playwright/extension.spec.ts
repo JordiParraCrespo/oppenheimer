@@ -99,6 +99,7 @@ test('search filters both views by repository and title while a check updates th
   claude.sessions = [
     { ...blocked('s1', 'Fix login'), config },
     running('s2', 'İ😀 Migrate data'),
+    completed('s4', 'Refactor the authentication middleware and add the integration suite'),
     { ...completed('s3', 'Web docs for the web app'), config },
   ];
   const page = await context.newPage();
@@ -118,6 +119,9 @@ test('search filters both views by repository and title while a check updates th
   await expect(popup.getByText('İ😀 Migrate data')).toBeHidden();
   await popup.getByRole('button', { name: /Done/ }).click();
   await expect(popup.getByText('Web docs for the web app')).toBeVisible();
+  // A match past where a long title is cut still shows while searching.
+  await search.fill('suite');
+  await expect(popup.getByText('suite', { exact: true })).toBeInViewport();
   // Every occurrence is marked, in the title twice and in the repository.
   await search.fill('web');
   await expect(popup.locator('mark')).toHaveText(['Web', 'web', 'web']);

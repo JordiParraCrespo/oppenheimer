@@ -82,7 +82,17 @@ export function SessionRow({
       preview={session.repo ? highlight(session.repo, term) : undefined}
       meta={elapsed === 'now' ? t('row.now') : elapsed}
       unread={session.state === 'needs-input'}
-      render={<a href={sessionUrl(session.id)} target="_blank" rel="noreferrer" />}
+      // A search unclips the row's lines, so a match past the cut shows; the
+      // link's tooltip carries them in full otherwise.
+      className={term ? '[&>span]:wrap-anywhere [&>span]:whitespace-normal' : undefined}
+      render={
+        <a
+          href={sessionUrl(session.id)}
+          target="_blank"
+          rel="noreferrer"
+          title={[session.title, summary, session.repo].filter(Boolean).join('\n')}
+        />
+      }
       nativeButton={false}
       action={<TeleportButton sessionId={session.id} />}
     />
