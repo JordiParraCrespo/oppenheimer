@@ -22,9 +22,26 @@ const statuses = {
 
 function matched(text: string, term: string) {
   if (!term) return text;
-  const start = text.toLowerCase().indexOf(term);
-  if (start < 0) return text;
-  const end = start + term.length;
+  const folded = text.toLowerCase();
+  const index = folded.indexOf(term);
+  if (index < 0) return text;
+  let start = index;
+  let end = index + term.length;
+  // Lowercasing can expand a character such as İ. Map the match to whole original characters.
+  if (folded.length !== text.length) {
+    let offset = 0;
+    let original = 0;
+    for (const char of text) {
+      const next = offset + char.toLowerCase().length;
+      if (offset <= index && index < next) start = original;
+      original += char.length;
+      if (next >= index + term.length) {
+        end = original;
+        break;
+      }
+      offset = next;
+    }
+  }
   return (
     <>
       {text.slice(0, start)}

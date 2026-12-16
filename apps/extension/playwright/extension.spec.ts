@@ -98,7 +98,7 @@ test('search filters both views by repository and title while a check updates th
   };
   claude.sessions = [
     { ...blocked('s1', 'Fix login'), config },
-    running('s2', 'Migrate data'),
+    running('s2', 'İ😀 Migrate data'),
     { ...completed('s3', 'Write docs'), config },
   ];
   const page = await context.newPage();
@@ -107,13 +107,15 @@ test('search filters both views by repository and title while a check updates th
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
   const search = popup.getByRole('searchbox');
+  await search.fill('😀');
+  await expect(popup.locator('mark')).toHaveText('😀');
   await search.fill('STUDIO');
   await expect(popup.locator('mark')).toHaveText('studio');
   await expect(popup.getByRole('link', { name: /Fix login/ })).toHaveAttribute(
     'href',
     'https://claude.ai/code/s1',
   );
-  await expect(popup.getByText('Migrate data')).toBeHidden();
+  await expect(popup.getByText('İ😀 Migrate data')).toBeHidden();
   await popup.getByRole('button', { name: /Done/ }).click();
   await expect(popup.getByText('Write docs')).toBeVisible();
   await search.fill('login');
