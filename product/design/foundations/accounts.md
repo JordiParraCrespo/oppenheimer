@@ -151,18 +151,26 @@ runner (one machine, several identities), both bounded.
   `apps/api/src/main.ts`, registered before the app initializes, as helmet
   is: Better Auth's handler is mounted with `httpAdapter.use` in
   `AuthModule.configure`, before Nest binds its own middleware, so a Nest
-  middleware never sees `/api/auth/*`. The selection: when the header is present it verifies
-  each multi-session cookie's signature, finds the one whose session
-  belongs to that user (at most five session reads, served by the Redis
-  session cache, memoized for the request), and rewrites the request's
-  `cookie` header so the main session cookie carries that session. The
-  main cookie's name comes from `auth.$context.authCookies.sessionToken.name`
-  (so the `__Secure-` prefix holds), and a multi cookie's signed value
-  moves under it unchanged: the signature covers the token, not the
-  cookie's name. Every
-  reader downstream (Better Auth's own routes, `ApiAuthGuard`,
-  `RequestTenantResolver`, the attach-ticket mint) then sees exactly one
-  session and is unchanged.
+  middleware never sees `/api/auth/*`.
+- **Its output is one request-scoped acting account.** When the header is
+  present the middleware verifies each multi-session cookie's signature,
+  finds the one whose session belongs to that user (at most five session
+  reads, served by the Redis session cache), and sets
+  `request.actingAccount = { userId, sessionToken }`, frozen, once per
+  request, as `RequestTenantResolver` stamps `request.tenant`. That value
+  is the model the rest of the plan is written against: the guards, the
+  tenant, rate limits, the audit log and the attach-ticket mint read who
+  is acting from it (through the session it names), never from the
+  cookies.
+- **Presenting it to Better Auth is that boundary's detail, kept inside
+  it.** Better Auth reads the session from the main cookie and has no
+  other input, so the same middleware, and nothing else, presents the
+  acting session there: it rewrites the request's `cookie` header so the
+  main session cookie carries the acting token (its name from
+  `auth.$context.authCookies.sessionToken.name`, so `__Secure-` holds; a
+  multi cookie's signed value moves under it unchanged, since the
+  signature covers the token, not the cookie's name). No other code knows
+  the rewrite exists.
 - **Fail closed.** A header naming an account with no signed session on
   this device is refused with a new `AUTH_*` error (401, "That account is
   not signed in on this device"), never served as the main cookie's
@@ -170,14 +178,17 @@ runner (one machine, several identities), both bounded.
   API token, an OAuth grant, a host assertion) and the header is refused
   when they disagree and ignores it when they match; tokens are one
   account each already.
-- **Responses do not move the default.** When a request carried the
-  header, a `Set-Cookie` for the main session cookie in its response is
-  rewritten onto that account's multi cookie. Only Better Auth's own
-  responses set it (`/api/auth/*`: a `get-session` rolling refresh,
-  `set-active`, a sign-in) and impersonation's forwarded `Set-Cookie`;
-  the Nest routes read the session server-side through
-  `auth.api.getSession` and send none. Without it, working in a tab on account B would make B the
-  account every header-less request (a new tab's first call) acts as.
+- **Responses do not move the default, by construction.** For a request
+  with an acting account, the same middleware wraps the response's
+  header writes (`res.setHeader`, `res.append`, `res.writeHead`) before
+  anything downstream runs, so every `Set-Cookie` for the main session
+  cookie that any handler emits is moved onto that account's multi cookie
+  as it is written. It is not a list of routes to remember: today only
+  Better Auth's own responses (a `get-session` rolling refresh,
+  `set-active`, a sign-in) and impersonation's forwarded `Set-Cookie` set
+  it, and a route added later is covered without knowing about it.
+  Without this, working in a tab on account B would make B the account
+  every header-less request (a new tab's first call) acts as.
 - **No header, no change**: the main cookie is used, as today. The CLI,
   MCP and extension send tokens, not cookies, and are unaffected.
 - The header joins the API's CORS allow-list where the console is served
@@ -257,15 +268,23 @@ switch.
 - Unsaved input (a composer draft, an open form) asks before the switch;
   drafts kept on the device are keyed by account so one never surfaces
   in another.
-- Device-local state keyed today by nothing (drafts, "Mark as unread",
-  last-used tabs, collapsed sections) is keyed by account: each key in
-  `localStorage` gains the account's id, found by a sweep of the storage
-  service's callers.
+- **Device-local state is scoped by the store, not by its callers.** The
+  `activeAccount` module provides the storage service
+  (`IStorageService`, bound in `core.module.ts`) as an account-scoped
+  store: it prefixes every key with the tab's account, and its callers
+  keep the keys they use today. Drafts, "Mark as unread", last-used tabs
+  and collapsed sections are scoped without a change of their own. A
+  one-time sweep moves the code that reaches `localStorage` or
+  `sessionStorage` directly onto the store, and a lint rule in the
+  frontend packages then refuses direct use outside the store and
+  `activeAccount` itself (which keeps the device's last account,
+  unscoped), so the next caller cannot forget.
 - **The persisted query cache** is one `localStorage` key for every tab
   (`oppenheimer.query-cache`, `apps/web/src/providers/query-provider.tsx`),
   which `queryClient.clear()` does not reach and which two tabs on two
-  accounts would overwrite in turn. Its key gains the account
-  (`oppenheimer.query-cache:<user id>`), and `reconcileCacheOwner`
+  accounts would overwrite in turn. Its persister is given the
+  account-scoped store, so its key gains the account like every other
+  (`<user id>:oppenheimer.query-cache`), and `reconcileCacheOwner`
   (`core/react/persistence.ts`) checks the tab's account, not the
   device's last sign-in.
 - **Device mutes**: `useAdoptDeviceMutes` adopts legacy mutes once per page
@@ -348,11 +367,19 @@ tab, as Gmail does. No badge for another account on the switcher.
   (`apps/runner/internal/cli/link.go`) puts every live session in hello
   and heartbeat, and the control plane refuses a whole hello that names a
   session it does not know, so a second identity would break both links.
-  Snapshots, the event reporter (`internal/link/reporter.go`), the
+  The fix is one view, owned by the identity, not a filter per writer:
+  each identity holds an `AccountSessions` view over the sessions
+  service that yields only the sessions whose recorded account is its
+  own (a session records its account when it is created). Every writer
+  on that identity's link takes the view in place of the whole service:
+  snapshots, the event reporter (`internal/link/reporter.go`), the
   credential broker (`internal/cli/credentials_broker.go`), the cloud
   ledger and the child-session path (`runner sessions run` over the local
-  socket, `sessions/app/children.go`) each filter or route by the
-  session's account. A session records its account when it is created.
+  socket, `sessions/app/children.go`). A writer never sees another
+  account's sessions, so it has no filter to forget; a new writer gets
+  the view by construction, since the link's dependencies offer nothing
+  else. The view asserts loudly (a test failure, a refused send in
+  production) if a session of another account ever reaches it.
 - **The local socket** (the credential helper, `runner sessions`, MCP,
   local attach) keys each request by the account of the session that
   calls it. A session the host's own CLI creates names its account
@@ -462,10 +489,13 @@ it.
   sign-out of one leaves the other; a stream opened with `?account=` acts
   as that account;
   every `/multi-session/*` path answers 404.
-- **Console, unit**: the header is on every request; a switch clears the
+- **Console, unit**: the header is on every request; the storage service
+  scopes a key by the tab's account and a direct `localStorage` use fails
+  the lint; a switch clears the
   cache and drops a late answer; device-local keys and the persisted
   cache carry the account; Log out leaves the device's other accounts.
-- **Runner, Go**: two identities dial two links; A's hello and heartbeat
+- **Runner, Go**: an identity's `AccountSessions` view yields none of the
+  other identity's sessions and asserts on one; two identities dial two links; A's hello and heartbeat
   carry none of B's sessions; a command for B's session on A's link is
   refused; a child session started over the local socket reports on its
   parent's link; the migration moves one identity and
@@ -523,16 +553,16 @@ homes hang off an identity). The others are independent.
 ## 13. Risks
 
 - **The runner's outbound path** reads the whole process in several places
-  (§7.1). One missed writer breaks both links or leaks one account's
-  session into the other's hello. Mitigation: the session carries its
-  account from creation, and the link's writer refuses to send a session
-  whose account is not its own, so a missed filter fails loudly in tests
+  today (§7.1). Mitigation: the per-identity `AccountSessions` view is
+  the only session source a link's writers are given, so isolation is
+  owned once; its assertion makes a wrong view fail loudly in tests
   instead of leaking.
-- **The cookie rewrite is the sharpest edge.** A response path that sets
-  the main cookie and is missed by §3.2's rewrite moves the default
-  account under the owner's feet. Mitigation: the rewrite sits in the one
-  middleware every response passes, and the integration test drives a
-  rolling refresh, a re-issued session and a sign-in under the header.
+- **The cookie rewrite is the sharpest edge.** A response that set the
+  main cookie unseen would move the default account under the owner's
+  feet. Mitigation: the response side wraps the header writes of every
+  response under an acting account (§3.2), so no route can bypass it, and
+  the integration test drives a rolling refresh, a re-issued session, a
+  sign-in and an unrelated route under the header.
 - **Better Auth upgrades** may change `multiSession`'s cookie names. The
   middleware reads them through the plugin's own helpers where exported,
   and the integration test fails loudly on a rename.
