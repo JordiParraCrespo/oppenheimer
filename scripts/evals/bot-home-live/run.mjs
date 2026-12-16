@@ -147,7 +147,11 @@ async function main() {
   try {
     await run(name);
   } finally {
-    process.kill(-child.pid, 'SIGTERM');
+    try {
+      process.kill(-child.pid, 'SIGTERM');
+    } catch {
+      // Already gone: stopped from outside the eval.
+    }
   }
 }
 
