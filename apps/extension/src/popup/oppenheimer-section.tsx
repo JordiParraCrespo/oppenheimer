@@ -4,11 +4,13 @@ import {
   Disclosure,
   DisclosurePanel,
   DisclosureTrigger,
+  Field,
+  FieldLabel,
   Input,
-  SidebarListHead,
   StatusDot,
   type StatusState,
 } from '@oppenheimer/design-system-web';
+import { Cloud } from '@oppenheimer/design-system-web/icons';
 import type { TFunction } from 'i18next';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -55,12 +57,18 @@ export function OppenheimerSection({
   const line = connection ? reportLine(t, report, new URL(connection.apiUrl).host) : null;
 
   return (
-    <section aria-label={t('oppenheimer.label')} className="flex flex-col gap-2">
-      <SidebarListHead label={t('oppenheimer.label')} />
+    <section
+      aria-label={t('oppenheimer.label')}
+      className="flex max-h-96 shrink-0 flex-col gap-2 overflow-y-auto border-border-subtle border-t bg-card px-4 py-3 wrap-anywhere"
+    >
       {line ? (
         <>
-          <div className="flex items-center gap-2 pl-2.5">
-            <StatusDot density="compact" className="min-w-0 flex-1" state={line.state}>
+          <div className="flex items-center gap-2">
+            <StatusDot
+              density="compact"
+              className="min-w-0 flex-1 [&_.truncate]:whitespace-normal"
+              state={line.state}
+            >
               {line.text}
             </StatusDot>
             <Button size="xs" variant="ghost" onClick={() => void disconnect()}>
@@ -82,34 +90,49 @@ export function OppenheimerSection({
           ) : null}
         </>
       ) : (
-        <div className="px-2.5">
-          <Disclosure>
-            <DisclosureTrigger tone="muted">{t('oppenheimer.connectTitle')}</DisclosureTrigger>
-            <DisclosurePanel className="-mx-2.5 mt-2.5">
-              <form className="flex flex-col gap-2" onSubmit={onSubmit}>
-                <p className="px-2.5 text-fg-subtle text-xs">{t('oppenheimer.connectHint')}</p>
+        <Disclosure>
+          <DisclosureTrigger>
+            <span className="flex items-center gap-2">
+              <Cloud className="size-4 text-primary" />
+              {t('oppenheimer.connectTitle')}
+            </span>
+          </DisclosureTrigger>
+          <DisclosurePanel className="mt-3">
+            <form className="flex flex-col gap-2" onSubmit={onSubmit}>
+              <p className="text-fg-muted text-xs">{t('oppenheimer.connectHint')}</p>
+              <Field>
+                <FieldLabel htmlFor="apiUrl">{t('oppenheimer.apiUrl')}</FieldLabel>
                 <Input
                   size="sm"
-                  aria-label={t('oppenheimer.apiUrl')}
+                  id="apiUrl"
                   value={apiUrl}
                   onChange={(event) => setApiUrl(event.target.value)}
                 />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="token">{t('oppenheimer.token')}</FieldLabel>
                 <Input
                   size="sm"
                   type="password"
-                  aria-label={t('oppenheimer.token')}
+                  id="token"
                   placeholder="oppenheimer_pat_…"
                   value={token}
                   onChange={(event) => setToken(event.target.value)}
                 />
-                {problem ? <Callout tone="warning">{problem}</Callout> : null}
-                <Button size="sm" type="submit" disabled={pending || token.trim() === ''}>
-                  {t('oppenheimer.connect')}
-                </Button>
-              </form>
-            </DisclosurePanel>
-          </Disclosure>
-        </div>
+              </Field>
+              {problem ? <Callout tone="warning">{problem}</Callout> : null}
+              <Button
+                size="sm"
+                type="submit"
+                pending={pending}
+                pendingLabel={t('oppenheimer.connecting')}
+                disabled={!token.trim() || !apiUrl.trim()}
+              >
+                {t('oppenheimer.connect')}
+              </Button>
+            </form>
+          </DisclosurePanel>
+        </Disclosure>
       )}
     </section>
   );

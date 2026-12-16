@@ -1,20 +1,26 @@
 import {
   BrandMark,
+  Button,
   Callout,
   EmptyState,
   IconButton,
-  InboxList,
-  SessionList,
-  SidebarListHead,
-  Switch,
+  Input,
+  PillTab,
+  PillTabs,
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from '@oppenheimer/design-system-web';
-import { CircleCheck, ExternalLink, RefreshCw } from '@oppenheimer/design-system-web/icons';
+import {
+  ArrowUpRight,
+  CircleCheck,
+  RefreshCw,
+  Search,
+  X,
+} from '@oppenheimer/design-system-web/icons';
 import type { TFunction } from 'i18next';
-import { type ComponentType, type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CLAUDE_ORIGIN } from '@/sessions/links';
 import { NEEDS_YOU, type TrackedSession } from '@/sessions/session';
@@ -24,47 +30,53 @@ import { age } from './age';
 import { useNow } from './hooks/use-now';
 import { useRefresh } from './hooks/use-refresh';
 import { useStoredState } from './hooks/use-stored-state';
-import { NeedsYouRow } from './needs-you-row';
 import { OppenheimerSection } from './oppenheimer-section';
 import { SessionRow } from './session-row';
 
-/**
- * The popup: the Inbox cut down to Claude Code cloud sessions. What needs you
- * first; what is still running as a count and a list; what is done behind a
- * switch.
- */
 export function App() {
   const { t } = useTranslation();
   const state = useStoredState();
   const now = useNow();
-  const [showDone, setShowDone] = useState(false);
+  const [view, setView] = useState('active');
+  const [query, setQuery] = useState('');
   const { refreshing, refresh } = useRefresh();
 
-  if (!state) return null;
+  if (!state) return <div className="w-100 p-5 text-fg-muted">{t('sync.checking')}</div>;
 
-  const sessions = Object.values(state.sessions).sort(byRecent);
+  const hasSessions = Object.keys(state.sessions).length > 0;
+  const term = query.trim().toLowerCase();
+  const sessions = Object.values(state.sessions)
+    .filter(
+      (session) =>
+        !term ||
+        session.title.toLowerCase().includes(term) ||
+        session.repo?.toLowerCase().includes(term),
+    )
+    .sort(byRecent);
   const needsYou = sessions.filter((session) => NEEDS_YOU.has(session.state));
   const running = sessions.filter((session) => session.state === 'running');
   const done = sessions.filter(
     (session) => session.state === 'done' || session.state === 'stopped',
   );
+  const activeCount = needsYou.length + running.length;
+  const history = (hasSessions || !!query) && view === 'done';
+  const empty = history ? done.length === 0 : activeCount === 0;
 
   return (
     <TooltipProvider>
-      <div className="flex w-90 flex-col gap-3 p-3 text-fg">
-        <header className="flex items-center gap-2.5 px-1">
-          <BrandMark size={22} />
-          <div className="flex min-w-0 flex-1 flex-col">
-            <h1 className="truncate font-semibold text-operate">{t('title')}</h1>
-            {state.status?.ok ? (
-              <p className="text-xs text-fg-subtle">{checkedText(t, age(state.status.at, now))}</p>
-            ) : null}
+      <div className="flex max-h-150 w-100 flex-col text-fg">
+        <header className="flex items-center gap-3 px-4 pt-4 pb-3">
+          <BrandMark size={36} />
+          <div className="min-w-0 flex-1">
+            <h1 className="font-semibold text-lg">{t('title')}</h1>
+            {state.status?.ok && (
+              <p className="text-xs text-fg-muted">{checkedText(t, age(state.status.at, now))}</p>
+            )}
           </div>
           <Tooltip>
             <TooltipTrigger
               render={
                 <IconButton
-                  size="sm"
                   aria-label={t('checkNow')}
                   disabled={refreshing}
                   onClick={() => void refresh()}
@@ -75,105 +87,131 @@ export function App() {
             </TooltipTrigger>
             <TooltipContent>{t('checkNow')}</TooltipContent>
           </Tooltip>
+          {hasSessions && (
+            <IconButton
+              variant="outline"
+              aria-label={t('openClaude')}
+              title={t('openClaude')}
+              render={<a href={`${CLAUDE_ORIGIN}/code`} target="_blank" rel="noreferrer" />}
+            >
+              <ArrowUpRight />
+            </IconButton>
+          )}
         </header>
-
-        <SyncCallout status={state.status} />
-
-        {needsYou.length > 0 ? (
-          <Section
-            title={t('groups.needsYou')}
-            sessions={needsYou}
-            now={now}
-            List={InboxList}
-            Row={NeedsYouRow}
-          />
-        ) : state.status?.ok ? (
-          <EmptyState compact>
-            <EmptyState.Header>
-              <EmptyState.Media variant="icon">
-                <CircleCheck />
-              </EmptyState.Media>
-              <EmptyState.Title>{t('clear.title')}</EmptyState.Title>
-              <EmptyState.Description>
-                {running.length === 0
-                  ? t('clear.nothingRunning')
-                  : t('clear.stillRunning', { count: running.length })}
-              </EmptyState.Description>
-            </EmptyState.Header>
-          </EmptyState>
-        ) : null}
-
-        {running.length > 0 && <Section title={t('groups.running')} sessions={running} now={now} />}
-
-        {done.length > 0 && (
-          <Section
-            title={t('groups.done')}
-            sessions={showDone ? done : []}
-            count={done.length}
-            now={now}
-            action={
-              <Switch
-                size="sm"
-                aria-label={t('groups.showDone')}
-                checked={showDone}
-                onCheckedChange={setShowDone}
+        <div className="flex flex-col gap-3 px-4 pb-3">
+          <SyncCallout status={state.status} />
+          {!hasSessions && !query ? (
+            <Button render={<a href={`${CLAUDE_ORIGIN}/code`} target="_blank" rel="noreferrer" />}>
+              {t('openClaude')}
+              <ArrowUpRight />
+            </Button>
+          ) : (
+            <>
+              <Input
+                type="search"
+                aria-label={t('search')}
+                placeholder={t('search')}
+                leading={<Search />}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                inputClassName="[&::-webkit-search-cancel-button]:hidden"
+                trailing={
+                  query && (
+                    <IconButton
+                      size="xs"
+                      aria-label={t('clearSearch')}
+                      onClick={() => setQuery('')}
+                    >
+                      <X />
+                    </IconButton>
+                  )
+                }
               />
-            }
-          />
-        )}
-
+              <div className="rounded-pill bg-control p-1">
+                <PillTabs aria-label={t('groups.view')} value={view} onValueChange={setView}>
+                  <PillTab className="flex-1 justify-center" value="active" count={activeCount}>
+                    {t('groups.active')}
+                  </PillTab>
+                  <PillTab className="flex-1 justify-center" value="done" count={done.length}>
+                    {t('groups.done')}
+                  </PillTab>
+                </PillTabs>
+              </div>
+            </>
+          )}
+        </div>
+        <main key={view} className="min-h-0 flex-1 overflow-y-auto px-4 pb-3">
+          {empty && (term || state.status?.ok) ? (
+            <EmptyState compact>
+              <EmptyState.Header>
+                <EmptyState.Media variant="icon">
+                  {term ? <Search /> : <CircleCheck />}
+                </EmptyState.Media>
+                <EmptyState.Title>
+                  {term ? t('noMatches') : history ? t('noDone') : t('clear.title')}
+                </EmptyState.Title>
+                {term ? (
+                  <Button variant="secondary" size="sm" onClick={() => setQuery('')}>
+                    {t('clearSearch')}
+                  </Button>
+                ) : (
+                  !history && (
+                    <EmptyState.Description>
+                      {t('clear.nothingRunning')}
+                    </EmptyState.Description>
+                  )
+                )}
+              </EmptyState.Header>
+            </EmptyState>
+          ) : history ? (
+            <Section title={t('groups.done')} sessions={done} now={now} />
+          ) : (
+            <>
+              {!term && state.status?.ok && !needsYou.length && running.length > 0 && (
+                <div className="flex items-center gap-2 px-1 py-2 text-sm text-fg-muted">
+                  <CircleCheck className="size-4 text-success" />
+                  <strong className="text-fg">{t('clear.title')}</strong>
+                  {t('clear.stillRunning', { count: running.length })}
+                </div>
+              )}
+              <Section title={t('groups.needsYou')} sessions={needsYou} now={now} />
+              <Section title={t('groups.running')} sessions={running} now={now} />
+            </>
+          )}
+        </main>
         <OppenheimerSection
+          key={state.oppenheimer ? 'connected' : 'setup'}
           connection={state.oppenheimer}
           report={state.report}
           runnerProblem={state.runnerProblem}
           chatProblem={state.chatProblem}
         />
-
-        <a
-          href={`${CLAUDE_ORIGIN}/code`}
-          target="_blank"
-          rel="noreferrer"
-          className="-mx-3 flex items-center gap-1.5 border-border-subtle border-t px-5.5 pt-3 text-fg-muted text-sm transition-colors hover:text-fg"
-        >
-          {t('openClaude')}
-          <ExternalLink className="size-3.5" />
-        </a>
       </div>
     </TooltipProvider>
   );
 }
 
-/** A list under the sidebar's list head: its name, its count, and any control. */
 function Section({
   title,
   sessions,
-  count = sessions.length,
-  action,
   now,
-  List = SessionList,
-  Row = SessionRow,
 }: {
   title: string;
   sessions: TrackedSession[];
-  count?: number;
-  action?: ReactNode;
   now: number;
-  /** The list and its rows: one line each, or the Inbox's two for what needs you. */
-  List?: ComponentType<{ children: ReactNode }>;
-  Row?: ComponentType<{ session: TrackedSession; now: number }>;
 }) {
+  if (!sessions.length) return null;
   return (
-    <section aria-label={title}>
-      <SidebarListHead label={title} count={count}>
-        {action}
-      </SidebarListHead>
-      {sessions.length > 0 && (
-        <List>
-          {sessions.map((session) => (
-            <Row key={session.id} session={session} now={now} />
-          ))}
-        </List>
-      )}
+    <section aria-label={title} className="mb-2 last:mb-0">
+      <h2 className="flex items-baseline gap-2 px-1 py-2 font-semibold text-sm">
+        {title}
+        <span className="figures text-xs text-fg-subtle">{sessions.length}</span>
+      </h2>
+      <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-card">
+        {sessions.map((session) => (
+          <SessionRow key={session.id} session={session} now={now} />
+        ))}
+      </ul>
     </section>
   );
 }

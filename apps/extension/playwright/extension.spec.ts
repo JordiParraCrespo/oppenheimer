@@ -66,7 +66,7 @@ test('polls on its own, and counts a session that comes to need you', async ({
   });
 });
 
-test('the popup is clear when nothing needs you, and shows done behind the switch', async ({
+test('the popup is clear when nothing needs you, and keeps finished work in Done', async ({
   context,
   claude,
   worker,
@@ -83,7 +83,45 @@ test('the popup is clear when nothing needs you, and shows done behind the switc
   await expect(popup.getByText('1 session is still running.', { exact: false })).toBeVisible();
   await expect(popup.getByText('Write docs')).toBeHidden();
 
-  await popup.getByRole('switch', { name: 'Show done' }).click();
+  await popup.getByRole('button', { name: /Done/ }).click();
+  await expect(popup.getByText('Write docs')).toBeVisible();
+});
+
+test('search filters both views by repository and title while a check updates the list', async ({
+  context,
+  claude,
+  worker,
+  extensionId,
+}) => {
+  const config = {
+    sources: [{ type: 'git_repository', url: 'https://github.com/studio/web.git' }],
+  };
+  claude.sessions = [
+    { ...blocked('s1', 'Fix login'), config },
+    running('s2', 'Migrate data'),
+    { ...completed('s3', 'Write docs'), config },
+  ];
+  const page = await context.newPage();
+  await page.goto('https://claude.ai/code');
+  await expect.poll(async () => (await stored(worker)).seeded).toBe(true);
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+  const search = popup.getByRole('searchbox');
+  await search.fill('STUDIO');
+  await expect(popup.getByRole('link', { name: /Fix login/ })).toHaveAttribute(
+    'href',
+    'https://claude.ai/code/s1',
+  );
+  await expect(popup.getByText('Migrate data')).toBeHidden();
+  await popup.getByRole('button', { name: /Done/ }).click();
+  await expect(popup.getByText('Write docs')).toBeVisible();
+  await search.fill('login');
+  await expect(popup.getByText('No matching sessions')).toBeVisible();
+  claude.sessions = [completed('s1', 'Fix login'), completed('s3', 'Write docs')];
+  await popup.getByRole('button', { name: 'Check now' }).click();
+  await expect(popup.getByText('Fix login')).toBeVisible();
+  await expect(search).toHaveValue('login');
+  await popup.getByRole('button', { name: 'Clear search' }).click();
   await expect(popup.getByText('Write docs')).toBeVisible();
 });
 
