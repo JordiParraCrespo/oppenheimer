@@ -33,22 +33,23 @@ export class WakeOnJobEndCommandHandler implements ICommandHandler<WakeOnJobEndC
   async execute({ hostId, ended, metadata }: WakeOnJobEndCommand): Promise<void> {
     const skip = (why: string) =>
       this.logger.log({
-        message: `Job end skipped: ${why}`,
+        message: 'Job end skipped',
+        reason: why,
         hostId,
         botId: ended.bot,
         jobId: ended.job.id,
       });
     const found = await this.bots.findForHomeHost(hostId, ended.bot);
-    if (found.isNone()) return skip('the bot is gone or this is not its home host');
+    if (found.isNone()) return skip('not_home_host');
     const bot = found.unwrap();
-    if (!ended.turn) return skip('it was started outside a turn');
+    if (!ended.turn) return skip('no_turn');
     const startedBy = await this.turns.findForRun(ended.turn);
     if (startedBy.isNone() || startedBy.unwrap().botId !== bot.id) {
-      return skip('the turn that started it is not this bot’s');
+      return skip('turn_of_another_bot');
     }
     const ownerUserId = bot.createdByUserId;
     const owner = ownerUserId ? await this.owners.resolve(bot.organizationId, ownerUserId) : null;
-    if (!ownerUserId || !owner) return skip('the bot has no owner in its workspace');
+    if (!ownerUserId || !owner) return skip('no_owner');
 
     const { turn, opening } = jobWakeTurn(
       this.mapper.toJobWakeTurnProps(startedBy.unwrap(), bot, ownerUserId),
