@@ -8,6 +8,7 @@ package linkhandler
 import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
+	"sync"
 )
 
 // Lanes. A command runs off the read loop on the lane its kind needs.
@@ -69,6 +70,8 @@ type Handler struct {
 	pages link.Replays[link.BrowserPage]
 	// turns are the bots' turns running here.
 	turns botTurns
+	// jobsWatched starts the jobs' watcher with the first link.
+	jobsWatched sync.Once
 }
 
 var _ link.Route = (*Handler)(nil)
@@ -89,8 +92,13 @@ func (h *Handler) Types() []string {
 func (h *Handler) Capabilities() []string { return nil }
 
 // LinkUp ends the bots' turns of the link before: the control plane failed
-// them when it went, and could not stop them on this one.
-func (h *Handler) LinkUp() { h.turns.stopAll() }
+// them when it went, and could not stop them on this one. The first link
+// starts the watcher of the bots' jobs, which reports each end once a link
+// takes it.
+func (h *Handler) LinkUp() {
+	h.turns.stopAll()
+	h.jobsWatched.Do(func() { go h.watchJobs(h.port.Life()) })
+}
 
 // Handle runs each command on the daemon's context, not the link's: a run
 // outlives the link it was asked on and answers on the next.

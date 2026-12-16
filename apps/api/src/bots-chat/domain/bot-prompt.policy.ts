@@ -9,6 +9,7 @@ import {
 import { checkBackPrompt } from './bot-check-back.policy';
 import { githubAskPrompt } from './bot-github-ask.policy';
 import { eventNote, type HistoryMessage } from './bot-history.policy';
+import { jobWakePrompt } from './bot-job-wake.policy';
 import { peerMessagePrompt, peerReplyPrompt } from './bot-peer-message.policy';
 import { type PlainPromptId, promptText } from './bot-prompt-text.policy';
 import { pullRequestWakePrompt } from './bot-pull-request-wake.policy';
@@ -429,6 +430,8 @@ function eventPrompt(event: BotMessageEvent, content: string): string {
       return taskWakePrompt(event, content);
     case 'check_back':
       return checkBackPrompt(event, content);
+    case 'job':
+      return jobWakePrompt(event, content);
     case 'routine':
     case 'goal':
     case 'loop':

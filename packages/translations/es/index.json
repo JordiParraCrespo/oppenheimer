@@ -2328,6 +2328,14 @@
           "ended": "El bucle «{{prompt}}» terminó: el bot no dijo cuándo volver a ejecutarlo"
         },
         "checkBack": "Volví a revisar: {{about}}",
+        "job": {
+          "succeeded": "El trabajo {{name}} terminó en {{duration}}",
+          "failed": "El trabajo {{name}} falló (código {{code}}) tras {{duration}}",
+          "failedNoCode": "El trabajo {{name}} falló tras {{duration}}",
+          "cancelled": "El trabajo {{name}} se canceló tras {{duration}}",
+          "timed_out": "El trabajo {{name}} se detuvo tras 24 horas",
+          "lost": "El trabajo {{name}} se perdió al reiniciarse su host"
+        },
         "compaction": "Resumió el trabajo anterior para mantener su contexto pequeño · {{before}} → {{after}} tokens",
         "dream": {
           "dreamed": "Ordenó su memoria · {{before}} datos → {{after}}",

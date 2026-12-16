@@ -597,8 +597,46 @@ passed with the four earlier tasks: a bot's edit of `INSTRUCTIONS.md` showed up
 in Settings as written by the bot, a save from Settings reached the host, and
 that save is its own `settings` commit in the home's history.
 
-Not built yet: jobs, the memory facts and skills screens reading from the
+Not built yet: the memory facts and skills screens reading from the
 host, and a stored, restorable backup.
+
+### Slice 3b, built 2026-12-16
+
+Jobs (§4.3), as designed, with these differences:
+
+- **`opp` is the runner.** Each turn's `PATH` starts with a two-line shim,
+  `~/.oppenheimer/bots/<home>/bin/opp`, that runs `runner bot …`. That
+  command talks to the runner's local socket, with the home and the turn in
+  `OPPENHEIMER_BOT` and `OPPENHEIMER_BOT_TURN`. `opp job start|list|status|logs|cancel`
+  is all it does until slice 4.
+- **A process group, not a tmux window.** A job runs under a small `sh`
+  wrapper in its own process group. The wrapper writes the exit code to a
+  file beside the job's log when the command ends. The runner's service
+  already leaves its children alone on a restart (`KillMode=process`,
+  `AbandonProcessGroup`), so a job outlives a runner restart without tmux.
+  The runner sweeps its jobs every two seconds, and on start it picks them
+  up again by the pid and the boot they started in. A job whose pid is gone
+  with no exit file, or whose boot is not this one, is `lost`. A cancel
+  signals the whole group, and a cancelled job is never reported as lost.
+- **Where it writes.** `$OPPENHEIMER_JOB_OUT` is
+  `scratch.noindex/jobs/<id>/`. A `--publish files/<path>` moves
+  `$OPPENHEIMER_JOB_OUT/files/<path>` into place, never through a link, and
+  a publish that fails makes the job `failed`.
+- **Its end.** The runner takes the home's lock (the queue, as for a
+  Settings write), publishes, commits as `job <id>` and sends `bot.job.ended`,
+  then the backup. The API wakes the bot with one background turn keyed
+  `job:<id>`, so a report sent again after a reconnect queues nothing more.
+  That turn runs in the conversation, with the scopes and the time zone, of
+  the turn that started the job. Only the bot's home host is heard. A job
+  started outside a turn wakes nobody.
+- **In the chat** it is a line, "Job slow-report finished in 41s" (its
+  command on hover), and a row in the activity panel. Its status and log are
+  `opp job` on the host until the Computer tab (slice 7).
+
+The live eval gains task 5, "A job outlives its turn": the bot starts a job
+that writes a report after 40 seconds and ends its turn. The report is
+moved into place, committed as `job <id>`, and the bot is woken in the same
+conversation.
 
 ### 7.1 The spike's computer tasks
 

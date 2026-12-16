@@ -61,7 +61,7 @@ func (s *Service) BotTurn(ctx context.Context, req domain.BotTurnRequest, line f
 		if err := s.prepareHome(ctx, dir, *req.HomeFiles); err != nil {
 			return domain.BotTurnEnd{}, domain.ErrBotTurnFolder.WithDetail("lay out the home: %v", err).WithCause(err)
 		}
-		env = domain.WithHomeBin(env, dir)
+		env = s.homeEnv(env, dir, req.Home, req.HomeFiles.Bot.ID, req.HomeFiles.TurnID)
 	}
 
 	promptFile := ""

@@ -5448,6 +5448,35 @@ export type BotCheckBackEventResponseDto = {
     ended?: 'expired';
 };
 
+export type BotJobEventResponseDto = {
+    kind: 'job';
+    /**
+     * The job's id on its host.
+     */
+    jobId: string;
+    /**
+     * The job's name, as the bot gave it.
+     */
+    name: string;
+    /**
+     * Its command as one line.
+     */
+    command: string;
+    state: 'succeeded' | 'failed' | 'cancelled' | 'timed_out' | 'lost';
+    /**
+     * Null when it never exited on its own (lost, ended for its time, cancelled).
+     */
+    exitCode: number | null;
+    /**
+     * How long it ran, in milliseconds.
+     */
+    durationMs: number;
+    /**
+     * The paths it moved into place in the bot's home.
+     */
+    published: Array<string>;
+};
+
 export type BotDreamEventResponseDto = {
     kind: 'dream';
     /**
@@ -5593,7 +5622,7 @@ export type BotMessageResponseDto = {
     /**
      * What an event says happened, by `kind`; null on every other role.
      */
-    event: BotApprovalEventResponseDto | BotQuestionEventResponseDto | BotFormEventResponseDto | BotRoutineEventResponseDto | BotPeerMessageEventResponseDto | BotPeerReplyEventResponseDto | BotSessionEventResponseDto | BotPullRequestEventResponseDto | BotGithubAskEventResponseDto | BotTaskEventResponseDto | BotGoalEventResponseDto | BotLoopEventResponseDto | BotCheckBackEventResponseDto | BotDreamEventResponseDto | BotCompactionEventResponseDto | null;
+    event: BotApprovalEventResponseDto | BotQuestionEventResponseDto | BotFormEventResponseDto | BotRoutineEventResponseDto | BotPeerMessageEventResponseDto | BotPeerReplyEventResponseDto | BotSessionEventResponseDto | BotPullRequestEventResponseDto | BotGithubAskEventResponseDto | BotTaskEventResponseDto | BotGoalEventResponseDto | BotLoopEventResponseDto | BotCheckBackEventResponseDto | BotJobEventResponseDto | BotDreamEventResponseDto | BotCompactionEventResponseDto | null;
     /**
      * The images a message of yours carries, in the order attached; read each from `GET /bots/:id/attachments/:attachmentId/content`. Empty on every other role.
      */
@@ -14846,6 +14875,8 @@ export type UpdateBotDocumentErrors = {
     404: ProblemDetailsDto;
     /**
      * BOTS_006 — The document was changed since it was loaded
+     *
+     * BOTS_054 — The bot works on its host, and its host could not take the change
      */
     409: ProblemDetailsDto;
 };

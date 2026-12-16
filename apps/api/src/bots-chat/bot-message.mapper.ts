@@ -10,6 +10,7 @@ import {
   BOT_GITHUB_ASK_VIAS,
   BOT_GOAL_ACTIVITIES,
   BOT_IMAGE_MIME_TYPES,
+  BOT_JOB_EVENT_STATES,
   BOT_LOOP_ACTIVITIES,
   BOT_PLAN_WATCH_SCOPES,
   BOT_QUESTION_OUTCOMES,
@@ -21,6 +22,7 @@ import {
   BOT_TASK_WAKE_EVENTS,
   type BotAnsweredQuestion,
   type BotAttachment,
+  type BotJobState,
   type BotMailDraft,
   type BotMessageEvent,
   type BotMessageRole,
@@ -54,6 +56,7 @@ import {
   BotFormEventResponseDto,
   BotGithubAskEventResponseDto,
   BotGoalEventResponseDto,
+  BotJobEventResponseDto,
   BotLoopEventResponseDto,
   type BotMessageEventResponseDto,
   BotMessageResponseDto,
@@ -375,6 +378,8 @@ function toEventResponse(event: BotMessageEvent): BotMessageEventResponseDto {
       return Object.assign(new BotLoopEventResponseDto(), event);
     case 'check_back':
       return Object.assign(new BotCheckBackEventResponseDto(), event);
+    case 'job':
+      return Object.assign(new BotJobEventResponseDto(), event);
     case 'dream':
       return Object.assign(new BotDreamEventResponseDto(), event);
     case 'compaction':
@@ -522,6 +527,21 @@ function toEvent(raw: Record<string, unknown> | null): BotMessageEvent | null {
       ...(raw.ended === 'expired' ? { ended: 'expired' as const } : {}),
     };
   }
+  if (raw.kind === 'job') {
+    if (typeof raw.jobId !== 'string' || !isJobState(raw.state)) return null;
+    return {
+      kind: 'job',
+      jobId: raw.jobId,
+      name: String(raw.name ?? ''),
+      command: String(raw.command ?? ''),
+      state: raw.state,
+      exitCode: typeof raw.exitCode === 'number' ? raw.exitCode : null,
+      durationMs: typeof raw.durationMs === 'number' ? raw.durationMs : 0,
+      published: Array.isArray(raw.published)
+        ? raw.published.filter((path): path is string => typeof path === 'string')
+        : [],
+    };
+  }
   if (raw.kind === 'dream') {
     const activity = BOT_DREAM_ACTIVITIES.find((known) => known === raw.activity);
     if (!activity || typeof raw.dreamId !== 'string') return null;
@@ -615,4 +635,8 @@ function toPendingMedia(value: Record<string, unknown> | null | undefined): BotP
   if (!kind) return null;
   const quote = typeof value?.quote === 'string' && value.quote.trim() ? value.quote : null;
   return quote ? { kind, quote } : { kind };
+}
+
+function isJobState(value: unknown): value is BotJobState {
+  return typeof value === 'string' && (BOT_JOB_EVENT_STATES as readonly string[]).includes(value);
 }

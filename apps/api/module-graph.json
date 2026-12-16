@@ -58,6 +58,7 @@
     "queue": ["profile"],
     "relay": [
       "bots",
+      "bots-chat",
       "feature-flags",
       "github",
       "hosts",

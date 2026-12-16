@@ -145,6 +145,7 @@ const (
 	CapabilityBotTurn                  = "bot.turn"
 	CapabilityBotHome                  = "bot.home"
 	CapabilityBotHomeWrite             = "bot.home.write"
+	CapabilityBotJob                   = "bot.job"
 	CapabilityTerminalDrive            = "terminal.drive"
 	CapabilityComputerUse              = "computer.use"
 	CapabilityBrowserUse               = "browser.use"
@@ -233,6 +234,7 @@ const (
 	TypeBotTurnEnded            = "bot.turn.ended"
 	TypeBotTurnStop             = "bot.turn.stop"
 	TypeBotHomeBackup           = "bot.home.backup"
+	TypeBotJobEnded             = "bot.job.ended"
 	TypeBotHomeWrite            = "bot.home.write"
 	TypeBotHomeWritten          = "bot.home.written"
 	TypeWhatsappLink            = "whatsapp.link"
@@ -339,6 +341,7 @@ var MessageTypes = []string{
 	TypeBotTurnEnded,
 	TypeBotTurnStop,
 	TypeBotHomeBackup,
+	TypeBotJobEnded,
 	TypeBotHomeWrite,
 	TypeBotHomeWritten,
 	TypeWhatsappLink,
@@ -521,6 +524,8 @@ func NewMessage(messageType string) (any, bool) {
 		return new(BotTurnStop), true
 	case TypeBotHomeBackup:
 		return new(BotHomeBackup), true
+	case TypeBotJobEnded:
+		return new(BotJobEnded), true
 	case TypeBotHomeWrite:
 		return new(BotHomeWrite), true
 	case TypeBotHomeWritten:
@@ -1435,6 +1440,27 @@ type BotHomeBackupDocuments struct {
 type BotHomeBackupEntries struct {
 	Path  string `json:"path"`
 	Bytes int64  `json:"bytes"`
+}
+
+// BotJobEnded is the `bot.job.ended` message.
+type BotJobEnded struct {
+	Type string         `json:"type"`
+	Bot  string         `json:"bot"`
+	Turn *string        `json:"turn"`
+	Job  BotJobEndedJob `json:"job"`
+}
+
+// BotJobEndedJob is BotJobEnded.Job.
+type BotJobEndedJob struct {
+	ID         string   `json:"id"`
+	Name       string   `json:"name"`
+	Command    string   `json:"command"`
+	State      string   `json:"state"`
+	ExitCode   *int     `json:"exitCode"`
+	DurationMs int64    `json:"durationMs"`
+	Reason     string   `json:"reason"`
+	Published  []string `json:"published"`
+	LogTail    string   `json:"logTail"`
 }
 
 // BotHomeWrite is the `bot.home.write` message.

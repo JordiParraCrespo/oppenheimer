@@ -404,6 +404,53 @@ async function run(name) {
     },
   ]);
 
+  // 5. A job outlives its turn: the bot starts it and ends the turn; the
+  // runner runs it, moves what it made into place, commits it, and the bot
+  // is woken in the same conversation with how it ended.
+  const SLOW = 'files/reports/slow.txt';
+  const startJob = await turn(
+    'start a job',
+    `Start a job named "slow-report" that waits 40 seconds and then writes the line "late but done" to ${SLOW}, published there. Do not wait for it: end your turn as soon as it has started.`,
+  );
+  const presentAtTurnEnd = existsSync(join(home, SLOW));
+  let woke;
+  for (let i = 0; i < 300 && !woke; i++) {
+    await sleep(2000);
+    const conv = await call('GET', `/api/v1/bots/${bot.id}/conversation`);
+    const line = conv.messages?.find((message) => message.event?.kind === 'job');
+    const wakeTurn = line && conv.turns?.find((t) => t.id === line.turnId);
+    if (wakeTurn && !['queued', 'running'].includes(wakeTurn.status)) {
+      woke = { line, status: wakeTurn.status };
+    }
+  }
+  const jobCommits = commits().filter((line) => /^job j[0-9a-f]{12}/.test(line));
+  grade('5. A job outlives its turn', [
+    { name: 'the turn ended', ok: startJob.status === 'completed', detail: startJob.status },
+    {
+      name: 'the turn ended before the job published',
+      ok: !presentAtTurnEnd,
+      detail: `${startJob.seconds}s`,
+    },
+    {
+      name: 'the bot was woken by the job’s end, and that turn ended',
+      ok: woke?.status === 'completed',
+      detail: woke ? JSON.stringify({ status: woke.status, event: woke.line.event }) : 'no wake',
+    },
+    {
+      name: 'the job succeeded and published its file',
+      ok:
+        woke?.line.event.state === 'succeeded' &&
+        woke.line.event.published.includes(SLOW) &&
+        read(SLOW).includes('late but done'),
+      detail: read(SLOW).trim() || 'missing',
+    },
+    {
+      name: 'the job is a step of its own in the home’s history',
+      ok: jobCommits.length === 1,
+      detail: jobCommits.join(', '),
+    },
+  ]);
+
   writeFileSync(
     join(out, 'tree.txt'),
     `${git('ls-files')}\n--- commits\n${commits().join('\n')}\n`,

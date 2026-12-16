@@ -1173,6 +1173,35 @@ export const BOT_FOLLOW_UP_STATE_MAX = 300;
 /** The longest evidence a check that found the condition met records. */
 export const BOT_FOLLOW_UP_EVIDENCE_MAX = 500;
 
+/** Where a bot's job on its host ended up (`opp job start`). */
+export const BOT_JOB_EVENT_STATES = [
+  'succeeded',
+  'failed',
+  'cancelled',
+  'timed_out',
+  'lost',
+] as const;
+export type BotJobState = (typeof BOT_JOB_EVENT_STATES)[number];
+
+/**
+ * A job the bot started on its host ended: the line that opens the turn it
+ * wakes the bot with, in the conversation of the turn that started it.
+ */
+export interface BotJobEvent {
+  kind: 'job';
+  /** The job's id on its host (`j` and 12 hex digits). */
+  jobId: string;
+  name: string;
+  /** Its command as one line. */
+  command: string;
+  state: BotJobState;
+  /** Null when it never exited on its own (lost, ended for its time, cancelled). */
+  exitCode: number | null;
+  durationMs: number;
+  /** The paths it moved into place in the bot's home. */
+  published: string[];
+}
+
 /**
  * A bot checking back on something it delegated or waits on, from its own
  * `check_back` call: one line opening the
@@ -1497,6 +1526,7 @@ export type BotMessageEvent =
   | BotGoalEvent
   | BotLoopEvent
   | BotCheckBackEvent
+  | BotJobEvent
   | BotDreamEvent
   | BotCompactionEvent;
 
@@ -1515,6 +1545,7 @@ export const BOT_MESSAGE_EVENT_KINDS = [
   'goal',
   'loop',
   'check_back',
+  'job',
   'dream',
   'compaction',
 ] as const;

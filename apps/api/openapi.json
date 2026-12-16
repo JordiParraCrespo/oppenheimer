@@ -14872,7 +14872,7 @@
             }
           },
           "409": {
-            "description": "BOTS_006 — The document was changed since it was loaded",
+            "description": "BOTS_006 — The document was changed since it was loaded\n\nBOTS_054 — The bot works on its host, and its host could not take the change",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -45955,6 +45955,65 @@
           "about"
         ]
       },
+      "BotJobEventResponseDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "job"
+            ]
+          },
+          "jobId": {
+            "type": "string",
+            "description": "The job's id on its host."
+          },
+          "name": {
+            "type": "string",
+            "description": "The job's name, as the bot gave it."
+          },
+          "command": {
+            "type": "string",
+            "description": "Its command as one line."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "succeeded",
+              "failed",
+              "cancelled",
+              "timed_out",
+              "lost"
+            ]
+          },
+          "exitCode": {
+            "type": "number",
+            "nullable": true,
+            "description": "Null when it never exited on its own (lost, ended for its time, cancelled)."
+          },
+          "durationMs": {
+            "type": "number",
+            "description": "How long it ran, in milliseconds."
+          },
+          "published": {
+            "description": "The paths it moved into place in the bot's home.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "jobId",
+          "name",
+          "command",
+          "state",
+          "exitCode",
+          "durationMs",
+          "published"
+        ]
+      },
       "BotDreamEventResponseDto": {
         "type": "object",
         "properties": {
@@ -46274,6 +46333,9 @@
               },
               {
                 "$ref": "#/components/schemas/BotCheckBackEventResponseDto"
+              },
+              {
+                "$ref": "#/components/schemas/BotJobEventResponseDto"
               },
               {
                 "$ref": "#/components/schemas/BotDreamEventResponseDto"

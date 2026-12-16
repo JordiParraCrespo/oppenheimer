@@ -256,6 +256,8 @@ func (a *App) localRouter(errorTypeBaseURL string, logger *slog.Logger) http.Han
 	a.delegateRoutes(router)
 	// A session's agent shows the person a file in its chat (share.go).
 	a.shareRoutes(router)
+	// A bot's turn starts and follows its jobs (bot_jobs.go).
+	a.botJobRoutes(router)
 	a.visualRoutes(router)
 	a.notifyRoutes(router)
 	a.watchRoutes(router)
