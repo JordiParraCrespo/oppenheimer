@@ -112,6 +112,34 @@ describe('summaryOf', () => {
   });
 });
 
+describe('a job that ended', () => {
+  // What breaks this: a job's end summed as "1 other update", so a failed
+  // job reads the same as a quiet one.
+  it('counts as a job finished, or failed when it did not succeed', () => {
+    const job = {
+      kind: 'job',
+      name: 'export',
+      command: 'make',
+      exitCode: 1,
+      durationMs: 1000,
+      published: [],
+    };
+    const chat = conversation(
+      [
+        event('e1', 't1', { ...job, jobId: 'j000000000001', state: 'succeeded', exitCode: 0 }),
+        event('e2', 't2', { ...job, jobId: 'j000000000002', state: 'failed' }),
+        event('e3', 't3', { ...job, jobId: 'j000000000003', state: 'lost', exitCode: null }),
+      ],
+      [turn('t1', 'completed'), turn('t2', 'completed'), turn('t3', 'completed')],
+    );
+    expect(summaryOf(wakeActivityOf(chat), NOW)).toMatchObject({
+      jobsDone: 1,
+      jobsFailed: 2,
+      other: 0,
+    });
+  });
+});
+
 describe('a session that asked for input', () => {
   it('is not counted as needing you once its turn was stopped', () => {
     const chat = conversation(

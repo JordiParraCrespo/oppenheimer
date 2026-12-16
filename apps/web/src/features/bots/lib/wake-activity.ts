@@ -68,6 +68,9 @@ export interface WakeSummary {
   sessionsNeedInput: number;
   checkBacks: number;
   routineRuns: number;
+  /** Jobs that finished, and those that did not (failed, cancelled, timed out, lost). */
+  jobsDone: number;
+  jobsFailed: number;
   other: number;
 }
 
@@ -85,6 +88,8 @@ export function summaryOf(items: readonly WakeActivity[], now: number): WakeSumm
     sessionsNeedInput: 0,
     checkBacks: 0,
     routineRuns: 0,
+    jobsDone: 0,
+    jobsFailed: 0,
     other: 0,
   };
   // A session counts once, by where its latest wake left it: one that asked
@@ -108,7 +113,10 @@ export function summaryOf(items: readonly WakeActivity[], now: number): WakeSumm
       else summary.other += 1;
     } else if (event.kind === 'check_back') summary.checkBacks += 1;
     else if (event.kind === 'routine') summary.routineRuns += 1;
-    else summary.other += 1;
+    else if (event.kind === 'job') {
+      if (event.state === 'succeeded') summary.jobsDone += 1;
+      else summary.jobsFailed += 1;
+    } else summary.other += 1;
   }
   return summary;
 }
