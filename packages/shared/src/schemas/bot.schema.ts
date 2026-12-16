@@ -573,6 +573,18 @@ export const BOT_RUNTIMES = ['oppenheimer', 'host'] as const;
 export type BotRuntime = (typeof BOT_RUNTIMES)[number];
 
 /**
+ * The providers whose bots can run on their host: Claude Code speaks
+ * Anthropic's API, and GLM's. A bot on another provider saved to `host` runs
+ * its turns in Oppenheimer.
+ */
+export const BOT_HOST_PROVIDERS = ['anthropic', 'glm'] as const;
+
+/** Whether a bot on `provider` can run its turns on its host. */
+export function botProviderRunsOnHost(provider: string): boolean {
+  return (BOT_HOST_PROVIDERS as readonly string[]).includes(provider);
+}
+
+/**
  * `PATCH /bots/:id`. A field left out is unchanged; `null` clears what can be
  * cleared. A `position` places the bot at that index inside its group (the new
  * one when `groupId` moves it), and the others close up around it; a move with

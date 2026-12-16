@@ -136,7 +136,7 @@ export class BotTurnContextResolver {
     const reach = turnReach(turn);
     // On its host the bot works with Claude Code's own tools, not the API's.
     // A shell on the owner's host acts as the owner: one who can no longer act leaves none.
-    const onHost = owner !== null && turnRunsOnHost(bot.runtime, reach);
+    const onHost = owner !== null && turnRunsOnHost(bot.runtime, turn.provider, reach);
     // The summary covers the console chat; a channel's conversation is read without one.
     const summarized = turn.inConsole
       ? await this.summaries.findForBot(turn.organizationId, bot.id)

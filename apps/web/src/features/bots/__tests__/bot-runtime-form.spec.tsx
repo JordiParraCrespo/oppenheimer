@@ -5,7 +5,7 @@ import { BotRuntimeForm } from '../forms/bot-runtime-form';
 /**
  * Where the bot works: moving it into its home is a draft until Save, and
  * it cannot be moved there without a home host (its turns would have
- * nowhere to run).
+ * nowhere to run) or on a provider Claude Code cannot speak (they would fail).
  */
 
 vi.mock('react-i18next', () => ({
@@ -15,11 +15,12 @@ vi.mock('react-i18next', () => ({
 
 afterEach(cleanup);
 
-function renderForm(hasHomeHost: boolean, onSubmit = vi.fn()) {
+function renderForm(hasHomeHost: boolean, onSubmit = vi.fn(), providerRunsOnHost = true) {
   render(
     <BotRuntimeForm
       values={{ runtime: 'oppenheimer' }}
       hasHomeHost={hasHomeHost}
+      providerRunsOnHost={providerRunsOnHost}
       pending={false}
       saved={false}
       onSubmit={onSubmit}
@@ -48,6 +49,16 @@ describe('BotRuntimeForm', () => {
       true,
     );
     expect(screen.getByText('bots.settings.runtime.needsHost')).toBeTruthy();
+    fireEvent.click(home());
+    expect(save()).toBeNull();
+  });
+
+  it('cannot move a bot on a provider Claude Code cannot speak into a home, and says why', () => {
+    renderForm(true, vi.fn(), false);
+    expect(home().hasAttribute('disabled') || home().getAttribute('aria-disabled') === 'true').toBe(
+      true,
+    );
+    expect(screen.getByText('bots.settings.runtime.needsProvider')).toBeTruthy();
     fireEvent.click(home());
     expect(save()).toBeNull();
   });

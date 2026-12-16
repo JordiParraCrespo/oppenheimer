@@ -2,6 +2,7 @@ import { Button, EmptyState, SettingsGroup } from '@oppenheimer/design-system-we
 import { useSuspenseBotAndHosts, useUpdateBot } from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
+import { botProviderRunsOnHost } from '@oppenheimer/shared/schemas/bot';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -69,6 +70,7 @@ export function BotHomeHost({ botId }: { botId: string }) {
         <BotRuntimeForm
           values={{ runtime: bot.runtime }}
           hasHomeHost={bot.homeHostId !== null}
+          providerRunsOnHost={botProviderRunsOnHost(bot.provider)}
           pending={saveRuntime.isPending}
           saved={runtimeSaved}
           error={

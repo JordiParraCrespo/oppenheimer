@@ -2770,6 +2770,7 @@
         "host": "In its home on its home host",
         "hostHint": "Its turns run as Claude Code in its own folder there, with that host’s shell and files. Oppenheimer’s tools are not there yet.",
         "needsHost": "Pick a home host first.",
+        "needsProvider": "Only Anthropic and GLM bots can work on their host.",
         "discard": "Cancel",
         "save": "Save",
         "saving": "Saving…",
