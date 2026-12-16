@@ -122,6 +122,7 @@ describe('UpdateBotDocumentCommandHandler', () => {
         bot: bot.id,
         file: 'INSTRUCTIONS.md',
         content: 'v3',
+        base: 'v2',
       }),
     );
     expect(documents.save).toHaveBeenCalled();
@@ -130,6 +131,12 @@ describe('UpdateBotDocumentCommandHandler', () => {
   it('refuses with BOTS_054 and saves nothing when the bot’s host cannot take the change', async () => {
     const { documents, save } = setup({ kind: 'host_offline' });
     await expect(save('instructions', 'v3', 2)).rejects.toMatchObject({ code: 'BOTS_054' });
+    expect(documents.save).not.toHaveBeenCalled();
+  });
+
+  it('refuses with BOTS_006 and saves nothing when the bot changed the file on its host since it was loaded', async () => {
+    const { documents, save } = setup({ kind: 'changed' });
+    await expect(save('instructions', 'v3', 2)).rejects.toMatchObject({ code: 'BOTS_006' });
     expect(documents.save).not.toHaveBeenCalled();
   });
 

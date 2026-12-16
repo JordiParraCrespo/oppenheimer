@@ -344,7 +344,7 @@ func TestASettingsWriteWaitsForTheTurnThenCommitsAndBacksUp(t *testing.T) {
 	})
 	bot := homeTurn("t-1").HomeFiles.Bot.ID
 
-	if _, _, err := service.WriteHomeFile(context.Background(), "juno", bot, "INSTRUCTIONS.md", "Mondays.", "s-0"); codeOf(err) != domain.ErrBotHomeMissing.Code {
+	if _, _, err := service.WriteHomeFile(context.Background(), "juno", bot, "INSTRUCTIONS.md", "Mondays.", "", "s-0"); codeOf(err) != domain.ErrBotHomeMissing.Code {
 		t.Fatalf("a write before the home exists: %v, want ErrBotHomeMissing", err)
 	}
 
@@ -359,7 +359,7 @@ func TestASettingsWriteWaitsForTheTurnThenCommitsAndBacksUp(t *testing.T) {
 	<-held.started
 	short, cancel := context.WithTimeout(context.Background(), 600*time.Millisecond)
 	defer cancel()
-	if _, _, err := service.WriteHomeFile(short, "juno", bot, "INSTRUCTIONS.md", "Mondays.", "s-1"); codeOf(err) != domain.ErrBotTurnBusy.Code {
+	if _, _, err := service.WriteHomeFile(short, "juno", bot, "INSTRUCTIONS.md", "Mondays.", "", "s-1"); codeOf(err) != domain.ErrBotTurnBusy.Code {
 		t.Fatalf("a write while the turn runs, given up on: %v, want ErrBotTurnBusy", err)
 	}
 
@@ -367,7 +367,7 @@ func TestASettingsWriteWaitsForTheTurnThenCommitsAndBacksUp(t *testing.T) {
 	var backup *domain.BotHomeBackup
 	go func() {
 		var err error
-		_, backup, err = service.WriteHomeFile(context.Background(), "juno", bot, "INSTRUCTIONS.md", "Send the report on Mondays.", "s-2")
+		_, backup, err = service.WriteHomeFile(context.Background(), "juno", bot, "INSTRUCTIONS.md", "Send the report on Mondays.", "", "s-2")
 		written <- err
 	}()
 	time.Sleep(300 * time.Millisecond)
@@ -437,5 +437,103 @@ func TestABackupListsTheKeptFilesAndDeliverablesOnly(t *testing.T) {
 		if listed[not] {
 			t.Errorf("%s is listed", not)
 		}
+	}
+}
+
+// What breaks this: a save from Settings made over what the bot had just
+// written on its host, which would drop the bot's edit without a word.
+func TestASettingsWriteOverTheBotsOwnEditIsRefusedAndLeavesIt(t *testing.T) {
+	repo := &recordedRepo{}
+	workspace := t.TempDir()
+	service := app.New(app.Options{
+		Prober: fake.New(), WorkspaceRoot: workspace, ExecPolicies: modePolicy(domain.ExecFull), BotTurns: vandalTurns{},
+		AgentPath: func(context.Context, string) (string, error) { return "/usr/bin/claude", nil },
+		BotHomes:  repo, BotState: t.TempDir(),
+	})
+	if _, err := service.BotTurn(context.Background(), homeTurn("t-1"), func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(workspace, domain.BotsDir, "juno", "SOUL.md")
+	if err := os.WriteFile(path, []byte("Terse, by the bot."), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	bot := homeTurn("t-1").HomeFiles.Bot.ID
+	_, backup, err := service.WriteHomeFile(context.Background(), "juno", bot, "SOUL.md", "Warm.", "From the record.", "s-1")
+	if codeOf(err) != domain.ErrBotHomeChanged.Code || backup != nil {
+		t.Fatalf("a write over the bot's edit: %v, backup %v; want ErrBotHomeChanged", err, backup)
+	}
+	if body, _ := os.ReadFile(path); string(body) != "Terse, by the bot." {
+		t.Errorf("SOUL.md = %q, want the bot's edit kept", body)
+	}
+	for _, commit := range repo.commits {
+		if strings.HasPrefix(commit, "settings") {
+			t.Errorf("a refused write committed: %v", repo.commits)
+		}
+	}
+	if _, _, err := service.WriteHomeFile(context.Background(), "juno", bot, "SOUL.md", "Warm.", "Terse, by the bot.", "s-2"); err != nil {
+		t.Errorf("a write over what is on the host: %v", err)
+	}
+}
+
+// What breaks this: a turn's backup sent after a waiting Settings write took
+// the home, which lands the turn's older text over the save in Settings.
+func TestATurnsBackupLeavesBeforeAWaitingWriteTakesTheHome(t *testing.T) {
+	workspace := t.TempDir()
+	service := app.New(app.Options{
+		Prober: fake.New(), WorkspaceRoot: workspace, ExecPolicies: modePolicy(domain.ExecFull), BotTurns: vandalTurns{},
+		AgentPath: func(context.Context, string) (string, error) { return "/usr/bin/claude", nil },
+		BotHomes:  &recordedRepo{}, BotState: t.TempDir(),
+	})
+	if _, err := service.BotTurn(context.Background(), homeTurn("t-1"), func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	bot := homeTurn("t-1").HomeFiles.Bot.ID
+	req := homeTurn("t-2")
+	handed := false
+	req.Committed = func(backup *domain.BotHomeBackup) {
+		handed = backup != nil
+		short, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+		defer cancel()
+		if _, _, err := service.WriteHomeFile(short, "juno", bot, "INSTRUCTIONS.md", "x", "", "s-1"); codeOf(err) != domain.ErrBotTurnBusy.Code {
+			t.Errorf("a write while the backup is handed over: %v, want it still waiting", err)
+		}
+	}
+	if _, err := service.BotTurn(context.Background(), req, func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	if !handed {
+		t.Error("the turn's backup was not handed over")
+	}
+}
+
+// What breaks this: a document swapped for a link, read through it into
+// the backup (a link to /dev/zero reads for ever).
+func TestABackupDoesNotReadADocumentThroughALink(t *testing.T) {
+	workspace := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "secret.md")
+	if err := os.WriteFile(outside, []byte("secret"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	service := app.New(app.Options{
+		Prober: fake.New(), WorkspaceRoot: workspace, ExecPolicies: modePolicy(domain.ExecFull), BotTurns: vandalTurns{},
+		AgentPath: func(context.Context, string) (string, error) { return "/usr/bin/claude", nil },
+		BotHomes:  &recordedRepo{}, BotState: t.TempDir(),
+	})
+	if _, err := service.BotTurn(context.Background(), homeTurn("t-1"), func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	memory := filepath.Join(workspace, domain.BotsDir, "juno", "MEMORY.md")
+	if err := os.Remove(memory); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, memory); err != nil {
+		t.Fatal(err)
+	}
+	end, err := service.BotTurn(context.Background(), homeTurn("t-2"), func(string) {})
+	if err != nil || end.Backup == nil {
+		t.Fatalf("turn: %v, backup %v", err, end.Backup)
+	}
+	if body, ok := end.Backup.Documents["memory"]; ok {
+		t.Errorf("MEMORY.md was read through its link: %q", body)
 	}
 }

@@ -17,6 +17,7 @@ var (
 	ErrBotTurnStart     = problem.New("BOTTURN_004", http.StatusFailedDependency, "The bot's turn could not be started")
 	ErrBotTurnBusy      = problem.New("BOTTURN_005", http.StatusConflict, "The bot already has a turn running on this host")
 	ErrBotHomeMissing   = problem.New("BOTTURN_006", http.StatusNotFound, "The bot has no home on this host yet")
+	ErrBotHomeChanged   = problem.New("BOTTURN_007", http.StatusConflict, "The document changed on the host")
 )
 
 // BotTurnRequest is one turn of a bot: a headless Claude Code run in the
@@ -43,6 +44,10 @@ type BotTurnRequest struct {
 	// Home, when set, makes the folder the bot's home: laid out and
 	// written before the run, put back and committed after it.
 	HomeFiles *BotHomeFiles
+	// Committed, when set, is handed the home's backup after the turn's
+	// commit and before the home is let go, so the backup leaves ahead of
+	// any write from Settings that waited for the turn.
+	Committed func(*BotHomeBackup)
 }
 
 // BotTurnEnd is how a turn's run ended.

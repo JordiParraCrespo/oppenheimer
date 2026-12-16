@@ -189,8 +189,10 @@ export type BotHomeBackupMessage = z.infer<typeof botHomeBackupSchema>;
  * its own: the runner waits for a turn running in that home to end, writes
  * the file, commits it as `settings <step>` and answers `bot.home.written`
  * (then sends the backup). A home not laid out yet is answered
- * `command.failed` with `NO_HOME`: its first turn seeds the file from the
- * record instead.
+ * `command.failed` with `BOTTURN_006`: its first turn seeds the file from the
+ * record instead. A file that no longer holds `base`, what Settings last
+ * showed (a turn changed it and its backup has not landed yet), is left as it
+ * is and answered `BOTTURN_007`.
  */
 export const botHomeWriteSchema = z.object({
   type: z.literal('bot.home.write'),
@@ -204,6 +206,8 @@ export const botHomeWriteSchema = z.object({
   bot: z.uuid(),
   file: z.enum(BOT_HOME_SETTINGS_FILES),
   content: z.string().max(BOT_HOME_DOCUMENT_MAX_CHARS),
+  /** What the file should hold now; a missing file holds the empty text. */
+  base: z.string().max(BOT_HOME_DOCUMENT_MAX_CHARS),
   step: z.uuid(),
 });
 

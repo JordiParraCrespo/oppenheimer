@@ -572,10 +572,18 @@ agree. Jobs (§4.3) are the second part.
   turn ends, which gives the same order without a new kind of turn. An
   edit that would wait longer than two minutes is refused rather than
   held.
+- **A save never overwrites the bot's edit.** The write carries what
+  Settings showed, and the runner writes only over that. When the bot
+  changed the file on the host since, the save is refused as a conflict
+  (`BOTS_006`, the code an edit made elsewhere already answers), and the
+  person reloads to see the bot's text. A turn's backup leaves before the
+  home is let go, so it always reaches the control plane ahead of a save
+  that was waiting for that turn.
 - **The backup, first part.** After every commit of a home the runner sends
   `bot.home.backup`: `SOUL.md`, `INSTRUCTIONS.md` and `MEMORY.md` whole (a
-  file over 32 KiB or not text is left out), and a listing of the folders
-  git keeps and `files/` (at most 2,000 entries, never through a link). The
+  file over 32 KiB, not text or behind a link is left out), and a listing of the folders
+  git keeps and `files/` (at most 2,000 entries, never through a link). A
+  backup too large for one link frame drops its listing, then `MEMORY.md`. The
   API keeps the soul and instructions a turn changed as their next
   revision, by the bot, so Settings and its history show what is on the
   host. Only the bot's own home host is heard, and a backup of a Settings

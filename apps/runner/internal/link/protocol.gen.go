@@ -1445,6 +1445,7 @@ type BotHomeWrite struct {
 	Bot       string `json:"bot"`
 	File      string `json:"file"`
 	Content   string `json:"content"`
+	Base      string `json:"base"`
 	Step      string `json:"step"`
 }
 

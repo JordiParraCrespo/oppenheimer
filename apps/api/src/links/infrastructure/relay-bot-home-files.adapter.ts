@@ -49,6 +49,7 @@ export class RelayBotHomeFilesAdapter implements BotHomeFilesPort {
     if (!reply) return { kind: 'timed_out' };
     if (reply.type === 'command.failed') {
       if (reply.code === 'BOTTURN_006') return { kind: 'no_home' };
+      if (reply.code === 'BOTTURN_007') return { kind: 'changed' };
       return { kind: 'failed', code: reply.code, detail: reply.detail };
     }
     if (reply.type !== 'bot.home.written') return { kind: 'failed', code: 'UNEXPECTED_REPLY' };

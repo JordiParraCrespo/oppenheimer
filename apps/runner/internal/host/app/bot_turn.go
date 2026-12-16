@@ -93,6 +93,9 @@ func (s *Service) BotTurn(ctx context.Context, req domain.BotTurnRequest, line f
 			end.Stderr = strings.TrimSpace(end.Stderr + "\nthe home after the turn: " + err.Error())
 		} else if commit != "" {
 			end.Backup = homeBackup(dir, req.HomeFiles.Bot.ID, commit, domain.BotHomeCommitMessage(req.HomeFiles.TurnID))
+			if req.Committed != nil {
+				req.Committed(end.Backup)
+			}
 		}
 	}
 	return end, nil

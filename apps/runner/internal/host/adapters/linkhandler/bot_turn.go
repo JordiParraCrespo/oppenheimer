@@ -156,6 +156,7 @@ func (h *Handler) botTurn(m link.BotTurn, onLink uint64) {
 			}
 		}
 		req.HomeFiles = &files
+		req.Committed = h.sendBackup
 	}
 	if m.Credential != nil {
 		req.APIKey, req.BaseURL, req.Bearer = m.Credential.ApiKey, m.Credential.BaseURL, m.Credential.Bearer
@@ -178,7 +179,6 @@ func (h *Handler) botTurn(m link.BotTurn, onLink uint64) {
 		ExitCode: exitCode, Stopped: end.Stopped || h.turns.wasStopped(turn), TimedOut: end.TimedOut,
 		Outputs: out.sentCount(), Stderr: end.Stderr, DurationMs: end.Duration.Milliseconds(),
 	})
-	h.sendBackup(end.Backup)
 }
 
 // botHomeWriteWait is how long a write from Settings waits for the bot's
@@ -190,7 +190,7 @@ const botHomeWriteWait = 2 * time.Minute
 func (h *Handler) botHomeWrite(m link.BotHomeWrite) {
 	ctx, cancel := context.WithTimeout(h.port.Life(), botHomeWriteWait)
 	defer cancel()
-	commit, backup, err := h.host.WriteHomeFile(ctx, m.Home, m.Bot, m.File, m.Content, m.Step)
+	commit, backup, err := h.host.WriteHomeFile(ctx, m.Home, m.Bot, m.File, m.Content, m.Base, m.Step)
 	if err != nil {
 		h.port.Fail(m.CommandID, err)
 		return
@@ -217,13 +217,30 @@ func (h *Handler) sendBackup(backup *domain.BotHomeBackup) {
 	for _, entry := range backup.Entries {
 		entries = append(entries, link.BotHomeBackupEntries{Path: entry.Path, Bytes: entry.Bytes})
 	}
-	_ = h.port.Send(link.BotHomeBackup{
+	message := link.BotHomeBackup{
 		Type: link.TypeBotHomeBackup, Bot: backup.Bot, Commit: backup.Commit, Step: backup.Step,
 		Documents: link.BotHomeBackupDocuments{
 			Soul: document(backup, "soul"), Instructions: document(backup, "instructions"), Memory: document(backup, "memory"),
 		},
 		Entries: entries,
-	})
+	}
+	// A frame past the link's limit is refused whole, so the listing gives
+	// way first, then memory: the documents Settings shows are what matter.
+	if !fitsFrame(message) {
+		message.Entries = []link.BotHomeBackupEntries{}
+	}
+	if !fitsFrame(message) {
+		message.Documents.Memory = nil
+	}
+	_ = h.port.Send(message)
+}
+
+// backupFrameMax leaves room under the link's frame limit for its envelope.
+const backupFrameMax = link.MaxFrameBytes - 16*1024
+
+func fitsFrame(message link.BotHomeBackup) bool {
+	encoded, err := json.Marshal(message)
+	return err == nil && len(encoded) <= backupFrameMax
 }
 
 // turnOutput batches a turn's lines into `bot.turn.output` messages: sent

@@ -40,6 +40,9 @@ export class UpdateBotDocumentCommandHandler
       await this.documents.findOne(scope, bot.id, documentName),
       BotErrors.DOCUMENT_NOT_FOUND,
     );
+    // What Settings showed, so the host refuses a save over an edit the bot
+    // made there that has not reached this record yet.
+    const base = document.content;
     const outcome = document.write({
       content: input.content,
       baseRevision: input.baseRevision,
@@ -58,8 +61,15 @@ export class UpdateBotDocumentCommandHandler
         bot: bot.id,
         file: BOT_HOME_FILE_OF[documentName],
         content: input.content,
+        base,
         step: randomUUID(),
       });
+      if (onHost.kind === 'changed') {
+        throw new AppError(BotErrors.DOCUMENT_CONFLICT, {
+          detail: `${documentName} changed on the bot's host since it was loaded; reload it to see the bot's edit`,
+          extensions: { revision: input.baseRevision },
+        });
+      }
       if (onHost.kind !== 'written' && onHost.kind !== 'no_home') {
         throw new AppError(BotErrors.HOME_UNREACHABLE, {
           detail: 'detail' in onHost && onHost.detail ? onHost.detail : onHost.kind,

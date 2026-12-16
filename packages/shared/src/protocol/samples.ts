@@ -250,6 +250,7 @@ export const SAMPLES: Record<ProtocolMessageType, ProtocolMessage> = {
     bot: '0191d8f2-6a1b-7c3e-9f00-1a2b3c4d5e6f',
     file: 'INSTRUCTIONS.md',
     content: 'Send the report on Mondays.',
+    base: 'Send the report.',
     step: '7d1f6c2e-3b4a-4c5d-8e9f-0a1b2c3d4e5f',
   },
   'bot.home.written': { type: 'bot.home.written', commandId, commit: '3f2a9c1' },

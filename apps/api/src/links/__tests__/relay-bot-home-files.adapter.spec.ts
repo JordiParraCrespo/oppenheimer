@@ -16,6 +16,7 @@ const WRITE = {
   bot: 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c6',
   file: 'INSTRUCTIONS.md' as const,
   content: 'Mondays.',
+  base: '',
   step: 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c7',
 };
 
@@ -44,7 +45,7 @@ describe('RelayBotHomeFilesAdapter', () => {
     expect(old.link.send).not.toHaveBeenCalled();
   });
 
-  it('answers written for bot.home.written, and no_home for a home not laid out yet', async () => {
+  it('answers written for bot.home.written, no_home for a home not laid out yet, and changed for a file the bot edited', async () => {
     const current = harness(['bot.home.write']);
     const first = current.adapter.write(HOST, WRITE);
     const sent = botHomeWriteSchema.strict().parse(vi.mocked(current.link.send).mock.calls[0]?.[0]);
@@ -63,5 +64,14 @@ describe('RelayBotHomeFilesAdapter', () => {
       code: 'BOTTURN_006',
     });
     await expect(second).resolves.toEqual({ kind: 'no_home' });
+
+    const third = current.adapter.write(HOST, WRITE);
+    const changed = botHomeWriteSchema.parse(vi.mocked(current.link.send).mock.calls[2]?.[0]);
+    current.replies.settle(HOST, {
+      type: 'command.failed',
+      commandId: changed.commandId,
+      code: 'BOTTURN_007',
+    });
+    await expect(third).resolves.toEqual({ kind: 'changed' });
   });
 });

@@ -3191,6 +3191,10 @@
           "type": "string",
           "maxLength": 32768
         },
+        "base": {
+          "type": "string",
+          "maxLength": 32768
+        },
         "step": {
           "type": "string",
           "format": "uuid",
@@ -3204,6 +3208,7 @@
         "bot",
         "file",
         "content",
+        "base",
         "step"
       ]
     },

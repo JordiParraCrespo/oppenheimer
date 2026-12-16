@@ -181,6 +181,14 @@ const BotHomeDocumentMax = 32_768
 // BotHomeBackupEntriesMax is the most files a backup lists.
 const BotHomeBackupEntriesMax = 2_000
 
+// BotHomeBackupPathMax is the longest path a listing names (the protocol's
+// cap); a deeper file is left out of it.
+const BotHomeBackupPathMax = 512
+
+// BotHomeBackupListingBytes bounds the listing's paths together, so a
+// backup with its three documents stays well within one link frame.
+const BotHomeBackupListingBytes = 192 * 1024
+
 // BotHomeSettingsFiles are the documents Settings writes into a home.
 var BotHomeSettingsFiles = []string{"SOUL.md", "INSTRUCTIONS.md"}
 
