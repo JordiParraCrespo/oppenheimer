@@ -30,6 +30,11 @@ history) to work on the MVP.
   email, accepting again grants the member's current role rather than
   the invitation's, and a membership that ends revokes the API tokens
   its person pinned to the workspace.
+- **Several accounts on one device** (proposed 2026-12-16,
+  [`accounts.md`](accounts.md)): a person who works in several isolated
+  contexts holds one account for each, signed in side by side, and each
+  tab acts as one of them. Each account keeps its one workspace; this
+  rule is unchanged.
 - **Sign-up opens the first-run flow, not the console.** Registering —
   by email or through a provider — lands on `/onboarding/workspace`,
   because the hook can provision a workspace but cannot name it. The
