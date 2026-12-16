@@ -466,15 +466,14 @@ filled in from the code, each row with its reason.
 
 ## 10. Rollout
 
-- Behind the `multi_account` flag (`FEATURE_FLAGS`, kind `release`, with
-  its `expiresAt`). A boolean flag defaults to `true` here, so the
-  rollout is targeting that serves `false` to every account but the
-  owner's until 2.2; the façade's routes carry `@RequireFlag`. Off, the menu draws no account list and the API
-  ignores the header; the runner's identities work without it, since one
-  identity is the same as today.
+- **Multiple accounts are available to everyone from the first release.**
+  There is no feature flag or account allow-list. Every signed-in user
+  can add another account from the menu.
+- Deploy account selection on every API instance before releasing clients
+  that send an account header or stream parameter. Keep that support in
+  place during a client rollback. The API must honour an explicit account
+  selection or reject the request, never silently use the default.
 - No API data migration. The runner migrates its own state on update.
-- The flag is removed once the e2e suite (§11) is green on `main` for a
-  week, by the pull request that removes it.
 
 ## 11. Tests
 
@@ -500,7 +499,8 @@ it.
   refused; a child session started over the local socket reports on its
   parent's link; the migration moves one identity and
   is idempotent; each session's environment has its account's homes.
-- **E2E** (`e2e/`): one browser, accounts A and B; two tabs, one on each;
+- **E2E** (`e2e/`): in one browser, an ordinary user signed in as A
+  adds B from the menu without any rollout configuration; two tabs, one on each;
   a session made in each; switching in one tab leaves the other; neither
   account's lists ever show the other's rows; one runner paired by both
   shows one host in each account.
@@ -517,7 +517,7 @@ agents, each based on Wave 0's top; Wave 2 follows them all.
 | # | Pull request | Done when |
 | --- | --- | --- |
 | 0.1 | **Spikes**: Claude Code's macOS Keychain item under `CLAUDE_CONFIG_DIR`; `multiSession` with the Redis `secondaryStorage` and the `session.create.before` hook; `prompt=select_account` on GitHub and Google | A research note in `product/research/` with each answer and its evidence |
-| 0.2 | **API: the device's accounts**. `multiSession`, the closed paths, the selection middleware, the response cookie rewrite, the `device-accounts` façade, the new error code (and its row in `apps/docs/docs/errors.md`), Swagger, `pnpm generate:api-client`, the `multi_account` flag | §11's API tests green |
+| 0.2 | **API: the device's accounts**. `multiSession`, the closed paths, the selection middleware, the response cookie rewrite, the `device-accounts` façade, the new error code (and its row in `apps/docs/docs/errors.md`), Swagger, `pnpm generate:api-client` | §11's API tests green |
 
 ### Wave 1: in parallel (six agents)
 
@@ -535,7 +535,6 @@ agents, each based on Wave 0's top; Wave 2 follows them all.
 | # | Pull request | Done when |
 | --- | --- | --- |
 | 2.1 | The e2e suite of §11 and the verification of every Wave 1 layer on the local stack, by an agent that wrote none of them | `PASS` with evidence on each layer's pull request |
-| 2.2 | Removing the flag, after a week green on `main` | The flag and its reads gone |
 
 ### Dependencies
 
@@ -544,7 +543,7 @@ agents, each based on Wave 0's top; Wave 2 follows them all.
             ├─► C ─► D
             ├─► E
             └─► F
-A, B, C, D, E, F ─► 2.1 ─► 2.2
+A, B, C, D, E, F ─► 2.1
 ```
 
 B depends on A (the menu switches through A's module); D on C (the
