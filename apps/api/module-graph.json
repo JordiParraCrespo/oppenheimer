@@ -18,7 +18,7 @@
       "slack",
       "users"
     ],
-    "bots": ["hosts"],
+    "bots": ["hosts", "links"],
     "bots-chat": [
       "artifacts",
       "automations",
@@ -48,7 +48,7 @@
     "hosts": ["feature-flags", "links", "profile", "queue", "redis", "sessions", "users"],
     "inbound-events": ["queue"],
     "inbox": ["feature-flags"],
-    "links": ["bots-chat", "sessions", "telegram", "whatsapp"],
+    "links": ["bots", "bots-chat", "sessions", "telegram", "whatsapp"],
     "mail": ["automations", "inbound-events", "queue"],
     "organizations": ["roles", "users"],
     "outbox": ["queue"],
@@ -57,6 +57,7 @@
     "pull-requests": ["bots", "github", "projects", "sessions"],
     "queue": ["profile"],
     "relay": [
+      "bots",
       "feature-flags",
       "github",
       "hosts",
