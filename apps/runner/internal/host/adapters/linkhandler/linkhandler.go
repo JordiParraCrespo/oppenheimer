@@ -80,7 +80,7 @@ func New(host *app.Service, port link.Port, prefs Preferences) *Handler {
 func (h *Handler) Types() []string {
 	return []string{
 		link.TypeHostExec, link.TypeComputerAct, link.TypeBrowserAct, link.TypeHostSettingsSet,
-		link.TypeFsList, link.TypeFsFind, link.TypeBotTurn, link.TypeBotTurnStop,
+		link.TypeFsList, link.TypeFsFind, link.TypeBotTurn, link.TypeBotTurnStop, link.TypeBotHomeWrite,
 	}
 }
 

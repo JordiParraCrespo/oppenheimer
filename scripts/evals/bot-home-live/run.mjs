@@ -381,7 +381,7 @@ async function run(name) {
     content: SAVED,
     baseRevision: mirrored?.revision,
   });
-  const onHost = readFileSync(join(home, 'INSTRUCTIONS.md'), 'utf8');
+  const instructionsOnHost = readFileSync(join(home, 'INSTRUCTIONS.md'), 'utf8');
   grade('4. Settings and the host agree', [
     { name: 'the turn ended', ok: edit.status === 'completed', detail: edit.status },
     {
@@ -389,7 +389,7 @@ async function run(name) {
       ok: Boolean(mirrored?.content.includes(RULE)) && mirrored?.updatedBy === 'bot',
       detail: JSON.stringify({ updatedBy: mirrored?.updatedBy, revision: mirrored?.revision }),
     },
-    { name: 'what Settings saved is on the host', ok: onHost === SAVED },
+    { name: 'what Settings saved is on the host', ok: instructionsOnHost === SAVED },
     {
       name: 'the save is a step of its own in the home’s history',
       ok: commits().some((line) => /^settings /.test(line)),
