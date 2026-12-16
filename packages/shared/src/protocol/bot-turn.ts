@@ -229,7 +229,7 @@ export const BOT_JOB_STATES = ['succeeded', 'failed', 'cancelled', 'timed_out', 
 export const BOT_JOB_LOG_TAIL_MAX_CHARS = 4_096;
 
 /**
- * A bot's job ended (`opp job start`, design §4.3), sent unasked by a runner
+ * A bot's job ended (`opp job start`), sent unasked by a runner
  * naming `bot.job`, again after each reconnect until it was sent once. The
  * control plane wakes the bot in the conversation of the turn that started
  * it; a second delivery of the same job queues nothing.

@@ -19,7 +19,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 )
 
-// A bot's jobs (`runner bot job …`, design §4.3). Each is kept as a JSON file
+// A bot's jobs (`runner bot job …`). Each is kept as a JSON file
 // on the runner's side of its home (`~/.oppenheimer/bots/<home>/jobs/`), with
 // its log and, once it ends, its exit code beside it. The runner's watcher
 // (SweepJobs) reads them all, so a job started before a restart is adopted

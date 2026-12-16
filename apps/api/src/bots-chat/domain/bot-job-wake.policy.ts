@@ -6,9 +6,8 @@ import { promptText } from './bot-prompt-text.policy';
 import { BotTurnEntity } from './bot-turn.entity';
 
 /**
- * A job a bot started on its host ended (`bot.job.ended`, bot-homes.md
- * §4.3), as rules: the turn it wakes the bot with and the line that opens
- * it. Pure. The key `job:<id>` is the same however often the runner sends
+ * A job a bot started on its host ended (`bot.job.ended`), as rules: the
+ * turn it wakes the bot with and the line that opens it. Pure. The key `job:<id>` is the same however often the runner sends
  * the end (it sends again after a reconnect), so it queues one turn.
  */
 
