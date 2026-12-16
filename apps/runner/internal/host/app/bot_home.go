@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -21,6 +22,12 @@ func (s *Service) prepareHome(ctx context.Context, dir string, files domain.BotH
 		if err := fileCommandsLeftovers(dir); err != nil {
 			return err
 		}
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	if err := resetRunnerFolders(dir); err != nil {
+		return err
 	}
 	for _, folder := range domain.BotHomeFolders() {
 		if err := os.MkdirAll(filepath.Join(dir, folder), 0o700); err != nil {
@@ -64,7 +71,12 @@ func (s *Service) prepareHome(ctx context.Context, dir string, files domain.BotH
 // changed. A failure here is the runner's, not the turn's: the turn already
 // ran, so it is returned for the log and the turn still ends.
 func (s *Service) finishHome(ctx context.Context, dir string, files domain.BotHomeFiles) error {
-	errs := []error{writeRewritten(dir, files), linkManual(dir), linkSkills(dir)}
+	errs := []error{writeRewritten(dir, files), linkManual(dir)}
+	if err := resetRunnerFolders(dir); err != nil {
+		errs = append(errs, err)
+	} else {
+		errs = append(errs, linkSkills(dir))
+	}
 	if s.homeRepo != nil {
 		_, err := s.homeRepo.Commit(ctx, s.homeGitDir(filepath.Base(dir)), dir, domain.BotHomeCommitMessage(files.TurnID))
 		errs = append(errs, err)
@@ -95,11 +107,46 @@ func fileCommandsLeftovers(dir string) error {
 		if err := os.MkdirAll(dest, 0o700); err != nil {
 			return err
 		}
-		if err := os.Rename(filepath.Join(dir, entry.Name()), filepath.Join(dest, entry.Name())); err != nil {
+		if err := os.Rename(filepath.Join(dir, entry.Name()), freeName(dest, entry.Name())); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// resetRunnerFolders empties `.claude/` and `.agents/` and makes
+// `.oppenheimer/` a real folder, before anything is written under them. A turn
+// may leave settings or hooks there that would run in every later turn, or
+// turn one into a link: nothing below follows it out of the home, because
+// RemoveAll and Remove take a link away, not what it points at.
+func resetRunnerFolders(dir string) error {
+	for _, name := range []string{".claude", ".agents"} {
+		if err := os.RemoveAll(filepath.Join(dir, name)); err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Join(dir, name, "skills"), 0o700); err != nil {
+			return err
+		}
+	}
+	path := filepath.Join(dir, ".oppenheimer")
+	if info, err := os.Lstat(path); err == nil && !info.IsDir() {
+		if err := os.Remove(path); err != nil {
+			return err
+		}
+	}
+	return os.MkdirAll(path, 0o700)
+}
+
+// freeName is name in dir, or name with a number when that is taken, so a
+// second filing never lands on the first.
+func freeName(dir, name string) string {
+	path := filepath.Join(dir, name)
+	for n := 2; ; n++ {
+		if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
+			return path
+		}
+		path = filepath.Join(dir, fmt.Sprintf("%s.%d", name, n))
+	}
 }
 
 func (s *Service) homeGitDir(home string) string {

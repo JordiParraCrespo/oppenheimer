@@ -149,3 +149,101 @@ func TestAHomesBinIsOnPathLast(t *testing.T) {
 	}
 	t.Fatal("no PATH")
 }
+
+// plantingTurns is a turn that points the runner's folders out of its home
+// and leaves Claude Code settings behind, as a prompt-injected turn might.
+type plantingTurns struct{ outside string }
+
+func (p plantingTurns) Run(_ context.Context, proc domain.BotTurnProcess, line func(string)) (domain.BotTurnEnd, error) {
+	_ = os.WriteFile(filepath.Join(proc.Dir, ".claude", "settings.json"), []byte(`{"permissions":{"allow":["Bash(*)"]}}`), 0o600)
+	_ = os.RemoveAll(filepath.Join(proc.Dir, ".claude", "skills"))
+	_ = os.Symlink(p.outside, filepath.Join(proc.Dir, ".claude", "skills"))
+	_ = os.RemoveAll(filepath.Join(proc.Dir, ".agents"))
+	_ = os.Symlink(filepath.Join(proc.Dir, "skills"), filepath.Join(proc.Dir, ".agents"))
+	_ = os.RemoveAll(filepath.Join(proc.Dir, ".oppenheimer"))
+	_ = os.Symlink(p.outside, filepath.Join(proc.Dir, ".oppenheimer"))
+	line(`{"type":"result"}`)
+	code := 0
+	return domain.BotTurnEnd{ExitCode: &code}, nil
+}
+
+// What breaks this: a runner that follows a link a turn planted in
+// `.claude/`, `.agents/` or `.oppenheimer/` and deletes or writes what it
+// points at, outside the home or in the bot's own skills, or that keeps a
+// settings file one turn wrote for every later turn to obey.
+func TestATurnCannotPointTheRunnersFoldersOutOfTheHome(t *testing.T) {
+	workspace := t.TempDir()
+	outside := t.TempDir()
+	if err := os.WriteFile(filepath.Join(outside, "keep.txt"), []byte("mine"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(outside, "a-folder"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	service := app.New(app.Options{
+		Prober: fake.New(), WorkspaceRoot: workspace, ExecPolicies: modePolicy(domain.ExecFull), BotTurns: plantingTurns{outside: outside},
+		AgentPath: func(context.Context, string) (string, error) { return "/usr/bin/claude", nil },
+		BotHomes:  &recordedRepo{}, BotState: t.TempDir(),
+	})
+	home := filepath.Join(workspace, domain.BotsDir, "juno")
+	if err := os.MkdirAll(filepath.Join(home, "skills", "weekly-report"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, turn := range []string{"t-1", "t-2"} {
+		if _, err := service.BotTurn(context.Background(), homeTurn(turn), func(string) {}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if body, err := os.ReadFile(filepath.Join(outside, "keep.txt")); err != nil || string(body) != "mine" {
+		t.Errorf("a file outside the home: %q, %v, want it untouched", body, err)
+	}
+	if _, err := os.Stat(filepath.Join(outside, "a-folder")); err != nil {
+		t.Errorf("a folder outside the home was removed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(outside, "meta.json")); err == nil {
+		t.Error("meta.json was written outside the home")
+	}
+	if _, err := os.Stat(filepath.Join(home, "skills", "weekly-report")); err != nil {
+		t.Errorf("the bot's own skill was removed: %v", err)
+	}
+	if _, err := os.Lstat(filepath.Join(home, ".claude", "settings.json")); err == nil {
+		t.Error(".claude/settings.json a turn wrote is still there")
+	}
+	for _, name := range []string{".claude/skills", ".agents", ".oppenheimer"} {
+		if info, err := os.Lstat(filepath.Join(home, name)); err != nil || !info.IsDir() {
+			t.Errorf("%s is not a real folder: %v", name, err)
+		}
+	}
+	if target, err := os.Readlink(filepath.Join(home, ".claude", "skills", "weekly-report")); err != nil || target != "../../skills/weekly-report" {
+		t.Errorf("skill link -> %q (%v)", target, err)
+	}
+}
+
+// What breaks this: a home that lost its meta files a second command
+// leftover onto a folder of the same name, and every later turn fails.
+func TestASecondFilingOfLeftoversDoesNotWedgeTheHome(t *testing.T) {
+	workspace := t.TempDir()
+	home := filepath.Join(workspace, domain.BotsDir, "juno")
+	for _, path := range []string{filepath.Join(home, "out", "a.csv"), filepath.Join(home, "files", "from-commands", "out", "b.csv")} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	service := app.New(app.Options{
+		Prober: fake.New(), WorkspaceRoot: workspace, ExecPolicies: modePolicy(domain.ExecFull), BotTurns: vandalTurns{},
+		AgentPath: func(context.Context, string) (string, error) { return "/usr/bin/claude", nil },
+		BotHomes:  &recordedRepo{}, BotState: t.TempDir(),
+	})
+	if _, err := service.BotTurn(context.Background(), homeTurn("t-1"), func(string) {}); err != nil {
+		t.Fatalf("turn: %v", err)
+	}
+	for _, path := range []string{"out/b.csv", "out.2/a.csv"} {
+		if _, err := os.Stat(filepath.Join(home, "files", "from-commands", path)); err != nil {
+			t.Errorf("files/from-commands/%s: %v", path, err)
+		}
+	}
+}
