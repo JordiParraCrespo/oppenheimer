@@ -298,7 +298,8 @@ async function run(name) {
       ok:
         /projects\//.test(git('ls-files')) &&
         /skills\//.test(git('ls-files')) &&
-        !/files\//.test(git('ls-files')),
+        // Only the home's own files/ is left out: a skill may keep fixtures that mirror it.
+        !/^files\//m.test(git('ls-files')),
     },
   ]);
   grade('2. Correct output', [
@@ -426,7 +427,13 @@ async function run(name) {
       .map(({ line, turn }) => ({ line, status: turn.status }));
     woke = ended.find(({ line }) => line.event.state === 'succeeded') ?? ended.at(-1);
   }
-  const jobCommits = commits().filter((line) => /^job j[0-9a-f]{12}/.test(line));
+  const jobsDir = gitDir && join(dirname(gitDir), 'jobs');
+  const jobRecords = () =>
+    jobsDir && existsSync(jobsDir)
+      ? readdirSync(jobsDir)
+          .filter((name) => name.endsWith('.json'))
+          .map((name) => JSON.parse(readFileSync(join(jobsDir, name), 'utf8')))
+      : [];
   grade('5. A job outlives its turn', [
     { name: 'the turn ended', ok: startJob.status === 'completed', detail: startJob.status },
     {
@@ -448,9 +455,15 @@ async function run(name) {
       detail: read(SLOW).trim() || 'missing',
     },
     {
-      name: 'the job is a step of its own in the home’s history',
-      ok: jobCommits.length >= 1,
-      detail: jobCommits.join(', '),
+      // files/ is kept out of the home's git, so a job that publishes only
+      // there leaves nothing to commit; the runner's own record says how it ended.
+      name: 'the runner recorded the job as succeeded and told',
+      ok: jobRecords().some(
+        (job) => job.name === 'slow-report' && job.state === 'succeeded' && job.reported,
+      ),
+      detail: JSON.stringify(
+        jobRecords().map(({ id, state, reported }) => ({ id, state, reported })),
+      ),
     },
   ]);
 
