@@ -147,3 +147,16 @@ test('canceling a navigation keeps the current terminal usable', async (t) => {
   const [data] = await message;
   assert.equal(data.toString(), 'still here');
 });
+
+test('New Console Window opens another independent view of the same console', async (t) => {
+  const { app, page } = await desktop(t);
+  const opened = app.waitForEvent('window');
+  await app.evaluate(({ Menu }) => {
+    const file = Menu.getApplicationMenu().items.find((item) => item.label === 'File');
+    file.submenu.items.find((item) => item.label === 'New Console Window').click();
+  });
+  const second = await opened;
+  await second.waitForURL(page.url());
+  await second.close();
+  assert.equal(await page.title(), 'Console');
+});

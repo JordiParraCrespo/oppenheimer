@@ -1,14 +1,15 @@
 // Oppenheimer desktop: the hosted console in a window, plus one bridge
 // to the runner on this machine (its 0600 Unix socket), so a session whose host
 // is this machine is attached with no network in between.
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, Menu, dialog, nativeTheme } = require('electron');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const WebSocket = require('ws');
 const { destination } = require('./navigation.cjs');
 
-const CONSOLE_URL = process.env.OPPENHEIMER_CONSOLE_URL ?? 'http://localhost:3000';
+const releaseUrl = app.isPackaged && require('../package.json').consoleUrl;
+const CONSOLE_URL = releaseUrl || (process.env.OPPENHEIMER_CONSOLE_URL ?? 'http://localhost:3000');
 const origin = new URL(CONSOLE_URL).origin;
 if (destination(CONSOLE_URL, origin) !== 'console') {
   throw new Error('OPPENHEIMER_CONSOLE_URL must be an HTTP or HTTPS address');
@@ -161,17 +162,25 @@ function wireBench(win, script) {
 
 function createWindow() {
   const win = new BrowserWindow({
+    show: false,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#111216' : '#f5f5f6',
+    minWidth: 720,
+    minHeight: 480,
     width: 1440,
     height: 900,
     title: 'Oppenheimer',
     webPreferences: {
       // OPPENHEIMER_NO_BRIDGE=1 is the console as a browser sees it (the relay), for comparison.
-      preload: process.env.OPPENHEIMER_NO_BRIDGE ? undefined : path.join(__dirname, 'preload.cjs'),
+      preload:
+        process.platform === 'win32' || process.env.OPPENHEIMER_NO_BRIDGE
+          ? undefined
+          : path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
     },
   });
+  win.once('ready-to-show', () => win.show());
   watch(win.webContents);
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (destination(url, origin) !== 'block') void shell.openExternal(url);
@@ -187,13 +196,58 @@ function createWindow() {
   win.webContents.on('will-redirect', (event) => {
     if (event.isMainFrame) navigate(event);
   });
-  if (process.env.OPPENHEIMER_BENCH) wireBench(win, process.env.OPPENHEIMER_BENCH);
-  win.loadURL(CONSOLE_URL);
+  if (!app.isPackaged && process.env.OPPENHEIMER_BENCH)
+    wireBench(win, process.env.OPPENHEIMER_BENCH);
+  win.loadURL(CONSOLE_URL).catch(async (err) => {
+    if (win.isDestroyed() || err.code === 'ERR_ABORTED') return;
+    win.show();
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'warning',
+      message: 'Could not reach the Oppenheimer console',
+      detail: origin,
+      buttons: ['Retry', 'Close'],
+      cancelId: 1,
+    });
+    if (win.isDestroyed()) return;
+    if (response === 0) createWindow();
+    win.close();
+  });
   return win;
 }
 
 app.whenReady().then(() => {
+  const mac = process.platform === 'darwin';
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      ...(mac ? [{ role: 'appMenu' }] : []),
+      {
+        label: 'File',
+        submenu: [
+          { label: 'New Console Window', accelerator: 'CmdOrCtrl+Shift+N', click: createWindow },
+          { role: 'close' },
+          ...(!mac ? [{ role: 'quit' }] : []),
+        ],
+      },
+      { role: 'editMenu' },
+      {
+        label: 'View',
+        submenu: [
+          { role: 'reload' },
+          { type: 'separator' },
+          { role: 'resetZoom' },
+          { role: 'zoomIn' },
+          { role: 'zoomOut' },
+          { type: 'separator' },
+          { role: 'togglefullscreen' },
+        ],
+      },
+      { role: 'windowMenu' },
+    ]),
+  );
   createWindow();
+  if (releaseUrl && (mac || process.platform === 'win32')) {
+    require('./updates.cjs').startUpdates(require('electron-updater').autoUpdater, dialog);
+  }
   app.on('activate', () => BrowserWindow.getAllWindows().length === 0 && createWindow());
 });
 app.on('window-all-closed', () => process.platform !== 'darwin' && app.quit());
