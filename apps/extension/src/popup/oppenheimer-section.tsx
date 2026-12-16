@@ -126,7 +126,6 @@ export function OppenheimerSection({
                 type="submit"
                 pending={pending}
                 pendingLabel={t('oppenheimer.connecting')}
-                disabled={!token.trim() || !apiUrl.trim()}
               >
                 {t('oppenheimer.connect')}
               </Button>

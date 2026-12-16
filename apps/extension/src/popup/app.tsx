@@ -156,15 +156,13 @@ export function App() {
                   </Button>
                 ) : (
                   !history && (
-                    <EmptyState.Description>
-                      {t('clear.nothingRunning')}
-                    </EmptyState.Description>
+                    <EmptyState.Description>{t('clear.nothingRunning')}</EmptyState.Description>
                   )
                 )}
               </EmptyState.Header>
             </EmptyState>
           ) : history ? (
-            <Section title={t('groups.done')} sessions={done} now={now} />
+            <Section term={term} title={t('groups.done')} sessions={done} now={now} />
           ) : (
             <>
               {!term && state.status?.ok && !needsYou.length && running.length > 0 && (
@@ -174,8 +172,8 @@ export function App() {
                   {t('clear.stillRunning', { count: running.length })}
                 </div>
               )}
-              <Section title={t('groups.needsYou')} sessions={needsYou} now={now} />
-              <Section title={t('groups.running')} sessions={running} now={now} />
+              <Section term={term} title={t('groups.needsYou')} sessions={needsYou} now={now} />
+              <Section term={term} title={t('groups.running')} sessions={running} now={now} />
             </>
           )}
         </main>
@@ -192,11 +190,13 @@ export function App() {
 }
 
 function Section({
+  term,
   title,
   sessions,
   now,
 }: {
   title: string;
+  term: string;
   sessions: TrackedSession[];
   now: number;
 }) {
@@ -209,7 +209,7 @@ function Section({
       </h2>
       <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-card">
         {sessions.map((session) => (
-          <SessionRow key={session.id} session={session} now={now} />
+          <SessionRow term={term} key={session.id} session={session} now={now} />
         ))}
       </ul>
     </section>

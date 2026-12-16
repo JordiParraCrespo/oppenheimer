@@ -15,6 +15,10 @@ export function useConnection() {
 
   async function connect(connection: OppenheimerConnection) {
     setProblem(null);
+    if (!connection.apiUrl.trim() || !connection.token.trim()) {
+      setProblem(t('oppenheimer.required'));
+      return;
+    }
     let origin: string;
     try {
       origin = new URL(connection.apiUrl).origin;

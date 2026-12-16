@@ -20,7 +20,29 @@ const statuses = {
   stopped: { Icon: CirclePause, tone: 'bg-control text-fg-muted' },
 };
 
-export function SessionRow({ session, now }: { session: TrackedSession; now: number }) {
+function matched(text: string, term: string) {
+  if (!term) return text;
+  const start = text.toLowerCase().indexOf(term);
+  if (start < 0) return text;
+  const end = start + term.length;
+  return (
+    <>
+      {text.slice(0, start)}
+      <mark className="bg-warning-surface text-fg">{text.slice(start, end)}</mark>
+      {text.slice(end)}
+    </>
+  );
+}
+
+export function SessionRow({
+  session,
+  now,
+  term,
+}: {
+  term: string;
+  session: TrackedSession;
+  now: number;
+}) {
   const { t } = useTranslation();
   const { Icon, tone } = statuses[session.state];
   const elapsed = age(session.updatedAt, now);
@@ -32,7 +54,7 @@ export function SessionRow({ session, now }: { session: TrackedSession; now: num
       <a
         target="_blank"
         rel="noreferrer"
-        className="flex min-w-0 flex-1 items-center gap-3 rounded-sm p-3 focus-visible:outline-2 focus-visible:outline-primary"
+        className="group flex min-w-0 flex-1 items-center gap-3 rounded-sm p-3 focus-visible:outline-2 focus-visible:outline-primary"
         title={[session.title, summary, session.repo].filter(Boolean).join('\n')}
         href={sessionUrl(session.id)}
       >
@@ -40,11 +62,19 @@ export function SessionRow({ session, now }: { session: TrackedSession; now: num
           <Icon className="size-4" />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate font-semibold text-fg text-operate">{session.title}</span>
-          <span className="truncate font-normal text-xs text-fg-muted">
-            {summary}
-            {session.repo && ` · ${session.repo}`}
+          <span
+            className={`wrap-anywhere font-semibold text-fg text-operate group-focus-visible:whitespace-normal group-hover:whitespace-normal ${term ? '' : 'truncate'}`}
+          >
+            {matched(session.title, term)}
           </span>
+          <span className="truncate font-normal text-xs text-fg-muted group-focus-visible:whitespace-normal group-hover:whitespace-normal wrap-anywhere">
+            {summary}
+          </span>
+          {session.repo && (
+            <span className="wrap-anywhere text-xs text-fg-muted">
+              {matched(session.repo, term)}
+            </span>
+          )}
         </span>
         <span className="figures shrink-0 font-normal text-xs text-fg-subtle">
           {elapsed === 'now' ? t('row.now') : elapsed}

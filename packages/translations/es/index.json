@@ -6495,6 +6495,7 @@
       "refused": "Oppenheimer lo rechazó: {{detail}}",
       "connectTitle": "Conectar con Oppenheimer",
       "connectHint": "Sincroniza estados y conversaciones con tu consola, responde desde allí y consulta en el icono cuántas sesiones de tus equipos te necesitan. Usa un token con sessions:write y cloud-chat:write.",
+      "required": "Introduce la URL de la API y el token para conectarte.",
       "connectionError": "No se pudo conectar. Comprueba la URL de la API y los permisos de Chrome.",
       "connecting": "Conectando…"
     },

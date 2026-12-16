@@ -77,6 +77,7 @@
     "refused": "Oppenheimer refused: {{detail}}",
     "connectTitle": "Connect to Oppenheimer",
     "connectHint": "Sync session states and conversations with your console. Reply there and see how many sessions on your hosts need you on the extension badge. Use a token with sessions:write and cloud-chat:write.",
+    "required": "Enter the API URL and API token to connect.",
     "connectionError": "Could not connect. Check the API URL and Chrome permissions.",
     "connecting": "Connecting…"
   },

@@ -103,11 +103,12 @@ test('search filters both views by repository and title while a check updates th
   ];
   const page = await context.newPage();
   await page.goto('https://claude.ai/code');
-  await expect.poll(async () => (await stored(worker)).seeded).toBe(true);
+  await expect.poll(async () => (await stored(worker)).status?.ok).toBe(true);
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
   const search = popup.getByRole('searchbox');
   await search.fill('STUDIO');
+  await expect(popup.locator('mark')).toHaveText('studio');
   await expect(popup.getByRole('link', { name: /Fix login/ })).toHaveAttribute(
     'href',
     'https://claude.ai/code/s1',
