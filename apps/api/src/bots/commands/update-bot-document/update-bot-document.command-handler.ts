@@ -1,14 +1,12 @@
-import { randomUUID } from 'node:crypto';
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { AppError, requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
-import type { BotHomeFilesPort } from '../../application/bot-home-files.port';
+import { BotHomeDocumentPolicy } from '../../application/bot-home-document.policy';
 import { BotLookupResolver } from '../../application/bot-lookup.resolver';
-import { BOT_DOCUMENT_REPOSITORY, BOT_HOME_FILES } from '../../bots.di-tokens';
+import { BOT_DOCUMENT_REPOSITORY } from '../../bots.di-tokens';
 import type { BotDocumentRepositoryPort } from '../../database/bot-document.repository.port';
 import { userActor } from '../../domain/bot.types';
-import { BOT_HOME_FILE_OF, botDocumentsOnHost, botHomeName } from '../../domain/bot-home.policy';
 import { BotErrors } from '../../domain/bots.errors';
 import { UpdateBotDocumentCommand } from './update-bot-document.command';
 
@@ -28,8 +26,7 @@ export class UpdateBotDocumentCommandHandler
     private readonly lookup: BotLookupResolver,
     @Inject(BOT_DOCUMENT_REPOSITORY)
     private readonly documents: BotDocumentRepositoryPort,
-    @Inject(BOT_HOME_FILES)
-    private readonly homes: BotHomeFilesPort,
+    private readonly homes: BotHomeDocumentPolicy,
   ) {}
 
   async execute(command: UpdateBotDocumentCommand): Promise<AggregateID> {
@@ -55,27 +52,12 @@ export class UpdateBotDocumentCommandHandler
         extensions: { revision: document.revision },
       });
     }
-    if (outcome === 'written' && botDocumentsOnHost(bot) && bot.homeHostId) {
-      const onHost = await this.homes.write(bot.homeHostId, {
-        home: botHomeName(bot.id),
-        bot: bot.id,
-        file: BOT_HOME_FILE_OF[documentName],
+    if (outcome === 'written') {
+      await this.homes.writeThrough(bot, documentName, {
         content: input.content,
         base,
-        step: randomUUID(),
+        revision: input.baseRevision,
       });
-      if (onHost.kind === 'changed') {
-        throw new AppError(BotErrors.DOCUMENT_CONFLICT, {
-          detail: `${documentName} changed on the bot's host since it was loaded; reload it to see the bot's edit`,
-          extensions: { revision: input.baseRevision },
-        });
-      }
-      if (onHost.kind !== 'written' && onHost.kind !== 'no_home') {
-        throw new AppError(BotErrors.HOME_UNREACHABLE, {
-          detail: 'detail' in onHost && onHost.detail ? onHost.detail : onHost.kind,
-          extensions: { reason: onHost.kind },
-        });
-      }
     }
     if (outcome === 'written' && (await this.documents.save(document)) === 'conflict') {
       throw new AppError(BotErrors.DOCUMENT_CONFLICT, {

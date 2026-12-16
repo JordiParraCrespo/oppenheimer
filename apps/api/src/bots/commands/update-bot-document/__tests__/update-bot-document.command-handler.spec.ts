@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { Some } from 'oxide.ts';
+import { BotHomeDocumentPolicy } from '../../../application/bot-home-document.policy';
 import type { BotHomeFilesPort } from '../../../application/bot-home-files.port';
 import { BotLookupResolver } from '../../../application/bot-lookup.resolver';
 import type { BotRepositoryPort } from '../../../database/bot.repository.port';
@@ -63,7 +64,7 @@ function setup(onHost?: Awaited<ReturnType<BotHomeFilesPort['write']>>) {
   const handler = new UpdateBotDocumentCommandHandler(
     new BotLookupResolver(bots as unknown as BotRepositoryPort),
     documents as unknown as BotDocumentRepositoryPort,
-    homes,
+    new BotHomeDocumentPolicy(homes),
   );
   const save = (name: string, content: string, baseRevision: number) =>
     handler.execute(

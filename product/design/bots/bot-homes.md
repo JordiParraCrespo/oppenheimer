@@ -566,7 +566,8 @@ agree. Jobs (§4.3) are the second part.
   the host has taken the file, so the two never disagree. A host that is
   away, busy past that wait, or that refuses answers `BOTS_054`, and
   nothing is saved. A home not laid out yet takes nothing: its first turn
-  seeds the file from the record.
+  seeds the file from the record. A restore from a document's history goes
+  the same way, or the next backup would bring back the text it replaced.
 - **The queue is the runner's lock.** §3.3 puts a Settings edit in the
   bot's queue. Built, the runner's per-home lock holds the edit until the
   turn ends, which gives the same order without a new kind of turn. An
