@@ -100,7 +100,7 @@ func homeBackup(dir, bot, commit, step string) *domain.BotHomeBackup {
 		if err != nil || !info.Mode().IsRegular() || info.Size() > domain.BotHomeDocumentMax {
 			continue
 		}
-		body, err := os.ReadFile(path)
+		body, err := os.ReadFile(path) //nolint:gosec // one of the home's documents, a regular file just checked with Lstat
 		if err == nil && utf8.Valid(body) {
 			backup.Documents[key] = string(body)
 		}
@@ -118,13 +118,10 @@ func homeBackup(dir, bot, commit, step string) *domain.BotHomeBackup {
 				}
 				return nil
 			}
-			info, err := entry.Info()
-			if err != nil || !info.Mode().IsRegular() {
-				return nil
-			}
-			rel, err := filepath.Rel(dir, path)
-			if err == nil {
-				backup.Entries = append(backup.Entries, domain.BotHomeFileEntry{Path: filepath.ToSlash(rel), Bytes: info.Size()})
+			if info, infoErr := entry.Info(); infoErr == nil && info.Mode().IsRegular() {
+				if rel, relErr := filepath.Rel(dir, path); relErr == nil {
+					backup.Entries = append(backup.Entries, domain.BotHomeFileEntry{Path: filepath.ToSlash(rel), Bytes: info.Size()})
+				}
 			}
 			return nil
 		})
