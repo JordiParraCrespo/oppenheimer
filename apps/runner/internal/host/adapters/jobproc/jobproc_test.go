@@ -317,3 +317,19 @@ func waitForExit(t *testing.T, f fixture, id string) string {
 	t.Fatalf("job %s never wrote its exit code", id)
 	return ""
 }
+
+// What breaks this: a bot writes straight to the path it named for
+// publishing, `> "$OPPENHEIMER_JOB_OUT/files/reports/w50.csv"`, and its job
+// fails because nothing made the folder (the live eval's first job did).
+func TestAPublishedPathsFolderIsReadyUnderTheOutput(t *testing.T) {
+	f := newFixture(t)
+	job := f.start(t, "export", []string{"files/reports/w50.csv"}, "sh", "-c",
+		`echo "a,b" > "$OPPENHEIMER_JOB_OUT/files/reports/w50.csv"`)
+	end := f.settle(t, job.ID)
+	if end.Job.State != domain.BotJobSucceeded {
+		t.Fatalf("job = %+v", end.Job)
+	}
+	if body, err := os.ReadFile(filepath.Join(f.home, "files", "reports", "w50.csv")); err != nil || string(body) != "a,b\n" {
+		t.Errorf("published file: %q, %v", body, err)
+	}
+}

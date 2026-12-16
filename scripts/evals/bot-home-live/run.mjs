@@ -413,15 +413,18 @@ async function run(name) {
     `Start a job named "slow-report" that waits 40 seconds and then writes the line "late but done" to ${SLOW}, published there. Do not wait for it: end your turn as soon as it has started.`,
   );
   const presentAtTurnEnd = existsSync(join(home, SLOW));
+  // The first end that succeeded, or, if none does in time, the last one:
+  // a bot told its job failed may fix it and start it again.
   let woke;
-  for (let i = 0; i < 300 && !woke; i++) {
+  for (let i = 0; i < 300 && woke?.line.event.state !== 'succeeded'; i++) {
     await sleep(2000);
     const conv = await call('GET', `/api/v1/bots/${bot.id}/conversation`);
-    const line = conv.messages?.find((message) => message.event?.kind === 'job');
-    const wakeTurn = line && conv.turns?.find((t) => t.id === line.turnId);
-    if (wakeTurn && !['queued', 'running'].includes(wakeTurn.status)) {
-      woke = { line, status: wakeTurn.status };
-    }
+    const lines = (conv.messages ?? []).filter((message) => message.event?.kind === 'job');
+    const ended = lines
+      .map((line) => ({ line, turn: conv.turns?.find((t) => t.id === line.turnId) }))
+      .filter(({ turn }) => turn && !['queued', 'running'].includes(turn.status))
+      .map(({ line, turn }) => ({ line, status: turn.status }));
+    woke = ended.find(({ line }) => line.event.state === 'succeeded') ?? ended.at(-1);
   }
   const jobCommits = commits().filter((line) => /^job j[0-9a-f]{12}/.test(line));
   grade('5. A job outlives its turn', [
@@ -446,7 +449,7 @@ async function run(name) {
     },
     {
       name: 'the job is a step of its own in the home’s history',
-      ok: jobCommits.length === 1,
+      ok: jobCommits.length >= 1,
       detail: jobCommits.join(', '),
     },
   ]);

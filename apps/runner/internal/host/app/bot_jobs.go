@@ -82,6 +82,16 @@ func (s *Service) StartJob(_ context.Context, req domain.BotJobStart) (domain.Bo
 			return domain.BotJob{}, domain.ErrBotTurnFolder.WithDetail("make %s: %v", path, err).WithCause(err)
 		}
 	}
+	// Each path it publishes has its folder made under the output already,
+	// so `> "$OPPENHEIMER_JOB_OUT/files/reports/x.csv"` works as written: a
+	// bot's first job failed for want of the folder.
+	for _, publish := range req.Publish {
+		if parent := filepath.Dir(filepath.Join(out, filepath.FromSlash(publish))); parent != out {
+			if err := makeRealDirs(out, parent); err != nil {
+				return domain.BotJob{}, domain.ErrBotTurnFolder.WithDetail("make %s: %v", parent, err).WithCause(err)
+			}
+		}
+	}
 	job := domain.BotJob{
 		ID: id, Home: req.Home, Bot: req.Bot, Name: req.Name, Command: req.Command,
 		Publish: req.Publish, Turn: req.Turn, State: domain.BotJobRunning,

@@ -41,7 +41,7 @@ Everything you start ends with this turn. Work that takes longer, or should go o
 
 `opp job start --name <name> [--publish files/<path>] [--publish state/<path>] -- <command> [args...]`
 
-It answers a job id at once and runs in this folder. Write what it makes under `$OPPENHEIMER_JOB_OUT/` at the path you will publish (`$OPPENHEIMER_JOB_OUT/files/report.csv` for `--publish files/report.csv`): when it succeeds, each path you named is moved into place here, and when it fails nothing is, so a checkpoint in `state/` never moves past work that failed. Tell the person it is running and end your turn: you are woken in this conversation with its outcome, its exit code and the end of its log. `opp job status <id>`, `opp job logs <id>`, `opp job cancel <id>` and `opp job list` follow it. At most 4 run at once, each for at most 24 hours.
+It answers a job id at once and runs in this folder. Write what it makes under `$OPPENHEIMER_JOB_OUT/` at the path you will publish (`$OPPENHEIMER_JOB_OUT/files/report.csv` for `--publish files/report.csv`; its folder is already there): when it succeeds, each path you named is moved into place here, and when it fails nothing is, so a checkpoint in `state/` never moves past work that failed. Tell the person it is running and end your turn: you are woken in this conversation with its outcome, its exit code and the end of its log. `opp job status <id>`, `opp job logs <id>`, `opp job cancel <id>` and `opp job list` follow it. At most 4 run at once, each for at most 24 hours.
 
 <!-- fragment: documents -->
 
