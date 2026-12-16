@@ -383,6 +383,13 @@ async function run(name) {
     baseRevision: mirrored?.revision,
   });
   const instructionsOnHost = readFileSync(join(home, 'INSTRUCTIONS.md'), 'utf8');
+  // A restore from the history goes to the host too: back to the bot's own
+  // revision, which the next backup must not undo.
+  await call(
+    'POST',
+    `/api/v1/bots/${bot.id}/documents/instructions/revisions/${mirrored?.revision}/revert`,
+  );
+  const restoredOnHost = readFileSync(join(home, 'INSTRUCTIONS.md'), 'utf8');
   grade('4. Settings and the host agree', [
     { name: 'the turn ended', ok: edit.status === 'completed', detail: edit.status },
     {
@@ -397,6 +404,14 @@ async function run(name) {
         instructionsOnHost === SAVED
           ? undefined
           : JSON.stringify({ onHost: instructionsOnHost, saved: SAVED }),
+    },
+    {
+      name: 'a restore from Settings history is on the host',
+      ok: restoredOnHost === mirrored?.content,
+      detail:
+        restoredOnHost === mirrored?.content
+          ? undefined
+          : JSON.stringify({ onHost: restoredOnHost, restored: mirrored?.content }),
     },
     {
       name: 'the save is a step of its own in the home’s history',

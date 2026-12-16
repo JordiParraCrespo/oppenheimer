@@ -8,6 +8,7 @@ import { botsProviderKeyOf } from '../config/bots.config';
 import { HostsModule } from '../hosts/hosts.module';
 import { LinksModule } from '../links/links.module';
 import { BotCopyRegistry } from './application/bot-copy.registry';
+import { BotHomeDocumentPolicy } from './application/bot-home-document.policy';
 import { BotLookupResolver } from './application/bot-lookup.resolver';
 import { ChatgptCredentialResolver } from './application/chatgpt-credential.resolver';
 import { ModelProviderResolver } from './application/model-provider.resolver';
@@ -262,6 +263,7 @@ const queryHandlers: Provider[] = [
     PersonMemoryMapper,
     BotSkillMapper,
     BotLookupResolver,
+    BotHomeDocumentPolicy,
     ModelProviderCredentialMapper,
     ChatgptSignInMapper,
     ModelProviderResolver,
