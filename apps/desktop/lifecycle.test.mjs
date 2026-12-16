@@ -152,8 +152,7 @@ test('New Console Window opens another independent view of the same console', as
   const { app, page } = await desktop(t);
   const opened = app.waitForEvent('window');
   await app.evaluate(({ Menu }) => {
-    const file = Menu.getApplicationMenu().items.find((item) => item.label === 'File');
-    file.submenu.items.find((item) => item.label === 'New Console Window').click();
+    Menu.getApplicationMenu().getMenuItemById('new-console').click();
   });
   const second = await opened;
   await second.waitForURL(page.url());

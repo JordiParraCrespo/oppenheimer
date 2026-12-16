@@ -6,7 +6,7 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const WebSocket = require('ws');
-const { destination } = require('./navigation.cjs');
+const { destination, isProviderLogin } = require('./navigation.cjs');
 
 const releaseUrl = app.isPackaged && require('../package.json').consoleUrl;
 const CONSOLE_URL = releaseUrl || (process.env.OPPENHEIMER_CONSOLE_URL ?? 'http://localhost:3000');
@@ -160,6 +160,7 @@ function wireBench(win, script) {
   });
 }
 
+let copy;
 function createWindow() {
   const win = new BrowserWindow({
     show: false,
@@ -190,7 +191,21 @@ function createWindow() {
     const target = destination(event.url, origin);
     if (target === 'console') return;
     event.preventDefault();
-    if (target === 'browser') void shell.openExternal(event.url);
+    if (target !== 'browser') return;
+    if (isProviderLogin(win.webContents.getURL(), event.url)) {
+      void dialog
+        .showMessageBox(win, {
+          message: copy.emailOnly,
+          detail: copy.browserOnly,
+          buttons: [copy.close, copy.openBrowser],
+          cancelId: 0,
+        })
+        .then(({ response }) => {
+          if (response === 1) void shell.openExternal(CONSOLE_URL);
+        });
+      return;
+    }
+    void shell.openExternal(event.url);
   }
   win.webContents.on('will-navigate', navigate);
   win.webContents.on('will-redirect', (event) => {
@@ -203,9 +218,9 @@ function createWindow() {
     win.show();
     const { response } = await dialog.showMessageBox(win, {
       type: 'warning',
-      message: 'Could not reach the Oppenheimer console',
+      message: copy.offline,
       detail: origin,
-      buttons: ['Retry', 'Close'],
+      buttons: [copy.retry, copy.close],
       cancelId: 1,
     });
     if (win.isDestroyed()) return;
@@ -216,21 +231,31 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  const locale = app.getLocale().split('-')[0] === 'es' ? 'es' : 'en';
+  const catalogs = app.isPackaged
+    ? path.join(process.resourcesPath, 'translations')
+    : path.join(__dirname, '../../../packages/translations');
+  copy = require(path.join(catalogs, locale, 'desktop.json'));
   const mac = process.platform === 'darwin';
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       ...(mac ? [{ role: 'appMenu' }] : []),
       {
-        label: 'File',
+        label: copy.file,
         submenu: [
-          { label: 'New Console Window', accelerator: 'CmdOrCtrl+Shift+N', click: createWindow },
+          {
+            id: 'new-console',
+            label: copy.newWindow,
+            accelerator: 'CmdOrCtrl+Shift+N',
+            click: createWindow,
+          },
           { role: 'close' },
           ...(!mac ? [{ role: 'quit' }] : []),
         ],
       },
       { role: 'editMenu' },
       {
-        label: 'View',
+        label: copy.view,
         submenu: [
           { role: 'reload' },
           { type: 'separator' },
@@ -246,7 +271,7 @@ app.whenReady().then(() => {
   );
   createWindow();
   if (releaseUrl && (mac || process.platform === 'win32')) {
-    require('./updates.cjs').startUpdates(require('electron-updater').autoUpdater, dialog);
+    require('./updates.cjs').startUpdates(require('electron-updater').autoUpdater, dialog, copy);
   }
   app.on('activate', () => BrowserWindow.getAllWindows().length === 0 && createWindow());
 });

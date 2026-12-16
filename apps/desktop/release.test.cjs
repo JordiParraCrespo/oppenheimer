@@ -53,7 +53,11 @@ test('offline update checks are nonfatal and only an explicit restart installs',
   updater.quitAndInstall = () => {
     installs++;
   };
-  const timer = startUpdates(updater, { showMessageBox: async () => ({ response }) });
+  const timer = startUpdates(
+    updater,
+    { showMessageBox: async () => ({ response }) },
+    require('../../packages/translations/en/desktop.json'),
+  );
   t.after(() => clearInterval(timer));
   assert.equal(checks, 1);
   assert.equal(updater.autoInstallOnAppQuit, false);
@@ -64,4 +68,14 @@ test('offline update checks are nonfatal and only an explicit restart installs',
   updater.emit('update-downloaded', { version: '1.2.3' });
   await nextTurn();
   assert.equal(installs, 1);
+});
+
+test('losing connectivity during an automatic download does not cause an unhandled rejection', async (t) => {
+  const updater = new EventEmitter();
+  updater.checkForUpdates = async () => ({
+    downloadPromise: Promise.reject(new Error('interrupted')),
+  });
+  const timer = startUpdates(updater);
+  t.after(() => clearInterval(timer));
+  await nextTurn();
 });

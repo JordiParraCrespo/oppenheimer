@@ -19,6 +19,8 @@ Electron downloads its platform binary on the first launch. The window opens
 `OPPENHEIMER_CONSOLE_URL` in the launch environment to a trusted HTTPS console.
 That origin can access the local terminal bridge. Other web origins open in the
 system browser.
+Use email and password to sign into Electron. Google and GitHub sign-in are
+available in the web console only. Browser sign-in does not sign in the app.
 
 The app looks for `run/runner.sock` under `RUNNER_HOME` (default `~/.oppenheimer`).
 Set `OPPENHEIMER_NO_BRIDGE=1` to use the console without local terminal access.
