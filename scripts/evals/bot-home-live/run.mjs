@@ -389,7 +389,14 @@ async function run(name) {
       ok: Boolean(mirrored?.content.includes(RULE)) && mirrored?.updatedBy === 'bot',
       detail: JSON.stringify({ updatedBy: mirrored?.updatedBy, revision: mirrored?.revision }),
     },
-    { name: 'what Settings saved is on the host', ok: instructionsOnHost === SAVED },
+    {
+      name: 'what Settings saved is on the host',
+      ok: instructionsOnHost === SAVED,
+      detail:
+        instructionsOnHost === SAVED
+          ? undefined
+          : JSON.stringify({ onHost: instructionsOnHost, saved: SAVED }),
+    },
     {
       name: 'the save is a step of its own in the home’s history',
       ok: commits().some((line) => /^settings /.test(line)),
