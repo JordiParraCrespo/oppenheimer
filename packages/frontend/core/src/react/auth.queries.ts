@@ -14,7 +14,7 @@ import { featureFlagsQueryOptions } from './feature-flags.queries';
 import { withCacheOnSuccess } from './mutations';
 import { reconcileCacheOwner } from './persistence';
 import { useQuery } from './query';
-import { ACROSS_ACCOUNTS, expireSession } from './query-client';
+import { ACROSS_ACCOUNTS, expireSession, SIGNS_IN } from './query-client';
 import { authKeys } from './query-keys';
 import { usersKeys } from './users.queries';
 
@@ -86,7 +86,7 @@ export function useLogin(options?: Omit<UseMutationOptions<void, Error, LoginDto
     ...withCacheOnSuccess(options, () => {
       queryClient.invalidateQueries({ queryKey: usersKeys.me() });
     }),
-    meta: ACROSS_ACCOUNTS,
+    meta: SIGNS_IN,
   });
 }
 

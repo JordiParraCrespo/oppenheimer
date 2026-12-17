@@ -27,9 +27,10 @@ export function RegisterScreen({
   const { t } = useTranslation();
   const resolveError = useErrorMessage();
   const navigate = useNavigate();
-  // On to naming the workspace, from the hook rather than the call: when a
-  // signed-in tab adds an account here, the new account takes the tab, which
-  // unmounts this screen before a per-call callback could run.
+  // On to naming the workspace, from the hook rather than the call: signing up
+  // gives the tab its account (a new one, or the one added beside the tab's),
+  // which leaves this screen, and an unmounted screen's per-call callback
+  // never runs.
   const { mutate, isPending, error } = useRegister({
     onSuccess: () => navigate({ to: '/onboarding/workspace' }),
   });
