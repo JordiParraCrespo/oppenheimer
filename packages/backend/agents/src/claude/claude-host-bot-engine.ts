@@ -15,7 +15,7 @@ import {
   type ToolListing,
   toolCaller,
   toolListing,
-} from './claude-tool-server';
+} from './claude-tool-call';
 
 /** What a host is asked to run: one headless Claude Code turn in the bot's folder. */
 export interface HostTurnStart {

@@ -4,7 +4,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { BotTurnRequest } from '../bot-engine';
 import { BOT_COMPACTION_MAX_TOKENS, BOT_COMPACTION_PERCENT } from '../bot-engine';
 import { type MessagePart, messageParts } from '../turn';
-import { qualifiedToolName, TOOL_NAMES_NOTE, TOOL_SERVER_NAME } from './claude-tool-server';
+import { qualifiedToolName, TOOL_NAMES_NOTE, TOOL_SERVER_NAME } from './claude-tool-call';
 
 /** z.ai's Anthropic-compatible endpoint, the default for provider `glm`. */
 export const GLM_BASE_URL = 'https://api.z.ai/api/anthropic';

@@ -21,7 +21,7 @@ import {
   pinAllModels,
   scratchDirs,
 } from '../claude-options';
-import { TOOL_NAMES_NOTE } from '../claude-tool-server';
+import { TOOL_NAMES_NOTE } from '../claude-tool-call';
 
 describe('pinAllModels', () => {
   it('sets every model variable to the model and leaves the rest alone', () => {
