@@ -30,7 +30,10 @@ import type { SessionSpawnPort } from './session-spawn.port';
  *   so a host can never hang a child under someone else's session;
  * - the parent is running, its owner still in the workspace;
  * - the tree is shallower than `SESSION_CHILD_MAX_DEPTH`, and the parent
- *   runs fewer than `SESSION_CHILD_MAX_RUNNING` children.
+ *   runs fewer than `SESSION_CHILD_MAX_RUNNING` children. That count, read
+ *   here, refuses early; the insert holds the cap under a lock on the parent
+ *   (`createIfUnclaimed`), so spawns that race past it on any API process
+ *   still get one child each until the cap and a refusal after.
  *
  * A worktree child is a checkout of one of the parent's repositories, cut
  * from the base it names or the parent's own: the installation is the
@@ -54,27 +57,7 @@ export class SessionSpawnResolver implements SessionSpawnPort {
     private readonly commandBus: CommandBus,
   ) {}
 
-  /** Each parent's spawn in flight: the next one waits for it. */
-  private readonly inFlight = new Map<string, Promise<unknown>>();
-
-  /**
-   * One spawn at a time per parent, so the running-children count a spawn
-   * reads includes the child the one before it made. A parent's spawns all
-   * come over its host's one link, which this API instance holds.
-   */
-  spawn(hostId: string, ask: SessionSpawnMessage): Promise<{ sessionId: string }> {
-    const key = ask.parentSessionId;
-    const before = this.inFlight.get(key) ?? Promise.resolve();
-    const run = before.catch(() => undefined).then(() => this.spawnNow(hostId, ask));
-    this.inFlight.set(key, run);
-    const release = () => {
-      if (this.inFlight.get(key) === run) this.inFlight.delete(key);
-    };
-    run.then(release, release);
-    return run;
-  }
-
-  private async spawnNow(hostId: string, ask: SessionSpawnMessage): Promise<{ sessionId: string }> {
+  async spawn(hostId: string, ask: SessionSpawnMessage): Promise<{ sessionId: string }> {
     const found = await this.sessions.findOneByIdForMachine(ask.parentSessionId);
     const parent = found.isSome() ? found.unwrap() : null;
     if (!parent || parent.hostId !== hostId) throw new AppError(SessionErrors.NOT_FOUND);

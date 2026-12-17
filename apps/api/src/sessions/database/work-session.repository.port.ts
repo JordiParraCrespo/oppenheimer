@@ -37,7 +37,7 @@ export interface SessionAppendOutcome {
 export interface SessionCreateOutcome {
   session: WorkSessionEntity;
   created: boolean;
-  refused: 'project-archived' | 'host-unpaired' | null;
+  refused: 'project-archived' | 'host-unpaired' | 'too-many-children' | null;
 }
 
 export interface SessionFilters {
@@ -207,8 +207,9 @@ export interface WorkSessionRepositoryPort {
    * unless the caller's `Idempotency-Key` already created it or its project or host
    * went out from under it. `created: false, refused: null` is the retry after a
    * lost response and returns the existing session, never a second directory and
-   * branch. `refused` is the race a row lock decides: the project's archive or the
-   * host's unpair committed first.
+   * branch. `refused` is the race a lock decides: the project's archive or the
+   * host's unpair committed first, or a child's parent already runs
+   * `SESSION_CHILD_MAX_RUNNING` children.
    */
   createIfUnclaimed(
     session: WorkSessionEntity,

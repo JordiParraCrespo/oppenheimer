@@ -143,34 +143,6 @@ describe('SessionSpawnResolver', () => {
     expect(execute).not.toHaveBeenCalled();
   });
 
-  it('lets only one of two spawns racing for the last slot through', async () => {
-    const parent = running();
-    let runningChildren = 7;
-    const sessions = {
-      findOneByIdForMachine: vi.fn(async (id: string) => (id === parent.id ? Some(parent) : None)),
-      countRunningChildrenForMachine: vi.fn(async () => runningChildren),
-    } as unknown as WorkSessionRepositoryPort;
-    const scopes = { resolve: vi.fn(async () => ({})) } as unknown as ScopeResolverPort;
-    const workspaces = { isMember: vi.fn(async () => true) } as unknown as WorkspaceLookupPort;
-    const execute = vi.fn(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 5));
-      runningChildren += 1;
-      return { sessionId: `child-${runningChildren}`, hints: [] };
-    });
-    const resolver = new SessionSpawnResolver(sessions, scopes, workspaces, {
-      execute,
-    } as unknown as CommandBus);
-
-    const results = await Promise.allSettled([
-      resolver.spawn(HOST, ask({ parentSessionId: parent.id })),
-      resolver.spawn(HOST, ask({ parentSessionId: parent.id })),
-    ]);
-
-    expect(results.map((r) => r.status)).toEqual(['fulfilled', 'rejected']);
-    expect(results[1]).toMatchObject({ reason: { code: 'SESSIONS_066' } });
-    expect(execute).toHaveBeenCalledTimes(1);
-  });
-
   it('refuses a worktree of a repository the parent does not check out', async () => {
     // Regression: a host naming any repository of the installation for a child.
     const parent = running();
