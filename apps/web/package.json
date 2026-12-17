@@ -65,6 +65,8 @@
   "singletons": [
     "react",
     "react-dom",
+    "@tanstack/hotkeys",
+    "@tanstack/react-hotkeys",
     "@tanstack/react-query",
     "@tanstack/react-router",
     "i18next",
