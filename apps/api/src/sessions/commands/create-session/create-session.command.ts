@@ -24,6 +24,11 @@ export class CreateSessionCommand extends CommandBase {
    * person's request: the HTTP body has no such field.
    */
   readonly child?: SessionChild;
+  /**
+   * A child's one checkout is cut from this commit, its parent's HEAD on the
+   * same host, instead of its base's tip. Only with `child`.
+   */
+  readonly startCommit?: string;
 
   constructor(props: CommandProps<CreateSessionCommand>) {
     super(props);
@@ -34,5 +39,6 @@ export class CreateSessionCommand extends CommandBase {
     this.origin = props.origin;
     this.botId = props.botId;
     this.child = props.child;
+    this.startCommit = props.startCommit;
   }
 }

@@ -67,6 +67,15 @@ func (s *Service) worktreeSession(id string, in CreateInput) (domain.Session, er
 		if err := domain.ValidateBranch(base); err != nil {
 			return invalid(err)
 		}
+		if c.StartCommit != "" {
+			if in.Existing {
+				return domain.Session{}, domain.ErrInvalidInput.WithDetail(
+					"a start commit cuts a new branch; %s is checked out as it is", in.Branch)
+			}
+			if err := domain.ValidateCommit(c.StartCommit); err != nil {
+				return invalid(err)
+			}
+		}
 		directory := c.Directory
 		if directory == "" {
 			directory = domain.DirectoryOf(c.Repo)
@@ -209,9 +218,9 @@ func (s *Service) checkout(ctx context.Context, in CreateInput, session domain.S
 		return err
 	}
 	return run(domain.StageEvent{Stage: domain.StageWorktree}, func() error {
-		for _, checkout := range checkouts {
+		for i, checkout := range checkouts {
 			if err := s.worktrees.Add(ctx, session.RepositoryOf(checkout), checkout.Worktree,
-				session.Branch, checkout.BaseBranch, !in.Existing); err != nil {
+				session.Branch, checkout.BaseBranch, inputs[i].StartCommit, !in.Existing); err != nil {
 				return err
 			}
 		}

@@ -22,7 +22,7 @@ func changedWorktree(t *testing.T) (string, string) {
 		t.Fatal(err)
 	}
 	worktree := checkout(layout, "session-changes")
-	if err := c.Add(ctx, repo, worktree, "oppenheimer/changes", "main", true); err != nil {
+	if err := c.Add(ctx, repo, worktree, "oppenheimer/changes", "main", "", true); err != nil {
 		t.Fatal(err)
 	}
 	git(t, worktree, "config", "user.email", "test@example.com")

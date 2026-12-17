@@ -23,16 +23,17 @@ type family struct {
 	svc       *app.Service
 	children  *app.Children
 	terminals *fake.Terminals
+	worktrees *fake.Worktrees
 	reports   *heldReports
 	parent    domain.Session
 }
 
 func newFamily(t *testing.T) family {
 	t.Helper()
-	terminals, places := fake.NewTerminals(), fake.NewPlaces()
+	terminals, places, worktrees := fake.NewTerminals(), fake.NewPlaces(), fake.NewWorktrees()
 	reports := &heldReports{reports: map[string]domain.ProgramReport{}}
 	svc, err := app.New(app.Options{
-		Terminals: terminals, Worktrees: fake.NewWorktrees(), Classifier: manifest.New(manifest.Options{}),
+		Terminals: terminals, Worktrees: worktrees, Classifier: manifest.New(manifest.Options{}),
 		Places: places, Layout: domain.Layout{Root: "/home/jordi/oppenheimer"}, ProgramStatus: reports,
 	})
 	if err != nil {
@@ -46,7 +47,7 @@ func newFamily(t *testing.T) family {
 	places.Folders[parent.Cwd()] = true
 	reports.say(parent.ID, "state=idle")
 	children := app.NewChildren(app.ChildrenOptions{Sessions: svc, Terminals: terminals, ProgramStatus: reports})
-	return family{svc: svc, children: children, terminals: terminals, reports: reports, parent: parent}
+	return family{svc: svc, children: children, terminals: terminals, worktrees: worktrees, reports: reports, parent: parent}
 }
 
 func (f family) child(t *testing.T, in app.DelegateInput) domain.Session {
@@ -71,19 +72,86 @@ func (f family) state(t *testing.T, id string) domain.State {
 	return s.State
 }
 
-// A child runs beside its parent, in the parent's own checkout, with its task
-// as its first message, and is recorded as the parent's.
-func TestADelegatedChildRunsInItsParentsFolder(t *testing.T) {
+// parentHead is the commit the tests' parent has checked out: work it
+// committed and never pushed.
+const parentHead = "0123456789abcdef0123456789abcdef01234567"
+
+// A child gets a worktree of its own of its parent's repository, on a branch
+// of its own cut from the commit its parent's HEAD is at, with its task as its
+// first message, and is recorded as the parent's. Running it in the parent's
+// folder had two agents writing one tree, and cutting it from the base left
+// it without the parent's commits.
+func TestADelegatedChildGetsItsOwnWorktreeAtItsParentsHead(t *testing.T) {
 	f := newFamily(t)
+	f.worktrees.SetHead(f.parent.Worktree, parentHead)
+
 	child := f.child(t, app.DelegateInput{Agent: domain.AgentCodex})
-	if child.Parent != f.parent.ID || child.Place != domain.PlaceFolder || child.Folder != f.parent.Cwd() {
+
+	if child.Parent != f.parent.ID || child.Place != domain.PlaceWorktree || child.Repo != f.parent.Repo ||
+		child.BaseBranch != f.parent.BaseBranch || child.Worktree == f.parent.Worktree || child.Branch == f.parent.Branch {
 		t.Fatalf("child %+v", child)
 	}
+	if from := f.worktrees.CutFromOf(child.Worktree); from != parentHead {
+		t.Fatalf("the child was cut from %q, not its parent's HEAD", from)
+	}
 	launched := f.terminals.Launches[child.Target(0)]
-	if launched.Dir != f.parent.Cwd() || !strings.Contains(launched.Command, "review src/x.go") {
+	if launched.Dir != child.Worktree || !strings.Contains(launched.Command, "review src/x.go") {
 		t.Fatalf("launched %+v", launched)
 	}
 	if children := f.children.Of(f.parent.ID); len(children) != 1 || children[0].ID != child.ID {
+		t.Fatalf("children %v", children)
+	}
+}
+
+// A base branch named for the child cuts it from that branch on origin, not
+// from the parent's HEAD.
+func TestAChildGivenABaseIsCutFromIt(t *testing.T) {
+	f := newFamily(t)
+	f.worktrees.SetHead(f.parent.Worktree, parentHead)
+
+	child := f.child(t, app.DelegateInput{BaseBranch: "release"})
+
+	if child.Place != domain.PlaceWorktree || child.BaseBranch != "release" || f.worktrees.CutFromOf(child.Worktree) != "" {
+		t.Fatalf("child %+v, cut from %q", child, f.worktrees.CutFromOf(child.Worktree))
+	}
+}
+
+// Here runs the child beside its parent, in the parent's own checkout, as a
+// folder session the runner never writes to or removes.
+func TestAChildAskedToRunHereSharesItsParentsFolder(t *testing.T) {
+	f := newFamily(t)
+
+	child := f.child(t, app.DelegateInput{Here: true})
+
+	if child.Place != domain.PlaceFolder || child.Folder != f.parent.Cwd() {
+		t.Fatalf("child %+v", child)
+	}
+	if launched := f.terminals.Launches[child.Target(0)]; launched.Dir != f.parent.Cwd() {
+		t.Fatalf("launched %+v", launched)
+	}
+	_, err := f.children.Delegate(context.Background(), app.DelegateInput{
+		Parent: f.parent.ID, Task: "x", Here: true, BaseBranch: "main",
+	})
+	var prob *problem.Error
+	if !errors.As(err, &prob) || prob.Code != domain.ErrInvalidInput.Code {
+		t.Fatalf("here with a base: %v", err)
+	}
+}
+
+// A parent whose HEAD cannot be read leaves nothing to cut from; the child is
+// refused with the way out rather than quietly cut from the base, which would
+// drop the parent's work from under it.
+func TestAChildOfAParentWithNoReadableHeadIsRefused(t *testing.T) {
+	f := newFamily(t)
+	f.worktrees.Heads = map[string]string{}
+
+	_, err := f.children.Delegate(context.Background(), app.DelegateInput{Parent: f.parent.ID, Task: "x"})
+
+	var prob *problem.Error
+	if !errors.As(err, &prob) || prob.Code != domain.ErrInvalidInput.Code || !strings.Contains(err.Error(), "here") {
+		t.Fatalf("err %v", err)
+	}
+	if children := f.children.Of(f.parent.ID); len(children) != 0 {
 		t.Fatalf("children %v", children)
 	}
 }
@@ -345,6 +413,43 @@ func TestAChildOfAListedSessionIsAskedOfTheControlPlane(t *testing.T) {
 	}
 	if children := f.children.Of(f.parent.ID); len(children) != 1 {
 		t.Fatalf("children %v", children)
+	}
+}
+
+// A listed parent in a worktree asks for the child's own worktree of the
+// parent's repository, by the control plane's id for it, cut from the
+// parent's HEAD; the create that follows carries the commit back.
+func TestAChildOfAListedWorktreeSessionAsksForItsParentsHead(t *testing.T) {
+	f := newFamily(t)
+	parent, err := f.svc.Create(context.Background(), app.CreateInput{
+		ID: "0c9b5f1e-6a2d-4b7c-9e3f-1a2b3c4d5e6f", Repo: "jordi/oppenheimer", BaseBranch: "develop",
+		GithubRepoID: 42, CheckoutID: "5a6b7c8d-1e2f-4a3b-8c4d-5e6f7a8b9c0d", Agent: domain.AgentClaude,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.reports.say(parent.ID, "state=idle")
+	f.parent = parent
+	f.worktrees.SetHead(parent.Worktree, parentHead)
+	childID := "7d1e2f3a-4b5c-4d6e-8f70-8192a3b4c5d6"
+	cp := &spawner{id: childID}
+	cp.make = func(ask app.SpawnAsk) {
+		_, _ = f.svc.Create(context.Background(), app.CreateInput{
+			ID: childID, Repo: "jordi/oppenheimer", BaseBranch: ask.BaseBranch, StartCommit: ask.StartCommit,
+			GithubRepoID: ask.GithubRepoID, Agent: domain.AgentClaude, Parent: ask.Parent,
+			Launch: domain.Launch{Prompt: ask.Task},
+		})
+	}
+	f.children.SetSpawner(cp)
+
+	child := f.child(t, app.DelegateInput{})
+
+	ask := cp.asked[0]
+	if ask.Folder != "" || ask.GithubRepoID != 42 || ask.BaseBranch != "develop" || ask.StartCommit != parentHead {
+		t.Fatalf("ask %+v", ask)
+	}
+	if child.ID != childID || f.worktrees.CutFromOf(child.Worktree) != parentHead {
+		t.Fatalf("child %+v, cut from %q", child, f.worktrees.CutFromOf(child.Worktree))
 	}
 }
 
