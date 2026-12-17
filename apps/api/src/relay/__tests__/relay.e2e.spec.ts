@@ -45,6 +45,7 @@ import { DesktopAttachGateway } from '../infrastructure/desktop-attach.gateway';
 import { RelayEventsProcessor } from '../infrastructure/relay-events.processor';
 import { RelayUpgradeGateway } from '../infrastructure/relay-upgrade.gateway';
 import { RunnerLinkGateway } from '../infrastructure/runner-link.gateway';
+import type { SessionSpawnProcessor } from '../infrastructure/session-spawn.processor';
 
 /** The owner's remote control switch, sent at each hello; nothing here reads what it sends. */
 const remoteControl: HostRemoteControlPort = {
@@ -224,6 +225,7 @@ async function boot(): Promise<World> {
       { publicKeyOf: vi.fn() } as unknown as HostKeyPort,
       owners,
     ),
+    {} as SessionSpawnProcessor,
     config,
     replies,
   );

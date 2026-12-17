@@ -1,5 +1,11 @@
 import { z } from 'zod/v4';
-import { checkoutIdSchema, commandIdSchema, gitRefSchema, sessionIdSchema } from './primitives.js';
+import {
+  checkoutIdSchema,
+  commandIdSchema,
+  commitIdSchema,
+  gitRefSchema,
+  sessionIdSchema,
+} from './primitives.js';
 
 /**
  * A session's changes, read off its worktrees on request: the messages behind
@@ -85,10 +91,7 @@ export const sessionCheckoutChangesSchema = z.object({
    * `uncommitted`. Absent when there is none to compare with yet (a branch
    * with no commit).
    */
-  base: z
-    .string()
-    .regex(/^[0-9a-f]{40}([0-9a-f]{24})?$/)
-    .optional(),
+  base: commitIdSchema.optional(),
   /**
    * `base` asked, but the branch's history did not reach its base yet (the
    * store is still fetching it), so the read compared with

@@ -43,6 +43,7 @@ import { SessionPromptTyperResolver } from './application/session-prompt-typer.r
 import { SessionReconciliationResolver } from './application/session-reconciliation.resolver';
 import { SessionResponseFactory } from './application/session-response.factory';
 import { SessionShareAccessResolver } from './application/session-share-access.resolver';
+import { SessionSpawnResolver } from './application/session-spawn.resolver';
 import { AcknowledgeSessionReportCommandHandler } from './commands/acknowledge-session-report/acknowledge-session-report.command-handler';
 import { AcknowledgeSessionReportHttpController } from './commands/acknowledge-session-report/acknowledge-session-report.http.controller';
 import { AddCheckoutCommandHandler } from './commands/add-checkout/add-checkout.command-handler';
@@ -204,6 +205,7 @@ import {
   SESSION_PULL_ACTIVITY_READER,
   SESSION_RECONCILIATION,
   SESSION_SHARE_REPOSITORY,
+  SESSION_SPAWN,
   SESSION_TERMINAL_WATCH_REPOSITORY,
   SESSION_UNATTENDED_AFTER_MINUTES,
   SESSION_USAGE_READER,
@@ -350,6 +352,7 @@ const adapters: Provider[] = [
   { provide: SESSION_LOOKUP, useClass: SessionLookupResolver },
   { provide: SESSION_INTERACTION, useClass: SessionInteractionResolver },
   { provide: SESSION_RECONCILIATION, useClass: SessionReconciliationResolver },
+  { provide: SESSION_SPAWN, useClass: SessionSpawnResolver },
   { provide: SESSION_USAGE_READER, useClass: SessionUsageRepository },
   { provide: SESSION_ANALYTICS_READER, useClass: SessionAnalyticsRepository },
   { provide: SESSION_PULL_ACTIVITY_READER, useClass: SessionPullActivityRepository },
@@ -468,6 +471,7 @@ const adapters: Provider[] = [
     SESSION_LOOKUP,
     SESSION_INTERACTION,
     SESSION_RECONCILIATION,
+    SESSION_SPAWN,
     SESSION_USAGE_READER,
     SESSION_ANALYTICS_READER,
     SESSION_PULL_ACTIVITY_READER,

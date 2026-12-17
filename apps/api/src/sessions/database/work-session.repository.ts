@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { type KeysetOrder, keysetAfter, keysetPage, OutboxService } from '@oppenheimer/backend-ddd';
+import { SESSION_CHILD_MAX_RUNNING } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, Repository, type SelectQueryBuilder } from 'typeorm';
 import type { SessionCheckoutEntity } from '../domain/session-checkout.entity';
@@ -25,6 +26,7 @@ import {
   SESSION_EVENT_PAYLOAD_MAX_BYTES,
   type WorkSessionEventEntity,
 } from '../domain/work-session-event.entity';
+import { HostFoldersMapper } from '../host-folders.mapper';
 import { SessionResource } from '../sessions.resource';
 import { WorkSessionMapper } from '../work-session.mapper';
 import { WorkSessionEventMapper } from '../work-session-event.mapper';
@@ -124,6 +126,26 @@ export class WorkSessionRepository
         if (paired.length === 0) return 'host-unpaired' as const;
       }
 
+      // A child holds its parent's running-children cap here, in the
+      // transaction that inserts it: a lock on the parent's id makes the next
+      // spawn for the same parent wait until this one commits, on any API
+      // process, and the count under it sees every child already in. A
+      // retry of this same create (its key) is not counted against itself.
+      if (record.parentSessionId !== null) {
+        await manager.query(
+          `SELECT pg_advisory_xact_lock(hashtext('work_session.children:' || $1))`,
+          [record.parentSessionId],
+        );
+        const [{ running }]: { running: number }[] = await manager.query(
+          `SELECT count(*)::int AS "running" FROM "work_session"
+            WHERE "parentSessionId" = $1 AND "organizationId" = $2
+              AND "state" IN ('starting', 'open') AND "stoppedAt" IS NULL
+              AND "idempotencyKey" IS DISTINCT FROM $3`,
+          [record.parentSessionId, record.organizationId, record.idempotencyKey],
+        );
+        if (running >= SESSION_CHILD_MAX_RUNNING) return 'too-many-children' as const;
+      }
+
       // The conflict target is the client's own key, so the statement itself
       // answers whether this request created the session — no second query that
       // assumes it won, and no second directory and branch on a retry.
@@ -132,8 +154,8 @@ export class WorkSessionRepository
            ("id", "organizationId", "projectId", "createdByUserId", "hostId", "name",
             "nameSource", "slug", "agent", "cwdCheckoutId", "idempotencyKey",
             "state", "stateSeq", "agentSessionId", "lastEventAt", "stoppedAt", "origin",
-            "place", "folderPath", "botId")
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
+            "place", "folderPath", "botId", "parentSessionId", "childOptions")
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
          -- The index is partial, so its predicate has to be repeated or Postgres
          -- cannot infer which constraint is meant.
          ON CONFLICT ("organizationId", "idempotencyKey")
@@ -165,6 +187,8 @@ export class WorkSessionRepository
           record.place,
           record.folderPath,
           record.botId,
+          record.parentSessionId,
+          record.childOptions === null ? null : JSON.stringify(record.childOptions),
         ],
       );
       if (inserted.length === 0) return 'taken' as const;
@@ -177,7 +201,11 @@ export class WorkSessionRepository
       return 'created' as const;
     });
 
-    if (created === 'project-archived' || created === 'host-unpaired') {
+    if (
+      created === 'project-archived' ||
+      created === 'host-unpaired' ||
+      created === 'too-many-children'
+    ) {
       return { session, created: false, refused: created };
     }
     if (created === 'taken') {
@@ -656,6 +684,12 @@ export class WorkSessionRepository
     return new Map(rows.map((row) => [row.hostId, Number(row.count)]));
   }
 
+  async countRunningChildrenForMachine(parentSessionId: string): Promise<number> {
+    return this.running('a host asking for a child proved the parent runs on it; this is a count')
+      .andWhere('session.parentSessionId = :parentSessionId', { parentSessionId })
+      .getCount();
+  }
+
   async eraseWorkspace(organizationId: string): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       // The locks the writers take, in their order and in id order: the projects
@@ -708,7 +742,7 @@ export class WorkSessionRepository
       .addOrderBy('session.folderPath', 'ASC')
       .limit(limit)
       .getRawMany();
-    return rows.map((row) => this.mapper.recentFolderOf(row));
+    return rows.map((row) => HostFoldersMapper.recentFolderOf(row));
   }
 
   async countUnresolvedForProject(scope: AccessScope, projectId: string): Promise<number> {
