@@ -34,12 +34,31 @@ afterEach(() => {
 });
 
 describe('configDir', () => {
-  it('prefers an explicit OPPENHEIMER_CONFIG_DIR', () => {
-    expect(configDir({ OPPENHEIMER_CONFIG_DIR: '/c', OPPENHEIMER_CONFIG: '/x/y.json' })).toBe('/c');
+  it('uses OPPENHEIMER_CONFIG_DIR when no old file is named', () => {
+    expect(configDir({ OPPENHEIMER_CONFIG_DIR: '/c' })).toBe('/c');
   });
 
-  it('keeps working for a shell that still names the old single file', () => {
-    expect(configDir({ OPPENHEIMER_CONFIG: '/x/config.json' })).toBe('/x');
+  it('keeps the default folder for the default old config.json', () => {
+    expect(
+      configDir({ XDG_CONFIG_HOME: '/xdg', OPPENHEIMER_CONFIG: '/xdg/oppenheimer/config.json' }),
+    ).toBe('/xdg/oppenheimer');
+  });
+
+  it('gives every other old file a folder of its own, one per path', () => {
+    const folders = ['/x/work.json', '/x/work', '/x/work.d/config.json', '/x/config.json'].map(
+      (file) => configDir({ XDG_CONFIG_HOME: '/xdg', OPPENHEIMER_CONFIG: file }),
+    );
+    expect(folders).toEqual([
+      '/x/work.json.d',
+      '/x/work.d',
+      '/x/work.d/config.json.d',
+      '/x/config.json.d',
+    ]);
+    // An old file's profiles never move into a folder another file shares,
+    // even when OPPENHEIMER_CONFIG_DIR names one.
+    expect(configDir({ OPPENHEIMER_CONFIG_DIR: '/c', OPPENHEIMER_CONFIG: '/x/y.json' })).toBe(
+      '/x/y.json.d',
+    );
   });
 
   it('falls back to XDG_CONFIG_HOME, then ~/.config', () => {
@@ -182,6 +201,51 @@ describe('moving the old single config.json', () => {
     const own = mkdtempSync(join(tmpdir(), 'opp-cli-own-'));
     expect(readProfile('default', own)?.token).toBe('P');
     rmSync(own, { recursive: true, force: true });
+  });
+
+  it("never lets one old file act with another's account, even with no profile name in common", () => {
+    const a = join(dir, 'a.json');
+    const b2 = join(dir, 'b.json');
+    writeFileSync(a, JSON.stringify({ profiles: { default: { apiUrl: 'http://a', token: 'A' } } }));
+    writeFileSync(b2, JSON.stringify({ profiles: { work: { apiUrl: 'http://b', token: 'B' } } }));
+
+    vi.stubEnv('OPPENHEIMER_CONFIG', a);
+    expect(resolveProfile({ env: process.env }).profile.token).toBe('A');
+    vi.stubEnv('OPPENHEIMER_CONFIG', b2);
+    expect(resolveProfile({ env: process.env }).profile.token).toBeUndefined();
+    expect(resolveProfile({ profile: 'work', env: process.env }).profile.token).toBe('B');
+  });
+
+  it("never lets one old file act with another's account when OPPENHEIMER_CONFIG_DIR is set too", () => {
+    const a = join(dir, 'a.json');
+    const b2 = join(dir, 'b.json');
+    writeFileSync(a, JSON.stringify({ profiles: { default: { apiUrl: 'http://a', token: 'A' } } }));
+    writeFileSync(b2, JSON.stringify({ profiles: { work: { apiUrl: 'http://b', token: 'B' } } }));
+    vi.stubEnv('OPPENHEIMER_CONFIG_DIR', join(dir, 'shared'));
+
+    vi.stubEnv('OPPENHEIMER_CONFIG', a);
+    expect(resolveProfile({ env: process.env }).profile.token).toBe('A');
+    vi.stubEnv('OPPENHEIMER_CONFIG', b2);
+    expect(resolveProfile({ env: process.env }).profile.token).toBeUndefined();
+  });
+
+  it("never lets a file without .json act with its .json twin's account", () => {
+    const bare = join(dir, 'work');
+    writeFileSync(
+      bare,
+      JSON.stringify({ profiles: { default: { apiUrl: 'http://a', token: 'NOEXT' } } }),
+    );
+    writeFileSync(
+      `${bare}.json`,
+      JSON.stringify({ profiles: { ci: { apiUrl: 'http://b', token: 'JSON' } } }),
+    );
+
+    vi.stubEnv('OPPENHEIMER_CONFIG', bare);
+    expect(resolveProfile({ env: process.env }).profile.token).toBe('NOEXT');
+    expect(resolveProfile({ profile: 'ci', env: process.env }).profile.token).toBeUndefined();
+    vi.stubEnv('OPPENHEIMER_CONFIG', `${bare}.json`);
+    expect(resolveProfile({ env: process.env }).profile.token).toBeUndefined();
+    expect(resolveProfile({ profile: 'ci', env: process.env }).profile.token).toBe('JSON');
   });
 
   it('moves an old name the new layout refuses under a safe one, and says so', () => {
