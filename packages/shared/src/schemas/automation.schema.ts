@@ -381,12 +381,25 @@ export type ListAutomationRunsQueryDto = z.infer<typeof listAutomationRunsQueryS
  * `GET /automation-runs/history` — the run-history chart: one bar per local
  * day, so the day boundaries are the viewer's, which is why the zone travels.
  */
-export const runHistoryQuerySchema = z.object({
-  automationId: z.string().uuid().optional(),
-  projectId: z.string().uuid().optional(),
-  days: z.coerce.number().int().min(1).max(90).default(30),
-  timezone: timeZoneSchema.default('UTC'),
-});
+export const runHistoryQuerySchema = z
+  .object({
+    automationId: z.string().uuid().optional(),
+    projectId: z.string().uuid().optional(),
+    days: z.coerce.number().int().min(1).max(90).default(30),
+    /**
+     * Calendar days in `timezone`, both included: the period the runs list
+     * picked. Given together, they win over `days`.
+     */
+    from: runDaySchema.optional(),
+    to: runDaySchema.optional(),
+    timezone: timeZoneSchema.default('UTC'),
+  })
+  .refine((query) => (query.from === undefined) === (query.to === undefined), { path: ['to'] })
+  .refine((query) => !query.from || !query.to || query.from <= query.to, { path: ['to'] })
+  .refine(
+    (query) => !query.from || !query.to || runDaysIn(query.from, query.to) <= RUN_RANGE_MAX_DAYS,
+    { path: ['from'] },
+  );
 
 export type RunHistoryQueryDto = z.infer<typeof runHistoryQuerySchema>;
 

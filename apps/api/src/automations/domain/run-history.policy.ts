@@ -10,10 +10,34 @@ export interface HistoryWindow {
   days: string[];
   /** Midnight of the first day, as an instant: what the query reads from. */
   since: Date;
+  /** Midnight after the last day, when that day is not today: what the query reads up to. */
+  until?: Date;
 }
 
 function pad(value: number): string {
   return String(value).padStart(2, '0');
+}
+
+function midnightOf(date: string, timezone: string): Date {
+  const [year, month, day] = date.split('-').map(Number);
+  return new Date(zonedWallTimeToInstant({ year, month, day, hour: 0, minute: 0 }, timezone));
+}
+
+function dayAfter(date: string): string {
+  const [year, month, day] = date.split('-').map(Number);
+  const next = new Date(Date.UTC(year, month - 1, day) + 86_400_000);
+  return `${next.getUTCFullYear()}-${pad(next.getUTCMonth() + 1)}-${pad(next.getUTCDate())}`;
+}
+
+/** Picked days, `from` to `to` both included: the period the runs list shows. */
+export function pickedHistoryWindow(from: string, to: string, timezone: string): HistoryWindow {
+  const days: string[] = [];
+  for (let date = from; date <= to; date = dayAfter(date)) days.push(date);
+  return {
+    days,
+    since: midnightOf(from, timezone),
+    until: midnightOf(dayAfter(to), timezone),
+  };
 }
 
 export function historyWindow(now: Date, days: number, timezone: string): HistoryWindow {
@@ -23,11 +47,7 @@ export function historyWindow(now: Date, days: number, timezone: string): Histor
     const day = new Date(Date.UTC(today.year, today.month - 1, today.day) - offset * 86_400_000);
     list.push(`${day.getUTCFullYear()}-${pad(day.getUTCMonth() + 1)}-${pad(day.getUTCDate())}`);
   }
-  const [year, month, day] = list[0].split('-').map(Number);
-  return {
-    days: list,
-    since: new Date(zonedWallTimeToInstant({ year, month, day, hour: 0, minute: 0 }, timezone)),
-  };
+  return { days: list, since: midnightOf(list[0], timezone) };
 }
 
 /** Every day of the window, with the counts the query found and zeroes for the rest. */

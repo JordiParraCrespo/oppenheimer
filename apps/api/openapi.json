@@ -18455,6 +18455,24 @@
             }
           },
           {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last day (`YYYY-MM-DD` in `timezone`), included",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First day (`YYYY-MM-DD` in `timezone`), with `to`; together they win over `days`, 90 days at most",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "days",
             "required": false,
             "in": "query",

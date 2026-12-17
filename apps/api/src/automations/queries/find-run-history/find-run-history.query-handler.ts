@@ -3,7 +3,7 @@ import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { AUTOMATION_RUN_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRunRepositoryPort } from '../../database/automation-run.repository.port';
 import type { RunHistory } from '../../domain/automation-read.types';
-import { fillHistory, historyWindow } from '../../domain/run-history.policy';
+import { fillHistory, historyWindow, pickedHistoryWindow } from '../../domain/run-history.policy';
 import { FindRunHistoryQuery } from './find-run-history.query';
 
 /**
@@ -20,10 +20,18 @@ export class FindRunHistoryQueryHandler implements IQueryHandler<FindRunHistoryQ
 
   async execute(query: FindRunHistoryQuery): Promise<RunHistory> {
     const { filters } = query;
-    const window = historyWindow(new Date(), filters.days, filters.timezone);
+    const window =
+      filters.from && filters.to
+        ? pickedHistoryWindow(filters.from, filters.to, filters.timezone)
+        : historyWindow(new Date(), filters.days, filters.timezone);
     const buckets = await this.runs.history(
       query.scope,
-      { automationId: filters.automationId, projectId: filters.projectId, since: window.since },
+      {
+        automationId: filters.automationId,
+        projectId: filters.projectId,
+        since: window.since,
+        until: window.until,
+      },
       filters.timezone,
     );
     return { days: fillHistory(window, buckets), timezone: filters.timezone };
