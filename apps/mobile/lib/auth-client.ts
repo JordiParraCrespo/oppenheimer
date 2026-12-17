@@ -226,7 +226,10 @@ function rows(): DeviceAccount[] {
  */
 export const mobileDeviceAccounts: DeviceAccountsSource = {
   async list() {
-    if (!deviceAccounts.snapshot().current) await readSession().catch(() => undefined);
+    // A slot with no live account may have just been signed in (a social
+    // round-trip, or an account signed in again): its session is read first.
+    const before = deviceAccounts.snapshot().current;
+    if (!before || before.expired) await readSession().catch(() => undefined);
     const { current } = deviceAccounts.snapshot();
     return current && !current.expired ? rows() : [];
   },

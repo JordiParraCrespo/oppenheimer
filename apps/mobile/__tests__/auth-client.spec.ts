@@ -185,6 +185,28 @@ describe('several accounts on the phone', () => {
     expect(rows.every((row) => !('token' in row))).toBe(true);
   });
 
+  it('reads the session of a slot whose account had ended, so signing it in again revives it', async () => {
+    accounts.settle(null);
+    expect(accounts.snapshot().current?.expired).toBe(true);
+    fetchMock.mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({
+            session: { id: 's', activeOrganizationId: null },
+            user: { id: 'user-c', name: 'user-c', email: 'user-c@example.com' },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+    );
+
+    const rows = await module.mobileDeviceAccounts.list();
+
+    expect(rows.find((row) => row.userId === 'user-c')).toMatchObject({
+      isDefault: true,
+      sessionExpired: false,
+    });
+  });
+
   it('acts as nobody while an account is being added, without asking the API', async () => {
     fetchMock.mockImplementation(
       async () =>
