@@ -182,11 +182,10 @@ function fitResult(result: BotToolResultMessage, steered: string): BotToolResult
   const room = Math.max(0, BOT_TOOL_RESULT_MAX_CHARS - Array.from(steered).length);
   const text = Array.from(result.text).slice(0, room).join('');
   let fitted: BotToolResultMessage = { ...result, text };
-  const size = (message: BotToolResultMessage) =>
-    Buffer.byteLength(
-      JSON.stringify({ text: message.text + steered, images: message.images ?? [] }),
-    );
-  const fits = (message: BotToolResultMessage) => size(message) <= TOOL_RESULT_LINE_BYTES;
+  const size = (message: BotToolResultMessage, after = steered) =>
+    Buffer.byteLength(JSON.stringify({ text: message.text + after, images: message.images ?? [] }));
+  const fits = (message: BotToolResultMessage, after = steered) =>
+    size(message, after) <= TOOL_RESULT_LINE_BYTES;
   while (!fits(fitted) && fitted.images && fitted.images.length > 0) {
     const images = fitted.images.slice(0, -1);
     fitted = {
@@ -198,11 +197,33 @@ function fitResult(result: BotToolResultMessage, steered: string): BotToolResult
   }
   if (fits(fitted)) return { ...fitted, text: fitted.text + steered };
   const note = '\n\n(The result was cut: too long to pass to the host.)';
-  let chars = Array.from(fitted.text);
-  // Escaping can grow text up to six times; shrink by what is over, then step.
-  while (chars.length > 0 && !fits({ ...fitted, text: chars.join('') + note })) {
-    const over = size({ ...fitted, text: chars.join('') + note }) - TOOL_RESULT_LINE_BYTES;
-    chars = chars.slice(0, Math.max(0, chars.length - Math.max(1, Math.ceil(over / 6))));
+  const cut = (
+    chars: string[],
+    fitsWith: (text: string) => boolean,
+    size: (text: string) => number,
+  ) => {
+    // Escaping can grow text up to six times; shrink by what is over, then step.
+    while (chars.length > 0 && !fitsWith(chars.join(''))) {
+      const over = size(chars.join('')) - TOOL_RESULT_LINE_BYTES;
+      chars = chars.slice(0, Math.max(0, chars.length - Math.max(1, Math.ceil(over / 6))));
+    }
+    return chars.join('');
+  };
+  const kept = cut(
+    Array.from(fitted.text),
+    (text) => fits({ ...fitted, text: text + note }),
+    (text) => size({ ...fitted, text: text + note }),
+  );
+  if (kept.length > 0 || fits({ ...fitted, text: note })) {
+    return { ...fitted, text: kept + note + steered };
   }
-  return { ...fitted, text: chars.join('') + note + steered };
+  // What the person sent is itself past the line: its start, saying so. It
+  // is whole in the chat, and the call still ends there.
+  const rest = '\n(The rest of what the person sent is too long to pass here; it is in the chat.)';
+  const steer = cut(
+    Array.from(steered),
+    (start) => fits({ ...fitted, text: note }, start + rest),
+    (start) => size({ ...fitted, text: note }, start + rest),
+  );
+  return { ...fitted, text: note + steer + rest };
 }

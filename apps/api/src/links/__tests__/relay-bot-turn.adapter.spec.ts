@@ -427,6 +427,29 @@ describe('RelayBotTurnAdapter', () => {
     expect(answer.text.endsWith(steered)).toBe(true);
   });
 
+  // What breaks this: a message from the person that alone is past the line,
+  // sent whole anyway: the runner drops the line, and the call never ends in
+  // the chat although the message was taken from the queue.
+  it('fits the line even when what the person sent alone is past it, keeping its start', async () => {
+    const steered = `\n\n<person-sent-while-you-worked>\n${'y'.repeat(80_000)}\n</person-sent-while-you-worked>`;
+    const answer = await answerToolCall(
+      {
+        type: 'bot.tool.call',
+        commandId: '5f0c6f3e-6666-4c5d-8e6f-70819203b4c5',
+        requestId: '5f0c6f3e-5555-4c5d-8e6f-70819203b4c5',
+        name: 'react',
+        arguments: '{}',
+      },
+      { list: [], call: async () => ({ text: 'Reacted.', isError: false, images: [], steered }) },
+      new AbortController().signal,
+    );
+    expect(2 * Buffer.byteLength(JSON.stringify({ text: answer.text, images: [] }))).toBeLessThan(
+      BOT_TURN_OUTPUT_LINE_MAX_CHARS,
+    );
+    expect(answer.text).toContain('<person-sent-while-you-worked>\nyyy');
+    expect(answer.text).toContain('it is in the chat.)');
+  });
+
   // What breaks this: a call still running after its turn ended (a session
   // it waits on, a mail it sends) that goes on spending, and answers a
   // command nobody reads.
