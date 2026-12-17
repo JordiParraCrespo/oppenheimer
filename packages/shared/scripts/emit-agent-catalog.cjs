@@ -170,6 +170,7 @@ function render() {
     // Every field in its order, as data; `fieldLines` lays them out the one
     // way gofmt does, so no shape of entry needs a branch of its own here.
     const fields = [['command', JSON.stringify(agent.command)]];
+    if (agent.configDirEnv) fields.push(['configDirEnv', JSON.stringify(agent.configDirEnv)]);
     if (launch.always) fields.push(['always', goStrings(launch.always)]);
     if (launch.model) fields.push(['model', goStrings(launch.model)]);
     if (launch.modelFile) fields.push(['modelFile', JSON.stringify(launch.modelFile)]);

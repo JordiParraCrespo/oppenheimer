@@ -186,7 +186,11 @@ func (c *Children) Delegate(ctx context.Context, in DelegateInput) (domain.Sessi
 	create := CreateInput{
 		Agent: in.Agent, Name: in.Name, Launch: domain.Launch{Prompt: in.Task},
 		Parent: parent.ID, OutliveParent: in.OutliveParent, Quiet: in.Quiet, Keep: in.Keep,
-		Tenant: domain.Tenant{Account: parent.AccountID, Workspace: parent.WorkspaceID},
+		// A child reports on its parent's link: it is the parent's account's.
+		Owner: parent.Owner,
+		// And signs its commits as its parent's do.
+		GitAuthor: parent.GitAuthor,
+		Tenant:    domain.Tenant{Account: parent.AccountID, Workspace: parent.WorkspaceID},
 	}
 	place.create(&create)
 	return c.sessions.Create(ctx, create)

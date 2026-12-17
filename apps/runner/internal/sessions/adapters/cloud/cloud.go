@@ -63,6 +63,9 @@ type Starter struct {
 	// checkout is removed after every start, and an answer kept for it would
 	// only pile up in Claude Code's state. Nil forgets nothing.
 	Forget func(dir string)
+	// Env is added to the CLI's environment: an account's own home
+	// (`CLAUDE_CONFIG_DIR`), so the start runs on that account's sign-in.
+	Env []string
 }
 
 var (
@@ -154,7 +157,7 @@ func (s Starter) Start(ctx context.Context, dir, prompt string, flags []string) 
 	args := append(append([]string(nil), flags...), "--cloud", prompt)
 	cmd := exec.CommandContext(ctx, s.command(), args...) //nolint:gosec // the CLI by name, and every value one argument: no shell reads them
 	cmd.Dir = dir
-	cmd.Env = os.Environ()
+	cmd.Env = append(os.Environ(), s.Env...)
 	proc, term, err := startProcess(cmd)
 	if err != nil {
 		return Started{}, domain.ErrCloudStart.WithDetail("run %s: %v", s.command(), err).WithCause(err)
