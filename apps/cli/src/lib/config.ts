@@ -25,8 +25,13 @@ export interface Profile {
 export const DEFAULT_API_URL = 'http://localhost:3001';
 export const DEFAULT_PROFILE = 'default';
 
-/** A profile's name is a file name, so it can never climb out of the profiles folder. */
-const PROFILE_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+/**
+ * A profile's name is a file name, so it can never climb out of the profiles
+ * folder, and it is lowercase: on a case-insensitive disk (macOS's default)
+ * `Acme.json` and `acme.json` are one file, so `Acme` and `acme` must be one
+ * profile everywhere, never two accounts sharing a token.
+ */
+const PROFILE_NAME = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
 /**
  * The CLI's config directory: `$OPPENHEIMER_CONFIG_DIR`, else the folder of
@@ -43,15 +48,17 @@ export function profilesDir(dir = configDir()): string {
   return join(dir, 'profiles');
 }
 
+/** The profile a name means, lowercased, or a usage error when it cannot be one. */
 export function assertProfileName(name: string): string {
-  if (!PROFILE_NAME.test(name)) {
+  const folded = /^[\x20-\x7e]*$/.test(name) ? name.toLowerCase() : name;
+  if (!PROFILE_NAME.test(folded)) {
     throw new CliError(
       `"${name}" is not a valid profile name.`,
       ExitCode.USAGE,
       'Use letters, digits, "-" and "_" (64 at most), starting with a letter or digit.',
     );
   }
-  return name;
+  return folded;
 }
 
 function profilePath(name: string, dir: string): string {
@@ -71,8 +78,9 @@ export function listProfiles(dir = configDir()): Array<{ name: string; profile: 
   if (!existsSync(folder)) return [];
   return readdirSync(folder)
     .filter((file) => file.endsWith('.json') && PROFILE_NAME.test(file.slice(0, -5)))
+    .map((file) => file.slice(0, -5))
     .sort()
-    .map((file) => ({ name: file.slice(0, -5), profile: parseProfile(join(folder, file)) }));
+    .map((name) => ({ name, profile: parseProfile(join(folder, `${name}.json`)) }));
 }
 
 export function saveProfile(name: string, profile: Profile, dir = configDir()): void {
@@ -183,21 +191,26 @@ function migrateLegacyConfig(dir: string): void {
   }
 }
 
-/** Each old profile's new name, distinct, and valid as a file name. */
+/**
+ * Each old profile's new name: lowercase, valid as a file name, and distinct,
+ * so two old names that differ only in case never land in one file. A name
+ * already valid as it is keeps it.
+ */
 function planMoves(
   profiles: Record<string, Profile | null>,
 ): Array<{ from: string; to: string; profile: Profile }> {
-  const taken = new Set(Object.keys(profiles).filter((name) => PROFILE_NAME.test(name)));
-  const moves: Array<{ from: string; to: string; profile: Profile }> = [];
-  for (const [from, profile] of Object.entries(profiles)) {
-    if (!profile || typeof profile !== 'object') continue;
-    if (PROFILE_NAME.test(from)) {
-      moves.push({ from, to: from, profile });
-      continue;
-    }
+  const entries = Object.entries(profiles).filter(
+    (entry): entry is [string, Profile] => !!entry[1] && typeof entry[1] === 'object',
+  );
+  const kept = entries.filter(([from]) => PROFILE_NAME.test(from));
+  const taken = new Set(kept.map(([from]) => from));
+  const moves = kept.map(([from, profile]) => ({ from, to: from, profile }));
+  for (const [from, profile] of entries) {
+    if (PROFILE_NAME.test(from)) continue;
     const base =
       from
-        .replace(/[^A-Za-z0-9_-]+/g, '-')
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, '-')
         .replace(/^[-_]+/, '')
         .slice(0, 60) || 'profile';
     let to = base;

@@ -88,6 +88,15 @@ describe('a file per profile', () => {
     expect(readProfile('default', dir)?.token).toBe('personal');
   });
 
+  it('takes Acme and acme as one profile, so a case-insensitive disk never shares one file between two', () => {
+    saveProfile('Acme', { apiUrl: DEFAULT_API_URL, token: 'acme' }, dir);
+
+    expect(readProfile('acme', dir)?.token).toBe('acme');
+    expect(readProfile('ACME', dir)?.token).toBe('acme');
+    expect(listProfiles(dir).map((entry) => entry.name)).toEqual(['acme']);
+    expect(resolveProfile({ profile: 'Acme', env: {}, dir }).name).toBe('acme');
+  });
+
   it('refuses a profile name that would reach outside the profiles folder', () => {
     for (const name of ['../default', 'a/b', '.hidden', '']) {
       let caught: CliError | undefined;
@@ -178,11 +187,29 @@ describe('moving the old single config.json', () => {
     );
 
     expect(listProfiles(dir).map((entry) => [entry.name, entry.profile.token])).toEqual([
-      ['me-acme-2', 'T'],
+      ['me-acme', 'T'],
     ]);
     const said = stderr.mock.calls.map((call) => String(call[0])).join('');
-    expect(said).toMatch(/"me@acme" is now "me-acme-2"/);
-    expect(said).toMatch(/opp --profile me-acme-2/);
+    expect(said).toMatch(/"me@acme" is now "me-acme"/);
+    expect(said).toMatch(/opp --profile me-acme /);
+  });
+
+  it('keeps two old names that differ only in case as two profiles', () => {
+    vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    writeFileSync(
+      join(dir, 'config.json'),
+      JSON.stringify({
+        profiles: {
+          Acme: { apiUrl: DEFAULT_API_URL, token: 'upper' },
+          acme: { apiUrl: DEFAULT_API_URL, token: 'lower' },
+        },
+      }),
+    );
+
+    expect(listProfiles(dir).map((entry) => [entry.name, entry.profile.token])).toEqual([
+      ['acme', 'lower'],
+      ['acme-2', 'upper'],
+    ]);
   });
 
   it('says how to reach an old current profile that was not default', () => {
