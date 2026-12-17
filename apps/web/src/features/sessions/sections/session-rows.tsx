@@ -1,8 +1,9 @@
 import { SessionList, useNow } from '@oppenheimer/design-system-web';
 import type { SessionEntity } from '@oppenheimer/frontend-consumer';
 import { CORE_CONFIG } from '@oppenheimer/frontend-core/config';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useFoldedChildren } from '../hooks/use-folded-children';
 import { attentionFor } from '../lib/session-run-state';
 import { descendantsOf, type SessionNode, sessionTree } from '../lib/session-tree';
 import { SessionRow } from './session-row';
@@ -15,9 +16,9 @@ import { SessionRow } from './session-row';
  * A session another session's agent started is drawn under it
  * (`sessionTree`). Its parent folds it away and back; a folded parent wears
  * the amber dot while one of its children waits on the reader, so a fold
- * never hides a question. The folds are this list's, open by default, and
- * forgotten with it: a child is work in flight, worth seeing when it starts.
- * A child row does not drag, so it is never pulled away from its parent.
+ * never hides a question. The folds are the sidebar's
+ * (`useFoldedChildren`), so a Shift-click spans the rows drawn here. A child
+ * row does not drag, so it is never pulled away from its parent.
  */
 export function SessionRows({
   sessions,
@@ -34,7 +35,7 @@ export function SessionRows({
 }) {
   const { t } = useTranslation();
   const now = useNow(CORE_CONFIG.clock.everyMinuteMs);
-  const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
+  const { folded, setOpen } = useFoldedChildren();
 
   function rows(node: SessionNode): ReactNode[] {
     const { session, depth, children } = node;
@@ -54,13 +55,7 @@ export function SessionRows({
                 label: t(open ? 'sessions.sidebar.hideChildren' : 'sessions.sidebar.showChildren', {
                   count: descendantsOf(node).length,
                 }),
-                onOpenChange: (next) =>
-                  setFolded((current) => {
-                    const changed = new Set(current);
-                    if (next) changed.delete(session.id);
-                    else changed.add(session.id);
-                    return changed;
-                  }),
+                onOpenChange: (next) => setOpen(session.id, next),
               }
             : undefined
         }

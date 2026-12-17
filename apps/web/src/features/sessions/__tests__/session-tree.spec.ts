@@ -1,7 +1,13 @@
 // @vitest-environment node
 import { SessionEntity } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
-import { descendantsOf, type SessionNode, sessionTree } from '../lib/session-tree';
+import {
+  descendantsOf,
+  drawnSessions,
+  foldedRowAttention,
+  type SessionNode,
+  sessionTree,
+} from '../lib/session-tree';
 
 function session(id: string, parentSessionId: string | null = null) {
   return new SessionEntity({
@@ -76,5 +82,23 @@ describe('the sidebar’s session tree', () => {
     expect(
       tree.flatMap((node) => [node.session.id, ...descendantsOf(node).map((s) => s.id)]).sort(),
     ).toEqual(['a', 'b']);
+  });
+});
+
+describe('drawnSessions', () => {
+  it('spans a folded parent without the children it hides, so a Shift-click never picks them', () => {
+    const list = [session('parent'), session('child', 'parent'), session('other')];
+
+    expect(drawnSessions(list, new Set()).map((s) => s.id)).toEqual(['parent', 'child', 'other']);
+    expect(drawnSessions(list, new Set(['parent'])).map((s) => s.id)).toEqual(['parent', 'other']);
+  });
+});
+
+describe('foldedRowAttention', () => {
+  it('lets a hidden child that waits on the reader win over the parent’s own done or unread', () => {
+    expect(foldedRowAttention('done', true)).toBe('needs-you');
+    expect(foldedRowAttention('unread', true)).toBe('needs-you');
+    expect(foldedRowAttention('done', false)).toBe('done');
+    expect(foldedRowAttention(undefined, false)).toBeUndefined();
   });
 });

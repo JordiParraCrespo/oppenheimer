@@ -48,3 +48,31 @@ export function sessionTree(sessions: readonly SessionEntity[], maxDepth = 2): S
 export function descendantsOf(node: SessionNode): SessionEntity[] {
   return node.children.flatMap((child) => [child.session, ...descendantsOf(child)]);
 }
+
+/**
+ * The sessions as the sidebar draws them, top to bottom: the tree flattened,
+ * without the children a folded parent hides. A Shift-click spans this order,
+ * so it never picks a row the reader cannot see.
+ */
+export function drawnSessions(
+  sessions: readonly SessionEntity[],
+  folded: ReadonlySet<string>,
+): SessionEntity[] {
+  const walk = (node: SessionNode): SessionEntity[] => [
+    node.session,
+    ...(folded.has(node.session.id) ? [] : node.children.flatMap(walk)),
+  ];
+  return sessionTree(sessions).flatMap(walk);
+}
+
+/**
+ * A parent row's dot when its children are folded away: a hidden child that
+ * waits on the reader wins over the parent's own done or unread, so a fold
+ * never hides a question.
+ */
+export function foldedRowAttention<A extends string>(
+  own: A | undefined,
+  hiddenNeedsYou: boolean,
+): A | 'needs-you' | undefined {
+  return hiddenNeedsYou ? 'needs-you' : own;
+}

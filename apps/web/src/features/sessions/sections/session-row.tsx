@@ -32,6 +32,7 @@ import { useSessionUnread } from '../hooks/use-session-unread';
 import { type SessionGlyph, sessionGlyph } from '../lib/session-glyph';
 import { isWorking, rowAttentionFor, rowGlyphFor } from '../lib/session-run-state';
 import { clickPick } from '../lib/session-selection';
+import { foldedRowAttention } from '../lib/session-tree';
 
 /** The row's lead glyph; the branch is the row's own default, a vendor's mark the session's own. */
 const GLYPHS: Record<Exclude<SessionGlyph, 'vendor'>, ReactNode> = {
@@ -165,8 +166,7 @@ export function SessionRow({
   });
   const acknowledge = useAcknowledgeSessionReport();
   const age = compactAge(session.createdAt, now);
-  const attention =
-    rowAttentionFor(session, unread.unread) ?? (childNeedsYou ? 'needs-you' : undefined);
+  const attention = foldedRowAttention(rowAttentionFor(session, unread.unread), childNeedsYou);
   const glyph = sessionGlyph(session);
   const status = rowStatus(session, muted, t);
   const cloudUrl = session.cloud?.url ?? null;
