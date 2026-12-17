@@ -299,15 +299,25 @@ func unpair(ctx context.Context, args []string) (int, error) {
 	opts := cli.UnpairOptions{}
 	fs.BoolVar(&opts.Yes, "yes", false, "unpair without asking")
 	fs.BoolVar(&opts.Force, "force", false, "end the account's running sessions instead of refusing")
+	// The account comes first in the help (`unpair <account> --yes`), and
+	// flag stops at the first argument that is not one: parse what follows it
+	// too.
 	if err := fs.Parse(args); err != nil {
 		return cli.ExitUsage, err
 	}
-	if fs.NArg() != 1 {
+	var accounts []string
+	for fs.NArg() > 0 {
+		accounts = append(accounts, fs.Arg(0))
+		if err := fs.Parse(fs.Args()[1:]); err != nil {
+			return cli.ExitUsage, err
+		}
+	}
+	if len(accounts) != 1 {
 		fs.Usage()
-		return cli.ExitUsage, errors.New("name the account to unpair (`runner identities` lists them)")
+		return cli.ExitUsage, errors.New("name the one account to unpair (`runner identities` lists them)")
 	}
 	return withApp(ctx, func(ctx context.Context, app *cli.App) error {
-		return app.Unpair(ctx, os.Stdin, os.Stdout, fs.Arg(0), opts)
+		return app.Unpair(ctx, os.Stdin, os.Stdout, accounts[0], opts)
 	})
 }
 

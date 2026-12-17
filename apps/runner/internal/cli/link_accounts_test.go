@@ -287,3 +287,56 @@ func waitForLinks(t *testing.T, a *App, accounts ...string) {
 		}
 	}
 }
+
+// A session an older runner made is claimed by the account its folder is
+// under, or, naming none, by the one account paired here. One whose folder
+// is another account's (that account removed the host, a new one paired it)
+// stays in no account's view: it is never handed to the account that came
+// after.
+func TestClaimNeverHandsAnotherAccountsSessionToTheOnePairedNow(t *testing.T) {
+	home := t.TempDir()
+	cp := pairmemory.New()
+	identities := pairapp.NewIdentities(pairapp.IdentitiesOptions{
+		Registry: pairfile.NewRegistry(home), ControlPlane: cp, Signer: pairtoken.New(),
+	})
+	cp.Response.AccountID, cp.Response.HostID = "acct_y", "host_y"
+	if _, err := identities.Register(context.Background(), pairapp.IdentitiesRegisterInput{RegisterInput: pairapp.RegisterInput{
+		Token: "opr_reg_0123456789abcdef0123", ControlPlaneURL: "http://127.0.0.1:1", Name: "mac",
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	store := &memorySessions{sessions: []sessionsdomain.Session{
+		{ID: "x-worktree", Place: sessionsdomain.PlaceWorktree, AccountID: "acct_x", WorkspaceID: "w"},
+		{ID: "y-worktree", Place: sessionsdomain.PlaceWorktree, AccountID: "acct_y", WorkspaceID: "w"},
+		{ID: "a-folder", Place: sessionsdomain.PlaceFolder},
+	}}
+	svc, err := sessionsapp.New(sessionsapp.Options{
+		Terminals: fake.NewTerminals(), Worktrees: fake.NewWorktrees(), Classifier: manifest.New(manifest.Options{}),
+		Places: fake.NewPlaces(), Layout: sessionsdomain.Layout{Root: t.TempDir()}, Store: store,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &App{Paths: Paths{Home: home}, Identities: identities, Sessions: svc}
+
+	a.claimUnowned(slog.New(slog.NewTextHandler(io.Discard, nil)), false)
+
+	owners := map[string]string{}
+	for _, s := range svc.List() {
+		owners[s.ID] = s.Owner
+	}
+	if owners["x-worktree"] != "" {
+		t.Fatalf("another account's session was claimed by %q", owners["x-worktree"])
+	}
+	if owners["y-worktree"] != "acct_y" || owners["a-folder"] != "acct_y" {
+		t.Fatalf("owners = %v", owners)
+	}
+}
+
+type memorySessions struct{ sessions []sessionsdomain.Session }
+
+func (m *memorySessions) Load() ([]sessionsdomain.Session, error) { return m.sessions, nil }
+func (m *memorySessions) Save(sessions []sessionsdomain.Session) error {
+	m.sessions = sessions
+	return nil
+}

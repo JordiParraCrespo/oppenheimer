@@ -50,9 +50,11 @@ func (a *App) Run(ctx context.Context, logger *slog.Logger, opts RunOptions) err
 	if _, err := a.Identities.Version(); err != nil {
 		return err
 	}
-	if migrated, err := a.Identities.Migrate(); err != nil {
+	migrated, err := a.Identities.Migrate()
+	if err != nil {
 		return err
-	} else if migrated {
+	}
+	if migrated {
 		logger.Info("moved this host's identity into the per-account layout")
 	}
 	identity, err := a.Pairing.Identity()
@@ -118,7 +120,7 @@ func (a *App) Run(ctx context.Context, logger *slog.Logger, opts RunOptions) err
 	} else if len(adopted) > 0 {
 		logger.Info("sessions adopted", slog.Int("count", len(adopted)))
 	}
-	a.claimUnowned(logger)
+	a.claimUnowned(logger, migrated)
 	if orphans, err := a.Sessions.Orphans(ctx); err == nil && len(orphans) > 0 {
 		logger.Warn("tmux sessions this runner does not recognise", slog.Any("sessions", orphans))
 	}

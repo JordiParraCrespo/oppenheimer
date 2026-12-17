@@ -114,28 +114,34 @@ func (a *App) syncLinks(ctx context.Context, logger *slog.Logger, running map[st
 }
 
 // claimUnowned gives each session an older runner made, which records no
-// account, the account it belongs to: with one identity on the machine,
-// that one, since an older runner held only one; with several, the one its
-// work folder is under. A session neither names stays in no account's view
-// rather than in a guessed one, and is logged.
-func (a *App) claimUnowned(logger *slog.Logger) {
+// account, the account it belongs to: the one its work folder is under, or,
+// for a session whose folder names no paired account (a folder session, one
+// the host's CLI made) on a machine with one identity, that one, since an
+// older runner held only one. A session whose folder is another account's (a
+// host that account removed, then paired again by this one) stays in no
+// account's view rather than in a guessed one, and is logged.
+//
+// The cloud ledger records nothing to tell its starts apart by, so its
+// unowned starts are claimed only on the boot that moved an older runner's
+// identity, whose starts they then all are.
+func (a *App) claimUnowned(logger *slog.Logger, migrated bool) {
 	accounts, err := a.Identities.Accounts()
 	if err != nil || len(accounts) == 0 {
 		return
 	}
 	claimed := a.Sessions.Claim(func(session sessionsdomain.Session) string {
-		if len(accounts) == 1 {
-			return accounts[0]
-		}
 		if slices.Contains(accounts, session.AccountID) {
 			return session.AccountID
+		}
+		if len(accounts) == 1 && (session.AccountID == "" || session.AccountID == sessionsdomain.LocalID) {
+			return accounts[0]
 		}
 		return ""
 	})
 	if len(claimed) > 0 {
 		logger.Info("sessions an older runner made are now their account's", slog.Any("sessions", claimed))
 	}
-	if len(accounts) == 1 {
+	if migrated && len(accounts) == 1 {
 		if err := newCloudLedger(a.Paths.State()).claim(accounts[0]); err != nil {
 			logger.Warn("could not claim the cloud starts an older runner recorded", slog.Any("error", err))
 		}
