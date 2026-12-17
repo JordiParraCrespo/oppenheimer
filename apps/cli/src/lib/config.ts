@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { CliError, ExitCode } from './errors';
 
 export interface Profile {
@@ -35,14 +35,27 @@ export const DEFAULT_PROFILE = 'default';
 const PROFILE_NAME = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
 /**
- * The CLI's config directory: `$OPPENHEIMER_CONFIG_DIR`, else the folder of
- * `$OPPENHEIMER_CONFIG` (the single file older versions wrote), else
- * `$XDG_CONFIG_HOME/oppenheimer`, else `~/.config/oppenheimer`.
+ * The CLI's config directory: `$OPPENHEIMER_CONFIG_DIR`, else the folder the
+ * single file named by `$OPPENHEIMER_CONFIG` (what older versions wrote)
+ * migrates into, else `$XDG_CONFIG_HOME/oppenheimer`, else `~/.config/oppenheimer`.
  */
 export function configDir(env: NodeJS.ProcessEnv = process.env): string {
   if (env.OPPENHEIMER_CONFIG_DIR) return env.OPPENHEIMER_CONFIG_DIR;
-  if (env.OPPENHEIMER_CONFIG) return dirname(env.OPPENHEIMER_CONFIG);
+  if (env.OPPENHEIMER_CONFIG) return legacyFileDir(env.OPPENHEIMER_CONFIG);
   return join(env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'oppenheimer');
+}
+
+/**
+ * Older versions kept one account set per file, and people pointed
+ * `OPPENHEIMER_CONFIG` at several (`work.json`, `personal.json`) in one folder.
+ * Each gets a folder of its own beside it (`work.d/`), so two files never share
+ * profiles and one file's commands can never pick up the other's token. The
+ * usual `config.json` keeps its own folder.
+ */
+function legacyFileDir(file: string): string {
+  const name = basename(file);
+  if (name === 'config.json') return dirname(file);
+  return join(dirname(file), `${name.endsWith('.json') ? name.slice(0, -5) : name}.d`);
 }
 
 export function profilesDir(dir = configDir()): string {

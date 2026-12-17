@@ -42,6 +42,11 @@ describe('configDir', () => {
     expect(configDir({ OPPENHEIMER_CONFIG: '/x/config.json' })).toBe('/x');
   });
 
+  it('gives each other old file a folder of its own, so two never share profiles', () => {
+    expect(configDir({ OPPENHEIMER_CONFIG: '/x/work.json' })).toBe('/x/work.d');
+    expect(configDir({ OPPENHEIMER_CONFIG: '/x/personal.json' })).toBe('/x/personal.d');
+  });
+
   it('falls back to XDG_CONFIG_HOME, then ~/.config', () => {
     expect(configDir({ XDG_CONFIG_HOME: '/xdg' })).toBe('/xdg/oppenheimer');
     expect(configDir({})).toMatch(/\.config\/oppenheimer$/);
@@ -182,6 +187,19 @@ describe('moving the old single config.json', () => {
     const own = mkdtempSync(join(tmpdir(), 'opp-cli-own-'));
     expect(readProfile('default', own)?.token).toBe('P');
     rmSync(own, { recursive: true, force: true });
+  });
+
+  it("never lets one old file act with another's account, even with no profile name in common", () => {
+    const a = join(dir, 'a.json');
+    const b2 = join(dir, 'b.json');
+    writeFileSync(a, JSON.stringify({ profiles: { default: { apiUrl: 'http://a', token: 'A' } } }));
+    writeFileSync(b2, JSON.stringify({ profiles: { work: { apiUrl: 'http://b', token: 'B' } } }));
+
+    vi.stubEnv('OPPENHEIMER_CONFIG', a);
+    expect(resolveProfile({ env: process.env }).profile.token).toBe('A');
+    vi.stubEnv('OPPENHEIMER_CONFIG', b2);
+    expect(resolveProfile({ env: process.env }).profile.token).toBeUndefined();
+    expect(resolveProfile({ profile: 'work', env: process.env }).profile.token).toBe('B');
   });
 
   it('moves an old name the new layout refuses under a safe one, and says so', () => {
