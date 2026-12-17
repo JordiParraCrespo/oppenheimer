@@ -227,19 +227,26 @@ describe('ActiveAccountService', () => {
   it('keeps the state from before accounts when its copy does not fit, and hands it over later', async () => {
     localStorage.setItem('oppenheimer.new-session.draft', 'half a thought');
     const { service } = setup([account(A, { isDefault: true })]);
+    const store = Storage.prototype.setItem;
     const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
       this: Storage,
       key: string,
+      value: string,
     ) {
       if (key.startsWith(`${A}:`)) throw new DOMException('full', 'QuotaExceededError');
+      store.call(this, key, value);
     });
 
     await service.resolve();
     expect(localStorage.getItem('oppenheimer.new-session.draft')).toBe('half a thought');
 
     setItem.mockRestore();
-    await service.resolve();
+    // By the later start another account is the device's default: the
+    // hand-over still finishes for the account it began for.
+    const later = setup([account(A), account(B, { isDefault: true })]);
+    await later.service.resolve();
     expect(localStorage.getItem(`${A}:oppenheimer.new-session.draft`)).toBe('half a thought');
+    expect(localStorage.getItem(`${B}:oppenheimer.new-session.draft`)).toBeNull();
     expect(localStorage.getItem('oppenheimer.new-session.draft')).toBeNull();
   });
 

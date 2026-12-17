@@ -10,6 +10,9 @@ import {
 /** The device-wide marker that the storage from before accounts has been handed to one. */
 const LEGACY_ADOPTED_KEY = 'oppenheimer:storage.adopted';
 
+/** The account a hand-over of the state from before accounts began for. */
+const LEGACY_OWNER_KEY = 'oppenheimer:storage.owner';
+
 /** What every console key was named before accounts: `oppenheimer.<what>`. */
 const LEGACY_PREFIX = 'oppenheimer.';
 
@@ -83,8 +86,13 @@ export class AccountScopedStorageService implements IStorageService {
  * used this browser all along is that account, so their drafts, marks and
  * layout stay theirs and no account added later inherits them.
  */
-export function adoptLegacyStorage(accountId: string): void {
+export function adoptLegacyStorage(firstAccountId: string): void {
   if (deviceStorage.getItem(LEGACY_ADOPTED_KEY)) return;
+  // The account the hand-over began for owns all of it: one that could not
+  // finish (a full store) goes on for that account on a later start, even if
+  // another account is the device's default by then.
+  const accountId = deviceStorage.getItem(LEGACY_OWNER_KEY) ?? firstAccountId;
+  writeIfPossible(deviceStorage, LEGACY_OWNER_KEY, accountId);
   let complete = true;
   for (const key of deviceStorageKeys()) {
     if (!key.startsWith(LEGACY_PREFIX)) continue;
