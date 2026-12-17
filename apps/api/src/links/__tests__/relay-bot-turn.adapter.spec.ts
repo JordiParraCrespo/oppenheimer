@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import type { HostTurnChunk, HostTurnStart, HostTurnTools } from '@oppenheimer/backend-agents';
 import {
   BOT_TURN_MESSAGE_MAX_CHARS,
+  BOT_TURN_OUTPUT_LINE_MAX_CHARS,
   BOT_TURN_SYSTEM_PROMPT_MAX_CHARS,
   botToolListedSchema,
   botToolResultSchema,
@@ -321,8 +322,10 @@ describe('RelayBotTurnAdapter', () => {
   });
 
   // What breaks this: arguments that are not JSON thrown at the tool, or an
-  // answer with pictures past the frame closing the link mid-turn.
-  it('answers a call with arguments that are not JSON as an error, and fits a big answer in one frame', async () => {
+  // answer past the line the runner reads: Claude Code writes the result
+  // twice in one stream-json line, and the runner drops a line past its
+  // limit whole, so the chat never sees the call end.
+  it('answers a call with arguments that are not JSON as an error, and fits a big answer in one transcript line', async () => {
     const message = {
       type: 'bot.tool.call' as const,
       commandId: '5f0c6f3e-6666-4c5d-8e6f-70819203b4c5',
@@ -351,6 +354,78 @@ describe('RelayBotTurnAdapter', () => {
       signal,
     );
     expect(Buffer.byteLength(JSON.stringify(big))).toBeLessThanOrEqual(LINK_MAX_FRAME_BYTES);
-    expect(botToolResultSchema.parse(big).text.startsWith('🙂')).toBe(true);
+    const fitted = botToolResultSchema.parse(big);
+    expect(fitted.text.startsWith('🙂')).toBe(true);
+    expect(fitted.text).toContain('(The result was cut');
+    expect(fitted.images).toBeUndefined();
+    // The user event Claude Code writes for a result: the content, then `tool_use_result`.
+    const content = [
+      { type: 'text', text: fitted.text },
+      ...(fitted.images ?? []).map((image) => ({ type: 'image', source: image })),
+    ];
+    const line = JSON.stringify({
+      type: 'user',
+      message: {
+        role: 'user',
+        content: [{ type: 'tool_result', tool_use_id: 'toolu_01AbCdEfGhIjKlMnOpQrStUv', content }],
+      },
+      parent_tool_use_id: null,
+      session_id: '5f0c6f3e-7777-4c5d-8e6f-70819203b4c5',
+      uuid: '5f0c6f3e-8888-4c5d-8e6f-70819203b4c5',
+      tool_use_result: content,
+    });
+    expect(Buffer.byteLength(line)).toBeLessThanOrEqual(BOT_TURN_OUTPUT_LINE_MAX_CHARS);
+
+    const small = { data: 'a'.repeat(20_000), mimeType: 'image/png' };
+    const kept = await answerToolCall(
+      { ...message, arguments: '{}' },
+      { list: [], call: async () => ({ text: 'Shot.', isError: false, images: [small, picture] }) },
+      signal,
+    );
+    expect(kept.images).toEqual([small]);
+    expect(kept.text).toContain('(An image was too large');
+  });
+
+  // What breaks this: a call still running after its turn ended (a session
+  // it waits on, a mail it sends) that goes on spending, and answers a
+  // command nobody reads.
+  it('stops the tool calls a turn started when the turn ends, and sends nothing for them', async () => {
+    let seen: AbortSignal | undefined;
+    const call = vi.fn(
+      (_name: string, _input: unknown, _id: string | undefined, signal: AbortSignal) =>
+        new Promise<{ text: string; isError: boolean; images: [] }>((resolve) => {
+          seen = signal;
+          signal.addEventListener('abort', () =>
+            resolve({ text: 'Stopped.', isError: true, images: [] }),
+          );
+        }),
+    );
+    const { adapter, link, streams } = harness(['bot.turn', 'bot.tools']);
+    const done = collect(
+      adapter.start({ ...START, tools: { list: [], call } }, new AbortController().signal),
+    );
+    await vi.waitFor(() => expect(link.send).toHaveBeenCalled());
+    const { commandId } = sentTurn(link);
+    streams.deliver(HOST, {
+      type: 'bot.tool.call',
+      commandId,
+      requestId: '5f0c6f3e-3333-4c5d-8e6f-70819203b4c5',
+      name: 'wait_for_session',
+      arguments: '{}',
+    });
+    await vi.waitFor(() => expect(call).toHaveBeenCalled());
+    expect(seen?.aborted).toBe(false);
+    streams.deliver(HOST, {
+      type: 'bot.turn.ended',
+      commandId,
+      exitCode: 0,
+      stopped: false,
+      timedOut: false,
+      stderr: '',
+    });
+    await done;
+    expect(seen?.aborted).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(link.send).toHaveBeenCalledTimes(1);
   });
 });

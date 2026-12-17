@@ -52,12 +52,23 @@ func (a *App) botToolRoutes(router *httpx.Router) {
 const botToolsInstructions = "Oppenheimer's tools for this turn, the same ones you have when you answer in Oppenheimer's chat. " +
 	"They run in Oppenheimer, not on this computer; your files, memory and skills are in your folder."
 
-// botTools lists the turn's tools as MCP's tools/list has them.
-func (s *mcpServer) botTools(ctx context.Context) ([]map[string]any, error) {
+// botTools are the running turn's tools of the bot whose home it names,
+// asked of the daemon, which asks the control plane.
+type botTools struct {
+	d    Delegation
+	home string
+}
+
+func (botTools) instructions() string { return botToolsInstructions }
+
+func (botTools) listWaits() bool { return true }
+
+// list lists the turn's tools as MCP's tools/list has them.
+func (t botTools) list(ctx context.Context) ([]map[string]any, error) {
 	var out struct {
 		Tools []link.BotToolListedTools `json:"tools"`
 	}
-	if err := s.d.call(ctx, http.MethodPost, s.botPath("list"), struct{}{}, &out); err != nil {
+	if err := t.d.call(ctx, http.MethodPost, t.path("list"), struct{}{}, &out); err != nil {
 		return nil, err
 	}
 	tools := make([]map[string]any, 0, len(out.Tools))
@@ -80,8 +91,8 @@ func (s *mcpServer) botTools(ctx context.Context) ([]map[string]any, error) {
 	return tools, nil
 }
 
-// botCall runs one of the turn's tools and answers MCP's tools/call result.
-func (s *mcpServer) botCall(ctx context.Context, params json.RawMessage) (map[string]any, error) {
+// call runs one of the turn's tools and answers MCP's tools/call result.
+func (t botTools) call(ctx context.Context, params json.RawMessage) (map[string]any, error) {
 	var call struct {
 		Name      string          `json:"name"`
 		Arguments json.RawMessage `json:"arguments"`
@@ -97,7 +108,7 @@ func (s *mcpServer) botCall(ctx context.Context, params json.RawMessage) (map[st
 		arguments = "{}"
 	}
 	var result link.BotToolResult
-	err := s.d.call(ctx, http.MethodPost, s.botPath("call"),
+	err := t.d.call(ctx, http.MethodPost, t.path("call"),
 		toolCallRequest{Name: call.Name, Arguments: arguments, ToolUseID: call.Meta.ToolUseID}, &result)
 	if err != nil {
 		// The model reads why: a refusal is the tool's answer, not a failed request.
@@ -110,6 +121,6 @@ func (s *mcpServer) botCall(ctx context.Context, params json.RawMessage) (map[st
 	return map[string]any{"content": content, "isError": result.IsError}, nil
 }
 
-func (s *mcpServer) botPath(rest string) string {
-	return "/v1/bots/" + url.PathEscape(s.bot) + "/tools/" + rest
+func (t botTools) path(rest string) string {
+	return "/v1/bots/" + url.PathEscape(t.home) + "/tools/" + rest
 }

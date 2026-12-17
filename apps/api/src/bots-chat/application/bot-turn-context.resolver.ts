@@ -50,11 +50,7 @@ import type { BotTurnEntity } from '../domain/bot-turn.entity';
 import { BotTurnBudget } from '../domain/bot-turn-budget.policy';
 import { composeTurnContext, withTurnContext } from '../domain/bot-turn-context.policy';
 import { turnReach } from '../domain/bot-turn-reach.policy';
-import {
-  botHomeFolder,
-  offeredWhereTurnRuns,
-  turnRunsOnHost,
-} from '../domain/bot-turn-runtime.policy';
+import { botHomeFolder, turnRunsOnHost } from '../domain/bot-turn-runtime.policy';
 import type { OwnerHost, OwnerHostsPort } from '../infrastructure/owner-hosts.port';
 import { BotApprovalRequestFactory } from './bot-approval-request.factory';
 import { BotApprovalStartedPolicy, type BotTurnShape } from './bot-approval-started.policy';
@@ -193,6 +189,7 @@ export class BotTurnContextResolver {
         credentialScopes: turn.credentialScopes,
         origin: turn.origin,
         lane: turn.lane,
+        onHost,
         ranCommand: command?.name ?? null,
         seesImages: botTakesImages(turn.provider),
         approvals: this.approvals,
@@ -221,16 +218,12 @@ export class BotTurnContextResolver {
       };
       // A child runs on the turn's model and key, with the turn's read-only
       // tools and its budget: it reaches no further than the bot does.
-      const childTools = this.toolbox
-        .readOnlyTools(context, turn.credentialScopes, held)
-        .filter((tool) => offeredWhereTurnRuns(tool.name, onHost));
+      const childTools = this.toolbox.readOnlyTools(context, turn.credentialScopes, held);
       const subagents = this.subagents.create(model, bot.name, childTools, {
         botId: bot.id,
         turnId: turn.id,
       });
-      tools = this.toolbox
-        .tools({ ...context, subagents }, turn.credentialScopes, held)
-        .filter((tool) => offeredWhereTurnRuns(tool.name, onHost));
+      tools = this.toolbox.tools({ ...context, subagents }, turn.credentialScopes, held);
     }
     // The history tells the bot to look at an earlier image again only on a
     // turn that can: offered the tool, on a model that reads images.
@@ -258,14 +251,13 @@ export class BotTurnContextResolver {
         engineCapabilities: reach.tools ? engineCapabilities(turn.provider) : [],
         tools:
           owner && reach.tools
-            ? this.toolbox
-                .catalog(turn.credentialScopes, {
-                  preset: bot.permission,
-                  permissions,
-                  origin: turn.origin,
-                  lane: turn.lane,
-                })
-                .filter((tool) => offeredWhereTurnRuns(tool.name, onHost))
+            ? this.toolbox.catalog(turn.credentialScopes, {
+                preset: bot.permission,
+                permissions,
+                origin: turn.origin,
+                lane: turn.lane,
+                onHost,
+              })
             : [],
         skills: reach.skills ? skills : [],
         onHost,

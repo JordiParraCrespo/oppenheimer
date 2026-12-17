@@ -26,6 +26,7 @@ import {
   type BotTurnContext,
   BotTurnEntity,
 } from '../../domain/bot-turn.entity';
+import { offeredWhereTurnRuns } from '../../domain/bot-turn-runtime.policy';
 import { whatsappContactTurn } from '../../domain/bot-whatsapp-turn.policy';
 import type { OwnerHostsPort } from '../../infrastructure/owner-hosts.port';
 import type { BotApprovalRequestFactory } from '../bot-approval-request.factory';
@@ -174,7 +175,9 @@ function setup(
         },
       ],
       readOnlyTools: () => [],
-      catalog: () => offered,
+      // The toolbox's own rule for a home's turn, so the prompt shows what it offers.
+      catalog: (_granted: unknown, standing: { onHost?: boolean }) =>
+        offered.filter((tool) => offeredWhereTurnRuns(tool.name, standing.onHost === true)),
     } as unknown as BotToolboxFactory,
     {} as BotApprovalRequestFactory,
     { heldScopes: async () => new Set() } as unknown as BotOwnerPermissionsResolver,

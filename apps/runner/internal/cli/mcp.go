@@ -26,7 +26,7 @@ import (
 // on its own goroutine, so a `wait` that takes minutes does not hold up a
 // ping; one writer at a time keeps the lines whole.
 func MCP(ctx context.Context, in io.Reader, out io.Writer, d Delegation, version string) error {
-	server := &mcpServer{d: d, version: version, out: out}
+	server := &mcpServer{tools: sessionCommands{d: d}, version: version, out: out}
 	return server.serve(ctx, in)
 }
 
@@ -34,14 +34,24 @@ func MCP(ctx context.Context, in io.Reader, out io.Writer, d Delegation, version
 // turn of the bot whose home it names, asked of the daemon (bot_tools.go)
 // instead of the session commands.
 func BotMCP(ctx context.Context, in io.Reader, out io.Writer, d Delegation, home, version string) error {
-	server := &mcpServer{d: d, version: version, out: out, bot: home}
+	server := &mcpServer{tools: botTools{d: d, home: home}, version: version, out: out}
 	return server.serve(ctx, in)
 }
 
-// waits is whether a method may take long enough to answer on its own
-// goroutine: a call, and a bot's list, which the control plane answers.
+// mcpToolSource is what one server offers: what it tells the model of
+// itself, its tools, and a call to one of them as MCP's tools/call result.
+type mcpToolSource interface {
+	instructions() string
+	list(ctx context.Context) ([]map[string]any, error)
+	// listWaits is whether listing may take long enough to answer on its
+	// own goroutine (a list the control plane answers).
+	listWaits() bool
+	call(ctx context.Context, params json.RawMessage) (map[string]any, error)
+}
+
+// waits is whether a method may take long enough to answer on its own goroutine.
 func (s *mcpServer) waits(method string) bool {
-	return method == "tools/call" || (method == "tools/list" && s.bot != "")
+	return method == "tools/call" || (method == "tools/list" && s.tools.listWaits())
 }
 
 func (s *mcpServer) serve(ctx context.Context, in io.Reader) error {
@@ -87,13 +97,10 @@ type mcpError struct {
 }
 
 type mcpServer struct {
-	d       Delegation
+	tools   mcpToolSource
 	version string
-	// bot is the home whose turn's tools this server offers; empty, it
-	// offers the session commands.
-	bot string
-	mu  sync.Mutex
-	out io.Writer
+	mu      sync.Mutex
+	out     io.Writer
 }
 
 // handle answers one request. A notification (no id) gets no answer, as
@@ -113,55 +120,28 @@ func (s *mcpServer) handle(ctx context.Context, req mcpRequest) {
 		if version == "" {
 			version = "2025-06-18"
 		}
-		instructions := mcpInstructions
-		if s.bot != "" {
-			instructions = botToolsInstructions
-		}
 		s.reply(req.ID, map[string]any{
 			"protocolVersion": version,
 			"capabilities":    map[string]any{"tools": map[string]any{}},
 			"serverInfo":      map[string]any{"name": "oppenheimer", "version": s.version},
-			"instructions":    instructions,
+			"instructions":    s.tools.instructions(),
 		}, nil)
 	case "ping":
 		s.reply(req.ID, map[string]any{}, nil)
 	case "tools/list":
-		if s.bot != "" {
-			tools, err := s.botTools(ctx)
-			if err != nil {
-				s.reply(req.ID, nil, &mcpError{Code: -32603, Message: err.Error()})
-				return
-			}
-			s.reply(req.ID, map[string]any{"tools": tools}, nil)
+		tools, err := s.tools.list(ctx)
+		if err != nil {
+			s.reply(req.ID, nil, &mcpError{Code: -32603, Message: err.Error()})
 			return
 		}
-		s.reply(req.ID, map[string]any{"tools": toolList()}, nil)
+		s.reply(req.ID, map[string]any{"tools": tools}, nil)
 	case "tools/call":
-		if s.bot != "" {
-			result, err := s.botCall(ctx, req.Params)
-			if err != nil {
-				s.reply(req.ID, nil, &mcpError{Code: -32602, Message: err.Error()})
-				return
-			}
-			s.reply(req.ID, result, nil)
-			return
-		}
-		var params struct {
-			Name      string          `json:"name"`
-			Arguments json.RawMessage `json:"arguments"`
-		}
-		if err := json.Unmarshal(req.Params, &params); err != nil {
+		result, err := s.tools.call(ctx, req.Params)
+		if err != nil {
 			s.reply(req.ID, nil, &mcpError{Code: -32602, Message: err.Error()})
 			return
 		}
-		text, err := s.call(ctx, params.Name, params.Arguments)
-		if err != nil {
-			text = strings.TrimSpace(text + "\n" + err.Error())
-		}
-		s.reply(req.ID, map[string]any{
-			"content": []map[string]any{{"type": "text", "text": text}},
-			"isError": err != nil,
-		}, nil)
+		s.reply(req.ID, result, nil)
 	default:
 		s.reply(req.ID, nil, &mcpError{Code: -32601, Message: "no method " + req.Method})
 	}
@@ -225,8 +205,38 @@ type mcpArgs struct {
 	Blocks         json.RawMessage `json:"blocks"`
 }
 
-// call runs one tool as its command, returning what the command prints.
-func (s *mcpServer) call(ctx context.Context, name string, raw json.RawMessage) (string, error) {
+// sessionCommands are the session commands (mcpTools), run through the
+// session's Delegation.
+type sessionCommands struct{ d Delegation }
+
+func (sessionCommands) instructions() string { return mcpInstructions }
+
+func (sessionCommands) listWaits() bool { return false }
+
+func (sessionCommands) list(context.Context) ([]map[string]any, error) { return toolList(), nil }
+
+// call runs the named command; what it printed, and its failure after,
+// is the result's text.
+func (t sessionCommands) call(ctx context.Context, params json.RawMessage) (map[string]any, error) {
+	var call struct {
+		Name      string          `json:"name"`
+		Arguments json.RawMessage `json:"arguments"`
+	}
+	if err := json.Unmarshal(params, &call); err != nil {
+		return nil, err
+	}
+	text, err := t.run(ctx, call.Name, call.Arguments)
+	if err != nil {
+		text = strings.TrimSpace(text + "\n" + err.Error())
+	}
+	return map[string]any{
+		"content": []map[string]any{{"type": "text", "text": text}},
+		"isError": err != nil,
+	}, nil
+}
+
+// run runs one tool as its command, returning what the command prints.
+func (t sessionCommands) run(ctx context.Context, name string, raw json.RawMessage) (string, error) {
 	tool, ok := toolNamed(name)
 	if !ok {
 		return "", fmt.Errorf("no tool %q", name)
@@ -252,7 +262,7 @@ func (s *mcpServer) call(ctx context.Context, name string, raw json.RawMessage) 
 		return "", fmt.Errorf("%s needs %s", name, strings.Join(missing, " and "))
 	}
 	var out bytes.Buffer
-	d := s.d
+	d := t.d
 	d.Out = &out
 	err := tool.run(ctx, d, args)
 	return strings.TrimSpace(out.String()), err

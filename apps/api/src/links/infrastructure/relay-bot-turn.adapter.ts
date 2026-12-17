@@ -15,6 +15,7 @@ import {
   BOT_TOOLS_MAX,
   BOT_TURN_MAX_SECONDS,
   BOT_TURN_MESSAGE_MAX_CHARS,
+  BOT_TURN_OUTPUT_LINE_MAX_CHARS,
   BOT_TURN_SYSTEM_PROMPT_MAX_CHARS,
   type BotToolCallMessage,
   type BotToolListedMessage,
@@ -76,6 +77,9 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
     // Open before sending, so a frame faster than this line cannot be missed.
     const stream = this.streams.open(start.hostId, message.commandId);
     const stop = () => link.send({ type: 'bot.turn.stop', commandId: message.commandId });
+    // Tool calls answer on their own; the stream's end, however it ends, stops them.
+    const calls = new AbortController();
+    const callSignal = AbortSignal.any([signal, calls.signal]);
     let sent = false;
     let settled = false;
     try {
@@ -106,12 +110,15 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
         }
         if (frame.type === 'bot.tool.call') {
           // Not awaited: a call that waits on a session must not hold up the stream.
-          void answerToolCall(frame, tools, signal).then((answer) => link.send(answer));
+          void answerToolCall(frame, tools, callSignal).then((answer) => {
+            if (!calls.signal.aborted) link.send(answer);
+          });
           continue;
         }
         for (const line of frame.lines) yield { type: 'line', line };
       }
     } finally {
+      calls.abort();
       signal.removeEventListener('abort', stop);
       stream.close();
       // Given up before its end (a fault here, a deadline, the reader gone):
@@ -299,12 +306,26 @@ export async function answerToolCall(
   }
 }
 
-/** A result inside one link frame: its images dropped first, then its text cut from the end. */
+/**
+ * How many bytes a result's text and images may take, as JSON: Claude Code
+ * writes the result into one stream-json line twice (the message's content
+ * and `tool_use_result`), and the runner drops a line past
+ * `BOT_TURN_OUTPUT_LINE_MAX_CHARS` whole, with the call's end in it. The
+ * rest of the line (ids, the event's envelope) is under the room left.
+ */
+const TOOL_RESULT_LINE_BYTES = Math.floor((BOT_TURN_OUTPUT_LINE_MAX_CHARS - 8_000) / 2);
+
+/**
+ * A result inside one transcript line, which also keeps it inside one link
+ * frame: its images dropped first, then its text cut from the end, with a
+ * note of each so the bot knows it saw less.
+ */
 function fitResult(result: BotToolResultMessage): BotToolResultMessage {
   const text = Array.from(result.text).slice(0, BOT_TOOL_RESULT_MAX_CHARS).join('');
   let fitted: BotToolResultMessage = { ...result, text };
-  const fits = (message: BotToolResultMessage) =>
-    Buffer.byteLength(JSON.stringify(message)) <= LINK_MAX_FRAME_BYTES;
+  const size = (message: BotToolResultMessage) =>
+    Buffer.byteLength(JSON.stringify({ text: message.text, images: message.images ?? [] }));
+  const fits = (message: BotToolResultMessage) => size(message) <= TOOL_RESULT_LINE_BYTES;
   while (!fits(fitted) && fitted.images && fitted.images.length > 0) {
     const images = fitted.images.slice(0, -1);
     fitted = {
@@ -315,10 +336,12 @@ function fitResult(result: BotToolResultMessage): BotToolResultMessage {
     if (images.length === 0) delete fitted.images;
   }
   if (fits(fitted)) return fitted;
-  // Text past the frame once escaped: halve until it fits.
+  const note = '\n\n(The result was cut: too long to pass to the host.)';
   let chars = Array.from(fitted.text);
-  while (chars.length > 0 && !fits({ ...fitted, text: chars.join('') })) {
-    chars = chars.slice(0, Math.floor(chars.length / 2));
+  // Escaping can grow text up to six times; shrink by what is over, then step.
+  while (chars.length > 0 && !fits({ ...fitted, text: chars.join('') + note })) {
+    const over = size({ ...fitted, text: chars.join('') + note }) - TOOL_RESULT_LINE_BYTES;
+    chars = chars.slice(0, Math.max(0, chars.length - Math.max(1, Math.ceil(over / 6))));
   }
-  return { ...fitted, text: chars.join('') };
+  return { ...fitted, text: chars.join('') + note };
 }
