@@ -135,12 +135,54 @@ describe('moving the old single config.json', () => {
     expect(readProfile('default', dir)?.token).toBe('newer');
   });
 
-  it('keeps a profile already written in the new layout', () => {
-    saveProfile('default', { apiUrl: DEFAULT_API_URL, token: 'newer' }, dir);
+  it('finishes a move cut short, over the profiles it had already written', () => {
+    saveProfile('default', legacy.profiles.default, dir);
     writeFileSync(join(dir, 'config.json'), JSON.stringify(legacy));
 
-    expect(readProfile('default', dir)?.token).toBe('newer');
+    expect(readProfile('default', dir)?.token).toBe('personal');
     expect(readProfile('staging', dir)?.token).toBe('stage');
+    expect(existsSync(join(dir, 'config.json'))).toBe(false);
+  });
+
+  it('never merges a second old file into the accounts of the first', () => {
+    const work = join(dir, 'work.json');
+    const personal = join(dir, 'personal.json');
+    writeFileSync(
+      work,
+      JSON.stringify({ profiles: { default: { apiUrl: 'http://a', token: 'W' } } }),
+    );
+    writeFileSync(
+      personal,
+      JSON.stringify({ profiles: { default: { apiUrl: 'http://b', token: 'P' } } }),
+    );
+    vi.stubEnv('OPPENHEIMER_CONFIG', work);
+    expect(readProfile('default', dir)?.token).toBe('W');
+
+    vi.stubEnv('OPPENHEIMER_CONFIG', personal);
+    expect(() => readProfile('default', dir)).toThrow(/another account/);
+    expect(existsSync(personal)).toBe(true);
+
+    const own = mkdtempSync(join(tmpdir(), 'opp-cli-own-'));
+    expect(readProfile('default', own)?.token).toBe('P');
+    rmSync(own, { recursive: true, force: true });
+  });
+
+  it('moves an old name the new layout refuses under a safe one, and says so', () => {
+    const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    writeFileSync(
+      join(dir, 'config.json'),
+      JSON.stringify({
+        currentProfile: 'me@acme',
+        profiles: { 'me@acme': { apiUrl: DEFAULT_API_URL, token: 'T' }, 'me-acme': null },
+      }),
+    );
+
+    expect(listProfiles(dir).map((entry) => [entry.name, entry.profile.token])).toEqual([
+      ['me-acme-2', 'T'],
+    ]);
+    const said = stderr.mock.calls.map((call) => String(call[0])).join('');
+    expect(said).toMatch(/"me@acme" is now "me-acme-2"/);
+    expect(said).toMatch(/opp --profile me-acme-2/);
   });
 
   it('says how to reach an old current profile that was not default', () => {

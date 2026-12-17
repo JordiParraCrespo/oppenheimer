@@ -124,16 +124,17 @@ export function resolveProfile(options: {
 
 /**
  * Move the single `config.json` older versions wrote into a file per profile.
- * A profile already written under the new layout is kept. The old file is
- * renamed, not deleted, so a failed move loses nothing, and the migration runs
- * once: the next call finds no `config.json`.
+ * It never merges two accounts: a profile already written with another token
+ * or URL (a second old file that shared this folder) stops the move before
+ * anything is written, the old file left in place. An old name the new layout
+ * refuses (`me@acme`) moves under a safe one (`me-acme`), said on stderr. The
+ * old file is renamed, not deleted, so the move runs once and loses nothing.
  */
 function migrateLegacyConfig(dir: string): void {
-  const named = process.env.OPPENHEIMER_CONFIG;
-  const legacy = named && dirname(named) === dir ? named : join(dir, 'config.json');
+  const legacy = process.env.OPPENHEIMER_CONFIG ?? join(dir, 'config.json');
   if (!existsSync(legacy)) return;
 
-  let parsed: { currentProfile?: string; profiles?: Record<string, Profile> };
+  let parsed: { currentProfile?: string; profiles?: Record<string, Profile | null> };
   try {
     parsed = JSON.parse(readFileSync(legacy, 'utf8'));
   } catch (error) {
@@ -144,20 +145,67 @@ function migrateLegacyConfig(dir: string): void {
     );
   }
 
-  for (const [name, profile] of Object.entries(parsed.profiles ?? {})) {
-    if (!PROFILE_NAME.test(name)) continue;
-    const path = profilePath(name, dir);
-    if (!existsSync(path)) writePrivate(path, profile);
+  const moves = planMoves(parsed.profiles ?? {});
+  const writes: Array<{ path: string; profile: Profile }> = [];
+  for (const { from, to, profile } of moves) {
+    const path = profilePath(to, dir);
+    if (!existsSync(path)) {
+      writes.push({ path, profile });
+      continue;
+    }
+    const existing = parseProfile(path);
+    if (existing.token !== profile.token || existing.apiUrl !== profile.apiUrl) {
+      throw new CliError(
+        `${legacy} holds a profile "${from}" for another account than ${path}, so it was not moved.`,
+        ExitCode.FAILURE,
+        `Give that file a folder of its own: OPPENHEIMER_CONFIG_DIR=<an empty folder> OPPENHEIMER_CONFIG=${legacy} opp profiles`,
+      );
+    }
   }
+  for (const { path, profile } of writes) writePrivate(path, profile);
   renameSync(legacy, `${legacy}.migrated`);
 
-  const current = parsed.currentProfile;
-  if (current && current !== DEFAULT_PROFILE && parsed.profiles?.[current]) {
+  const renamed = moves.filter((move) => move.from !== move.to);
+  const current = moves.find((move) => move.from === parsed.currentProfile);
+  const notes = [
+    ...renamed.map((move) => `Profile "${move.from}" is now "${move.to}".`),
+    ...(current && current.to !== DEFAULT_PROFILE
+      ? [
+          `A command without --profile uses "default"; "${current.to}" was your current profile: ` +
+            `use \`opp --profile ${current.to} …\` or OPP_PROFILE=${current.to}.`,
+        ]
+      : []),
+  ];
+  if (notes.length > 0) {
     process.stderr.write(
-      `Profiles now have a file each under ${profilesDir(dir)}. A command without --profile uses "default"; ` +
-        `"${current}" was your current profile: use \`opp --profile ${current} …\` or OPP_PROFILE=${current}.\n`,
+      `Profiles now have a file each under ${profilesDir(dir)}.\n${notes.join('\n')}\n`,
     );
   }
+}
+
+/** Each old profile's new name, distinct, and valid as a file name. */
+function planMoves(
+  profiles: Record<string, Profile | null>,
+): Array<{ from: string; to: string; profile: Profile }> {
+  const taken = new Set(Object.keys(profiles).filter((name) => PROFILE_NAME.test(name)));
+  const moves: Array<{ from: string; to: string; profile: Profile }> = [];
+  for (const [from, profile] of Object.entries(profiles)) {
+    if (!profile || typeof profile !== 'object') continue;
+    if (PROFILE_NAME.test(from)) {
+      moves.push({ from, to: from, profile });
+      continue;
+    }
+    const base =
+      from
+        .replace(/[^A-Za-z0-9_-]+/g, '-')
+        .replace(/^[-_]+/, '')
+        .slice(0, 60) || 'profile';
+    let to = base;
+    for (let n = 2; taken.has(to); n++) to = `${base}-${n}`;
+    taken.add(to);
+    moves.push({ from, to, profile });
+  }
+  return moves;
 }
 
 function parseProfile(path: string): Profile {
