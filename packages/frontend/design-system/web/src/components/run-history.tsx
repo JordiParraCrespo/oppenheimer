@@ -13,8 +13,14 @@ type RunHistoryDay = {
   failed: number;
 };
 
+/** A day's column at its widest, and the gap between two (`gap-[5px]`). */
+const BAR_MAX = 16;
+const BAR_GAP = 5;
+/** The narrowest the bars and their axis get: room for two dates apart. */
+const AXIS_MIN = 128;
+
 /**
- * RunHistory — the last thirty days as one column per day. A column's
+ * RunHistory — one column per day, thirty by default. A column's
  * height is its successful runs; a red dot above it means at least one
  * failed that day. Empty days keep a 3px stub so the time axis never
  * compresses. Hovering a column dims the rest. The header carries the
@@ -85,6 +91,9 @@ function RunHistory({
           </>
         ) : null}
       </div>
+      {/* As wide as its columns at their widest, so the axis's last day sits under the
+          last bar, and never so narrow that the axis's two days run into each other. */}
+      <div style={{ maxWidth: Math.max(AXIS_MIN, days.length * (BAR_MAX + BAR_GAP) - BAR_GAP) }}>
       <div
         data-slot="run-history-bars"
         data-hover={hover !== null || undefined}
@@ -102,7 +111,7 @@ function RunHistory({
               title={`${day.date}: ${day.ok} succeeded, ${day.failed} failed`}
               onMouseEnter={() => setHover(i)}
               className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-[3px]"
-              style={{ maxWidth: 16 }}
+              style={{ maxWidth: BAR_MAX }}
             >
               {day.failed > 0 ? (
                 <span aria-hidden className="size-1.5 shrink-0 rounded-pill bg-danger" />
@@ -126,6 +135,7 @@ function RunHistory({
           <span>{axis[1]}</span>
         </div>
       ) : null}
+      </div>
     </div>
   );
 }

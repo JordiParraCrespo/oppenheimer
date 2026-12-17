@@ -60,7 +60,11 @@ export function RunHistoryCard({
             ? { label: t('automations.history.runs', { count: data.total }), onClick: onOpenRuns }
             : undefined
         }
-        axis={[dayLabel(data.days[0]?.date, locale), dayLabel(data.days.at(-1)?.date, locale)]}
+        axis={[
+          dayLabel(data.days[0]?.date, locale),
+          // One day is named once.
+          data.days.length > 1 ? dayLabel(data.days.at(-1)?.date, locale) : '',
+        ]}
       />
     </>
   );
