@@ -1,6 +1,6 @@
 import { useActiveAccount, useOppenheimerApp } from '@oppenheimer/frontend-core/react';
 import { useEffect } from 'react';
-import { notifyNotice } from '../../forms/lib/notify-notice';
+import { notifyNotice } from '../../forms';
 
 const TOAST = {
   added: 'accountAdded',
