@@ -1,6 +1,6 @@
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { signedUpContext } from '../../support/auth';
-import { query } from '../../support/db';
+import { findResetToken, query } from '../../support/db';
 import { createOrganization, signInAs } from '../../support/web';
 
 /**
@@ -139,6 +139,48 @@ test('Sign out of all accounts signs every tab out', async ({ page }) => {
   await expect(page).toHaveURL(/\/login/, { timeout: 30_000 });
   // The other tab hears it and leaves the console without a reload.
   await expect(second).toHaveURL(/\/login/, { timeout: 30_000 });
+
+  await ada.api.dispose();
+  await grace.api.dispose();
+});
+
+// Regression: a forgotten password reached from Add another account bounced the
+// signed-in tab to its console, and so did the reset link and its way on.
+test('Add another account reaches a password reset and signs the account in after it', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const ada = await account('accounts-reset-ada', 'Ada', 'Lovelace', 'Analytical Engines');
+  const grace = await account('accounts-reset-grace', 'Grace', 'Hopper', 'Harvard Computation Lab');
+  const rotated = 'Rotated!Password9';
+
+  await signInAs(page, ada.user);
+  await page.goto('/login?add=1');
+  await page.getByRole('link', { name: 'Forgot password?' }).click();
+  await expect(page).toHaveURL(/\/forgot-password\?add=/);
+  await expect(page.getByRole('heading', { name: 'Reset your password' })).toBeVisible();
+  await page.locator('#email').fill(grace.user.email);
+  await expect(page.locator('#email')).toHaveValue(grace.user.email);
+  await page.getByRole('button', { name: 'Send reset link' }).click();
+
+  let token: string | null = null;
+  await expect
+    .poll(async () => {
+      token = await findResetToken(grace.user.email);
+      return token;
+    })
+    .toBeTruthy();
+  await page.goto(`/reset-password?token=${token}`);
+  await page.fill('#password', rotated);
+  await page.fill('#confirmPassword', rotated);
+  await page.getByRole('button', { name: 'Save and sign in' }).click();
+  await page.getByRole('link', { name: 'Continue to workspace' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Add another account' })).toBeVisible();
+  await page.fill('#email', grace.user.email);
+  await page.fill('#password', rotated);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(accountRow(page, grace.name)).toBeVisible({ timeout: 30_000 });
 
   await ada.api.dispose();
   await grace.api.dispose();
