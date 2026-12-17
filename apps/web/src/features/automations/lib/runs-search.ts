@@ -26,7 +26,10 @@ const SPAN: Record<RunRange, { days: number; endsAgo: number }> = {
 };
 
 /** The windows links wrote before the list took days, as the periods that replace them. */
-const LEGACY_WINDOW: Record<string, RunRange> = { '24h': 'today', '7d': 'd7', '30d': 'd30' };
+const LEGACY_WINDOW = { '24h': 'today', '7d': 'd7', '30d': 'd30' } as const satisfies Record<
+  string,
+  RunRange
+>;
 
 /** A named period's days, both ends included, counted back from `today`. */
 export function runDaysOf(range: RunRange, today: string): { from: string; to: string } {
@@ -71,7 +74,7 @@ export const runsSearchSchema = z
     automation: searchText,
     project: searchText,
     range: z.enum(RUN_RANGES).optional().catch(undefined),
-    window: z.string().optional().catch(undefined),
+    window: z.enum(['24h', '7d', '30d']).optional().catch(undefined),
     from: searchDay,
     to: searchDay,
     page: searchPage,

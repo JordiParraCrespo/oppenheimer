@@ -34,6 +34,13 @@ describe('runsSearchSchema', () => {
     expect(runsSearchSchema.parse({ window: '24h' }).range).toBe('today');
   });
 
+  // A name every object inherits is no window: it must read as the default,
+  // not as a period the list cannot count, which crashed the route.
+  it('reads an inherited name as no window', () => {
+    expect(runsSearchSchema.parse({ window: 'constructor' }).range).toBeUndefined();
+    expect(runsSearchSchema.parse({ window: '__proto__' }).range).toBeUndefined();
+  });
+
   // The API refuses more than 90 days or a backwards period: a hand-edited
   // link is put in order and keeps its last days rather than failing the list.
   it('keeps picked days in order, at most 90', () => {
