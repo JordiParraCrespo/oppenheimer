@@ -222,6 +222,28 @@ writer on it reads the account's sessions through one
 another account holds is refused before any route sees it
 (`cli.linkHandler.Message`).
 
+Each account's agents keep homes of their own, logins included, except the
+one account the machine was first paired with, which keeps the person's own
+(`~/.claude`, `~/.codex`) so the logins already there keep working. Which
+account that is is written once to `agent-homes.json` and never passes to
+another. Every other account's sessions run with each agent's catalog
+variable (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `GROK_HOME`, …) pointed at
+`identities/<account>/agents/<agent>`, and the readers of those homes (the
+transcripts, the trusted folders, `claude --cloud`, Codex cloud) read the
+session's account's (`cli/agent_homes.go`, `sessions/app.AccountReaders`).
+Which homes a session runs on is decided when it is made and kept with it
+(`OwnHomes`): one made before its account had homes of its own keeps the
+system homes its agent writes to.
+On macOS, Claude Code keys its Keychain item to `CLAUDE_CONFIG_DIR`, so each
+account's login is an item of its own; the first account runs with the
+variable unset, or its existing item would not be found.
+
+A session's commits are signed as its creator: `session.create` names them
+(`gitAuthor`: a name, and an e-mail once verified), the session keeps it,
+and its environment sets git's author and committer from it; a child takes
+its parent's. A create that names none leaves the machine's git
+configuration, as before.
+
 Each module, as the code stands, and whose it is:
 
 | Module | Today | Becomes | Why |

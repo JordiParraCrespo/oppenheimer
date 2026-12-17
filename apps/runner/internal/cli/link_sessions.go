@@ -88,6 +88,9 @@ func createInput(m link.SessionCreate, account string) (sessionsapp.CreateInput,
 			Teleport: m.Launch.Teleport,
 		},
 	}
+	if m.GitAuthor != nil {
+		in.GitAuthor = sessionsdomain.GitAuthor{Name: m.GitAuthor.Name, Email: m.GitAuthor.Email}
+	}
 	// A child another session's agent asked for (`session.spawn`).
 	if m.Child != nil {
 		in.Parent, in.OutliveParent = m.Child.ParentSessionID, m.Child.OutliveParent

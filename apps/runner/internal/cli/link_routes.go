@@ -78,6 +78,10 @@ func (h *linkHandler) startHost() {
 // drive of a terminal, which the host's exec policy allows or refuses).
 func (h *linkHandler) startSessionReads() {
 	var replier sessionslink.CloudReplier = cloud.Replier{}
+	if h.app.Homes != nil {
+		// A reply goes as the link's account's own claude.ai sign-in.
+		replier = cloud.Replier{Env: h.app.Homes.EnvList(h.account())}
+	}
 	if h.app.CloudReplies != nil {
 		replier = h.app.CloudReplies
 	}

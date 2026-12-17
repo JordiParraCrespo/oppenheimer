@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -342,7 +343,7 @@ func (h *linkHandler) Hello(ctx context.Context) (link.Hello, error) {
 	return link.Hello{
 		RunnerVersion: h.app.Version,
 		RunID:         h.reporter.RunID(),
-		Host:          facts,
+		Host:          h.accountFacts(facts),
 		Sessions:      h.snapshots(),
 		Capabilities:  h.capabilities(),
 	}, nil
@@ -384,7 +385,7 @@ func (h *linkHandler) heartbeatFrom(facts hostdomain.Facts) link.Heartbeat {
 	return link.Heartbeat{
 		SentAt:   time.Now().UTC(),
 		Channel:  string(channel),
-		Host:     facts,
+		Host:     h.accountFacts(facts),
 		Load:     link.Load{LoadAverage1m: loadAverage(), MemoryAvailableBytes: system.AvailableMemory()},
 		Sessions: h.snapshots(),
 	}
@@ -800,6 +801,19 @@ func truncate(s string, n int) string {
 		return s
 	}
 	return s[:n]
+}
+
+// accountFacts is the host's facts as this link's account sees them: the
+// claude.ai account its sessions' Claude Code is signed in as, read in the
+// account's own Claude Code home when it has one.
+func (h *linkHandler) accountFacts(facts hostdomain.Facts) hostdomain.Facts {
+	if h.app == nil || h.app.Homes == nil {
+		return facts
+	}
+	if home := h.app.Homes.Home(h.account(), sessionsdomain.AgentClaude); home != "" {
+		facts.ClaudeAccount = system.ClaudeAccount(filepath.Join(home, ".claude.json"))
+	}
+	return facts
 }
 
 // unseal opens what the control plane sealed to this link's identity.

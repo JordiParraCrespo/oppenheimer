@@ -143,7 +143,13 @@ func TestClaimGivesUnownedSessionsAnOwner(t *testing.T) {
 // A child is its parent's account's: it reports on the parent's link.
 func TestAChildTakesItsParentsAccount(t *testing.T) {
 	h := newFakeHarness(t)
-	parent := openAs(t, h.svc.ForAccount("acct_b", nil), "22222222-2222-4222-8222-222222222222")
+	parent, err := h.svc.ForAccount("acct_b", nil).Create(context.Background(), app.CreateInput{
+		ID: "22222222-2222-4222-8222-222222222222", Repo: "jordi/oppenheimer", Remote: "https://github.test/jordi/oppenheimer.git",
+		BaseBranch: "main", Agent: domain.AgentClaude, GitAuthor: domain.GitAuthor{Name: "B Person", Email: "b@example.com"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	children := app.NewChildren(app.ChildrenOptions{Sessions: h.svc, Terminals: h.terminals})
 	child, err := children.Delegate(context.Background(), app.DelegateInput{Parent: parent.ID, Task: "look", Agent: domain.AgentClaude, Repo: "jordi/oppenheimer"})
 	if err != nil {
@@ -151,6 +157,9 @@ func TestAChildTakesItsParentsAccount(t *testing.T) {
 	}
 	if child.Owner != "acct_b" {
 		t.Fatalf("child owner = %q, want its parent's", child.Owner)
+	}
+	if child.GitAuthor != parent.GitAuthor {
+		t.Fatalf("child signs as %+v, want its parent's %+v", child.GitAuthor, parent.GitAuthor)
 	}
 }
 

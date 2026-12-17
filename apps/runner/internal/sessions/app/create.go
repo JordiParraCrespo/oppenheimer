@@ -29,6 +29,9 @@ type CreateInput struct {
 	// the identity whose link asked for it, the parent's for a child, the
 	// one `--account` names for the host's own CLI.
 	Owner string
+	// GitAuthor is who the session's commits are by (domain.Session.GitAuthor):
+	// its creator, as the control plane names them; a child's parent's.
+	GitAuthor domain.GitAuthor
 	// WorkspaceSlug is the workspace's slug, recorded in its folder's marker
 	// for a person reading the work folder; the folder is named by the id.
 	WorkspaceSlug string
@@ -154,7 +157,10 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (domain.Session, e
 	now := s.now().UTC()
 	session.ID, session.Agent, session.Launch = id, agent, in.Launch
 	session.Parent, session.OutliveParent, session.Quiet = in.Parent, in.OutliveParent, in.Quiet
-	session.Keep, session.Owner = in.Keep, in.Owner
+	session.Keep, session.Owner, session.GitAuthor = in.Keep, in.Owner, in.GitAuthor
+	if s.readers != nil && in.Owner != "" {
+		_, session.OwnHomes = s.readers(in.Owner)
+	}
 	session.State, session.Created, session.Updated = domain.StateCreating, now, now
 	session.Windows = []domain.Window{{Index: 0, Name: string(agent), Agent: true}}
 	// Idempotent by session id: a create redelivered after a reconnect finds

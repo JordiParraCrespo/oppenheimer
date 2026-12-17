@@ -150,6 +150,26 @@ func (a Agent) Command() string {
 	return launchCatalog[a.CatalogID()].command
 }
 
+// ConfigDirEnv is the variable that moves the agent's home, its login
+// included (the catalog's `configDirEnv`): what gives each account on a
+// machine a login of its own. "" for an agent that has none.
+func (a Agent) ConfigDirEnv() string {
+	return launchCatalog[a.CatalogID()].configDirEnv
+}
+
+// AgentsWithHomes is every agent whose home a variable moves, in a stable
+// order.
+func AgentsWithHomes() []Agent {
+	var out []Agent
+	for agent := range agentCatalogIDs {
+		if agent.ConfigDirEnv() != "" {
+			out = append(out, agent)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
 // AgentFromCatalogID maps a catalog agent id onto this runner's agent.
 func AgentFromCatalogID(id string) (Agent, bool) {
 	for agent, catalogID := range agentCatalogIDs {
@@ -211,6 +231,15 @@ type Session struct {
 	// what may drive it, is that account's only (AccountSessions). Empty is
 	// a session an older runner made, until the runner claims it.
 	Owner string `json:"owner,omitempty"`
+	// GitAuthor is who the session's commits are by, as the control plane
+	// named its creator; zero leaves the machine's own git configuration.
+	GitAuthor GitAuthor `json:"gitAuthor,omitzero"`
+	// OwnHomes is whether the session's agents run on its account's own
+	// homes rather than the system ones, decided when it is created and
+	// never changed: a session made before its account had homes of its own
+	// keeps reading and resuming the conversation it left in the system
+	// homes.
+	OwnHomes bool `json:"ownHomes,omitempty"`
 	// Dir is a worktree session's own folder,
 	// `<work folder>/<account>/<workspace>/sessions.noindex/<slug>`, which holds its
 	// marker and its checkout. Empty for a folder session.
@@ -424,6 +453,27 @@ func (s Session) Clone() Session {
 func (s Session) WithState(state State, now time.Time) Session {
 	s.State, s.Updated = state, now
 	return s
+}
+
+// GitAuthor is who a session's commits are by: a name, and an e-mail when
+// the control plane knows a verified one.
+type GitAuthor struct {
+	Name  string `json:"name"`
+	Email string `json:"email,omitempty"`
+}
+
+// Env is git's author and committer as the session's environment sets
+// them; nil for none. Without a verified e-mail the address is set empty,
+// never left to the machine's own configuration: on a machine several
+// accounts paired, that address can be another account's.
+func (g GitAuthor) Env() map[string]string {
+	if g.Name == "" {
+		return nil
+	}
+	return map[string]string{
+		"GIT_AUTHOR_NAME": g.Name, "GIT_COMMITTER_NAME": g.Name,
+		"GIT_AUTHOR_EMAIL": g.Email, "GIT_COMMITTER_EMAIL": g.Email,
+	}
 }
 
 // ID generation: 12 random characters, lowercase base32 without padding, so a
