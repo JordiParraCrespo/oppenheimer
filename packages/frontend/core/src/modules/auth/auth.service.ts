@@ -1,6 +1,7 @@
-import type { LoginDto, RegisterDto } from '@oppenheimer/shared';
+import type { DeviceAccount, LoginDto, RegisterDto } from '@oppenheimer/shared';
 import { inject, injectable } from 'inversify';
 import { TOKENS } from '../../di/tokens';
+import type { ActiveAccountService } from '../active-account/active-account.service';
 import {
   ANALYTICS_EVENTS,
   type AnalyticsEvent,
@@ -42,21 +43,42 @@ export class AuthService {
     public readonly store: AuthStore,
     @inject(TOKENS.AnalyticsService)
     private readonly analytics: AnalyticsService,
-    @inject(TOKENS.StorageService)
+    /**
+     * The device's store, not the account's: the OAuth marker is written by
+     * the tab before a sign-in and read after it, possibly as another account.
+     */
+    @inject(TOKENS.DeviceStorageService)
     private readonly storage: IStorageService,
     @inject(TOKENS.ErrorReportingService)
     private readonly errors: ErrorReportingService,
+    @inject(TOKENS.ActiveAccountService)
+    private readonly activeAccount: ActiveAccountService,
   ) {}
 
+  /**
+   * A sign-in from this tab, the first on the device or Add another account:
+   * the tab then acts as the account it signed in (the device's default
+   * after it), whatever account it was on before.
+   */
   async login(dto: LoginDto): Promise<void> {
-    await this.authRepository.login(dto.email, dto.password);
+    await this.activeAccount.beforeSignIn();
+    await this.authRepository.login(dto.email, dto.password).catch((error: unknown) => {
+      this.activeAccount.signInFailed();
+      throw error;
+    });
+    await this.activeAccount.resolve();
     this.store.setState({ isAuthenticated: true });
     void this.clearPendingSocialLogin();
     this.trackAuthenticated(ANALYTICS_EVENTS.USER_SIGNED_IN, 'password');
   }
 
   async register(dto: RegisterDto): Promise<void> {
-    await this.authRepository.register(dto);
+    await this.activeAccount.beforeSignIn();
+    await this.authRepository.register(dto).catch((error: unknown) => {
+      this.activeAccount.signInFailed();
+      throw error;
+    });
+    await this.activeAccount.resolve();
     this.store.setState({ isAuthenticated: true });
     void this.clearPendingSocialLogin();
     this.trackAuthenticated(ANALYTICS_EVENTS.USER_SIGNED_UP, 'password');
@@ -67,17 +89,20 @@ export class AuthService {
     // provider sends the user back. Best-effort: if storage is unavailable the
     // sign-in still works, it just goes uncounted.
     await this.storage.set(PENDING_SOCIAL_LOGIN_KEY, provider).catch(() => {});
+    await this.activeAccount.beforeSignIn();
     await this.authRepository.socialLogin(provider, intent);
   }
 
   /**
-   * Runs on app start. Returns the restored user's id, or `null` when there
-   * is no session. The caller uses it to decide whether a persisted query
-   * cache from an earlier run still belongs to the person now sitting in
-   * front of the app.
+   * Runs on app start, and after a switch of account. Settles which of the
+   * device's accounts the tab acts as, then reads its session. Returns that
+   * user's id, or `null` when no account is signed in. The caller uses it to
+   * decide whether a persisted query cache from an earlier run still belongs
+   * to the account the tab is now.
    */
   async restoreSession(): Promise<string | null> {
-    const session = await this.authRepository.getSession();
+    const account = await this.activeAccount.resolve();
+    const session = account ? await this.authRepository.getSession() : null;
     this.store.setState({ isAuthenticated: Boolean(session) });
 
     if (!session) return null;
@@ -114,18 +139,34 @@ export class AuthService {
     return session.user.email;
   }
 
-  async logout(): Promise<void> {
-    await this.authRepository.logout();
+  /**
+   * Log out of the tab's account only: the device's other accounts stay
+   * signed in, and the tab moves to the default of those (which it answers)
+   * or, when it was the last, to signed out (null).
+   */
+  async logout(): Promise<DeviceAccount | null> {
+    // Captured before the tab moves: the move resets the analytics identity,
+    // and the event belongs to the account that signed out.
+    this.analytics.capture(ANALYTICS_EVENTS.USER_SIGNED_OUT);
+    const next = await this.activeAccount.signOut();
+    if (!next) this.signedOut();
+    return next;
+  }
+
+  /** Sign out of all accounts on this device, in every tab. */
+  async logoutAll(): Promise<void> {
+    this.analytics.capture(ANALYTICS_EVENTS.USER_SIGNED_OUT);
+    await this.activeAccount.signOutAll();
+    this.signedOut();
+  }
+
+  private signedOut(): void {
     this.store.setState({ isAuthenticated: false });
 
     // Invalidate any identify/capture still in flight from a recent sign-in
     // before touching analytics, so it can't land after the reset below.
     this.identityEpoch += 1;
     void this.clearPendingSocialLogin();
-
-    // Capture before resetting, so the event is still attributed to the user
-    // who signed out rather than to a fresh anonymous id.
-    this.analytics.capture(ANALYTICS_EVENTS.USER_SIGNED_OUT);
     this.analytics.reset();
     this.errors.setUser(null);
   }

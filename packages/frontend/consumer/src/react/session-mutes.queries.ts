@@ -1,4 +1,6 @@
-'use client';
+import { accountStorage, deviceStorage } from '@oppenheimer/frontend-core';
+
+('use client');
 
 import { withCacheOnSuccess } from '@oppenheimer/frontend-core/react';
 import {
@@ -253,8 +255,11 @@ function rereadMuted(queryClient: QueryClient, ids: readonly string[]): Promise<
 
 /** Where this browser kept the reader's mutes before the API held them. */
 const DEVICE_MUTES_KEY = 'oppenheimer.sessions.muted';
-/** Whether this page already started handing them over: once per page. */
-let deviceMutesAdopted = false;
+/**
+ * The accounts whose mutes this page already started handing over: once per
+ * account per page, so account B's adoption (its 404s) never drops A's.
+ */
+const deviceMutesAdopted = new Set<string>();
 
 /**
  * Hands the mutes this browser kept in localStorage, before the API held
@@ -270,12 +275,15 @@ export function useAdoptDeviceMutes(organizationId: string | undefined): void {
   const queryClient = useQueryClient();
   // Synchronises localStorage, a store outside React, with the API.
   useEffect(() => {
-    if (organizationId === undefined || deviceMutesAdopted) return;
-    deviceMutesAdopted = true;
-    const ids = readDeviceMutes();
+    // The key as stored, fixed now: the write lands after the API answers,
+    // by when the tab may be on another account.
+    const at = accountStorage.keyOf(DEVICE_MUTES_KEY);
+    if (organizationId === undefined || at === null || deviceMutesAdopted.has(at)) return;
+    deviceMutesAdopted.add(at);
+    const ids = readDeviceMutes(at);
     if (ids === null) return;
     if (ids.length === 0) {
-      writeDeviceMutes([]);
+      writeDeviceMutes(at, []);
       return;
     }
     const kept: string[] = [];
@@ -287,15 +295,15 @@ export function useAdoptDeviceMutes(organizationId: string | undefined): void {
         if ((error as { status?: number }).status !== 404) kept.push(id);
       }
     }).then(() => {
-      writeDeviceMutes(kept);
+      writeDeviceMutes(at, kept);
       return rereadMuted(queryClient, ids);
     });
   }, [app, queryClient, organizationId]);
 }
 
-function readDeviceMutes(): string[] | null {
+function readDeviceMutes(at: string): string[] | null {
   try {
-    const raw = globalThis.localStorage?.getItem(DEVICE_MUTES_KEY);
+    const raw = deviceStorage.getItem(at);
     if (raw === null || raw === undefined) return null;
     const stored: unknown = JSON.parse(raw);
     return Array.isArray(stored)
@@ -306,10 +314,10 @@ function readDeviceMutes(): string[] | null {
   }
 }
 
-function writeDeviceMutes(ids: readonly string[]): void {
+function writeDeviceMutes(at: string, ids: readonly string[]): void {
   try {
-    if (ids.length === 0) globalThis.localStorage?.removeItem(DEVICE_MUTES_KEY);
-    else globalThis.localStorage?.setItem(DEVICE_MUTES_KEY, JSON.stringify(ids));
+    if (ids.length === 0) deviceStorage.removeItem(at);
+    else deviceStorage.setItem(at, JSON.stringify(ids));
   } catch {
     // Storage refused it: the next load hands the same ids over again, harmlessly.
   }

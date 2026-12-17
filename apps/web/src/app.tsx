@@ -1,10 +1,15 @@
 import { Toaster } from '@oppenheimer/design-system-web';
-import { useAuthState, useSessionRestore } from '@oppenheimer/frontend-core/react';
+import {
+  useActiveAccountSync,
+  useAuthState,
+  useSessionRestore,
+} from '@oppenheimer/frontend-core/react';
 import {
   AppPending,
   LoadingAnnouncer,
   RouteError,
   SessionRestoreError,
+  useAccountNotice,
   useTheme,
 } from '@oppenheimer/frontend-web';
 import { createRouter, RouterProvider } from '@tanstack/react-router';
@@ -57,6 +62,16 @@ app.auth.store.subscribe((state, previous) => {
   if (router.state.matches.length > 0) router.invalidate();
 });
 
+// A switch of the tab's account lands on Sessions: the page it was on is the
+// previous account's (a session, a project), and none of it exists in the next.
+// The switch's cache clear unmounts the router while the next account's
+// session is read; the navigation is waiting when it comes back.
+app.activeAccount.store.subscribe((state, previous) => {
+  if (!previous.accountId || !state.accountId || state.accountId === previous.accountId) return;
+  if (!app.auth.store.getState().isAuthenticated) return;
+  void router.navigate({ to: '/sessions' });
+});
+
 /**
  * The app's root: the router, once the session is known, the single
  * `Toaster`, and the one "Loading…" every placeholder counts itself into
@@ -76,6 +91,8 @@ export function App() {
   // sits idle while the persisted cache is restored, and `isLoading` (pending
   // *and* fetching) is false for that window.
   const { isPending, isError, isFetching, refetch } = useSessionRestore();
+  useActiveAccountSync();
+  useAccountNotice();
 
   return (
     <LoadingAnnouncer>

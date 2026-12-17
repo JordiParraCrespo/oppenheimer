@@ -1,4 +1,11 @@
 export {
+  useActiveAccount,
+  useActiveAccountSync,
+  /** @public Switch the tab's account, from the account menu. */
+  useSwitchAccount,
+  useUnsavedInput,
+} from './active-account.queries';
+export {
   type CaptureEventVariables,
   /** @public The way to capture a product event. */
   useCaptureEvent,
@@ -16,6 +23,8 @@ export {
   useForgotPassword,
   useLogin,
   useLogout,
+  /** @public Sign out of all accounts on the device, from the account menu. */
+  useLogoutAll,
   useResetPassword,
   useSendVerificationEmail,
   useSessionRestore,

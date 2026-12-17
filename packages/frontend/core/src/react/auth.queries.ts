@@ -1,6 +1,6 @@
 'use client';
 
-import type { LoginDto } from '@oppenheimer/shared';
+import type { DeviceAccount, LoginDto } from '@oppenheimer/shared';
 import {
   type QueryClient,
   type UseMutationOptions,
@@ -84,21 +84,53 @@ export function useLogin(options?: Omit<UseMutationOptions<void, Error, LoginDto
 
   return useMutation({
     mutationFn: (dto: LoginDto) => app.auth.login(dto),
-    ...withCacheOnSuccess(options, () => {
-      queryClient.invalidateQueries({ queryKey: usersKeys.me() });
-    }),
+    ...withCacheOnSuccess(
+      options,
+      () => {
+        queryClient.invalidateQueries({ queryKey: usersKeys.me() });
+      },
+      { across: 'accounts' },
+    ),
   });
 }
 
-export function useLogout(options?: Omit<UseMutationOptions<void, Error, void>, 'mutationFn'>) {
+/**
+ * Log out of the tab's account; the device's other accounts stay signed in.
+ * Answers the account the tab moved to, or null when none is left and the
+ * caller goes to sign-in.
+ */
+export function useLogout(
+  options?: Omit<UseMutationOptions<DeviceAccount | null, Error, void>, 'mutationFn'>,
+) {
   const app = useOppenheimerApp();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: () => app.auth.logout(),
-    ...withCacheOnSuccess(options, () => {
-      queryClient.clear();
-    }),
+    ...withCacheOnSuccess(
+      options,
+      () => {
+        queryClient.clear();
+      },
+      { across: 'accounts' },
+    ),
+  });
+}
+
+/** Sign out of all accounts on this device, in every tab. */
+export function useLogoutAll(options?: Omit<UseMutationOptions<void, Error, void>, 'mutationFn'>) {
+  const app = useOppenheimerApp();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: () => app.auth.logoutAll(),
+    ...withCacheOnSuccess(
+      options,
+      () => {
+        queryClient.clear();
+      },
+      { across: 'accounts' },
+    ),
   });
 }
 

@@ -46,7 +46,9 @@ export function UserMenu({ trigger = 'sidebar' }: { trigger?: 'sidebar' | 'avata
   const { theme, setTheme } = useTheme();
   const { data: user } = useProfile();
   const navigate = useNavigate();
-  const logout = useLogout({ onSuccess: () => navigate({ to: '/login' }) });
+  // Log out leaves the device's other accounts signed in: the tab moves to
+  // one of them (the app lands it on Sessions), or to sign-in when none is left.
+  const logout = useLogout({ onSuccess: (next) => next || navigate({ to: '/login' }) });
   const resolveError = useErrorMessage();
 
   // Narrowed to `Locale` because the menu *names* it (`language.en`), not just

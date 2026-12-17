@@ -7,7 +7,6 @@ import {
   withCacheOnSuccess,
 } from '@oppenheimer/frontend-core/react';
 import {
-  hashKey,
   type QueryClient,
   type UseMutationOptions,
   type UseQueryOptions,
@@ -317,7 +316,8 @@ async function sendRun(
   let waiting = moves;
   // A board read can land between two answers (a task.changed from this run's own
   // moves): it has the waiting cards where they were, so they go back under the run.
-  const board = hashKey(tasksKeys.list());
+  // Hashed as the client hashes it, which names the tab's account.
+  const board = queryClient.defaultQueryOptions({ queryKey: tasksKeys.list() }).queryHash;
   const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
     if (
       event.type === 'updated' &&

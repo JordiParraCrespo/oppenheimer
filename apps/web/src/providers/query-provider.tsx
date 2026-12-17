@@ -1,5 +1,5 @@
 import { CONSUMER_PERSISTED_FEATURES } from '@oppenheimer/frontend-consumer/react';
-import type { OppenheimerApp } from '@oppenheimer/frontend-core';
+import { accountStorage, type OppenheimerApp } from '@oppenheimer/frontend-core';
 import { createQueryClient, createQueryPersistOptions } from '@oppenheimer/frontend-core/react';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import {
@@ -8,26 +8,14 @@ import {
 } from '@tanstack/react-query-persist-client';
 import { useState } from 'react';
 
-/**
- * `localStorage`, or `undefined` where it isn't usable — Safari private mode
- * throws on access, and an embedded webview may have storage disabled
- * entirely. The persister turns an undefined storage into a no-op, so the app
- * degrades to an in-memory cache instead of failing to boot.
- */
-function getStorage(): Storage | undefined {
-  try {
-    const probe = '__oppenheimer_probe__';
-    window.localStorage.setItem(probe, probe);
-    window.localStorage.removeItem(probe);
-    return window.localStorage;
-  } catch {
-    return undefined;
-  }
-}
-
 const persistOptions = {
   persister: createAsyncStoragePersister({
-    storage: getStorage(),
+    // The tab's account's store: the cache is kept as
+    // `<user id>:oppenheimer.query-cache`, so two tabs on two accounts never
+    // write over each other's, and a switch never restores the previous
+    // account's. Unusable storage (Safari's private mode) keeps nothing, and
+    // the cache stays in memory.
+    storage: accountStorage,
     key: 'oppenheimer.query-cache',
     // localStorage caps out around 5 MB. Rather than lose the whole cache to a
     // quota error, drop the oldest query and try again.

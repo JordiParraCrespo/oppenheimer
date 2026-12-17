@@ -1,6 +1,11 @@
+import { activeAccountStore } from '@oppenheimer/frontend-core';
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { useUnattendedSessionsShown } from '../inbox.queries';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+const ACCOUNT = 'account-1';
+activeAccountStore.setState({ accountId: ACCOUNT });
 
 /**
  * A per-device switch (the Idle reminder) is one switch for the whole browser:
@@ -17,9 +22,12 @@ describe('the per-device switches', () => {
     act(() => result.current[1](false));
     expect(result.current[0]).toBe(false);
     act(() => {
-      localStorage.removeItem('oppenheimer.inbox.unattended');
+      localStorage.removeItem(`${ACCOUNT}:oppenheimer.inbox.unattended`);
       window.dispatchEvent(
-        new StorageEvent('storage', { key: 'oppenheimer.inbox.unattended', newValue: null }),
+        new StorageEvent('storage', {
+          key: `${ACCOUNT}:oppenheimer.inbox.unattended`,
+          newValue: null,
+        }),
       );
     });
     expect(result.current[0]).toBe(true);
@@ -30,9 +38,12 @@ describe('the per-device switches', () => {
     expect(result.current[0]).toBe(true);
 
     act(() => {
-      localStorage.setItem('oppenheimer.inbox.unattended', 'false');
+      localStorage.setItem(`${ACCOUNT}:oppenheimer.inbox.unattended`, 'false');
       window.dispatchEvent(
-        new StorageEvent('storage', { key: 'oppenheimer.inbox.unattended', newValue: 'false' }),
+        new StorageEvent('storage', {
+          key: `${ACCOUNT}:oppenheimer.inbox.unattended`,
+          newValue: 'false',
+        }),
       );
     });
     expect(result.current[0]).toBe(false);
