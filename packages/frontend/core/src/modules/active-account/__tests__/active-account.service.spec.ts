@@ -162,6 +162,33 @@ describe('ActiveAccountService', () => {
     });
   });
 
+  // Regression: a sign-in from Add another account that failed (a wrong
+  // password, a provider that sent the person back) left the tab to take the
+  // device's default on its next restore, and say it had been added.
+  it('stays on the tab’s account when a sign-in it started did not land', async () => {
+    sessionStorage.setItem(TAB_ACCOUNT_KEY, B);
+    const device = [account(A, { isDefault: true }), account(B)];
+    const { service } = setup(device);
+    await service.beforeSignIn();
+
+    await service.resolve();
+
+    expect(activeAccountStore.getState()).toMatchObject({ accountId: B, notice: null });
+  });
+
+  it('forgets a sign-in that failed in the tab, so a later restore keeps the tab’s account', async () => {
+    sessionStorage.setItem(TAB_ACCOUNT_KEY, B);
+    const before = setup([account(A, { isDefault: true }), account(B)]);
+    await before.service.beforeSignIn();
+    before.service.signInFailed();
+
+    // Another tab signs a third account in meanwhile, which becomes the default.
+    const after = setup([account(A), account(B), account(C, { isDefault: true })]);
+    await after.service.resolve();
+
+    expect(activeAccountStore.getState().accountId).toBe(B);
+  });
+
   it('hands the state kept before accounts to the device’s first account, once', async () => {
     localStorage.setItem('oppenheimer.sidebar.pins', '["s1"]');
     localStorage.setItem('theme', 'dark');

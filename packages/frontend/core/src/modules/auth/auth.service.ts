@@ -62,7 +62,10 @@ export class AuthService {
    */
   async login(dto: LoginDto): Promise<void> {
     await this.activeAccount.beforeSignIn();
-    await this.authRepository.login(dto.email, dto.password);
+    await this.authRepository.login(dto.email, dto.password).catch((error: unknown) => {
+      this.activeAccount.signInFailed();
+      throw error;
+    });
     await this.activeAccount.resolve();
     this.store.setState({ isAuthenticated: true });
     void this.clearPendingSocialLogin();
@@ -71,7 +74,10 @@ export class AuthService {
 
   async register(dto: RegisterDto): Promise<void> {
     await this.activeAccount.beforeSignIn();
-    await this.authRepository.register(dto);
+    await this.authRepository.register(dto).catch((error: unknown) => {
+      this.activeAccount.signInFailed();
+      throw error;
+    });
     await this.activeAccount.resolve();
     this.store.setState({ isAuthenticated: true });
     void this.clearPendingSocialLogin();
