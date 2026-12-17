@@ -128,4 +128,16 @@ describe('opp login', () => {
     ]);
     expect(JSON.stringify(listed)).not.toContain('"token"');
   });
+
+  it('still lists the profiles when the one named in the shell is refused, so the hint can be followed', async () => {
+    const out = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    vi.stubGlobal('fetch', credentialFor('acme'));
+    await run('--profile', 'acme', 'login', '--with-token', 'acme');
+    out.mockClear();
+
+    vi.stubEnv('OPP_PROFILE', 'ACME');
+    await run('--json', 'profiles');
+    const listed = JSON.parse(String(out.mock.calls.at(-1)?.[0]));
+    expect(listed).toEqual([expect.objectContaining({ name: 'acme', active: false })]);
+  });
 });

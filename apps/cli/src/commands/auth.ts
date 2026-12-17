@@ -268,7 +268,8 @@ function profilesCommand(): Command {
     .description('List the profiles on this machine, one account each')
     .action(function (this: Command) {
       const globals = globalOptions(this);
-      const { name: active } = resolveProfile({ profile: globals.profile });
+      // Listing is how to find a valid name, so a refused one marks none active instead of failing.
+      const active = activeProfileName(globals.profile);
       const profiles = listProfiles().map(({ name, profile }) => ({
         name,
         email: profile.email ?? null,
@@ -294,6 +295,15 @@ function profilesCommand(): Command {
         ),
       );
     });
+}
+
+function activeProfileName(profile: string | undefined): string | undefined {
+  try {
+    return resolveProfile({ profile }).name;
+  } catch (error) {
+    if (error instanceof CliError && error.exitCode === ExitCode.USAGE) return undefined;
+    throw error;
+  }
 }
 
 /** Exported for the tests, which exercise scope validation directly. */
