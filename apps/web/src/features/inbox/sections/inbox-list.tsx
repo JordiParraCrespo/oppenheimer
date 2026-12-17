@@ -28,7 +28,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { InboxFilterChips } from '@/features/inbox/components/inbox-filter-chips';
 import { InboxFilterMenu } from '@/features/inbox/components/inbox-filter-menu';
-import { InboxMenuToggle } from '@/features/inbox/components/inbox-menu-toggle';
 import { InboxSelectionBar } from '@/features/inbox/components/inbox-selection-bar';
 import { useInboxSelectKeys } from '@/features/inbox/hooks/use-inbox-keys';
 import { useInboxListing } from '@/features/inbox/hooks/use-inbox-listing';
@@ -147,7 +146,6 @@ export function InboxList() {
         />
       ) : (
         <InboxListHead
-          leading={<InboxMenuToggle />}
           title={t('inbox.title')}
           count={unread.length ? t('inbox.list.unread', { count: unread.length }) : undefined}
         >
