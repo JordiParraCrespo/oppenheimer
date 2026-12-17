@@ -1,9 +1,8 @@
 import { Icon } from '@oppenheimer/design-system-mobile/icon';
 import { LogOut } from '@oppenheimer/design-system-mobile/icons';
 import { Text } from '@oppenheimer/design-system-mobile/text';
-import { useAccountChange, useErrorMessage, useLogout } from '@oppenheimer/frontend-core/react';
-import { deviceAccounts } from '@oppenheimer/frontend-mobile';
-import { useRouter } from 'expo-router';
+import { useAccountSignOut, useErrorMessage } from '@oppenheimer/frontend-core/react';
+import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 
@@ -14,19 +13,9 @@ import { Pressable, View } from 'react-native';
  */
 export function SignOut() {
   const { t } = useTranslation();
-  const router = useRouter();
   const resolveError = useErrorMessage();
-  const change = useAccountChange();
-  const logout = useLogout({
-    onSuccess: async () => {
-      if (!deviceAccounts.snapshot().current) {
-        router.replace('/(auth)/welcome');
-        return;
-      }
-      await change(() => {});
-      router.replace('/');
-    },
-  });
+  // The index sends the app on to the next account, or to the welcome screen.
+  const logout = useAccountSignOut({ onSuccess: () => router.replace('/') });
 
   return (
     <View className="gap-2">

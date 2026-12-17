@@ -1,4 +1,5 @@
 import { useOrganizations, useWorkspaceEvents } from '@oppenheimer/frontend-consumer/react';
+import { useSessionRestore } from '@oppenheimer/frontend-core/react';
 import { useDeviceAccounts } from '@oppenheimer/frontend-mobile';
 import { Redirect } from 'expo-router';
 import { Fragment, type ReactNode } from 'react';
@@ -16,17 +17,22 @@ import { Fragment, type ReactNode } from 'react';
  * whichever the list happens to put first; a session from before it named
  * one falls back to the account's only workspace.
  *
- * Everything below is keyed by the active account, so a switch unmounts the
- * previous account's screens, their live streams and terminal sockets
- * included, before anything of the next one draws.
+ * Everything below is keyed by the account the session was last read as, and
+ * drawn only once that read has settled: a switch unmounts the previous
+ * account's screens, their live streams and terminal sockets included, while
+ * the session is read again, and the next account's mount on a cache that
+ * read has already reconciled, so no reader is left on a dropped query.
  */
 export function WorkspaceGate({ children }: { children: ReactNode }) {
   const { data, isSuccess } = useOrganizations();
-  const { active, current } = useDeviceAccounts();
+  const { current } = useDeviceAccounts();
+  const { data: userId } = useSessionRestore();
   const workspaceId =
     data?.find((workspace) => workspace.id === current?.workspaceId)?.id ??
     (data?.length === 1 ? data[0]?.id : undefined);
-  useWorkspaceEvents(workspaceId);
+  // Closed while the session is read again, so it never redials as the next account.
+  useWorkspaceEvents(userId ? workspaceId : undefined);
   if (isSuccess && data.length === 0) return <Redirect href="/onboarding/workspace" />;
-  return <Fragment key={active}>{children}</Fragment>;
+  if (!userId) return null;
+  return <Fragment key={userId}>{children}</Fragment>;
 }

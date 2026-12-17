@@ -19,15 +19,6 @@ const scheme = process.env.EXPO_PUBLIC_MOBILE_SCHEME ?? 'oppenheimer';
 
 const storagePrefix = 'oppenheimer';
 
-// The plugin keeps its cookie jar and session cache under the active
-// account's own keys (`deviceAccounts.storage`): one session cookie per
-// account in the secure store, and the active one is the only one sent.
-const expo = expoClient({
-  scheme,
-  storagePrefix,
-  storage: deviceAccounts.storage,
-});
-
 // The two keys the Expo plugin keeps the session under, and what it writes to
 // them on a sign-out (@better-auth/expo 1.6.25, `clearSessionCache`). A cookie
 // too long for one key is split across `<key>.0..N` under a marker in the base
@@ -36,27 +27,38 @@ const expo = expoClient({
 const STORED_SESSION_KEYS = [`${storagePrefix}_cookie`, `${storagePrefix}_session_data`];
 const CLEARED = '{}';
 
-/** What the Expo plugin adds to the client, read off its own declaration. */
-type ExpoActions = ReturnType<typeof expo.getActions>;
+type SessionStorage = ReturnType<typeof deviceAccounts.storageFor>;
 
-const client = createAuthClient({
-  baseURL: `${apiBaseUrl}/api/auth`,
-  plugins: [
-    // @better-auth/expo declares `getActions` against @better-fetch's
-    // `BetterFetch` while better-auth's plugin type expects its own
-    // `CreateFetchOption` generics, so the plugin is not assignable even at the
-    // same versions (1.6.25, @better-fetch/fetch 1.3.1). It is widened to
-    // better-auth's plugin type, not erased, so the plugins after it keep
-    // their inference; what that widening drops, `ExpoActions` puts back below.
-    expo as BetterAuthClientPlugin,
-    // The shared plugin set (additional user fields, admin, organizations)
-    // comes from @oppenheimer/auth so the client types stay in lockstep with the
-    // server.
-    ...sharedClientPlugins(),
-  ],
-});
+/**
+ * A Better Auth client whose Expo plugin keeps its cookie jar and session
+ * cache in `storage`: the active account's keys for the app's client, one
+ * account's for signing that account out without making it active.
+ */
+function clientFor(storage: SessionStorage) {
+  const expo = expoClient({ scheme, storagePrefix, storage });
+  const client = createAuthClient({
+    baseURL: `${apiBaseUrl}/api/auth`,
+    plugins: [
+      // @better-auth/expo declares `getActions` against @better-fetch's
+      // `BetterFetch` while better-auth's plugin type expects its own
+      // `CreateFetchOption` generics, so the plugin is not assignable even at
+      // the same versions (1.6.25, @better-fetch/fetch 1.3.1). It is widened to
+      // better-auth's plugin type, not erased, so the plugins after it keep
+      // their inference; what that widening drops, the cast below puts back.
+      expo as BetterAuthClientPlugin,
+      // The shared plugin set (additional user fields, admin, organizations)
+      // comes from @oppenheimer/auth so the client types stay in lockstep with
+      // the server.
+      ...sharedClientPlugins(),
+    ],
+  });
+  return client as typeof client & ReturnType<typeof expo.getActions>;
+}
 
-export const authClient = client as typeof client & ExpoActions;
+// One session cookie per account in the secure store: the app's client reads
+// and writes the active account's keys, so the active one is the only cookie
+// any request carries.
+export const authClient = clientFor(deviceAccounts.storage);
 
 /**
  * Read the active account's session and record whose it is, so a sign-in, a
@@ -163,10 +165,7 @@ export function sessionCookieHeaders(): Record<string, string> {
 /** A Better Auth sign-out, whichever client (and so whichever account's keys) sends it. */
 type SignOut = () => Promise<Parameters<typeof unwrap>[0]>;
 
-async function signOutWith(
-  signOut: SignOut,
-  storage: { getItem(key: string): string | null; setItem(key: string, value: string): void },
-): Promise<void> {
+async function signOutWith(signOut: SignOut, storage: SessionStorage): Promise<void> {
   const held = STORED_SESSION_KEYS.map((key) => [key, storage.getItem(key)] as const);
   const putBack = () => {
     for (const [key, value] of held) {
@@ -200,10 +199,7 @@ export async function signOutOtherAccounts(): Promise<void> {
     try {
       if (!account.expired) {
         const storage = deviceAccounts.storageFor(account.slot);
-        const slotClient = createAuthClient({
-          baseURL: `${apiBaseUrl}/api/auth`,
-          plugins: [expoClient({ scheme, storagePrefix, storage }) as BetterAuthClientPlugin],
-        });
+        const slotClient = clientFor(storage);
         await signOutWith(() => slotClient.signOut(), storage);
       }
       deviceAccounts.forget(account.slot);

@@ -2,7 +2,11 @@ import { Icon } from '@oppenheimer/design-system-mobile/icon';
 import { LogOut, UserPlus } from '@oppenheimer/design-system-mobile/icons';
 import { Separator } from '@oppenheimer/design-system-mobile/separator';
 import { Text } from '@oppenheimer/design-system-mobile/text';
-import { useAccountChange, useErrorMessage, useLogout } from '@oppenheimer/frontend-core/react';
+import {
+  useAccountChange,
+  useAccountSignOut,
+  useErrorMessage,
+} from '@oppenheimer/frontend-core/react';
 import { DeviceAccountRow, deviceAccounts, useDeviceAccounts } from '@oppenheimer/frontend-mobile';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -25,7 +29,7 @@ export function DeviceAccounts({ signOutOthers }: { signOutOthers: () => Promise
   const change = useAccountChange();
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const logout = useLogout({ onSuccess: () => router.replace('/(auth)/welcome') });
+  const logout = useAccountSignOut({ onSuccess: () => router.replace('/') });
   const full = !deviceAccounts.canAdd();
   const busy = leaving || logout.isPending;
   const failure = error ?? logout.error;
@@ -66,7 +70,9 @@ export function DeviceAccounts({ signOutOthers }: { signOutOthers: () => Promise
           accessibilityState={{ disabled: full || busy }}
           disabled={full || busy}
           onPress={async () => {
-            await change(() => deviceAccounts.beginAdd());
+            await change(() => {
+              deviceAccounts.beginAdd();
+            });
             router.replace('/(auth)/welcome');
           }}
           className="h-12 flex-row items-center gap-3 px-4 active:bg-accent"

@@ -169,9 +169,11 @@ Biome (`overrides` in `biome.json`) — no `useEffect` outside `hooks/`, no
   store and the active one is the only cookie any request carries. A sign-out
   ends the active account alone and the next one takes over;
   `signOutOtherAccounts` signs each out with its own cookie. A switch is the
-  kernel's `useAccountChange`: drop every read, move the device, read the
-  session again, while `WorkspaceGate` keys everything under it by the active
-  account so nothing of the previous one stays mounted.
+  kernel's `useAccountChange` (cancel what is in flight, move the device, read
+  the session again, which drops a previous owner's cache), and a sign-out its
+  `useAccountSignOut`; `WorkspaceGate` draws the account's screens only once
+  that read has settled, keyed by its user, so nothing of the previous account
+  stays mounted and nothing is dropped from under the next one.
 - **`query.ts`** — `createQueryPersistence({ persistedFeatures:
   CONSUMER_PERSISTED_FEATURES })`. Only the features the consumer product lists
   reach the on-device MMKV cache; credentials and the profile never do.
