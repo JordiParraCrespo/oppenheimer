@@ -68,14 +68,22 @@ export class RunnerReleaseConfig {
    * installer hands it to `runner register` the same way. It does stay in the
    * pasting shell's history until the token expires.
    *
-   * `--account` names the account the token pairs (the minter's user id, which
-   * is the account id the runner keys its identities by). A machine several
-   * accounts paired then tells a re-run of this command, which keeps that
-   * account's pairing and spends nothing, from a new account being added
-   * beside the others, before the token is spent.
+   * `OPPENHEIMER_REGISTRATION_ACCOUNT` names the account the token pairs (the
+   * minter's user id, which is the account id the runner keys its identities
+   * by). A machine several accounts paired then tells a re-run of this
+   * command, which keeps that account's pairing and spends nothing, from a new
+   * account being added beside the others, before the token is spent. It is an
+   * environment assignment rather than a flag because the installer and the
+   * runner are released apart from this API: one that predates it ignores an
+   * unknown variable, where it would stop on an unknown flag.
    */
   installCommandFor(secret: string, accountId: string): string {
-    return `${this.fetchInstaller} | OPPENHEIMER_REGISTRATION_TOKEN=${secret} sh -s -- ${this.installerFlags(accountId)}`;
+    // An id is letters, digits, `-` and `_`; anything else would need quoting
+    // on a pasted line, and the runner works without it, so it is left off.
+    const account = SHELL_SAFE_ID.test(accountId)
+      ? `OPPENHEIMER_REGISTRATION_ACCOUNT=${accountId} `
+      : '';
+    return `${this.fetchInstaller} | ${account}OPPENHEIMER_REGISTRATION_TOKEN=${secret} sh -s -- ${this.installerFlags}`;
   }
 
   /**
@@ -129,7 +137,7 @@ export class RunnerReleaseConfig {
       : `curl -fsSL ${url}`;
   }
 
-  private installerFlags(accountId: string): string {
+  private get installerFlags(): string {
     const flags = [`--url ${this.controlPlaneUrl}`];
     // `stable` is the runner's own default; naming it would only add noise to
     // the line a person pastes into a terminal.
@@ -139,9 +147,6 @@ export class RunnerReleaseConfig {
     // install would resolve `get.oppenheimer.dev`, or fail to, and never reach
     // the control plane it was handed.
     if (this.releaseBaseUrl) flags.push(`--release-base ${this.releaseBaseUrl}`);
-    // An id is letters, digits, `-` and `_`; anything else would need quoting
-    // on a pasted line, and the runner works without it, so it is left off.
-    if (SHELL_SAFE_ID.test(accountId)) flags.push(`--account ${accountId}`);
     return flags.join(' ');
   }
 

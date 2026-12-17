@@ -53,7 +53,8 @@ usage: OPPENHEIMER_REGISTRATION_TOKEN=<token> install.sh --url <control plane UR
                 asked on a terminal when not given)
   --name        a name for this host (default: this machine's hostname)
   --channel     stable (default) or beta
-  --account     the account the token belongs to, so a machine that account
+  --account     the account the token belongs to (the install command sets
+                OPPENHEIMER_REGISTRATION_ACCOUNT), so a machine that account
                 already paired keeps its pairing without spending the token
   --release-base
                 where the signed manifest and artifacts are served from; your
@@ -367,7 +368,10 @@ main() {
 	TOKEN="${OPPENHEIMER_REGISTRATION_TOKEN:-}"
 	NAME=""
 	WORKSPACES=""
-	ACCOUNT=""
+	# The account the token pairs, as the install command names it: in the
+	# environment, which an older installer or runner ignores, where it would
+	# stop on a flag it does not know.
+	ACCOUNT="${OPPENHEIMER_REGISTRATION_ACCOUNT:-}"
 	ALLOW_CONTAINER=""
 	AGENTS="${OPPENHEIMER_AGENTS:-}"
 	RUNNER_HOME="${RUNNER_HOME:-$HOME/.oppenheimer}"
@@ -391,7 +395,7 @@ main() {
 	done
 	# Not inherited by anything this script starts except `register`, which
 	# gets it explicitly.
-	unset OPPENHEIMER_REGISTRATION_TOKEN
+	unset OPPENHEIMER_REGISTRATION_TOKEN OPPENHEIMER_REGISTRATION_ACCOUNT
 
 	# 1. Never as root. The runner owns the user's sessions and their git
 	#    credentials; running it as root would hand the agent the whole machine
@@ -551,15 +555,15 @@ Stop here and tell us; do not retry with a different mirror."
 	#    command line, and is spent there and never written to disk. A host
 	#    already paired with this account keeps its pairing (--keep-existing),
 	#    which is what makes running this command again a repair; a host paired
-	#    with other accounts gains this one beside them. --account, when the
-	#    command names it, tells the two apart before the token is spent.
+	#    with other accounts gains this one beside them. The account, when the
+	#    command names it, tells the two apart before the token is spent; it
+	#    goes in the environment, which a runner older than it ignores.
 	step "registering with $CONTROL_PLANE"
 	set -- --url "$CONTROL_PLANE" --channel "$CHANNEL" --keep-existing
 	[ -z "$NAME" ] || set -- "$@" --name "$NAME"
 	[ -z "$WORKSPACES" ] || set -- "$@" --workspaces "$WORKSPACES"
-	[ -z "$ACCOUNT" ] || set -- "$@" --account "$ACCOUNT"
 	[ -z "$ALLOW_CONTAINER" ] || set -- "$@" "$ALLOW_CONTAINER"
-	OPPENHEIMER_REGISTRATION_TOKEN="$TOKEN" "$RUNNER" register "$@"
+	OPPENHEIMER_REGISTRATION_ACCOUNT="$ACCOUNT" OPPENHEIMER_REGISTRATION_TOKEN="$TOKEN" "$RUNNER" register "$@"
 	TOKEN=""
 
 	# 8. The service.

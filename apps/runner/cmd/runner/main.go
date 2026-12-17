@@ -219,6 +219,11 @@ func runAgent(ctx context.Context, app *cli.App) error {
 // read it in the process list for as long as registration takes.
 const EnvRegistrationToken = "OPPENHEIMER_REGISTRATION_TOKEN"
 
+// EnvRegistrationAccount is where `register` finds the account the token
+// pairs when --account names none: the installer passes it this way, which a
+// runner older than it ignores where it would stop on an unknown flag.
+const EnvRegistrationAccount = "OPPENHEIMER_REGISTRATION_ACCOUNT"
+
 func register(ctx context.Context, args []string) (int, error) {
 	fs := flag.NewFlagSet("register", flag.ContinueOnError)
 	opts := cli.RegisterOptions{}
@@ -241,6 +246,9 @@ func register(ctx context.Context, args []string) (int, error) {
 		return cli.ExitUsage, err
 	}
 	opts.Token = token
+	if opts.Account == "" {
+		opts.Account = strings.TrimSpace(os.Getenv(EnvRegistrationAccount))
+	}
 	if opts.Token == "" || opts.URL == "" {
 		fs.Usage()
 		return cli.ExitUsage, errors.New("a token (--token-file, " + EnvRegistrationToken + " or --token) and --url are required")

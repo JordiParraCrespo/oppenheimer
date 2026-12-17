@@ -24,7 +24,7 @@ describe('RunnerReleaseConfig.installCommandFor', () => {
 
     // The assignment is on the pasted line; what `sh` and the installer
     // receive as argv is everything after `sh -s --`, and the token is not in it.
-    expect(command).toContain(`| OPPENHEIMER_REGISTRATION_TOKEN=${SECRET} sh -s -- `);
+    expect(command).toContain(` OPPENHEIMER_REGISTRATION_TOKEN=${SECRET} sh -s -- `);
     const argv = command.slice(command.indexOf('sh -s --'));
     expect(argv).not.toContain(SECRET);
     expect(command).not.toContain('--token');
@@ -44,10 +44,16 @@ describe('RunnerReleaseConfig.installCommandFor', () => {
   });
 
   // Without it, a machine another account already paired cannot tell a re-run
-  // of this command from a new account until the token is spent.
-  it('names the account the token pairs, and leaves out one a shell would misread', () => {
-    expect(release().installCommandFor(SECRET, ACCOUNT)).toContain(`--account ${ACCOUNT}`);
-    expect(release().installCommandFor(SECRET, 'x; rm -rf ~')).not.toContain('--account');
+  // of this command from a new account until the token is spent. In the
+  // environment, never argv: an installer released before it stops on an
+  // unknown flag and ignores an unknown variable.
+  it('names the account the token pairs in the environment, and leaves out one a shell would misread', () => {
+    const command = release().installCommandFor(SECRET, ACCOUNT);
+    expect(command).toContain(
+      `| OPPENHEIMER_REGISTRATION_ACCOUNT=${ACCOUNT} OPPENHEIMER_REGISTRATION_TOKEN=${SECRET} sh -s -- `,
+    );
+    expect(command.slice(command.indexOf('sh -s --'))).not.toContain(ACCOUNT);
+    expect(release().installCommandFor(SECRET, 'x; rm -rf ~')).not.toContain('ACCOUNT=');
   });
 
   it('names the release base, and the channel only when it is not the default', () => {
