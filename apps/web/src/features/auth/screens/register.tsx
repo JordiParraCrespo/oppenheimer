@@ -13,6 +13,7 @@ import type { RegisterDto } from '@oppenheimer/shared/schemas/auth';
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { RegisterForm } from '@/features/auth/forms/register-form';
+import { addAccountSearch } from '@/features/auth/lib/search';
 
 export function RegisterScreen({
   oauthError,
@@ -69,7 +70,7 @@ export function RegisterScreen({
 
       <AuthFooterNote>
         {t('auth.register.hasAccount')}{' '}
-        <AuthLink to="/login" search={adding ? { add: true } : {}}>
+        <AuthLink to="/login" search={addAccountSearch(adding)}>
           {t('auth.register.signIn')}
         </AuthLink>
       </AuthFooterNote>

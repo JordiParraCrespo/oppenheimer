@@ -11,6 +11,7 @@ import {
 import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { ForgotPasswordForm } from '@/features/auth/forms/forgot-password-form';
+import { addAccountSearch } from '@/features/auth/lib/search';
 
 /**
  * Two artboards, one screen: the request form, then "Check your email" once
@@ -63,7 +64,7 @@ export function ForgotPasswordScreen({
             {t('auth.forgotPassword.differentAddress')}
           </Link>
         </AuthFooterNote>
-        <AuthBackLink search={adding ? { add: true } : undefined} />
+        <AuthBackLink search={addAccountSearch(adding)} />
       </>
     );
   }
@@ -79,7 +80,7 @@ export function ForgotPasswordScreen({
         onSubmit={({ email }) => mutate(email, { onSuccess: () => setSentTo(email) })}
       />
 
-      <AuthBackLink search={adding ? { add: true } : undefined} />
+      <AuthBackLink search={addAccountSearch(adding)} />
     </>
   );
 }

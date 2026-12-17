@@ -12,6 +12,7 @@ import type { LoginDto } from '@oppenheimer/shared/schemas/auth';
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { LoginForm } from '@/features/auth/forms/login-form';
+import { addAccountSearch } from '@/features/auth/lib/search';
 
 export function LoginScreen({
   redirectTo,
@@ -77,7 +78,7 @@ export function LoginScreen({
         isPending={isPending}
         error={error ? resolveError(error, t('auth.login.invalidCredentials')) : undefined}
         forgotPasswordLink={
-          <AuthLink to="/forgot-password" search={adding ? { add: true } : {}}>
+          <AuthLink to="/forgot-password" search={addAccountSearch(adding)}>
             {t('auth.login.forgotPassword')}
           </AuthLink>
         }
@@ -86,7 +87,7 @@ export function LoginScreen({
 
       <AuthFooterNote>
         {t('auth.login.noAccount')}{' '}
-        <AuthLink to="/register" search={adding ? { add: true } : {}}>
+        <AuthLink to="/register" search={addAccountSearch(adding)}>
           {t('auth.login.signUp')}
         </AuthLink>
       </AuthFooterNote>

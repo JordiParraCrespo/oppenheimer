@@ -41,10 +41,20 @@ const ADD_ACCOUNT_PATHS = ['/login', '/register', '/forgot-password'];
  * whoever holds it whatever account the tab is on.
  */
 export function passesSignedIn(location: { pathname: string; search: unknown }): boolean {
-  const { add, token } = location.search as { add?: unknown; token?: unknown };
-  if (location.pathname === '/reset-password') return typeof token === 'string' && token !== '';
-  return (
-    ADD_ACCOUNT_PATHS.includes(location.pathname) &&
-    (add === true || add === 1 || add === '1' || add === 'true')
-  );
+  const { add, token } = passingSearch.parse(location.search);
+  if (location.pathname === '/reset-password') return token !== undefined;
+  return ADD_ACCOUNT_PATHS.includes(location.pathname) && add === true;
+}
+
+/** What the guard reads of a raw address, by the rules the routes parse it with. */
+const passingSearch = z
+  .object({ add: searchFlag, token: searchText })
+  .catch({ add: undefined, token: undefined });
+
+/**
+ * The search a link inside Add another account carries, so the next screen
+ * stays in that mode: the one place the mode is written onto a link.
+ */
+export function addAccountSearch(adding: boolean): { add?: true } {
+  return adding ? { add: true } : {};
 }

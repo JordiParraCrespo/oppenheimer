@@ -20,7 +20,6 @@ import {
   SidebarMenuButton,
 } from '@oppenheimer/design-system-web';
 import { ChevronDown, Globe, LogOut, Moon } from '@oppenheimer/design-system-web/icons';
-import { unsavedInput } from '@oppenheimer/frontend-core';
 import {
   useActiveAccount,
   useErrorMessage,
@@ -37,6 +36,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '../../layout';
 import { type ThemePreference, useTheme } from '../../theme';
+import { type Leave, useLeaveGuard } from '../hooks/use-leave-guard';
 import { useShell } from '../hooks/use-shell';
 import { AccountAvatar, AccountPane, AddAccountItem } from './account-pane';
 
@@ -76,18 +76,29 @@ export function UserMenu({ trigger = 'sidebar' }: { trigger?: 'sidebar' | 'avata
   const logoutAll = useLogoutAll({ onSuccess: () => navigate({ to: '/login' }) });
   const [pane, setPane] = useState<'root' | 'accounts'>('root');
   const [open, setOpen] = useState(false);
-  const [confirming, setConfirming] = useState<DeviceAccount | null>(null);
+  const guard = useLeaveGuard();
   const tabAccount = accounts.find((account) => account.userId === accountId);
 
-  const pick = (account: DeviceAccount) => {
+  // Every way out of the page this menu offers (a switch, Add another
+  // account, Sign in again) goes through here, so none of them throws away
+  // text an editor has not saved without asking.
+  const leave = (next: Leave) => {
     setOpen(false);
     setPane('root');
-    if (unsavedInput.any()) setConfirming(account);
-    else switchAccount(account.userId);
+    guard.leave(next);
   };
-  const addAccount = () => navigate({ to: '/login', search: { add: true } });
-  const signInAgain = (account: DeviceAccount) =>
-    navigate({ to: '/login', search: { add: true, email: account.email } });
+  const pick = (account: DeviceAccount) =>
+    leave({
+      title: t('nav.switchAccountTitle', { name: account.name }),
+      confirmLabel: t('nav.switchAccount'),
+      run: () => switchAccount(account.userId),
+    });
+  const toSignIn = (email?: string) =>
+    leave({
+      title: t('nav.leavePageTitle'),
+      confirmLabel: t('nav.leavePage'),
+      run: () => navigate({ to: '/login', search: { add: true, email } }),
+    });
 
   // Narrowed to `Locale` because the menu *names* it (`language.en`), not just
   // compares it: `t()` is typed over the catalog, and a bare `string` in the
@@ -151,8 +162,8 @@ export function UserMenu({ trigger = 'sidebar' }: { trigger?: 'sidebar' | 'avata
               accountId={accountId}
               onBack={() => setPane('root')}
               onPick={pick}
-              onSignInAgain={signInAgain}
-              onAdd={addAccount}
+              onSignInAgain={(account) => toSignIn(account.email)}
+              onAdd={() => toSignIn()}
               onSignOutAll={() => logoutAll.mutate()}
               signingOutAll={logoutAll.isPending}
               signOutAllError={
@@ -182,7 +193,7 @@ export function UserMenu({ trigger = 'sidebar' }: { trigger?: 'sidebar' | 'avata
                 <>
                   <DropdownMenuHeader>{user?.email}</DropdownMenuHeader>
                   <DropdownMenuGroup>
-                    <AddAccountItem count={accounts.length} onAdd={addAccount} />
+                    <AddAccountItem count={accounts.length} onAdd={() => toSignIn()} />
                   </DropdownMenuGroup>
                   <DropdownMenuSeparator />
                 </>
@@ -273,17 +284,14 @@ export function UserMenu({ trigger = 'sidebar' }: { trigger?: 'sidebar' | 'avata
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-      {confirming ? (
+      {guard.leaving ? (
         <ConfirmDialog
-          title={t('nav.switchAccountTitle', { name: confirming.name })}
+          title={guard.leaving.title}
           description={t('nav.switchAccountDescription')}
-          confirmLabel={t('nav.switchAccount')}
+          confirmLabel={guard.leaving.confirmLabel}
           pending={false}
-          onClose={() => setConfirming(null)}
-          onConfirm={() => {
-            switchAccount(confirming.userId);
-            setConfirming(null);
-          }}
+          onClose={guard.cancel}
+          onConfirm={guard.confirm}
         />
       ) : null}
     </>

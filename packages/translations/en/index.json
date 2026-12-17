@@ -5898,7 +5898,9 @@
     "signOutAllFailed": "Could not sign out of every account. Try again.",
     "switchAccountTitle": "Switch to {{name}}?",
     "switchAccountDescription": "Text you have not saved on this page is lost.",
-    "switchAccount": "Switch account"
+    "switchAccount": "Switch account",
+    "leavePageTitle": "Leave this page?",
+    "leavePage": "Leave page"
   },
   "language": {
     "label": "Language",
