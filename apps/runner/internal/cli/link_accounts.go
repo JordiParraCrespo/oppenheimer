@@ -1,0 +1,137 @@
+package cli
+
+import (
+	"context"
+	"sync"
+
+	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
+	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+)
+
+// accountLinks is the daemon's links, one per paired account, and the
+// sessions service's one publisher: each thing a session reports goes to
+// the link of the account the session belongs to, and nowhere else. A
+// session whose account has no link up (its identity unpaired, a session
+// an older runner made that no account claimed) reports to nobody.
+type accountLinks struct {
+	sessions *sessionsapp.Service
+
+	mu    sync.Mutex
+	links map[string]*linkHandler
+}
+
+var (
+	_ sessionsapp.Publisher     = (*accountLinks)(nil)
+	_ sessionsapp.Notifier      = (*accountLinks)(nil)
+	_ sessionsapp.FileSharer    = (*accountLinks)(nil)
+	_ sessionsapp.PullWatcher   = (*accountLinks)(nil)
+	_ sessionsapp.UsageReporter = (*accountLinks)(nil)
+	_ sessionsapp.Waker         = (*accountLinks)(nil)
+)
+
+func newAccountLinks(sessions *sessionsapp.Service) *accountLinks {
+	return &accountLinks{sessions: sessions, links: map[string]*linkHandler{}}
+}
+
+func (l *accountLinks) add(account string, h *linkHandler) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.links[account] = h
+}
+
+// remove forgets account's link, if h is still the one held for it.
+func (l *accountLinks) remove(account string, h *linkHandler) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.links[account] == h {
+		delete(l.links, account)
+	}
+}
+
+func (l *accountLinks) get(account string) *linkHandler {
+	if l == nil || account == "" {
+		return nil
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.links[account]
+}
+
+// of is the link of the account session belongs to.
+func (l *accountLinks) of(session sessionsdomain.Session) *linkHandler {
+	return l.get(session.Owner)
+}
+
+// ofID is the link of the account the session id belongs to.
+func (l *accountLinks) ofID(id string) *linkHandler {
+	session, err := l.sessions.Get(id)
+	if err != nil {
+		return nil
+	}
+	return l.of(session)
+}
+
+// credentials answers the credential helper for a session: with the token
+// its own account's link asks for, never another's.
+func (l *accountLinks) credentials(ctx context.Context, sessionID, path string) (string, error) {
+	h := l.ofID(sessionID)
+	if h == nil || h.credentials == nil {
+		return "", errNoCredential
+	}
+	return h.credentials.Get(ctx, sessionID, path)
+}
+
+func (l *accountLinks) SessionChanged(session sessionsdomain.Session) {
+	if h := l.of(session); h != nil {
+		h.SessionChanged(session)
+	}
+}
+
+func (l *accountLinks) FirstPrompt(session sessionsdomain.Session, text string, reported func()) bool {
+	if h := l.of(session); h != nil {
+		return h.FirstPrompt(session, text, reported)
+	}
+	return false
+}
+
+func (l *accountLinks) DecisionChanged(session sessionsdomain.Session, decision *sessionsdomain.Decision) {
+	if h := l.of(session); h != nil {
+		h.DecisionChanged(session, decision)
+	}
+}
+
+func (l *accountLinks) TerminalMatched(sessionID, watchID string, count int) {
+	if h := l.ofID(sessionID); h != nil {
+		h.TerminalMatched(sessionID, watchID, count)
+	}
+}
+
+func (l *accountLinks) Notified(sessionID string, notice sessionsdomain.Notice) {
+	if h := l.ofID(sessionID); h != nil {
+		h.Notified(sessionID, notice)
+	}
+}
+
+func (l *accountLinks) FileShared(sessionID string, file sessionsdomain.SharedFile) {
+	if h := l.ofID(sessionID); h != nil {
+		h.FileShared(sessionID, file)
+	}
+}
+
+func (l *accountLinks) PullWatched(sessionID string, watch sessionsdomain.PullWatch) {
+	if h := l.ofID(sessionID); h != nil {
+		h.PullWatched(sessionID, watch)
+	}
+}
+
+func (l *accountLinks) UsageReported(sessionID string, payload sessionsdomain.UsageReportedPayload, reported func()) {
+	if h := l.ofID(sessionID); h != nil {
+		h.UsageReported(sessionID, payload, reported)
+	}
+}
+
+func (l *accountLinks) WakeRequested(sessionID string, wake sessionsdomain.WakeRequest) {
+	if h := l.ofID(sessionID); h != nil {
+		h.WakeRequested(sessionID, wake)
+	}
+}

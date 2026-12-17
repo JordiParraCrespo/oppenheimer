@@ -3,6 +3,9 @@ package cli
 import (
 	"context"
 	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
 
 	desktoplink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop/adapters/linkhandler"
 	deviceslink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/adapters/linkhandler"
@@ -50,7 +53,7 @@ func (h *linkHandler) route(r link.Route) {
 // answerer, when not nil, offers.
 func (h *linkHandler) startTerminal(answerer *direct.Answerer) {
 	h.route(terminal.New(terminal.Options{
-		Sessions: h.app.Sessions, Conversations: h.app.Conversations, Answerer: answerer,
+		Sessions: h.view(), Conversations: h.view().Conversations(h.app.Conversations), Answerer: answerer,
 		Interacted: h.interacted, Logger: h.logger,
 	}, linkPort{h}))
 }
@@ -79,7 +82,7 @@ func (h *linkHandler) startSessionReads() {
 		replier = h.app.CloudReplies
 	}
 	h.route(sessionslink.New(sessionslink.Options{
-		Sessions: h.app.Sessions, Conversations: h.app.Conversations, Replier: replier,
+		Sessions: h.view(), Conversations: h.view().Conversations(h.app.Conversations), Replier: replier,
 		Drivable: func() error { return h.app.Host.TerminalDrivable() },
 	}, linkPort{h}))
 }
@@ -91,7 +94,7 @@ func (h *linkHandler) startDevices() {
 		if h.app == nil || h.app.Sessions == nil {
 			return
 		}
-		session, err := h.app.Sessions.Get(sessionID)
+		session, err := h.view().Get(sessionID)
 		if err != nil {
 			return
 		}
@@ -114,22 +117,60 @@ func (h *linkHandler) startDesktop() {
 
 // startWhatsApp builds the device (unless the host offers none) and opens it
 // on the daemon's context, reporting through the link.
+//
+// The device is the account's: each link has its own, in its account's
+// channel folder (channelDir), so one account's WhatsApp never answers for
+// another's bots. App.WhatsApp is a device a test hands in.
 func (h *linkHandler) startWhatsApp(logger *slog.Logger) {
-	if h.app.WhatsApp == nil && WhatsAppEnabled(h.app.setting(EnvWhatsApp)) {
-		h.app.WhatsApp = whatsapp.New(h.app.Paths.WhatsApp(), logger)
+	device := h.app.WhatsApp
+	if device == nil && WhatsAppEnabled(h.app.setting(EnvWhatsApp)) {
+		device = whatsapp.New(h.channelDir(h.app.Paths.WhatsApp(), "whatsapp"), logger)
 	}
-	r := walink.New(h.app.WhatsApp, linkPort{h})
+	r := walink.New(device, linkPort{h})
 	h.route(r)
 	r.Start(logger)
 }
 
 // startTelegram builds the bot (unless the host offers none) and starts it on
 // the daemon's context, reporting through the link.
+//
+// The bot is the account's, as startWhatsApp's device is.
 func (h *linkHandler) startTelegram(logger *slog.Logger) {
-	if h.app.Telegram == nil && TelegramEnabled(h.app.setting(EnvTelegram)) {
-		h.app.Telegram = telegram.New(h.app.Paths.Telegram(), logger)
+	bot := h.app.Telegram
+	if bot == nil && TelegramEnabled(h.app.setting(EnvTelegram)) {
+		bot = telegram.New(h.channelDir(h.app.Paths.Telegram(), "telegram"), logger)
 	}
-	r := tglink.New(h.app.Telegram, linkPort{h})
+	r := tglink.New(bot, linkPort{h})
 	h.route(r)
 	r.Start(logger)
+}
+
+// channelOwnerFile names, inside the folder an older runner kept a channel
+// in, the account that folder is now.
+const channelOwnerFile = ".account"
+
+// channelDir is where this link's account keeps one channel's state. The
+// folder an older runner used (shared) stays with the account it already
+// served: the one its owner file names, or, on a machine an older runner
+// paired, the first account, which then writes its name there. Every other
+// account gets a folder of its own under its identity, so a channel never
+// moves to another account, not even when the first is unpaired.
+func (h *linkHandler) channelDir(shared, name string) string {
+	account := h.account()
+	own := filepath.Join(h.app.Paths.Home, "identities", account, name)
+	recorded, err := os.ReadFile(filepath.Join(shared, channelOwnerFile))
+	switch {
+	case err == nil && strings.TrimSpace(string(recorded)) == account:
+		return shared
+	case err == nil:
+		return own
+	}
+	if _, statErr := os.Stat(shared); statErr != nil || !h.primary {
+		return own
+	}
+	if err := os.WriteFile(filepath.Join(shared, channelOwnerFile), []byte(account+"\n"), 0o600); err != nil {
+		h.logger.Warn("could not record whose a channel's folder is; it starts afresh", slog.String("dir", shared), slog.Any("error", err))
+		return own
+	}
+	return shared
 }

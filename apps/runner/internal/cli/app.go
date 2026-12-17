@@ -24,7 +24,6 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/system"
 	hostapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
 	hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/adapters/controlplane"
 	pairfile "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/adapters/file"
 	pairtoken "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/adapters/token"
@@ -65,7 +64,13 @@ type App struct {
 	Paths   Paths
 	Version string
 
-	Host    *hostapp.Service
+	Host *hostapp.Service
+	// Identities is every account this machine is paired with, one host
+	// each.
+	Identities *pairapp.Identities
+	// Pairing is the first account's, which keeps the machine's settings
+	// (channel, pin, work folder, preferences); it follows the registry when
+	// that account is unpaired.
 	Pairing *pairapp.Service
 	Service *svcapp.Service
 	// Preferences are the host's settings chosen from the console, as saved
@@ -110,10 +115,12 @@ type App struct {
 	// WorkFolder is the work folder's own bookkeeping: its layout file and
 	// the markers of the folders the runner makes there.
 	WorkFolder *workfolder.Folder
-	// Link is the control-plane link while `run` holds one.
-	Link *link.Client
-	// Credentials answers the git credential helper while `run` holds a link.
-	Credentials *credentialBroker
+	// links are the daemon's control-plane links, one per account, and the
+	// sessions' publisher; each answers the credential helper for its own
+	// account's sessions.
+	links *accountLinks
+	// legacyDropped removes an older runner's identity once a link served.
+	legacyDropped sync.Once
 	// Devices is the simulators and emulators this host offers its sessions,
 	// one each; nil is a host that offers none.
 	Devices *devapp.Service
@@ -150,15 +157,21 @@ func New(version string) (*App, error) {
 	}
 	linkRunner(paths)
 
-	store := pairfile.New(paths.Home)
-	// The directory the user chose at install lives in config.json; the
-	// environment still wins, which is how a second runner is developed on a
-	// machine that already hosts one. Read before anything that is built on
-	// the workspace root, so the daemon, `status` and `sessions` agree on it.
-	if paths.WorkspacesSource != "env" {
-		if identity, _, err := store.Load(); err == nil && identity.WorkspacesPath != "" {
-			paths.Workspaces, paths.WorkspacesSource = identity.WorkspacesPath, "config"
-		}
+	identities := pairapp.NewIdentities(pairapp.IdentitiesOptions{
+		Registry:     pairfile.NewRegistry(paths.Home),
+		ControlPlane: controlplane.New(controlplane.Options{UserAgent: "oppenheimer-runner/" + version}),
+		Signer:       pairtoken.New(),
+		Unsealer:     pairtoken.Unsealer{},
+	})
+	pairingSvc := identities.Primary()
+	// The directory the user chose at install lives in the first identity's
+	// config.json; the environment still wins, which is how a second runner
+	// is developed on a machine that already hosts one. Read before anything
+	// that is built on the workspace root, so the daemon, `status` and
+	// `sessions` agree on it.
+	machine, machineErr := pairingSvc.Identity()
+	if paths.WorkspacesSource != "env" && machineErr == nil && machine.WorkspacesPath != "" {
+		paths.Workspaces, paths.WorkspacesSource = machine.WorkspacesPath, "config"
 	}
 
 	// Before anything probes or starts tmux: the directories the catalog's
@@ -189,26 +202,20 @@ func New(version string) (*App, error) {
 			Wayland: hostdesktop.WaylandSession(os.Getenv("XDG_SESSION_TYPE"), os.Getenv("WAYLAND_DISPLAY"), os.Getenv("XDG_RUNTIME_DIR")),
 		}),
 	})
-	pairingSvc := pairapp.New(pairapp.Options{
-		Store:        store,
-		ControlPlane: controlplane.New(controlplane.Options{UserAgent: "oppenheimer-runner/" + version}),
-		Signer:       pairtoken.New(),
-		Unsealer:     pairtoken.Unsealer{},
-	})
 
 	manager := serviceManager(paths)
 	serviceSvc := svcapp.New(svcapp.Options{Manager: manager, Unit: unit(paths)})
 
 	app := &App{
 		Paths: paths, Version: version,
-		Host: hostSvc, Pairing: pairingSvc, Service: serviceSvc,
+		Host: hostSvc, Identities: identities, Pairing: pairingSvc, Service: serviceSvc,
 		StatePath: filepath.Join(paths.State(), updstate.FileName),
 	}
 	if manager != nil {
 		app.UnitPath = manager.Path()
 	}
-	if identity, _, err := store.Load(); err == nil {
-		app.Preferences = identity.Preferences
+	if machineErr == nil {
+		app.Preferences = machine.Preferences
 	}
 
 	terminals, err := tmux.New(tmux.Options{ConfigPath: filepath.Join(paths.Home, "tmux.conf")})
@@ -330,6 +337,7 @@ func New(version string) (*App, error) {
 		return nil, err
 	}
 	app.Sessions = sessions
+	app.links = newAccountLinks(sessions)
 	app.Conversations = sessionsapp.NewConversations(sessionsapp.ConversationsOptions{
 		Sessions: sessions, Transcripts: transcripts, Commands: slashcommands.Reader{},
 	})

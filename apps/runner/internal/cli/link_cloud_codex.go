@@ -58,7 +58,7 @@ func (h *linkHandler) createCodexCloud(
 		fail(err)
 		return
 	}
-	if err := ledger.record(m.SessionID, codexCloudAgent, started, time.Now()); err != nil {
+	if err := ledger.record(m.SessionID, h.account(), codexCloudAgent, started, time.Now()); err != nil {
 		h.logger.Warn("cloud start not remembered", "session", m.SessionID, "error", err)
 	}
 	h.reportCloudStarted(m.SessionID, started)
@@ -97,7 +97,7 @@ func (h *linkHandler) watchCodexCloud(ctx context.Context) {
 // asked.
 func (h *linkHandler) pollCodexCloud(ctx context.Context) error {
 	ledger := newCloudLedger(h.app.Paths.State())
-	watched := ledger.unsettled(codexCloudAgent, cloud.CodexSettled, time.Now().Add(-codexCloudWatchFor))
+	watched := ledger.unsettled(h.account(), codexCloudAgent, cloud.CodexSettled, time.Now().Add(-codexCloudWatchFor))
 	var unread error
 	for _, w := range watched {
 		if strings.HasPrefix(w.ID, "task_") {
