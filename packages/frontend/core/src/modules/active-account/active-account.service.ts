@@ -16,8 +16,11 @@ import { deviceStorage, tabStorage, writeIfPossible } from './browser-storage';
 /**
  * Set before a sign-in this tab starts (a form, or a provider's redirect),
  * read once when it lands: the tab then takes the account the sign-in made the
- * device's default. Its value is the accounts already on the device, so the
- * console can say whether the sign-in added one or found one already there.
+ * device's default. It holds the accounts already on the device, so the
+ * console can say whether the sign-in added one or found one already there,
+ * and the default before it: a default that did not change means the
+ * sign-in did not land (a provider sent the person back with an error), and
+ * the tab stays where it was.
  */
 const TAKE_DEFAULT_KEY = 'oppenheimer:account.take-default';
 
@@ -39,6 +42,29 @@ export type BroadcastChannelFactory = (name: string) => BroadcastChannelLike | n
 
 export const browserChannel: BroadcastChannelFactory = (name) =>
   typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(name);
+
+interface SignInMarker {
+  accounts: string[];
+  defaultId: string | null;
+}
+
+/** The marker a sign-in left, read once; anything unreadable is none. */
+function readSignIn(): SignInMarker | null {
+  const raw = tabStorage.getItem(TAKE_DEFAULT_KEY);
+  tabStorage.removeItem(TAKE_DEFAULT_KEY);
+  if (raw === null) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<SignInMarker>;
+    return {
+      accounts: Array.isArray(parsed.accounts)
+        ? parsed.accounts.filter((id): id is string => typeof id === 'string')
+        : [],
+      defaultId: typeof parsed.defaultId === 'string' ? parsed.defaultId : null,
+    };
+  } catch {
+    return null;
+  }
+}
 
 function live(accounts: readonly DeviceAccount[]): DeviceAccount[] {
   return accounts.filter((account) => !account.sessionExpired);
@@ -95,21 +121,21 @@ export class ActiveAccountService {
    */
   async resolve(): Promise<DeviceAccount | null> {
     const accounts = await this.listOrNobody();
-    const before = tabStorage.getItem(TAKE_DEFAULT_KEY);
-    tabStorage.removeItem(TAKE_DEFAULT_KEY);
+    const signIn = readSignIn();
+    const first = defaultOf(accounts);
+    const landed = signIn !== null && (first?.userId ?? null) !== signIn.defaultId;
     const tab = tabStorage.getItem(TAB_ACCOUNT_KEY);
     const picked = pickAccount(accounts, {
       tab,
       last: deviceStorage.getItem(DEVICE_LAST_ACCOUNT_KEY),
-      takeDefault: before !== null,
+      takeDefault: landed,
     });
 
-    const first = defaultOf(accounts);
     if (first) adoptLegacyStorage(first.userId);
 
     let notice: AccountNotice | null = null;
-    if (picked && before !== null && before !== '') {
-      const already = before.split(',').includes(picked.userId);
+    if (picked && landed && signIn && signIn.accounts.length > 0) {
+      const already = signIn.accounts.includes(picked.userId);
       notice = { kind: already ? 'already-added' : 'added', account: picked };
     } else if (picked && tab !== null && tab !== picked.userId) {
       notice = { kind: 'fell-back', account: picked };
@@ -127,11 +153,16 @@ export class ActiveAccountService {
    */
   async beforeSignIn(): Promise<void> {
     const accounts = await this.listOrNobody().catch(() => []);
-    writeIfPossible(
-      tabStorage,
-      TAKE_DEFAULT_KEY,
-      accounts.map((account) => account.userId).join(','),
-    );
+    const marker: SignInMarker = {
+      accounts: accounts.map((account) => account.userId),
+      defaultId: defaultOf(accounts)?.userId ?? null,
+    };
+    writeIfPossible(tabStorage, TAKE_DEFAULT_KEY, JSON.stringify(marker));
+  }
+
+  /** A sign-in from this tab failed where the tab can see it: nothing landed. */
+  signInFailed(): void {
+    tabStorage.removeItem(TAKE_DEFAULT_KEY);
   }
 
   /** The device's accounts afresh, for the switcher. */

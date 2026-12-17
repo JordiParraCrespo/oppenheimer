@@ -56,6 +56,7 @@ function setup(session: AuthSession | null = SESSION) {
   const activeAccount = {
     resolve: vi.fn().mockResolvedValue(session ? { userId: session.user.id } : null),
     beforeSignIn: vi.fn().mockResolvedValue(undefined),
+    signInFailed: vi.fn(),
     signOut: vi.fn().mockResolvedValue(null),
     signOutAll: vi.fn().mockResolvedValue(undefined),
   };
@@ -263,6 +264,16 @@ describe('AuthService with several accounts on the device', () => {
 
   // Regression: a sign-in from Add another account left the tab on the
   // account it was on, so the account just added was never shown.
+  it('forgets the sign-in it marked when the password is refused', async () => {
+    const { service, activeAccount, repository } = setup();
+    vi.mocked(repository.login).mockRejectedValueOnce(new Error('invalid'));
+
+    await expect(service.login({ email: 'ada@example.com', password: 'no' })).rejects.toThrow();
+
+    expect(activeAccount.signInFailed).toHaveBeenCalledTimes(1);
+    expect(activeAccount.resolve).not.toHaveBeenCalled();
+  });
+
   it('settles the tab on the account a sign-in made, after marking the sign-in', async () => {
     const { service, activeAccount, repository } = setup();
     const order: string[] = [];
