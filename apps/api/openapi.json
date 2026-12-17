@@ -18329,6 +18329,33 @@
             }
           },
           {
+            "name": "timeZone",
+            "required": false,
+            "in": "query",
+            "description": "The IANA zone `from` and `to` are days in. Default UTC",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last day, included; at most 90 days after `from`",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First day, `YYYY-MM-DD` in `timeZone`; with `to`, wins over `window`",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "window",
             "required": false,
             "in": "query",

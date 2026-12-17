@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AppError } from '@oppenheimer/backend-core';
 import type { CommandProps } from '@oppenheimer/backend-ddd';
-import type { SessionEffortDto } from '@oppenheimer/shared';
+import type { ListAutomationRunsQueryDto, SessionEffortDto } from '@oppenheimer/shared';
 import { SESSION_EFFORTS } from '@oppenheimer/shared';
 import { isCodingAgentId } from '@oppenheimer/shared/agents';
 import {
@@ -15,12 +15,15 @@ import {
   type AutomationRunStatus,
   type AutomationSkipReason,
   isVendorPlace,
+  RUN_WINDOW_DAYS,
+  zonedWallTimeToInstant,
 } from '@oppenheimer/shared/automations';
 import type { StoredExternalEvent } from '../inbound-events/domain/external-event.types';
 import { CreateSessionCommand } from '../sessions/commands/create-session/create-session.command';
 import { StartCloudSessionCommand } from '../sessions/commands/start-cloud-session/start-cloud-session.command';
 import { sessionTargetOf } from './application/session-target.policy';
 import type { AutomationRunOrmEntity } from './database/automation-run.orm-entity';
+import type { RunFilters } from './database/automation-run.repository.port';
 import type { AutomationEntity } from './domain/automation.entity';
 import type { RunSessionLaunch } from './domain/automation.types';
 import type { RunReadModel } from './domain/automation-read.types';
@@ -69,8 +72,38 @@ function date(value: unknown): Date | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
+/** Midnight starting `day` in `timeZone`, as an instant. */
+function midnightOf(day: string, timeZone: string): Date {
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(zonedWallTimeToInstant({ year, month, day: date, hour: 0, minute: 0 }, timeZone));
+}
+
 @Injectable()
 export class AutomationRunMapper {
+  /**
+   * The runs list's query as the repository reads it. Picked days run from
+   * the first one's midnight to the midnight after the last, in the reader's
+   * zone; otherwise the window, back from `now`.
+   */
+  toRunFilters(query: ListAutomationRunsQueryDto, now: Date): RunFilters {
+    const facets = {
+      automationId: query.automationId,
+      projectId: query.projectId,
+      statuses: query.status,
+    };
+    if (query.from && query.to) {
+      const zone = query.timeZone ?? 'UTC';
+      const after = new Date(Date.parse(`${query.to}T00:00:00Z`) + 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+      return { ...facets, since: midnightOf(query.from, zone), until: midnightOf(after, zone) };
+    }
+    return {
+      ...facets,
+      since: new Date(now.getTime() - RUN_WINDOW_DAYS[query.window] * 86_400_000),
+    };
+  }
+
   toDomain(record: AutomationRunOrmEntity): AutomationRunEntity {
     return AutomationRunEntity.create({
       id: record.id,

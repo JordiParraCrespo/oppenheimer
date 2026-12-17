@@ -7,7 +7,9 @@ import { useTranslation } from 'react-i18next';
 import { AutomationHeaderSkeleton } from '../components/automation-header-skeleton';
 import { RunHistorySkeleton } from '../components/run-history-skeleton';
 import { RunsSkeleton } from '../components/runs-skeleton';
+import { useRunPeriodLabel } from '../hooks/use-run-period-label';
 import { useRunsFilters } from '../hooks/use-runs-filters';
+import { DEFAULT_RUN_RANGE } from '../lib/runs-search';
 import { AutomationDetail } from '../sections/automation-detail';
 
 /**
@@ -21,6 +23,7 @@ import { AutomationDetail } from '../sections/automation-detail';
 export function AutomationScreen({ automationId }: { automationId: string }) {
   const { t } = useTranslation();
   const { state } = useRunsFilters({ automationId });
+  const period = useRunPeriodLabel(state);
 
   return (
     <QueryState>
@@ -31,7 +34,11 @@ export function AutomationScreen({ automationId }: { automationId: string }) {
           </EditorPageBack>
           <AutomationHeaderSkeleton />
           <RunHistorySkeleton />
-          <RunsSkeleton status={state.status} window={state.window} />
+          <RunsSkeleton
+            status={state.status}
+            period={period}
+            dirty={state.range !== DEFAULT_RUN_RANGE}
+          />
         </div>
       </QueryState.Pending>
       {/* Only a 404 is "not found"; any other failure is a failure, says so, and
