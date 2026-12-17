@@ -60,9 +60,9 @@ describe('RunnerReleaseConfig.installCommandFor', () => {
     expect(release().installCommandFor(SECRET, ACCOUNT)).toContain(
       '--url https://app.oppenheimer.dev --release-base https://get.oppenheimer.dev/releases',
     );
-    expect(release({ 'hosts.releaseChannel': 'beta' }).installCommandFor(SECRET, ACCOUNT)).toContain(
-      '--channel beta',
-    );
+    expect(
+      release({ 'hosts.releaseChannel': 'beta' }).installCommandFor(SECRET, ACCOUNT),
+    ).toContain('--channel beta');
   });
 });
 
@@ -85,9 +85,9 @@ describe('RunnerReleaseConfig.agentPromptFor', () => {
 
   it('quotes the installer digest when the deployment published one', () => {
     expect(prompt).toContain(DIGEST);
-    expect(release({ 'hosts.installSha256': undefined }).agentPromptFor(SECRET, ACCOUNT)).not.toContain(
-      'SHA-256',
-    );
+    expect(
+      release({ 'hosts.installSha256': undefined }).agentPromptFor(SECRET, ACCOUNT),
+    ).not.toContain('SHA-256');
   });
 
   it('leaves the procedure to the installer and the runner', () => {
