@@ -40,7 +40,7 @@ export function createToolServer(
     );
     return {
       content: [
-        { type: 'text' as const, text: answer.text },
+        { type: 'text' as const, text: `${answer.text}${answer.steered}` },
         ...answer.images.map((image) => ({
           type: 'image' as const,
           data: image.data,

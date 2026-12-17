@@ -1,27 +1,15 @@
-import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   type HostTurnChunk,
   type HostTurnStart,
   type HostTurnTools,
   HostTurnTransport,
+  type ToolAnswer,
 } from '@oppenheimer/backend-agents';
 import {
-  BOT_TOOL_DESCRIPTION_MAX_CHARS,
-  BOT_TOOL_JSON_MAX_CHARS,
-  BOT_TOOL_RESULT_IMAGE_MAX_CHARS,
-  BOT_TOOL_RESULT_IMAGES_MAX,
-  BOT_TOOL_RESULT_MAX_CHARS,
-  BOT_TOOLS_MAX,
-  BOT_TURN_MAX_SECONDS,
-  BOT_TURN_MESSAGE_MAX_CHARS,
-  BOT_TURN_OUTPUT_LINE_MAX_CHARS,
   BOT_TURN_SYSTEM_PROMPT_MAX_CHARS,
   type BotToolCallMessage,
-  type BotToolListedMessage,
   type BotToolResultMessage,
-  type BotTurnMessage,
-  LINK_MAX_FRAME_BYTES,
 } from '@oppenheimer/shared/protocol';
 import type { LinkRegistryPort, RunnerLink } from '../application/link-registry.port';
 import type {
@@ -29,10 +17,8 @@ import type {
   LinkStreamFrame,
   LinkStreamsPort,
 } from '../application/link-streams.port';
+import { BOT_HOST_TURN_SECONDS, BotTurnLinkMapper } from '../bot-turn-link.mapper';
 import { LINK_REGISTRY, LINK_STREAMS } from '../links.di-tokens';
-
-/** How long the host may run a turn: the protocol's ceiling. */
-export const BOT_HOST_TURN_SECONDS = BOT_TURN_MAX_SECONDS;
 
 /** Past the run's own limit, how long its end may take to arrive before the turn is given up. */
 export const BOT_HOST_TURN_GRACE_MS = 30_000;
@@ -72,7 +58,7 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
     if (start.systemPrompt.length > BOT_TURN_SYSTEM_PROMPT_MAX_CHARS) {
       throw new Error('The bot’s instructions are too long to send to its host.');
     }
-    const message = botTurnMessage({ ...start, tools });
+    const message = BotTurnLinkMapper.toTurnMessage({ ...start, tools });
     if (!message) throw new Error('The bot’s instructions are too long to send to its host.');
     // Open before sending, so a frame faster than this line cannot be missed.
     const stream = this.streams.open(start.hostId, message.commandId);
@@ -105,7 +91,7 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
           return;
         }
         if (frame.type === 'bot.tool.list') {
-          link.send(toolsListed(frame.commandId, frame.requestId, tools));
+          link.send(BotTurnLinkMapper.toToolsListed(frame.commandId, frame.requestId, tools));
           continue;
         }
         if (frame.type === 'bot.tool.call') {
@@ -157,134 +143,14 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
   }
 }
 
-/**
- * The link message for a run, inside the link's frame, which the runner
- * closes the whole link past. A message past the protocol's ceiling, or one
- * that with the rest would not fit the frame, keeps its end, where the
- * person's words are, and drops the oldest of the transcript before them.
- * Null when the rest alone does not fit.
- */
-export function botTurnMessage(start: HostTurnStart): BotTurnMessage | null {
-  const commandId = randomUUID();
-  const text = tailWithin(start.message, BOT_TURN_MESSAGE_MAX_CHARS);
-  const fits = (units: number) => {
-    const message = turnMessage(start, commandId, tailWithin(text, units));
-    return Buffer.byteLength(JSON.stringify(message)) <= LINK_MAX_FRAME_BYTES ? message : null;
-  };
-  const whole = fits(text.length);
-  if (whole) return whole;
-  // The longest tail that fits: a unit can take one byte or six once escaped.
-  let [low, high] = [0, text.length];
-  if (!fits(low)) return null;
-  while (low < high) {
-    const mid = Math.ceil((low + high) / 2);
-    if (fits(mid)) low = mid;
-    else high = mid - 1;
-  }
-  return fits(low);
-}
-
-function turnMessage(start: HostTurnStart, commandId: string, message: string): BotTurnMessage {
-  return {
-    type: 'bot.turn',
-    commandId,
-    home: start.home,
-    ...(start.conversation ? { conversation: start.conversation } : {}),
-    message,
-    ...(start.systemPrompt ? { systemPrompt: start.systemPrompt } : {}),
-    model: start.model,
-    ...(start.effort ? { effort: start.effort } : {}),
-    credential: {
-      apiKey: start.credential.apiKey,
-      ...(start.credential.baseUrl ? { baseUrl: start.credential.baseUrl } : {}),
-      bearer: start.credential.bearer,
-    },
-    maxSeconds: BOT_HOST_TURN_SECONDS,
-    ...(start.tools ? { tools: true } : {}),
-    ...(start.files
-      ? {
-          turnId: start.files.turnId,
-          bot: start.files.bot,
-          manual: start.files.manual,
-          userFile: start.files.userFile,
-          seed: start.files.seed,
-        }
-      : {}),
-  };
-}
-
-/**
- * The end of `text` that fits `max` UTF-16 units (what the protocol's schema
- * counts), cut between code points so no surrogate pair is split.
- */
-function tailWithin(text: string, max: number): string {
-  if (text.length <= max) return text;
-  if (max === 0) return '';
-  let start = text.length - max;
-  const unit = text.charCodeAt(start);
-  // A low surrogate whose high half was cut off starts one later.
-  if (unit >= 0xdc00 && unit <= 0xdfff) start += 1;
-  return text.slice(start);
-}
-
-/**
- * The turn's tools as the host lists them, inside one link frame: a tool
- * whose schema is past the protocol's ceiling is left out, and a list that
- * would not fit has the descriptions of the tools that may wait behind the
- * tool search cut until it does.
- */
-export function toolsListed(
-  commandId: string,
-  requestId: string,
-  tools: HostTurnTools | undefined,
-): BotToolListedMessage {
-  const entries = (tools?.list ?? [])
-    .map((tool) => ({
-      name: tool.name,
-      description: Array.from(tool.description).slice(0, BOT_TOOL_DESCRIPTION_MAX_CHARS).join(''),
-      inputSchema: JSON.stringify(tool.inputSchema),
-      ...(tool.readOnly ? { readOnly: true } : {}),
-      ...(tool.alwaysLoad ? { alwaysLoad: true } : {}),
-    }))
-    .filter((tool) => tool.inputSchema.length <= BOT_TOOL_JSON_MAX_CHARS)
-    .slice(0, BOT_TOOLS_MAX);
-  const message = (list: typeof entries): BotToolListedMessage => ({
-    type: 'bot.tool.listed',
-    commandId,
-    requestId,
-    tools: list,
-  });
-  for (const cut of [Number.POSITIVE_INFINITY, 1_000, 300, 0]) {
-    const listed = message(
-      entries.map((tool) =>
-        tool.alwaysLoad || cut === Number.POSITIVE_INFINITY
-          ? tool
-          : { ...tool, description: Array.from(tool.description).slice(0, cut).join('') },
-      ),
-    );
-    if (Buffer.byteLength(JSON.stringify(listed)) <= LINK_MAX_FRAME_BYTES) return listed;
-  }
-  return message(entries.filter((tool) => tool.alwaysLoad));
-}
-
-/**
- * Runs the host's call and answers it inside one link frame: its text cut to
- * the protocol's ceiling, and images that would not fit left out, saying so.
- */
+/** Runs the host's call; its answer is shaped by `BotTurnLinkMapper.toToolResult`. */
 export async function answerToolCall(
   call: BotToolCallMessage,
   tools: HostTurnTools | undefined,
   signal: AbortSignal,
 ): Promise<BotToolResultMessage> {
-  const answer = (text: string, isError: boolean, images: BotToolResultMessage['images'] = []) =>
-    fitResult({
-      type: 'bot.tool.result',
-      commandId: call.commandId,
-      requestId: call.requestId,
-      text,
-      ...(images.length > 0 ? { images } : {}),
-      isError,
-    });
+  const answer = (text: string, isError: boolean, from?: Omit<ToolAnswer, 'text' | 'isError'>) =>
+    BotTurnLinkMapper.toToolResult(call, { text, isError, images: [], steered: '', ...from });
   if (!tools) return answer('This turn has no Oppenheimer tools.', true);
   let input: unknown;
   try {
@@ -294,54 +160,8 @@ export async function answerToolCall(
   }
   try {
     const result = await tools.call(call.name, input, call.toolUseId, signal);
-    const images = result.images
-      .filter((image) => image.data.length <= BOT_TOOL_RESULT_IMAGE_MAX_CHARS)
-      .slice(0, BOT_TOOL_RESULT_IMAGES_MAX);
-    const left = result.images.length - images.length;
-    const note =
-      left > 0 ? `\n\n(${left} image${left === 1 ? '' : 's'} too large to pass to the host.)` : '';
-    return answer(`${result.text}${note}`, result.isError, images);
+    return BotTurnLinkMapper.toToolResult(call, result);
   } catch (error) {
     return answer(error instanceof Error ? error.message : 'The tool failed.', true);
   }
-}
-
-/**
- * How many bytes a result's text and images may take, as JSON: Claude Code
- * writes the result into one stream-json line twice (the message's content
- * and `tool_use_result`), and the runner drops a line past
- * `BOT_TURN_OUTPUT_LINE_MAX_CHARS` whole, with the call's end in it. The
- * rest of the line (ids, the event's envelope) is under the room left.
- */
-const TOOL_RESULT_LINE_BYTES = Math.floor((BOT_TURN_OUTPUT_LINE_MAX_CHARS - 8_000) / 2);
-
-/**
- * A result inside one transcript line, which also keeps it inside one link
- * frame: its images dropped first, then its text cut from the end, with a
- * note of each so the bot knows it saw less.
- */
-function fitResult(result: BotToolResultMessage): BotToolResultMessage {
-  const text = Array.from(result.text).slice(0, BOT_TOOL_RESULT_MAX_CHARS).join('');
-  let fitted: BotToolResultMessage = { ...result, text };
-  const size = (message: BotToolResultMessage) =>
-    Buffer.byteLength(JSON.stringify({ text: message.text, images: message.images ?? [] }));
-  const fits = (message: BotToolResultMessage) => size(message) <= TOOL_RESULT_LINE_BYTES;
-  while (!fits(fitted) && fitted.images && fitted.images.length > 0) {
-    const images = fitted.images.slice(0, -1);
-    fitted = {
-      ...fitted,
-      images,
-      text: `${fitted.text}\n\n(An image was too large to pass to the host.)`,
-    };
-    if (images.length === 0) delete fitted.images;
-  }
-  if (fits(fitted)) return fitted;
-  const note = '\n\n(The result was cut: too long to pass to the host.)';
-  let chars = Array.from(fitted.text);
-  // Escaping can grow text up to six times; shrink by what is over, then step.
-  while (chars.length > 0 && !fits({ ...fitted, text: chars.join('') + note })) {
-    const over = size({ ...fitted, text: chars.join('') + note }) - TOOL_RESULT_LINE_BYTES;
-    chars = chars.slice(0, Math.max(0, chars.length - Math.max(1, Math.ceil(over / 6))));
-  }
-  return { ...fitted, text: chars.join('') + note };
 }

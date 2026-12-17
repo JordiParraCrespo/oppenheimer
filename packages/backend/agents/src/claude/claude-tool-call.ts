@@ -61,6 +61,12 @@ export interface ToolAnswer {
   text: string;
   isError: boolean;
   images: readonly { data: string; mimeType: string }[];
+  /**
+   * The messages the person sent meanwhile, for after the text: kept apart
+   * so a path that has to cut the text never cuts them, since they are
+   * already taken from the queue and the call reports them delivered.
+   */
+  steered: string;
 }
 
 /**
@@ -93,7 +99,7 @@ export function toolCaller(
   const byName = new Map(tools.map((tool) => [tool.name, tool]));
   return async (name, input, callId, signal) => {
     const tool = byName.get(name);
-    if (!tool) return { text: `Unknown tool: ${name}`, isError: true, images: [] };
+    if (!tool) return { text: `Unknown tool: ${name}`, isError: true, images: [], steered: '' };
     const result = await runTool(tool, input ?? {}, {
       signal: AbortSignal.any([turn.signal, signal]),
       apiKey: turn.apiKey,
@@ -101,13 +107,14 @@ export function toolCaller(
       ...(typeof callId === 'string' ? { callId } : {}),
     });
     made.record(callId, result.data);
-    const text = await deliverSteers(
-      result.content,
+    const steered = await deliverSteers(
+      '',
       { steering: turn.steering, signal: turn.signal, callId },
       made,
     );
     return {
-      text,
+      text: result.content,
+      steered,
       isError: result.isError,
       images: (result.images ?? []).map((image) => ({
         data: image.data,

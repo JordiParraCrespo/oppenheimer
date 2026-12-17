@@ -1,5 +1,10 @@
 import 'reflect-metadata';
-import type { HostTurnChunk, HostTurnStart, HostTurnTools } from '@oppenheimer/backend-agents';
+import type {
+  HostTurnChunk,
+  HostTurnStart,
+  HostTurnTools,
+  ToolAnswer,
+} from '@oppenheimer/backend-agents';
 import {
   BOT_TURN_MESSAGE_MAX_CHARS,
   BOT_TURN_OUTPUT_LINE_MAX_CHARS,
@@ -13,13 +18,12 @@ import {
 } from '@oppenheimer/shared/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LinkRegistryPort, RunnerLink } from '../application/link-registry.port';
+import { BotTurnLinkMapper } from '../bot-turn-link.mapper';
 import { InProcessLinkStreams } from '../infrastructure/in-process-link-streams.adapter';
 import {
   answerToolCall,
   BOT_HOST_TURN_LINK_CHECK_MS,
-  botTurnMessage,
   RelayBotTurnAdapter,
-  toolsListed,
 } from '../infrastructure/relay-bot-turn.adapter';
 
 /**
@@ -186,7 +190,7 @@ describe('RelayBotTurnAdapter', () => {
   it('keeps the end of a message past the protocol’s ceiling, where the person’s words are, unsplit', () => {
     const tail = 'what I asked';
     const message = `${'🙂'.repeat(BOT_TURN_MESSAGE_MAX_CHARS)}${tail}`;
-    const sent = botTurnMessage({ ...START, message });
+    const sent = BotTurnLinkMapper.toTurnMessage({ ...START, message });
     if (!sent) throw new Error('no message');
     expect(sent.message.length).toBeLessThanOrEqual(BOT_TURN_MESSAGE_MAX_CHARS);
     expect(sent.message.endsWith(tail)).toBe(true);
@@ -199,7 +203,11 @@ describe('RelayBotTurnAdapter', () => {
     const tail = 'what I asked';
     // Quotes escape to two bytes each: inside the protocol's ceiling, past the frame.
     const message = `${'"'.repeat(BOT_TURN_MESSAGE_MAX_CHARS - tail.length)}${tail}`;
-    const sent = botTurnMessage({ ...START, systemPrompt: 'é'.repeat(100_000), message });
+    const sent = BotTurnLinkMapper.toTurnMessage({
+      ...START,
+      systemPrompt: 'é'.repeat(100_000),
+      message,
+    });
     if (!sent) throw new Error('no message');
     expect(Buffer.byteLength(JSON.stringify(sent))).toBeLessThanOrEqual(LINK_MAX_FRAME_BYTES);
     expect(sent.message.endsWith(tail)).toBe(true);
@@ -254,7 +262,7 @@ describe('RelayBotTurnAdapter', () => {
       seed: { soul: 'Soul', memory: '# Memory' },
       turnId: 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c7',
     };
-    const sent = botTurnMessage({ ...START, systemPrompt: '', files });
+    const sent = BotTurnLinkMapper.toTurnMessage({ ...START, systemPrompt: '', files });
     expect(botTurnSchema.strict().parse(sent)).toMatchObject({
       manual: '# Manual',
       userFile: 'About you',
@@ -269,7 +277,7 @@ describe('RelayBotTurnAdapter', () => {
   // land in the wrong chat), arguments handed to the tool as text, or a
   // runner too old for the tools told it has them.
   it('runs a host turn’s tool calls here, on its own command, and offers tools only to a runner that carries them', async () => {
-    const call = vi.fn(async () => ({ text: 'Reacted.', isError: false, images: [] }));
+    const call = vi.fn(async () => ({ text: 'Reacted.', isError: false, images: [], steered: '' }));
     const tools: HostTurnTools = { list: [], call };
     const { adapter, link, streams } = harness(['bot.turn', 'bot.tools']);
     void collect(adapter.start({ ...START, tools }, new AbortController().signal));
@@ -310,7 +318,7 @@ describe('RelayBotTurnAdapter', () => {
       readOnly: false,
       alwaysLoad: i === 0,
     }));
-    const listed = toolsListed(
+    const listed = BotTurnLinkMapper.toToolsListed(
       '5f0c6f3e-6666-4c5d-8e6f-70819203b4c5',
       '5f0c6f3e-4444-4c5d-8e6f-70819203b4c5',
       { list, call: vi.fn() },
@@ -349,6 +357,7 @@ describe('RelayBotTurnAdapter', () => {
           text: '🙂'.repeat(150_000),
           isError: false,
           images: [picture, picture, picture],
+          steered: '',
         }),
       },
       signal,
@@ -379,11 +388,43 @@ describe('RelayBotTurnAdapter', () => {
     const small = { data: 'a'.repeat(20_000), mimeType: 'image/png' };
     const kept = await answerToolCall(
       { ...message, arguments: '{}' },
-      { list: [], call: async () => ({ text: 'Shot.', isError: false, images: [small, picture] }) },
+      {
+        list: [],
+        call: async () => ({
+          text: 'Shot.',
+          isError: false,
+          images: [small, picture],
+          steered: '',
+        }),
+      },
       signal,
     );
     expect(kept.images).toEqual([small]);
     expect(kept.text).toContain('(An image was too large');
+  });
+
+  // What breaks this: the person's message, already taken from the queue
+  // and reported delivered, cut away with the end of a long result.
+  it('keeps the messages the person sent meanwhile whole when it cuts a long result', async () => {
+    const steered =
+      '\n\n[The person wrote while you worked]\nStop, use the March invoices instead.';
+    const answer = await answerToolCall(
+      {
+        type: 'bot.tool.call',
+        commandId: '5f0c6f3e-6666-4c5d-8e6f-70819203b4c5',
+        requestId: '5f0c6f3e-5555-4c5d-8e6f-70819203b4c5',
+        name: 'read_mail',
+        arguments: '{}',
+      },
+      {
+        list: [],
+        call: async () => ({ text: 'x'.repeat(80_000), isError: false, images: [], steered }),
+      },
+      new AbortController().signal,
+    );
+    expect(answer.text.startsWith('x')).toBe(true);
+    expect(answer.text).toContain('(The result was cut');
+    expect(answer.text.endsWith(steered)).toBe(true);
   });
 
   // What breaks this: a call still running after its turn ended (a session
@@ -393,10 +434,10 @@ describe('RelayBotTurnAdapter', () => {
     let seen: AbortSignal | undefined;
     const call = vi.fn(
       (_name: string, _input: unknown, _id: string | undefined, signal: AbortSignal) =>
-        new Promise<{ text: string; isError: boolean; images: [] }>((resolve) => {
+        new Promise<ToolAnswer>((resolve) => {
           seen = signal;
           signal.addEventListener('abort', () =>
-            resolve({ text: 'Stopped.', isError: true, images: [] }),
+            resolve({ text: 'Stopped.', isError: true, images: [], steered: '' }),
           );
         }),
     );
