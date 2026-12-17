@@ -11,9 +11,18 @@ import (
 	"crypto/rand"
 	"fmt"
 	"sync"
+	"unicode/utf16"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
+)
+
+// The protocol's limits on a call's name and Claude Code's id for it
+// (`botToolCallSchema`); a longer id is left out, which only unties the
+// call's cards from its step.
+const (
+	botToolNameMax  = 64
+	botToolUseIDMax = 128
 )
 
 // ToolBridge carries a running turn's tool calls to the control plane and
@@ -102,6 +111,19 @@ func (b *ToolBridge) List(ctx context.Context, home string) ([]link.BotToolListe
 // Call runs one tool of the home's running turn and answers what it said.
 // arguments is the call's input as JSON text.
 func (b *ToolBridge) Call(ctx context.Context, home, name, arguments, toolUseID string) (link.BotToolResult, error) {
+	// The control plane drops a call past the protocol's limits without an
+	// answer, so one is refused here, where the model can read why.
+	if size := len(utf16.Encode([]rune(arguments))); size > link.BotToolJSONMaxChars {
+		return link.BotToolResult{IsError: true, Text: fmt.Sprintf(
+			"The call's arguments are %d characters of JSON, and a call carries at most %d. Send less in one call, or split the work into several.",
+			size, link.BotToolJSONMaxChars)}, nil
+	}
+	if len(name) > botToolNameMax {
+		return link.BotToolResult{IsError: true, Text: fmt.Sprintf("No tool is named %q.", name)}, nil
+	}
+	if len(toolUseID) > botToolUseIDMax {
+		toolUseID = ""
+	}
 	answer, err := b.ask(ctx, home, func(commandID, requestID string) any {
 		return link.BotToolCall{
 			Type: link.TypeBotToolCall, CommandID: commandID, RequestID: requestID,

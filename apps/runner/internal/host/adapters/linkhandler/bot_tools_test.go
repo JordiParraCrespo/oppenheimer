@@ -123,6 +123,62 @@ func TestABotsToolCallsTravelOnItsOwnTurnAndEndWithIt(t *testing.T) {
 		t.Fatalf("listed %#v", tools)
 	}
 
+	// A second turn of the same bot waits for the home and is refused; the
+	// running turn's tools stay its own throughout.
+	handler.Handle(toolsTurn(t, "turn-busy"))
+	listOn := func() string {
+		t.Helper()
+		before := len(port.messages())
+		got := make(chan error, 1)
+		go func() {
+			_, err := bridge.List(ctx, "juno")
+			got <- err
+		}()
+		var asked link.BotToolList
+		deadline := time.Now().Add(5 * time.Second)
+		for asked.RequestID == "" && time.Now().Before(deadline) {
+			for _, message := range port.messages()[before:] {
+				if m, ok := message.(link.BotToolList); ok {
+					asked = m
+				}
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		body, _ := json.Marshal(link.BotToolListed{Type: link.TypeBotToolListed, CommandID: asked.CommandID, RequestID: asked.RequestID})
+		handler.Handle(link.Message{Type: link.TypeBotToolListed, Raw: body})
+		if err := <-got; err != nil {
+			t.Fatal(err)
+		}
+		return asked.CommandID
+	}
+	if on := listOn(); on != "turn-tools" {
+		t.Fatalf("while a second turn waits for the home, a list went on %q", on)
+	}
+	busy, _ := json.Marshal(link.BotTurnStop{Type: link.TypeBotTurnStop, CommandID: "turn-busy"})
+	handler.Handle(link.Message{Type: link.TypeBotTurnStop, Raw: busy})
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		port.mu.Lock()
+		failed := len(port.failed) > 0
+		port.mu.Unlock()
+		if failed {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the second turn was never refused")
+		}
+	}
+	if on := listOn(); on != "turn-tools" {
+		t.Fatalf("after a second turn was refused, a list went on %q", on)
+	}
+
+	// A call past the protocol's limit is refused here with why, never sent
+	// to a control plane that would drop it unanswered.
+	sent := len(port.messages())
+	big, err := bridge.Call(ctx, "juno", "react", `{"text":"`+strings.Repeat("é", link.BotToolJSONMaxChars)+`"}`, "")
+	if err != nil || !big.IsError || !strings.Contains(big.Text, "at most") || len(port.messages()) != sent {
+		t.Fatalf("an oversized call = %+v, %v; sent %d more", big, err, len(port.messages())-sent)
+	}
+
 	called := make(chan error, 1)
 	go func() {
 		_, err := bridge.Call(ctx, "juno", "react", `{"emoji":"👍"}`, "toolu_1")

@@ -192,6 +192,9 @@ const CONSTANT_DOCS = {
     'ExecOutputMaxBytes is how many bytes of each stream `host.exec.result`',
     'keeps: the last ones.',
   ],
+  botToolJsonMaxChars: [
+    'BotToolJSONMaxChars is the most UTF-16 units of JSON a `bot.tool.call` carries as its arguments.',
+  ],
   botTurnOutputMaxLines: ['BotTurnOutputMaxLines is the most lines one `bot.turn.output` carries.'],
   botTurnOutputLineMaxChars: [
     'BotTurnOutputLineMaxChars is the longest line `bot.turn.output` carries:',
@@ -487,6 +490,9 @@ function render(schema = JSON.parse(readFileSync(schemaPath, 'utf8'))) {
     '',
     ...comment(CONSTANT_DOCS.botTurnOutputLineMaxChars),
     `const BotTurnOutputLineMaxChars = ${constants.botTurnOutputLineMaxChars}`,
+    '',
+    ...comment(CONSTANT_DOCS.botToolJsonMaxChars),
+    `const BotToolJSONMaxChars = ${constants.botToolJsonMaxChars}`,
     '',
     ...comment(CONSTANT_DOCS.terminalScreenMaxBytes),
     `const TerminalScreenMaxBytes = ${constants.terminalScreenMaxBytes}`,

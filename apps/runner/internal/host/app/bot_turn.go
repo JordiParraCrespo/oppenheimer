@@ -52,6 +52,9 @@ func (s *Service) BotTurn(ctx context.Context, req domain.BotTurnRequest, line f
 		return domain.BotTurnEnd{}, domain.ErrBotTurnBusy
 	}
 	defer s.releaseTurn(req.Home)
+	if req.Claimed != nil {
+		defer req.Claimed()()
+	}
 
 	dir := filepath.Join(s.workspace, domain.BotsDir, req.Home)
 	if err := os.MkdirAll(dir, 0o700); err != nil {

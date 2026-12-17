@@ -163,7 +163,7 @@ func (h *Handler) botTurn(m link.BotTurn, onLink uint64) {
 	}
 	if m.Tools && h.tools != nil {
 		req.Tools = true
-		defer h.tools.opened(m.Home, m.CommandID)()
+		req.Claimed = func() func() { return h.tools.opened(m.Home, m.CommandID) }
 	}
 
 	out := newTurnOutput(h.port, m.CommandID, cancel)

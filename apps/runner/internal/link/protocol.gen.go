@@ -82,6 +82,9 @@ const BotTurnOutputMaxLines = 256
 // one stream-json event; the runner drops a longer one whole.
 const BotTurnOutputLineMaxChars = 160000
 
+// BotToolJSONMaxChars is the most UTF-16 units of JSON a `bot.tool.call` carries as its arguments.
+const BotToolJSONMaxChars = 64000
+
 // TerminalScreenMaxBytes is how much of a captured screen `terminal.screen`
 // carries: the last bytes.
 const TerminalScreenMaxBytes = 32768

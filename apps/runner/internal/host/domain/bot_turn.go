@@ -53,6 +53,10 @@ type BotTurnRequest struct {
 	// Tools hands the run the turn's Oppenheimer tools through `runner mcp`;
 	// the service writes the file that registers it (MCPConfig).
 	Tools bool
+	// Claimed, when set, is called once the home is this turn's, and what it
+	// answers when the turn ends, before the home is let go: a turn refused
+	// as busy never reaches it, so it cannot take over the running one's tools.
+	Claimed func() (done func())
 	// MCPConfig, when set, is the file that registers `runner mcp` with the
 	// run as the `oppenheimer` server, which serves the turn's Oppenheimer
 	// tools; its calls are allowed without asking, since the control plane

@@ -331,6 +331,7 @@ func TestConstantsMatchTheSchema(t *testing.T) {
 		"execOutputMaxBytes":              link.ExecOutputMaxBytes,
 		"botTurnOutputMaxLines":           link.BotTurnOutputMaxLines,
 		"botTurnOutputLineMaxChars":       link.BotTurnOutputLineMaxChars,
+		"botToolJsonMaxChars":             link.BotToolJSONMaxChars,
 		"terminalScreenMaxBytes":          link.TerminalScreenMaxBytes,
 		"attachmentHistoryMaxBytes":       link.AttachmentHistoryMaxBytes,
 		"sessionChangesMaxFiles":          link.SessionChangesMaxFiles,
