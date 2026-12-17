@@ -144,6 +144,19 @@ func (l lineByLine) line(raw []byte, max int) [][]byte {
 
 func (lineByLine) quiet(time.Duration, int) [][]byte { return nil }
 
+// fileReader is a transcriber that needs to know the file it reads: one whose
+// agent keeps what the file leaves out somewhere beside it (agy's summaries).
+type fileReader interface {
+	reads(path string)
+}
+
+// readsFile tells t the file it reads, when it asks.
+func readsFile(t chatTranscriber, path string) {
+	if r, ok := t.(fileReader); ok {
+		r.reads(path)
+	}
+}
+
 func (lineByLine) holds() bool { return false }
 
 // follower is one conversation's read position.
@@ -311,6 +324,7 @@ func (f *follower) check() {
 		f.path, f.offset, f.partial, f.reset = path, 0, nil, true
 		f.history = historyComing
 		f.t = f.fresh()
+		readsFile(f.t, path)
 		f.older = olderPage{}
 		if f.subs != nil {
 			// The history starts over, and the subagents' with it.

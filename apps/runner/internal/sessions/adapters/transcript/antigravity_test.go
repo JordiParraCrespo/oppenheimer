@@ -485,3 +485,92 @@ func TestAntigravityUserTextPreservesInnerAndUnwrappedRequestTags(t *testing.T) 
 		t.Fatalf("unwrapped prompt = %q, want full text %q", got, unwrappedWithTag)
 	}
 }
+
+// interruptedEntries counts the lines the chat reads as a turn the person stopped.
+func interruptedEntries(entries []map[string]any) int {
+	n := 0
+	for _, entry := range entries {
+		if message, ok := entry["message"].(map[string]any); ok && message["content"] == "[Request interrupted by user]" {
+			n++
+		}
+	}
+	return n
+}
+
+// An answer the person stopped with Escape ends its turn. Regression: agy
+// writes a CANCELED planner step holding only its thinking and nothing after
+// it, the chat took that turn for one still running, and every message sent
+// from the chat waited in its queue until something was typed in the terminal.
+func TestAntigravityStoppedAnswerEndsItsTurn(t *testing.T) {
+	home := t.TempDir()
+	worktree := filepath.Join(t.TempDir(), "worktree")
+	if err := os.MkdirAll(worktree, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	writeAgyTranscript(t, home, "conv-1",
+		`{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","content":"<USER_REQUEST>\nwhy?\n</USER_REQUEST>"}`+"\n"+
+			`{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"CANCELED","thinking":"Considering the question"}`+"\n", now)
+	writeAgyLastConversations(t, home, map[string]string{worktree: "conv-1"})
+
+	sink := &batches{}
+	followSession(t, transcript.Options{AntigravityHome: home},
+		domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: now.Add(-time.Minute)}, sink)
+
+	eventually(t, "the stopped turn", func() bool { return len(sink.entries()) == 3 })
+	if got := interruptedEntries(sink.entries()); got != 1 || interruptedEntries(sink.entries()[2:]) != 1 {
+		t.Fatalf("entries = %v, want the thinking then one interruption last", sink.entries())
+	}
+}
+
+// A prompt the person stopped before agy wrote any step of it ends its turn
+// once agy's summary row says it is idle and has taken that prompt; while the
+// row says it runs, the turn stays open. Regression: agy writes nothing for
+// such a turn, so the chat held every later message in its queue.
+func TestAntigravityPromptStoppedBeforeAnyStepEndsItsTurnWhenAgyIsIdle(t *testing.T) {
+	home := t.TempDir()
+	worktree := filepath.Join(t.TempDir(), "worktree")
+	if err := os.MkdirAll(worktree, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	const conv = "b0e3a047-0656-478f-bb83-ed5c0062d710"
+	db, err := sql.Open("sqlite", filepath.Join(home, "conversation_summaries.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if _, err := db.Exec(`CREATE TABLE conversation_summaries (
+		conversation_id text PRIMARY KEY,
+		status text NOT NULL,
+		last_user_input_step_index integer NOT NULL
+	)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO conversation_summaries VALUES (?, 'CASCADE_RUN_STATUS_RUNNING', 2)`, conv); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	writeAgyTranscript(t, home, conv,
+		`{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","content":"<USER_REQUEST>\nhi\n</USER_REQUEST>"}`+"\n"+
+			`{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","content":"Hello"}`+"\n"+
+			`{"step_index":2,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","content":"<USER_REQUEST>\nlist the primes\n</USER_REQUEST>"}`+"\n", now)
+	writeAgyLastConversations(t, home, map[string]string{worktree: conv})
+
+	sink := &batches{}
+	followSession(t, transcript.Options{AntigravityHome: home},
+		domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: now.Add(-time.Minute)}, sink)
+
+	eventually(t, "the conversation", func() bool { return len(sink.entries()) == 3 })
+	time.Sleep(3 * time.Second)
+	if got := interruptedEntries(sink.entries()); got != 0 {
+		t.Fatalf("an interruption while agy runs: %v", sink.entries())
+	}
+
+	if _, err := db.Exec(`UPDATE conversation_summaries SET status = 'CASCADE_RUN_STATUS_IDLE'`); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the stopped prompt's end", func() bool { return interruptedEntries(sink.entries()) == 1 })
+	if len(sink.entries()) != 4 {
+		t.Fatalf("entries = %v, want the interruption after the prompt", sink.entries())
+	}
+}
