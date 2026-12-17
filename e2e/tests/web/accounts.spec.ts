@@ -1,5 +1,5 @@
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
-import { signedUpContext } from '../../support/auth';
+import { newUser, signedUpContext } from '../../support/auth';
 import { findResetToken, query } from '../../support/db';
 import { createOrganization, signInAs } from '../../support/web';
 
@@ -184,4 +184,32 @@ test('Add another account reaches a password reset and signs the account in afte
 
   await ada.api.dispose();
   await grace.api.dispose();
+});
+
+// Regression: a sign-up from Add another account moved the tab to the new
+// account, whose switch landed it on Sessions and unmounted the sign-up form
+// before it could open the first-run step that names the workspace.
+test('Add another account can create a new account, which starts on naming its workspace', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const ada = await account('accounts-new-ada', 'Ada', 'Lovelace', 'Analytical Engines');
+  const fresh = newUser('accounts-new');
+
+  await signInAs(page, ada.user);
+  await page.goto('/login?add=1');
+  await page.getByRole('link', { name: 'Create one' }).click();
+  await expect(page).toHaveURL(/\/register\?add=/);
+  await page.fill('#firstName', fresh.firstName);
+  await page.fill('#lastName', fresh.lastName);
+  await page.fill('#email', fresh.email);
+  await page.fill('#password', fresh.password);
+  await page.getByRole('button', { name: 'Create account', exact: true }).click();
+
+  await expect(page).toHaveURL(/\/onboarding\/workspace/, { timeout: 30_000 });
+  const tab = await page.evaluate(() => sessionStorage.getItem('oppenheimer:account'));
+  expect(tab).not.toBe(ada.userId);
+  expect(tab).toBeTruthy();
+
+  await ada.api.dispose();
 });
