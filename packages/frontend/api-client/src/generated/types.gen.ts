@@ -16447,6 +16447,18 @@ export type FindAutomationRunsData = {
          */
         page?: number;
         /**
+         * The IANA zone `from` and `to` are days in. Default UTC
+         */
+        timeZone?: string;
+        /**
+         * Last day, included; at most 90 days after `from`
+         */
+        to?: string;
+        /**
+         * First day, `YYYY-MM-DD` in `timeZone`; with `to`, wins over `window`
+         */
+        from?: string;
+        /**
          * Default `30d`
          */
         window?: '24h' | '7d' | '30d';
