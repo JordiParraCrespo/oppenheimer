@@ -9,13 +9,12 @@ import type {
 } from './device-accounts.port';
 import {
   type CookiePair,
-  cookiePairs,
   expiredCookie,
-  isMultiCookie,
   multiCookieName,
   type SessionCookieConfig,
+  type SignedDeviceCookie,
   serializeCookie,
-  unsignCookieValue,
+  signedDeviceCookies,
 } from './device-cookies.util';
 import { betterAuthDeviceSessions, type DeviceSession } from './device-sessions.adapter';
 
@@ -109,24 +108,17 @@ export class DeviceAccountsGateway implements DeviceAccountsPort {
 
   private async read(cookieHeader: string | undefined): Promise<Device> {
     const sessions = await betterAuthDeviceSessions();
-    const { cookie } = sessions;
-    const pairs = cookiePairs(cookieHeader);
-    const seen = new Set<string>();
-    const entryOf = async (pair: CookiePair, isMain: boolean): Promise<Entry | null> => {
-      const token = unsignCookieValue(pair.raw, cookie.secret);
-      if (!token || seen.has(`${isMain}:${token}`)) return null;
-      seen.add(`${isMain}:${token}`);
-      return { pair, token, isMain, session: await sessions.find(token) };
+    const { main, multis } = signedDeviceCookies(cookieHeader, sessions.cookie);
+    const entryOf = async (signed: SignedDeviceCookie, isMain: boolean): Promise<Entry> => ({
+      ...signed,
+      isMain,
+      session: await sessions.find(signed.token),
+    });
+    return {
+      cookie: sessions.cookie,
+      main: main ? await entryOf(main, true) : null,
+      multis: await Promise.all(multis.map((signed) => entryOf(signed, false))),
     };
-    const mainPair = pairs.find((pair) => pair.name === cookie.name);
-    const main = mainPair ? await entryOf(mainPair, true) : null;
-    const multis: Entry[] = [];
-    for (const pair of pairs.filter((p) => isMultiCookie(cookie.name, p.name))) {
-      if (multis.length >= DEVICE_ACCOUNTS_MAX) break;
-      const entry = await entryOf(pair, false);
-      if (entry) multis.push(entry);
-    }
-    return { cookie, main, multis };
   }
 }
 
