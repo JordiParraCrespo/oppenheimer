@@ -2,51 +2,36 @@ import { Icon } from '@oppenheimer/design-system-mobile/icon';
 import { LogOut, UserPlus } from '@oppenheimer/design-system-mobile/icons';
 import { Separator } from '@oppenheimer/design-system-mobile/separator';
 import { Text } from '@oppenheimer/design-system-mobile/text';
+import { useErrorMessage, useLogoutAll, useSwitchAccount } from '@oppenheimer/frontend-core/react';
 import {
-  useAccountChange,
-  useAccountSignOut,
-  useErrorMessage,
-} from '@oppenheimer/frontend-core/react';
-import { DeviceAccountRow, deviceAccounts, useDeviceAccounts } from '@oppenheimer/frontend-mobile';
+  DeviceAccountRow,
+  deviceAccounts,
+  useDeviceAccountMove,
+  useDeviceAccounts,
+} from '@oppenheimer/frontend-mobile';
 import { router } from 'expo-router';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 
 /**
  * The switcher: every account signed in on this phone, the active one ticked.
- * Pressing another moves the whole app to it, with nothing of the one before
- * left on screen; Add another account opens the way in with an empty slot,
- * the current account kept to come back to; Sign out of all accounts ends
- * every other account's session, each with its own cookie, then the active
- * one through the app's sign-out. When one refuses, it stops there and says
- * so, with the active account still signed in and the sheet still open.
+ * Pressing another switches the whole app to it through the kernel's account
+ * (which forgets everything the one before had loaded); pressing one whose
+ * session ended moves the phone to it and opens the way to sign it in again.
+ * Add another account opens the way in with an empty slot, the current
+ * account kept to come back to. Sign out of all accounts ends every session
+ * on the phone, each with its own cookie; when one refuses, it stops there
+ * and says so, with the active account still signed in.
  */
-export function DeviceAccounts({ signOutOthers }: { signOutOthers: () => Promise<void> }) {
+export function DeviceAccounts() {
   const { t } = useTranslation();
   const resolveError = useErrorMessage();
   const { accounts, active } = useDeviceAccounts();
-  const change = useAccountChange();
-  const [leaving, setLeaving] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const logout = useAccountSignOut({ onSuccess: () => router.replace('/') });
+  const switchAccount = useSwitchAccount();
+  const move = useDeviceAccountMove();
+  const logoutAll = useLogoutAll({ onSuccess: () => router.replace('/') });
   const full = !deviceAccounts.canAdd();
-  const busy = leaving || logout.isPending;
-  const failure = error ?? logout.error;
-
-  const signOutEverywhere = async () => {
-    setLeaving(true);
-    setError(null);
-    try {
-      await signOutOthers();
-    } catch (refused) {
-      setError(refused);
-      return;
-    } finally {
-      setLeaving(false);
-    }
-    logout.mutate();
-  };
+  const busy = logoutAll.isPending;
 
   return (
     <View className="gap-2">
@@ -60,7 +45,14 @@ export function DeviceAccounts({ signOutOthers }: { signOutOthers: () => Promise
               account={account}
               current={account.slot === active}
               disabled={busy}
-              onPress={() => change(() => deviceAccounts.switchTo(account.slot))}
+              onPress={async () => {
+                if (!account.expired) {
+                  switchAccount(account.userId);
+                  return;
+                }
+                await move.to(account.slot);
+                router.replace('/(auth)/welcome');
+              }}
             />
             <Separator />
           </View>
@@ -70,10 +62,7 @@ export function DeviceAccounts({ signOutOthers }: { signOutOthers: () => Promise
           accessibilityState={{ disabled: full || busy }}
           disabled={full || busy}
           onPress={async () => {
-            await change(() => {
-              deviceAccounts.beginAdd();
-            });
-            router.replace('/(auth)/welcome');
+            if (await move.add()) router.replace('/(auth)/welcome');
           }}
           className="h-12 flex-row items-center gap-3 px-4 active:bg-accent"
         >
@@ -89,7 +78,7 @@ export function DeviceAccounts({ signOutOthers }: { signOutOthers: () => Promise
               accessibilityRole="button"
               accessibilityState={{ disabled: busy }}
               disabled={busy}
-              onPress={signOutEverywhere}
+              onPress={() => logoutAll.mutate()}
               className="h-12 flex-row items-center gap-3 px-4 active:bg-accent"
             >
               <Icon as={LogOut} size={17} className="text-destructive" />
@@ -105,10 +94,10 @@ export function DeviceAccounts({ signOutOthers }: { signOutOthers: () => Promise
           <Text variant="caption">{t('auth.deviceAccounts.full')}</Text>
         </View>
       ) : null}
-      {failure ? (
+      {logoutAll.error ? (
         <View className="px-1">
           <Text role="alert" variant="caption" tone="destructive">
-            {resolveError(failure, t('auth.deviceAccounts.signOutAllFailed')).message}
+            {resolveError(logoutAll.error, t('auth.deviceAccounts.signOutAllFailed')).message}
           </Text>
         </View>
       ) : null}

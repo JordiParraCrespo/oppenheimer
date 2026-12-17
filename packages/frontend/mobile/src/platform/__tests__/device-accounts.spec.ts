@@ -55,7 +55,6 @@ describe('DeviceAccounts', () => {
     accounts.settle(session('a'));
 
     expect(accounts.snapshot().current).toMatchObject({ slot: '', userId: 'a' });
-    expect(accounts.scope()).toBe('');
   });
 
   it('adds an account in a slot of its own, starting with no cookie, and leaves the first one whole', () => {
@@ -85,6 +84,19 @@ describe('DeviceAccounts', () => {
 
     expect(accounts.snapshot().current?.userId).toBe('a');
     expect(accounts.storage.getItem('oppenheimer_cookie')).toBe(jar('a1'));
+  });
+
+  it('follows an account named by its user, and ignores one not on the phone', () => {
+    const { store } = memoryStore();
+    const accounts = new DeviceAccounts(store, 'oppenheimer');
+    signIn(accounts, 'a1', 'a');
+    accounts.beginAdd();
+    signIn(accounts, 'b1', 'b');
+
+    accounts.switchToUser('a');
+    expect(accounts.storage.getItem('oppenheimer_cookie')).toBe(jar('a1'));
+    accounts.switchToUser('someone-else');
+    expect(accounts.snapshot().current?.userId).toBe('a');
   });
 
   it('remembers the accounts and the active one across a restart', () => {

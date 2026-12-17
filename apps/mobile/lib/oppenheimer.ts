@@ -1,18 +1,21 @@
 import { consumerModules } from '@oppenheimer/frontend-consumer';
 import { OppenheimerApp } from '@oppenheimer/frontend-core/di';
-import {
-  createEventSourceFactory,
-  deviceAccounts,
-  ExpoSecureStoreService,
-} from '@oppenheimer/frontend-mobile';
+import { createEventSourceFactory, ExpoSecureStoreService } from '@oppenheimer/frontend-mobile';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
-import { apiBaseUrl, mobileAuthClient, sessionCookieHeaders } from './auth-client';
+import {
+  apiBaseUrl,
+  mobileAuthClient,
+  mobileDeviceAccounts,
+  sessionCookieHeaders,
+} from './auth-client';
 
 export const app = OppenheimerApp.create({
   apiBaseUrl,
-  // What the app keeps on the phone is the active account's, under its keys.
-  storage: new ExpoSecureStoreService({ scope: () => deviceAccounts.scope() }),
+  storage: new ExpoSecureStoreService(),
+  // The phone keeps each account's cookie itself, so it lists and signs out
+  // its accounts from that store rather than through the API's façade.
+  deviceAccounts: mobileDeviceAccounts,
   authClient: mobileAuthClient,
   // What the API can target a flag on besides the session: this platform, at
   // this build.

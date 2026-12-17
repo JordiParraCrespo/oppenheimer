@@ -1,7 +1,13 @@
 import { expoClient } from '@better-auth/expo/client';
 import { sharedClientPlugins, toAuthSession, unwrap } from '@oppenheimer/auth/client';
-import type { IAuthClient } from '@oppenheimer/frontend-core';
+import {
+  activeAccountStore,
+  type DeviceAccountsSource,
+  type IAuthClient,
+  tabAccountId,
+} from '@oppenheimer/frontend-core';
 import { deviceAccounts } from '@oppenheimer/frontend-mobile/device-accounts';
+import { ACCOUNT_HEADER, type DeviceAccount } from '@oppenheimer/shared';
 import type { BetterAuthClientPlugin } from 'better-auth/client';
 import { createAuthClient } from 'better-auth/react';
 
@@ -151,8 +157,11 @@ export const mobileAuthClient: IAuthClient = {
 
   // Attach the Better Auth session cookie (stored in SecureStore) to the
   // generated REST client's requests.
+  // with the account the app acts as named beside it, so a cookie and an
+  // account that ever disagree are refused rather than served as either.
   async getAuthHeaders(): Promise<Record<string, string>> {
-    return sessionCookieHeaders();
+    const account = tabAccountId();
+    return { ...sessionCookieHeaders(), ...(account ? { [ACCOUNT_HEADER]: account } : {}) };
   },
 };
 
@@ -183,29 +192,82 @@ async function signOutWith(signOut: SignOut, storage: SessionStorage): Promise<v
   unwrap(result);
 }
 
-/**
- * Sign every account on the phone out but the active one, each with its own
- * cookie through a client bound to its keys, so no request carries another
- * account's session and the active account stays what every other request
- * reads. An account whose session already ended is only forgotten. One that
- * fails stays signed in, and the first failure is thrown once the rest have
- * been tried; the caller then signs the active account out through the app's
- * own sign-out, which also forgets who was using the app.
- */
-export async function signOutOtherAccounts(): Promise<void> {
-  let failure: unknown = null;
-  const { accounts, active } = deviceAccounts.snapshot();
-  for (const account of accounts.filter((each) => each.slot !== active)) {
-    try {
-      if (!account.expired) {
-        const storage = deviceAccounts.storageFor(account.slot);
-        const slotClient = clientFor(storage);
-        await signOutWith(() => slotClient.signOut(), storage);
-      }
-      deviceAccounts.forget(account.slot);
-    } catch (error) {
-      failure ??= error;
-    }
-  }
-  if (failure) throw failure;
+function signOutSlot(slot: string): Promise<void> {
+  const storage = deviceAccounts.storageFor(slot);
+  const slotClient = clientFor(storage);
+  return signOutWith(() => slotClient.signOut(), storage);
 }
+
+/** The phone's accounts as the kernel lists them, the active one the default. */
+function rows(): DeviceAccount[] {
+  const { accounts, active } = deviceAccounts.snapshot();
+  return accounts.map((account) => ({
+    userId: account.userId,
+    name: account.name,
+    email: account.email,
+    image: account.image,
+    workspace: null,
+    isDefault: account.slot === active,
+    sessionExpired: account.expired,
+  }));
+}
+
+/**
+ * The kernel's device accounts, from the phone's own store rather than the
+ * API's façade, which reads a browser's cookie jar: the phone sends one
+ * account's cookie at a time, so the façade would only ever see that one.
+ *
+ * While the active slot holds no live account (an account being added, or
+ * one being signed in again), the phone acts as nobody and the list is empty:
+ * the app shows the way in, and the welcome screen lists the accounts to go
+ * back to. Each sign-out is made with that account's own cookie, through a
+ * client bound to its keys; signing out the active one hands the phone to
+ * the next account still signed in.
+ */
+export const mobileDeviceAccounts: DeviceAccountsSource = {
+  async list() {
+    if (!deviceAccounts.snapshot().current) await readSession().catch(() => undefined);
+    const { current } = deviceAccounts.snapshot();
+    return current && !current.expired ? rows() : [];
+  },
+
+  async signOut(accountId) {
+    const account = deviceAccounts.snapshot().accounts.find((each) => each.userId === accountId);
+    if (account) {
+      if (!account.expired) await signOutSlot(account.slot);
+      deviceAccounts.forget(account.slot);
+    }
+    return rows();
+  },
+
+  /**
+   * The other accounts first; one that refuses stops it there, with the
+   * active account still signed in and the failure thrown once the rest have
+   * been tried. Then the active one.
+   */
+  async signOutAll() {
+    let failure: unknown = null;
+    const { accounts, active } = deviceAccounts.snapshot();
+    for (const account of accounts.filter((each) => each.slot !== active)) {
+      try {
+        if (!account.expired) await signOutSlot(account.slot);
+        deviceAccounts.forget(account.slot);
+      } catch (error) {
+        failure ??= error;
+      }
+    }
+    if (failure) throw failure;
+    const current = deviceAccounts.snapshot().current;
+    if (current) {
+      if (!current.expired) await signOutSlot(current.slot);
+      deviceAccounts.forget(current.slot);
+    }
+  },
+};
+
+// The cookie follows the account the app acts as: a switch, a sign-out or a
+// recovery moves the kernel's store, and the next request carries that
+// account's cookie.
+activeAccountStore.subscribe((state) => {
+  if (state.accountId) deviceAccounts.switchToUser(state.accountId);
+});

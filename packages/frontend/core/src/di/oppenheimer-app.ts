@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { Container, type ContainerModule } from 'inversify';
-import type { ActiveAccountService } from '../modules/active-account';
-import { ActiveAccountModule } from '../modules/active-account';
+import type { ActiveAccountService, DeviceAccountsSource } from '../modules/active-account';
+import { createActiveAccountModule } from '../modules/active-account';
 import type { AnalyticsService } from '../modules/analytics';
 import { AnalyticsModule } from '../modules/analytics';
 import type { IAnalyticsClient } from '../modules/analytics/analytics.client';
@@ -58,6 +58,12 @@ export interface OppenheimerAppConfig {
    * flags); the app decides which product it is by what it loads here.
    */
   modules?: ContainerModule[];
+  /**
+   * Where the device's accounts are listed and signed out, for a platform that
+   * keeps each account's session cookie itself (the phone app). Omit it on the
+   * web: a browser's accounts are its cookie jar, read through the API.
+   */
+  deviceAccounts?: DeviceAccountsSource;
 }
 
 export class OppenheimerApp {
@@ -70,7 +76,7 @@ export class OppenheimerApp {
 
     container.load(AnalyticsModule);
     container.load(ErrorReportingModule);
-    container.load(ActiveAccountModule);
+    container.load(createActiveAccountModule(config.deviceAccounts));
     container.load(AuthModule);
     container.load(CapabilitiesModule);
     container.load(FeatureFlagsModule);

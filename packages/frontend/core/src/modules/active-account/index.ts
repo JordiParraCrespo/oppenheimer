@@ -1,5 +1,6 @@
 export { type AccountStorage, accountStorage } from './account-storage';
-export { ActiveAccountModule } from './active-account.module';
+export { createActiveAccountModule } from './active-account.module';
+export type { DeviceAccountsSource } from './active-account.repository';
 export {
   ActiveAccountService,
   type BroadcastChannelFactory,

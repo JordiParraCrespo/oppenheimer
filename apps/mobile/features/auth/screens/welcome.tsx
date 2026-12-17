@@ -5,13 +5,12 @@ import { Icon } from '@oppenheimer/design-system-mobile/icon';
 import { Mail } from '@oppenheimer/design-system-mobile/icons';
 import { Separator } from '@oppenheimer/design-system-mobile/separator';
 import { Text } from '@oppenheimer/design-system-mobile/text';
-import { useAccountChange } from '@oppenheimer/frontend-core/react';
 import {
   AuthLink,
   authControlClass,
   DeviceAccountRow,
-  deviceAccounts,
   SocialLoginButtons,
+  useDeviceAccountMove,
   useDeviceAccounts,
 } from '@oppenheimer/frontend-mobile';
 import { Link, useRouter } from 'expo-router';
@@ -37,7 +36,7 @@ export function WelcomeScreen({ webUrl }: { webUrl: string }) {
   const { t } = useTranslation();
   const router = useRouter();
   const { accounts, active, current } = useDeviceAccounts();
-  const change = useAccountChange();
+  const move = useDeviceAccountMove();
   const others = accounts.filter((account) => account.slot !== active);
 
   return (
@@ -78,7 +77,7 @@ export function WelcomeScreen({ webUrl }: { webUrl: string }) {
                   <DeviceAccountRow
                     account={account}
                     onPress={async () => {
-                      await change(() => deviceAccounts.switchTo(account.slot));
+                      await move.to(account.slot);
                       router.replace('/');
                     }}
                   />

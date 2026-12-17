@@ -15,10 +15,6 @@ export {
 } from './analytics.queries';
 export {
   type SocialLoginVariables,
-  /** @public The phone app moves between the device's accounts with it; knip does not read apps/mobile. */
-  useAccountChange,
-  /** @public The phone app signs one of the device's accounts out with it; knip does not read apps/mobile. */
-  useAccountSignOut,
   useExpireSession,
   useForgotPassword,
   useLogin,

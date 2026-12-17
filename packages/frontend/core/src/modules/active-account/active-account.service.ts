@@ -4,7 +4,7 @@ import { TOKENS } from '../../di/tokens';
 import type { AnalyticsService } from '../analytics/analytics.service';
 import type { ErrorReportingService } from '../error-reporting/error-reporting.service';
 import { adoptLegacyStorage } from './account-storage';
-import type { ActiveAccountRepository } from './active-account.repository';
+import type { DeviceAccountsSource } from './active-account.repository';
 import {
   type AccountNotice,
   type ActiveAccountStore,
@@ -103,7 +103,7 @@ export class ActiveAccountService {
 
   constructor(
     @inject(TOKENS.ActiveAccountRepository)
-    private readonly repository: ActiveAccountRepository,
+    private readonly repository: DeviceAccountsSource,
     @inject(TOKENS.ActiveAccountStore)
     public readonly store: ActiveAccountStore,
     @inject(TOKENS.AnalyticsService)

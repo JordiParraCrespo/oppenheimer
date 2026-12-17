@@ -7,7 +7,7 @@
 
 Several accounts can be signed in on the phone, as in Gmail's app. Each keeps
 its own session cookie in the secure store and one is active for the whole
-app; Account lists them to switch between, adds another, and signs one or all
-of them out. A switch drops every read and unmounts the previous account's
-screens, streams and sockets before the next account's draw
-(`useAccountChange` in the kernel).
+app, the kernel's account; Account lists them to switch between, adds
+another, and signs one or all of them out, each with its own cookie. A
+platform can now hand the kernel its own source of the device's accounts
+(`deviceAccounts` in `OppenheimerApp.create`), as the phone does.

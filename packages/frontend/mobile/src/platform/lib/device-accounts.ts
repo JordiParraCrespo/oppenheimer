@@ -101,16 +101,6 @@ export class DeviceAccounts {
     };
   }
 
-  /**
-   * What the app keeps per account beyond its cookie is keyed under this
-   * (`ExpoSecureStoreService`'s scope): `''` for the account from before
-   * accounts, so its keys stay where they were.
-   */
-  scope(): string {
-    const { active } = this.read();
-    return active ? `${this.prefix}-${active}` : '';
-  }
-
   snapshot = (): DeviceAccountsSnapshot => {
     if (this.snapshotCache) return this.snapshotCache;
     const { active, accounts } = this.read();
@@ -186,6 +176,17 @@ export class DeviceAccounts {
     if (slot === index.active || !index.accounts.some((account) => account.slot === slot)) return;
     this.leave(index);
     this.save({ ...index, active: slot });
+  }
+
+  /**
+   * Follow the account the app acts as, named by its user: the kernel's
+   * account store moves on a switch, a sign-out or a recovery, and the cookie
+   * every request carries moves with it. Nothing for an account not on the
+   * phone.
+   */
+  switchToUser(userId: string): void {
+    const account = this.read().accounts.find((each) => each.userId === userId);
+    if (account) this.switchTo(account.slot);
   }
 
   /**

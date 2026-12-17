@@ -173,30 +173,71 @@ describe('several accounts on the phone', () => {
     expect((await module.mobileAuthClient.getAuthHeaders()).Cookie).toContain('token-a.sig');
   });
 
-  it('signs every other account out with its own cookie, and leaves the active one to the app', async () => {
+  it('lists the phone’s accounts with the active one as the default', async () => {
     add('token-c', 'user-c');
-    add('token-d', 'user-d');
 
-    await module.signOutOtherAccounts();
+    const rows = await module.mobileDeviceAccounts.list();
 
-    const sent = fetchMock.mock.calls.map((_, call) => cookieSent(call));
-    expect(sent).toHaveLength(2);
-    expect(sent.filter((cookie) => cookie.includes('token-a.sig'))).toHaveLength(1);
-    expect(sent.filter((cookie) => cookie.includes('token-c.sig'))).toHaveLength(1);
-    expect(sent.some((cookie) => cookie.includes('token-d'))).toBe(false);
-    expect(accounts.snapshot().accounts.map((a) => a.userId)).toEqual(['user-d']);
-    expect((await module.mobileAuthClient.getAuthHeaders()).Cookie).toContain('token-d.sig');
+    expect(rows.map((row) => [row.userId, row.isDefault])).toEqual([
+      ['user-a', false],
+      ['user-c', true],
+    ]);
+    expect(rows.every((row) => !('token' in row))).toBe(true);
   });
 
-  it('keeps an account whose sign-out failed, and says so once the others are done', async () => {
-    add('token-e', 'user-e');
+  it('acts as nobody while an account is being added, without asking the API', async () => {
+    fetchMock.mockImplementation(
+      async () =>
+        new Response('null', { status: 200, headers: { 'content-type': 'application/json' } }),
+    );
+    expect(accounts.beginAdd()).toBe(true);
+
+    expect(await module.mobileDeviceAccounts.list()).toEqual([]);
+    expect(accounts.snapshot().accounts.map((a) => a.userId)).toEqual(['user-a', 'user-c']);
+  });
+
+  it('follows the account the kernel acts as: its cookie, and its id beside it', async () => {
+    const { activeAccountStore } = await import('@oppenheimer/frontend-core');
+
+    activeAccountStore.setState({ accountId: 'user-a' });
+
+    const headers = await module.mobileAuthClient.getAuthHeaders();
+    expect(headers.Cookie).toContain('token-a.sig');
+    expect(headers['X-Oppenheimer-Account']).toBe('user-a');
+  });
+
+  it('signs one account out with its own cookie, and the phone moves to the next', async () => {
+    const rows = await module.mobileDeviceAccounts.signOut('user-a');
+
+    expect(cookieSent(0)).toContain('token-a.sig');
+    expect(cookieSent(0)).not.toContain('token-c');
+    expect(rows.map((row) => [row.userId, row.isDefault])).toEqual([['user-c', true]]);
+  });
+
+  it('keeps every account when another refuses to sign out, the active one included', async () => {
+    add('token-d', 'user-d');
     fetchMock.mockImplementationOnce(async () => {
       throw new TypeError('Network request failed');
     });
 
-    await expect(module.signOutOtherAccounts()).rejects.toThrow('Network request failed');
+    await expect(module.mobileDeviceAccounts.signOutAll()).rejects.toThrow(
+      'Network request failed',
+    );
 
-    expect(accounts.snapshot().accounts.map((a) => a.userId)).toEqual(['user-d', 'user-e']);
-    expect(accounts.snapshot().current?.userId).toBe('user-e');
+    expect(cookieSent(0)).toContain('token-c.sig');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(accounts.snapshot().accounts.map((a) => a.userId)).toEqual(['user-c', 'user-d']);
+  });
+
+  it('signs every account out, each with its own cookie, the active one last', async () => {
+    await module.mobileDeviceAccounts.signOutAll();
+
+    const sent = fetchMock.mock.calls.map((_, call) => cookieSent(call));
+    expect(sent).toHaveLength(2);
+    expect(sent[0]).toContain('token-c.sig');
+    expect(sent[0]).not.toContain('token-d');
+    expect(sent[1]).toContain('token-d.sig');
+    expect(accounts.snapshot().accounts).toEqual([]);
+    expect((await module.mobileAuthClient.getAuthHeaders()).Cookie).toBeUndefined();
   });
 });

@@ -166,14 +166,17 @@ Biome (`overrides` in `biome.json`) — no `useEffect` outside `hooks/`, no
   Several accounts can be signed in on the phone at once (the kit's
   `deviceAccounts`): the Expo plugin's storage is bound to the active
   account's own keys, so each account keeps one session cookie in the secure
-  store and the active one is the only cookie any request carries. A sign-out
-  ends the active account alone and the next one takes over;
-  `signOutOtherAccounts` signs each out with its own cookie. A switch is the
-  kernel's `useAccountChange` (cancel what is in flight, move the device, read
-  the session again, which drops a previous owner's cache), and a sign-out its
-  `useAccountSignOut`; `WorkspaceGate` draws the account's screens only once
-  that read has settled, keyed by its user, so nothing of the previous account
-  stays mounted and nothing is dropped from under the next one.
+  store and the active one is the only cookie any request carries, with its
+  id in `X-Oppenheimer-Account` beside it. The kernel's account
+  (`app.activeAccount`) is the one source of which account the app acts as;
+  the phone hands it `mobileDeviceAccounts` to list and sign out its accounts
+  from that store (the API's façade reads a browser's cookie jar, which the
+  phone does not keep), and the cookie follows the kernel's account on every
+  change. Adding an account, and going back to one from the welcome screen,
+  move the phone's own slot (`useDeviceAccountMove`) and read the session
+  again. `WorkspaceGate` draws the account's screens only once the session
+  has been read as the kernel's account, keyed by it, so nothing of the
+  previous account stays mounted and nothing is dropped from under the next.
 - **`query.ts`** — `createQueryPersistence({ persistedFeatures:
   CONSUMER_PERSISTED_FEATURES })`. Only the features the consumer product lists
   reach the on-device MMKV cache; credentials and the profile never do.
