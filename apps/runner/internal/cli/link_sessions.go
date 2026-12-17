@@ -122,13 +122,13 @@ func createInput(m link.SessionCreate, account string) (sessionsapp.CreateInput,
 	in.Directory = first.DirectoryName
 	in.Repo = first.RepositoryFullName
 	in.Remote = githubRemote(first.RepositoryFullName)
-	in.BaseBranch = first.BaseBranch
+	in.BaseBranch, in.StartCommit = first.BaseBranch, first.StartCommit
 	in.Branch = m.Branch
 	in.CheckoutID, in.GithubRepoID = first.CheckoutID, first.GithubRepoID
 	for _, c := range checkouts[1:] {
 		in.More = append(in.More, sessionsapp.CheckoutInput{
 			Directory: c.DirectoryName, Repo: c.RepositoryFullName, Remote: githubRemote(c.RepositoryFullName),
-			BaseBranch: c.BaseBranch, CheckoutID: c.CheckoutID, GithubRepoID: c.GithubRepoID,
+			BaseBranch: c.BaseBranch, StartCommit: c.StartCommit, CheckoutID: c.CheckoutID, GithubRepoID: c.GithubRepoID,
 		})
 	}
 	return in, nil

@@ -99,12 +99,16 @@ type DelegateInput struct {
 	// Task is the child's first message, in its arguments as any launch's.
 	Task string
 	Name string
-	// Repo and BaseBranch, set, give the child a worktree of its own cut
-	// from the base; unset, it runs in the parent's own folder, beside the
-	// parent, as a folder session (whose folder is never written to by the
-	// runner and never removed).
+	// Repo and BaseBranch place the child (childPlace): by default a
+	// worktree of its own of the parent's repository, cut from where the
+	// parent's HEAD is; Repo names another of the parent's repositories, and
+	// BaseBranch cuts from that branch on origin instead.
 	Repo       string
 	BaseBranch string
+	// Here runs the child in the parent's own folder, beside the parent, as
+	// a folder session (whose folder is never written to by the runner and
+	// never removed): two agents in one tree.
+	Here bool
 	// OutliveParent keeps the child running when its parent ends.
 	OutliveParent bool
 	// Quiet sends the parent no notes about the child.
@@ -123,7 +127,8 @@ type Spawner interface {
 }
 
 // SpawnAsk is one child asked of the control plane: in Folder, or in a
-// worktree of the parent's checkout GithubRepoID cut from BaseBranch.
+// worktree of the parent's checkout GithubRepoID cut from StartCommit, or
+// from BaseBranch when it has none.
 type SpawnAsk struct {
 	Parent        string
 	Agent         string
@@ -132,6 +137,7 @@ type SpawnAsk struct {
 	Folder        string
 	GithubRepoID  int64
 	BaseBranch    string
+	StartCommit   string
 	OutliveParent bool
 	Quiet         bool
 	Keep          bool
@@ -170,7 +176,11 @@ func (c *Children) Delegate(ctx context.Context, in DelegateInput) (domain.Sessi
 	if in.Agent != "" && in.Agent.DropsTask() {
 		return domain.Session{}, domain.ErrInvalidInput.WithDetail("%s takes no task on its command line, so a child on it would start idle", in.Agent)
 	}
-	if session, asked, err := c.spawn(ctx, parent, in); asked {
+	place, err := c.placeOf(ctx, parent, in)
+	if err != nil {
+		return domain.Session{}, err
+	}
+	if session, asked, err := c.spawn(ctx, parent, in, place); asked {
 		return session, err
 	}
 	create := CreateInput{
@@ -178,15 +188,92 @@ func (c *Children) Delegate(ctx context.Context, in DelegateInput) (domain.Sessi
 		Parent: parent.ID, OutliveParent: in.OutliveParent, Quiet: in.Quiet, Keep: in.Keep,
 		Tenant: domain.Tenant{Account: parent.AccountID, Workspace: parent.WorkspaceID},
 	}
-	if in.Repo != "" {
-		create.Repo, create.BaseBranch = in.Repo, in.BaseBranch
-		if create.BaseBranch == "" {
-			create.BaseBranch = parent.BaseBranch
-		}
-	} else {
-		create.Folder = parent.Cwd()
-	}
+	place.create(&create)
 	return c.sessions.Create(ctx, create)
+}
+
+// childPlace is where a child runs: in folder, the parent's own, or in a
+// worktree of its own of repo, cut from from, or from base when from is
+// empty. githubRepoID is the control plane's id for repo, when the parent's
+// checkout of it has one.
+type childPlace struct {
+	folder       string
+	repo         string
+	githubRepoID int64
+	base         string
+	from         string
+}
+
+// create puts the place on a child made here. The store is found by GitHub's
+// id when the repository was renamed since the parent's was made, so the
+// child shares the parent's.
+func (p childPlace) create(in *CreateInput) {
+	if p.folder != "" {
+		in.Folder = p.folder
+		return
+	}
+	in.Repo, in.GithubRepoID, in.BaseBranch, in.StartCommit = p.repo, p.githubRepoID, p.base, p.from
+}
+
+// ask puts the place on an ask to the control plane, which knows a
+// repository by its id alone: false when it has none, and the child is made
+// here instead.
+func (p childPlace) ask(ask *SpawnAsk) bool {
+	switch {
+	case p.folder != "":
+		ask.Folder = p.folder
+	case p.githubRepoID == 0:
+		return false
+	default:
+		ask.GithubRepoID, ask.BaseBranch, ask.StartCommit = p.githubRepoID, p.base, p.from
+	}
+	return true
+}
+
+// placeOf decides where a child runs. By default it gets a worktree of its
+// own of its parent's repository, cut from the commit the parent's HEAD is
+// at, so it starts from the parent's committed work and the two never write
+// over each other's files; what the parent has not committed stays the
+// parent's. A parent in a plain folder, or over several repositories with no
+// Repo named, has no one repository to cut from, and shares its folder, as
+// a child asked to run Here does.
+func (c *Children) placeOf(ctx context.Context, parent domain.Session, in DelegateInput) (childPlace, error) {
+	if in.Here {
+		if in.Repo != "" || in.BaseBranch != "" {
+			return childPlace{}, domain.ErrInvalidInput.WithDetail(
+				"a child runs here, in its parent's folder, or in a worktree of its own (a repository, a base branch); not both")
+		}
+		return childPlace{folder: parent.Cwd()}, nil
+	}
+	checkouts := parent.Checkouts()
+	repo := in.Repo
+	if repo == "" {
+		if len(checkouts) != 1 {
+			return childPlace{folder: parent.Cwd()}, nil
+		}
+		repo = checkouts[0].Repo
+	}
+	place := childPlace{repo: repo, base: in.BaseBranch}
+	if at := slices.IndexFunc(checkouts, func(c domain.Checkout) bool { return c.Repo == repo }); at >= 0 {
+		checkout := checkouts[at]
+		place.githubRepoID = checkout.GithubRepoID
+		if place.base == "" {
+			place.base = checkout.BaseBranch
+		}
+		if in.Repo == "" && in.BaseBranch == "" {
+			head, err := c.sessions.worktrees.Head(ctx, checkout.Worktree)
+			if err != nil {
+				return childPlace{}, domain.ErrInvalidInput.WithDetail(
+					"the parent's HEAD in %s cannot be read, so there is nothing to cut the child's worktree from: %v; "+
+						"run the child here, in the parent's folder, or name a base branch", checkout.Worktree, err).WithCause(err)
+			}
+			place.from = head
+		}
+	}
+	if place.base == "" {
+		place.base = parent.BaseBranch
+	}
+	return place, nil
 }
 
 // childNameMax is the control plane's bound on a session's name, in UTF-16
@@ -195,9 +282,9 @@ const childNameMax = 200
 
 // spawn asks the control plane for the child and waits for its create to
 // make it here. asked is false when the child is to be made here instead:
-// no spawner, a parent the control plane never knew, a repository that is
-// none of the parent's checkouts, or an ask it did not take.
-func (c *Children) spawn(ctx context.Context, parent domain.Session, in DelegateInput) (domain.Session, bool, error) {
+// no spawner, a parent the control plane never knew, a repository the
+// control plane has no id for, or an ask it did not take.
+func (c *Children) spawn(ctx context.Context, parent domain.Session, in DelegateInput, place childPlace) (domain.Session, bool, error) {
 	c.mu.Lock()
 	spawner := c.spawner
 	c.mu.Unlock()
@@ -223,16 +310,8 @@ func (c *Children) spawn(ctx context.Context, parent domain.Session, in Delegate
 		Parent: parent.ID, Agent: agent.CatalogID(), Task: in.Task, Name: in.Name,
 		OutliveParent: in.OutliveParent, Quiet: in.Quiet, Keep: in.Keep,
 	}
-	if in.Repo == "" {
-		ask.Folder = parent.Cwd()
-	} else {
-		at := slices.IndexFunc(parent.Checkouts(), func(c domain.Checkout) bool {
-			return c.Repo == in.Repo && c.GithubRepoID != 0
-		})
-		if at < 0 {
-			return domain.Session{}, false, nil
-		}
-		ask.GithubRepoID, ask.BaseBranch = parent.Checkouts()[at].GithubRepoID, in.BaseBranch
+	if !place.ask(&ask) {
+		return domain.Session{}, false, nil
 	}
 	id, err := spawner.Spawn(ctx, ask)
 	if errors.Is(err, ErrSpawnUnanswered) {

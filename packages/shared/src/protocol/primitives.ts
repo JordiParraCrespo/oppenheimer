@@ -162,6 +162,9 @@ const AGENT_LOGIN_URL = new Map(
 /** A git ref or a slug — a short, non-empty, path-safe string on the wire. */
 export const gitRefSchema = z.string().min(FIELD_BOUNDS.gitRef.min).max(FIELD_BOUNDS.gitRef.max);
 
+/** A full git object id, SHA-1 or SHA-256, as `git rev-parse` prints it. */
+export const commitIdSchema = z.string().regex(/^[0-9a-f]{40}([0-9a-f]{24})?$/);
+
 /**
  * A Codex cloud environment's id, as ChatGPT's Codex Cloud settings show it
  * (`asenvcfg_…`). Printable text only.
@@ -346,6 +349,7 @@ for (const [id, schema] of [
   ['window', sessionWindowSchema],
   ['githubRepoId', githubRepoIdSchema],
   ['gitRef', gitRefSchema],
+  ['commitId', commitIdSchema],
   ['promptText', promptTextSchema],
   ['hostPath', hostPathSchema],
   ['codexEnvironmentRef', codexEnvironmentRefSchema],

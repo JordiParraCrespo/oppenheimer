@@ -499,6 +499,9 @@
               },
               "baseBranch": {
                 "$ref": "#/$defs/gitRef"
+              },
+              "startCommit": {
+                "$ref": "#/$defs/commitId"
               }
             },
             "required": [
@@ -1191,6 +1194,9 @@
         },
         "baseBranch": {
           "$ref": "#/$defs/gitRef"
+        },
+        "startCommit": {
+          "$ref": "#/$defs/commitId"
         },
         "outliveParent": {
           "type": "boolean"
@@ -3917,8 +3923,7 @@
                 "$ref": "#/$defs/gitRef"
               },
               "base": {
-                "type": "string",
-                "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+                "$ref": "#/$defs/commitId"
               },
               "approximate": {
                 "type": "boolean"
@@ -4332,6 +4337,11 @@
       "exclusiveMinimum": 0,
       "maximum": 9007199254740991,
       "id": "githubRepoId"
+    },
+    "commitId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$",
+      "id": "commitId"
     },
     "codexEnvironmentRef": {
       "type": "string",
