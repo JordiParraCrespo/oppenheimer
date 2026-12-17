@@ -320,6 +320,9 @@ export interface RunHistoryFilter {
   automationId?: string;
   projectId?: string;
   days?: number;
+  /** Picked days in `timezone`, both included; together they win over `days`. */
+  from?: string;
+  to?: string;
   timezone: string;
 }
 

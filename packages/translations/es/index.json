@@ -3311,7 +3311,12 @@
     },
     "history": {
       "title": "Historial de ejecuciones",
-      "range": "Últimos 30 días",
+      "range": {
+        "today": "Hoy",
+        "yesterday": "Ayer",
+        "d7": "Últimos 7 días",
+        "d30": "Últimos 30 días"
+      },
       "succeeded": "Correctas",
       "failed": "Fallidas",
       "runs_one": "{{count}} ejecución",

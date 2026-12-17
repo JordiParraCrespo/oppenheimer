@@ -2,7 +2,7 @@ import { QueryState } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { RunHistorySkeleton } from '../components/run-history-skeleton';
 import { RunsSkeleton } from '../components/runs-skeleton';
-import { useRunPeriodLabel } from '../hooks/use-run-period-label';
+import { useRunHistoryRange, useRunPeriodLabel } from '../hooks/use-run-period-label';
 import { useRunsFilters } from '../hooks/use-runs-filters';
 import { DEFAULT_RUN_RANGE } from '../lib/runs-search';
 import { OverviewTop } from '../sections/overview-top';
@@ -14,16 +14,17 @@ export function RunsOverviewScreen() {
   const { t } = useTranslation();
   const { state } = useRunsFilters({});
   const period = useRunPeriodLabel(state);
+  const historyRange = useRunHistoryRange(state);
   return (
     <>
       <OverviewTop />
       <QueryState>
         <QueryState.Pending>
-          <RunHistorySkeleton />
+          <RunHistorySkeleton range={historyRange} />
         </QueryState.Pending>
         <QueryState.Error fallback={t('automations.history.loadFailed')} />
         <QueryState.Data>
-          <RunHistoryCard />
+          <RunHistoryCard period={{ ...state.days, label: historyRange }} />
         </QueryState.Data>
       </QueryState>
       <QueryState>
