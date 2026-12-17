@@ -223,7 +223,12 @@
   },
   "history": {
     "title": "Run history",
-    "range": "Last 30 days",
+    "range": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "d7": "Last 7 days",
+      "d30": "Last 30 days"
+    },
     "succeeded": "Succeeded",
     "failed": "Failed",
     "runs_one": "{{count}} run",

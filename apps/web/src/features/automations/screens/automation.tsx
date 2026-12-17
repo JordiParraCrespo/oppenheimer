@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { AutomationHeaderSkeleton } from '../components/automation-header-skeleton';
 import { RunHistorySkeleton } from '../components/run-history-skeleton';
 import { RunsSkeleton } from '../components/runs-skeleton';
-import { useRunPeriodLabel } from '../hooks/use-run-period-label';
+import { useRunHistoryRange, useRunPeriodLabel } from '../hooks/use-run-period-label';
 import { useRunsFilters } from '../hooks/use-runs-filters';
 import { DEFAULT_RUN_RANGE } from '../lib/runs-search';
 import { AutomationDetail } from '../sections/automation-detail';
@@ -24,6 +24,7 @@ export function AutomationScreen({ automationId }: { automationId: string }) {
   const { t } = useTranslation();
   const { state } = useRunsFilters({ automationId });
   const period = useRunPeriodLabel(state);
+  const historyRange = useRunHistoryRange(state);
 
   return (
     <QueryState>
@@ -33,7 +34,7 @@ export function AutomationScreen({ automationId }: { automationId: string }) {
             {t('automations.detail.back')}
           </EditorPageBack>
           <AutomationHeaderSkeleton />
-          <RunHistorySkeleton />
+          <RunHistorySkeleton range={historyRange} />
           <RunsSkeleton
             status={state.status}
             period={period}
