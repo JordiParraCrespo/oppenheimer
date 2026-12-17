@@ -111,6 +111,19 @@ describe('RelayDispatchAdapter', () => {
     ]);
   });
 
+  // The creator's name is what signs the session's commits on a host several
+  // accounts paired; the frame carries it as the launch spec names it.
+  it('sends the git author the launch names, which the protocol accepts', async () => {
+    const { adapter, link } = harness(true);
+    await adapter.create(session(), {
+      ...NAMES,
+      branch: 'oppenheimer/xrp-mobile/bold-otter-3f9a7k',
+      gitAuthor: { name: 'B Person', email: 'b@example.com' },
+    });
+    const parsed = sessionCreateSchema.parse(vi.mocked(link.send).mock.calls[0]?.[0]);
+    expect(parsed.gitAuthor).toEqual({ name: 'B Person', email: 'b@example.com' });
+  });
+
   // A session that continues a Claude Code cloud session names the cloud one,
   // and no conversation of its own: `claude --session-id` beside `--teleport`
   // would name a conversation the CLI does not open.

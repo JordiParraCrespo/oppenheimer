@@ -287,6 +287,7 @@ function createMessage(
     launch: launchFrame(session, agent),
     ...(spec.prompt ? { prompt: spec.prompt } : {}),
     ...(spec.images?.length ? { images: spec.images } : {}),
+    ...(spec.gitAuthor ? { gitAuthor: spec.gitAuthor } : {}),
     ...placeOf(session, spec),
     ...(spec.cloud
       ? { cloud: { sealed: spec.cloud.sealed, expiresAt: spec.cloud.expiresAt.toISOString() } }
