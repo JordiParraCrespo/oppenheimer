@@ -213,8 +213,8 @@ function presentAsMain(request: IncomingMessage, cookie: SessionCookieConfig, ac
  * the acting account's own cookie as it is written: a rolling refresh, a
  * re-issued session, an expiry, impersonation's forwarded cookie, and any
  * route added later. A value that carries a new token goes under that token's
- * cookie (the account's next session); an empty or unsigned one expires the
- * acting account's.
+ * cookie (the account's next session); any other value (an expiry, which
+ * Better Auth writes empty) goes under the acting account's own name.
  */
 function keepDefaultCookie(
   response: ServerResponse,
