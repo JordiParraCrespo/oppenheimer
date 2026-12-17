@@ -29,15 +29,24 @@ function dayAfter(date: string): string {
   return `${next.getUTCFullYear()}-${pad(next.getUTCMonth() + 1)}-${pad(next.getUTCDate())}`;
 }
 
+/**
+ * Picked days' instants, `from` to `to` both included: from the first one's
+ * midnight to the midnight after the last, in `timezone`. The runs list and
+ * the history chart both read a picked period through this.
+ */
+export function pickedDayBounds(
+  from: string,
+  to: string,
+  timezone: string,
+): { since: Date; until: Date } {
+  return { since: midnightOf(from, timezone), until: midnightOf(dayAfter(to), timezone) };
+}
+
 /** Picked days, `from` to `to` both included: the period the runs list shows. */
 export function pickedHistoryWindow(from: string, to: string, timezone: string): HistoryWindow {
   const days: string[] = [];
   for (let date = from; date <= to; date = dayAfter(date)) days.push(date);
-  return {
-    days,
-    since: midnightOf(from, timezone),
-    until: midnightOf(dayAfter(to), timezone),
-  };
+  return { days, ...pickedDayBounds(from, to, timezone) };
 }
 
 export function historyWindow(now: Date, days: number, timezone: string): HistoryWindow {

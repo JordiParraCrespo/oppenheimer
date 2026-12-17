@@ -342,6 +342,27 @@ function runDaysIn(from: string, to: string): number {
   );
 }
 
+/**
+ * The rule for picked days, wherever a query takes them: both ends or
+ * neither, in order, and at most `RUN_RANGE_MAX_DAYS`.
+ */
+function checkPickedDays(query: { from?: string; to?: string }, ctx: z.RefinementCtx): void {
+  if ((query.from === undefined) !== (query.to === undefined)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['to'], message: 'from and to go together' });
+    return;
+  }
+  if (!query.from || !query.to) return;
+  if (query.from > query.to) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['to'], message: 'to is before from' });
+  } else if (runDaysIn(query.from, query.to) > RUN_RANGE_MAX_DAYS) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['from'],
+      message: `at most ${RUN_RANGE_MAX_DAYS} days`,
+    });
+  }
+}
+
 const statusListSchema = z.preprocess(
   (value) => (typeof value === 'string' ? value.split(',').filter(Boolean) : value),
   z.array(z.enum(AUTOMATION_RUN_STATUSES)).min(1),
@@ -368,12 +389,7 @@ export const listAutomationRunsQuerySchema = z
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(10),
   })
-  .refine((query) => (query.from === undefined) === (query.to === undefined), { path: ['to'] })
-  .refine((query) => !query.from || !query.to || query.from <= query.to, { path: ['to'] })
-  .refine(
-    (query) => !query.from || !query.to || runDaysIn(query.from, query.to) <= RUN_RANGE_MAX_DAYS,
-    { path: ['from'] },
-  );
+  .superRefine(checkPickedDays);
 
 export type ListAutomationRunsQueryDto = z.infer<typeof listAutomationRunsQuerySchema>;
 
@@ -394,12 +410,7 @@ export const runHistoryQuerySchema = z
     to: runDaySchema.optional(),
     timezone: timeZoneSchema.default('UTC'),
   })
-  .refine((query) => (query.from === undefined) === (query.to === undefined), { path: ['to'] })
-  .refine((query) => !query.from || !query.to || query.from <= query.to, { path: ['to'] })
-  .refine(
-    (query) => !query.from || !query.to || runDaysIn(query.from, query.to) <= RUN_RANGE_MAX_DAYS,
-    { path: ['from'] },
-  );
+  .superRefine(checkPickedDays);
 
 export type RunHistoryQueryDto = z.infer<typeof runHistoryQuerySchema>;
 
