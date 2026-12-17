@@ -24,6 +24,7 @@ The scope, the wire, the control plane, auth, the API's shape and the security b
 | [Step-one spike](foundations/step-one-spike.md) | Exactly what to build in week one and how the latency gate is measured |
 | [Security checklist](foundations/security-checklist.md) | The findings from `../archive/security-review.md` that the MVP must satisfy, as a checklist |
 | [Auth](foundations/auth.md) | Identity, the personal workspace, host ownership, session attach; one page instead of the starter's kernel design |
+| [Several accounts](foundations/accounts.md) | Proposed: several accounts signed in on one device, switched per tab from the account menu, isolated in everything; one runner serving them as several hosts; the plan the swarm builds from |
 | [API: modules and data model](foundations/api-modules-and-data-model.md) | The module boundaries, the aggregates, the schema, the on-disk layout and the endpoint surface |
 | [API implementation plan](foundations/api-implementation-plan.md) | The order the API is built in, slice by slice |
 
