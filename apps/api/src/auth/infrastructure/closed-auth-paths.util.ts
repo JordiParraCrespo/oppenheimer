@@ -48,3 +48,16 @@ export const CLOSED_ORGANIZATION_PATHS = [
   '/organization/add-team-member',
   '/organization/remove-team-member',
 ] as const;
+
+/**
+ * `multiSession`'s routes, closed for the same reason (`disabledPaths`, 404):
+ * `list-device-sessions` answers every account's session token to the page,
+ * and `set-active` and `revoke` take one. The page holds none: the auth
+ * façade's `/v1/auth/device-accounts` lists, adopts and signs out by user id,
+ * and the account selection middleware picks the session per request.
+ */
+export const CLOSED_MULTI_SESSION_PATHS = [
+  '/multi-session/list-device-sessions',
+  '/multi-session/set-active',
+  '/multi-session/revoke',
+] as const;

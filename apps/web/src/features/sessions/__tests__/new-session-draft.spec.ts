@@ -1,7 +1,11 @@
+import { accountStorage, activeAccountStore } from '@oppenheimer/frontend-core';
 import { rememberFolder } from '@oppenheimer/frontend-web';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { initialDraft, onlyFields, openDraft, rememberDraft } from '../lib/new-session-draft';
 import { defaultModelFor } from '../lib/session-options';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+activeAccountStore.setState({ accountId: 'account-1' });
 
 /**
  * What New session remembers between visits: every chip's last choice. The
@@ -12,7 +16,7 @@ import { defaultModelFor } from '../lib/session-options';
 const KEY = 'oppenheimer.new-session.draft';
 
 const store = (value: unknown) =>
-  window.localStorage.setItem(KEY, typeof value === 'string' ? value : JSON.stringify(value));
+  accountStorage.setItem(KEY, typeof value === 'string' ? value : JSON.stringify(value));
 
 afterEach(() => {
   window.localStorage.clear();
@@ -152,7 +156,7 @@ describe('rememberDraft', () => {
       ...({ folder: '/tmp' } as object),
     });
 
-    expect(Object.keys(JSON.parse(window.localStorage.getItem(KEY) ?? '{}')).sort()).toEqual([
+    expect(Object.keys(JSON.parse(accountStorage.getItem(KEY) ?? '{}')).sort()).toEqual([
       'agent',
       'cloudModel',
       'cloudProvider',

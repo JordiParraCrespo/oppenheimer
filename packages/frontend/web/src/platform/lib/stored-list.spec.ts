@@ -1,5 +1,9 @@
+import { accountStorage, activeAccountStore } from '@oppenheimer/frontend-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { rememberList, storedList, storedLists, withFold, withListedFirst } from './stored-list';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+activeAccountStore.setState({ accountId: 'account-1' });
 
 /**
  * What the sidebar keeps on this device (pins, folds) reads back as written,
@@ -22,7 +26,7 @@ describe('storedList', () => {
     ['a string', '"a"', []],
     ['non-strings and repeats', '[1,"a","a"]', ['a']],
   ])('reads %s as what it can make of it', (_, raw, expected) => {
-    if (raw !== null) window.localStorage.setItem(KEY, raw);
+    if (raw !== null) accountStorage.setItem(KEY, raw);
     expect(storedList(KEY)).toEqual(expected);
   });
 });
@@ -56,8 +60,8 @@ describe('storedLists', () => {
     expect(storedLists.read('lists.a')).toEqual(['x']);
     expect(woken).toEqual(['a']);
 
-    window.localStorage.setItem('lists.b', JSON.stringify(['y']));
-    window.dispatchEvent(new StorageEvent('storage', { key: 'lists.b' }));
+    accountStorage.setItem('lists.b', JSON.stringify(['y']));
+    window.dispatchEvent(new StorageEvent('storage', { key: accountStorage.keyOf('lists.b') }));
     expect(woken).toEqual(['a', 'b']);
     expect(storedLists.read('lists.b')).toEqual(['y']);
 

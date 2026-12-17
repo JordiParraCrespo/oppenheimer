@@ -1,3 +1,4 @@
+import { accountStorage } from '@oppenheimer/frontend-core';
 import { storedList, withListedFirst } from '@oppenheimer/frontend-web';
 
 /**
@@ -18,7 +19,7 @@ const notify = () => {
 };
 // Another tab's write reaches this one only through the browser's storage event.
 const fromOtherTab = (event: StorageEvent) => {
-  if (event.key === BOT_UNREAD_KEY || event.key === null) notify();
+  if (event.key === null || event.key === accountStorage.keyOf(BOT_UNREAD_KEY)) notify();
 };
 
 export const botUnread = {
@@ -37,10 +38,7 @@ export const botUnread = {
     const current = storedList(BOT_UNREAD_KEY);
     if (current.includes(id) === unread) return;
     try {
-      window.localStorage.setItem(
-        BOT_UNREAD_KEY,
-        JSON.stringify(withListedFirst(current, id, unread)),
-      );
+      accountStorage.setItem(BOT_UNREAD_KEY, JSON.stringify(withListedFirst(current, id, unread)));
     } catch {
       // Private browsing or a full quota: no mark is kept, and none is drawn.
       return;

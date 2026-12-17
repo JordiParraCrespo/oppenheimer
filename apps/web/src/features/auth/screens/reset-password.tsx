@@ -1,6 +1,6 @@
 import { Button } from '@oppenheimer/design-system-web';
 import { ShieldAlert, ShieldCheck } from '@oppenheimer/design-system-web/icons';
-import { useErrorMessage, useResetPassword } from '@oppenheimer/frontend-core/react';
+import { useAuthState, useErrorMessage, useResetPassword } from '@oppenheimer/frontend-core/react';
 import {
   AuthBackLink,
   AuthIconCircle,
@@ -12,6 +12,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ResetPasswordForm } from '@/features/auth/forms/reset-password-form';
+import { addAccountSearch } from '@/features/auth/lib/search';
 
 export function ResetPasswordScreen({
   token,
@@ -26,6 +27,10 @@ export function ResetPasswordScreen({
   const resolveError = useErrorMessage();
   const { mutate, isPending, error } = useResetPassword();
   const [done, setDone] = useState(false);
+  // A reset link opened in a tab that is signed in as another account is Add
+  // another account's: its ways on keep that mode, or the tab is sent back
+  // to its own console instead of to sign-in.
+  const adding = useAuthState().isAuthenticated;
 
   if (!token || linkError) {
     return (
@@ -35,10 +40,14 @@ export function ResetPasswordScreen({
         </AuthIconCircle>
         <AuthTitle>{t('auth.resetPassword.invalidTitle')}</AuthTitle>
         <AuthSubtitle>{t('auth.resetPassword.invalidMessage')}</AuthSubtitle>
-        <Button size="lg" block render={<Link to="/forgot-password" />}>
+        <Button
+          size="lg"
+          block
+          render={<Link to="/forgot-password" search={addAccountSearch(adding)} />}
+        >
           {t('auth.resetPassword.requestNewLink')}
         </Button>
-        <AuthBackLink />
+        <AuthBackLink search={addAccountSearch(adding)} />
       </>
     );
   }
@@ -51,7 +60,11 @@ export function ResetPasswordScreen({
         </AuthIconCircle>
         <AuthTitle>{t('auth.resetPassword.successTitle')}</AuthTitle>
         <AuthSubtitle>{t('auth.resetPassword.successMessage')}</AuthSubtitle>
-        <Button size="lg" block render={<Link to="/login" />}>
+        <Button
+          size="lg"
+          block
+          render={<Link to="/login" search={{ ...addAccountSearch(adding), email }} />}
+        >
           {t('auth.resetPassword.continue')}
         </Button>
       </>
