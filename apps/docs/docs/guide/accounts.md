@@ -1,6 +1,6 @@
 ---
 title: Several accounts
-description: Keeping work apart in several Oppenheimer accounts signed in on one browser, Gmail-style, adding another account from the account menu, switching a tab between accounts, Log out and Sign out of all accounts, what stays separate between accounts, and the CLI, MCP server, Chrome extension, phone app and hosts with several accounts.
+description: Keeping work apart in several Oppenheimer accounts signed in on one browser, Gmail-style, adding another account from the account menu, switching a tab between accounts, Log out and Sign out of all accounts, what stays separate between accounts, one machine as a host in several accounts with each account's own agent logins, and the CLI, MCP server, Chrome extension and phone app with several accounts.
 sidebar_position: 1.5
 ---
 
@@ -42,6 +42,17 @@ The tab's account always shows at the foot of the sidebar. Unread marks and coun
 
 When an account is signed out in one tab, other tabs on it move to another account and say which. If an account's session expires, it shows **Sign in again** in the list, which opens the sign-in page with its e-mail filled in; the other accounts are not affected.
 
+## One machine, several accounts
+
+A machine you use for several accounts is paired once per account: open **Add host** in each account and run its install command on the machine. A machine that is already a host keeps that pairing and joins the new account too. It shows as a separate host in each account, with that account's sessions only, and one runner serves them all. Its work folder is the machine's, chosen at the first install.
+
+- **Agent logins stay apart.** The first account the machine was paired with keeps the agents' usual logins (`~/.claude`, `~/.codex`). Every account paired after it gets homes of its own for its agents, so you sign each agent in once per account, from a session in that account, and a company's Claude Code or Codex subscription never runs a personal session. Which account keeps the usual logins never changes, even if that account is later removed from the machine.
+- **Commits are signed by the session's creator.** A session's commits carry the name of the person who started it, and their e-mail once it is verified, never the machine's own git e-mail, which could belong to another account.
+- On the machine, `oppenheimer-runner identities` lists the accounts it is a host in, first paired first, and `oppenheimer-runner unpair <account>` removes one account. It deletes that account's folder in the work folder with every checkout in it, after naming each path and asking; the other accounts keep their hosts. `oppenheimer-runner uninstall` unpairs the machine from every account.
+- **The accounts on one machine trust each other there.** Every account's sessions run as the machine's one user, so an agent in one account's session can read another account's checkouts and agent logins on that machine, as it can read your `~/.ssh`. Pair one machine only with accounts that are all yours. What crosses Oppenheimer itself stays apart: a host, a console tab or a token acts for one account only.
+
+See [Hosts](./hosts.md).
+
 ## The CLI, the MCP server and the extension
 
 These sign in with an API token, which is always one account's.
@@ -52,6 +63,5 @@ These sign in with an API token, which is always one account's.
 
 ## Limits
 
-- A machine is a host in one account at a time: the runner refuses to pair again while it is paired. To move it to another account, remove it from the first. See [Hosts](./hosts.md).
 - The phone app signs in to one account at a time; to use another, sign out and sign in as it.
 - Projects and sessions cannot be moved from one account to another.
