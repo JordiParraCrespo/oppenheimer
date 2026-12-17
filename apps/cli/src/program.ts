@@ -47,6 +47,7 @@ Environment:
   OPPENHEIMER_API_URL      API base URL when no profile is named
   OPPENHEIMER_API_TOKEN    Credential to use when no profile is named
   OPPENHEIMER_CONFIG_DIR   Folder holding the profiles (~/.config/oppenheimer)
+  OPPENHEIMER_CONFIG       An old single config file; its profiles move to <file>.d
   NO_COLOR           Disable colour output
 `,
     );

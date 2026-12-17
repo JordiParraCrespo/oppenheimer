@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { CliError, ExitCode } from './errors';
 
 export interface Profile {
@@ -35,27 +35,32 @@ export const DEFAULT_PROFILE = 'default';
 const PROFILE_NAME = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
 /**
- * The CLI's config directory: `$OPPENHEIMER_CONFIG_DIR`, else the folder the
- * single file named by `$OPPENHEIMER_CONFIG` (what older versions wrote)
- * migrates into, else `$XDG_CONFIG_HOME/oppenheimer`, else `~/.config/oppenheimer`.
+ * The CLI's config directory. An old single file named by `$OPPENHEIMER_CONFIG`
+ * (what older versions read) decides it first, so its profiles always land in
+ * that file's own folder, whatever `$OPPENHEIMER_CONFIG_DIR` says; then
+ * `$OPPENHEIMER_CONFIG_DIR`, then `$XDG_CONFIG_HOME/oppenheimer`, then
+ * `~/.config/oppenheimer`.
  */
 export function configDir(env: NodeJS.ProcessEnv = process.env): string {
+  if (env.OPPENHEIMER_CONFIG) return legacyFileDir(env.OPPENHEIMER_CONFIG, env);
   if (env.OPPENHEIMER_CONFIG_DIR) return env.OPPENHEIMER_CONFIG_DIR;
-  if (env.OPPENHEIMER_CONFIG) return legacyFileDir(env.OPPENHEIMER_CONFIG);
+  return defaultDir(env);
+}
+
+function defaultDir(env: NodeJS.ProcessEnv): string {
   return join(env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'oppenheimer');
 }
 
 /**
  * Older versions kept one account set per file, and people pointed
- * `OPPENHEIMER_CONFIG` at several (`work.json`, `personal.json`) in one folder.
- * Each gets a folder of its own beside it (`work.d/`), so two files never share
- * profiles and one file's commands can never pick up the other's token. The
- * usual `config.json` keeps its own folder.
+ * `OPPENHEIMER_CONFIG` at several (`work.json`, `personal.json`). Each file
+ * gets the folder `<file>.d` beside it, one folder per path, so two files never
+ * share profiles and one file's commands can never pick up the other's token.
+ * Only the default `config.json` keeps the default folder.
  */
-function legacyFileDir(file: string): string {
-  const name = basename(file);
-  if (name === 'config.json') return dirname(file);
-  return join(dirname(file), `${name.endsWith('.json') ? name.slice(0, -5) : name}.d`);
+function legacyFileDir(file: string, env: NodeJS.ProcessEnv): string {
+  const usual = defaultDir(env);
+  return resolve(file) === join(usual, 'config.json') ? usual : `${file}.d`;
 }
 
 export function profilesDir(dir = configDir()): string {
@@ -180,7 +185,7 @@ function migrateLegacyConfig(dir: string): void {
       throw new CliError(
         `${legacy} holds a profile "${from}" for another account than ${path}, so it was not moved.`,
         ExitCode.FAILURE,
-        `Give that file a folder of its own: OPPENHEIMER_CONFIG_DIR=<an empty folder> OPPENHEIMER_CONFIG=${legacy} opp profiles`,
+        'Move the file elsewhere and name it with OPPENHEIMER_CONFIG=<its new path>: it gets a folder of its own beside it.',
       );
     }
   }

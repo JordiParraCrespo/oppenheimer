@@ -129,8 +129,8 @@ workspace of the credential that creates it unless `--organizations` says otherw
 | `OPP_PROFILE` | Profile to use (`OPPENHEIMER_PROFILE` also works) |
 | `OPPENHEIMER_API_URL` | API base URL, when no profile is named |
 | `OPPENHEIMER_API_TOKEN` | Credential to use, when no profile is named |
-| `OPPENHEIMER_CONFIG_DIR` | Folder holding the profiles |
-| `OPPENHEIMER_CONFIG` | An old single config file; its profiles move to a folder of their own beside it (`work.json` → `work.d/`), or to the usual folder for `config.json` |
+| `OPPENHEIMER_CONFIG_DIR` | Folder holding the profiles, when `OPPENHEIMER_CONFIG` is not set |
+| `OPPENHEIMER_CONFIG` | An old single config file; its profiles move to a folder of their own beside it (`work.json` → `work.json.d/`), whatever `OPPENHEIMER_CONFIG_DIR` says. Only `~/.config/oppenheimer/config.json` moves into `~/.config/oppenheimer` |
 | `NO_COLOR` | Disable colour output |
 
 The CLI reads these from the shell and never from the repo's `.env`: it is
