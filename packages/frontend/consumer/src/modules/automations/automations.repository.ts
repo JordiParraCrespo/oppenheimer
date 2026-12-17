@@ -328,6 +328,7 @@ export class AutomationsRepository {
             ...(filter.automationId ? { automationId: filter.automationId } : {}),
             ...(filter.projectId ? { projectId: filter.projectId } : {}),
             ...(filter.days ? { days: filter.days } : {}),
+            ...(filter.from && filter.to ? { from: filter.from, to: filter.to } : {}),
           },
         }),
       );

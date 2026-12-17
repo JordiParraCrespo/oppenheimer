@@ -16506,6 +16506,14 @@ export type FindRunHistoryData = {
          */
         timezone?: string;
         /**
+         * Last day (`YYYY-MM-DD` in `timezone`), included
+         */
+        to?: string;
+        /**
+         * First day (`YYYY-MM-DD` in `timezone`), with `to`; together they win over `days`, 90 days at most
+         */
+        from?: string;
+        /**
          * Default 30
          */
         days?: number;
