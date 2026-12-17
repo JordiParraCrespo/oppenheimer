@@ -119,6 +119,8 @@ type App struct {
 	// sessions' publisher; each answers the credential helper for its own
 	// account's sessions.
 	links *accountLinks
+	// Homes is where each account's agents keep their homes and logins.
+	Homes *agentHomes
 	// legacyDropped removes an older runner's identity once a link served.
 	legacyDropped sync.Once
 	// Devices is the simulators and emulators this host offers its sessions,
@@ -245,6 +247,8 @@ func New(version string) (*App, error) {
 		AntigravitySettings: antigravitySettings(paths),
 	})
 	models := agentmodel.New(agentmodel.Options{ZCodeProviders: zcodeProvidersPath(paths)})
+	homes := newAgentHomes(paths, identities, sessionsapp.AccountReaders{ModelSettings: models})
+	app.Homes = homes
 	transcripts := transcript.New(transcript.Options{
 		ClaudeProjects:  claudeProjectsPath(paths),
 		StatusDir:       StatusDir(paths),
@@ -268,6 +272,10 @@ func New(version string) (*App, error) {
 		Layout:   layout,
 		Env: func(session sessionsdomain.Session) map[string]string {
 			env := sessionEnv(paths, session)
+			// Its account's own agent homes, unless it keeps the system ones.
+			for key, value := range homes.Env(session.Owner) {
+				env[key] = value
+			}
 			pinned, device := pinDevice(app.Devices, session)
 			for key, value := range pinned {
 				env[key] = value
@@ -332,6 +340,9 @@ func New(version string) (*App, error) {
 		// A person attached on the host keeps a session from stopping as
 		// idle, as the console's attaches do.
 		Clients: terminals,
+		// Each account's transcripts, trusted folders and settings are read
+		// in its own agent homes.
+		Readers: homes.Readers,
 	})
 	if err != nil {
 		return nil, err

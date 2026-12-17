@@ -166,5 +166,9 @@ func (h *linkHandler) codexCloud() CodexCloud {
 	if h.app.CodexCloud != nil {
 		return h.app.CodexCloud
 	}
+	// The account's own ChatGPT sign-in, in its own Codex home.
+	if h.app.Homes != nil {
+		return cloud.Codex{Home: h.app.Homes.Home(h.account(), sessionsdomain.AgentCodex)}
+	}
 	return cloud.Codex{}
 }

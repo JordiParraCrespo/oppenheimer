@@ -150,6 +150,26 @@ func (a Agent) Command() string {
 	return launchCatalog[a.CatalogID()].command
 }
 
+// ConfigDirEnv is the variable that moves the agent's home, its login
+// included (the catalog's `configDirEnv`): what gives each account on a
+// machine a login of its own. "" for an agent that has none.
+func (a Agent) ConfigDirEnv() string {
+	return launchCatalog[a.CatalogID()].configDirEnv
+}
+
+// AgentsWithHomes is every agent whose home a variable moves, in a stable
+// order.
+func AgentsWithHomes() []Agent {
+	var out []Agent
+	for agent := range agentCatalogIDs {
+		if agent.ConfigDirEnv() != "" {
+			out = append(out, agent)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
 // AgentFromCatalogID maps a catalog agent id onto this runner's agent.
 func AgentFromCatalogID(id string) (Agent, bool) {
 	for agent, catalogID := range agentCatalogIDs {

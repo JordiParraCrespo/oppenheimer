@@ -185,6 +185,10 @@ func (l Launch) ServerEnv(agent Agent) map[string]string {
 // next catalog edit reaches this host or fails the build — never drifts.
 type launchMap struct {
 	command string
+	// configDirEnv is the variable that moves the agent's whole home, its
+	// login included, to another directory (`CLAUDE_CONFIG_DIR`,
+	// `CODEX_HOME`); "" for an agent with none.
+	configDirEnv string
 	// always is what every launch of this agent carries, before any choice:
 	// how the session is run rather than what it is asked to do.
 	always []string
