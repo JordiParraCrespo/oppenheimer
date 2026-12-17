@@ -524,8 +524,9 @@ func sessions(ctx context.Context, args []string) (int, error) {
 		opts := cli.ChildOptions{}
 		fs.StringVar(&opts.Agent, "agent", cli.DefaultChildAgent, cli.AgentChoices(true))
 		fs.StringVar(&opts.Name, "name", "", "name for the child")
-		fs.StringVar(&opts.Repo, "repo", "", "give the child a worktree of its own of owner/name (default: run in this session's folder)")
-		fs.StringVar(&opts.Base, "base", "", "with --repo, the branch to cut it from (default: this session's base)")
+		fs.StringVar(&opts.Repo, "repo", "", "owner/name: the child's worktree is of this repository, cut from --base (default: this session's own repository, cut from its HEAD)")
+		fs.StringVar(&opts.Base, "base", "", "cut the child's worktree from this branch on origin instead of from this session's HEAD")
+		fs.BoolVar(&opts.Here, "here", false, "run the child in this session's own folder, on the same files, instead of a worktree of its own")
 		fs.StringVar(&opts.Parent, "parent", "", "the parent session (default: the session this runs in)")
 		fs.BoolVar(&opts.OutliveParent, "outlive-parent", false, "keep running when the parent ends")
 		fs.BoolVar(&opts.Quiet, "quiet", false, "send the parent no notes when the child is blocked or ends")

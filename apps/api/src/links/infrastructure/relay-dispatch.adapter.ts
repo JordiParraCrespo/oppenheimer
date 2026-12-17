@@ -356,6 +356,7 @@ function placeOf(
       repositoryFullName: checkout.repositoryFullName,
       directoryName: checkout.directoryName,
       baseBranch: checkout.baseBranch,
+      ...(checkout.startCommit ? { startCommit: checkout.startCommit } : {}),
     })),
     cwdCheckoutId: session.cwdCheckoutId,
   };

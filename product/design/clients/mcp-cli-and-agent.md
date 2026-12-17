@@ -101,9 +101,9 @@ plugins:
   child (`outliveParent`, `quiet`, `keep`) kept beside it, so every launch,
   a restart's and a hello's included, carries `session.create.child`. The
   child takes the parent's permission level, and its model and effort when
-  it runs the same agent. It runs in the parent's folder, or with `--repo`
-  in a worktree of one of the parent's checkouts (its installation, so a
-  host cannot name another repository). Refused: a parent that is not
+  it runs the same agent. It runs in a worktree of its own of one of the
+  parent's checkouts (its installation, so a host cannot name another
+  repository); see "A child's own worktree" below. Refused: a parent that is not
   running on the asking host, a tree deeper than three
   (`SESSION_CHILD_MAX_DEPTH`, `SESSIONS_065`), a ninth running child
   (`SESSION_CHILD_MAX_RUNNING`, `SESSIONS_066`); the agent reads the
@@ -114,11 +114,28 @@ plugins:
   parent, 16 px in per level, and the parent folds it away with a chevron
   over its glyph; a folded parent wears the amber dot while a child waits
   on the reader. A child whose parent is not in the list is drawn at the
-  top. Not yet: a child's own worktree by default, cut from the parent's
-  local HEAD (every worktree is cut from `origin/<base>` today, so it is a
-  change of its own); the delete dialog saying a parent takes its children
+  top. Not yet: the delete dialog saying a parent takes its children
   with it; and children over MCP, for agents on other hosts. A session
   `opp` starts is still an ordinary session, with no parent.
+- **A child's own worktree** (built 2026-12-17). By default a child of a
+  session with one checkout gets a worktree of its own of that repository,
+  on a branch of its own, cut from the commit the parent's HEAD is at
+  (`git rev-parse HEAD` in the parent's worktree): two agents in one tree
+  wrote over each other's files, and a child cut from `origin/<base>` had
+  none of the parent's unpushed commits. The parent's worktree and the
+  child's share the host's store, so the commit needs no push. The ask
+  carries it as `session.spawn.startCommit`; the control plane keeps it on
+  the checkout (`session_checkout.startCommit`, a full object id, checked)
+  and sends it on `session.create`'s checkout, so a create sent again cuts
+  from the same commit. `baseBranch` stays the parent's, which is what the
+  child's changes are read against. What the parent has not committed stays
+  the parent's: the skill tells the agent to commit first. `--here` shares
+  the parent's folder as before; `--base` cuts from that branch on origin;
+  `--repo` names another of the parent's repositories, cut from its base. A
+  parent in a plain folder, or over several repositories with no `--repo`,
+  has no one tree to cut from and shares its folder. A parent whose HEAD
+  cannot be read refuses the child with that way out, rather than cutting
+  it from the base unasked.
 - **Question 1** (what "Agent" is) is unanswered.
 
 ## Decision log

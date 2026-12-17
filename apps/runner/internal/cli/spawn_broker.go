@@ -59,7 +59,7 @@ func (b *spawnBroker) Spawn(ctx context.Context, ask sessionsapp.SpawnAsk) (stri
 	if err := b.client.Send(link.SessionSpawn{
 		Type: "session.spawn", RequestID: requestID, ParentSessionID: ask.Parent,
 		Agent: ask.Agent, Prompt: ask.Task, Name: ask.Name, Folder: ask.Folder,
-		GithubRepoID: ask.GithubRepoID, BaseBranch: ask.BaseBranch,
+		GithubRepoID: ask.GithubRepoID, BaseBranch: ask.BaseBranch, StartCommit: ask.StartCommit,
 		OutliveParent: ask.OutliveParent, Quiet: ask.Quiet, Keep: ask.Keep,
 	}); err != nil {
 		// Never sent, so the control plane cannot have made it.

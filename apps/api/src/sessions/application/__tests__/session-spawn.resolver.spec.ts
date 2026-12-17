@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { WorkspaceLookupPort } from '../../../organizations/application/workspace-lookup.port';
 import type { CreateSessionCommand } from '../../commands/create-session/create-session.command';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
+import { SessionCheckoutEntity } from '../../domain/session-checkout.entity';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
 import { SessionSpawnResolver } from '../session-spawn.resolver';
 
@@ -15,9 +16,10 @@ const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
 const OTHER_HOST = 'a1b2c3d4-3041-4c5d-8e6f-70819203b4c5';
 const PROJECT = '9c8b7a6d-1b2d-4e5f-8a9b-0c1d2e3f4a5b';
 const REQUEST = '6f0e3c4a-1b2d-4e5f-8a9b-0c1d2e3f4a5b';
+const INSTALLATION = '2a3b4c5d-1b2d-4e5f-8a9b-0c1d2e3f4a5b';
 
-/** A running session on HOST, the child of `parent` when one is named. */
-function running(parent?: WorkSessionEntity): WorkSessionEntity {
+/** A running session on HOST, the child of `parent` when one is named; in a folder unless `worktree`. */
+function running(parent?: WorkSessionEntity, worktree = false): WorkSessionEntity {
   const entity = WorkSessionEntity.request({
     organizationId: 'org',
     projectId: PROJECT,
@@ -25,8 +27,7 @@ function running(parent?: WorkSessionEntity): WorkSessionEntity {
     hostId: HOST,
     slug: 'bold-otter-3f9a7k',
     agent: 'claude-code',
-    place: 'folder',
-    folder: '/home/jordi/app',
+    ...(worktree ? {} : { place: 'folder' as const, folder: '/home/jordi/app' }),
     ...(parent
       ? {
           child: { parentSessionId: parent.id, outliveParent: false, quiet: false, keep: false },
@@ -141,6 +142,41 @@ describe('SessionSpawnResolver', () => {
       code: 'SESSIONS_066',
     });
     expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('cuts a worktree child from the commit its parent is at, through the parent’s installation', async () => {
+    // Regression: a child cut from the base's tip, without the parent's
+    // commits it was asked to build on.
+    const parent = running(undefined, true);
+    parent.attachCheckout(
+      SessionCheckoutEntity.createNew({
+        organizationId: 'org',
+        sessionId: parent.id,
+        installationId: INSTALLATION,
+        githubRepoId: '42',
+        repositoryFullName: 'acme/app',
+        directoryName: 'app',
+        baseBranch: 'develop',
+        branch: 'oppenheimer/bold-otter-3f9a7k',
+      }),
+    );
+    const head = '0123456789abcdef0123456789abcdef01234567';
+    const { execute, resolver } = harness([parent]);
+
+    await resolver.spawn(
+      HOST,
+      ask({ parentSessionId: parent.id, folder: undefined, githubRepoId: 42, startCommit: head }),
+    );
+
+    const command = execute.mock.calls[0]?.[0] as CreateSessionCommand;
+    expect(command.startCommit).toBe(head);
+    expect(command.input.checkouts).toEqual([
+      expect.objectContaining({
+        installationId: INSTALLATION,
+        githubRepoId: 42,
+        baseBranch: 'develop',
+      }),
+    ]);
   });
 
   it('refuses a worktree of a repository the parent does not check out', async () => {

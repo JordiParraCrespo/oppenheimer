@@ -16,7 +16,6 @@ import {
   type AutomationSkipReason,
   isVendorPlace,
   RUN_WINDOW_DAYS,
-  zonedWallTimeToInstant,
 } from '@oppenheimer/shared/automations';
 import type { StoredExternalEvent } from '../inbound-events/domain/external-event.types';
 import { CreateSessionCommand } from '../sessions/commands/create-session/create-session.command';
@@ -34,6 +33,7 @@ import {
 } from './domain/automation-run.entity';
 import { AutomationErrors } from './domain/automations.errors';
 import { routineRunReportOf } from './domain/routine-run-report.policy';
+import { pickedDayBounds } from './domain/run-history.policy';
 import type { RunCheckout, RunEventView } from './domain/run-launch.policy';
 import { AutomationRunSummaryResponseDto } from './dtos/automation.response.dto';
 import {
@@ -72,12 +72,6 @@ function date(value: unknown): Date | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-/** Midnight starting `day` in `timeZone`, as an instant. */
-function midnightOf(day: string, timeZone: string): Date {
-  const [year, month, date] = day.split('-').map(Number);
-  return new Date(zonedWallTimeToInstant({ year, month, day: date, hour: 0, minute: 0 }, timeZone));
-}
-
 @Injectable()
 export class AutomationRunMapper {
   /**
@@ -92,11 +86,7 @@ export class AutomationRunMapper {
       statuses: query.status,
     };
     if (query.from && query.to) {
-      const zone = query.timeZone ?? 'UTC';
-      const after = new Date(Date.parse(`${query.to}T00:00:00Z`) + 86_400_000)
-        .toISOString()
-        .slice(0, 10);
-      return { ...facets, since: midnightOf(query.from, zone), until: midnightOf(after, zone) };
+      return { ...facets, ...pickedDayBounds(query.from, query.to, query.timeZone ?? 'UTC') };
     }
     return {
       ...facets,

@@ -705,6 +705,7 @@ type Checkout struct {
 	RepositoryFullName string `json:"repositoryFullName"`
 	DirectoryName      string `json:"directoryName"`
 	BaseBranch         string `json:"baseBranch"`
+	StartCommit        string `json:"startCommit,omitempty"`
 }
 
 // SessionCreateCloud is SessionCreate.Cloud.
@@ -904,6 +905,7 @@ type SessionSpawn struct {
 	Folder          string `json:"folder,omitempty"`
 	GithubRepoID    int64  `json:"githubRepoId,omitempty"`
 	BaseBranch      string `json:"baseBranch,omitempty"`
+	StartCommit     string `json:"startCommit,omitempty"`
 	OutliveParent   bool   `json:"outliveParent"`
 	Quiet           bool   `json:"quiet"`
 	Keep            bool   `json:"keep"`

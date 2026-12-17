@@ -18,7 +18,7 @@ import {
   staleGuard,
 } from '../domain/fire-guard.policy';
 import { routineActivityEvents } from '../domain/routine-activity.policy';
-import { fillHistory, historyWindow } from '../domain/run-history.policy';
+import { fillHistory, historyWindow, pickedHistoryWindow } from '../domain/run-history.policy';
 import {
   composeRunPrompt,
   eventCauseSummary,
@@ -489,6 +489,14 @@ describe('the history window', () => {
       { date: '2026-09-27', succeeded: 2, failed: 1 },
       { date: '2026-09-28', succeeded: 0, failed: 0 },
     ]);
+  });
+
+  it('is the picked days, from the first’s local midnight to the one after the last', () => {
+    // Madrid leaves summer time on the 25th, so the two midnights differ by an hour in UTC.
+    const window = pickedHistoryWindow('2026-10-24', '2026-10-26', 'Europe/Madrid');
+    expect(window.days).toEqual(['2026-10-24', '2026-10-25', '2026-10-26']);
+    expect(window.since.toISOString()).toBe('2026-10-23T22:00:00.000Z');
+    expect(window.until?.toISOString()).toBe('2026-10-26T23:00:00.000Z');
   });
 });
 
