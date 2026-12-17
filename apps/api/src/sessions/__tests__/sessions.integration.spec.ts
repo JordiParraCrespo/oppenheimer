@@ -89,6 +89,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       installationId: string;
       githubRepoId: string;
       directoryName: string;
+      startCommit: string;
     }> = {},
   ) {
     return SessionCheckoutEntity.createNew({
@@ -99,6 +100,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       repositoryFullName: 'acme/xrp-mobile',
       directoryName: overrides.directoryName ?? 'xrp-mobile',
       baseBranch: 'main',
+      startCommit: overrides.startCommit,
       branch: `oppenheimer/xrp-mobile/${work.slug}`,
     });
   }
@@ -292,6 +294,24 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
         [parent.id],
       );
       expect(count).toBe(SESSION_CHILD_MAX_RUNNING);
+    });
+
+    it('keeps the commit a child’s checkout is cut from, and refuses one that is not a commit id', async () => {
+      // A create sent again must cut from the same commit; the check keeps
+      // anything but a full object id off the runner's git command line.
+      const head = '0123456789abcdef0123456789abcdef01234567';
+      const work = session();
+      work.attachCheckout(checkout(work, { startCommit: head }));
+      await repository.createIfUnclaimed(work, requested());
+
+      const stored = (await repository.findOneById(scope(), work.id)).unwrap();
+      expect(stored.checkouts.map((c) => c.startCommit)).toEqual([head]);
+
+      const bad = session();
+      bad.attachCheckout(checkout(bad, { startCommit: '--orphan' }));
+      await expect(repository.createIfUnclaimed(bad, requested())).rejects.toThrow(
+        /CHK_session_checkout_start_commit/,
+      );
     });
 
     it('returns the session a retry already created, and mints nothing new', async () => {

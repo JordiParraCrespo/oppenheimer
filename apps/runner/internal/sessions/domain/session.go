@@ -273,6 +273,7 @@ type Session struct {
 var (
 	ErrRepoName     = errors.New("repository must be owner/name")
 	ErrBranchName   = errors.New("branch name is not usable")
+	ErrCommitName   = errors.New("start commit is not a full commit id")
 	ErrUnknownAgent = errors.New("unknown agent")
 	ErrNotLive      = errors.New("session is not running")
 	ErrClosed       = errors.New("session is closed")
@@ -477,6 +478,19 @@ func ValidateBranch(branch string) error {
 		strings.HasSuffix(branch, "/"),
 		strings.HasSuffix(branch, ".lock"):
 		return fmt.Errorf("%w: %q", ErrBranchName, branch)
+	}
+	return nil
+}
+
+// commitPattern is a full object name, SHA-1 or SHA-256: what `git rev-parse
+// HEAD` prints. Nothing shorter is taken, so it can never be read as a branch,
+// and it starts with no `-`, so it can never be read as an option.
+var commitPattern = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
+
+// ValidateCommit refuses what is not a full commit id.
+func ValidateCommit(commit string) error {
+	if !commitPattern.MatchString(commit) {
+		return fmt.Errorf("%w: %q", ErrCommitName, commit)
 	}
 	return nil
 }

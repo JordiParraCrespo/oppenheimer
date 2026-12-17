@@ -81,7 +81,7 @@ export class CreateSessionCommandHandler
     });
 
     for (const checkout of input.checkouts) {
-      await this.plan.attachCheckout(scope, session, checkout);
+      await this.plan.attachCheckout(scope, session, checkout, command.startCommit);
     }
     // Before the row: a task that talks about a picture must not start without it.
     const files = input.cloud ? this.cloudAttachments : this.attachments;

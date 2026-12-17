@@ -54,6 +54,7 @@ export class SessionPlanFactory {
     scope: AccessScope,
     session: WorkSessionEntity,
     input: SessionCheckoutInputDto,
+    startCommit?: string,
   ): Promise<SessionCheckoutEntity> {
     const repository = await this.repositoryOf(scope, input);
     const directoryName = checkoutDirectoryName(
@@ -77,6 +78,7 @@ export class SessionPlanFactory {
       // The base defaults to the repository's default branch; the session's own
       // branch is created from it and is never the base itself.
       baseBranch: input.baseBranch ?? repository.defaultBranch,
+      startCommit,
       branch: session.branch ?? sessionBranchName(session.slug),
     });
     session.attachCheckout(checkout);
