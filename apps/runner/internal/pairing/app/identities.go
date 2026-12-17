@@ -127,6 +127,10 @@ type IdentitiesRegisterInput struct {
 	// belongs to: a machine already paired with it refuses before the token
 	// is spent. Empty is an install command that names none.
 	Account string
+	// Duplicate, when set, hears that the token made a second host for an
+	// account already paired here, and whether revoking it failed (nil when it
+	// was revoked).
+	Duplicate func(revokeErr error)
 }
 
 // Register adds the identity a registration token pairs: a machine paired
@@ -162,7 +166,10 @@ func (s *Identities) Register(ctx context.Context, in IdentitiesRegisterInput) (
 	}
 	existing, held := s.live(account)
 	if held && !in.Force {
-		s.revokeNew(ctx, identity, priv)
+		revokeErr := s.revokeNew(ctx, identity, priv)
+		if in.Duplicate != nil {
+			in.Duplicate(revokeErr)
+		}
 		return existing, alreadyPaired(existing)
 	}
 	accounts, err := s.Accounts()
@@ -248,20 +255,20 @@ func (s *Identities) live(account string) (domain.Identity, bool) {
 }
 
 // revokeNew unpairs at the control plane a host just registered and not
-// kept. Best effort: one that stays is listed in the console, where its
-// owner can remove it.
-func (s *Identities) revokeNew(ctx context.Context, identity domain.Identity, key ed25519.PrivateKey) {
+// kept, and says why when it could not: one that stays is listed in the
+// console, where its owner can remove it.
+func (s *Identities) revokeNew(ctx context.Context, identity domain.Identity, key ed25519.PrivateKey) error {
 	raw := make([]byte, 16)
 	if _, err := rand.Read(raw); err != nil {
-		return
+		return err
 	}
 	jti := hex.EncodeToString(raw)
 	claims := domain.NewBootClaims(identity, jti, identity.RegisteredAt)
 	assertion, err := s.signer.Sign(key, claims)
 	if err != nil {
-		return
+		return err
 	}
-	_ = s.cp.Revoke(ctx, identity.ControlPlaneURL, assertion)
+	return s.cp.Revoke(ctx, identity.ControlPlaneURL, assertion)
 }
 
 func alreadyPaired(existing domain.Identity) error {

@@ -217,19 +217,25 @@ func (a *App) Register(ctx context.Context, out io.Writer, opts RegisterOptions)
 		return err
 	}
 	first := len(accounts) == 0
+	duplicate, duplicateErr := false, error(nil)
 	identity, err := a.Identities.Register(ctx, pairapp.IdentitiesRegisterInput{
-		Account: opts.Account,
+		Account:   opts.Account,
+		Duplicate: func(revokeErr error) { duplicate, duplicateErr = true, revokeErr },
 		RegisterInput: pairapp.RegisterInput{
 			Token: opts.Token, ControlPlaneURL: opts.URL, Name: name, Facts: encoded, Force: opts.Force,
 		},
 	})
 	if err != nil {
 		if opts.KeepExisting && isAlreadyPaired(err) && identity.HostID != "" && sameOrigin(identity.ControlPlaneURL, opts.URL) {
-			if opts.Account == "" {
-				// An install command from before it named its account: the
-				// token was spent, on a second host for this account.
+			switch {
+			case duplicate && duplicateErr == nil:
+				// The install command named no account: the token was spent,
+				// on a second host for this account.
 				p.printf("%s the install command named no account, so its token paired this machine a second time for account %s; that second host was revoked and the existing one kept\n",
 					p.look().Label("warn", "note:"), identity.Account())
+			case duplicate:
+				p.printf("%s the install command named no account, so its token paired this machine a second time for account %s, and that second host could not be revoked (%s); remove it in the console under Settings → Hosts. The existing one is kept\n",
+					p.look().Label("warn", "warning:"), identity.Account(), problemLine(duplicateErr))
 			}
 			return a.keptPairing(ctx, p, out, identity, workspaces, facts)
 		}

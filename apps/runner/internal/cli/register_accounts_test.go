@@ -3,6 +3,7 @@ package cli_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -75,5 +76,13 @@ func TestTheInstallCommandAddsAnAccountToAPairedMachine(t *testing.T) {
 	}
 	if len(cp.Revoked) != 1 {
 		t.Fatalf("revoked %d hosts; the repeat's duplicate must be revoked", len(cp.Revoked))
+	}
+
+	// A duplicate the control plane would not revoke is said to stay, never
+	// said to be gone.
+	cp.RevokeErr = errors.New("control plane unreachable")
+	out, err = install("acct_b")
+	if err != nil || strings.Contains(out, "was revoked") || !strings.Contains(out, "could not be revoked") {
+		t.Fatalf("a failed revoke reads as = %v:\n%s", err, out)
 	}
 }
