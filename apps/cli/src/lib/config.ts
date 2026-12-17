@@ -28,8 +28,9 @@ export const DEFAULT_PROFILE = 'default';
 /**
  * A profile's name is a file name, so it can never climb out of the profiles
  * folder, and it is lowercase: on a case-insensitive disk (macOS's default)
- * `Acme.json` and `acme.json` are one file, so `Acme` and `acme` must be one
- * profile everywhere, never two accounts sharing a token.
+ * `Acme.json` and `acme.json` are one file. A name with capitals is refused,
+ * never folded: older versions kept `ACME` and `acme` apart, so folding would
+ * turn a script's `--profile ACME` into another account's token.
  */
 const PROFILE_NAME = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
@@ -48,17 +49,17 @@ export function profilesDir(dir = configDir()): string {
   return join(dir, 'profiles');
 }
 
-/** The profile a name means, lowercased, or a usage error when it cannot be one. */
 export function assertProfileName(name: string): string {
-  const folded = /^[\x20-\x7e]*$/.test(name) ? name.toLowerCase() : name;
-  if (!PROFILE_NAME.test(folded)) {
+  if (!PROFILE_NAME.test(name)) {
     throw new CliError(
       `"${name}" is not a valid profile name.`,
       ExitCode.USAGE,
-      'Use letters, digits, "-" and "_" (64 at most), starting with a letter or digit.',
+      /[A-Z]/.test(name)
+        ? 'Profile names are lowercase. `opp profiles` lists the ones on this machine.'
+        : 'Use lowercase letters, digits, "-" and "_" (64 at most), starting with a letter or digit.',
     );
   }
-  return folded;
+  return name;
 }
 
 function profilePath(name: string, dir: string): string {

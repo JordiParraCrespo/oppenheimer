@@ -43,7 +43,8 @@ opp profiles                       # what this machine holds, the active one sta
 
 Each profile is a file, `~/.config/oppenheimer/profiles/<name>.json` (mode
 `0600`, in a `0700` folder; `OPPENHEIMER_CONFIG_DIR` moves the folder), holding
-that account's token, pinned to its workspace. A command without `--profile` or
+that account's token, pinned to its workspace. A profile's name is lowercase
+letters, digits, `-` and `_`. A command without `--profile` or
 `OPP_PROFILE` acts as `default`. A profile named either way uses its own token
 and URL, never `OPPENHEIMER_API_TOKEN`'s, and one not logged in exits `3`
 rather than borrowing another's. The single `config.json` older versions wrote

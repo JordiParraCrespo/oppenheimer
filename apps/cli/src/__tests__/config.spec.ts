@@ -88,13 +88,21 @@ describe('a file per profile', () => {
     expect(readProfile('default', dir)?.token).toBe('personal');
   });
 
-  it('takes Acme and acme as one profile, so a case-insensitive disk never shares one file between two', () => {
-    saveProfile('Acme', { apiUrl: DEFAULT_API_URL, token: 'acme' }, dir);
+  it('refuses a name with capitals rather than folding it onto another profile', () => {
+    saveProfile('acme', { apiUrl: DEFAULT_API_URL, token: 'acme' }, dir);
 
+    for (const name of ['Acme', 'ACME']) {
+      let caught: CliError | undefined;
+      try {
+        resolveProfile({ profile: name, env: {}, dir });
+      } catch (error) {
+        caught = error as CliError;
+      }
+      expect(caught?.exitCode, name).toBe(ExitCode.USAGE);
+      expect(caught?.hint).toMatch(/lowercase/);
+    }
+    expect(() => saveProfile('Acme', { apiUrl: DEFAULT_API_URL, token: 'x' }, dir)).toThrow();
     expect(readProfile('acme', dir)?.token).toBe('acme');
-    expect(readProfile('ACME', dir)?.token).toBe('acme');
-    expect(listProfiles(dir).map((entry) => entry.name)).toEqual(['acme']);
-    expect(resolveProfile({ profile: 'Acme', env: {}, dir }).name).toBe('acme');
   });
 
   it('refuses a profile name that would reach outside the profiles folder', () => {
@@ -210,6 +218,8 @@ describe('moving the old single config.json', () => {
       ['acme', 'lower'],
       ['acme-2', 'upper'],
     ]);
+    expect(() => resolveProfile({ profile: 'Acme', env: {}, dir })).toThrow(/not a valid/);
+    expect(resolveProfile({ profile: 'acme-2', env: {}, dir }).profile.token).toBe('upper');
   });
 
   it('says how to reach an old current profile that was not default', () => {
