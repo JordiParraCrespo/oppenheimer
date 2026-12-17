@@ -1058,10 +1058,59 @@ func (s *Service) WipeAll(ctx context.Context) ([]string, error) {
 	if _, err := s.EndAll(ctx); err != nil {
 		return nil, err
 	}
+	return s.closeWhere(ctx, func(domain.Session) bool { return true })
+}
+
+// EndWhere is EndAll for the recorded sessions match picks, and nothing
+// else: one account's host removed ends that account's sessions, while
+// the machine's other accounts, and any tmux session it does not recognise,
+// keep running. It answers the tmux sessions it ended.
+func (s *Service) EndWhere(ctx context.Context, match func(domain.Session) bool) ([]string, error) {
+	if err := s.terminals.Available(ctx); err != nil {
+		return nil, nil //nolint:nilerr // no tmux means no sessions, which is the answer
+	}
+	running, err := s.Running(ctx)
+	if err != nil {
+		return nil, err
+	}
+	live := map[string]bool{}
+	for _, name := range running {
+		live[name] = true
+	}
+	var ended []string
+	var errs []error
+	ids := map[string]bool{}
+	for _, session := range s.List() {
+		if !match(session) || !live[session.TmuxName()] {
+			continue
+		}
+		if err := s.terminals.Kill(ctx, session.TmuxName()); err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		ended = append(ended, session.TmuxName())
+		ids[session.ID] = true
+		if session.State != domain.StateClosed {
+			s.decide(session, domain.StateStopped, "")
+		}
+	}
+	_ = s.endSessions(ctx, ids)
+	return ended, errors.Join(errs...)
+}
+
+// WipeWhere is WipeAll for the sessions match picks.
+func (s *Service) WipeWhere(ctx context.Context, match func(domain.Session) bool) ([]string, error) {
+	if _, err := s.EndWhere(ctx, match); err != nil {
+		return nil, err
+	}
+	return s.closeWhere(ctx, match)
+}
+
+func (s *Service) closeWhere(ctx context.Context, match func(domain.Session) bool) ([]string, error) {
 	var closed []string
 	var errs []error
 	for _, session := range s.List() {
-		if session.State == domain.StateClosed {
+		if session.State == domain.StateClosed || !match(session) {
 			continue
 		}
 		if _, err := s.Close(ctx, session.ID, CloseInput{Force: true}); err != nil {

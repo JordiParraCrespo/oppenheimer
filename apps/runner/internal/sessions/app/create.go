@@ -25,6 +25,10 @@ type CreateInput struct {
 	// session's folder and its store sit under; zero is domain.LocalTenant,
 	// what a session the CLI makes uses.
 	Tenant domain.Tenant
+	// Owner is the account the session belongs to (domain.Session.Owner):
+	// the identity whose link asked for it, the parent's for a child, the
+	// one `--account` names for the host's own CLI.
+	Owner string
 	// WorkspaceSlug is the workspace's slug, recorded in its folder's marker
 	// for a person reading the work folder; the folder is named by the id.
 	WorkspaceSlug string
@@ -144,7 +148,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (domain.Session, e
 	now := s.now().UTC()
 	session.ID, session.Agent, session.Launch = id, agent, in.Launch
 	session.Parent, session.OutliveParent, session.Quiet = in.Parent, in.OutliveParent, in.Quiet
-	session.Keep = in.Keep
+	session.Keep, session.Owner = in.Keep, in.Owner
 	session.State, session.Created, session.Updated = domain.StateCreating, now, now
 	session.Windows = []domain.Window{{Index: 0, Name: string(agent), Agent: true}}
 	// Idempotent by session id: a create redelivered after a reconnect finds
@@ -152,6 +156,9 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (domain.Session, e
 	c, first, existing := s.begin(session)
 	if existing != nil {
 		return *existing, nil
+	}
+	if !first && (c == nil || c.session.Owner != session.Owner) {
+		return domain.Session{}, domain.ErrNotFound.WithDetail("no session %q on this host", id)
 	}
 	if !first {
 		return c.wait(ctx)
@@ -322,6 +329,11 @@ func (s *Service) begin(session domain.Session) (c *creation, first bool, existi
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if recorded, ok := s.sessions[session.ID]; ok {
+		// An id another account holds is not this create's to find: it is
+		// refused as unknown rather than handed over.
+		if recorded.Owner != session.Owner {
+			return nil, false, nil
+		}
 		clone := recorded.Clone()
 		return nil, false, &clone
 	}
