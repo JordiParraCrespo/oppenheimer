@@ -964,7 +964,6 @@
       "range": {
         "lastWeeks_one": "Last week",
         "lastWeeks_other": "Last {{count}} weeks",
-        "custom": "Custom",
         "done": "Done",
         "previousMonth": "Previous month",
         "nextMonth": "Next month",

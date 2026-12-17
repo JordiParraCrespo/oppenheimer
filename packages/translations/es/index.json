@@ -970,7 +970,6 @@
         "lastWeeks_one": "La última semana",
         "lastWeeks_many": "Las últimas {{count}} semanas",
         "lastWeeks_other": "Las últimas {{count}} semanas",
-        "custom": "Personalizado",
         "done": "Listo",
         "previousMonth": "Mes anterior",
         "nextMonth": "Mes siguiente",

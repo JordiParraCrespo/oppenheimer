@@ -321,10 +321,15 @@ export type ListAutomationsQueryDto = z.infer<typeof listAutomationsQuerySchema>
 /** The longest period of days the runs list takes: what the history chart reads. */
 export const RUN_RANGE_MAX_DAYS = 90;
 
-/** A calendar day, `YYYY-MM-DD`, that exists. */
+/**
+ * A calendar day, `YYYY-MM-DD`, that exists, from 1970 to 9998: the day after
+ * the last must still be a four-digit year, and `Date.UTC` reads years below
+ * 100 as the 1900s.
+ */
 const runDaySchema = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .regex(/^(19[7-9]\d|[2-9]\d{3})-\d{2}-\d{2}$/)
+  .refine((value) => value <= '9998-12-31')
   .refine((value) => {
     const at = Date.parse(`${value}T00:00:00Z`);
     return !Number.isNaN(at) && new Date(at).toISOString().slice(0, 10) === value;
