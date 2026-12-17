@@ -21,7 +21,12 @@ import { ForgotPasswordForm } from '@/features/auth/forms/forgot-password-form';
  * The first send needs no toast: the screen turns into "Check your email".
  * Resend leaves the screen exactly as it was, so it says the email went.
  */
-export function ForgotPasswordScreen() {
+export function ForgotPasswordScreen({
+  adding = false,
+}: {
+  /** Reached from Add another account: the way back keeps it. */
+  adding?: boolean;
+}) {
   const { t } = useTranslation();
   const resolveError = useErrorMessage();
   const { mutate, isPending, error } = useForgotPassword();
@@ -58,7 +63,7 @@ export function ForgotPasswordScreen() {
             {t('auth.forgotPassword.differentAddress')}
           </Link>
         </AuthFooterNote>
-        <AuthBackLink />
+        <AuthBackLink search={adding ? { add: true } : undefined} />
       </>
     );
   }
@@ -74,7 +79,7 @@ export function ForgotPasswordScreen() {
         onSubmit={({ email }) => mutate(email, { onSuccess: () => setSentTo(email) })}
       />
 
-      <AuthBackLink />
+      <AuthBackLink search={adding ? { add: true } : undefined} />
     </>
   );
 }

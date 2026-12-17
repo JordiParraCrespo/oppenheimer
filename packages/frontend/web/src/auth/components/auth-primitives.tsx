@@ -84,12 +84,21 @@ export function AuthLink({
 }
 
 /** A standalone link on its own line ("Back to sign in"). */
-export function AuthBackLink({ children }: { children?: React.ReactNode }) {
+export function AuthBackLink({
+  children,
+  search,
+}: {
+  children?: React.ReactNode;
+  /** The search sign-in opens with: Add another account's `add`. */
+  search?: Record<string, unknown>;
+}) {
   const { t } = useTranslation();
 
   return (
     <p className="mt-5 text-sm">
-      <AuthLink to="/login">{children ?? t('auth.forgotPassword.backToSignIn')}</AuthLink>
+      <AuthLink to="/login" search={search}>
+        {children ?? t('auth.forgotPassword.backToSignIn')}
+      </AuthLink>
     </p>
   );
 }

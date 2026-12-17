@@ -77,7 +77,9 @@ export function LoginScreen({
         isPending={isPending}
         error={error ? resolveError(error, t('auth.login.invalidCredentials')) : undefined}
         forgotPasswordLink={
-          <AuthLink to="/forgot-password">{t('auth.login.forgotPassword')}</AuthLink>
+          <AuthLink to="/forgot-password" search={adding ? { add: true } : {}}>
+            {t('auth.login.forgotPassword')}
+          </AuthLink>
         }
         onSubmit={onSubmit}
       />
