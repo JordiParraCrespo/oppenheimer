@@ -56,6 +56,7 @@ export {
 } from './persistence';
 export { useQueries, useQuery, useSuspenseQueries, useSuspenseQuery } from './query';
 export {
+  ACROSS_ACCOUNTS,
   createQueryClient,
   type SessionExpiryTarget,
 } from './query-client';
