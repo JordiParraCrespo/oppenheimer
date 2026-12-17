@@ -70,6 +70,8 @@ type Registry interface {
 	// Migrate moves an older runner's single identity into the registry, and
 	// reports whether it did; a machine already moved is left as it is.
 	Migrate() (bool, error)
+	// Migrated is the account of the identity Migrate moved, "" for none.
+	Migrated() (string, error)
 	Accounts() ([]string, error)
 	Store(account string) (Store, error)
 	// Add lists account after the others; Remove forgets it and its files.

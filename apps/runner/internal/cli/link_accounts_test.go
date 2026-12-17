@@ -16,6 +16,7 @@ import (
 	pairtoken "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/adapters/token"
 	pairapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/app"
 	pairdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/domain"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/cloud"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/fake"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/manifest"
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
@@ -319,7 +320,7 @@ func TestClaimNeverHandsAnotherAccountsSessionToTheOnePairedNow(t *testing.T) {
 	}
 	a := &App{Paths: Paths{Home: home}, Identities: identities, Sessions: svc}
 
-	a.claimUnowned(slog.New(slog.NewTextHandler(io.Discard, nil)), false)
+	a.claimUnowned(slog.New(slog.NewTextHandler(io.Discard, nil)))
 
 	owners := map[string]string{}
 	for _, s := range svc.List() {
@@ -339,4 +340,91 @@ func (m *memorySessions) Load() ([]sessionsdomain.Session, error) { return m.ses
 func (m *memorySessions) Save(sessions []sessionsdomain.Session) error {
 	m.sessions = sessions
 	return nil
+}
+
+// The cloud starts an older runner recorded are its one account's, even
+// when `runner register` migrated the identity before the daemon started,
+// so the daemon's own Migrate moved nothing. Breaking this leaves them in no
+// account: their status is never reported and their commands are refused.
+func TestCloudStartsAreClaimedByTheMigratedAccountWhoeverMigrated(t *testing.T) {
+	home := t.TempDir()
+	cp := pairmemory.New()
+	legacy := pairapp.New(pairapp.Options{Store: pairfile.New(home), ControlPlane: cp, Signer: pairtoken.New()})
+	cp.Response.AccountID, cp.Response.HostID = "acct_a", "host_a"
+	if _, err := legacy.Register(context.Background(), pairapp.RegisterInput{
+		Token: "opr_reg_0123456789abcdef0123", ControlPlaneURL: "http://127.0.0.1:1", Name: "mac",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	app := &App{Paths: Paths{Home: home}}
+	if err := newCloudLedger(app.Paths.State()).record("s-old", "", codexCloudAgent, cloud.Started{ID: "task_1"}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	identities := pairapp.NewIdentities(pairapp.IdentitiesOptions{
+		Registry: pairfile.NewRegistry(home), ControlPlane: cp, Signer: pairtoken.New(),
+	})
+	// `runner register` for a second account migrates first.
+	cp.Response.AccountID, cp.Response.HostID = "acct_b", "host_b"
+	if _, err := identities.Register(context.Background(), pairapp.IdentitiesRegisterInput{RegisterInput: pairapp.RegisterInput{
+		Token: "opr_reg_0123456789abcdef0123", ControlPlaneURL: "http://127.0.0.1:1", Name: "mac",
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	svc, err := sessionsapp.New(sessionsapp.Options{
+		Terminals: fake.NewTerminals(), Worktrees: fake.NewWorktrees(), Classifier: manifest.New(manifest.Options{}),
+		Places: fake.NewPlaces(), Layout: sessionsdomain.Layout{Root: t.TempDir()},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	app.Identities, app.Sessions = identities, svc
+
+	app.claimUnowned(slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	if owner, _ := newCloudLedger(app.Paths.State()).owner("s-old"); owner != "acct_a" {
+		t.Fatalf("the older runner's cloud start is owned by %q, want the migrated account", owner)
+	}
+}
+
+// A link the control plane revoked is still ending its account's sessions,
+// and retries until that succeeds: the identity sync lets it finish rather
+// than cancelling it halfway.
+func TestTheIdentitySyncLetsARevokedLinkFinishItsCleanup(t *testing.T) {
+	home := t.TempDir()
+	cp := pairmemory.New()
+	identities := pairapp.NewIdentities(pairapp.IdentitiesOptions{
+		Registry: pairfile.NewRegistry(home), ControlPlane: cp, Signer: pairtoken.New(),
+	})
+	cp.Response.AccountID, cp.Response.HostID = "acct_a", "host_a"
+	if _, err := identities.Register(context.Background(), pairapp.IdentitiesRegisterInput{RegisterInput: pairapp.RegisterInput{
+		Token: "opr_reg_0123456789abcdef0123", ControlPlaneURL: "http://127.0.0.1:1", Name: "mac",
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	pairing, err := identities.For("acct_a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pairing.MarkRevoked(); err != nil {
+		t.Fatal(err)
+	}
+	identity, _ := pairing.Identity()
+	a := &App{Paths: Paths{Home: home}, Identities: identities}
+	cancelled := false
+	r := &runningLink{
+		cancel: func() { cancelled = true }, hostID: identity.HostID, key: identity.PublicKey,
+		primary: true, finished: make(chan struct{}),
+	}
+	running := map[string]*runningLink{"acct_a": r}
+	var wg sync.WaitGroup
+
+	a.syncLinks(context.Background(), slog.New(slog.NewTextHandler(io.Discard, nil)), running, &wg)
+	if cancelled || running["acct_a"] == nil {
+		t.Fatal("the sync cancelled a revoked link still cleaning up")
+	}
+	close(r.finished)
+	a.syncLinks(context.Background(), slog.New(slog.NewTextHandler(io.Discard, nil)), running, &wg)
+	if cancelled || running["acct_a"] != nil {
+		t.Fatalf("a revoked link that finished was not let go (cancelled %v)", cancelled)
+	}
 }

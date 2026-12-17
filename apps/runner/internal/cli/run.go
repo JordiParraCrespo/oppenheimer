@@ -120,7 +120,7 @@ func (a *App) Run(ctx context.Context, logger *slog.Logger, opts RunOptions) err
 	} else if len(adopted) > 0 {
 		logger.Info("sessions adopted", slog.Int("count", len(adopted)))
 	}
-	a.claimUnowned(logger, migrated)
+	a.claimUnowned(logger)
 	if orphans, err := a.Sessions.Orphans(ctx); err == nil && len(orphans) > 0 {
 		logger.Warn("tmux sessions this runner does not recognise", slog.Any("sessions", orphans))
 	}
