@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -93,5 +94,38 @@ func TestCloudStartsRunOnTheLinksAccountsHome(t *testing.T) {
 	h.identity.AccountID = "acct_a"
 	if starter, _ := h.cloudStarter().(cloud.Starter); len(starter.Env) != 0 {
 		t.Fatalf("A's cloud start moved off the system home: %v", starter.Env)
+	}
+}
+
+// A home that cannot be made still names the account's own directory, so
+// the agent fails on it rather than starting on the system homes, which
+// hold another account's login.
+func TestAHomeThatCannotBeMadeNeverFallsBackToTheSystemHomes(t *testing.T) {
+	identities, home := pairedMachine(t, "acct_a", "acct_b")
+	homes := newAgentHomes(Paths{Home: home}, identities, sessionsapp.AccountReaders{})
+	homes.Env("acct_a")
+	// A file where B's agents folder would be: no home can be made in it.
+	if err := os.MkdirAll(filepath.Join(home, "identities", "acct_b"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, "identities", "acct_b", "agents"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env := homes.Env("acct_b")
+	if env["CLAUDE_CONFIG_DIR"] == "" || env["CODEX_HOME"] == "" {
+		t.Fatalf("B's homes could not be made and its variables were dropped: %v", env)
+	}
+}
+
+// A record of which account keeps the system homes that cannot be read is
+// not replaced: no account takes the system homes from it.
+func TestAnUnreadableSystemHomesRecordGivesThemToNobody(t *testing.T) {
+	identities, home := pairedMachine(t, "acct_a", "acct_b")
+	if err := os.WriteFile(filepath.Join(home, systemHomesFile), []byte("{not json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	homes := newAgentHomes(Paths{Home: home}, identities, sessionsapp.AccountReaders{})
+	if !homes.Own("acct_a") || !homes.Own("acct_b") {
+		t.Fatal("an unreadable record handed the system homes to an account")
 	}
 }

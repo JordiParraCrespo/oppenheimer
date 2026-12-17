@@ -61,12 +61,19 @@ func (h *agentHomes) systemAccount() string {
 		return h.system.Account
 	}
 	path := filepath.Join(h.paths.Home, systemHomesFile)
-	if raw, err := os.ReadFile(path); err == nil { //nolint:gosec // the runner's own file
+	raw, err := os.ReadFile(path) //nolint:gosec // the runner's own file
+	if err == nil {
 		var recorded systemHomes
 		if json.Unmarshal(raw, &recorded) == nil && recorded.Account != "" {
 			h.system = &recorded
 			return recorded.Account
 		}
+	}
+	// A record that is there but cannot be read names nobody: it is never
+	// written again over, where it could hand the system homes to an
+	// account that was not first.
+	if !errors.Is(err, os.ErrNotExist) {
+		return ""
 	}
 	if h.identities == nil {
 		return ""
@@ -76,7 +83,7 @@ func (h *agentHomes) systemAccount() string {
 		return ""
 	}
 	recorded := systemHomes{Account: accounts[0]}
-	raw, _ := json.Marshal(recorded)
+	raw, _ = json.Marshal(recorded)
 	if err := writePrivate(path, raw); err != nil {
 		return ""
 	}
@@ -102,7 +109,9 @@ func (h *agentHomes) dir(account string, agent sessionsdomain.Agent) string {
 
 // Env is the environment that points every agent with a home variable at
 // account's own homes, each directory made 0700; nil for an account on the
-// system homes.
+// system homes. A home that cannot be made is still named: the agent then
+// fails on it, where leaving its variable out would run it on the system
+// homes, another account's login.
 func (h *agentHomes) Env(account string) map[string]string {
 	if !h.Own(account) {
 		return nil
@@ -110,9 +119,7 @@ func (h *agentHomes) Env(account string) map[string]string {
 	env := map[string]string{}
 	for _, agent := range sessionsdomain.AgentsWithHomes() {
 		dir := h.dir(account, agent)
-		if err := os.MkdirAll(dir, 0o700); err != nil {
-			continue
-		}
+		_ = os.MkdirAll(dir, 0o700)
 		env[agent.ConfigDirEnv()] = dir
 	}
 	return env
