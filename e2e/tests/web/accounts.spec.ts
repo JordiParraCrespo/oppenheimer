@@ -163,7 +163,7 @@ test('Add another account reaches a password reset and signs the account in afte
   await expect(page.locator('#email')).toHaveValue(grace.user.email);
   await page.getByRole('button', { name: 'Send reset link' }).click();
 
-  let token: string | null = null;
+  let token: string | undefined;
   await expect
     .poll(async () => {
       token = await findResetToken(grace.user.email);
