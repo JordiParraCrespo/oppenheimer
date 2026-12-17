@@ -56,7 +56,9 @@ import type { AgentObservedState, SessionNameSource } from '../domain/session-st
 @Check('CHK_work_session_bot', `"botId" IS NULL OR origin = 'bot'`)
 @Check('CHK_work_session_parent_options', `"parentSessionId" IS NULL OR "childOptions" IS NOT NULL`)
 // A session's children, for its tree and the live-children cap.
-@Index('IDX_work_session_parent', ['parentSessionId'], { where: '"parentSessionId" IS NOT NULL' })
+@Index('IDX_work_session_parent', ['parentSessionId', 'organizationId'], {
+  where: '"parentSessionId" IS NOT NULL',
+})
 @Index('IDX_work_session_bot', ['organizationId', 'botId'], { where: '"botId" IS NOT NULL' })
 @Index('IDX_work_session_project_state', ['projectId', 'state'])
 @Index('IDX_work_session_host_state', ['hostId', 'state'])

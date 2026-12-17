@@ -15,7 +15,8 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  *   Q1 a session's children (its live ones, for the cap)  → IDX_work_session_parent
  *   Q2 a session's parent, walked up for the depth cap    → PK_work_session
  *
- * Partial, since almost every session has no parent.
+ * Partial, since almost every session has no parent; the workspace rides
+ * along so the index also backs the composite foreign key.
  */
 export class AddWorkSessionParent1797504648412 implements MigrationInterface {
   name = 'AddWorkSessionParent1797504648412';
@@ -33,7 +34,7 @@ export class AddWorkSessionParent1797504648412 implements MigrationInterface {
           CHECK ("parentSessionId" IS NULL OR "childOptions" IS NOT NULL)
     `);
     await queryRunner.query(`
-      CREATE INDEX "IDX_work_session_parent" ON "work_session" ("parentSessionId")
+      CREATE INDEX "IDX_work_session_parent" ON "work_session" ("parentSessionId", "organizationId")
         WHERE "parentSessionId" IS NOT NULL
     `);
   }
