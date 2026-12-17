@@ -70,9 +70,26 @@ func (a *App) syncLinks(ctx context.Context, logger *slog.Logger, running map[st
 	if len(accounts) > 0 {
 		primary = accounts[0]
 	}
+	revoked := map[string]bool{}
+	for _, identity := range identities {
+		if identity.Revoked() {
+			revoked[identity.Account()] = true
+		}
+	}
 	for account, r := range running {
 		identity, ok := want[account]
 		if ok && identity.HostID == r.hostID && identity.PublicKey == r.key && (account == primary) == r.primary {
+			continue
+		}
+		// Revoked by the control plane: its link is still stopping or wiping
+		// the account's sessions, and retries until that succeeds. It is let
+		// finish on its own, never cancelled halfway.
+		if revoked[account] {
+			select {
+			case <-r.finished:
+				delete(running, account)
+			default:
+			}
 			continue
 		}
 		r.cancel()
@@ -122,9 +139,10 @@ func (a *App) syncLinks(ctx context.Context, logger *slog.Logger, running map[st
 // account's view rather than in a guessed one, and is logged.
 //
 // The cloud ledger records nothing to tell its starts apart by, so its
-// unowned starts are claimed only on the boot that moved an older runner's
-// identity, whose starts they then all are.
-func (a *App) claimUnowned(logger *slog.Logger, migrated bool) {
+// unowned starts are claimed by the account whose identity was moved from an
+// older runner's layout, as the registry recorded it, whose starts they all
+// are; on a machine never on that layout there are none.
+func (a *App) claimUnowned(logger *slog.Logger) {
 	accounts, err := a.Identities.Accounts()
 	if err != nil || len(accounts) == 0 {
 		return
@@ -141,8 +159,8 @@ func (a *App) claimUnowned(logger *slog.Logger, migrated bool) {
 	if len(claimed) > 0 {
 		logger.Info("sessions an older runner made are now their account's", slog.Any("sessions", claimed))
 	}
-	if migrated && len(accounts) == 1 {
-		if err := newCloudLedger(a.Paths.State()).claim(accounts[0]); err != nil {
+	if migrated, err := a.Identities.Migrated(); err == nil && migrated != "" && slices.Contains(accounts, migrated) {
+		if err := newCloudLedger(a.Paths.State()).claim(migrated); err != nil {
 			logger.Warn("could not claim the cloud starts an older runner recorded", slog.Any("error", err))
 		}
 	}

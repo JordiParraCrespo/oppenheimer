@@ -31,6 +31,10 @@ const LayoutVersion = 2
 type index struct {
 	Version  int      `json:"version"`
 	Accounts []string `json:"accounts"`
+	// Migrated is the account of the identity an older runner kept, when
+	// Migrate moved one: what it left unowned (its cloud starts) is that
+	// account's, whichever process migrated and whenever it is next read.
+	Migrated string `json:"migrated,omitempty"`
 }
 
 // Registry is every identity on this machine, one per account:
@@ -169,7 +173,14 @@ func (r *Registry) Migrate() (bool, error) {
 	if err := New(r.dir(account)).Save(identity, key); err != nil {
 		return false, err
 	}
-	return true, r.write(index{Accounts: []string{account}})
+	return true, r.write(index{Accounts: []string{account}, Migrated: account})
+}
+
+// Migrated is the account of the identity Migrate moved from an older
+// runner's layout, "" on a machine that was never on it.
+func (r *Registry) Migrated() (string, error) {
+	idx, _, err := r.read()
+	return idx.Migrated, err
 }
 
 // Add records account as paired, after the others; it is a no-op for one

@@ -43,6 +43,13 @@ func (s *Identities) Migrate() (bool, error) {
 	return migrated, s.problem(err)
 }
 
+// Migrated is the account of the identity an older runner kept, once it is
+// moved into the registry; "" on a machine paired on this layout.
+func (s *Identities) Migrated() (string, error) {
+	account, err := s.registry.Migrated()
+	return account, s.problem(err)
+}
+
 // Version is the identity layout the machine is on.
 func (s *Identities) Version() (int, error) {
 	version, err := s.registry.Version()

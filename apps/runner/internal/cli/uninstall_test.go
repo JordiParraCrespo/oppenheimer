@@ -54,8 +54,9 @@ func (s *identityStore) Clear() error {
 // oneIdentity is a registry holding the one identity in store.
 type oneIdentity struct{ store *identityStore }
 
-func (r oneIdentity) Version() (int, error)  { return 2, nil }
-func (r oneIdentity) Migrate() (bool, error) { return false, nil }
+func (r oneIdentity) Version() (int, error)     { return 2, nil }
+func (r oneIdentity) Migrate() (bool, error)    { return false, nil }
+func (r oneIdentity) Migrated() (string, error) { return "", nil }
 func (r oneIdentity) Accounts() ([]string, error) {
 	if r.store.cleared > 0 {
 		return nil, nil

@@ -66,7 +66,7 @@ func TestTheInstallCommandAddsAnAccountToAPairedMachine(t *testing.T) {
 		t.Fatalf("output does not say the account was added:\n%s", out)
 	}
 	out, err = install("acct_b")
-	if err != nil || !strings.Contains(out, "keeping it") {
+	if err != nil || !strings.Contains(out, "keeping it") || !strings.Contains(out, "second host was revoked") {
 		t.Fatalf("running the same install again = %v:\n%s", err, out)
 	}
 	accounts, _ := identities.Accounts()

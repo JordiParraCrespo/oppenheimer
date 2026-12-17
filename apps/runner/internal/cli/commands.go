@@ -225,6 +225,12 @@ func (a *App) Register(ctx context.Context, out io.Writer, opts RegisterOptions)
 	})
 	if err != nil {
 		if opts.KeepExisting && isAlreadyPaired(err) && identity.HostID != "" && sameOrigin(identity.ControlPlaneURL, opts.URL) {
+			if opts.Account == "" {
+				// An install command from before it named its account: the
+				// token was spent, on a second host for this account.
+				p.printf("%s the install command named no account, so its token paired this machine a second time for account %s; that second host was revoked and the existing one kept\n",
+					p.look().Label("warn", "note:"), identity.Account())
+			}
 			return a.keptPairing(ctx, p, out, identity, workspaces, facts)
 		}
 		return a.explainAlreadyPaired(err, identity, opts.URL)
