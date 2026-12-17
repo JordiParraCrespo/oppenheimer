@@ -16,9 +16,12 @@ import { RegisterForm } from '@/features/auth/forms/register-form';
 
 export function RegisterScreen({
   oauthError,
+  adding = false,
 }: {
   /** The code of a social round-trip that failed and landed here. */
   oauthError?: string;
+  /** Add another account: a new account made beside the ones signed in on the device. */
+  adding?: boolean;
 }) {
   const { t } = useTranslation();
   const resolveError = useErrorMessage();
@@ -65,8 +68,16 @@ export function RegisterScreen({
       />
 
       <AuthFooterNote>
-        {t('auth.register.hasAccount')} <AuthLink to="/login">{t('auth.register.signIn')}</AuthLink>
+        {t('auth.register.hasAccount')}{' '}
+        <AuthLink to="/login" search={adding ? { add: true } : {}}>
+          {t('auth.register.signIn')}
+        </AuthLink>
       </AuthFooterNote>
+      {adding ? (
+        <AuthFooterNote>
+          <AuthLink to="/sessions">{t('auth.addAccount.back')}</AuthLink>
+        </AuthFooterNote>
+      ) : null}
     </>
   );
 }

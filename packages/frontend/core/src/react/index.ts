@@ -1,6 +1,7 @@
 export {
   useActiveAccount,
   useActiveAccountSync,
+  useRefreshDeviceAccounts,
   /** @public Switch the tab's account, from the account menu. */
   useSwitchAccount,
   useUnsavedInput,
