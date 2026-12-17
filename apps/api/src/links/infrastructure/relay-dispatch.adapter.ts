@@ -296,6 +296,10 @@ function createMessage(
     ...(spec.cloud && agent === 'codex' && session.launch.environment
       ? { codexEnvironment: session.launch.environment }
       : {}),
+    // Read off the row, so a restart or a resend after a reconnect keeps it a child.
+    ...(session.parentSessionId && session.childOptions
+      ? { child: { parentSessionId: session.parentSessionId, ...session.childOptions } }
+      : {}),
   };
 }
 

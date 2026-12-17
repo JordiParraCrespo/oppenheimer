@@ -18329,6 +18329,33 @@
             }
           },
           {
+            "name": "timeZone",
+            "required": false,
+            "in": "query",
+            "description": "The IANA zone `from` and `to` are days in. Default UTC",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last day, included; at most 90 days after `from`",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First day, `YYYY-MM-DD` in `timeZone`; with `to`, wins over `window`",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "window",
             "required": false,
             "in": "query",
@@ -36062,6 +36089,12 @@
             "nullable": true,
             "description": "The bot that started this session, so a task it is linked to can name who works it and open that bot’s chat. Null for a session a person, a script or an automation started, for a bot session from before this was kept, and once that bot is deleted."
           },
+          "parentSessionId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The session whose agent started this one (`runner sessions run`), which the console lists it under. Null for a session a person, a bot, a script or an automation started, and once that session’s row is gone."
+          },
           "unreadReport": {
             "type": "string",
             "nullable": true,
@@ -36185,6 +36218,7 @@
           "cloud",
           "hidden",
           "botId",
+          "parentSessionId",
           "unreadReport",
           "lastReport",
           "lastActivityAt",

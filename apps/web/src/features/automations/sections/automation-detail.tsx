@@ -5,7 +5,9 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { RunHistorySkeleton } from '../components/run-history-skeleton';
 import { RunsSkeleton } from '../components/runs-skeleton';
+import { useRunPeriodLabel } from '../hooks/use-run-period-label';
 import { useRunsFilters } from '../hooks/use-runs-filters';
+import { DEFAULT_RUN_RANGE } from '../lib/runs-search';
 import { AutomationHeader } from './automation-header';
 import { RunHistoryCard } from './run-history-card';
 import { RunsTable } from './runs-table';
@@ -20,6 +22,7 @@ export function AutomationDetail({ automationId }: { automationId: string }) {
   const { t } = useTranslation();
   const { data: automation, error } = useSuspenseAutomation(automationId);
   const { state } = useRunsFilters({ automationId });
+  const period = useRunPeriodLabel(state);
 
   return (
     <div className="flex flex-col gap-4">
@@ -39,7 +42,11 @@ export function AutomationDetail({ automationId }: { automationId: string }) {
       </QueryState>
       <QueryState>
         <QueryState.Pending>
-          <RunsSkeleton status={state.status} window={state.window} />
+          <RunsSkeleton
+            status={state.status}
+            period={period}
+            dirty={state.range !== DEFAULT_RUN_RANGE}
+          />
         </QueryState.Pending>
         <QueryState.Error fallback={t('automations.runs.loadFailed')} />
         <QueryState.Data>

@@ -153,3 +153,22 @@ func TestAChildTakesItsParentsAccount(t *testing.T) {
 		t.Fatalf("child owner = %q, want its parent's", child.Owner)
 	}
 }
+
+// A child the control plane sends on one account's link is made only under
+// that account's parent. Breaking this lets A's control plane hang a child
+// on B's session, whose finish then wakes B's agent.
+func TestAChildCannotBeMadeUnderAnotherAccountsSession(t *testing.T) {
+	h := newFakeHarness(t)
+	theirs := openAs(t, h.svc.ForAccount("acct_b", nil), "22222222-2222-4222-8222-222222222222")
+	_, err := h.svc.ForAccount("acct_a", nil).Create(context.Background(), app.CreateInput{
+		ID: "33333333-3333-4333-8333-333333333333", Parent: theirs.ID,
+		Repo: "jordi/oppenheimer", Remote: "https://github.test/jordi/oppenheimer.git",
+		BaseBranch: "main", Agent: domain.AgentClaude,
+	})
+	if err == nil {
+		t.Fatal("A's link made a child under B's session")
+	}
+	if _, err := h.svc.Get("33333333-3333-4333-8333-333333333333"); err == nil {
+		t.Fatal("the refused child was made all the same")
+	}
+}

@@ -88,6 +88,11 @@ func createInput(m link.SessionCreate, account string) (sessionsapp.CreateInput,
 			Teleport: m.Launch.Teleport,
 		},
 	}
+	// A child another session's agent asked for (`session.spawn`).
+	if m.Child != nil {
+		in.Parent, in.OutliveParent = m.Child.ParentSessionID, m.Child.OutliveParent
+		in.Quiet, in.Keep = m.Child.Quiet, m.Child.Keep
+	}
 	if m.Folder != "" {
 		if len(m.Checkouts) > 0 || m.Branch != "" {
 			return sessionsapp.CreateInput{}, sessionsdomain.ErrInvalidInput.WithDetail(

@@ -70,6 +70,7 @@ type linkHandler struct {
 	reporter *link.Reporter
 
 	credentials *credentialBroker
+	spawns      *spawnBroker
 	// httpClient pulls parked files; nil is a default client (link_files.go).
 	httpClient *http.Client
 	// bootToken mints the assertion a file pull carries.
@@ -182,9 +183,13 @@ func (a *App) linkLoop(ctx context.Context, logger *slog.Logger, identity pairdo
 	handler.reporter = link.NewReporter(runID, client, logger)
 	handler.reporter.OnlyFor(handler.carries)
 	handler.credentials = newCredentialBroker(client, pairing.Unseal, view.Get)
+	handler.spawns = newSpawnBroker(client)
 	a.links.add(identity.Account(), handler)
 	defer a.links.remove(identity.Account(), handler)
 	a.Sessions.SetPublisher(a.links)
+	if a.Children != nil {
+		a.Children.SetSpawner(a.links)
+	}
 	handler.startTerminal(direct.NewAnswerer(direct.Options{Logger: logger, Prove: func(transcript []byte) ([]byte, []byte, error) {
 		return pairing.ProveDirect(transcript)
 	}}))
@@ -432,9 +437,10 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 	case "command.failed":
 		var failed link.CommandFailed
 		if msg.Decode(&failed) == nil {
-			// The only commands this runner issues are credential asks; a
-			// failure naming one of them is that ask's answer.
-			if !h.credentials.Refuse(failed.CommandID, fmt.Errorf("%s: %s", failed.Code, failed.Detail)) {
+			// The only commands this runner issues are credential asks and
+			// spawns; a failure naming one of them is that ask's answer.
+			if !h.credentials.Refuse(failed.CommandID, fmt.Errorf("%s: %s", failed.Code, failed.Detail)) &&
+				!h.spawns.Refuse(failed.CommandID, failed.Code, failed.Detail) {
 				h.logger.Warn("command.failed for an unknown command", slog.String("command", failed.CommandID))
 			}
 		}
@@ -487,6 +493,11 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 		var m link.CredentialsGrant
 		if msg.Decode(&m) == nil {
 			h.credentials.Grant(m)
+		}
+	case "session.spawned":
+		var m link.SessionSpawned
+		if msg.Decode(&m) == nil {
+			h.spawns.Spawned(m)
 		}
 	case "credentials.revoke":
 		var m link.CredentialsRevoke

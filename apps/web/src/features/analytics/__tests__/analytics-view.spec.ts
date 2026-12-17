@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysOf } from '../lib/analytics-search';
+import { analyticsSearchSchema, CUSTOM_MAX_DAYS, daysOf } from '../lib/analytics-search';
 import { shareOf, toolNameOf } from '../lib/analytics-view';
 
 describe('shareOf', () => {
@@ -14,6 +14,40 @@ describe('daysOf', () => {
   it('ends on today, both ends included', () => {
     expect(daysOf('d7', '2026-12-04')).toEqual({ from: '2026-11-28', to: '2026-12-04' });
     expect(daysOf('today', '2026-12-04')).toEqual({ from: '2026-12-04', to: '2026-12-04' });
+  });
+
+  // Yesterday is one whole day, the one before today, not today and yesterday.
+  it('reads yesterday as the single day before today', () => {
+    expect(daysOf('yesterday', '2026-12-01')).toEqual({ from: '2026-11-30', to: '2026-11-30' });
+  });
+});
+
+// Picked days live in the address; a hand-edited one must still read on
+// every tab, whose reads refuse more than 90 days or a backwards period.
+describe('analyticsSearchSchema', () => {
+  it('keeps picked days, put in order', () => {
+    expect(analyticsSearchSchema.parse({ from: '2026-12-09', to: '2026-12-01' })).toMatchObject({
+      from: '2026-12-01',
+      to: '2026-12-09',
+    });
+  });
+
+  it('keeps the last days of a period too long for every tab', () => {
+    const { from, to } = analyticsSearchSchema.parse({ from: '2026-01-01', to: '2026-12-31' });
+    expect(to).toBe('2026-12-31');
+    expect(from).toBe('2026-10-03');
+    expect(CUSTOM_MAX_DAYS).toBe(90);
+  });
+
+  it('drops one end without the other, and a day that is not one', () => {
+    expect(analyticsSearchSchema.parse({ from: '2026-12-01' })).toMatchObject({
+      from: undefined,
+      to: undefined,
+    });
+    expect(analyticsSearchSchema.parse({ from: '2026-02-30', to: '2026-03-02' })).toMatchObject({
+      from: undefined,
+      to: undefined,
+    });
   });
 });
 
