@@ -188,14 +188,7 @@ func (c *Children) Delegate(ctx context.Context, in DelegateInput) (domain.Sessi
 		Parent: parent.ID, OutliveParent: in.OutliveParent, Quiet: in.Quiet, Keep: in.Keep,
 		Tenant: domain.Tenant{Account: parent.AccountID, Workspace: parent.WorkspaceID},
 	}
-	if place.folder != "" {
-		create.Folder = place.folder
-	} else {
-		create.Repo, create.BaseBranch, create.StartCommit = place.repo, place.base, place.from
-		// The store is found by GitHub's id when the repository was renamed
-		// since the parent's was made, so the child shares the parent's.
-		create.GithubRepoID = place.githubRepoID
-	}
+	place.create(&create)
 	return c.sessions.Create(ctx, create)
 }
 
@@ -209,6 +202,32 @@ type childPlace struct {
 	githubRepoID int64
 	base         string
 	from         string
+}
+
+// create puts the place on a child made here. The store is found by GitHub's
+// id when the repository was renamed since the parent's was made, so the
+// child shares the parent's.
+func (p childPlace) create(in *CreateInput) {
+	if p.folder != "" {
+		in.Folder = p.folder
+		return
+	}
+	in.Repo, in.GithubRepoID, in.BaseBranch, in.StartCommit = p.repo, p.githubRepoID, p.base, p.from
+}
+
+// ask puts the place on an ask to the control plane, which knows a
+// repository by its id alone: false when it has none, and the child is made
+// here instead.
+func (p childPlace) ask(ask *SpawnAsk) bool {
+	switch {
+	case p.folder != "":
+		ask.Folder = p.folder
+	case p.githubRepoID == 0:
+		return false
+	default:
+		ask.GithubRepoID, ask.BaseBranch, ask.StartCommit = p.githubRepoID, p.base, p.from
+	}
+	return true
 }
 
 // placeOf decides where a child runs. By default it gets a worktree of its
@@ -291,13 +310,8 @@ func (c *Children) spawn(ctx context.Context, parent domain.Session, in Delegate
 		Parent: parent.ID, Agent: agent.CatalogID(), Task: in.Task, Name: in.Name,
 		OutliveParent: in.OutliveParent, Quiet: in.Quiet, Keep: in.Keep,
 	}
-	switch {
-	case place.folder != "":
-		ask.Folder = place.folder
-	case place.githubRepoID == 0:
+	if !place.ask(&ask) {
 		return domain.Session{}, false, nil
-	default:
-		ask.GithubRepoID, ask.BaseBranch, ask.StartCommit = place.githubRepoID, place.base, place.from
 	}
 	id, err := spawner.Spawn(ctx, ask)
 	if errors.Is(err, ErrSpawnUnanswered) {
