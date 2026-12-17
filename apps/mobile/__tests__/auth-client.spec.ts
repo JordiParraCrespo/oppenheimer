@@ -20,6 +20,9 @@ vi.mock('expo-secure-store', () => ({
   setItem: (key: string, value: string) => {
     secure.set(key, value);
   },
+  deleteItemAsync: async (key: string) => {
+    secure.delete(key);
+  },
 }));
 vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },
@@ -41,8 +44,11 @@ function signedIn() {
 
 type Client = typeof import('../lib/auth-client')['mobileAuthClient'];
 
+// One fake for the file: the Better Auth client keeps the `fetch` it was
+// loaded with, so every describe drives the same one.
+const fetchMock = vi.fn<typeof fetch>();
+
 describe('mobileAuthClient.signOut', () => {
-  const fetchMock = vi.fn<typeof fetch>();
   let auth: Client;
 
   // Loading the real Better Auth client takes seconds on a loaded machine, so
@@ -104,7 +110,82 @@ describe('mobileAuthClient.signOut', () => {
     expect(new Headers(init?.headers).get('cookie')).toContain(
       'better-auth.session_token=token.signature',
     );
-    expect(secure.get(COOKIE_KEY)).toBe('{}');
+    expect(secure.get(COOKIE_KEY) ?? '{}').toBe('{}');
     expect(await auth.getAuthHeaders()).toEqual({});
+  });
+});
+
+/**
+ * Several accounts on the phone: a sign-out reaches the one account it names,
+ * with that account's cookie alone, and the rest stay signed in.
+ *
+ * The regression: one cookie jar for the phone, so signing out (or a sign-in
+ * as another account) ended every account's session at once, or sent one
+ * account's cookie on another's request.
+ */
+describe('several accounts on the phone', () => {
+  let module: typeof import('../lib/auth-client');
+  let accounts: typeof import('@oppenheimer/frontend-mobile/device-accounts')['deviceAccounts'];
+
+  beforeAll(async () => {
+    vi.stubGlobal('fetch', fetchMock);
+    module = await import('../lib/auth-client');
+    accounts = (await import('@oppenheimer/frontend-mobile/device-accounts')).deviceAccounts;
+  }, 60_000);
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal('fetch', fetchMock);
+    fetchMock.mockImplementation(
+      async () =>
+        new Response(JSON.stringify({ success: true }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function add(token: string, userId: string) {
+    expect(accounts.beginAdd()).toBe(true);
+    accounts.storage.setItem(
+      'oppenheimer_cookie',
+      JSON.stringify({ 'better-auth.session_token': { value: `${token}.sig`, expires: null } }),
+    );
+    accounts.settle({ user: { id: userId, name: userId, email: `${userId}@example.com` } });
+  }
+
+  const cookieSent = (call: number) =>
+    new Headers(fetchMock.mock.calls[call]?.[1]?.headers).get('cookie') ?? '';
+
+  it('signs out the active account alone and hands the app to the other', async () => {
+    add('token-a', 'user-a');
+    add('token-b', 'user-b');
+
+    await module.mobileAuthClient.signOut();
+
+    expect(cookieSent(0)).toContain('token-b.sig');
+    expect(cookieSent(0)).not.toContain('token-a');
+    expect(accounts.snapshot().accounts.map((a) => a.userId)).toEqual(['user-a']);
+    expect((await module.mobileAuthClient.getAuthHeaders()).Cookie).toContain('token-a.sig');
+  });
+
+  it('signs every account out, each with its own cookie', async () => {
+    add('token-c', 'user-c');
+
+    await module.signOutAllAccounts();
+
+    const sent = fetchMock.mock.calls.map((_, call) => cookieSent(call));
+    expect(sent).toHaveLength(2);
+    expect(sent.filter((cookie) => cookie.includes('token-a.sig'))).toHaveLength(1);
+    expect(sent.filter((cookie) => cookie.includes('token-c.sig'))).toHaveLength(1);
+    expect(
+      sent.every((cookie) => !(cookie.includes('token-a') && cookie.includes('token-c'))),
+    ).toBe(true);
+    expect(accounts.snapshot().accounts).toEqual([]);
+    expect(await module.mobileAuthClient.getAuthHeaders()).toEqual({});
   });
 });

@@ -1,9 +1,9 @@
 import { expoClient } from '@better-auth/expo/client';
 import { sharedClientPlugins, toAuthSession, unwrap } from '@oppenheimer/auth/client';
 import type { IAuthClient } from '@oppenheimer/frontend-core';
+import { deviceAccounts } from '@oppenheimer/frontend-mobile/device-accounts';
 import type { BetterAuthClientPlugin } from 'better-auth/client';
 import { createAuthClient } from 'better-auth/react';
-import * as SecureStore from 'expo-secure-store';
 
 // Resolved once here and imported by `oppenheimer.ts`, so the auth client and
 // the REST client can never default to two different hosts.
@@ -19,17 +19,20 @@ const scheme = process.env.EXPO_PUBLIC_MOBILE_SCHEME ?? 'oppenheimer';
 
 const storagePrefix = 'oppenheimer';
 
+// The plugin keeps its cookie jar and session cache under the active
+// account's own keys (`deviceAccounts.storage`): one session cookie per
+// account in the secure store, and the active one is the only one sent.
 const expo = expoClient({
   scheme,
   storagePrefix,
-  storage: SecureStore,
+  storage: deviceAccounts.storage,
 });
 
-// The two SecureStore keys the Expo plugin keeps the session under, and what
-// it writes to them on a sign-out (@better-auth/expo 1.6.25, `clearSessionCache`).
-// A cookie too long for one key is split across `<key>.0..N` under a marker in
-// the base key; the sign-out rewrites only the base key, so the base key's old
-// value is the whole of what has to come back.
+// The two keys the Expo plugin keeps the session under, and what it writes to
+// them on a sign-out (@better-auth/expo 1.6.25, `clearSessionCache`). A cookie
+// too long for one key is split across `<key>.0..N` under a marker in the base
+// key; the sign-out rewrites only the base key, so the base key's old value is
+// the whole of what has to come back.
 const STORED_SESSION_KEYS = [`${storagePrefix}_cookie`, `${storagePrefix}_session_data`];
 const CLEARED = '{}';
 
@@ -55,9 +58,22 @@ const client = createAuthClient({
 
 export const authClient = client as typeof client & ExpoActions;
 
+/**
+ * Read the active account's session and record whose it is, so a sign-in, a
+ * social round-trip or a sign-up names the slot it landed in. A failed read
+ * records nothing: only a settled "no session" marks the account signed out.
+ */
+async function readSession() {
+  const result = await authClient.getSession();
+  if (!result.error) deviceAccounts.settle(result.data ?? null);
+  return result;
+}
+
 export const mobileAuthClient: IAuthClient = {
   async signIn(email, password) {
     unwrap(await authClient.signIn.email({ email, password }));
+    // The sign-in stands even if this read fails; the next restore settles it.
+    await readSession().catch(() => undefined);
   },
 
   async signUp({ email, password, firstName, lastName }) {
@@ -70,6 +86,7 @@ export const mobileAuthClient: IAuthClient = {
         lastName,
       }),
     );
+    await readSession().catch(() => undefined);
   },
 
   async signInSocial(provider, intent = 'sign-in') {
@@ -92,28 +109,19 @@ export const mobileAuthClient: IAuthClient = {
   },
 
   async signOut() {
-    // Unwrapped like every other call, as on the web: a sign-out the server
-    // refused (or never heard) rejects, and the account sheet says so with the
-    // person still signed in. The Expo plugin empties its stored cookie before
-    // the request is sent, so a failure would otherwise leave the server's
-    // session alive with nothing on the phone able to end it, a retry included.
-    // What it held is put back, unless something has been stored since. A
-    // network failure throws rather than answering `{ error }`.
-    const held = STORED_SESSION_KEYS.map((key) => [key, SecureStore.getItem(key)] as const);
-    const putBack = () => {
-      for (const [key, value] of held) {
-        if (value !== null && SecureStore.getItem(key) === CLEARED) SecureStore.setItem(key, value);
-      }
-    };
-    let result: Awaited<ReturnType<typeof authClient.signOut>>;
-    try {
-      result = await authClient.signOut();
-    } catch (error) {
-      putBack();
-      throw error;
-    }
-    if (result.error) putBack();
-    unwrap(result);
+    // Signs the active account out, and only it: the phone sends that
+    // account's cookie alone. Unwrapped like every other call, as on the web: a
+    // sign-out the server refused (or never heard) rejects, and the account
+    // sheet says so with the person still signed in. The Expo plugin empties
+    // its stored cookie before the request is sent, so a failure would
+    // otherwise leave the server's session alive with nothing on the phone
+    // able to end it, a retry included. What it held is put back, unless
+    // something has been stored since. A network failure throws rather than
+    // answering `{ error }`. Once confirmed, the account leaves the phone and
+    // the next one still signed in becomes active.
+    const slot = deviceAccounts.snapshot().active;
+    await signOutWith(() => authClient.signOut(), deviceAccounts.storage);
+    deviceAccounts.forget(slot);
   },
 
   async forgotPassword(email) {
@@ -135,7 +143,7 @@ export const mobileAuthClient: IAuthClient = {
   },
 
   async getSession() {
-    return toAuthSession(await authClient.getSession());
+    return toAuthSession(await readSession());
   },
 
   // Attach the Better Auth session cookie (stored in SecureStore) to the
@@ -149,4 +157,61 @@ export const mobileAuthClient: IAuthClient = {
 export function sessionCookieHeaders(): Record<string, string> {
   const cookie = authClient.getCookie();
   return cookie ? { Cookie: cookie } : {};
+}
+
+/** A Better Auth sign-out, whichever client (and so whichever account's keys) sends it. */
+type SignOut = () => Promise<Parameters<typeof unwrap>[0]>;
+
+async function signOutWith(
+  signOut: SignOut,
+  storage: { getItem(key: string): string | null; setItem(key: string, value: string): void },
+): Promise<void> {
+  const held = STORED_SESSION_KEYS.map((key) => [key, storage.getItem(key)] as const);
+  const putBack = () => {
+    for (const [key, value] of held) {
+      if (value !== null && storage.getItem(key) === CLEARED) storage.setItem(key, value);
+    }
+  };
+  let result: Awaited<ReturnType<SignOut>>;
+  try {
+    result = await signOut();
+  } catch (error) {
+    putBack();
+    throw error;
+  }
+  if (result.error) putBack();
+  unwrap(result);
+}
+
+/**
+ * Sign every account on the phone out, each with its own cookie through a
+ * client bound to its keys, so no request carries another account's session
+ * and the active account stays what every other request reads until it, too,
+ * has gone. An account whose session already ended is only forgotten. One
+ * that fails stays signed in, and the first failure is thrown once the rest
+ * have been tried.
+ */
+export async function signOutAllAccounts(): Promise<void> {
+  let failure: unknown = null;
+  const { accounts, active } = deviceAccounts.snapshot();
+  const ordered = [
+    ...accounts.filter((a) => a.slot !== active),
+    ...accounts.filter((a) => a.slot === active),
+  ];
+  for (const account of ordered) {
+    try {
+      if (!account.expired) {
+        const storage = deviceAccounts.storageFor(account.slot);
+        const slotClient = createAuthClient({
+          baseURL: `${apiBaseUrl}/api/auth`,
+          plugins: [expoClient({ scheme, storagePrefix, storage }) as BetterAuthClientPlugin],
+        });
+        await signOutWith(() => slotClient.signOut(), storage);
+      }
+      deviceAccounts.forget(account.slot);
+    } catch (error) {
+      failure ??= error;
+    }
+  }
+  if (failure) throw failure;
 }

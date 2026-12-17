@@ -163,6 +163,15 @@ Biome (`overrides` in `biome.json`) — no `useEffect` outside `hooks/`, no
   back the cookie the Expo plugin cleared before sending it, so the person
   stays signed in and can try again. `getAuthHeaders` sends the stored cookie, since
   there is no browser to do it.
+  Several accounts can be signed in on the phone at once (the kit's
+  `deviceAccounts`): the Expo plugin's storage is bound to the active
+  account's own keys, so each account keeps one session cookie in the secure
+  store and the active one is the only cookie any request carries. A sign-out
+  ends the active account alone and the next one takes over;
+  `signOutAllAccounts` signs each out with its own cookie. A switch is the
+  kernel's `useAccountChange`: drop every read, move the device, read the
+  session again, while `WorkspaceGate` keys everything under it by the active
+  account so nothing of the previous one stays mounted.
 - **`query.ts`** — `createQueryPersistence({ persistedFeatures:
   CONSUMER_PERSISTED_FEATURES })`. Only the features the consumer product lists
   reach the on-device MMKV cache; credentials and the profile never do.

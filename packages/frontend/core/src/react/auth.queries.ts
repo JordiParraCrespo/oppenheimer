@@ -102,6 +102,24 @@ export function useLogout(options?: Omit<UseMutationOptions<void, Error, void>, 
 }
 
 /**
+ * Act as another account of the device's, with nothing of the one before
+ * left on screen: what is in flight is cancelled and every read but the
+ * session's is dropped before `change` moves the device to the other account,
+ * then the session is read afresh as it (the gate waits on it), which also
+ * settles whether anyone is signed in at all. `change` is the platform's:
+ * which cookie the next request carries is not the kernel's to know.
+ */
+export function useAccountChange(): (change: () => void) => Promise<void> {
+  const queryClient = useQueryClient();
+  return async (change) => {
+    await queryClient.cancelQueries();
+    queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== authKeys.all[0] });
+    change();
+    await queryClient.resetQueries({ queryKey: authKeys.session() });
+  };
+}
+
+/**
  * End a session the server has stopped honouring, from something that is not a
  * query: a terminal's stream closing as `unauthorized`, say. The query client
  * does the same for every 401 it sees; this is that path for the rest.

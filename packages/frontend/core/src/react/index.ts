@@ -8,6 +8,8 @@ export {
 } from './analytics.queries';
 export {
   type SocialLoginVariables,
+  /** @public The phone app moves between the device's accounts with it; knip does not read apps/mobile. */
+  useAccountChange,
   useExpireSession,
   useForgotPassword,
   useLogin,
