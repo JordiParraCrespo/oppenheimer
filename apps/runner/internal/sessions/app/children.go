@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf16"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
@@ -163,7 +164,7 @@ func (c *Children) Delegate(ctx context.Context, in DelegateInput) (domain.Sessi
 	if !parent.State.Live() {
 		return domain.Session{}, domain.ErrNotRunning.WithDetail("session %s is %s", parent.ID, parent.State)
 	}
-	if in.Task == "" {
+	if strings.TrimSpace(in.Task) == "" {
 		return domain.Session{}, domain.ErrInvalidInput.WithDetail("a child needs a task")
 	}
 	if in.Agent != "" && in.Agent.DropsTask() {
@@ -188,6 +189,10 @@ func (c *Children) Delegate(ctx context.Context, in DelegateInput) (domain.Sessi
 	return c.sessions.Create(ctx, create)
 }
 
+// childNameMax is the control plane's bound on a session's name, in UTF-16
+// code units as its schema counts them.
+const childNameMax = 200
+
 // spawn asks the control plane for the child and waits for its create to
 // make it here. asked is false when the child is to be made here instead:
 // no spawner, a parent the control plane never knew, a repository that is
@@ -198,6 +203,17 @@ func (c *Children) spawn(ctx context.Context, parent domain.Session, in Delegate
 	c.mu.Unlock()
 	if spawner == nil || !domain.KnownToControlPlane(parent.ID) {
 		return domain.Session{}, false, nil
+	}
+	// The control plane takes a session's first task and name at these
+	// bounds, as it does from the console; a longer one would be dropped
+	// unread there and leave the agent waiting out the ask.
+	if len(in.Task) > domain.FirstPromptMaxBytes {
+		return domain.Session{}, true, domain.ErrInvalidInput.WithDetail(
+			"a child's task is at most %d bytes, this one is %d; write the rest to a file in the folder and name it in the task",
+			domain.FirstPromptMaxBytes, len(in.Task))
+	}
+	if len(utf16.Encode([]rune(in.Name))) > childNameMax {
+		return domain.Session{}, true, domain.ErrInvalidInput.WithDetail("a child's name is at most %d characters", childNameMax)
 	}
 	agent := in.Agent
 	if agent == "" {

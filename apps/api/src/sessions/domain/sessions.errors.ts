@@ -498,4 +498,13 @@ export const SessionErrors = {
     message: 'The child session could not be started',
     httpStatus: 500,
   },
+  /**
+   * The session that asked for a child is stopped, or its owner left the
+   * workspace: refused, so the host does not make the child on its own.
+   */
+  PARENT_NOT_RUNNING: {
+    code: 'SESSIONS_068',
+    message: 'The session that asked for a child is not running',
+    httpStatus: 409,
+  },
 } as const satisfies Record<string, ErrorDefinition>;

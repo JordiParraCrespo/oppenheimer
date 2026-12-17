@@ -376,3 +376,23 @@ func TestARefusedChildIsMadeNowhere(t *testing.T) {
 		t.Fatalf("children %v", children)
 	}
 }
+
+// A task the control plane would drop unread for its size is refused here,
+// before the ask, so the agent is told why instead of waiting out a timeout.
+func TestAChildTaskOverTheControlPlanesBoundIsRefusedBeforeTheAsk(t *testing.T) {
+	f := newListedFamily(t)
+	cp := &spawner{}
+	f.children.SetSpawner(cp)
+
+	_, err := f.children.Delegate(context.Background(), app.DelegateInput{
+		Parent: f.parent.ID, Task: strings.Repeat("é", domain.FirstPromptMaxBytes/2+1),
+	})
+
+	var prob *problem.Error
+	if !errors.As(err, &prob) || prob.Code != domain.ErrInvalidInput.Code {
+		t.Fatalf("err %v", err)
+	}
+	if len(cp.asked) != 0 || len(f.children.Of(f.parent.ID)) != 0 {
+		t.Fatalf("asked %d, children %v", len(cp.asked), f.children.Of(f.parent.ID))
+	}
+}

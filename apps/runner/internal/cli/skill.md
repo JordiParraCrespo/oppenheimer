@@ -179,8 +179,12 @@ thing.
 
 ## What the person sees
 
-Every session, children included, is a terminal on this host. The console
-lists a child you start under your session, where the person can open it;
-it is still yours to manage and to end (`runner sessions close <id>`) when
-its work is in. A tree is at most three sessions deep and a session runs at
-most eight children at once: a refusal says which (`SESS_026`).
+Every session, children included, is a terminal on this host. While this
+host is linked to the control plane, the console lists a child you start
+under your session, where the person can open it; a tree is then at most
+three sessions deep, a session runs at most eight children at once, and a
+refusal says which (`SESS_026`). A child's task is at most 2 KB there: put a
+longer brief in a file and name the file in the task. When the host is not
+linked, the child is made here alone, and the console does not list it.
+Either way it is yours to manage and to end (`runner sessions close <id>`)
+when its work is in.

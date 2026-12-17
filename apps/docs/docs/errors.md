@@ -619,6 +619,7 @@ are never reissued.
 | `SESSIONS_065` <a id="sessions_065" /> | A session this deep may not start children | 409 |
 | `SESSIONS_066` <a id="sessions_066" /> | This session already has as many children running as it may | 409 |
 | `SESSIONS_067` <a id="sessions_067" /> | The child session could not be started | 500 |
+| `SESSIONS_068` <a id="sessions_068" /> | The session that asked for a child is not running | 409 |
 
 `SESSIONS_001` is also returned for a session that exists in another workspace: the
 scoped read cannot see it, and distinguishing the two would confirm the id.
@@ -710,7 +711,8 @@ value its variable would not take; nothing changed).
 `SESSIONS_065` and `SESSIONS_066` refuse a child a session's agent asks for with `runner
 sessions run`: a tree is at most three sessions deep, and a session runs at most eight
 children at once. Close a child that is done (`runner sessions close <id>`) to start another.
-`SESSIONS_067` is a spawn that failed on the API's side; it is logged there.
+`SESSIONS_067` is a spawn that failed on the API's side; it is logged there. `SESSIONS_068`
+refuses a child of a session that is stopped, or whose owner left the workspace.
 
 `SESSIONS_005` is what closing makes final. A closed session cannot be renamed,
 stopped, restarted or given another checkout — the row is a tombstone for its

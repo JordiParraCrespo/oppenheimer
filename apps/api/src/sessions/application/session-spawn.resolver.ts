@@ -54,13 +54,33 @@ export class SessionSpawnResolver implements SessionSpawnPort {
     private readonly commandBus: CommandBus,
   ) {}
 
-  async spawn(hostId: string, ask: SessionSpawnMessage): Promise<{ sessionId: string }> {
+  /** Each parent's spawn in flight: the next one waits for it. */
+  private readonly inFlight = new Map<string, Promise<unknown>>();
+
+  /**
+   * One spawn at a time per parent, so the running-children count a spawn
+   * reads includes the child the one before it made. A parent's spawns all
+   * come over its host's one link, which this API instance holds.
+   */
+  spawn(hostId: string, ask: SessionSpawnMessage): Promise<{ sessionId: string }> {
+    const key = ask.parentSessionId;
+    const before = this.inFlight.get(key) ?? Promise.resolve();
+    const run = before.catch(() => undefined).then(() => this.spawnNow(hostId, ask));
+    this.inFlight.set(key, run);
+    const release = () => {
+      if (this.inFlight.get(key) === run) this.inFlight.delete(key);
+    };
+    run.then(release, release);
+    return run;
+  }
+
+  private async spawnNow(hostId: string, ask: SessionSpawnMessage): Promise<{ sessionId: string }> {
     const found = await this.sessions.findOneByIdForMachine(ask.parentSessionId);
     const parent = found.isSome() ? found.unwrap() : null;
     if (!parent || parent.hostId !== hostId) throw new AppError(SessionErrors.NOT_FOUND);
     if (parent.state === 'resolved') throw new AppError(SessionErrors.ALREADY_RESOLVED);
     if (parent.state !== 'open' || parent.stoppedAt !== null) {
-      throw new AppError(SessionErrors.NOT_FOUND, { detail: 'the parent is not running' });
+      throw new AppError(SessionErrors.PARENT_NOT_RUNNING);
     }
     if ((await this.depthOf(parent)) >= SESSION_CHILD_MAX_DEPTH) {
       throw new AppError(SessionErrors.CHILD_TOO_DEEP);
@@ -73,7 +93,7 @@ export class SessionSpawnResolver implements SessionSpawnPort {
 
     const userId = parent.createdByUserId;
     if (!(await this.workspaces.isMember(parent.organizationId, userId))) {
-      throw new AppError(SessionErrors.NOT_FOUND, {
+      throw new AppError(SessionErrors.PARENT_NOT_RUNNING, {
         detail: 'the parent’s owner left the workspace',
       });
     }
