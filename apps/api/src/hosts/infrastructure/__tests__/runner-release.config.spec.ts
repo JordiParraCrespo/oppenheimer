@@ -4,6 +4,7 @@ import { RunnerReleaseConfig } from '../runner-release.config';
 
 const SECRET = 'opr_reg_0123456789abcdefghijklmnopqrstuvwxyzABCDEFG';
 const DIGEST = 'ab'.repeat(32);
+const ACCOUNT = 'c83139e2-3c58-4a05-9cac-0ed47648f19b';
 
 function release(overrides: Record<string, unknown> = {}): RunnerReleaseConfig {
   const values: Record<string, unknown> = {
@@ -19,7 +20,7 @@ function release(overrides: Record<string, unknown> = {}): RunnerReleaseConfig {
 
 describe('RunnerReleaseConfig.installCommandFor', () => {
   it('passes the token as an environment assignment, never as an argument', () => {
-    const command = release().installCommandFor(SECRET);
+    const command = release().installCommandFor(SECRET, ACCOUNT);
 
     // The assignment is on the pasted line; what `sh` and the installer
     // receive as argv is everything after `sh -s --`, and the token is not in it.
@@ -30,7 +31,7 @@ describe('RunnerReleaseConfig.installCommandFor', () => {
   });
 
   it('pins the download to HTTPS and TLS 1.2 or newer', () => {
-    expect(release().installCommandFor(SECRET)).toMatch(
+    expect(release().installCommandFor(SECRET, ACCOUNT)).toMatch(
       /^curl --proto '=https' --tlsv1\.2 -fsSL https:\/\/get\.oppenheimer\.dev\/install\.sh \|/,
     );
   });
@@ -38,22 +39,29 @@ describe('RunnerReleaseConfig.installCommandFor', () => {
   it('leaves a plain-HTTP development installer unpinned, which --proto would refuse', () => {
     const command = release({
       'hosts.installUrl': 'http://localhost:3001/install.sh',
-    }).installCommandFor(SECRET);
+    }).installCommandFor(SECRET, ACCOUNT);
     expect(command).toMatch(/^curl -fsSL http:\/\/localhost:3001\/install\.sh \|/);
   });
 
+  // Without it, a machine another account already paired cannot tell a re-run
+  // of this command from a new account until the token is spent.
+  it('names the account the token pairs, and leaves out one a shell would misread', () => {
+    expect(release().installCommandFor(SECRET, ACCOUNT)).toContain(`--account ${ACCOUNT}`);
+    expect(release().installCommandFor(SECRET, 'x; rm -rf ~')).not.toContain('--account');
+  });
+
   it('names the release base, and the channel only when it is not the default', () => {
-    expect(release().installCommandFor(SECRET)).toContain(
+    expect(release().installCommandFor(SECRET, ACCOUNT)).toContain(
       '--url https://app.oppenheimer.dev --release-base https://get.oppenheimer.dev/releases',
     );
-    expect(release({ 'hosts.releaseChannel': 'beta' }).installCommandFor(SECRET)).toContain(
+    expect(release({ 'hosts.releaseChannel': 'beta' }).installCommandFor(SECRET, ACCOUNT)).toContain(
       '--channel beta',
     );
   });
 });
 
 describe('RunnerReleaseConfig.agentPromptFor', () => {
-  const prompt = release().agentPromptFor(SECRET);
+  const prompt = release().agentPromptFor(SECRET, ACCOUNT);
 
   it('asks which machine and which path before anything is run', () => {
     expect(prompt.indexOf('Before you run anything')).toBeLessThan(prompt.indexOf('Then run'));
@@ -66,12 +74,12 @@ describe('RunnerReleaseConfig.agentPromptFor', () => {
 
   it('carries the secret once, inside the install command', () => {
     expect(prompt.split(SECRET)).toHaveLength(2);
-    expect(prompt).toContain(release().installCommandFor(SECRET));
+    expect(prompt).toContain(release().installCommandFor(SECRET, ACCOUNT));
   });
 
   it('quotes the installer digest when the deployment published one', () => {
     expect(prompt).toContain(DIGEST);
-    expect(release({ 'hosts.installSha256': undefined }).agentPromptFor(SECRET)).not.toContain(
+    expect(release({ 'hosts.installSha256': undefined }).agentPromptFor(SECRET, ACCOUNT)).not.toContain(
       'SHA-256',
     );
   });

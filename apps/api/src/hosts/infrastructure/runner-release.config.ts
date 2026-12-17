@@ -2,6 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { hostsAreConfigured } from '../../config/hosts.config';
 
+/** An account id that can sit unquoted on the pasted install line. */
+const SHELL_SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
+
 /**
  * What this deployment hands a machine about to become a host: the install command,
  * the same wrapped for a coding agent, the release channel, the artifacts base URL,
@@ -64,9 +67,15 @@ export class RunnerReleaseConfig {
    * other accounts cannot read it from the process list during the install; the
    * installer hands it to `runner register` the same way. It does stay in the
    * pasting shell's history until the token expires.
+   *
+   * `--account` names the account the token pairs (the minter's user id, which
+   * is the account id the runner keys its identities by). A machine several
+   * accounts paired then tells a re-run of this command, which keeps that
+   * account's pairing and spends nothing, from a new account being added
+   * beside the others, before the token is spent.
    */
-  installCommandFor(secret: string): string {
-    return `${this.fetchInstaller} | OPPENHEIMER_REGISTRATION_TOKEN=${secret} sh -s -- ${this.installerFlags}`;
+  installCommandFor(secret: string, accountId: string): string {
+    return `${this.fetchInstaller} | OPPENHEIMER_REGISTRATION_TOKEN=${secret} sh -s -- ${this.installerFlags(accountId)}`;
   }
 
   /**
@@ -77,7 +86,7 @@ export class RunnerReleaseConfig {
    * the installer and runner, and a copy here would go stale. The secret appears
    * once, inside the command.
    */
-  agentPromptFor(secret: string): string {
+  agentPromptFor(secret: string, accountId: string): string {
     const digest = this.installScriptSha256;
     return [
       'Install the Oppenheimer runner on a machine of mine and pair it with my account.',
@@ -96,7 +105,7 @@ export class RunnerReleaseConfig {
       '',
       'Then run this as that user:',
       '',
-      `  ${this.installCommandFor(secret)}`,
+      `  ${this.installCommandFor(secret, accountId)}`,
       '',
       ...(digest
         ? [`The installer's SHA-256 is ${digest}. If you download it first, check it.`, '']
@@ -120,7 +129,7 @@ export class RunnerReleaseConfig {
       : `curl -fsSL ${url}`;
   }
 
-  private get installerFlags(): string {
+  private installerFlags(accountId: string): string {
     const flags = [`--url ${this.controlPlaneUrl}`];
     // `stable` is the runner's own default; naming it would only add noise to
     // the line a person pastes into a terminal.
@@ -130,6 +139,9 @@ export class RunnerReleaseConfig {
     // install would resolve `get.oppenheimer.dev`, or fail to, and never reach
     // the control plane it was handed.
     if (this.releaseBaseUrl) flags.push(`--release-base ${this.releaseBaseUrl}`);
+    // An id is letters, digits, `-` and `_`; anything else would need quoting
+    // on a pasted line, and the runner works without it, so it is left off.
+    if (SHELL_SAFE_ID.test(accountId)) flags.push(`--account ${accountId}`);
     return flags.join(' ');
   }
 
