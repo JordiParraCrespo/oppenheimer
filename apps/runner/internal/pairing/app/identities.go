@@ -80,14 +80,12 @@ func (s *Identities) service(account string) (*Service, error) {
 }
 
 // Primary is the first account's pairing, which holds the machine's
-// settings; a machine paired with none answers PAIR_001 from every method.
+// settings. It follows the registry: once the first account is unpaired,
+// the same Service is the next one's, so a daemon that holds it never
+// writes to an identity that is gone. A machine paired with none answers
+// PAIR_001 from every method.
 func (s *Identities) Primary() *Service {
-	if accounts, err := s.Accounts(); err == nil && len(accounts) > 0 {
-		if svc, err := s.service(accounts[0]); err == nil {
-			return svc
-		}
-	}
-	return New(Options{Store: unpaired{}, ControlPlane: s.cp, Signer: s.signer, Unsealer: s.unsealer})
+	return New(Options{Store: primaryStore{s.registry}, ControlPlane: s.cp, Signer: s.signer, Unsealer: s.unsealer})
 }
 
 // All is each paired account's identity, the first paired first. One that
@@ -132,7 +130,9 @@ type IdentitiesRegisterInput struct {
 // Which account a token belongs to is known before it is spent only when
 // the caller names it; otherwise it is the control plane's answer, and a
 // token for an account already paired here has by then made a second host
-// for it, which is revoked again at once with its own new key.
+// for it, which is revoked again at once with its own new key. Refused as
+// already paired (PAIR_002), it answers the identity that stays, which an
+// installer run again keeps.
 func (s *Identities) Register(ctx context.Context, in IdentitiesRegisterInput) (domain.Identity, error) {
 	if err := checkRegistration(in.RegisterInput); err != nil {
 		return domain.Identity{}, err
@@ -142,7 +142,7 @@ func (s *Identities) Register(ctx context.Context, in IdentitiesRegisterInput) (
 	}
 	if in.Account != "" && !in.Force {
 		if existing, ok := s.live(in.Account); ok {
-			return domain.Identity{}, alreadyPaired(existing)
+			return existing, alreadyPaired(existing)
 		}
 	}
 	identity, priv, err := redeem(ctx, s.cp, in.RegisterInput)
@@ -156,7 +156,7 @@ func (s *Identities) Register(ctx context.Context, in IdentitiesRegisterInput) (
 	existing, held := s.live(account)
 	if held && !in.Force {
 		s.revokeNew(ctx, identity, priv)
-		return domain.Identity{}, alreadyPaired(existing)
+		return existing, alreadyPaired(existing)
 	}
 	accounts, err := s.Accounts()
 	if err != nil {
@@ -279,6 +279,52 @@ func (s *Identities) problem(err error) error {
 		return err
 	}
 	return domain.ErrKeyStore.WithDetail("%v", err).WithCause(err)
+}
+
+// primaryStore is the first account's store, looked up on every call.
+type primaryStore struct{ registry Registry }
+
+func (p primaryStore) store() (Store, error) {
+	accounts, err := p.registry.Accounts()
+	if err != nil {
+		return nil, err
+	}
+	if len(accounts) == 0 {
+		return unpaired{}, nil
+	}
+	return p.registry.Store(accounts[0])
+}
+
+func (p primaryStore) Load() (domain.Identity, ed25519.PrivateKey, error) {
+	store, err := p.store()
+	if err != nil {
+		return domain.Identity{}, nil, err
+	}
+	return store.Load()
+}
+
+func (p primaryStore) Save(identity domain.Identity, key ed25519.PrivateKey) error {
+	store, err := p.store()
+	if err != nil {
+		return err
+	}
+	return store.Save(identity, key)
+}
+
+func (p primaryStore) SaveIdentity(identity domain.Identity) error {
+	store, err := p.store()
+	if err != nil {
+		return err
+	}
+	return store.SaveIdentity(identity)
+}
+
+func (p primaryStore) Clear() error {
+	store, err := p.store()
+	if err != nil {
+		return err
+	}
+	return store.Clear()
 }
 
 // unpaired is the store of a machine paired with no account.

@@ -31,7 +31,7 @@ There are two ways to use it:
 
 The **Connection** list then moves from "Runner installed" to "Host connected", and the host appears in Settings → Hosts. Every pairing also emails you the machine's name and the start of its key fingerprint, so you notice a pairing you did not make.
 
-What the installer does, in order: checks the system, asks its questions up front, downloads the release and verifies its checksum (and its signature where OpenSSL 3 is present), places the binary under `~/.oppenheimer/bin` with an `oppenheimer-runner` command in `~/.local/bin`, registers the host, installs the user service, installs the chosen agent CLIs, and prints `runner status`. Re-running the same command repairs a half-finished install instead of adding a second host.
+What the installer does, in order: checks the system, asks its questions up front, downloads the release and verifies its checksum (and its signature where OpenSSL 3 is present), places the binary under `~/.oppenheimer/bin` with an `oppenheimer-runner` command in `~/.local/bin`, registers the host, installs the user service, installs the chosen agent CLIs, and prints `runner status`. Re-running the same command repairs a half-finished install instead of adding a second host. Run on a machine another of your accounts already paired, the install command from this account's Add host adds it beside the first: one runner, one host in each account, each account's sessions kept to its own host.
 
 ## The service
 
@@ -116,6 +116,6 @@ When a terminal says the host is offline, **How to fix** gives the commands to r
 
 **Remove host** in Settings → Hosts stops every session running on it (their logs are kept), revokes the runner's credential, and pauses automations aimed at it. Tick **Also delete everything on this machine** to also close every session and delete its worktree, uncommitted work included, with nothing pushed; that needs the host online.
 
-On the host, `oppenheimer-runner uninstall` stops the service, unpairs the host and erases its identity. It refuses while sessions run unless `--force`. If Oppenheimer could not be told, it exits with code 7 and you finish it with Remove in Settings → Hosts. Binaries, logs and the work folder are left for you to delete.
+On the host, `oppenheimer-runner unpair <account>` removes one account from a machine several accounts paired, and deletes that account's folder in the work folder after asking; `oppenheimer-runner identities` lists them. `oppenheimer-runner uninstall` stops the service, unpairs the host in every account and erases the identities. It refuses while sessions run unless `--force`. If Oppenheimer could not be told, it exits with code 7 and you finish it with Remove in Settings → Hosts. Binaries, logs and the work folder are left for you to delete.
 
 To pair the same machine again, use Add host. If a host key may have been stolen, remove the host and pair it again.

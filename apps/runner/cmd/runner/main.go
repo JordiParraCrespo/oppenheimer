@@ -74,8 +74,14 @@ func dispatch(ctx context.Context, args []string) (int, error) {
 	switch command {
 	case "run":
 		return withApp(ctx, runAgent)
-	case "register":
+	case "register", "pair":
 		return register(ctx, args)
+	case "identities":
+		return withApp(ctx, func(_ context.Context, app *cli.App) error {
+			return app.ListIdentities(os.Stdout)
+		})
+	case "unpair":
+		return unpair(ctx, args)
 	case "install":
 		return install(ctx, args)
 	case "uninstall":
@@ -223,8 +229,9 @@ func register(ctx context.Context, args []string) (int, error) {
 	fs.StringVar(&opts.Name, "name", "", "name for this host (default: its hostname)")
 	fs.StringVar(&opts.Channel, "channel", "", "release channel: stable or beta")
 	fs.StringVar(&opts.Workspaces, "workspaces", "", "the work folder, where stores and sessions' checkouts live (default: ~/oppenheimer)")
-	fs.BoolVar(&opts.Force, "force", false, "re-pair a host that already has an identity")
-	fs.BoolVar(&opts.KeepExisting, "keep-existing", false, "if already paired to this control plane, keep that and do not spend the token")
+	fs.BoolVar(&opts.Force, "force", false, "re-pair this machine for an account that already paired it")
+	fs.BoolVar(&opts.KeepExisting, "keep-existing", false, "if this account already paired this machine with this control plane, keep that")
+	fs.StringVar(&opts.Account, "account", "", "the account the token belongs to, so a machine it already paired keeps its pairing without spending the token")
 	fs.BoolVar(&opts.AllowContainer, "allow-container", false, "pair a machine that looks like a container or CI job anyway")
 	if err := fs.Parse(args); err != nil {
 		return cli.ExitUsage, err
@@ -284,6 +291,23 @@ func install(ctx context.Context, args []string) (int, error) {
 	}
 	return withApp(ctx, func(ctx context.Context, app *cli.App) error {
 		return app.Install(ctx, os.Stdout, *print)
+	})
+}
+
+func unpair(ctx context.Context, args []string) (int, error) {
+	fs := flag.NewFlagSet("unpair", flag.ContinueOnError)
+	opts := cli.UnpairOptions{}
+	fs.BoolVar(&opts.Yes, "yes", false, "unpair without asking")
+	fs.BoolVar(&opts.Force, "force", false, "end the account's running sessions instead of refusing")
+	if err := fs.Parse(args); err != nil {
+		return cli.ExitUsage, err
+	}
+	if fs.NArg() != 1 {
+		fs.Usage()
+		return cli.ExitUsage, errors.New("name the account to unpair (`runner identities` lists them)")
+	}
+	return withApp(ctx, func(ctx context.Context, app *cli.App) error {
+		return app.Unpair(ctx, os.Stdin, os.Stdout, fs.Arg(0), opts)
 	})
 }
 
@@ -465,6 +489,7 @@ func sessions(ctx context.Context, args []string) (int, error) {
 		fs.StringVar(&opts.Name, "name", "", "name for the session")
 		fs.StringVar(&opts.Agent, "agent", "claude", cli.AgentChoices(false))
 		fs.BoolVar(&opts.Existing, "existing", false, "check out --branch instead of creating it")
+		fs.StringVar(&opts.Account, "account", "", "the paired account the session is for (default: the first; `runner identities` lists them)")
 		if err := fs.Parse(args); err != nil {
 			return cli.ExitUsage, err
 		}
@@ -729,8 +754,11 @@ var commandSections = []struct {
 	entries []commandEntry
 }{
 	{"Set up this machine", []commandEntry{
-		{"runner register --url … [--token-file F|-] [--workspaces DIR] [--keep-existing] [--allow-container]",
-			"pair this machine with your account; the token can\nalso come from OPPENHEIMER_REGISTRATION_TOKEN"},
+		{"runner register --url … [--token-file F|-] [--workspaces DIR] [--keep-existing] [--account ID] [--allow-container]",
+			"pair this machine with an account, beside any already\npaired; the token can also come from\nOPPENHEIMER_REGISTRATION_TOKEN"},
+		{"runner identities", "the accounts this machine is a host in"},
+		{"runner unpair <account> [--yes] [--force]",
+			"unpair one account: its host, identity and work folder"},
 		{"runner install [--print]", "install the launchd agent or systemd user unit"},
 		{"runner uninstall [--keep-identity] [--force]",
 			"stop the service and unpair this machine; refuses while\nsessions run unless --force, which ends them"},

@@ -32,8 +32,11 @@ func (s *Service) ForAccount(account string, foreign func(domain.Session)) *Acco
 // Account is whose view this is.
 func (v *AccountSessions) Account() string { return v.account }
 
+// owns is the one test of whose a session is. Every paired account has an
+// id, so the sessions no account owns are in no paired account's view; only
+// a view of no account (a test's link, never a paired identity's) sees them.
 func (v *AccountSessions) owns(session domain.Session) bool {
-	return v.account != "" && session.Owner == v.account
+	return session.Owner == v.account
 }
 
 // Admit is nil for a session of this account, and refuses, loudly, one of
