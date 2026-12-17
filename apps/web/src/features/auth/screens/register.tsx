@@ -13,12 +13,16 @@ import type { RegisterDto } from '@oppenheimer/shared/schemas/auth';
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { RegisterForm } from '@/features/auth/forms/register-form';
+import { addAccountSearch } from '@/features/auth/lib/search';
 
 export function RegisterScreen({
   oauthError,
+  adding = false,
 }: {
   /** The code of a social round-trip that failed and landed here. */
   oauthError?: string;
+  /** Add another account: a new account made beside the ones signed in on the device. */
+  adding?: boolean;
 }) {
   const { t } = useTranslation();
   const resolveError = useErrorMessage();
@@ -65,8 +69,16 @@ export function RegisterScreen({
       />
 
       <AuthFooterNote>
-        {t('auth.register.hasAccount')} <AuthLink to="/login">{t('auth.register.signIn')}</AuthLink>
+        {t('auth.register.hasAccount')}{' '}
+        <AuthLink to="/login" search={addAccountSearch(adding)}>
+          {t('auth.register.signIn')}
+        </AuthLink>
       </AuthFooterNote>
+      {adding ? (
+        <AuthFooterNote>
+          <AuthLink to="/sessions">{t('auth.addAccount.back')}</AuthLink>
+        </AuthFooterNote>
+      ) : null}
     </>
   );
 }

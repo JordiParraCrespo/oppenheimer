@@ -40,6 +40,16 @@ const authClient = createAuthClient({
   plugins: [...sharedClientPlugins()],
 });
 
+/** The address a provider sends a sign-in that succeeded back to, marked as one. */
+function signedInReturn(address: string): string {
+  const target = new URL(address);
+  target.searchParams.set(SIGNED_IN_PARAM, '1');
+  return target.toString();
+}
+
+/** The mark a provider's success return carries; `app.tsx` reads it once and drops it. */
+export const SIGNED_IN_PARAM = 'signed-in';
+
 export const webAuthClient: IAuthClient = {
   async signIn(email, password) {
     unwrap(await authClient.signIn.email({ email, password }));
@@ -58,7 +68,14 @@ export const webAuthClient: IAuthClient = {
   },
 
   async signInSocial(provider, intent = 'sign-in') {
-    const url = (path: string) => new URL(path, window.location.origin).toString();
+    // Add another account (`?add=1`) keeps its mode through the round trip, so
+    // a refusal comes back to its own screen rather than to the console.
+    const adding = new URLSearchParams(window.location.search).has('add');
+    const url = (path: string) => {
+      const target = new URL(path, window.location.origin);
+      if (adding && path !== '/') target.searchParams.set('add', '1');
+      return target.toString();
+    };
 
     // Redirects the browser to the provider and back, but only when the call
     // to start the round-trip succeeds: without `unwrap` a provider the API
@@ -68,7 +85,9 @@ export const webAuthClient: IAuthClient = {
         provider,
         // Signing in returns to the console; signing *up* has a workspace to
         // name first, the same first-run flow the email form opens.
-        callbackURL: url(intent === 'sign-up' ? '/onboarding/workspace' : '/'),
+        // The success return says so (`?signed-in=1`): the tab then takes the
+        // account it signed in, even one that was already the device's default.
+        callbackURL: signedInReturn(url(intent === 'sign-up' ? '/onboarding/workspace' : '/')),
         // A failed round-trip comes back here with `?error=<code>` appended, so
         // it has to land on the screen the person actually started from —
         // otherwise a rejected sign-up reports itself on the login screen,

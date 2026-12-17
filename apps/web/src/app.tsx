@@ -13,6 +13,7 @@ import {
   useTheme,
 } from '@oppenheimer/frontend-web';
 import { createRouter, RouterProvider } from '@tanstack/react-router';
+import { SIGNED_IN_PARAM } from '@/lib/auth-client';
 import { app } from '@/lib/oppenheimer';
 import { routeTree } from './routeTree.gen';
 
@@ -61,6 +62,16 @@ app.auth.store.subscribe((state, previous) => {
   router.update({ context: { auth: { isAuthenticated: state.isAuthenticated } } });
   if (router.state.matches.length > 0) router.invalidate();
 });
+
+// A provider's success return names itself, read before the session restore
+// that settles the tab's account: the sign-in this tab started landed, so the
+// tab takes the account it made the default. The mark leaves the address.
+const landing = new URL(window.location.href);
+if (landing.searchParams.has(SIGNED_IN_PARAM)) {
+  app.activeAccount.confirmSignIn();
+  landing.searchParams.delete(SIGNED_IN_PARAM);
+  window.history.replaceState(window.history.state, '', landing);
+}
 
 // A switch of the tab's account lands on Sessions: the page it was on is the
 // previous account's (a session, a project), and none of it exists in the next.

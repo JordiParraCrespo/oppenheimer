@@ -76,12 +76,43 @@ describe('a mute kept on this browser before the API held it', () => {
 
     activeAccountStore.setState({ accountId: other });
     renderHook(() => useAdoptDeviceMutes('org-2'), { wrapper });
-    activeAccountStore.setState({ accountId: ACCOUNT });
 
     await waitFor(() =>
       expect(localStorage.getItem(`${other}:oppenheimer.sessions.muted`)).toBeNull(),
     );
     expect(setMuted.mock.calls.map(([id]) => id)).toEqual(['b-1']);
+    activeAccountStore.setState({ accountId: ACCOUNT });
+  });
+});
+
+describe('a hand-over the tab switches account during', () => {
+  // Regression: the requests queued after the switch went out as the next
+  // account, were answered 404 (not its sessions), and the first account's
+  // mutes were dropped as if their sessions were gone.
+  it('sends nothing more as the next account, and keeps what it did not send', async () => {
+    const first = 'account-3';
+    const ids = ['m-1', 'm-2', 'm-3', 'm-4', 'm-5', 'm-6'];
+    localStorage.setItem(`${first}:oppenheimer.sessions.muted`, JSON.stringify(ids));
+    const answers: (() => void)[] = [];
+    const setMuted = vi.fn(
+      (id: string) =>
+        new Promise((resolve) => answers.push(() => resolve(sessionEntity({ id, muted: true })))),
+    );
+    const { wrapper } = setup({ setMuted, findAll: vi.fn().mockResolvedValue([]) });
+
+    activeAccountStore.setState({ accountId: first });
+    renderHook(() => useAdoptDeviceMutes('org-3'), { wrapper });
+    await waitFor(() => expect(setMuted).toHaveBeenCalled());
+    const sentBefore = setMuted.mock.calls.length;
+    activeAccountStore.setState({ accountId: ACCOUNT });
+    for (const answer of answers.splice(0)) answer();
+
+    await waitFor(() =>
+      expect(
+        JSON.parse(localStorage.getItem(`${first}:oppenheimer.sessions.muted`) ?? '[]'),
+      ).toEqual(ids.slice(sentBefore)),
+    );
+    expect(setMuted).toHaveBeenCalledTimes(sentBefore);
   });
 });
 

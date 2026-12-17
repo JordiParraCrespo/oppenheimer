@@ -18,9 +18,11 @@ import { deviceStorage, tabStorage, writeIfPossible } from './browser-storage';
  * read once when it lands: the tab then takes the account the sign-in made the
  * device's default. It holds the accounts already on the device, so the
  * console can say whether the sign-in added one or found one already there,
- * and the default before it: a default that did not change means the
- * sign-in did not land (a provider sent the person back with an error), and
- * the tab stays where it was.
+ * and the default before it. A sign-in known to have landed (a password the
+ * API took, a provider's return marked `confirmed`) takes the default; one
+ * not known to have landed takes it only if the default changed, since a
+ * provider that sent the person back with an error, or a round trip they
+ * abandoned, leaves it as it was, and the tab stays where it was.
  */
 const TAKE_DEFAULT_KEY = 'oppenheimer:account.take-default';
 
@@ -46,6 +48,7 @@ export const browserChannel: BroadcastChannelFactory = (name) =>
 interface SignInMarker {
   accounts: string[];
   defaultId: string | null;
+  confirmed?: boolean;
 }
 
 /** The marker a sign-in left, read once; anything unreadable is none. */
@@ -60,6 +63,7 @@ function readSignIn(): SignInMarker | null {
         ? parsed.accounts.filter((id): id is string => typeof id === 'string')
         : [],
       defaultId: typeof parsed.defaultId === 'string' ? parsed.defaultId : null,
+      confirmed: parsed.confirmed === true,
     };
   } catch {
     return null;
@@ -119,11 +123,13 @@ export class ActiveAccountService {
    * account is signed in on the device. A tab whose stored account has left
    * the device falls to another and says which ({@link AccountNotice}).
    */
-  async resolve(): Promise<DeviceAccount | null> {
+  async resolve({ signedIn = false }: { signedIn?: boolean } = {}): Promise<DeviceAccount | null> {
     const accounts = await this.listOrNobody();
     const signIn = readSignIn();
     const first = defaultOf(accounts);
-    const landed = signIn !== null && (first?.userId ?? null) !== signIn.defaultId;
+    const landed =
+      signedIn ||
+      (signIn !== null && (signIn.confirmed || (first?.userId ?? null) !== signIn.defaultId));
     const tab = tabStorage.getItem(TAB_ACCOUNT_KEY);
     const picked = pickAccount(accounts, {
       tab,
@@ -156,8 +162,21 @@ export class ActiveAccountService {
     const marker: SignInMarker = {
       accounts: accounts.map((account) => account.userId),
       defaultId: defaultOf(accounts)?.userId ?? null,
+      confirmed: false,
     };
     writeIfPossible(tabStorage, TAKE_DEFAULT_KEY, JSON.stringify(marker));
+  }
+
+  /**
+   * A provider sent the person back signed in (its success return, not its
+   * error one): the sign-in this tab marked landed, even as the account that
+   * was already the default.
+   */
+  confirmSignIn(): void {
+    const signIn = readSignIn();
+    if (signIn) {
+      writeIfPossible(tabStorage, TAKE_DEFAULT_KEY, JSON.stringify({ ...signIn, confirmed: true }));
+    }
   }
 
   /** A sign-in from this tab failed where the tab can see it: nothing landed. */

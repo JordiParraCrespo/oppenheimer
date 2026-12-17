@@ -25,6 +25,16 @@ export function useSwitchAccount(): (userId: string) => void {
 }
 
 /**
+ * Reads the device's accounts afresh, for the account menu as it opens. Also
+ * gives a session from before several accounts were possible a cookie of its
+ * own, so Add another account keeps it. A failure keeps the list the tab has.
+ */
+export function useRefreshDeviceAccounts(): () => void {
+  const app = useOppenheimerApp();
+  return () => void app.activeAccount.refresh().catch(() => {});
+}
+
+/**
  * Mounted once at the app's root. When the tab's account changes, cancels
  * every query in flight and clears the cache before anything renders again:
  * a refetch would draw the previous account's data until it answered, and the

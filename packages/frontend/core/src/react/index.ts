@@ -1,6 +1,7 @@
 export {
   useActiveAccount,
   useActiveAccountSync,
+  useRefreshDeviceAccounts,
   /** @public Switch the tab's account, from the account menu. */
   useSwitchAccount,
   useUnsavedInput,
@@ -56,6 +57,8 @@ export {
 } from './persistence';
 export { useQueries, useQuery, useSuspenseQueries, useSuspenseQuery } from './query';
 export {
+  ACROSS_ACCOUNTS,
+  createAccountBoundMutationCache,
   createQueryClient,
   type SessionExpiryTarget,
 } from './query-client';

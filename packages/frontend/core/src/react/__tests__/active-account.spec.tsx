@@ -4,12 +4,12 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OppenheimerApp } from '../../di/oppenheimer-app';
 import { activeAccountStore } from '../../modules/active-account/active-account.state';
+import { unsavedInput } from '../../modules/active-account/unsaved-input';
 import { createAuthStore } from '../../modules/auth/auth.state';
 import { withTabAccount } from '../../modules/core/server-event-stream';
-import { useActiveAccountSync } from '../active-account.queries';
+import { useActiveAccountSync, useUnsavedInput } from '../active-account.queries';
 import { OppenheimerProvider } from '../context';
-import { withCacheOnSuccess } from '../mutations';
-import { createQueryClient } from '../query-client';
+import { ACROSS_ACCOUNTS, createQueryClient } from '../query-client';
 
 const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -68,14 +68,55 @@ describe('switching the tab’s account', () => {
     expect(queryClient.getQueryData(KEY)).toEqual(['a-session']);
   });
 
-  it('skips a write’s cache update when its answer lands after a switch', async () => {
-    const update = vi.fn();
-    const options = withCacheOnSuccess<string, Error, void>(undefined, update);
+  // Regression: a write sent as one account that settled after a switch ran
+  // its cache update, or its optimistic rollback on a failure, into the next
+  // account's cache.
+  it('runs none of a write’s own callbacks once the tab has switched since it was sent', async () => {
+    const { queryClient } = setup();
+    const onSuccess = vi.fn();
+    const onError = vi.fn();
+    const onSettled = vi.fn();
+    const send = (answer: Promise<string>) =>
+      queryClient
+        .getMutationCache()
+        .build(queryClient, { mutationFn: () => answer, onSuccess, onError, onSettled })
+        .execute(undefined)
+        .catch(() => {});
 
+    let succeed: (value: string) => void = () => {};
+    const succeeded = send(new Promise((resolve) => (succeed = resolve)));
     activeAccountStore.setState({ accountId: B });
-    await options.onSuccess?.('a-data', undefined, undefined, {} as never);
+    succeed('a');
+    await succeeded;
 
-    expect(update).not.toHaveBeenCalled();
+    let fail: (error: Error) => void = () => {};
+    const failed = send(new Promise((_, reject) => (fail = reject)));
+    activeAccountStore.setState({ accountId: A });
+    fail(new Error('refused'));
+    await failed;
+
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+    expect(onSettled).not.toHaveBeenCalled();
+  });
+
+  it('still runs them for a write that is what moves the tab (signing in, logging out)', async () => {
+    const { queryClient } = setup();
+    const onSuccess = vi.fn();
+    const done = queryClient
+      .getMutationCache()
+      .build(queryClient, {
+        mutationFn: async () => {
+          activeAccountStore.setState({ accountId: B });
+          return 'moved';
+        },
+        onSuccess,
+        meta: ACROSS_ACCOUNTS,
+      })
+      .execute(undefined);
+
+    await done;
+    expect(onSuccess).toHaveBeenCalledOnce();
   });
 
   // Regression: an account signed out in another tab sent this tab to /login
@@ -115,6 +156,24 @@ describe('a refused account whose device list cannot be read', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(auth.expireSession).not.toHaveBeenCalled();
+  });
+});
+
+describe('unsaved input before a switch', () => {
+  // Regression: a switch remounts every screen, so an editor's unsaved text
+  // was thrown away without a word.
+  it('is reported while an editor holds text saved nowhere, and not once it is saved or gone', () => {
+    const { rerender, unmount } = renderHook(({ dirty }) => useUnsavedInput(dirty), {
+      initialProps: { dirty: true },
+    });
+    expect(unsavedInput.any()).toBe(true);
+
+    rerender({ dirty: false });
+    expect(unsavedInput.any()).toBe(false);
+
+    rerender({ dirty: true });
+    unmount();
+    expect(unsavedInput.any()).toBe(false);
   });
 });
 
