@@ -21,8 +21,9 @@ export interface DeviceAccountsPort {
   /**
    * Every account with a signed cookie on the device, the default first among
    * equals by when it was added. Adopts the default session when it has no
-   * cookie of its own (one from before `multiSession`), and drops the cookies
-   * of sessions that no longer exist.
+   * cookie of its own (one from before `multiSession`), drops the cookies of
+   * sessions that no longer exist, and makes the next live account the default
+   * when the default's session is gone.
    */
   list(jar: DeviceCookieJar): Promise<DeviceAccountsAnswer>;
   /**

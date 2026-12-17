@@ -2,7 +2,6 @@ import type { IncomingHttpHeaders } from 'node:http';
 import { Injectable, Logger } from '@nestjs/common';
 import { describeError } from '@oppenheimer/backend-core';
 import { APIError } from 'better-auth/api';
-import { parseCookies } from 'better-auth/cookies';
 import { auth } from './better-auth.config';
 import { asRecord, betterAuthHeaders, isoTimeOf } from './better-auth.util';
 import type {
@@ -10,7 +9,7 @@ import type {
   VerifiedOAuthGrant,
   VerifiedSession,
 } from './credential-verifier.port';
-import { unsignCookieValue } from './device-cookies.util';
+import { signedDeviceCookies } from './device-cookies.util';
 
 /**
  * {@link CredentialVerifierPort} against Better Auth.
@@ -58,13 +57,8 @@ export class BetterAuthCredentialVerifierAdapter implements CredentialVerifierPo
   }
 
   async signedSessionCookie(headers: IncomingHttpHeaders): Promise<string | null> {
-    const header = headers.cookie;
-    if (!header) return null;
-
     const context = await auth.$context;
-    const raw = parseCookies(header).get(context.authCookies.sessionToken.name);
-    if (!raw) return null;
-
-    return unsignCookieValue(raw, context.secret);
+    const cookie = { name: context.authCookies.sessionToken.name, secret: context.secret };
+    return signedDeviceCookies(headers.cookie, cookie).main?.token ?? null;
   }
 }

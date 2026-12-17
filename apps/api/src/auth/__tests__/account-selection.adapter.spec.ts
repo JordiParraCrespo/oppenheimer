@@ -229,6 +229,15 @@ describe('account selection', () => {
     expect(agreed.passed).toBe(true);
   });
 
+  it('ignores the header on the listing of the device’s accounts', async () => {
+    const { request, passed } = await run({
+      url: '/api/v1/auth/device-accounts',
+      headers: named(randomUUID()),
+    });
+    expect(passed).toBe(true);
+    expect(request.actingAccount).toBeUndefined();
+  });
+
   // A sign-in while a tab acts as Bob must become the device's default: that
   // is what adding an account is.
   it('ignores the header on routes that make a session', async () => {

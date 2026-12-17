@@ -231,6 +231,52 @@ describe('Several accounts on one device (integration)', () => {
     expect((await me(jar, alice.id)).body.id).toBe(alice.id);
   });
 
+  // Breaks when the listing needs the default's session: with the default
+  // revoked elsewhere, the console could not find the accounts it still holds.
+  it('lists the live accounts and makes one the default when the default’s session is gone', async () => {
+    const { jar, alice, bob } = await twoAccounts();
+    await dataSource.query(`DELETE FROM "session" WHERE "token" = $1`, [bob.token]);
+    const { sessionStore } = await import(
+      '../infrastructure/better-auth-secondary-storage.adapter'
+    );
+    await sessionStore.delete(bob.token);
+    expect((await me(jar)).status).toBe(401);
+
+    const response = await call(jar, '/api/v1/auth/device-accounts', { account: bob.id });
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { accounts: Listed[] }).accounts).toEqual([
+      expect.objectContaining({ userId: alice.id, isDefault: true }),
+    ]);
+    expect((await me(jar)).body.id).toBe(alice.id);
+  });
+
+  // Breaks when an expired cookie alone names its account: a leaked cookie
+  // that no longer signs anyone in would still answer their name and email.
+  it('names no account to a browser holding only an expired session', async () => {
+    const jar = new CookieJar();
+    const alice = await signUp(jar);
+    await dataSource.query(
+      `UPDATE "session" SET "expiresAt" = now() - interval '1 minute' WHERE "token" = $1`,
+      [alice.token],
+    );
+    const { sessionStore } = await import(
+      '../infrastructure/better-auth-secondary-storage.adapter'
+    );
+    await sessionStore.delete(alice.token);
+    expect(await listed(jar)).toEqual([]);
+
+    const bob = await signUp(jar);
+    expect(await listed(jar)).toEqual([
+      expect.objectContaining({ userId: alice.id, sessionExpired: true, isDefault: false }),
+      expect.objectContaining({ userId: bob.id, sessionExpired: false, isDefault: true }),
+    ]);
+    expect((await me(jar, alice.id)).body.code).toBe('AUTH_003');
+  });
+
+  it('answers an empty list to a browser with no session cookie', async () => {
+    expect(await listed(new CookieJar())).toEqual([]);
+  });
+
   it('lists no session token', async () => {
     const { jar, alice, bob } = await twoAccounts();
     const response = await call(jar, '/api/v1/auth/device-accounts');
@@ -317,6 +363,22 @@ describe('Several accounts on one device (integration)', () => {
     expect(((await refused.json()) as { code: string }).code).toBe('AUTH_005');
     const agreed = await call(jar, '/api/v1/users/me', { account: alice.id, headers: bearer });
     expect(((await agreed.json()) as { id: string }).id).toBe(alice.id);
+  });
+
+  // Breaks when a bearer session beside the cookies picks the target: Alice's
+  // token with Bob's default cookie would sign Bob out and leave Alice live.
+  it('refuses a credential on the device-accounts routes and signs no one out', async () => {
+    const jar = new CookieJar();
+    const alice = await signUp(new CookieJar());
+    const bob = await signUp(jar);
+    const refused = await call(jar, '/api/v1/auth/device-accounts/sign-out', {
+      method: 'POST',
+      account: alice.id,
+      headers: { authorization: `Bearer ${alice.signed}` },
+    });
+    expect(refused.status).toBe(403);
+    expect(((await refused.json()) as { code: string }).code).toBe('TOKEN_006');
+    expect((await me(jar)).body.id).toBe(bob.id);
   });
 
   it.each([
