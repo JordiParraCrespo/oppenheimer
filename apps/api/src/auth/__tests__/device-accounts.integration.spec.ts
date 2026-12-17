@@ -365,6 +365,22 @@ describe('Several accounts on one device (integration)', () => {
     expect(((await agreed.json()) as { id: string }).id).toBe(alice.id);
   });
 
+  // Breaks when a bearer session beside the cookies picks the target: Alice's
+  // token with Bob's default cookie would sign Bob out and leave Alice live.
+  it('refuses a credential on the device-accounts routes and signs no one out', async () => {
+    const jar = new CookieJar();
+    const alice = await signUp(new CookieJar());
+    const bob = await signUp(jar);
+    const refused = await call(jar, '/api/v1/auth/device-accounts/sign-out', {
+      method: 'POST',
+      account: alice.id,
+      headers: { authorization: `Bearer ${alice.signed}` },
+    });
+    expect(refused.status).toBe(403);
+    expect(((await refused.json()) as { code: string }).code).toBe('TOKEN_006');
+    expect((await me(jar)).body.id).toBe(bob.id);
+  });
+
   it.each([
     '/api/auth/multi-session/list-device-sessions',
     '/api/auth/multi-session/set-active',
