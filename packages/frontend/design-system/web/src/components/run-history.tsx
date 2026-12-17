@@ -13,7 +13,7 @@ type RunHistoryDay = {
   failed: number;
 };
 
-/** A day's column at its widest, and the gap between two (`gap-[5px]`). */
+/** A day's column at its widest, and the widest gap between two. */
 const BAR_MAX = 16;
 const BAR_GAP = 5;
 /** The narrowest the bars and their axis get: room for two dates apart. */
@@ -97,7 +97,9 @@ function RunHistory({
         <div
           data-slot="run-history-bars"
           data-hover={hover !== null || undefined}
-          className="mt-3.5 flex h-[104px] items-end gap-[5px]"
+          className="mt-3.5 flex h-[104px] items-end"
+          // At most a quarter of a day's column, so ninety days on a phone keep their bars.
+          style={{ columnGap: `min(${BAR_GAP}px, calc(25% / ${Math.max(1, days.length)}))` }}
           onMouseLeave={() => setHover(null)}
         >
           {days.map((day, i) => {
