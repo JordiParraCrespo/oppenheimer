@@ -1737,6 +1737,8 @@ export type {
   LinkWhatsappResponse,
   LinkWhatsappResponses,
   ListDeviceAccountsData,
+  ListDeviceAccountsError,
+  ListDeviceAccountsErrors,
   ListDeviceAccountsResponse,
   ListDeviceAccountsResponses,
   ListInstallationRepositoriesData,
