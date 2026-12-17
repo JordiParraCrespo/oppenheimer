@@ -94,47 +94,47 @@ function RunHistory({
       {/* As wide as its columns at their widest, so the axis's last day sits under the
           last bar, and never so narrow that the axis's two days run into each other. */}
       <div style={{ maxWidth: Math.max(AXIS_MIN, days.length * (BAR_MAX + BAR_GAP) - BAR_GAP) }}>
-      <div
-        data-slot="run-history-bars"
-        data-hover={hover !== null || undefined}
-        className="mt-3.5 flex h-[104px] items-end gap-[5px]"
-        onMouseLeave={() => setHover(null)}
-      >
-        {days.map((day, i) => {
-          const zero = day.ok === 0;
-          return (
-            <div
-              key={day.date}
-              data-slot="run-history-col"
-              data-zero={zero || undefined}
-              data-on={hover === i || undefined}
-              title={`${day.date}: ${day.ok} succeeded, ${day.failed} failed`}
-              onMouseEnter={() => setHover(i)}
-              className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-[3px]"
-              style={{ maxWidth: BAR_MAX }}
-            >
-              {day.failed > 0 ? (
-                <span aria-hidden className="size-1.5 shrink-0 rounded-pill bg-danger" />
-              ) : null}
-              <span
-                aria-hidden
-                className={cn(
-                  'w-full rounded-pill transition-opacity duration-base',
-                  zero ? 'bg-border' : 'bg-success',
-                  hover !== null && hover !== i && !zero && 'opacity-35',
-                )}
-                style={{ height: zero ? 3 : `${Math.max(8, (day.ok / max) * 100)}%` }}
-              />
-            </div>
-          );
-        })}
-      </div>
-      {axis ? (
-        <div className="mt-2 flex justify-between text-[11px] text-fg-subtle">
-          <span>{axis[0]}</span>
-          <span>{axis[1]}</span>
+        <div
+          data-slot="run-history-bars"
+          data-hover={hover !== null || undefined}
+          className="mt-3.5 flex h-[104px] items-end gap-[5px]"
+          onMouseLeave={() => setHover(null)}
+        >
+          {days.map((day, i) => {
+            const zero = day.ok === 0;
+            return (
+              <div
+                key={day.date}
+                data-slot="run-history-col"
+                data-zero={zero || undefined}
+                data-on={hover === i || undefined}
+                title={`${day.date}: ${day.ok} succeeded, ${day.failed} failed`}
+                onMouseEnter={() => setHover(i)}
+                className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-[3px]"
+                style={{ maxWidth: BAR_MAX }}
+              >
+                {day.failed > 0 ? (
+                  <span aria-hidden className="size-1.5 shrink-0 rounded-pill bg-danger" />
+                ) : null}
+                <span
+                  aria-hidden
+                  className={cn(
+                    'w-full rounded-pill transition-opacity duration-base',
+                    zero ? 'bg-border' : 'bg-success',
+                    hover !== null && hover !== i && !zero && 'opacity-35',
+                  )}
+                  style={{ height: zero ? 3 : `${Math.max(8, (day.ok / max) * 100)}%` }}
+                />
+              </div>
+            );
+          })}
         </div>
-      ) : null}
+        {axis ? (
+          <div className="mt-2 flex justify-between text-[11px] text-fg-subtle">
+            <span>{axis[0]}</span>
+            <span>{axis[1]}</span>
+          </div>
+        ) : null}
       </div>
     </div>
   );

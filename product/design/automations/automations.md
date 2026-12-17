@@ -70,8 +70,8 @@ fired, guarded and dispatched is `automations-architecture.md`; the tables and m
   `window` reads as the period that replaced it (2026-12-17). Beside the
   runs, on the Runs tab and an automation's page, the run-history chart
   draws the period the list picked, one bar per day, so the chart and the
-  list count the same runs; the Automations tab keeps thirty days
-  (2026-12-17).
+  list cover the same days (the chart does not narrow by the list's
+  facets); the Automations tab keeps thirty days (2026-12-17).
 - **One automation**: Back, then the ordinary page header (not the large
   one) with Run now, Edit and the more menu (pause or resume, duplicate, delete behind a confirm), the facts
   line (status, the countdown to the next run, the trigger, agent · model ·

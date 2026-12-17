@@ -16,7 +16,7 @@ function dayLabel(date: string | undefined, locale: string): string {
 /**
  * Run history: one bar per local day, the viewer's days because the zone
  * travels with the request. The last thirty days, or, beside the runs list,
- * the period the list picked, so the chart and the list count the same runs;
+ * the days the list picked, so the chart and the list cover the same days;
  * a new period keeps the old bars until its own answer. The overview's Automations tab
  * shows a "65 runs ›" link to the Runs tab, while the Runs tab and an
  * automation's page show the legend. It is always drawn, a new workspace's
@@ -38,20 +38,23 @@ export function RunHistoryCard({
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const from = period?.from;
-  const to = period?.to;
+  // The days and their name move together, so the header never names a period
+  // over the bars of the one before.
+  const shown = useDeferredValue(period);
+  const from = shown?.from;
+  const to = shown?.to;
   const filter =
     from && to
       ? { automationId, from, to, timezone: viewerTimeZone() }
       : { automationId, days: RUN_HISTORY_DAYS, timezone: viewerTimeZone() };
-  const { data, error } = useSuspenseRunHistory(useDeferredValue(filter));
+  const { data, error } = useSuspenseRunHistory(filter);
 
   return (
     <>
       <ErrorAlert error={error} fallback={t('automations.history.loadFailed')} />
       <RunHistory
         title={t('automations.history.title')}
-        range={period?.label ?? t('automations.history.range.d30')}
+        range={shown?.label ?? t('automations.history.range.d30')}
         succeededLabel={t('automations.history.succeeded')}
         failedLabel={t('automations.history.failed')}
         days={data.days.map((day) => ({ date: day.date, ok: day.succeeded, failed: day.failed }))}
