@@ -192,6 +192,9 @@ func (c *Children) Delegate(ctx context.Context, in DelegateInput) (domain.Sessi
 		create.Folder = place.folder
 	} else {
 		create.Repo, create.BaseBranch, create.StartCommit = place.repo, place.base, place.from
+		// The store is found by GitHub's id when the repository was renamed
+		// since the parent's was made, so the child shares the parent's.
+		create.GithubRepoID = place.githubRepoID
 	}
 	return c.sessions.Create(ctx, create)
 }

@@ -103,6 +103,27 @@ func TestADelegatedChildGetsItsOwnWorktreeAtItsParentsHead(t *testing.T) {
 	}
 }
 
+// A child made here alone keeps the GitHub id of its parent's checkout, which
+// is how the store is found once the repository has been renamed: without
+// it the child looked for a store under the new name and found none.
+func TestAChildMadeHereKeepsItsParentsRepositoryID(t *testing.T) {
+	f := newFamily(t)
+	parent, err := f.svc.Create(context.Background(), app.CreateInput{
+		Repo: "jordi/oppenheimer", BaseBranch: "main", GithubRepoID: 42, Agent: domain.AgentClaude,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.reports.say(parent.ID, "state=idle")
+	f.parent = parent
+
+	child := f.child(t, app.DelegateInput{})
+
+	if child.GithubRepoID != 42 || child.Place != domain.PlaceWorktree {
+		t.Fatalf("child %+v", child)
+	}
+}
+
 // A base branch named for the child cuts it from that branch on origin, not
 // from the parent's HEAD.
 func TestAChildGivenABaseIsCutFromIt(t *testing.T) {
