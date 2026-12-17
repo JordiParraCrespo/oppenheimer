@@ -185,7 +185,10 @@ describe('ActiveAccountService', () => {
     expect(repository.signOut).toHaveBeenCalledWith(A);
     expect(repository.signOutAll).not.toHaveBeenCalled();
     expect(next?.userId).toBe(B);
-    expect(activeAccountStore.getState().accountId).toBe(B);
+    expect(activeAccountStore.getState()).toMatchObject({
+      accountId: B,
+      notice: { kind: 'signed-out', account: { userId: B } },
+    });
   });
 
   it('moves another tab off an account signed out elsewhere, and leaves a tab on another account', async () => {

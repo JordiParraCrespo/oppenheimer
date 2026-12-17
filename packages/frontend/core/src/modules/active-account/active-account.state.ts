@@ -11,10 +11,12 @@ export const DEVICE_LAST_ACCOUNT_KEY = 'oppenheimer:account.last';
 /**
  * Why the tab's account changed without the person picking it, said once by
  * the console: the tab's account left the device (signed out in another tab,
- * or its session ended), or a sign-in from Add another account landed.
+ * or its session ended), Log out moved the tab to another account, or a
+ * sign-in from Add another account landed.
  */
 export type AccountNotice =
   | { kind: 'fell-back'; account: DeviceAccount }
+  | { kind: 'signed-out'; account: DeviceAccount }
   | { kind: 'added'; account: DeviceAccount }
   | { kind: 'already-added'; account: DeviceAccount };
 

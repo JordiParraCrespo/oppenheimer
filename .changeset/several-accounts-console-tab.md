@@ -4,6 +4,7 @@
 "@oppenheimer/frontend-consumer": minor
 "@oppenheimer/frontend-web": minor
 "@oppenheimer/translations": minor
+"@oppenheimer/api-client": minor
 ---
 
 A console tab acts as one of the accounts signed in on the device, kept in the

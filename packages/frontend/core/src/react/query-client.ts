@@ -107,9 +107,11 @@ export function createQueryClient(
 ): QueryClient {
   const onError = (error: unknown, kind: 'query' | 'mutation') => {
     if (isAccountGone(error) && app.activeAccount) {
+      // A list that could not be read leaves the tab as it is: the next
+      // request that names the account is refused again and tries again.
       void app.activeAccount.recover().then(
         (next) => next || expireSession(app, queryClient),
-        () => expireSession(app, queryClient),
+        () => {},
       );
     } else if (isUnauthorized(error)) expireSession(app, queryClient);
     else app.errors?.capture(error, { tags: { 'query.kind': kind } });

@@ -54,5 +54,6 @@
   "artifactsDeleted": "{{n}} artifacts deleted.",
   "accountAdded": "Signed in as {{email}}. This tab is on that account now.",
   "accountAlreadyAdded": "{{email}} was already signed in on this device. This tab is on it now.",
-  "accountFellBack": "That account is no longer signed in here. This tab is on {{email}} now."
+  "accountFellBack": "That account is no longer signed in here. This tab is on {{email}} now.",
+  "accountSignedOut": "Signed out. This tab is on {{email}} now."
 }

@@ -98,6 +98,26 @@ describe('switching the tab’s account', () => {
   });
 });
 
+describe('a refused account whose device list cannot be read', () => {
+  // Regression: a dropped connection while recovering read as "no account
+  // left" and signed the tab out.
+  it('leaves the tab signed in', async () => {
+    const { queryClient, activeAccount, auth } = setup();
+    activeAccount.recover.mockRejectedValue(new Error('offline'));
+
+    await queryClient
+      .fetchQuery({
+        queryKey: KEY,
+        queryFn: () =>
+          Promise.reject(Object.assign(new Error('gone'), { status: 401, code: 'AUTH_003' })),
+      })
+      .catch(() => {});
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(auth.expireSession).not.toHaveBeenCalled();
+  });
+});
+
 describe('the live streams', () => {
   it('name the tab’s account in the query, since an EventSource sends no header', () => {
     expect(withTabAccount('/api/v1/events')).toBe(`/api/v1/events?account=${A}`);

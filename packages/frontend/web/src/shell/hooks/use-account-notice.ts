@@ -6,6 +6,7 @@ const TOAST = {
   added: 'accountAdded',
   'already-added': 'accountAlreadyAdded',
   'fell-back': 'accountFellBack',
+  'signed-out': 'accountSignedOut',
 } as const;
 
 /**

@@ -158,7 +158,7 @@ export class ActiveAccountService {
     const remaining = await this.repository.signOut(leaving);
     this.channel?.postMessage({ type: 'signed-out', userId: leaving });
     const next = defaultOf(remaining);
-    this.set(next?.userId ?? null, remaining, next ? { kind: 'fell-back', account: next } : null);
+    this.set(next?.userId ?? null, remaining, next ? { kind: 'signed-out', account: next } : null);
     return next;
   }
 
@@ -172,11 +172,11 @@ export class ActiveAccountService {
   /**
    * The API refused the tab's account (`AUTH_003`: not signed in on this
    * device any more). Falls to another account and says which; null when
-   * none is left and the tab is signed out.
+   * none is left and the tab is signed out. Rejects when the list could not
+   * be read: a dropped connection is not a sign-out.
    */
   async recover(): Promise<DeviceAccount | null> {
-    const accounts = await this.listOrNobody().catch(() => null);
-    if (accounts === null) return null;
+    const accounts = await this.listOrNobody();
     const current = this.store.getState().accountId;
     const still = live(accounts).find((account) => account.userId === current);
     if (still) {
@@ -212,9 +212,10 @@ export class ActiveAccountService {
         void this.refresh().catch(() => {});
         return;
       }
-      void this.recover().then((next) => {
-        if (!next) onSignedOutEverywhere();
-      });
+      void this.recover().then(
+        (next) => next || onSignedOutEverywhere(),
+        () => {},
+      );
     };
     return () => {
       channel.close();

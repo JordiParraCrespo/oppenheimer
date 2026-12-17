@@ -11,14 +11,14 @@ import { ActiveAccountErrors } from './active-account.errors';
 @injectable()
 export class ActiveAccountRepository {
   /**
-   * Asked without the tab's account (`null` drops the header the client
-   * config adds): the list is the device's, and a tab whose account has just
-   * left the device must still be able to read it.
+   * Asked without the tab's account (an empty value sends no header): the
+   * list is the device's, and a tab whose account has just left the device
+   * must still be able to read it, where naming that account is refused.
    */
   list(): Promise<DeviceAccount[]> {
     return callApi(ActiveAccountErrors.LIST_FAILED, async (api) => {
       const body = await api.body(
-        heyApiSdk.listDeviceAccounts({ headers: { [ACCOUNT_HEADER]: null } }),
+        heyApiSdk.listDeviceAccounts({ headers: { [ACCOUNT_HEADER]: '' } }),
       );
       return body.accounts;
     });
@@ -36,7 +36,7 @@ export class ActiveAccountRepository {
 
   signOutAll(): Promise<void> {
     return callApi(ActiveAccountErrors.SIGN_OUT_ALL_FAILED, async (api) => {
-      await api.result(heyApiSdk.signOutAllDeviceAccounts({ headers: { [ACCOUNT_HEADER]: null } }));
+      await api.result(heyApiSdk.signOutAllDeviceAccounts({ headers: { [ACCOUNT_HEADER]: '' } }));
     });
   }
 }
