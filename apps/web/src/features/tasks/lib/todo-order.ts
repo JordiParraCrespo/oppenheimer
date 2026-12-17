@@ -1,3 +1,4 @@
+import { accountStorage } from '@oppenheimer/frontend-core';
 import { addDays } from '@oppenheimer/frontend-web';
 
 /**
@@ -14,7 +15,7 @@ type Stored = Record<string, string[]>;
 
 function readAll(): Stored {
   try {
-    const value: unknown = JSON.parse(window.localStorage.getItem(TODO_ORDER_KEY) ?? '{}');
+    const value: unknown = JSON.parse(accountStorage.getItem(TODO_ORDER_KEY) ?? '{}');
     if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
     const out: Stored = {};
     for (const [day, ids] of Object.entries(value)) {
@@ -35,7 +36,7 @@ export function rememberTodoOrder(day: string, ids: readonly string[], today: st
   const oldest = addDays(today, -KEEP_DAYS);
   const kept = Object.fromEntries(Object.entries(readAll()).filter(([key]) => key >= oldest));
   try {
-    window.localStorage.setItem(TODO_ORDER_KEY, JSON.stringify({ ...kept, [day]: ids }));
+    accountStorage.setItem(TODO_ORDER_KEY, JSON.stringify({ ...kept, [day]: ids }));
   } catch {
     // Private browsing or a full quota: the order holds until the page reloads.
   }

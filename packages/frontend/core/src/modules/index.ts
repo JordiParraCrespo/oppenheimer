@@ -1,3 +1,4 @@
+export * from './active-account';
 export * from './analytics';
 export * from './auth';
 export * from './capabilities';
