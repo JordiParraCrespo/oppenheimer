@@ -8,7 +8,6 @@ import {
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
-import { tabAccountId } from '../modules/active-account/active-account.state';
 
 export type HookMutationOptions<TData, TError, TVariables, TOnMutateResult = unknown> = Omit<
   UseMutationOptions<TData, TError, TVariables, TOnMutateResult>,
@@ -36,22 +35,14 @@ type OnSuccessArgs<TData, TError, TVariables, TOnMutateResult> = Parameters<
  * `update` runs first and is awaited, so a hook that returns its invalidation's
  * promise holds the mutation pending until the refetch lands. The caller's
  * `onSuccess` runs after it, with the same arguments.
- *
- * Neither runs when the tab has switched account since the hook rendered: the
- * answer is the previous account's, and the cache and the screen are now
- * another's. A write that is itself what moves the tab (signing in, logging
- * out) passes `across: 'accounts'`.
  */
 export function withCacheOnSuccess<TData, TError, TVariables, TOnMutateResult = unknown>(
   options: HookMutationOptions<TData, TError, TVariables, TOnMutateResult> | undefined,
   update: (...args: OnSuccessArgs<TData, TError, TVariables, TOnMutateResult>) => unknown,
-  { across }: { across?: 'accounts' } = {},
 ): HookMutationOptions<TData, TError, TVariables, TOnMutateResult> {
-  const askedAs = tabAccountId();
   return {
     ...options,
     onSuccess: async (...args) => {
-      if (across !== 'accounts' && tabAccountId() !== askedAs) return;
       await update(...args);
       return options?.onSuccess?.(...args);
     },

@@ -2,7 +2,10 @@
 
 import {
   hashKey,
+  type Mutation,
   MutationCache,
+  type MutationOptions,
+  type MutationState,
   QueryCache,
   QueryClient,
   type QueryClientConfig,
@@ -58,6 +61,71 @@ function isAccountGone(error: unknown): boolean {
     error !== null &&
     (error as { code?: unknown }).code === ACCOUNT_NOT_SIGNED_IN_CODE
   );
+}
+
+/**
+ * A mutation that itself moves the tab to another account (signing in,
+ * logging out): its callbacks run whatever account the tab is on when it
+ * settles. Passed as the mutation's `meta`.
+ */
+export const ACROSS_ACCOUNTS = { acrossAccounts: true } as const;
+
+type MutationCallbacks = Pick<
+  MutationOptions<unknown, unknown, unknown, unknown>,
+  'onSuccess' | 'onError' | 'onSettled'
+>;
+
+/**
+ * Every mutation belongs to the account the tab was on when it was sent. If
+ * the tab has switched by the time it settles, its own `onSuccess`,
+ * `onError` and `onSettled` do not run: a cache update or an optimistic
+ * rollback written then would land in the next account's cache. A mutation
+ * whose `meta` is {@link ACROSS_ACCOUNTS} keeps them.
+ *
+ * Bound where every mutation is built, so no hook has to remember it; an
+ * observer that hands the mutation new options on a render goes through the
+ * same binding.
+ */
+class AccountBoundMutationCache extends MutationCache {
+  override build<TData, TError, TVariables, TOnMutateResult>(
+    client: QueryClient,
+    options: MutationOptions<TData, TError, TVariables, TOnMutateResult>,
+    state?: MutationState<TData, TError, TVariables, TOnMutateResult>,
+  ): Mutation<TData, TError, TVariables, TOnMutateResult> {
+    const sentAs = tabAccountId();
+    const bind = <T extends MutationCallbacks>(next: T): T => {
+      if ((next as { meta?: Record<string, unknown> }).meta?.acrossAccounts) return next;
+      const guard = <F extends ((...args: never[]) => unknown) | undefined>(callback: F): F =>
+        (callback &&
+          ((...args: Parameters<NonNullable<F>>) =>
+            tabAccountId() === sentAs ? callback(...args) : undefined)) as F;
+      return {
+        ...next,
+        onSuccess: guard(next.onSuccess),
+        onError: guard(next.onError),
+        onSettled: guard(next.onSettled),
+      };
+    };
+    const mutation = super.build(
+      client,
+      bind(options as MutationCallbacks) as typeof options,
+      state,
+    );
+    const setOptions = mutation.setOptions.bind(mutation);
+    mutation.setOptions = (next) => setOptions(bind(next as MutationCallbacks) as typeof next);
+    return mutation;
+  }
+}
+
+/**
+ * The mutation cache every app's query client takes, for a client built
+ * without {@link createQueryClient} (the phone app's): each mutation bound to
+ * the account it was sent as.
+ */
+export function createAccountBoundMutationCache(
+  config?: ConstructorParameters<typeof MutationCache>[0],
+): MutationCache {
+  return new AccountBoundMutationCache(config);
 }
 
 /**
@@ -119,7 +187,9 @@ export function createQueryClient(
   const defaults = defaultQueryClientOptions(staleTime);
   const config: QueryClientConfig = {
     queryCache: new QueryCache({ onError: (error) => onError(error, 'query') }),
-    mutationCache: new MutationCache({ onError: (error) => onError(error, 'mutation') }),
+    mutationCache: createAccountBoundMutationCache({
+      onError: (error) => onError(error, 'mutation'),
+    }),
     defaultOptions: {
       ...defaults,
       queries: {

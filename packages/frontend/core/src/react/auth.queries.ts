@@ -14,7 +14,7 @@ import { featureFlagsQueryOptions } from './feature-flags.queries';
 import { withCacheOnSuccess } from './mutations';
 import { reconcileCacheOwner } from './persistence';
 import { useQuery } from './query';
-import { expireSession } from './query-client';
+import { ACROSS_ACCOUNTS, expireSession } from './query-client';
 import { authKeys } from './query-keys';
 import { usersKeys } from './users.queries';
 
@@ -83,13 +83,10 @@ export function useLogin(options?: Omit<UseMutationOptions<void, Error, LoginDto
 
   return useMutation({
     mutationFn: (dto: LoginDto) => app.auth.login(dto),
-    ...withCacheOnSuccess(
-      options,
-      () => {
-        queryClient.invalidateQueries({ queryKey: usersKeys.me() });
-      },
-      { across: 'accounts' },
-    ),
+    ...withCacheOnSuccess(options, () => {
+      queryClient.invalidateQueries({ queryKey: usersKeys.me() });
+    }),
+    meta: ACROSS_ACCOUNTS,
   });
 }
 
@@ -106,13 +103,10 @@ export function useLogout(
 
   return useMutation({
     mutationFn: () => app.auth.logout(),
-    ...withCacheOnSuccess(
-      options,
-      () => {
-        queryClient.clear();
-      },
-      { across: 'accounts' },
-    ),
+    ...withCacheOnSuccess(options, () => {
+      queryClient.clear();
+    }),
+    meta: ACROSS_ACCOUNTS,
   });
 }
 
@@ -123,13 +117,10 @@ export function useLogoutAll(options?: Omit<UseMutationOptions<void, Error, void
 
   return useMutation({
     mutationFn: () => app.auth.logoutAll(),
-    ...withCacheOnSuccess(
-      options,
-      () => {
-        queryClient.clear();
-      },
-      { across: 'accounts' },
-    ),
+    ...withCacheOnSuccess(options, () => {
+      queryClient.clear();
+    }),
+    meta: ACROSS_ACCOUNTS,
   });
 }
 
