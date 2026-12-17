@@ -1242,6 +1242,143 @@
         ]
       }
     },
+    "/api/v1/auth/device-accounts": {
+      "get": {
+        "description": "Every account with a signed session cookie in this browser, in the order they were added, the default (the one a request without `X-Oppenheimer-Account` acts as) marked. Never a session token. Call it before offering to add an account: a session from before several accounts were possible gets a cookie of its own here, so the next sign-in keeps it.",
+        "operationId": "listDeviceAccounts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceAccountsResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the accounts signed in on this device",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/device-accounts/sign-out": {
+      "post": {
+        "description": "Revokes the session of the account the request acts as (`X-Oppenheimer-Account`, or the default without it) and removes its cookie. The device’s other accounts stay signed in; when the default leaves, the next account becomes the default. Answers the accounts left.",
+        "operationId": "signOutDeviceAccount",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceAccountsResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Sign the account this request acts as out of this device",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/device-accounts/sign-out-all": {
+      "post": {
+        "description": "Revokes the session of every account signed in on this browser and removes their cookies.",
+        "operationId": "signOutAllDeviceAccounts",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Every account on this device signed out"
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Sign every account out of this device",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
     "/api/v1/authz/catalog": {
       "get": {
         "description": "Drives the role builder. Resources are contributed by the modules that own them, so a new module appears here without editing a central catalog.",
@@ -31047,6 +31184,80 @@
         },
         "required": [
           "confirmation"
+        ]
+      },
+      "DeviceAccountWorkspaceResponseDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "slug"
+        ]
+      },
+      "DeviceAccountResponseDto": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string",
+            "nullable": true
+          },
+          "workspace": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeviceAccountWorkspaceResponseDto"
+              }
+            ]
+          },
+          "isDefault": {
+            "type": "boolean",
+            "description": "The account a request without the `X-Oppenheimer-Account` header acts as (the main session cookie’s)."
+          },
+          "sessionExpired": {
+            "type": "boolean",
+            "description": "Its session on this device has expired: listed so it can be signed in again; naming it answers AUTH_003."
+          }
+        },
+        "required": [
+          "userId",
+          "name",
+          "email",
+          "image",
+          "workspace",
+          "isDefault",
+          "sessionExpired"
+        ]
+      },
+      "DeviceAccountsResponseDto": {
+        "type": "object",
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeviceAccountResponseDto"
+            }
+          }
+        },
+        "required": [
+          "accounts"
         ]
       },
       "ResourceActionDto": {

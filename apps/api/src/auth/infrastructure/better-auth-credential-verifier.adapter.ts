@@ -1,4 +1,3 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { IncomingHttpHeaders } from 'node:http';
 import { Injectable, Logger } from '@nestjs/common';
 import { describeError } from '@oppenheimer/backend-core';
@@ -11,9 +10,7 @@ import type {
   VerifiedOAuthGrant,
   VerifiedSession,
 } from './credential-verifier.port';
-
-/** Length of a base64 HMAC-SHA256, as Better Auth signs its cookies. */
-const COOKIE_SIGNATURE_LENGTH = 44;
+import { unsignCookieValue } from './device-cookies.util';
 
 /**
  * {@link CredentialVerifierPort} against Better Auth.
@@ -68,26 +65,6 @@ export class BetterAuthCredentialVerifierAdapter implements CredentialVerifierPo
     const raw = parseCookies(header).get(context.authCookies.sessionToken.name);
     if (!raw) return null;
 
-    const value = safeDecode(raw);
-    const dot = value.lastIndexOf('.');
-    if (dot < 1) return null;
-    const token = value.slice(0, dot);
-    const signature = value.slice(dot + 1);
-    if (signature.length !== COOKIE_SIGNATURE_LENGTH) return null;
-
-    // The same HMAC Better Auth signs the cookie with (better-call's
-    // `signCookieValue`), compared in constant time.
-    const expected = createHmac('sha256', context.secret).update(token, 'utf8').digest('base64');
-    const given = Buffer.from(signature);
-    const wanted = Buffer.from(expected);
-    return given.length === wanted.length && timingSafeEqual(given, wanted) ? token : null;
-  }
-}
-
-function safeDecode(value: string): string {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
+    return unsignCookieValue(raw, context.secret);
   }
 }

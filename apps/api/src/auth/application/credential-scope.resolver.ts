@@ -9,6 +9,7 @@ import {
   CREDENTIAL_VERIFIER,
 } from '../auth.di-tokens';
 import type { CredentialCutoffRepositoryPort } from '../database/credential-cutoff.repository.port';
+import type { AccountSelectingRequest } from '../domain/acting-account.types';
 import { AuthErrors } from '../domain/auth.errors';
 import { predatesCutoff } from '../domain/credential-cutoff.policy';
 import {
@@ -83,9 +84,11 @@ export class CredentialScopeResolver implements CredentialScopePort {
     const resolution = await this.resolution(request);
     if (resolution.scope) return null;
     if (resolution.session !== undefined) return resolution.session;
-    return requestMemo(request, SESSION_RESOLUTION, () =>
+    const session = await requestMemo(request, SESSION_RESOLUTION, () =>
       this.credentials.verifySession(request.headers),
     );
+    refuseAnotherAccount(request, { scope: null, session });
+    return session;
   }
 
   rateLimitKey(request: ScopedRequest): Promise<string | null> {
@@ -116,6 +119,7 @@ export class CredentialScopeResolver implements CredentialScopePort {
 
     try {
       const resolution = await this.resolvePresented(presented, request);
+      refuseAnotherAccount(request, resolution);
       this.failures?.recordSuccess(
         this.contributionFor(presented)?.singleUse && resolution.scope
           ? `cred:${resolution.scope.credentialId}`
@@ -234,4 +238,19 @@ function credentialKey(presented: string): string {
  */
 function digest(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex');
+}
+
+/**
+ * A bearer credential is one account already, so an account header beside it
+ * can only agree. A host acts for no user, so it agrees with none.
+ */
+function refuseAnotherAccount(
+  request: ScopedRequest & AccountSelectingRequest,
+  resolution: Resolution,
+): void {
+  const named = request.requestedAccount;
+  if (named === undefined) return;
+  const { scope, session } = resolution;
+  const actor = scope ? (isHostCredential(scope) ? null : scope.userId) : session?.user.id;
+  if (actor !== named) throw new AppError(AuthErrors.ACCOUNT_MISMATCH);
 }

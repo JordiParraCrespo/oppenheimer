@@ -77,12 +77,22 @@ Raised by the guards on every protected route, before a handler runs.
 | ------------------------------ | ---------------------------------------------------- | ---- |
 | `AUTH_001` <a id="auth_001" /> | Authentication required                              | 401  |
 | `AUTH_002` <a id="auth_002" /> | You do not have permission to perform this action    | 403  |
+| `AUTH_003` <a id="auth_003" /> | That account is not signed in on this device         | 401  |
+| `AUTH_004` <a id="auth_004" /> | The account this request names is not a valid id     | 400  |
+| `AUTH_005` <a id="auth_005" /> | The account this request names is not the credential’s | 401  |
 
 These are deliberately coarse. Naming the rule that failed, or distinguishing
 an absent session from an expired one, would turn the endpoint into a probing
 oracle for the permission model — the specifics stay in the server log. Where
 the caller already proved who they are and needs to know what their credential
 is short of, the more precise `TOKEN_*` codes are used instead.
+
+`AUTH_003` to `AUTH_005` answer a request that names one of the accounts
+signed in on the device (`X-Oppenheimer-Account`, or `?account=` on a stream).
+The name only selects among the session cookies the browser already holds: an
+account with no live session there is `AUTH_003`, never served as the device's
+default account, and a bearer credential that belongs to someone else than the
+account named is `AUTH_005`.
 
 ## Users
 

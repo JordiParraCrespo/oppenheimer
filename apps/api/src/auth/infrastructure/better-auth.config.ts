@@ -2,10 +2,15 @@ import '@oppenheimer/env/load';
 import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { organizationSharedOptions, userAdditionalFields } from '@oppenheimer/auth';
-import { DEFAULT_OAUTH_SCOPES, PASSWORD_MIN_LENGTH, SCOPES } from '@oppenheimer/shared';
+import {
+  DEFAULT_OAUTH_SCOPES,
+  DEVICE_ACCOUNTS_MAX,
+  PASSWORD_MIN_LENGTH,
+  SCOPES,
+} from '@oppenheimer/shared';
 import { betterAuth } from 'better-auth';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
-import { admin, bearer, mcp, organization } from 'better-auth/plugins';
+import { admin, bearer, mcp, multiSession, organization } from 'better-auth/plugins';
 import { adminAc, defaultAc, defaultStatements, userAc } from 'better-auth/plugins/admin/access';
 import { Pool } from 'pg';
 import { databaseConfigFromEnv, poolOptions } from '../../config/database.config';
@@ -18,7 +23,7 @@ import { authIpAddressOptions } from './auth-client-ip.util';
 import { dispatchFromAuthHook, dispatchFromAuthHookOrFail } from './auth-command-bus.util';
 import { authRateLimit } from './auth-rate-limit.util';
 import { betterAuthSecondaryStorage, sessionStore } from './better-auth-secondary-storage.adapter';
-import { CLOSED_ORGANIZATION_PATHS } from './closed-auth-paths.util';
+import { CLOSED_MULTI_SESSION_PATHS, CLOSED_ORGANIZATION_PATHS } from './closed-auth-paths.util';
 import { emailQueue, enqueueEmailBestEffort } from './email-queue.util';
 import { buildInvitationUrl } from './invitation-url.util';
 // oppenheimer:begin mobile
@@ -126,8 +131,10 @@ export const auth = betterAuth({
   basePath: '/api/auth',
   // Better Auth's organization writes, closed to HTTP clients: the façade is
   // the one door, so the roster never changes without the application role
-  // that goes with it (`closed-auth-paths.util.ts`). `auth.api.*` is unaffected.
-  disabledPaths: [...CLOSED_ORGANIZATION_PATHS],
+  // that goes with it (`closed-auth-paths.util.ts`). `multiSession`'s routes
+  // too: they hand session tokens to the page, and the device's accounts are
+  // the auth façade's (`/v1/auth/device-accounts`). `auth.api.*` is unaffected.
+  disabledPaths: [...CLOSED_ORGANIZATION_PATHS, ...CLOSED_MULTI_SESSION_PATHS],
   secret: process.env.BETTER_AUTH_SECRET,
   database: pool,
   // Sessions are cached in Redis in front of the `session` table, so an
@@ -297,6 +304,9 @@ export const auth = betterAuth({
         clientId: process.env.GITHUB_CLIENT_ID as string,
         clientSecret: process.env.GITHUB_CLIENT_SECRET as string,
         mapProfileToUser: (profile) => splitName(profile.name),
+        // As Google's: adding a second account would otherwise sign the
+        // browser's GitHub account in again without asking which.
+        prompt: 'select_account',
         // Same policy as Google above: one door for signing in, another for
         // signing up. A provider that could still mint accounts from the login
         // screen would make the rule depend on which button was pressed.
@@ -539,6 +549,11 @@ export const auth = betterAuth({
         });
       },
     }),
+    // Several accounts signed in on one device: a signed
+    // `<session cookie>_multi-<token>` cookie per account beside the main one.
+    // Which one a request acts as is the account selection middleware's
+    // (`account-selection.adapter.ts`); its own routes are closed above.
+    multiSession({ maximumSessions: DEVICE_ACCOUNTS_MAX }),
     // Accepts `Authorization: Bearer <session token>`. Used by the API's own
     // auth guard, which mints a short-lived delegated session for a scoped
     // credential so the organization, admin and profile façades — which
