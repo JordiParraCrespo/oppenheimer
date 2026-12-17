@@ -5,7 +5,7 @@ import type { CreatedApiToken, CurrentCredential, PermissionCatalog } from '../l
 import { ApiClient } from '../lib/client';
 import {
   DEFAULT_API_URL,
-  readConfig,
+  listProfiles,
   removeProfile,
   resolveProfile,
   saveProfile,
@@ -16,7 +16,7 @@ import { formatDate, formatList, render, style, success, table, warn } from '../
 import { ask, askSecret } from '../lib/prompt';
 
 export function authCommands(): Command[] {
-  return [loginCommand(), logoutCommand(), whoamiCommand()];
+  return [loginCommand(), logoutCommand(), whoamiCommand(), profilesCommand()];
 }
 
 function loginCommand(): Command {
@@ -39,9 +39,7 @@ function loginCommand(): Command {
         name?: string;
       }>();
       const globals = globalOptions(this);
-      const config = readConfig();
       const { name: profileName, profile } = resolveProfile({
-        config,
         profile: globals.profile,
         apiUrl: globals.apiUrl,
       });
@@ -63,6 +61,7 @@ function loginCommand(): Command {
         token: minted.token,
         tokenId: minted.tokenId,
         email: credential.email,
+        userId: credential.userId,
       });
 
       success(
@@ -261,6 +260,39 @@ function whoamiCommand(): Command {
         );
         warn(`Granted but currently inert (your roles no longer allow them): ${inert.join(', ')}`);
       }
+    });
+}
+
+function profilesCommand(): Command {
+  return new Command('profiles')
+    .description('List the profiles on this machine, one account each')
+    .action(function (this: Command) {
+      const globals = globalOptions(this);
+      const { name: active } = resolveProfile({ profile: globals.profile });
+      const profiles = listProfiles().map(({ name, profile }) => ({
+        name,
+        email: profile.email ?? null,
+        userId: profile.userId ?? null,
+        apiUrl: profile.apiUrl,
+        loggedIn: Boolean(profile.token),
+        active: name === active,
+      }));
+
+      render(globals.json === true, profiles, () =>
+        table(
+          profiles,
+          [
+            { header: '', value: (row) => (row.active ? '*' : '') },
+            { header: 'PROFILE', value: (row) => row.name },
+            {
+              header: 'ACCOUNT',
+              value: (row) => (row.loggedIn ? (row.email ?? '') : style.dim('logged out')),
+            },
+            { header: 'API', value: (row) => row.apiUrl },
+          ],
+          'No profiles yet. Run `opp login`, or `opp --profile <name> login` for another account.',
+        ),
+      );
     });
 }
 

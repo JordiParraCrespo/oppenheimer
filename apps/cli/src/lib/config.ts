@@ -1,4 +1,13 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { CliError, ExitCode } from './errors';
@@ -10,40 +19,150 @@ export interface Profile {
   /** Id of that token, so `opp logout` can revoke it server-side. */
   tokenId?: string;
   email?: string;
-}
-
-export interface CliConfig {
-  currentProfile: string;
-  profiles: Record<string, Profile>;
+  userId?: string;
 }
 
 export const DEFAULT_API_URL = 'http://localhost:3001';
 export const DEFAULT_PROFILE = 'default';
 
-const EMPTY: CliConfig = {
-  currentProfile: DEFAULT_PROFILE,
-  profiles: {},
-};
+/** A profile's name is a file name, so it can never climb out of the profiles folder. */
+const PROFILE_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
 /**
- * Where the config lives: `$OPPENHEIMER_CONFIG` if set, otherwise
- * `$XDG_CONFIG_HOME/oppenheimer/config.json`, otherwise `~/.config/oppenheimer/config.json`.
+ * The CLI's config directory: `$OPPENHEIMER_CONFIG_DIR`, else the folder of
+ * `$OPPENHEIMER_CONFIG` (the single file older versions wrote), else
+ * `$XDG_CONFIG_HOME/oppenheimer`, else `~/.config/oppenheimer`.
  */
-export function configPath(env: NodeJS.ProcessEnv = process.env): string {
-  if (env.OPPENHEIMER_CONFIG) return env.OPPENHEIMER_CONFIG;
-  const base = env.XDG_CONFIG_HOME || join(homedir(), '.config');
-  return join(base, 'oppenheimer', 'config.json');
+export function configDir(env: NodeJS.ProcessEnv = process.env): string {
+  if (env.OPPENHEIMER_CONFIG_DIR) return env.OPPENHEIMER_CONFIG_DIR;
+  if (env.OPPENHEIMER_CONFIG) return dirname(env.OPPENHEIMER_CONFIG);
+  return join(env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'oppenheimer');
 }
 
-export function readConfig(path = configPath()): CliConfig {
-  if (!existsSync(path)) return { ...EMPTY, profiles: {} };
+export function profilesDir(dir = configDir()): string {
+  return join(dir, 'profiles');
+}
 
+export function assertProfileName(name: string): string {
+  if (!PROFILE_NAME.test(name)) {
+    throw new CliError(
+      `"${name}" is not a valid profile name.`,
+      ExitCode.USAGE,
+      'Use letters, digits, "-" and "_" (64 at most), starting with a letter or digit.',
+    );
+  }
+  return name;
+}
+
+function profilePath(name: string, dir: string): string {
+  return join(profilesDir(dir), `${assertProfileName(name)}.json`);
+}
+
+export function readProfile(name: string, dir = configDir()): Profile | undefined {
+  migrateLegacyConfig(dir);
+  const path = profilePath(name, dir);
+  if (!existsSync(path)) return undefined;
+  return parseProfile(path);
+}
+
+export function listProfiles(dir = configDir()): Array<{ name: string; profile: Profile }> {
+  migrateLegacyConfig(dir);
+  const folder = profilesDir(dir);
+  if (!existsSync(folder)) return [];
+  return readdirSync(folder)
+    .filter((file) => file.endsWith('.json') && PROFILE_NAME.test(file.slice(0, -5)))
+    .sort()
+    .map((file) => ({ name: file.slice(0, -5), profile: parseProfile(join(folder, file)) }));
+}
+
+export function saveProfile(name: string, profile: Profile, dir = configDir()): void {
+  migrateLegacyConfig(dir);
+  writePrivate(profilePath(name, dir), profile);
+}
+
+export function removeProfile(name: string, dir = configDir()): void {
+  migrateLegacyConfig(dir);
+  rmSync(profilePath(name, dir), { force: true });
+}
+
+/**
+ * Resolve the profile a command acts as. The name comes from `--profile`, then
+ * `OPP_PROFILE` (or `OPPENHEIMER_PROFILE`), then `default`. A profile named
+ * explicitly is one account: its stored token and URL are used, never
+ * `OPPENHEIMER_API_TOKEN`'s, so a token in the shell cannot quietly act in
+ * place of the account that was asked for. `--token` and `--api-url` still win.
+ */
+export function resolveProfile(options: {
+  profile?: string;
+  apiUrl?: string;
+  token?: string;
+  env?: NodeJS.ProcessEnv;
+  dir?: string;
+}): { name: string; profile: Profile } {
+  const env = options.env ?? process.env;
+  const named = options.profile ?? env.OPP_PROFILE ?? env.OPPENHEIMER_PROFILE;
+  const name = assertProfileName(named ?? DEFAULT_PROFILE);
+  const stored = readProfile(name, options.dir ?? configDir(env));
+  const fromEnv = named === undefined;
+
+  return {
+    name,
+    profile: {
+      apiUrl:
+        options.apiUrl ??
+        (fromEnv ? env.OPPENHEIMER_API_URL : undefined) ??
+        stored?.apiUrl ??
+        env.OPPENHEIMER_API_URL ??
+        DEFAULT_API_URL,
+      token: options.token ?? (fromEnv ? env.OPPENHEIMER_API_TOKEN : undefined) ?? stored?.token,
+      tokenId: stored?.tokenId,
+      email: stored?.email,
+      userId: stored?.userId,
+    },
+  };
+}
+
+/**
+ * Move the single `config.json` older versions wrote into a file per profile.
+ * A profile already written under the new layout is kept. The old file is
+ * renamed, not deleted, so a failed move loses nothing, and the migration runs
+ * once: the next call finds no `config.json`.
+ */
+function migrateLegacyConfig(dir: string): void {
+  const named = process.env.OPPENHEIMER_CONFIG;
+  const legacy = named && dirname(named) === dir ? named : join(dir, 'config.json');
+  if (!existsSync(legacy)) return;
+
+  let parsed: { currentProfile?: string; profiles?: Record<string, Profile> };
   try {
-    const parsed = JSON.parse(readFileSync(path, 'utf8')) as Partial<CliConfig>;
-    return {
-      currentProfile: parsed.currentProfile ?? DEFAULT_PROFILE,
-      profiles: parsed.profiles ?? {},
-    };
+    parsed = JSON.parse(readFileSync(legacy, 'utf8'));
+  } catch (error) {
+    throw new CliError(
+      `Could not read ${legacy}: ${error instanceof Error ? error.message : String(error)}`,
+      ExitCode.FAILURE,
+      'Fix or delete the file, then run `opp login` again.',
+    );
+  }
+
+  for (const [name, profile] of Object.entries(parsed.profiles ?? {})) {
+    if (!PROFILE_NAME.test(name)) continue;
+    const path = profilePath(name, dir);
+    if (!existsSync(path)) writePrivate(path, profile);
+  }
+  renameSync(legacy, `${legacy}.migrated`);
+
+  const current = parsed.currentProfile;
+  if (current && current !== DEFAULT_PROFILE && parsed.profiles?.[current]) {
+    process.stderr.write(
+      `Profiles now have a file each under ${profilesDir(dir)}. A command without --profile uses "default"; ` +
+        `"${current}" was your current profile: use \`opp --profile ${current} …\` or OPP_PROFILE=${current}.\n`,
+    );
+  }
+}
+
+function parseProfile(path: string): Profile {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8')) as Profile;
   } catch (error) {
     throw new CliError(
       `Could not read ${path}: ${error instanceof Error ? error.message : String(error)}`,
@@ -53,51 +172,11 @@ export function readConfig(path = configPath()): CliConfig {
   }
 }
 
-/** Write the config back, keeping it readable only by its owner. */
-export function writeConfig(config: CliConfig, path = configPath()): void {
+/** Write a file only its owner can read, in a folder only its owner can enter. */
+function writePrivate(path: string, value: unknown): void {
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-  writeFileSync(path, `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 });
+  writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
   // `writeFileSync`'s mode only applies when creating the file, so an existing
-  // one keeps whatever permissions it had — tighten it either way.
+  // one keeps whatever permissions it had: tighten it either way.
   chmodSync(path, 0o600);
-}
-
-/**
- * Resolve the profile a command should act as, layering explicit flags over
- * environment variables over the stored profile.
- */
-export function resolveProfile(options: {
-  config: CliConfig;
-  profile?: string;
-  apiUrl?: string;
-  token?: string;
-  env?: NodeJS.ProcessEnv;
-}): { name: string; profile: Profile } {
-  const env = options.env ?? process.env;
-  const name = options.profile ?? env.OPPENHEIMER_PROFILE ?? options.config.currentProfile;
-  const stored = options.config.profiles[name];
-
-  return {
-    name,
-    profile: {
-      apiUrl: options.apiUrl ?? env.OPPENHEIMER_API_URL ?? stored?.apiUrl ?? DEFAULT_API_URL,
-      token: options.token ?? env.OPPENHEIMER_API_TOKEN ?? stored?.token,
-      tokenId: stored?.tokenId,
-      email: stored?.email,
-    },
-  };
-}
-
-export function saveProfile(name: string, profile: Profile, path = configPath()): void {
-  const config = readConfig(path);
-  config.profiles[name] = profile;
-  config.currentProfile = name;
-  writeConfig(config, path);
-}
-
-export function removeProfile(name: string, path = configPath()): void {
-  const config = readConfig(path);
-  delete config.profiles[name];
-  if (config.currentProfile === name) config.currentProfile = DEFAULT_PROFILE;
-  writeConfig(config, path);
 }

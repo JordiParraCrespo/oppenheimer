@@ -28,9 +28,26 @@ opp login --with-token oppenheimer_pat_…                          # a token yo
 opp logout                                                        # revokes it server-side
 ```
 
-Config lives in `~/.config/oppenheimer/config.json` (mode `0600`), overridable
-with `OPPENHEIMER_CONFIG`. With profiles, one machine can talk to several deployments
-(`opp --profile staging login`).
+## Profiles: one account each
+
+A profile is one account's token. `opp login` with no profile writes
+`default`; another account, or another deployment, gets a profile of its own:
+
+```bash
+opp login                          # your personal account, as "default"
+opp --profile acme login           # the Acme account, beside it
+opp --profile acme sessions list   # acts as Acme
+OPP_PROFILE=acme opp hosts list    # the same, from the environment
+opp profiles                       # what this machine holds, the active one starred
+```
+
+Each profile is a file, `~/.config/oppenheimer/profiles/<name>.json` (mode
+`0600`, in a `0700` folder; `OPPENHEIMER_CONFIG_DIR` moves the folder), holding
+that account's token, pinned to its workspace. A command without `--profile` or
+`OPP_PROFILE` acts as `default`. A profile named either way uses its own token
+and URL, never `OPPENHEIMER_API_TOKEN`'s, and one not logged in exits `3`
+rather than borrowing another's. The single `config.json` older versions wrote
+is moved into these files on the first run (kept as `config.json.migrated`).
 
 ## Handing work to another host
 
@@ -61,6 +78,7 @@ opp sessions close <id>
 | Command | What it does |
 | --- | --- |
 | `opp login \| logout \| whoami` | The credential, and what it can actually do |
+| `opp profiles` | The profiles on this machine, one account each |
 | `opp hosts list \| get` | Your machines, and which are online |
 | `opp projects list` | Projects: repositories, default host and agent |
 | `opp sessions list \| get \| run \| send \| wait \| stop \| restart \| close` | Sessions on your hosts |
@@ -107,10 +125,10 @@ workspace of the credential that creates it unless `--organizations` says otherw
 
 | Variable | Meaning |
 | --- | --- |
-| `OPPENHEIMER_API_URL` | Default API base URL |
-| `OPPENHEIMER_API_TOKEN` | Credential to use, ahead of the profile |
-| `OPPENHEIMER_PROFILE` | Profile to use |
-| `OPPENHEIMER_CONFIG` | Path to the config file |
+| `OPP_PROFILE` | Profile to use (`OPPENHEIMER_PROFILE` also works) |
+| `OPPENHEIMER_API_URL` | API base URL, when no profile is named |
+| `OPPENHEIMER_API_TOKEN` | Credential to use, when no profile is named |
+| `OPPENHEIMER_CONFIG_DIR` | Folder holding the profiles (`OPPENHEIMER_CONFIG`, the old file's path, still points at it) |
 | `NO_COLOR` | Disable colour output |
 
 The CLI reads these from the shell and never from the repo's `.env`: it is
