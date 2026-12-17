@@ -485,6 +485,7 @@ export const SAMPLES: Record<ProtocolMessageType, ProtocolMessage> = {
       },
     ],
     cwdCheckoutId: checkoutId,
+    gitAuthor: { name: 'Jordi Parra', email: 'jordi@example.com' },
   },
   'session.attach': {
     type: 'session.attach',

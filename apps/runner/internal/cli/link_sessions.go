@@ -88,6 +88,9 @@ func createInput(m link.SessionCreate, account string) (sessionsapp.CreateInput,
 			Teleport: m.Launch.Teleport,
 		},
 	}
+	if m.GitAuthor != nil {
+		in.GitAuthor = sessionsdomain.GitAuthor{Name: m.GitAuthor.Name, Email: m.GitAuthor.Email}
+	}
 	if m.Folder != "" {
 		if len(m.Checkouts) > 0 || m.Branch != "" {
 			return sessionsapp.CreateInput{}, sessionsdomain.ErrInvalidInput.WithDetail(

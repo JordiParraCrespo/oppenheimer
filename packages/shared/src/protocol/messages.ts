@@ -47,6 +47,7 @@ import {
   checkoutIdSchema,
   codexEnvironmentRefSchema,
   commandIdSchema,
+  gitAuthorSchema,
   githubRepoIdSchema,
   gitRefSchema,
   hostFactsSchema,
@@ -654,6 +655,14 @@ export const sessionCreateSchema = z
      * cloud session.
      */
     codexEnvironment: codexEnvironmentRefSchema.optional(),
+    /**
+     * Who the session's commits are by: its creator, in the account the host
+     * was paired with. The runner sets git's author and committer from it on
+     * the session's environment, so work done on a machine several accounts
+     * paired is signed as the account it was done for. Absent, the machine's
+     * own git configuration signs it, as before. An older runner ignores it.
+     */
+    gitAuthor: gitAuthorSchema.optional(),
   })
   /** A session is in a folder or in its checkouts, never both and never neither. */
   .refine((message) => (message.folder === undefined) === message.checkouts.length > 0, {

@@ -125,6 +125,18 @@ export const launchOptionsSchema = z.object({
 export type LaunchOptions = z.infer<typeof launchOptionsSchema>;
 
 /**
+ * Who a session's commits are by: the name the session's creator goes by,
+ * and their e-mail only once it is verified. Printable, since the runner
+ * hands both to git through the session's environment.
+ */
+export const gitAuthorSchema = z.object({
+  name: z.string().min(1).max(FIELD_BOUNDS.displayName.max).regex(PRINTABLE_PATTERN),
+  email: z.email().max(254).optional(),
+});
+
+export type GitAuthor = z.infer<typeof gitAuthorSchema>;
+
+/**
  * The first task, bounded by the same rule the DTO is bounded by: 2 KB of
  * UTF-8, which is what the event log can actually keep (its payloads are capped
  * at 8 KiB of serialized JSON).

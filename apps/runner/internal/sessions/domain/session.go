@@ -231,6 +231,9 @@ type Session struct {
 	// what may drive it, is that account's only (AccountSessions). Empty is
 	// a session an older runner made, until the runner claims it.
 	Owner string `json:"owner,omitempty"`
+	// GitAuthor is who the session's commits are by, as the control plane
+	// named its creator; zero leaves the machine's own git configuration.
+	GitAuthor GitAuthor `json:"gitAuthor,omitzero"`
 	// Dir is a worktree session's own folder,
 	// `<work folder>/<account>/<workspace>/sessions.noindex/<slug>`, which holds its
 	// marker and its checkout. Empty for a folder session.
@@ -443,6 +446,27 @@ func (s Session) Clone() Session {
 func (s Session) WithState(state State, now time.Time) Session {
 	s.State, s.Updated = state, now
 	return s
+}
+
+// GitAuthor is who a session's commits are by: a name, and an e-mail when
+// the control plane knows a verified one.
+type GitAuthor struct {
+	Name  string `json:"name"`
+	Email string `json:"email,omitempty"`
+}
+
+// Env is git's author and committer as the session's environment sets
+// them; nil for none. Without an e-mail, git takes the one the machine's own
+// configuration names.
+func (g GitAuthor) Env() map[string]string {
+	if g.Name == "" {
+		return nil
+	}
+	env := map[string]string{"GIT_AUTHOR_NAME": g.Name, "GIT_COMMITTER_NAME": g.Name}
+	if g.Email != "" {
+		env["GIT_AUTHOR_EMAIL"], env["GIT_COMMITTER_EMAIL"] = g.Email, g.Email
+	}
+	return env
 }
 
 // ID generation: 12 random characters, lowercase base32 without padding, so a

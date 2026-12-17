@@ -428,3 +428,22 @@ func TestTheIdentitySyncLetsARevokedLinkFinishItsCleanup(t *testing.T) {
 		t.Fatalf("a revoked link that finished was not let go (cancelled %v)", cancelled)
 	}
 }
+
+// The creator the control plane names on `session.create` signs the
+// session's commits; a create that names none leaves the machine's git.
+func TestACreateCarriesItsGitAuthorToTheSession(t *testing.T) {
+	base := link.SessionCreate{
+		SessionID: sessionOfA, Agent: "claude-code", SessionSlug: "bold-otter", WorkspaceID: "w",
+		Branch: "oppenheimer/x", Checkouts: []link.Checkout{{CheckoutID: "c-1", RepositoryFullName: "acme/xrp", BaseBranch: "main", DirectoryName: "xrp"}},
+	}
+	named := base
+	named.GitAuthor = &link.SessionCreateGitAuthor{Name: "B Person", Email: "b@example.com"}
+	in, err := createInput(named, "acct_b")
+	if err != nil || in.GitAuthor != (sessionsdomain.GitAuthor{Name: "B Person", Email: "b@example.com"}) {
+		t.Fatalf("git author = %+v (%v)", in.GitAuthor, err)
+	}
+	in, err = createInput(base, "acct_b")
+	if err != nil || in.GitAuthor != (sessionsdomain.GitAuthor{}) {
+		t.Fatalf("a create naming no author set %+v (%v)", in.GitAuthor, err)
+	}
+}

@@ -276,6 +276,10 @@ func New(version string) (*App, error) {
 			for key, value := range homes.Env(session.Owner) {
 				env[key] = value
 			}
+			// Its commits are signed as its creator, in its account.
+			for key, value := range session.GitAuthor.Env() {
+				env[key] = value
+			}
 			pinned, device := pinDevice(app.Devices, session)
 			for key, value := range pinned {
 				env[key] = value

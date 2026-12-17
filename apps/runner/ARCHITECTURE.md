@@ -235,6 +235,12 @@ On macOS, Claude Code keys its Keychain item to `CLAUDE_CONFIG_DIR`, so each
 account's login is an item of its own; the first account runs with the
 variable unset, or its existing item would not be found.
 
+A session's commits are signed as its creator: `session.create` names them
+(`gitAuthor`: a name, and an e-mail once verified), the session keeps it,
+and its environment sets git's author and committer from it; a child takes
+its parent's. A create that names none leaves the machine's git
+configuration, as before.
+
 Each module, as the code stands, and whose it is:
 
 | Module | Today | Becomes | Why |
