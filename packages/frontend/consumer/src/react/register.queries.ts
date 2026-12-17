@@ -1,6 +1,6 @@
 'use client';
 
-import { ACROSS_ACCOUNTS, usersKeys, withCacheOnSuccess } from '@oppenheimer/frontend-core/react';
+import { SIGNS_IN, usersKeys, withCacheOnSuccess } from '@oppenheimer/frontend-core/react';
 import type { RegisterDto } from '@oppenheimer/shared';
 import { type UseMutationOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useConsumerApp } from './context';
@@ -27,6 +27,6 @@ export function useRegister(
       queryClient.invalidateQueries({ queryKey: profileKeys.me() });
     }),
     // Signing up moves the tab to the account it made; its callbacks run then.
-    meta: ACROSS_ACCOUNTS,
+    meta: SIGNS_IN,
   });
 }
