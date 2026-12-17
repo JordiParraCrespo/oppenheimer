@@ -8,13 +8,12 @@ import {
 import { runState } from '@oppenheimer/frontend-consumer';
 import { useSuspenseAutomationRuns } from '@oppenheimer/frontend-consumer/react';
 import { clock, ErrorAlert, useLocale } from '@oppenheimer/frontend-web';
-import { RUN_WINDOWS } from '@oppenheimer/shared/automations';
 import { useNavigate } from '@tanstack/react-router';
 import { useDeferredValue } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChoiceToken } from '../components/choice-token';
 import { FilterClear } from '../components/filter-clear';
 import { FilterRow } from '../components/filter-row';
+import { RunsPeriod } from '../components/runs-period';
 import { RUNS_PAGE_SIZE, useRunsFilters } from '../hooks/use-runs-filters';
 import { runTitle } from '../lib/automation-view';
 import { RUN_STATUS_TABS } from '../lib/runs-search';
@@ -55,16 +54,7 @@ export function RunsTable({ automationId }: { automationId?: string }) {
         onValueChange={filters.setStatus}
       >
         {automationId ? null : <RunsFacets />}
-        <ChoiceToken
-          label={t(`automations.runs.window.${state.window}`)}
-          value={state.window}
-          dirty={state.window !== '30d'}
-          options={RUN_WINDOWS.map((window) => ({
-            value: window,
-            label: t(`automations.runs.window.${window}`),
-          }))}
-          onValueChange={(value) => filters.setWindow(value as (typeof RUN_WINDOWS)[number])}
-        />
+        <RunsPeriod filters={filters} />
         {filters.dirty ? (
           <FilterClear onClick={filters.clear}>{t('automations.runs.clear')}</FilterClear>
         ) : null}

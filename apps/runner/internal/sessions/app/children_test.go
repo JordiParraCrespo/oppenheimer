@@ -277,3 +277,122 @@ func TestTellEmptiesZCodesPromptBeforeTyping(t *testing.T) {
 		t.Fatalf("typed %q into Claude Code, want the message and Enter", got)
 	}
 }
+
+// spawner stands in for the control plane: it records what it was asked and
+// answers with what a test chose. make, set, plays the `session.create` that
+// follows a spawn the control plane took.
+type spawner struct {
+	asked []app.SpawnAsk
+	id    string
+	err   error
+	make  func(app.SpawnAsk)
+}
+
+func (s *spawner) Spawn(_ context.Context, ask app.SpawnAsk) (string, error) {
+	s.asked = append(s.asked, ask)
+	if s.err != nil {
+		return "", s.err
+	}
+	if s.make != nil {
+		go s.make(ask)
+	}
+	return s.id, nil
+}
+
+// newListedFamily is newFamily with a parent the control plane made, under
+// the UUID it named it by.
+func newListedFamily(t *testing.T) family {
+	t.Helper()
+	f := newFamily(t)
+	parent, err := f.svc.Create(context.Background(), app.CreateInput{
+		ID: "0c9b5f1e-6a2d-4b7c-9e3f-1a2b3c4d5e6f", Folder: f.parent.Cwd(), Agent: domain.AgentClaude,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.reports.say(parent.ID, "state=idle")
+	f.parent = parent
+	return f
+}
+
+// A child of a session the control plane made is asked of the control plane,
+// so the console lists it under its parent, and is the session whose create
+// follows; it is not made a second time here.
+func TestAChildOfAListedSessionIsAskedOfTheControlPlane(t *testing.T) {
+	f := newListedFamily(t)
+	childID := "7d1e2f3a-4b5c-4d6e-8f70-8192a3b4c5d6"
+	cp := &spawner{id: childID}
+	cp.make = func(ask app.SpawnAsk) {
+		time.Sleep(10 * time.Millisecond)
+		_, _ = f.svc.Create(context.Background(), app.CreateInput{
+			ID: childID, Folder: ask.Folder, Agent: domain.AgentCodex, Parent: ask.Parent, Quiet: ask.Quiet,
+			Launch: domain.Launch{Prompt: ask.Task},
+		})
+	}
+	f.children.SetSpawner(cp)
+
+	child := f.child(t, app.DelegateInput{Agent: domain.AgentCodex, Quiet: true})
+
+	if child.ID != childID || child.Parent != f.parent.ID {
+		t.Fatalf("child %+v", child)
+	}
+	if len(cp.asked) != 1 {
+		t.Fatalf("asked %d times", len(cp.asked))
+	}
+	ask := cp.asked[0]
+	if ask.Parent != f.parent.ID || ask.Agent != "codex" || ask.Folder != f.parent.Cwd() || !ask.Quiet {
+		t.Fatalf("ask %+v", ask)
+	}
+	if children := f.children.Of(f.parent.ID); len(children) != 1 {
+		t.Fatalf("children %v", children)
+	}
+}
+
+// A control plane that cannot take the ask (no link, a parent it does not
+// hold) leaves the child to be made here, as before there was one to ask.
+func TestAChildIsMadeHereWhenTheControlPlaneDoesNotTakeIt(t *testing.T) {
+	f := newListedFamily(t)
+	f.children.SetSpawner(&spawner{err: app.ErrSpawnUnanswered})
+
+	child := f.child(t, app.DelegateInput{})
+
+	if child.Parent != f.parent.ID || domain.KnownToControlPlane(child.ID) {
+		t.Fatalf("child %+v", child)
+	}
+}
+
+// A refusal (too deep, too many) is the agent's to read, and no child is made.
+func TestARefusedChildIsMadeNowhere(t *testing.T) {
+	f := newListedFamily(t)
+	f.children.SetSpawner(&spawner{err: domain.ErrChildRefused.WithDetail("SESSIONS_066: too many")})
+
+	_, err := f.children.Delegate(context.Background(), app.DelegateInput{Parent: f.parent.ID, Task: "x"})
+
+	var prob *problem.Error
+	if !errors.As(err, &prob) || prob.Code != domain.ErrChildRefused.Code || !strings.Contains(err.Error(), "SESSIONS_066") {
+		t.Fatalf("err %v", err)
+	}
+	if children := f.children.Of(f.parent.ID); len(children) != 0 {
+		t.Fatalf("children %v", children)
+	}
+}
+
+// A task the control plane would drop unread for its size is refused here,
+// before the ask, so the agent is told why instead of waiting out a timeout.
+func TestAChildTaskOverTheControlPlanesBoundIsRefusedBeforeTheAsk(t *testing.T) {
+	f := newListedFamily(t)
+	cp := &spawner{}
+	f.children.SetSpawner(cp)
+
+	_, err := f.children.Delegate(context.Background(), app.DelegateInput{
+		Parent: f.parent.ID, Task: strings.Repeat("é", domain.FirstPromptMaxBytes/2+1),
+	})
+
+	var prob *problem.Error
+	if !errors.As(err, &prob) || prob.Code != domain.ErrInvalidInput.Code {
+		t.Fatalf("err %v", err)
+	}
+	if len(cp.asked) != 0 || len(f.children.Of(f.parent.ID)) != 0 {
+		t.Fatalf("asked %d, children %v", len(cp.asked), f.children.Of(f.parent.ID))
+	}
+}

@@ -1802,6 +1802,10 @@ export type SessionResponseDto = {
      */
     botId: string | null;
     /**
+     * The session whose agent started this one (`runner sessions run`), which the console lists it under. Null for a session a person, a bot, a script or an automation started, and once that session’s row is gone.
+     */
+    parentSessionId: string | null;
+    /**
      * The finished turn nobody has read yet (`ready-for-review`, the console’s blue dot), named the same while it stays unread, whatever else the log records: what `POST /sessions/{id}/report/acknowledge` reads. Null when there is none or it was read.
      */
     unreadReport: string | null;
@@ -16447,6 +16451,18 @@ export type FindAutomationRunsData = {
          * From 1
          */
         page?: number;
+        /**
+         * The IANA zone `from` and `to` are days in. Default UTC
+         */
+        timeZone?: string;
+        /**
+         * Last day, included; at most 90 days after `from`
+         */
+        to?: string;
+        /**
+         * First day, `YYYY-MM-DD` in `timeZone`; with `to`, wins over `window`
+         */
+        from?: string;
         /**
          * Default `30d`
          */

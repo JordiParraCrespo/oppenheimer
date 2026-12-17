@@ -1,13 +1,21 @@
 import type { WorkAnalytics, WorkTodoDay } from '@oppenheimer/frontend-consumer';
 import { addDays, type DayOrWeekBar, dayOrWeekBars } from '@oppenheimer/frontend-web';
 
-/** Analytics' shared ranges, in days ending today. */
-const RANGE_DAYS = { today: 1, d7: 7, d30: 30, d90: 90 } as const;
-export type WorkRange = keyof typeof RANGE_DAYS;
+/** Analytics' shared ranges: how many days each counts, and how many days before today it ends. */
+const RANGE_SPAN = {
+  today: { days: 1, endsAgo: 0 },
+  yesterday: { days: 1, endsAgo: 1 },
+  d7: { days: 7, endsAgo: 0 },
+  d30: { days: 30, endsAgo: 0 },
+  d90: { days: 90, endsAgo: 0 },
+} as const;
+export type WorkRange = keyof typeof RANGE_SPAN;
 
-/** A range's days, both ends included, ending on `today`. */
+/** A range's days, both ends included, counted back from `today`. */
 export function workDaysOf(range: WorkRange, today: string): { from: string; to: string } {
-  return { from: addDays(today, -(RANGE_DAYS[range] - 1)), to: today };
+  const { days, endsAgo } = RANGE_SPAN[range];
+  const to = addDays(today, -endsAgo);
+  return { from: addDays(to, -(days - 1)), to };
 }
 
 export type WorkBar = DayOrWeekBar<'created' | 'byYou' | 'byAgents'>;

@@ -170,6 +170,7 @@ function toEntity(data: SessionResponseDto): SessionEntity {
     cloudSessionId: data.cloudSessionId ?? null,
     hidden: data.hidden ?? false,
     botId: data.botId ?? null,
+    parentSessionId: data.parentSessionId ?? null,
     unreadReport: data.unreadReport ?? null,
     lastReport: data.lastReport
       ? { hash: data.lastReport.hash, at: new Date(data.lastReport.at) }

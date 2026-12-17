@@ -186,6 +186,8 @@ const (
 	TypeCredentialsToken        = "credentials.token"
 	TypeCredentialsGrant        = "credentials.grant"
 	TypeCredentialsRevoke       = "credentials.revoke"
+	TypeSessionSpawn            = "session.spawn"
+	TypeSessionSpawned          = "session.spawned"
 	TypeRepositoryPrepare       = "repository.prepare"
 	TypeFsList                  = "fs.list"
 	TypeFsListing               = "fs.listing"
@@ -289,6 +291,8 @@ var MessageTypes = []string{
 	TypeCredentialsToken,
 	TypeCredentialsGrant,
 	TypeCredentialsRevoke,
+	TypeSessionSpawn,
+	TypeSessionSpawned,
 	TypeRepositoryPrepare,
 	TypeFsList,
 	TypeFsListing,
@@ -423,6 +427,10 @@ func NewMessage(messageType string) (any, bool) {
 		return new(CredentialsGrant), true
 	case TypeCredentialsRevoke:
 		return new(CredentialsRevoke), true
+	case TypeSessionSpawn:
+		return new(SessionSpawn), true
+	case TypeSessionSpawned:
+		return new(SessionSpawned), true
 	case TypeRepositoryPrepare:
 		return new(RepositoryPrepare), true
 	case TypeFsList:
@@ -688,6 +696,7 @@ type SessionCreate struct {
 	CwdCheckoutID    *string               `json:"cwdCheckoutId"`
 	Cloud            *SessionCreateCloud   `json:"cloud,omitempty"`
 	CodexEnvironment string                `json:"codexEnvironment,omitempty"`
+	Child            *SessionCreateChild   `json:"child,omitempty"`
 }
 
 // LaunchOptions is SessionCreate.Launch.
@@ -725,6 +734,14 @@ type Checkout struct {
 type SessionCreateCloud struct {
 	Sealed    string    `json:"sealed"`
 	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+// SessionCreateChild is SessionCreate.Child.
+type SessionCreateChild struct {
+	ParentSessionID string `json:"parentSessionId"`
+	OutliveParent   bool   `json:"outliveParent"`
+	Quiet           bool   `json:"quiet"`
+	Keep            bool   `json:"keep"`
 }
 
 // SessionAttach is the `session.attach` message.
@@ -891,6 +908,29 @@ type CredentialsRevoke struct {
 	RequestID  string `json:"requestId"`
 	SessionID  string `json:"sessionId"`
 	CheckoutID string `json:"checkoutId"`
+}
+
+// SessionSpawn is the `session.spawn` message.
+type SessionSpawn struct {
+	Type            string `json:"type"`
+	RequestID       string `json:"requestId"`
+	ParentSessionID string `json:"parentSessionId"`
+	Agent           string `json:"agent"`
+	Prompt          string `json:"prompt"`
+	Name            string `json:"name,omitempty"`
+	Folder          string `json:"folder,omitempty"`
+	GithubRepoID    int64  `json:"githubRepoId,omitempty"`
+	BaseBranch      string `json:"baseBranch,omitempty"`
+	OutliveParent   bool   `json:"outliveParent"`
+	Quiet           bool   `json:"quiet"`
+	Keep            bool   `json:"keep"`
+}
+
+// SessionSpawned is the `session.spawned` message.
+type SessionSpawned struct {
+	Type      string `json:"type"`
+	RequestID string `json:"requestId"`
+	SessionID string `json:"sessionId"`
 }
 
 // RepositoryPrepare is the `repository.prepare` message.
