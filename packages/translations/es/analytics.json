@@ -17,11 +17,9 @@
     "d90": "90 días"
   },
   "picker": {
-    "custom": "Personalizado",
     "done": "Listo",
     "previousMonth": "Mes anterior",
     "nextMonth": "Mes siguiente",
-    "choose": "Fechas",
     "days_one": "{{count}} día",
     "days_many": "{{count}} días",
     "days_other": "{{count}} días"

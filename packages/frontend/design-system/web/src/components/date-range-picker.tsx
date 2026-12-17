@@ -51,6 +51,11 @@ function daysIn(range: DateRange) {
  * happened there yet. The foot holds the compare switch, the range's length
  * in mono and Done. Below `sm` the months stack, so a phone gets both.
  *
+ * `compact` (Analytics) names the period once on the trigger: the preset's
+ * name, or the dates when no preset matches, so it takes little width beside
+ * a page's title. `calendar={false}` leaves only the presets, for a page that
+ * reads no picked days; a preset then closes the card.
+ *
  * The first click on a day starts a range and the second ends it (in either
  * order); the pointer previews the second end. A preset applies at once.
  * Days are ISO strings in the reader's calendar, `today` the caller's clock.
@@ -69,6 +74,8 @@ function DateRangePicker({
   onCompareChange,
   locale = 'en',
   labels,
+  compact = false,
+  calendar = true,
   className,
 }: {
   value: DateRange;
@@ -80,6 +87,10 @@ function DateRangePicker({
   onCompareChange?: (compare: boolean) => void;
   locale?: string;
   labels?: Partial<DateRangePickerLabels>;
+  /** The trigger names the period once: the preset's name, or the dates. */
+  compact?: boolean;
+  /** Off, the card holds the presets alone. */
+  calendar?: boolean;
   className?: string;
 }) {
   const label = { ...DEFAULT_LABELS, ...labels };
@@ -139,11 +150,18 @@ function DateRangePicker({
         )}
       >
         <CalendarIcon className="size-3.5 shrink-0 text-fg-muted" aria-hidden />
-        {/* An empty name (a page whose own control names its ranges) leaves the dates alone. */}
-        {(preset?.label ?? label.custom) ? (
-          <span className="text-fg-muted">{preset?.label ?? label.custom}</span>
-        ) : null}
-        <span className="figures font-mono text-[12.5px]">{rangeLabel}</span>
+        {compact ? (
+          preset ? (
+            <span>{preset.label}</span>
+          ) : (
+            <span className="figures font-mono text-[12.5px]">{rangeLabel}</span>
+          )
+        ) : (
+          <>
+            <span className="text-fg-muted">{preset?.label ?? label.custom}</span>
+            <span className="figures font-mono text-[12.5px]">{rangeLabel}</span>
+          </>
+        )}
         <ChevronDownIcon className="size-3.25 shrink-0 text-fg-subtle" aria-hidden />
       </PopoverTrigger>
       <PopoverContent
@@ -153,7 +171,14 @@ function DateRangePicker({
       >
         <div className="flex flex-col sm:flex-row">
           {presets.length > 0 ? (
-            <div className="flex flex-none flex-row flex-wrap gap-0.5 border-b border-border-subtle p-2 sm:w-42 sm:flex-col sm:border-r sm:border-b-0">
+            <div
+              className={cn(
+                'flex flex-none gap-0.5 p-2',
+                calendar
+                  ? 'flex-row flex-wrap border-b border-border-subtle sm:w-42 sm:flex-col sm:border-r sm:border-b-0'
+                  : 'w-42 flex-col',
+              )}
+            >
               {presets.map((p) => {
                 const on = p === preset;
                 return (
@@ -164,6 +189,7 @@ function DateRangePicker({
                     onClick={() => {
                       onValueChange(p.range);
                       setAnchor(null);
+                      if (!calendar) setOpen(false);
                       const last = dateOf(p.range.to);
                       setView(shiftMonth(last.getFullYear(), last.getMonth(), -1));
                     }}
@@ -179,6 +205,7 @@ function DateRangePicker({
               })}
             </div>
           ) : null}
+          {calendar ? (
           <div className="flex flex-col gap-2.5 px-4 pt-3.5 pb-3">
             <div className="relative z-1 flex items-center gap-1">
               <IconButton size="sm" aria-label={label.previous} onClick={() => setView(shiftMonth(view.year, view.month, -1))}>
@@ -233,7 +260,9 @@ function DateRangePicker({
               ))}
             </div>
           </div>
+          ) : null}
         </div>
+        {calendar ? (
         <div className="flex items-center gap-2.5 border-t border-border-subtle py-2.5 pr-3 pl-3.5">
           {onCompareChange ? (
             <label className="inline-flex cursor-pointer items-center gap-2 text-[13px] text-fg">
@@ -249,6 +278,7 @@ function DateRangePicker({
             {label.done}
           </Button>
         </div>
+        ) : null}
       </PopoverContent>
     </Popover>
   );

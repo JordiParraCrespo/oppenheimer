@@ -1,10 +1,11 @@
 ---
 "@oppenheimer/web": minor
 "@oppenheimer/translations": minor
-"@oppenheimer/design-system-web": patch
+"@oppenheimer/design-system-web": minor
 ---
 
-Analytics offers Yesterday beside Today and the 7, 30 and 90 days, and a
-calendar to pick any days, up to 90; the picked days live in the address and
-every tab but GitHub reads them. The date range picker leaves its trigger to
-the dates when given an empty name.
+Analytics' period is one compact date range picker: Today, Yesterday and the
+7, 30 and 90 days are its presets, and its calendar picks any days, up to 90.
+Picked days live in the address and every tab but GitHub reads them; GitHub
+offers its four ranges without a calendar. `DateRangePicker` gains `compact`
+(the trigger names the period once) and `calendar={false}` (presets alone).
