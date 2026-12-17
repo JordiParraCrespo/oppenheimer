@@ -64,12 +64,15 @@ test('two accounts in one browser: added from the menu, one per tab, kept apart,
   await page.getByRole('menuitem', { name: 'Add another account' }).click();
   await expect(page.getByRole('heading', { name: 'Add another account' })).toBeVisible();
 
-  // A refused password leaves the tab on its account, now and after a reload.
+  // A refused password leaves the tab on its account, back in the console at
+  // once (it once read the 401 as the session ending) and after a reload.
   await page.fill('#email', grace.user.email);
   await page.fill('#password', 'not-the-password');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByText('Incorrect email or password.')).toBeVisible();
   await page.getByRole('link', { name: 'Back to the console' }).click();
+  await expect(page).toHaveURL(/\/sessions/);
+  await expect(accountRow(page, ada.name)).toBeVisible();
   expect((await workspacesAfterReload(page)).account).toBe(ada.userId);
 
   // Added: the tab is on the account just signed in, and says so.
