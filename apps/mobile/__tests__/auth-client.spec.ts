@@ -263,3 +263,76 @@ describe('several accounts on the phone', () => {
     expect((await module.mobileAuthClient.getAuthHeaders()).Cookie).toBeUndefined();
   });
 });
+
+/**
+ * Log out on the phone, through the kernel as the app does it: the account
+ * the app acts as is signed out on the server with its own cookie, leaves the
+ * phone, and the app moves to the next account still signed in.
+ *
+ * The regression: the kernel's account was never set on the phone, so Log
+ * out answered "nobody" without a request, and the session lived on.
+ */
+describe('Log out through the kernel', () => {
+  it('revokes the active account’s session, forgets it, and moves to the next', async () => {
+    vi.stubGlobal('fetch', fetchMock);
+    const { deviceAccounts } = await import('@oppenheimer/frontend-mobile/device-accounts');
+    const { mobileAuthClient, mobileDeviceAccounts } = await import('../lib/auth-client');
+    const { OppenheimerApp } = await import('@oppenheimer/frontend-core/di');
+    const storage = {
+      get: async () => null,
+      set: async () => {},
+      remove: async () => {},
+      clear: async () => {},
+    };
+    const app = OppenheimerApp.create({
+      apiBaseUrl: 'http://localhost:3001',
+      storage,
+      authClient: mobileAuthClient,
+      deviceAccounts: mobileDeviceAccounts,
+    });
+    const signIn = (token: string, userId: string) => {
+      expect(deviceAccounts.beginAdd()).toBe(true);
+      deviceAccounts.storage.setItem(
+        'oppenheimer_cookie',
+        JSON.stringify({ 'better-auth.session_token': { value: `${token}.sig`, expires: null } }),
+      );
+      deviceAccounts.settle({ user: { id: userId, name: userId, email: `${userId}@x.test` } });
+    };
+    signIn('token-x', 'user-x');
+    signIn('token-y', 'user-y');
+    const users: Record<string, string> = { 'token-x': 'user-x', 'token-y': 'user-y' };
+    fetchMock.mockReset();
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input instanceof Request ? input.url : input);
+      const cookie = new Headers(init?.headers).get('cookie') ?? '';
+      const token = Object.keys(users).find((each) => cookie.includes(each));
+      const body = url.includes('/get-session')
+        ? token
+          ? {
+              session: { id: token, expiresAt: '2099-01-01T00:00:00.000Z' },
+              user: { id: users[token], name: users[token], email: `${users[token]}@x.test` },
+            }
+          : null
+        : { success: true };
+      return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+
+    expect(await app.auth.restoreSession()).toBe('user-y');
+    const next = await app.auth.logout();
+
+    const signOuts = fetchMock.mock.calls.filter(([input]) =>
+      String(input instanceof Request ? input.url : input).includes('/sign-out'),
+    );
+    expect(signOuts).toHaveLength(1);
+    const sent = new Headers(signOuts[0]?.[1]?.headers).get('cookie') ?? '';
+    expect(sent).toContain('token-y.sig');
+    expect(sent).not.toContain('token-x');
+    expect(next?.userId).toBe('user-x');
+    expect(app.activeAccount.store.getState().accountId).toBe('user-x');
+    expect(deviceAccounts.snapshot().accounts.map((a) => a.userId)).toEqual(['user-x']);
+    expect((await mobileAuthClient.getAuthHeaders()).Cookie).toContain('token-x.sig');
+  });
+});
