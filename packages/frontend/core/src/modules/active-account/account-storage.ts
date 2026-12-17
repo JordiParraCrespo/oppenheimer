@@ -85,15 +85,28 @@ export class AccountScopedStorageService implements IStorageService {
  */
 export function adoptLegacyStorage(accountId: string): void {
   if (deviceStorage.getItem(LEGACY_ADOPTED_KEY)) return;
+  let complete = true;
   for (const key of deviceStorageKeys()) {
     if (!key.startsWith(LEGACY_PREFIX)) continue;
     const value = deviceStorage.getItem(key);
     const at = scoped(key, accountId);
-    // Removed first: the copy needs the room the original held.
-    deviceStorage.removeItem(key);
-    if (value !== null && at && deviceStorage.getItem(at) === null) {
-      writeIfPossible(deviceStorage, at, value);
+    if (value === null || at === null) continue;
+    // The original goes only once its copy is in place: a store too full for
+    // the copy (its key is longer) keeps the original for the next start.
+    if (deviceStorage.getItem(at) === null && !copied(at, value)) {
+      complete = false;
+      continue;
     }
+    deviceStorage.removeItem(key);
   }
-  writeIfPossible(deviceStorage, LEGACY_ADOPTED_KEY, accountId);
+  if (complete) writeIfPossible(deviceStorage, LEGACY_ADOPTED_KEY, accountId);
+}
+
+function copied(key: string, value: string): boolean {
+  try {
+    deviceStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
 }

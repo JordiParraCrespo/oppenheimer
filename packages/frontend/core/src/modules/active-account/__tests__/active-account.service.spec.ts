@@ -222,6 +222,27 @@ describe('ActiveAccountService', () => {
     expect(localStorage.getItem('theme')).toBe('dark');
   });
 
+  // Regression: the original was removed before its longer, account-scoped
+  // copy was written, so a store at its quota lost the draft for good.
+  it('keeps the state from before accounts when its copy does not fit, and hands it over later', async () => {
+    localStorage.setItem('oppenheimer.new-session.draft', 'half a thought');
+    const { service } = setup([account(A, { isDefault: true })]);
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+      this: Storage,
+      key: string,
+    ) {
+      if (key.startsWith(`${A}:`)) throw new DOMException('full', 'QuotaExceededError');
+    });
+
+    await service.resolve();
+    expect(localStorage.getItem('oppenheimer.new-session.draft')).toBe('half a thought');
+
+    setItem.mockRestore();
+    await service.resolve();
+    expect(localStorage.getItem(`${A}:oppenheimer.new-session.draft`)).toBe('half a thought');
+    expect(localStorage.getItem('oppenheimer.new-session.draft')).toBeNull();
+  });
+
   it('logs out of the tab’s account only, moving the tab to the device’s default', async () => {
     const { service, repository } = setup([account(A, { isDefault: true }), account(B)]);
     await service.resolve();
