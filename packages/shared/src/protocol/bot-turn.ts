@@ -282,9 +282,6 @@ export const BOT_TOOL_RESULT_IMAGES_MAX = 4;
 /** The longest base64 image a tool's result carries. */
 export const BOT_TOOL_RESULT_IMAGE_MAX_CHARS = 300_000;
 
-/** A request the runner makes for a running turn, answered with the same id. */
-const botToolRequestIdSchema = z.uuid();
-
 /**
  * The tools of the running turn `commandId`, asked by the runner when
  * Claude Code starts `runner mcp` for it. Answered `bot.tool.listed`, or
@@ -294,7 +291,7 @@ const botToolRequestIdSchema = z.uuid();
 export const botToolListSchema = z.object({
   type: z.literal('bot.tool.list'),
   commandId: commandIdSchema,
-  requestId: botToolRequestIdSchema,
+  requestId: z.uuid(),
 });
 
 export type BotToolListMessage = z.infer<typeof botToolListSchema>;
@@ -303,7 +300,7 @@ export type BotToolListMessage = z.infer<typeof botToolListSchema>;
 export const botToolListedSchema = z.object({
   type: z.literal('bot.tool.listed'),
   commandId: commandIdSchema,
-  requestId: botToolRequestIdSchema,
+  requestId: z.uuid(),
   tools: z
     .array(
       z.object({
@@ -333,7 +330,7 @@ export type BotToolListedMessage = z.infer<typeof botToolListedSchema>;
 export const botToolCallSchema = z.object({
   type: z.literal('bot.tool.call'),
   commandId: commandIdSchema,
-  requestId: botToolRequestIdSchema,
+  requestId: z.uuid(),
   name: z.string().min(1).max(64),
   /** The call's input, as JSON text of an object. */
   arguments: z.string().max(BOT_TOOL_JSON_MAX_CHARS),
@@ -347,7 +344,7 @@ export type BotToolCallMessage = z.infer<typeof botToolCallSchema>;
 export const botToolResultSchema = z.object({
   type: z.literal('bot.tool.result'),
   commandId: commandIdSchema,
-  requestId: botToolRequestIdSchema,
+  requestId: z.uuid(),
   text: z.string().max(BOT_TOOL_RESULT_MAX_CHARS),
   images: z
     .array(

@@ -3352,7 +3352,9 @@
           "$ref": "#/$defs/commandId"
         },
         "requestId": {
-          "$ref": "#/$defs/__schema0"
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
         }
       },
       "required": [
@@ -3372,7 +3374,9 @@
           "$ref": "#/$defs/commandId"
         },
         "requestId": {
-          "$ref": "#/$defs/__schema0"
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
         },
         "tools": {
           "maxItems": 400,
@@ -3428,7 +3432,9 @@
           "$ref": "#/$defs/commandId"
         },
         "requestId": {
-          "$ref": "#/$defs/__schema0"
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
         },
         "name": {
           "type": "string",
@@ -3463,7 +3469,9 @@
           "$ref": "#/$defs/commandId"
         },
         "requestId": {
-          "$ref": "#/$defs/__schema0"
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
         },
         "text": {
           "type": "string",
@@ -4920,11 +4928,6 @@
       "maxLength": 128,
       "pattern": "^[^\\p{Cc}]+$",
       "id": "codexEnvironmentRef"
-    },
-    "__schema0": {
-      "type": "string",
-      "format": "uuid",
-      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
     }
   },
   "x-constants": {
