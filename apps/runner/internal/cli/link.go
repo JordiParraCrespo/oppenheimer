@@ -54,7 +54,7 @@ type linkHandler struct {
 	app      *App
 	identity pairdomain.Identity
 	// pairing is this identity's own: its key signs this link's assertions
-	// and opens what is sealed to it. Nil in a test that signs nothing.
+	// and opens what is sealed to it.
 	pairing *pairapp.Service
 	// sessions is this account's view of the machine's sessions, the only
 	// session source anything on this link reads (view).
@@ -793,8 +793,8 @@ func truncate(s string, n int) string {
 
 // unseal opens what the control plane sealed to this link's identity.
 func (h *linkHandler) unseal(sealed []byte) ([]byte, error) {
-	if h.pairing != nil {
-		return h.pairing.Unseal(sealed)
+	if h.pairing == nil {
+		return nil, pairdomain.ErrKeyStore.WithDetail("this link has no identity to open sealed credentials with")
 	}
-	return h.app.Pairing.Unseal(sealed)
+	return h.pairing.Unseal(sealed)
 }
