@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -426,5 +427,48 @@ func TestTheIdentitySyncLetsARevokedLinkFinishItsCleanup(t *testing.T) {
 	a.syncLinks(context.Background(), slog.New(slog.NewTextHandler(io.Discard, nil)), running, &wg)
 	if cancelled || running["acct_a"] != nil {
 		t.Fatalf("a revoked link that finished was not let go (cancelled %v)", cancelled)
+	}
+}
+
+// A channel folder an older runner kept, with no owner file yet, is the
+// migrated account's: once that account is unpaired, the account that is now
+// first gets a folder of its own, never the old bot's token or the old
+// device. Breaking this publishes one account's Telegram or WhatsApp through
+// another's link.
+func TestALegacyChannelFolderStaysTheMigratedAccounts(t *testing.T) {
+	home := t.TempDir()
+	cp := pairmemory.New()
+	legacy := pairapp.New(pairapp.Options{Store: pairfile.New(home), ControlPlane: cp, Signer: pairtoken.New()})
+	cp.Response.AccountID, cp.Response.HostID = "acct_a", "host_a"
+	if _, err := legacy.Register(context.Background(), pairapp.RegisterInput{
+		Token: "opr_reg_0123456789abcdef0123", ControlPlaneURL: "http://127.0.0.1:1", Name: "mac",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	identities := pairapp.NewIdentities(pairapp.IdentitiesOptions{
+		Registry: pairfile.NewRegistry(home), ControlPlane: cp, Signer: pairtoken.New(),
+	})
+	cp.Response.AccountID, cp.Response.HostID = "acct_b", "host_b"
+	if _, err := identities.Register(context.Background(), pairapp.IdentitiesRegisterInput{RegisterInput: pairapp.RegisterInput{
+		Token: "opr_reg_0123456789abcdef0123", ControlPlaneURL: "http://127.0.0.1:1", Name: "mac",
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	app := &App{Paths: Paths{Home: home}, Identities: identities}
+	shared := app.Paths.Telegram()
+	if err := os.MkdirAll(shared, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if !app.channelOwnedBy(shared, "acct_a") {
+		t.Fatal("unpairing the migrated account would leave its old channel folder behind")
+	}
+	if _, err := identities.Unpair(context.Background(), "acct_a"); err != nil {
+		t.Fatal(err)
+	}
+
+	h := &linkHandler{app: app, identity: pairdomain.Identity{HostID: "host_b", AccountID: "acct_b"}, primary: true,
+		logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	if got := h.channelDir(shared, "telegram"); got == shared {
+		t.Fatal("the account now first took the migrated account's channel folder")
 	}
 }

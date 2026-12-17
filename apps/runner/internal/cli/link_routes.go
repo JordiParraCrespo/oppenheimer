@@ -150,35 +150,43 @@ func (h *linkHandler) startTelegram(logger *slog.Logger) {
 const channelOwnerFile = ".account"
 
 // channelDir is where this link's account keeps one channel's state. The
-// folder an older runner used (shared) stays with the account it already
-// served: the one its owner file names, or, on a machine an older runner
-// paired, the first account, which then writes its name there. Every other
-// account gets a folder of its own under its identity, so a channel never
-// moves to another account, not even when the first is unpaired.
+// folder an older runner used (shared) stays with the account it served: the
+// one its owner file names or, before any account wrote one, the account
+// whose identity was moved from that older runner, as the registry recorded
+// it. Every other account gets a folder of its own under its identity, so a
+// channel never moves to another account, not even when that one is unpaired
+// and another becomes first.
 func (h *linkHandler) channelDir(shared, name string) string {
 	account := h.account()
 	own := filepath.Join(h.app.Paths.Home, "identities", account, name)
-	if owner, ok := channelOwner(shared); ok {
-		if owner == account {
-			return shared
+	owner, marked, ok := h.app.legacyChannelOwner(shared)
+	if !ok || owner != account {
+		return own
+	}
+	if !marked {
+		if err := os.WriteFile(filepath.Join(shared, channelOwnerFile), []byte(account+"\n"), 0o600); err != nil {
+			h.logger.Warn("could not record whose a channel's folder is", slog.String("dir", shared), slog.Any("error", err))
 		}
-		return own
-	}
-	if _, statErr := os.Stat(shared); statErr != nil || !h.primary {
-		return own
-	}
-	if err := os.WriteFile(filepath.Join(shared, channelOwnerFile), []byte(account+"\n"), 0o600); err != nil {
-		h.logger.Warn("could not record whose a channel's folder is; it starts afresh", slog.String("dir", shared), slog.Any("error", err))
-		return own
 	}
 	return shared
 }
 
-// channelOwner is the account a shared channel folder records as its own.
-func channelOwner(shared string) (string, bool) {
+// legacyChannelOwner is the account a channel folder an older runner kept
+// belongs to: the one its owner file names, else, while the folder is
+// there, the account the registry recorded as migrated from that runner.
+// marked says the owner file names it. ok is false for a folder that is not
+// there, or one no account can be said to own, which no account then takes.
+func (a *App) legacyChannelOwner(shared string) (owner string, marked, ok bool) {
 	recorded, err := os.ReadFile(filepath.Join(shared, channelOwnerFile)) //nolint:gosec // a folder of the runner's own home
-	if err != nil {
-		return "", false
+	if err == nil {
+		return strings.TrimSpace(string(recorded)), true, true
 	}
-	return strings.TrimSpace(string(recorded)), true
+	if _, err := os.Stat(shared); err != nil || a.Identities == nil {
+		return "", false, false
+	}
+	migrated, err := a.Identities.Migrated()
+	if err != nil || migrated == "" {
+		return "", false, false
+	}
+	return migrated, false, true
 }
