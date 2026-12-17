@@ -77,6 +77,7 @@ export class CreateSessionCommandHandler
       idempotencyKey: command.idempotencyKey,
       origin: command.origin,
       botId: command.botId,
+      child: command.child,
     });
 
     for (const checkout of input.checkouts) {

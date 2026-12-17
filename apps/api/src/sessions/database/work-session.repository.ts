@@ -25,6 +25,7 @@ import {
   SESSION_EVENT_PAYLOAD_MAX_BYTES,
   type WorkSessionEventEntity,
 } from '../domain/work-session-event.entity';
+import { HostFoldersMapper } from '../host-folders.mapper';
 import { SessionResource } from '../sessions.resource';
 import { WorkSessionMapper } from '../work-session.mapper';
 import { WorkSessionEventMapper } from '../work-session-event.mapper';
@@ -132,8 +133,8 @@ export class WorkSessionRepository
            ("id", "organizationId", "projectId", "createdByUserId", "hostId", "name",
             "nameSource", "slug", "agent", "cwdCheckoutId", "idempotencyKey",
             "state", "stateSeq", "agentSessionId", "lastEventAt", "stoppedAt", "origin",
-            "place", "folderPath", "botId")
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
+            "place", "folderPath", "botId", "parentSessionId", "childOptions")
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
          -- The index is partial, so its predicate has to be repeated or Postgres
          -- cannot infer which constraint is meant.
          ON CONFLICT ("organizationId", "idempotencyKey")
@@ -165,6 +166,8 @@ export class WorkSessionRepository
           record.place,
           record.folderPath,
           record.botId,
+          record.parentSessionId,
+          record.childOptions === null ? null : JSON.stringify(record.childOptions),
         ],
       );
       if (inserted.length === 0) return 'taken' as const;
@@ -656,6 +659,12 @@ export class WorkSessionRepository
     return new Map(rows.map((row) => [row.hostId, Number(row.count)]));
   }
 
+  async countRunningChildrenForMachine(parentSessionId: string): Promise<number> {
+    return this.running('a host asking for a child proved the parent runs on it; this is a count')
+      .andWhere('session.parentSessionId = :parentSessionId', { parentSessionId })
+      .getCount();
+  }
+
   async eraseWorkspace(organizationId: string): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       // The locks the writers take, in their order and in id order: the projects
@@ -708,7 +717,7 @@ export class WorkSessionRepository
       .addOrderBy('session.folderPath', 'ASC')
       .limit(limit)
       .getRawMany();
-    return rows.map((row) => this.mapper.recentFolderOf(row));
+    return rows.map((row) => HostFoldersMapper.recentFolderOf(row));
   }
 
   async countUnresolvedForProject(scope: AccessScope, projectId: string): Promise<number> {

@@ -75,6 +75,11 @@ var (
 	// Agents takes. Fixed on the host, by signing in to `agy` with a personal
 	// Google account on a Google AI Pro or Ultra plan.
 	ErrRemoteSignIn = problem.New("SESS_025", http.StatusBadGateway, "Antigravity on this host is not signed in to Google")
+	// ErrChildRefused is the control plane refusing a child a session's agent
+	// asked for (`runner sessions run`): too deep a tree, too many running
+	// children, a repository the parent does not check out. Its detail is the
+	// control plane's code and words.
+	ErrChildRefused = problem.New("SESS_026", http.StatusConflict, "The control plane refused the child session")
 	// ErrNotReady refuses a message for an agent that is not up yet: no
 	// status report and no screen the classifier can read, which is what a
 	// trust or login dialog the person must answer looks like.

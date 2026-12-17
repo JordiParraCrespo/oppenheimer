@@ -180,5 +180,7 @@ thing.
 ## What the person sees
 
 Every session, children included, is a terminal on this host. The console
-shows the sessions the person started; a child you start is yours to manage
-and to end (`runner sessions close <id>`) when its work is in.
+lists a child you start under your session, where the person can open it;
+it is still yours to manage and to end (`runner sessions close <id>`) when
+its work is in. A tree is at most three sessions deep and a session runs at
+most eight children at once: a refusal says which (`SESS_026`).

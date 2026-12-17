@@ -1,4 +1,9 @@
-import { AgentMark, SortableSessionItem, useRowMenu } from '@oppenheimer/design-system-web';
+import {
+  AgentMark,
+  type SessionFold,
+  SortableSessionItem,
+  useRowMenu,
+} from '@oppenheimer/design-system-web';
 import {
   BellOff,
   Cloud,
@@ -90,6 +95,9 @@ function rowStatus(session: SessionEntity, muted: boolean, t: TFunction): ReactN
 export function SessionRow({
   session,
   now,
+  depth = 0,
+  fold,
+  childNeedsYou = false,
   onShare,
   dragDisabled,
   onDelete,
@@ -97,6 +105,12 @@ export function SessionRow({
 }: {
   session: SessionEntity;
   now: number;
+  /** How far down its tree the row sits (`sessionTree`). */
+  depth?: number;
+  /** A parent's fold over its children. */
+  fold?: SessionFold;
+  /** Whether a child folded away under this row waits on the reader. */
+  childNeedsYou?: boolean;
   onShare: (session: SessionEntity) => void;
   /** Whether the row stays put: while a filter or the search hides some of its neighbours. */
   dragDisabled: boolean;
@@ -151,7 +165,8 @@ export function SessionRow({
   });
   const acknowledge = useAcknowledgeSessionReport();
   const age = compactAge(session.createdAt, now);
-  const attention = rowAttentionFor(session, unread.unread);
+  const attention =
+    rowAttentionFor(session, unread.unread) ?? (childNeedsYou ? 'needs-you' : undefined);
   const glyph = sessionGlyph(session);
   const status = rowStatus(session, muted, t);
   const cloudUrl = session.cloud?.url ?? null;
@@ -198,6 +213,8 @@ export function SessionRow({
       working={isWorking(session)}
       // The branch is the row's own default glyph.
       icon={glyph === 'vendor' ? <AgentMark agent={session.agent} /> : GLYPHS[glyph]}
+      depth={depth}
+      fold={fold}
       active={active}
       // What the row is a link to: the session's page, or a cloud session's
       // agent at its vendor. The row's props carry what is drawn inside it.

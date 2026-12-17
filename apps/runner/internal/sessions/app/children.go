@@ -2,7 +2,9 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -24,6 +26,8 @@ import (
 type Children struct {
 	sessions  *Service
 	terminals Terminals
+	// spawner asks the control plane for a child; nil without a link.
+	spawner Spawner
 	// program is nil on a runner that wraps no agent: readiness is then the
 	// screen's, and nothing can say whether a message set an agent working.
 	program ProgramStatus
@@ -108,7 +112,49 @@ type DelegateInput struct {
 	Keep bool
 }
 
+// Spawner asks the control plane for a child session (`session.spawn`), which
+// makes the child's row under the parent and sends this host its
+// `session.create`. It answers the child's id, ErrSpawnUnanswered when the
+// control plane cannot take the ask (no link, no answer, a parent it does not
+// hold), or the control plane's refusal.
+type Spawner interface {
+	Spawn(ctx context.Context, ask SpawnAsk) (string, error)
+}
+
+// SpawnAsk is one child asked of the control plane: in Folder, or in a
+// worktree of the parent's checkout GithubRepoID cut from BaseBranch.
+type SpawnAsk struct {
+	Parent        string
+	Agent         string
+	Task          string
+	Name          string
+	Folder        string
+	GithubRepoID  int64
+	BaseBranch    string
+	OutliveParent bool
+	Quiet         bool
+	Keep          bool
+}
+
+// ErrSpawnUnanswered is a spawn the control plane did not take: the child is
+// made on this host alone, as before there was a control plane to ask.
+var ErrSpawnUnanswered = errors.New("the control plane did not take the spawn")
+
+// SetSpawner gives Delegate the control plane to ask; the link sets it once
+// it is up.
+func (c *Children) SetSpawner(s Spawner) {
+	c.mu.Lock()
+	c.spawner = s
+	c.mu.Unlock()
+}
+
 // Delegate starts a child session for a live parent.
+//
+// A parent the control plane knows asks it for the child, so the child is a
+// session the console lists under its parent and the control plane's caps
+// hold; the child is then made here by the `session.create` that follows,
+// and Delegate waits for it. Without a link, or without an answer, the child
+// is made here alone, as it was before; a refusal is the agent's to read.
 func (c *Children) Delegate(ctx context.Context, in DelegateInput) (domain.Session, error) {
 	parent, err := c.sessions.Get(in.Parent)
 	if err != nil {
@@ -122,6 +168,9 @@ func (c *Children) Delegate(ctx context.Context, in DelegateInput) (domain.Sessi
 	}
 	if in.Agent != "" && in.Agent.DropsTask() {
 		return domain.Session{}, domain.ErrInvalidInput.WithDetail("%s takes no task on its command line, so a child on it would start idle", in.Agent)
+	}
+	if session, asked, err := c.spawn(ctx, parent, in); asked {
+		return session, err
 	}
 	create := CreateInput{
 		Agent: in.Agent, Name: in.Name, Launch: domain.Launch{Prompt: in.Task},
@@ -137,6 +186,66 @@ func (c *Children) Delegate(ctx context.Context, in DelegateInput) (domain.Sessi
 		create.Folder = parent.Cwd()
 	}
 	return c.sessions.Create(ctx, create)
+}
+
+// spawn asks the control plane for the child and waits for its create to
+// make it here. asked is false when the child is to be made here instead:
+// no spawner, a parent the control plane never knew, a repository that is
+// none of the parent's checkouts, or an ask it did not take.
+func (c *Children) spawn(ctx context.Context, parent domain.Session, in DelegateInput) (domain.Session, bool, error) {
+	c.mu.Lock()
+	spawner := c.spawner
+	c.mu.Unlock()
+	if spawner == nil || !domain.KnownToControlPlane(parent.ID) {
+		return domain.Session{}, false, nil
+	}
+	agent := in.Agent
+	if agent == "" {
+		agent = domain.AgentClaude
+	}
+	ask := SpawnAsk{
+		Parent: parent.ID, Agent: agent.CatalogID(), Task: in.Task, Name: in.Name,
+		OutliveParent: in.OutliveParent, Quiet: in.Quiet, Keep: in.Keep,
+	}
+	if in.Repo == "" {
+		ask.Folder = parent.Cwd()
+	} else {
+		at := slices.IndexFunc(parent.Checkouts(), func(c domain.Checkout) bool {
+			return c.Repo == in.Repo && c.GithubRepoID != 0
+		})
+		if at < 0 {
+			return domain.Session{}, false, nil
+		}
+		ask.GithubRepoID, ask.BaseBranch = parent.Checkouts()[at].GithubRepoID, in.BaseBranch
+	}
+	id, err := spawner.Spawn(ctx, ask)
+	if errors.Is(err, ErrSpawnUnanswered) {
+		return domain.Session{}, false, nil
+	}
+	if err != nil {
+		return domain.Session{}, true, err
+	}
+	session, err := c.created(ctx, id)
+	return session, true, err
+}
+
+// created waits for a spawned child's create to reach this host and record
+// it, as long as a message waits for an agent to be up.
+func (c *Children) created(ctx context.Context, id string) (domain.Session, error) {
+	deadline := c.now().Add(readyWithin)
+	for {
+		if session, err := c.sessions.Get(id); err == nil {
+			return session, nil
+		}
+		if !c.now().Before(deadline) {
+			return domain.Session{}, domain.ErrNotFound.WithDetail("the control plane started child %s, but its create has not reached this host yet; try `runner sessions children` in a moment", id)
+		}
+		select {
+		case <-ctx.Done():
+			return domain.Session{}, ctx.Err()
+		case <-time.After(pollEvery):
+		}
+	}
 }
 
 // Of lists a session's children, newest first.

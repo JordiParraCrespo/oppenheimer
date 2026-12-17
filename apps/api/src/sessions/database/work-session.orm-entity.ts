@@ -54,6 +54,9 @@ import type { AgentObservedState, SessionNameSource } from '../domain/session-st
   `"closeRefusalDetail" IS NULL OR "closeRefusalCode" IS NOT NULL`,
 )
 @Check('CHK_work_session_bot', `"botId" IS NULL OR origin = 'bot'`)
+@Check('CHK_work_session_parent_options', `"parentSessionId" IS NULL OR "childOptions" IS NOT NULL`)
+// A session's children, for its tree and the live-children cap.
+@Index('IDX_work_session_parent', ['parentSessionId'], { where: '"parentSessionId" IS NOT NULL' })
 @Index('IDX_work_session_bot', ['organizationId', 'botId'], { where: '"botId" IS NOT NULL' })
 @Index('IDX_work_session_project_state', ['projectId', 'state'])
 @Index('IDX_work_session_host_state', ['hostId', 'state'])
@@ -316,6 +319,17 @@ export class WorkSessionOrmEntity {
    */
   @Column({ type: 'uuid', nullable: true })
   botId!: string | null;
+
+  /**
+   * The session whose agent started this one (`AddWorkSessionParent`), in the
+   * same workspace by its composite key; null for every other session.
+   */
+  @Column({ type: 'uuid', nullable: true })
+  parentSessionId!: string | null;
+
+  /** How the host keeps a child (`session.create`'s `child`); set exactly when it was spawned. */
+  @Column({ type: 'jsonb', nullable: true })
+  childOptions!: { outliveParent: boolean; quiet: boolean; keep: boolean } | null;
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;

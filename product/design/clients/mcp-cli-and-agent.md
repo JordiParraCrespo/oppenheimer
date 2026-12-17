@@ -92,9 +92,33 @@ plugins:
   organization. With personal workspaces, the grant's tenant can be the
   owner's one organization; it is an auth-kernel change, so it waits for its
   own review. Until then, a hosted MCP server works with pinned API tokens.
-- **Children the console lists.** A session `opp` starts is an ordinary
-  session in the console; it is not yet shown as a child of the session that
-  started it, the way `runner sessions run`'s children are on the host.
+- **Children the console lists** (built 2026-12-17). `runner sessions run`
+  from a session the control plane made asks it for the child on the link:
+  `session.spawn` → `session.spawned`, or a `command.failed` with the ask's
+  id. The control plane makes the child through the same create a person's
+  session takes, as the parent's owner, in its project and on its host,
+  with `work_session.parentSessionId` set and the host's handling of the
+  child (`outliveParent`, `quiet`, `keep`) kept beside it, so every launch,
+  a restart's and a hello's included, carries `session.create.child`. The
+  child takes the parent's permission level, and its model and effort when
+  it runs the same agent. It runs in the parent's folder, or with `--repo`
+  in a worktree of one of the parent's checkouts (its installation, so a
+  host cannot name another repository). Refused: a parent that is not
+  running on the asking host, a tree deeper than three
+  (`SESSION_CHILD_MAX_DEPTH`, `SESSIONS_065`), a ninth running child
+  (`SESSION_CHILD_MAX_RUNNING`, `SESSIONS_066`); the agent reads the
+  refusal as `SESS_026`. A spawn that is never sent, or a parent the
+  control plane never made, is made on the host alone, as before; one that
+  is not answered in 20 s is reported, not made again here, since the
+  control plane may have made it. The sidebar draws a child under its
+  parent, 16 px in per level, and the parent folds it away with a chevron
+  over its glyph; a folded parent wears the amber dot while a child waits
+  on the reader. A child whose parent is not in the list is drawn at the
+  top. Not yet: a child's own worktree by default, cut from the parent's
+  local HEAD (every worktree is cut from `origin/<base>` today, so it is a
+  change of its own); the delete dialog saying a parent takes its children
+  with it; and children over MCP, for agents on other hosts. A session
+  `opp` starts is still an ordinary session, with no parent.
 - **Question 1** (what "Agent" is) is unanswered.
 
 ## Decision log
