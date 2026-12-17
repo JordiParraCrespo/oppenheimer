@@ -3320,10 +3320,18 @@
       "time": "Hora",
       "allAutomations": "Todas las automatizaciones",
       "allProjects": "Todos los proyectos",
-      "window": {
-        "24h": "Últimas 24 horas",
-        "7d": "Últimos 7 días",
-        "30d": "Últimos 30 días"
+      "period": {
+        "label": "Periodo",
+        "today": "Hoy",
+        "yesterday": "Ayer",
+        "d7": "7 días",
+        "d30": "30 días",
+        "done": "Listo",
+        "previousMonth": "Mes anterior",
+        "nextMonth": "Mes siguiente",
+        "days_one": "{{count}} día",
+        "days_many": "{{count}} días",
+        "days_other": "{{count}} días"
       },
       "clear": "Borrar",
       "noMatch": "Ninguna ejecución coincide con estos filtros.",

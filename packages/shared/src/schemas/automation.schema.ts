@@ -318,6 +318,25 @@ export const listAutomationsQuerySchema = z.object({
 
 export type ListAutomationsQueryDto = z.infer<typeof listAutomationsQuerySchema>;
 
+/** The longest period of days the runs list takes: what the history chart reads. */
+export const RUN_RANGE_MAX_DAYS = 90;
+
+/** A calendar day, `YYYY-MM-DD`, that exists. */
+const runDaySchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((value) => {
+    const at = Date.parse(`${value}T00:00:00Z`);
+    return !Number.isNaN(at) && new Date(at).toISOString().slice(0, 10) === value;
+  });
+
+/** The days from `from` to `to`, both included. */
+function runDaysIn(from: string, to: string): number {
+  return (
+    Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1
+  );
+}
+
 const statusListSchema = z.preprocess(
   (value) => (typeof value === 'string' ? value.split(',').filter(Boolean) : value),
   z.array(z.enum(AUTOMATION_RUN_STATUSES)).min(1),
@@ -327,14 +346,29 @@ const statusListSchema = z.preprocess(
  * `GET /automation-runs` — the Runs tab, and one automation's runs. Pages of
  * ten with a total, because the foot reads "1–10 of 65" with Previous and Next.
  */
-export const listAutomationRunsQuerySchema = z.object({
-  automationId: z.string().uuid().optional(),
-  projectId: z.string().uuid().optional(),
-  status: statusListSchema.optional(),
-  window: z.enum(RUN_WINDOWS).default('30d'),
-  page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(10),
-});
+export const listAutomationRunsQuerySchema = z
+  .object({
+    automationId: z.string().uuid().optional(),
+    projectId: z.string().uuid().optional(),
+    status: statusListSchema.optional(),
+    window: z.enum(RUN_WINDOWS).default('30d'),
+    /**
+     * Calendar days in `timeZone`, both included: the console's period picker.
+     * Given together, they win over `window`.
+     */
+    from: runDaySchema.optional(),
+    to: runDaySchema.optional(),
+    /** The zone `from` and `to` are days in; UTC when absent. */
+    timeZone: timeZoneSchema.optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(10),
+  })
+  .refine((query) => (query.from === undefined) === (query.to === undefined), { path: ['to'] })
+  .refine((query) => !query.from || !query.to || query.from <= query.to, { path: ['to'] })
+  .refine(
+    (query) => !query.from || !query.to || runDaysIn(query.from, query.to) <= RUN_RANGE_MAX_DAYS,
+    { path: ['from'] },
+  );
 
 export type ListAutomationRunsQueryDto = z.infer<typeof listAutomationRunsQuerySchema>;
 

@@ -54,7 +54,9 @@ function daysIn(range: DateRange) {
  * `compact` (Analytics) names the period once on the trigger: the preset's
  * name, or the dates when no preset matches, so it takes little width beside
  * a page's title. `calendar={false}` leaves only the presets, for a page that
- * reads no picked days; a preset then closes the card.
+ * reads no picked days; a preset then closes the card. `size="sm"` draws the
+ * trigger as a filter row's token (InlineToken's small face), lit when
+ * `dirty`, the period not being the row's default.
  *
  * The first click on a day starts a range and the second ends it (in either
  * order); the pointer previews the second end. A preset applies at once.
@@ -76,6 +78,8 @@ function DateRangePicker({
   labels,
   compact = false,
   calendar = true,
+  size = 'md',
+  dirty = false,
   className,
 }: {
   value: DateRange;
@@ -91,6 +95,10 @@ function DateRangePicker({
   compact?: boolean;
   /** Off, the card holds the presets alone. */
   calendar?: boolean;
+  /** `sm`: a filter row's token. */
+  size?: 'md' | 'sm';
+  /** On a `sm` token: the period is not the row's default. */
+  dirty?: boolean;
   className?: string;
 }) {
   const label = { ...DEFAULT_LABELS, ...labels };
@@ -144,17 +152,22 @@ function DateRangePicker({
       <PopoverTrigger
         aria-haspopup="dialog"
         data-slot="date-range-picker"
+        data-dirty={size === 'sm' && dirty ? '' : undefined}
         className={cn(
-          'inline-flex h-(--control-h-md) shrink-0 items-center gap-2 rounded-pill border border-border-subtle pr-3 pl-3.5 text-[13.5px] whitespace-nowrap text-fg outline-none transition-colors duration-fast ease-standard hover:bg-hover-surface focus-visible:ring-3 focus-visible:ring-ring data-popup-open:bg-hover-surface',
+          size === 'sm'
+            ? 'inline-flex h-(--control-h-sm) shrink-0 items-center gap-1.5 rounded-pill bg-hover-surface px-2.5 text-[13px] whitespace-nowrap text-fg outline-none transition-[background-color,box-shadow] duration-fast ease-standard hover:bg-control-hover focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 data-popup-open:bg-selected-surface data-popup-open:ring-3 data-popup-open:ring-ring data-dirty:bg-selected-surface data-dirty:text-link'
+            : 'inline-flex h-(--control-h-md) shrink-0 items-center gap-2 rounded-pill border border-border-subtle pr-3 pl-3.5 text-[13.5px] whitespace-nowrap text-fg outline-none transition-colors duration-fast ease-standard hover:bg-hover-surface focus-visible:ring-3 focus-visible:ring-ring data-popup-open:bg-hover-surface',
           className,
         )}
       >
-        <CalendarIcon className="size-3.5 shrink-0 text-fg-muted" aria-hidden />
+        {size === 'sm' ? null : <CalendarIcon className="size-3.5 shrink-0 text-fg-muted" aria-hidden />}
         {compact ? (
           preset ? (
             <span>{preset.label}</span>
           ) : (
-            <span className="figures font-mono text-[12.5px]">{rangeLabel}</span>
+            <span className={cn('figures', size === 'sm' ? 'text-[12.5px]' : 'font-mono text-[12.5px]')}>
+              {rangeLabel}
+            </span>
           )
         ) : (
           <>
@@ -162,7 +175,10 @@ function DateRangePicker({
             <span className="figures font-mono text-[12.5px]">{rangeLabel}</span>
           </>
         )}
-        <ChevronDownIcon className="size-3.25 shrink-0 text-fg-subtle" aria-hidden />
+        <ChevronDownIcon
+          className={cn('shrink-0 text-fg-subtle', size === 'sm' ? 'size-3' : 'size-3.25')}
+          aria-hidden
+        />
       </PopoverTrigger>
       <PopoverContent
         align="end"

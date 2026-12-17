@@ -2,7 +2,9 @@ import { QueryState } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { RunHistorySkeleton } from '../components/run-history-skeleton';
 import { RunsSkeleton } from '../components/runs-skeleton';
+import { useRunPeriodLabel } from '../hooks/use-run-period-label';
 import { useRunsFilters } from '../hooks/use-runs-filters';
+import { DEFAULT_RUN_RANGE } from '../lib/runs-search';
 import { OverviewTop } from '../sections/overview-top';
 import { RunHistoryCard } from '../sections/run-history-card';
 import { RunsTable } from '../sections/runs-table';
@@ -11,6 +13,7 @@ import { RunsTable } from '../sections/runs-table';
 export function RunsOverviewScreen() {
   const { t } = useTranslation();
   const { state } = useRunsFilters({});
+  const period = useRunPeriodLabel(state);
   return (
     <>
       <OverviewTop />
@@ -25,7 +28,12 @@ export function RunsOverviewScreen() {
       </QueryState>
       <QueryState>
         <QueryState.Pending>
-          <RunsSkeleton status={state.status} window={state.window} facets />
+          <RunsSkeleton
+            status={state.status}
+            period={period}
+            dirty={state.range !== DEFAULT_RUN_RANGE}
+            facets
+          />
         </QueryState.Pending>
         <QueryState.Error fallback={t('automations.runs.loadFailed')} />
         <QueryState.Data>

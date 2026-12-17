@@ -307,6 +307,9 @@ export class AutomationsRepository {
             ...(filter.projectId ? { projectId: filter.projectId } : {}),
             ...(filter.statuses?.length ? { status: filter.statuses.join(',') } : {}),
             ...(filter.window ? { window: filter.window } : {}),
+            ...(filter.from && filter.to
+              ? { from: filter.from, to: filter.to, timeZone: filter.timeZone }
+              : {}),
             ...(filter.page ? { page: filter.page } : {}),
             ...(filter.limit ? { limit: filter.limit } : {}),
           },

@@ -573,6 +573,10 @@ export class AutomationRunRepository
   ) {
     const values: unknown[] = [filters.since];
     const where = [`run."createdAt" >= $1`];
+    if (filters.until) {
+      values.push(filters.until);
+      where.push(`run."createdAt" < $${values.length}`);
+    }
     const tenant = runTenantPredicate(scope, values.length + 1);
     if (tenant) {
       values.push(...tenant.values);
