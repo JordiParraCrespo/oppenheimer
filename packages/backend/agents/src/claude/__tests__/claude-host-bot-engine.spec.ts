@@ -168,6 +168,37 @@ describe('ClaudeHostBotEngine', () => {
     expect(started?.files?.manual).toContain('mcp__oppenheimer__send_to_session');
   });
 
+  // What breaks this: a call the host's end cancelled still taking what the
+  // person sent from the queue, where nothing will ever deliver it.
+  it('takes what the person sent meanwhile only for a call still running, never for one the host cancelled', async () => {
+    const take = vi.fn(async () => [{ text: 'Use March instead.' }]);
+    const tools = [
+      {
+        name: 'react',
+        description: 'React.',
+        inputSchema: { type: 'object' },
+        run: async () => ({ content: 'Reacted.' }),
+      },
+    ];
+    const answers: unknown[] = [];
+    const transport: ScriptedTransport = new ScriptedTransport(async function* () {
+      const call = transport.started[0]?.tools?.call;
+      const gone = new AbortController();
+      gone.abort();
+      answers.push(await call?.('react', {}, 'toolu_1', gone.signal));
+      answers.push(await call?.('react', {}, 'toolu_2', new AbortController().signal));
+      yield* replay(LINES);
+    });
+    await collect(
+      new ClaudeHostBotEngine(transport).run(
+        request(hostTurn(), { tools, steering: { take } as unknown as BotTurnRequest['steering'] }),
+      ),
+    );
+    expect(take).toHaveBeenCalledTimes(1);
+    expect(answers[0]).toMatchObject({ steered: '' });
+    expect(answers[1]).toMatchObject({ steered: expect.stringContaining('Use March instead.') });
+  });
+
   // What breaks this: the manual sent twice, as AGENTS.md and again as an
   // appended system prompt, or a home's files dropped on the way to the host.
   it('sends a home’s turn its files, with the manual in their place of the system prompt', async () => {

@@ -100,8 +100,11 @@ export function toolCaller(
   return async (name, input, callId, signal) => {
     const tool = byName.get(name);
     if (!tool) return { text: `Unknown tool: ${name}`, isError: true, images: [], steered: '' };
+    // The call's own end counts too: a call cancelled because the host went
+    // away takes no message from the queue that nothing would deliver.
+    const callSignal = AbortSignal.any([turn.signal, signal]);
     const result = await runTool(tool, input ?? {}, {
-      signal: AbortSignal.any([turn.signal, signal]),
+      signal: callSignal,
       apiKey: turn.apiKey,
       guard: made.loops,
       ...(typeof callId === 'string' ? { callId } : {}),
@@ -109,7 +112,7 @@ export function toolCaller(
     made.record(callId, result.data);
     const steered = await deliverSteers(
       '',
-      { steering: turn.steering, signal: turn.signal, callId },
+      { steering: turn.steering, signal: callSignal, callId },
       made,
     );
     return {
