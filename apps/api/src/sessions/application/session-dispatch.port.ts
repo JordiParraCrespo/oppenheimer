@@ -1,4 +1,4 @@
-import type { SessionFileMediaType } from '@oppenheimer/shared/protocol';
+import type { GitAuthor, SessionFileMediaType } from '@oppenheimer/shared/protocol';
 import type { SessionCheckoutEntity } from '../domain/session-checkout.entity';
 import type { SessionLaunchFile } from '../domain/session-launch-file.types';
 import type { WorkSessionEntity } from '../domain/work-session.entity';
@@ -58,6 +58,12 @@ export interface SessionLaunchSpec {
    * nothing on the host names a live checkout for a credential ask to find.
    */
   cloud?: SealedRepositoryToken;
+  /**
+   * Who the session's commits are by: its creator's name, and their e-mail
+   * once verified (`sessionGitAuthor`). Absent, the host's own git
+   * configuration signs them.
+   */
+  gitAuthor?: GitAuthor;
   /**
    * Why this launch cannot be sent yet, when something it must carry could not
    * be made: the dispatch answers it as its hint and sends nothing, and the

@@ -656,23 +656,24 @@ type EventsAckRejected struct {
 
 // SessionCreate is the `session.create` message.
 type SessionCreate struct {
-	Type             string                `json:"type"`
-	CommandID        string                `json:"commandId"`
-	SessionID        string                `json:"sessionId"`
-	OrganizationSlug string                `json:"organizationSlug"`
-	WorkspaceID      string                `json:"workspaceId"`
-	SessionSlug      string                `json:"sessionSlug"`
-	Agent            string                `json:"agent"`
-	Launch           LaunchOptions         `json:"launch"`
-	Prompt           string                `json:"prompt,omitempty"`
-	Images           []SessionCreateImages `json:"images,omitempty"`
-	Branch           string                `json:"branch,omitempty"`
-	Folder           string                `json:"folder,omitempty"`
-	Checkouts        []Checkout            `json:"checkouts"`
-	CwdCheckoutID    *string               `json:"cwdCheckoutId"`
-	Cloud            *SessionCreateCloud   `json:"cloud,omitempty"`
-	CodexEnvironment string                `json:"codexEnvironment,omitempty"`
-	Child            *SessionCreateChild   `json:"child,omitempty"`
+	Type             string                  `json:"type"`
+	CommandID        string                  `json:"commandId"`
+	SessionID        string                  `json:"sessionId"`
+	OrganizationSlug string                  `json:"organizationSlug"`
+	WorkspaceID      string                  `json:"workspaceId"`
+	SessionSlug      string                  `json:"sessionSlug"`
+	Agent            string                  `json:"agent"`
+	Launch           LaunchOptions           `json:"launch"`
+	Prompt           string                  `json:"prompt,omitempty"`
+	Images           []SessionCreateImages   `json:"images,omitempty"`
+	Branch           string                  `json:"branch,omitempty"`
+	Folder           string                  `json:"folder,omitempty"`
+	Checkouts        []Checkout              `json:"checkouts"`
+	CwdCheckoutID    *string                 `json:"cwdCheckoutId"`
+	Cloud            *SessionCreateCloud     `json:"cloud,omitempty"`
+	CodexEnvironment string                  `json:"codexEnvironment,omitempty"`
+	GitAuthor        *SessionCreateGitAuthor `json:"gitAuthor,omitempty"`
+	Child            *SessionCreateChild     `json:"child,omitempty"`
 }
 
 // LaunchOptions is SessionCreate.Launch.
@@ -711,6 +712,12 @@ type Checkout struct {
 type SessionCreateCloud struct {
 	Sealed    string    `json:"sealed"`
 	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+// SessionCreateGitAuthor is SessionCreate.GitAuthor.
+type SessionCreateGitAuthor struct {
+	Name  string `json:"name"`
+	Email string `json:"email,omitempty"`
 }
 
 // SessionCreateChild is SessionCreate.Child.
