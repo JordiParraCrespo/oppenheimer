@@ -4,7 +4,8 @@ import {
   toAuthSession,
   unwrap,
 } from '@oppenheimer/auth/client';
-import type { IAuthClient } from '@oppenheimer/frontend-core';
+import { type IAuthClient, tabAccountId } from '@oppenheimer/frontend-core';
+import { ACCOUNT_HEADER } from '@oppenheimer/shared';
 import { createAuthClient } from 'better-auth/react';
 
 const apiBaseUrl = import.meta.env.VITE_API_URL ?? '';
@@ -16,12 +17,38 @@ const apiBaseUrl = import.meta.env.VITE_API_URL ?? '';
  */
 const authBaseUrl = new URL(`${apiBaseUrl}/api/auth`, window.location.origin).toString();
 
+/** The tab's account, which every request names (the API picks that account's session cookie). */
+function accountHeaders(): Record<string, string> {
+  const account = tabAccountId();
+  return account ? { [ACCOUNT_HEADER]: account } : {};
+}
+
 const authClient = createAuthClient({
   baseURL: authBaseUrl,
+  // Better Auth's own calls (the session, linking, a password change) act as
+  // the tab's account too. Sign-in, sign-up and sign-out ignore it on the API.
+  fetchOptions: {
+    onRequest: (context) => {
+      for (const [name, value] of Object.entries(accountHeaders())) {
+        context.headers.set(name, value);
+      }
+      return context;
+    },
+  },
   // The shared plugin set (additional user fields, admin, organizations) comes
   // from @oppenheimer/auth so the client types stay in lockstep with the server.
   plugins: [...sharedClientPlugins()],
 });
+
+/** The address a provider sends a sign-in that succeeded back to, marked as one. */
+function signedInReturn(address: string): string {
+  const target = new URL(address);
+  target.searchParams.set(SIGNED_IN_PARAM, '1');
+  return target.toString();
+}
+
+/** The mark a provider's success return carries; `app.tsx` reads it once and drops it. */
+export const SIGNED_IN_PARAM = 'signed-in';
 
 export const webAuthClient: IAuthClient = {
   async signIn(email, password) {
@@ -51,7 +78,9 @@ export const webAuthClient: IAuthClient = {
         provider,
         // Signing in returns to the console; signing *up* has a workspace to
         // name first, the same first-run flow the email form opens.
-        callbackURL: url(intent === 'sign-up' ? '/onboarding/workspace' : '/'),
+        // The success return says so (`?signed-in=1`): the tab then takes the
+        // account it signed in, even one that was already the device's default.
+        callbackURL: signedInReturn(url(intent === 'sign-up' ? '/onboarding/workspace' : '/')),
         // A failed round-trip comes back here with `?error=<code>` appended, so
         // it has to land on the screen the person actually started from —
         // otherwise a rejected sign-up reports itself on the login screen,
@@ -102,15 +131,17 @@ export const webAuthClient: IAuthClient = {
     // start the answer is usually already in hand. Only for a same-origin API:
     // with VITE_API_URL pointing elsewhere, the preload would have asked a
     // different backend than this client talks to.
+    // The preload names no account, so it is the device's default: used only
+    // when that is the tab's account.
     if (!apiBaseUrl) {
       const preloaded = await consumeSessionPreload();
-      if (preloaded !== undefined) return preloaded;
+      if (preloaded && preloaded.user.id === tabAccountId()) return preloaded;
     }
 
     return toAuthSession(await authClient.getSession());
   },
 
   async getAuthHeaders() {
-    return {};
+    return accountHeaders();
   },
 };

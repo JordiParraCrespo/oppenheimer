@@ -23,7 +23,12 @@ export function RegisterScreen({
   const { t } = useTranslation();
   const resolveError = useErrorMessage();
   const navigate = useNavigate();
-  const { mutate, isPending, error } = useRegister();
+  // On to naming the workspace, from the hook rather than the call: signing up
+  // gives the tab its account, the signed-out guard then leaves this screen,
+  // and an unmounted screen's per-call callback never runs.
+  const { mutate, isPending, error } = useRegister({
+    onSuccess: () => navigate({ to: '/onboarding/workspace' }),
+  });
 
   const onSubmit = (values: RegisterDto) => {
     // The social banner is about the round-trip that sent them here, not about
@@ -40,7 +45,7 @@ export function RegisterScreen({
     // never stranded without one. What it cannot do is *name* either — so the
     // first-run flow opens on the step that does, and the console waits at the
     // end of it. The workspace the hook made is the default that step renames.
-    mutate(values, { onSuccess: () => navigate({ to: '/onboarding/workspace' }) });
+    mutate(values);
   };
 
   return (

@@ -1,3 +1,4 @@
+import { accountStorage, activeAccountStore } from '@oppenheimer/frontend-core';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useSidePane } from '../hooks/use-side-pane';
@@ -10,6 +11,9 @@ import {
   storedSidePane,
   windowAgent,
 } from '../lib/side-pane';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+activeAccountStore.setState({ accountId: 'account-1' });
 
 /**
  * What a session's side pane keeps on this device, and which tab shows.
@@ -27,12 +31,12 @@ afterEach(() => window.localStorage.clear());
 describe('storedSidePane', () => {
   it('opens on the launcher with nothing stored, or with storage that does not parse', () => {
     expect(storedSidePane(SESSION)).toEqual({ items: [], active: null });
-    window.localStorage.setItem(`oppenheimer.session.side.${SESSION}`, '{not json');
+    accountStorage.setItem(`oppenheimer.session.side.${SESSION}`, '{not json');
     expect(storedSidePane(SESSION)).toEqual({ items: [], active: null });
   });
 
   it('keeps what it can draw and drops what it cannot', () => {
-    window.localStorage.setItem(
+    accountStorage.setItem(
       `oppenheimer.session.side.${SESSION}`,
       JSON.stringify({
         items: [

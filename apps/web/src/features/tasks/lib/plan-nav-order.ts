@@ -1,3 +1,4 @@
+import { accountStorage } from '@oppenheimer/frontend-core';
 /**
  * Plan's sidebar views by id, in the order a reader who never dragged one
  * sees them, and the reader's own order as this device keeps it. The Inbox was the first until it became a page of
@@ -32,7 +33,7 @@ export function isPlanNavId(value: unknown): value is PlanNavId {
 export function storedPlanNavOrder(): PlanNavId[] {
   let stored: unknown;
   try {
-    stored = JSON.parse(window.localStorage.getItem(PLAN_NAV_ORDER_KEY) ?? '[]');
+    stored = JSON.parse(accountStorage.getItem(PLAN_NAV_ORDER_KEY) ?? '[]');
   } catch {
     // Storage switched off, or something from an older shape: the default order.
     stored = [];
@@ -68,7 +69,7 @@ export function planLanding(flags: { artifactsOn: boolean }): (typeof PLAN_VIEW_
 
 export function rememberPlanNavOrder(order: readonly PlanNavId[]) {
   try {
-    window.localStorage.setItem(PLAN_NAV_ORDER_KEY, JSON.stringify(order));
+    accountStorage.setItem(PLAN_NAV_ORDER_KEY, JSON.stringify(order));
   } catch {
     // Private browsing or a full quota: the order holds until the page reloads.
   }

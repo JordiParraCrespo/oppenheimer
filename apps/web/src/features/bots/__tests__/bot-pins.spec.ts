@@ -1,4 +1,5 @@
 import type { BotEntity } from '@oppenheimer/frontend-consumer';
+import { activeAccountStore } from '@oppenheimer/frontend-core';
 import { storedList } from '@oppenheimer/frontend-web';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -12,6 +13,9 @@ import {
   positionInGroup,
   splitPinnedBots,
 } from '../lib/bot-pins';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+activeAccountStore.setState({ accountId: 'account-1' });
 
 /**
  * A pinned bot comes back pinned on the next visit, on top of the ones

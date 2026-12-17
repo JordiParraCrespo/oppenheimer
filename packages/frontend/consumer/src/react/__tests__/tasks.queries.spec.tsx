@@ -1,3 +1,4 @@
+import { activeAccountStore } from '@oppenheimer/frontend-core';
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
@@ -277,6 +278,33 @@ describe('useMoveTasks', () => {
     await act(async () => answers.a.resolve(task('a', { status: 'doing', rank: 'xn' })));
     await waitFor(() => expect(move).toHaveBeenCalledTimes(3));
     expect(doingOf(rows())).toEqual(['x', 'b', 'a', 'c', 'y']);
+  });
+
+  // Regression: a run went on after the tab switched account, sending its
+  // remaining moves as the next account and writing the previous account's
+  // answers into the board on screen.
+  it('stops a run when the tab switches account: no move sent as the next one, no answer drawn', async () => {
+    activeAccountStore.setState({ accountId: 'account-a' });
+    const answers = {
+      a: deferred<TaskEntity>(),
+      b: deferred<TaskEntity>(),
+      c: deferred<TaskEntity>(),
+    };
+    const move = vi.fn((id: string) => answers[id as keyof typeof answers].promise);
+    const { result, rows } = board({ move });
+    await waitFor(() => expect(result.current.tasks.isSuccess).toBe(true));
+    act(() => result.current.moveAll.run(picked));
+    await waitFor(() => expect(move).toHaveBeenCalledTimes(1));
+    const drawn = doingOf(rows());
+
+    activeAccountStore.setState({ accountId: 'account-b' });
+    await act(async () => answers.b.resolve(task('b', { status: 'doing', rank: 'xm' })));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+
+    expect(move).toHaveBeenCalledTimes(1);
+    expect(doingOf(rows())).toEqual(drawn);
+    expect(rows()?.find((row) => row.id === 'b')?.rank).not.toBe('xm');
+    activeAccountStore.setState({ accountId: null });
   });
 
   it('keeps the waiting cards in the run when a board read lands between two answers', async () => {
