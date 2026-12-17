@@ -4,9 +4,10 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OppenheimerApp } from '../../di/oppenheimer-app';
 import { activeAccountStore } from '../../modules/active-account/active-account.state';
+import { unsavedInput } from '../../modules/active-account/unsaved-input';
 import { createAuthStore } from '../../modules/auth/auth.state';
 import { withTabAccount } from '../../modules/core/server-event-stream';
-import { useActiveAccountSync } from '../active-account.queries';
+import { useActiveAccountSync, useUnsavedInput } from '../active-account.queries';
 import { OppenheimerProvider } from '../context';
 import { ACROSS_ACCOUNTS, createQueryClient } from '../query-client';
 
@@ -155,6 +156,24 @@ describe('a refused account whose device list cannot be read', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(auth.expireSession).not.toHaveBeenCalled();
+  });
+});
+
+describe('unsaved input before a switch', () => {
+  // Regression: a switch remounts every screen, so an editor's unsaved text
+  // was thrown away without a word.
+  it('is reported while an editor holds text saved nowhere, and not once it is saved or gone', () => {
+    const { rerender, unmount } = renderHook(({ dirty }) => useUnsavedInput(dirty), {
+      initialProps: { dirty: true },
+    });
+    expect(unsavedInput.any()).toBe(true);
+
+    rerender({ dirty: false });
+    expect(unsavedInput.any()).toBe(false);
+
+    rerender({ dirty: true });
+    unmount();
+    expect(unsavedInput.any()).toBe(false);
   });
 });
 

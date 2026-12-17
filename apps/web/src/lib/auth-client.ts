@@ -68,7 +68,14 @@ export const webAuthClient: IAuthClient = {
   },
 
   async signInSocial(provider, intent = 'sign-in') {
-    const url = (path: string) => new URL(path, window.location.origin).toString();
+    // Add another account (`?add=1`) keeps its mode through the round trip, so
+    // a refusal comes back to its own screen rather than to the console.
+    const adding = new URLSearchParams(window.location.search).has('add');
+    const url = (path: string) => {
+      const target = new URL(path, window.location.origin);
+      if (adding && path !== '/') target.searchParams.set('add', '1');
+      return target.toString();
+    };
 
     // Redirects the browser to the provider and back, but only when the call
     // to start the round-trip succeeds: without `unwrap` a provider the API

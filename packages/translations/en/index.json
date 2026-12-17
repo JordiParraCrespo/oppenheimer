@@ -879,6 +879,11 @@
       "sending": "Sending…",
       "sent": "Sent to {{email}}. Open the link in it, then try again.",
       "failed": "Could not send the email. Try again in a moment."
+    },
+    "addAccount": {
+      "title": "Add another account",
+      "description": "Sign in with the account to add. This device stays signed in to the others.",
+      "back": "Back to the console"
     }
   },
   "projects": {
@@ -5911,7 +5916,18 @@
     "inbox": "Inbox",
     "employeesShort": "Bots",
     "automationsShort": "Autos",
-    "analytics": "Analytics"
+    "analytics": "Analytics",
+    "accountsTitle": "Accounts",
+    "addAccount": "Add another account",
+    "addAccountLimit": "Sign out of an account to add another ({{max}} at most on one device).",
+    "signInAgain": "Sign in again",
+    "signOutAll": "Sign out of all accounts",
+    "signOutAllFailed": "Could not sign out of every account. Try again.",
+    "switchAccountTitle": "Switch to {{name}}?",
+    "switchAccountDescription": "Text you have not saved on this page is lost.",
+    "switchAccount": "Switch account",
+    "leavePageTitle": "Leave this page?",
+    "leavePage": "Leave page"
   },
   "language": {
     "label": "Language",
