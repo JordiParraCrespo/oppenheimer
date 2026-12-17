@@ -176,6 +176,25 @@ describe('ActiveAccountService', () => {
     expect(activeAccountStore.getState()).toMatchObject({ accountId: B, notice: null });
   });
 
+  // Regression: signing in as the account that was already the device's
+  // default changed nothing the tab could compare, so it stayed on its own
+  // account after the person had just signed in as another.
+  it('takes the account a sign-in landed as, even the default it already was', async () => {
+    sessionStorage.setItem(TAB_ACCOUNT_KEY, B);
+    const device = [account(A, { isDefault: true }), account(B)];
+    const password = setup(device);
+    await password.service.beforeSignIn();
+    await password.service.resolve({ signedIn: true });
+    expect(activeAccountStore.getState().accountId).toBe(A);
+
+    sessionStorage.setItem(TAB_ACCOUNT_KEY, B);
+    const provider = setup(device);
+    await provider.service.beforeSignIn();
+    provider.service.confirmSignIn();
+    await provider.service.resolve();
+    expect(activeAccountStore.getState().accountId).toBe(A);
+  });
+
   it('forgets a sign-in that failed in the tab, so a later restore keeps the tab’s account', async () => {
     sessionStorage.setItem(TAB_ACCOUNT_KEY, B);
     const before = setup([account(A, { isDefault: true }), account(B)]);

@@ -23,11 +23,21 @@ function load(): readonly string[] {
   }
 }
 
-let read: ReadonlySet<string> | null = null;
+/**
+ * Held per account, by the key as stored: a tab that switches account reads
+ * the next account's marks, and a mark made then is written over them, never
+ * over the previous account's.
+ */
+const reads = new Map<string | null, ReadonlySet<string>>();
 const listeners = new Set<() => void>();
 
 function current(): ReadonlySet<string> {
-  read ??= new Set(load());
+  const at = accountStorage.keyOf(STORAGE_KEY);
+  let read = reads.get(at);
+  if (!read) {
+    read = new Set(load());
+    reads.set(at, read);
+  }
   return read;
 }
 
@@ -40,7 +50,8 @@ export const inboxRead = {
   mark(key: string) {
     const keys = current();
     if (keys.has(key)) return;
-    read = new Set([...keys, key].slice(-KEPT));
+    const read = new Set([...keys, key].slice(-KEPT));
+    reads.set(accountStorage.keyOf(STORAGE_KEY), read);
     try {
       accountStorage.setItem(STORAGE_KEY, JSON.stringify([...read]));
     } catch {

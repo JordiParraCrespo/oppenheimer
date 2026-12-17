@@ -66,7 +66,7 @@ export class AuthService {
       this.activeAccount.signInFailed();
       throw error;
     });
-    await this.activeAccount.resolve();
+    await this.activeAccount.resolve({ signedIn: true });
     this.store.setState({ isAuthenticated: true });
     void this.clearPendingSocialLogin();
     this.trackAuthenticated(ANALYTICS_EVENTS.USER_SIGNED_IN, 'password');
@@ -78,7 +78,7 @@ export class AuthService {
       this.activeAccount.signInFailed();
       throw error;
     });
-    await this.activeAccount.resolve();
+    await this.activeAccount.resolve({ signedIn: true });
     this.store.setState({ isAuthenticated: true });
     void this.clearPendingSocialLogin();
     this.trackAuthenticated(ANALYTICS_EVENTS.USER_SIGNED_UP, 'password');

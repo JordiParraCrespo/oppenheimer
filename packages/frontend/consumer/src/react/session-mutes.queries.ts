@@ -288,15 +288,25 @@ export function useAdoptDeviceMutes(organizationId: string | undefined): void {
     }
     const kept: string[] = [];
     const turns = new Map(ids.map((id) => [id, reserveTurn(id)]));
+    // A request sent after the tab moved to another account would be asked as
+    // that one, which cannot see these sessions and answers 404, read as a
+    // deleted session: what is not sent by then stays for the next load.
+    const switched = () => accountStorage.keyOf(DEVICE_MUTES_KEY) !== at;
     void settleEach(ids, async (id) => {
       try {
-        await turns.get(id)?.run(async () => confirmed(await app.sessions.setMuted(id, true)));
+        await turns.get(id)?.run(async () => {
+          if (switched()) {
+            kept.push(id);
+            return;
+          }
+          confirmed(await app.sessions.setMuted(id, true));
+        });
       } catch (error) {
         if ((error as { status?: number }).status !== 404) kept.push(id);
       }
     }).then(() => {
       writeDeviceMutes(at, kept);
-      return rereadMuted(queryClient, ids);
+      if (!switched()) return rereadMuted(queryClient, ids);
     });
   }, [app, queryClient, organizationId]);
 }

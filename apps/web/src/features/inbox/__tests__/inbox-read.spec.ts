@@ -40,3 +40,19 @@ describe('useMarkRead', () => {
     expect(inboxRead.get().has('approval:wide')).toBe(true);
   });
 });
+
+describe('inboxRead across accounts', () => {
+  // Regression: the marks were held in one module-level set, so a tab that
+  // switched account showed the previous account's marks and wrote them over
+  // the next account's on its first mark.
+  it('reads and writes each account’s own marks after a switch', () => {
+    inboxRead.mark('approval:a');
+    activeAccountStore.setState({ accountId: 'account-2' });
+    inboxRead.mark('approval:b');
+
+    expect([...inboxRead.get()]).toEqual(['approval:b']);
+    activeAccountStore.setState({ accountId: 'account-1' });
+    expect(inboxRead.get().has('approval:a')).toBe(true);
+    expect(inboxRead.get().has('approval:b')).toBe(false);
+  });
+});
