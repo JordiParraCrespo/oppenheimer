@@ -11,9 +11,20 @@
   "rangeLabel": "Periodo",
   "ranges": {
     "today": "Hoy",
+    "yesterday": "Ayer",
     "d7": "7 días",
     "d30": "30 días",
     "d90": "90 días"
+  },
+  "picker": {
+    "custom": "Personalizado",
+    "done": "Listo",
+    "previousMonth": "Mes anterior",
+    "nextMonth": "Mes siguiente",
+    "choose": "Fechas",
+    "days_one": "{{count}} día",
+    "days_many": "{{count}} días",
+    "days_other": "{{count}} días"
   },
   "period": "Del {{from}} al {{to}}, frente a los {{days}} días anteriores",
   "periodOneDay": "{{from}}, frente al día anterior",

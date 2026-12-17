@@ -139,7 +139,10 @@ function DateRangePicker({
         )}
       >
         <CalendarIcon className="size-3.5 shrink-0 text-fg-muted" aria-hidden />
-        <span className="text-fg-muted">{preset?.label ?? label.custom}</span>
+        {/* An empty name (a page whose own control names its ranges) leaves the dates alone. */}
+        {(preset?.label ?? label.custom) ? (
+          <span className="text-fg-muted">{preset?.label ?? label.custom}</span>
+        ) : null}
         <span className="figures font-mono text-[12.5px]">{rangeLabel}</span>
         <ChevronDownIcon className="size-3.25 shrink-0 text-fg-subtle" aria-hidden />
       </PopoverTrigger>
