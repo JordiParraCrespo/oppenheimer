@@ -44,7 +44,12 @@ export interface HostTurnStart {
  */
 export interface HostTurnTools {
   list: readonly ToolListing[];
-  call(name: string, input: unknown, callId: string | undefined, signal: AbortSignal): Promise<ToolAnswer>;
+  call(
+    name: string,
+    input: unknown,
+    callId: string | undefined,
+    signal: AbortSignal,
+  ): Promise<ToolAnswer>;
 }
 
 /** What comes back while it runs: Claude Code's stream-json lines, then its end. */

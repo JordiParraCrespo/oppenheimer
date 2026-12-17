@@ -131,11 +131,23 @@ describe('ClaudeHostBotEngine', () => {
     const run = vi.fn(async () => ({ content: 'Reacted.' }));
     const tools = [
       { name: 'react', description: 'React.', inputSchema: { type: 'object' }, run },
-      { name: 'search_mail', description: 'Search.', inputSchema: {}, readOnly: true, deferrable: true, run },
+      {
+        name: 'search_mail',
+        description: 'Search.',
+        inputSchema: {},
+        readOnly: true,
+        deferrable: true,
+        run,
+      },
     ];
     let answered: unknown;
     const transport: ScriptedTransport = new ScriptedTransport(async function* (signal) {
-      answered = await transport.started[0]?.tools?.call('react', { emoji: '👍' }, 'toolu_1', signal);
+      answered = await transport.started[0]?.tools?.call(
+        'react',
+        { emoji: '👍' },
+        'toolu_1',
+        signal,
+      );
       yield* replay(LINES);
     });
     const files = {
