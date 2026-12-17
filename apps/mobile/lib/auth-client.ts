@@ -227,9 +227,15 @@ function rows(): DeviceAccount[] {
 export const mobileDeviceAccounts: DeviceAccountsSource = {
   async list() {
     // A slot with no live account may have just been signed in (a social
-    // round-trip, or an account signed in again): its session is read first.
+    // round-trip, an account signed in again, the account from before this
+    // update): its session is read first. A read that fails rejects, so the
+    // app offers to try again rather than showing nobody signed in; only an
+    // answer of "no session" is nobody.
     const before = deviceAccounts.snapshot().current;
-    if (!before || before.expired) await readSession().catch(() => undefined);
+    if (!before || before.expired) {
+      const result = await readSession();
+      if (result.error) throw result.error;
+    }
     const { current } = deviceAccounts.snapshot();
     return current && !current.expired ? rows() : [];
   },

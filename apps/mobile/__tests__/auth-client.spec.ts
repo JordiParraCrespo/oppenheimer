@@ -207,6 +207,23 @@ describe('several accounts on the phone', () => {
     });
   });
 
+  it('fails, rather than answering nobody, when the session of an unnamed slot cannot be read', async () => {
+    expect(accounts.beginAdd()).toBe(true);
+    fetchMock.mockImplementationOnce(async () => {
+      throw new TypeError('Network request failed');
+    });
+    await expect(module.mobileDeviceAccounts.list()).rejects.toThrow('Network request failed');
+
+    fetchMock.mockImplementationOnce(
+      async () =>
+        new Response(JSON.stringify({ message: 'down' }), {
+          status: 503,
+          headers: { 'content-type': 'application/json' },
+        }),
+    );
+    await expect(module.mobileDeviceAccounts.list()).rejects.toMatchObject({ status: 503 });
+  });
+
   it('acts as nobody while an account is being added, without asking the API', async () => {
     fetchMock.mockImplementation(
       async () =>
