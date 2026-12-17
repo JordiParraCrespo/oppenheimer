@@ -29,7 +29,7 @@ opp logout                                    # revokes the token
 
 ### Several accounts: profiles
 
-Each [account](./accounts.md) gets a **profile** of its own, holding that account's token:
+Each account gets a **profile** of its own, holding that account's token:
 
 ```bash
 opp login                          # your first account, as the "default" profile
