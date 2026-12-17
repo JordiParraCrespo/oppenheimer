@@ -231,6 +231,29 @@ describe('Several accounts on one device (integration)', () => {
     expect((await me(jar, alice.id)).body.id).toBe(alice.id);
   });
 
+  // Breaks when the listing needs the default's session: with the default
+  // revoked elsewhere, the console could not find the accounts it still holds.
+  it('lists the live accounts and makes one the default when the default’s session is gone', async () => {
+    const { jar, alice, bob } = await twoAccounts();
+    await dataSource.query(`DELETE FROM "session" WHERE "token" = $1`, [bob.token]);
+    const { sessionStore } = await import(
+      '../infrastructure/better-auth-secondary-storage.adapter'
+    );
+    await sessionStore.delete(bob.token);
+    expect((await me(jar)).status).toBe(401);
+
+    const response = await call(jar, '/api/v1/auth/device-accounts', { account: bob.id });
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { accounts: Listed[] }).accounts).toEqual([
+      expect.objectContaining({ userId: alice.id, isDefault: true }),
+    ]);
+    expect((await me(jar)).body.id).toBe(alice.id);
+  });
+
+  it('answers an empty list to a browser with no session cookie', async () => {
+    expect(await listed(new CookieJar())).toEqual([]);
+  });
+
   it('lists no session token', async () => {
     const { jar, alice, bob } = await twoAccounts();
     const response = await call(jar, '/api/v1/auth/device-accounts');

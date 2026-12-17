@@ -8490,19 +8490,6 @@ export type ListDeviceAccountsData = {
     url: '/api/v1/auth/device-accounts';
 };
 
-export type ListDeviceAccountsErrors = {
-    /**
-     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
-     */
-    401: ProblemDetailsDto;
-    /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
-     */
-    403: ProblemDetailsDto;
-};
-
-export type ListDeviceAccountsError = ListDeviceAccountsErrors[keyof ListDeviceAccountsErrors];
-
 export type ListDeviceAccountsResponses = {
     200: DeviceAccountsResponseDto;
 };

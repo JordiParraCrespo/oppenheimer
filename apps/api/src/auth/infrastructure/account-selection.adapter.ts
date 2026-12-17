@@ -38,18 +38,22 @@ export const ACCOUNT_STREAM_ROUTES: readonly RegExp[] = [
 ];
 
 /**
- * Better Auth routes that make a session rather than act with one: a sign-in,
- * a sign-up, an OAuth callback, and sign-out, which `multiSession` extends to
- * every account on the device. The header is ignored there. A sign-in becomes
+ * Routes that act as no one account, where the header is ignored: Better
+ * Auth's that make a session rather than act with one (a sign-in, a sign-up,
+ * an OAuth callback, and sign-out, which `multiSession` extends to every
+ * account on the device), and the listing of the device's accounts. A sign-in becomes
  * the device's default account (Better Auth sets the main cookie and keeps the
  * previous one as a multi cookie), which is what adding an account is.
  */
-const SESSION_MAKING_ROUTES: readonly RegExp[] = [
+const ACCOUNTLESS_ROUTES: readonly RegExp[] = [
   /^\/api\/auth\/sign-in\//,
   /^\/api\/auth\/sign-up\//,
   /^\/api\/auth\/callback\//,
   /^\/api\/auth\/oauth2\/callback\//,
   /^\/api\/auth\/sign-out\/?$/,
+  // The device's accounts are the device's, not one account's: listing them
+  // must work when the account a tab names, or the default, is gone.
+  /^\/api\/v1\/auth\/device-accounts\/?$/,
 ];
 
 const BETTER_AUTH_PREFIX = '/api/auth/';
@@ -119,7 +123,7 @@ async function select(
       detail: 'Name one account, by its user id, in the header or the stream’s query.',
     });
   }
-  if (SESSION_MAKING_ROUTES.some((route) => route.test(path))) return null;
+  if (ACCOUNTLESS_ROUTES.some((route) => route.test(path))) return null;
 
   const sessions = await options.sessions();
 

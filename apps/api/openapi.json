@@ -1244,7 +1244,7 @@
     },
     "/api/v1/auth/device-accounts": {
       "get": {
-        "description": "Every account with a signed session cookie in this browser, in the order they were added, the default (the one a request without `X-Oppenheimer-Account` acts as) marked. Never a session token. Call it before offering to add an account: a session from before several accounts were possible gets a cookie of its own here, so the next sign-in keeps it.",
+        "description": "Every account with a signed session cookie in this browser, in the order they were added, the default (the one a request without `X-Oppenheimer-Account` acts as) marked. Never a session token. Authenticated by those cookies alone, and the account header is ignored, so it answers when the default or the tab’s account is gone (an empty list for a browser with none). When the default’s session is gone, the next live account becomes the default. Call it before offering to add an account: a session from before several accounts were possible gets a cookie of its own here, so the next sign-in keeps it.",
         "operationId": "listDeviceAccounts",
         "parameters": [],
         "responses": {
@@ -1257,33 +1257,8 @@
                 }
               }
             }
-          },
-          "401": {
-            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "List the accounts signed in on this device",
         "tags": [
           "Auth"

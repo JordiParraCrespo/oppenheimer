@@ -63,7 +63,17 @@ export class DeviceAccountsGateway implements DeviceAccountsPort {
     }
 
     const entries = [...(main ? [main] : []), ...multis];
-    return { accounts: await accountsOf(entries, main?.session?.user.id ?? null), setCookies };
+    let defaultUserId = main?.session && !main.session.expired ? main.session.user.id : null;
+    if (!defaultUserId) {
+      const next = multis
+        .filter((entry) => entry.session && !entry.session.expired)
+        .sort(byAddedOrder)[0];
+      if (next) {
+        setCookies.push(serializeCookie(cookie.name, next.pair.raw, cookie.attributes));
+        defaultUserId = next.session?.user.id ?? null;
+      }
+    }
+    return { accounts: await accountsOf(entries, defaultUserId), setCookies };
   }
 
   async signOut(jar: DeviceCookieJar): Promise<DeviceAccountsAnswer> {
