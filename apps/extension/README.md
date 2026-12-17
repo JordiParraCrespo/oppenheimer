@@ -44,9 +44,9 @@ is what this extension sees. To send it:
    token, then **Connect**. Chrome asks for access to that one host.
 
 One install is connected to one Oppenheimer account: the one whose token it
-holds. With several accounts signed in to the console, the extension reports to
-the account you connected it to, and the others see none of what it tracks.
-To report to another account, connect it with that account's token instead.
+holds. It reports to that account only, and your other accounts see none of
+what it tracks. To report to another account, connect it with that account's
+token instead.
 
 From then on, after every check, the worker posts every session it tracks
 to `POST /api/v1/sessions/cloud-status` with the token. The API records the

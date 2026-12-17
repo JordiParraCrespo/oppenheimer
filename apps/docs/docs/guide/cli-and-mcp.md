@@ -129,7 +129,7 @@ The usual flow is `list_hosts`, `start_session` with a focused task, `wait_for_s
 
 ## Limits
 
-- The Chrome extension is connected to one account per install, with that account's token in its popup. With several accounts in the console, it reports only to the one it is connected to.
+- The Chrome extension is connected to one account per install, the one whose token is in its popup; it reports to that account only.
 - Signing an MCP client in through OAuth (the console's consent screen) works, but such a grant is not tied to a workspace yet, so workspace tools refuse it. Use a pinned API token.
 - An agent in a session has no automatic Oppenheimer credential; give it a token if it should run `opp`.
 - Sessions started by `opp` are not shown as children of the session that started them.
