@@ -344,11 +344,12 @@ func (m *memorySessions) Save(sessions []sessionsdomain.Session) error {
 	return nil
 }
 
-// The cloud starts an older runner recorded are its one account's, even
-// when `runner register` migrated the identity before the daemon started,
-// so the daemon's own Migrate moved nothing. Breaking this leaves them in no
+// The cloud starts and the folder sessions an older runner made are its one
+// account's, even when `runner register` migrated the identity for a second
+// account before the daemon started, so the daemon's own Migrate moved
+// nothing and two accounts are paired. Breaking this leaves them in no
 // account: their status is never reported and their commands are refused.
-func TestCloudStartsAreClaimedByTheMigratedAccountWhoeverMigrated(t *testing.T) {
+func TestWhatAnOlderRunnerMadeIsClaimedByTheMigratedAccountWhoeverMigrated(t *testing.T) {
 	home := t.TempDir()
 	cp := pairmemory.New()
 	legacy := pairapp.New(pairapp.Options{Store: pairfile.New(home), ControlPlane: cp, Signer: pairtoken.New()})
@@ -375,6 +376,7 @@ func TestCloudStartsAreClaimedByTheMigratedAccountWhoeverMigrated(t *testing.T) 
 	svc, err := sessionsapp.New(sessionsapp.Options{
 		Terminals: fake.NewTerminals(), Worktrees: fake.NewWorktrees(), Classifier: manifest.New(manifest.Options{}),
 		Places: fake.NewPlaces(), Layout: sessionsdomain.Layout{Root: t.TempDir()},
+		Store: &memorySessions{sessions: []sessionsdomain.Session{{ID: "a-folder", Place: sessionsdomain.PlaceFolder}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -385,6 +387,9 @@ func TestCloudStartsAreClaimedByTheMigratedAccountWhoeverMigrated(t *testing.T) 
 
 	if owner, _ := newCloudLedger(app.Paths.State()).owner("s-old"); owner != "acct_a" {
 		t.Fatalf("the older runner's cloud start is owned by %q, want the migrated account", owner)
+	}
+	if session, err := svc.Get("a-folder"); err != nil || session.Owner != "acct_a" {
+		t.Fatalf("the older runner's folder session is owned by %q (%v), want the migrated account", session.Owner, err)
 	}
 }
 

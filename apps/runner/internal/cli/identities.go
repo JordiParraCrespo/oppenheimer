@@ -147,19 +147,36 @@ func (a *App) claimUnowned(logger *slog.Logger) {
 	if err != nil || len(accounts) == 0 {
 		return
 	}
+	// A session whose folder names no account (a folder session, one the
+	// CLI made) was the older runner's one identity's: the account the
+	// registry recorded as migrated while it is still paired, or, on a
+	// machine that never migrated, its one account.
+	migrated, err := a.Identities.Migrated()
+	if err != nil {
+		migrated = ""
+	}
+	legacy := ""
+	switch {
+	case migrated != "":
+		if slices.Contains(accounts, migrated) {
+			legacy = migrated
+		}
+	case len(accounts) == 1:
+		legacy = accounts[0]
+	}
 	claimed := a.Sessions.Claim(func(session sessionsdomain.Session) string {
 		if slices.Contains(accounts, session.AccountID) {
 			return session.AccountID
 		}
-		if len(accounts) == 1 && (session.AccountID == "" || session.AccountID == sessionsdomain.LocalID) {
-			return accounts[0]
+		if session.AccountID == "" || session.AccountID == sessionsdomain.LocalID {
+			return legacy
 		}
 		return ""
 	})
 	if len(claimed) > 0 {
 		logger.Info("sessions an older runner made are now their account's", slog.Any("sessions", claimed))
 	}
-	if migrated, err := a.Identities.Migrated(); err == nil && migrated != "" && slices.Contains(accounts, migrated) {
+	if migrated != "" && slices.Contains(accounts, migrated) {
 		if err := newCloudLedger(a.Paths.State()).claim(migrated); err != nil {
 			logger.Warn("could not claim the cloud starts an older runner recorded", slog.Any("error", err))
 		}
