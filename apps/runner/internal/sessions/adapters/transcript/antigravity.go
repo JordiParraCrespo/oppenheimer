@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/url"
 	"os"
@@ -46,6 +45,11 @@ const (
 	antigravityImageMax = 32 << 20
 	// antigravitySummaryLimit bounds how many recent summaries the fallback inspects.
 	antigravitySummaryLimit = 50
+	// antigravityStopQuiet is how long the transcript stays still on a
+	// prompt with no answer before its summary is asked whether agy stopped.
+	antigravityStopQuiet = 2 * time.Second
+	// antigravityIdle is the run status agy's summary row holds while it waits for the person.
+	antigravityIdle = "CASCADE_RUN_STATUS_IDLE"
 )
 
 // antigravitySource reads Antigravity conversations under `~/.gemini/antigravity-cli`.
@@ -67,7 +71,7 @@ func (a antigravitySource) finder(session domain.Session) (func() string, bool) 
 }
 
 func (a antigravitySource) transcriber() chatTranscriber {
-	return &antigravityChat{home: a.home}
+	return &antigravityChat{home: a.home, asked: -1}
 }
 
 type antigravityScan struct {
@@ -164,17 +168,8 @@ func agyTranscriptFile(home, id string, since time.Time) (string, time.Time, boo
 // Subagent conversations (`parent_conversation_id != ""` or `nesting_depth > 0`)
 // are excluded so a session never follows a child agent's transcript.
 func agySummaryConversation(home string, dirs map[string]bool, since time.Time) string {
-	dbPath := filepath.Join(home, "conversation_summaries.db")
-	if _, err := os.Stat(dbPath); errors.Is(err, os.ErrNotExist) {
-		return ""
-	}
-	dsn := (&url.URL{
-		Scheme:   "file",
-		Path:     dbPath,
-		RawQuery: "mode=ro&_pragma=busy_timeout(2000)&_pragma=query_only(1)",
-	}).String()
-	db, err := sql.Open("sqlite", dsn)
-	if err != nil {
+	db, ok := agyOpenSummaries(home)
+	if !ok {
 		return ""
 	}
 	defer func() { _ = db.Close() }()
@@ -214,6 +209,50 @@ func agySummaryConversation(home string, dirs map[string]bool, since time.Time) 
 		}
 	}
 	return pick.path
+}
+
+// agyOpenSummaries opens `conversation_summaries.db` read-only.
+func agyOpenSummaries(home string) (*sql.DB, bool) {
+	dbPath := filepath.Join(home, "conversation_summaries.db")
+	if _, err := os.Stat(dbPath); err != nil {
+		return nil, false
+	}
+	dsn := (&url.URL{
+		Scheme:   "file",
+		Path:     dbPath,
+		RawQuery: "mode=ro&_pragma=busy_timeout(2000)&_pragma=query_only(1)",
+	}).String()
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return nil, false
+	}
+	return db, true
+}
+
+// agySummaryRun reads one conversation's run status (`CASCADE_RUN_STATUS_*`)
+// and the step index of the last prompt it took, off its summary row.
+func agySummaryRun(home, conversation string) (string, int, bool) {
+	db, ok := agyOpenSummaries(home)
+	if !ok {
+		return "", 0, false
+	}
+	defer func() { _ = db.Close() }()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	cols := agyTableColumns(ctx, db)
+	if !cols["status"] || !cols["last_user_input_step_index"] {
+		return "", 0, false
+	}
+	var status string
+	var input int
+	err := db.QueryRowContext(ctx,
+		"SELECT status, last_user_input_step_index FROM conversation_summaries WHERE conversation_id = ?",
+		conversation,
+	).Scan(&status, &input)
+	if err != nil {
+		return "", 0, false
+	}
+	return status, input, true
 }
 
 func agyTableColumns(ctx context.Context, db *sql.DB) map[string]bool {
@@ -297,6 +336,24 @@ type antigravityChat struct {
 	lines       int
 	seenPlanner bool
 	pending     []string
+	// conversation is the id of the conversation read, from its file's path.
+	conversation string
+	// asked is the step index of a prompt nothing has answered yet, -1 for
+	// none: the person may have stopped agy before it wrote a step, which
+	// its transcript never records (`quiet`).
+	asked   int
+	askedAt string
+	// dbAt is when the summary was last asked about the prompt.
+	dbAt time.Time
+}
+
+// reads takes the conversation's id from its transcript's path
+// (`brain/<id>/.system_generated/logs/<file>`).
+func (c *antigravityChat) reads(path string) {
+	id := filepath.Base(filepath.Dir(filepath.Dir(filepath.Dir(path))))
+	if conversationPattern.MatchString(id) {
+		c.conversation = id
+	}
 }
 
 func (c *antigravityChat) line(raw []byte, max int) [][]byte {
@@ -310,6 +367,13 @@ func (c *antigravityChat) line(raw []byte, max int) [][]byte {
 		id = "agy:line-" + strconv.Itoa(c.lines)
 	}
 
+	if step.Source == "USER_EXPLICIT" && step.Type == "USER_INPUT" {
+		c.asked, c.askedAt, c.dbAt = step.StepIndex, step.CreatedAt, time.Time{}
+	} else if step.Source != "SYSTEM" || step.Type != "SYSTEM_MESSAGE" {
+		// A system message the chat does not draw answers nothing.
+		c.asked = -1
+	}
+
 	switch {
 	case step.Source == "USER_EXPLICIT" && step.Type == "USER_INPUT":
 		c.pending = nil
@@ -318,7 +382,14 @@ func (c *antigravityChat) line(raw []byte, max int) [][]byte {
 	case step.Source == "MODEL" && step.Type == "PLANNER_RESPONSE":
 		c.pending = nil
 		c.seenPlanner = true
-		return c.plannerResponse(id, step, max)
+		out := c.plannerResponse(id, step, max)
+		if step.Status == "CANCELED" {
+			// Stopped mid-answer (Escape): agy writes no step after it, so
+			// the turn ends here, as Claude Code's interruption ends one.
+			c.pending = nil
+			out = append(out, agyInterrupted(id, step.CreatedAt)...)
+		}
+		return out
 	case step.Source == "MODEL":
 		return c.toolResult(id, step, max)
 	case step.Source == "SYSTEM":
@@ -327,8 +398,40 @@ func (c *antigravityChat) line(raw []byte, max int) [][]byte {
 	return nil
 }
 
-func (*antigravityChat) quiet(time.Duration, int) [][]byte { return nil }
-func (*antigravityChat) holds() bool                       { return false }
+// quiet ends a turn the person stopped before agy wrote any step of it: the
+// transcript then ends on the prompt, and the chat would wait on that turn,
+// and hold every message sent after it, until the next prompt typed in the
+// terminal. agy's summary row says it is idle, and has taken that prompt.
+func (c *antigravityChat) quiet(since time.Duration, _ int) [][]byte {
+	if c.asked < 0 || c.conversation == "" || since < antigravityStopQuiet {
+		return nil
+	}
+	if !c.dbAt.IsZero() && time.Since(c.dbAt) < antigravityDBEvery {
+		return nil
+	}
+	c.dbAt = time.Now()
+	status, input, ok := agySummaryRun(c.home, c.conversation)
+	if !ok || status != antigravityIdle || input < c.asked {
+		return nil
+	}
+	id := "agy:" + strconv.Itoa(c.asked)
+	c.asked = -1
+	return agyInterrupted(id, c.askedAt)
+}
+
+func (*antigravityChat) holds() bool { return false }
+
+// agyInterrupted is the line the chat reads as a turn the person stopped.
+func agyInterrupted(id, at string) [][]byte {
+	encoded, err := json.Marshal(chatEntry{
+		Type: "user", UUID: id + ":interrupted", Timestamp: at,
+		Message: chatMessage{Role: "user", Content: interruptedText},
+	})
+	if err != nil {
+		return nil
+	}
+	return [][]byte{encoded}
+}
 
 func (c *antigravityChat) userInput(id string, step agyStep, max int) [][]byte {
 	var blocks []chatBlock

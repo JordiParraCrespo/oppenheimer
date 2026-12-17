@@ -23,8 +23,13 @@ type zcodeDB struct {
 
 func newZCodeDB(t *testing.T) *zcodeDB {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "db.sqlite")
-	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=journal_mode(WAL)")
+	return newZCodeDBAt(t, filepath.Join(t.TempDir(), "db.sqlite"))
+}
+
+func newZCodeDBAt(t *testing.T, path string) *zcodeDB {
+	t.Helper()
+	// The chat may already be polling while ZCode creates its tables.
+	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=busy_timeout(2000)&_pragma=journal_mode(WAL)")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,20 +145,7 @@ func TestTheChatWaitsForZCodesFirstConversation(t *testing.T) {
 	start := time.UnixMilli(1_795_000_000_000)
 	followZCode(t, path, dir, start, sink)
 
-	z := &zcodeDB{path: path}
-	db, err := sql.Open("sqlite", "file:"+path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-	z.db = db
-	for _, stmt := range []string{
-		`CREATE TABLE session (id text primary key, project_id text not null, parent_id text, slug text not null, directory text not null, title text not null, version text not null, time_created integer not null, time_updated integer not null, time_archived integer, time_deleted integer)`,
-		`CREATE TABLE message (id text primary key, session_id text not null, time_created integer not null, time_updated integer not null, data text not null, sequence integer)`,
-		`CREATE TABLE part (id text primary key, message_id text not null, session_id text not null, time_created integer not null, time_updated integer not null, data text not null, sequence integer)`,
-	} {
-		z.exec(t, stmt)
-	}
+	z := newZCodeDBAt(t, path)
 	z.conversation(t, "sess_new", dir, start.UnixMilli()+5)
 	z.message(t, "sess_new", "msg_a", start.UnixMilli()+5, `{"role":"user","time":{"created":1795000000005}}`, `{"type":"text","text":"hello"}`)
 
