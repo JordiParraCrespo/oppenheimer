@@ -2,28 +2,30 @@ import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from 'node:
 import type { AllExceptionsFilter } from '@oppenheimer/backend-core';
 import { AppError } from '@oppenheimer/backend-core';
 import {
+  ACCOUNT_HEADER,
   ACCOUNT_QUERY_PARAM,
   accountIdSchema,
-  DEVICE_ACCOUNTS_MAX,
   PROBLEM_JSON_CONTENT_TYPE,
 } from '@oppenheimer/shared';
 import type { AccountSelectingRequest, ActingAccount } from '../domain/acting-account.types';
 import { AuthErrors } from '../domain/auth.errors';
+import { actorMatchesNamed, presentedCredential } from '../domain/presented-credential.policy';
 import {
   type CookiePair,
   cookieHeaderOf,
   cookiePairs,
-  isMultiCookie,
   keepDeviceCookieHeader,
   keepRawSetHeader,
   multiCookieName,
   type SessionCookieConfig,
   setCookieNameValue,
+  signedDeviceCookies,
   unsignCookieValue,
 } from './device-cookies.util';
 import { betterAuthDeviceSessions, type DeviceSessions } from './device-sessions.adapter';
 
-const ACCOUNT_HEADER = 'x-oppenheimer-account';
+/** As Node reads it: incoming header names arrive lower-cased. */
+const ACCOUNT_HEADER_NAME = ACCOUNT_HEADER.toLowerCase();
 
 /**
  * The `GET` routes a browser opens as an `EventSource`, which cannot send a
@@ -36,18 +38,22 @@ export const ACCOUNT_STREAM_ROUTES: readonly RegExp[] = [
 ];
 
 /**
- * Better Auth routes that make a session rather than act with one: a sign-in,
- * a sign-up, an OAuth callback, and sign-out, which `multiSession` extends to
- * every account on the device. The header is ignored there. A sign-in becomes
+ * Routes that act as no one account, where the header is ignored: Better
+ * Auth's that make a session rather than act with one (a sign-in, a sign-up,
+ * an OAuth callback, and sign-out, which `multiSession` extends to every
+ * account on the device), and the listing of the device's accounts. A sign-in becomes
  * the device's default account (Better Auth sets the main cookie and keeps the
  * previous one as a multi cookie), which is what adding an account is.
  */
-const SESSION_MAKING_ROUTES: readonly RegExp[] = [
+const ACCOUNTLESS_ROUTES: readonly RegExp[] = [
   /^\/api\/auth\/sign-in\//,
   /^\/api\/auth\/sign-up\//,
   /^\/api\/auth\/callback\//,
   /^\/api\/auth\/oauth2\/callback\//,
   /^\/api\/auth\/sign-out\/?$/,
+  // The device's accounts are the device's, not one account's: listing them
+  // must work when the account a tab names, or the default, is gone.
+  /^\/api\/v1\/auth\/device-accounts\/?$/,
 ];
 
 const BETTER_AUTH_PREFIX = '/api/auth/';
@@ -117,20 +123,20 @@ async function select(
       detail: 'Name one account, by its user id, in the header or the stream’s query.',
     });
   }
-  if (SESSION_MAKING_ROUTES.some((route) => route.test(path))) return null;
+  if (ACCOUNTLESS_ROUTES.some((route) => route.test(path))) return null;
 
   const sessions = await options.sessions();
 
-  if (hasBearer(request)) {
+  if (presentedCredential(request.headers) !== null) {
     if (!path.startsWith(BETTER_AUTH_PREFIX)) {
       stamp(request, 'requestedAccount', named);
       return null;
     }
     const owner = await sessions.bearerOwnerOf(request.headers);
-    return owner === named ? null : new AppError(AuthErrors.ACCOUNT_MISMATCH);
+    return actorMatchesNamed(named, owner) ? null : new AppError(AuthErrors.ACCOUNT_MISMATCH);
   }
 
-  const found = await findSession(sessions, cookiePairs(request.headers.cookie), named);
+  const found = await findSession(sessions, request.headers.cookie, named);
   if (!found) return new AppError(AuthErrors.ACCOUNT_NOT_SIGNED_IN);
 
   const acting: ActingAccount = Object.freeze({ userId: named, sessionToken: found.token });
@@ -147,7 +153,7 @@ async function select(
  * names it more than once or in two places that disagree.
  */
 function namedAccount(request: IncomingMessage, path: string): string | null | undefined {
-  const header = request.headers[ACCOUNT_HEADER];
+  const header = request.headers[ACCOUNT_HEADER_NAME];
   if (Array.isArray(header)) return null;
   const query =
     request.method === 'GET' && ACCOUNT_STREAM_ROUTES.some((route) => route.test(path))
@@ -172,32 +178,19 @@ interface FoundSession {
   isMain: boolean;
 }
 
-/**
- * The signed session of `userId` among the cookies, the main cookie first.
- * At most the main cookie and as many multi cookies as a device may hold are
- * read, each a Redis read (Postgres on a miss), so a stuffed cookie jar costs
- * no more than a full device.
- */
+/** The signed session of `userId` among the device's cookies, the main cookie first. */
 async function findSession(
   sessions: DeviceSessions,
-  pairs: CookiePair[],
+  cookieHeader: string | undefined,
   userId: string,
 ): Promise<FoundSession | null> {
-  const { name, secret } = sessions.cookie;
-  const main = pairs.find((pair) => pair.name === name);
-  const multis = pairs
-    .filter((pair) => isMultiCookie(name, pair.name))
-    .slice(0, DEVICE_ACCOUNTS_MAX);
+  const { main, multis } = signedDeviceCookies(cookieHeader, sessions.cookie);
   const candidates = [
-    ...(main ? [{ pair: main, isMain: true }] : []),
-    ...multis.map((pair) => ({ pair, isMain: false })),
+    ...(main ? [{ ...main, isMain: true }] : []),
+    ...multis.filter((entry) => entry.token !== main?.token).map((e) => ({ ...e, isMain: false })),
   ];
-  const read = new Set<string>();
   for (const candidate of candidates) {
-    const token = unsignCookieValue(candidate.pair.raw, secret);
-    if (!token || read.has(token)) continue;
-    read.add(token);
-    if ((await sessions.ownerOf(token)) === userId) return { token, ...candidate };
+    if ((await sessions.ownerOf(candidate.token)) === userId) return candidate;
   }
   return null;
 }
@@ -260,20 +253,6 @@ function keepDefaultCookie(
     }
     return writeHead(...args);
   }) as ServerResponse['writeHead'];
-}
-
-/**
- * Whether the request presents a credential the way `CredentialScopeResolver`
- * reads one (a non-blank `x-api-key`, or an `Authorization: Bearer` with a
- * value). Anything else is the cookie's request, selected here, so a header
- * beside an `Authorization` the resolver ignores cannot fall back to the
- * default account.
- */
-function hasBearer(request: IncomingMessage): boolean {
-  const apiKey = request.headers['x-api-key'];
-  if ((Array.isArray(apiKey) ? apiKey[0] : apiKey)?.trim()) return true;
-  const [scheme, ...rest] = (request.headers.authorization ?? '').split(' ');
-  return scheme.toLowerCase() === 'bearer' && rest.join(' ').trim() !== '';
 }
 
 function pathOf(request: IncomingMessage): string {

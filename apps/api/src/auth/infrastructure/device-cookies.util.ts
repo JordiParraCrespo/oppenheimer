@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { DEVICE_ACCOUNTS_MAX } from '@oppenheimer/shared';
 
 /** Length of a base64 HMAC-SHA256, as Better Auth signs its cookies. */
 const COOKIE_SIGNATURE_LENGTH = 44;
@@ -112,6 +113,46 @@ export function setCookieNameValue(setCookie: string): CookiePair | null {
   const eq = pair.indexOf('=');
   if (eq < 1) return null;
   return { name: pair.slice(0, eq).trim(), raw: pair.slice(eq + 1).trim() };
+}
+
+/** A signed session cookie on the device whose signature verified. */
+export interface SignedDeviceCookie {
+  pair: CookiePair;
+  token: string;
+}
+
+export interface SignedDeviceCookies {
+  main: SignedDeviceCookie | null;
+  /** In the order the browser sent them, one per token, at most `DEVICE_ACCOUNTS_MAX`. */
+  multis: SignedDeviceCookie[];
+}
+
+/**
+ * The device's signed session cookies: the main cookie, and `multiSession`'s
+ * cookies, each unsigned once and kept only when its signature verifies. A
+ * multi cookie repeating a token already kept is dropped, and no more than a
+ * device may hold are kept, so a stuffed jar costs no more session reads than
+ * a full one. The main cookie and a multi cookie may carry the same token (the
+ * default account's own cookie).
+ */
+export function signedDeviceCookies(
+  header: string | undefined,
+  cookie: Pick<SessionCookieConfig, 'name' | 'secret'>,
+): SignedDeviceCookies {
+  const pairs = cookiePairs(header);
+  const signed = (pair: CookiePair): SignedDeviceCookie | null => {
+    const token = unsignCookieValue(pair.raw, cookie.secret);
+    return token ? { pair, token } : null;
+  };
+  const mainPair = pairs.find((pair) => pair.name === cookie.name);
+  const multis: SignedDeviceCookie[] = [];
+  for (const pair of pairs) {
+    if (multis.length >= DEVICE_ACCOUNTS_MAX) break;
+    if (!isMultiCookie(cookie.name, pair.name)) continue;
+    const entry = signed(pair);
+    if (entry && !multis.some((kept) => kept.token === entry.token)) multis.push(entry);
+  }
+  return { main: mainPair ? signed(mainPair) : null, multis };
 }
 
 const ORIGINAL_COOKIE = Symbol('oppenheimer.deviceCookieHeader');

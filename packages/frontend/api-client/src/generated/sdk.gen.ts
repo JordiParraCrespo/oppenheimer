@@ -260,13 +260,9 @@ export const updateUser = <ThrowOnError extends boolean = false>(options: Option
 /**
  * List the accounts signed in on this device
  *
- * Every account with a signed session cookie in this browser, in the order they were added, the default (the one a request without `X-Oppenheimer-Account` acts as) marked. Never a session token. Call it before offering to add an account: a session from before several accounts were possible gets a cookie of its own here, so the next sign-in keeps it.
+ * Every account with a signed session cookie in this browser, in the order they were added, the default (the one a request without `X-Oppenheimer-Account` acts as) marked. Never a session token. Authenticated by those cookies alone, and the account header is ignored, so it answers when the default or the tab’s account is gone (an empty list for a browser with none). When the default’s session is gone, the next live account becomes the default. Call it before offering to add an account: a session from before several accounts were possible gets a cookie of its own here, so the next sign-in keeps it.
  */
-export const listDeviceAccounts = <ThrowOnError extends boolean = false>(options?: Options<ListDeviceAccountsData, ThrowOnError>): RequestResult<ListDeviceAccountsResponses, ListDeviceAccountsErrors, ThrowOnError> => (options?.client ?? client).get<ListDeviceAccountsResponses, ListDeviceAccountsErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/auth/device-accounts',
-    ...options
-});
+export const listDeviceAccounts = <ThrowOnError extends boolean = false>(options?: Options<ListDeviceAccountsData, ThrowOnError>): RequestResult<ListDeviceAccountsResponses, ListDeviceAccountsErrors, ThrowOnError> => (options?.client ?? client).get<ListDeviceAccountsResponses, ListDeviceAccountsErrors, ThrowOnError>({ url: '/api/v1/auth/device-accounts', ...options });
 
 /**
  * Sign the account this request acts as out of this device

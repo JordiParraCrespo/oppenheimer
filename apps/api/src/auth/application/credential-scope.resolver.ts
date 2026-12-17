@@ -12,6 +12,7 @@ import type { CredentialCutoffRepositoryPort } from '../database/credential-cuto
 import type { AccountSelectingRequest } from '../domain/acting-account.types';
 import { AuthErrors } from '../domain/auth.errors';
 import { predatesCutoff } from '../domain/credential-cutoff.policy';
+import { actorMatchesNamed, presentedCredential } from '../domain/presented-credential.policy';
 import {
   isHostCredential,
   type ScopeContext,
@@ -26,8 +27,6 @@ import type { CredentialOwnerPort } from './credential-owner.port';
 import type { CredentialResolverPort } from './credential-resolver.port';
 import { CredentialResolverRegistry } from './credential-resolver.registry';
 import type { CredentialScopePort } from './credential-scope.port';
-
-const API_KEY_HEADER = 'x-api-key';
 
 /** `requestMemo` keys: the guards each ask, and share one answer per request. */
 const CREDENTIAL_RESOLUTION = Symbol('oppenheimer.credentialResolution');
@@ -96,7 +95,7 @@ export class CredentialScopeResolver implements CredentialScopePort {
   }
 
   private async deriveRateLimitKey(request: ScopedRequest): Promise<string | null> {
-    const presented = extractCredential(request);
+    const presented = presentedCredential(request.headers);
     if (!presented) {
       const cookie = await this.credentials.signedSessionCookie(request.headers);
       return cookie ? `session:${digest(cookie).slice(0, 32)}` : null;
@@ -114,7 +113,7 @@ export class CredentialScopeResolver implements CredentialScopePort {
   }
 
   private async doResolve(request: ScopedRequest): Promise<Resolution> {
-    const presented = extractCredential(request);
+    const presented = presentedCredential(request.headers);
     if (!presented) return { scope: null };
 
     try {
@@ -211,21 +210,6 @@ export class CredentialScopeResolver implements CredentialScopePort {
   }
 }
 
-function extractCredential(request: ScopedRequest): string | null {
-  const apiKeyHeader = request.headers[API_KEY_HEADER];
-  const apiKey = Array.isArray(apiKeyHeader) ? apiKeyHeader[0] : apiKeyHeader;
-  if (apiKey?.trim()) return apiKey.trim();
-
-  const authorization = request.headers.authorization;
-  if (!authorization) return null;
-
-  const [scheme, ...rest] = authorization.split(' ');
-  if (scheme.toLowerCase() !== 'bearer') return null;
-
-  const value = rest.join(' ').trim();
-  return value || null;
-}
-
 /** The rate-limit key of a presented secret: one bucket per secret, never the secret. */
 function credentialKey(presented: string): string {
   return `cred:${digest(presented).slice(0, 32)}`;
@@ -252,5 +236,5 @@ function refuseAnotherAccount(
   if (named === undefined) return;
   const { scope, session } = resolution;
   const actor = scope ? (isHostCredential(scope) ? null : scope.userId) : session?.user.id;
-  if (actor !== named) throw new AppError(AuthErrors.ACCOUNT_MISMATCH);
+  if (!actorMatchesNamed(named, actor)) throw new AppError(AuthErrors.ACCOUNT_MISMATCH);
 }
