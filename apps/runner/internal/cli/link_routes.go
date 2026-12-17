@@ -158,11 +158,10 @@ const channelOwnerFile = ".account"
 func (h *linkHandler) channelDir(shared, name string) string {
 	account := h.account()
 	own := filepath.Join(h.app.Paths.Home, "identities", account, name)
-	recorded, err := os.ReadFile(filepath.Join(shared, channelOwnerFile))
-	switch {
-	case err == nil && strings.TrimSpace(string(recorded)) == account:
-		return shared
-	case err == nil:
+	if owner, ok := channelOwner(shared); ok {
+		if owner == account {
+			return shared
+		}
 		return own
 	}
 	if _, statErr := os.Stat(shared); statErr != nil || !h.primary {
@@ -173,4 +172,13 @@ func (h *linkHandler) channelDir(shared, name string) string {
 		return own
 	}
 	return shared
+}
+
+// channelOwner is the account a shared channel folder records as its own.
+func channelOwner(shared string) (string, bool) {
+	recorded, err := os.ReadFile(filepath.Join(shared, channelOwnerFile)) //nolint:gosec // a folder of the runner's own home
+	if err != nil {
+		return "", false
+	}
+	return strings.TrimSpace(string(recorded)), true
 }

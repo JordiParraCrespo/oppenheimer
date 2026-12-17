@@ -139,8 +139,8 @@ func (a *App) Unpair(ctx context.Context, in io.Reader, out io.Writer, account s
 // channelOwnedBy reports whether a channel folder an older runner kept is now
 // account's (linkHandler.channelDir).
 func channelOwnedBy(shared, account string) bool {
-	recorded, err := os.ReadFile(filepath.Join(shared, channelOwnerFile))
-	return err == nil && strings.TrimSpace(string(recorded)) == account
+	owner, ok := channelOwner(shared)
+	return ok && owner == account
 }
 
 // askedYes asks a yes-or-no question on a terminal; with none, the answer is

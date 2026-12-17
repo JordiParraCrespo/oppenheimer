@@ -9,7 +9,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
-func openAs(t *testing.T, h *fakeHarness, view *app.AccountSessions, id string) domain.Session {
+func openAs(t *testing.T, view *app.AccountSessions, id string) domain.Session {
 	t.Helper()
 	session, err := view.Create(context.Background(), app.CreateInput{
 		ID: id, Repo: "jordi/oppenheimer", Remote: "https://github.test/jordi/oppenheimer.git",
@@ -37,8 +37,8 @@ func TestAnAccountsViewYieldsNoneOfAnotherAccountsSessions(t *testing.T) {
 	h := newFakeHarness(t)
 	a := h.svc.ForAccount("acct_a", failOnForeign(t))
 	b := h.svc.ForAccount("acct_b", failOnForeign(t))
-	mine := openAs(t, h, a, "11111111-1111-4111-8111-111111111111")
-	theirs := openAs(t, h, b, "22222222-2222-4222-8222-222222222222")
+	mine := openAs(t, a, "11111111-1111-4111-8111-111111111111")
+	theirs := openAs(t, b, "22222222-2222-4222-8222-222222222222")
 
 	if mine.Owner != "acct_a" || theirs.Owner != "acct_b" {
 		t.Fatalf("owners = %q, %q; a session records the account that made it", mine.Owner, theirs.Owner)
@@ -79,7 +79,7 @@ func TestAViewRefusesAndReportsAForeignSession(t *testing.T) {
 	h := newFakeHarness(t)
 	var heard []string
 	a := h.svc.ForAccount("acct_a", func(s domain.Session) { heard = append(heard, s.ID) })
-	theirs := openAs(t, h, h.svc.ForAccount("acct_b", nil), "22222222-2222-4222-8222-222222222222")
+	theirs := openAs(t, h.svc.ForAccount("acct_b", nil), "22222222-2222-4222-8222-222222222222")
 
 	if err := a.Admit(theirs); err == nil {
 		t.Fatal("Admit let another account's session through")
@@ -93,7 +93,7 @@ func TestAViewRefusesAndReportsAForeignSession(t *testing.T) {
 // that session over.
 func TestACreateCannotTakeOverAnotherAccountsSession(t *testing.T) {
 	h := newFakeHarness(t)
-	theirs := openAs(t, h, h.svc.ForAccount("acct_b", nil), "22222222-2222-4222-8222-222222222222")
+	theirs := openAs(t, h.svc.ForAccount("acct_b", nil), "22222222-2222-4222-8222-222222222222")
 	_, err := h.svc.ForAccount("acct_a", nil).Create(context.Background(), app.CreateInput{
 		ID: theirs.ID, Repo: "jordi/oppenheimer", Remote: "https://github.test/jordi/oppenheimer.git",
 		BaseBranch: "main", Agent: domain.AgentClaude,
@@ -108,8 +108,8 @@ func TestEndAllThroughAViewEndsOnlyThatAccountsSessions(t *testing.T) {
 	h := newFakeHarness(t)
 	a := h.svc.ForAccount("acct_a", nil)
 	b := h.svc.ForAccount("acct_b", nil)
-	mine := openAs(t, h, a, "11111111-1111-4111-8111-111111111111")
-	theirs := openAs(t, h, b, "22222222-2222-4222-8222-222222222222")
+	mine := openAs(t, a, "11111111-1111-4111-8111-111111111111")
+	theirs := openAs(t, b, "22222222-2222-4222-8222-222222222222")
 
 	if _, err := a.EndAll(context.Background()); err != nil {
 		t.Fatal(err)
@@ -143,7 +143,7 @@ func TestClaimGivesUnownedSessionsAnOwner(t *testing.T) {
 // A child is its parent's account's: it reports on the parent's link.
 func TestAChildTakesItsParentsAccount(t *testing.T) {
 	h := newFakeHarness(t)
-	parent := openAs(t, h, h.svc.ForAccount("acct_b", nil), "22222222-2222-4222-8222-222222222222")
+	parent := openAs(t, h.svc.ForAccount("acct_b", nil), "22222222-2222-4222-8222-222222222222")
 	children := app.NewChildren(app.ChildrenOptions{Sessions: h.svc, Terminals: h.terminals})
 	child, err := children.Delegate(context.Background(), app.DelegateInput{Parent: parent.ID, Task: "look", Agent: domain.AgentClaude, Repo: "jordi/oppenheimer"})
 	if err != nil {

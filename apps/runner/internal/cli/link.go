@@ -64,7 +64,7 @@ type linkHandler struct {
 	// channels where an older runner kept them.
 	primary bool
 	// served is told each time the link comes up.
-	served func()
+	served   func()
 	logger   *slog.Logger
 	client   linkSender
 	reporter *link.Reporter
