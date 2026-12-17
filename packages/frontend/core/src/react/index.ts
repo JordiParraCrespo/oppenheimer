@@ -57,10 +57,10 @@ export {
 } from './persistence';
 export { useQueries, useQuery, useSuspenseQueries, useSuspenseQuery } from './query';
 export {
-  ACROSS_ACCOUNTS,
   createAccountBoundMutationCache,
   createQueryClient,
   type SessionExpiryTarget,
+  SIGNS_IN,
 } from './query-client';
 export { useSuspenseApiVersion } from './release.queries';
 export { shareEntities } from './share-entities';

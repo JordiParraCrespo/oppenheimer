@@ -70,6 +70,13 @@ function isAccountGone(error: unknown): boolean {
  */
 export const ACROSS_ACCOUNTS = { acrossAccounts: true } as const;
 
+/**
+ * A sign-in or a sign-up: it moves the tab like {@link ACROSS_ACCOUNTS}, and
+ * a 401 it gets is a credential refused, not the tab's session ending. A tab
+ * adding another account stays signed in as the one it has.
+ */
+export const SIGNS_IN = { acrossAccounts: true, signsIn: true } as const;
+
 type MutationCallbacks = Pick<
   MutationOptions<unknown, unknown, unknown, unknown>,
   'onSuccess' | 'onError' | 'onSettled'
@@ -173,7 +180,8 @@ export function createQueryClient(
   app: SessionExpiryTarget,
   staleTime: number = CORE_CONFIG.query.staleTimeMs,
 ): QueryClient {
-  const onError = (error: unknown, kind: 'query' | 'mutation') => {
+  const onError = (error: unknown, kind: 'query' | 'mutation', meta?: Record<string, unknown>) => {
+    if (meta?.signsIn && isUnauthorized(error)) return;
     if (isAccountGone(error) && app.activeAccount) {
       // A list that could not be read leaves the tab as it is: the next
       // request that names the account is refused again and tries again.
@@ -188,7 +196,7 @@ export function createQueryClient(
   const config: QueryClientConfig = {
     queryCache: new QueryCache({ onError: (error) => onError(error, 'query') }),
     mutationCache: createAccountBoundMutationCache({
-      onError: (error) => onError(error, 'mutation'),
+      onError: (error, _variables, _result, mutation) => onError(error, 'mutation', mutation.meta),
     }),
     defaultOptions: {
       ...defaults,
