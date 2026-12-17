@@ -456,17 +456,17 @@ type GitAuthor struct {
 }
 
 // Env is git's author and committer as the session's environment sets
-// them; nil for none. Without an e-mail, git takes the one the machine's own
-// configuration names.
+// them; nil for none. Without a verified e-mail the address is set empty,
+// never left to the machine's own configuration: on a machine several
+// accounts paired, that address can be another account's.
 func (g GitAuthor) Env() map[string]string {
 	if g.Name == "" {
 		return nil
 	}
-	env := map[string]string{"GIT_AUTHOR_NAME": g.Name, "GIT_COMMITTER_NAME": g.Name}
-	if g.Email != "" {
-		env["GIT_AUTHOR_EMAIL"], env["GIT_COMMITTER_EMAIL"] = g.Email, g.Email
+	return map[string]string{
+		"GIT_AUTHOR_NAME": g.Name, "GIT_COMMITTER_NAME": g.Name,
+		"GIT_AUTHOR_EMAIL": g.Email, "GIT_COMMITTER_EMAIL": g.Email,
 	}
-	return env
 }
 
 // ID generation: 12 random characters, lowercase base32 without padding, so a

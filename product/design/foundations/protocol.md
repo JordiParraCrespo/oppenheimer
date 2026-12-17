@@ -213,8 +213,9 @@ runner does with it and point back.
   on the session's environment (`GIT_AUTHOR_*`, `GIT_COMMITTER_*`), and a
   child session takes its parent's, so on a machine several accounts paired
   each account's work is signed as that account
-  (`accounts.md` §7.3). Absent, the machine's own git configuration signs
-  it, as before; a runner that predates the field ignores it, so it needs
+  (`accounts.md` §7.3); with no verified e-mail the runner sets the address
+  empty rather than leave the machine's, which can be another account's.
+  Absent, the machine's own git configuration signs it, as before; a runner that predates the field ignores it, so it needs
   no capability.
   `permission` is present exactly when the agent has approvals: the
   control plane fills an absent level in as `ask` for every such agent

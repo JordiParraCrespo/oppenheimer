@@ -27,4 +27,17 @@ describe('sessionGitAuthor', () => {
     expect(sessionGitAuthor({ ...creator, lastName: 'Parra\n' })?.name).toBe('Jordi Parra');
     expect(sessionGitAuthor({ ...creator, firstName: '', lastName: ' ' })).toBeUndefined();
   });
+
+  // The wire bounds the name at 200 code points; a profile's two halves and a
+  // provider's name are not bounded that tightly.
+  it('cuts a longer name to the wire bound without splitting a character', () => {
+    const name = sessionGitAuthor({ ...creator, firstName: '😀'.repeat(250) })?.name ?? '';
+    expect(name).toBe('😀'.repeat(200));
+    const long = sessionGitAuthor({
+      ...creator,
+      firstName: 'a'.repeat(150),
+      lastName: 'b'.repeat(100),
+    });
+    expect(Array.from(long?.name ?? '')).toHaveLength(200);
+  });
 });

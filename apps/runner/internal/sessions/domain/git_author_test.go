@@ -7,8 +7,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
-// A session's commits are signed as its creator: author and committer both,
-// and without a verified e-mail git keeps the machine's own. Breaking this
+// A session's commits are signed as its creator: author and committer both. Breaking this
 // signs one account's work with another account's name on a shared machine.
 func TestASessionsGitAuthorSignsItsCommits(t *testing.T) {
 	full := domain.GitAuthor{Name: "Jordi Parra", Email: "jordi@example.com"}.Env()
@@ -19,9 +18,11 @@ func TestASessionsGitAuthorSignsItsCommits(t *testing.T) {
 	if !maps.Equal(full, want) {
 		t.Fatalf("env = %v", full)
 	}
+	// No verified e-mail: the address is empty, never the machine's, which on
+	// a machine several accounts paired can be another account's.
 	nameOnly := domain.GitAuthor{Name: "Jordi Parra"}.Env()
-	if _, ok := nameOnly["GIT_AUTHOR_EMAIL"]; ok || nameOnly["GIT_AUTHOR_NAME"] != "Jordi Parra" {
-		t.Fatalf("an unverified e-mail was set: %v", nameOnly)
+	if email, ok := nameOnly["GIT_COMMITTER_EMAIL"]; !ok || email != "" || nameOnly["GIT_AUTHOR_NAME"] != "Jordi Parra" {
+		t.Fatalf("without a verified e-mail git would take the machine's: %v", nameOnly)
 	}
 	if (domain.GitAuthor{}).Env() != nil {
 		t.Fatal("a session with no author overrides the machine's git config")
