@@ -234,6 +234,12 @@ type Session struct {
 	// GitAuthor is who the session's commits are by, as the control plane
 	// named its creator; zero leaves the machine's own git configuration.
 	GitAuthor GitAuthor `json:"gitAuthor,omitzero"`
+	// OwnHomes is whether the session's agents run on its account's own
+	// homes rather than the system ones, decided when it is created and
+	// never changed: a session made before its account had homes of its own
+	// keeps reading and resuming the conversation it left in the system
+	// homes.
+	OwnHomes bool `json:"ownHomes,omitempty"`
 	// Dir is a worktree session's own folder,
 	// `<work folder>/<account>/<workspace>/sessions.noindex/<slug>`, which holds its
 	// marker and its checkout. Empty for a folder session.

@@ -13,6 +13,7 @@ import (
 	pairapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/cloud"
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
+	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
 func pairedMachine(t *testing.T, accounts ...string) (*pairapp.Identities, string) {
@@ -127,5 +128,25 @@ func TestAnUnreadableSystemHomesRecordGivesThemToNobody(t *testing.T) {
 	homes := newAgentHomes(Paths{Home: home}, identities, sessionsapp.AccountReaders{})
 	if !homes.Own("acct_a") || !homes.Own("acct_b") {
 		t.Fatal("an unreadable record handed the system homes to an account")
+	}
+}
+
+// Every agent the catalog gives a home variable is one whose readers
+// (Readers above) read that account's home, or one no reader reads at all.
+// Breaking this: an agent that gains a home variable runs on the account's
+// own home while its transcript is still read from the system homes,
+// another account's conversation, or from nowhere.
+func TestEveryAgentWithAHomeIsReadInThatHome(t *testing.T) {
+	readInItsHome := map[sessionsdomain.Agent]bool{
+		sessionsdomain.AgentClaude: true, sessionsdomain.AgentCodex: true, sessionsdomain.AgentGrok: true,
+		sessionsdomain.AgentQwen: true, sessionsdomain.AgentHermes: true,
+		// No reader reads Pi's or fx's home, on any account.
+		sessionsdomain.AgentPi: true, sessionsdomain.AgentFx: true,
+	}
+	for _, agent := range sessionsdomain.AgentsWithHomes() {
+		if !readInItsHome[agent] {
+			t.Errorf("%s has a home variable (%s) but agentHomes.Readers does not read its home: wire it there, then list it here",
+				agent, agent.ConfigDirEnv())
+		}
 	}
 }

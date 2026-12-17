@@ -152,6 +152,9 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (domain.Session, e
 	session.ID, session.Agent, session.Launch = id, agent, in.Launch
 	session.Parent, session.OutliveParent, session.Quiet = in.Parent, in.OutliveParent, in.Quiet
 	session.Keep, session.Owner, session.GitAuthor = in.Keep, in.Owner, in.GitAuthor
+	if s.readers != nil && in.Owner != "" {
+		_, session.OwnHomes = s.readers(in.Owner)
+	}
 	session.State, session.Created, session.Updated = domain.StateCreating, now, now
 	session.Windows = []domain.Window{{Index: 0, Name: string(agent), Agent: true}}
 	// Idempotent by session id: a create redelivered after a reconnect finds

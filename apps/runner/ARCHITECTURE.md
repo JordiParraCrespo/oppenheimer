@@ -231,6 +231,9 @@ variable (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `GROK_HOME`, …) pointed at
 `identities/<account>/agents/<agent>`, and the readers of those homes (the
 transcripts, the trusted folders, `claude --cloud`, Codex cloud) read the
 session's account's (`cli/agent_homes.go`, `sessions/app.AccountReaders`).
+Which homes a session runs on is decided when it is made and kept with it
+(`OwnHomes`): one made before its account had homes of its own keeps the
+system homes its agent writes to.
 On macOS, Claude Code keys its Keychain item to `CLAUDE_CONFIG_DIR`, so each
 account's login is an item of its own; the first account runs with the
 variable unset, or its existing item would not be found.

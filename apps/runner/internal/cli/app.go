@@ -272,9 +272,11 @@ func New(version string) (*App, error) {
 		Layout:   layout,
 		Env: func(session sessionsdomain.Session) map[string]string {
 			env := sessionEnv(paths, session)
-			// Its account's own agent homes, unless it keeps the system ones.
-			for key, value := range homes.Env(session.Owner) {
-				env[key] = value
+			// Its account's own agent homes, if it was made on them.
+			if session.OwnHomes {
+				for key, value := range homes.Env(session.Owner) {
+					env[key] = value
+				}
 			}
 			// Its commits are signed as its creator, in its account.
 			for key, value := range session.GitAuthor.Env() {

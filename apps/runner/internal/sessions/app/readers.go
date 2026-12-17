@@ -14,15 +14,23 @@ type AccountReaders struct {
 	OwnInstructions OwnInstructions
 }
 
+// ownReaders is the readers over session's account's own homes, when the
+// session runs on them: the one place that decides own homes or the
+// system's.
+func (s *Service) ownReaders(session domain.Session) (AccountReaders, bool) {
+	if s.readers == nil || !session.OwnHomes {
+		return AccountReaders{}, false
+	}
+	return s.readers(session.Owner)
+}
+
 // readersOf is the readers of session's account: its own set when the
-// account has homes of its own, else the service's, over the system homes.
-// An account's own set is used whole: a reader it lacks is none, never the
-// system homes' one, which hold another account's logins.
+// session runs on its account's own homes, else the service's, over the
+// system homes. An account's own set is used whole: a reader it lacks is
+// none, never the system homes' one, which hold another account's logins.
 func (s *Service) readersOf(session domain.Session) AccountReaders {
-	if s.readers != nil {
-		if own, ok := s.readers(session.Owner); ok {
-			return own
-		}
+	if own, ok := s.ownReaders(session); ok {
+		return own
 	}
 	return AccountReaders{Transcripts: s.transcripts, Trust: s.trust, ModelSettings: s.modelSettings, OwnInstructions: s.own}
 }
@@ -34,11 +42,11 @@ func (s *Service) meterOf(session domain.Session) (UsageReader, bool) {
 	return meter, ok
 }
 
+// transcriptsFor is readersOf's transcripts, with fallback in place of the
+// service's own for a session on the system homes.
 func (s *Service) transcriptsFor(session domain.Session, fallback Transcripts) Transcripts {
-	if s.readers != nil {
-		if own, ok := s.readers(session.Owner); ok {
-			return own.Transcripts
-		}
+	if own, ok := s.ownReaders(session); ok {
+		return own.Transcripts
 	}
 	return fallback
 }
