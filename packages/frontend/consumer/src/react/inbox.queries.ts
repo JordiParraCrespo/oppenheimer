@@ -1,4 +1,6 @@
-'use client';
+import { accountStorage } from '@oppenheimer/frontend-core';
+
+('use client');
 
 import {
   useQueries,
@@ -75,25 +77,25 @@ function deviceSwitch(
   key: string,
   fallback = false,
 ): () => [on: boolean, setOn: (on: boolean) => void] {
-  let value: boolean | undefined;
+  // Per account: a tab that switches reads the next account's switch, not this one's.
+  const values = new Map<string | null, boolean>();
   const listeners = new Set<() => void>();
   const parse = (stored: string | null | undefined): boolean =>
     stored === 'true' || stored === 'false' ? stored === 'true' : fallback;
   const read = (): boolean => {
+    const at = accountStorage.keyOf(key);
+    let value = values.get(at);
     if (value === undefined) {
-      try {
-        value = parse(globalThis.localStorage?.getItem(key));
-      } catch {
-        value = fallback;
-      }
+      value = parse(accountStorage.getItem(key));
+      values.set(at, value);
     }
     return value;
   };
   const set = (on: boolean): void => {
     if (read() === on) return;
-    value = on;
+    values.set(accountStorage.keyOf(key), on);
     try {
-      globalThis.localStorage?.setItem(key, String(on));
+      accountStorage.setItem(key, String(on));
     } catch {
       // Kept in memory above; storage refused it.
     }
@@ -101,8 +103,8 @@ function deviceSwitch(
   };
   // Another tab wrote it: take its value, so turning it off anywhere stops it everywhere.
   const fromAnotherTab = (event: StorageEvent) => {
-    if (event.key !== key) return;
-    value = parse(event.newValue);
+    if (event.key === null || event.key !== accountStorage.keyOf(key)) return;
+    values.set(event.key, parse(event.newValue));
     for (const listener of listeners) listener();
   };
   const subscribe = (listener: () => void) => {

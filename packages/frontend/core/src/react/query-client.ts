@@ -1,12 +1,15 @@
 'use client';
 
 import {
+  hashKey,
   MutationCache,
   QueryCache,
   QueryClient,
   type QueryClientConfig,
 } from '@tanstack/query-core';
 import { CORE_CONFIG } from '../config';
+import { ACCOUNT_NOT_SIGNED_IN_CODE } from '../modules/active-account/active-account.errors';
+import { tabAccountId } from '../modules/active-account/active-account.state';
 import type { ErrorReportContext } from '../modules/error-reporting/error-reporting.client';
 import { defaultQueryClientOptions } from './persistence';
 import { authKeys } from './query-keys';
@@ -31,6 +34,12 @@ export interface SessionExpiryTarget {
    * reports its own 5xx, and a 4xx is a refusal, not a bug).
    */
   errors?: { capture(error: unknown, context?: ErrorReportContext): unknown };
+  /**
+   * The tab's account. A 401 that names it as signed out of the device
+   * (`AUTH_003`) moves the tab to another account rather than ending it all;
+   * only when none is left is the session expired.
+   */
+  activeAccount?: { recover(): Promise<unknown> };
 }
 
 function statusOf(error: unknown): number | undefined {
@@ -41,6 +50,24 @@ function statusOf(error: unknown): number | undefined {
 
 function isUnauthorized(error: unknown): boolean {
   return statusOf(error) === 401;
+}
+
+function isAccountGone(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === ACCOUNT_NOT_SIGNED_IN_CODE
+  );
+}
+
+/**
+ * Every query's hash names the account it was asked as, so an answer to a
+ * request made as one account lands in that account's entry and is never
+ * read by a tab that has switched to another. The key itself is unchanged:
+ * callers, invalidations and filters keep the keys they use.
+ */
+function accountQueryKeyHash(queryKey: readonly unknown[]): string {
+  return hashKey([tabAccountId(), ...queryKey]);
 }
 
 /**
@@ -79,7 +106,12 @@ export function createQueryClient(
   staleTime: number = CORE_CONFIG.query.staleTimeMs,
 ): QueryClient {
   const onError = (error: unknown, kind: 'query' | 'mutation') => {
-    if (isUnauthorized(error)) expireSession(app, queryClient);
+    if (isAccountGone(error) && app.activeAccount) {
+      void app.activeAccount.recover().then(
+        (next) => next || expireSession(app, queryClient),
+        () => expireSession(app, queryClient),
+      );
+    } else if (isUnauthorized(error)) expireSession(app, queryClient);
     else app.errors?.capture(error, { tags: { 'query.kind': kind } });
   };
   const defaults = defaultQueryClientOptions(staleTime);
@@ -88,7 +120,11 @@ export function createQueryClient(
     mutationCache: new MutationCache({ onError: (error) => onError(error, 'mutation') }),
     defaultOptions: {
       ...defaults,
-      queries: { ...defaults.queries, retry: shouldRetryQuery },
+      queries: {
+        ...defaults.queries,
+        retry: shouldRetryQuery,
+        queryKeyHashFn: accountQueryKeyHash,
+      },
     },
   };
   const queryClient = new QueryClient(config);

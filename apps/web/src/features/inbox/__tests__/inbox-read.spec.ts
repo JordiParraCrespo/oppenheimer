@@ -1,7 +1,11 @@
+import { activeAccountStore } from '@oppenheimer/frontend-core';
 import { renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useMarkRead } from '../hooks/use-inbox-read';
 import { inboxRead } from '../lib/inbox-read';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+activeAccountStore.setState({ accountId: 'account-1' });
 
 /**
  * An item is read once the reading pane shows it. On a phone the pane is

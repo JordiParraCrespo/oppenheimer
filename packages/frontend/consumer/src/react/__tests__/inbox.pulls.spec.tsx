@@ -1,3 +1,4 @@
+import { activeAccountStore } from '@oppenheimer/frontend-core';
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
@@ -6,6 +7,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
 import { useInboxCount, useInboxPullsShown } from '../inbox.queries';
 import { fakeKernel } from './fake-kernel';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+const ACCOUNT = 'account-1';
+activeAccountStore.setState({ accountId: ACCOUNT });
 
 /**
  * The agents open their pull requests under the reader's account, so every
@@ -76,7 +81,7 @@ describe('the Inbox and pull requests', () => {
 
     act(() => result.current.pulls[1](true));
     await waitFor(() => expect(result.current.count).toBe(1));
-    expect(localStorage.getItem('oppenheimer.inbox.pulls')).toBe('true');
+    expect(localStorage.getItem(`${ACCOUNT}:oppenheimer.inbox.pulls`)).toBe('true');
 
     act(() => result.current.pulls[1](false));
     await waitFor(() => expect(result.current.count).toBe(0));

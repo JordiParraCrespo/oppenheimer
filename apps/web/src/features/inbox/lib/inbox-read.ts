@@ -1,3 +1,5 @@
+import { accountStorage } from '@oppenheimer/frontend-core';
+
 /**
  * Which of the Inbox's items the reader has opened, kept on this device, so
  * the list marks the rest unread as a mail client does. Keyed by the item's
@@ -13,7 +15,7 @@ const KEPT = 500;
 
 function load(): readonly string[] {
   try {
-    const stored: unknown = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '[]');
+    const stored: unknown = JSON.parse(accountStorage.getItem(STORAGE_KEY) ?? '[]');
     return Array.isArray(stored) ? stored.filter((key) => typeof key === 'string') : [];
   } catch {
     // Storage switched off, or something from an older shape: nothing read yet.
@@ -40,7 +42,7 @@ export const inboxRead = {
     if (keys.has(key)) return;
     read = new Set([...keys, key].slice(-KEPT));
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify([...read]));
+      accountStorage.setItem(STORAGE_KEY, JSON.stringify([...read]));
     } catch {
       // Private browsing or a full quota: it stays read until the page reloads.
     }

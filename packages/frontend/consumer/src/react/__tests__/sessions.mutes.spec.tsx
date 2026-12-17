@@ -1,3 +1,4 @@
+import { activeAccountStore } from '@oppenheimer/frontend-core';
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
@@ -9,6 +10,10 @@ import { useAdoptDeviceMutes, useSetSessionsMuted } from '../session-mutes.queri
 import { sessionsKeys } from '../sessions.keys';
 import { useSessions } from '../sessions.queries';
 import { fakeKernel } from './fake-kernel';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+const ACCOUNT = 'account-1';
+activeAccountStore.setState({ accountId: ACCOUNT });
 
 function setup(service: { setMuted?: unknown; findAll?: unknown }) {
   const app = fakeKernel({ [TOKENS.SessionsService]: service });
@@ -32,7 +37,10 @@ const refused = (status: number) => Object.assign(new Error(`refused ${status}`)
  */
 describe('a mute kept on this browser before the API held it', () => {
   it('is handed to the API once, and only an id the API could not take for now stays', async () => {
-    localStorage.setItem('oppenheimer.sessions.muted', JSON.stringify(['s-1', 'gone', 'flaky']));
+    localStorage.setItem(
+      `${ACCOUNT}:oppenheimer.sessions.muted`,
+      JSON.stringify(['s-1', 'gone', 'flaky']),
+    );
     const setMuted = vi.fn(async (id: string, _muted: boolean) => {
       if (id === 'gone') throw refused(404);
       if (id === 'flaky') throw refused(503);
@@ -42,7 +50,9 @@ describe('a mute kept on this browser before the API held it', () => {
 
     renderHook(() => useAdoptDeviceMutes('org-1'), { wrapper });
     await waitFor(() =>
-      expect(localStorage.getItem('oppenheimer.sessions.muted')).toBe(JSON.stringify(['flaky'])),
+      expect(localStorage.getItem(`${ACCOUNT}:oppenheimer.sessions.muted`)).toBe(
+        JSON.stringify(['flaky']),
+      ),
     );
     expect(setMuted.mock.calls.map(([id, muted]) => [id, muted]).sort()).toEqual([
       ['flaky', true],
@@ -54,6 +64,24 @@ describe('a mute kept on this browser before the API held it', () => {
     renderHook(() => useAdoptDeviceMutes('org-1'), { wrapper });
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
     expect(setMuted).toHaveBeenCalledTimes(3);
+  });
+
+  // Regression: once per page, so a second account's adoption on the same page
+  // was skipped, or its write after a switch landed on the other account.
+  it('is handed over once per account, each from its own key', async () => {
+    const other = 'account-2';
+    localStorage.setItem(`${other}:oppenheimer.sessions.muted`, JSON.stringify(['b-1']));
+    const setMuted = vi.fn(async (id: string) => sessionEntity({ id, muted: true }));
+    const { wrapper } = setup({ setMuted, findAll: vi.fn().mockResolvedValue([]) });
+
+    activeAccountStore.setState({ accountId: other });
+    renderHook(() => useAdoptDeviceMutes('org-2'), { wrapper });
+    activeAccountStore.setState({ accountId: ACCOUNT });
+
+    await waitFor(() =>
+      expect(localStorage.getItem(`${other}:oppenheimer.sessions.muted`)).toBeNull(),
+    );
+    expect(setMuted.mock.calls.map(([id]) => id)).toEqual(['b-1']);
   });
 });
 

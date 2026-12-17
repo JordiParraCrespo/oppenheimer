@@ -1,3 +1,4 @@
+import { accountStorage } from '@oppenheimer/frontend-core';
 /**
  * Texts kept under `prefix + id` on this device, in memory and in the
  * browser's storage: a half-written message that should outlive leaving its
@@ -24,7 +25,7 @@ export function storedTexts(prefix: string): StoredTexts {
 
   function stored(id: string): string {
     try {
-      return globalThis.localStorage?.getItem(prefix + id) ?? '';
+      return accountStorage.getItem(prefix + id) ?? '';
     } catch {
       return '';
     }
@@ -32,18 +33,22 @@ export function storedTexts(prefix: string): StoredTexts {
 
   function store(id: string, text: string): void {
     try {
-      if (text) globalThis.localStorage?.setItem(prefix + id, text);
-      else globalThis.localStorage?.removeItem(prefix + id);
+      if (text) accountStorage.setItem(prefix + id, text);
+      else accountStorage.removeItem(prefix + id);
     } catch {
       // Blocked storage keeps the text in memory only.
     }
   }
 
+  // Held in memory by the key as stored, which names the tab's account: a
+  // switch never shows one account's half-written text to another.
+  const held = (id: string) => accountStorage.keyOf(prefix + id) ?? prefix + id;
+
   function read(id: string): string {
-    let text = texts.get(id);
+    let text = texts.get(held(id));
     if (text === undefined) {
       text = stored(id);
-      texts.set(id, text);
+      texts.set(held(id), text);
     }
     return text;
   }
@@ -52,7 +57,7 @@ export function storedTexts(prefix: string): StoredTexts {
     read,
     write(id, text) {
       if (read(id) === text) return;
-      texts.set(id, text);
+      texts.set(held(id), text);
       store(id, text);
       for (const listener of listeners) listener(id);
     },

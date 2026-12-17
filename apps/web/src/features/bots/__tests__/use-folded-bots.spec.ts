@@ -1,6 +1,10 @@
+import { activeAccountStore } from '@oppenheimer/frontend-core';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useFoldedBots } from '../hooks/use-folded-bots';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+activeAccountStore.setState({ accountId: 'account-1' });
 
 /**
  * A section's Bots heading folded in the sidebar comes back folded on the

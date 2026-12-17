@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ActiveAccountService } from '../../active-account/active-account.service';
 import { ANALYTICS_EVENTS } from '../../analytics/analytics.events';
 import type { AnalyticsService } from '../../analytics/analytics.service';
 import type { IStorageService } from '../../core/storage.service';
@@ -50,8 +51,14 @@ function setup(session: AuthSession | null = SESSION) {
     forgotPassword: vi.fn().mockResolvedValue(undefined),
     resetPassword: vi.fn().mockResolvedValue(undefined),
     sendVerificationEmail: vi.fn().mockResolvedValue(undefined),
-    logout: vi.fn().mockResolvedValue(undefined),
   } as unknown as AuthRepository;
+
+  const activeAccount = {
+    resolve: vi.fn().mockResolvedValue(session ? { userId: session.user.id } : null),
+    beforeSignIn: vi.fn().mockResolvedValue(undefined),
+    signOut: vi.fn().mockResolvedValue(null),
+    signOutAll: vi.fn().mockResolvedValue(undefined),
+  };
 
   const errors = { setUser: vi.fn() };
   const service = new AuthService(
@@ -60,9 +67,10 @@ function setup(session: AuthSession | null = SESSION) {
     analytics,
     storage,
     errors as unknown as ErrorReportingService,
+    activeAccount as unknown as ActiveAccountService,
   );
 
-  return { service, analytics, repository, storage, errors };
+  return { service, analytics, repository, storage, errors, activeAccount };
 }
 
 /** Lets the not-awaited identify/capture chain in `login()` settle. */
@@ -216,6 +224,57 @@ describe('AuthService analytics', () => {
 
     await service.logout();
     expect(errors.setUser).toHaveBeenLastCalledWith(null);
+  });
+});
+
+describe('AuthService with several accounts on the device', () => {
+  // Regression: Log out through Better Auth's sign-out, which `multiSession`
+  // extends to every account on the device, signing the others out too.
+  it('logs out of the tab’s account only, and stays signed in as the account the tab moved to', async () => {
+    const { service, activeAccount, analytics } = setup();
+    await service.restoreSession();
+    activeAccount.signOut.mockResolvedValueOnce({ userId: 'user-2' });
+
+    const next = await service.logout();
+
+    expect(activeAccount.signOut).toHaveBeenCalledTimes(1);
+    expect(activeAccount.signOutAll).not.toHaveBeenCalled();
+    expect(next).toEqual({ userId: 'user-2' });
+    expect(service.store.getState().isAuthenticated).toBe(true);
+    expect(analytics.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.USER_SIGNED_OUT);
+  });
+
+  it('signs out of every account on Sign out of all, and the tab is signed out', async () => {
+    const { service, activeAccount } = setup();
+    await service.restoreSession();
+
+    await service.logoutAll();
+
+    expect(activeAccount.signOutAll).toHaveBeenCalledTimes(1);
+    expect(service.store.getState().isAuthenticated).toBe(false);
+  });
+
+  it('reads no session when no account is signed in on the device', async () => {
+    const { service, repository } = setup(null);
+
+    expect(await service.restoreSession()).toBeNull();
+    expect(repository.getSession).not.toHaveBeenCalled();
+  });
+
+  // Regression: a sign-in from Add another account left the tab on the
+  // account it was on, so the account just added was never shown.
+  it('settles the tab on the account a sign-in made, after marking the sign-in', async () => {
+    const { service, activeAccount, repository } = setup();
+    const order: string[] = [];
+    activeAccount.beforeSignIn.mockImplementation(async () => order.push('mark'));
+    vi.mocked(repository.login).mockImplementation(async () => {
+      order.push('sign-in');
+    });
+    activeAccount.resolve.mockImplementation(async () => order.push('resolve'));
+
+    await service.login({ email: 'ada@example.com', password: 'pw' });
+
+    expect(order).toEqual(['mark', 'sign-in', 'resolve']);
   });
 });
 

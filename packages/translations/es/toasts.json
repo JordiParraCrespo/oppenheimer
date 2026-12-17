@@ -51,5 +51,8 @@
   "inboxStillWaiting": "Marcado como hecho. El agente sigue esperando tu respuesta.",
   "inboxStillWaitingSome": "Marcado como hecho. {{count}} agentes siguen esperando tu respuesta.",
   "artifactDeleted": "Se ha eliminado «{{name}}».",
-  "artifactsDeleted": "{{n}} artefactos eliminados."
+  "artifactsDeleted": "{{n}} artefactos eliminados.",
+  "accountAdded": "Has iniciado sesión como {{email}}. Esta pestaña está ahora en esa cuenta.",
+  "accountAlreadyAdded": "{{email}} ya tenía la sesión iniciada en este dispositivo. Esta pestaña está ahora en esa cuenta.",
+  "accountFellBack": "Esa cuenta ya no tiene la sesión iniciada aquí. Esta pestaña está ahora en {{email}}."
 }

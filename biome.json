@@ -92,6 +92,23 @@
         "packages/frontend/*/src/**",
         "apps/*/src/**",
         "!apps/api/**",
+        "biome-plugins/fixtures/storage-through-the-account.ts",
+        "!packages/frontend/mobile/**",
+        "!packages/frontend/design-system/**",
+        "!packages/frontend/api-client/**",
+        "!**/active-account/browser-storage.ts",
+        "!**/platform/lib/storage.ts",
+        "!**/__tests__/**",
+        "!**/*.spec.ts",
+        "!**/*.spec.tsx"
+      ],
+      "plugins": ["./biome-plugins/storage-through-the-account.grit"]
+    },
+    {
+      "includes": [
+        "packages/frontend/*/src/**",
+        "apps/*/src/**",
+        "!apps/api/**",
         "biome-plugins/fixtures/**"
       ],
       "plugins": [
