@@ -187,6 +187,25 @@ describe('DeviceAccounts', () => {
     expect([...values.keys()].some((key) => key.includes(pending))).toBe(false);
   });
 
+  it('records a late session answer under the account it was asked as, never the active one', () => {
+    const { store } = memoryStore();
+    const accounts = new DeviceAccounts(store, 'oppenheimer');
+    signIn(accounts, 'a1', 'a');
+    accounts.beginAdd();
+    signIn(accounts, 'b1', 'b');
+    const bSlot = accounts.snapshot().active;
+    accounts.beginAdd();
+    signIn(accounts, 'c1', 'c');
+
+    accounts.switchTo(bSlot);
+    const askedAs = accounts.snapshot().active;
+    accounts.switchTo('');
+    accounts.settle(session('b'), askedAs);
+
+    expect(accounts.snapshot().accounts.map((account) => account.userId)).toEqual(['a', 'b', 'c']);
+    expect(accounts.storageFor(bSlot).getItem('oppenheimer_cookie')).toBe(jar('b1'));
+  });
+
   it('keeps the snapshot the same object until something changes, so React does not loop', () => {
     const { store } = memoryStore();
     const accounts = new DeviceAccounts(store, 'oppenheimer');

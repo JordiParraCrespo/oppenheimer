@@ -173,19 +173,30 @@ describe('several accounts on the phone', () => {
     expect((await module.mobileAuthClient.getAuthHeaders()).Cookie).toContain('token-a.sig');
   });
 
-  it('signs every account out, each with its own cookie', async () => {
+  it('signs every other account out with its own cookie, and leaves the active one to the app', async () => {
     add('token-c', 'user-c');
+    add('token-d', 'user-d');
 
-    await module.signOutAllAccounts();
+    await module.signOutOtherAccounts();
 
     const sent = fetchMock.mock.calls.map((_, call) => cookieSent(call));
     expect(sent).toHaveLength(2);
     expect(sent.filter((cookie) => cookie.includes('token-a.sig'))).toHaveLength(1);
     expect(sent.filter((cookie) => cookie.includes('token-c.sig'))).toHaveLength(1);
-    expect(
-      sent.every((cookie) => !(cookie.includes('token-a') && cookie.includes('token-c'))),
-    ).toBe(true);
-    expect(accounts.snapshot().accounts).toEqual([]);
-    expect(await module.mobileAuthClient.getAuthHeaders()).toEqual({});
+    expect(sent.some((cookie) => cookie.includes('token-d'))).toBe(false);
+    expect(accounts.snapshot().accounts.map((a) => a.userId)).toEqual(['user-d']);
+    expect((await module.mobileAuthClient.getAuthHeaders()).Cookie).toContain('token-d.sig');
+  });
+
+  it('keeps an account whose sign-out failed, and says so once the others are done', async () => {
+    add('token-e', 'user-e');
+    fetchMock.mockImplementationOnce(async () => {
+      throw new TypeError('Network request failed');
+    });
+
+    await expect(module.signOutOtherAccounts()).rejects.toThrow('Network request failed');
+
+    expect(accounts.snapshot().accounts.map((a) => a.userId)).toEqual(['user-d', 'user-e']);
+    expect(accounts.snapshot().current?.userId).toBe('user-e');
   });
 });

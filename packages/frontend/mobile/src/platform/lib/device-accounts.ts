@@ -138,10 +138,14 @@ export class DeviceAccounts {
    * one: the same identity signed in twice is one account); `null`, which only
    * a settled answer of "no session" is, marks the account as signed out
    * elsewhere. A slot that held nobody stays empty.
+   *
+   * `slot` is the one the read was sent from, taken when it started: an answer
+   * that lands after a switch records the account it was asked as, never the
+   * one active now, and nothing for a slot the phone has since forgotten.
    */
-  settle(data: unknown): void {
+  settle(data: unknown, slot: string = this.read().active): void {
     const index = this.read();
-    const slot = index.active;
+    if (slot !== index.active && !index.accounts.some((account) => account.slot === slot)) return;
     const held = index.accounts.find((account) => account.slot === slot);
     if (data === null) {
       if (!held || held.expired) return;

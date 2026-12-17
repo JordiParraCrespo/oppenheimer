@@ -2,7 +2,7 @@ import { Icon } from '@oppenheimer/design-system-mobile/icon';
 import { LogOut, UserPlus } from '@oppenheimer/design-system-mobile/icons';
 import { Separator } from '@oppenheimer/design-system-mobile/separator';
 import { Text } from '@oppenheimer/design-system-mobile/text';
-import { useAccountChange, useErrorMessage } from '@oppenheimer/frontend-core/react';
+import { useAccountChange, useErrorMessage, useLogout } from '@oppenheimer/frontend-core/react';
 import { DeviceAccountRow, deviceAccounts, useDeviceAccounts } from '@oppenheimer/frontend-mobile';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -14,30 +14,34 @@ import { Pressable, View } from 'react-native';
  * Pressing another moves the whole app to it, with nothing of the one before
  * left on screen; Add another account opens the way in with an empty slot,
  * the current account kept to come back to; Sign out of all accounts ends
- * every session on the phone, each with its own cookie.
+ * every other account's session, each with its own cookie, then the active
+ * one through the app's sign-out. When one refuses, it stops there and says
+ * so, with the active account still signed in and the sheet still open.
  */
-export function DeviceAccounts({ signOutAll }: { signOutAll: () => Promise<void> }) {
+export function DeviceAccounts({ signOutOthers }: { signOutOthers: () => Promise<void> }) {
   const { t } = useTranslation();
   const resolveError = useErrorMessage();
   const { accounts, active } = useDeviceAccounts();
   const change = useAccountChange();
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const logout = useLogout({ onSuccess: () => router.replace('/(auth)/welcome') });
   const full = !deviceAccounts.canAdd();
+  const busy = leaving || logout.isPending;
+  const failure = error ?? logout.error;
 
   const signOutEverywhere = async () => {
     setLeaving(true);
     setError(null);
     try {
-      await signOutAll();
-    } catch (failure) {
-      setError(failure);
+      await signOutOthers();
+    } catch (refused) {
+      setError(refused);
+      return;
     } finally {
       setLeaving(false);
-      // Whoever is still signed in (nobody, or an account that refused) is read afresh.
-      await change(() => {});
-      router.replace('/');
     }
+    logout.mutate();
   };
 
   return (
@@ -51,7 +55,7 @@ export function DeviceAccounts({ signOutAll }: { signOutAll: () => Promise<void>
             <DeviceAccountRow
               account={account}
               current={account.slot === active}
-              disabled={leaving}
+              disabled={busy}
               onPress={() => change(() => deviceAccounts.switchTo(account.slot))}
             />
             <Separator />
@@ -59,8 +63,8 @@ export function DeviceAccounts({ signOutAll }: { signOutAll: () => Promise<void>
         ))}
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ disabled: full || leaving }}
-          disabled={full || leaving}
+          accessibilityState={{ disabled: full || busy }}
+          disabled={full || busy}
           onPress={async () => {
             await change(() => deviceAccounts.beginAdd());
             router.replace('/(auth)/welcome');
@@ -77,8 +81,8 @@ export function DeviceAccounts({ signOutAll }: { signOutAll: () => Promise<void>
             <Separator />
             <Pressable
               accessibilityRole="button"
-              accessibilityState={{ disabled: leaving }}
-              disabled={leaving}
+              accessibilityState={{ disabled: busy }}
+              disabled={busy}
               onPress={signOutEverywhere}
               className="h-12 flex-row items-center gap-3 px-4 active:bg-accent"
             >
@@ -95,10 +99,10 @@ export function DeviceAccounts({ signOutAll }: { signOutAll: () => Promise<void>
           <Text variant="caption">{t('auth.deviceAccounts.full')}</Text>
         </View>
       ) : null}
-      {error ? (
+      {failure ? (
         <View className="px-1">
           <Text role="alert" variant="caption" tone="destructive">
-            {resolveError(error, t('auth.deviceAccounts.signOutAllFailed')).message}
+            {resolveError(failure, t('auth.deviceAccounts.signOutAllFailed')).message}
           </Text>
         </View>
       ) : null}

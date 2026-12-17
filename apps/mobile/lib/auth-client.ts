@@ -64,8 +64,9 @@ export const authClient = client as typeof client & ExpoActions;
  * records nothing: only a settled "no session" marks the account signed out.
  */
 async function readSession() {
+  const slot = deviceAccounts.snapshot().active;
   const result = await authClient.getSession();
-  if (!result.error) deviceAccounts.settle(result.data ?? null);
+  if (!result.error) deviceAccounts.settle(result.data ?? null, slot);
   return result;
 }
 
@@ -184,21 +185,18 @@ async function signOutWith(
 }
 
 /**
- * Sign every account on the phone out, each with its own cookie through a
- * client bound to its keys, so no request carries another account's session
- * and the active account stays what every other request reads until it, too,
- * has gone. An account whose session already ended is only forgotten. One
- * that fails stays signed in, and the first failure is thrown once the rest
- * have been tried.
+ * Sign every account on the phone out but the active one, each with its own
+ * cookie through a client bound to its keys, so no request carries another
+ * account's session and the active account stays what every other request
+ * reads. An account whose session already ended is only forgotten. One that
+ * fails stays signed in, and the first failure is thrown once the rest have
+ * been tried; the caller then signs the active account out through the app's
+ * own sign-out, which also forgets who was using the app.
  */
-export async function signOutAllAccounts(): Promise<void> {
+export async function signOutOtherAccounts(): Promise<void> {
   let failure: unknown = null;
   const { accounts, active } = deviceAccounts.snapshot();
-  const ordered = [
-    ...accounts.filter((a) => a.slot !== active),
-    ...accounts.filter((a) => a.slot === active),
-  ];
-  for (const account of ordered) {
+  for (const account of accounts.filter((each) => each.slot !== active)) {
     try {
       if (!account.expired) {
         const storage = deviceAccounts.storageFor(account.slot);

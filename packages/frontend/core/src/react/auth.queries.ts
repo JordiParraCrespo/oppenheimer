@@ -2,6 +2,7 @@
 
 import type { LoginDto } from '@oppenheimer/shared';
 import {
+  type QueryClient,
   type UseMutationOptions,
   type UseQueryOptions,
   useMutation,
@@ -101,6 +102,9 @@ export function useLogout(options?: Omit<UseMutationOptions<void, Error, void>, 
   });
 }
 
+/** Changes queued per query client, so two switches never interleave. */
+const accountChanges = new WeakMap<QueryClient, Promise<void>>();
+
 /**
  * Act as another account of the device's, with nothing of the one before
  * left on screen: what is in flight is cancelled and every read but the
@@ -108,14 +112,32 @@ export function useLogout(options?: Omit<UseMutationOptions<void, Error, void>, 
  * then the session is read afresh as it (the gate waits on it), which also
  * settles whether anyone is signed in at all. `change` is the platform's:
  * which cookie the next request carries is not the kernel's to know.
+ *
+ * Changes run one after another: a second switch waits for the first one's
+ * session read to answer, so that answer (and any cookie it refreshes) lands
+ * under the account it was asked as. A session query already dropped (a
+ * sign-out clears the cache) is read again through an observer of its own.
  */
 export function useAccountChange(): (change: () => void) => Promise<void> {
   const queryClient = useQueryClient();
-  return async (change) => {
-    await queryClient.cancelQueries();
-    queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== authKeys.all[0] });
-    change();
-    await queryClient.resetQueries({ queryKey: authKeys.session() });
+  const session = useSessionRestore({ enabled: false });
+  return (change) => {
+    const run = async () => {
+      await queryClient.cancelQueries();
+      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== authKeys.all[0] });
+      change();
+      if (queryClient.getQueryCache().find({ queryKey: authKeys.session(), exact: true })) {
+        await queryClient.resetQueries({ queryKey: authKeys.session() });
+      } else {
+        await session.refetch();
+      }
+    };
+    const next = (accountChanges.get(queryClient) ?? Promise.resolve()).then(run, run);
+    accountChanges.set(
+      queryClient,
+      next.catch(() => {}),
+    );
+    return next;
   };
 }
 

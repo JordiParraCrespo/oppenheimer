@@ -168,7 +168,7 @@ Biome (`overrides` in `biome.json`) — no `useEffect` outside `hooks/`, no
   account's own keys, so each account keeps one session cookie in the secure
   store and the active one is the only cookie any request carries. A sign-out
   ends the active account alone and the next one takes over;
-  `signOutAllAccounts` signs each out with its own cookie. A switch is the
+  `signOutOtherAccounts` signs each out with its own cookie. A switch is the
   kernel's `useAccountChange`: drop every read, move the device, read the
   session again, while `WorkspaceGate` keys everything under it by the active
   account so nothing of the previous one stays mounted.
