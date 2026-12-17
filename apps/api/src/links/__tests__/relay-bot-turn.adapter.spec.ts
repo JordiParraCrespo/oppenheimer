@@ -150,6 +150,36 @@ describe('RelayBotTurnAdapter', () => {
     expect(old.link.send).not.toHaveBeenCalled();
   });
 
+  // What breaks this: a contact's turn sent to a runner that would run it in
+  // the home with a shell (one older than `bot.guests`), or a guest turn that
+  // carries the home's files or the tools a mix-up handed it.
+  it('sends a guest’s turn only to a runner that keeps guests out of the home, with no files and no tools', async () => {
+    const files = {
+      bot: { id: 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c6', name: 'Ledger', workspaceId: 'org-1' },
+      manual: '# Manual',
+      userFile: 'About Marta',
+      seed: {},
+      turnId: 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c7',
+    };
+    const tools: HostTurnTools = { list: [], call: vi.fn() };
+    const guest = { ...START, guest: true, files, tools };
+    const old = harness(['bot.turn', 'bot.home', 'bot.tools']);
+    await expect(collect(old.adapter.start(guest, new AbortController().signal))).rejects.toThrow(
+      'answer contacts',
+    );
+    expect(old.link.send).not.toHaveBeenCalled();
+
+    const { adapter, link } = harness(['bot.turn', 'bot.home', 'bot.tools', 'bot.guests']);
+    void collect(adapter.start(guest, new AbortController().signal));
+    await vi.waitFor(() => expect(link.send).toHaveBeenCalled());
+    const sent = sentTurn(link);
+    expect(sent).toMatchObject({ guest: true, systemPrompt: 'You are Ops.' });
+    expect(sent).not.toHaveProperty('tools');
+    expect(sent).not.toHaveProperty('manual');
+    expect(sent).not.toHaveProperty('userFile');
+    expect(sent).not.toHaveProperty('bot');
+  });
+
   it('sends bot.turn.stop for the turn on Stop, and still yields the end the host sends', async () => {
     const { adapter, link, streams } = harness();
     const stop = new AbortController();

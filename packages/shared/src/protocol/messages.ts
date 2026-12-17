@@ -327,6 +327,12 @@ export const RUNNER_CAPABILITIES = [
    */
   'bot.tools',
   /**
+   * Runs `bot.turn`'s `guest` turns (a contact's, a group's) outside the
+   * home, with no tools, MCP server or settings. A runner without it would
+   * run one in the home with a shell, so the relay sends none to it.
+   */
+  'bot.guests',
+  /**
    * Runs a bot's jobs on its host (`opp job`) and sends `bot.job.ended` when
    * one ends.
    */

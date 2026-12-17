@@ -185,6 +185,11 @@ export interface BotHostTurn {
   remember(conversation: string): Promise<void>;
   /** The bot's home, when the turn runs in one: the manual takes the system prompt's place. */
   files?: BotHomeTurnFiles;
+  /**
+   * The turn answers someone other than the owner: the host runs it outside
+   * the home, with no tools of Claude Code's and none of the host's settings.
+   */
+  guest?: boolean;
 }
 
 /** What a turn brings for the bot's home on its host: the files the runner writes there. */

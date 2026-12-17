@@ -400,12 +400,19 @@ describe('BotTurnContextResolver', () => {
     expect(shaped.request.message).not.toContain('Steps for triage.');
   });
 
-  // What breaks this: a contact reaching the host's shell and files through a
-  // bot that runs there.
-  it('runs a contact’s turn of a host bot in the API, never on the host', async () => {
+  // What breaks this: a contact reaching the home's shell, files or the
+  // owner's memory through a bot that runs there (a guest turn sent with the
+  // home's files, its tools, or the manual rendered for the owner), a
+  // contact's turn still answered in the API, outside the bot's runtime, or a
+  // guest resuming the Claude Code conversation a home turn stored for the
+  // same chat (Claude Code resumes by id from any folder, so the contact would
+  // read the owner's whole transcript: a chat that was the owner's, allowed
+  // later as a contact, keeps its conversation id).
+  it('runs a contact’s turn of a host bot on the host as a guest: no home, no tools, no manual of the owner’s, no conversation of the home’s', async () => {
     const { resolver, hostConversations } = setup(async () => [], {
       runtime: 'host',
       channelChat: { chatId: '120363000000000001@g.us' },
+      hostConversation: '5f0c6f3e-1111-4c5d-8e6f-70819203b4c5',
     });
     const { turn } = whatsappContactTurn(
       {
@@ -429,8 +436,14 @@ describe('BotTurnContextResolver', () => {
     );
     const shaped = await resolver.resolve(turn, new Date('2026-10-15T09:00:00Z'));
     if (!shaped) throw new Error('the contact’s turn did not run');
-    expect(shaped.request.host).toBeUndefined();
-    expect(hostConversations.find).not.toHaveBeenCalled();
+    expect(shaped.request.host).toMatchObject({ hostId: HOME, home: 'bot-1', guest: true });
+    expect(shaped.request.host?.files).toBeUndefined();
+    expect(shaped.request.tools).toEqual([]);
+    expect(shaped.request.engineTools).toBe(false);
+    expect(shaped.request.systemPrompt).not.toContain('MEMORY.md');
+    expect(shaped.request.host?.conversation).toBeUndefined();
+    await shaped.request.host?.remember('5f0c6f3e-2222-4c5d-8e6f-70819203b4c5');
+    expect(hostConversations.remember).not.toHaveBeenCalled();
   });
 
   // What breaks this: a group whose bot is meant to answer by voice never

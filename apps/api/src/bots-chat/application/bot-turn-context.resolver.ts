@@ -50,7 +50,7 @@ import type { BotTurnEntity } from '../domain/bot-turn.entity';
 import { BotTurnBudget } from '../domain/bot-turn-budget.policy';
 import { composeTurnContext, withTurnContext } from '../domain/bot-turn-context.policy';
 import { turnReach } from '../domain/bot-turn-reach.policy';
-import { botHomeFolder, turnRunsOnHost } from '../domain/bot-turn-runtime.policy';
+import { botHomeFolder, turnPlace } from '../domain/bot-turn-runtime.policy';
 import type { OwnerHost, OwnerHostsPort } from '../infrastructure/owner-hosts.port';
 import { BotApprovalRequestFactory } from './bot-approval-request.factory';
 import { BotApprovalStartedPolicy, type BotTurnShape } from './bot-approval-started.policy';
@@ -134,10 +134,12 @@ export class BotTurnContextResolver {
     const credential = await this.access.credential(turn.organizationId, turn.provider, now);
     const owner = await this.owners.resolve(turn.organizationId, bot.createdByUserId);
     const reach = turnReach(turn);
-    // On its host the bot has Claude Code's own tools and ours, through the
-    // runner (`runner mcp`), less those whose work the home keeps as files.
-    // A shell on the owner's host acts as the owner: one who can no longer act leaves none.
-    const onHost = owner !== null && turnRunsOnHost(bot.runtime, turn.provider, reach);
+    // In its home the bot has Claude Code's own tools and ours, through the
+    // runner (`runner mcp`), less those whose work the home keeps as files; a
+    // guest's turn runs on the host with none. A run on the owner's host acts
+    // as the owner: one who can no longer act leaves none.
+    const place = owner === null ? 'api' : turnPlace(bot.runtime, turn.provider, reach);
+    const onHost = place === 'home';
     // The summary covers the console chat; a channel's conversation is read without one.
     const summarized = turn.inConsole
       ? await this.summaries.findForBot(turn.organizationId, bot.id)
@@ -294,9 +296,11 @@ export class BotTurnContextResolver {
       // turn reported.
       contextWindow:
         botModelContextWindow(turn.provider, turn.model) ?? lastContext?.window ?? null,
-      ...(onHost && { host: await this.hostTurn(turn, bot.id, bot.homeHostId) }),
+      ...(place !== 'api' && {
+        host: await this.hostTurn(turn, bot.id, bot.homeHostId, place === 'guest'),
+      }),
     };
-    if (request.host?.hostId) {
+    if (request.host?.hostId && onHost) {
       // Its home is where its documents and memory live: the manual is the
       // prompt as rendered for the host, and a new home starts from the record.
       request.host.files = {
@@ -316,18 +320,26 @@ export class BotTurnContextResolver {
   }
 
   /**
-   * Where a turn on the bot's home host runs: its folder there, and the
-   * Claude Code conversation this chat continues on that host, kept as the
-   * run reports it. None is chosen when the bot has no home host; the engine
-   * fails the turn saying so.
+   * Where a turn on the bot's home host runs: its folder there (a guest's
+   * runs beside it, never in it), and the Claude Code conversation this chat
+   * continues on that host, kept as the run reports it. None is chosen when
+   * the bot has no home host; the engine fails the turn saying so.
+   *
+   * A guest resumes nothing and keeps nothing: Claude Code resumes a
+   * conversation by id from any folder, and a chat that was the owner's keeps
+   * its id once allowed as a contact, so a stored conversation would hand the
+   * contact the owner's transcript. Each guest turn starts from the history
+   * the turn carries, as it did in the API.
    */
   private async hostTurn(
     turn: BotTurnEntity,
     botId: string,
     hostId: string | null,
+    guest: boolean,
   ): Promise<NonNullable<BotTurnContext['host']>> {
     const home = botHomeFolder(botId);
-    if (!hostId) return { hostId: null, home, remember: async () => {} };
+    const as = guest ? { guest: true } : {};
+    if (!hostId || guest) return { hostId, home, ...as, remember: async () => {} };
     const chat = {
       organizationId: turn.organizationId,
       botId,
@@ -338,6 +350,7 @@ export class BotTurnContextResolver {
     return {
       hostId,
       home,
+      ...as,
       ...(conversation ? { conversation } : {}),
       remember: (claudeConversationId) =>
         this.hostConversations.remember(chat, claudeConversationId),
