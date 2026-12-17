@@ -465,6 +465,20 @@ export class RunnerLinkGateway {
           });
         }
         return;
+      case 'bot.tool.list':
+      case 'bot.tool.call':
+        // Asked by the turn's run: its stream serves it. A turn this process
+        // no longer runs answers it ended, so the host's call does not hang.
+        if (!this.streams.deliver(link.hostId, message)) {
+          link.send({
+            type: 'bot.tool.result',
+            commandId: message.commandId,
+            requestId: message.requestId,
+            text: 'This turn is no longer running in Oppenheimer, so its tools cannot be called.',
+            isError: true,
+          });
+        }
+        return;
       case 'command.failed': {
         // A refusal of a request someone is waiting on is that waiter's, first.
         if (this.replies.settle(link.hostId, message)) return;

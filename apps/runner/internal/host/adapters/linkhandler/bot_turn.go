@@ -161,6 +161,10 @@ func (h *Handler) botTurn(m link.BotTurn, onLink uint64) {
 	if m.Credential != nil {
 		req.APIKey, req.BaseURL, req.Bearer = m.Credential.ApiKey, m.Credential.BaseURL, m.Credential.Bearer
 	}
+	if m.Tools && h.tools != nil {
+		req.Tools = true
+		defer h.tools.opened(m.Home, m.CommandID)()
+	}
 
 	out := newTurnOutput(h.port, m.CommandID, cancel)
 	end, err := h.host.BotTurn(ctx, req, out.add)

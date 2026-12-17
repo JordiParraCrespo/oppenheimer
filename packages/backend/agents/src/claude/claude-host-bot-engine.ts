@@ -9,6 +9,13 @@ import {
 import { describeError, failed, guardTurn, ToolCallData } from '../turn';
 import { ClaudeEventTranslator } from './claude-events';
 import { claudeMessageParts, GLM_BASE_URL } from './claude-options';
+import {
+  TOOL_NAMES_NOTE,
+  type ToolAnswer,
+  type ToolListing,
+  toolCaller,
+  toolListing,
+} from './claude-tool-server';
 
 /** What a host is asked to run: one headless Claude Code turn in the bot's folder. */
 export interface HostTurnStart {
@@ -27,6 +34,17 @@ export interface HostTurnStart {
   };
   /** The bot's home, when the turn runs in one. */
   files?: BotHomeTurnFiles;
+  /** The turn's Oppenheimer tools, served to the host's Claude Code as the `oppenheimer` MCP server. */
+  tools?: HostTurnTools;
+}
+
+/**
+ * The turn's tools as the host asks for them: the list, and a call run here,
+ * in the process that runs the turn, as an in-process turn's tools are.
+ */
+export interface HostTurnTools {
+  list: readonly ToolListing[];
+  call(name: string, input: unknown, callId: string | undefined, signal: AbortSignal): Promise<ToolAnswer>;
 }
 
 /** What comes back while it runs: Claude Code's stream-json lines, then its end. */
@@ -77,11 +95,23 @@ export class ClaudeHostBotEngine extends BotEngine {
       );
       return;
     }
-    const translator = new ClaudeEventTranslator(new ToolCallData());
+    const made = new ToolCallData();
+    const translator = new ClaudeEventTranslator(made);
+    const tools: HostTurnTools | undefined =
+      request.tools.length > 0
+        ? {
+            list: toolListing(request.tools),
+            call: toolCaller(
+              request.tools,
+              { signal: request.signal, apiKey: request.apiKey, steering: request.steering },
+              made,
+            ),
+          }
+        : undefined;
     let remembered = host.conversation;
     try {
       for await (const chunk of this.transport.start(
-        hostTurnStart(request, { ...host, hostId: host.hostId }),
+        hostTurnStart(request, { ...host, hostId: host.hostId }, tools),
         request.signal,
       )) {
         if (chunk.type === 'ended') {
@@ -114,6 +144,7 @@ export class ClaudeHostBotEngine extends BotEngine {
 export function hostTurnStart(
   request: BotTurnRequest,
   host: BotHostTurn & { hostId: string },
+  tools?: HostTurnTools,
 ): HostTurnStart {
   const parts = claudeMessageParts(
     host.conversation ? { ...request, history: [] } : request,
@@ -130,7 +161,7 @@ export function hostTurnStart(
         ? `${text}\n\n(${images} attached image${images === 1 ? '' : 's'} could not be passed to this turn.)`
         : text,
     // In its home the manual is `AGENTS.md`, which Claude Code reads itself.
-    systemPrompt: host.files ? '' : request.systemPrompt,
+    systemPrompt: host.files ? '' : withToolNames(request.systemPrompt, tools),
     model: request.model,
     ...(request.effort ? { effort: request.effort } : {}),
     credential: {
@@ -142,8 +173,16 @@ export function hostTurnStart(
           : {}),
       bearer: glm,
     },
-    ...(host.files ? { files: host.files } : {}),
+    ...(host.files
+      ? { files: { ...host.files, manual: withToolNames(host.files.manual, tools) } }
+      : {}),
+    ...(tools ? { tools } : {}),
   };
+}
+
+/** The manual, with how Claude Code names our tools when the turn has some. */
+function withToolNames(manual: string, tools: HostTurnTools | undefined): string {
+  return tools && manual ? `${manual}\n\n${TOOL_NAMES_NOTE}` : manual;
 }
 
 function parseLine(line: string): SDKMessage | null {

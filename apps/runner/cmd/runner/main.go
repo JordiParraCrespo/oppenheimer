@@ -142,10 +142,17 @@ func dispatch(ctx context.Context, args []string) (int, error) {
 		fs := flag.NewFlagSet("mcp", flag.ContinueOnError)
 		session := fs.String("session", "", "the session the tools act for (default: OPPENHEIMER_SESSION)")
 		socket := fs.String("socket", "", "the daemon's socket (default: OPPENHEIMER_SOCKET, else this host's)")
+		bot := fs.String("bot", "", "serve Oppenheimer's tools to the running turn of the bot with this home, not the session commands")
 		if err := fs.Parse(args); err != nil {
 			return cli.ExitUsage, err
 		}
 		return withDelegation(func(d cli.Delegation) error {
+			if *socket != "" {
+				d.Socket = *socket
+			}
+			if *bot != "" {
+				return cli.BotMCP(ctx, os.Stdin, os.Stdout, d, *bot, version)
+			}
 			if *session != "" {
 				d.Self = *session
 			}

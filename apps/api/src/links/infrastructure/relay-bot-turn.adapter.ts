@@ -3,12 +3,22 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   type HostTurnChunk,
   type HostTurnStart,
+  type HostTurnTools,
   HostTurnTransport,
 } from '@oppenheimer/backend-agents';
 import {
+  BOT_TOOL_DESCRIPTION_MAX_CHARS,
+  BOT_TOOL_JSON_MAX_CHARS,
+  BOT_TOOL_RESULT_IMAGE_MAX_CHARS,
+  BOT_TOOL_RESULT_IMAGES_MAX,
+  BOT_TOOL_RESULT_MAX_CHARS,
+  BOT_TOOLS_MAX,
   BOT_TURN_MAX_SECONDS,
   BOT_TURN_MESSAGE_MAX_CHARS,
   BOT_TURN_SYSTEM_PROMPT_MAX_CHARS,
+  type BotToolCallMessage,
+  type BotToolListedMessage,
+  type BotToolResultMessage,
   type BotTurnMessage,
   LINK_MAX_FRAME_BYTES,
 } from '@oppenheimer/shared/protocol';
@@ -56,10 +66,12 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
     if (start.files && !link.capabilities.includes('bot.home')) {
       throw new Error('The bot’s home host runs a runner too old to keep its home: update it.');
     }
+    // A runner that cannot hand the run its tools still runs the turn, without them.
+    const tools = link.capabilities.includes('bot.tools') ? start.tools : undefined;
     if (start.systemPrompt.length > BOT_TURN_SYSTEM_PROMPT_MAX_CHARS) {
       throw new Error('The bot’s instructions are too long to send to its host.');
     }
-    const message = botTurnMessage(start);
+    const message = botTurnMessage({ ...start, tools });
     if (!message) throw new Error('The bot’s instructions are too long to send to its host.');
     // Open before sending, so a frame faster than this line cannot be missed.
     const stream = this.streams.open(start.hostId, message.commandId);
@@ -87,6 +99,15 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
             stderr: frame.stderr,
           };
           return;
+        }
+        if (frame.type === 'bot.tool.list') {
+          link.send(toolsListed(frame.commandId, frame.requestId, tools));
+          continue;
+        }
+        if (frame.type === 'bot.tool.call') {
+          // Not awaited: a call that waits on a session must not hold up the stream.
+          void answerToolCall(frame, tools, signal).then((answer) => link.send(answer));
+          continue;
         }
         for (const line of frame.lines) yield { type: 'line', line };
       }
@@ -172,6 +193,7 @@ function turnMessage(start: HostTurnStart, commandId: string, message: string): 
       bearer: start.credential.bearer,
     },
     maxSeconds: BOT_HOST_TURN_SECONDS,
+    ...(start.tools ? { tools: true } : {}),
     ...(start.files
       ? {
           turnId: start.files.turnId,
@@ -196,4 +218,107 @@ function tailWithin(text: string, max: number): string {
   // A low surrogate whose high half was cut off starts one later.
   if (unit >= 0xdc00 && unit <= 0xdfff) start += 1;
   return text.slice(start);
+}
+
+/**
+ * The turn's tools as the host lists them, inside one link frame: a tool
+ * whose schema is past the protocol's ceiling is left out, and a list that
+ * would not fit has the descriptions of the tools that may wait behind the
+ * tool search cut until it does.
+ */
+export function toolsListed(
+  commandId: string,
+  requestId: string,
+  tools: HostTurnTools | undefined,
+): BotToolListedMessage {
+  const entries = (tools?.list ?? [])
+    .map((tool) => ({
+      name: tool.name,
+      description: Array.from(tool.description).slice(0, BOT_TOOL_DESCRIPTION_MAX_CHARS).join(''),
+      inputSchema: JSON.stringify(tool.inputSchema),
+      ...(tool.readOnly ? { readOnly: true } : {}),
+      ...(tool.alwaysLoad ? { alwaysLoad: true } : {}),
+    }))
+    .filter((tool) => tool.inputSchema.length <= BOT_TOOL_JSON_MAX_CHARS)
+    .slice(0, BOT_TOOLS_MAX);
+  const message = (list: typeof entries): BotToolListedMessage => ({
+    type: 'bot.tool.listed',
+    commandId,
+    requestId,
+    tools: list,
+  });
+  for (const cut of [Number.POSITIVE_INFINITY, 1_000, 300, 0]) {
+    const listed = message(
+      entries.map((tool) =>
+        tool.alwaysLoad || cut === Number.POSITIVE_INFINITY
+          ? tool
+          : { ...tool, description: Array.from(tool.description).slice(0, cut).join('') },
+      ),
+    );
+    if (Buffer.byteLength(JSON.stringify(listed)) <= LINK_MAX_FRAME_BYTES) return listed;
+  }
+  return message(entries.filter((tool) => tool.alwaysLoad));
+}
+
+/**
+ * Runs the host's call and answers it inside one link frame: its text cut to
+ * the protocol's ceiling, and images that would not fit left out, saying so.
+ */
+export async function answerToolCall(
+  call: BotToolCallMessage,
+  tools: HostTurnTools | undefined,
+  signal: AbortSignal,
+): Promise<BotToolResultMessage> {
+  const answer = (text: string, isError: boolean, images: BotToolResultMessage['images'] = []) =>
+    fitResult({
+      type: 'bot.tool.result',
+      commandId: call.commandId,
+      requestId: call.requestId,
+      text,
+      ...(images.length > 0 ? { images } : {}),
+      isError,
+    });
+  if (!tools) return answer('This turn has no Oppenheimer tools.', true);
+  let input: unknown;
+  try {
+    input = JSON.parse(call.arguments || '{}');
+  } catch {
+    return answer('The call’s arguments are not JSON.', true);
+  }
+  try {
+    const result = await tools.call(call.name, input, call.toolUseId, signal);
+    const images = result.images
+      .filter((image) => image.data.length <= BOT_TOOL_RESULT_IMAGE_MAX_CHARS)
+      .slice(0, BOT_TOOL_RESULT_IMAGES_MAX);
+    const left = result.images.length - images.length;
+    const note =
+      left > 0 ? `\n\n(${left} image${left === 1 ? '' : 's'} too large to pass to the host.)` : '';
+    return answer(`${result.text}${note}`, result.isError, images);
+  } catch (error) {
+    return answer(error instanceof Error ? error.message : 'The tool failed.', true);
+  }
+}
+
+/** A result inside one link frame: its images dropped first, then its text cut from the end. */
+function fitResult(result: BotToolResultMessage): BotToolResultMessage {
+  const text = Array.from(result.text).slice(0, BOT_TOOL_RESULT_MAX_CHARS).join('');
+  let fitted: BotToolResultMessage = { ...result, text };
+  const fits = (message: BotToolResultMessage) =>
+    Buffer.byteLength(JSON.stringify(message)) <= LINK_MAX_FRAME_BYTES;
+  while (!fits(fitted) && fitted.images && fitted.images.length > 0) {
+    const images = fitted.images.slice(0, -1);
+    fitted = {
+      ...fitted,
+      images,
+      text: `${fitted.text}\n\n(An image was too large to pass to the host.)`,
+    };
+    if (images.length === 0) delete fitted.images;
+  }
+  if (fits(fitted)) return fitted;
+  // Text past the frame once escaped: halve until it fits.
+  let chars = Array.from(fitted.text);
+  while (chars.length > 0 && !fits({ ...fitted, text: chars.join('') })) {
+    chars = chars.slice(0, Math.floor(chars.length / 2));
+  }
+  return { ...fitted, text: chars.join('') };
 }

@@ -1,4 +1,6 @@
 import type {
+  BotToolCallMessage,
+  BotToolListMessage,
   BotTurnEndedMessage,
   BotTurnOutputMessage,
   CommandFailedMessage,
@@ -6,9 +8,15 @@ import type {
 
 /**
  * A frame of a command that answers in many: a bot turn's output batches,
- * then its end, or its refusal.
+ * the host's asks for the turn's tools meanwhile, then its end, or its
+ * refusal.
  */
-export type LinkStreamFrame = BotTurnOutputMessage | BotTurnEndedMessage | CommandFailedMessage;
+export type LinkStreamFrame =
+  | BotTurnOutputMessage
+  | BotTurnEndedMessage
+  | BotToolListMessage
+  | BotToolCallMessage
+  | CommandFailedMessage;
 
 /** One open stream: its frames in the order the link delivered them, until `close`. */
 export interface LinkStream {

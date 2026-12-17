@@ -10,6 +10,10 @@ import {
   botHomeWriteSchema,
   botHomeWrittenSchema,
   botJobEndedSchema,
+  botToolCallSchema,
+  botToolListedSchema,
+  botToolListSchema,
+  botToolResultSchema,
   botTurnEndedSchema,
   botTurnOutputSchema,
   botTurnSchema,
@@ -316,6 +320,12 @@ export const RUNNER_CAPABILITIES = [
    * turns) and sends `bot.home.backup` after every commit of a home.
    */
   'bot.home.write',
+  /**
+   * Hands a bot's turn its Oppenheimer tools (`bot.turn`'s `tools`): asks
+   * for them with `bot.tool.list` and calls them with `bot.tool.call` on
+   * the turn's `commandId`.
+   */
+  'bot.tools',
   /**
    * Runs a bot's jobs on its host (`opp job`) and sends `bot.job.ended` when
    * one ends.
@@ -2085,6 +2095,10 @@ export const protocolMessageSchema = z.discriminatedUnion('type', [
   botJobEndedSchema,
   botHomeWriteSchema,
   botHomeWrittenSchema,
+  botToolListSchema,
+  botToolListedSchema,
+  botToolCallSchema,
+  botToolResultSchema,
   whatsappLinkSchema,
   whatsappUnlinkSchema,
   whatsappStateSchema,

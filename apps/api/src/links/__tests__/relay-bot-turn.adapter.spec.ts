@@ -1,8 +1,10 @@
 import 'reflect-metadata';
-import type { HostTurnChunk, HostTurnStart } from '@oppenheimer/backend-agents';
+import type { HostTurnChunk, HostTurnStart, HostTurnTools } from '@oppenheimer/backend-agents';
 import {
   BOT_TURN_MESSAGE_MAX_CHARS,
   BOT_TURN_SYSTEM_PROMPT_MAX_CHARS,
+  botToolListedSchema,
+  botToolResultSchema,
   botTurnSchema,
   botTurnStopSchema,
   LINK_MAX_FRAME_BYTES,
@@ -12,9 +14,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LinkRegistryPort, RunnerLink } from '../application/link-registry.port';
 import { InProcessLinkStreams } from '../infrastructure/in-process-link-streams.adapter';
 import {
+  answerToolCall,
   BOT_HOST_TURN_LINK_CHECK_MS,
   botTurnMessage,
   RelayBotTurnAdapter,
+  toolsListed,
 } from '../infrastructure/relay-bot-turn.adapter';
 
 /**
@@ -258,5 +262,95 @@ describe('RelayBotTurnAdapter', () => {
       turnId: files.turnId,
     });
     expect(sent).not.toHaveProperty('systemPrompt');
+  });
+
+  // What breaks this: a call answered on another turn's command (its cards
+  // land in the wrong chat), arguments handed to the tool as text, or a
+  // runner too old for the tools told it has them.
+  it('runs a host turn’s tool calls here, on its own command, and offers tools only to a runner that carries them', async () => {
+    const call = vi.fn(async () => ({ text: 'Reacted.', isError: false, images: [] }));
+    const tools: HostTurnTools = { list: [], call };
+    const { adapter, link, streams } = harness(['bot.turn', 'bot.tools']);
+    void collect(adapter.start({ ...START, tools }, new AbortController().signal));
+    await vi.waitFor(() => expect(link.send).toHaveBeenCalled());
+    const { commandId, tools: offered } = sentTurn(link);
+    expect(offered).toBe(true);
+    streams.deliver(HOST, {
+      type: 'bot.tool.call',
+      commandId,
+      requestId: '5f0c6f3e-3333-4c5d-8e6f-70819203b4c5',
+      name: 'react',
+      arguments: '{"emoji":"👍"}',
+      toolUseId: 'toolu_1',
+    });
+    await vi.waitFor(() => expect(link.send).toHaveBeenCalledTimes(2));
+    expect(call).toHaveBeenCalledWith('react', { emoji: '👍' }, 'toolu_1', expect.any(AbortSignal));
+    expect(botToolResultSchema.parse(vi.mocked(link.send).mock.calls[1]?.[0])).toMatchObject({
+      commandId,
+      requestId: '5f0c6f3e-3333-4c5d-8e6f-70819203b4c5',
+      text: 'Reacted.',
+      isError: false,
+    });
+
+    const old = harness(['bot.turn']);
+    void collect(old.adapter.start({ ...START, tools }, new AbortController().signal));
+    await vi.waitFor(() => expect(old.link.send).toHaveBeenCalled());
+    expect(sentTurn(old.link).tools).toBeUndefined();
+  });
+
+  // What breaks this: a catalog past the frame the runner reads, which closes
+  // the whole link, or a fit that cuts the always-loaded tools' words.
+  it('lists a catalog too big for one frame by cutting the deferred tools’ descriptions, never the always-loaded ones', () => {
+    const long = 'x'.repeat(15_000);
+    const list = Array.from({ length: 60 }, (_, i) => ({
+      name: `tool_${i}`,
+      description: long,
+      inputSchema: { type: 'object' },
+      readOnly: false,
+      alwaysLoad: i === 0,
+    }));
+    const listed = toolsListed(
+      '5f0c6f3e-6666-4c5d-8e6f-70819203b4c5',
+      '5f0c6f3e-4444-4c5d-8e6f-70819203b4c5',
+      { list, call: vi.fn() },
+    );
+    expect(Buffer.byteLength(JSON.stringify(listed))).toBeLessThanOrEqual(LINK_MAX_FRAME_BYTES);
+    expect(botToolListedSchema.parse(listed).tools).toHaveLength(60);
+    expect(listed.tools[0]?.description).toBe(long);
+    expect(listed.tools[1]?.description.length).toBeLessThan(long.length);
+  });
+
+  // What breaks this: arguments that are not JSON thrown at the tool, or an
+  // answer with pictures past the frame closing the link mid-turn.
+  it('answers a call with arguments that are not JSON as an error, and fits a big answer in one frame', async () => {
+    const message = {
+      type: 'bot.tool.call' as const,
+      commandId: '5f0c6f3e-6666-4c5d-8e6f-70819203b4c5',
+      requestId: '5f0c6f3e-5555-4c5d-8e6f-70819203b4c5',
+      name: 'react',
+      arguments: '{not json',
+    };
+    const call = vi.fn();
+    const signal = new AbortController().signal;
+    await expect(answerToolCall(message, { list: [], call }, signal)).resolves.toMatchObject({
+      isError: true,
+    });
+    expect(call).not.toHaveBeenCalled();
+
+    const picture = { data: 'a'.repeat(290_000), mimeType: 'image/png' };
+    const big = await answerToolCall(
+      { ...message, arguments: '{}' },
+      {
+        list: [],
+        call: async () => ({
+          text: '🙂'.repeat(150_000),
+          isError: false,
+          images: [picture, picture, picture],
+        }),
+      },
+      signal,
+    );
+    expect(Buffer.byteLength(JSON.stringify(big))).toBeLessThanOrEqual(LINK_MAX_FRAME_BYTES);
+    expect(botToolResultSchema.parse(big).text.startsWith('🙂')).toBe(true);
   });
 });

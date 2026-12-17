@@ -30,6 +30,7 @@ export {
   ClaudeHostBotEngine,
   type HostTurnChunk,
   type HostTurnStart,
+  type HostTurnTools,
   HostTurnTransport,
 } from './claude/claude-host-bot-engine';
 export { type EngineLlmBinding, engineLlm } from './engine-llm';

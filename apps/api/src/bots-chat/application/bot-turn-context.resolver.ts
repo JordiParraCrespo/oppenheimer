@@ -50,7 +50,11 @@ import type { BotTurnEntity } from '../domain/bot-turn.entity';
 import { BotTurnBudget } from '../domain/bot-turn-budget.policy';
 import { composeTurnContext, withTurnContext } from '../domain/bot-turn-context.policy';
 import { turnReach } from '../domain/bot-turn-reach.policy';
-import { botHomeFolder, turnRunsOnHost } from '../domain/bot-turn-runtime.policy';
+import {
+  botHomeFolder,
+  offeredWhereTurnRuns,
+  turnRunsOnHost,
+} from '../domain/bot-turn-runtime.policy';
 import type { OwnerHost, OwnerHostsPort } from '../infrastructure/owner-hosts.port';
 import { BotApprovalRequestFactory } from './bot-approval-request.factory';
 import { BotApprovalStartedPolicy, type BotTurnShape } from './bot-approval-started.policy';
@@ -134,7 +138,8 @@ export class BotTurnContextResolver {
     const credential = await this.access.credential(turn.organizationId, turn.provider, now);
     const owner = await this.owners.resolve(turn.organizationId, bot.createdByUserId);
     const reach = turnReach(turn);
-    // On its host the bot works with Claude Code's own tools, not the API's.
+    // On its host the bot has Claude Code's own tools and ours, through the
+    // runner (`runner mcp`), less those whose work the home keeps as files.
     // A shell on the owner's host acts as the owner: one who can no longer act leaves none.
     const onHost = owner !== null && turnRunsOnHost(bot.runtime, turn.provider, reach);
     // The summary covers the console chat; a channel's conversation is read without one.
@@ -173,7 +178,7 @@ export class BotTurnContextResolver {
     };
     // An owner who can no longer act leaves the bot nothing to act through.
     let tools: BotTurnContext['tools'] = [];
-    if (owner && reach.tools && !onHost) {
+    if (owner && reach.tools) {
       const held = () => this.permissions.heldScopes(owner);
       const context: BotToolContext = {
         owner,
@@ -216,12 +221,16 @@ export class BotTurnContextResolver {
       };
       // A child runs on the turn's model and key, with the turn's read-only
       // tools and its budget: it reaches no further than the bot does.
-      const childTools = this.toolbox.readOnlyTools(context, turn.credentialScopes, held);
+      const childTools = this.toolbox
+        .readOnlyTools(context, turn.credentialScopes, held)
+        .filter((tool) => offeredWhereTurnRuns(tool.name, onHost));
       const subagents = this.subagents.create(model, bot.name, childTools, {
         botId: bot.id,
         turnId: turn.id,
       });
-      tools = this.toolbox.tools({ ...context, subagents }, turn.credentialScopes, held);
+      tools = this.toolbox
+        .tools({ ...context, subagents }, turn.credentialScopes, held)
+        .filter((tool) => offeredWhereTurnRuns(tool.name, onHost));
     }
     // The history tells the bot to look at an earlier image again only on a
     // turn that can: offered the tool, on a model that reads images.
@@ -248,13 +257,15 @@ export class BotTurnContextResolver {
         personAbout: reach.ownerMemory ? about : undefined,
         engineCapabilities: reach.tools ? engineCapabilities(turn.provider) : [],
         tools:
-          owner && reach.tools && !onHost
-            ? this.toolbox.catalog(turn.credentialScopes, {
-                preset: bot.permission,
-                permissions,
-                origin: turn.origin,
-                lane: turn.lane,
-              })
+          owner && reach.tools
+            ? this.toolbox
+                .catalog(turn.credentialScopes, {
+                  preset: bot.permission,
+                  permissions,
+                  origin: turn.origin,
+                  lane: turn.lane,
+                })
+                .filter((tool) => offeredWhereTurnRuns(tool.name, onHost))
             : [],
         skills: reach.skills ? skills : [],
         onHost,

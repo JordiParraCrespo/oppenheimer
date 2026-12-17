@@ -74,6 +74,10 @@ there (`product/design/bots/bot-homes.md`). Inside a turn, `opp`, a shim for
 `list`. The runner runs each job in its own process group, publishes what it
 made on success, commits it to the home's history and tells the control
 plane, which wakes the bot. At most 4 run at once, each for at most 24 hours.
+A turn also has Oppenheimer's tools: the runner registers
+`runner mcp --bot <home>` with its Claude Code, and carries each list and
+call to the control plane on the turn's own command (`bot.tool.list`,
+`bot.tool.call`), where the tool runs. Nothing is called once the turn ends.
 
 The account's "Show sessions in the Claude app" (Settings, Agents, in the
 console) makes this host's Claude Code sessions reachable from the Claude app

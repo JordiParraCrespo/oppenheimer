@@ -646,6 +646,38 @@ that writes a report after 40 seconds and ends its turn. The report is
 moved into place, committed as `job <id>`, and the bot is woken in the same
 conversation.
 
+### Slice 4a, built 2026-12-17
+
+Oppenheimer's tools on the host (§4.2), all at once rather than area by
+area, through one door:
+
+- **The same tools, run where they always ran.** A `host` turn is offered
+  the toolset an `oppenheimer` turn has, built by the same factory with the
+  same scopes, permissions and approvals. The runner registers
+  `runner mcp --bot <home>` with the turn's Claude Code (`--mcp-config`);
+  that server asks the daemon on its socket, and the daemon asks the API on
+  the turn's own command over the link (`bot.tool.list`, `bot.tool.call`).
+  The API runs the tool in the process that runs the turn and answers with
+  its text and pictures (`bot.tool.result`). Claude Code's id for the call
+  rides along, so the cards, artifacts and effects a tool makes land on the
+  right step of the chat. No token is put on the host, and nothing is
+  called once the turn has ended.
+- **What the home owns is not a tool there.** `remember`, `forget`,
+  `recall`, `edit_soul`, `edit_instructions`, `save_skill`, `patch_skill` and
+  `delete_skill` are left out on the host: those are files in the home
+  (§3), and two copies would drift. The manual lists the rest by area,
+  then the shell and the folder.
+- **One frame each way.** A catalog past the link's frame keeps the
+  always-loaded tools whole and cuts the deferred ones' descriptions; a
+  result drops pictures, then text, to fit. A runner whose hello lacks
+  `bot.tools` gets no tools (its manual still lists them, a gap that ends
+  as runners update).
+- **Not built yet:** `opp` commands for the same tools in the shell,
+  guest turns (§4.1, slice 4b) and Codex turns.
+
+The live eval gains task 6, "Oppenheimer's tools on the host": the bot adds
+a task to the plan and reacts to the message, both seen through the API.
+
 ### 7.1 The spike's computer tasks
 
 **Ran 2026-12-13, passed** (`scripts/evals/bot-home/`, two runs on Claude

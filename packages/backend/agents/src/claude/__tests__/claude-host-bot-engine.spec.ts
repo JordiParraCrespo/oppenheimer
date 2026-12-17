@@ -123,6 +123,39 @@ describe('ClaudeHostBotEngine', () => {
     expect(next.message).toBe('Run the report');
   });
 
+  // What breaks this: a host turn that cannot reach Oppenheimer's tools, a
+  // call run outside the turn (no steering, no cards), or a manual that never
+  // says Claude Code names them mcp__oppenheimer__<name>, so the model calls
+  // the plain name and nothing runs.
+  it('serves a home’s turn its tools: listed for the host, run here when it calls one, named in its manual', async () => {
+    const run = vi.fn(async () => ({ content: 'Reacted.' }));
+    const tools = [
+      { name: 'react', description: 'React.', inputSchema: { type: 'object' }, run },
+      { name: 'search_mail', description: 'Search.', inputSchema: {}, readOnly: true, deferrable: true, run },
+    ];
+    let answered: unknown;
+    const transport: ScriptedTransport = new ScriptedTransport(async function* (signal) {
+      answered = await transport.started[0]?.tools?.call('react', { emoji: '👍' }, 'toolu_1', signal);
+      yield* replay(LINES);
+    });
+    const files = {
+      bot: { id: 'bot-1', name: 'Ledger', workspaceId: 'ws-1' },
+      manual: '# Manual',
+      userFile: 'About you',
+      seed: {},
+      turnId: 'turn-1',
+    };
+    await collect(new ClaudeHostBotEngine(transport).run(request(hostTurn({ files }), { tools })));
+    const [started] = transport.started;
+    expect(started?.tools?.list).toEqual([
+      expect.objectContaining({ name: 'react', alwaysLoad: true, readOnly: false }),
+      expect.objectContaining({ name: 'search_mail', alwaysLoad: false, readOnly: true }),
+    ]);
+    expect(run).toHaveBeenCalledWith({ emoji: '👍' }, expect.anything());
+    expect(answered).toMatchObject({ text: 'Reacted.', isError: false });
+    expect(started?.files?.manual).toContain('mcp__oppenheimer__send_to_session');
+  });
+
   // What breaks this: the manual sent twice, as AGENTS.md and again as an
   // appended system prompt, or a home's files dropped on the way to the host.
   it('sends a home’s turn its files, with the manual in their place of the system prompt', async () => {

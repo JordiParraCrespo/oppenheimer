@@ -125,7 +125,7 @@ const SECTIONS: readonly PromptSection[] = [
   () => promptText('core/system-turn-context', { tag: TURN_CONTEXT_TAG }),
   ({ input, sessions, commands, terminals }) =>
     input.onHost
-      ? promptText('core/system-what-you-can-do.on-host')
+      ? whatYouCanDoOnHost(input.tools, sessions)
       : whatYouCanDo(input.engineCapabilities, input.tools, sessions, commands, terminals.size > 0),
   () => promptText('core/system-rules'),
   // What holds on every turn for each capability the turn can use, in the list's order.
@@ -331,19 +331,7 @@ function whatYouCanDo(
   commands: boolean,
   terminals: boolean,
 ): string {
-  const byGroup = new Map<string, string[]>();
-  for (const tool of tools) {
-    const label = (tool.group && TOOL_GROUP_LABELS.get(tool.group)) || 'Other';
-    byGroup.set(label, [...(byGroup.get(label) ?? []), `\`${tool.name}\``]);
-  }
-  const order = [...TOOL_GROUP_LABELS.values(), 'Other'];
-  const lines = [
-    ...engine.map((capability) => `- ${capability}`),
-    ...order.flatMap((label) => {
-      const names = byGroup.get(label);
-      return names ? [`- ${label}: ${names.join(', ')}`] : [];
-    }),
-  ];
+  const lines = toolLines(engine, tools);
   if (lines.length === 0) lines.push(promptText('core/system-what-you-can-do.answer-only'));
   const reachable = [
     promptText(REACHABLE[`${commands}:${terminals}`]),
@@ -361,6 +349,40 @@ function whatYouCanDo(
   return promptText('core/system-what-you-can-do.body', {
     lines: lines.join('\n'),
     closing: closing.join(' '),
+  });
+}
+
+/** The engine's abilities in words, then our tools by name, area by area, one line each. */
+function toolLines(engine: readonly string[], tools: readonly BotPromptTool[]): string[] {
+  const byGroup = new Map<string, string[]>();
+  for (const tool of tools) {
+    const label = (tool.group && TOOL_GROUP_LABELS.get(tool.group)) || 'Other';
+    byGroup.set(label, [...(byGroup.get(label) ?? []), `\`${tool.name}\``]);
+  }
+  const order = [...TOOL_GROUP_LABELS.values(), 'Other'];
+  return [
+    ...engine.map((capability) => `- ${capability}`),
+    ...order.flatMap((label) => {
+      const names = byGroup.get(label);
+      return names ? [`- ${label}: ${names.join(', ')}`] : [];
+    }),
+  ];
+}
+
+/**
+ * The section for a turn on the bot's home host: Oppenheimer's tools, which
+ * the runner hands Claude Code, by area, and then the host's shell and the
+ * bot's folder, which are its own there. Not a closed list: Claude Code's
+ * own tools (the shell, files, the web) come on top.
+ */
+function whatYouCanDoOnHost(tools: readonly BotPromptTool[], sessions: boolean): string {
+  const lines = toolLines([], tools);
+  return promptText('core/system-what-you-can-do.on-host', {
+    lines:
+      lines.length > 0
+        ? lines.join('\n')
+        : promptText('core/system-what-you-can-do.on-host-no-tools'),
+    codeWork: sessions ? promptText('core/system-what-you-can-do.code-work-goes-to-sessions') : '',
   });
 }
 

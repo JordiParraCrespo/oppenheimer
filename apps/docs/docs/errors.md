@@ -1490,6 +1490,8 @@ for a 404 or 428, 6 for a 502, 503 or 504, 7 for `PAIR_009`, and 1 for anything 
 | `BOTTURN_008` <a id="botturn_008" />   | The bot has as many jobs running as it may   | 409  |
 | `BOTTURN_009` <a id="botturn_009" />   | No such job                                  | 404  |
 | `BOTTURN_010` <a id="botturn_010" />   | The job cannot be started as asked           | 400  |
+| `BOTTURN_011` <a id="botturn_011" />   | No turn of this bot is running with Oppenheimer's tools | 404  |
+| `BOTTURN_012` <a id="botturn_012" />   | Oppenheimer did not answer the tool call     | 504  |
 | `COMPUTER_001` <a id="computer_001" /> | Using this host's screen is off              | 403  |
 | `COMPUTER_002` <a id="computer_002" /> | This host has no screen the runner can use   | 424  |
 | `COMPUTER_003` <a id="computer_003" /> | The action does not fit the screen           | 400  |

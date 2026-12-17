@@ -145,6 +145,7 @@ const (
 	CapabilityBotTurn                  = "bot.turn"
 	CapabilityBotHome                  = "bot.home"
 	CapabilityBotHomeWrite             = "bot.home.write"
+	CapabilityBotTools                 = "bot.tools"
 	CapabilityBotJob                   = "bot.job"
 	CapabilityTerminalDrive            = "terminal.drive"
 	CapabilityComputerUse              = "computer.use"
@@ -237,6 +238,10 @@ const (
 	TypeBotJobEnded             = "bot.job.ended"
 	TypeBotHomeWrite            = "bot.home.write"
 	TypeBotHomeWritten          = "bot.home.written"
+	TypeBotToolList             = "bot.tool.list"
+	TypeBotToolListed           = "bot.tool.listed"
+	TypeBotToolCall             = "bot.tool.call"
+	TypeBotToolResult           = "bot.tool.result"
 	TypeWhatsappLink            = "whatsapp.link"
 	TypeWhatsappUnlink          = "whatsapp.unlink"
 	TypeWhatsappState           = "whatsapp.state"
@@ -344,6 +349,10 @@ var MessageTypes = []string{
 	TypeBotJobEnded,
 	TypeBotHomeWrite,
 	TypeBotHomeWritten,
+	TypeBotToolList,
+	TypeBotToolListed,
+	TypeBotToolCall,
+	TypeBotToolResult,
 	TypeWhatsappLink,
 	TypeWhatsappUnlink,
 	TypeWhatsappState,
@@ -530,6 +539,14 @@ func NewMessage(messageType string) (any, bool) {
 		return new(BotHomeWrite), true
 	case TypeBotHomeWritten:
 		return new(BotHomeWritten), true
+	case TypeBotToolList:
+		return new(BotToolList), true
+	case TypeBotToolListed:
+		return new(BotToolListed), true
+	case TypeBotToolCall:
+		return new(BotToolCall), true
+	case TypeBotToolResult:
+		return new(BotToolResult), true
 	case TypeWhatsappLink:
 		return new(WhatsappLink), true
 	case TypeWhatsappUnlink:
@@ -1370,6 +1387,7 @@ type BotTurn struct {
 	Manual       string             `json:"manual,omitempty"`
 	UserFile     string             `json:"userFile,omitempty"`
 	Seed         *BotTurnSeed       `json:"seed,omitempty"`
+	Tools        bool               `json:"tools,omitempty"`
 }
 
 // BotTurnCredential is BotTurn.Credential.
@@ -1480,6 +1498,56 @@ type BotHomeWritten struct {
 	Type      string `json:"type"`
 	CommandID string `json:"commandId"`
 	Commit    string `json:"commit"`
+}
+
+// BotToolList is the `bot.tool.list` message.
+type BotToolList struct {
+	Type      string `json:"type"`
+	CommandID string `json:"commandId"`
+	RequestID string `json:"requestId"`
+}
+
+// BotToolListed is the `bot.tool.listed` message.
+type BotToolListed struct {
+	Type      string               `json:"type"`
+	CommandID string               `json:"commandId"`
+	RequestID string               `json:"requestId"`
+	Tools     []BotToolListedTools `json:"tools"`
+}
+
+// BotToolListedTools is BotToolListed.Tools.
+type BotToolListedTools struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	InputSchema string `json:"inputSchema"`
+	ReadOnly    bool   `json:"readOnly,omitempty"`
+	AlwaysLoad  bool   `json:"alwaysLoad,omitempty"`
+}
+
+// BotToolCall is the `bot.tool.call` message.
+type BotToolCall struct {
+	Type      string `json:"type"`
+	CommandID string `json:"commandId"`
+	RequestID string `json:"requestId"`
+	Name      string `json:"name"`
+	Arguments string `json:"arguments"`
+	ToolUseID string `json:"toolUseId,omitempty"`
+}
+
+// BotToolResult is the `bot.tool.result` message.
+type BotToolResult struct {
+	Type      string                `json:"type"`
+	CommandID string                `json:"commandId"`
+	RequestID string                `json:"requestId"`
+	Text      string                `json:"text"`
+	Images    []BotToolResultImages `json:"images,omitempty"`
+	IsError   bool                  `json:"isError"`
+}
+
+// BotToolResultImages is BotToolResult.Images.
+type BotToolResultImages struct {
+	Data     string `json:"data"`
+	MimeType string `json:"mimeType"`
 }
 
 // WhatsappLink is the `whatsapp.link` message.

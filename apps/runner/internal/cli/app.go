@@ -21,6 +21,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/execpolicy"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/folders"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/jobproc"
+	hostlink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/linkhandler"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/policyfile"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/system"
 	hostapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
@@ -132,6 +133,9 @@ type App struct {
 	// daemon's link; nil is a host that offers none (RUNNER_TELEGRAM=off), or
 	// a subcommand that holds no link.
 	Telegram *tgapp.Service
+	// BotTools carries a bot turn's calls to Oppenheimer's tools, from
+	// `runner mcp` on the socket to the control plane on the link.
+	BotTools *hostlink.ToolBridge
 
 	// downloads keeps the runner's own update check and a round of agent
 	// updates from running at once: two downloads on one link, and a
@@ -213,6 +217,7 @@ func New(version string) (*App, error) {
 		Paths: paths, Version: version,
 		Host: hostSvc, Pairing: pairingSvc, Service: serviceSvc,
 		StatePath: filepath.Join(paths.State(), updstate.FileName),
+		BotTools:  hostlink.NewToolBridge(),
 	}
 	if manager != nil {
 		app.UnitPath = manager.Path()
