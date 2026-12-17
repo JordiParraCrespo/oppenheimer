@@ -87,7 +87,7 @@ func (a *App) Unpair(ctx context.Context, in io.Reader, out io.Writer, account s
 		doomed = append(doomed, workFolder)
 	}
 	for _, shared := range []string{a.Paths.WhatsApp(), a.Paths.Telegram()} {
-		if channelOwnedBy(shared, account) {
+		if a.channelOwnedBy(shared, account) {
 			doomed = append(doomed, shared)
 		}
 	}
@@ -136,10 +136,10 @@ func (a *App) Unpair(ctx context.Context, in io.Reader, out io.Writer, account s
 	return errors.Join(append(errs, p.err)...)
 }
 
-// channelOwnedBy reports whether a channel folder an older runner kept is now
-// account's (linkHandler.channelDir).
-func channelOwnedBy(shared, account string) bool {
-	owner, ok := channelOwner(shared)
+// channelOwnedBy reports whether a channel folder an older runner kept is
+// account's (App.legacyChannelOwner).
+func (a *App) channelOwnedBy(shared, account string) bool {
+	owner, _, ok := a.legacyChannelOwner(shared)
 	return ok && owner == account
 }
 
