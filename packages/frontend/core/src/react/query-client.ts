@@ -118,6 +118,17 @@ class AccountBoundMutationCache extends MutationCache {
 }
 
 /**
+ * The mutation cache every app's query client takes, for a client built
+ * without {@link createQueryClient} (the phone app's): each mutation bound to
+ * the account it was sent as.
+ */
+export function createAccountBoundMutationCache(
+  config?: ConstructorParameters<typeof MutationCache>[0],
+): MutationCache {
+  return new AccountBoundMutationCache(config);
+}
+
+/**
  * Every query's hash names the account it was asked as, so an answer to a
  * request made as one account lands in that account's entry and is never
  * read by a tab that has switched to another. The key itself is unchanged:
@@ -176,7 +187,7 @@ export function createQueryClient(
   const defaults = defaultQueryClientOptions(staleTime);
   const config: QueryClientConfig = {
     queryCache: new QueryCache({ onError: (error) => onError(error, 'query') }),
-    mutationCache: new AccountBoundMutationCache({
+    mutationCache: createAccountBoundMutationCache({
       onError: (error) => onError(error, 'mutation'),
     }),
     defaultOptions: {

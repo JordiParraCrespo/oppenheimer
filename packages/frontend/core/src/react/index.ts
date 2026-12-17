@@ -57,6 +57,7 @@ export {
 export { useQueries, useQuery, useSuspenseQueries, useSuspenseQuery } from './query';
 export {
   ACROSS_ACCOUNTS,
+  createAccountBoundMutationCache,
   createQueryClient,
   type SessionExpiryTarget,
 } from './query-client';
