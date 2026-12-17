@@ -91,6 +91,11 @@ func createInput(m link.SessionCreate, account string) (sessionsapp.CreateInput,
 	if m.GitAuthor != nil {
 		in.GitAuthor = sessionsdomain.GitAuthor{Name: m.GitAuthor.Name, Email: m.GitAuthor.Email}
 	}
+	// A child another session's agent asked for (`session.spawn`).
+	if m.Child != nil {
+		in.Parent, in.OutliveParent = m.Child.ParentSessionID, m.Child.OutliveParent
+		in.Quiet, in.Keep = m.Child.Quiet, m.Child.Keep
+	}
 	if m.Folder != "" {
 		if len(m.Checkouts) > 0 || m.Branch != "" {
 			return sessionsapp.CreateInput{}, sessionsdomain.ErrInvalidInput.WithDetail(

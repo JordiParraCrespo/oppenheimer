@@ -5,6 +5,7 @@ import {
   SESSION_EFFORTS,
   SESSION_PERMISSIONS,
 } from '../agents/catalog.js';
+import { FIELD_BOUNDS } from '../schemas/primitives.js';
 import { cloudRepliedSchema, cloudReplySchema } from './cloud-reply.js';
 import {
   desktopCloseSchema,
@@ -663,6 +664,22 @@ export const sessionCreateSchema = z
      * own git configuration signs it, as before. An older runner ignores it.
      */
     gitAuthor: gitAuthorSchema.optional(),
+    /**
+     * Present when another session's agent asked for this one (`session.spawn`):
+     * the runner keeps it as that session's child, tells the parent when it
+     * needs attention or ends (unless `quiet`), and ends it with the parent
+     * (unless `outliveParent`). `keep` brings it back after a reboot, as
+     * `runner sessions run --keep` does. Only ever sent in answer to a spawn,
+     * so a runner that sends none is never sent it.
+     */
+    child: z
+      .object({
+        parentSessionId: sessionIdSchema,
+        outliveParent: z.boolean(),
+        quiet: z.boolean(),
+        keep: z.boolean(),
+      })
+      .optional(),
   })
   /** A session is in a folder or in its checkouts, never both and never neither. */
   .refine((message) => (message.folder === undefined) === message.checkouts.length > 0, {
@@ -1724,6 +1741,51 @@ export const credentialsRevokeSchema = z.object({
 
 export type CredentialsRevokeMessage = z.infer<typeof credentialsRevokeSchema>;
 
+/**
+ * A session's agent asking for a child (`runner sessions run`): the control
+ * plane makes the child's row under the parent, on the parent's host, project
+ * and owner, and sends the host the child's `session.create`, so the console
+ * lists it nested from its first moment. The answer is `session.spawned`, or a
+ * `command.failed` with this `requestId` (a parent that is not live on this
+ * host, too deep a tree, too many live children).
+ *
+ * The child runs in `folder` (beside the parent, on its files) or in a
+ * worktree of its own of one of the parent's checkouts (`githubRepoId`, cut
+ * from `baseBranch`, the parent's own base when absent): exactly one.
+ */
+export const sessionSpawnSchema = z
+  .object({
+    type: z.literal('session.spawn'),
+    requestId: commandIdSchema,
+    parentSessionId: sessionIdSchema,
+    agent: protocolAgentSchema,
+    prompt: promptTextSchema,
+    name: z.string().min(1).max(FIELD_BOUNDS.displayName.max).optional(),
+    folder: hostPathSchema.optional(),
+    githubRepoId: githubRepoIdSchema.optional(),
+    baseBranch: gitRefSchema.optional(),
+    outliveParent: z.boolean(),
+    quiet: z.boolean(),
+    keep: z.boolean(),
+  })
+  .refine((message) => (message.folder === undefined) !== (message.githubRepoId === undefined), {
+    path: ['folder'],
+  })
+  .refine((message) => message.baseBranch === undefined || message.githubRepoId !== undefined, {
+    path: ['baseBranch'],
+  });
+
+export type SessionSpawnMessage = z.infer<typeof sessionSpawnSchema>;
+
+/** The control plane's answer to `session.spawn`: the child's id. Its `session.create` follows. */
+export const sessionSpawnedSchema = z.object({
+  type: z.literal('session.spawned'),
+  requestId: commandIdSchema,
+  sessionId: sessionIdSchema,
+});
+
+export type SessionSpawnedMessage = z.infer<typeof sessionSpawnedSchema>;
+
 // handshake and outcomes
 
 /**
@@ -2012,6 +2074,8 @@ export const protocolMessageSchema = z.discriminatedUnion('type', [
   credentialsTokenSchema,
   credentialsGrantSchema,
   credentialsRevokeSchema,
+  sessionSpawnSchema,
+  sessionSpawnedSchema,
   repositoryPrepareSchema,
   fsListSchema,
   fsListingSchema,

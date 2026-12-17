@@ -616,6 +616,10 @@ are never reissued.
 | `SESSIONS_062` <a id="sessions_062" /> | This host's runner is too old to take its settings from here | 409 |
 | `SESSIONS_063` <a id="sessions_063" /> | The host did not answer in time | 504 |
 | `SESSIONS_064` <a id="sessions_064" /> | The host refused the settings | 422 |
+| `SESSIONS_065` <a id="sessions_065" /> | A session this deep may not start children | 409 |
+| `SESSIONS_066` <a id="sessions_066" /> | This session already has as many children running as it may | 409 |
+| `SESSIONS_067` <a id="sessions_067" /> | The child session could not be started | 500 |
+| `SESSIONS_068` <a id="sessions_068" /> | The session that asked for a child is not running | 409 |
 
 `SESSIONS_001` is also returned for a session that exists in another workspace: the
 scoped read cannot see it, and distinguishing the two would confirm the id.
@@ -703,6 +707,12 @@ runner older than `host.preferences`, which would drop the fields and answer as 
 saved, so it is not asked: update the runner. `SESSIONS_064` is the host refusing a value
 or failing to write its config, with the runner's code as `upstreamCode` (`RUNNER_001` a
 value its variable would not take; nothing changed).
+
+`SESSIONS_065` and `SESSIONS_066` refuse a child a session's agent asks for with `runner
+sessions run`: a tree is at most three sessions deep, and a session runs at most eight
+children at once. Close a child that is done (`runner sessions close <id>`) to start another.
+`SESSIONS_067` is a spawn that failed on the API's side; it is logged there. `SESSIONS_068`
+refuses a child of a session that is stopped, or whose owner left the workspace.
 
 `SESSIONS_005` is what closing makes final. A closed session cannot be renamed,
 stopped, restarted or given another checkout — the row is a tombstone for its
@@ -1569,6 +1579,7 @@ for a 404 or 428, 6 for a 502, 503 or 504, 7 for `PAIR_009`, and 1 for anything 
 | `SESS_023` <a id="sess_023" />         | The visual cannot be shown                   | 400  |
 | `SESS_024` <a id="sess_024" />         | Antigravity could not start the conversation in Google's cloud | 502 |
 | `SESS_025` <a id="sess_025" />         | Antigravity on this host is not signed in to Google | 502 |
+| `SESS_026` <a id="sess_026" />         | The control plane refused the child session | 409 |
 | `TMUX_001` <a id="tmux_001" />         | tmux is not available on this host           | 424  |
 | `TMUX_002` <a id="tmux_002" />         | The tmux server refused the command          | 500  |
 | `GIT_001` <a id="git_001" />           | The worktree could not be prepared           | 500  |

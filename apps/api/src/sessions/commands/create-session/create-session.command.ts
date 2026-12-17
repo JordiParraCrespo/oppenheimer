@@ -2,6 +2,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
 import type { CreateSessionDto } from '@oppenheimer/shared';
 import type { SessionOrigin } from '../../domain/session-turn.policy';
+import type { SessionChild } from '../../domain/work-session.entity';
 
 export class CreateSessionCommand extends CommandBase {
   readonly scope: AccessScope;
@@ -18,6 +19,11 @@ export class CreateSessionCommand extends CommandBase {
   readonly origin: SessionOrigin;
   /** The bot that asked, when origin is `bot`: the routines read it back (`ownSessionGuard`). */
   readonly botId?: string;
+  /**
+   * The session whose agent asked for this one (`session.spawn`), never a
+   * person's request: the HTTP body has no such field.
+   */
+  readonly child?: SessionChild;
 
   constructor(props: CommandProps<CreateSessionCommand>) {
     super(props);
@@ -27,5 +33,6 @@ export class CreateSessionCommand extends CommandBase {
     this.idempotencyKey = props.idempotencyKey;
     this.origin = props.origin;
     this.botId = props.botId;
+    this.child = props.child;
   }
 }

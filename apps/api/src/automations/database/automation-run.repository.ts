@@ -573,6 +573,10 @@ export class AutomationRunRepository
   ) {
     const values: unknown[] = [filters.since];
     const where = [`run."createdAt" >= $1`];
+    if (filters.until) {
+      values.push(filters.until);
+      where.push(`run."createdAt" < $${values.length}`);
+    }
     const tenant = runTenantPredicate(scope, values.length + 1);
     if (tenant) {
       values.push(...tenant.values);
@@ -597,7 +601,7 @@ export class AutomationRunRepository
    * grouping every status once so the total (the requested statuses) and the
    * tabs' counts (the listed ones) both come from it. Offset pagination,
    * because the contract promises page numbers and a total; over one
-   * workspace's window (30 days at most) the offset is cheap. Keyset is the
+   * workspace's window (90 days at most) the offset is cheap. Keyset is the
    * next step if the window ever grows.
    */
   async page(

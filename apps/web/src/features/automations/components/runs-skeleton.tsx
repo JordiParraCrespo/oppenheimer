@@ -7,7 +7,6 @@ import {
   Skeleton,
 } from '@oppenheimer/design-system-web';
 import { LoadingStatus } from '@oppenheimer/frontend-web';
-import type { RunWindow } from '@oppenheimer/shared/automations';
 import { useTranslation } from 'react-i18next';
 import { RUN_STATUS_TABS, type RunStatusTab } from '../lib/runs-search';
 import { FilterRow } from './filter-row';
@@ -18,17 +17,20 @@ const ROWS = 5;
 /**
  * The runs list's place while its first page has not answered, in the
  * list's own card: the status tabs written with their counts as bars, the
- * facets (`facets`, the Runs tab's) at their size, the window as the URL
+ * facets (`facets`, the Runs tab's) at their size, the period as the URL
  * says it, the real column heads, rows on the row's grid and the pager, so
  * the list that replaces it grows by its rows and nothing else moves.
  */
 export function RunsSkeleton({
   status,
-  window,
+  period,
+  dirty,
   facets = false,
 }: {
   status: RunStatusTab;
-  window: RunWindow;
+  /** The period as the URL names it: a named period's label, or the picked days. */
+  period: string;
+  dirty: boolean;
   facets?: boolean;
 }) {
   const { t } = useTranslation();
@@ -48,8 +50,8 @@ export function RunsSkeleton({
             <Skeleton shape="pill" className="h-7 w-28" />
           </>
         ) : null}
-        <InlineToken size="sm" dirty={window !== '30d'} disabled>
-          {t(`automations.runs.window.${window}`)}
+        <InlineToken size="sm" dirty={dirty} disabled>
+          {period}
         </InlineToken>
       </FilterRow>
       <RunsListHead

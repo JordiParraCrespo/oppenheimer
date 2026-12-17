@@ -94,8 +94,13 @@ func (v *AccountSessions) check(id string) error {
 	return err
 }
 
-// Create makes a session of this account, whatever in.Owner said.
+// Create makes a session of this account, whatever in.Owner said. A child
+// is made only under a parent of this account: another account's session is
+// not found, as it is everywhere else in the view.
 func (v *AccountSessions) Create(ctx context.Context, in CreateInput) (domain.Session, error) {
+	if in.Parent != "" && v.HeldElsewhere(in.Parent) {
+		return domain.Session{}, domain.ErrNotFound.WithDetail("no session %q on this host", in.Parent)
+	}
 	in.Owner = v.account
 	return v.svc.Create(ctx, in)
 }

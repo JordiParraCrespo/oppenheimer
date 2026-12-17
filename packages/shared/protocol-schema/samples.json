@@ -971,6 +971,22 @@
     "sealed": "c2VhbGVkLXRva2Vu",
     "expiresAt": "2026-09-19T10:00:00Z"
   },
+  "session.spawn": {
+    "type": "session.spawn",
+    "requestId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+    "parentSessionId": "3f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40",
+    "agent": "claude-code",
+    "prompt": "Review src/parse.go for error handling. Read-only; report what you find.",
+    "folder": "/home/jordi/oppenheimer",
+    "outliveParent": false,
+    "quiet": false,
+    "keep": false
+  },
+  "session.spawned": {
+    "type": "session.spawned",
+    "requestId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+    "sessionId": "3f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40"
+  },
   "credentials.revoke": {
     "type": "credentials.revoke",
     "requestId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e",

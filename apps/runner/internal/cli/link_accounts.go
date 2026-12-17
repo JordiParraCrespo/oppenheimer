@@ -27,6 +27,7 @@ var (
 	_ sessionsapp.PullWatcher   = (*accountLinks)(nil)
 	_ sessionsapp.UsageReporter = (*accountLinks)(nil)
 	_ sessionsapp.Waker         = (*accountLinks)(nil)
+	_ sessionsapp.Spawner       = (*accountLinks)(nil)
 )
 
 func newAccountLinks(sessions *sessionsapp.Service) *accountLinks {
@@ -79,6 +80,17 @@ func (l *accountLinks) credentials(ctx context.Context, sessionID, path string) 
 		return "", errNoCredential
 	}
 	return h.credentials.Get(ctx, sessionID, path)
+}
+
+// Spawn asks for a child on the link of the parent's account, so the child
+// is that account's session; a parent whose account has no link up gets its
+// child made here alone.
+func (l *accountLinks) Spawn(ctx context.Context, ask sessionsapp.SpawnAsk) (string, error) {
+	h := l.ofID(ask.Parent)
+	if h == nil || h.spawns == nil {
+		return "", sessionsapp.ErrSpawnUnanswered
+	}
+	return h.spawns.Spawn(ctx, ask)
 }
 
 func (l *accountLinks) SessionChanged(session sessionsdomain.Session) {

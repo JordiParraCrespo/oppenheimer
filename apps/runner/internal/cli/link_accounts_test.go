@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"os"
@@ -489,5 +490,30 @@ func TestALegacyChannelFolderStaysTheMigratedAccounts(t *testing.T) {
 		logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	if got := h.channelDir(shared, "telegram"); got == shared {
 		t.Fatal("the account now first took the migrated account's channel folder")
+	}
+}
+
+// An agent's child is asked of the control plane on the link of its parent's
+// account, so the child is that account's session. Breaking this asks A's
+// control plane for a child of B's session.
+func TestAChildIsAskedOnItsParentsAccountsLink(t *testing.T) {
+	m := newTwoAccounts(t)
+	m.a.spawns, m.b.spawns = newSpawnBroker(m.sentA), newSpawnBroker(m.sentB)
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	_, _ = m.app.links.Spawn(ctx, sessionsapp.SpawnAsk{Parent: sessionOfB, Task: "look"})
+	asked := func(c *capturedLink) bool {
+		for _, sent := range c.all() {
+			if spawn, ok := sent.(link.SessionSpawn); ok && spawn.ParentSessionID == sessionOfB {
+				return true
+			}
+		}
+		return false
+	}
+	if !asked(m.sentB) || asked(m.sentA) {
+		t.Fatalf("the spawn went out on the wrong link (B %v, A %v)", asked(m.sentB), asked(m.sentA))
+	}
+	if _, err := m.app.links.Spawn(context.Background(), sessionsapp.SpawnAsk{Parent: "eeeeeeee-5555-4555-8555-555555555555"}); !errors.Is(err, sessionsapp.ErrSpawnUnanswered) {
+		t.Fatalf("a parent no account holds was asked on a link: %v", err)
 	}
 }

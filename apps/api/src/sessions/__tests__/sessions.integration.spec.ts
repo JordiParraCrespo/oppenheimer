@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { OutboxService } from '@oppenheimer/backend-ddd';
-import { SYSTEM_ROLE_PERMISSIONS } from '@oppenheimer/shared';
+import { SESSION_CHILD_MAX_RUNNING, SYSTEM_ROLE_PERMISSIONS } from '@oppenheimer/shared';
 import { DataSource, type EntityManager } from 'typeorm';
 import { PostgresQueryRunner } from 'typeorm/driver/postgres/PostgresQueryRunner';
 import { useTestDatabase } from '../../__tests__/integration-services';
@@ -260,6 +260,38 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
         'session.requested',
         'session.cwd_set',
       ]);
+    });
+
+    it('holds a parent’s running-children cap when two children race for its last slot', async () => {
+      const parent = session();
+      await repository.createIfUnclaimed(parent, requested());
+      const child = () =>
+        WorkSessionEntity.request({
+          organizationId,
+          projectId,
+          createdByUserId: userId,
+          hostId,
+          slug: mintSessionSlug(),
+          agent: 'claude-code',
+          idempotencyKey: `spawn:${randomUUID()}`,
+          child: { parentSessionId: parent.id, outliveParent: false, quiet: false, keep: false },
+        });
+      for (let i = 0; i < SESSION_CHILD_MAX_RUNNING - 1; i += 1) {
+        await repository.createIfUnclaimed(child(), requested());
+      }
+
+      // Two connections, as two API processes would have.
+      const outcomes = await Promise.all([
+        repository.createIfUnclaimed(child(), requested()),
+        repository.createIfUnclaimed(child(), requested()),
+      ]);
+
+      expect(outcomes.map((o) => o.refused).sort()).toEqual([null, 'too-many-children']);
+      const [{ count }] = await dataSource.query(
+        `SELECT count(*)::int FROM "work_session" WHERE "parentSessionId" = $1`,
+        [parent.id],
+      );
+      expect(count).toBe(SESSION_CHILD_MAX_RUNNING);
     });
 
     it('returns the session a retry already created, and mints nothing new', async () => {

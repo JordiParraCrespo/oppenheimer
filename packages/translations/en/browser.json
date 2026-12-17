@@ -713,6 +713,10 @@
       "SESSIONS_062": "This host's runner is too old to take its settings from here. Update the runner on the host.",
       "SESSIONS_063": "The host didn't answer in time. Try again.",
       "SESSIONS_064": "The host refused the settings.",
+      "SESSIONS_065": "A session this deep may not start children.",
+      "SESSIONS_066": "This session already has as many children running as it may.",
+      "SESSIONS_067": "The child session could not be started.",
+      "SESSIONS_068": "The session that asked for a child is not running.",
       "BOTS_044": "That message is no longer in this chat.",
       "BOTS_045": "Only your messages and the bot's words take a reaction.",
       "BOTS_046": "That form is no longer here.",
@@ -964,7 +968,6 @@
       "range": {
         "lastWeeks_one": "Last week",
         "lastWeeks_other": "Last {{count}} weeks",
-        "custom": "Custom",
         "done": "Done",
         "previousMonth": "Previous month",
         "nextMonth": "Next month",
@@ -1267,6 +1270,10 @@
       "markUnread": "Mark as unread",
       "markRead": "Mark as read",
       "unreadLabel": "Unread",
+      "showChildren_one": "Show {{count}} child session",
+      "showChildren_other": "Show {{count}} child sessions",
+      "hideChildren_one": "Hide {{count}} child session",
+      "hideChildren_other": "Hide {{count}} child sessions",
       "mute": "Mute notifications",
       "unmute": "Unmute notifications",
       "mutedLabel": "Notifications muted",
@@ -3238,10 +3245,17 @@
       "time": "Time",
       "allAutomations": "All automations",
       "allProjects": "All projects",
-      "window": {
-        "24h": "Last 24 hours",
-        "7d": "Last 7 days",
-        "30d": "Last 30 days"
+      "period": {
+        "label": "Period",
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "d7": "7 days",
+        "d30": "30 days",
+        "done": "Done",
+        "previousMonth": "Previous month",
+        "nextMonth": "Next month",
+        "days_one": "{{count}} day",
+        "days_other": "{{count}} days"
       },
       "clear": "Clear",
       "noMatch": "No runs match these filters.",
@@ -4677,9 +4691,17 @@
     "rangeLabel": "Range",
     "ranges": {
       "today": "Today",
+      "yesterday": "Yesterday",
       "d7": "7 days",
       "d30": "30 days",
       "d90": "90 days"
+    },
+    "picker": {
+      "done": "Done",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days"
     },
     "period": "{{from}} to {{to}}, against the {{days}} days before",
     "periodOneDay": "{{from}}, against the day before",

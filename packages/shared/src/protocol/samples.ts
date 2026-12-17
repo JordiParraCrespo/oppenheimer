@@ -638,6 +638,22 @@ export const SAMPLES: Record<ProtocolMessageType, ProtocolMessage> = {
     sealed: 'c2VhbGVkLXRva2Vu',
     expiresAt: occurredAt,
   },
+  'session.spawn': {
+    type: 'session.spawn',
+    requestId: commandId,
+    parentSessionId: sessionId,
+    agent: 'claude-code',
+    prompt: 'Review src/parse.go for error handling. Read-only; report what you find.',
+    folder: '/home/jordi/oppenheimer',
+    outliveParent: false,
+    quiet: false,
+    keep: false,
+  },
+  'session.spawned': {
+    type: 'session.spawned',
+    requestId: commandId,
+    sessionId,
+  },
   'credentials.revoke': {
     type: 'credentials.revoke',
     requestId: commandId,

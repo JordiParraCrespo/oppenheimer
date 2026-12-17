@@ -444,6 +444,18 @@ filled in from the code, each row with its reason.
 - Runner: one identity's link cannot drive another identity's sessions;
   each command carries no account, the link it arrived on is the account.
   A test sends B's session id down A's link and expects a refusal.
+- Runner, on the machine itself: accounts paired on one machine trust each
+  other there (decided 2026-12-17). One person owns every account a
+  machine serves, and the runner runs every account's sessions as that
+  machine's one OS user, so an agent in one account's session can read
+  another account's identity, checkouts and agent homes, and reach its
+  tmux sessions, as it can already read the user's `~/.ssh`. File modes
+  do not stop a process of the same user. What this plan isolates is
+  everything that crosses the control plane: a link, a console, a token
+  or a report acts for one account only. On the machine, per-account
+  folders and homes keep accounts apart by layout, not by permission. An
+  OS user (or sandbox) per account is left for later, if a machine ever
+  serves accounts that are not one person's.
 - Rate limits and audit logs key by the acting user, which the middleware
   has already selected.
 

@@ -24,6 +24,7 @@
     "@oppenheimer/shared": "workspace:*",
     "@oppenheimer/translations": "workspace:*",
     "@sentry/react": "10.68.0",
+    "@tanstack/react-hotkeys": "^1.0.0",
     "gemoji": "8.1.0",
     "i18next-browser-languagedetector": "^8.2.1",
     "katex": "^0.18.11",
