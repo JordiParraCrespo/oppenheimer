@@ -17,8 +17,10 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/system"
 	hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
+	pairapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/app"
 	pairdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/domain"
 	portsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports/app"
+	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
 )
@@ -51,6 +53,18 @@ type linkSender interface {
 type linkHandler struct {
 	app      *App
 	identity pairdomain.Identity
+	// pairing is this identity's own: its key signs this link's assertions
+	// and opens what is sealed to it.
+	pairing *pairapp.Service
+	// sessions is this account's view of the machine's sessions, the only
+	// session source anything on this link reads (view).
+	sessions *sessionsapp.AccountSessions
+	viewOnce sync.Once
+	// primary marks the first account's link, which keeps the machine's
+	// channels where an older runner kept them.
+	primary bool
+	// served is told each time the link comes up.
+	served   func()
 	logger   *slog.Logger
 	client   linkSender
 	reporter *link.Reporter
@@ -123,26 +137,31 @@ func newRunID() (string, error) {
 	return "run-" + hex.EncodeToString(raw), nil
 }
 
-// linkLoop keeps the control-plane link open for the life of the daemon.
-func (a *App) linkLoop(ctx context.Context, logger *slog.Logger, identity pairdomain.Identity) {
+// linkLoop keeps one account's control-plane link open for as long as ctx
+// lives: one per identity, each dialling, authenticating and reconnecting on
+// its own, each sending and taking its own account's sessions only.
+func (a *App) linkLoop(ctx context.Context, logger *slog.Logger, identity pairdomain.Identity, pairing *pairapp.Service, primary bool) {
 	runID, err := newRunID()
 	if err != nil {
 		logger.Error("could not mint a run id; the link stays down", slog.Any("error", err))
 		return
 	}
+	logger = logger.With(slog.String("host", identity.HostID), slog.String("account", identity.Account()))
 	life, endLife := context.WithCancel(ctx)
 	defer endLife()
 	handler := &linkHandler{
-		app: a, identity: identity, logger: logger,
+		app: a, identity: identity, logger: logger, pairing: pairing, primary: primary,
 		decided:   map[string]bool{},
-		bootToken: a.Pairing.BootToken, life: life, endLife: endLife, lanes: newLanes(),
+		bootToken: pairing.BootToken, life: life, endLife: endLife, lanes: newLanes(),
 		devices: a.Devices,
 		ports:   a.Ports,
 		desktop: a.Desktop,
+		served:  a.linkServed,
 	}
+	view := handler.view()
 	client, err := link.New(link.Options{
 		ControlPlaneURL: identity.ControlPlaneURL,
-		Token:           a.Pairing.BootToken,
+		Token:           pairing.BootToken,
 		Fingerprint:     identity.Fingerprint,
 		Handler:         handler,
 		UserAgent:       "oppenheimer-runner/" + a.Version,
@@ -150,7 +169,7 @@ func (a *App) linkLoop(ctx context.Context, logger *slog.Logger, identity pairdo
 		// Unpaired is terminal. Recorded in the identity so the next boot does
 		// not dial either and `runner status` can say why the host is quiet.
 		OnUnpaired: func(wipe bool) {
-			if _, err := a.Pairing.MarkRevoked(); err != nil {
+			if _, err := pairing.MarkRevoked(); err != nil {
 				logger.Error("could not record that this host was unpaired", slog.Any("error", err))
 			}
 			handler.unpaired(ctx, wipe)
@@ -162,15 +181,17 @@ func (a *App) linkLoop(ctx context.Context, logger *slog.Logger, identity pairdo
 	}
 	handler.client = client
 	handler.reporter = link.NewReporter(runID, client, logger)
-	handler.reporter.OnlyFor(sessionsdomain.KnownToControlPlane)
-	handler.credentials = newCredentialBroker(client, a.Pairing.Unseal, a.Sessions.Get)
-	a.Credentials = handler.credentials
+	handler.reporter.OnlyFor(handler.carries)
+	handler.credentials = newCredentialBroker(client, pairing.Unseal, view.Get)
 	handler.spawns = newSpawnBroker(client)
-	a.Children.SetSpawner(handler.spawns)
-	a.Sessions.SetPublisher(handler)
-	a.Link = client
+	a.links.add(identity.Account(), handler)
+	defer a.links.remove(identity.Account(), handler)
+	a.Sessions.SetPublisher(a.links)
+	if a.Children != nil {
+		a.Children.SetSpawner(a.links)
+	}
 	handler.startTerminal(direct.NewAnswerer(direct.Options{Logger: logger, Prove: func(transcript []byte) ([]byte, []byte, error) {
-		return a.Pairing.ProveDirect(transcript)
+		return pairing.ProveDirect(transcript)
 	}}))
 	handler.startHost()
 	handler.startSessionReads()
@@ -186,6 +207,69 @@ func (a *App) linkLoop(ctx context.Context, logger *slog.Logger, identity pairdo
 	// a side effect of losing the control plane. Unpaired is the exception,
 	// because it is a decision (OnUnpaired above).
 	_ = client.Run(ctx)
+}
+
+// view is this account's sessions (sessionsapp.AccountSessions): every
+// writer on the link reads it, and nothing on the link reads the whole
+// service.
+func (h *linkHandler) view() *sessionsapp.AccountSessions {
+	h.viewOnce.Do(func() {
+		if h.sessions == nil {
+			h.sessions = h.app.Sessions.ForAccount(h.account(), h.foreign)
+		}
+	})
+	return h.sessions
+}
+
+// foreign is the view's assertion firing: a session of another account
+// reached this account's link, and was refused. It is a bug wherever it
+// comes from, so it is logged as one.
+func (h *linkHandler) foreign(session sessionsdomain.Session) {
+	h.logger.Error("refused a session of another account on this account's link",
+		slog.String("session", session.ID), slog.String("owner", session.Owner), slog.String("link", h.account()))
+}
+
+// carries is what the reporter sends for: a session the control plane
+// knows that is not another account's. A session this machine holds for
+// another account trips the view's assertion; a cloud session the ledger
+// records for another account is refused the same way.
+func (h *linkHandler) carries(sessionID string) bool {
+	if !sessionsdomain.KnownToControlPlane(sessionID) {
+		return false
+	}
+	if h.app == nil || h.app.Sessions == nil {
+		return true
+	}
+	if session, err := h.app.Sessions.Get(sessionID); err == nil {
+		return h.view().Admit(session) == nil
+	}
+	if owner, ok := h.cloudOwner(sessionID); ok && owner != h.account() {
+		h.logger.Error("refused a cloud session of another account on this account's link",
+			slog.String("session", sessionID), slog.String("owner", owner))
+		return false
+	}
+	return true
+}
+
+// heldElsewhere reports a session id this machine holds for another
+// account: the gate every command on the link passes first.
+func (h *linkHandler) heldElsewhere(sessionID string) bool {
+	if h.app == nil || h.app.Sessions == nil {
+		return false
+	}
+	if _, err := h.app.Sessions.Get(sessionID); err == nil {
+		return h.view().HeldElsewhere(sessionID)
+	}
+	owner, ok := h.cloudOwner(sessionID)
+	return ok && owner != h.account()
+}
+
+// cloudOwner is the account whose link started sessionID's cloud session.
+func (h *linkHandler) cloudOwner(sessionID string) (string, bool) {
+	if h.app.Paths.Home == "" {
+		return "", false
+	}
+	return newCloudLedger(h.app.Paths.State()).owner(sessionID)
 }
 
 // unpairedDrain bounds how long an unpaired host waits for the commands it
@@ -222,9 +306,11 @@ func (h *linkHandler) unpaired(ctx context.Context, wipe bool) {
 	if !h.lanes.close(unpairedDrain) {
 		h.logger.Warn("commands were still running when this host was unpaired; stopping its sessions anyway")
 	}
-	end, verb := h.app.Sessions.EndAll, "stopped"
+	// This account's sessions only: the machine's other accounts are hosts
+	// of their own, still paired.
+	end, verb := h.view().EndAll, "stopped"
 	if wipe {
-		end, verb = h.app.Sessions.WipeAll, "closed and removed"
+		end, verb = h.view().WipeAll, "closed and removed"
 	}
 	wait := unpairedRetry
 	for {
@@ -288,9 +374,16 @@ func (h *linkHandler) Heartbeat(ctx context.Context) (link.Heartbeat, error) {
 }
 
 func (h *linkHandler) heartbeatFrom(facts hostdomain.Facts) link.Heartbeat {
+	// The channel is the machine's, kept by its first identity.
+	channel := h.identity.Channel
+	if h.app != nil && h.app.Pairing != nil {
+		if machine, err := h.app.Pairing.Identity(); err == nil {
+			channel = machine.Channel
+		}
+	}
 	return link.Heartbeat{
 		SentAt:   time.Now().UTC(),
-		Channel:  string(h.identity.Channel),
+		Channel:  string(channel),
 		Host:     facts,
 		Load:     link.Load{LoadAverage1m: loadAverage(), MemoryAvailableBytes: system.AvailableMemory()},
 		Sessions: h.snapshots(),
@@ -299,6 +392,9 @@ func (h *linkHandler) heartbeatFrom(facts hostdomain.Facts) link.Heartbeat {
 
 func (h *linkHandler) Connected(_ context.Context, epoch uint64) {
 	h.streams.Connected(epoch)
+	if h.served != nil {
+		h.served()
+	}
 	// Whatever was not acked before the drop is sent again; the keys make the
 	// resend free on the other side.
 	h.reporter.Resend()
@@ -329,6 +425,9 @@ func (h *linkHandler) Frame(_ context.Context, attachmentID uint32, bytes []byte
 // loop is what takes the pongs, so a message handled here that blocked would
 // take the link down with it.
 func (h *linkHandler) Message(_ context.Context, msg link.Message) {
+	if h.refusedForAccount(msg) {
+		return
+	}
 	switch msg.Type {
 	case "events.ack":
 		var ack link.EventsAck
@@ -370,7 +469,7 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 	case link.TypeSessionUnwatch:
 		var m link.SessionUnwatch
 		if msg.Decode(&m) == nil {
-			h.lanes.run(m.SessionID, func() { h.app.Sessions.Unwatch(m.SessionID, m.WatchID) })
+			h.lanes.run(m.SessionID, func() { h.view().Unwatch(m.SessionID, m.WatchID) })
 		}
 	case link.TypeSessionWindowsList:
 		var m link.SessionWindowsList
@@ -439,6 +538,29 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 		}
 		h.logger.Warn("unknown message from the control plane", slog.String("type", msg.Type))
 	}
+}
+
+// addressed is the part of every command that names a session.
+type addressed struct {
+	CommandID string `json:"commandId"`
+	SessionID string `json:"sessionId"`
+}
+
+// refusedForAccount is the gate in front of every route: a command that
+// names a session this machine holds for another account is refused here,
+// as an id this host does not know, before any route or lane sees it. The
+// link a command arrives on is its account; no command carries one.
+func (h *linkHandler) refusedForAccount(msg link.Message) bool {
+	var m addressed
+	if msg.Decode(&m) != nil || m.SessionID == "" || !h.heldElsewhere(m.SessionID) {
+		return false
+	}
+	h.logger.Error("refused a command for a session of another account",
+		slog.String("type", msg.Type), slog.String("session", m.SessionID))
+	if m.CommandID != "" {
+		h.fail(m.CommandID, sessionsdomain.ErrNotFound.WithDetail("no session %q on this host", m.SessionID))
+	}
+	return true
 }
 
 // retryEvents offers the link, for as long as the daemon lives, the event
@@ -566,7 +688,7 @@ func (h *linkHandler) TerminalMatched(sessionID, watchID string, count int) {
 // watch starts a terminal watch; a refusal (an invalid pattern, a session
 // this host does not know) answers command.failed.
 func (h *linkHandler) watch(m link.SessionWatch) {
-	if err := h.app.Sessions.Watch(m.SessionID, m.WatchID, m.Pattern, m.Count); err != nil {
+	if err := h.view().Watch(m.SessionID, m.WatchID, m.Pattern, m.Count); err != nil {
 		h.fail(m.CommandID, err)
 	}
 }
@@ -610,7 +732,7 @@ func failurePayload(err error) map[string]any {
 }
 
 func (h *linkHandler) snapshots() []link.SessionSnapshot {
-	sessions := h.app.Sessions.List()
+	sessions := h.view().List()
 	out := make([]link.SessionSnapshot, 0, len(sessions))
 	now := time.Now()
 	for _, s := range sessions {
@@ -678,4 +800,12 @@ func truncate(s string, n int) string {
 		return s
 	}
 	return s[:n]
+}
+
+// unseal opens what the control plane sealed to this link's identity.
+func (h *linkHandler) unseal(sealed []byte) ([]byte, error) {
+	if h.pairing == nil {
+		return nil, pairdomain.ErrKeyStore.WithDetail("this link has no identity to open sealed credentials with")
+	}
+	return h.pairing.Unseal(sealed)
 }

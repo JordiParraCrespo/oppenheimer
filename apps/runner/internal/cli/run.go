@@ -45,6 +45,18 @@ func (a *App) Run(ctx context.Context, logger *slog.Logger, opts RunOptions) err
 		}
 	}
 
+	// A layout a newer runner wrote is refused whole; an older runner's one
+	// identity moves into the registry before anything reads it.
+	if _, err := a.Identities.Version(); err != nil {
+		return err
+	}
+	migrated, err := a.Identities.Migrate()
+	if err != nil {
+		return err
+	}
+	if migrated {
+		logger.Info("moved this host's identity into the per-account layout")
+	}
 	identity, err := a.Pairing.Identity()
 	if err != nil {
 		return err
@@ -56,7 +68,6 @@ func (a *App) Run(ctx context.Context, logger *slog.Logger, opts RunOptions) err
 	defer stopLoops()
 	var loops sync.WaitGroup
 
-	logger = logger.With(slog.String("host", identity.HostID))
 	logger.Info("runner starting",
 		slog.String("version", a.Version),
 		slog.String("controlPlane", identity.ControlPlaneURL),
@@ -109,6 +120,7 @@ func (a *App) Run(ctx context.Context, logger *slog.Logger, opts RunOptions) err
 	} else if len(adopted) > 0 {
 		logger.Info("sessions adopted", slog.Int("count", len(adopted)))
 	}
+	a.claimUnowned(logger)
 	if orphans, err := a.Sessions.Orphans(ctx); err == nil && len(orphans) > 0 {
 		logger.Warn("tmux sessions this runner does not recognise", slog.Any("sessions", orphans))
 	}
@@ -144,23 +156,14 @@ func (a *App) Run(ctx context.Context, logger *slog.Logger, opts RunOptions) err
 	} else {
 		logger.Info("agent updates are off", slog.String("by", EnvAgentUpdates))
 	}
-	// The link: one outbound socket, redialled for as long as this process
-	// lives. Sessions do not wait for it — tmux does not care whether the
-	// control plane can see it.
-	if identity.Revoked() {
-		// The control plane unpaired this host. Dialling again would be refused
-		// the same way, and exiting would only have the service manager restart
-		// us into the same refusal every few seconds — so the daemon stays up,
-		// quiet, and keeps serving its local socket.
-		logger.Warn("this host was unpaired; the link stays down until it is paired again",
-			slog.Time("revokedAt", *identity.RevokedAt))
-	} else {
-		loops.Add(1)
-		go func() {
-			defer loops.Done()
-			a.linkLoop(ctx, logger, identity)
-		}()
-	}
+	// The links: one outbound socket per paired account, each redialled for
+	// as long as this process lives. Sessions do not wait for them — tmux
+	// does not care whether the control plane can see it.
+	loops.Add(1)
+	go func() {
+		defer loops.Done()
+		a.identityLoop(ctx, logger)
+	}()
 
 	if facts, err := a.Host.Collect(ctx); err == nil {
 		if err := facts.Validate(); err != nil {
@@ -271,13 +274,14 @@ func (a *App) localRouter(errorTypeBaseURL string, logger *slog.Logger) http.Han
 		logger.Info("credential requested",
 			slog.String("session", request["session"]),
 			slog.String("host", request["host"]))
-		if a.Credentials == nil || request["host"] != "github.com" {
+		if a.links == nil || request["host"] != "github.com" {
 			return problem.ErrNotFound.WithDetail("this runner has no credential for %s", request["host"])
 		}
 		// path is the repository, `owner/name.git`, which git sends only
 		// where it is told to (sessionEnv, the git adapter): what picks
-		// the checkout in a session over several repositories.
-		token, err := a.Credentials.Get(r.Context(), request["session"], request["path"])
+		// the checkout in a session over several repositories. The token
+		// is asked for on the session's own account's link.
+		token, err := a.links.credentials(r.Context(), request["session"], request["path"])
 		if err != nil {
 			return problem.ErrNotFound.WithDetail("no credential for this session: %v", err)
 		}

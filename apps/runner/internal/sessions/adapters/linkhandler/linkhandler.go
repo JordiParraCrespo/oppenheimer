@@ -11,6 +11,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
 // Lanes. Each read runs off the read loop.
@@ -34,14 +35,33 @@ type CloudReplier interface {
 
 // Options is what the handler reads sessions through.
 type Options struct {
-	Sessions      *app.Service
-	Conversations *app.Conversations
+	Sessions      Sessions
+	Conversations Conversations
 	Replier       CloudReplier
 	// Drivable is the host's exec policy on `terminal.drive`: nil when it
 	// lets a bot drive a terminal, the refusal otherwise. A nil Drivable
 	// refuses every drive.
 	Drivable func() error
 }
+
+// Sessions is the session service as these reads reach it: on a machine of
+// several accounts, the link's own account's view (app.AccountSessions).
+type Sessions interface {
+	ReadChanges(ctx context.Context, id string, uncommitted bool, bounds domain.ChangesBounds) ([]domain.CheckoutChanges, error)
+	Drive(ctx context.Context, id string, req app.DriveRequest) (app.DriveResult, error)
+}
+
+// Conversations is the transcript a `transcript.read` pages through.
+type Conversations interface {
+	ReadTranscript(id string, req app.TranscriptPageRequest) (app.TranscriptPage, error)
+}
+
+var (
+	_ Sessions      = (*app.Service)(nil)
+	_ Sessions      = (*app.AccountSessions)(nil)
+	_ Conversations = (*app.Conversations)(nil)
+	_ Conversations = app.AccountConversations{}
+)
 
 // Handler routes the session reads to the session service.
 type Handler struct {

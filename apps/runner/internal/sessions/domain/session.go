@@ -206,6 +206,11 @@ type Session struct {
 	// which owns nothing in the work folder.
 	AccountID   string `json:"accountId,omitempty"`
 	WorkspaceID string `json:"workspaceId,omitempty"`
+	// Owner is the account whose identity's link the session belongs to,
+	// recorded when it is created and never changed: what it reports, and
+	// what may drive it, is that account's only (AccountSessions). Empty is
+	// a session an older runner made, until the runner claims it.
+	Owner string `json:"owner,omitempty"`
 	// Dir is a worktree session's own folder,
 	// `<work folder>/<account>/<workspace>/sessions.noindex/<slug>`, which holds its
 	// marker and its checkout. Empty for a folder session.

@@ -73,7 +73,7 @@ func (h *linkHandler) createCloud(ctx context.Context, m link.SessionCreate) {
 		return
 	}
 	ledger := newCloudLedger(h.app.Paths.State())
-	if started, ok := ledger.find(m.SessionID); ok {
+	if started, ok := ledger.find(m.SessionID, h.account()); ok {
 		h.reportCloudStarted(m.SessionID, started)
 		return
 	}
@@ -127,7 +127,7 @@ func (h *linkHandler) createClaudeCloud(
 		fail(sessionsdomain.ErrInvalidInput.WithDetail("the cloud session's token is not base64"))
 		return
 	}
-	token, err := h.app.Pairing.Unseal(sealed)
+	token, err := h.unseal(sealed)
 	if err != nil {
 		fail(err)
 		return
@@ -192,7 +192,7 @@ func (h *linkHandler) createClaudeCloud(
 	}
 	// Remembered before it is reported: a report lost with a restart is
 	// recovered from here, never by starting again.
-	if err := ledger.record(m.SessionID, m.Agent, started, time.Now()); err != nil {
+	if err := ledger.record(m.SessionID, h.account(), m.Agent, started, time.Now()); err != nil {
 		h.logger.Warn("cloud start not remembered", "session", m.SessionID, "error", err)
 	}
 	h.reportCloudStarted(m.SessionID, started)

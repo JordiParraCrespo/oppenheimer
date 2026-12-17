@@ -1524,6 +1524,8 @@ for a 404 or 428, 6 for a 502, 503 or 504, 7 for `PAIR_009`, and 1 for anything 
 | `PAIR_007` <a id="pair_007" />         | The control plane is limiting registrations  | 429  |
 | `PAIR_008` <a id="pair_008" />         | The control plane refused to unpair this host | 401  |
 | `PAIR_009` <a id="pair_009" />         | This host was erased here but is still paired at the control plane | 502  |
+| `PAIR_010` <a id="pair_010" />         | The identities on this host were written by a newer runner | 409  |
+| `PAIR_011` <a id="pair_011" />         | No account by that id is paired on this host | 404  |
 | `SVC_001` <a id="svc_001" />           | No service manager for this platform         | 400  |
 | `SVC_002` <a id="svc_002" />           | The runner service could not be installed    | 500  |
 | `SVC_003` <a id="svc_003" />           | The runner service is not installed          | 404  |
