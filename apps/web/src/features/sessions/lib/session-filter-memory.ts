@@ -1,3 +1,4 @@
+import { accountStorage } from '@oppenheimer/frontend-core';
 import { z } from 'zod';
 import {
   ALL,
@@ -30,7 +31,7 @@ const SCHEMA = z.object({
 export function storedSessionFilters(): SessionFilters {
   try {
     const parsed = SCHEMA.safeParse(
-      JSON.parse(window.localStorage.getItem(SESSION_FILTERS_KEY) ?? 'null'),
+      JSON.parse(accountStorage.getItem(SESSION_FILTERS_KEY) ?? 'null'),
     );
     return parsed.success ? parsed.data : DEFAULT_FILTERS;
   } catch {
@@ -41,7 +42,7 @@ export function storedSessionFilters(): SessionFilters {
 /** Keep the filters, already serialised, for the next visit. */
 export function rememberSessionFilters(serialised: string) {
   try {
-    window.localStorage.setItem(SESSION_FILTERS_KEY, serialised);
+    accountStorage.setItem(SESSION_FILTERS_KEY, serialised);
   } catch {
     // Private browsing or a full quota: the filters hold until the page reloads.
   }

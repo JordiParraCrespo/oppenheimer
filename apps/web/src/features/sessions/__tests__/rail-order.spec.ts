@@ -1,3 +1,4 @@
+import { accountStorage, activeAccountStore } from '@oppenheimer/frontend-core';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useRailOrder } from '../hooks/use-rail-order';
@@ -10,6 +11,9 @@ import {
 } from '../lib/rail-landing';
 import { PHONE_MENU, PHONE_TABS } from '../lib/rail-order';
 
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+activeAccountStore.setState({ accountId: 'account-1' });
+
 /**
  * The rail's order a reader dragged comes back on the next visit; anything
  * else in storage — an unknown item, a repeat, a broken or non-list value —
@@ -20,7 +24,7 @@ import { PHONE_MENU, PHONE_TABS } from '../lib/rail-order';
  */
 
 const DEFAULT = RAIL_ROUTES.map((item) => item.id);
-const store = (raw: string) => window.localStorage.setItem(RAIL_ORDER_KEY, raw);
+const store = (raw: string) => accountStorage.setItem(RAIL_ORDER_KEY, raw);
 
 afterEach(() => window.localStorage.clear());
 

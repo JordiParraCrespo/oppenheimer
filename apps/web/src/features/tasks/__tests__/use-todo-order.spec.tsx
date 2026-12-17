@@ -1,7 +1,11 @@
+import { activeAccountStore } from '@oppenheimer/frontend-core';
 import { cleanup, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useTodoOrder } from '../hooks/use-todo-order';
 import { storedTodoOrder } from '../lib/todo-order';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+activeAccountStore.setState({ accountId: 'account-1' });
 
 /**
  * A row on To do stays where it was first drawn. Ticking a task moves it to

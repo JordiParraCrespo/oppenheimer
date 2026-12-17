@@ -499,6 +499,9 @@
               },
               "baseBranch": {
                 "$ref": "#/$defs/gitRef"
+              },
+              "startCommit": {
+                "$ref": "#/$defs/commitId"
               }
             },
             "required": [
@@ -542,6 +545,29 @@
         },
         "codexEnvironment": {
           "$ref": "#/$defs/codexEnvironmentRef"
+        },
+        "child": {
+          "type": "object",
+          "properties": {
+            "parentSessionId": {
+              "$ref": "#/$defs/sessionId"
+            },
+            "outliveParent": {
+              "type": "boolean"
+            },
+            "quiet": {
+              "type": "boolean"
+            },
+            "keep": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "parentSessionId",
+            "outliveParent",
+            "quiet",
+            "keep"
+          ]
         }
       },
       "required": [
@@ -1134,6 +1160,83 @@
         "requestId",
         "sessionId",
         "checkoutId"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "session.spawn"
+        },
+        "requestId": {
+          "$ref": "#/$defs/commandId"
+        },
+        "parentSessionId": {
+          "$ref": "#/$defs/sessionId"
+        },
+        "agent": {
+          "$ref": "#/$defs/codingAgentId"
+        },
+        "prompt": {
+          "$ref": "#/$defs/promptText"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "folder": {
+          "$ref": "#/$defs/hostPath"
+        },
+        "githubRepoId": {
+          "$ref": "#/$defs/githubRepoId"
+        },
+        "baseBranch": {
+          "$ref": "#/$defs/gitRef"
+        },
+        "startCommit": {
+          "$ref": "#/$defs/commitId"
+        },
+        "outliveParent": {
+          "type": "boolean"
+        },
+        "quiet": {
+          "type": "boolean"
+        },
+        "keep": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "requestId",
+        "parentSessionId",
+        "agent",
+        "prompt",
+        "outliveParent",
+        "quiet",
+        "keep"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "session.spawned"
+        },
+        "requestId": {
+          "$ref": "#/$defs/commandId"
+        },
+        "sessionId": {
+          "$ref": "#/$defs/sessionId"
+        }
+      },
+      "required": [
+        "type",
+        "requestId",
+        "sessionId"
       ]
     },
     {
@@ -3820,8 +3923,7 @@
                 "$ref": "#/$defs/gitRef"
               },
               "base": {
-                "type": "string",
-                "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+                "$ref": "#/$defs/commitId"
               },
               "approximate": {
                 "type": "boolean"
@@ -4235,6 +4337,11 @@
       "exclusiveMinimum": 0,
       "maximum": 9007199254740991,
       "id": "githubRepoId"
+    },
+    "commitId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$",
+      "id": "commitId"
     },
     "codexEnvironmentRef": {
       "type": "string",

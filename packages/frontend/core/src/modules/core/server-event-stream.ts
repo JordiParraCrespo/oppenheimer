@@ -1,3 +1,6 @@
+import { ACCOUNT_QUERY_PARAM } from '@oppenheimer/shared';
+import { tabAccountId } from '../active-account/active-account.state';
+
 /**
  * `live` from the server's `ready` frame; `down` before it and while the
  * browser redials a dropped connection; `closed` once the server refused the
@@ -30,6 +33,18 @@ export interface ServerEventStreamOptions<TEvent> {
   read: (data: unknown) => TEvent | null;
   /** A platform's own client, or a test's fake; `EventSource` with credentials otherwise. */
   sourceFactory?: EventSourceFactory;
+}
+
+/**
+ * The stream's address naming the tab's account: an `EventSource` cannot send
+ * the header every other request carries, so the API reads `?account=` on its
+ * stream routes instead.
+ */
+export function withTabAccount(url: string): string {
+  const account = tabAccountId();
+  if (!account) return url;
+  const separator = url.includes('?') ? '&' : '?';
+  return `${url}${separator}${ACCOUNT_QUERY_PARAM}=${encodeURIComponent(account)}`;
 }
 
 /** `EventSource.CLOSED`, without reading a global a non-browser test may not have. */
@@ -69,7 +84,7 @@ export class ServerEventStream<TEvent> {
 
   open(): void {
     if (this.source || this.status === 'closed') return;
-    const source = this.sourceFactory(this.options.url);
+    const source = this.sourceFactory(withTabAccount(this.options.url));
     this.source = source;
 
     source.addEventListener(this.options.readyEvent, () => {

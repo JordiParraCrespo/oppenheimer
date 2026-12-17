@@ -3,13 +3,17 @@ import type { PullRequestAnalyticsRange } from '@oppenheimer/frontend-consumer';
 import { todayIn } from '@oppenheimer/frontend-web';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 
-/** Analytics' shared ranges, as the pull request read names them. */
-const RANGE_OF = {
+/**
+ * Analytics' shared ranges, as the pull request read names them. Its window is
+ * hours back from now, so it has no yesterday and no picked days: on this tab
+ * those read as 7 days, which the header lights.
+ */
+const RANGE_OF: Partial<Record<string, PullRequestAnalyticsRange>> = {
   today: 'today',
   d7: 'week',
   d30: 'month',
   d90: 'quarter',
-} as const satisfies Record<string, PullRequestAnalyticsRange>;
+};
 
 /**
  * The GitHub tab's range and project: the ones every Analytics tab shares,
@@ -27,7 +31,7 @@ export function useAnalyticsRange(): {
   const search = useSearch({ from: '/_authenticated/analytics' });
   const navigate = useNavigate();
   return {
-    range: RANGE_OF[search.range ?? 'd7'],
+    range: (search.from ? undefined : RANGE_OF[search.range ?? 'd7']) ?? 'week',
     today: todayIn(useNow(60_000)),
     projectId: search.project,
     showAllProjects: () =>

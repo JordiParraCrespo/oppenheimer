@@ -476,4 +476,35 @@ export const SessionErrors = {
     message: 'The host refused the settings',
     httpStatus: 422,
   },
+  /**
+   * A session's agent asked for a child below the deepest level a tree may
+   * reach (`SESSION_CHILD_MAX_DEPTH`): a parent whose agents keep delegating
+   * would otherwise fill the host one level at a time.
+   */
+  CHILD_TOO_DEEP: {
+    code: 'SESSIONS_065',
+    message: 'A session this deep may not start children',
+    httpStatus: 409,
+  },
+  /** The parent already has `SESSION_CHILD_MAX_RUNNING` children running. */
+  TOO_MANY_CHILDREN: {
+    code: 'SESSIONS_066',
+    message: 'This session already has as many children running as it may',
+    httpStatus: 409,
+  },
+  /** A spawn failed for a reason that is not the agent's to fix; the API logged it. */
+  CHILD_FAILED: {
+    code: 'SESSIONS_067',
+    message: 'The child session could not be started',
+    httpStatus: 500,
+  },
+  /**
+   * The session that asked for a child is stopped, or its owner left the
+   * workspace: refused, so the host does not make the child on its own.
+   */
+  PARENT_NOT_RUNNING: {
+    code: 'SESSIONS_068',
+    message: 'The session that asked for a child is not running',
+    httpStatus: 409,
+  },
 } as const satisfies Record<string, ErrorDefinition>;

@@ -1,5 +1,6 @@
 import { Button, Kbd, Textarea } from '@oppenheimer/design-system-web';
 import { useSavePersonAbout, useSuspensePersonMemory } from '@oppenheimer/frontend-consumer/react';
+import { useUnsavedInput } from '@oppenheimer/frontend-core/react';
 import { ErrorAlert, formatMediumDate, useLocale } from '@oppenheimer/frontend-web';
 import { PERSON_ABOUT_MAX } from '@oppenheimer/shared/schemas/bot';
 import { useState } from 'react';
@@ -21,6 +22,7 @@ export function PersonAbout() {
   const [draft, setDraft] = useState(memory.about);
   const save = useSavePersonAbout();
   const dirty = draft.trim() !== memory.about;
+  useUnsavedInput(dirty);
   const submit = () => {
     if (dirty && !save.isPending) save.mutate(draft);
   };

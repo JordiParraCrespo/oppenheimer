@@ -439,6 +439,23 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       expect(byProject.items.every((item) => item.automationId === second.id)).toBe(true);
     });
 
+    // The console's picked days: a period that ends before today. What breaks
+    // it: the list reading up to now, so a past week also shows this week's runs.
+    it('reads only the runs before `until` when a period ends in the past', async () => {
+      const first = await createAutomation([hourly(0)]);
+      await everyStatus(first, 1);
+      await everyStatus(first, 10);
+      await everyStatus(first, 20);
+      const listed = await runs.page(
+        scope(),
+        { since: new Date(Date.now() - 15 * DAY), until: new Date(Date.now() - 5 * DAY) },
+        1,
+        10,
+      );
+      expect(listed.total).toBe(7);
+      expect(listed.counts.all).toBe(7);
+    });
+
     // Analytics' Automations chart. What breaks it: a run counted on UTC's day
     // rather than the reader's, a skipped run without its reason, or another
     // workspace's runs counted in.

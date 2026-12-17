@@ -166,6 +166,7 @@ type mcpArgs struct {
 	Name           string          `json:"name"`
 	Repo           string          `json:"repo"`
 	Base           string          `json:"base"`
+	Here           bool            `json:"here"`
 	OutliveParent  bool            `json:"outlive_parent"`
 	Keep           bool            `json:"keep"`
 	ID             string          `json:"id"`
@@ -239,14 +240,16 @@ var mcpTools = []mcpTool{
 	{
 		name: "start_session",
 		description: "Start another agent as a child session of this one, with a task. " +
-			"By default it runs in this session's folder, on the same files: give it work that does not collide with yours. " +
-			"Answers the child's id.",
+			"By default it gets a worktree of its own, on a branch of its own cut from this session's HEAD: commit what it " +
+			"should start from first, because uncommitted changes stay here. With here, it runs in this session's folder, " +
+			"on the same files: give it work that does not collide with yours. Answers the child's id.",
 		properties: map[string]any{
 			"task":           mcpString("The child's first message."),
 			"agent":          mcpString("One of " + AgentChoices(true) + "; " + DefaultChildAgent + " by default."),
 			"name":           mcpString("A name for the child."),
-			"repo":           mcpString("owner/name: give the child a checkout of its own, cut from a pushed branch."),
-			"base":           mcpString("With repo, the branch to cut it from."),
+			"repo":           mcpString("owner/name: the child's worktree is of this repository, cut from base (default: this session's own, cut from its HEAD)."),
+			"base":           mcpString("Cut the child's worktree from this branch on origin instead of from this session's HEAD."),
+			"here":           mcpBool("Run the child in this session's own folder, on the same files, instead of a worktree of its own."),
 			"outlive_parent": mcpBool("Keep the child running when this session ends."),
 			"keep":           mcpBool("Bring the child back on its own after the host reboots."),
 		},
@@ -257,7 +260,7 @@ var mcpTools = []mcpTool{
 				agent = DefaultChildAgent
 			}
 			return d.Run(ctx, ChildOptions{
-				Agent: agent, Name: a.Name, Repo: a.Repo, Base: a.Base, OutliveParent: a.OutliveParent, Keep: a.Keep,
+				Agent: agent, Name: a.Name, Repo: a.Repo, Base: a.Base, Here: a.Here, OutliveParent: a.OutliveParent, Keep: a.Keep,
 			}, a.Task)
 		},
 	},

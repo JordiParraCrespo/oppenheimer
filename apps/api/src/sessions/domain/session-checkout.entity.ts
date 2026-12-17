@@ -23,6 +23,11 @@ export interface SessionCheckoutProps {
   mode: CheckoutMode;
   /** What the session's branch was created from. */
   baseBranch: string;
+  /**
+   * The commit the branch was cut from instead of the base's tip: a child's
+   * own worktree, where its parent's HEAD was. Null for every other checkout.
+   */
+  startCommit: string | null;
   /** Always the session's own branch, never the base. */
   branch: string;
   worktreeCreatedAt: Date | null;
@@ -39,6 +44,7 @@ export interface CreateSessionCheckoutProps {
   repositoryFullName: string;
   directoryName: string;
   baseBranch: string;
+  startCommit?: string | null;
   branch: string;
   mode?: CheckoutMode;
 }
@@ -78,6 +84,7 @@ export class SessionCheckoutEntity extends Entity<SessionCheckoutProps> {
         // before GitHub is involved.
         mode: props.mode ?? 'worktree',
         baseBranch: props.baseBranch,
+        startCommit: props.startCommit ?? null,
         branch: props.branch,
         worktreeCreatedAt: null,
         pushedAt: null,
@@ -120,6 +127,10 @@ export class SessionCheckoutEntity extends Entity<SessionCheckoutProps> {
 
   get baseBranch(): string {
     return this.props.baseBranch;
+  }
+
+  get startCommit(): string | null {
+    return this.props.startCommit;
   }
 
   get branch(): string {

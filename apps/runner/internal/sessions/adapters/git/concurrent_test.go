@@ -41,7 +41,7 @@ func TestTwoProcessesCreateSessionsOnOneStoreAtOnce(t *testing.T) {
 					t.Errorf("%s: ensure: %v", slug, err)
 					return
 				}
-				if err := c.Add(ctx, repo, checkout(layout, slug), "oppenheimer/"+slug, "main", true); err != nil {
+				if err := c.Add(ctx, repo, checkout(layout, slug), "oppenheimer/"+slug, "main", "", true); err != nil {
 					t.Errorf("%s: add: %v", slug, err)
 				}
 			})
@@ -71,7 +71,7 @@ func TestASpareHalfMadeByAnotherProcessIsNotTaken(t *testing.T) {
 	if err := c.Ensure(ctx, repo, remote, "main"); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.Add(ctx, repo, checkout(layout, "one"), "oppenheimer/one", "main", true); err != nil {
+	if err := c.Add(ctx, repo, checkout(layout, "one"), "oppenheimer/one", "main", "", true); err != nil {
 		t.Fatalf("first add: %v", err)
 	}
 	c.Wait()
@@ -82,7 +82,7 @@ func TestASpareHalfMadeByAnotherProcessIsNotTaken(t *testing.T) {
 	}
 
 	two := checkout(layout, "two")
-	if err := c.Add(ctx, repo, two, "oppenheimer/two", "main", true); err != nil {
+	if err := c.Add(ctx, repo, two, "oppenheimer/two", "main", "", true); err != nil {
 		t.Fatalf("second add: %v", err)
 	}
 

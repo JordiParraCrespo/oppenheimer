@@ -1,3 +1,4 @@
+import { accountStorage } from '@oppenheimer/frontend-core';
 import {
   CODING_AGENTS,
   type CodingAgentId,
@@ -69,7 +70,7 @@ function isKeptItem(value: unknown): value is KeptSideItem {
 /** Anything unreadable, or storage switched off, is an empty pane on the launcher. */
 export function storedSidePane(sessionId: string): KeptSidePane {
   try {
-    const raw = window.localStorage.getItem(keyOf(sessionId));
+    const raw = accountStorage.getItem(keyOf(sessionId));
     if (!raw) return EMPTY;
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== 'object' || parsed === null) return EMPTY;
@@ -85,7 +86,7 @@ export function storedSidePane(sessionId: string): KeptSidePane {
 
 export function rememberSidePane(sessionId: string, pane: KeptSidePane) {
   try {
-    window.localStorage.setItem(keyOf(sessionId), JSON.stringify(pane));
+    accountStorage.setItem(keyOf(sessionId), JSON.stringify(pane));
   } catch {
     // Private browsing or a full quota: the pane holds until the page reloads.
   }

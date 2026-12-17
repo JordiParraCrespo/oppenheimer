@@ -1,7 +1,11 @@
+import { accountStorage, activeAccountStore } from '@oppenheimer/frontend-core';
 import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConsoleRail } from '../sections/console-rail';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+activeAccountStore.setState({ accountId: 'account-1' });
 
 /**
  * The rail a reader can drag: under the mark, a link home, it draws the
@@ -63,7 +67,7 @@ const description = (element: HTMLElement) =>
 
 describe('ConsoleRail', () => {
   it('draws the lists in the order the reader left them, under the mark that leads home', () => {
-    window.localStorage.setItem('oppenheimer.rail.order', JSON.stringify(['plan', 'pulls']));
+    accountStorage.setItem('oppenheimer.rail.order', JSON.stringify(['plan', 'pulls']));
     render(<ConsoleRail />);
     expect(screen.getAllByRole('link').map((link) => link.getAttribute('aria-label'))).toEqual([
       'nav.home',

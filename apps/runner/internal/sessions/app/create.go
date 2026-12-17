@@ -40,6 +40,11 @@ type CreateInput struct {
 	Remote string
 	// BaseBranch is what the session's branch is cut from.
 	BaseBranch string
+	// StartCommit, when set, is the commit the session's new branch is cut
+	// from instead of BaseBranch's tip: a child's own worktree starts where
+	// its parent's HEAD is. BaseBranch stays what its changes are read
+	// against.
+	StartCommit string
 	// Branch, when empty, means a new branch named after the session.
 	Branch string
 	// Existing checks out Branch instead of creating it.
@@ -84,6 +89,7 @@ type CheckoutInput struct {
 	Repo         string
 	Remote       string
 	BaseBranch   string
+	StartCommit  string
 	CheckoutID   string
 	GithubRepoID int64
 }
@@ -92,7 +98,7 @@ type CheckoutInput struct {
 func (in CreateInput) checkouts() []CheckoutInput {
 	first := CheckoutInput{
 		Directory: in.Directory, Repo: in.Repo, Remote: in.Remote, BaseBranch: in.BaseBranch,
-		CheckoutID: in.CheckoutID, GithubRepoID: in.GithubRepoID,
+		StartCommit: in.StartCommit, CheckoutID: in.CheckoutID, GithubRepoID: in.GithubRepoID,
 	}
 	return append([]CheckoutInput{first}, in.More...)
 }
