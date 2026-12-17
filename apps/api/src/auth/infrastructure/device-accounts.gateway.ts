@@ -63,6 +63,12 @@ export class DeviceAccountsGateway implements DeviceAccountsPort {
     }
 
     const entries = [...(main ? [main] : []), ...multis];
+    // The listing is authenticated by these cookies alone, and an expired
+    // session authenticates nothing: an expired account is named only beside a
+    // live one, which is what proves the caller is this device.
+    if (!entries.some((entry) => entry.session && !entry.session.expired)) {
+      return { accounts: [], setCookies };
+    }
     let defaultUserId = main?.session && !main.session.expired ? main.session.user.id : null;
     if (!defaultUserId) {
       const next = multis

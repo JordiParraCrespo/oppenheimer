@@ -2,6 +2,7 @@ import type { ServerResponse } from 'node:http';
 import { Controller, Get, Res, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
 import { NoPolicy } from '../../decorators/check-policies.decorator';
 import { DeviceCookies } from '../../decorators/device-cookie-jar.decorator';
 import { DeviceAccountsResponseDto } from '../../dtos/device-accounts.response.dto';
@@ -15,11 +16,14 @@ import { ListDeviceAccountsQuery } from './list-device-accounts.query';
 /**
  * No authenticating guard: the device's own signed session cookies are the
  * credential, read by the gateway, and the answer names only accounts whose
- * live cookie the caller already holds (none, for a caller with none). A guard
+ * live cookie the caller already holds (none, for a caller with none; an
+ * expired account only beside a live one). The 401 and 403 documented are a
+ * token's, which the global scopes guard still refuses here. A guard
  * would ask for the default's session, and the default may be the one that is
  * gone while the others are not.
  */
 @ApiTags('Auth')
+@ApiAuthProblemResponses()
 @Controller('auth/device-accounts')
 export class ListDeviceAccountsHttpController {
   constructor(private readonly queryBus: QueryBus) {}

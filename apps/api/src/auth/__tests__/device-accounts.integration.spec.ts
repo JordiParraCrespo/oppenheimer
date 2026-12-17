@@ -250,6 +250,29 @@ describe('Several accounts on one device (integration)', () => {
     expect((await me(jar)).body.id).toBe(alice.id);
   });
 
+  // Breaks when an expired cookie alone names its account: a leaked cookie
+  // that no longer signs anyone in would still answer their name and email.
+  it('names no account to a browser holding only an expired session', async () => {
+    const jar = new CookieJar();
+    const alice = await signUp(jar);
+    await dataSource.query(
+      `UPDATE "session" SET "expiresAt" = now() - interval '1 minute' WHERE "token" = $1`,
+      [alice.token],
+    );
+    const { sessionStore } = await import(
+      '../infrastructure/better-auth-secondary-storage.adapter'
+    );
+    await sessionStore.delete(alice.token);
+    expect(await listed(jar)).toEqual([]);
+
+    const bob = await signUp(jar);
+    expect(await listed(jar)).toEqual([
+      expect.objectContaining({ userId: alice.id, sessionExpired: true, isDefault: false }),
+      expect.objectContaining({ userId: bob.id, sessionExpired: false, isDefault: true }),
+    ]);
+    expect((await me(jar, alice.id)).body.code).toBe('AUTH_003');
+  });
+
   it('answers an empty list to a browser with no session cookie', async () => {
     expect(await listed(new CookieJar())).toEqual([]);
   });
