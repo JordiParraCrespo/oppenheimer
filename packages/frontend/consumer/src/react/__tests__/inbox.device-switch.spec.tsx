@@ -60,3 +60,31 @@ describe('the per-device switches', () => {
     expect(result.current[0]).toBe(false);
   });
 });
+
+describe('the per-device switches across accounts', () => {
+  // Regression: a change another tab made to an account this tab had left was
+  // ignored, so coming back to it showed the value held from before.
+  it('show another tab’s change to an account this tab returns to', () => {
+    const other = 'account-2';
+    activeAccountStore.setState({ accountId: other });
+    const { result, rerender } = renderHook(() => useUnattendedSessionsShown());
+    act(() => result.current[1](true));
+    activeAccountStore.setState({ accountId: ACCOUNT });
+    rerender();
+
+    act(() => {
+      localStorage.setItem(`${other}:oppenheimer.inbox.unattended`, 'false');
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: `${other}:oppenheimer.inbox.unattended`,
+          newValue: 'false',
+        }),
+      );
+    });
+    activeAccountStore.setState({ accountId: other });
+    rerender();
+
+    expect(result.current[0]).toBe(false);
+    activeAccountStore.setState({ accountId: ACCOUNT });
+  });
+});

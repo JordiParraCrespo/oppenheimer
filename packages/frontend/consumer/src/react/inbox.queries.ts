@@ -101,11 +101,15 @@ function deviceSwitch(
     }
     for (const listener of listeners) listener();
   };
-  // Another tab wrote it: take its value, so turning it off anywhere stops it everywhere.
+  // Another tab wrote it: take its value, so turning it off anywhere stops it
+  // everywhere. A write for an account this tab is not on now is taken too,
+  // so coming back to that account shows it rather than what was held before.
   const fromAnotherTab = (event: StorageEvent) => {
-    if (event.key === null || event.key !== accountStorage.keyOf(key)) return;
+    if (event.key === null || !event.key.endsWith(`:${key}`)) return;
     values.set(event.key, parse(event.newValue));
-    for (const listener of listeners) listener();
+    if (event.key === accountStorage.keyOf(key)) {
+      for (const listener of listeners) listener();
+    }
   };
   const subscribe = (listener: () => void) => {
     if (listeners.size === 0) globalThis.addEventListener?.('storage', fromAnotherTab);
