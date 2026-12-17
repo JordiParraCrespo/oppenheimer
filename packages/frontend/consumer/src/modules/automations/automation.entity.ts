@@ -293,6 +293,10 @@ export interface RunsFilter {
   projectId?: string;
   statuses?: readonly AutomationRunStatus[];
   window?: RunWindow;
+  /** Calendar days in `timeZone`, both included; together they win over `window`. */
+  from?: string;
+  to?: string;
+  timeZone?: string;
   page?: number;
   limit?: number;
 }
@@ -316,6 +320,9 @@ export interface RunHistoryFilter {
   automationId?: string;
   projectId?: string;
   days?: number;
+  /** Picked days in `timezone`, both included; together they win over `days`. */
+  from?: string;
+  to?: string;
   timezone: string;
 }
 

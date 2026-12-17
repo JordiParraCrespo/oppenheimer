@@ -29,7 +29,7 @@ src/
 │   ├── client.ts      # the API over @oppenheimer/http-client; failures become CliErrors with the right exit code
 │   ├── resolve.ts     # names (host, project, bot, owner/name) → ids, refusing ambiguity
 │   ├── wait.ts        # polling a session or a bot's turn until it settles
-│   ├── config.ts      # profiles
+│   ├── config.ts      # profiles, a file each, and the move from the old single config.json
 │   ├── context.ts     # the resolved run context
 │   ├── output.ts      # human + JSON output
 │   ├── prompt.ts      # interactive prompts

@@ -4,16 +4,15 @@ export {
   type RequestOptions,
 } from './lib/client';
 export {
-  type CliConfig,
-  configPath,
+  configDir,
   DEFAULT_API_URL,
   DEFAULT_PROFILE,
+  listProfiles,
   type Profile,
-  readConfig,
+  readProfile,
   removeProfile,
   resolveProfile,
   saveProfile,
-  writeConfig,
 } from './lib/config';
 export {
   CliError,

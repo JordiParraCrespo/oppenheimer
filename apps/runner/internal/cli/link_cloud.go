@@ -73,7 +73,7 @@ func (h *linkHandler) createCloud(ctx context.Context, m link.SessionCreate) {
 		return
 	}
 	ledger := newCloudLedger(h.app.Paths.State())
-	if started, ok := ledger.find(m.SessionID); ok {
+	if started, ok := ledger.find(m.SessionID, h.account()); ok {
 		h.reportCloudStarted(m.SessionID, started)
 		return
 	}
@@ -127,7 +127,7 @@ func (h *linkHandler) createClaudeCloud(
 		fail(sessionsdomain.ErrInvalidInput.WithDetail("the cloud session's token is not base64"))
 		return
 	}
-	token, err := h.app.Pairing.Unseal(sealed)
+	token, err := h.unseal(sealed)
 	if err != nil {
 		fail(err)
 		return
@@ -178,10 +178,7 @@ func (h *linkHandler) createClaudeCloud(
 	// holds it open.
 	defer h.clearCloudScratch(context.WithoutCancel(ctx), repo, scratch)
 
-	starter := h.app.Cloud
-	if starter == nil {
-		starter = cloud.Starter{}
-	}
+	starter := h.cloudStarter()
 	var started cloud.Started
 	if err := stage(sessionsdomain.StageAgent, false, func() error {
 		started, err = starter.Start(ctx, scratch, m.Prompt, cloudFlags(m))
@@ -192,7 +189,7 @@ func (h *linkHandler) createClaudeCloud(
 	}
 	// Remembered before it is reported: a report lost with a restart is
 	// recovered from here, never by starting again.
-	if err := ledger.record(m.SessionID, m.Agent, started, time.Now()); err != nil {
+	if err := ledger.record(m.SessionID, h.account(), m.Agent, started, time.Now()); err != nil {
 		h.logger.Warn("cloud start not remembered", "session", m.SessionID, "error", err)
 	}
 	h.reportCloudStarted(m.SessionID, started)
@@ -258,4 +255,23 @@ func cloudFlags(m link.SessionCreate) []string {
 		Effort: m.Launch.Effort, EffortIsLevel: true,
 	}
 	return launch.CloudArgs(sessionsdomain.AgentClaude)
+}
+
+// cloudStarter is `claude --cloud` as this link's account runs it: on its
+// own Claude Code home and sign-in, unless the account keeps the system
+// homes.
+func (h *linkHandler) cloudStarter() CloudStarter {
+	if h.app.Homes != nil && h.app.Homes.Own(h.account()) {
+		trust := h.app.Homes.TrustStore(h.account())
+		return cloud.Starter{
+			Env:     h.app.Homes.EnvList(h.account()),
+			Trust:   func(dir string) error { return trust.Trust(sessionsdomain.AgentClaude, dir) },
+			Prepare: trust.KeepCloudSettingsLocal,
+			Forget:  trust.Forget,
+		}
+	}
+	if h.app.Cloud != nil {
+		return h.app.Cloud
+	}
+	return cloud.Starter{}
 }

@@ -38,8 +38,8 @@ describe('MintPairingTokenCommandHandler', () => {
   let release: {
     isConfigured: boolean;
     installScriptSha256: string | null;
-    installCommandFor: (secret: string) => string;
-    agentPromptFor: (secret: string) => string;
+    installCommandFor: (secret: string, accountId: string) => string;
+    agentPromptFor: (secret: string, accountId: string) => string;
   };
   let handler: MintPairingTokenCommandHandler;
   let emailVerified: boolean;
