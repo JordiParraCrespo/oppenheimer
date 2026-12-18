@@ -1,6 +1,10 @@
+import { accountStorage, activeAccountStore } from '@oppenheimer/frontend-core';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useStoredList } from './use-stored-list';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+activeAccountStore.setState({ accountId: 'account-1' });
 
 /**
  * Every reader of one key sees the same list: Settings → Agents switching an
@@ -21,15 +25,15 @@ describe('useStoredList', () => {
     act(() => settings.result.current[1](['grok:off']));
 
     expect(picker.result.current[0]).toEqual(['grok:off']);
-    expect(JSON.parse(window.localStorage.getItem(KEY) ?? 'null')).toEqual(['grok:off']);
+    expect(JSON.parse(accountStorage.getItem(KEY) ?? 'null')).toEqual(['grok:off']);
   });
 
   it('follows a change another tab writes', () => {
     const picker = renderHook(() => useStoredList(KEY));
 
     act(() => {
-      window.localStorage.setItem(KEY, JSON.stringify(['pi:on']));
-      window.dispatchEvent(new StorageEvent('storage', { key: KEY }));
+      accountStorage.setItem(KEY, JSON.stringify(['pi:on']));
+      window.dispatchEvent(new StorageEvent('storage', { key: accountStorage.keyOf(KEY) }));
     });
 
     expect(picker.result.current[0]).toEqual(['pi:on']);

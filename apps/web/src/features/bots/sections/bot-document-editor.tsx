@@ -5,6 +5,7 @@ import {
   useSaveBotDocument,
   useVoiceDictation,
 } from '@oppenheimer/frontend-consumer/react';
+import { useUnsavedInput } from '@oppenheimer/frontend-core/react';
 import { DictationField, dictateInto, ErrorAlert } from '@oppenheimer/frontend-web';
 import { BOT_DOCUMENT_MAX } from '@oppenheimer/shared/schemas/bot';
 import { useState } from 'react';
@@ -37,6 +38,7 @@ export function BotDocumentEditor({
   const reload = useReloadBotDocuments();
   const file = DOCUMENT_FILE[document.name];
   const dirty = draft !== document.content;
+  useUnsavedInput(dirty);
   const conflict = documentConflictRevision(save.error);
   const voice = useVoiceDictation();
   const submit = () => {

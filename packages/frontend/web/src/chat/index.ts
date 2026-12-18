@@ -11,6 +11,7 @@ export { ComposerEmojiButton } from './components/composer-emoji-button';
 export { CopyTextButton } from './components/copy-text-button';
 export { MessageReactButton } from './components/message-react-button';
 export { useCommandMenu } from './hooks/use-command-menu';
+export { useComposerDraft } from './hooks/use-composer-draft';
 export { useExploredLine } from './hooks/use-explored-line';
 export { useFieldCaret } from './hooks/use-field-caret';
 export { useObjectUrls } from './hooks/use-object-urls';

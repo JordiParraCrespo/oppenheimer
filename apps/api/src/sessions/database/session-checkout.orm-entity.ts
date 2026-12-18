@@ -1,5 +1,13 @@
 import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
-import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, Unique } from 'typeorm';
+import {
+  Check,
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  PrimaryGeneratedColumn,
+  Unique,
+} from 'typeorm';
 import type { CheckoutMode } from '../domain/session-checkout.entity';
 
 /**
@@ -26,6 +34,10 @@ import type { CheckoutMode } from '../domain/session-checkout.entity';
 })
 @Unique('UQ_session_checkout_session_directory', ['sessionId', 'directoryName'])
 @Unique('UQ_session_checkout_session_id', ['sessionId', 'id'])
+@Check(
+  'CHK_session_checkout_start_commit',
+  `"startCommit" IS NULL OR "startCommit" ~ '^[0-9a-f]{40}([0-9a-f]{24})?$'`,
+)
 export class SessionCheckoutOrmEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -67,6 +79,10 @@ export class SessionCheckoutOrmEntity {
   /** What the session's branch was created from. Never checked out itself. */
   @Column({ type: 'varchar' })
   baseBranch!: string;
+
+  /** A child's own worktree is cut from this commit, its parent's HEAD, instead of the base. */
+  @Column({ type: 'varchar', nullable: true })
+  startCommit!: string | null;
 
   /**
    * `oppenheimer/<work_session.slug>`; a session created before that rule keeps

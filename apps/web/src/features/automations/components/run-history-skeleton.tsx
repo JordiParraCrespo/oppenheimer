@@ -8,14 +8,21 @@ import { useTranslation } from 'react-i18next';
  * `link` stands for the card whose header links to the runs (the overview's
  * Automations tab) instead of printing the legend.
  */
-export function RunHistorySkeleton({ link = false }: { link?: boolean }) {
+export function RunHistorySkeleton({
+  link = false,
+  range,
+}: {
+  link?: boolean;
+  /** The period the header names; the last thirty days when absent. */
+  range?: string;
+}) {
   const { t } = useTranslation();
   return (
     <RunHistoryCardSkeleton
       aria-busy
       link={link}
       title={t('automations.history.title')}
-      range={t('automations.history.range')}
+      range={range ?? t('automations.history.range.d30')}
       succeededLabel={t('automations.history.succeeded')}
       failedLabel={t('automations.history.failed')}
     >

@@ -958,6 +958,15 @@ changed from "As built: the Inbox in Plan":
   `sidebar: 'none'`, which the shell reads). A first cut drew the kinds and
   projects there as folders; the owner asked for it gone the same day. Type
   and Project stay in the list's filter menu.
+  *Changed 2026-12-17:* the owner asked for the Inbox to be laid out like the
+  other pages ("sidebar should be like the others"; "the inbox middle sidebar
+  should not have a custom width"). From 768px its list column is the
+  console's sidebar: the sidebar's width, surface and border, the brand row
+  over it, the account row at its foot and the page bar's sidebar toggle,
+  with the list's head, search and rows inside; the deck takes the pane. On
+  a phone nothing changes: the list is the page, its head the top edge with
+  the menu toggle (the route's `bar: 'own-on-phone'`, so the shell draws no
+  bar there), and it gives way to the deck when an item is opened.
 - **The reading pane is a deck.** The item in hand is a card, with up to two
   cards peeking under it for what is left. Its answers (a session's choices,
   else the answer row's right side: Approve, Merge, Send answers) wear the
@@ -985,6 +994,8 @@ Decided by the agent that built it, for the owner to accept or change:
    needs you lights it.
 3. The account menu, which lives in the sidebar's foot, is reached from any
    other page; the Inbox has no sidebar to hold it.
+   *Changed 2026-12-17:* the Inbox's list is the console's sidebar from
+   768px, so the account menu is at its foot there too.
 
 ### The card's actions, reshaped (2026-11-24)
 

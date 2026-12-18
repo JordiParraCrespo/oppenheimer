@@ -318,6 +318,51 @@ export const listAutomationsQuerySchema = z.object({
 
 export type ListAutomationsQueryDto = z.infer<typeof listAutomationsQuerySchema>;
 
+/** The longest period of days the runs list takes: what the history chart reads. */
+export const RUN_RANGE_MAX_DAYS = 90;
+
+/**
+ * A calendar day, `YYYY-MM-DD`, that exists, from 1970 to 9998: the day after
+ * the last must still be a four-digit year, and `Date.UTC` reads years below
+ * 100 as the 1900s.
+ */
+const runDaySchema = z
+  .string()
+  .regex(/^(19[7-9]\d|[2-9]\d{3})-\d{2}-\d{2}$/)
+  .refine((value) => value <= '9998-12-31')
+  .refine((value) => {
+    const at = Date.parse(`${value}T00:00:00Z`);
+    return !Number.isNaN(at) && new Date(at).toISOString().slice(0, 10) === value;
+  });
+
+/** The days from `from` to `to`, both included. */
+function runDaysIn(from: string, to: string): number {
+  return (
+    Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1
+  );
+}
+
+/**
+ * The rule for picked days, wherever a query takes them: both ends or
+ * neither, in order, and at most `RUN_RANGE_MAX_DAYS`.
+ */
+function checkPickedDays(query: { from?: string; to?: string }, ctx: z.RefinementCtx): void {
+  if ((query.from === undefined) !== (query.to === undefined)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['to'], message: 'from and to go together' });
+    return;
+  }
+  if (!query.from || !query.to) return;
+  if (query.from > query.to) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['to'], message: 'to is before from' });
+  } else if (runDaysIn(query.from, query.to) > RUN_RANGE_MAX_DAYS) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['from'],
+      message: `at most ${RUN_RANGE_MAX_DAYS} days`,
+    });
+  }
+}
+
 const statusListSchema = z.preprocess(
   (value) => (typeof value === 'string' ? value.split(',').filter(Boolean) : value),
   z.array(z.enum(AUTOMATION_RUN_STATUSES)).min(1),
@@ -327,14 +372,24 @@ const statusListSchema = z.preprocess(
  * `GET /automation-runs` — the Runs tab, and one automation's runs. Pages of
  * ten with a total, because the foot reads "1–10 of 65" with Previous and Next.
  */
-export const listAutomationRunsQuerySchema = z.object({
-  automationId: z.string().uuid().optional(),
-  projectId: z.string().uuid().optional(),
-  status: statusListSchema.optional(),
-  window: z.enum(RUN_WINDOWS).default('30d'),
-  page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(10),
-});
+export const listAutomationRunsQuerySchema = z
+  .object({
+    automationId: z.string().uuid().optional(),
+    projectId: z.string().uuid().optional(),
+    status: statusListSchema.optional(),
+    window: z.enum(RUN_WINDOWS).default('30d'),
+    /**
+     * Calendar days in `timeZone`, both included: the console's period picker.
+     * Given together, they win over `window`.
+     */
+    from: runDaySchema.optional(),
+    to: runDaySchema.optional(),
+    /** The zone `from` and `to` are days in; UTC when absent. */
+    timeZone: timeZoneSchema.optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(10),
+  })
+  .superRefine(checkPickedDays);
 
 export type ListAutomationRunsQueryDto = z.infer<typeof listAutomationRunsQuerySchema>;
 
@@ -342,12 +397,20 @@ export type ListAutomationRunsQueryDto = z.infer<typeof listAutomationRunsQueryS
  * `GET /automation-runs/history` — the run-history chart: one bar per local
  * day, so the day boundaries are the viewer's, which is why the zone travels.
  */
-export const runHistoryQuerySchema = z.object({
-  automationId: z.string().uuid().optional(),
-  projectId: z.string().uuid().optional(),
-  days: z.coerce.number().int().min(1).max(90).default(30),
-  timezone: timeZoneSchema.default('UTC'),
-});
+export const runHistoryQuerySchema = z
+  .object({
+    automationId: z.string().uuid().optional(),
+    projectId: z.string().uuid().optional(),
+    days: z.coerce.number().int().min(1).max(90).default(30),
+    /**
+     * Calendar days in `timezone`, both included: the period the runs list
+     * picked. Given together, they win over `days`.
+     */
+    from: runDaySchema.optional(),
+    to: runDaySchema.optional(),
+    timezone: timeZoneSchema.default('UTC'),
+  })
+  .superRefine(checkPickedDays);
 
 export type RunHistoryQueryDto = z.infer<typeof runHistoryQuerySchema>;
 

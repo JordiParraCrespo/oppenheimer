@@ -11,6 +11,7 @@ package domain
 var launchCatalog = map[string]launchMap{
 	"claude-code": {
 		command:      "claude",
+		configDirEnv: "CLAUDE_CONFIG_DIR",
 		model:        []string{"--model", "<model>"},
 		defaultModel: "claude-opus-5-5",
 		permission: map[string]launchLevel{
@@ -41,6 +42,7 @@ var launchCatalog = map[string]launchMap{
 	},
 	"codex": {
 		command:      "codex",
+		configDirEnv: "CODEX_HOME",
 		always:       []string{"--no-daemon"},
 		model:        []string{"--model", "<model>"},
 		defaultModel: "gpt-6.2-sol",
@@ -116,6 +118,7 @@ var launchCatalog = map[string]launchMap{
 	},
 	"grok": {
 		command:      "grok",
+		configDirEnv: "GROK_HOME",
 		model:        []string{"--model", "<model>"},
 		defaultModel: "grok-4.6",
 		permission: map[string]launchLevel{
@@ -135,6 +138,7 @@ var launchCatalog = map[string]launchMap{
 	},
 	"pi": {
 		command:      "pi",
+		configDirEnv: "PI_CODING_AGENT_DIR",
 		model:        []string{"--model", "<model>"},
 		defaultModel: "anthropic/claude-opus-5-5",
 		effort:       launchLevel{argv: []string{"--thinking", "<effort>"}},
@@ -235,6 +239,7 @@ var launchCatalog = map[string]launchMap{
 	},
 	"fx": {
 		command:      "fx",
+		configDirEnv: "FX_HOME",
 		model:        []string{"--provider", "gateway", "--model", "<model>"},
 		defaultModel: "spacexai/grok-4.7",
 		permission: map[string]launchLevel{
@@ -254,6 +259,7 @@ var launchCatalog = map[string]launchMap{
 	},
 	"hermes": {
 		command:            "hermes",
+		configDirEnv:       "HERMES_HOME",
 		always:             []string{"chat"},
 		model:              []string{"--model", "<model>"},
 		prompt:             []string{"--query", "<prompt>"},
@@ -277,6 +283,7 @@ var launchCatalog = map[string]launchMap{
 	},
 	"qwen": {
 		command:      "qwen",
+		configDirEnv: "QWEN_HOME",
 		model:        []string{"--model", "<model>"},
 		defaultModel: "qwen3.8-max",
 		permission: map[string]launchLevel{

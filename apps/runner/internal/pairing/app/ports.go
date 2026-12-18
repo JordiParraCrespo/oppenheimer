@@ -60,3 +60,24 @@ type TokenSigner interface {
 type Unsealer interface {
 	Unseal(key ed25519.PrivateKey, sealed []byte) ([]byte, error)
 }
+
+// Registry is every identity on the machine, one per account, the first
+// paired first. Each identity's own files are its Store's.
+type Registry interface {
+	// Version is the identity layout the machine is on (0 when it was never
+	// paired); an error names a layout newer than this runner.
+	Version() (int, error)
+	// Migrate moves an older runner's single identity into the registry, and
+	// reports whether it did; a machine already moved is left as it is.
+	Migrate() (bool, error)
+	// Migrated is the account of the identity Migrate moved, "" for none.
+	Migrated() (string, error)
+	Accounts() ([]string, error)
+	Store(account string) (Store, error)
+	// Add lists account after the others; Remove forgets it and its files.
+	Add(account string) error
+	Remove(account string) error
+	// DropLegacy removes the older runner's files once the new layout has
+	// served a link.
+	DropLegacy() error
+}

@@ -63,7 +63,15 @@ fired, guarded and dispatched is `automations-architecture.md`; the tables and m
   pills and the facets share one row in every locale: a facet caps its
   width and truncates a long name, and when the row still cannot hold
   them the facets wrap as one group, never the window alone. The unset
-  facet says "all" in every language (2026-09-29).
+  facet says "all" in every language (2026-09-29). The window is the
+  period picker Analytics has, as the row's token: Today, Yesterday, 7 and
+  30 days (the default), or any days up to 90 in its calendar, kept in the
+  URL as `range` or `from`/`to` in the viewer's calendar; a link's old
+  `window` reads as the period that replaced it (2026-12-17). Beside the
+  runs, on the Runs tab and an automation's page, the run-history chart
+  draws the period the list picked, one bar per day, so the chart and the
+  list cover the same days (the chart does not narrow by the list's
+  facets); the Automations tab keeps thirty days (2026-12-17).
 - **One automation**: Back, then the ordinary page header (not the large
   one) with Run now, Edit and the more menu (pause or resume, duplicate, delete behind a confirm), the facts
   line (status, the countdown to the next run, the trigger, agent · model ·

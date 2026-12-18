@@ -65,28 +65,40 @@ export function AuthFooterNote({ children, className }: React.ComponentProps<'p'
 /** A router link in the auth screens' voice: the link blue, underline on hover. */
 export function AuthLink({
   to,
+  search,
   children,
   className,
 }: {
   to: string;
+  /** The search the link carries: Add another account's `add` from sign-in to sign-up. */
+  search?: Record<string, unknown>;
   /** Optional so `Trans` can pass the element and fill it from the catalog. */
   children?: React.ReactNode;
   className?: string;
 }) {
   return (
-    <TextLink className={className} render={<Link to={to} />}>
+    <TextLink className={className} render={<Link to={to} search={search} />}>
       {children}
     </TextLink>
   );
 }
 
 /** A standalone link on its own line ("Back to sign in"). */
-export function AuthBackLink({ children }: { children?: React.ReactNode }) {
+export function AuthBackLink({
+  children,
+  search,
+}: {
+  children?: React.ReactNode;
+  /** The search sign-in opens with: Add another account's `add`. */
+  search?: Record<string, unknown>;
+}) {
   const { t } = useTranslation();
 
   return (
     <p className="mt-5 text-sm">
-      <AuthLink to="/login">{children ?? t('auth.forgotPassword.backToSignIn')}</AuthLink>
+      <AuthLink to="/login" search={search}>
+        {children ?? t('auth.forgotPassword.backToSignIn')}
+      </AuthLink>
     </p>
   );
 }

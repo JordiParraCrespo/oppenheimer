@@ -135,7 +135,7 @@ func TestEnsureClonesShallowThenDeepensToABloblessStore(t *testing.T) {
 	}
 	// A worktree can be cut at once, deepened or not.
 	worktree := checkout(layout, "shallow")
-	if err := c.Add(ctx, repo, worktree, "oppenheimer/shallow", "main", true); err != nil {
+	if err := c.Add(ctx, repo, worktree, "oppenheimer/shallow", "main", "", true); err != nil {
 		t.Fatalf("add: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(worktree, "README.md")); err != nil {
@@ -184,7 +184,7 @@ func TestAStoreIsBareAndARenamedRepositoryKeepsIt(t *testing.T) {
 		t.Fatal("the renamed repository's store was not found by its id")
 	}
 	path := checkout(layout, "renamed")
-	if err := c.Add(ctx, renamed, path, "oppenheimer/renamed", "main", true); err != nil {
+	if err := c.Add(ctx, renamed, path, "oppenheimer/renamed", "main", "", true); err != nil {
 		t.Fatalf("add on the renamed repository: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(path, "README.md")); err != nil {
@@ -233,7 +233,7 @@ func TestAStoreUnderAReusedNameIsNotTakenByTheNewRepository(t *testing.T) {
 
 	renamed := domain.Repository{Tenant: tenant, FullName: "jordi/renamed", GithubID: 42}
 	path := checkout(layout, "renamed")
-	if err := c.Add(ctx, renamed, path, "oppenheimer/renamed", "main", true); err != nil {
+	if err := c.Add(ctx, renamed, path, "oppenheimer/renamed", "main", "", true); err != nil {
 		t.Fatalf("add on the renamed repository: %v", err)
 	}
 }
@@ -396,7 +396,7 @@ func TestAddCutsANewBranchFromTheBaseAndRemoveTakesItAway(t *testing.T) {
 	}
 	worktree := checkout(layout, "session-abc")
 
-	if err := c.Add(ctx, repo, worktree, "oppenheimer/abc", "main", true); err != nil {
+	if err := c.Add(ctx, repo, worktree, "oppenheimer/abc", "main", "", true); err != nil {
 		t.Fatalf("add: %v", err)
 	}
 
@@ -434,7 +434,7 @@ func TestAddCutsFromABaseBranchWithASlashInItsName(t *testing.T) {
 
 	for _, slug := range []string{"first", "second"} {
 		worktree := checkout(layout, slug)
-		if err := c.Add(ctx, repo, worktree, "oppenheimer/"+slug, "claude/blissful-newton", true); err != nil {
+		if err := c.Add(ctx, repo, worktree, "oppenheimer/"+slug, "claude/blissful-newton", "", true); err != nil {
 			t.Fatalf("add %s: %v", slug, err)
 		}
 		if got := strings.TrimSpace(git(t, worktree, "rev-parse", "HEAD")); got != want {
@@ -457,7 +457,7 @@ func TestForcedRemoveDeletesAWorktreeGitNoLongerRegisters(t *testing.T) {
 		t.Fatal(err)
 	}
 	worktree := checkout(layout, "half-removed")
-	if err := c.Add(ctx, repo, worktree, "oppenheimer/half", "main", true); err != nil {
+	if err := c.Add(ctx, repo, worktree, "oppenheimer/half", "main", "", true); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(worktree, "notes.txt"), []byte("left\n"), 0o600); err != nil {
@@ -500,11 +500,11 @@ func TestAddRefusesToReuseAPathThatExists(t *testing.T) {
 		t.Fatal(err)
 	}
 	worktree := checkout(layout, "taken")
-	if err := c.Add(ctx, repo, worktree, "oppenheimer/one", "main", true); err != nil {
+	if err := c.Add(ctx, repo, worktree, "oppenheimer/one", "main", "", true); err != nil {
 		t.Fatal(err)
 	}
 
-	err := c.Add(ctx, repo, worktree, "oppenheimer/two", "main", true)
+	err := c.Add(ctx, repo, worktree, "oppenheimer/two", "main", "", true)
 
 	var prob *problem.Error
 	if !isProblem(err, &prob, "SESS_004") {
@@ -520,7 +520,7 @@ func TestDirtyAndPush(t *testing.T) {
 		t.Fatal(err)
 	}
 	worktree := checkout(layout, "session-push")
-	if err := c.Add(ctx, repo, worktree, "oppenheimer/push", "main", true); err != nil {
+	if err := c.Add(ctx, repo, worktree, "oppenheimer/push", "main", "", true); err != nil {
 		t.Fatal(err)
 	}
 	git(t, worktree, "config", "user.email", "test@example.com")
@@ -604,7 +604,7 @@ func TestAnEmptyRepositoryGetsAFirstCommitOnTheBase(t *testing.T) {
 		t.Fatalf("ensure: %v", err)
 	}
 	worktree := checkout(layout, "session-abc")
-	if err := c.Add(ctx, repo, worktree, "oppenheimer/abc", "main", true); err != nil {
+	if err := c.Add(ctx, repo, worktree, "oppenheimer/abc", "main", "", true); err != nil {
 		t.Fatalf("add: %v", err)
 	}
 
@@ -654,5 +654,74 @@ func TestPreparingAnEmptyRepositoryPushesNothing(t *testing.T) {
 
 	if refs := strings.TrimSpace(git(t, remote, "for-each-ref")); refs != "" {
 		t.Fatalf("the prepare wrote to the repository: %s", refs)
+	}
+}
+
+// A child session's worktree starts where its parent's HEAD is: a commit the
+// parent made in its own worktree and never pushed, which only the store's
+// shared objects hold. Cutting from the base instead dropped the parent's
+// work from under the child, so the child redid it or built on a tree that
+// was not there. A plain add and one that takes a spare both cut from it, and
+// the child's branch is its own.
+func TestAddCutsANewBranchFromAnUnpushedCommitOfAnotherWorktree(t *testing.T) {
+	for _, spares := range []bool{false, true} {
+		t.Run(map[bool]string{false: "plain", true: "spare"}[spares], func(t *testing.T) {
+			remote := origin(t)
+			layout := domain.Layout{Root: t.TempDir()}
+			c := gitadapter.New(gitadapter.Options{Layout: layout, Spares: spares})
+			t.Cleanup(c.Wait)
+			ctx := context.Background()
+			if err := c.Ensure(ctx, repo, remote, "main"); err != nil {
+				t.Fatal(err)
+			}
+			parent := checkout(layout, "parent")
+			if err := c.Add(ctx, repo, parent, "oppenheimer/parent", "main", "", true); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(parent, "plan.md"), []byte("the plan\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			git(t, parent, "add", "plan.md")
+			git(t, parent, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-m", "plan")
+			from, err := c.Head(ctx, parent)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := strings.TrimSpace(git(t, parent, "rev-parse", "HEAD")); from != want {
+				t.Fatalf("Head = %q, want %q", from, want)
+			}
+			c.Wait()
+
+			child := checkout(layout, "child")
+			if err := c.Add(ctx, repo, child, "oppenheimer/child", "main", from, true); err != nil {
+				t.Fatalf("add from %s: %v", from, err)
+			}
+			if got := strings.TrimSpace(git(t, child, "rev-parse", "HEAD")); got != from {
+				t.Fatalf("the child is at %s, not its parent's %s", got, from)
+			}
+			if branch := strings.TrimSpace(git(t, child, "rev-parse", "--abbrev-ref", "HEAD")); branch != "oppenheimer/child" {
+				t.Fatalf("branch = %q", branch)
+			}
+			if _, err := os.Stat(filepath.Join(child, "plan.md")); err != nil {
+				t.Fatalf("the parent's commit is not in the child's worktree: %v", err)
+			}
+		})
+	}
+}
+
+// A start commit reaches git as an argument, so anything but a full commit id
+// is refused before git sees it: `--orphan` would be read as an option, and a
+// name could be a branch someone else controls.
+func TestAddRefusesAStartCommitThatIsNotAFullCommitID(t *testing.T) {
+	remote := origin(t)
+	c, layout := client(t)
+	ctx := context.Background()
+	if err := c.Ensure(ctx, repo, remote, "main"); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{"--orphan", "main", "abc123", strings.Repeat("G", 40)} {
+		if err := c.Add(ctx, repo, checkout(layout, "bad"), "oppenheimer/bad", "main", bad, true); err == nil {
+			t.Fatalf("%q was taken as a start commit", bad)
+		}
 	}
 }
