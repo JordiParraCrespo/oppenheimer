@@ -98,7 +98,7 @@ func (h *Handler) Types() []string {
 	return []string{
 		link.TypeHostExec, link.TypeComputerAct, link.TypeBrowserAct, link.TypeHostSettingsSet,
 		link.TypeFsList, link.TypeFsFind, link.TypeBotTurn, link.TypeBotTurnStop, link.TypeBotHomeWrite,
-		link.TypeBotToolListed, link.TypeBotToolResult,
+		link.TypeBotToolListed, link.TypeBotToolResult, link.TypeBotComputerLook, link.TypeBotComputerRead,
 	}
 }
 
@@ -150,6 +150,16 @@ func (h *Handler) Handle(msg link.Message) {
 		if msg.Decode(&m) == nil {
 			onLink := h.turns.linkNow()
 			h.port.Run(laneBotTurn+m.CommandID, func() { h.botTurn(m, onLink) })
+		}
+	case link.TypeBotComputerLook:
+		var m link.BotComputerLook
+		if msg.Decode(&m) == nil {
+			h.port.Run(laneBotComputer, func() { h.botComputerLook(m) })
+		}
+	case link.TypeBotComputerRead:
+		var m link.BotComputerRead
+		if msg.Decode(&m) == nil {
+			h.port.Run(laneBotComputer, func() { h.botComputerRead(m) })
 		}
 	case link.TypeBotHomeWrite:
 		var m link.BotHomeWrite

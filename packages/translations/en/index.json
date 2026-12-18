@@ -730,7 +730,9 @@
       "BOTS_051": "That follow-up is gone. Refresh to see the bot's follow-ups.",
       "BOTS_052": "Google Places is busy. Try again in a moment.",
       "BOTS_053": "The weather service is busy. Try again in a moment.",
-      "BOTS_054": "The bot’s host could not take the change. Check that it is online and try again."
+      "BOTS_054": "The bot’s host could not take the change. Check that it is online and try again.",
+      "BOTS_055": "The file is no longer in the bot’s home.",
+      "BOTS_056": "The bot’s host could not be read. Check that it is online and try again."
     },
     "notFound": {
       "title": "That page does not exist",
@@ -2491,7 +2493,8 @@
         "permissions": "Permissions",
         "routines": "Routines",
         "homeHost": "Home host",
-        "gateways": "Gateways"
+        "gateways": "Gateways",
+        "computer": "Computer"
       },
       "profile": {
         "title": "Profile",
@@ -3010,6 +3013,47 @@
         "newCode": "New code",
         "copy": "Copy",
         "copied": "Copied"
+      },
+      "computer": {
+        "title": "Computer",
+        "failed": "Couldn’t read the bot’s computer. Check that its host is online and try again.",
+        "refresh": "Refresh",
+        "refreshing": "Refreshing…",
+        "notOnHost": "This bot has no computer",
+        "notOnHostBody": "Its turns run in Oppenheimer, so it keeps no files on a machine. Make it work in its home under Home host to give it one.",
+        "openHomeHost": "Open Home host",
+        "notLaidOut": "No home yet",
+        "notLaidOutBody": "Its home is made on its first turn on its host. Send it a message to start one.",
+        "openChat": "Open the chat",
+        "hostOffline": "The host is offline",
+        "hostOfflineBody": "Start the runner on the bot’s home host, then refresh.",
+        "notSupported": "The runner can’t show this yet",
+        "notSupportedBody": "Update the runner on the bot’s home host, then refresh.",
+        "jobs": "Jobs",
+        "files": "Files",
+        "noJobs": "No jobs yet.",
+        "jobState": {
+          "running": "Running",
+          "succeeded": "Done",
+          "failed": "Failed",
+          "cancelled": "Stopped",
+          "timed_out": "Timed out",
+          "lost": "Lost"
+        },
+        "jobFailedWith": "Failed, exit {{code}}",
+        "jobStarted": "Started {{age}} ago",
+        "jobStartedNow": "Started just now",
+        "openLog": "Open log",
+        "homeFolder": "Home",
+        "truncated": "Showing the first 2,000 files and folders.",
+        "fileOf": "Reading the file on the bot’s host…",
+        "logOf": "Reading the log on the bot’s host…",
+        "fileCut": "showing its first 64 KB",
+        "logCut": "showing its last 64 KB",
+        "fileFailed": "Couldn’t read the file.",
+        "binary": "This file isn’t text, so it can’t be shown here.",
+        "emptyFile": "The file is empty.",
+        "emptyLog": "The job hasn’t written anything yet."
       }
     },
     "delete": {

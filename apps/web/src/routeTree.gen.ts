@@ -93,6 +93,7 @@ import { Route as AuthenticatedSettingsMailGoogleRouteImport } from './routes/_a
 import { Route as AuthenticatedSettingsWhatsappAccountIdRouteImport } from './routes/_authenticated/settings/whatsapp_.$accountId'
 import { Route as AuthenticatedAutomationsAutomationIdSessionsSessionIdRouteImport } from './routes/_authenticated/automations_.$automationId.sessions.$sessionId'
 import { Route as AuthenticatedBotsBotIdSettingsIndexRouteImport } from './routes/_authenticated/bots_.$botId.settings/index'
+import { Route as AuthenticatedBotsBotIdSettingsComputerRouteImport } from './routes/_authenticated/bots_.$botId.settings/computer'
 import { Route as AuthenticatedBotsBotIdSettingsGatewaysRouteImport } from './routes/_authenticated/bots_.$botId.settings/gateways'
 import { Route as AuthenticatedBotsBotIdSettingsHomeHostRouteImport } from './routes/_authenticated/bots_.$botId.settings/home-host'
 import { Route as AuthenticatedBotsBotIdSettingsInstructionsRouteImport } from './routes/_authenticated/bots_.$botId.settings/instructions'
@@ -573,6 +574,12 @@ const AuthenticatedBotsBotIdSettingsIndexRoute =
     path: '/',
     getParentRoute: () => AuthenticatedBotsBotIdSettingsRoute,
   } as any)
+const AuthenticatedBotsBotIdSettingsComputerRoute =
+  AuthenticatedBotsBotIdSettingsComputerRouteImport.update({
+    id: '/computer',
+    path: '/computer',
+    getParentRoute: () => AuthenticatedBotsBotIdSettingsRoute,
+  } as any)
 const AuthenticatedBotsBotIdSettingsGatewaysRoute =
   AuthenticatedBotsBotIdSettingsGatewaysRouteImport.update({
     id: '/gateways',
@@ -721,6 +728,7 @@ export interface FileRoutesByFullPath {
   '/analytics/ai/': typeof AuthenticatedAnalyticsAiIndexRoute
   '/settings/hosts/': typeof AuthenticatedSettingsHostsIndexRoute
   '/automations/$automationId/sessions/$sessionId': typeof AuthenticatedAutomationsAutomationIdSessionsSessionIdRoute
+  '/bots/$botId/settings/computer': typeof AuthenticatedBotsBotIdSettingsComputerRoute
   '/bots/$botId/settings/gateways': typeof AuthenticatedBotsBotIdSettingsGatewaysRoute
   '/bots/$botId/settings/home-host': typeof AuthenticatedBotsBotIdSettingsHomeHostRoute
   '/bots/$botId/settings/instructions': typeof AuthenticatedBotsBotIdSettingsInstructionsRoute
@@ -807,6 +815,7 @@ export interface FileRoutesByTo {
   '/analytics/ai': typeof AuthenticatedAnalyticsAiIndexRoute
   '/settings/hosts': typeof AuthenticatedSettingsHostsIndexRoute
   '/automations/$automationId/sessions/$sessionId': typeof AuthenticatedAutomationsAutomationIdSessionsSessionIdRoute
+  '/bots/$botId/settings/computer': typeof AuthenticatedBotsBotIdSettingsComputerRoute
   '/bots/$botId/settings/gateways': typeof AuthenticatedBotsBotIdSettingsGatewaysRoute
   '/bots/$botId/settings/home-host': typeof AuthenticatedBotsBotIdSettingsHomeHostRoute
   '/bots/$botId/settings/instructions': typeof AuthenticatedBotsBotIdSettingsInstructionsRoute
@@ -905,6 +914,7 @@ export interface FileRoutesById {
   '/_authenticated/analytics/ai/': typeof AuthenticatedAnalyticsAiIndexRoute
   '/_authenticated/settings/hosts/': typeof AuthenticatedSettingsHostsIndexRoute
   '/_authenticated/automations_/$automationId/sessions/$sessionId': typeof AuthenticatedAutomationsAutomationIdSessionsSessionIdRoute
+  '/_authenticated/bots_/$botId/settings/computer': typeof AuthenticatedBotsBotIdSettingsComputerRoute
   '/_authenticated/bots_/$botId/settings/gateways': typeof AuthenticatedBotsBotIdSettingsGatewaysRoute
   '/_authenticated/bots_/$botId/settings/home-host': typeof AuthenticatedBotsBotIdSettingsHomeHostRoute
   '/_authenticated/bots_/$botId/settings/instructions': typeof AuthenticatedBotsBotIdSettingsInstructionsRoute
@@ -1001,6 +1011,7 @@ export interface FileRouteTypes {
     | '/analytics/ai/'
     | '/settings/hosts/'
     | '/automations/$automationId/sessions/$sessionId'
+    | '/bots/$botId/settings/computer'
     | '/bots/$botId/settings/gateways'
     | '/bots/$botId/settings/home-host'
     | '/bots/$botId/settings/instructions'
@@ -1087,6 +1098,7 @@ export interface FileRouteTypes {
     | '/analytics/ai'
     | '/settings/hosts'
     | '/automations/$automationId/sessions/$sessionId'
+    | '/bots/$botId/settings/computer'
     | '/bots/$botId/settings/gateways'
     | '/bots/$botId/settings/home-host'
     | '/bots/$botId/settings/instructions'
@@ -1184,6 +1196,7 @@ export interface FileRouteTypes {
     | '/_authenticated/analytics/ai/'
     | '/_authenticated/settings/hosts/'
     | '/_authenticated/automations_/$automationId/sessions/$sessionId'
+    | '/_authenticated/bots_/$botId/settings/computer'
     | '/_authenticated/bots_/$botId/settings/gateways'
     | '/_authenticated/bots_/$botId/settings/home-host'
     | '/_authenticated/bots_/$botId/settings/instructions'
@@ -1800,6 +1813,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedBotsBotIdSettingsIndexRouteImport
       parentRoute: typeof AuthenticatedBotsBotIdSettingsRoute
     }
+    '/_authenticated/bots_/$botId/settings/computer': {
+      id: '/_authenticated/bots_/$botId/settings/computer'
+      path: '/computer'
+      fullPath: '/bots/$botId/settings/computer'
+      preLoaderRoute: typeof AuthenticatedBotsBotIdSettingsComputerRouteImport
+      parentRoute: typeof AuthenticatedBotsBotIdSettingsRoute
+    }
     '/_authenticated/bots_/$botId/settings/gateways': {
       id: '/_authenticated/bots_/$botId/settings/gateways'
       path: '/gateways'
@@ -2092,6 +2112,7 @@ const AuthenticatedSettingsRouteWithChildren =
   )
 
 interface AuthenticatedBotsBotIdSettingsRouteChildren {
+  AuthenticatedBotsBotIdSettingsComputerRoute: typeof AuthenticatedBotsBotIdSettingsComputerRoute
   AuthenticatedBotsBotIdSettingsGatewaysRoute: typeof AuthenticatedBotsBotIdSettingsGatewaysRoute
   AuthenticatedBotsBotIdSettingsHomeHostRoute: typeof AuthenticatedBotsBotIdSettingsHomeHostRoute
   AuthenticatedBotsBotIdSettingsInstructionsRoute: typeof AuthenticatedBotsBotIdSettingsInstructionsRoute
@@ -2106,6 +2127,8 @@ interface AuthenticatedBotsBotIdSettingsRouteChildren {
 
 const AuthenticatedBotsBotIdSettingsRouteChildren: AuthenticatedBotsBotIdSettingsRouteChildren =
   {
+    AuthenticatedBotsBotIdSettingsComputerRoute:
+      AuthenticatedBotsBotIdSettingsComputerRoute,
     AuthenticatedBotsBotIdSettingsGatewaysRoute:
       AuthenticatedBotsBotIdSettingsGatewaysRoute,
     AuthenticatedBotsBotIdSettingsHomeHostRoute:

@@ -1,4 +1,8 @@
-import type { BotHomeWriteMessage } from '@oppenheimer/shared/protocol';
+import type {
+  BotComputerFileMessage,
+  BotComputerViewMessage,
+  BotHomeWriteMessage,
+} from '@oppenheimer/shared/protocol';
 
 /** One document from Settings, for the bot's home on its host. */
 export type BotHomeFileWrite = Pick<
@@ -21,7 +25,37 @@ export type BotHomeFileOutcome =
   | { kind: 'timed_out' }
   | { kind: 'failed'; code: string; detail?: string };
 
-/** The way to a bot's home on its host, for what Settings writes there. */
+/** Why the host could not answer a look or a read. */
+export type BotComputerUnreachable =
+  | { kind: 'host_offline' }
+  | { kind: 'not_supported' }
+  | { kind: 'timed_out' }
+  | { kind: 'failed'; code: string; detail?: string };
+
+/** What the bot keeps in its home, and its jobs, as the host listed them. */
+export type BotComputerLookOutcome =
+  | { kind: 'listed'; view: Omit<BotComputerViewMessage, 'type' | 'commandId'> }
+  | BotComputerUnreachable;
+
+/** One file of the home or one job's log: `path` or `job`, never both. */
+export type BotComputerReadTarget = { path: string } | { job: string };
+
+/** A file read from the home, the file missing (`no_file`), or not read. */
+export type BotComputerReadOutcome =
+  | { kind: 'read'; file: Omit<BotComputerFileMessage, 'type' | 'commandId'> }
+  | { kind: 'no_file' }
+  | BotComputerUnreachable;
+
+/**
+ * The way to a bot's home on its host: what Settings writes there, and what
+ * the Computer tab looks at.
+ */
 export interface BotHomeFilesPort {
   write(hostId: string, change: BotHomeFileWrite): Promise<BotHomeFileOutcome>;
+  look(hostId: string, home: string): Promise<BotComputerLookOutcome>;
+  read(
+    hostId: string,
+    home: string,
+    target: BotComputerReadTarget,
+  ): Promise<BotComputerReadOutcome>;
 }

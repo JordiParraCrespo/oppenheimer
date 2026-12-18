@@ -393,7 +393,9 @@
     "BOTS_051": "That follow-up is gone. Refresh to see the bot's follow-ups.",
     "BOTS_052": "Google Places is busy. Try again in a moment.",
     "BOTS_053": "The weather service is busy. Try again in a moment.",
-    "BOTS_054": "The bot’s host could not take the change. Check that it is online and try again."
+    "BOTS_054": "The bot’s host could not take the change. Check that it is online and try again.",
+    "BOTS_055": "The file is no longer in the bot’s home.",
+    "BOTS_056": "The bot’s host could not be read. Check that it is online and try again."
   },
   "notFound": {
     "title": "That page does not exist",

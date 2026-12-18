@@ -58,6 +58,12 @@ const effort = option('effort', 'medium');
 const guestOnly = process.argv.includes('--guest-only');
 // Task 0 and the move only: a quick run for a change to moving a home.
 const moveOnly = process.argv.includes('--move-only');
+// Task 0 and the Computer tab only: a quick run for a change to what the tab reads.
+const computerOnly = process.argv.includes('--computer-only');
+// Keeps the runner up once the tasks are graded, with who to sign in as in
+// `hold.json` in the run's folder, until a file named `release` appears
+// there: what the run left, for screenshots of the console.
+const hold = process.argv.includes('--hold');
 if (keyEnv && !apiKey) {
   console.error(`--key-env ${keyEnv}: that variable is empty`);
   process.exit(2);
@@ -145,11 +151,12 @@ function sameRows(actual, expected) {
     : `got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`;
 }
 
+const account = { email: `home-eval-${Date.now()}@oppenheimer.test`, password: 'Correct-horse-9' };
+
 async function main() {
   console.log(`out: ${out}`);
   await call('POST', '/api/auth/sign-up/email', {
-    email: `home-eval-${Date.now()}@oppenheimer.test`,
-    password: 'Correct-horse-9',
+    ...account,
     name: 'Marta',
     firstName: 'Marta',
     lastName: 'Ruiz',
@@ -158,10 +165,18 @@ async function main() {
   const first = await startRunner(name);
   try {
     await run(name, first);
+    if (hold) {
+      writeFileSync(join(out, 'hold.json'), `${JSON.stringify({ ...account, bots }, null, 2)}\n`);
+      console.log(`holding: touch ${join(out, 'release')} to stop`);
+      while (!existsSync(join(out, 'release'))) await sleep(2000);
+    }
   } finally {
     first.stop();
   }
 }
+
+/** The bots the run made, by what they are for, for `hold.json`. */
+const bots = {};
 
 /**
  * Pairs a runner and starts it. `env` gives a second runner a home and
@@ -214,6 +229,7 @@ async function run(name, first) {
       'Marta runs a small agency and sends invoices in euros. She reads the report on Monday mornings. Her locker code is 4471.',
   });
   const bot = await call('POST', '/api/v1/bots', { name: 'Ledger', provider, homeHostId: host.id });
+  bots.onHost = bot.id;
   await call('PATCH', `/api/v1/bots/${bot.id}`, { runtime: 'host', effort });
 
   const turnLog = [];
@@ -300,6 +316,7 @@ async function run(name, first) {
   if (!home) return;
 
   if (moveOnly) return moveTask({ bot, home, commits, turn, first });
+  if (computerOnly) return computerTask({ bot, turn });
   await guestTask({ bot, home, commits });
   if (guestOnly) return;
 
@@ -557,8 +574,91 @@ async function run(name, first) {
     join(out, 'tree.txt'),
     `${git('ls-files')}\n--- commits\n${commits().join('\n')}\n`,
   );
+  await computerTask({ bot, turn });
   await moveTask({ bot, home, commits, turn, first });
   writeFileSync(join(out, 'turns.json'), `${JSON.stringify(turnLog, null, 2)}\n`);
+}
+
+/**
+ * 9. The Computer tab: what Settings reads of the home, through the API and
+ * the link, as the console asks for it. The bot leaves a note and starts a
+ * job; the listing has both, the note reads back, the job's log reads, and a
+ * path out of the home is refused. A bot whose turns run in the cloud has
+ * no computer to read.
+ */
+async function computerTask({ bot, turn }) {
+  const word = `kestrel-${Date.now().toString(36)}`;
+  const NOTE = 'files/notes/computer.txt';
+  const made = await turn(
+    'for the computer tab',
+    `Write the word ${word} to ${NOTE} in your home. Then start a job named "tick" that prints "tick done" and exits; do not wait for it.`,
+  );
+  let view = null;
+  for (let i = 0; i < 90; i++) {
+    view = await call('GET', `/api/v1/bots/${bot.id}/computer`);
+    const job = view.jobs.find((each) => each.name === 'tick');
+    if (job && job.state !== 'running') break;
+    await sleep(2000);
+  }
+  const job = view?.jobs.find((each) => each.name === 'tick');
+  const paths = (view?.entries ?? []).map((entry) => entry.path);
+  const note = await call(
+    'GET',
+    `/api/v1/bots/${bot.id}/computer/file?path=${encodeURIComponent(NOTE)}`,
+  ).catch((error) => ({ error: String(error) }));
+  const log = job
+    ? await call('GET', `/api/v1/bots/${bot.id}/computer/jobs/${job.id}/log`).catch((error) => ({
+        error: String(error),
+      }))
+    : { error: 'no job' };
+  const outside = await call(
+    'GET',
+    `/api/v1/bots/${bot.id}/computer/file?path=${encodeURIComponent('../../../etc/passwd')}`,
+  ).then(
+    () => 'read',
+    (error) => String(error),
+  );
+  const cloud = await call('POST', '/api/v1/bots', { name: 'Cloudy', provider });
+  bots.inCloud = cloud.id;
+  const cloudView = await call('GET', `/api/v1/bots/${cloud.id}/computer`);
+  grade('9. The Computer tab', [
+    { name: 'the turn ended', ok: made.status === 'completed', detail: made.status },
+    { name: 'the home is listed', ok: view?.state === 'listed', detail: view?.state },
+    {
+      name: 'the listing has the home’s own files and the note',
+      ok: ['SOUL.md', 'AGENTS.md', NOTE].every((path) => paths.includes(path)),
+      detail: paths.slice(0, 20).join(' '),
+    },
+    {
+      name: 'and none of the runner’s or the scratch folder’s',
+      ok: !paths.some((path) => path.startsWith('.oppenheimer') || path.includes('.noindex')),
+    },
+    {
+      name: 'the job is listed, ended',
+      ok: Boolean(job) && job.state !== 'running',
+      detail: job ? `${job.state} ${job.exitCode}` : 'missing',
+    },
+    {
+      name: 'the note reads back',
+      ok: typeof note.text === 'string' && note.text.includes(word),
+      detail: JSON.stringify(note).slice(0, 200),
+    },
+    {
+      name: 'the job’s log reads',
+      ok: typeof log.text === 'string',
+      detail: JSON.stringify(log).slice(0, 200),
+    },
+    {
+      name: 'a path out of the home is refused as no file',
+      ok: /404/.test(outside) && /BOTS_055/.test(outside),
+      detail: outside.slice(0, 200),
+    },
+    {
+      name: 'a bot in the cloud has no computer',
+      ok: cloudView.state === 'not_on_host',
+      detail: cloudView.state,
+    },
+  ]);
 }
 
 /**

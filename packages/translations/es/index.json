@@ -733,7 +733,9 @@
       "BOTS_051": "Ese seguimiento ya no está. Actualiza para ver los seguimientos del bot.",
       "BOTS_052": "Google Places está ocupado. Vuelve a intentarlo en un momento.",
       "BOTS_053": "El servicio del tiempo está ocupado. Inténtalo de nuevo en un momento.",
-      "BOTS_054": "El host del bot no pudo aplicar el cambio. Comprueba que está en línea y vuelve a intentarlo."
+      "BOTS_054": "El host del bot no pudo aplicar el cambio. Comprueba que está en línea y vuelve a intentarlo.",
+      "BOTS_055": "El archivo ya no está en la casa del bot.",
+      "BOTS_056": "No se pudo leer el host del bot. Comprueba que está en línea y vuelve a intentarlo."
     },
     "notFound": {
       "title": "Esta página no existe",
@@ -2563,7 +2565,8 @@
         "permissions": "Permisos",
         "routines": "Rutinas",
         "homeHost": "Máquina principal",
-        "gateways": "Canales"
+        "gateways": "Canales",
+        "computer": "Ordenador"
       },
       "profile": {
         "title": "Perfil",
@@ -3093,6 +3096,47 @@
         "newCode": "Nuevo código",
         "copy": "Copiar",
         "copied": "Copiado"
+      },
+      "computer": {
+        "title": "Ordenador",
+        "failed": "No se pudo leer el ordenador del bot. Comprueba que su host está en línea y vuelve a intentarlo.",
+        "refresh": "Actualizar",
+        "refreshing": "Actualizando…",
+        "notOnHost": "Este bot no tiene ordenador",
+        "notOnHostBody": "Sus turnos se ejecutan en Oppenheimer, así que no guarda archivos en ninguna máquina. Haz que trabaje en su casa desde Máquina principal para darle uno.",
+        "openHomeHost": "Abrir Máquina principal",
+        "notLaidOut": "Aún no tiene casa",
+        "notLaidOutBody": "Su casa se crea en su primer turno en su host. Envíale un mensaje para empezar.",
+        "openChat": "Abrir el chat",
+        "hostOffline": "El host está desconectado",
+        "hostOfflineBody": "Inicia el runner en la máquina principal del bot y actualiza.",
+        "notSupported": "El runner aún no puede mostrar esto",
+        "notSupportedBody": "Actualiza el runner en la máquina principal del bot y actualiza.",
+        "jobs": "Trabajos",
+        "files": "Archivos",
+        "noJobs": "Aún no hay trabajos.",
+        "jobState": {
+          "running": "En marcha",
+          "succeeded": "Hecho",
+          "failed": "Falló",
+          "cancelled": "Detenido",
+          "timed_out": "Sin tiempo",
+          "lost": "Perdido"
+        },
+        "jobFailedWith": "Falló, código {{code}}",
+        "jobStarted": "Empezó hace {{age}}",
+        "jobStartedNow": "Empezó hace un momento",
+        "openLog": "Abrir registro",
+        "homeFolder": "Casa",
+        "truncated": "Se muestran los primeros 2.000 archivos y carpetas.",
+        "fileOf": "Leyendo el archivo en el host del bot…",
+        "logOf": "Leyendo el registro en el host del bot…",
+        "fileCut": "se muestran sus primeros 64 KB",
+        "logCut": "se muestran sus últimos 64 KB",
+        "fileFailed": "No se pudo leer el archivo.",
+        "binary": "Este archivo no es texto, así que no se puede mostrar aquí.",
+        "emptyFile": "El archivo está vacío.",
+        "emptyLog": "El trabajo aún no ha escrito nada."
       }
     },
     "delete": {

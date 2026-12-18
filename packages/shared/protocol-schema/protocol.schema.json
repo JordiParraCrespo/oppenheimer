@@ -3475,6 +3475,227 @@
       "properties": {
         "type": {
           "type": "string",
+          "const": "bot.computer.look"
+        },
+        "commandId": {
+          "$ref": "#/$defs/commandId"
+        },
+        "home": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        }
+      },
+      "required": [
+        "type",
+        "commandId",
+        "home"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "bot.computer.view"
+        },
+        "commandId": {
+          "$ref": "#/$defs/commandId"
+        },
+        "laidOut": {
+          "type": "boolean"
+        },
+        "entries": {
+          "maxItems": 2000,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              },
+              "bytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "modifiedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+              }
+            },
+            "required": [
+              "path",
+              "bytes",
+              "modifiedAt"
+            ]
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "jobs": {
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^j[0-9a-f]{12}$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "command": {
+                "type": "string",
+                "maxLength": 1000
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "running",
+                  "succeeded",
+                  "failed",
+                  "cancelled",
+                  "timed_out",
+                  "lost"
+                ]
+              },
+              "startedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+              },
+              "endedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "exitCode": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "command",
+              "state",
+              "startedAt",
+              "endedAt",
+              "exitCode",
+              "reason"
+            ]
+          }
+        }
+      },
+      "required": [
+        "type",
+        "commandId",
+        "laidOut",
+        "entries",
+        "truncated",
+        "jobs"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "bot.computer.read"
+        },
+        "commandId": {
+          "$ref": "#/$defs/commandId"
+        },
+        "home": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "job": {
+          "type": "string",
+          "pattern": "^j[0-9a-f]{12}$"
+        }
+      },
+      "required": [
+        "type",
+        "commandId",
+        "home"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "bot.computer.file"
+        },
+        "commandId": {
+          "$ref": "#/$defs/commandId"
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 64000
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "binary": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "commandId",
+        "text",
+        "bytes",
+        "truncated",
+        "binary"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
           "const": "bot.tool.list"
         },
         "commandId": {
@@ -5117,6 +5338,7 @@
       "bot.turn",
       "bot.home",
       "bot.home.write",
+      "bot.computer",
       "bot.tools",
       "bot.guests",
       "bot.subscription",
@@ -5142,6 +5364,9 @@
     "botTurnOutputLineMaxChars": 160000,
     "botToolJsonMaxChars": 64000,
     "botHomeBundleMaxBytes": 7340032,
+    "botComputerEntriesMax": 2000,
+    "botComputerJobsMax": 50,
+    "botComputerFileMaxChars": 64000,
     "terminalScreenMaxBytes": 32768,
     "attachmentHistoryMaxBytes": 393216,
     "computerScreenMaxEdge": 1280,

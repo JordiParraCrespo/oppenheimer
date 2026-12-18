@@ -304,6 +304,47 @@ export const SAMPLES: Record<ProtocolMessageType, ProtocolMessage> = {
     step: '7d1f6c2e-3b4a-4c5d-8e9f-0a1b2c3d4e5f',
   },
   'bot.home.written': { type: 'bot.home.written', commandId, commit: '3f2a9c1' },
+  'bot.computer.look': {
+    type: 'bot.computer.look',
+    commandId,
+    home: '0191d8f2-6a1b-7c3e-9f00-1a2b3c4d5e6f',
+  },
+  'bot.computer.view': {
+    type: 'bot.computer.view',
+    commandId,
+    laidOut: true,
+    entries: [
+      { path: 'bin/', bytes: 0, modifiedAt: '2026-12-18T09:00:00Z' },
+      { path: 'bin/invoice-report', bytes: 214, modifiedAt: '2026-12-18T09:00:00Z' },
+    ],
+    truncated: false,
+    jobs: [
+      {
+        id: 'j0123456789ab',
+        name: 'export',
+        command: 'bin/invoice-report 2026-W50',
+        state: 'succeeded',
+        startedAt: '2026-12-18T09:00:00Z',
+        endedAt: '2026-12-18T09:01:00Z',
+        exitCode: 0,
+        reason: '',
+      },
+    ],
+  },
+  'bot.computer.read': {
+    type: 'bot.computer.read',
+    commandId,
+    home: '0191d8f2-6a1b-7c3e-9f00-1a2b3c4d5e6f',
+    path: 'bin/invoice-report',
+  },
+  'bot.computer.file': {
+    type: 'bot.computer.file',
+    commandId,
+    text: '#!/bin/sh\n',
+    bytes: 214,
+    truncated: false,
+    binary: false,
+  },
   'whatsapp.link': { type: 'whatsapp.link', commandId },
   'whatsapp.unlink': { type: 'whatsapp.unlink', commandId },
   'whatsapp.state': {

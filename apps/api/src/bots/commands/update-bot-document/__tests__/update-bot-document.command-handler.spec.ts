@@ -60,6 +60,8 @@ function setup(onHost?: Awaited<ReturnType<BotHomeFilesPort['write']>>) {
   } satisfies Pick<BotDocumentRepositoryPort, 'findOne' | 'save'>;
   const homes = {
     write: vi.fn<BotHomeFilesPort['write']>(async () => onHost ?? { kind: 'written' }),
+    look: vi.fn<BotHomeFilesPort['look']>(),
+    read: vi.fn<BotHomeFilesPort['read']>(),
   } satisfies BotHomeFilesPort;
   const handler = new UpdateBotDocumentCommandHandler(
     new BotLookupResolver(bots as unknown as BotRepositoryPort),

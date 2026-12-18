@@ -89,6 +89,16 @@ const BotToolJSONMaxChars = 64000
 // for moving it, and the largest it restores.
 const BotHomeBundleMaxBytes = 7340032
 
+// BotComputerEntriesMax is the most entries `bot.computer.view` lists.
+const BotComputerEntriesMax = 2000
+
+// BotComputerJobsMax is the most jobs `bot.computer.view` lists, newest first.
+const BotComputerJobsMax = 50
+
+// BotComputerFileMaxChars is the most UTF-16 units of text `bot.computer.file` carries:
+// the start of a file, the end of a job's log.
+const BotComputerFileMaxChars = 64000
+
 // TerminalScreenMaxBytes is how much of a captured screen `terminal.screen`
 // carries: the last bytes.
 const TerminalScreenMaxBytes = 32768
@@ -152,6 +162,7 @@ const (
 	CapabilityBotTurn                  = "bot.turn"
 	CapabilityBotHome                  = "bot.home"
 	CapabilityBotHomeWrite             = "bot.home.write"
+	CapabilityBotComputer              = "bot.computer"
 	CapabilityBotTools                 = "bot.tools"
 	CapabilityBotGuests                = "bot.guests"
 	CapabilityBotSubscription          = "bot.subscription"
@@ -249,6 +260,10 @@ const (
 	TypeBotJobEnded             = "bot.job.ended"
 	TypeBotHomeWrite            = "bot.home.write"
 	TypeBotHomeWritten          = "bot.home.written"
+	TypeBotComputerLook         = "bot.computer.look"
+	TypeBotComputerView         = "bot.computer.view"
+	TypeBotComputerRead         = "bot.computer.read"
+	TypeBotComputerFile         = "bot.computer.file"
 	TypeBotToolList             = "bot.tool.list"
 	TypeBotToolListed           = "bot.tool.listed"
 	TypeBotToolCall             = "bot.tool.call"
@@ -362,6 +377,10 @@ var MessageTypes = []string{
 	TypeBotJobEnded,
 	TypeBotHomeWrite,
 	TypeBotHomeWritten,
+	TypeBotComputerLook,
+	TypeBotComputerView,
+	TypeBotComputerRead,
+	TypeBotComputerFile,
 	TypeBotToolList,
 	TypeBotToolListed,
 	TypeBotToolCall,
@@ -556,6 +575,14 @@ func NewMessage(messageType string) (any, bool) {
 		return new(BotHomeWrite), true
 	case TypeBotHomeWritten:
 		return new(BotHomeWritten), true
+	case TypeBotComputerLook:
+		return new(BotComputerLook), true
+	case TypeBotComputerView:
+		return new(BotComputerView), true
+	case TypeBotComputerRead:
+		return new(BotComputerRead), true
+	case TypeBotComputerFile:
+		return new(BotComputerFile), true
 	case TypeBotToolList:
 		return new(BotToolList), true
 	case TypeBotToolListed:
@@ -1558,6 +1585,61 @@ type BotHomeWritten struct {
 	Type      string `json:"type"`
 	CommandID string `json:"commandId"`
 	Commit    string `json:"commit"`
+}
+
+// BotComputerLook is the `bot.computer.look` message.
+type BotComputerLook struct {
+	Type      string `json:"type"`
+	CommandID string `json:"commandId"`
+	Home      string `json:"home"`
+}
+
+// BotComputerView is the `bot.computer.view` message.
+type BotComputerView struct {
+	Type      string             `json:"type"`
+	CommandID string             `json:"commandId"`
+	LaidOut   bool               `json:"laidOut"`
+	Entries   []BotComputerEntry `json:"entries"`
+	Truncated bool               `json:"truncated"`
+	Jobs      []BotComputerJob   `json:"jobs"`
+}
+
+// BotComputerEntry is BotComputerView.Entries.
+type BotComputerEntry struct {
+	Path       string    `json:"path"`
+	Bytes      int64     `json:"bytes"`
+	ModifiedAt time.Time `json:"modifiedAt"`
+}
+
+// BotComputerJob is BotComputerView.Jobs.
+type BotComputerJob struct {
+	ID        string     `json:"id"`
+	Name      string     `json:"name"`
+	Command   string     `json:"command"`
+	State     string     `json:"state"`
+	StartedAt time.Time  `json:"startedAt"`
+	EndedAt   *time.Time `json:"endedAt"`
+	ExitCode  *int       `json:"exitCode"`
+	Reason    string     `json:"reason"`
+}
+
+// BotComputerRead is the `bot.computer.read` message.
+type BotComputerRead struct {
+	Type      string `json:"type"`
+	CommandID string `json:"commandId"`
+	Home      string `json:"home"`
+	Path      string `json:"path,omitempty"`
+	Job       string `json:"job,omitempty"`
+}
+
+// BotComputerFile is the `bot.computer.file` message.
+type BotComputerFile struct {
+	Type      string `json:"type"`
+	CommandID string `json:"commandId"`
+	Text      string `json:"text"`
+	Bytes     int64  `json:"bytes"`
+	Truncated bool   `json:"truncated"`
+	Binary    bool   `json:"binary"`
 }
 
 // BotToolList is the `bot.tool.list` message.

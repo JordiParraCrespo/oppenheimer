@@ -244,7 +244,9 @@ func (h *Handler) sendBackup(backup *domain.BotHomeBackup) {
 // backupFrameMax leaves room under the link's frame limit for its envelope.
 const backupFrameMax = link.MaxFrameBytes - 16*1024
 
-func fitsFrame(message link.BotHomeBackup) bool {
+// fitsFrame says whether a message encodes inside the link's frame, with
+// room for its envelope.
+func fitsFrame(message any) bool {
 	encoded, err := json.Marshal(message)
 	return err == nil && len(encoded) <= backupFrameMax
 }

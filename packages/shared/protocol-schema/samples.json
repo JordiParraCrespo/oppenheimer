@@ -513,6 +513,55 @@
     "commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
     "commit": "3f2a9c1"
   },
+  "bot.computer.look": {
+    "type": "bot.computer.look",
+    "commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+    "home": "0191d8f2-6a1b-7c3e-9f00-1a2b3c4d5e6f"
+  },
+  "bot.computer.view": {
+    "type": "bot.computer.view",
+    "commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+    "laidOut": true,
+    "entries": [
+      {
+        "path": "bin/",
+        "bytes": 0,
+        "modifiedAt": "2026-12-18T09:00:00Z"
+      },
+      {
+        "path": "bin/invoice-report",
+        "bytes": 214,
+        "modifiedAt": "2026-12-18T09:00:00Z"
+      }
+    ],
+    "truncated": false,
+    "jobs": [
+      {
+        "id": "j0123456789ab",
+        "name": "export",
+        "command": "bin/invoice-report 2026-W50",
+        "state": "succeeded",
+        "startedAt": "2026-12-18T09:00:00Z",
+        "endedAt": "2026-12-18T09:01:00Z",
+        "exitCode": 0,
+        "reason": ""
+      }
+    ]
+  },
+  "bot.computer.read": {
+    "type": "bot.computer.read",
+    "commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+    "home": "0191d8f2-6a1b-7c3e-9f00-1a2b3c4d5e6f",
+    "path": "bin/invoice-report"
+  },
+  "bot.computer.file": {
+    "type": "bot.computer.file",
+    "commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+    "text": "#!/bin/sh\n",
+    "bytes": 214,
+    "truncated": false,
+    "binary": false
+  },
   "whatsapp.link": {
     "type": "whatsapp.link",
     "commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e"

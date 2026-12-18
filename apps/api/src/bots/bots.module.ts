@@ -10,6 +10,7 @@ import { botsProviderKeyOf } from '../config/bots.config';
 import { mountRawBodyParser } from '../config/raw-body-parser';
 import { HostsModule } from '../hosts/hosts.module';
 import { LinksModule } from '../links/links.module';
+import { BotComputerResolver } from './application/bot-computer.resolver';
 import { BotCopyRegistry } from './application/bot-copy.registry';
 import { BotHomeDocumentPolicy } from './application/bot-home-document.policy';
 import { BotLookupResolver } from './application/bot-lookup.resolver';
@@ -123,6 +124,10 @@ import { ModelProviderCredentialMapper } from './model-provider-credential.mappe
 import { PersonMemoryMapper } from './person-memory.mapper';
 import { FindBotHttpController } from './queries/find-bot/find-bot.http.controller';
 import { FindBotQueryHandler } from './queries/find-bot/find-bot.query-handler';
+import { FindBotComputerHttpController } from './queries/find-bot-computer/find-bot-computer.http.controller';
+import { FindBotComputerQueryHandler } from './queries/find-bot-computer/find-bot-computer.query-handler';
+import { FindBotComputerFileHttpController } from './queries/find-bot-computer-file/find-bot-computer-file.http.controller';
+import { FindBotComputerFileQueryHandler } from './queries/find-bot-computer-file/find-bot-computer-file.query-handler';
 import { FindBotDocumentQueryHandler } from './queries/find-bot-document/find-bot-document.query-handler';
 import { FindBotDocumentRevisionsHttpController } from './queries/find-bot-document-revisions/find-bot-document-revisions.http.controller';
 import { FindBotDocumentRevisionsQueryHandler } from './queries/find-bot-document-revisions/find-bot-document-revisions.query-handler';
@@ -133,6 +138,8 @@ import { FindBotGroupsHttpController } from './queries/find-bot-groups/find-bot-
 import { FindBotGroupsQueryHandler } from './queries/find-bot-groups/find-bot-groups.query-handler';
 import { FindBotHomeHttpController } from './queries/find-bot-home/find-bot-home.http.controller';
 import { FindBotHomeQueryHandler } from './queries/find-bot-home/find-bot-home.query-handler';
+import { FindBotJobLogHttpController } from './queries/find-bot-job-log/find-bot-job-log.http.controller';
+import { FindBotJobLogQueryHandler } from './queries/find-bot-job-log/find-bot-job-log.query-handler';
 import { FindBotMemoryHttpController } from './queries/find-bot-memory/find-bot-memory.http.controller';
 import { FindBotMemoryQueryHandler } from './queries/find-bot-memory/find-bot-memory.query-handler';
 import { FindBotMemoryFactQueryHandler } from './queries/find-bot-memory-fact/find-bot-memory-fact.query-handler';
@@ -170,6 +177,9 @@ const httpControllers = [
   UpdateBotMemoryFactHttpController,
   DeleteBotMemoryFactHttpController,
   FindBotSkillsHttpController,
+  FindBotComputerHttpController,
+  FindBotComputerFileHttpController,
+  FindBotJobLogHttpController,
   CreateBotSkillHttpController,
   UpdateBotSkillHttpController,
   DeleteBotSkillHttpController,
@@ -234,6 +244,9 @@ const queryHandlers: Provider[] = [
   FindBotMemoryFactQueryHandler,
   FindPersonMemoryQueryHandler,
   FindBotSkillsQueryHandler,
+  FindBotComputerQueryHandler,
+  FindBotComputerFileQueryHandler,
+  FindBotJobLogQueryHandler,
   FindBotSkillQueryHandler,
   FindModelProviderCredentialsQueryHandler,
   FindUtilityModelQueryHandler,
@@ -277,6 +290,7 @@ const queryHandlers: Provider[] = [
     BotSkillMapper,
     BotLookupResolver,
     BotHomeDocumentPolicy,
+    BotComputerResolver,
     ModelProviderCredentialMapper,
     ChatgptSignInMapper,
     ModelProviderResolver,

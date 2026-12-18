@@ -474,7 +474,7 @@ slices only, not as the product's long-term shape.
 | 4 | **Oppenheimer's commands** in `runner mcp`, area by area (§4.2), and guest turns (§4.1). Each area's existing evals run on `host` as it lands (below) | Its tools come back, through one door |
 | 5 | **Evals, hard**, per provider; a provider that passes moves its bots and deletes its old path (§6.1) | — |
 | 6 | Moving a home (§6), routines while away; the home's history moves, built 2026-12-18 | A bot keeps its programs and memory on another host |
-| 7 | **The Computer tab**: a bot's projects, `bin/`, jobs with their status and logs, `state/` and deliverables, read from its host (or its backup while the host is off) | The person inspects the scripts, jobs, logs and outputs behind a report |
+| 7 | **The Computer tab**: a bot's projects, `bin/`, jobs with their status and logs, `state/` and deliverables, read from its host (or its backup while the host is off); from its host, built 2026-12-18 | The person inspects the scripts, jobs, logs and outputs behind a report |
 
 ### Slice 1, built 2026-12-14
 
@@ -802,6 +802,55 @@ leaves a word in its home, the home host is switched to a second runner
 with its own home and workspaces, and the first runner is stopped. The
 next turn must run on the second, in a home with the word, the programs
 and every earlier commit, and the bot must read the word back.
+
+### Slice 7, first part, built 2026-12-18
+
+Settings → Computer shows what a bot keeps in its home and the jobs it
+started there, read off its home host when the page opens and on Refresh.
+
+- **The runner lists and reads; nothing is stored.** `bot.computer.look`
+  answers the home's files and folders, depth first, at most 2,000
+  (`BOT_COMPUTER_ENTRIES_MAX`, then `truncated`), and its jobs, newest
+  first, at most 50. Left out: every `.noindex` folder (scratch, the
+  installed environments), hidden ones (the runner's `.oppenheimer/`
+  among them), `node_modules`, `venv` and `__pycache__`, what the
+  person did not ask the bot for; and what the tab could not read back or
+  the link could not carry: a pipe or a socket, a name that is not UTF-8,
+  a path past 1,023 bytes, and the tail of a listing past the link's frame,
+  each making the view `truncated`.
+  `bot.computer.read` answers one file from its start or one job's log
+  from its end, at most 64,000 bytes (`BOT_COMPUTER_FILE_MAX_CHARS`),
+  cut on a character, and a file that is not UTF-8 text (or has a NUL in
+  its first 8 KB) as `binary` with no text. A path is resolved through its
+  links and checked against the home after, so `..`, a link pointing out,
+  a folder and a missing file are all `BOTTURN_013`. Only a runner naming
+  `bot.computer` is asked.
+- **The API reads through the person's scope and the host's.** `GET
+  /bots/{id}/computer`, `…/computer/file?path=` and
+  `…/computer/jobs/{jobId}/log` (`bots:read`) find the bot through the
+  caller's workspace and its home host through `assertUsable`, so a home on
+  a host the person can no longer use is not read. A bot whose turns do not
+  run on a host is `not_on_host` without asking anyone; an offline host and
+  an older runner are states the tab draws, and a host that does not
+  answer in 15 seconds is `BOTS_056`. A file gone since the list was read,
+  or a path out of the home, is `BOTS_055`.
+- **The tab** lists the jobs (state, exit code, when it started, Open log)
+  then the files, grouped by the home's top folders in the layout's order
+  (§3, the home's own files first, under Home), each opening in a viewer.
+  Each state says what to do: no host (open Home host), no home yet (send
+  it a message), the host offline (start the runner), a runner too old
+  (update it).
+
+Not built yet: reading from the backup while the host is off (the bundle
+slice 6 keeps could serve the committed files), and stopping a running job
+from the tab.
+
+Eval task 9 (`run.mjs`, `--computer-only` runs task 0 and this one; `--hold`
+keeps the runner up for screenshots): the bot leaves a note and starts a
+job, and through the API the listing has the home's files and the note and
+none of `.oppenheimer` or a `.noindex` folder, the job is listed ended, the
+note and the job's log read back, a path out of the home is `BOTS_055`, and
+a bot in the cloud is `not_on_host`.
 
 ### 7.1 The spike's computer tasks
 
