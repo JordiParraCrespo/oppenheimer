@@ -2,15 +2,21 @@ import { Icon } from '@oppenheimer/design-system-mobile/icon';
 import { LogOut } from '@oppenheimer/design-system-mobile/icons';
 import { Text } from '@oppenheimer/design-system-mobile/text';
 import { useErrorMessage, useLogout } from '@oppenheimer/frontend-core/react';
-import { useRouter } from 'expo-router';
+import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 
+/**
+ * Signs the active account out of the phone, and only it. When another
+ * account is still signed in, the app moves to it; with none, it is back at
+ * the welcome screen.
+ */
 export function SignOut() {
   const { t } = useTranslation();
-  const router = useRouter();
   const resolveError = useErrorMessage();
-  const logout = useLogout({ onSuccess: () => router.replace('/(auth)/welcome') });
+  // The kernel moves to the next account still signed in, or to nobody; the
+  // index sends the app on to it, or to the welcome screen.
+  const logout = useLogout({ onSuccess: () => router.replace('/') });
 
   return (
     <View className="gap-2">

@@ -883,6 +883,16 @@
       "sent": "Enviado a {{email}}. Abre el enlace que contiene y vuelve a intentarlo.",
       "failed": "No se pudo enviar el correo. Inténtalo de nuevo en un momento."
     },
+    "deviceAccounts": {
+      "title": "Cuentas en este teléfono",
+      "add": "Añadir otra cuenta",
+      "full": "Cierra la sesión de una cuenta para añadir otra (5 como máximo en un teléfono).",
+      "signedOut": "Sesión cerrada. Vuelve a iniciarla",
+      "signInAgainAs": "Vuelve a iniciar sesión como {{email}}",
+      "switchTo": "Cambiar a {{name}}",
+      "signOutAll": "Cerrar sesión en todas las cuentas",
+      "signOutAllFailed": "No se pudo cerrar la sesión de todas las cuentas. Inténtalo de nuevo."
+    },
     "addAccount": {
       "title": "Añadir otra cuenta",
       "description": "Inicia sesión con la cuenta que quieres añadir. Este dispositivo sigue con la sesión iniciada en las demás.",

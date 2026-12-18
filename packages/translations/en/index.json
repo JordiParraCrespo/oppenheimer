@@ -880,6 +880,16 @@
       "sent": "Sent to {{email}}. Open the link in it, then try again.",
       "failed": "Could not send the email. Try again in a moment."
     },
+    "deviceAccounts": {
+      "title": "Accounts on this phone",
+      "add": "Add another account",
+      "full": "Sign out of an account to add another (5 at most on one phone).",
+      "signedOut": "Signed out. Sign in again",
+      "signInAgainAs": "Sign in again as {{email}}",
+      "switchTo": "Switch to {{name}}",
+      "signOutAll": "Sign out of all accounts",
+      "signOutAllFailed": "Could not sign every account out. Try again."
+    },
     "addAccount": {
       "title": "Add another account",
       "description": "Sign in with the account to add. This device stays signed in to the others.",
