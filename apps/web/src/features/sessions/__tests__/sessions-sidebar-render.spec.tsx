@@ -1,5 +1,6 @@
 import type { SessionEntity } from '@oppenheimer/frontend-consumer';
 import { sessionEntity } from '@oppenheimer/frontend-consumer/testing';
+import { accountStorage, activeAccountStore } from '@oppenheimer/frontend-core';
 import { shareEntities } from '@oppenheimer/frontend-core/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useSyncExternalStore } from 'react';
@@ -9,6 +10,9 @@ import { FOLDED_SESSIONS_KEY } from '../hooks/use-folded-sessions';
 import { PINNED_ONLY_KEY } from '../hooks/use-pinned-only';
 import { SESSION_PINS_KEY } from '../lib/session-pins';
 import { SessionsSidebar } from '../sections/sessions-sidebar';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+activeAccountStore.setState({ accountId: 'account-1' });
 
 /**
  * The sessions sidebar's render budget, one assertion per clock: the sessions
@@ -232,7 +236,7 @@ describe('SessionsSidebar', () => {
     act(() => {
       fireEvent.click(screen.getByRole('button', { name: 'sessions.selection.pin' }));
     });
-    expect(JSON.parse(window.localStorage.getItem(SESSION_PINS_KEY) ?? '[]')).toEqual([
+    expect(JSON.parse(accountStorage.getItem(SESSION_PINS_KEY) ?? '[]')).toEqual([
       'bravo',
       'delta',
     ]);
@@ -256,7 +260,7 @@ describe('SessionsSidebar', () => {
     act(() => {
       fireEvent.click(screen.getByRole('menuitem', { name: 'sessions.selection.pin' }));
     });
-    expect(JSON.parse(window.localStorage.getItem(SESSION_PINS_KEY) ?? '[]')).toEqual([
+    expect(JSON.parse(accountStorage.getItem(SESSION_PINS_KEY) ?? '[]')).toEqual([
       'bravo',
       'delta',
     ]);
@@ -277,9 +281,9 @@ describe('SessionsSidebar', () => {
     act(() => {
       fireEvent.click(screen.getByRole('menuitem', { name: 'sessions.sidebar.markUnread' }));
     });
-    expect(
-      JSON.parse(window.localStorage.getItem('oppenheimer.sidebar.unread') ?? '[]').sort(),
-    ).toEqual(['bravo', 'delta']);
+    expect(JSON.parse(accountStorage.getItem('oppenheimer.sidebar.unread') ?? '[]').sort()).toEqual(
+      ['bravo', 'delta'],
+    );
     window.localStorage.clear();
   });
 
@@ -311,7 +315,7 @@ describe('SessionsSidebar', () => {
     });
     expect(screen.queryByRole('button', { name: 'alpha' })).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'sessions.sidebar.search' })).toBeNull();
-    expect(window.localStorage.getItem(FOLDED_SESSIONS_KEY)).toBe('["sessions"]');
+    expect(accountStorage.getItem(FOLDED_SESSIONS_KEY)).toBe('["sessions"]');
 
     act(() => {
       fireEvent.click(screen.getByRole('button', { name: 'sessions.sidebar.sessions' }));
@@ -325,8 +329,8 @@ describe('SessionsSidebar', () => {
    * group; with nothing pinned, the list says how to pin one.
    */
   it('draws only the pinned rows under Pinned only', () => {
-    window.localStorage.setItem(SESSION_PINS_KEY, JSON.stringify(['bravo']));
-    window.localStorage.setItem(PINNED_ONLY_KEY, 'true');
+    accountStorage.setItem(SESSION_PINS_KEY, JSON.stringify(['bravo']));
+    accountStorage.setItem(PINNED_ONLY_KEY, 'true');
     try {
       cleanup();
       render(
@@ -338,7 +342,7 @@ describe('SessionsSidebar', () => {
       expect(screen.queryByRole('button', { name: 'alpha' })).toBeNull();
 
       cleanup();
-      window.localStorage.setItem(SESSION_PINS_KEY, '[]');
+      accountStorage.setItem(SESSION_PINS_KEY, '[]');
       render(
         <ConsoleDialogProvider>
           <SessionsSidebar />

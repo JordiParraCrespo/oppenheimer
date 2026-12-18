@@ -210,6 +210,57 @@ into the upgrade handler (`server.authorizeEvents` is the placeholder until
 the first context owns a topic). Shutdown closes every
 socket with `1001 Going Away` before the HTTP drain.
 
+## Accounts: what is the machine's and what is an account's
+
+One runner serves every Oppenheimer account paired on its machine, each as a
+host of its own (`product/design/foundations/accounts.md` §7). Each account
+has an identity, `~/.oppenheimer/identities/<account>/` (its `config.json`
+and 0600 `host.key`), listed in order in `identities.json`, and a link of its
+own. What an identity's link sends and accepts is its account's only: every
+writer on it reads the account's sessions through one
+`sessions/app.AccountSessions` view, and every command that names a session
+another account holds is refused before any route sees it
+(`cli.linkHandler.Message`).
+
+Each account's agents keep homes of their own, logins included, except the
+one account the machine was first paired with, which keeps the person's own
+(`~/.claude`, `~/.codex`) so the logins already there keep working. Which
+account that is is written once to `agent-homes.json` and never passes to
+another. Every other account's sessions run with each agent's catalog
+variable (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `GROK_HOME`, …) pointed at
+`identities/<account>/agents/<agent>`, and the readers of those homes (the
+transcripts, the trusted folders, `claude --cloud`, Codex cloud) read the
+session's account's (`cli/agent_homes.go`, `sessions/app.AccountReaders`).
+Which homes a session runs on is decided when it is made and kept with it
+(`OwnHomes`): one made before its account had homes of its own keeps the
+system homes its agent writes to.
+On macOS, Claude Code keys its Keychain item to `CLAUDE_CONFIG_DIR`, so each
+account's login is an item of its own; the first account runs with the
+variable unset, or its existing item would not be found.
+
+A session's commits are signed as its creator: `session.create` names them
+(`gitAuthor`: a name, and an e-mail once verified), the session keeps it,
+and its environment sets git's author and committer from it; a child takes
+its parent's. A create that names none leaves the machine's git
+configuration, as before.
+
+Each module, as the code stands, and whose it is:
+
+| Module | Today | Becomes | Why |
+| --- | --- | --- | --- |
+| `pairing` | one `config.json` and `host.key` in the runner home | per identity, `identities/<account>/`; the first identity also carries the machine's settings (channel, pin, work folder, preferences) | the key and the boot assertion are what a link authenticates as, one host per account; the settings are the machine's and are handed to the next identity when the first is unpaired |
+| `link`, and the link handlers in `cli` (`link*.go`) | one socket, one `linkHandler` | one each per identity, reconnecting independently | a host removed in one account ends that account's link only |
+| `sessions` (and the work folder's layout) | one service; the tenant (`<account>/<workspace>`) already in each worktree session's path | one service for the machine, each session recording the account that created it (`Session.Owner`); each link reads it through its own `AccountSessions` view | tmux, the state file and the refresh loop are the machine's; who a session reports to is the account's |
+| `link.Reporter`, `cli.credentialBroker`, the cloud ledger, `sessions/app.Children` | read the whole runner | the reporter and the broker are per link and refuse a session outside their view; the ledger records each start's account; a child takes its parent's account | an event, a token ask or a cloud status for another account's session would reach the wrong control-plane tenant |
+| `telegram`, `whatsapp` | one bot and one device, state under `state/` | per identity: the first identity keeps `state/telegram` and `state/whatsapp`, each other one gets its own under its identity folder | a channel is an account's: its messages belong to that account's bots |
+| `ports` (previews) | one reader of the session's listening sockets | shared; a listing or a tunnel names a session, so it is reachable only through that session's account's link (the inbound gate) | the sockets are the machine's, the session is the account's |
+| `devices` | one set of simulators and emulators, each held by one session | shared; a device's screen and input name a session, gated the same way | a device is held by one session at a time, which is one account's |
+| `desktop`, `direct` | the host's own screen; the browser's direct path | host-level; the direct path proves the identity's own key | the screen and its sharing switch are the machine's, shared by the one person who owns it; a direct path answers for the link it was offered on |
+| `host` (inventory, policies for exec, computer, browser and remote control) | gathered and kept once | host-level, reported on every link | the switches are files of the machine, set by its one owner (answers.md, 2026-11-24) whichever account's console turns them |
+| `updates`, `service`, `config`, `arch` | one | host-level, one for the machine | one binary, one service unit, one update channel |
+| `cli`'s local socket and single-instance lock | one | one for the machine; each request is keyed by the account of the session that calls it (`OPPENHEIMER_SESSION`) | a session's own commands act for its account; `runner sessions new --account` names one for a session the host's CLI makes |
+| `scopes`, `apikeys`, `server` | `runner serve`'s template surface, not used by the host agent | unchanged | the host agent opens no TCP port and mints no keys |
+
 ## Adding a bounded context
 
 1. `internal/<name>/domain/` — the aggregate with its invariants as methods

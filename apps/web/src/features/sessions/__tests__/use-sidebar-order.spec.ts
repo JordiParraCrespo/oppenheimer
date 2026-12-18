@@ -1,10 +1,14 @@
 import { type DragItem, sortableProjectId } from '@oppenheimer/design-system-web';
 import type { ProjectEntity, SessionEntity } from '@oppenheimer/frontend-consumer';
 import { sessionEntity } from '@oppenheimer/frontend-consumer/testing';
+import { activeAccountStore } from '@oppenheimer/frontend-core';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PINNED_GROUP, useSidebarOrder } from '../hooks/use-sidebar-order';
 import { storedSidebarOrder } from '../lib/sidebar-order';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+activeAccountStore.setState({ accountId: 'account-1' });
 
 /**
  * What a drop keeps: a reorder inside a project is remembered at once, a

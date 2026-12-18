@@ -1,3 +1,4 @@
+import { accountStorage, activeAccountStore } from '@oppenheimer/frontend-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   inStoredOrder,
@@ -5,6 +6,9 @@ import {
   storedTodoOrder,
   TODO_ORDER_KEY,
 } from '../lib/todo-order';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+activeAccountStore.setState({ accountId: 'account-1' });
 
 /**
  * The order a reader drags a day's To do into comes back on the next visit,
@@ -19,7 +23,7 @@ describe('To do order', () => {
   });
 
   it('keeps each day its own order, and drops days long past on a write', () => {
-    window.localStorage.setItem(TODO_ORDER_KEY, JSON.stringify({ '2026-08-01': ['x'] }));
+    accountStorage.setItem(TODO_ORDER_KEY, JSON.stringify({ '2026-08-01': ['x'] }));
     rememberTodoOrder('2026-11-09', ['b', 'a'], '2026-11-09');
     rememberTodoOrder('2026-11-10', ['c'], '2026-11-09');
     expect(storedTodoOrder('2026-11-09')).toEqual(['b', 'a']);
@@ -28,7 +32,7 @@ describe('To do order', () => {
   });
 
   it.each(['{not json', '[]', '"a"'])('falls back to the list order on %s', (raw) => {
-    window.localStorage.setItem(TODO_ORDER_KEY, raw);
+    accountStorage.setItem(TODO_ORDER_KEY, raw);
     expect(storedTodoOrder('2026-11-09')).toEqual([]);
   });
 });

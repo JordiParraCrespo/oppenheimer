@@ -51,13 +51,8 @@ type RegisterInput struct {
 // keypair, sends the public half with the host's facts, and stores what comes
 // back. The token is never written to disk — it is spent here and forgotten.
 func (s *Service) Register(ctx context.Context, in RegisterInput) (domain.Identity, error) {
-	token := strings.TrimSpace(in.Token)
-	if err := domain.ValidateToken(token); err != nil {
-		return domain.Identity{}, domain.ErrTokenRejected.WithDetail("%v", err).WithCause(err)
-	}
-	url := strings.TrimRight(strings.TrimSpace(in.ControlPlaneURL), "/")
-	if err := domain.ValidateControlPlaneURL(url); err != nil {
-		return domain.Identity{}, domain.ErrControlPlaneURL.WithDetail("%v", err).WithCause(err)
+	if err := checkRegistration(in); err != nil {
+		return domain.Identity{}, err
 	}
 	// A revoked identity is a machine the user already unpaired; pairing it
 	// again is the normal way back, not a move that needs --force.
@@ -67,38 +62,9 @@ func (s *Service) Register(ctx context.Context, in RegisterInput) (domain.Identi
 			"this host is already paired as %s with %s; run `uninstall` first, or `register --force` to replace it",
 			existing.HostID, existing.ControlPlaneURL)
 	}
-
-	pub, priv, err := domain.GenerateKey()
-	if err != nil {
-		return domain.Identity{}, domain.ErrKeyStore.WithDetail("generate a keypair: %v", err).WithCause(err)
-	}
-	resp, err := s.cp.Register(ctx, url, RegisterRequest{
-		Token:     token,
-		Name:      in.Name,
-		PublicKey: domain.EncodePublicKey(pub),
-		Facts:     in.Facts,
-	})
+	identity, priv, err := redeem(ctx, s.cp, in)
 	if err != nil {
 		return domain.Identity{}, err
-	}
-	if resp.HostID == "" {
-		return domain.Identity{}, domain.ErrTokenRejected.WithDetail("the control plane returned no host id")
-	}
-
-	channel := domain.Channel(resp.Channel)
-	if !channel.Valid() {
-		channel = domain.ChannelStable
-	}
-	identity := domain.Identity{
-		HostID:          resp.HostID,
-		AccountID:       resp.AccountID,
-		Name:            in.Name,
-		ControlPlaneURL: url,
-		Fingerprint:     resp.Fingerprint,
-		PublicKey:       domain.EncodePublicKey(pub),
-		ReleaseBaseURL:  resp.ReleaseBaseURL,
-		Channel:         channel,
-		RegisteredAt:    time.Now().UTC(),
 	}
 	if loadErr == nil {
 		// Where this machine keeps its code is the machine's setting, not the
@@ -111,6 +77,56 @@ func (s *Service) Register(ctx context.Context, in RegisterInput) (domain.Identi
 		return domain.Identity{}, domain.ErrKeyStore.WithDetail("%v", err).WithCause(err)
 	}
 	return identity, nil
+}
+
+// checkRegistration refuses a token or a URL that cannot be right before
+// anything is spent.
+func checkRegistration(in RegisterInput) error {
+	if err := domain.ValidateToken(strings.TrimSpace(in.Token)); err != nil {
+		return domain.ErrTokenRejected.WithDetail("%v", err).WithCause(err)
+	}
+	url := strings.TrimRight(strings.TrimSpace(in.ControlPlaneURL), "/")
+	if err := domain.ValidateControlPlaneURL(url); err != nil {
+		return domain.ErrControlPlaneURL.WithDetail("%v", err).WithCause(err)
+	}
+	return nil
+}
+
+// redeem spends the token: a fresh keypair, the public half sent with the
+// host's facts, and the identity the answer makes, not yet stored.
+func redeem(ctx context.Context, cp ControlPlane, in RegisterInput) (domain.Identity, ed25519.PrivateKey, error) {
+	url := strings.TrimRight(strings.TrimSpace(in.ControlPlaneURL), "/")
+	pub, priv, err := domain.GenerateKey()
+	if err != nil {
+		return domain.Identity{}, nil, domain.ErrKeyStore.WithDetail("generate a keypair: %v", err).WithCause(err)
+	}
+	resp, err := cp.Register(ctx, url, RegisterRequest{
+		Token:     strings.TrimSpace(in.Token),
+		Name:      in.Name,
+		PublicKey: domain.EncodePublicKey(pub),
+		Facts:     in.Facts,
+	})
+	if err != nil {
+		return domain.Identity{}, nil, err
+	}
+	if resp.HostID == "" {
+		return domain.Identity{}, nil, domain.ErrTokenRejected.WithDetail("the control plane returned no host id")
+	}
+	channel := domain.Channel(resp.Channel)
+	if !channel.Valid() {
+		channel = domain.ChannelStable
+	}
+	return domain.Identity{
+		HostID:          resp.HostID,
+		AccountID:       resp.AccountID,
+		Name:            in.Name,
+		ControlPlaneURL: url,
+		Fingerprint:     resp.Fingerprint,
+		PublicKey:       domain.EncodePublicKey(pub),
+		ReleaseBaseURL:  resp.ReleaseBaseURL,
+		Channel:         channel,
+		RegisteredAt:    time.Now().UTC(),
+	}, priv, nil
 }
 
 // Identity returns the stored identity, or PAIR_001 when the host has never

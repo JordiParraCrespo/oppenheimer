@@ -1,6 +1,10 @@
+import { accountStorage, activeAccountStore } from '@oppenheimer/frontend-core';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useClearUnreadOnOpen, useSessionUnread } from '../hooks/use-session-unread';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+activeAccountStore.setState({ accountId: 'account-1' });
 
 /**
  * A session marked unread keeps its dot across a reload until it is opened,
@@ -39,9 +43,11 @@ describe('session unread marks', () => {
 
   it('redraws a row when another tab marks its session, so this tab acts on the mark as it is', () => {
     const row = renderHook(() => useSessionUnread('s1'));
-    window.localStorage.setItem('oppenheimer.sidebar.unread', JSON.stringify(['s1']));
+    accountStorage.setItem('oppenheimer.sidebar.unread', JSON.stringify(['s1']));
     act(() => {
-      window.dispatchEvent(new StorageEvent('storage', { key: 'oppenheimer.sidebar.unread' }));
+      window.dispatchEvent(
+        new StorageEvent('storage', { key: accountStorage.keyOf('oppenheimer.sidebar.unread') }),
+      );
     });
     expect(row.result.current.unread).toBe(true);
   });

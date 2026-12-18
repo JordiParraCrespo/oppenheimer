@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next';
 import { useConsoleDialog } from '@/lib/console';
 import { SessionsSidebarHead } from '../components/sessions-sidebar-head';
 import { SidebarDragCopy } from '../components/sidebar-drag-copy';
+import { FoldedChildrenContext, useFoldedChildrenState } from '../hooks/use-folded-children';
 import { useFoldedGroups } from '../hooks/use-folded-groups';
 import { useFoldedSessions } from '../hooks/use-folded-sessions';
 import { useHiddenProjects } from '../hooks/use-hidden-projects';
@@ -50,6 +51,7 @@ import {
 } from '../lib/session-filters';
 import { sidebarList } from '../lib/session-groups';
 import { splitPinned } from '../lib/session-pins';
+import { drawnSessions } from '../lib/session-tree';
 import { PinnedGroup } from './pinned-group';
 import { ProjectGroup } from './project-group';
 import { SessionsSelectionBar } from './sessions-selection-bar';
@@ -186,13 +188,14 @@ export function SessionsSidebarBody() {
     query,
   });
   // A folded group's rows are not drawn, so a Shift-click does not reach them;
-  // nor are any while the whole list is folded.
+  // nor are any while the whole list is folded, nor a folded parent's children.
+  const folds = useFoldedChildrenState();
   const drawn = !list.open
     ? []
     : [
-        ...pinned,
+        ...drawnSessions(pinned, folds.folded),
         ...shown.flatMap(({ project, sessions: members }) =>
-          closed.includes(project?.id ?? 'unfiled') ? [] : members,
+          closed.includes(project?.id ?? 'unfiled') ? [] : drawnSessions(members, folds.folded),
         ),
       ];
   const selection = useSessionSelectionStore(drawn.map((session) => session.id));
@@ -200,140 +203,142 @@ export function SessionsSidebarBody() {
 
   return (
     <SessionSelectionContext value={selection}>
-      {/* The pins reach the head too: the selection bar pins what is picked. */}
-      <SessionPinsContext value={pins}>
-        <SessionsSidebarHead
-          sessionCount={count}
-          filters={filters}
-          options={options}
-          dirty={dirty}
-          visibility={{
-            hidden,
-            hiddenCount: listing.hiddenCount,
-            onShownChange: setShown,
-            onShowAll: showAll,
-            pinnedOnly,
-            onPinnedOnlyChange: setPinnedOnly,
-            showHidden,
-            onShowHiddenChange: setShowHidden,
-            hiddenSessionCount: hiddenSessions.hiddenCount,
-          }}
-          reminders={{
-            on: unattendedShown,
-            onChange: setUnattendedShown,
-            afterMinutes: unattendedAfterMinutes,
-          }}
-          chips={activeFilters(filters, options)}
-          onFiltersChange={(patch) => setFilters((current) => ({ ...current, ...patch }))}
-          onFiltersClear={() =>
-            setFilters((current) => ({ ...DEFAULT_FILTERS, sort: current.sort }))
-          }
-          onFacetClear={(chip) => setFilters((current) => withoutChip(current, chip))}
-          onNewProject={() => dialogs.open({ kind: 'project' })}
-          query={query}
-          onQueryChange={setQuery}
-          open={list.open}
-          onOpenChange={list.setOpen}
-          selectionBar={
-            selecting ? (
-              <SessionsSelectionBar
-                sessions={visible}
-                projects={projects}
-                onDelete={setDeletingMany}
-                onWrite={setFailure}
-              />
-            ) : undefined
-          }
-        />
+      <FoldedChildrenContext value={folds}>
+        {/* The pins reach the head too: the selection bar pins what is picked. */}
+        <SessionPinsContext value={pins}>
+          <SessionsSidebarHead
+            sessionCount={count}
+            filters={filters}
+            options={options}
+            dirty={dirty}
+            visibility={{
+              hidden,
+              hiddenCount: listing.hiddenCount,
+              onShownChange: setShown,
+              onShowAll: showAll,
+              pinnedOnly,
+              onPinnedOnlyChange: setPinnedOnly,
+              showHidden,
+              onShowHiddenChange: setShowHidden,
+              hiddenSessionCount: hiddenSessions.hiddenCount,
+            }}
+            reminders={{
+              on: unattendedShown,
+              onChange: setUnattendedShown,
+              afterMinutes: unattendedAfterMinutes,
+            }}
+            chips={activeFilters(filters, options)}
+            onFiltersChange={(patch) => setFilters((current) => ({ ...current, ...patch }))}
+            onFiltersClear={() =>
+              setFilters((current) => ({ ...DEFAULT_FILTERS, sort: current.sort }))
+            }
+            onFacetClear={(chip) => setFilters((current) => withoutChip(current, chip))}
+            onNewProject={() => dialogs.open({ kind: 'project' })}
+            query={query}
+            onQueryChange={setQuery}
+            open={list.open}
+            onOpenChange={list.setOpen}
+            selectionBar={
+              selecting ? (
+                <SessionsSelectionBar
+                  sessions={visible}
+                  projects={projects}
+                  onDelete={setDeletingMany}
+                  onWrite={setFailure}
+                />
+              ) : undefined
+            }
+          />
 
-        <ErrorAlert
-          error={loadError}
-          fallback={t('sessions.sidebar.loadFailed')}
-          className="mx-3 mb-2"
-        />
+          <ErrorAlert
+            error={loadError}
+            fallback={t('sessions.sidebar.loadFailed')}
+            className="mx-3 mb-2"
+          />
 
-        <ErrorAlert
-          error={failure}
-          fallback={t('sessions.sidebar.writeFailed')}
-          onDismiss={() => setFailure(null)}
-          className="mx-3 mb-2"
-        />
+          <ErrorAlert
+            error={failure}
+            fallback={t('sessions.sidebar.writeFailed')}
+            onDismiss={() => setFailure(null)}
+            className="mx-3 mb-2"
+          />
 
-        {list.open ? (
-          <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto pb-5">
-            {/* No project at all: the way to one is Plan's Projects view and the
+          {list.open ? (
+            <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto pb-5">
+              {/* No project at all: the way to one is Plan's Projects view and the
             chip on New session, and the row says so rather than arguing with
             the pane. */}
-            {empty !== null ? (
-              <div className="px-3 pt-2">
-                <EmptyState compact>
-                  <EmptyState.Header>
-                    <EmptyState.Description>{empty}</EmptyState.Description>
-                  </EmptyState.Header>
-                </EmptyState>
-              </div>
-            ) : (
-              <DragProvider
-                {...handlers}
-                labels={dragLabels}
-                overlay={(active) => <SidebarDragCopy item={active} />}
-              >
-                {pinnedRows.length > 0 || carrying ? (
-                  <PinnedGroup
-                    sessions={pinnedRows}
-                    onShare={(target) =>
-                      dialogs.open({ kind: 'share-session', sessionId: target.id })
-                    }
-                    onDelete={setDeleting}
-                    onDeleteAll={setDeletingMany}
-                    onWrite={setFailure}
-                  />
-                ) : null}
-                <SortableGroup
-                  id={PROJECTS_GROUP}
-                  items={shown.flatMap(({ project }) =>
-                    project ? [sortableProjectId(project.id)] : [],
-                  )}
-                  accepts={['project']}
+              {empty !== null ? (
+                <div className="px-3 pt-2">
+                  <EmptyState compact>
+                    <EmptyState.Header>
+                      <EmptyState.Description>{empty}</EmptyState.Description>
+                    </EmptyState.Header>
+                  </EmptyState>
+                </div>
+              ) : (
+                <DragProvider
+                  {...handlers}
+                  labels={dragLabels}
+                  overlay={(active) => <SidebarDragCopy item={active} />}
                 >
-                  {shown.map(({ project, sessions: members }) => {
-                    const key = project?.id ?? 'unfiled';
-                    return (
-                      <ProjectGroup
-                        key={key}
-                        project={project}
-                        sessions={members}
-                        open={!closed.includes(key)}
-                        onOpenChange={(next) => setOpen(key, next)}
-                        narrowed={narrowed}
-                        query={query}
-                        onNewSessionHere={(target) =>
-                          navigate({ to: '/sessions/new', search: { project: target.id } })
-                        }
-                        onShare={(target) =>
-                          dialogs.open({ kind: 'share-session', sessionId: target.id })
-                        }
-                        onDelete={setDeleting}
-                        onDeleteAll={setDeletingMany}
-                        onWrite={setFailure}
-                      />
-                    );
-                  })}
-                </SortableGroup>
-              </DragProvider>
-            )}
-          </div>
-        ) : null}
+                  {pinnedRows.length > 0 || carrying ? (
+                    <PinnedGroup
+                      sessions={pinnedRows}
+                      onShare={(target) =>
+                        dialogs.open({ kind: 'share-session', sessionId: target.id })
+                      }
+                      onDelete={setDeleting}
+                      onDeleteAll={setDeletingMany}
+                      onWrite={setFailure}
+                    />
+                  ) : null}
+                  <SortableGroup
+                    id={PROJECTS_GROUP}
+                    items={shown.flatMap(({ project }) =>
+                      project ? [sortableProjectId(project.id)] : [],
+                    )}
+                    accepts={['project']}
+                  >
+                    {shown.map(({ project, sessions: members }) => {
+                      const key = project?.id ?? 'unfiled';
+                      return (
+                        <ProjectGroup
+                          key={key}
+                          project={project}
+                          sessions={members}
+                          open={!closed.includes(key)}
+                          onOpenChange={(next) => setOpen(key, next)}
+                          narrowed={narrowed}
+                          query={query}
+                          onNewSessionHere={(target) =>
+                            navigate({ to: '/sessions/new', search: { project: target.id } })
+                          }
+                          onShare={(target) =>
+                            dialogs.open({ kind: 'share-session', sessionId: target.id })
+                          }
+                          onDelete={setDeleting}
+                          onDeleteAll={setDeletingMany}
+                          onWrite={setFailure}
+                        />
+                      );
+                    })}
+                  </SortableGroup>
+                </DragProvider>
+              )}
+            </div>
+          ) : null}
 
-        <Suspense fallback={null}>
-          {deleting ? (
-            <DeleteSessionDialog session={deleting} onClose={() => setDeleting(null)} />
-          ) : null}
-          {deletingMany ? (
-            <DeleteSessionsDialog sessions={deletingMany} onClose={() => setDeletingMany(null)} />
-          ) : null}
-        </Suspense>
-      </SessionPinsContext>
+          <Suspense fallback={null}>
+            {deleting ? (
+              <DeleteSessionDialog session={deleting} onClose={() => setDeleting(null)} />
+            ) : null}
+            {deletingMany ? (
+              <DeleteSessionsDialog sessions={deletingMany} onClose={() => setDeletingMany(null)} />
+            ) : null}
+          </Suspense>
+        </SessionPinsContext>
+      </FoldedChildrenContext>
     </SessionSelectionContext>
   );
 }

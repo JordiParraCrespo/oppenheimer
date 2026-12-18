@@ -8,9 +8,12 @@
  * it is on. `auth.integration.spec.ts` checks the closed paths answer 404.
  */
 import { organizationSharedOptions } from '@oppenheimer/auth';
-import { organization } from 'better-auth/plugins';
+import { multiSession, organization } from 'better-auth/plugins';
 import { describe, expect, it } from 'vitest';
-import { CLOSED_ORGANIZATION_PATHS } from '../infrastructure/closed-auth-paths.util';
+import {
+  CLOSED_MULTI_SESSION_PATHS,
+  CLOSED_ORGANIZATION_PATHS,
+} from '../infrastructure/closed-auth-paths.util';
 
 /** Non-GET routes left open: they write only the session's selection, or only read. */
 const OPEN_WRITES = [
@@ -47,5 +50,15 @@ describe('CLOSED_ORGANIZATION_PATHS', () => {
     expect(
       [...CLOSED_ORGANIZATION_PATHS, ...OPEN_WRITES].filter((p) => !writes.includes(p)),
     ).toEqual([]);
+  });
+});
+
+describe('CLOSED_MULTI_SESSION_PATHS', () => {
+  // Breaks when a Better Auth release adds a multi-session route (say, one that
+  // answers tokens under a new name) that the page could then call.
+  it('closes every route multiSession mounts, reads included', () => {
+    const mounted = Object.values(multiSession().endpoints).map((endpoint) => endpoint.path);
+    expect(mounted.length).toBeGreaterThan(0);
+    expect([...mounted].sort()).toEqual([...CLOSED_MULTI_SESSION_PATHS].sort());
   });
 });

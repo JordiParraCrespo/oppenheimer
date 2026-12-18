@@ -1,6 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { WorkspaceLookupPort } from '../../organizations/application/workspace-lookup.port';
 import { WORKSPACE_LOOKUP } from '../../organizations/organizations.di-tokens';
+import type { UserRepositoryPort } from '../../users/database/user.repository.port';
+import { USER_REPOSITORY } from '../../users/user.di-tokens';
+import { sessionGitAuthor } from '../domain/session-git-author.policy';
 import type { SessionLaunchFile } from '../domain/session-launch-file.types';
 import { sessionBranchName } from '../domain/session-layout.policy';
 import type { WorkSessionEntity } from '../domain/work-session.entity';
@@ -14,7 +17,8 @@ import { SessionLaunchCredentials } from './session-launch-credentials.resolver'
  * port. One place, so every command that dispatches a launch — create, restart,
  * add a checkout, the hello reconciliation — names the same directories. No
  * project name travels (see `sessionCreateSchema`), and no account: the runner
- * learnt that when it was paired.
+ * learnt that when it was paired. Who the session's commits are by does: its
+ * creator, read through the users module's repository port.
  *
  * A cloud session's files are not sent as `images`: its host only starts it,
  * so the task carries a fresh link to each instead, minted on every launch so
@@ -27,6 +31,8 @@ export class SessionLaunchSpecFactory {
     private readonly workspaces: WorkspaceLookupPort,
     private readonly credentials: SessionLaunchCredentials,
     private readonly tasks: CloudTaskFactory,
+    @Inject(USER_REPOSITORY)
+    private readonly users: UserRepositoryPort,
   ) {}
 
   async build(
@@ -38,6 +44,8 @@ export class SessionLaunchSpecFactory {
     // invariant, not a request error.
     if (!organizationSlug) throw new Error(`workspace ${session.organizationId} has no slug`);
     const task = await this.tasks.forLaunch(session, extra);
+    const creator = await this.users.findOneById(session.createdByUserId);
+    const gitAuthor = creator.isSome() ? sessionGitAuthor(creator.unwrap()) : undefined;
     return {
       organizationSlug,
       workspaceId: session.organizationId,
@@ -46,6 +54,7 @@ export class SessionLaunchSpecFactory {
         : {}),
       ...(task.prompt ? { prompt: task.prompt } : {}),
       ...(task.images?.length ? { images: task.images } : {}),
+      ...(gitAuthor ? { gitAuthor } : {}),
       ...(await this.credentials.for(session)),
     };
   }

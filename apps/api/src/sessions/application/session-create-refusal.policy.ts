@@ -17,6 +17,9 @@ export function throwIfRefused(
       detail: `Project ${names.projectSlug} is archived`,
     });
   }
+  if (outcome.refused === 'too-many-children') {
+    throw new AppError(SessionErrors.TOO_MANY_CHILDREN);
+  }
   if (outcome.refused === 'host-unpaired') {
     throw new AppError(HostErrors.NOT_FOUND, {
       detail: `No usable host with id ${names.hostId}`,

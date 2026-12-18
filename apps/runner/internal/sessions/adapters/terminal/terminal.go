@@ -34,8 +34,8 @@ const attachmentInput = 64
 
 // Options is what the handler opens terminals through.
 type Options struct {
-	Sessions      *app.Service
-	Conversations *app.Conversations
+	Sessions      Sessions
+	Conversations Conversations
 	// Answerer answers browsers' offers for a direct path; nil is a host
 	// that offers none, and its hello does not name the capability.
 	Answerer *direct.Answerer
@@ -44,6 +44,26 @@ type Options struct {
 	Interacted func(sessionID string)
 	Logger     *slog.Logger
 }
+
+// Sessions is the session service as this route reaches it: on a machine of
+// several accounts, the link's own account's view (app.AccountSessions).
+type Sessions interface {
+	Attach(ctx context.Context, id string, window int, size app.Size, readOnly bool) (app.Attachment, error)
+	Scrollback(ctx context.Context, id string, window, lines int) (string, error)
+	Send(ctx context.Context, id string, window int, keys string) error
+}
+
+// Conversations is the chat a terminal attachment follows.
+type Conversations interface {
+	FollowChat(ctx context.Context, id string, entryMax, batchMax, commandsMax int, older <-chan int64, emit func(app.ChatBatch) error) error
+}
+
+var (
+	_ Sessions      = (*app.Service)(nil)
+	_ Sessions      = (*app.AccountSessions)(nil)
+	_ Conversations = (*app.Conversations)(nil)
+	_ Conversations = app.AccountConversations{}
+)
 
 // Handler routes the terminal messages to the session service.
 type Handler struct {

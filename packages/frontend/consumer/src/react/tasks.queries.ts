@@ -1,4 +1,6 @@
-'use client';
+import { tabAccountId } from '@oppenheimer/frontend-core';
+
+('use client');
 
 import {
   useQuery,
@@ -7,7 +9,6 @@ import {
   withCacheOnSuccess,
 } from '@oppenheimer/frontend-core/react';
 import {
-  hashKey,
   type QueryClient,
   type UseMutationOptions,
   type UseQueryOptions,
@@ -260,6 +261,8 @@ interface TaskRun {
   before: ReadonlyMap<string, TaskEntity>;
   /** The cards whose move has not been answered yet. */
   unsettled: Set<string>;
+  /** The tab's account at the drop: the run is that account's, and ends if the tab switches. */
+  account: string | null;
 }
 
 /**
@@ -295,6 +298,7 @@ export function useMoveTasks() {
           moves,
           before: new Map(rows.filter((row) => ids.has(row.id)).map((row) => [row.id, row])),
           unsettled: ids,
+          account: tabAccountId(),
         },
         { onSettled },
       );
@@ -312,28 +316,36 @@ export function useMoveTasks() {
 async function sendRun(
   app: ReturnType<typeof useConsumerApp>,
   queryClient: QueryClient,
-  { moves, before, unsettled }: TaskRun,
+  { moves, before, unsettled, account }: TaskRun,
 ) {
   let waiting = moves;
+  // A run belongs to the account it was dropped as: once the tab switches, no
+  // further move is sent (it would be asked as the next account) and no answer
+  // is written into the next account's board.
+  const switched = () => tabAccountId() !== account;
   // A board read can land between two answers (a task.changed from this run's own
   // moves): it has the waiting cards where they were, so they go back under the run.
-  const board = hashKey(tasksKeys.list());
+  // Hashed as the client hashes it, which names the tab's account.
+  const board = queryClient.defaultQueryOptions({ queryKey: tasksKeys.list() }).queryHash;
   const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
     if (
       event.type === 'updated' &&
       event.action.type === 'success' &&
       !event.action.manual &&
-      event.query.queryHash === board
+      event.query.queryHash === board &&
+      !switched()
     ) {
       placeProvisionally(queryClient, waiting);
     }
   });
   try {
     for (const [index, move] of moves.entries()) {
+      if (switched()) return;
       const task = await app.tasks.move(move.id, {
         status: move.status,
         afterTaskId: move.afterTaskId,
       });
+      if (switched()) return;
       unsettled.delete(move.id);
       waiting = moves.slice(index + 1);
       await settleTask(queryClient, task.id, task, before.get(move.id));

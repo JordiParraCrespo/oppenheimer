@@ -27,6 +27,9 @@ type Replier struct {
 	Command string
 	// Timeout bounds the send; zero is 45 seconds.
 	Timeout time.Duration
+	// Env is added to the CLI's environment: an account's own home
+	// (`CLAUDE_CONFIG_DIR`), so the reply goes as that account's sign-in.
+	Env []string
 }
 
 // replyAnswer is what `--output-format json` prints for a cloud send: `ok`,
@@ -51,7 +54,7 @@ func (r Replier) Send(ctx context.Context, id, text string) error {
 	if home, err := os.UserHomeDir(); err == nil {
 		cmd.Dir = home
 	}
-	cmd.Env = os.Environ()
+	cmd.Env = append(os.Environ(), r.Env...)
 	// Its own process group, all of it stopped past the time limit: a helper
 	// it started would otherwise hold the pipes, and the send, open.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}

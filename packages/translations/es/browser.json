@@ -346,6 +346,9 @@
       "VALIDATION_FAILED": "Algunos de los datos introducidos no son válidos.",
       "AUTH_001": "Inicia sesión para continuar.",
       "AUTH_002": "No tienes permiso para hacer eso.",
+      "AUTH_003": "Esa cuenta no tiene la sesión iniciada en este dispositivo. Vuelve a iniciar sesión en ella o cambia a otra cuenta.",
+      "AUTH_004": "No se pudo leer esa cuenta. Recarga la página.",
+      "AUTH_005": "Esta credencial pertenece a otra cuenta. Cambia a esa cuenta o usa su propio token.",
       "USER_001": "No se ha encontrado ese usuario.",
       "USER_002": "Ese nombre de usuario ya está en uso. Prueba con otro.",
       "USER_003": "Escribe tu dirección de correo exactamente para confirmar.",
@@ -716,6 +719,10 @@
       "SESSIONS_062": "El runner de este host es demasiado antiguo para recibir sus ajustes desde aquí. Actualiza el runner del host.",
       "SESSIONS_063": "El host no respondió a tiempo. Vuelve a intentarlo.",
       "SESSIONS_064": "El host rechazó los ajustes.",
+      "SESSIONS_065": "Una sesión a esta profundidad no puede iniciar sesiones hijas.",
+      "SESSIONS_066": "Esta sesión ya tiene tantas sesiones hijas en marcha como puede.",
+      "SESSIONS_067": "No se pudo iniciar la sesión hija.",
+      "SESSIONS_068": "La sesión que pidió una sesión hija no está en marcha.",
       "BOTS_044": "Ese mensaje ya no está en este chat.",
       "BOTS_045": "Solo tus mensajes y las palabras del bot admiten una reacción.",
       "BOTS_046": "Ese formulario ya no está.",
@@ -876,6 +883,21 @@
       "sending": "Enviando…",
       "sent": "Enviado a {{email}}. Abre el enlace que contiene y vuelve a intentarlo.",
       "failed": "No se pudo enviar el correo. Inténtalo de nuevo en un momento."
+    },
+    "deviceAccounts": {
+      "title": "Cuentas en este teléfono",
+      "add": "Añadir otra cuenta",
+      "full": "Cierra la sesión de una cuenta para añadir otra (5 como máximo en un teléfono).",
+      "signedOut": "Sesión cerrada. Vuelve a iniciarla",
+      "signInAgainAs": "Vuelve a iniciar sesión como {{email}}",
+      "switchTo": "Cambiar a {{name}}",
+      "signOutAll": "Cerrar sesión en todas las cuentas",
+      "signOutAllFailed": "No se pudo cerrar la sesión de todas las cuentas. Inténtalo de nuevo."
+    },
+    "addAccount": {
+      "title": "Añadir otra cuenta",
+      "description": "Inicia sesión con la cuenta que quieres añadir. Este dispositivo sigue con la sesión iniciada en las demás.",
+      "back": "Volver a la consola"
     }
   },
   "projects": {
@@ -971,7 +993,6 @@
         "lastWeeks_one": "La última semana",
         "lastWeeks_many": "Las últimas {{count}} semanas",
         "lastWeeks_other": "Las últimas {{count}} semanas",
-        "custom": "Personalizado",
         "done": "Listo",
         "previousMonth": "Mes anterior",
         "nextMonth": "Mes siguiente",
@@ -1279,6 +1300,12 @@
       "markUnread": "Marcar como no leída",
       "markRead": "Marcar como leída",
       "unreadLabel": "No leída",
+      "showChildren_one": "Mostrar {{count}} sesión hija",
+      "showChildren_many": "Mostrar {{count}} de sesiones hijas",
+      "showChildren_other": "Mostrar {{count}} sesiones hijas",
+      "hideChildren_one": "Ocultar {{count}} sesión hija",
+      "hideChildren_many": "Ocultar {{count}} de sesiones hijas",
+      "hideChildren_other": "Ocultar {{count}} sesiones hijas",
       "mute": "Silenciar notificaciones",
       "unmute": "Activar notificaciones",
       "mutedLabel": "Notificaciones silenciadas",
@@ -3331,7 +3358,12 @@
     },
     "history": {
       "title": "Historial de ejecuciones",
-      "range": "Últimos 30 días",
+      "range": {
+        "today": "Hoy",
+        "yesterday": "Ayer",
+        "d7": "Últimos 7 días",
+        "d30": "Últimos 30 días"
+      },
       "succeeded": "Correctas",
       "failed": "Fallidas",
       "runs_one": "{{count}} ejecución",
@@ -3349,10 +3381,18 @@
       "time": "Hora",
       "allAutomations": "Todas las automatizaciones",
       "allProjects": "Todos los proyectos",
-      "window": {
-        "24h": "Últimas 24 horas",
-        "7d": "Últimos 7 días",
-        "30d": "Últimos 30 días"
+      "period": {
+        "label": "Periodo",
+        "today": "Hoy",
+        "yesterday": "Ayer",
+        "d7": "7 días",
+        "d30": "30 días",
+        "done": "Listo",
+        "previousMonth": "Mes anterior",
+        "nextMonth": "Mes siguiente",
+        "days_one": "{{count}} día",
+        "days_many": "{{count}} días",
+        "days_other": "{{count}} días"
       },
       "clear": "Borrar",
       "noMatch": "Ninguna ejecución coincide con estos filtros.",
@@ -4811,9 +4851,18 @@
     "rangeLabel": "Periodo",
     "ranges": {
       "today": "Hoy",
+      "yesterday": "Ayer",
       "d7": "7 días",
       "d30": "30 días",
       "d90": "90 días"
+    },
+    "picker": {
+      "done": "Listo",
+      "previousMonth": "Mes anterior",
+      "nextMonth": "Mes siguiente",
+      "days_one": "{{count}} día",
+      "days_many": "{{count}} días",
+      "days_other": "{{count}} días"
     },
     "period": "Del {{from}} al {{to}}, frente a los {{days}} días anteriores",
     "periodOneDay": "{{from}}, frente al día anterior",
@@ -6050,7 +6099,18 @@
     "inbox": "Bandeja",
     "employeesShort": "Bots",
     "automationsShort": "Autos",
-    "analytics": "Analíticas"
+    "analytics": "Analíticas",
+    "accountsTitle": "Cuentas",
+    "addAccount": "Añadir otra cuenta",
+    "addAccountLimit": "Cierra la sesión de una cuenta para añadir otra (como máximo {{max}} en un dispositivo).",
+    "signInAgain": "Volver a iniciar sesión",
+    "signOutAll": "Cerrar sesión en todas las cuentas",
+    "signOutAllFailed": "No se pudo cerrar la sesión en todas las cuentas. Inténtalo de nuevo.",
+    "switchAccountTitle": "¿Cambiar a {{name}}?",
+    "switchAccountDescription": "Se perderá el texto que no hayas guardado en esta página.",
+    "switchAccount": "Cambiar de cuenta",
+    "leavePageTitle": "¿Salir de esta página?",
+    "leavePage": "Salir de la página"
   },
   "language": {
     "label": "Idioma",
@@ -6359,6 +6419,10 @@
     "inboxStillWaiting": "Marcado como hecho. El agente sigue esperando tu respuesta.",
     "inboxStillWaitingSome": "Marcado como hecho. {{count}} agentes siguen esperando tu respuesta.",
     "artifactDeleted": "Se ha eliminado «{{name}}».",
-    "artifactsDeleted": "{{n}} artefactos eliminados."
+    "artifactsDeleted": "{{n}} artefactos eliminados.",
+    "accountAdded": "Has iniciado sesión como {{email}}. Esta pestaña está ahora en esa cuenta.",
+    "accountAlreadyAdded": "{{email}} ya tenía la sesión iniciada en este dispositivo. Esta pestaña está ahora en esa cuenta.",
+    "accountFellBack": "Esa cuenta ya no tiene la sesión iniciada aquí. Esta pestaña está ahora en {{email}}.",
+    "accountSignedOut": "Has cerrado la sesión. Esta pestaña está ahora en {{email}}."
   }
 }

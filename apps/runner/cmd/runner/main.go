@@ -74,8 +74,14 @@ func dispatch(ctx context.Context, args []string) (int, error) {
 	switch command {
 	case "run":
 		return withApp(ctx, runAgent)
-	case "register":
+	case "register", "pair":
 		return register(ctx, args)
+	case "identities":
+		return withApp(ctx, func(_ context.Context, app *cli.App) error {
+			return app.ListIdentities(os.Stdout)
+		})
+	case "unpair":
+		return unpair(ctx, args)
 	case "install":
 		return install(ctx, args)
 	case "uninstall":
@@ -215,6 +221,11 @@ func runAgent(ctx context.Context, app *cli.App) error {
 // read it in the process list for as long as registration takes.
 const EnvRegistrationToken = "OPPENHEIMER_REGISTRATION_TOKEN"
 
+// EnvRegistrationAccount is where `register` finds the account the token
+// pairs when --account names none: the installer passes it this way, which a
+// runner older than it ignores where it would stop on an unknown flag.
+const EnvRegistrationAccount = "OPPENHEIMER_REGISTRATION_ACCOUNT"
+
 func register(ctx context.Context, args []string) (int, error) {
 	fs := flag.NewFlagSet("register", flag.ContinueOnError)
 	opts := cli.RegisterOptions{}
@@ -225,8 +236,9 @@ func register(ctx context.Context, args []string) (int, error) {
 	fs.StringVar(&opts.Name, "name", "", "name for this host (default: its hostname)")
 	fs.StringVar(&opts.Channel, "channel", "", "release channel: stable or beta")
 	fs.StringVar(&opts.Workspaces, "workspaces", "", "the work folder, where stores and sessions' checkouts live (default: ~/oppenheimer)")
-	fs.BoolVar(&opts.Force, "force", false, "re-pair a host that already has an identity")
-	fs.BoolVar(&opts.KeepExisting, "keep-existing", false, "if already paired to this control plane, keep that and do not spend the token")
+	fs.BoolVar(&opts.Force, "force", false, "re-pair this machine for an account that already paired it")
+	fs.BoolVar(&opts.KeepExisting, "keep-existing", false, "if this account already paired this machine with this control plane, keep that")
+	fs.StringVar(&opts.Account, "account", "", "the account the token belongs to, so a machine it already paired keeps its pairing without spending the token")
 	fs.BoolVar(&opts.AllowContainer, "allow-container", false, "pair a machine that looks like a container or CI job anyway")
 	if err := fs.Parse(args); err != nil {
 		return cli.ExitUsage, err
@@ -236,6 +248,9 @@ func register(ctx context.Context, args []string) (int, error) {
 		return cli.ExitUsage, err
 	}
 	opts.Token = token
+	if opts.Account == "" {
+		opts.Account = strings.TrimSpace(os.Getenv(EnvRegistrationAccount))
+	}
 	if opts.Token == "" || opts.URL == "" {
 		fs.Usage()
 		return cli.ExitUsage, errors.New("a token (--token-file, " + EnvRegistrationToken + " or --token) and --url are required")
@@ -286,6 +301,33 @@ func install(ctx context.Context, args []string) (int, error) {
 	}
 	return withApp(ctx, func(ctx context.Context, app *cli.App) error {
 		return app.Install(ctx, os.Stdout, *print)
+	})
+}
+
+func unpair(ctx context.Context, args []string) (int, error) {
+	fs := flag.NewFlagSet("unpair", flag.ContinueOnError)
+	opts := cli.UnpairOptions{}
+	fs.BoolVar(&opts.Yes, "yes", false, "unpair without asking")
+	fs.BoolVar(&opts.Force, "force", false, "end the account's running sessions instead of refusing")
+	// The account comes first in the help (`unpair <account> --yes`), and
+	// flag stops at the first argument that is not one: parse what follows it
+	// too.
+	if err := fs.Parse(args); err != nil {
+		return cli.ExitUsage, err
+	}
+	var accounts []string
+	for fs.NArg() > 0 {
+		accounts = append(accounts, fs.Arg(0))
+		if err := fs.Parse(fs.Args()[1:]); err != nil {
+			return cli.ExitUsage, err
+		}
+	}
+	if len(accounts) != 1 {
+		fs.Usage()
+		return cli.ExitUsage, errors.New("name the one account to unpair (`runner identities` lists them)")
+	}
+	return withApp(ctx, func(ctx context.Context, app *cli.App) error {
+		return app.Unpair(ctx, os.Stdin, os.Stdout, accounts[0], opts)
 	})
 }
 
@@ -528,6 +570,7 @@ func sessions(ctx context.Context, args []string) (int, error) {
 		fs.StringVar(&opts.Name, "name", "", "name for the session")
 		fs.StringVar(&opts.Agent, "agent", "claude", cli.AgentChoices(false))
 		fs.BoolVar(&opts.Existing, "existing", false, "check out --branch instead of creating it")
+		fs.StringVar(&opts.Account, "account", "", "the paired account the session is for (default: the first; `runner identities` lists them)")
 		if err := fs.Parse(args); err != nil {
 			return cli.ExitUsage, err
 		}
@@ -544,8 +587,9 @@ func sessions(ctx context.Context, args []string) (int, error) {
 		opts := cli.ChildOptions{}
 		fs.StringVar(&opts.Agent, "agent", cli.DefaultChildAgent, cli.AgentChoices(true))
 		fs.StringVar(&opts.Name, "name", "", "name for the child")
-		fs.StringVar(&opts.Repo, "repo", "", "give the child a worktree of its own of owner/name (default: run in this session's folder)")
-		fs.StringVar(&opts.Base, "base", "", "with --repo, the branch to cut it from (default: this session's base)")
+		fs.StringVar(&opts.Repo, "repo", "", "owner/name: the child's worktree is of this repository, cut from --base (default: this session's own repository, cut from its HEAD)")
+		fs.StringVar(&opts.Base, "base", "", "cut the child's worktree from this branch on origin instead of from this session's HEAD")
+		fs.BoolVar(&opts.Here, "here", false, "run the child in this session's own folder, on the same files, instead of a worktree of its own")
 		fs.StringVar(&opts.Parent, "parent", "", "the parent session (default: the session this runs in)")
 		fs.BoolVar(&opts.OutliveParent, "outlive-parent", false, "keep running when the parent ends")
 		fs.BoolVar(&opts.Quiet, "quiet", false, "send the parent no notes when the child is blocked or ends")
@@ -792,8 +836,11 @@ var commandSections = []struct {
 	entries []commandEntry
 }{
 	{"Set up this machine", []commandEntry{
-		{"runner register --url … [--token-file F|-] [--workspaces DIR] [--keep-existing] [--allow-container]",
-			"pair this machine with your account; the token can\nalso come from OPPENHEIMER_REGISTRATION_TOKEN"},
+		{"runner register --url … [--token-file F|-] [--workspaces DIR] [--keep-existing] [--account ID] [--allow-container]",
+			"pair this machine with an account, beside any already\npaired; the token can also come from\nOPPENHEIMER_REGISTRATION_TOKEN"},
+		{"runner identities", "the accounts this machine is a host in"},
+		{"runner unpair <account> [--yes] [--force]",
+			"unpair one account: its host, identity and work folder"},
 		{"runner install [--print]", "install the launchd agent or systemd user unit"},
 		{"runner uninstall [--keep-identity] [--force]",
 			"stop the service and unpair this machine; refuses while\nsessions run unless --force, which ends them"},

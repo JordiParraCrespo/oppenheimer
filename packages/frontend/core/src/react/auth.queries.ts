@@ -1,6 +1,6 @@
 'use client';
 
-import type { LoginDto } from '@oppenheimer/shared';
+import type { DeviceAccount, LoginDto } from '@oppenheimer/shared';
 import {
   type UseMutationOptions,
   type UseQueryOptions,
@@ -14,7 +14,7 @@ import { featureFlagsQueryOptions } from './feature-flags.queries';
 import { withCacheOnSuccess } from './mutations';
 import { reconcileCacheOwner } from './persistence';
 import { useQuery } from './query';
-import { expireSession } from './query-client';
+import { ACROSS_ACCOUNTS, expireSession, SIGNS_IN } from './query-client';
 import { authKeys } from './query-keys';
 import { usersKeys } from './users.queries';
 
@@ -86,10 +86,18 @@ export function useLogin(options?: Omit<UseMutationOptions<void, Error, LoginDto
     ...withCacheOnSuccess(options, () => {
       queryClient.invalidateQueries({ queryKey: usersKeys.me() });
     }),
+    meta: SIGNS_IN,
   });
 }
 
-export function useLogout(options?: Omit<UseMutationOptions<void, Error, void>, 'mutationFn'>) {
+/**
+ * Log out of the tab's account; the device's other accounts stay signed in.
+ * Answers the account the tab moved to, or null when none is left and the
+ * caller goes to sign-in.
+ */
+export function useLogout(
+  options?: Omit<UseMutationOptions<DeviceAccount | null, Error, void>, 'mutationFn'>,
+) {
   const app = useOppenheimerApp();
   const queryClient = useQueryClient();
 
@@ -98,6 +106,21 @@ export function useLogout(options?: Omit<UseMutationOptions<void, Error, void>, 
     ...withCacheOnSuccess(options, () => {
       queryClient.clear();
     }),
+    meta: ACROSS_ACCOUNTS,
+  });
+}
+
+/** Sign out of all accounts on this device, in every tab. */
+export function useLogoutAll(options?: Omit<UseMutationOptions<void, Error, void>, 'mutationFn'>) {
+  const app = useOppenheimerApp();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: () => app.auth.logoutAll(),
+    ...withCacheOnSuccess(options, () => {
+      queryClient.clear();
+    }),
+    meta: ACROSS_ACCOUNTS,
   });
 }
 

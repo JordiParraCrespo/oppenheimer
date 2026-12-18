@@ -1,3 +1,4 @@
+import { accountStorage } from '@oppenheimer/frontend-core';
 /**
  * What can be open as a tab over a session's page: a session, or a bot's
  * chat inside Sessions (`/sessions/bots/$botId`).
@@ -114,7 +115,7 @@ const DRAWN_TABS_KEY = 'oppenheimer.sessions.tabs.drawn';
 
 export function readDrawnTabCount(): number | null {
   try {
-    const stored = Number.parseInt(window.localStorage.getItem(DRAWN_TABS_KEY) ?? '', 10);
+    const stored = Number.parseInt(accountStorage.getItem(DRAWN_TABS_KEY) ?? '', 10);
     return Number.isInteger(stored) && stored >= 0 ? stored : null;
   } catch {
     return null;
@@ -123,7 +124,7 @@ export function readDrawnTabCount(): number | null {
 
 export function writeDrawnTabCount(count: number): void {
   try {
-    window.localStorage.setItem(DRAWN_TABS_KEY, String(count));
+    accountStorage.setItem(DRAWN_TABS_KEY, String(count));
   } catch {
     // Storage refused (private browsing, a full quota): the next load draws every placeholder.
   }

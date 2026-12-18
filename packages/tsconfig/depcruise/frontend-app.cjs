@@ -37,7 +37,7 @@ module.exports = function frontendApp({
   const kitEntry =
     platform === 'web'
       ? `${kit}index\\.ts$`
-      : `${kit}(index|[a-z0-9-]+/index|platform/lib/polyfills)\\.ts$`;
+      : `${kit}(index|[a-z0-9-]+/index|platform/lib/(polyfills|device-accounts))\\.ts$`;
 
   return {
     forbidden: [

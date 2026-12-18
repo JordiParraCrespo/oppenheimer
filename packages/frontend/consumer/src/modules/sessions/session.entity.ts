@@ -272,6 +272,7 @@ export type SessionEntityProps = Pick<
       | 'cloudSessionId'
       | 'hidden'
       | 'botId'
+      | 'parentSessionId'
       | 'unreadReport'
       | 'lastReport'
       | 'lastActivityAt'
@@ -355,6 +356,8 @@ export class SessionEntity {
   readonly hidden: boolean = false;
   /** The bot that started it; null for one a person, a script or an automation started. */
   readonly botId: string | null = null;
+  /** The session whose agent started this one, which the sidebar draws it under; null for every other. */
+  readonly parentSessionId: string | null = null;
   /**
    * The finished turn nobody has read yet (`turn:<seq>`), the same while it
    * stays unread whatever else the log records; null once read or with none.

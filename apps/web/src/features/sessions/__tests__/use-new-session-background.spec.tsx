@@ -1,6 +1,10 @@
+import { activeAccountStore } from '@oppenheimer/frontend-core';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useNewSessionBackground } from '../hooks/use-new-session-background';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+activeAccountStore.setState({ accountId: 'account-1' });
 
 // jsdom cannot decode images; the decode is the lib's, and what this guards
 // is what the hook does with its answer.

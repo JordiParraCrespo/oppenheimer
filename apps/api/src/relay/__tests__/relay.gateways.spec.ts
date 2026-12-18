@@ -42,6 +42,8 @@ import type {
   SessionLookupPort,
 } from '../../sessions/application/session-lookup.port';
 import type { SessionReconciliationPort } from '../../sessions/application/session-reconciliation.port';
+import type { SessionSpawnPort } from '../../sessions/application/session-spawn.port';
+import { SessionErrors } from '../../sessions/domain/sessions.errors';
 import type { BotHomeLinkProcessor } from '../infrastructure/bot-home-link.processor';
 import {
   BrowserAttachGateway,
@@ -56,6 +58,7 @@ import {
   LINK_PING_INTERVAL_MS,
   RunnerLinkGateway,
 } from '../infrastructure/runner-link.gateway';
+import { SessionSpawnProcessor } from '../infrastructure/session-spawn.processor';
 import type { TelegramLinkProcessor } from '../infrastructure/telegram-link.processor';
 import type { WhatsappLinkProcessor } from '../infrastructure/whatsapp-link.processor';
 import { type Held, held, readByServer, settled } from './relay-sockets.spec-support';
@@ -109,6 +112,7 @@ function hello(overrides: Record<string, unknown> = {}) {
 
 interface Harness {
   server: Server;
+  spawnPort: { spawn: ReturnType<typeof vi.fn> };
   /** Holds the `valid.slow` bearer's verification until the test releases it. */
   slowAssertion: Held<void>;
   origin: string;
@@ -228,12 +232,15 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
     { publicKeyOf: vi.fn().mockResolvedValue(null) } as unknown as HostKeyPort,
     owners,
   );
+  const spawnPort = { spawn: vi.fn() };
+  const spawns = new SessionSpawnProcessor(spawnPort as unknown as SessionSpawnPort);
   const replies = new InProcessLinkReplies();
   const runners = new RunnerLinkGateway(
     assertions,
     registry,
     processor,
     credentials,
+    spawns,
     config,
     replies,
     {} as WhatsappLinkProcessor,
@@ -270,6 +277,7 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
   const { port } = server.address() as AddressInfo;
   return {
     server,
+    spawnPort,
     slowAssertion,
     origin: `http://127.0.0.1:${port}`,
     tickets,
@@ -669,6 +677,7 @@ describe('runner link', () => {
         new InProcessLinkRegistry(() => 0),
         processor,
         {} as CredentialsProcessor,
+        {} as SessionSpawnProcessor,
         { get: () => FINGERPRINT } as unknown as ConfigService,
         new InProcessLinkReplies(),
         {} as WhatsappLinkProcessor,
@@ -852,6 +861,62 @@ describe('runner link', () => {
     expect(h.events.record).not.toHaveBeenCalledWith(
       expect.objectContaining({ events: [expect.objectContaining({ kind: 'command.failed' })] }),
     );
+  });
+
+  it('answers a session.spawn with the child the sessions module made, for the host that asked', async () => {
+    h.spawnPort.spawn.mockResolvedValueOnce({ sessionId: 'c0ffee00-0000-4000-8000-000000000021' });
+    const runner = await runnerUp(h);
+    sockets.push(runner);
+    const ask = {
+      type: 'session.spawn',
+      requestId: 'c0ffee00-0000-4000-8000-000000000020',
+      parentSessionId: SESSION,
+      agent: 'claude-code',
+      prompt: 'say hi',
+      folder: '/home/jordi/work',
+      outliveParent: false,
+      quiet: false,
+      keep: false,
+    };
+
+    runner.send(JSON.stringify(ask));
+
+    await expect(nextMessage(runner)).resolves.toMatchObject({
+      text: {
+        type: 'session.spawned',
+        requestId: ask.requestId,
+        sessionId: 'c0ffee00-0000-4000-8000-000000000021',
+      },
+    });
+    expect(h.spawnPort.spawn).toHaveBeenCalledWith(
+      HOST,
+      expect.objectContaining({ parentSessionId: SESSION }),
+    );
+  });
+
+  it('answers a refused session.spawn as command.failed under the ask’s id, with the catalog code', async () => {
+    h.spawnPort.spawn.mockRejectedValueOnce(new AppError(SessionErrors.TOO_MANY_CHILDREN));
+    const runner = await runnerUp(h);
+    sockets.push(runner);
+    const requestId = 'c0ffee00-0000-4000-8000-000000000022';
+
+    runner.send(
+      JSON.stringify({
+        type: 'session.spawn',
+        requestId,
+        parentSessionId: SESSION,
+        agent: 'claude-code',
+        prompt: 'say hi',
+        folder: '/home/jordi/work',
+        outliveParent: false,
+        quiet: false,
+        keep: false,
+      }),
+    );
+
+    await expect(nextMessage(runner)).resolves.toMatchObject({
+      text: { type: 'command.failed', commandId: requestId, code: 'SESSIONS_066' },
+    });
   });
 
   it('records nothing for a refusal of a command this link never sent', async () => {

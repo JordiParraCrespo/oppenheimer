@@ -1,4 +1,5 @@
 import type { RepositoryScope } from '@oppenheimer/design-system-web';
+import { accountStorage } from '@oppenheimer/frontend-core';
 import { rememberedFolder } from '@oppenheimer/frontend-web';
 import {
   CODING_AGENTS,
@@ -228,7 +229,7 @@ export function rememberDraft({
   codexEnvironment,
 }: RememberedChoices) {
   try {
-    window.localStorage.setItem(
+    accountStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
         where,
@@ -253,7 +254,7 @@ export function rememberDraft({
 /** What the last visit left in storage, each field checked against the catalog. */
 function rememberedChoices(): Partial<RememberedChoices> {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = accountStorage.getItem(STORAGE_KEY);
     if (!raw) return {};
     const stored = JSON.parse(raw) as Partial<RememberedChoices>;
     const agent = isCodingAgentId(stored.agent) ? stored.agent : undefined;

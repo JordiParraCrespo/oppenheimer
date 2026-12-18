@@ -1,6 +1,6 @@
 import { Text } from '@oppenheimer/design-system-mobile/text';
 import { useRegister } from '@oppenheimer/frontend-consumer/react';
-import { useErrorMessage } from '@oppenheimer/frontend-core/react';
+import { useErrorMessage, useSessionRestore } from '@oppenheimer/frontend-core/react';
 import {
   AuthDivider,
   AuthFooterNote,
@@ -10,7 +10,7 @@ import {
   AuthTitle,
   SocialLoginButtons,
 } from '@oppenheimer/frontend-mobile';
-import { Link, useRouter } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import { RegisterForm } from '../forms/register-form';
@@ -23,11 +23,17 @@ import { RegisterForm } from '../forms/register-form';
  */
 export function RegisterScreen() {
   const { t } = useTranslation();
-  const router = useRouter();
   const resolveError = useErrorMessage();
-  const { mutate, isPending, error, reset } = useRegister();
-
   const toWorkspace = () => router.replace('/onboarding/workspace');
+  // Read again before going on, as after any sign-in: the signed-in screens
+  // wait on the session read, and a sign-up does not make it on its own.
+  const session = useSessionRestore({ enabled: false });
+  const { mutate, isPending, error, reset } = useRegister({
+    onSuccess: async () => {
+      await session.refetch();
+      toWorkspace();
+    },
+  });
 
   return (
     <AuthLayout
@@ -59,7 +65,7 @@ export function RegisterScreen() {
           isPending={isPending}
           error={error ? resolveError(error, t('auth.register.failed')).message : undefined}
           onEdit={reset}
-          onSubmit={(values) => mutate(values, { onSuccess: toWorkspace })}
+          onSubmit={(values) => mutate(values)}
         />
       </View>
     </AuthLayout>
