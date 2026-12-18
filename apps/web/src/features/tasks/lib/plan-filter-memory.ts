@@ -1,3 +1,4 @@
+import { accountStorage } from '@oppenheimer/frontend-core';
 import { searchText } from '@oppenheimer/frontend-web';
 import { redirect } from '@tanstack/react-router';
 import { z } from 'zod';
@@ -30,7 +31,7 @@ type PlanFilters = { project?: string; milestone?: string };
 
 function readAll(): Partial<Record<PlanFilterView, unknown>> {
   try {
-    const stored: unknown = JSON.parse(window.localStorage.getItem(PLAN_FILTERS_KEY) ?? '{}');
+    const stored: unknown = JSON.parse(accountStorage.getItem(PLAN_FILTERS_KEY) ?? '{}');
     return stored && typeof stored === 'object' ? stored : {};
   } catch {
     // Storage switched off, or something unreadable: nothing remembered.
@@ -58,7 +59,7 @@ function storedPlanFilters(view: PlanFilterView): PlanFilters {
 /** Keep the view's filter (empty for none) for its next visit on this device. */
 export function rememberPlanFilters(view: PlanFilterView, search: PlanFilters) {
   try {
-    window.localStorage.setItem(
+    accountStorage.setItem(
       PLAN_FILTERS_KEY,
       JSON.stringify({ ...readAll(), [view]: planFiltersOf(view, search) }),
     );

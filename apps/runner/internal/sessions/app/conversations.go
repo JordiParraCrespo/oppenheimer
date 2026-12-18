@@ -24,6 +24,9 @@ type Conversations struct {
 // lookup stays the lifecycle's own rule rather than a second copy of it.
 type RecordedSessions interface {
 	recorded(id string) (domain.Session, error)
+	// transcriptsFor is the reader of session's account's own homes, or
+	// fallback for an account that keeps the system homes.
+	transcriptsFor(session domain.Session, fallback Transcripts) Transcripts
 }
 
 var _ RecordedSessions = (*Service)(nil)
@@ -59,7 +62,11 @@ func (c *Conversations) FollowChat(ctx context.Context, id string, entryMax, bat
 		return err
 	}
 	commands := c.slashCommands(session, commandsMax)
-	return c.transcripts.Follow(ctx, session, entryMax, batchMax, older, func(batch ChatBatch) error {
+	reader := c.transcriptsOf(session)
+	if reader == nil {
+		return ErrNoChat
+	}
+	return reader.Follow(ctx, session, entryMax, batchMax, older, func(batch ChatBatch) error {
 		if batch.Reset {
 			batch.Commands = commands
 		}
@@ -88,9 +95,18 @@ func (c *Conversations) ReadTranscript(id string, req TranscriptPageRequest) (Tr
 	if c.transcripts == nil {
 		return TranscriptPage{}, domain.ErrNoTranscript.WithDetail("this runner reads no transcripts")
 	}
-	page, err := c.transcripts.ReadPage(session, req)
+	reader := c.transcriptsOf(session)
+	if reader == nil {
+		return TranscriptPage{}, ErrNoChat
+	}
+	page, err := reader.ReadPage(session, req)
 	if errors.Is(err, ErrNoChat) {
 		return TranscriptPage{}, domain.ErrNoTranscript.WithDetail("session %s runs %s", session.ID, session.Agent)
 	}
 	return page, err
+}
+
+// transcriptsOf is the transcripts reader of session's account.
+func (c *Conversations) transcriptsOf(session domain.Session) Transcripts {
+	return c.sessions.transcriptsFor(session, c.transcripts)
 }

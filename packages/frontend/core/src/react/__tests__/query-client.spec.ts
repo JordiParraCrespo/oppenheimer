@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createAuthStore } from '../../modules/auth/auth.state';
 import { AppError } from '../../modules/core/errors';
-import { createQueryClient, shouldRetryQuery } from '../query-client';
+import { createQueryClient, SIGNS_IN, shouldRetryQuery } from '../query-client';
 import { authKeys } from '../query-keys';
 import { usersKeys } from '../users.queries';
 
@@ -56,6 +56,20 @@ describe('createQueryClient', () => {
 
     expect(store.getState().isAuthenticated).toBe(false);
     expect(client.getQueryData(SOMEONE_ELSES)).toBeUndefined();
+  });
+
+  it('keeps the signed-in account when a sign-in it is adding is refused: a 401 there is a wrong password', async () => {
+    const { store, client, reported } = setup(true);
+
+    await client
+      .getMutationCache()
+      .build(client, { mutationFn: refuse(401), meta: SIGNS_IN })
+      .execute(undefined)
+      .catch(() => {});
+
+    expect(store.getState().isAuthenticated).toBe(true);
+    expect(client.getQueryData(SOMEONE_ELSES)).toEqual(['someone else']);
+    expect(reported).toEqual([]);
   });
 
   it('reads the status off any failure that carries one, not only an AppError', async () => {

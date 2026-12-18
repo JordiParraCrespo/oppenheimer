@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { loginSearchSchema, registerSearchSchema, resetPasswordSearchSchema } from '../lib/search';
+import {
+  loginSearchSchema,
+  passesSignedIn,
+  registerSearchSchema,
+  resetPasswordSearchSchema,
+} from '../lib/search';
 
 /**
  * The auth screens' searches are typed by people and by other sites. The one
@@ -60,5 +65,30 @@ describe('resetPasswordSearchSchema', () => {
       error: 'INVALID_TOKEN',
       email: undefined,
     });
+  });
+});
+
+describe('passesSignedIn', () => {
+  const at = (pathname: string, search: Record<string, unknown> = {}) => ({ pathname, search });
+
+  it('lets a signed-in tab add an account: sign-in, sign-up and a forgotten password', () => {
+    for (const path of ['/login', '/register', '/forgot-password']) {
+      expect(passesSignedIn(at(path, { add: true }))).toBe(true);
+      expect(passesSignedIn(at(path, { add: '1' }))).toBe(true);
+    }
+  });
+
+  // Regression guard: the signed-in visitor of a plain sign-in, or of a screen
+  // Add another account does not use, is still sent to the console.
+  it('turns a signed-in tab away from the same screens without it, and from the rest', () => {
+    expect(passesSignedIn(at('/login'))).toBe(false);
+    expect(passesSignedIn(at('/login', { add: 'no' }))).toBe(false);
+    expect(passesSignedIn(at('/register', { add: 0 }))).toBe(false);
+    expect(passesSignedIn(at('/reset-password', { add: true }))).toBe(false);
+  });
+
+  it('lets a reset link through for whoever holds it', () => {
+    expect(passesSignedIn(at('/reset-password', { token: 'abc' }))).toBe(true);
+    expect(passesSignedIn(at('/reset-password', { token: '' }))).toBe(false);
   });
 });

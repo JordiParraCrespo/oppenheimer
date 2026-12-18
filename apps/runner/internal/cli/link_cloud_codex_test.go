@@ -275,7 +275,7 @@ func TestTheCodexCloudPollStopsWhenChatGPTSaysWait(t *testing.T) {
 func TestTheCodexCloudPollLeavesALegacyTaskAlone(t *testing.T) {
 	h, codex, _ := newCodexCloudHarness(t)
 	ledger := newCloudLedger(h.app.Paths.State())
-	if err := ledger.record("s-old", codexCloudAgent, cloud.Started{ID: "task_e_68a1"}, time.Now()); err != nil {
+	if err := ledger.record("s-old", "", codexCloudAgent, cloud.Started{ID: "task_e_68a1"}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.pollCodexCloud(context.Background()); err != nil {

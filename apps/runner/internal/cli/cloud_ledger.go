@@ -40,6 +40,10 @@ type cloudStart struct {
 	// empty until the first report, and always for one it does not follow
 	// (Claude Code's, which the browser extension follows).
 	Status string `json:"status,omitempty"`
+	// Account is the account whose link started it, and the only one whose
+	// link reports on it. Empty for a start an older runner recorded, until
+	// claim names its account.
+	Account string `json:"account,omitempty"`
 }
 
 // cloudWatch is a start whose status is still owed to the control plane, by
@@ -63,28 +67,61 @@ func newCloudLedger(stateDir string) cloudLedger {
 	return cloudLedger{path: filepath.Join(stateDir, cloudLedgerFile)}
 }
 
-// find answers the cloud session started for sessionID, if one was.
-func (l cloudLedger) find(sessionID string) (cloud.Started, bool) {
+// find answers the cloud session account started for sessionID, if one
+// was; another account's start is not found.
+func (l cloudLedger) find(sessionID, account string) (cloud.Started, bool) {
 	cloudLedgerMu.Lock()
 	defer cloudLedgerMu.Unlock()
 	entries, _ := l.read()
 	entry, ok := entries[sessionID]
-	if !ok {
+	if !ok || entry.Account != account {
 		return cloud.Started{}, false
 	}
 	return cloud.Started{ID: entry.ID, URL: entry.URL, Title: entry.Title}, true
 }
 
-// record remembers the cloud session agent started for sessionID, keeping
-// the newest cloudLedgerCap.
-func (l cloudLedger) record(sessionID, agent string, started cloud.Started, at time.Time) error {
+// owner is the account whose link started sessionID's cloud session, when
+// the ledger has it.
+func (l cloudLedger) owner(sessionID string) (string, bool) {
+	cloudLedgerMu.Lock()
+	defer cloudLedgerMu.Unlock()
+	entries, _ := l.read()
+	entry, ok := entries[sessionID]
+	return entry.Account, ok
+}
+
+// claim gives account every start an older runner recorded with none.
+func (l cloudLedger) claim(account string) error {
+	cloudLedgerMu.Lock()
+	defer cloudLedgerMu.Unlock()
+	entries, err := l.read()
+	if err != nil || len(entries) == 0 {
+		return nil //nolint:nilerr // no ledger is nothing to claim
+	}
+	changed := false
+	for id, entry := range entries {
+		if entry.Account == "" {
+			entry.Account = account
+			entries[id] = entry
+			changed = true
+		}
+	}
+	if !changed {
+		return nil
+	}
+	return l.write(entries)
+}
+
+// record remembers the cloud session agent started for sessionID on
+// account's link, keeping the newest cloudLedgerCap.
+func (l cloudLedger) record(sessionID, account, agent string, started cloud.Started, at time.Time) error {
 	cloudLedgerMu.Lock()
 	defer cloudLedgerMu.Unlock()
 	entries, err := l.read()
 	if err != nil {
 		entries = map[string]cloudStart{}
 	}
-	entry := cloudStart{ID: started.ID, URL: started.URL, Title: started.Title, At: at}
+	entry := cloudStart{ID: started.ID, URL: started.URL, Title: started.Title, At: at, Account: account}
 	if agent != claudeCloudAgent {
 		entry.Agent = agent
 	}
@@ -92,16 +129,16 @@ func (l cloudLedger) record(sessionID, agent string, started cloud.Started, at t
 	return l.write(entries)
 }
 
-// unsettled is agent's starts since `since` whose last reported status
-// could still change, by its own vendor's `settled`: the ones a status poll
-// asks about.
-func (l cloudLedger) unsettled(agent string, settled func(string) bool, since time.Time) []cloudWatch {
+// unsettled is account's starts of agent since `since` whose last reported
+// status could still change, by its own vendor's `settled`: the ones its
+// link's status poll asks about.
+func (l cloudLedger) unsettled(account, agent string, settled func(string) bool, since time.Time) []cloudWatch {
 	cloudLedgerMu.Lock()
 	defer cloudLedgerMu.Unlock()
 	entries, _ := l.read()
 	var out []cloudWatch
 	for sessionID, entry := range entries {
-		if entry.Agent != agent || settled(entry.Status) || entry.At.Before(since) {
+		if entry.Account != account || entry.Agent != agent || settled(entry.Status) || entry.At.Before(since) {
 			continue
 		}
 		out = append(out, cloudWatch{SessionID: sessionID, ID: entry.ID, Status: entry.Status})

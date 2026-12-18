@@ -1,4 +1,12 @@
 export {
+  useActiveAccount,
+  useActiveAccountSync,
+  useRefreshDeviceAccounts,
+  /** @public Switch the tab's account, from the account menu. */
+  useSwitchAccount,
+  useUnsavedInput,
+} from './active-account.queries';
+export {
   type CaptureEventVariables,
   /** @public The way to capture a product event. */
   useCaptureEvent,
@@ -12,6 +20,8 @@ export {
   useForgotPassword,
   useLogin,
   useLogout,
+  /** @public Sign out of all accounts on the device, from the account menu. */
+  useLogoutAll,
   useResetPassword,
   useSendVerificationEmail,
   useSessionRestore,
@@ -47,8 +57,10 @@ export {
 } from './persistence';
 export { useQueries, useQuery, useSuspenseQueries, useSuspenseQuery } from './query';
 export {
+  createAccountBoundMutationCache,
   createQueryClient,
   type SessionExpiryTarget,
+  SIGNS_IN,
 } from './query-client';
 export { useSuspenseApiVersion } from './release.queries';
 export { shareEntities } from './share-entities';

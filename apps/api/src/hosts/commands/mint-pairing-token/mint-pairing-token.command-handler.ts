@@ -87,9 +87,9 @@ export class MintPairingTokenCommandHandler
 
     return {
       token,
-      installCommand: this.release.installCommandFor(secret.secret),
+      installCommand: this.release.installCommandFor(secret.secret, command.userId),
       installScriptSha256: this.release.installScriptSha256,
-      agentPrompt: this.release.agentPromptFor(secret.secret),
+      agentPrompt: this.release.agentPromptFor(secret.secret, command.userId),
     };
   }
 

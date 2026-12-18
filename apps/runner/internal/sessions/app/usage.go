@@ -102,7 +102,16 @@ func (s *Service) ReportUsage() {
 		}
 	}
 	meter.PruneUsage(keep)
+	pruned := map[UsageReader]bool{meter: true}
 	for _, session := range live {
+		meter, ok := s.meterOf(session)
+		if !ok {
+			continue
+		}
+		if !pruned[meter] {
+			meter.PruneUsage(keep)
+			pruned[meter] = true
+		}
 		if waiting := s.usage.waiting[session.ID]; waiting != nil && now.Sub(waiting.since) < usageResendAfter {
 			continue
 		}

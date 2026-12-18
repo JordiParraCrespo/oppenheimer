@@ -1,6 +1,10 @@
+import { activeAccountStore } from '@oppenheimer/frontend-core';
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { fitWithin } from '../lib/new-session-background';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+activeAccountStore.setState({ accountId: 'account-1' });
 
 // A camera photo kept at full size overflows localStorage's quota and the
 // background silently fails to survive a reload; the downscale is what keeps it.

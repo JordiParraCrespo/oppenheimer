@@ -1,9 +1,13 @@
 import { sessionEntity } from '@oppenheimer/frontend-consumer/testing';
+import { accountStorage, activeAccountStore } from '@oppenheimer/frontend-core';
 import { cleanup, fireEvent, render as renderBare, screen, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConsoleDialogProvider } from '@/lib/console';
 import { SessionTabs } from '../sections/session-tabs';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+activeAccountStore.setState({ accountId: 'account-1' });
 
 /**
  * The tabs over Sessions. Closing the tab on screen goes to its neighbour,
@@ -87,7 +91,7 @@ async function shut() {
 }
 
 function openFirst(...ids: string[]) {
-  window.localStorage.setItem(
+  accountStorage.setItem(
     'oppenheimer.sessions.tabs',
     JSON.stringify(ids.map((id) => `session:${id}`)),
   );
@@ -167,7 +171,7 @@ describe('the tabs over Sessions', () => {
     expect(links.map((link) => link.textContent)).toEqual(['Fix login', 'sessions.tabs.new']);
     expect(links[1].getAttribute('aria-current')).toBe('page');
     expect(screen.queryByRole('button', { name: 'sessions.tabs.new' })).toBeNull();
-    expect(window.localStorage.getItem('oppenheimer.sessions.tabs')).toBe('["session:a"]');
+    expect(accountStorage.getItem('oppenheimer.sessions.tabs')).toBe('["session:a"]');
 
     fireEvent.click(screen.getAllByRole('button', { name: 'sessions.tabs.close' })[0]);
     expect(navigate).not.toHaveBeenCalled();
@@ -253,7 +257,7 @@ describe('the tabs over Sessions', () => {
     fireEvent.contextMenu(screen.getByRole('link', { name: 'New website' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'sessions.tabs.menu.closeAll' }));
     expect(navigate).toHaveBeenLastCalledWith({ to: '/sessions/new' });
-    expect(window.localStorage.getItem('oppenheimer.sessions.tabs')).toBe('[]');
+    expect(accountStorage.getItem('oppenheimer.sessions.tabs')).toBe('[]');
   });
 
   it("offers a session tab the menu of the session's sidebar row, making the same writes", async () => {
@@ -273,7 +277,7 @@ describe('the tabs over Sessions', () => {
     fireEvent.contextMenu(screen.getByRole('link', { name: 'New website' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'sessions.sidebar.pin' }));
     // The sidebar's pins, so its row moves under Pinned.
-    expect(window.localStorage.getItem('oppenheimer.sidebar.pins')).toBe('["b"]');
+    expect(accountStorage.getItem('oppenheimer.sidebar.pins')).toBe('["b"]');
     await shut();
 
     fireEvent.contextMenu(screen.getByRole('link', { name: 'New website' }));

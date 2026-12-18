@@ -223,7 +223,12 @@
   },
   "history": {
     "title": "Run history",
-    "range": "Last 30 days",
+    "range": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "d7": "Last 7 days",
+      "d30": "Last 30 days"
+    },
     "succeeded": "Succeeded",
     "failed": "Failed",
     "runs_one": "{{count}} run",
@@ -240,10 +245,17 @@
     "time": "Time",
     "allAutomations": "All automations",
     "allProjects": "All projects",
-    "window": {
-      "24h": "Last 24 hours",
-      "7d": "Last 7 days",
-      "30d": "Last 30 days"
+    "period": {
+      "label": "Period",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "d7": "7 days",
+      "d30": "30 days",
+      "done": "Done",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days"
     },
     "clear": "Clear",
     "noMatch": "No runs match these filters.",

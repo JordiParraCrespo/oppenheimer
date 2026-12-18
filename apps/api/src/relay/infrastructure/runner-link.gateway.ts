@@ -27,6 +27,7 @@ import { CredentialsProcessor } from './credentials.processor';
 import { decodeFrame } from './frame.util';
 import { type AppendQueueLimits, type AppendRun, LinkAppendQueue } from './link-append-queue.util';
 import { RelayEventsProcessor } from './relay-events.processor';
+import { SessionSpawnProcessor } from './session-spawn.processor';
 import { SocketRunnerLink } from './socket-runner-link.adapter';
 import { TelegramLinkProcessor } from './telegram-link.processor';
 import { refuseUpgrade } from './upgrade.util';
@@ -118,6 +119,7 @@ export class RunnerLinkGateway {
     private readonly links: LinkRegistryPort,
     private readonly events: RelayEventsProcessor,
     private readonly credentials: CredentialsProcessor,
+    private readonly spawns: SessionSpawnProcessor,
     private readonly configService: ConfigService,
     @Inject(LINK_REPLIES)
     private readonly replies: LinkRepliesPort,
@@ -529,6 +531,8 @@ export class RunnerLinkGateway {
         return;
       case 'credentials.token':
         return this.credentials.onToken(link, message);
+      case 'session.spawn':
+        return this.spawns.onSpawn(link, message);
       case 'whatsapp.state':
         return this.whatsapp.onState(link, message);
       case 'whatsapp.messages':

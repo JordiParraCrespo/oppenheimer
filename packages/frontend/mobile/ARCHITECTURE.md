@@ -17,13 +17,13 @@ compiles it with the app.
 
 | Concern | What it holds | Layer |
 | --- | --- | --- |
-| `platform` | `createQueryPersistence`, `ExpoSecureStoreService`, the MMKV stores (`storage`, `stateStorage`, `queryStorage`), the fetch polyfills | leaf |
+| `platform` | `createQueryPersistence`, `ExpoSecureStoreService` (keys made storable: the kernel scopes them `<user id>:<key>`), the MMKV stores (`storage`, `stateStorage`, `queryStorage`), `deviceAccounts` (the accounts signed in on the phone, one cookie each in the secure store; also its own subpath, `./device-accounts`, light enough for a Node test), the fetch polyfills | leaf |
 | `theme` | `THEME` (the NativeWind variable sets), `NAV_THEME` for React Navigation | leaf |
 | `forms` | `useZodResolver`, `FormField` (a `Controller` field with its label and error) | leaf |
 | `analytics` | `ScreenViewTracker` | leaf |
 | `i18n` | the i18next instance, `LOCALE_STORAGE_KEY`, `setLocale`, `LanguageSwitcher`, and — re-exported from `@oppenheimer/frontend-core` — `useLocale` and the date formatters; it reads `platform`'s MMKV store for the saved locale | middle |
 | `layout` | `ErrorBoundary` (it logs what it catches to the console), `AppErrorFallback`, `ScreenErrorFallback` (optional title, message and retrying state) | middle |
-| `auth` | the sign-in chrome: `AuthLayout`, `BrandLogo`, the `Auth*` primitives, `PasswordInput`, `PasswordRequirements`/`PasswordChecklist`, `SocialLoginButtons`, `SignOutButton` (owns `useLogout`); `LoginForm`, `ForgotPasswordForm`, `ResetPasswordForm`; `ForgotPasswordScreen`, `ResetPasswordScreen` | top |
+| `auth` | the sign-in chrome: `AuthLayout`, `BrandLogo`, the `Auth*` primitives, `PasswordInput`, `PasswordRequirements`/`PasswordChecklist`, `SocialLoginButtons`, `SignOutButton` (owns `useLogout`), `DeviceAccountRow`, `useDeviceAccounts` and `useDeviceAccountMove`; `LoginForm`, `ForgotPasswordForm`, `ResetPasswordForm`; `ForgotPasswordScreen`, `ResetPasswordScreen` | top |
 
 `auth` is the one concern on top, and it is on top because it is the one that
 composes: it frames a screen with the wordmark, the theme pill and the

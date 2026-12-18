@@ -607,15 +607,23 @@ func sweepPartials(parent string) {
 	}
 }
 
-// Add creates a worktree. A new branch is cut from the base branch as the
-// store last saw it; an existing branch is checked out as it is.
+// Add creates a worktree. A new branch is cut from from, a commit the store
+// holds, or when from is empty from the base branch as the store last saw it;
+// an existing branch is checked out as it is.
 //
 // A path is derived from its session's id, so what is already there is that
 // session's own, left by an attempt cut short, and a redelivered create takes
 // it over rather than refusing it (recovery.go).
-func (c *Client) Add(ctx context.Context, repo domain.Repository, path, branch, base string, newBranch bool) error {
+func (c *Client) Add(ctx context.Context, repo domain.Repository, path, branch, base, from string, newBranch bool) error {
 	if err := repo.Validate(); err != nil {
 		return domain.ErrWorktree.WithDetail("%v", err).WithCause(err)
+	}
+	start := startPoint(base)
+	if from != "" {
+		if err := domain.ValidateCommit(from); err != nil {
+			return domain.ErrWorktree.WithDetail("%v", err).WithCause(err)
+		}
+		start = from
 	}
 	store := c.storeOf(repo)
 	if newBranch {
@@ -642,7 +650,7 @@ func (c *Client) Add(ctx context.Context, repo domain.Repository, path, branch, 
 		if !newBranch {
 			return domain.ErrSessionExists.WithDetail("%s already exists, on a detached HEAD", path)
 		}
-		if err := c.checkoutSession(ctx, store, path, branch, base); err != nil {
+		if err := c.checkoutSession(ctx, store, path, branch, start); err != nil {
 			return err
 		}
 		c.warm(ctx, store, base)
@@ -653,7 +661,7 @@ func (c *Client) Add(ctx context.Context, repo domain.Repository, path, branch, 
 		}
 	case vacant:
 	}
-	if newBranch && c.claim(ctx, store, path, branch, base) {
+	if newBranch && c.claim(ctx, store, path, branch, start) {
 		c.warm(ctx, store, base)
 		return nil
 	}
@@ -665,10 +673,10 @@ func (c *Client) Add(ctx context.Context, repo domain.Repository, path, branch, 
 	// --no-track: a session's branch is pushed to a branch of its own
 	// (push --set-upstream), never pulled from its base, and git's guess at
 	// tracking the base fails outright when two refspecs map onto it.
-	case c.leftoverBranch(ctx, store, branch, startPoint(base)):
-		args = append(args, "--no-track", "-B", branch, path, startPoint(base))
+	case c.leftoverBranch(ctx, store, branch, start):
+		args = append(args, "--no-track", "-B", branch, path, start)
 	default:
-		args = append(args, "--no-track", "-b", branch, path, startPoint(base))
+		args = append(args, "--no-track", "-b", branch, path, start)
 	}
 	if _, err = c.run(ctx, command{timeout: fetchTimeout, dir: store}, args...); err != nil {
 		return err
@@ -756,6 +764,15 @@ func (c *Client) removeUnregistered(ctx context.Context, store, path string) err
 func (c *Client) Exists(path string) bool {
 	_, err := os.Stat(path)
 	return !errors.Is(err, fs.ErrNotExist)
+}
+
+// Head is the commit a worktree has checked out.
+func (c *Client) Head(ctx context.Context, path string) (string, error) {
+	out, err := c.run(ctx, command{timeout: quickTimeout, dir: path}, "rev-parse", "--verify", "HEAD^{commit}")
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(out), nil
 }
 
 // Dirty reports uncommitted changes, which is what decides whether closing a

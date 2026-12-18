@@ -140,10 +140,16 @@ type RegisterOptions struct {
 	// Workspaces is where sessions' checkouts will live; empty keeps the
 	// current one (the default, or what an earlier install chose).
 	Workspaces string
-	// KeepExisting makes a re-run of the installer a repair: a host already
-	// paired to this control plane keeps its identity and the token is not
-	// spent, instead of failing with "already paired".
+	// KeepExisting makes a re-run of the installer a repair: a host this
+	// account already paired with this control plane keeps that identity,
+	// instead of failing with "already paired". A host other accounts paired
+	// gains this one.
 	KeepExisting bool
+	// Account is the account the token belongs to, when the install command
+	// names it: a host it already paired is then kept without spending the
+	// token. Without it the token is spent, and the control plane's answer
+	// says whose it was.
+	Account string
 	// AllowContainer pairs a machine that looks temporary anyway.
 	AllowContainer bool
 }
@@ -187,19 +193,11 @@ func (a *App) Register(ctx context.Context, out io.Writer, opts RegisterOptions)
 		}
 	}
 
-	if opts.KeepExisting {
-		if identity, err := a.Pairing.Identity(); err == nil && !identity.Revoked() &&
-			sameOrigin(identity.ControlPlaneURL, opts.URL) {
-			p.printf("%s (%s); keeping it — the token was not used\n", p.look().State("ok", "already paired as "+p.look().Bold(identity.Name)), identity.HostID)
-			if workspaces != a.Paths.Workspaces {
-				if err := a.moveWorkspaces(ctx, p, workspaces); err != nil {
-					return err
-				}
+	if opts.KeepExisting && opts.Account != "" {
+		if svc, err := a.Identities.For(opts.Account); err == nil {
+			if identity, err := svc.Identity(); err == nil && !identity.Revoked() && sameOrigin(identity.ControlPlaneURL, opts.URL) {
+				return a.keptPairing(ctx, p, out, identity, workspaces, facts)
 			}
-			if p.err != nil {
-				return p.err
-			}
-			return a.printPreflight(ctx, out, facts)
 		}
 	}
 
@@ -212,34 +210,91 @@ func (a *App) Register(ctx context.Context, out io.Writer, opts RegisterOptions)
 		name = facts.Hostname
 	}
 
-	identity, err := a.Pairing.Register(ctx, pairapp.RegisterInput{
-		Token: opts.Token, ControlPlaneURL: opts.URL, Name: name, Facts: encoded, Force: opts.Force,
+	// A machine paired with no account yet takes the machine's settings from
+	// this pairing; one already paired keeps its own.
+	accounts, err := a.Identities.Accounts()
+	if err != nil {
+		return err
+	}
+	first := len(accounts) == 0
+	duplicate, duplicateErr := false, error(nil)
+	identity, err := a.Identities.Register(ctx, pairapp.IdentitiesRegisterInput{
+		Account:   opts.Account,
+		Duplicate: func(revokeErr error) { duplicate, duplicateErr = true, revokeErr },
+		RegisterInput: pairapp.RegisterInput{
+			Token: opts.Token, ControlPlaneURL: opts.URL, Name: name, Facts: encoded, Force: opts.Force,
+		},
 	})
 	if err != nil {
-		return a.explainAlreadyPaired(err, opts.URL)
-	}
-	if opts.Channel != "" {
-		if identity, err = a.Pairing.SetChannel(pairdomain.Channel(opts.Channel)); err != nil {
-			return err
+		if opts.KeepExisting && isAlreadyPaired(err) && identity.HostID != "" && sameOrigin(identity.ControlPlaneURL, opts.URL) {
+			switch {
+			case duplicate && duplicateErr == nil:
+				// The install command named no account: the token was spent,
+				// on a second host for this account.
+				p.printf("%s the install command named no account, so its token paired this machine a second time for account %s; that second host was revoked and the existing one kept\n",
+					p.look().Label("warn", "note:"), identity.Account())
+			case duplicate:
+				p.printf("%s the install command named no account, so its token paired this machine a second time for account %s, and that second host could not be revoked (%s); remove it in the console under Settings → Hosts. The existing one is kept\n",
+					p.look().Label("warn", "warning:"), identity.Account(), problemLine(duplicateErr))
+			}
+			return a.keptPairing(ctx, p, out, identity, workspaces, facts)
 		}
-	}
-	if opts.Workspaces != "" {
-		if identity, err = a.Pairing.SetWorkspaces(workspaces); err != nil {
-			return err
-		}
-	} else if err := ExcludeFromIndexing(workspaces); err != nil {
-		// A chosen directory got the opt-out from ChooseWorkspaces; the
-		// default gets it here, so pairing leaves both roots the same way.
-		p.printf(p.look().Label("warn", "warning:")+" could not keep %s out of the desktop search index (%v); indexing a session's checkouts costs this host CPU it owes the agents\n", workspaces, err)
+		return a.explainAlreadyPaired(err, identity, opts.URL)
 	}
 	look := p.look()
+	if first || (len(accounts) > 0 && accounts[0] == identity.Account()) {
+		if opts.Channel != "" {
+			if _, err := a.Pairing.SetChannel(pairdomain.Channel(opts.Channel)); err != nil {
+				return err
+			}
+		}
+		if opts.Workspaces != "" {
+			if _, err := a.Pairing.SetWorkspaces(workspaces); err != nil {
+				return err
+			}
+		} else if err := ExcludeFromIndexing(workspaces); err != nil {
+			// A chosen directory got the opt-out from ChooseWorkspaces; the
+			// default gets it here, so pairing leaves both roots the same way.
+			p.printf(look.Label("warn", "warning:")+" could not keep %s out of the desktop search index (%v); indexing a session's checkouts costs this host CPU it owes the agents\n", workspaces, err)
+		}
+	} else if opts.Workspaces != "" && workspaces != a.Paths.Workspaces {
+		p.printf("%s the work folder is this machine's, shared by every account paired on it; it stays %s (move it with `%s workspaces --set`)\n",
+			look.Label("warn", "note:"), a.Paths.Workspaces, binaryName())
+		workspaces = a.Paths.Workspaces
+	}
+	machine, _ := a.Pairing.Identity()
 	p.printf("%s (%s)\n", look.State("ok", "paired as "+look.Bold(identity.Name)), identity.HostID)
-	p.printf("control plane %s, channel %s\n", look.Accent(identity.ControlPlaneURL), identity.Channel)
+	if !first {
+		p.printf("account %s added beside %d other account(s) on this machine; each is a host of its own\n",
+			look.Bold(identity.Account()), len(accounts))
+	}
+	p.printf("control plane %s, channel %s\n", look.Accent(identity.ControlPlaneURL), machine.Channel)
 	p.printf("sessions will live in %s\n", look.Bold(workspaces))
 	if p.err != nil {
 		return p.err
 	}
 	return a.printPreflight(ctx, out, facts)
+}
+
+// keptPairing is a re-run of the installer for an account already paired
+// here: nothing is spent or replaced, and a work folder it names is moved to.
+func (a *App) keptPairing(ctx context.Context, p *printer, out io.Writer, identity pairdomain.Identity, workspaces string, facts hostdomain.Facts) error {
+	p.printf("%s (%s); keeping it — no second host for this account\n",
+		p.look().State("ok", "already paired as "+p.look().Bold(identity.Name)), identity.HostID)
+	if workspaces != a.Paths.Workspaces {
+		if err := a.moveWorkspaces(ctx, p, workspaces); err != nil {
+			return err
+		}
+	}
+	if p.err != nil {
+		return p.err
+	}
+	return a.printPreflight(ctx, out, facts)
+}
+
+func isAlreadyPaired(err error) bool {
+	var prob *problem.Error
+	return errors.As(err, &prob) && prob.Code == pairdomain.ErrAlreadyRegisted.Code
 }
 
 // Workspaces prints where sessions live and why, or moves them to dir.
@@ -337,13 +392,9 @@ func publicKeyFingerprint(encoded string) string {
 // two commands this binary accepts that get it there. The installer takes
 // neither flag, so the advice names the runner itself. Any other error, or a
 // PAIR_002 whose identity cannot be read back, is returned as it came.
-func (a *App) explainAlreadyPaired(err error, requested string) error {
+func (a *App) explainAlreadyPaired(err error, identity pairdomain.Identity, requested string) error {
 	var prob *problem.Error
-	if !errors.As(err, &prob) || prob.Code != pairdomain.ErrAlreadyRegisted.Code {
-		return err
-	}
-	identity, loadErr := a.Pairing.Identity()
-	if loadErr != nil {
+	if !errors.As(err, &prob) || prob.Code != pairdomain.ErrAlreadyRegisted.Code || identity.HostID == "" {
 		return err
 	}
 	current := strings.TrimRight(identity.ControlPlaneURL, "/")
@@ -353,11 +404,11 @@ func (a *App) explainAlreadyPaired(err error, requested string) error {
 		where = "with this control plane (" + current + ")"
 	}
 	return pairdomain.ErrAlreadyRegisted.WithDetail(
-		"this host is already paired as %s (%s) %s. To pair it again: run `%s uninstall`, which unpairs it at %s "+
-			"and leaves your code in %s, then run the install command from Add host again. "+
-			"Or replace the pairing in place with `%s register --url %s --force` (token in OPPENHEIMER_REGISTRATION_TOKEN); "+
+		"this host is already paired with account %s as %s (%s) %s. To pair it again: run `%s unpair %s`, which unpairs it at %s, "+
+			"then run the install command from Add host again. "+
+			"Or replace that pairing in place with `%s register --url %s --force` (token in OPPENHEIMER_REGISTRATION_TOKEN); "+
 			"the old host then stays listed at %s until you remove it there under Settings → Hosts",
-		identity.Name, identity.HostID, where, binaryName(), current, a.Paths.Workspaces,
+		identity.Account(), identity.Name, identity.HostID, where, binaryName(), identity.Account(), current,
 		binaryName(), requested, current).WithCause(err)
 }
 
@@ -446,16 +497,26 @@ func (a *App) Uninstall(ctx context.Context, out io.Writer, opts UninstallOption
 		}
 	}
 	if !opts.KeepIdentity {
-		result, err := a.Pairing.Unregister(ctx)
-		switch {
-		case isNotPaired(err):
-			p.println("this host was not paired; nothing to revoke")
-		case err != nil:
+		// Every account this machine is a host in: uninstalling ends them all.
+		accounts, err := a.Identities.Accounts()
+		if err != nil {
 			errs = append(errs, err)
-		case result.Revoked():
-			p.println(p.look().State("ok", "host revoked at the control plane and identity erased"))
-		default:
-			errs = append(errs, a.printStillPaired(p, result))
+		}
+		if len(accounts) == 0 && err == nil {
+			p.println("this host was not paired; nothing to revoke")
+		}
+		for _, account := range accounts {
+			result, err := a.Identities.Unpair(ctx, account)
+			switch {
+			case isNotPaired(err):
+				p.printf("account %s: not paired; nothing to revoke\n", account)
+			case err != nil:
+				errs = append(errs, err)
+			case result.Revoked():
+				p.println(p.look().State("ok", "host revoked at the control plane for account "+account+" and its identity erased"))
+			default:
+				errs = append(errs, a.printStillPaired(p, result))
+			}
 		}
 	}
 	p.printf("left in place: %s (your worktrees and code)\n", a.Paths.Workspaces)
@@ -495,20 +556,36 @@ func (a *App) Status(ctx context.Context, out io.Writer) error {
 	p.printf("platform\t%s %s (%s)\n", facts.Platform, facts.OSVersion, facts.Arch)
 	p.printf("account\t%s@%s\n", facts.User, facts.Hostname)
 
-	identity, pairErr := a.Pairing.Identity()
+	machine, pairErr := a.Pairing.Identity()
+	identities, identitiesErr := a.Identities.All()
 	switch {
 	case pairErr != nil:
 		p.printf("paired\t%s — %s\n", look.State("fail", "no"), detail(pairErr))
-	case identity.Revoked():
-		p.printf("paired\t%s — unpaired by the control plane on %s; pair it again from Add host, or run %s\n",
-			look.State("fail", "no"), identity.RevokedAt.Format(time.RFC3339), look.Accent("`oppenheimer-runner uninstall`"))
 	default:
-		p.printf("paired\t%s (%s)\n", look.State("ok", identity.HostID), look.Accent(identity.ControlPlaneURL))
-		// The same value the control plane stores for this host and quotes in
-		// the "a new machine was paired" email, so a person can check the email
-		// is about this machine.
-		p.printf("key\t%s\n", publicKeyFingerprint(identity.PublicKey))
-		p.printf("channel\t%s%s\n", identity.Channel, pinSuffix(identity))
+		for _, identity := range identities {
+			if identity.Revoked() {
+				p.printf("paired\t%s %s — unpaired by the control plane on %s; pair it again from Add host, or run %s\n",
+					identity.Account(), look.State("fail", "no"), identity.RevokedAt.Format(time.RFC3339),
+					look.Accent("`oppenheimer-runner unpair "+identity.Account()+"`"))
+				continue
+			}
+			p.printf("paired\t%s as %s (%s)\n", identity.Account(), look.State("ok", identity.HostID), look.Accent(identity.ControlPlaneURL))
+			// The same value the control plane stores for this host and quotes
+			// in the "a new machine was paired" email, so a person can check
+			// the email is about this machine.
+			p.printf("key\t%s\n", publicKeyFingerprint(identity.PublicKey))
+		}
+		if identitiesErr != nil {
+			p.printf("paired\t%s\n", look.State("fail", detail(identitiesErr)))
+		}
+		p.printf("channel\t%s%s\n", machine.Channel, pinSuffix(machine))
+	}
+	if version, err := a.Identities.Version(); err == nil && version > 0 {
+		layout := "one identity per account"
+		if version == 1 {
+			layout = "one identity, as an older runner kept it; moved on the service's next start"
+		}
+		p.printf("layout\t%d (%s)\n", version, layout)
 	}
 
 	if status, err := a.Service.Status(ctx); err == nil {

@@ -38,7 +38,7 @@ func (h *linkHandler) file(ctx context.Context, m link.SessionImage) {
 		h.fail(m.CommandID, err)
 		return
 	}
-	if _, err := h.app.Sessions.PasteFile(ctx, m.SessionID, m.Window, m.CommandID, m.MediaType, data); err != nil {
+	if _, err := h.view().PasteFile(ctx, m.SessionID, m.Window, m.CommandID, m.MediaType, data); err != nil {
 		h.fail(m.CommandID, err)
 	}
 }

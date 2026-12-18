@@ -1,7 +1,11 @@
+import { accountStorage, activeAccountStore } from '@oppenheimer/frontend-core';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NewSessionComposer } from '../components/new-session-composer';
 import { setNewSessionTask } from '../lib/new-session-task';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+activeAccountStore.setState({ accountId: 'account-1' });
 
 /**
  * The composer's render budget: what New session *costs*, not what it shows.
@@ -150,7 +154,7 @@ describe('NewSessionComposer', () => {
     // typed there was lost with it.
     const first = render(<NewSessionComposer voice={VOICE} onSubmit={vi.fn()} />);
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Fix the wallet' } });
-    expect(localStorage.getItem('oppenheimer.new-session.task')).toBe('Fix the wallet');
+    expect(accountStorage.getItem('oppenheimer.new-session.task')).toBe('Fix the wallet');
     first.unmount();
 
     render(<NewSessionComposer voice={VOICE} onSubmit={vi.fn()} />);

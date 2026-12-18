@@ -117,8 +117,12 @@ type Worktrees interface {
 	// Has reports whether the repository's store is on this host, whole: the
 	// difference between an Ensure that fetches and one that downloads it.
 	Has(repo domain.Repository) bool
-	// Add creates a worktree at path, on branch, cut from base.
-	Add(ctx context.Context, repo domain.Repository, path, branch, base string, newBranch bool) error
+	// Add creates a worktree at path, on branch. A new branch is cut from
+	// from, a full commit id the store holds, or from base when from is
+	// empty.
+	Add(ctx context.Context, repo domain.Repository, path, branch, base, from string, newBranch bool) error
+	// Head is the commit a worktree has checked out.
+	Head(ctx context.Context, path string) (string, error)
 	// Remove deletes a worktree and prunes the record. A worktree already gone
 	// from disk is only pruned.
 	Remove(ctx context.Context, repo domain.Repository, path string, force bool) error
