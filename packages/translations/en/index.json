@@ -5894,6 +5894,7 @@
     "primaryNavigation": "Main navigation",
     "home": "Oppenheimer home",
     "profile": "Profile",
+    "profileOf": "Profile: {{name}}",
     "search": "Search",
     "team": "Team",
     "users": "Users",
