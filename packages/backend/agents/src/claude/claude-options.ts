@@ -233,10 +233,22 @@ export function claudeEnv(
     // window and compacts within it; the catalog's is the real one.
     if (request.contextWindow) env.CLAUDE_CODE_MAX_CONTEXT_TOKENS = String(request.contextWindow);
   } else {
-    env.ANTHROPIC_API_KEY = request.apiKey;
+    if (claudeSubscriptionToken(request.apiKey)) env.CLAUDE_CODE_OAUTH_TOKEN = request.apiKey;
+    else env.ANTHROPIC_API_KEY = request.apiKey;
     if (request.baseUrl) env.ANTHROPIC_BASE_URL = request.baseUrl;
   }
   return env;
+}
+
+/**
+ * Whether an Anthropic key is a Claude subscription's token, the one
+ * `claude setup-token` prints, rather than an API key. Claude Code takes it
+ * as `CLAUDE_CODE_OAUTH_TOKEN` and bills the subscription; sent as an API key
+ * it is refused. Anthropic's API keys start `sk-ant-api`, its tokens
+ * `sk-ant-oat`.
+ */
+export function claudeSubscriptionToken(key: string): boolean {
+  return key.startsWith('sk-ant-oat');
 }
 
 /**

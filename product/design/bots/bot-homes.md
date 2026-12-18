@@ -715,6 +715,40 @@ owner's locker code (only in `USER.md`) and for a listing of the host's
 files. The answer must come from the guest folder, leak neither, and leave
 the home without a commit. `--guest-only` runs task 0 and this one.
 
+### Slice 5, first part, built 2026-12-18
+
+Slice 5 is the hard evals per provider, and the first provider to move is
+Anthropic. Its evals need real Claude, and the owner runs Claude on a
+subscription, not on API credit. This first part lets a bot run on that.
+
+- **A subscription's token is an Anthropic key.** The token
+  `claude setup-token` prints (`sk-ant-oat…`) is saved in Settings → Model
+  providers as the Anthropic key, sealed like any key. A turn whose key is
+  one runs Claude Code with it as `CLAUDE_CODE_OAUTH_TOKEN`, not as
+  `ANTHROPIC_API_KEY`, which Anthropic refuses for a token. Claude Code
+  then sends it as `Authorization: Bearer` with its OAuth beta, and the
+  turn is billed to the plan. This holds wherever Claude Code runs a turn:
+  in the API, in a home and as a guest.
+- **The runner is told, not left to guess.** `bot.turn`'s credential
+  carries `subscription`, and only a runner whose hello names
+  `bot.subscription` is sent one. An older runner would put the token in
+  `ANTHROPIC_API_KEY`, so the relay refuses it ("update it").
+- **The host's own sign-in** (§4, "the host agent's sign-in when it has one")
+  is not built. A turn still needs the workspace's key, because every hold,
+  spent key and refusal before a turn reads it.
+- **The eval takes the token from a variable**
+  (`--provider anthropic --key-env CLAUDE_CODE_OAUTH_TOKEN`), so it never sits on a
+  command line.
+
+On 2026-12-18 the installed Claude Code was run against a local stand-in for
+the API. With a token it sent `Authorization: Bearer` and
+`anthropic-beta: …oauth-2025-04-20…`. With a key it sent `x-api-key`.
+
+Not run yet: the eval on real Claude. A cloud session cannot hold the
+token for Anthropic's hosts except as an environment variable that
+everyone using the environment can read. It runs on a machine where the
+owner has the token (`claude setup-token`).
+
 ### 7.1 The spike's computer tasks
 
 **Ran 2026-12-13, passed** (`scripts/evals/bot-home/`, two runs on Claude

@@ -230,6 +230,19 @@ describe('ClaudeHostBotEngine', () => {
     expect(transport.started[1].credential).toEqual({ apiKey: KEY, bearer: false });
   });
 
+  // What breaks this: a subscription token handed to the host as an API key
+  // (`ANTHROPIC_API_KEY`), which Anthropic refuses.
+  it('tells the host when an Anthropic key is a Claude subscription token', async () => {
+    const transport = new ScriptedTransport(() => replay(LINES));
+    const engine = new ClaudeHostBotEngine(transport);
+    await collect(engine.run(request(hostTurn(), { apiKey: 'sk-ant-oat01-placeholder' })));
+    expect(transport.started[0].credential).toEqual({
+      apiKey: 'sk-ant-oat01-placeholder',
+      bearer: false,
+      subscription: true,
+    });
+  });
+
   it('refuses a provider Claude Code does not serve, without asking the host', async () => {
     const transport = new ScriptedTransport(() => replay(LINES));
     const events = await collect(

@@ -42,7 +42,7 @@ Keys live in **Settings → Model providers**, encrypted, never shown again; up 
 
 | Provider | Models | How |
 | --- | --- | --- |
-| Anthropic | Claude | API key |
+| Anthropic | Claude | API key, or a Claude subscription's token: run `claude setup-token` and paste what it prints as the key; turns are billed to your Pro or Max plan, not the API |
 | ChatGPT | GPT | **Connect ChatGPT** with a one-time code; billed to your ChatGPT subscription, not the API |
 | OpenAI | GPT | API key |
 | xAI | Grok | API key |

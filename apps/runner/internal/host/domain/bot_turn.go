@@ -41,8 +41,11 @@ type BotTurnRequest struct {
 	// BaseURL is an Anthropic-compatible endpoint; empty is Anthropic's.
 	BaseURL string
 	// Bearer sends APIKey as a bearer token, as GLM's endpoint takes it.
-	Bearer  bool
-	Timeout time.Duration
+	Bearer bool
+	// Subscription sends APIKey as a Claude subscription's token
+	// (`claude setup-token`), which Claude Code takes as its own sign-in.
+	Subscription bool
+	Timeout      time.Duration
 	// Home, when set, makes the folder the bot's home: laid out and
 	// written before the run, put back and committed after it.
 	HomeFiles *BotHomeFiles
@@ -192,9 +195,12 @@ func (r BotTurnRequest) Env(base []string) []string {
 		env = append(env, name+"="+r.Model)
 	}
 	if r.APIKey != "" {
-		if r.Bearer {
+		switch {
+		case r.Subscription:
+			env = append(env, "CLAUDE_CODE_OAUTH_TOKEN="+r.APIKey)
+		case r.Bearer:
 			env = append(env, "ANTHROPIC_AUTH_TOKEN="+r.APIKey)
-		} else {
+		default:
 			env = append(env, "ANTHROPIC_API_KEY="+r.APIKey)
 		}
 		if r.BaseURL != "" {

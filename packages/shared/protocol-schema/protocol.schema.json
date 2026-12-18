@@ -2885,6 +2885,9 @@
             },
             "bearer": {
               "type": "boolean"
+            },
+            "subscription": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -4989,6 +4992,7 @@
       "bot.home.write",
       "bot.tools",
       "bot.guests",
+      "bot.subscription",
       "bot.job",
       "terminal.drive",
       "computer.use",

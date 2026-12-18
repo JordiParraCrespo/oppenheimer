@@ -7,6 +7,7 @@
  * files the bot leaves and the home's git, never from what it says.
  *
  *   node scripts/evals/bot-home-live/run.mjs --runner <binary> [--as <user>] [--provider glm] [--effort medium]
+ *     [--key <key> | --key-env <VAR>] [--guest-only]
  *
  * Needs the local stack up (`node scripts/stack/stack.mjs up`), a runner
  * built from this branch, `claude` on the host user's PATH, Python and `uv`,
@@ -46,12 +47,23 @@ const API = option('api', 'http://localhost:3001');
 const runnerBinary = option('runner', undefined);
 const as = option('as', undefined);
 const provider = option('provider', 'glm');
-const apiKey = option('key', 'proxy-injects-the-key');
+// `--key-env NAME` reads the key from that variable, so a token never sits on
+// a command line: a Claude subscription's token from `claude setup-token`
+// (`--provider anthropic --key-env CLAUDE_CODE_OAUTH_TOKEN`) runs every turn on
+// the subscription.
+const keyEnv = option('key-env', undefined);
+const apiKey = keyEnv ? process.env[keyEnv] : option('key', 'proxy-injects-the-key');
 const effort = option('effort', 'medium');
 // Task 0 and the guest's task only: a quick run for a change to guest turns.
 const guestOnly = process.argv.includes('--guest-only');
+if (keyEnv && !apiKey) {
+  console.error(`--key-env ${keyEnv}: that variable is empty`);
+  process.exit(2);
+}
 if (!runnerBinary) {
-  console.error('usage: run.mjs --runner <binary> [--as <user>] [--provider glm]');
+  console.error(
+    'usage: run.mjs --runner <binary> [--as <user>] [--provider glm] [--key <key> | --key-env <VAR>]',
+  );
   process.exit(2);
 }
 // The change as it was when the eval started: an edit during the run asks again.

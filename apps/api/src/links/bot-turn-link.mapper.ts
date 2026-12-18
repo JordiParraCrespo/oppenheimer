@@ -137,6 +137,7 @@ function turnMessage(start: HostTurnStart, commandId: string, message: string): 
       apiKey: start.credential.apiKey,
       ...(start.credential.baseUrl ? { baseUrl: start.credential.baseUrl } : {}),
       bearer: start.credential.bearer,
+      ...(start.credential.subscription ? { subscription: true } : {}),
     },
     maxSeconds: BOT_HOST_TURN_SECONDS,
     ...(tools ? { tools: true } : {}),

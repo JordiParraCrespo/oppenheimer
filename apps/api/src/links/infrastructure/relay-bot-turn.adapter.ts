@@ -56,6 +56,12 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
         'The bot’s home host runs a runner too old to answer contacts on it: update it.',
       );
     }
+    // A runner that does not know a subscription's token would send it as an API key, refused.
+    if (start.credential.subscription && !link.capabilities.includes('bot.subscription')) {
+      throw new Error(
+        'The bot’s home host runs a runner too old to use a Claude subscription: update it.',
+      );
+    }
     if (start.files && !link.capabilities.includes('bot.home')) {
       throw new Error('The bot’s home host runs a runner too old to keep its home: update it.');
     }
