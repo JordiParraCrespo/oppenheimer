@@ -22,6 +22,9 @@ func (s *Service) BotTurn(ctx context.Context, req domain.BotTurnRequest, line f
 	if s.botTurns == nil || s.agentPath == nil {
 		return domain.BotTurnEnd{}, domain.ErrBotTurnStart.WithDetail("this runner runs no bots' turns")
 	}
+	if req.Guest {
+		return s.guestTurn(ctx, req, line)
+	}
 	policy, err := s.ExecPolicy()
 	if err != nil {
 		return domain.BotTurnEnd{}, err
@@ -36,10 +39,9 @@ func (s *Service) BotTurn(ctx context.Context, req domain.BotTurnRequest, line f
 	if err := domain.CheckExecHome(req.Home); err != nil {
 		return domain.BotTurnEnd{}, domain.ErrBotTurnFolder.WithDetail("%v", err).WithCause(err)
 	}
-	program, err := s.agentPath(ctx, "claude")
-	if err != nil || program == "" {
-		return domain.BotTurnEnd{}, domain.ErrBotTurnNoAgent.WithDetail(
-			"the person on this host can install it with `runner agents install claude`").WithCause(err)
+	program, err := s.turnAgent(ctx)
+	if err != nil {
+		return domain.BotTurnEnd{}, err
 	}
 
 	// A job's end or a Settings write holds the home for a moment; a turn
@@ -87,26 +89,9 @@ func (s *Service) BotTurn(ctx context.Context, req domain.BotTurnRequest, line f
 		env = append(env, "MCP_TOOL_TIMEOUT="+strconv.FormatInt(req.Timeout.Milliseconds(), 10))
 	}
 
-	promptFile := ""
-	if req.SystemPrompt != "" {
-		file, err := writePrompt(req.SystemPrompt)
-		if err != nil {
-			return domain.BotTurnEnd{}, domain.ErrBotTurnStart.WithDetail("write the system prompt: %v", err).WithCause(err)
-		}
-		defer func() { _ = os.Remove(file) }()
-		promptFile = file
-	}
-
-	end, err := s.botTurns.Run(ctx, domain.BotTurnProcess{
-		Program: program,
-		Args:    req.Args(promptFile),
-		Env:     env,
-		Dir:     dir,
-		Stdin:   req.Message,
-		Timeout: req.Timeout,
-	}, line)
+	end, err := s.launchTurn(ctx, req, program, dir, env, line)
 	if err != nil {
-		return domain.BotTurnEnd{}, domain.ErrBotTurnStart.WithDetail("%v", err).WithCause(err)
+		return domain.BotTurnEnd{}, err
 	}
 	if req.HomeFiles != nil {
 		// The run has ended, so the home is the runner's again, whatever ended
@@ -120,6 +105,85 @@ func (s *Service) BotTurn(ctx context.Context, req domain.BotTurnRequest, line f
 				req.Committed(end.Backup)
 			}
 		}
+	}
+	return end, nil
+}
+
+// BotGuestDir is a guest's folder, under the bot's own in the runner's
+// state: empty, outside the workspace and so outside the home.
+const BotGuestDir = "guest"
+
+// guestTurn runs a turn for someone other than the bot's owner: in an empty
+// folder of the runner's beside the bot's git and jobs, never in the home,
+// with no tools, MCP server, settings, CLAUDE.md or memory (`Args`, `Env`).
+// It needs no `full` exec policy, as it has no shell; it lays out, commits
+// and backs up nothing. It runs while the home is busy with a job's end or a
+// write from Settings, which it never touches, but not beside another guest
+// turn of the same bot.
+func (s *Service) guestTurn(ctx context.Context, req domain.BotTurnRequest, line func(string)) (domain.BotTurnEnd, error) {
+	req.HomeFiles, req.Tools, req.MCPConfig, req.Committed, req.Claimed = nil, false, "", nil, nil
+	if s.botState == "" {
+		return domain.BotTurnEnd{}, domain.ErrBotTurnFolder.WithDetail("this runner keeps no bots' state")
+	}
+	if err := domain.CheckExecHome(req.Home); err != nil {
+		return domain.BotTurnEnd{}, domain.ErrBotTurnFolder.WithDetail("%v", err).WithCause(err)
+	}
+	program, err := s.turnAgent(ctx)
+	if err != nil {
+		return domain.BotTurnEnd{}, err
+	}
+	key := req.Home + "/" + BotGuestDir
+	if !s.claimTurn(key) {
+		return domain.BotTurnEnd{}, domain.ErrBotTurnBusy
+	}
+	defer s.releaseTurn(key)
+
+	dir := filepath.Join(s.botState, req.Home, BotGuestDir)
+	for _, path := range []string{s.botState, filepath.Dir(dir), dir} {
+		if err := privateDir(path); err != nil {
+			return domain.BotTurnEnd{}, domain.ErrBotTurnFolder.WithDetail("make %s: %v", path, err).WithCause(err)
+		}
+		if info, err := os.Lstat(path); err != nil || !info.IsDir() {
+			return domain.BotTurnEnd{}, domain.ErrBotTurnFolder.WithDetail("%s is not a folder of its own; the person on this host can move it aside", path)
+		}
+	}
+	return s.launchTurn(ctx, req, program, dir, req.Env(os.Environ()), line)
+}
+
+// turnAgent is the Claude Code a turn runs, home or guest.
+func (s *Service) turnAgent(ctx context.Context) (string, error) {
+	program, err := s.agentPath(ctx, "claude")
+	if err != nil || program == "" {
+		return "", domain.ErrBotTurnNoAgent.WithDetail(
+			"the person on this host can install it with `runner agents install claude`").WithCause(err)
+	}
+	return program, nil
+}
+
+// launchTurn starts one turn's Claude Code in dir, once the turn has its
+// place: the system prompt in a file of the runner's for the run's length,
+// the run's arguments from the request (a guest's leave out its tools and
+// settings), and the run's end, or why it did not start.
+func (s *Service) launchTurn(ctx context.Context, req domain.BotTurnRequest, program, dir string, env []string, line func(string)) (domain.BotTurnEnd, error) {
+	promptFile := ""
+	if req.SystemPrompt != "" {
+		file, err := writePrompt(req.SystemPrompt)
+		if err != nil {
+			return domain.BotTurnEnd{}, domain.ErrBotTurnStart.WithDetail("write the system prompt: %v", err).WithCause(err)
+		}
+		defer func() { _ = os.Remove(file) }()
+		promptFile = file
+	}
+	end, err := s.botTurns.Run(ctx, domain.BotTurnProcess{
+		Program: program,
+		Args:    req.Args(promptFile),
+		Env:     env,
+		Dir:     dir,
+		Stdin:   req.Message,
+		Timeout: req.Timeout,
+	}, line)
+	if err != nil {
+		return domain.BotTurnEnd{}, domain.ErrBotTurnStart.WithDetail("%v", err).WithCause(err)
 	}
 	return end, nil
 }

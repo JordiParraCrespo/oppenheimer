@@ -416,6 +416,7 @@ func TestConstantsMatchTheSchema(t *testing.T) {
 		link.CapabilityBotHome,
 		link.CapabilityBotHomeWrite,
 		link.CapabilityBotTools,
+		link.CapabilityBotGuests,
 		link.CapabilityBotJob,
 		link.CapabilityTerminalDrive,
 		link.CapabilityComputerUse,

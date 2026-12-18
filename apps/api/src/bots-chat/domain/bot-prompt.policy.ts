@@ -64,7 +64,7 @@ export interface BotPromptInput {
   skills?: readonly BotSkillView[];
   /**
    * Whether the turn runs as Claude Code in the bot's folder on its home host
-   * (`turnRunsOnHost`), with that host's shell and files and none of our tools.
+   * (`turnPlace`: `home`), with that host's shell and files and none of our tools.
    */
   onHost?: boolean;
 }

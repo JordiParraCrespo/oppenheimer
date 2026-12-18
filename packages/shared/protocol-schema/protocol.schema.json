@@ -3075,6 +3075,9 @@
         },
         "tools": {
           "type": "boolean"
+        },
+        "guest": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -5112,6 +5115,7 @@
       "bot.home",
       "bot.home.write",
       "bot.tools",
+      "bot.guests",
       "bot.job",
       "terminal.drive",
       "computer.use",

@@ -57,6 +57,12 @@ type BotTurnRequest struct {
 	// answers when the turn ends, before the home is let go: a turn refused
 	// as busy never reaches it, so it cannot take over the running one's tools.
 	Claimed func() (done func())
+	// Guest runs the turn for someone other than the bot's owner (a contact,
+	// a group): outside the home, with none of Claude Code's tools, no MCP
+	// server, none of the host's settings or CLAUDE.md files and no memory of
+	// its own, so what they write never reaches a shell, a file or what the
+	// owner keeps on this host. Such a turn has no HomeFiles and no Tools.
+	Guest bool
 	// MCPConfig, when set, is the file that registers `runner mcp` with the
 	// run as the `oppenheimer` server, which serves the turn's Oppenheimer
 	// tools; its calls are allowed without asking, since the control plane
@@ -122,10 +128,23 @@ func (r BotTurnRequest) Args(promptFile string) []string {
 	if promptFile != "" {
 		args = append(args, "--append-system-prompt-file", promptFile)
 	}
+	if r.Guest {
+		// No tool of Claude Code's, no MCP server however configured, and
+		// no settings file of the host's (its hooks, its permissions).
+		return append(args, "--tools", "", "--strict-mcp-config", "--setting-sources", "")
+	}
 	if r.MCPConfig != "" {
 		args = append(args, "--mcp-config", r.MCPConfig, "--allowedTools", "mcp__"+BotToolsServer)
 	}
 	return args
+}
+
+// guestVariables keep a guest's run from what Claude Code reads on its own:
+// the CLAUDE.md files of the host's account and of the folders above, and
+// the memory it keeps per folder.
+var guestVariables = []string{
+	"CLAUDE_CODE_DISABLE_CLAUDE_MDS=1",
+	"CLAUDE_CODE_DISABLE_AUTO_MEMORY=1",
 }
 
 // modelVariables are the variables Claude Code picks a model through besides
@@ -181,6 +200,9 @@ func (r BotTurnRequest) Env(base []string) []string {
 		if r.BaseURL != "" {
 			env = append(env, "ANTHROPIC_BASE_URL="+r.BaseURL)
 		}
+	}
+	if r.Guest {
+		env = append(env, guestVariables...)
 	}
 	return append(env, "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1")
 }

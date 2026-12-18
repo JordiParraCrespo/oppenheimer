@@ -107,6 +107,14 @@ export const botTurnSchema = z.object({
    * `bot.tool.call`). Sent only to a runner naming `bot.tools`.
    */
   tools: z.boolean().optional(),
+  /**
+   * The turn answers someone other than the bot's owner (a contact, a
+   * group): the runner runs it outside the home, in an empty folder of its
+   * own, with none of Claude Code's tools, no MCP server and none of the
+   * host's settings, and lays out, commits and backs up nothing. Sent only
+   * to a runner naming `bot.guests`; a home's files are never sent with it.
+   */
+  guest: z.boolean().optional(),
 });
 
 export type BotTurnMessage = z.infer<typeof botTurnSchema>;

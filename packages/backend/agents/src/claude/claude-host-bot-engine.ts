@@ -36,6 +36,8 @@ export interface HostTurnStart {
   files?: BotHomeTurnFiles;
   /** The turn's Oppenheimer tools, served to the host's Claude Code as the `oppenheimer` MCP server. */
   tools?: HostTurnTools;
+  /** Run outside the home, with no tools and none of the host's settings: a contact's or a group's turn. */
+  guest?: boolean;
 }
 
 /**
@@ -182,6 +184,7 @@ export function hostTurnStart(
       ? { files: { ...host.files, manual: withToolNames(host.files.manual, tools) } }
       : {}),
     ...(tools ? { tools } : {}),
+    ...(host.guest ? { guest: true } : {}),
   };
 }
 

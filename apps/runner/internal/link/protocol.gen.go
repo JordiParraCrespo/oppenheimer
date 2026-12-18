@@ -149,6 +149,7 @@ const (
 	CapabilityBotHome                  = "bot.home"
 	CapabilityBotHomeWrite             = "bot.home.write"
 	CapabilityBotTools                 = "bot.tools"
+	CapabilityBotGuests                = "bot.guests"
 	CapabilityBotJob                   = "bot.job"
 	CapabilityTerminalDrive            = "terminal.drive"
 	CapabilityComputerUse              = "computer.use"
@@ -1440,6 +1441,7 @@ type BotTurn struct {
 	UserFile     string             `json:"userFile,omitempty"`
 	Seed         *BotTurnSeed       `json:"seed,omitempty"`
 	Tools        bool               `json:"tools,omitempty"`
+	Guest        bool               `json:"guest,omitempty"`
 }
 
 // BotTurnCredential is BotTurn.Credential.

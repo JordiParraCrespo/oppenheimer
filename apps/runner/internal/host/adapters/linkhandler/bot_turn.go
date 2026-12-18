@@ -141,7 +141,9 @@ func (h *Handler) botTurn(m link.BotTurn, onLink uint64) {
 		SystemPrompt: m.SystemPrompt, Model: m.Model, Effort: m.Effort,
 		Timeout: time.Duration(m.MaxSeconds) * time.Second,
 	}
-	if m.Bot != nil {
+	// A guest's turn takes nothing of the home's, whatever else the message carries.
+	req.Guest = m.Guest
+	if m.Bot != nil && !req.Guest {
 		files := domain.BotHomeFiles{
 			Bot:    domain.BotHomeIdentity{ID: m.Bot.ID, Name: m.Bot.Name, WorkspaceID: m.Bot.WorkspaceID},
 			Manual: m.Manual, UserFile: m.UserFile, TurnID: m.TurnID, Seeds: map[string]string{},
@@ -161,7 +163,7 @@ func (h *Handler) botTurn(m link.BotTurn, onLink uint64) {
 	if m.Credential != nil {
 		req.APIKey, req.BaseURL, req.Bearer = m.Credential.ApiKey, m.Credential.BaseURL, m.Credential.Bearer
 	}
-	if m.Tools && h.tools != nil {
+	if m.Tools && h.tools != nil && !req.Guest {
 		req.Tools = true
 		req.Claimed = func() func() { return h.tools.opened(m.Home, m.CommandID) }
 	}
