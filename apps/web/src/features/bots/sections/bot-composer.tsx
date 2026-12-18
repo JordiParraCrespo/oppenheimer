@@ -284,7 +284,7 @@ export function BotComposer({
           builtIn.reset();
         }}
       />
-      <ComposerEmojiBox ref={box} draft={draft} setDraft={setDraft}>
+      <ComposerEmojiBox ref={box} draft={draft} setDraft={setDraft} kept>
         {slash.groups ? (
           <BotSlashMenu
             builtIns={slash.groups.builtIns}
