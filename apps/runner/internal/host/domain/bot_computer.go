@@ -2,6 +2,7 @@ package domain
 
 import (
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
@@ -36,11 +37,12 @@ type BotComputerFile struct {
 }
 
 // BotComputerSkipped says whether the tab leaves a folder out: what the
-// home's git ignores, the scratch folder, and hidden folders.
+// home's git ignores (every `.noindex` folder: scratch, the installed
+// environments), and hidden folders.
 func BotComputerSkipped(name string) bool {
 	switch name {
-	case "scratch.noindex", "__pycache__", ".venv", "venv", "node_modules", ".pytest_cache", ".ruff_cache":
+	case "__pycache__", "venv", "node_modules":
 		return true
 	}
-	return len(name) > 0 && name[0] == '.'
+	return strings.HasSuffix(name, ".noindex") || strings.HasPrefix(name, ".")
 }

@@ -22,6 +22,7 @@ func computerHome(t *testing.T) (*app.Service, string, string) {
 		"projects/invoices/report.py":      "print('report')\n",
 		"projects/invoices/.venv/lib/x.py": "vendored",
 		"scratch.noindex/tmp.txt":          "scratch",
+		"envs.noindex/invoices/lib.py":     "installed",
 		"files/logo.png":                   "\x89PNG\x00\x00",
 		"files/big.txt":                    strings.Repeat("é", 40),
 	} {
@@ -44,7 +45,8 @@ func computerHome(t *testing.T) (*app.Service, string, string) {
 }
 
 // The tab lists what the bot made, not what it installed or scribbled: a
-// project's virtualenv, the scratch folder and the runner's own `.oppenheimer`
+// project's virtualenv, the scratch folder, the installed environments and
+// the runner's own `.oppenheimer`
 // are left out. Breaks when the walk lists them, which buries the programs
 // under thousands of vendored files and spends the entry cap on them.
 func TestTheComputerTabListsWhatTheBotMadeAndNotItsVendoredFiles(t *testing.T) {
@@ -63,7 +65,7 @@ func TestTheComputerTabListsWhatTheBotMadeAndNotItsVendoredFiles(t *testing.T) {
 			t.Errorf("the listing has no %s: %s", want, got)
 		}
 	}
-	for _, unwanted := range []string{".venv", "scratch.noindex", ".oppenheimer"} {
+	for _, unwanted := range []string{".venv", "scratch.noindex", "envs.noindex", ".oppenheimer"} {
 		if strings.Contains(got, unwanted) {
 			t.Errorf("the listing shows %s: %s", unwanted, got)
 		}
