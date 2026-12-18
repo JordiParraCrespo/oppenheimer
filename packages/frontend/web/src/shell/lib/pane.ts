@@ -40,12 +40,14 @@ declare module '@tanstack/react-router' {
      * in its slots (a bot's chat, through `PageBar`) or as a toolbar of its
      * own led by `SidebarToggle` (a pull request's). Absent, the shell draws
      * the bar every console page opens with: the sidebar toggle alone.
+     * `own-on-phone`: the screen draws it below 768px only, where its page is
+     * a list whose head leads with the toggle (the Inbox); from 768px the
+     * shell draws its own.
      */
-    bar?: 'own';
+    bar?: 'own' | 'own-on-phone';
     /**
-     * `none`: the page stands beside the rail with no sidebar (the console's
-     * Inbox, whose list column is its own). Absent, the shell draws the
-     * sidebar.
+     * `none`: the page stands beside the rail with no sidebar (a Plan
+     * artifact, which takes the window). Absent, the shell draws the sidebar.
      */
     sidebar?: 'none';
     /**
@@ -72,8 +74,17 @@ export function screenHidesTabBar(
 }
 
 /** Whether a route in the chain draws its own bar, so the shell draws none. */
-export function screenOwnsBar(matches: readonly { staticData: { bar?: 'own' } }[]): boolean {
+export function screenOwnsBar(
+  matches: readonly { staticData: { bar?: 'own' | 'own-on-phone' } }[],
+): boolean {
   return matches.some((match) => match.staticData.bar === 'own');
+}
+
+/** Whether a route in the chain draws its own bar on a phone, so the shell draws its bar from 768px only. */
+export function screenOwnsBarOnPhone(
+  matches: readonly { staticData: { bar?: 'own' | 'own-on-phone' } }[],
+): boolean {
+  return matches.some((match) => match.staticData.bar === 'own-on-phone');
 }
 
 /**

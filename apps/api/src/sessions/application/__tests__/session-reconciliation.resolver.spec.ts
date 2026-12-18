@@ -1,3 +1,5 @@
+import { None } from 'oxide.ts';
+import type { UserRepositoryPort } from '../../../users/database/user.repository.port';
 import 'reflect-metadata';
 import { describe, expect, it, vi } from 'vitest';
 import type { SessionTerminalWatchRepositoryPort } from '../../database/session-terminal-watch.repository.port';
@@ -82,6 +84,7 @@ function harness(rows: HostSessionRow[], watches: SessionTerminalWatchEntity[] =
     },
     { for: vi.fn().mockResolvedValue({}) } as unknown as SessionLaunchCredentials,
     new CloudTaskFactory(cloudFiles),
+    { findOneById: vi.fn().mockResolvedValue(None) } as unknown as UserRepositoryPort,
   );
   return {
     sessions,

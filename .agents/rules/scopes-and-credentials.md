@@ -116,7 +116,10 @@ hosts", not "take control of my desktop".
   rate limiter buckets a presented credential by `cred:<digest>`.
 - Each credential is resolved **once per request**, through
   `CREDENTIAL_SCOPE` (`resolve`, `resolveSession`), whoever asks; nothing
-  else calls `auth.api.getSession`. The owner lookup is
+  else calls `auth.api.getSession`. The one exception is account selection on
+  Better Auth's own `/api/auth/*` routes, which run before any guard: a bearer
+  there is checked against the account a request names
+  (`device-sessions.adapter.ts`). The owner lookup is
   `CREDENTIAL_OWNER.requireActiveOwner`, never a private copy.
 - Authentication failures share one opaque error (`TOKEN_003`) whether the
   token is unknown, revoked or expired, or its owner is deactivated or banned —

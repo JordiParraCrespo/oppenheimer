@@ -1,3 +1,4 @@
+import { accountStorage, activeAccountStore } from '@oppenheimer/frontend-core';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { usePlanNavOrder } from '../hooks/use-plan-nav-order';
@@ -7,6 +8,9 @@ import {
   planLanding,
   storedPlanNavOrder,
 } from '../lib/plan-nav-order';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+activeAccountStore.setState({ accountId: 'account-1' });
 
 /**
  * The order a reader dragged Plan's views into comes back on the next
@@ -18,7 +22,7 @@ import {
  */
 
 const DEFAULT = [...PLAN_NAV_IDS];
-const store = (raw: string) => window.localStorage.setItem(PLAN_NAV_ORDER_KEY, raw);
+const store = (raw: string) => accountStorage.setItem(PLAN_NAV_ORDER_KEY, raw);
 const item = (id: string) => ({ id, data: {} });
 
 afterEach(() => window.localStorage.clear());

@@ -89,6 +89,10 @@ type Options struct {
 	// prints where the agent is once it is there and nothing installs or
 	// updates it. Nil leaves the window to look for it on its own.
 	AgentReady func(command string) []string
+	// Readers, when set, answers an account's own AccountReaders, true for
+	// an account whose agents have homes of their own; false (or a nil
+	// Readers) is the adapters above, over the system homes.
+	Readers func(account string) (AccountReaders, bool)
 	// AgentStarted is where a missing agent's window says it has handed off
 	// to the agent. Nil takes the agent on the host as started.
 	AgentStarted AgentHandoffs
@@ -170,6 +174,7 @@ type Service struct {
 	agentOnHost   func(command string) (installed bool, install string)
 	agentReady    func(command string) []string
 	agentStarted  AgentHandoffs
+	readers       func(account string) (AccountReaders, bool)
 	now           func() time.Time
 	// usage is what ReportUsage last sent of each session (usage.go).
 	usage usageReports
@@ -198,7 +203,7 @@ func New(opts Options) (*Service, error) {
 		store: opts.Store, publisher: publisher,
 		files: opts.Files, places: opts.Places, layout: opts.Layout, env: env, gate: opts.Gate, trust: opts.Trust,
 		modelSettings: opts.ModelSettings,
-		transcripts:   opts.Transcripts, statusLines: opts.StatusLine, remoteControl: opts.RemoteControl, tools: opts.Tools, own: opts.OwnInstructions, freePort: opts.FreePort, wrappers: opts.Wrappers, clients: opts.Clients, agentOnHost: opts.AgentOnHost, agentReady: opts.AgentReady, agentStarted: opts.AgentStarted, now: now,
+		transcripts:   opts.Transcripts, statusLines: opts.StatusLine, remoteControl: opts.RemoteControl, tools: opts.Tools, own: opts.OwnInstructions, freePort: opts.FreePort, wrappers: opts.Wrappers, clients: opts.Clients, agentOnHost: opts.AgentOnHost, agentReady: opts.AgentReady, agentStarted: opts.AgentStarted, readers: opts.Readers, now: now,
 	}
 	if opts.Store != nil {
 		loaded, err := opts.Store.Load()
@@ -709,7 +714,11 @@ func (s *Service) ReportFirstPrompts() {
 	}
 	s.mu.Unlock()
 	for _, session := range waiting {
-		text := domain.FirstPromptText(s.transcripts.FirstPrompt(session.Agent, session.Launch.Conversation))
+		reader := s.readersOf(session).Transcripts
+		if reader == nil {
+			continue
+		}
+		text := domain.FirstPromptText(reader.FirstPrompt(session.Agent, session.Launch.Conversation))
 		if text == "" {
 			continue
 		}
@@ -733,8 +742,8 @@ func (s *Service) brief(launch *domain.Launch, agent domain.Agent, session domai
 	if s.tools != nil {
 		launch.Tools = s.tools(session.ID)
 	}
-	if s.own != nil {
-		launch.OwnInstructions = s.own.OwnInstructions(agent, session.Cwd())
+	if own := s.readersOf(session).OwnInstructions; own != nil {
+		launch.OwnInstructions = own.OwnInstructions(agent, session.Cwd())
 	}
 }
 
@@ -764,8 +773,8 @@ func (s *Service) decorate(launch *domain.Launch, agent domain.Agent, session do
 		launch.StatusLine = s.statusLine("")
 	}
 	s.brief(launch, agent, session)
-	s.trustFolder(agent, session.Cwd())
-	s.setModel(*launch, agent)
+	s.trustFolder(session, agent, session.Cwd())
+	s.setModel(session, *launch, agent)
 }
 
 // remoteControlName is the name window 0's agent of session registers with
@@ -840,8 +849,8 @@ func (s *Service) Restart(ctx context.Context, id string) (domain.Session, error
 	}
 	launch := session.Launch
 	launch.Resume = true
-	if s.transcripts != nil {
-		launch.Saved = s.transcripts.SavedConversation(session)
+	if reader := s.readersOf(session).Transcripts; reader != nil {
+		launch.Saved = reader.SavedConversation(session)
 	}
 	s.decorate(&launch, session.Agent, session, true)
 	release := s.holdLaunch(ctx, session.Agent)
@@ -1058,10 +1067,59 @@ func (s *Service) WipeAll(ctx context.Context) ([]string, error) {
 	if _, err := s.EndAll(ctx); err != nil {
 		return nil, err
 	}
+	return s.closeWhere(ctx, func(domain.Session) bool { return true })
+}
+
+// EndWhere is EndAll for the recorded sessions match picks, and nothing
+// else: one account's host removed ends that account's sessions, while
+// the machine's other accounts, and any tmux session it does not recognise,
+// keep running. It answers the tmux sessions it ended.
+func (s *Service) EndWhere(ctx context.Context, match func(domain.Session) bool) ([]string, error) {
+	if err := s.terminals.Available(ctx); err != nil {
+		return nil, nil //nolint:nilerr // no tmux means no sessions, which is the answer
+	}
+	running, err := s.Running(ctx)
+	if err != nil {
+		return nil, err
+	}
+	live := map[string]bool{}
+	for _, name := range running {
+		live[name] = true
+	}
+	var ended []string
+	var errs []error
+	ids := map[string]bool{}
+	for _, session := range s.List() {
+		if !match(session) || !live[session.TmuxName()] {
+			continue
+		}
+		if err := s.terminals.Kill(ctx, session.TmuxName()); err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		ended = append(ended, session.TmuxName())
+		ids[session.ID] = true
+		if session.State != domain.StateClosed {
+			s.decide(session, domain.StateStopped, "")
+		}
+	}
+	_ = s.endSessions(ctx, ids)
+	return ended, errors.Join(errs...)
+}
+
+// WipeWhere is WipeAll for the sessions match picks.
+func (s *Service) WipeWhere(ctx context.Context, match func(domain.Session) bool) ([]string, error) {
+	if _, err := s.EndWhere(ctx, match); err != nil {
+		return nil, err
+	}
+	return s.closeWhere(ctx, match)
+}
+
+func (s *Service) closeWhere(ctx context.Context, match func(domain.Session) bool) ([]string, error) {
 	var closed []string
 	var errs []error
 	for _, session := range s.List() {
-		if session.State == domain.StateClosed {
+		if session.State == domain.StateClosed || !match(session) {
 			continue
 		}
 		if _, err := s.Close(ctx, session.ID, CloseInput{Force: true}); err != nil {
@@ -1300,8 +1358,8 @@ func (s *Service) reportDecision(session domain.Session, body string) {
 // cannot be read: the transcript's open question first, since its picker is
 // also a numbered list, then Claude Code's permission dialog.
 func (s *Service) pendingDecision(session domain.Session, body string) *domain.Decision {
-	if s.transcripts != nil && session.Launch.Conversation != "" {
-		if decision, ok := s.transcripts.OpenQuestion(session.Agent, session.Launch.Conversation); ok {
+	if reader := s.readersOf(session).Transcripts; reader != nil && session.Launch.Conversation != "" {
+		if decision, ok := reader.OpenQuestion(session.Agent, session.Launch.Conversation); ok {
 			return &decision
 		}
 	}
@@ -1499,21 +1557,23 @@ func (s *Service) holdLaunch(ctx context.Context, agent domain.Agent) (release f
 // setModel puts the launch's model in the agent's own settings file, for an
 // agent that takes none on its command line (domain.Launch.ModelSetting). A
 // failure leaves the agent on the model it had; the adapter logs it.
-func (s *Service) setModel(launch domain.Launch, agent domain.Agent) {
+func (s *Service) setModel(session domain.Session, launch domain.Launch, agent domain.Agent) {
 	setting, ok := launch.ModelSetting(agent)
-	if !ok || s.modelSettings == nil {
+	settings := s.readersOf(session).ModelSettings
+	if !ok || settings == nil {
 		return
 	}
-	_ = s.modelSettings.SetModel(agent, setting)
+	_ = settings.SetModel(agent, setting)
 }
 
 // trustFolder marks the folder a launch starts in as trusted, so the agent
 // starts working instead of waiting on a question about a folder the runner
 // itself made for it. A failure only leaves the question on the screen; the
 // adapter logs it.
-func (s *Service) trustFolder(agent domain.Agent, dir string) {
-	if s.trust == nil {
+func (s *Service) trustFolder(session domain.Session, agent domain.Agent, dir string) {
+	trust := s.readersOf(session).Trust
+	if trust == nil {
 		return
 	}
-	_ = s.trust.Trust(agent, dir)
+	_ = trust.Trust(agent, dir)
 }

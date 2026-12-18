@@ -1,3 +1,4 @@
+import { accountStorage } from '@oppenheimer/frontend-core';
 import { storedList, withListedFirst } from '@oppenheimer/frontend-web';
 
 /**
@@ -19,7 +20,7 @@ const notify = () => {
 };
 // Another tab's write reaches this one only through the browser's storage event.
 const fromOtherTab = (event: StorageEvent) => {
-  if (event.key === SESSION_UNREAD_KEY || event.key === null) notify();
+  if (event.key === null || event.key === accountStorage.keyOf(SESSION_UNREAD_KEY)) notify();
 };
 
 export const sessionUnread = {
@@ -38,7 +39,7 @@ export const sessionUnread = {
     const current = storedList(SESSION_UNREAD_KEY);
     if (current.includes(id) === unread) return;
     try {
-      window.localStorage.setItem(
+      accountStorage.setItem(
         SESSION_UNREAD_KEY,
         JSON.stringify(withListedFirst(current, id, unread)),
       );

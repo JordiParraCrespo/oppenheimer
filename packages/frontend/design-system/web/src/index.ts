@@ -545,7 +545,7 @@ export type { SearchListOption } from './components/search-list';
 export { SearchList } from './components/search-list';
 export { SegmentedControl, SegmentedControlItem } from './components/segmented-control';
 export { Separator } from './components/separator';
-export type { SessionRename } from './components/session-item';
+export type { SessionFold, SessionRename } from './components/session-item';
 export {
   SessionItem,
   SessionItemSkeleton,

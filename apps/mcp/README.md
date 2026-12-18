@@ -46,6 +46,37 @@ different token and run `install` again. By hand:
 }
 ```
 
+### One server per account
+
+A server acts as the one account its token belongs to. To reach two accounts
+(a personal one and a company's), register two servers side by side, each with
+its own token and name:
+
+```bash
+opp --profile default mcp install --client claude-code --name oppenheimer
+opp --profile acme mcp install --client claude-code --name oppenheimer-acme
+```
+
+```json
+{
+  "mcpServers": {
+    "oppenheimer": {
+      "command": "node",
+      "args": ["/path/to/oppenheimer/apps/mcp/dist/bin/stdio.js"],
+      "env": { "OPPENHEIMER_API_URL": "https://api.example.com", "OPPENHEIMER_API_TOKEN": "oppenheimer_pat_personal…" }
+    },
+    "oppenheimer-acme": {
+      "command": "node",
+      "args": ["/path/to/oppenheimer/apps/mcp/dist/bin/stdio.js"],
+      "env": { "OPPENHEIMER_API_URL": "https://api.example.com", "OPPENHEIMER_API_TOKEN": "oppenheimer_pat_acme…" }
+    }
+  }
+}
+```
+
+The agent sees each server's tools under its name, so it says which account it
+acts in by the tool it calls; `whoami` on each answers which account that is.
+
 A token acts inside a workspace only when it is pinned to exactly one
 organization, and `opp` pins the tokens it mints to yours. An unpinned token
 connects, but every workspace tool answers "not permitted".
