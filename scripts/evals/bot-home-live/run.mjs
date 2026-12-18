@@ -628,9 +628,7 @@ async function moveTask({ bot, home, commits, turn, first }) {
       },
       {
         name: 'every commit came along, the word’s among them',
-        ok:
-          before.length >= 2 &&
-          before.every((subject) => movedCommits.includes(subject)),
+        ok: before.length >= 2 && before.every((subject) => movedCommits.includes(subject)),
         detail: `${before.length} before, ${movedCommits.length} after`,
       },
       {
