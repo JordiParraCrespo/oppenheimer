@@ -98,7 +98,7 @@ func (h *Handler) Types() []string {
 	return []string{
 		link.TypeHostExec, link.TypeComputerAct, link.TypeBrowserAct, link.TypeHostSettingsSet,
 		link.TypeFsList, link.TypeFsFind, link.TypeBotTurn, link.TypeBotTurnStop, link.TypeBotHomeWrite,
-		link.TypeBotToolListed, link.TypeBotToolResult,
+		link.TypeBotToolListed, link.TypeBotToolResult, link.TypeBotComputerLook, link.TypeBotComputerRead,
 	}
 }
 
