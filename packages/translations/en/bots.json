@@ -1084,7 +1084,6 @@
       "jobStarted": "Started {{age}} ago",
       "openLog": "Open log",
       "homeFolder": "Home",
-      "emptyFolder": "Nothing here yet.",
       "truncated": "Showing the first 2,000 files and folders.",
       "fileOf": "Reading the file on the bot’s host…",
       "logOf": "Reading the log on the bot’s host…",

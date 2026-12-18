@@ -11,6 +11,7 @@ import {
 import type { BotComputerTarget } from '@oppenheimer/frontend-consumer';
 import { useBotComputerFile } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, fileSize, useLocale } from '@oppenheimer/frontend-web';
+import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const LINE_WIDTHS = ['w-3/4', 'w-1/2', 'w-2/3', 'w-5/6', 'w-2/5'] as const;
@@ -42,7 +43,20 @@ export function BotComputerFileDialog({
       <DialogContent size="lg" closeLabel={t('common.close')}>
         <DialogHeader>
           <DialogTitle>
-            <span className="break-all font-mono">{title}</span>
+            {/* A path breaks after a slash, never inside a name. */}
+            <span className="font-mono">
+              {title.split('/').map((part, index, parts) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: a path's parts have no id, and repeat
+                <Fragment key={index}>
+                  {part}
+                  {index < parts.length - 1 ? (
+                    <>
+                      /<wbr />
+                    </>
+                  ) : null}
+                </Fragment>
+              ))}
+            </span>
           </DialogTitle>
           <DialogDescription>
             {file

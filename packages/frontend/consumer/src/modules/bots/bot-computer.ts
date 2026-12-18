@@ -18,8 +18,8 @@ const LAYOUT = ['projects', 'bin', 'skills', 'state', 'files', 'memory', 'journa
 
 /**
  * A listing grouped by top folder, folders' own entries left out (a folder
- * shows by its files). A top folder with nothing in it yet keeps its group,
- * empty, so the layout reads the same before the bot fills it.
+ * shows by its files). A top folder with no file in it yet is left out: a
+ * new home has eight, and a card each saying so buried the files it has.
  */
 export function botComputerFolders(
   entries: readonly BotComputerEntryResponse[],
@@ -39,5 +39,6 @@ export function botComputerFolders(
   };
   return [...byName.entries()]
     .map(([name, files]) => ({ name, files }))
+    .filter((folder) => folder.files.length > 0)
     .sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name));
 }

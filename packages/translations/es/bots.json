@@ -1128,7 +1128,6 @@
       "jobStarted": "Empezó hace {{age}}",
       "openLog": "Abrir registro",
       "homeFolder": "Casa",
-      "emptyFolder": "Aún no hay nada.",
       "truncated": "Se muestran los primeros 2.000 archivos y carpetas.",
       "fileOf": "Leyendo el archivo en el host del bot…",
       "logOf": "Leyendo el registro en el host del bot…",

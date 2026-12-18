@@ -1,4 +1,4 @@
-import { SettingsGroup, SettingsListRow } from '@oppenheimer/design-system-web';
+import { SettingsGroup } from '@oppenheimer/design-system-web';
 import type { BotComputerFolder } from '@oppenheimer/frontend-consumer';
 import { useTranslation } from 'react-i18next';
 import { BotComputerFileRow } from './bot-computer-file-row';
@@ -18,20 +18,14 @@ export function BotComputerFolderCard({
         {folder.name ? `${folder.name}/` : t('bots.settings.computer.homeFolder')}
       </h3>
       <SettingsGroup>
-        {folder.files.length === 0 ? (
-          <SettingsListRow>
-            <span className="text-fg-muted">{t('bots.settings.computer.emptyFolder')}</span>
-          </SettingsListRow>
-        ) : (
-          folder.files.map((file) => (
-            <BotComputerFileRow
-              key={file.path}
-              file={file}
-              folder={folder.name}
-              onOpen={() => onOpen(file.path)}
-            />
-          ))
-        )}
+        {folder.files.map((file) => (
+          <BotComputerFileRow
+            key={file.path}
+            file={file}
+            folder={folder.name}
+            onOpen={() => onOpen(file.path)}
+          />
+        ))}
       </SettingsGroup>
     </section>
   );
