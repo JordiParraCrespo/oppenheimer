@@ -212,9 +212,12 @@ func TestARestoreCutShortIsTriedAgainOnTheNextTurn(t *testing.T) {
 }
 
 // A home that comes back to a host it lived on carries on from the history
-// it made elsewhere, not from what that host had. Breaks when the host's own
-// older history is taken as the home's, which would also send it up over the
-// newer one the vault keeps.
+// it made elsewhere, not from what that host had: a file it changed there
+// is as it left it, and a file it deleted there stays deleted. Breaks when
+// the host's own older history is taken as the home's, which would also
+// send it up over the newer one the vault keeps, or when a file the host's
+// old history tracked survives the restore, which the next commit would
+// bring back.
 func TestAHomeThatComesBackCarriesOnFromWhereItWent(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git 2.28 or later is not installed")
@@ -224,6 +227,7 @@ func TestAHomeThatComesBackCarriesOnFromWhereItWent(t *testing.T) {
 	first, workspace := hostWith(t, vault, func(dir string) {
 		if _, err := os.Stat(filepath.Join(dir, "bin/report")); errors.Is(err, os.ErrNotExist) {
 			write(t, filepath.Join(dir, "bin/report"), "v1")
+			write(t, filepath.Join(dir, "memory/old/draft.md"), "a draft")
 		}
 	})
 	if _, err := first.BotTurn(context.Background(), turn, func(string) {}); err != nil {
@@ -233,6 +237,9 @@ func TestAHomeThatComesBackCarriesOnFromWhereItWent(t *testing.T) {
 
 	second, _ := hostWith(t, vault, func(dir string) {
 		write(t, filepath.Join(dir, "bin/report"), "v2")
+		if err := os.Remove(filepath.Join(dir, "memory/old/draft.md")); err != nil {
+			t.Error(err)
+		}
 	})
 	if _, err := second.BotTurn(context.Background(), movingTurn("turn-2"), func(string) {}); err != nil {
 		t.Fatal(err)
@@ -244,6 +251,9 @@ func TestAHomeThatComesBackCarriesOnFromWhereItWent(t *testing.T) {
 	}
 	if got := read(t, filepath.Join(workspace, domain.BotsDir, turn.Home, "bin/report")); got != "v2" {
 		t.Errorf("the home came back holding %q, want what it made on the other host", got)
+	}
+	if _, err := os.Stat(filepath.Join(workspace, domain.BotsDir, turn.Home, "memory/old/draft.md")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a file deleted on the other host came back: %v", err)
 	}
 }
 

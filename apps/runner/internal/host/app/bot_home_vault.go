@@ -113,6 +113,7 @@ func (s *Service) restoreHome(ctx context.Context, dir string) error {
 		}
 		return nil
 	}
+	aside := ""
 	if local {
 		newer, err := s.homeRepo.Contains(ctx, gitDir, dir, path)
 		if err != nil {
@@ -122,7 +123,7 @@ func (s *Service) restoreHome(ctx context.Context, dir string) error {
 			s.keepHome(home)
 			return nil
 		}
-		aside := gitDir + ".replaced-" + time.Now().UTC().Format("20060102T150405")
+		aside = gitDir + ".replaced-" + time.Now().UTC().Format("20060102T150405")
 		if err := os.Rename(gitDir, aside); err != nil {
 			return err
 		}
@@ -131,7 +132,7 @@ func (s *Service) restoreHome(ctx context.Context, dir string) error {
 	if err := os.MkdirAll(filepath.Dir(gitDir), 0o700); err != nil {
 		return err
 	}
-	if err := s.homeRepo.Restore(ctx, restoring, dir, path, domain.BotHomeGitExclude()); err != nil {
+	if err := s.homeRepo.Restore(ctx, restoring, dir, path, domain.BotHomeGitExclude(), aside); err != nil {
 		_ = os.RemoveAll(restoring)
 		return err
 	}
