@@ -161,7 +161,7 @@ func (h *Handler) botTurn(m link.BotTurn, onLink uint64) {
 		req.Committed = h.sendBackup
 	}
 	if m.Credential != nil {
-		req.APIKey, req.BaseURL, req.Bearer = m.Credential.ApiKey, m.Credential.BaseURL, m.Credential.Bearer
+		req.APIKey, req.BaseURL, req.Bearer, req.Subscription = m.Credential.ApiKey, m.Credential.BaseURL, m.Credential.Bearer, m.Credential.Subscription
 	}
 	if m.Tools && h.tools != nil && !req.Guest {
 		req.Tools = true

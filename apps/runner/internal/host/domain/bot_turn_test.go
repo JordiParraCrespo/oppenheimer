@@ -2,6 +2,7 @@ package domain
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -21,6 +22,22 @@ func TestATurnsEnvironmentCarriesItsOwnCredentialAndModel(t *testing.T) {
 	for _, gone := range []string{"ANTHROPIC_API_KEY=the-persons", "ANTHROPIC_BASE_URL=https://elsewhere", "ANTHROPIC_DEFAULT_HAIKU_MODEL=claude-haiku"} {
 		if slices.Contains(env, gone) {
 			t.Errorf("env kept %s", gone)
+		}
+	}
+}
+
+// A Claude subscription's token goes in as Claude Code's own token, in place
+// of any the runner was started with, and never as an API key, which
+// Anthropic refuses.
+func TestATurnOnASubscriptionCarriesItsTokenAsClaudeCodesOwn(t *testing.T) {
+	base := []string{"ANTHROPIC_API_KEY=the-persons", "CLAUDE_CODE_OAUTH_TOKEN=the-hosts"}
+	env := BotTurnRequest{Model: "m", APIKey: "sk-ant-oat01-x", Subscription: true}.Env(base)
+	if !slices.Contains(env, "CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-x") {
+		t.Errorf("env lacks the token: %v", env)
+	}
+	for _, entry := range env {
+		if strings.HasPrefix(entry, "ANTHROPIC_API_KEY=") || entry == "CLAUDE_CODE_OAUTH_TOKEN=the-hosts" {
+			t.Errorf("env kept %s", entry)
 		}
 	}
 }

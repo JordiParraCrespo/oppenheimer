@@ -336,6 +336,12 @@ export const RUNNER_CAPABILITIES = [
    */
   'bot.guests',
   /**
+   * Runs `bot.turn` on a Claude subscription's token (`credential.subscription`),
+   * as `CLAUDE_CODE_OAUTH_TOKEN`. A runner without it would send the token as
+   * an API key, which Anthropic refuses, so the relay sends none to it.
+   */
+  'bot.subscription',
+  /**
    * Runs a bot's jobs on its host (`opp job`) and sends `bot.job.ended` when
    * one ends.
    */

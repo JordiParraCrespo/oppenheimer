@@ -180,6 +180,22 @@ describe('RelayBotTurnAdapter', () => {
     expect(sent).not.toHaveProperty('bot');
   });
 
+  // What breaks this: a subscription's token handed to a runner that sends
+  // it as an API key (refused by Anthropic), or the flag lost on the way.
+  it('sends a turn on a Claude subscription only to a runner that knows its token', async () => {
+    const turn = { ...START, credential: { ...START.credential, subscription: true } };
+    const old = harness(['bot.turn']);
+    await expect(collect(old.adapter.start(turn, new AbortController().signal))).rejects.toThrow(
+      'Claude subscription',
+    );
+    expect(old.link.send).not.toHaveBeenCalled();
+
+    const { adapter, link } = harness(['bot.turn', 'bot.subscription']);
+    void collect(adapter.start(turn, new AbortController().signal));
+    await vi.waitFor(() => expect(link.send).toHaveBeenCalled());
+    expect(sentTurn(link).credential).toMatchObject({ subscription: true });
+  });
+
   it('sends bot.turn.stop for the turn on Stop, and still yields the end the host sends', async () => {
     const { adapter, link, streams } = harness();
     const stop = new AbortController();

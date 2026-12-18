@@ -75,6 +75,12 @@ export const botTurnSchema = z.object({
       baseUrl: z.url().max(512).optional(),
       /** Sent as a bearer token (`ANTHROPIC_AUTH_TOKEN`), as GLM's endpoint takes it. */
       bearer: z.boolean().optional(),
+      /**
+       * A Claude subscription's token (`claude setup-token`), sent as
+       * `CLAUDE_CODE_OAUTH_TOKEN`; sent only to a runner naming
+       * `bot.subscription`, as an older one would send it as an API key.
+       */
+      subscription: z.boolean().optional(),
     })
     .optional(),
   maxSeconds: z.number().int().min(1).max(BOT_TURN_MAX_SECONDS),

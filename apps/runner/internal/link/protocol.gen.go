@@ -150,6 +150,7 @@ const (
 	CapabilityBotHomeWrite             = "bot.home.write"
 	CapabilityBotTools                 = "bot.tools"
 	CapabilityBotGuests                = "bot.guests"
+	CapabilityBotSubscription          = "bot.subscription"
 	CapabilityBotJob                   = "bot.job"
 	CapabilityTerminalDrive            = "terminal.drive"
 	CapabilityComputerUse              = "computer.use"
@@ -1446,9 +1447,10 @@ type BotTurn struct {
 
 // BotTurnCredential is BotTurn.Credential.
 type BotTurnCredential struct {
-	ApiKey  string `json:"apiKey"`
-	BaseURL string `json:"baseUrl,omitempty"`
-	Bearer  bool   `json:"bearer,omitempty"`
+	ApiKey       string `json:"apiKey"`
+	BaseURL      string `json:"baseUrl,omitempty"`
+	Bearer       bool   `json:"bearer,omitempty"`
+	Subscription bool   `json:"subscription,omitempty"`
 }
 
 // BotTurnBot is BotTurn.Bot.

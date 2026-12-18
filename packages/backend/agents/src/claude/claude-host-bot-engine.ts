@@ -8,7 +8,7 @@ import {
 } from '../bot-engine';
 import { describeError, failed, guardTurn, ToolCallData } from '../turn';
 import { ClaudeEventTranslator } from './claude-events';
-import { claudeMessageParts, GLM_BASE_URL } from './claude-options';
+import { claudeMessageParts, claudeSubscriptionToken, GLM_BASE_URL } from './claude-options';
 import {
   TOOL_NAMES_NOTE,
   type ToolAnswer,
@@ -31,6 +31,8 @@ export interface HostTurnStart {
     baseUrl?: string;
     /** Sent as a bearer token (`ANTHROPIC_AUTH_TOKEN`), as GLM's endpoint takes it. */
     bearer: boolean;
+    /** A Claude subscription's token (`claude setup-token`), sent as `CLAUDE_CODE_OAUTH_TOKEN`. */
+    subscription?: boolean;
   };
   /** The bot's home, when the turn runs in one. */
   files?: BotHomeTurnFiles;
@@ -179,6 +181,7 @@ export function hostTurnStart(
           ? { baseUrl: request.baseUrl }
           : {}),
       bearer: glm,
+      ...(!glm && claudeSubscriptionToken(request.apiKey) ? { subscription: true } : {}),
     },
     ...(host.files
       ? { files: { ...host.files, manual: withToolNames(host.files.manual, tools) } }
