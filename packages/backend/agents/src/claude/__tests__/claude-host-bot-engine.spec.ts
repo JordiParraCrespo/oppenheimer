@@ -6,7 +6,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BotEngineEvent, BotHostTurn, BotTurnRequest } from '../../bot-engine';
 import {
   ClaudeHostBotEngine,
@@ -87,6 +87,10 @@ async function collect(events: AsyncIterable<BotEngineEvent>): Promise<BotEngine
   return out;
 }
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe('ClaudeHostBotEngine', () => {
   it('turns a real stream into text, usage and one completed done, and keeps the conversation it names', async () => {
     const host = hostTurn();
@@ -117,6 +121,26 @@ describe('ClaudeHostBotEngine', () => {
     expect(first.message.endsWith('Run the report')).toBe(true);
     expect(next.conversation).toBe(CONVERSATION);
     expect(next.message).toBe('Run the report');
+  });
+
+  // What breaks this: the manual sent twice, as AGENTS.md and again as an
+  // appended system prompt, or a home's files dropped on the way to the host.
+  it('sends a home’s turn its files, with the manual in their place of the system prompt', async () => {
+    const transport = new ScriptedTransport(() => replay(LINES));
+    const files = {
+      bot: { id: 'bot-1', name: 'Ledger', workspaceId: 'ws-1' },
+      manual: '# Manual',
+      userFile: 'About you',
+      seed: { soul: 'Soul' },
+      turnId: 'turn-1',
+    };
+    await collect(new ClaudeHostBotEngine(transport).run(request(hostTurn({ files }))));
+    await collect(new ClaudeHostBotEngine(transport).run(request(hostTurn())));
+    const [home, bare] = transport.started;
+    expect(home.files).toEqual(files);
+    expect(home.systemPrompt).toBe('');
+    expect(bare.files).toBeUndefined();
+    expect(bare.systemPrompt).toBe('You are Ledger.');
   });
 
   it('sends a GLM key as a bearer token to the GLM endpoint, and an Anthropic key as a key', async () => {
@@ -194,6 +218,40 @@ describe('ClaudeHostBotEngine', () => {
     );
     expect(events.at(-1)).toMatchObject({ type: 'done', reason: 'cancelled' });
     expect(transport.stopped).toBe(true);
+  });
+
+  it('says it is working while the model writes a long tool input, at most once every ten seconds', async () => {
+    // A bot writing a whole file in one call streamed for minutes with no
+    // text, and the API's idle watch stopped the turn as a silent model.
+    let now = 1_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const delta = (json: string) =>
+      JSON.stringify({
+        type: 'stream_event',
+        event: {
+          type: 'content_block_delta',
+          index: 1,
+          delta: { type: 'input_json_delta', partial_json: json },
+        },
+        parent_tool_use_id: null,
+        session_id: CONVERSATION,
+      });
+    const transport = new ScriptedTransport(async function* () {
+      for (const [at, json] of [
+        [0, '{"pa'],
+        [4_000, 'th":'],
+        [12_000, '"x"}'],
+      ] as const) {
+        now = 1_000_000 + at;
+        yield { type: 'line' as const, line: delta(json) };
+      }
+      yield ended();
+    });
+
+    const events = await collect(new ClaudeHostBotEngine(transport).run(request(hostTurn())));
+
+    expect(events.filter((event) => event.type === 'working')).toHaveLength(2);
+    expect(events.some((event) => event.type === 'text.delta')).toBe(false);
   });
 
   it('skips a line that is not an event instead of failing the turn', async () => {

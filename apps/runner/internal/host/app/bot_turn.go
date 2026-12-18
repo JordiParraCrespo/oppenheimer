@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 )
@@ -47,6 +48,21 @@ func (s *Service) BotTurn(ctx context.Context, req domain.BotTurnRequest, line f
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return domain.BotTurnEnd{}, domain.ErrBotTurnFolder.WithDetail("make %s: %v", dir, err).WithCause(err)
 	}
+	// A turn could swap its folder, or bots/, for a link elsewhere; the
+	// runner then would lay out, reset and commit wherever that points.
+	for _, path := range []string{filepath.Dir(dir), dir} {
+		if info, err := os.Lstat(path); err != nil || !info.IsDir() {
+			return domain.BotTurnEnd{}, domain.ErrBotTurnFolder.WithDetail("%s is not a folder of its own; the person on this host can move it aside", path)
+		}
+	}
+
+	env := req.Env(os.Environ())
+	if req.HomeFiles != nil {
+		if err := s.prepareHome(ctx, dir, *req.HomeFiles); err != nil {
+			return domain.BotTurnEnd{}, domain.ErrBotTurnFolder.WithDetail("lay out the home: %v", err).WithCause(err)
+		}
+		env = domain.WithHomeBin(env, dir)
+	}
 
 	promptFile := ""
 	if req.SystemPrompt != "" {
@@ -61,13 +77,20 @@ func (s *Service) BotTurn(ctx context.Context, req domain.BotTurnRequest, line f
 	end, err := s.botTurns.Run(ctx, domain.BotTurnProcess{
 		Program: program,
 		Args:    req.Args(promptFile),
-		Env:     req.Env(os.Environ()),
+		Env:     env,
 		Dir:     dir,
 		Stdin:   req.Message,
 		Timeout: req.Timeout,
 	}, line)
 	if err != nil {
 		return domain.BotTurnEnd{}, domain.ErrBotTurnStart.WithDetail("%v", err).WithCause(err)
+	}
+	if req.HomeFiles != nil {
+		// The run has ended, so the home is the runner's again, whatever ended
+		// the turn: a stop or a timeout still keeps what the turn wrote.
+		if err := s.finishHome(context.WithoutCancel(ctx), dir, *req.HomeFiles); err != nil {
+			end.Stderr = strings.TrimSpace(end.Stderr + "\nthe home after the turn: " + err.Error())
+		}
 	}
 	return end, nil
 }

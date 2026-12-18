@@ -1,5 +1,10 @@
 import type { SDKMessage, SDKResultMessage } from '@anthropic-ai/claude-agent-sdk';
-import type { BotEngineEvent, BotEngineFailure, BotTurnContext } from '../bot-engine';
+import {
+  BOT_ENGINE_WORKING_EVERY_MS,
+  type BotEngineEvent,
+  type BotEngineFailure,
+  type BotTurnContext,
+} from '../bot-engine';
 import { failed, failureOf, type ToolCallData } from '../turn';
 import { botToolName } from './claude-tool-server';
 
@@ -61,6 +66,9 @@ export class ClaudeEventTranslator {
   private resetAt: Date | null = null;
   /** What the main thread's last answer was sent; none before the first. */
   private contextTokens: number | null = null;
+
+  /** When `working` was last said; never, before the first. */
+  private lastWorkingAt = Number.NEGATIVE_INFINITY;
 
   /** `made`: what our tools' calls made, recorded by the tool server as they ran. */
   constructor(private readonly made: ToolCallData) {}
@@ -241,15 +249,22 @@ export class ClaudeEventTranslator {
     event: { type: string; delta?: { type: string; text?: string } },
     parentToolUseId: string | null,
   ): BotEngineEvent[] {
-    if (parentToolUseId !== null) return [];
     if (
+      parentToolUseId === null &&
       event.type === 'content_block_delta' &&
       event.delta?.type === 'text_delta' &&
       event.delta.text
     ) {
       return [{ type: 'text.delta', text: event.delta.text }];
     }
-    return [];
+    // Reasoning, a tool call's input being written, a subagent's words: the
+    // model is at work though the chat shows nothing, and a long file written
+    // in one call must not read as a silent model.
+    if (event.type !== 'content_block_delta') return [];
+    const now = Date.now();
+    if (now - this.lastWorkingAt < BOT_ENGINE_WORKING_EVERY_MS) return [];
+    this.lastWorkingAt = now;
+    return [{ type: 'working' }];
   }
 
   private fromAssistant(

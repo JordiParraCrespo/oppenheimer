@@ -39,6 +39,9 @@ type BotTurnRequest struct {
 	// Bearer sends APIKey as a bearer token, as GLM's endpoint takes it.
 	Bearer  bool
 	Timeout time.Duration
+	// Home, when set, makes the folder the bot's home: laid out and
+	// written before the run, put back and committed after it.
+	HomeFiles *BotHomeFiles
 }
 
 // BotTurnEnd is how a turn's run ended.
@@ -150,4 +153,22 @@ func (r BotTurnRequest) Env(base []string) []string {
 		}
 	}
 	return append(env, "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1")
+}
+
+// WithHomeBin puts the home's `bin/` on PATH after the folders already
+// there, so the bot's entry points run by name and never shadow a system
+// program.
+func WithHomeBin(env []string, home string) []string {
+	bin := home + "/bin"
+	for i, entry := range env {
+		if value, ok := strings.CutPrefix(entry, "PATH="); ok {
+			if value == "" {
+				env[i] = "PATH=" + bin
+			} else {
+				env[i] = "PATH=" + value + ":" + bin
+			}
+			return env
+		}
+	}
+	return append(env, "PATH=/usr/local/bin:/usr/bin:/bin:"+bin)
 }

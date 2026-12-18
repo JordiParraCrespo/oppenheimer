@@ -23,6 +23,12 @@ export const BOT_TURN_MESSAGE_MAX_CHARS = 400_000;
 /** The longest system prompt a turn appends to Claude Code's own. */
 export const BOT_TURN_SYSTEM_PROMPT_MAX_CHARS = 200_000;
 
+/** The longest `USER.md` a turn carries: what the person wrote about themselves and the facts shared with every bot. */
+export const BOT_TURN_USER_FILE_MAX_CHARS = 8_000;
+
+/** The longest document a turn may seed a new home with (`SOUL.md`, `INSTRUCTIONS.md`, `MEMORY.md`). */
+export const BOT_TURN_SEED_MAX_CHARS = 100_000;
+
 /** The most output lines one `bot.turn.output` carries. */
 export const BOT_TURN_OUTPUT_MAX_LINES = 256;
 
@@ -40,6 +46,13 @@ const conversationIdSchema = z.uuid();
  * (`--resume`), absent for the first turn of a chat. The credential, when
  * given, is put in the run's environment and never written to disk; without
  * one the run uses the host's own Claude Code sign-in.
+ *
+ * A turn that names `bot` runs in the bot's home: the
+ * runner lays the home out, writes `manual` as `AGENTS.md` (with `CLAUDE.md`
+ * linked to it) and `userFile` as `USER.md` before the run, puts them back
+ * after it, writes each `seed` document only where the home has none yet, and
+ * commits what the turn changed as `turn <turnId>`. Without `bot` the folder is
+ * a bare one, as runners before the home ran it.
  */
 export const botTurnSchema = z.object({
   type: z.literal('bot.turn'),
@@ -65,6 +78,28 @@ export const botTurnSchema = z.object({
     })
     .optional(),
   maxSeconds: z.number().int().min(1).max(BOT_TURN_MAX_SECONDS),
+  /** The bot's turn this run is, named in the home's commit. */
+  turnId: z.uuid().optional(),
+  /** Who the home belongs to, for its `README.md` and `.oppenheimer/meta.json`. */
+  bot: z
+    .object({
+      id: z.uuid(),
+      name: z.string().max(120),
+      workspaceId: z.string().min(1).max(64),
+    })
+    .optional(),
+  /** `AGENTS.md`, the bot's manual as the API rendered it for this turn. */
+  manual: z.string().max(BOT_TURN_SYSTEM_PROMPT_MAX_CHARS).optional(),
+  /** `USER.md`: About you, then the facts shared with every bot. */
+  userFile: z.string().max(BOT_TURN_USER_FILE_MAX_CHARS).optional(),
+  /** What a new home starts with, from the bot's record; a home that has the file keeps its own. */
+  seed: z
+    .object({
+      soul: z.string().max(BOT_TURN_SEED_MAX_CHARS).optional(),
+      instructions: z.string().max(BOT_TURN_SEED_MAX_CHARS).optional(),
+      memory: z.string().max(BOT_TURN_SEED_MAX_CHARS).optional(),
+    })
+    .optional(),
 });
 
 export type BotTurnMessage = z.infer<typeof botTurnSchema>;

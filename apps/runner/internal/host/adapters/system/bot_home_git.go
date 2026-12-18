@@ -1,0 +1,90 @@
+package system
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
+)
+
+// BotHomeGit keeps a bot's home under git with the system's `git`, its git
+// directory given on every call (`--git-dir`, `--work-tree`), so the home
+// has no `.git` and nothing in it configures the runner's commits: no hooks
+// run and the identity is the runner's.
+type BotHomeGit struct{}
+
+var _ app.BotHomeRepo = BotHomeGit{}
+
+// Init makes the repository when it is missing, then writes its exclude file.
+func (BotHomeGit) Init(ctx context.Context, gitDir, workTree, exclude string) error {
+	if _, err := os.Stat(filepath.Join(gitDir, "HEAD")); errors.Is(err, fs.ErrNotExist) {
+		if err := os.MkdirAll(gitDir, 0o700); err != nil {
+			return err
+		}
+		if _, err := homeGit(ctx, gitDir, workTree, "init", "--quiet", "--initial-branch=main"); err != nil {
+			return err
+		}
+	} else if err != nil {
+		return err
+	}
+	info := filepath.Join(gitDir, "info")
+	if err := os.MkdirAll(info, 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(info, "exclude"), []byte(exclude), 0o600)
+}
+
+// Commit records everything that changed since the last commit.
+func (BotHomeGit) Commit(ctx context.Context, gitDir, workTree, message string) (bool, error) {
+	if _, err := homeGit(ctx, gitDir, workTree, "add", "--all"); err != nil {
+		return false, err
+	}
+	status, err := homeGit(ctx, gitDir, workTree, "status", "--porcelain")
+	if err != nil {
+		return false, err
+	}
+	if strings.TrimSpace(status) == "" {
+		return false, nil
+	}
+	if _, err := homeGit(ctx, gitDir, workTree, "commit", "--quiet", "--no-verify", "-m", message); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func homeGit(ctx context.Context, gitDir, workTree string, args ...string) (string, error) {
+	full := append([]string{
+		"--git-dir", gitDir, "--work-tree", workTree,
+		"-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false",
+		"-c", "user.name=Oppenheimer runner", "-c", "user.email=runner@oppenheimer.invalid",
+	}, args...)
+	cmd := exec.CommandContext(ctx, "git", full...) //nolint:gosec // the program is git; the arguments are the runner's own paths and subcommands
+	cmd.Dir = workTree
+	cmd.Env = homeGitEnv(os.Environ())
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		return "", fmt.Errorf("git %s: %w: %s", args[0], err, strings.TrimSpace(stderr.String()))
+	}
+	return stdout.String(), nil
+}
+
+// homeGitEnv drops what would point git elsewhere than the home.
+func homeGitEnv(base []string) []string {
+	env := make([]string, 0, len(base))
+	for _, entry := range base {
+		name, _, _ := strings.Cut(entry, "=")
+		if strings.HasPrefix(name, "GIT_") {
+			continue
+		}
+		env = append(env, entry)
+	}
+	return env
+}

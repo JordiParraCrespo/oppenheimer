@@ -124,6 +124,23 @@ describe('RelayBotTurnAdapter', () => {
     expect(old.link.send).not.toHaveBeenCalled();
   });
 
+  it('refuses a home turn to a runner that runs turns but keeps no home, sending nothing', async () => {
+    const files = {
+      bot: { id: 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c6', name: 'Ledger', workspaceId: 'org-1' },
+      manual: '# Manual',
+      userFile: '',
+      seed: {},
+      turnId: 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c7',
+    };
+    const old = harness(['bot.turn']);
+    await expect(
+      collect(
+        old.adapter.start({ ...START, systemPrompt: '', files }, new AbortController().signal),
+      ),
+    ).rejects.toThrow('keep its home');
+    expect(old.link.send).not.toHaveBeenCalled();
+  });
+
   it('sends bot.turn.stop for the turn on Stop, and still yields the end the host sends', async () => {
     const { adapter, link, streams } = harness();
     const stop = new AbortController();
@@ -222,5 +239,24 @@ describe('RelayBotTurnAdapter', () => {
     });
     await run;
     expect(ended.link.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('carries a home’s files on the turn, in the shape the protocol takes', () => {
+    const files = {
+      bot: { id: 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c6', name: 'Ledger', workspaceId: 'org-1' },
+      manual: '# Manual',
+      userFile: 'About you',
+      seed: { soul: 'Soul', memory: '# Memory' },
+      turnId: 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c7',
+    };
+    const sent = botTurnMessage({ ...START, systemPrompt: '', files });
+    expect(botTurnSchema.strict().parse(sent)).toMatchObject({
+      manual: '# Manual',
+      userFile: 'About you',
+      seed: files.seed,
+      bot: files.bot,
+      turnId: files.turnId,
+    });
+    expect(sent).not.toHaveProperty('systemPrompt');
   });
 });

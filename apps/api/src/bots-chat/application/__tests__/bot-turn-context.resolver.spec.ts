@@ -316,6 +316,23 @@ describe('BotTurnContextResolver', () => {
     );
   });
 
+  // What breaks this: a home laid out without its manual, a manual that is
+  // not the prompt the host turn was rendered with, or a new home that does
+  // not start from what the bot already was.
+  it('brings a host bot’s turn its home: the manual it was rendered with, USER.md and its record as seeds', async () => {
+    const request = await setup(async () => [], {
+      runtime: 'host',
+      about: 'I am Jordi.',
+    }).resolve();
+    const files = request.host?.files;
+    expect(files?.manual).toBe(request.systemPrompt);
+    expect(files?.manual).toContain('# Your home');
+    expect(files?.userFile).toContain('I am Jordi.');
+    expect(files?.bot).toMatchObject({ id: 'bot-1', workspaceId: 'org-1' });
+    expect(files?.turnId).toBeTruthy();
+    expect(files?.seed.memory).toContain('# Memory');
+  });
+
   it('sends a host bot with no home host to the host engine, which says so, never to the engine here', async () => {
     const request = await setup(async () => [], { runtime: 'host', homeHostId: null }).resolve();
     expect(request.host).toMatchObject({ hostId: null, home: 'bot-1' });

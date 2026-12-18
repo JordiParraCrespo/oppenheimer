@@ -52,6 +52,11 @@ type Options struct {
 	// AgentPath. Either nil refuses BotTurn.
 	BotTurns  BotTurnRunner
 	AgentPath func(ctx context.Context, command string) (string, error)
+	// BotHomes keeps bots' homes under git; BotState is the runner's side of
+	// each home (`~/.oppenheimer/bots`), where its git directory lives. A nil
+	// BotHomes lays homes out without history.
+	BotHomes BotHomeRepo
+	BotState string
 }
 
 // Service collects the host inventory.
@@ -82,6 +87,10 @@ type Service struct {
 	// turning names the bots with a turn running here: one at a time each.
 	turning   map[string]bool
 	turningMu sync.Mutex
+	homeRepo  BotHomeRepo
+	botState  string
+	// homeNames are the bots' names by home, for `bots/README.md`.
+	homeNames map[string]string
 }
 
 // New builds the service.
@@ -95,6 +104,7 @@ func New(opts Options) *Service {
 		desktopTurn:   make(chan struct{}, 1),
 		browserPolicy: opts.BrowserPolicies, remoteControlPolicy: opts.RemoteControlPolicies, claudeHelp: opts.ClaudeHelp, browsers: opts.Browsers,
 		botTurns: opts.BotTurns, agentPath: opts.AgentPath, turning: map[string]bool{},
+		homeRepo: opts.BotHomes, botState: opts.BotState,
 	}
 }
 

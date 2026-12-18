@@ -2864,6 +2864,20 @@
           "loadFailed": "No se pudo leer cómo está la cuenta de Gmail de esta rutina."
         }
       },
+      "runtime": {
+        "title": "Dónde trabaja",
+        "oppenheimer": "En Oppenheimer",
+        "oppenheimerHint": "Sus turnos se ejecutan en Oppenheimer, con las herramientas de Oppenheimer.",
+        "host": "En su casa, en su host",
+        "hostHint": "Sus turnos se ejecutan como Claude Code en su propia carpeta allí, con la shell y los archivos de ese host. Las herramientas de Oppenheimer aún no están allí.",
+        "needsHost": "Elige primero un host.",
+        "needsProvider": "Solo los bots de Anthropic y GLM pueden trabajar en su host.",
+        "discard": "Cancelar",
+        "save": "Guardar",
+        "saving": "Guardando…",
+        "saved": "Guardado",
+        "failed": "No se pudo cambiar dónde trabaja el bot."
+      },
       "homeHost": {
         "title": "Máquina principal",
         "machines": "Máquinas",

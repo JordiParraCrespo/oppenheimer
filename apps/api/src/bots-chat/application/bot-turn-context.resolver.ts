@@ -40,7 +40,11 @@ import { sendsAsItGoes } from '../domain/bot-channel-turn.policy';
 import { BOT_HISTORY_READ_MAX, botHistory } from '../domain/bot-history.policy';
 import { withEarlierImages } from '../domain/bot-image.policy';
 import { memoryInMind } from '../domain/bot-memory.policy';
-import { composeBotSystemPrompt } from '../domain/bot-prompt.policy';
+import {
+  composeBotMemorySeed,
+  composeBotSystemPrompt,
+  composeBotUserFile,
+} from '../domain/bot-prompt.policy';
 import { composeTurnMessage, withBuiltInSkills } from '../domain/bot-skill.policy';
 import type { BotTurnEntity } from '../domain/bot-turn.entity';
 import { BotTurnBudget } from '../domain/bot-turn-budget.policy';
@@ -132,7 +136,7 @@ export class BotTurnContextResolver {
     const reach = turnReach(turn);
     // On its host the bot works with Claude Code's own tools, not the API's.
     // A shell on the owner's host acts as the owner: one who can no longer act leaves none.
-    const onHost = owner !== null && turnRunsOnHost(bot.runtime, reach);
+    const onHost = owner !== null && turnRunsOnHost(bot.runtime, turn.provider, reach);
     // The summary covers the console chat; a channel's conversation is read without one.
     const summarized = turn.inConsole
       ? await this.summaries.findForBot(turn.organizationId, bot.id)
@@ -289,6 +293,21 @@ export class BotTurnContextResolver {
         botModelContextWindow(turn.provider, turn.model) ?? lastContext?.window ?? null,
       ...(onHost && { host: await this.hostTurn(turn, bot.id, bot.homeHostId) }),
     };
+    if (request.host?.hostId) {
+      // Its home is where its documents and memory live: the manual is the
+      // prompt as rendered for the host, and a new home starts from the record.
+      request.host.files = {
+        bot: { id: bot.id, name: bot.name, workspaceId: turn.organizationId },
+        manual: request.systemPrompt,
+        userFile: reach.ownerMemory ? composeBotUserFile(about, inMind.person) : '',
+        seed: {
+          soul: documentText('soul'),
+          instructions: documentText('instructions'),
+          memory: composeBotMemorySeed(reach.ownerMemory ? inMind.own : []),
+        },
+        turnId: turn.id,
+      };
+    }
     const shape = await this.approvalStarted.shape(message, request);
     return shape && { ...shape, credential };
   }
