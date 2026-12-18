@@ -135,6 +135,9 @@ func (r *countingRepo) Commit(context.Context, string, string, string) (string, 
 func (*countingRepo) Bundle(context.Context, string, string, string) error { return nil }
 
 func (*countingRepo) Restore(context.Context, string, string, string, string) error { return nil }
+func (*countingRepo) Contains(context.Context, string, string, string) (bool, error) {
+	return true, nil
+}
 
 func turnMessage(t *testing.T, id string) link.Message {
 	t.Helper()

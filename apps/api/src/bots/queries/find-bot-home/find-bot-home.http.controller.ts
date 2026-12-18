@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  Headers,
   Param,
   ParseUUIDPipe,
   Res,
@@ -16,12 +17,15 @@ import type { Response } from 'express';
 import { AllowAnyScope } from '../../../auth/decorators/require-scopes.decorator';
 import { CurrentHost } from '../../../hosts/decorators/current-host.decorator';
 import { HostPrincipalGuard } from '../../../hosts/guards/host-principal.guard';
-import { FindBotHomeQuery } from './find-bot-home.query';
+import { FindBotHomeQuery, type FoundBotHome } from './find-bot-home.query';
 
 /**
  * `GET /hosts/self/bots/{botId}/home`: a host that is to run a bot's home it
  * has no history for (the home moved there) fetching the bundle its last
- * host sent. 204 when none was kept: the home starts new.
+ * host sent, or one that has checking it is still the newest. 204 when none
+ * was kept: the home starts new. The `ETag` is the bundle's SHA-256, and a
+ * host that sends it back in `If-None-Match` is answered 304 while it is
+ * still the one kept.
  */
 @ApiTags('Bots')
 @ApiBearerAuth()
@@ -42,6 +46,7 @@ export class FindBotHomeHttpController {
   @ApiProduces('application/octet-stream')
   @ApiResponse({ status: 200, description: 'The git bundle of the home' })
   @ApiResponse({ status: 204, description: 'No home was kept for the bot' })
+  @ApiResponse({ status: 304, description: 'The kept home is the one the host has' })
   @ApiProblemResponse({
     status: 401,
     description: 'No valid host assertion was presented',
@@ -55,15 +60,21 @@ export class FindBotHomeHttpController {
   async find(
     @CurrentHost() hostId: string,
     @Param('botId', ParseUUIDPipe) botId: string,
+    @Headers('if-none-match') ifNoneMatch: string | undefined,
     @Res({ passthrough: true }) response: Response,
   ): Promise<StreamableFile | undefined> {
-    const bundle = await this.queryBus.execute<FindBotHomeQuery, Buffer | undefined>(
-      new FindBotHomeQuery({ hostId, botId }),
+    const known = ifNoneMatch?.replace(/^W\//, '').replaceAll('"', '').trim() || undefined;
+    const found = await this.queryBus.execute<FindBotHomeQuery, FoundBotHome>(
+      new FindBotHomeQuery({ hostId, botId, ...(known ? { known } : {}) }),
     );
-    if (!bundle) {
-      response.status(204);
+    if (found.kind !== 'bundle') {
+      response.status(found.kind === 'none' ? 204 : 304);
       return undefined;
     }
-    return new StreamableFile(bundle, { type: 'application/octet-stream', length: bundle.length });
+    if (found.digest) response.setHeader('ETag', `"${found.digest}"`);
+    return new StreamableFile(found.bundle, {
+      type: 'application/octet-stream',
+      length: found.bundle.length,
+    });
   }
 }

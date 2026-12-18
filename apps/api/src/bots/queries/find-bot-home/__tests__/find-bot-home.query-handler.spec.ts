@@ -11,7 +11,7 @@ import { FindBotHomeQueryHandler } from '../find-bot-home.query-handler';
  */
 const botId = randomUUID();
 
-function setup(kept: Buffer | undefined) {
+function setup(kept: Buffer | undefined, digest = kept ? 'abc' : undefined) {
   const bots = {
     findForHomeHost: vi.fn<BotRepositoryPort['findForHomeHost']>(async (hostId, id) =>
       hostId === 'host-1' && id === botId ? Some({ id: botId } as never) : None,
@@ -20,6 +20,7 @@ function setup(kept: Buffer | undefined) {
   const bundles = {
     keep: vi.fn<BotHomeBundlesPort['keep']>(async () => {}),
     find: vi.fn<BotHomeBundlesPort['find']>(async () => kept),
+    digest: vi.fn<BotHomeBundlesPort['digest']>(async () => digest),
   } satisfies BotHomeBundlesPort;
   return { bundles, handler: new FindBotHomeQueryHandler(bots as never, bundles) };
 }
@@ -30,10 +31,24 @@ describe('fetching a bot’s home kept off its host', () => {
       setup(Buffer.from('history')).handler.execute(
         new FindBotHomeQuery({ hostId: 'host-1', botId }),
       ),
-    ).resolves.toEqual(Buffer.from('history'));
+    ).resolves.toEqual({ kind: 'bundle', bundle: Buffer.from('history'), digest: 'abc' });
     await expect(
       setup(undefined).handler.execute(new FindBotHomeQuery({ hostId: 'host-1', botId })),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual({ kind: 'none' });
+  });
+
+  // A host that already has the kept bundle is not sent it again; one that
+  // has another (it is where the home came back to) is sent the kept one.
+  it('answers "unchanged" only to the digest of the bundle kept', async () => {
+    const { bundles, handler } = setup(Buffer.from('history'));
+
+    await expect(
+      handler.execute(new FindBotHomeQuery({ hostId: 'host-1', botId, known: 'abc' })),
+    ).resolves.toEqual({ kind: 'unchanged' });
+    expect(bundles.find).not.toHaveBeenCalled();
+    await expect(
+      handler.execute(new FindBotHomeQuery({ hostId: 'host-1', botId, known: 'older' })),
+    ).resolves.toMatchObject({ kind: 'bundle' });
   });
 
   it('refuses a host the bot does not live on as if there were no bot', async () => {

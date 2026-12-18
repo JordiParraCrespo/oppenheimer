@@ -14310,6 +14310,9 @@
           "204": {
             "description": "No home was kept for the bot"
           },
+          "304": {
+            "description": "The kept home is the one the host has"
+          },
           "401": {
             "description": "HOSTS_005 — No valid host assertion was presented",
             "content": {

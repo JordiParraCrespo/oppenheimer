@@ -2,6 +2,8 @@ package system_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"os"
 	"os/exec"
@@ -114,9 +116,10 @@ func (b botWrites) Run(_ context.Context, proc domain.BotTurnProcess, _ func(str
 }
 
 type memVault struct {
-	mu     sync.Mutex
-	kept   map[string][]byte
-	broken bool
+	mu      sync.Mutex
+	kept    map[string][]byte
+	broken  bool
+	corrupt bool
 }
 
 func (v *memVault) Put(_ context.Context, home, path string) error {
@@ -130,17 +133,24 @@ func (v *memVault) Put(_ context.Context, home, path string) error {
 	return nil
 }
 
-func (v *memVault) Get(_ context.Context, home, path string) (bool, error) {
+func (v *memVault) Get(_ context.Context, home, path, known string) (app.BotHomeKept, error) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if v.broken {
-		return false, errors.New("the control plane is unreachable")
+		return app.BotHomeNotKept, errors.New("the control plane is unreachable")
 	}
 	data, ok := v.kept[home]
 	if !ok {
-		return false, nil
+		return app.BotHomeNotKept, nil
 	}
-	return true, os.WriteFile(path, data, 0o600)
+	sum := sha256.Sum256(data)
+	if hex.EncodeToString(sum[:]) == known {
+		return app.BotHomeKeptUnchanged, nil
+	}
+	if v.corrupt {
+		data = data[:len(data)/2]
+	}
+	return app.BotHomeKeptFetched, os.WriteFile(path, data, 0o600)
 }
 
 func (v *memVault) has(home string) bool {
@@ -166,4 +176,105 @@ func read(t *testing.T, path string) string {
 		t.Fatal(err)
 	}
 	return strings.TrimSpace(string(data))
+}
+
+// A restore cut short (a bundle cut off on the way) fails its turn and
+// leaves no history behind: the next turn restores the home whole. Breaks
+// when the restore's half-made repository is taken for the home's history,
+// which would start the home over and send that new start up over the
+// history the vault keeps.
+func TestARestoreCutShortIsTriedAgainOnTheNextTurn(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git 2.28 or later is not installed")
+	}
+	vault := &memVault{kept: map[string][]byte{}}
+	turn := movingTurn("turn-1")
+	first, _ := hostWith(t, vault, func(dir string) {
+		write(t, filepath.Join(dir, "bin/report"), "v1")
+	})
+	if _, err := first.BotTurn(context.Background(), turn, func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	waitKept(t, vault, turn.Home, nil)
+
+	vault.setCorrupt(true)
+	second, workspace := hostWith(t, vault, func(string) {})
+	if _, err := second.BotTurn(context.Background(), movingTurn("turn-2"), func(string) {}); err == nil {
+		t.Fatal("a turn ran on a home restored from half a bundle")
+	}
+	vault.setCorrupt(false)
+	if _, err := second.BotTurn(context.Background(), movingTurn("turn-3"), func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, filepath.Join(workspace, domain.BotsDir, turn.Home, "bin/report")); got != "v1" {
+		t.Errorf("after a restore cut short the home holds %q, want the program it moved with", got)
+	}
+}
+
+// A home that comes back to a host it lived on carries on from the history
+// it made elsewhere, not from what that host had. Breaks when the host's own
+// older history is taken as the home's, which would also send it up over the
+// newer one the vault keeps.
+func TestAHomeThatComesBackCarriesOnFromWhereItWent(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git 2.28 or later is not installed")
+	}
+	vault := &memVault{kept: map[string][]byte{}}
+	turn := movingTurn("turn-1")
+	first, workspace := hostWith(t, vault, func(dir string) {
+		if _, err := os.Stat(filepath.Join(dir, "bin/report")); errors.Is(err, os.ErrNotExist) {
+			write(t, filepath.Join(dir, "bin/report"), "v1")
+		}
+	})
+	if _, err := first.BotTurn(context.Background(), turn, func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	firstKept := waitKept(t, vault, turn.Home, nil)
+
+	second, _ := hostWith(t, vault, func(dir string) {
+		write(t, filepath.Join(dir, "bin/report"), "v2")
+	})
+	if _, err := second.BotTurn(context.Background(), movingTurn("turn-2"), func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	waitKept(t, vault, turn.Home, firstKept)
+
+	if _, err := first.BotTurn(context.Background(), movingTurn("turn-3"), func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, filepath.Join(workspace, domain.BotsDir, turn.Home, "bin/report")); got != "v2" {
+		t.Errorf("the home came back holding %q, want what it made on the other host", got)
+	}
+}
+
+func movingTurn(id string) domain.BotTurnRequest {
+	home := "b0a1c2d3-0000-4000-8000-00000000000a"
+	return domain.BotTurnRequest{Home: home, Message: "go", Model: "m", HomeFiles: &domain.BotHomeFiles{
+		Bot:    domain.BotHomeIdentity{ID: home, Name: "Juno", WorkspaceID: "org-1"},
+		Manual: "# Manual", TurnID: id, Seeds: map[string]string{"SOUL.md": "seed"},
+	}}
+}
+
+// waitKept waits for the vault to keep a bundle other than before.
+func waitKept(t *testing.T, vault *memVault, home string, before []byte) []byte {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		vault.mu.Lock()
+		data := vault.kept[home]
+		vault.mu.Unlock()
+		if len(data) > 0 && string(data) != string(before) {
+			return data
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no new bundle was kept after the commit")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func (v *memVault) setCorrupt(corrupt bool) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.corrupt = corrupt
 }

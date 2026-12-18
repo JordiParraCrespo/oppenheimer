@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	hostapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
 )
 
 func vaultAt(server *httptest.Server) homeVault {
@@ -38,6 +40,10 @@ func TestAHomesBundleIsKeptAndFetchedBackUnderTheHostsAssertion(t *testing.T) {
 				w.WriteHeader(http.StatusNoContent)
 				return
 			}
+			if r.Header.Get("If-None-Match") == `"known"` {
+				w.WriteHeader(http.StatusNotModified)
+				return
+			}
 			_, _ = w.Write(kept)
 		}
 	}))
@@ -45,8 +51,8 @@ func TestAHomesBundleIsKeptAndFetchedBackUnderTheHostsAssertion(t *testing.T) {
 	vault, dir := vaultAt(server), t.TempDir()
 	ctx := context.Background()
 
-	if got, err := vault.Get(ctx, "bot-1", filepath.Join(dir, "none")); err != nil || got {
-		t.Fatalf("with nothing kept Get answered %v, %v; want false, nil", got, err)
+	if got, err := vault.Get(ctx, "bot-1", filepath.Join(dir, "none"), ""); err != nil || got != hostapp.BotHomeNotKept {
+		t.Fatalf("with nothing kept Get answered %v, %v; want not kept", got, err)
 	}
 	sent := filepath.Join(dir, "sent.bundle")
 	if err := os.WriteFile(sent, []byte("bundle bytes"), 0o600); err != nil {
@@ -56,11 +62,14 @@ func TestAHomesBundleIsKeptAndFetchedBackUnderTheHostsAssertion(t *testing.T) {
 		t.Fatalf("Put: %v", err)
 	}
 	back := filepath.Join(dir, "back.bundle")
-	if got, err := vault.Get(ctx, "bot-1", back); err != nil || !got {
-		t.Fatalf("Get answered %v, %v; want true, nil", got, err)
+	if got, err := vault.Get(ctx, "bot-1", back, "other"); err != nil || got != hostapp.BotHomeKeptFetched {
+		t.Fatalf("Get answered %v, %v; want fetched", got, err)
 	}
 	if data, _ := os.ReadFile(back); !bytes.Equal(data, []byte("bundle bytes")) {
 		t.Fatalf("fetched %q, want what was kept", data)
+	}
+	if got, err := vault.Get(ctx, "bot-1", filepath.Join(dir, "again"), "known"); err != nil || got != hostapp.BotHomeKeptUnchanged {
+		t.Fatalf("asked with the kept digest Get answered %v, %v; want unchanged", got, err)
 	}
 }
 
@@ -71,7 +80,7 @@ func TestARefusedFetchIsNotTakenForNoHome(t *testing.T) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	defer server.Close()
-	if got, err := vaultAt(server).Get(context.Background(), "bot-1", filepath.Join(t.TempDir(), "b")); err == nil || got {
+	if got, err := vaultAt(server).Get(context.Background(), "bot-1", filepath.Join(t.TempDir(), "b"), ""); err == nil || got != hostapp.BotHomeNotKept {
 		t.Fatalf("Get answered %v, %v; want an error", got, err)
 	}
 }

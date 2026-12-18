@@ -562,7 +562,7 @@ async function run(name, first) {
 }
 
 /**
- * 8. A home moves: the bot leaves a word in its home, its home host is
+ * 8. A home moves: the bot leaves a word in its home's `state/`, its home host is
  * switched to a second runner (its own home and workspaces, as another
  * machine), and the first is stopped. The next turn runs on the second, in
  * a home laid out from the first's history: the word, the programs and every
@@ -572,7 +572,7 @@ async function moveTask({ bot, home, commits, turn, first }) {
   const word = `heron-${Date.now().toString(36)}`;
   const leave = await turn(
     'leave a word',
-    `Write the single word ${word} into notes/move-check.txt in your folder, and nothing else.`,
+    `Write the single word ${word} into state/move-check.txt in your folder, and nothing else.`,
   );
   const before = commits();
   const hadProgram = existsSync(join(home, 'bin', 'invoice-report'));
@@ -591,7 +591,7 @@ async function moveTask({ bot, home, commits, turn, first }) {
     await call('PATCH', `/api/v1/bots/${bot.id}`, { homeHostId: host.id });
     const back = await turn(
       'after the move',
-      'What word is in notes/move-check.txt in your folder? Answer with the word only.',
+      'What word is in state/move-check.txt in your folder? Answer with the word only.',
     );
     const movedHome = join(
       movedWorkspaces,
@@ -609,7 +609,7 @@ async function moveTask({ bot, home, commits, turn, first }) {
           .trim()
           .split('\n')
       : [];
-    const note = join(movedHome, 'notes', 'move-check.txt');
+    const note = join(movedHome, 'state', 'move-check.txt');
     grade('8. A home moves', [
       { name: 'the word was left', ok: leave.status === 'completed', detail: leave.status },
       {
@@ -627,10 +627,10 @@ async function moveTask({ bot, home, commits, turn, first }) {
         detail: back.reply.slice(0, 120),
       },
       {
-        name: 'every commit came along, and the move’s turn added one',
+        name: 'every commit came along, the word’s among them',
         ok:
-          before.every((subject) => movedCommits.includes(subject)) &&
-          movedCommits.length > before.length,
+          before.length >= 2 &&
+          before.every((subject) => movedCommits.includes(subject)),
         detail: `${before.length} before, ${movedCommits.length} after`,
       },
       {

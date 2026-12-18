@@ -763,17 +763,25 @@ whole home's git instead.
   the deployment's storage, the newest replacing the one before. What git
   ignores (`.venv`, `scratch.noindex/`, caches) does not move, the same
   as it is not committed.
-- **A host with no history for a home fetches it.** Before laying a home
-  out, a runner whose home has no git asks `GET` on the same route. With a
-  bundle it restores the history and checks the home out from it, then
-  lays out what the turn sends as before. With none (204) the home starts
-  new. A bundle it cannot fetch or use fails the turn, so a home is never
-  started over while its history exists elsewhere. The old host can be
-  offline: it is not asked.
+- **Before each turn the host checks its history against the kept one.**
+  It asks `GET` on the same route with the SHA-256 of the bundle it last
+  sent or restored (`If-None-Match`), and is answered 304 while that is
+  still the one kept. With no history here it restores the kept bundle into
+  a folder of its own, renamed into place only once whole, so a restore cut
+  short leaves nothing a later turn would take for the home's history. With
+  history here and another host's bundle kept (the home came back), the
+  host's own history is set aside (`git.replaced-<time>`) and the kept one
+  restored, unless the kept one is already in it. With nothing kept the
+  home starts new (204), and a home that has history here but none kept
+  (one from before homes were kept) sends it before the turn. A bundle that
+  cannot be fetched or used fails the turn of a home with no history here;
+  a host with history runs on it when the vault does not answer.
 - **Only the home host speaks for a home.** Both routes take the host's
   boot assertion, and a host that is not the bot's home host is answered
   "not found", for writing and reading alike. So the host a home left
-  cannot overwrite it, and cannot read it back.
+  cannot overwrite it or read it back while the home is elsewhere, and if
+  the home comes back, the check above makes it carry on from the newer
+  history.
 - **The limit is 7 MB** (`BOT_HOME_BUNDLE_MAX_BYTES`), under the
   deployment proxy's 8 MB. A home whose history is larger is not sent, and
   does not move with its history; the runner's log says so.
@@ -784,7 +792,10 @@ Not built yet: the routines pausing while a home moves, the projects'
 environments rebuilt and the skills checked before they resume,
 deliverables copied from the old host, and the old home renamed
 `.moved-<date>`. A turn the old host is still running when the home moves
-commits there, and that commit is not kept.
+commits there, and that commit is not kept. A home moved within moments of
+a commit, before that commit's bundle has landed, or while its host was
+failing to send one, starts new on its new host: its history is still on
+the old host, which can no longer send it.
 
 Eval task 8 (`run.mjs`, `--move-only` runs task 0 and this one): the bot
 leaves a word in its home, the home host is switched to a second runner

@@ -88,6 +88,27 @@ func (g BotHomeGit) Restore(ctx context.Context, gitDir, workTree, bundle, exclu
 	return err
 }
 
+// Contains fetches the bundle's main beside the home's own and asks git
+// whether it is an ancestor of the home's HEAD.
+func (BotHomeGit) Contains(ctx context.Context, gitDir, workTree, bundle string) (bool, error) {
+	if _, err := homeGit(ctx, gitDir, workTree, "bundle", "verify", "--quiet", bundle); err != nil {
+		return false, err
+	}
+	if _, err := homeGit(ctx, gitDir, workTree, "fetch", "--quiet", bundle, "+refs/heads/main:refs/oppenheimer/kept"); err != nil {
+		return false, err
+	}
+	_, err := homeGit(ctx, gitDir, workTree, "merge-base", "--is-ancestor", "refs/oppenheimer/kept", "HEAD")
+	var exit *exec.ExitError
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.As(err, &exit) && exit.ExitCode() == 1:
+		return false, nil
+	default:
+		return false, err
+	}
+}
+
 func homeGit(ctx context.Context, gitDir, workTree string, args ...string) (string, error) {
 	full := append([]string{
 		"--git-dir", gitDir, "--work-tree", workTree,

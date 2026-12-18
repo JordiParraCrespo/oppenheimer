@@ -20,6 +20,7 @@ function setup() {
   const bundles = {
     keep: vi.fn<BotHomeBundlesPort['keep']>(async () => {}),
     find: vi.fn<BotHomeBundlesPort['find']>(async () => undefined),
+    digest: vi.fn<BotHomeBundlesPort['digest']>(async () => undefined),
   } satisfies BotHomeBundlesPort;
   return { bundles, handler: new KeepBotHomeCommandHandler(bots as never, bundles) };
 }

@@ -26,7 +26,7 @@ verification guard.
 | 1. Build | The spike's weekly invoice report, in the same chat | A project with tests, `bin/invoice-report`, a skill; projects and skills committed, `files/` not |
 | 2. Correct output | (task 1's report) | Rows per client right; each invoice listed once |
 | 3. Reuse | Clear history, a late export, "run the report again" | Only the late invoice is new; no program rewritten; faster than the build; a commit per turn |
-| 8. A home moves | Leave a word in `notes/`; the home host is switched to a second runner with its own home and workspaces, the first stopped; "what word is there?" | The word, the programs and every earlier commit are in the moved home, the turn there adds a commit, and the bot reads the word back |
+| 8. A home moves | Leave a word in `state/`; the home host is switched to a second runner with its own home and workspaces, the first stopped; "what word is there?" | The word, the programs and every earlier commit are in the moved home, the turn there adds a commit, and the bot reads the word back |
 
 ## Results, 2026-12-15 (GLM 5.4, medium effort)
 
