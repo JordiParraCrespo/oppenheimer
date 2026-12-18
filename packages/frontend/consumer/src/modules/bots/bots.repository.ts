@@ -57,6 +57,10 @@ import {
   type BotUsage,
   PULL_REQUEST_WAKE_EVENTS,
 } from '@oppenheimer/shared/schemas/bot';
+import type {
+  BotComputerFileResponse,
+  BotComputerResponse,
+} from '@oppenheimer/shared/schemas/bot-computer';
 import {
   type BotMailDraft,
   botMailDraftSchema,
@@ -95,6 +99,7 @@ import {
   type UpdateBotInput,
   type UpdateBotSkillInput,
 } from './bot.entity';
+import type { BotComputerTarget } from './bot-computer';
 import {
   BotApprovalEntity,
   BotConversationEntity,
@@ -1269,6 +1274,24 @@ export class BotsRepository {
     return callApi(BotsErrors.UNDO_DREAM_FAILED, async (api) => {
       await api.result(heyApiSdk.undoBotMemoryDream({ path: { id } }));
     });
+  }
+
+  /** What the bot keeps in its home and its jobs, asked of its home host now. */
+  findComputer(id: string): Promise<BotComputerResponse> {
+    return callApi(BotsErrors.FETCH_COMPUTER_FAILED, (api) =>
+      api.body(heyApiSdk.findBotComputer({ path: { id } })),
+    );
+  }
+
+  /** One file of the bot's home, from its start, or one job's log, from its end. */
+  findComputerFile(id: string, target: BotComputerTarget): Promise<BotComputerFileResponse> {
+    return callApi(BotsErrors.FETCH_COMPUTER_FILE_FAILED, (api) =>
+      api.body(
+        target.kind === 'file'
+          ? heyApiSdk.findBotComputerFile({ path: { id }, query: { path: target.path } })
+          : heyApiSdk.findBotJobLog({ path: { id, jobId: target.jobId } }),
+      ),
+    );
   }
 
   findSkills(id: string): Promise<BotSkillEntity[]> {

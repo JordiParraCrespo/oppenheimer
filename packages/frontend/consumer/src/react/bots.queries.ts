@@ -8,6 +8,10 @@ import {
   withCacheOnSuccess,
 } from '@oppenheimer/frontend-core/react';
 import type { BotDocumentName, BotSection } from '@oppenheimer/shared/schemas/bot';
+import type {
+  BotComputerFileResponse,
+  BotComputerResponse,
+} from '@oppenheimer/shared/schemas/bot-computer';
 import {
   type QueryClient,
   type UseMutationOptions,
@@ -26,6 +30,7 @@ import {
   type UpdateBotFactInput,
   type UpdateBotInput,
 } from '../modules/bots/bot.entity';
+import type { BotComputerTarget } from '../modules/bots/bot-computer';
 import { botsKeys } from './bots.keys';
 import { useConsumerApp } from './context';
 import { useHostListQuery, useHostPresencePoll } from './hosts.queries';
@@ -187,6 +192,31 @@ export function useSuspenseBotDocumentsAndMemory(id: string) {
     facts: memory.data,
     error: documents.error ?? memory.error,
   };
+}
+
+/**
+ * Settings → Computer: what the bot keeps in its home and its jobs, read off
+ * its host when the page opens and on Refresh; never polled, since each read
+ * walks the bot's home on somebody's machine.
+ */
+export function useSuspenseBotComputer(id: string) {
+  const app = useConsumerApp();
+  return useSuspenseQuery<BotComputerResponse, Error>({
+    queryKey: botsKeys.computer(id),
+    queryFn: () => app.bots.findComputer(id),
+  });
+}
+
+/** One file of the bot's home or one job's log, while the reader has it open. */
+export function useBotComputerFile(id: string, target: BotComputerTarget | null) {
+  const app = useConsumerApp();
+  const ref = target ? (target.kind === 'file' ? target.path : target.jobId) : '';
+  return useQuery<BotComputerFileResponse, Error>({
+    queryKey: botsKeys.computerFile(id, target?.kind ?? 'file', ref),
+    queryFn: () => app.bots.findComputerFile(id, target as BotComputerTarget),
+    enabled: target !== null,
+    retry: false,
+  });
 }
 
 /** What a bot remembers, oldest first, under a Suspense `QueryState`. */

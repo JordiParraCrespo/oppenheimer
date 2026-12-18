@@ -3,6 +3,7 @@ import {
   Bot,
   Database,
   FileText,
+  HardDrive,
   MessageCircle,
   ShieldCheck,
   SquareSlash,
@@ -62,5 +63,11 @@ export const BOT_SETTINGS_TABS = [
     to: '/bots/$botId/settings/home-host',
     labelKey: 'bots.settings.tabs.homeHost',
     Icon: Terminal,
+  },
+  {
+    slug: 'computer',
+    to: '/bots/$botId/settings/computer',
+    labelKey: 'bots.settings.tabs.computer',
+    Icon: HardDrive,
   },
 ] as const;
