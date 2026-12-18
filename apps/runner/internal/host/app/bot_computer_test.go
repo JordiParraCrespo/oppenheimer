@@ -5,7 +5,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/fake"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
@@ -109,5 +111,61 @@ func TestAHomeNotLaidOutIsSaidSo(t *testing.T) {
 	view, err := service.BotComputer("ledger", 100, 10)
 	if err != nil || view.LaidOut {
 		t.Fatalf("a home never laid out answered %+v, %v", view, err)
+	}
+}
+
+// What the wire could not carry or the tab could not read back is left out,
+// and the view says it is incomplete: a path past the wire's 1,024
+// characters (which would drop the whole view), a name that is not UTF-8,
+// and a pipe, which a read would block on, holding the host's tab for every
+// bot behind it. Opening a pipe by its path is refused at once.
+func TestTheComputerTabLeavesOutWhatItCouldNotShow(t *testing.T) {
+	service, home, _ := computerHome(t)
+	long := filepath.Join(home, "files", strings.Repeat("d", 200), strings.Repeat("e", 200), strings.Repeat("f", 200), strings.Repeat("g", 200), strings.Repeat("h", 200), strings.Repeat("i", 200))
+	if err := os.MkdirAll(long, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(long, "deep.txt"), []byte("deep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, "files", "bad\xffname.txt"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := syscall.Mkfifo(filepath.Join(home, "files", "pipe"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	view, err := service.BotComputer("ledger", 100, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range view.Entries {
+		if len(entry.Path) >= domain.BotComputerPathMax || strings.Contains(entry.Path, "pipe") || strings.Contains(entry.Path, "bad") {
+			t.Errorf("the listing shows %q", entry.Path)
+		}
+	}
+	if !view.Truncated {
+		t.Error("a listing that left paths out does not say it is incomplete")
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := service.BotComputerFile("ledger", "files/pipe", 1000)
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if !errors.Is(err, domain.ErrBotComputerNoFile) {
+			t.Errorf("reading a pipe answered %v, want no such file", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("reading a pipe blocked")
+	}
+}
+
+// A job the host does not hold is no such file, the 404 the API documents,
+// not a failure of the host.
+func TestTheLogOfAJobTheHostDoesNotHoldIsNoFile(t *testing.T) {
+	service, _, _ := computerHome(t)
+	if _, err := service.BotComputerJobLog("ledger", "j0123456789ab", 1000); !errors.Is(err, domain.ErrBotComputerNoFile) {
+		t.Errorf("an unknown job's log answered %v, want no such file", err)
 	}
 }

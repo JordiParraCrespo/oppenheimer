@@ -260,7 +260,7 @@ const botHomeSlugSchema = z
 
 /**
  * What the Computer tab shows of a bot's home: its files and folders (but
- * what git ignores, the scratch folder and hidden ones) and its jobs.
+ * its `.noindex` folders and hidden ones) and its jobs.
  * Answered `bot.computer.view` by a runner naming `bot.computer`; a home not
  * laid out yet is answered with `laidOut: false` and nothing else.
  */

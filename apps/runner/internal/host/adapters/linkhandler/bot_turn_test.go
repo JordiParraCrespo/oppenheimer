@@ -108,8 +108,14 @@ func (s scriptedTurns) Run(ctx context.Context, _ domain.BotTurnProcess, line fu
 
 func turnHandler(t *testing.T, policy app.ExecPolicies, turns app.BotTurnRunner) (*Handler, *recordingPort) {
 	t.Helper()
+	return turnHandlerIn(t, t.TempDir(), policy, turns)
+}
+
+// turnHandlerIn is turnHandler over a workspace the test can write into.
+func turnHandlerIn(t *testing.T, workspace string, policy app.ExecPolicies, turns app.BotTurnRunner) (*Handler, *recordingPort) {
+	t.Helper()
 	host := app.New(app.Options{
-		Prober: fake.New(), WorkspaceRoot: t.TempDir(), ExecPolicies: policy, BotTurns: turns,
+		Prober: fake.New(), WorkspaceRoot: workspace, ExecPolicies: policy, BotTurns: turns,
 		AgentPath: func(context.Context, string) (string, error) { return "/usr/bin/claude", nil },
 		BotHomes:  &countingRepo{}, BotState: t.TempDir(),
 	})

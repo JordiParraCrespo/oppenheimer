@@ -92,7 +92,7 @@ describe('RelayBotHomeFilesAdapter', () => {
     expect(old.link.send).not.toHaveBeenCalled();
   });
 
-  it('answers the listing without its frame fields, and a missing file as no_file', async () => {
+  it('answers the listing without its frame fields, and a missing file or job as no_file', async () => {
     const current = harness(['bot.computer']);
     const looking = current.adapter.look(HOST, WRITE.home);
     const look = botComputerLookSchema
@@ -126,5 +126,16 @@ describe('RelayBotHomeFilesAdapter', () => {
       code: 'BOTTURN_013',
     });
     await expect(reading).resolves.toEqual({ kind: 'no_file' });
+
+    // A job the host does not hold is no file too (the route's 404), not
+    // the host failing (a 503 that tells the person to check it is online).
+    const logging = current.adapter.read(HOST, WRITE.home, { job: 'j0123456789ab' });
+    const log = botComputerReadSchema.parse(vi.mocked(current.link.send).mock.calls[2]?.[0]);
+    current.replies.settle(HOST, {
+      type: 'command.failed',
+      commandId: log.commandId,
+      code: 'BOTTURN_009',
+    });
+    await expect(logging).resolves.toEqual({ kind: 'no_file' });
   });
 });

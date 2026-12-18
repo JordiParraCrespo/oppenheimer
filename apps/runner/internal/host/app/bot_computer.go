@@ -9,14 +9,16 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"unicode/utf8"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 )
 
 // BotComputer is what the Computer tab shows of a bot's home: at most
-// maxEntries files and folders, depth first by path (what git ignores, the
-// scratch folder and hidden folders left out), and its newest maxJobs jobs.
+// maxEntries files and folders, depth first by path (the `.noindex` folders
+// and hidden ones left out, see domain.BotComputerSkipped), and its newest
+// maxJobs jobs.
 // A home not laid out yet answers LaidOut false and nothing else. It reads
 // only: no lock, no commit.
 func (s *Service) BotComputer(home string, maxEntries, maxJobs int) (domain.BotComputer, error) {
@@ -45,6 +47,22 @@ func (s *Service) BotComputer(home string, maxEntries, maxJobs int) (domain.BotC
 		if entry.IsDir() && domain.BotComputerSkipped(entry.Name()) {
 			return fs.SkipDir
 		}
+		// A pipe, a socket or a device is left out: opening a pipe to read it
+		// would wait for a writer.
+		if !entry.IsDir() && !entry.Type().IsRegular() && entry.Type()&fs.ModeSymlink == 0 {
+			return nil
+		}
+		rel, _ := filepath.Rel(dir, p)
+		// A name that is not UTF-8 could not be asked for again once it
+		// crossed the wire as JSON, and a path past the wire's limit would
+		// drop the whole view: both are left out, and the view says so.
+		if !utf8.ValidString(rel) || len(rel) >= domain.BotComputerPathMax {
+			view.Truncated = true
+			if entry.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		}
 		if len(view.Entries) == maxEntries {
 			view.Truncated = true
 			return stop
@@ -53,7 +71,6 @@ func (s *Service) BotComputer(home string, maxEntries, maxJobs int) (domain.BotC
 		if err != nil {
 			return nil //nolint:nilerr // gone since the listing: left out
 		}
-		rel, _ := filepath.Rel(dir, p)
 		item := domain.BotComputerEntry{Path: filepath.ToSlash(rel), Modified: info.ModTime().UTC()}
 		if entry.IsDir() {
 			item.Path += "/"
@@ -96,7 +113,11 @@ func (s *Service) BotComputerFile(home, rel string, max int64) (domain.BotComput
 	if err != nil || !strings.HasPrefix(target, root+string(filepath.Separator)) {
 		return domain.BotComputerFile{}, domain.ErrBotComputerNoFile
 	}
-	file, err := os.Open(target) //nolint:gosec // resolved and checked to be inside the home above
+	// Checked before it is opened: opening a pipe would wait for a writer.
+	if info, err := os.Stat(target); err != nil || !info.Mode().IsRegular() {
+		return domain.BotComputerFile{}, domain.ErrBotComputerNoFile
+	}
+	file, err := os.OpenFile(target, os.O_RDONLY|syscall.O_NONBLOCK, 0) //nolint:gosec // resolved and checked to be inside the home above
 	if err != nil {
 		return domain.BotComputerFile{}, domain.ErrBotComputerNoFile
 	}
@@ -115,7 +136,9 @@ func (s *Service) BotComputerFile(home, rel string, max int64) (domain.BotComput
 // BotComputerJobLog is the end of one job's log, at most max bytes.
 func (s *Service) BotComputerJobLog(home, id string, max int64) (domain.BotComputerFile, error) {
 	job, err := s.Job(home, id)
-	if err != nil {
+	if errors.Is(err, domain.ErrBotJobNotFound) {
+		return domain.BotComputerFile{}, domain.ErrBotComputerNoFile
+	} else if err != nil {
 		return domain.BotComputerFile{}, err
 	}
 	info, err := os.Stat(s.jobLog(home, job.ID))

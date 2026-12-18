@@ -208,13 +208,12 @@ export function useSuspenseBotComputer(id: string) {
 }
 
 /** One file of the bot's home or one job's log, while the reader has it open. */
-export function useBotComputerFile(id: string, target: BotComputerTarget | null) {
+export function useBotComputerFile(id: string, target: BotComputerTarget) {
   const app = useConsumerApp();
-  const ref = target ? (target.kind === 'file' ? target.path : target.jobId) : '';
+  const ref = target.kind === 'file' ? target.path : target.jobId;
   return useQuery<BotComputerFileResponse, Error>({
-    queryKey: botsKeys.computerFile(id, target?.kind ?? 'file', ref),
-    queryFn: () => app.bots.findComputerFile(id, target as BotComputerTarget),
-    enabled: target !== null,
+    queryKey: botsKeys.computerFile(id, target.kind, ref),
+    queryFn: () => app.bots.findComputerFile(id, target),
     retry: false,
   });
 }

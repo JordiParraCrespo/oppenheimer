@@ -40,7 +40,7 @@ export class FindBotComputerHttpController {
   @ApiOperation({
     summary: "Read a bot's computer",
     description:
-      'What the bot keeps in its home on its host (its files and folders, but what git ignores, its scratch folder and hidden ones; at most 2000, depth first) and the jobs it started there (at most 50, newest first), asked of the host now. Nothing is cached. A host that cannot be asked is a `state`, not an error.',
+      'What the bot keeps in its home on its host (its files and folders, but its `.noindex` folders (scratch, installed environments), hidden ones and `node_modules`, `venv` and `__pycache__`; a pipe or a socket, a name that is not UTF-8 and a path past 1,023 bytes are left out too; at most 2000, depth first) and the jobs it started there (at most 50, newest first), asked of the host now. Nothing is cached. A host that cannot be asked is a `state`, not an error.',
   })
   @ApiResponse({ status: 200, type: BotComputerResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })

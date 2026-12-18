@@ -94,7 +94,13 @@ export class RelayBotHomeFilesAdapter implements BotHomeFilesPort {
     };
     const answer = await this.ask(hostId, message);
     if ('kind' in answer) {
-      if (answer.kind === 'failed' && answer.code === 'BOTTURN_013') return { kind: 'no_file' };
+      // BOTTURN_013: no such file in the home; BOTTURN_009: no such job.
+      if (
+        answer.kind === 'failed' &&
+        (answer.code === 'BOTTURN_013' || answer.code === 'BOTTURN_009')
+      ) {
+        return { kind: 'no_file' };
+      }
       return answer;
     }
     if (answer.type !== 'bot.computer.file') return { kind: 'failed', code: 'UNEXPECTED_REPLY' };

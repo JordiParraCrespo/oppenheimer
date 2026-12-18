@@ -6,11 +6,11 @@ import {
   SESSION_PERMISSIONS,
 } from '../agents/catalog.js';
 import {
-  botHomeBackupSchema,
   botComputerFileSchema,
   botComputerLookSchema,
   botComputerReadSchema,
   botComputerViewSchema,
+  botHomeBackupSchema,
   botHomeWriteSchema,
   botHomeWrittenSchema,
   botJobEndedSchema,

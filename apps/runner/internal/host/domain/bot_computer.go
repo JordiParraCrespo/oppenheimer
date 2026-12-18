@@ -8,6 +8,10 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
 )
 
+// BotComputerPathMax is the longest path, in bytes, the tab lists: the
+// wire's schema takes 1,024 characters, and a byte is never fewer.
+const BotComputerPathMax = 1024
+
 // ErrBotComputerNoFile answers a read of a path the home does not hold as a
 // file the tab may show: missing, a folder, or outside the home.
 var ErrBotComputerNoFile = problem.New("BOTTURN_013", http.StatusNotFound, "No such file in the bot's home")

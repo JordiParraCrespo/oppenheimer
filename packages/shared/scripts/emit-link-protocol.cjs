@@ -205,7 +205,9 @@ const CONSTANT_DOCS = {
     'for moving it, and the largest it restores.',
   ],
   botComputerEntriesMax: ['BotComputerEntriesMax is the most entries `bot.computer.view` lists.'],
-  botComputerJobsMax: ['BotComputerJobsMax is the most jobs `bot.computer.view` lists, newest first.'],
+  botComputerJobsMax: [
+    'BotComputerJobsMax is the most jobs `bot.computer.view` lists, newest first.',
+  ],
   botComputerFileMaxChars: [
     'BotComputerFileMaxChars is the most UTF-16 units of text `bot.computer.file` carries:',
     "the start of a file, the end of a job's log.",

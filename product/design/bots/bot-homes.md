@@ -813,10 +813,13 @@ started there, read off its home host when the page opens and on Refresh.
   (`BOT_COMPUTER_ENTRIES_MAX`, then `truncated`), and its jobs, newest
   first, at most 50. Left out: every `.noindex` folder (scratch, the
   installed environments), hidden ones (the runner's `.oppenheimer/`
-  among them), `node_modules`, `venv` and `__pycache__`: what git
-  ignores and what the person did not ask the bot for.
+  among them), `node_modules`, `venv` and `__pycache__`, what the
+  person did not ask the bot for; and what the tab could not read back or
+  the link could not carry: a pipe or a socket, a name that is not UTF-8,
+  a path past 1,023 bytes, and the tail of a listing past the link's frame,
+  each making the view `truncated`.
   `bot.computer.read` answers one file from its start or one job's log
-  from its end, at most 64,000 characters (`BOT_COMPUTER_FILE_MAX_CHARS`),
+  from its end, at most 64,000 bytes (`BOT_COMPUTER_FILE_MAX_CHARS`),
   cut on a character, and a file that is not UTF-8 text (or has a NUL in
   its first 8 KB) as `binary` with no text. A path is resolved through its
   links and checked against the home after, so `..`, a link pointing out,
