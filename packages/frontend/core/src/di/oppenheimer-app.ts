@@ -1,5 +1,7 @@
 import 'reflect-metadata';
 import { Container, type ContainerModule } from 'inversify';
+import type { ActiveAccountService } from '../modules/active-account';
+import { ActiveAccountModule } from '../modules/active-account';
 import type { AnalyticsService } from '../modules/analytics';
 import { AnalyticsModule } from '../modules/analytics';
 import type { IAnalyticsClient } from '../modules/analytics/analytics.client';
@@ -68,6 +70,7 @@ export class OppenheimerApp {
 
     container.load(AnalyticsModule);
     container.load(ErrorReportingModule);
+    container.load(ActiveAccountModule);
     container.load(AuthModule);
     container.load(CapabilitiesModule);
     container.load(FeatureFlagsModule);
@@ -86,6 +89,10 @@ export class OppenheimerApp {
 
   get auth(): AuthService {
     return this.container.get(TOKENS.AuthService);
+  }
+
+  get activeAccount(): ActiveAccountService {
+    return this.container.get(TOKENS.ActiveAccountService);
   }
 
   get users(): UsersService {

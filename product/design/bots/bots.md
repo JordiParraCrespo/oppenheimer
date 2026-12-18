@@ -52,6 +52,22 @@ a time and offers a first task. The steps are `gettingStarted` in
 `bot-prompt.policy.ts` plus the `setupStep` of each tool the turn offers;
 they are the specification, not this paragraph.
 
+**A copy of a bot** (2026-12-10). Duplicate, in a bot's menu (its sidebar
+row, its chat and its settings), makes a new bot right after it in its
+group, its name numbered ("Feynman 2", `uniqueBotName`), on the next
+colour, set up as the source is now: description, a picked face (an
+unpicked one is drawn from the copy's own id), home host (none once the
+person can no longer use it), provider, model, effort, approval level,
+learning, sections, `SOUL.md` and `INSTRUCTIONS.md` (each at revision 1,
+the person as their author; an untouched template soul says the copy's name
+instead), its skills, and its own tool decisions (Allow, Ask, Off) and
+approval rules, so the copy asks wherever the source asks. What it has
+lived stays the source's: the chat, memory, routines, grants for one
+subject ("always allow" for one repository or person), the channels it
+answers on and where its urgent notices go. All of it is one write
+(`POST /v1/bots/:id/duplicate`); the console then opens the copy's Profile
+to rename it.
+
 Postgres is the source of truth for all of it. A bot changes what it is
 and what it knows only through Oppenheimer's tools (§4), and every change
 shows in the chat. Its two documents, `SOUL.md` and `INSTRUCTIONS.md`,
@@ -75,12 +91,14 @@ worker runs it and streams what happens back to the chat.
   | ChatGPT | OpenAI Agents SDK | ChatGPT's Codex backend, on a ChatGPT subscription |
   | Grok (`xai`) | OpenAI Agents SDK | xAI's Responses API (`api.x.ai/v1`), on an xAI API key |
   | Gemini | OpenAI Agents SDK, in Chat Completions mode | the Gemini API's OpenAI-compatible endpoint (`generativelanguage.googleapis.com/v1beta/openai/`), on a Gemini API key |
+  | DeepSeek | Claude Agent SDK, without web search | DeepSeek's Anthropic-compatible endpoint (`api.deepseek.com/anthropic`), on a DeepSeek API key |
 
   A bot made with no provider named, or left on one with no key, goes to
   the first provider the workspace has a key or sign-in for, in the order
-  Anthropic, ChatGPT, OpenAI, Grok, Gemini, GLM (`BOT_PROVIDER_PREFERENCE`,
-  2026-10-18; it was the catalog order before, which put GLM ahead of
-  ChatGPT; Grok joined it on 2026-10-26, Gemini on 2026-12-03).
+  Anthropic, ChatGPT, OpenAI, Grok, Gemini, GLM, DeepSeek
+  (`BOT_PROVIDER_PREFERENCE`, 2026-10-18; it was the catalog order before,
+  which put GLM ahead of ChatGPT; Grok joined it on 2026-10-26, Gemini on
+  2026-12-03, DeepSeek on 2026-12-14).
 
   Both engines get the same system prompt, the same history and the
   same tools, and both are translated into the
@@ -111,8 +129,8 @@ worker runs it and streams what happens back to the chat.
   (`bot_turn."contextTokens"`, `"contextWindow"`, `"planLimits"`) and the
   meter reads the newest. The Claude engine reports the model's window;
   the OpenAI engine reports none, so an OpenAI, ChatGPT, Grok or Gemini bot shows
-  its context in tokens alone, never against a guessed window (GLM runs on
-  the Claude engine and has its window). The plan
+  its context in tokens alone, never against a guessed window (GLM and
+  DeepSeek run on the Claude engine and have their windows). The plan
   windows are what the ChatGPT backend answers each call with (the
   `x-codex-primary-*` and `x-codex-secondary-*` headers the Codex CLI
   reads); a bot on an API key has none to show. There is no Compact button.
@@ -128,7 +146,8 @@ worker runs it and streams what happens back to the chat.
   catalog's for models whose engine cannot say it (`botModelContextWindow`,
   by provider and model: GPT-6.2 Sol 922,000 on OpenAI's API and 500,000 on
   a ChatGPT sign-in, Grok 4.7, GLM-5.4 and 5.3, Gemini 4 Neon and 3.8
-  Flash, from each provider's published figure),
+  Flash, DeepSeek V4.1 Flash and V4 Pro, from each provider's published
+  figure),
   else the one the last turn reported; with neither, the smallest a
   provider here offers, 200,000. Claude Code does it itself, told that cap
   and share (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`,
@@ -329,8 +348,16 @@ worker runs it and streams what happens back to the chat.
     row is not run again; the same call answering the same thing gets a
     note at 5 among the last 30 calls and is refused from 10, so polling
     something that moves is never refused; 5 refusals in one turn stop it
-    as `loop`.
-  Either ends it failed, saying so, with what it wrote kept. A run with a
+    as `loop`;
+  - **a turn adrift** (2026-12-10): 50 tool calls without a word to the
+    person stop it as `adrift`. The count starts again whenever the turn
+    writes text or the person steers it, so only sustained silent churn
+    reaches it: varied calls keep a tool running (the silence guard never
+    arms) and differ each time (the loop guard never refuses), which is how
+    a weak model ran a turn for minutes until the person pressed Stop.
+    Sending it again churns the same way, so it offers no retry; a goal or
+    a loop goes on past it, as past `stalled`, with the turn's work kept.
+  Each ends it failed, saying so, with what it wrote kept. A run with a
   narrow job still passes a step limit (a subagent 8, a completion 1). The
   turns before this one stopped at 20 round trips or 4 minutes
   (`step_limit`, `time_limit`), which their rows keep.
@@ -507,8 +534,9 @@ over the text as soon as it is picked, and a message may be images alone.
   (`attachmentIds` on `POST /bots/:id/messages`); one image is sent by one
   message, claimed in the send's transaction, and only by the person who
   uploaded it: that claim is the one place the rule lives.
-- **Which models.** Anthropic, OpenAI, ChatGPT, Grok and Gemini read images; GLM does
-  not (`BOT_PROVIDER_CATALOG[provider].images`). On a GLM bot the
+- **Which models.** Anthropic, OpenAI, ChatGPT, Grok and Gemini read images; GLM and
+  DeepSeek do not (`BOT_PROVIDER_CATALOG[provider].images`). On a GLM or
+  DeepSeek bot the
   composer refuses a picked image and says to switch the model; with
   images already held, send stays off and says why. Nothing written is
   lost: the words stay in the field and the API refuses the whole message
@@ -808,8 +836,8 @@ branch"), up to 2,000 characters.
     every such goal waited for Resume). Without a time, it pauses;
   - the person pressed Stop on a turn of it (`stopped`), or a turn of it
     failed otherwise (`failed`; the loop guard's `loop` is `blocked`).
-  A turn of it that stopped without fault (its model went `stalled`, its
-  worker restarted: `interrupted`) does not pause it: the next continuation
+  A turn of it that stopped without fault (its model went `stalled`, it
+  churned `adrift`, its worker restarted: `interrupted`) does not pause it: the next continuation
   is told its last turn stopped early and to check what it left in progress
   before repeating it, as Codex and OpenClaw say after a restart.
 - **Who it runs as.** A continuation runs as the owner, with the reach of
@@ -2930,3 +2958,18 @@ The decisions it produced:
   sign-in, Grok 4.7 500,000, GLM-5.4 and 5.3 1M, Gemini 4 Neon and 3.8
   Flash 1,048,576). Replaces
   2026-11-09's 128,000 cap.
+- 2026-12-14: **DeepSeek is a seventh provider** (`deepseek`), on a
+  workspace's DeepSeek API key, stored like GLM's (§2). DeepSeek released
+  V4.1 Flash 1214 that day and the owner asked for it on the bots. The
+  engine is the Claude one, through DeepSeek's Anthropic-compatible
+  endpoint (`api.deepseek.com/anthropic`), as GLM's is through z.ai's:
+  that endpoint is the one DeepSeek documents for Claude Code and carries
+  thinking and tool calls as Anthropic blocks, where its Chat Completions
+  would need each tool call's `reasoning_content` sent back. It runs
+  without web search, which the endpoint does not serve as a server tool.
+  It offers `deepseek-flash` (V4.1 Flash 1214, the default; DeepSeek's
+  alias for its newest Flash, with no pin to the 1017 build it served
+  before) and `deepseek-v4-pro`, both 1,048,576 tokens, at low, high or
+  max effort, high by default, as models.dev lists. No images: V4 Pro
+  reads none and the flag is per provider. It comes last in the fallback
+  order, after GLM.

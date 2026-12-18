@@ -1002,6 +1002,17 @@ export class BotsRepository {
     });
   }
 
+  /**
+   * A copy of the bot, right after it, set up as it is (its documents, skills, engine,
+   * level and host) with none of its chat or memory, its name numbered ("Feynman 2").
+   */
+  duplicate(id: string): Promise<BotEntity> {
+    return callApi(BotsErrors.SAVE_FAILED, async (api) => {
+      const data = await api.body(heyApiSdk.duplicateBot({ path: { id } }));
+      return toBot(data);
+    });
+  }
+
   update(id: string, input: UpdateBotInput): Promise<BotEntity> {
     return callApi(BotsErrors.SAVE_FAILED, async (api) => {
       const data = await api.body(heyApiSdk.updateBot({ path: { id }, body: input }));

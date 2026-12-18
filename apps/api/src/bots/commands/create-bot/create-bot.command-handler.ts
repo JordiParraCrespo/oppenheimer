@@ -77,7 +77,7 @@ export class CreateBotCommandHandler implements ICommandHandler<CreateBotCommand
     });
     const author = userActor(scope.userId);
     const documents = BotDocumentEntity.firstOf(bot, author, firstDocumentsOf(command));
-    const outcome = await this.bots.insert(bot, documents, creator);
+    const outcome = await this.bots.insert(bot, documents, { creator });
     if (outcome === 'group-missing') throw new AppError(BotErrors.GROUP_NOT_FOUND);
     if (outcome === 'creator-changed') throw new BotLooserThanCreatorException();
     if (outcome === 'taken') {

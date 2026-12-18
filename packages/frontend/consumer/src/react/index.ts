@@ -148,6 +148,7 @@ export {
   useDeleteBot,
   useDeleteBotFact,
   useDeleteBotGroup,
+  useDuplicateBot,
   useMoveBotGroup,
   useReloadBotDocuments,
   useRenameBotGroup,

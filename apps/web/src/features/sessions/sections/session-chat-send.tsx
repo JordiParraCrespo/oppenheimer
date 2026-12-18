@@ -8,6 +8,7 @@ import {
 } from '@oppenheimer/frontend-consumer';
 import { useVoiceDictation } from '@oppenheimer/frontend-consumer/react';
 import { ChatQuestionPicker, ErrorAlert } from '@oppenheimer/frontend-web';
+import { filesNeedTextOf } from '@oppenheimer/shared/agents';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChatFeedbackDraftCard } from '../components/chat-feedback-draft';
@@ -92,6 +93,7 @@ export function SessionChatSend({
   const state = useChatState(chat);
   const voice = useVoiceDictation(() => chatVocabulary(chat.snapshot().turns));
   const [failure, setFailure] = useState<Error | null>(null);
+  const [refusal, setRefusal] = useState<string | null>(null);
   const last = state.turns.at(-1);
   const question = pendingQuestion(last);
   const live = question || !agent ? null : pendingPermission(last, state.permission);
@@ -110,6 +112,12 @@ export function SessionChatSend({
 
   async function send(text: string, held: HeldFile[]): Promise<ChatSendResult> {
     setFailure(null);
+    setRefusal(null);
+    // Kept, files and all: the agent would leave them in its prompt, unsent.
+    if (held.length > 0 && text.trim() === '' && agent && filesNeedTextOf(agent)) {
+      setRefusal(t('sessions.session.file.needsText', { agent: sessionAgentLabel(agent) }));
+      return { sent: false, landed: [] };
+    }
     return held.length > 0 && upload ? sendWithFiles(text, held, upload) : deliver(text, 0);
   }
 
@@ -143,6 +151,7 @@ export function SessionChatSend({
           onDismiss={() => setFailure(null)}
         />
       ) : null}
+      <ErrorAlert message={refusal} onDismiss={() => setRefusal(null)} />
       {question?.questions ? (
         <ChatQuestionPicker
           key={question.id}

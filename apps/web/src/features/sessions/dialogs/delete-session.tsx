@@ -1,4 +1,4 @@
-import type { SessionEntity } from '@oppenheimer/frontend-consumer';
+import { type SessionEntity, sessionAgentLabel } from '@oppenheimer/frontend-consumer';
 import { useCloseSession } from '@oppenheimer/frontend-consumer/react';
 import { ConfirmDialog, ErrorAlert } from '@oppenheimer/frontend-web';
 import { useState } from 'react';
@@ -32,8 +32,9 @@ const DESCRIPTION = {
  * A folder session has no worktree and nothing of ours to push: its close
  * ends the terminal and leaves the folder as it is, so it says only that and
  * has no box to tick. A cloud session has nothing on its host at all: the
- * delete removes it from Oppenheimer at once, and it stays on claude.ai/code,
- * whose page the description links to so it can be archived there.
+ * delete removes it from Oppenheimer at once, and it stays at its vendor
+ * (Claude Code, Codex, Antigravity…), named by its agent, whose page the
+ * description links to so it can be archived there.
  */
 export function DeleteSessionDialog({
   session,
@@ -61,6 +62,7 @@ export function DeleteSessionDialog({
       description={
         <Trans
           i18nKey={DESCRIPTION[session.place]}
+          values={{ agent: sessionAgentLabel(session.agent) }}
           components={{
             // Until the session has a page at its vendor, the words stay plain.
             archive: session.cloudUrl ? (

@@ -2,9 +2,9 @@
  * `SESSION_DISPATCH` is what `links/` binds to send a session's work to a host;
  * this module imports that binding rather than providing one. The other direction
  * is the published surface `relay/` calls: `RECORD_SESSION_EVENTS` with a runner's
- * batch, `SESSION_LOOKUP` to redeem an attach ticket or a credential ask, and
- * `SESSION_RECONCILIATION` with a runner's hello. `SESSION_USAGE_READER` is the
- * weekly turn usage other modules read (Plan's Stats), bound to a
+ * batch, `SESSION_LOOKUP` to redeem an attach ticket or a credential ask,
+ * `SESSION_RECONCILIATION` with a runner's hello, and `SESSION_SPAWN` with its
+ * ask for a child. `SESSION_USAGE_READER` is the weekly turn usage other modules read (Plan's Stats), bound to a
  * `SessionUsageReader`.
  */
 export const WORK_SESSION_REPOSITORY = Symbol('WORK_SESSION_REPOSITORY');
@@ -34,6 +34,8 @@ export const SESSION_TERMINAL = Symbol('SESSION_TERMINAL');
 export const RECORD_SESSION_EVENTS = Symbol('RECORD_SESSION_EVENTS');
 export const SESSION_LOOKUP = Symbol('SESSION_LOOKUP');
 export const SESSION_RECONCILIATION = Symbol('SESSION_RECONCILIATION');
+/** A child a session's agent asks its host for (`session.spawn`); `relay/` calls it. */
+export const SESSION_SPAWN = Symbol('SESSION_SPAWN');
 export const SESSION_SHARE_REPOSITORY = Symbol('SESSION_SHARE_REPOSITORY');
 export const SESSION_USAGE_READER = Symbol('SESSION_USAGE_READER');
 /** What sessions measured, for Analytics (`SessionAnalyticsReader`). */

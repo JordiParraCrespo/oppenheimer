@@ -148,6 +148,12 @@ describe('effectsToPlay', () => {
       'snow',
       'rain',
       'matrix',
+      'jedi',
+      'ironman',
+      'ninja',
+      'dragon',
+      'wizard',
+      'chef',
       'bombs',
     ]);
     expect(effectsToPlay(messages, watch, LATER)).toEqual([]);

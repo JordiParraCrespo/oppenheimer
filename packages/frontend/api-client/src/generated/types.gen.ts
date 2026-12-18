@@ -200,6 +200,31 @@ export type DeleteOwnAccountRequest = {
     confirmation: string;
 };
 
+export type DeviceAccountWorkspaceResponseDto = {
+    name: string;
+    slug: string;
+};
+
+export type DeviceAccountResponseDto = {
+    userId: string;
+    name: string;
+    email: string;
+    image: string | null;
+    workspace: DeviceAccountWorkspaceResponseDto | null;
+    /**
+     * The account a request without the `X-Oppenheimer-Account` header acts as (the main session cookie’s).
+     */
+    isDefault: boolean;
+    /**
+     * Its session on this device has expired: listed so it can be signed in again; naming it answers AUTH_003.
+     */
+    sessionExpired: boolean;
+};
+
+export type DeviceAccountsResponseDto = {
+    accounts: Array<DeviceAccountResponseDto>;
+};
+
 export type ResourceActionDto = {
     name: string;
     label?: string;
@@ -1802,6 +1827,10 @@ export type SessionResponseDto = {
      */
     botId: string | null;
     /**
+     * The session whose agent started this one (`runner sessions run`), which the console lists it under. Null for a session a person, a bot, a script or an automation started, and once that session’s row is gone.
+     */
+    parentSessionId: string | null;
+    /**
      * The finished turn nobody has read yet (`ready-for-review`, the console’s blue dot), named the same while it stays unread, whatever else the log records: what `POST /sessions/{id}/report/acknowledge` reads. Null when there is none or it was read.
      */
     unreadReport: string | null;
@@ -2643,7 +2672,7 @@ export type BotResponseDto = {
     /**
      * Who answers it, and so which engine runs.
      */
-    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini';
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek';
     /**
      * A model id the provider offers; null runs the provider's default.
      */
@@ -2694,7 +2723,7 @@ export type CreateBotRequest = {
     avatarColor?: 'mint' | 'tangerine' | 'snow' | 'sky' | 'lilac' | 'lemon' | 'coral' | 'moss';
     groupId?: string | null;
     homeHostId?: string | null;
-    provider?: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini';
+    provider?: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek';
     sections?: Array<'sessions' | 'automations' | 'plan' | 'pulls'>;
 };
 
@@ -2710,7 +2739,7 @@ export type UpdateBotRequest = {
     groupId?: string | null;
     position?: number;
     homeHostId?: string | null;
-    provider?: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini';
+    provider?: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek';
     model?: string | null;
     effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra' | null;
     permission?: 'ask' | 'auto' | 'full';
@@ -2902,7 +2931,7 @@ export type ModelProviderKeyResponseDto = {
 };
 
 export type ModelProviderCredentialResponseDto = {
-    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'groq' | 'elevenlabs' | 'google_places';
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'groq' | 'elevenlabs' | 'google_places';
     /**
      * Whether the workspace has a key for this provider.
      */
@@ -2923,12 +2952,12 @@ export type ModelProviderCredentialResponseDto = {
 };
 
 export type UtilityModelResponseDto = {
-    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'off';
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'off';
     model: string | null;
     /**
      * The bot providers the workspace holds a credential for.
      */
-    available: Array<'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini'>;
+    available: Array<'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek'>;
     /**
      * Whether the server has a model of its own: what automatic runs on.
      */
@@ -2936,7 +2965,7 @@ export type UtilityModelResponseDto = {
 };
 
 export type UpdateUtilityModelRequest = {
-    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'off' | null;
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'off' | null;
     model: string | null;
 };
 
@@ -5013,7 +5042,7 @@ export type BotAnalyticsWokeDto = {
 
 export type BotAnalyticsEndingDto = {
     status: 'completed' | 'cancelled' | 'failed';
-    failure?: 'rate_limit' | 'usage_limit' | 'credential' | 'refused' | 'unavailable' | 'context' | 'time_limit' | 'step_limit' | 'stalled' | 'loop' | 'interrupted' | 'storage' | 'other';
+    failure?: 'rate_limit' | 'usage_limit' | 'credential' | 'refused' | 'unavailable' | 'context' | 'time_limit' | 'step_limit' | 'stalled' | 'loop' | 'adrift' | 'interrupted' | 'storage' | 'other';
     turns: number;
 };
 
@@ -5626,7 +5655,7 @@ export type BotTurnPlanLimitsDto = {
 export type BotTurnResponseDto = {
     id: string;
     status: 'queued' | 'running' | 'completed' | 'cancelled' | 'failed';
-    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini';
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek';
     /**
      * Sent as a steer: while it waits, the running turn takes its message at its next tool call. One the running turn never reached runs as its own turn.
      */
@@ -5642,7 +5671,7 @@ export type BotTurnResponseDto = {
     /**
      * What kind of failure it was, so a client can say whether sending it again can help; null unless it failed.
      */
-    failure: 'rate_limit' | 'usage_limit' | 'credential' | 'refused' | 'unavailable' | 'context' | 'time_limit' | 'step_limit' | 'stalled' | 'loop' | 'interrupted' | 'storage' | 'other' | null;
+    failure: 'rate_limit' | 'usage_limit' | 'credential' | 'refused' | 'unavailable' | 'context' | 'time_limit' | 'step_limit' | 'stalled' | 'loop' | 'adrift' | 'interrupted' | 'storage' | 'other' | null;
     inputTokens: number;
     outputTokens: number;
     /**
@@ -5853,7 +5882,7 @@ export type BotUsageModelResponseDto = {
      * How much of the input was written to the prompt cache.
      */
     cacheWriteTokens: number;
-    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini';
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek';
     model: string;
     /**
      * The turns that ran on this model.
@@ -7646,7 +7675,7 @@ export type VoiceStatusResponseDto = {
 export type VoiceSettingsAvailableDto = {
     transcription: Array<'chatgpt' | 'openai' | 'groq' | 'elevenlabs' | 'speech_key'>;
     synthesis: Array<'openai' | 'elevenlabs' | 'speech_key'>;
-    polish: Array<'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini'>;
+    polish: Array<'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek'>;
 };
 
 export type VoiceSettingsResponseDto = {
@@ -7655,7 +7684,7 @@ export type VoiceSettingsResponseDto = {
     synthesisProvider: 'openai' | 'elevenlabs' | 'speech_key';
     synthesisModel: string | null;
     synthesisVoice: string | null;
-    polishProvider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'off';
+    polishProvider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'off';
     polishModel: string | null;
     available: VoiceSettingsAvailableDto;
 };
@@ -7666,7 +7695,7 @@ export type UpdateVoiceSettingsRequest = {
     synthesisProvider: 'openai' | 'elevenlabs' | 'speech_key' | null;
     synthesisModel: string | null;
     synthesisVoice: string | null;
-    polishProvider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'off' | null;
+    polishProvider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'off' | null;
     polishModel: string | null;
 };
 
@@ -8457,6 +8486,87 @@ export type UpdateUserResponses = {
 };
 
 export type UpdateUserResponse = UpdateUserResponses[keyof UpdateUserResponses];
+
+export type ListDeviceAccountsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/device-accounts';
+};
+
+export type ListDeviceAccountsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type ListDeviceAccountsError = ListDeviceAccountsErrors[keyof ListDeviceAccountsErrors];
+
+export type ListDeviceAccountsResponses = {
+    200: DeviceAccountsResponseDto;
+};
+
+export type ListDeviceAccountsResponse = ListDeviceAccountsResponses[keyof ListDeviceAccountsResponses];
+
+export type SignOutDeviceAccountData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/device-accounts/sign-out';
+};
+
+export type SignOutDeviceAccountErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type SignOutDeviceAccountError = SignOutDeviceAccountErrors[keyof SignOutDeviceAccountErrors];
+
+export type SignOutDeviceAccountResponses = {
+    200: DeviceAccountsResponseDto;
+};
+
+export type SignOutDeviceAccountResponse = SignOutDeviceAccountResponses[keyof SignOutDeviceAccountResponses];
+
+export type SignOutAllDeviceAccountsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/device-accounts/sign-out-all';
+};
+
+export type SignOutAllDeviceAccountsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type SignOutAllDeviceAccountsError = SignOutAllDeviceAccountsErrors[keyof SignOutAllDeviceAccountsErrors];
+
+export type SignOutAllDeviceAccountsResponses = {
+    /**
+     * Every account on this device signed out
+     */
+    204: void;
+};
+
+export type SignOutAllDeviceAccountsResponse = SignOutAllDeviceAccountsResponses[keyof SignOutAllDeviceAccountsResponses];
 
 export type FindAuthzCatalogData = {
     body?: never;
@@ -14601,6 +14711,44 @@ export type CreateBotResponses = {
 
 export type CreateBotResponse = CreateBotResponses[keyof CreateBotResponses];
 
+export type DuplicateBotData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/duplicate';
+};
+
+export type DuplicateBotErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_003 — Bot group not found
+     *
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type DuplicateBotError = DuplicateBotErrors[keyof DuplicateBotErrors];
+
+export type DuplicateBotResponses = {
+    201: BotResponseDto;
+};
+
+export type DuplicateBotResponse = DuplicateBotResponses[keyof DuplicateBotResponses];
+
 export type DeleteBotData = {
     body?: never;
     path: {
@@ -16405,6 +16553,18 @@ export type FindAutomationRunsData = {
          */
         page?: number;
         /**
+         * The IANA zone `from` and `to` are days in. Default UTC
+         */
+        timeZone?: string;
+        /**
+         * Last day, included; at most 90 days after `from`
+         */
+        to?: string;
+        /**
+         * First day, `YYYY-MM-DD` in `timeZone`; with `to`, wins over `window`
+         */
+        from?: string;
+        /**
          * Default `30d`
          */
         window?: '24h' | '7d' | '30d';
@@ -16451,6 +16611,14 @@ export type FindRunHistoryData = {
          * The viewer’s IANA zone, whose midnights split the days. Default `UTC`
          */
         timezone?: string;
+        /**
+         * Last day (`YYYY-MM-DD` in `timezone`), included
+         */
+        to?: string;
+        /**
+         * First day (`YYYY-MM-DD` in `timezone`), with `to`; together they win over `days`, 90 days at most
+         */
+        from?: string;
         /**
          * Default 30
          */

@@ -62,6 +62,13 @@ describe('uniqueBotName', () => {
     expect(named).toHaveLength(BOT_NAME_MAX);
     expect(named.endsWith(' 2')).toBe(true);
   });
+
+  it('drops an emoji the cut would split, never leaving half of it', () => {
+    const long = `${'a'.repeat(BOT_NAME_MAX - 3)}😀`;
+    const named = uniqueBotName(long, [long]);
+    expect(named).toBe(`${'a'.repeat(BOT_NAME_MAX - 3)} 2`);
+    expect(named.isWellFormed()).toBe(true);
+  });
 });
 
 describe('avatarColorFor', () => {

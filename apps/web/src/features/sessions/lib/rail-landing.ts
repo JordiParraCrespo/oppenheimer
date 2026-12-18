@@ -1,3 +1,4 @@
+import { accountStorage } from '@oppenheimer/frontend-core';
 /**
  * The rail's items by id and route, in the order a reader who never dragged
  * one sees it, and the reader's own order as this device keeps it. Apart from
@@ -36,7 +37,7 @@ function isRailItemId(value: unknown): value is RailItemId {
 /** What this device stored, as it stored it; anything unreadable is nothing. */
 function storedIds(): unknown[] {
   try {
-    const stored: unknown = JSON.parse(window.localStorage.getItem(RAIL_ORDER_KEY) ?? '[]');
+    const stored: unknown = JSON.parse(accountStorage.getItem(RAIL_ORDER_KEY) ?? '[]');
     return Array.isArray(stored) ? stored : [];
   } catch {
     // Storage switched off, or something from an older shape: the default order.
@@ -59,7 +60,7 @@ export function storedRailOrder(): RailItemId[] {
 
 export function rememberRailOrder(order: readonly RailItemId[]) {
   try {
-    window.localStorage.setItem(RAIL_ORDER_KEY, JSON.stringify(order));
+    accountStorage.setItem(RAIL_ORDER_KEY, JSON.stringify(order));
   } catch {
     // Private browsing or a full quota: the order holds until the page reloads.
   }

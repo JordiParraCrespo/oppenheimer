@@ -1,6 +1,6 @@
 ---
 title: CLI and MCP
-description: Driving Oppenheimer from scripts and other agents with the opp command line and the MCP server, signing in, scoped API tokens and their scopes, handing work to another host, the commands and tools available, exit codes, and current limits.
+description: Driving Oppenheimer from scripts and other agents with the opp command line and the MCP server, signing in, profiles for several accounts, scoped API tokens and their scopes, handing work to another host, the commands and tools available, exit codes, and current limits.
 sidebar_position: 10
 ---
 
@@ -25,7 +25,21 @@ opp whoami                                    # who you are and what the token c
 opp logout                                    # revokes the token
 ```
 
-`opp login` never stores your session; it stores only the token, in `~/.config/oppenheimer/config.json` (mode 0600). Profiles let one machine talk to several deployments (`opp --profile staging login`). `OPPENHEIMER_API_URL` and `OPPENHEIMER_API_TOKEN` override the profile.
+`opp login` never stores your session; it stores only the token, in `~/.config/oppenheimer/profiles/default.json` (mode 0600).
+
+### Several accounts: profiles
+
+Each account gets a **profile** of its own, holding that account's token:
+
+```bash
+opp login                          # your first account, as the "default" profile
+opp --profile acme login           # another account, on the "acme" profile
+opp --profile acme sessions list   # acts as that account
+OPP_PROFILE=acme opp hosts list    # the same, from the environment
+opp profiles                       # every profile on this machine, the one in use starred
+```
+
+A command with no `--profile` and no `OPP_PROFILE` acts as `default`. A named profile always uses its own token: a profile that is not logged in stops with exit 3 rather than using another account's. With no profile named, `OPPENHEIMER_API_URL` and `OPPENHEIMER_API_TOKEN` override `default`. The single `config.json` older versions of `opp` wrote moves to the profiles on the first run. A profile can also point at another deployment (`opp --profile staging --api-url https://… login`).
 
 Tokens are managed with `opp tokens list | create | revoke | permissions`. A token:
 
@@ -91,6 +105,15 @@ opp --token <the token> mcp install --client claude-code
 opp mcp status
 ```
 
+A server acts as the one account its token belongs to. For two accounts, install two servers side by side, each under its own name:
+
+```bash
+opp --profile default mcp install --client claude-code --name oppenheimer
+opp --profile acme mcp install --client claude-code --name oppenheimer-acme
+```
+
+The agent then has each tool twice, once per server, and picks the account by the server it calls; `whoami` on each says which account it is.
+
 The server runs over stdio with an API token, or as one hosted server over Streamable HTTP with a bearer token per request. An agent sees only the tools its token's scopes allow.
 
 | Area | Tools |
@@ -106,6 +129,7 @@ The usual flow is `list_hosts`, `start_session` with a focused task, `wait_for_s
 
 ## Limits
 
+- The Chrome extension is connected to one account per install, the one whose token is in its popup; it reports to that account only.
 - Signing an MCP client in through OAuth (the console's consent screen) works, but such a grant is not tied to a workspace yet, so workspace tools refuse it. Use a pinned API token.
 - An agent in a session has no automatic Oppenheimer credential; give it a token if it should run `opp`.
 - Sessions started by `opp` are not shown as children of the session that started them.

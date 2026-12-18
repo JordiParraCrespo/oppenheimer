@@ -106,6 +106,8 @@ describe('coding agent catalog', () => {
     expect(levelsOf('codex', null)).toEqual(levelsOf('codex', 'gpt-6.2-sol'));
     expect(effortFor('codex', 'gpt-6.2-sol')?.default).toBe('low');
     expect(levelsOf('codex', 'gpt-6.2-astra')).toContain('ultra');
+    expect(levelsOf('codex', 'gpt-6.3-astra')).toContain('ultra');
+    expect(effortFor('codex', 'gpt-6.3-astra')?.default).toBe('low');
     expect(effortFor('codex', 'gpt-6.1-sol')?.default).toBe('low');
     expect(effortFor('codex', 'gpt-6-sol')?.default).toBe('medium');
     expect(effortFor('codex', 'gpt-6.1-terra')?.default).toBe('medium');

@@ -40,7 +40,7 @@ import { MUSE_AGENT } from './muse.js';
 import { OPENCODE_MODELS } from './opencode-models.js';
 import { OMP_AGENT, PI_AGENT } from './pi-family.js';
 import { QWEN_AGENT } from './qwen.js';
-import { TYPED_INPUT } from './typed-input.js';
+import { BRACKETED_INPUT, TYPED_INPUT } from './typed-input.js';
 import { ZCODE_AGENT } from './zcode.js';
 
 /**
@@ -401,6 +401,24 @@ export interface CodingAgentInput {
    */
   readonly clear?: CodingAgentClear;
   /**
+   * Every message the chat types goes as a bracketed paste, a single line
+   * too, for a CLI that takes an Enter right after unbracketed text for a
+   * newline in a paste: agy reads one within 10 ms of the last typed key as
+   * pasted, and the browser's own gap does not survive the relay and the
+   * network, which can hand both over at once. The brackets end the paste
+   * where the message does. Absent: one line is typed as keys. Every sender
+   * reads it through `bracketedOf`; the runner pastes bracketed already.
+   */
+  readonly bracketed?: boolean;
+  /**
+   * A file goes only with words: the CLI attaches a pasted file's path but
+   * takes no Enter on a prompt that holds no text, so a file sent alone stays
+   * in the prompt, unsent (agy 1.5.30 trims the prompt's text and sends
+   * nothing when it is empty, whatever is attached). Absent: a file can go
+   * alone. Every sender reads it through `filesNeedTextOf`.
+   */
+  readonly filesNeedText?: boolean;
+  /**
    * What is typed, each line then `submit`, before the runner ends the
    * agent's terminal (a stop, a close): for an agent whose work outlives its
    * terminal, the lines that end that work. Absent: ending the terminal ends
@@ -633,7 +651,12 @@ export const CODING_AGENTS: Readonly<Record<CodingAgentId, CodingAgentDefinition
     id: 'codex',
     label: 'Codex',
     command: 'codex',
-    input: TYPED_INPUT,
+    // Codex's prompt takes an Enter within 120 ms of a burst of typed keys for
+    // a newline in a paste (`PASTE_ENTER_SUPPRESS_WINDOW`, codex-rs/tui's
+    // `paste_burst.rs`), longer than the chat waits before its Enter, so the
+    // chat brackets every message, one line too. An explicit paste clears that
+    // window, so the Enter after it sends.
+    input: BRACKETED_INPUT,
     loginTargets: Object.freeze([
       Object.freeze({ host: 'auth.openai.com' }),
       Object.freeze({ host: 'platform.openai.com' }),
@@ -916,6 +939,16 @@ export function isCodingAgentId(value: unknown): value is CodingAgentId {
  */
 export function clearOf(agent: string): CodingAgentClear | undefined {
   return isCodingAgentId(agent) ? CODING_AGENTS[agent].input?.clear : undefined;
+}
+
+/** Whether every message to `agent` goes as a bracketed paste (`CodingAgentInput.bracketed`). */
+export function bracketedOf(agent: string): boolean {
+  return isCodingAgentId(agent) ? CODING_AGENTS[agent].input?.bracketed === true : false;
+}
+
+/** Whether `agent` sends a file only with words (`CodingAgentInput.filesNeedText`). */
+export function filesNeedTextOf(agent: string): boolean {
+  return isCodingAgentId(agent) ? CODING_AGENTS[agent].input?.filesNeedText === true : false;
 }
 
 /**

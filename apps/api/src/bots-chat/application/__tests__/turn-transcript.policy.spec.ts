@@ -10,6 +10,7 @@ import { carrySkillNudge } from '../../domain/bot-skill-learning.policy';
 import { SUBAGENT_DATA_KEY } from '../../domain/bot-subagent.policy';
 import { BotTurnEntity } from '../../domain/bot-turn.entity';
 import {
+  ADRIFT_ERROR,
   failureKindOf,
   LOOP_ERROR,
   STALLED_ERROR,
@@ -593,10 +594,11 @@ describe('TurnTranscript', () => {
 
   // What breaks this: a turn the watch stopped ending as cancelled, so the
   // chat says the person stopped it and a goal reads it as their Stop.
-  it('fails a turn its model left silent, or that looped, saying so, and keeps what it wrote', () => {
+  it('fails a turn its model left silent, that looped, or that drifted, saying so, and keeps what it wrote', () => {
     for (const [interruption, error] of [
       ['stalled', STALLED_ERROR],
       ['loop', LOOP_ERROR],
+      ['adrift', ADRIFT_ERROR],
     ] as const) {
       const subject = turn();
       subject.start(new Date());

@@ -9,13 +9,18 @@
 
 import type { CodingAgentDefinition } from './catalog.js';
 import { GEMINI_4_LEVELS, GEMINI_FLASH_LEVELS, levels } from './effort-levels.js';
-import { TYPED_INPUT } from './typed-input.js';
+import { BRACKETED_INPUT } from './typed-input.js';
 
 export const ANTIGRAVITY_AGENT: CodingAgentDefinition = Object.freeze({
   id: 'antigravity',
   label: 'Antigravity',
   command: 'agy',
-  input: TYPED_INPUT,
+  // agy's prompt takes an Enter within 10 ms of unbracketed typing for a
+  // pasted newline (agy 1.5.29's `absorbUnbracketedPasteNewline`), so the
+  // chat brackets every message, one line too. Its Enter sends nothing on a
+  // prompt with no text, an attached image included, so a file goes only
+  // with words.
+  input: Object.freeze({ ...BRACKETED_INPUT, filesNeedText: true }),
   // No `loginTargets` yet. A personal account signs in with Google OAuth,
   // through an `accounts.google.com/o/oauth2/…` URL agy opens or, on a host
   // with no browser, prints; but a new host widens the link's `loginUrl`

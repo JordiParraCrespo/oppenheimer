@@ -1,4 +1,5 @@
 import type { ProjectEntity, SessionEntity } from '@oppenheimer/frontend-consumer';
+import { accountStorage, activeAccountStore } from '@oppenheimer/frontend-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   mergeOrder,
@@ -9,6 +10,9 @@ import {
   SIDEBAR_ORDER_KEY,
   storedSidebarOrder,
 } from '../lib/sidebar-order';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+activeAccountStore.setState({ accountId: 'account-1' });
 
 /**
  * The sidebar order a reader dragged comes back on the next visit, and never
@@ -32,7 +36,7 @@ describe('storedSidebarOrder', () => {
   it.each(['{not json', '"b"', '{"projects":"b","sessions":[1,"s1","s1"]}'])(
     'reads %s as what it can make of it',
     (raw) => {
-      window.localStorage.setItem(SIDEBAR_ORDER_KEY, raw);
+      accountStorage.setItem(SIDEBAR_ORDER_KEY, raw);
       const order = storedSidebarOrder();
       expect(order.projects).toEqual([]);
       expect(order.sessions).toEqual(raw.includes('s1') ? ['s1'] : []);

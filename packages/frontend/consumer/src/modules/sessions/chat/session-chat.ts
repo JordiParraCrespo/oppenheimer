@@ -42,6 +42,7 @@ import {
 import { FirstLoad, linesToCome, Quiet } from './session-chat-history';
 import { isHostWake, typedPrompt, withoutReminders } from './session-chat-prompt';
 import { type ChatSending, SentMessages } from './session-chat-sending';
+import { WritingClock } from './session-chat-speed';
 import { Subagents } from './session-chat-subagents';
 import {
   type ChatTaskChange,
@@ -233,6 +234,14 @@ export interface ChatTurn {
    * clock of the turn's work leaves it out. Absent for none.
    */
   idleMs?: number;
+  /**
+   * What the model wrote in the turn and how long it took to write it, for
+   * its speed: the output tokens of each answer, and the time from what the
+   * agent was handed (the prompt, a tool's result) to the answer's last
+   * line, so time spent running tools is left out. Absent from a host that
+   * does not send the counts.
+   */
+  output?: { tokens: number; ms: number };
   /** The last turn, while the agent has not answered in words or a call is open. */
   working: boolean;
 }
@@ -638,6 +647,8 @@ export class SessionChat {
   private type: ((data: string, sending?: string) => void) | null = null;
   /** How the agent's prompt is emptied before a message; null for an agent that needs nothing. */
   private clear: CodingAgentClear | null = null;
+  /** Every message goes as a bracketed paste, one line too (`connect`). */
+  private bracketed = false;
   /** Asks the host for the turns before an offset, lent with the input (`connect`). */
   private askOlder: ((before: number) => void) | null = null;
   /** Where in the transcript the lines held start: 0 for its first line. */
@@ -960,15 +971,20 @@ export class SessionChat {
    * that learns the message did not arrive (`unsend`). `interruptible:
    * false` says the source cannot stop a turn (`ChatState.interruptible`).
    * `clear` empties the agent's prompt before a message (`clearOf`, ZCode's
-   * Ctrl+U).
+   * Ctrl+U); `bracketed` sends one line as a paste too (`bracketedOf`, agy's).
    */
   connect(
     type: (data: string, sending?: string) => void,
     askOlder?: (before: number) => void,
-    { interruptible = true, clear }: { interruptible?: boolean; clear?: CodingAgentClear } = {},
+    {
+      interruptible = true,
+      clear,
+      bracketed = false,
+    }: { interruptible?: boolean; clear?: CodingAgentClear; bracketed?: boolean } = {},
   ): () => void {
     this.type = type;
     this.clear = clear ?? null;
+    this.bracketed = bracketed;
     this.askOlder = askOlder ?? null;
     if (this.state.interruptible !== interruptible) this.publish({ ...this.state, interruptible });
     return () => {
@@ -984,7 +1000,10 @@ export class SessionChat {
   /**
    * A message for the agent, typed the way a person would type it into the
    * terminal: a line as it is, several lines as one paste, then Enter. The
-   * chat never reaches the agent any way the terminal could not.
+   * chat never reaches the agent any way the terminal could not. An agent
+   * that reads an Enter right after typed keys as part of a paste (agy) takes
+   * every message as a paste, so its end is the brackets', not a timing the
+   * network may not keep.
    *
    * `files` says how many of the message's files are already in the prompt
    * (their paths, pasted by the host), so the words may be empty: Enter alone sends
@@ -997,7 +1016,13 @@ export class SessionChat {
     if (!type || (empty && !withFiles)) return;
     const sent = this.startSending(empty ? '' : message, files);
     const typeMessage = () => {
-      if (!empty) type(message.includes('\n') ? `${PASTE_START}${message}${PASTE_END}` : message);
+      // A paste's end in the words would end the paste early: it is dropped.
+      if (!empty)
+        type(
+          this.bracketed || message.includes('\n')
+            ? `${PASTE_START}${message.replaceAll(PASTE_END, '')}${PASTE_END}`
+            : message,
+        );
       setTimeout(() => type('\r', sent), SUBMIT_AFTER_TEXT_MS);
     };
     // A prompt can hold text nobody left there (ZCode recalls its last one on
@@ -1186,6 +1211,10 @@ type Reading =
       model: string | null;
       at: Date | null;
       contextTokens?: number | null;
+      /** The API message the line is part of: Claude Code writes one line per block. */
+      messageId?: string | null;
+      /** The message's output tokens as they stood at this line: a later line of it has more. */
+      outputTokens?: number | null;
     }
   | { kind: 'results'; results: ChatResult[]; at: Date | null }
   /**
@@ -1230,6 +1259,8 @@ export function classify(value: unknown, index: number, sidechain = false): Read
       model: modelOf(message.model),
       at,
       contextTokens: contextOf(message.usage),
+      messageId: text(message.id),
+      outputTokens: outputOf(message.usage),
     };
   }
   if (entry.type !== 'user') return null;
@@ -1415,6 +1446,7 @@ function buildTurns(
   const answered = new Set<ChatTurn>();
   /** How many steps a turn held when the host last woke its agent. */
   const woken = new Map<ChatTurn, number>();
+  const writing = new WritingClock<ChatTurn>();
   const current = (id: string, at: Date | null, index: number): ChatTurn => {
     const last = turns.at(-1);
     if (last) return last;
@@ -1425,6 +1457,9 @@ function buildTurns(
   for (let index = from; index < count; index += 1) {
     const reading = classify(entryAt(index), index, sidechain);
     if (!reading) continue;
+    if (reading.kind !== 'steps') {
+      writing.line(reading.kind === 'prompt' ? reading.prompt.at : reading.at);
+    }
     switch (reading.kind) {
       case 'prompt':
         starts.push(index);
@@ -1443,6 +1478,11 @@ function buildTurns(
             model: reading.model,
           });
         }
+        writing.line(reading.at, {
+          turn,
+          message: reading.messageId ?? reading.id,
+          tokens: reading.outputTokens ?? null,
+        });
         model = reading.model ?? model;
         turn.model = reading.model ?? turn.model;
         turn.contextTokens = reading.contextTokens ?? turn.contextTokens;
@@ -1499,6 +1539,7 @@ function buildTurns(
     const fresh = woken.get(last) === last.steps.length;
     last.working = !answered.has(last) && (fresh || isWorking(last));
   }
+  writing.settle();
   foldTasks(turns, tasks);
   return { turns, starts };
 }
@@ -1594,6 +1635,12 @@ function contextOf(value: unknown): number | null {
   const total =
     count('input_tokens') + count('cache_creation_input_tokens') + count('cache_read_input_tokens');
   return total > 0 ? total : null;
+}
+
+/** The tokens an answer wrote, off its `usage`. */
+function outputOf(value: unknown): number | null {
+  const n = record(value)?.output_tokens;
+  return typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : null;
 }
 
 /** A share the CLI sent, as a number from 0 to 100, or none. */

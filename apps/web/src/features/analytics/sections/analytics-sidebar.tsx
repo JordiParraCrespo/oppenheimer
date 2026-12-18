@@ -37,9 +37,11 @@ const AI_ICONS: Record<AiPage, ReactNode> = {
   limits: <Gauge />,
 };
 
-/** A row's link keeps the range, and the project where the tab takes one. */
+/** A row's link keeps the range or the picked days, and the project where the tab takes one. */
 const keepSearch = (tab: AnalyticsTab) => (previous: Record<string, unknown>) => ({
   range: previous.range,
+  from: previous.from,
+  to: previous.to,
   project: takesProject(tab) ? previous.project : undefined,
 });
 

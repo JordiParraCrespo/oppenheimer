@@ -1,4 +1,9 @@
-import { BOT_AVATAR_COLORS, BOT_NAME_MAX, type BotAvatarColor } from '@oppenheimer/shared';
+import {
+  BOT_AVATAR_COLORS,
+  BOT_NAME_MAX,
+  type BotAvatarColor,
+  botSoulFor,
+} from '@oppenheimer/shared';
 
 /**
  * The first names a blank bot is born with: physicists, in keeping with the
@@ -67,12 +72,35 @@ export function uniqueBotName(base: string, taken: readonly string[]): string {
   if (!used.has(trimmed.toLowerCase())) return trimmed;
   for (let n = 2; ; n++) {
     const suffix = ` ${n}`;
-    const candidate = `${trimmed.slice(0, BOT_NAME_MAX - suffix.length).trimEnd()}${suffix}`;
+    const candidate = `${fitting(trimmed, BOT_NAME_MAX - suffix.length).trimEnd()}${suffix}`;
     if (!used.has(candidate.toLowerCase())) return candidate;
   }
+}
+
+/**
+ * The longest start of `text` within `max` UTF-16 units (what the name's limit
+ * counts), cut between code points so an emoji at the cut is dropped whole rather
+ * than split into a lone surrogate.
+ */
+function fitting(text: string, max: number): string {
+  let kept = '';
+  for (const point of text) {
+    if (kept.length + point.length > max) break;
+    kept += point;
+  }
+  return kept;
 }
 
 /** The colour a new bot is drawn on: the next of the eight, so neighbours differ. */
 export function avatarColorFor(existingBots: number): BotAvatarColor {
   return BOT_AVATAR_COLORS[existingBots % BOT_AVATAR_COLORS.length];
+}
+
+/**
+ * A duplicate's `SOUL.md`: the source's own words, except the untouched template
+ * that says the source's name, which would have the copy call itself by it; that
+ * one is the template again, saying the copy's name.
+ */
+export function soulForDuplicate(source: { name: string; soul: string }, copyName: string): string {
+  return source.soul === botSoulFor(source.name) ? botSoulFor(copyName) : source.soul;
 }

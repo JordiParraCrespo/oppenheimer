@@ -4,9 +4,17 @@ import { LlmRateLimitError } from '@oppenheimer/backend-llm';
  * Who answers a bot's turn. `glm` is z.ai's Anthropic-compatible endpoint;
  * `chatgpt` is a ChatGPT subscription, through the backend the Codex CLI uses;
  * `xai` is Grok, through xAI's Responses API; `gemini` is a Gemini API key,
- * through the Gemini API's OpenAI-compatible Chat Completions.
+ * through the Gemini API's OpenAI-compatible Chat Completions; `deepseek` is
+ * DeepSeek's Anthropic-compatible endpoint.
  */
-export type BotProvider = 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini';
+export type BotProvider =
+  | 'anthropic'
+  | 'glm'
+  | 'openai'
+  | 'chatgpt'
+  | 'xai'
+  | 'gemini'
+  | 'deepseek';
 
 /** How hard the model thinks. Each engine maps it to what its SDK takes. */
 export type BotEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
@@ -140,7 +148,7 @@ export interface BotTurnRequest {
    * The model's context window in tokens, when the caller knows it. Mid-turn
    * compaction takes its share of it, up to `BOT_COMPACTION_MAX_TOKENS`
    * (`compactionThreshold`). Claude Code knows an Anthropic model's own and
-   * is told this one only for GLM, which it does not recognize.
+   * is told this one only for GLM and DeepSeek, which it does not recognize.
    */
   contextWindow?: number | null;
   /**

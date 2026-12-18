@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { HostAccessPort } from '../../../../hosts/application/host-access.port';
 import type { HostFoldersOutcome, HostFoldersPort } from '../../../application/host-folders.port';
 import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
-import { WorkSessionMapper } from '../../../work-session.mapper';
+import { HostFoldersMapper } from '../../../host-folders.mapper';
 import { FindHostFoldersQuery } from '../find-host-folders.query';
 import {
   FindHostFoldersQueryHandler,
@@ -108,9 +108,9 @@ describe('FindHostFoldersQueryHandler', () => {
   });
 });
 
-describe('WorkSessionMapper.toFoldersResponse', () => {
+describe('HostFoldersMapper.toResponse', () => {
   it('joins each entry onto the listed folder and spells out what the runner left unsaid', () => {
-    const dto = new WorkSessionMapper().toFoldersResponse(LISTING, RECENT);
+    const dto = HostFoldersMapper.toResponse(LISTING, RECENT);
 
     expect(dto).toEqual({
       path: '/home/jordi/code',
@@ -127,7 +127,7 @@ describe('WorkSessionMapper.toFoldersResponse', () => {
   });
 
   it('joins at the root without doubling the separator', () => {
-    const dto = new WorkSessionMapper().toFoldersResponse(
+    const dto = HostFoldersMapper.toResponse(
       { path: '/', parent: null, home: '/root', entries: [{ name: 'srv' }], truncated: true },
       [],
     );

@@ -1,6 +1,6 @@
 import type { Command } from 'commander';
 import { ApiClient } from './client';
-import { type Profile, readConfig, resolveProfile } from './config';
+import { type Profile, resolveProfile } from './config';
 import { NotLoggedInError } from './errors';
 
 /** Global flags, available to every command. */
@@ -28,9 +28,7 @@ export function contextFor(
   options: { requireAuth?: boolean } = {},
 ): CommandContext {
   const globals = globalOptions(command);
-  const config = readConfig();
   const { name, profile } = resolveProfile({
-    config,
     profile: globals.profile,
     apiUrl: globals.apiUrl,
     token: globals.token,

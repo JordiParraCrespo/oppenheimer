@@ -6,7 +6,11 @@ import {
   useStickToBottom,
 } from '@oppenheimer/design-system-web';
 import { LoaderIcon } from '@oppenheimer/design-system-web/icons';
-import type { SessionChat as Chat, SessionAgent } from '@oppenheimer/frontend-consumer';
+import {
+  type SessionChat as Chat,
+  type SessionAgent,
+  writingIsTimed,
+} from '@oppenheimer/frontend-consumer';
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -204,7 +208,13 @@ export function SessionChat({
                     </div>
                   ) : null}
                   {shown.map((id) => (
-                    <SessionChatTurn key={id} chat={chat} id={id} found={found === id} />
+                    <SessionChatTurn
+                      key={id}
+                      chat={chat}
+                      id={id}
+                      found={found === id}
+                      timed={writingIsTimed(agent)}
+                    />
                   ))}
                   <SessionChatSending chat={chat} />
                   <SessionChatActivity chat={chat} />

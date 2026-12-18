@@ -104,6 +104,13 @@ export interface WorkSessionProps extends SessionFold {
    */
   botId: string | null;
   /**
+   * The session whose agent started this one (`session.spawn`), and null for
+   * every other session, and once that session's row is gone. Immutable.
+   */
+  parentSessionId: string | null;
+  /** How the host keeps a child, resent with every launch of it. Null for no child. */
+  childOptions: SessionChildOptions | null;
+  /**
    * The session's latest turn, as the repository last read it under the row
    * lock. Null before the first prompt. Folded by `recordEvent` like every other
    * projection; the changed turns are written back by the repository.
@@ -134,6 +141,19 @@ export interface CreateWorkSessionProps {
   origin?: SessionOrigin;
   /** The bot that asked, with origin `bot` and only with it. */
   botId?: string | null;
+  /** The session whose agent asked for this one, and how the host keeps it. */
+  child?: SessionChild;
+}
+
+/** How a host keeps a child session: `session.create`'s `child` block, less the parent. */
+export interface SessionChildOptions {
+  outliveParent: boolean;
+  quiet: boolean;
+  keep: boolean;
+}
+
+export interface SessionChild extends SessionChildOptions {
+  parentSessionId: string;
 }
 
 /** A session in a vendor's cloud: no host, folder or checkout; its agent is the vendor's. */
@@ -228,6 +248,14 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
         cloudRun: null,
         origin: props.origin ?? 'person',
         botId: botIdOf(props),
+        parentSessionId: props.child?.parentSessionId ?? null,
+        childOptions: props.child
+          ? {
+              outliveParent: props.child.outliveParent,
+              quiet: props.child.quiet,
+              keep: props.child.keep,
+            }
+          : null,
         latestTurn: null,
         name: props.name ?? props.slug,
         nameSource: props.name ? 'user' : null,
@@ -274,6 +302,8 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
         cloudRun: props.cloudRun,
         origin: props.origin ?? 'person',
         botId: botIdOf(props),
+        parentSessionId: null,
+        childOptions: null,
         latestTurn: null,
         name: props.name ?? props.slug,
         nameSource: props.name ? (props.nameSource ?? 'user') : null,
@@ -291,6 +321,14 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
 
   get botId(): string | null {
     return this.props.botId;
+  }
+
+  get parentSessionId(): string | null {
+    return this.props.parentSessionId;
+  }
+
+  get childOptions(): SessionChildOptions | null {
+    return this.props.childOptions;
   }
 
   get latestTurn(): SessionTurnFold | null {

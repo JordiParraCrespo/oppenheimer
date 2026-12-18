@@ -18,7 +18,7 @@ The **Work** tab shows how tasks, milestones and the To do list moved over the r
 - **Throughput**: tasks created, completed by you and completed by agents, per day (per week on 30 and 90 days).
 - **Where tasks wait**: the median time a task spent in To do, Doing and Review, by the week it left the column. A task counts once it moves on, so one still sitting in a column is not in it yet.
 - **Milestones**: each open milestone's tasks done out of all, the day it reaches 100% at the pace of the last four weeks, and its target. Late ones come first.
-- **The To do list**: for each day, the tasks planned for it (put on that day, or due that day, and not taken off To do) and how many were done that day. Moves of a task's TODO day are logged from the day this shipped, so the chart starts there and says "Measured from" that day.
+- **The To do list**: for each day, the tasks planned for it (put on that day, or due that day, and not taken off To do) and how many were done that day. The chart starts on the day moves of a TODO day began to be logged, and says "Measured from" it.
 - **By project or milestone**: completed, median cycle time, reopened, slipped (a due date moved later or off, or a milestone's target moved), your attended time on their sessions and their cost. A row opens Plan filtered to it.
 
 ## Sessions
@@ -33,7 +33,7 @@ The tiles at the top:
 - **Median answer time**: from an agent becoming blocked to it working again, as a median, with the 75th percentile under it. A wait that ended another way (the agent went idle, or the session stopped) is not an answer.
 - **Agent working time**.
 - **Sessions started**, and how many were active in the range.
-- **Failed starts**: sessions that failed before their agent was seen running. A session whose terminal opened but whose clone, worktree or agent launch failed counts here; one that failed after its agent reported working, waiting or idle is a run that failed, not a failed start. After a retry, each attempt counts on its own.
+- **Failed starts**: sessions that failed before their agent was seen running. A failed clone, worktree or agent launch counts; a session that failed after its agent reported a state is a failed run. Each retry counts on its own.
 - **Restarts**: an agent started again in the same session.
 - **Sessions per task**, over the tasks that hold a session.
 - **Pull requests followed**: those your agents asked to be woken by.
@@ -59,9 +59,9 @@ What the tab does not measure yet:
 
 ## AI
 
-The **AI** tab answers what the AI costs you. It counts the agents in your sessions and your bots together, and splits every figure by where it came from. It has four pages, listed under **AI** in the sidebar; each keeps the range and the project.
+The **AI** tab answers what the AI costs you. It counts the agents in your sessions and your bots together, and splits every figure by where it came from. Its four pages, under **AI** in the sidebar, keep the range and the project.
 
-When you pick a project, the bots are left out, since a bot works for the workspace and has no project, and the page says so.
+Picking a project leaves the bots out, as they have none, and the page says so.
 
 ### Overview
 
@@ -70,7 +70,7 @@ When you pick a project, the bots are left out, since a bot works for the worksp
 - **Efficiency**: the cache hit rate (cache reads as a share of all input, sessions and bots apart), the tokens a session's model response read and wrote, cache included, and the bots' messages.
 - Then a year of activity, the busiest models and hour, time and tokens per day, the tools (a bot's tool is marked as a bot's), and a table by project, task or session.
 
-A bot's cost is priced like a session's: its tokens are kept with its fresh input apart from its cache reads and writes, the way sessions count them, and they are read from the bots' own record, so clearing a bot's chat does not remove its spend.
+A bot's cost is priced like a session's, cache reads and writes apart, from the bots' own record, so clearing a bot's chat does not remove its spend.
 
 ### Models
 
@@ -78,13 +78,13 @@ Each model's tokens and cost per day, the cache hit rate per day of the three bu
 
 ### Tools
 
-Tool calls with the sessions and bots apart, how many failed, how many tools were used and how many are new against the range before. Then the calls per day by source, the MCP servers the agents called, the tools that grew or appeared, the failure rate by tool (tools with at least 5 calls and reported failures), and every tool against the range before. A bot's tools are its own and sit under no MCP server. An agent that does not say which calls failed shows "Failures not reported" in the failure figures, and a dash under Failed in the table of every tool, never 0.
+Tool calls with the sessions and bots apart, how many failed, how many tools were used and how many are new against the range before. Then the calls per day by source, the MCP servers the agents called, the tools that grew or appeared, the failure rate by tool (tools with at least 5 calls and reported failures), and every tool against the range before. A bot's tools are its own and sit under no MCP server. An agent that does not say which calls failed shows "Failures not reported" (a dash in the table), never 0.
 
 ### Limits
 
 The plan's weekly and 5-hour windows, as Claude Code and Codex report them while a session runs. The bots' readings are not kept, so they are not counted here, and a window belongs to an account, not a project, so the page shows every account whatever project is picked.
 
-- **Tiles**: the weekly limit used, this week's pace in points a day and where the week ends at that pace, the day it runs out at that pace ("Does not run out at this pace" when it lasts), and how many weeks and 5-hour windows reached 100%. When a figure cannot be read (no reading, no reset time from the agent, or the week reset after the last reading) the tile says why.
+- **Tiles**: the weekly limit used, this week's pace in points a day and where the week ends at that pace, the day it runs out at that pace ("Does not run out at this pace" when it lasts), and how many weeks and 5-hour windows reached 100%. A figure that cannot be read (no reading or reset time, or a reset since) says why.
 - **Weekly window** and **5-hour window**: each account's use over the range as a curve, each drop to 0 a reset, with the resets, the windows that reached 100% and the day it is measured from listed under it.
 
 ## GitHub
@@ -93,7 +93,7 @@ The **GitHub** tab, your review on watched repositories, is described under [Git
 
 ## Bots
 
-The **Bots** tab answers: what do my bots do without me, and does it work? Bots belong to the workspace, not to a project, so the tab has no project picker.
+The **Bots** tab answers: what do my bots do without me, and does it work?
 
 Its figures come from a ledger the bots keep as each turn, card and goal ends: counts and outcomes only, nothing of the conversation. Clearing a bot's chat leaves it whole; deleting the bot removes its history.
 

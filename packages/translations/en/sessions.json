@@ -211,7 +211,8 @@
     "file": {
       "sending": "Sending file",
       "notSupported": "None of the dropped files is one the agent can take. Drop an image, a PDF or a text file.",
-      "failedTitle": "The file did not reach the session"
+      "failedTitle": "The file did not reach the session",
+      "needsText": "{{agent}} sends a file only with a message. Write what it should do with it, then send."
     },
     "retryNow": "Retry now",
     "retry": "Try again",
@@ -270,6 +271,10 @@
     "markUnread": "Mark as unread",
     "markRead": "Mark as read",
     "unreadLabel": "Unread",
+    "showChildren_one": "Show {{count}} child session",
+    "showChildren_other": "Show {{count}} child sessions",
+    "hideChildren_one": "Hide {{count}} child session",
+    "hideChildren_other": "Hide {{count}} child sessions",
     "mute": "Mute notifications",
     "unmute": "Unmute notifications",
     "mutedLabel": "Notifications muted",
@@ -309,7 +314,7 @@
     "discard": "Also discard work that is not pushed",
     "keeps": "Deleting stops if the session has work that is not pushed.",
     "descriptionFolder": "Ends the terminal. The folder stays as it is.",
-    "descriptionCloud": "Removes it from Oppenheimer. The session stays on claude.ai/code, where you can <archive>archive it</archive>.",
+    "descriptionCloud": "Removes it from Oppenheimer. The session stays in {{agent}}, where you can <archive>archive it</archive>.",
     "refused": "Its host did not delete it",
     "refusedUnknown": "The host refused to remove the session."
   },
@@ -560,7 +565,9 @@
       "working": "Working for",
       "worked": "Worked for",
       "stopped": "Stopped",
-      "interrupted": "Interrupted"
+      "interrupted": "Interrupted",
+      "speed": "{{rate}} tok/s",
+      "speedHint": "Output tokens a second while the model wrote, not counting the time its tools ran"
     },
     "copyMessage": "Copy message",
     "sending": "Sending…",

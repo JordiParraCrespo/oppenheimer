@@ -3,6 +3,7 @@ import type { BotPermission } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { BotEntity } from '../domain/bot.entity';
 import type { BotDocumentEntity } from '../domain/bot-document.entity';
+import type { BotSkillEntity } from '../domain/bot-skill.entity';
 
 /**
  * `missing`: the bot was deleted between the read and the write. `group-missing`: so was its new group.
@@ -18,6 +19,19 @@ export type BotDeleteBinding = 'telegram' | 'whatsapp';
 export interface BotCreatorCheck {
   botId: string;
   permission: BotPermission;
+}
+
+/** What a creation writes besides the bot and its documents. */
+export interface BotInsertOptions {
+  creator?: BotCreatorCheck;
+  /** A duplicate's copies of its source's skills, already made for it. */
+  skills?: readonly BotSkillEntity[];
+  /**
+   * A duplicate's source, in the same workspace: what other modules keep for it
+   * (the chat's tool decisions and approval rules) is copied through
+   * `BotsModule.contributeCopy`.
+   */
+  copyOf?: string;
 }
 
 /**
@@ -47,11 +61,14 @@ export interface BotRepositoryPort {
    * revisions; `taken`, writing nothing, when its idempotency key already made one.
    * With `creator`, the creating bot's row is locked for the write and must
    * still hold the level checked; `creator-changed`, writing nothing, when not.
+   * A duplicate's `skills`, and with `copyOf` what other modules copy from the
+   * source (its own tool decisions and approval rules), are written with it in the same transaction,
+   * so the copy never exists asking less than its source does.
    */
   insert(
     bot: BotEntity,
     documents: readonly BotDocumentEntity[],
-    creator?: BotCreatorCheck,
+    options?: BotInsertOptions,
   ): Promise<BotWriteOutcome>;
   save(bot: BotEntity): Promise<BotWriteOutcome>;
   /** Its chat read as of now (`acknowledgedAt`); false for a missing or out-of-scope bot. */

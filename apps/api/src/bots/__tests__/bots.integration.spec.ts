@@ -4,6 +4,8 @@ import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { MODEL_PROVIDER_KEYS_MAX } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { BotPermissionCopyRepository } from '../../bots-chat/database/bot-permission-copy.repository';
+import { BotCopyRegistry } from '../application/bot-copy.registry';
 import { BotLookupResolver } from '../application/bot-lookup.resolver';
 import { NewBotProviderResolver } from '../application/new-bot-provider.resolver';
 import { BotMapper } from '../bot.mapper';
@@ -89,10 +91,16 @@ describe('bots (integration)', () => {
     });
     await dataSource.initialize();
     const documentMapper = new BotDocumentMapper();
+    // The chat's contribution, as BotsChatModule registers it: a duplicate's
+    // tool decisions and rules are written on its insert.
+    const copies = new BotCopyRegistry();
+    copies.registerAll([new BotPermissionCopyRepository()]);
     bots = new BotRepository(
       dataSource.getRepository(BotOrmEntity),
       new BotMapper(),
       documentMapper,
+      new BotSkillMapper(),
+      copies,
       new OutboxService(dataSource),
     );
     groups = new BotGroupRepository(
@@ -708,6 +716,97 @@ describe('bots (integration)', () => {
       await expect(
         dataSource.query(`UPDATE bot_skill SET name = 'Has Spaces' WHERE id = $1`, [added.id]),
       ).rejects.toMatchObject({ constraint: 'CHK_bot_skill_name' });
+    });
+
+    it('writes a duplicate with its documents and skills, right after its source', async () => {
+      const group = await addGroup('Engineering');
+      const ana = await create('Ana', { groupId: group.id });
+      await create('Ben', { groupId: group.id });
+      const kept = skill(ana.id, 'triage');
+      await skills.insert(kept, 10);
+      const copy = BotEntity.duplicateOf((await bots.findOneById(scope(), ana.id)).unwrap(), {
+        createdByUserId: userId,
+        name: 'Ana 2',
+        avatarColor: 'sky',
+        homeHostId: null,
+      });
+      const docs = BotDocumentEntity.firstOf(copy, userActor(userId), {
+        soul: 'You are Ana.',
+        instructions: 'Be brief.',
+      });
+
+      expect(await bots.insert(copy, docs, { skills: [kept.copyFor(copy.id)] })).toBe('saved');
+
+      expect(await order(group.id)).toEqual([
+        ['Ana', 0],
+        ['Ana 2', 1],
+        ['Ben', 2],
+      ]);
+      expect((await documents.findAll(scope(), copy.id)).map((d) => d.content)).toEqual([
+        'You are Ana.',
+        'Be brief.',
+      ]);
+      expect((await skills.findAll(scope(), copy.id)).map((s) => s.name)).toEqual(['triage']);
+      expect(await skills.findAll(scope(), ana.id)).toHaveLength(1);
+    });
+
+    it('copies a duplicate’s tool decisions and rules, never a grant for one subject', async () => {
+      const ana = await create('Ana');
+      await dataSource.query(
+        `INSERT INTO bot_tool_permission ("organizationId", "botId", tool, decision, "subjectKind", "subjectKey", "subjectLabel")
+         VALUES ($1, $2, 'merge_pull_request', 'off', NULL, NULL, NULL),
+                ($1, $2, 'send_mail', 'ask', NULL, NULL, NULL),
+                ($1, $2, 'merge_pull_request', 'allow', 'repository', 'acme/app', 'acme/app')`,
+        [organizationId, ana.id],
+      );
+      await dataSource.query(
+        `INSERT INTO bot_permission_rule ("organizationId", "botId", effect, text)
+         VALUES ($1, $2, 'ask', 'Ask before merging anything.')`,
+        [organizationId, ana.id],
+      );
+      const copy = BotEntity.duplicateOf(ana, {
+        createdByUserId: userId,
+        name: 'Ana 2',
+        avatarColor: 'sky',
+        homeHostId: null,
+      });
+
+      expect(
+        await bots.insert(copy, BotDocumentEntity.firstOf(copy, userActor(userId), {}), {
+          copyOf: ana.id,
+        }),
+      ).toBe('saved');
+
+      const decisions = await dataSource.query(
+        `SELECT tool, decision, "subjectKey" FROM bot_tool_permission WHERE "botId" = $1 ORDER BY tool`,
+        [copy.id],
+      );
+      expect(decisions).toEqual([
+        { tool: 'merge_pull_request', decision: 'off', subjectKey: null },
+        { tool: 'send_mail', decision: 'ask', subjectKey: null },
+      ]);
+      const rules = await dataSource.query(
+        `SELECT effect, text FROM bot_permission_rule WHERE "botId" = $1`,
+        [copy.id],
+      );
+      expect(rules).toEqual([{ effect: 'ask', text: 'Ask before merging anything.' }]);
+    });
+
+    it('writes nothing of a duplicate whose skill cannot be stored', async () => {
+      const ana = await create('Ana');
+      const copy = BotEntity.duplicateOf(ana, {
+        createdByUserId: userId,
+        name: 'Ana 2',
+        avatarColor: 'sky',
+        homeHostId: null,
+      });
+      const twice = skill(copy.id, 'triage');
+      await expect(
+        bots.insert(copy, BotDocumentEntity.firstOf(copy, userActor(userId), {}), {
+          skills: [twice, twice.copyFor(copy.id)],
+        }),
+      ).rejects.toThrow();
+      expect((await bots.findOneById(scope(), copy.id)).isNone()).toBe(true);
     });
 
     it('goes with its bot', async () => {

@@ -51,6 +51,24 @@ export class FindAutomationRunsHttpController {
     description: `Comma-separated, any of ${AUTOMATION_RUN_STATUSES.join(', ')}. Default: every status but skipped and expired`,
   })
   @ApiQuery({ name: 'window', required: false, enum: RUN_WINDOWS, description: 'Default `30d`' })
+  @ApiQuery({
+    name: 'from',
+    required: false,
+    type: String,
+    description: 'First day, `YYYY-MM-DD` in `timeZone`; with `to`, wins over `window`',
+  })
+  @ApiQuery({
+    name: 'to',
+    required: false,
+    type: String,
+    description: 'Last day, included; at most 90 days after `from`',
+  })
+  @ApiQuery({
+    name: 'timeZone',
+    required: false,
+    type: String,
+    description: 'The IANA zone `from` and `to` are days in. Default UTC',
+  })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'From 1' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Default 10' })
   @ApiResponse({ status: 200, type: AutomationRunPageResponseDto })

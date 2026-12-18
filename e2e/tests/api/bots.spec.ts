@@ -334,6 +334,14 @@ test.describe('Bots', () => {
         keys: [],
       },
       {
+        provider: 'deepseek',
+        configured: false,
+        keyHint: null,
+        updatedAt: null,
+        isDefault: false,
+        keys: [],
+      },
+      {
         provider: 'groq',
         configured: false,
         keyHint: null,

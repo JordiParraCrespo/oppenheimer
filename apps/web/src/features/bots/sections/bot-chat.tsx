@@ -9,6 +9,7 @@ import { BotActionsMenu } from '@/features/bots/components/bot-actions-menu';
 import { ToolCallsToggle } from '@/features/bots/components/tool-calls-toggle';
 import { DeleteBotDialog } from '@/features/bots/dialogs/delete-bot';
 import { useActivityPanelShown } from '@/features/bots/hooks/use-activity-panel';
+import { useDuplicateBotAction } from '@/features/bots/hooks/use-duplicate-bot';
 import { useToolCallsShown } from '@/features/bots/hooks/use-tool-calls-shown';
 import { BotActivityFeed } from './bot-activity-feed';
 import { BotActivityPanel } from './bot-activity-panel';
@@ -29,6 +30,7 @@ export function BotChat({ botId, tabs }: { botId: string; tabs?: ReactNode }) {
   const navigate = useNavigate();
   const { data: bot, error } = useSuspenseBot(botId);
   const [deleting, setDeleting] = useState(false);
+  const copy = useDuplicateBotAction();
   const toolCalls = useToolCallsShown();
   const panel = useActivityPanelShown();
   const [feedOpen, setFeedOpen] = useState(false);
@@ -59,6 +61,7 @@ export function BotChat({ botId, tabs }: { botId: string; tabs?: ReactNode }) {
               onSettings={() =>
                 navigate({ to: '/bots/$botId/settings/profile', params: { botId: bot.id } })
               }
+              onDuplicate={() => copy.duplicate(bot.id)}
               onDelete={() => setDeleting(true)}
             />
           </>
@@ -68,6 +71,12 @@ export function BotChat({ botId, tabs }: { botId: string; tabs?: ReactNode }) {
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <BotChatBody bot={bot} toolCallsShown={toolCalls.shown} dropsOn="pane">
             <ErrorAlert error={error} fallback={t('bots.chat.loadFailed')} className="mb-4" />
+            <ErrorAlert
+              error={copy.error}
+              fallback={t('bots.chat.duplicateFailed')}
+              onDismiss={copy.reset}
+              className="mb-4"
+            />
           </BotChatBody>
         </div>
         {/* One column owns the width and the narrow-window overlay, for the

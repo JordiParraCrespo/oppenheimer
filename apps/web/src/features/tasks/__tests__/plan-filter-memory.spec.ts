@@ -1,9 +1,13 @@
+import { accountStorage, activeAccountStore } from '@oppenheimer/frontend-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   PLAN_FILTERS_KEY,
   rememberPlanFilters,
   restorePlanFilters,
 } from '../lib/plan-filter-memory';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+activeAccountStore.setState({ accountId: 'account-1' });
 
 /**
  * Plan's filters come back the way a view was left, as a Notion view's do: a
@@ -45,7 +49,7 @@ describe('restorePlanFilters', () => {
   it.each(['{not json', '"web"', '{"board":{"project":3}}'])(
     'narrows nothing when storage holds %s',
     (raw) => {
-      window.localStorage.setItem(PLAN_FILTERS_KEY, raw);
+      accountStorage.setItem(PLAN_FILTERS_KEY, raw);
       expect(restorePlanFilters('board', {})).toBeUndefined();
     },
   );

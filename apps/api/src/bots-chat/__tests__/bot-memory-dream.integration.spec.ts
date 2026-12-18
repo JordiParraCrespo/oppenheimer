@@ -7,14 +7,17 @@
  * runs twice, or brings back facts the owner cleared. What the dreamer is sent
  * and how its answer is read is `bot-dream.policy.spec.ts`.
  */
+
 import { randomUUID } from 'node:crypto';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { BOT_MEMORY_FACTS_MAX } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { BotCopyRegistry } from '../../bots/application/bot-copy.registry';
 import { BotMapper } from '../../bots/bot.mapper';
 import { BotDocumentMapper } from '../../bots/bot-document.mapper';
 import { BotMemoryFactMapper } from '../../bots/bot-memory-fact.mapper';
+import { BotSkillMapper } from '../../bots/bot-skill.mapper';
 import { BotOrmEntity } from '../../bots/database/bot.orm-entity';
 import { BotRepository } from '../../bots/database/bot.repository';
 import { BotDocumentOrmEntity } from '../../bots/database/bot-document.orm-entity';
@@ -59,6 +62,8 @@ describe('BotMemoryDreamRepository (integration)', () => {
       dataSource.getRepository(BotOrmEntity),
       new BotMapper(),
       new BotDocumentMapper(),
+      new BotSkillMapper(),
+      new BotCopyRegistry(),
       new OutboxService(dataSource),
     );
     memory = new BotMemoryFactRepository(

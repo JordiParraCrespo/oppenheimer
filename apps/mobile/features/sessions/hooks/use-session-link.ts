@@ -5,6 +5,7 @@ import {
   type StreamStatus,
 } from '@oppenheimer/frontend-consumer';
 import { useSessionStream } from '@oppenheimer/frontend-consumer/react';
+import { bracketedOf, clearOf } from '@oppenheimer/shared/agents';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { TerminalScreen } from '../lib/terminal-screen';
@@ -31,13 +32,14 @@ export interface SessionLink {
 /**
  * The phone's attachment to one session: the stream to its agent's window
  * (the same ticketed WebSocket the console opens), the terminal the bytes
- * draw, and the chat the transcript feeds and that types through the stream.
+ * draw, and the chat the transcript feeds and that types through the stream,
+ * the way `agent` takes a message (`clearOf`, `bracketedOf`), as the console's.
  * Effect: the session stream, an outside system, held open while mounted,
  * and the app's foreground state: a socket the phone dropped while the app
  * was in the background redials the moment it is back, rather than at the
  * end of its reconnect wait (the console does the same on a tab coming back).
  */
-export function useSessionLink(sessionId: string): SessionLink {
+export function useSessionLink(sessionId: string, agent: string): SessionLink {
   const open = useSessionStream(sessionId, AGENT_WINDOW);
   const [chat] = useState(() => new SessionChat());
   const [screen] = useState(() => new TerminalScreen(FIRST_COLS, FIRST_ROWS));
@@ -56,6 +58,7 @@ export function useSessionLink(sessionId: string): SessionLink {
     const giveBack = chat.connect(
       (data) => current.send(data),
       current.askOlderChat ? (before) => current.askOlderChat?.(before) : undefined,
+      { clear: clearOf(agent), bracketed: bracketedOf(agent) },
     );
     // Does nothing while the stream is live, dialling or ended.
     const foreground = AppState.addEventListener('change', (state) => {
@@ -72,7 +75,7 @@ export function useSessionLink(sessionId: string): SessionLink {
       chat.detach();
       stream.current = null;
     };
-  }, [open, chat, screen]);
+  }, [open, chat, screen, agent]);
 
   // Effect: the terminal model is an outside object; it is let go with the screen.
   useEffect(() => () => screen.dispose(), [screen]);

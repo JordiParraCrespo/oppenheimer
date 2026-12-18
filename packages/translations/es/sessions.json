@@ -211,7 +211,8 @@
     "file": {
       "sending": "Enviando archivo",
       "notSupported": "Ninguno de los archivos soltados es uno que el agente pueda recibir. Suelta una imagen, un PDF o un archivo de texto.",
-      "failedTitle": "El archivo no llegó a la sesión"
+      "failedTitle": "El archivo no llegó a la sesión",
+      "needsText": "{{agent}} solo envía un archivo junto con un mensaje. Escribe qué debe hacer con él y envía."
     },
     "retryNow": "Reintentar ahora",
     "retry": "Intentar de nuevo",
@@ -270,6 +271,12 @@
     "markUnread": "Marcar como no leída",
     "markRead": "Marcar como leída",
     "unreadLabel": "No leída",
+    "showChildren_one": "Mostrar {{count}} sesión hija",
+    "showChildren_many": "Mostrar {{count}} de sesiones hijas",
+    "showChildren_other": "Mostrar {{count}} sesiones hijas",
+    "hideChildren_one": "Ocultar {{count}} sesión hija",
+    "hideChildren_many": "Ocultar {{count}} de sesiones hijas",
+    "hideChildren_other": "Ocultar {{count}} sesiones hijas",
     "mute": "Silenciar notificaciones",
     "unmute": "Activar notificaciones",
     "mutedLabel": "Notificaciones silenciadas",
@@ -309,7 +316,7 @@
     "discard": "Descartar también el trabajo sin enviar",
     "keeps": "La eliminación se detiene si la sesión tiene trabajo sin enviar.",
     "descriptionFolder": "Termina el terminal. La carpeta se queda como está.",
-    "descriptionCloud": "La quita de Oppenheimer. La sesión sigue en claude.ai/code, donde puedes <archive>archivarla</archive>.",
+    "descriptionCloud": "La quita de Oppenheimer. La sesión sigue en {{agent}}, donde puedes <archive>archivarla</archive>.",
     "refused": "Su host no la eliminó",
     "refusedUnknown": "El host se negó a eliminar la sesión."
   },
@@ -565,7 +572,9 @@
       "working": "Trabajando desde hace",
       "worked": "Trabajó",
       "stopped": "Detenido",
-      "interrupted": "Interrumpido"
+      "interrupted": "Interrumpido",
+      "speed": "{{rate}} tok/s",
+      "speedHint": "Tokens de salida por segundo mientras el modelo escribía, sin contar el tiempo de sus herramientas"
     },
     "copyMessage": "Copiar mensaje",
     "sending": "Enviando…",

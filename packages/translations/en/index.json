@@ -343,6 +343,9 @@
       "VALIDATION_FAILED": "Some of the details you entered are not valid.",
       "AUTH_001": "Please sign in to continue.",
       "AUTH_002": "You do not have permission to do that.",
+      "AUTH_003": "That account is not signed in on this device. Sign in to it again, or switch to another account.",
+      "AUTH_004": "That account could not be read. Reload the page.",
+      "AUTH_005": "This credential belongs to another account. Switch to that account, or use its own token.",
       "USER_001": "That user could not be found.",
       "USER_002": "That username is already taken. Try another.",
       "USER_003": "Type your email address exactly to confirm.",
@@ -713,6 +716,10 @@
       "SESSIONS_062": "This host's runner is too old to take its settings from here. Update the runner on the host.",
       "SESSIONS_063": "The host didn't answer in time. Try again.",
       "SESSIONS_064": "The host refused the settings.",
+      "SESSIONS_065": "A session this deep may not start children.",
+      "SESSIONS_066": "This session already has as many children running as it may.",
+      "SESSIONS_067": "The child session could not be started.",
+      "SESSIONS_068": "The session that asked for a child is not running.",
       "BOTS_044": "That message is no longer in this chat.",
       "BOTS_045": "Only your messages and the bot's words take a reaction.",
       "BOTS_046": "That form is no longer here.",
@@ -872,6 +879,11 @@
       "sending": "Sending…",
       "sent": "Sent to {{email}}. Open the link in it, then try again.",
       "failed": "Could not send the email. Try again in a moment."
+    },
+    "addAccount": {
+      "title": "Add another account",
+      "description": "Sign in with the account to add. This device stays signed in to the others.",
+      "back": "Back to the console"
     }
   },
   "projects": {
@@ -964,7 +976,6 @@
       "range": {
         "lastWeeks_one": "Last week",
         "lastWeeks_other": "Last {{count}} weeks",
-        "custom": "Custom",
         "done": "Done",
         "previousMonth": "Previous month",
         "nextMonth": "Next month",
@@ -1207,7 +1218,8 @@
       "file": {
         "sending": "Sending file",
         "notSupported": "None of the dropped files is one the agent can take. Drop an image, a PDF or a text file.",
-        "failedTitle": "The file did not reach the session"
+        "failedTitle": "The file did not reach the session",
+        "needsText": "{{agent}} sends a file only with a message. Write what it should do with it, then send."
       },
       "retryNow": "Retry now",
       "retry": "Try again",
@@ -1266,6 +1278,10 @@
       "markUnread": "Mark as unread",
       "markRead": "Mark as read",
       "unreadLabel": "Unread",
+      "showChildren_one": "Show {{count}} child session",
+      "showChildren_other": "Show {{count}} child sessions",
+      "hideChildren_one": "Hide {{count}} child session",
+      "hideChildren_other": "Hide {{count}} child sessions",
       "mute": "Mute notifications",
       "unmute": "Unmute notifications",
       "mutedLabel": "Notifications muted",
@@ -1305,7 +1321,7 @@
       "discard": "Also discard work that is not pushed",
       "keeps": "Deleting stops if the session has work that is not pushed.",
       "descriptionFolder": "Ends the terminal. The folder stays as it is.",
-      "descriptionCloud": "Removes it from Oppenheimer. The session stays on claude.ai/code, where you can <archive>archive it</archive>.",
+      "descriptionCloud": "Removes it from Oppenheimer. The session stays in {{agent}}, where you can <archive>archive it</archive>.",
       "refused": "Its host did not delete it",
       "refusedUnknown": "The host refused to remove the session."
     },
@@ -1556,7 +1572,9 @@
         "working": "Working for",
         "worked": "Worked for",
         "stopped": "Stopped",
-        "interrupted": "Interrupted"
+        "interrupted": "Interrupted",
+        "speed": "{{rate}} tok/s",
+        "speedHint": "Output tokens a second while the model wrote, not counting the time its tools ran"
       },
       "copyMessage": "Copy message",
       "sending": "Sending…",
@@ -1959,6 +1977,8 @@
       "moveTitle": "Move to",
       "moveNone": "No other group yet",
       "moveFailed": "Could not move the bot.",
+      "duplicate": "Duplicate",
+      "duplicateFailed": "Could not duplicate the bot.",
       "delete": "Delete bot",
       "loadFailed": "Could not load your bots.",
       "hide": "Hide from sidebar",
@@ -1978,6 +1998,8 @@
       "toggleSidebar": "Toggle sidebar",
       "actions": "Bot options",
       "settings": "Settings",
+      "duplicate": "Duplicate",
+      "duplicateFailed": "Could not duplicate the bot.",
       "delete": "Delete bot",
       "hello": "Ask {{name}} anything. It can read your sessions and act on them.",
       "field": "Message {{name}}",
@@ -2029,6 +2051,7 @@
         "step_limit": "This turn used all its steps and stopped before it finished. Sending it again won't help: ask for a smaller step, or say go on to continue.",
         "stalled": "{{provider}} sent nothing for 5 minutes, so this turn stopped. This is usually temporary: try again in a moment.",
         "loop": "This turn kept repeating calls that changed nothing, so it stopped. Sending it again won't help: say what to do differently.",
+        "adrift": "This turn made 50 tool calls without saying anything, so it stopped. Sending it again won't help: narrow the task or say what to do next.",
         "interrupted": "This turn was interrupted before it finished. Sending it again runs it.",
         "storage": "We could not save this turn, so it stopped: the fault is ours, not {{provider}}'s. Try again in a moment."
       },
@@ -3214,7 +3237,12 @@
     },
     "history": {
       "title": "Run history",
-      "range": "Last 30 days",
+      "range": {
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "d7": "Last 7 days",
+        "d30": "Last 30 days"
+      },
       "succeeded": "Succeeded",
       "failed": "Failed",
       "runs_one": "{{count}} run",
@@ -3231,10 +3259,17 @@
       "time": "Time",
       "allAutomations": "All automations",
       "allProjects": "All projects",
-      "window": {
-        "24h": "Last 24 hours",
-        "7d": "Last 7 days",
-        "30d": "Last 30 days"
+      "period": {
+        "label": "Period",
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "d7": "7 days",
+        "d30": "30 days",
+        "done": "Done",
+        "previousMonth": "Previous month",
+        "nextMonth": "Next month",
+        "days_one": "{{count}} day",
+        "days_other": "{{count}} days"
       },
       "clear": "Clear",
       "noMatch": "No runs match these filters.",
@@ -4670,9 +4705,17 @@
     "rangeLabel": "Range",
     "ranges": {
       "today": "Today",
+      "yesterday": "Yesterday",
       "d7": "7 days",
       "d30": "30 days",
       "d90": "90 days"
+    },
+    "picker": {
+      "done": "Done",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days"
     },
     "period": "{{from}} to {{to}}, against the {{days}} days before",
     "periodOneDay": "{{from}}, against the day before",
@@ -5032,6 +5075,7 @@
           "step_limit": "step limit",
           "stalled": "stalled",
           "loop": "loop",
+          "adrift": "adrift",
           "interrupted": "interrupted",
           "storage": "could not save",
           "other": "other"
@@ -5047,6 +5091,7 @@
           "step_limit": "The turn ran past its model round trips. Older turns had a bound; new ones do not.",
           "stalled": "The model went quiet while no tool ran. It usually passes; send it again.",
           "loop": "The bot kept making calls that changed nothing. Narrow what you asked.",
+          "adrift": "The bot kept calling tools without saying anything. Narrow the task or say what to do next.",
           "interrupted": "The worker running it stopped. Send it again.",
           "storage": "We could not save what the turn did. Send it again.",
           "other": "No known cause. The turn's own line in the chat says more."
@@ -5451,6 +5496,7 @@
         "chatgpt": "GPT models, on your ChatGPT subscription instead of an API key.",
         "xai": "Grok models, through xAI’s API.",
         "gemini": "Gemini models, through the Gemini API, on a key from Google AI Studio; a Google AI Pro or Ultra plan’s monthly API credits pay for it.",
+        "deepseek": "DeepSeek models, through DeepSeek’s API.",
         "groq": "Whisper transcription, fast, through Groq’s API.",
         "elevenlabs": "Transcription and lifelike voices, through ElevenLabs’ API.",
         "google_places": "Local businesses, their branches and opening hours, for bots, through Google’s Places API on your own Google Cloud project; Oppenheimer makes no more calls than Google gives free each month."
@@ -5871,7 +5917,18 @@
     "inbox": "Inbox",
     "employeesShort": "Bots",
     "automationsShort": "Autos",
-    "analytics": "Analytics"
+    "analytics": "Analytics",
+    "accountsTitle": "Accounts",
+    "addAccount": "Add another account",
+    "addAccountLimit": "Sign out of an account to add another ({{max}} at most on one device).",
+    "signInAgain": "Sign in again",
+    "signOutAll": "Sign out of all accounts",
+    "signOutAllFailed": "Could not sign out of every account. Try again.",
+    "switchAccountTitle": "Switch to {{name}}?",
+    "switchAccountDescription": "Text you have not saved on this page is lost.",
+    "switchAccount": "Switch account",
+    "leavePageTitle": "Leave this page?",
+    "leavePage": "Leave page"
   },
   "language": {
     "label": "Language",
@@ -6132,6 +6189,7 @@
     "automationSaved": "“{{name}}” saved.",
     "automationDeleted": "“{{name}}” deleted.",
     "automationDuplicated": "Duplicated as “{{name}}”.",
+    "botDuplicated": "Duplicated as “{{name}}”.",
     "automationPaused": "“{{name}}” paused.",
     "automationResumed": "“{{name}}” resumed.",
     "runStarted": "Run of “{{name}}” started.",
@@ -6179,7 +6237,11 @@
     "inboxStillWaiting": "Marked done. The agent is still waiting on your answer.",
     "inboxStillWaitingSome": "Marked done. {{count}} agents are still waiting on your answer.",
     "artifactDeleted": "“{{name}}” deleted.",
-    "artifactsDeleted": "{{n}} artifacts deleted."
+    "artifactsDeleted": "{{n}} artifacts deleted.",
+    "accountAdded": "Signed in as {{email}}. This tab is on that account now.",
+    "accountAlreadyAdded": "{{email}} was already signed in on this device. This tab is on it now.",
+    "accountFellBack": "That account is no longer signed in here. This tab is on {{email}} now.",
+    "accountSignedOut": "Signed out. This tab is on {{email}} now."
   },
   "emails": {
     "common": {

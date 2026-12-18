@@ -17,7 +17,7 @@ The API (`apps/api`) is built with NestJS and consumes the reusable backend pack
 - **Queues**: BullMQ, registered in the API's `queue` module, with a Bull Board dashboard ([Queues](./backend-packages#queues))
 - **Email**: Pluggable with React Email templates via [`@oppenheimer/backend-email`](./backend-packages#oppenheimerbackend-email)
 - **LLM calls**: Pluggable (OpenRouter / Together / Anthropic / OpenAI-compatible) via [`@oppenheimer/backend-llm`](./backend-packages#oppenheimerbackend-llm)
-- **Bot turns**: Claude Agent SDK (Anthropic, GLM) and OpenAI Agents SDK behind one port via [`@oppenheimer/backend-agents`](./backend-packages#oppenheimerbackend-agents)
+- **Bot turns**: Claude Agent SDK (Anthropic, GLM, DeepSeek) and OpenAI Agents SDK behind one port via [`@oppenheimer/backend-agents`](./backend-packages#oppenheimerbackend-agents)
 - **Storage**: Pluggable (Local / S3) via [`@oppenheimer/backend-storage`](./backend-packages#oppenheimerbackend-storage)
 - **Cross-cutting**: Structured errors, correlation IDs, input sanitization via [`@oppenheimer/backend-core`](./backend-packages#oppenheimerbackend-core)
 - **Logging**: Pino structured JSON logs

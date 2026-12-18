@@ -11,6 +11,7 @@ package domain
 var launchCatalog = map[string]launchMap{
 	"claude-code": {
 		command:      "claude",
+		configDirEnv: "CLAUDE_CONFIG_DIR",
 		model:        []string{"--model", "<model>"},
 		defaultModel: "claude-opus-5-5",
 		permission: map[string]launchLevel{
@@ -41,6 +42,7 @@ var launchCatalog = map[string]launchMap{
 	},
 	"codex": {
 		command:      "codex",
+		configDirEnv: "CODEX_HOME",
 		always:       []string{"--no-daemon"},
 		model:        []string{"--model", "<model>"},
 		defaultModel: "gpt-6.2-sol",
@@ -51,6 +53,7 @@ var launchCatalog = map[string]launchMap{
 		},
 		effort: launchLevel{argv: []string{"-c", "model_reasoning_effort=<effort>"}},
 		effortLevels: map[string][]string{
+			"gpt-6.3-astra": {"low", "medium", "high", "xhigh", "max", "ultra"},
 			"gpt-6.2-sol":   {"low", "medium", "high", "xhigh", "max", "ultra"},
 			"gpt-6.2-astra": {"low", "medium", "high", "xhigh", "max", "ultra"},
 			"gpt-6.1-sol":   {"low", "medium", "high", "xhigh", "max", "ultra"},
@@ -82,6 +85,7 @@ var launchCatalog = map[string]launchMap{
 			"anthropic/claude-fable-5-2":        {"low", "medium", "high", "xhigh", "max"},
 			"anthropic/claude-sonnet-5-5":       {"low", "medium", "high", "xhigh", "max"},
 			"anthropic/claude-haiku-5-5":        {"none", "low", "medium", "high", "xhigh", "max"},
+			"openai/gpt-6.3-astra":              {"low", "medium", "high", "xhigh", "max"},
 			"openai/gpt-6.2-sol":                {"low", "medium", "high", "xhigh", "max"},
 			"openai/gpt-6.2-astra":              {"low", "medium", "high", "xhigh", "max"},
 			"openai/gpt-6.1-sol":                {"low", "medium", "high", "xhigh", "max"},
@@ -100,8 +104,8 @@ var launchCatalog = map[string]launchMap{
 			"zai-coding-plan/glm-5.3":           {"low", "high", "max"},
 			"zai-coding-plan/glm-5.3-highspeed": {"low", "high", "max"},
 			"zai-coding-plan/glm-5.3-flash":     {"low", "high", "max"},
-			"deepseek/deepseek-v4-pro":          {"low", "high", "max"},
 			"deepseek/deepseek-flash":           {"low", "high", "max"},
+			"deepseek/deepseek-v4-pro":          {"low", "high", "max"},
 			"moonshotai/kimi-k3.1-pro":          {"low", "high", "max"},
 			"alibaba/qwen3.8-max":               {"low", "medium", "xhigh"},
 			"alibaba/qwen3.8-flash":             {"low", "medium", "xhigh"},
@@ -114,6 +118,7 @@ var launchCatalog = map[string]launchMap{
 	},
 	"grok": {
 		command:      "grok",
+		configDirEnv: "GROK_HOME",
 		model:        []string{"--model", "<model>"},
 		defaultModel: "grok-4.6",
 		permission: map[string]launchLevel{
@@ -133,6 +138,7 @@ var launchCatalog = map[string]launchMap{
 	},
 	"pi": {
 		command:      "pi",
+		configDirEnv: "PI_CODING_AGENT_DIR",
 		model:        []string{"--model", "<model>"},
 		defaultModel: "anthropic/claude-opus-5-5",
 		effort:       launchLevel{argv: []string{"--thinking", "<effort>"}},
@@ -141,6 +147,7 @@ var launchCatalog = map[string]launchMap{
 			"anthropic/claude-fable-5-2":  {"low", "medium", "high", "xhigh"},
 			"anthropic/claude-sonnet-5-5": {"low", "medium", "high", "xhigh"},
 			"anthropic/claude-haiku-5-5":  {"low", "medium", "high", "xhigh"},
+			"openai/gpt-6.3-astra":        {"low", "medium", "high", "xhigh"},
 			"openai/gpt-6.2-sol":          {"low", "medium", "high", "xhigh"},
 			"openai/gpt-6.2-astra":        {"low", "medium", "high", "xhigh"},
 			"openai/gpt-6.1-sol":          {"low", "medium", "high", "xhigh"},
@@ -174,6 +181,7 @@ var launchCatalog = map[string]launchMap{
 			"anthropic/claude-fable-5-2":  {"low", "medium", "high", "xhigh", "max"},
 			"anthropic/claude-sonnet-5-5": {"low", "medium", "high", "xhigh", "max"},
 			"anthropic/claude-haiku-5-5":  {"low", "medium", "high", "xhigh", "max"},
+			"openai/gpt-6.3-astra":        {"low", "medium", "high", "xhigh", "max"},
 			"openai/gpt-6.2-sol":          {"low", "medium", "high", "xhigh", "max"},
 			"openai/gpt-6.2-astra":        {"low", "medium", "high", "xhigh", "max"},
 			"openai/gpt-6.1-sol":          {"low", "medium", "high", "xhigh", "max"},
@@ -231,6 +239,7 @@ var launchCatalog = map[string]launchMap{
 	},
 	"fx": {
 		command:      "fx",
+		configDirEnv: "FX_HOME",
 		model:        []string{"--provider", "gateway", "--model", "<model>"},
 		defaultModel: "spacexai/grok-4.7",
 		permission: map[string]launchLevel{
@@ -250,6 +259,7 @@ var launchCatalog = map[string]launchMap{
 	},
 	"hermes": {
 		command:            "hermes",
+		configDirEnv:       "HERMES_HOME",
 		always:             []string{"chat"},
 		model:              []string{"--model", "<model>"},
 		prompt:             []string{"--query", "<prompt>"},
@@ -273,6 +283,7 @@ var launchCatalog = map[string]launchMap{
 	},
 	"qwen": {
 		command:      "qwen",
+		configDirEnv: "QWEN_HOME",
 		model:        []string{"--model", "<model>"},
 		defaultModel: "qwen3.8-max",
 		permission: map[string]launchLevel{

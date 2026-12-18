@@ -6,12 +6,13 @@ import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule } from '@nestjs/swagger';
-import { QuietBootLogger, SanitizePipe } from '@oppenheimer/backend-core';
+import { AllExceptionsFilter, QuietBootLogger, SanitizePipe } from '@oppenheimer/backend-core';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { AppModule } from './app.module';
+import { betterAuthAccountSelection } from './auth/infrastructure/account-selection.adapter';
 import { createOpenApiDocument } from './openapi-document';
 import {
   BULL_BOARD_MIN_PASSWORD_LENGTH,
@@ -42,7 +43,17 @@ async function bootstrap() {
   app.enableCors({
     origin: configService.getOrThrow<string>('app.frontendUrl'),
     credentials: true,
+    // The console names its account in a custom header on every call, which
+    // makes each cross-origin call preflighted; a cached preflight keeps that
+    // from doubling them.
+    maxAge: 600,
   });
+
+  // Which of the device's accounts a request acts as, decided here, before
+  // Better Auth's handler (mounted on the adapter when the app initializes)
+  // and before any guard: a Nest middleware never sees `/api/auth/*`. After
+  // CORS, so a refusal carries the headers the console needs to read it.
+  app.use(betterAuthAccountSelection(new AllExceptionsFilter(configService)));
 
   // The `local` storage backend hands the client an absolute `<publicUrl>/uploads/<key>`
   // pointing back here (`LocalStorageService`), since the documented Tier-1 serves the

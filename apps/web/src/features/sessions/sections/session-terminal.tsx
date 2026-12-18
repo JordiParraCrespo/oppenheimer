@@ -8,7 +8,7 @@ import {
 } from '@oppenheimer/design-system-web';
 import { useSessionStream } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
-import { clearOf } from '@oppenheimer/shared/agents';
+import { bracketedOf, clearOf } from '@oppenheimer/shared/agents';
 import { permissionPromptOf } from '@oppenheimer/shared/sessions';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -91,6 +91,7 @@ export function SessionTerminal({
   const terminal = useTerminal(createStream, {
     chat,
     chatClear: clearOf(agent),
+    chatBracketed: bracketedOf(agent),
     chatPermission: permissionPromptOf(agent),
     onEnd: refresh,
     agentWindow: true,

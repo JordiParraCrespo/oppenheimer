@@ -17,6 +17,14 @@ describe('engineCapabilities', () => {
     }
   });
 
+  // What breaks this: a DeepSeek bot told it can search the web, which its
+  // endpoint does not serve, and making up what it "found".
+  it('promises a DeepSeek bot its to-do list and no web search', () => {
+    expect(engineCapabilities('deepseek')).toEqual([
+      'Keep a short to-do list of your own steps for this turn.',
+    ]);
+  });
+
   it('promises the OpenAI engine nothing of its own', () => {
     expect(engineCapabilities('openai')).toEqual([]);
     expect(engineCapabilities('chatgpt')).toEqual([]);

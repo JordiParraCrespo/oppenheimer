@@ -51,10 +51,10 @@ func (c *Client) sparePath(store string) string {
 }
 
 // claim moves store's spare to path and checks out branch there, cut from
-// base. It reports false, having left nothing at path, when there is no
+// start. It reports false, having left nothing at path, when there is no
 // spare ready or taking it failed: the caller then adds a worktree the
 // ordinary way. The store's lock is held.
-func (c *Client) claim(ctx context.Context, store, path, branch, base string) bool {
+func (c *Client) claim(ctx context.Context, store, path, branch, start string) bool {
 	c.mu.Lock()
 	s := c.spares[store]
 	switch {
@@ -81,7 +81,7 @@ func (c *Client) claim(ctx context.Context, store, path, branch, base string) bo
 		c.discard(ctx, store, s.path)
 		return false
 	}
-	if err := c.checkoutSession(ctx, store, path, branch, base); err != nil {
+	if err := c.checkoutSession(ctx, store, path, branch, start); err != nil {
 		c.discard(ctx, store, path)
 		return false
 	}
@@ -90,14 +90,14 @@ func (c *Client) claim(ctx context.Context, store, path, branch, base string) bo
 
 // checkoutSession puts a worktree that is detached somewhere — a spare just
 // moved into place, or one a claim cut short left there — on the session's
-// new branch, cut from base. Only the files that differ are written.
-func (c *Client) checkoutSession(ctx context.Context, store, path, branch, base string) error {
+// new branch, cut from start. Only the files that differ are written.
+func (c *Client) checkoutSession(ctx context.Context, store, path, branch, start string) error {
 	flag := "-b"
-	if c.leftoverBranch(ctx, store, branch, startPoint(base)) {
+	if c.leftoverBranch(ctx, store, branch, start) {
 		flag = "-B"
 	}
 	// --no-track for the reason Add gives.
-	_, err := c.run(ctx, command{timeout: fetchTimeout, dir: path}, "checkout", "--quiet", "--no-track", flag, branch, startPoint(base))
+	_, err := c.run(ctx, command{timeout: fetchTimeout, dir: path}, "checkout", "--quiet", "--no-track", flag, branch, start)
 	return err
 }
 
