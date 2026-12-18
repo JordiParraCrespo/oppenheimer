@@ -29,6 +29,7 @@ vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }));
 
 vi.mock('@oppenheimer/frontend-core/react', () => ({
   useErrorMessage: () => (_error: unknown, fallback: string) => ({ message: fallback }),
+  useUnsavedInput: () => {},
 }));
 
 const state = vi.hoisted(() => ({ send: vi.fn() }));

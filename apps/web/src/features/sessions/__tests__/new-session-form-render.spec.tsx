@@ -215,6 +215,7 @@ vi.mock('@oppenheimer/frontend-core/react', () => ({
   useDeploymentCapabilities: () => ({ data: null, isPending: false }),
   useFeatureFlag: () => false,
   useErrorMessage: () => (_error: unknown, fallback: string) => ({ message: fallback }),
+  useUnsavedInput: () => {},
   lastFailure: () => ({ error: null, index: -1, dismiss: vi.fn() }),
 }));
 
