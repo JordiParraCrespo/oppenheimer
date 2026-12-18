@@ -1,7 +1,11 @@
+import { activeAccountStore } from '@oppenheimer/frontend-core';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useSidePane } from '../hooks/use-side-pane';
 import { requestTerminal, takeTerminalInput } from '../lib/terminal-requests';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+activeAccountStore.setState({ accountId: 'account-1' });
 
 /**
  * The Install of a missing agent's pane asks the side pane for a terminal and

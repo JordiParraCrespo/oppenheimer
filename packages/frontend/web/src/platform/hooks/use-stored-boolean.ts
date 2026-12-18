@@ -1,9 +1,10 @@
+import { accountStorage } from '@oppenheimer/frontend-core';
 import { useEffect, useState } from 'react';
 
 /** Anything unreadable, or storage switched off, is false. */
 function storedBoolean(key: string): boolean {
   try {
-    return window.localStorage.getItem(key) === 'true';
+    return accountStorage.getItem(key) === 'true';
   } catch {
     return false;
   }
@@ -19,7 +20,7 @@ export function useStoredBoolean(key: string) {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(key, String(value));
+      accountStorage.setItem(key, String(value));
     } catch {}
   }, [key, value]);
 

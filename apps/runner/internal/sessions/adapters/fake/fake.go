@@ -440,6 +440,11 @@ type Worktrees struct {
 	Patches map[string]map[string]string
 	// ChangesAsked records each Changes call, as `path base uncommitted`.
 	ChangesAsked []string
+	// CutFrom records the commit each new worktree was cut from, by path,
+	// when Add was given one.
+	CutFrom map[string]string
+	// Heads is what Head answers for a worktree, by path; Add sets one.
+	Heads map[string]string
 }
 
 // FetchedRefs is Fetched, read under the lock.
@@ -454,6 +459,7 @@ func NewWorktrees() *Worktrees {
 	return &Worktrees{
 		Mirrors: map[string]int{}, Stores: map[string]int{},
 		Paths: map[string]string{}, DirtyPaths: map[string]bool{},
+		CutFrom: map[string]string{}, Heads: map[string]string{},
 	}
 }
 
@@ -486,14 +492,45 @@ func (w *Worktrees) Has(repo domain.Repository) bool {
 }
 
 // Add implements app.Worktrees.
-func (w *Worktrees) Add(_ context.Context, _ domain.Repository, path, branch, _ string, _ bool) error {
+func (w *Worktrees) Add(_ context.Context, _ domain.Repository, path, branch, _, from string, _ bool) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if _, exists := w.Paths[path]; exists {
 		return domain.ErrSessionExists.WithDetail("%s already exists", path)
 	}
 	w.Paths[path] = branch
+	if from != "" {
+		w.CutFrom[path] = from
+	}
+	// A new worktree is at a commit of its own until a test moves it.
+	w.Heads[path] = fmt.Sprintf("%040x", len(w.Paths))
 	return nil
+}
+
+// Head implements app.Worktrees.
+func (w *Worktrees) Head(_ context.Context, path string) (string, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	head, ok := w.Heads[path]
+	if !ok {
+		return "", domain.ErrWorktree.WithDetail("%s has no HEAD", path)
+	}
+	return head, nil
+}
+
+// CutFromOf is the commit the worktree at path was cut from, read under the
+// lock; empty when it was cut from its base branch.
+func (w *Worktrees) CutFromOf(path string) string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.CutFrom[path]
+}
+
+// SetHead makes Head answer commit for the worktree at path.
+func (w *Worktrees) SetHead(path, commit string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.Heads[path] = commit
 }
 
 // Remove implements app.Worktrees.

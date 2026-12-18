@@ -25,6 +25,7 @@ export class SessionCheckoutMapper {
     record.directoryName = entity.directoryName;
     record.mode = entity.mode;
     record.baseBranch = entity.baseBranch;
+    record.startCommit = entity.startCommit;
     record.branch = entity.branch;
     record.worktreeCreatedAt = entity.worktreeCreatedAt;
     record.pushedAt = entity.pushedAt;
@@ -47,6 +48,7 @@ export class SessionCheckoutMapper {
         directoryName: record.directoryName,
         mode: record.mode,
         baseBranch: record.baseBranch,
+        startCommit: record.startCommit,
         branch: record.branch,
         worktreeCreatedAt: record.worktreeCreatedAt,
         pushedAt: record.pushedAt,

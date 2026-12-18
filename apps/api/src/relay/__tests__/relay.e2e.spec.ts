@@ -46,6 +46,7 @@ import { DesktopAttachGateway } from '../infrastructure/desktop-attach.gateway';
 import { RelayEventsProcessor } from '../infrastructure/relay-events.processor';
 import { RelayUpgradeGateway } from '../infrastructure/relay-upgrade.gateway';
 import { RunnerLinkGateway } from '../infrastructure/runner-link.gateway';
+import type { SessionSpawnProcessor } from '../infrastructure/session-spawn.processor';
 import type { TelegramLinkProcessor } from '../infrastructure/telegram-link.processor';
 import type { WhatsappLinkProcessor } from '../infrastructure/whatsapp-link.processor';
 
@@ -227,6 +228,7 @@ async function boot(): Promise<World> {
       { publicKeyOf: vi.fn() } as unknown as HostKeyPort,
       owners,
     ),
+    {} as SessionSpawnProcessor,
     config,
     replies,
     {} as WhatsappLinkProcessor,

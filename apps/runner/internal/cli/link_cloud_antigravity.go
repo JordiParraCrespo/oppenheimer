@@ -60,7 +60,7 @@ func (h *linkHandler) createAntigravityCloud(
 		fail(err)
 		return
 	}
-	if err := ledger.record(m.SessionID, antigravityCloudAgent, started, time.Now()); err != nil {
+	if err := ledger.record(m.SessionID, h.account(), antigravityCloudAgent, started, time.Now()); err != nil {
 		h.logger.Warn("cloud start not remembered", "session", m.SessionID, "error", err)
 	}
 	h.reportCloudStarted(m.SessionID, started)

@@ -92,9 +92,50 @@ plugins:
   organization. With personal workspaces, the grant's tenant can be the
   owner's one organization; it is an auth-kernel change, so it waits for its
   own review. Until then, a hosted MCP server works with pinned API tokens.
-- **Children the console lists.** A session `opp` starts is an ordinary
-  session in the console; it is not yet shown as a child of the session that
-  started it, the way `runner sessions run`'s children are on the host.
+- **Children the console lists** (built 2026-12-17). `runner sessions run`
+  from a session the control plane made asks it for the child on the link:
+  `session.spawn` → `session.spawned`, or a `command.failed` with the ask's
+  id. The control plane makes the child through the same create a person's
+  session takes, as the parent's owner, in its project and on its host,
+  with `work_session.parentSessionId` set and the host's handling of the
+  child (`outliveParent`, `quiet`, `keep`) kept beside it, so every launch,
+  a restart's and a hello's included, carries `session.create.child`. The
+  child takes the parent's permission level, and its model and effort when
+  it runs the same agent. It runs in a worktree of its own of one of the
+  parent's checkouts (its installation, so a host cannot name another
+  repository); see "A child's own worktree" below. Refused: a parent that is not
+  running on the asking host, a tree deeper than three
+  (`SESSION_CHILD_MAX_DEPTH`, `SESSIONS_065`), a ninth running child
+  (`SESSION_CHILD_MAX_RUNNING`, `SESSIONS_066`); the agent reads the
+  refusal as `SESS_026`. A spawn that is never sent, or a parent the
+  control plane never made, is made on the host alone, as before; one that
+  is not answered in 20 s is reported, not made again here, since the
+  control plane may have made it. The sidebar draws a child under its
+  parent, 16 px in per level, and the parent folds it away with a chevron
+  over its glyph; a folded parent wears the amber dot while a child waits
+  on the reader. A child whose parent is not in the list is drawn at the
+  top. Not yet: the delete dialog saying a parent takes its children
+  with it; and children over MCP, for agents on other hosts. A session
+  `opp` starts is still an ordinary session, with no parent.
+- **A child's own worktree** (built 2026-12-17). By default a child of a
+  session with one checkout gets a worktree of its own of that repository,
+  on a branch of its own, cut from the commit the parent's HEAD is at
+  (`git rev-parse HEAD` in the parent's worktree): two agents in one tree
+  wrote over each other's files, and a child cut from `origin/<base>` had
+  none of the parent's unpushed commits. The parent's worktree and the
+  child's share the host's store, so the commit needs no push. The ask
+  carries it as `session.spawn.startCommit`; the control plane keeps it on
+  the checkout (`session_checkout.startCommit`, a full object id, checked)
+  and sends it on `session.create`'s checkout, so a create sent again cuts
+  from the same commit. `baseBranch` stays the parent's, which is what the
+  child's changes are read against. What the parent has not committed stays
+  the parent's: the skill tells the agent to commit first. `--here` shares
+  the parent's folder as before; `--base` cuts from that branch on origin;
+  `--repo` names another of the parent's repositories, cut from its base. A
+  parent in a plain folder, or over several repositories with no `--repo`,
+  has no one tree to cut from and shares its folder. A parent whose HEAD
+  cannot be read refuses the child with that way out, rather than cutting
+  it from the base unasked.
 - **Question 1** (what "Agent" is) is unanswered.
 
 ## Decision log

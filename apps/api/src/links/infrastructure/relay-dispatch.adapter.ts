@@ -287,6 +287,7 @@ function createMessage(
     launch: launchFrame(session, agent),
     ...(spec.prompt ? { prompt: spec.prompt } : {}),
     ...(spec.images?.length ? { images: spec.images } : {}),
+    ...(spec.gitAuthor ? { gitAuthor: spec.gitAuthor } : {}),
     ...placeOf(session, spec),
     ...(spec.cloud
       ? { cloud: { sealed: spec.cloud.sealed, expiresAt: spec.cloud.expiresAt.toISOString() } }
@@ -295,6 +296,10 @@ function createMessage(
     // the host starts the task in Codex's default environment with the repository.
     ...(spec.cloud && agent === 'codex' && session.launch.environment
       ? { codexEnvironment: session.launch.environment }
+      : {}),
+    // Read off the row, so a restart or a resend after a reconnect keeps it a child.
+    ...(session.parentSessionId && session.childOptions
+      ? { child: { parentSessionId: session.parentSessionId, ...session.childOptions } }
       : {}),
   };
 }
@@ -351,6 +356,7 @@ function placeOf(
       repositoryFullName: checkout.repositoryFullName,
       directoryName: checkout.directoryName,
       baseBranch: checkout.baseBranch,
+      ...(checkout.startCommit ? { startCommit: checkout.startCommit } : {}),
     })),
     cwdCheckoutId: session.cwdCheckoutId,
   };

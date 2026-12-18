@@ -1,3 +1,5 @@
+import { accountStorage } from '@oppenheimer/frontend-core';
+
 /**
  * The image the reader lays behind New session, kept on this device like the
  * sidebar's folds: a picture is the reader's taste, not the workspace's, so
@@ -12,7 +14,7 @@ const MAX_EDGE = 2560;
 /** Unreadable, missing, or storage switched off: no image. */
 export function storedBackground(): string | null {
   try {
-    const stored = window.localStorage.getItem(NEW_SESSION_BACKGROUND_KEY);
+    const stored = accountStorage.getItem(NEW_SESSION_BACKGROUND_KEY);
     return stored?.startsWith('data:image/') ? stored : null;
   } catch {
     return null;
@@ -22,8 +24,8 @@ export function storedBackground(): string | null {
 /** Whether it was kept: a full quota or private browsing keeps it until the page reloads. */
 export function rememberBackground(image: string | null): boolean {
   try {
-    if (image) window.localStorage.setItem(NEW_SESSION_BACKGROUND_KEY, image);
-    else window.localStorage.removeItem(NEW_SESSION_BACKGROUND_KEY);
+    if (image) accountStorage.setItem(NEW_SESSION_BACKGROUND_KEY, image);
+    else accountStorage.removeItem(NEW_SESSION_BACKGROUND_KEY);
     return true;
   } catch {
     return false;

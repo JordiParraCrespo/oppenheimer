@@ -14,6 +14,8 @@ export interface RunFilters {
   projectId?: string;
   statuses?: readonly AutomationRunStatus[];
   since: Date;
+  /** Excluded; none reads up to now. */
+  until?: Date;
 }
 
 /** A live run, as the run-limit sweep needs it. */
