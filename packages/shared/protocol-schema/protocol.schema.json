@@ -5014,6 +5014,7 @@
     "botTurnOutputMaxLines": 256,
     "botTurnOutputLineMaxChars": 160000,
     "botToolJsonMaxChars": 64000,
+    "botHomeBundleMaxBytes": 7340032,
     "terminalScreenMaxBytes": 32768,
     "attachmentHistoryMaxBytes": 393216,
     "computerScreenMaxEdge": 1280,

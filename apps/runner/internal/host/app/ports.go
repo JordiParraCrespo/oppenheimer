@@ -101,6 +101,22 @@ type BotHomeRepo interface {
 	// Commit records everything that changed since the last commit, and
 	// answers the new commit's hash, or "" when there was nothing to record.
 	Commit(ctx context.Context, gitDir, workTree, message string) (string, error)
+	// Bundle writes the whole history to path as one file.
+	Bundle(ctx context.Context, gitDir, workTree, path string) error
+	// Restore makes a missing repository from a bundle and checks its last
+	// commit out into the work tree.
+	Restore(ctx context.Context, gitDir, workTree, bundle, exclude string) error
+}
+
+// BotHomeVault is where a home's bundle is kept off the host, for moving the
+// home: the control plane, which keeps one per bot and hears only the bot's
+// home host.
+type BotHomeVault interface {
+	// Put keeps the bundle at path as the home's latest.
+	Put(ctx context.Context, home, path string) error
+	// Get writes the home's kept bundle to path, answering false when none is
+	// kept for it.
+	Get(ctx context.Context, home, path string) (bool, error)
 }
 
 // BotJobProcesses runs bots' jobs: each detached in a process group of its

@@ -30,6 +30,9 @@ func (s *Service) prepareHome(ctx context.Context, dir string, files domain.BotH
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
+	if err := s.restoreHome(ctx, dir); err != nil {
+		return fmt.Errorf("restore the home from its last host: %w", err)
+	}
 	if err := resetRunnerFolders(dir); err != nil {
 		return err
 	}
@@ -209,6 +212,7 @@ func (s *Service) WriteHomeFile(ctx context.Context, home, bot, file, content, b
 	if commit == "" {
 		return "", nil, nil
 	}
+	s.keepHome(home)
 	return commit, homeBackup(dir, bot, commit, domain.BotHomeSettingsMessage(step)), nil
 }
 

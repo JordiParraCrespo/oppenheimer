@@ -173,6 +173,18 @@ func New(version string) (*App, error) {
 	if err := os.Setenv("PATH", runnerPATH(WithInstallBins(os.Getenv("PATH"), paths.UserHome), paths)); err != nil {
 		return nil, err
 	}
+	// The vault reaches the control plane with the host's assertion, and the
+	// pairing service that mints it is built below.
+	var pairingSvc *pairapp.Service
+	vault := homeVault{
+		origin: func() (string, error) {
+			identity, _, err := store.Load()
+			return identity.ControlPlaneURL, err
+		},
+		bootToken: func(ctx context.Context) (string, error) { return pairingSvc.BootToken(ctx) },
+		version:   version,
+		client:    &http.Client{},
+	}
 	hostSvc := hostapp.New(hostapp.Options{
 		Prober:        system.New(),
 		Updater:       lockedUpdater{paths: paths, next: system.Updater{}},
@@ -188,6 +200,7 @@ func New(version string) (*App, error) {
 		ClaudeHelp:            system.ClaudeHelp,
 		BotTurns:              system.BotTurns{},
 		BotHomes:              system.BotHomeGit{},
+		BotHomeVault:          vault,
 		BotState:              filepath.Join(paths.Home, "bots"),
 		BotJobs:               jobproc.Processes{},
 		RunnerPath:            runnerExecutable(),
@@ -203,7 +216,7 @@ func New(version string) (*App, error) {
 			Wayland: hostdesktop.WaylandSession(os.Getenv("XDG_SESSION_TYPE"), os.Getenv("WAYLAND_DISPLAY"), os.Getenv("XDG_RUNTIME_DIR")),
 		}),
 	})
-	pairingSvc := pairapp.New(pairapp.Options{
+	pairingSvc = pairapp.New(pairapp.Options{
 		Store:        store,
 		ControlPlane: controlplane.New(controlplane.Options{UserAgent: "oppenheimer-runner/" + version}),
 		Signer:       pairtoken.New(),

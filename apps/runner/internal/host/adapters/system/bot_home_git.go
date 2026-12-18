@@ -61,6 +61,33 @@ func (BotHomeGit) Commit(ctx context.Context, gitDir, workTree, message string) 
 	return strings.TrimSpace(head), err
 }
 
+// Bundle writes the home's whole history to path as one file
+// (`git bundle create --all`), for keeping it elsewhere.
+func (BotHomeGit) Bundle(ctx context.Context, gitDir, workTree, path string) error {
+	_, err := homeGit(ctx, gitDir, workTree, "bundle", "create", "--quiet", path, "--all")
+	return err
+}
+
+// Restore makes the home's repository from a bundle and checks its last
+// commit out into the work tree, over whatever is there: for a home laid out
+// on a host that has none, from the bundle its last host kept.
+func (g BotHomeGit) Restore(ctx context.Context, gitDir, workTree, bundle, exclude string) error {
+	if _, err := os.Stat(filepath.Join(gitDir, "HEAD")); err == nil {
+		return errors.New("the home already has a repository")
+	}
+	if err := g.Init(ctx, gitDir, workTree, exclude); err != nil {
+		return err
+	}
+	if _, err := homeGit(ctx, gitDir, workTree, "bundle", "verify", "--quiet", bundle); err != nil {
+		return err
+	}
+	if _, err := homeGit(ctx, gitDir, workTree, "fetch", "--quiet", "--update-head-ok", bundle, "refs/heads/main:refs/heads/main"); err != nil {
+		return err
+	}
+	_, err := homeGit(ctx, gitDir, workTree, "reset", "--quiet", "--hard", "main")
+	return err
+}
+
 func homeGit(ctx context.Context, gitDir, workTree string, args ...string) (string, error) {
 	full := append([]string{
 		"--git-dir", gitDir, "--work-tree", workTree,
