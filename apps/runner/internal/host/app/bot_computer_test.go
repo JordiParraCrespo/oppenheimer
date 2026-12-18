@@ -14,7 +14,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 )
 
-func computerHome(t *testing.T) (*app.Service, string, string) {
+func computerHome(t *testing.T) (*app.Service, string) {
 	t.Helper()
 	workspace := t.TempDir()
 	home := filepath.Join(workspace, domain.BotsDir, "ledger")
@@ -43,7 +43,7 @@ func computerHome(t *testing.T) (*app.Service, string, string) {
 	if err := os.Symlink(secret, filepath.Join(home, "files", "out")); err != nil {
 		t.Fatal(err)
 	}
-	return app.New(app.Options{Prober: fake.New(), WorkspaceRoot: workspace, BotState: t.TempDir()}), home, secret
+	return app.New(app.Options{Prober: fake.New(), WorkspaceRoot: workspace, BotState: t.TempDir()}), home
 }
 
 // The tab lists what the bot made, not what it installed or scribbled: a
@@ -52,7 +52,7 @@ func computerHome(t *testing.T) (*app.Service, string, string) {
 // are left out. Breaks when the walk lists them, which buries the programs
 // under thousands of vendored files and spends the entry cap on them.
 func TestTheComputerTabListsWhatTheBotMadeAndNotItsVendoredFiles(t *testing.T) {
-	service, _, _ := computerHome(t)
+	service, _ := computerHome(t)
 	view, err := service.BotComputer("ledger", 100, 10)
 	if err != nil {
 		t.Fatal(err)
@@ -85,7 +85,7 @@ func TestTheComputerTabListsWhatTheBotMadeAndNotItsVendoredFiles(t *testing.T) {
 // like a missing file, so the tab cannot show the host's own files. A
 // picture is not sent as text, and a cut never splits a character.
 func TestTheComputerTabReadsOnlyTheHomesOwnFiles(t *testing.T) {
-	service, _, _ := computerHome(t)
+	service, _ := computerHome(t)
 	for _, path := range []string{"../secret.txt", "files/out", "bin", "/", "nothing.txt"} {
 		if _, err := service.BotComputerFile("ledger", path, 1000); !errors.Is(err, domain.ErrBotComputerNoFile) {
 			t.Errorf("reading %q answered %v, want no such file", path, err)
@@ -120,7 +120,7 @@ func TestAHomeNotLaidOutIsSaidSo(t *testing.T) {
 // and a pipe, which a read would block on, holding the host's tab for every
 // bot behind it. Opening a pipe by its path is refused at once.
 func TestTheComputerTabLeavesOutWhatItCouldNotShow(t *testing.T) {
-	service, home, _ := computerHome(t)
+	service, home := computerHome(t)
 	long := filepath.Join(home, "files", strings.Repeat("d", 200), strings.Repeat("e", 200), strings.Repeat("f", 200), strings.Repeat("g", 200), strings.Repeat("h", 200), strings.Repeat("i", 200))
 	if err := os.MkdirAll(long, 0o700); err != nil {
 		t.Fatal(err)
@@ -164,7 +164,7 @@ func TestTheComputerTabLeavesOutWhatItCouldNotShow(t *testing.T) {
 // A job the host does not hold is no such file, the 404 the API documents,
 // not a failure of the host.
 func TestTheLogOfAJobTheHostDoesNotHoldIsNoFile(t *testing.T) {
-	service, _, _ := computerHome(t)
+	service, _ := computerHome(t)
 	if _, err := service.BotComputerJobLog("ledger", "j0123456789ab", 1000); !errors.Is(err, domain.ErrBotComputerNoFile) {
 		t.Errorf("an unknown job's log answered %v, want no such file", err)
 	}
