@@ -15817,6 +15817,252 @@
         ]
       }
     },
+    "/api/v1/bots/{id}/computer": {
+      "get": {
+        "description": "What the bot keeps in its home on its host (its files and folders, but what git ignores, its scratch folder and hidden ones; at most 2000, depth first) and the jobs it started there (at most 50, newest first), asked of the host now. Nothing is cached. A host that cannot be asked is a `state`, not an error.",
+        "operationId": "findBotComputer",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotComputerResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "HOSTS_001 — Host not found\n\nBOTS_001 — Bot not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "BOTS_056 — The host did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read a bot's computer",
+        "tags": [
+          "Bots"
+        ]
+      }
+    },
+    "/api/v1/bots/{id}/computer/file": {
+      "get": {
+        "description": "Its first 64000 characters, read off the bot’s host now; a file that is not text comes back as `binary` with no text. A path that leaves the home, a folder and a link pointing out answer `BOTS_055`.",
+        "operationId": "findBotComputerFile",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "required": true,
+            "in": "query",
+            "description": "Relative to the home, `/`-separated",
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotComputerFileResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOTS_055 — No such file\n\nHOSTS_001 — Host not found\n\nBOTS_001 — Bot not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "BOTS_056 — The host could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read a file of a bot’s home",
+        "tags": [
+          "Bots"
+        ]
+      }
+    },
+    "/api/v1/bots/{id}/computer/jobs/{jobId}/log": {
+      "get": {
+        "description": "Its last 64000 characters, read off the bot’s host now.",
+        "operationId": "findBotJobLog",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotComputerFileResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOTS_055 — No such job\n\nHOSTS_001 — Host not found\n\nBOTS_001 — Bot not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "BOTS_056 — The host could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read a bot job’s log",
+        "tags": [
+          "Bots"
+        ]
+      }
+    },
     "/api/v1/bots/{id}/skills/{skillId}": {
       "patch": {
         "operationId": "updateBotSkill",
@@ -39083,6 +39329,155 @@
           "source",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "BotComputerEntryDto": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Relative to the home, `/`-separated; a folder’s ends in `/`."
+          },
+          "bytes": {
+            "type": "number",
+            "description": "A file’s size; 0 for a folder."
+          },
+          "modifiedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "path",
+          "bytes",
+          "modifiedAt"
+        ]
+      },
+      "BotComputerJobDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "j0123456789ab"
+          },
+          "name": {
+            "type": "string",
+            "description": "What the bot called it."
+          },
+          "command": {
+            "type": "string",
+            "description": "The command line it runs, as the bot gave it."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled",
+              "timed_out",
+              "lost"
+            ]
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "exitCode": {
+            "type": "number",
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why it ended the way it did, when the host said; else empty."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "command",
+          "state",
+          "startedAt",
+          "endedAt",
+          "exitCode",
+          "reason"
+        ]
+      },
+      "BotComputerResponseDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "listed",
+              "not_on_host",
+              "not_laid_out",
+              "host_offline",
+              "not_supported"
+            ],
+            "description": "`not_on_host`: the bot’s turns do not run on a host. `not_laid_out`: its home is made on its first turn there. `host_offline`, `not_supported` (a runner from before this read): the host could not be asked. Only `listed` carries entries and jobs."
+          },
+          "hostId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The home host."
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotComputerEntryDto"
+            }
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "More entries than the list carries were left out."
+          },
+          "jobs": {
+            "description": "Newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotComputerJobDto"
+            }
+          }
+        },
+        "required": [
+          "state",
+          "hostId",
+          "entries",
+          "truncated",
+          "jobs"
+        ]
+      },
+      "BotComputerFileResponseDto": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Empty for a file that is not text."
+          },
+          "bytes": {
+            "type": "number",
+            "description": "The whole file’s size."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "The text is a part: the start of a file, the end of a log."
+          },
+          "binary": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "text",
+          "bytes",
+          "truncated",
+          "binary"
         ]
       },
       "CreateBotSkillRequest": {

@@ -1,13 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import type { BotHomeWriteMessage } from '@oppenheimer/shared/protocol';
 import type {
+  BotComputerLookMessage,
+  BotComputerReadMessage,
+  BotHomeWriteMessage,
+} from '@oppenheimer/shared/protocol';
+import type {
+  BotComputerLookOutcome,
+  BotComputerReadOutcome,
+  BotComputerReadTarget,
   BotHomeFileOutcome,
   BotHomeFilesPort,
   BotHomeFileWrite,
 } from '../../bots/application/bot-home-files.port';
 import type { LinkRegistryPort } from '../application/link-registry.port';
-import type { LinkRepliesPort } from '../application/link-replies.port';
+import type { LinkRepliesPort, LinkReply } from '../application/link-replies.port';
 import { LINK_REGISTRY, LINK_REPLIES } from '../links.di-tokens';
 
 /**
@@ -16,10 +23,15 @@ import { LINK_REGISTRY, LINK_REPLIES } from '../links.di-tokens';
  */
 export const BOT_HOME_WRITE_REPLY_MS = 135_000;
 
+/** How long the runner has to list a home or read one of its files: a walk of the disk, no turn to wait for. */
+export const BOT_COMPUTER_REPLY_MS = 15_000;
+
 /**
  * `BotHomeFilesPort` over the runner link: `bot.home.write`, then the
  * `bot.home.written` or `command.failed` that names it. Sent only to a runner
- * whose hello named `bot.home.write`; an older one would never answer.
+ * whose hello named `bot.home.write`; an older one would never answer. The
+ * Computer tab's `bot.computer.look` and `bot.computer.read` go the same way,
+ * to a runner naming `bot.computer`.
  */
 @Injectable()
 export class RelayBotHomeFilesAdapter implements BotHomeFilesPort {
@@ -54,5 +66,66 @@ export class RelayBotHomeFilesAdapter implements BotHomeFilesPort {
     }
     if (reply.type !== 'bot.home.written') return { kind: 'failed', code: 'UNEXPECTED_REPLY' };
     return { kind: 'written' };
+  }
+
+  async look(hostId: string, home: string): Promise<BotComputerLookOutcome> {
+    const message: BotComputerLookMessage = {
+      type: 'bot.computer.look',
+      commandId: randomUUID(),
+      home,
+    };
+    const answer = await this.ask(hostId, message);
+    if ('kind' in answer) return answer;
+    if (answer.type !== 'bot.computer.view') return { kind: 'failed', code: 'UNEXPECTED_REPLY' };
+    const { type: _type, commandId: _commandId, ...view } = answer;
+    return { kind: 'listed', view };
+  }
+
+  async read(
+    hostId: string,
+    home: string,
+    target: BotComputerReadTarget,
+  ): Promise<BotComputerReadOutcome> {
+    const message: BotComputerReadMessage = {
+      type: 'bot.computer.read',
+      commandId: randomUUID(),
+      home,
+      ...target,
+    };
+    const answer = await this.ask(hostId, message);
+    if ('kind' in answer) {
+      if (answer.kind === 'failed' && answer.code === 'BOTTURN_013') return { kind: 'no_file' };
+      return answer;
+    }
+    if (answer.type !== 'bot.computer.file') return { kind: 'failed', code: 'UNEXPECTED_REPLY' };
+    const { type: _type, commandId: _commandId, ...file } = answer;
+    return { kind: 'read', file };
+  }
+
+  /** Sends a Computer-tab command and waits for its answer, or says why none came. */
+  private async ask(
+    hostId: string,
+    message: BotComputerLookMessage | BotComputerReadMessage,
+  ): Promise<
+    | Exclude<LinkReply, { type: 'command.failed' }>
+    | Extract<
+        BotComputerReadOutcome,
+        { kind: 'host_offline' | 'not_supported' | 'timed_out' | 'failed' }
+      >
+  > {
+    const link = this.links.find(hostId);
+    if (!link) return { kind: 'host_offline' };
+    if (!link.capabilities.includes('bot.computer')) return { kind: 'not_supported' };
+    const pending = this.replies.expect(hostId, message.commandId, BOT_COMPUTER_REPLY_MS);
+    if (!link.send(message)) {
+      pending.cancel();
+      return { kind: 'host_offline' };
+    }
+    const reply = await pending.reply;
+    if (!reply) return { kind: 'timed_out' };
+    if (reply.type === 'command.failed') {
+      return { kind: 'failed', code: reply.code, detail: reply.detail };
+    }
+    return reply;
   }
 }

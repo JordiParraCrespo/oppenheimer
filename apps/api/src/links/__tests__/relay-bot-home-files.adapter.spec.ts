@@ -1,10 +1,16 @@
 /**
- * The link half of a Settings write into a bot's home: which runner is sent
- * it, and what each answer means to the handler. What the runner writes is
- * `bot_home_test.go`.
+ * The link half of a Settings write into a bot's home, and of the Computer
+ * tab's look and read: which runner is sent them, and what each answer means
+ * to the handler. What the runner writes and lists is `bot_home_test.go` and
+ * `bot_computer_test.go`.
  */
 import 'reflect-metadata';
-import { botHomeWriteSchema, type RunnerCapability } from '@oppenheimer/shared/protocol';
+import {
+  botComputerLookSchema,
+  botComputerReadSchema,
+  botHomeWriteSchema,
+  type RunnerCapability,
+} from '@oppenheimer/shared/protocol';
 import { describe, expect, it, vi } from 'vitest';
 import type { LinkRegistryPort, RunnerLink } from '../application/link-registry.port';
 import { InProcessLinkReplies } from '../infrastructure/in-process-link-replies.adapter';
@@ -73,5 +79,52 @@ describe('RelayBotHomeFilesAdapter', () => {
       code: 'BOTTURN_007',
     });
     await expect(third).resolves.toEqual({ kind: 'changed' });
+  });
+
+  // An older runner has no handler for the Computer tab's frames; sent one,
+  // the tab would spin for the whole timeout.
+  it('looks only on a runner that names bot.computer', async () => {
+    const old = harness(['bot.home.write']);
+    await expect(old.adapter.look(HOST, WRITE.home)).resolves.toEqual({ kind: 'not_supported' });
+    await expect(old.adapter.read(HOST, WRITE.home, { path: 'a.md' })).resolves.toEqual({
+      kind: 'not_supported',
+    });
+    expect(old.link.send).not.toHaveBeenCalled();
+  });
+
+  it('answers the listing without its frame fields, and a missing file as no_file', async () => {
+    const current = harness(['bot.computer']);
+    const looking = current.adapter.look(HOST, WRITE.home);
+    const look = botComputerLookSchema
+      .strict()
+      .parse(vi.mocked(current.link.send).mock.calls[0]?.[0]);
+    current.replies.settle(HOST, {
+      type: 'bot.computer.view',
+      commandId: look.commandId,
+      laidOut: true,
+      entries: [{ path: 'state/notes.md', bytes: 12, modifiedAt: '2026-12-18T10:00:00Z' }],
+      truncated: false,
+      jobs: [],
+    });
+    await expect(looking).resolves.toEqual({
+      kind: 'listed',
+      view: {
+        laidOut: true,
+        entries: [{ path: 'state/notes.md', bytes: 12, modifiedAt: '2026-12-18T10:00:00Z' }],
+        truncated: false,
+        jobs: [],
+      },
+    });
+
+    const reading = current.adapter.read(HOST, WRITE.home, { path: 'gone.md' });
+    const read = botComputerReadSchema.parse(vi.mocked(current.link.send).mock.calls[1]?.[0]);
+    expect(read).toMatchObject({ path: 'gone.md' });
+    expect(read).not.toHaveProperty('job');
+    current.replies.settle(HOST, {
+      type: 'command.failed',
+      commandId: read.commandId,
+      code: 'BOTTURN_013',
+    });
+    await expect(reading).resolves.toEqual({ kind: 'no_file' });
   });
 });

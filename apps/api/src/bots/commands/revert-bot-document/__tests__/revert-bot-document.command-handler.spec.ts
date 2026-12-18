@@ -70,6 +70,8 @@ function setup(onHost?: Awaited<ReturnType<BotHomeFilesPort['write']>>) {
   } satisfies Pick<BotRepositoryPort, 'findOneById'>;
   const homes = {
     write: vi.fn<BotHomeFilesPort['write']>(async () => onHost ?? { kind: 'written' }),
+    look: vi.fn<BotHomeFilesPort['look']>(),
+    read: vi.fn<BotHomeFilesPort['read']>(),
   } satisfies BotHomeFilesPort;
   const handler = new RevertBotDocumentCommandHandler(
     new BotLookupResolver(bots as unknown as BotRepositoryPort),

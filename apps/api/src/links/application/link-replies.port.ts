@@ -1,4 +1,6 @@
 import type {
+  BotComputerFileMessage,
+  BotComputerViewMessage,
   BotHomeWrittenMessage,
   BrowserPageMessage,
   CloudRepliedMessage,
@@ -24,7 +26,8 @@ import type {
  * frame itself, or its refusal: `fs.listing`, `fs.found`, `port.listing`,
  * `session.windows`, `session.changes`,
  * `cloud.replied`, `whatsapp.sent`, `whatsapp.media`, `telegram.sent`, `shared.preview`,
- * `transcript.page`, `host.exec.result`, `host.settings` or `terminal.screen`.
+ * `transcript.page`, `host.exec.result`, `host.settings`, `terminal.screen`,
+ * `bot.computer.view` or `bot.computer.file`.
  */
 export type LinkReply =
   | FsListingMessage
@@ -44,6 +47,8 @@ export type LinkReply =
   | BrowserPageMessage
   | TerminalScreenMessage
   | BotHomeWrittenMessage
+  | BotComputerViewMessage
+  | BotComputerFileMessage
   | CommandFailedMessage;
 
 /** One waiter: the reply, or null when none came in time. */

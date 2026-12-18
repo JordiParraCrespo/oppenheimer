@@ -443,6 +443,8 @@ export class RunnerLinkGateway {
       case 'host.exec.result':
       case 'host.settings':
       case 'bot.home.written':
+      case 'bot.computer.view':
+      case 'bot.computer.file':
       case 'terminal.screen':
       case 'computer.screen':
       case 'browser.page':

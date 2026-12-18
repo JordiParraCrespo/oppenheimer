@@ -29,6 +29,7 @@ export * from './role.schema.js';
 export * from './session.schema.js';
 export * from './session-agent-report.schema.js';
 export * from './session-changes.schema.js';
+export * from './bot-computer.schema.js';
 export * from './session-cloud-chat.schema.js';
 export * from './session-decision.schema.js';
 export * from './session-notice.schema.js';

@@ -323,4 +323,16 @@ export const BotErrors = {
     message: 'The bot’s host could not take the change',
     httpStatus: 409,
   },
+  /** A path the bot's home does not hold as a file (gone, a folder, outside the home), or a job it has no log of. */
+  HOME_FILE_NOT_FOUND: {
+    code: 'BOTS_055',
+    message: 'No such file in the bot’s home',
+    httpStatus: 404,
+  },
+  /** The Computer tab's read of a home whose host is offline, too old, or did not answer in time. */
+  HOME_NOT_READABLE: {
+    code: 'BOTS_056',
+    message: 'The bot’s host could not be read',
+    httpStatus: 503,
+  },
 } as const satisfies Record<string, ErrorDefinition>;
