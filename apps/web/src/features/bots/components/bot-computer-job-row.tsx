@@ -25,7 +25,11 @@ export function BotComputerJobRow({
     <SettingsListRow
       kind={state}
       meta={[
-        t('bots.settings.computer.jobStarted', { age: formatAge(new Date(job.startedAt), now, t) }),
+        now - new Date(job.startedAt).getTime() < 60_000
+          ? t('bots.settings.computer.jobStartedNow')
+          : t('bots.settings.computer.jobStarted', {
+              age: formatAge(new Date(job.startedAt), now, t),
+            }),
         job.reason,
       ]
         .filter(Boolean)

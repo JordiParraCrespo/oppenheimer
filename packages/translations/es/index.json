@@ -3098,6 +3098,7 @@
         },
         "jobFailedWith": "Falló, código {{code}}",
         "jobStarted": "Empezó hace {{age}}",
+        "jobStartedNow": "Empezó hace un momento",
         "openLog": "Abrir registro",
         "homeFolder": "Casa",
         "truncated": "Se muestran los primeros 2.000 archivos y carpetas.",

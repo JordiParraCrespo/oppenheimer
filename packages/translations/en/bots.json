@@ -1082,6 +1082,7 @@
       },
       "jobFailedWith": "Failed, exit {{code}}",
       "jobStarted": "Started {{age}} ago",
+      "jobStartedNow": "Started just now",
       "openLog": "Open log",
       "homeFolder": "Home",
       "truncated": "Showing the first 2,000 files and folders.",
