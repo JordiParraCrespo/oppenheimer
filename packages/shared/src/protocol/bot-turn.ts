@@ -252,11 +252,17 @@ export const BOT_COMPUTER_JOBS_MAX = 50;
 /** The most of a file `bot.computer.file` carries (its start), or of a job's log (its end). */
 export const BOT_COMPUTER_FILE_MAX_CHARS = 64_000;
 
-const botHomeSlugSchema = z
-  .string()
-  .min(1)
-  .max(64)
-  .regex(/^[a-z0-9][a-z0-9-]*$/);
+/**
+ * A home's folder name. A function, not one schema: a schema two messages
+ * share is emitted as an unnamed definition, which the Go generator would
+ * name `Schema0`.
+ */
+const botHomeSlug = () =>
+  z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[a-z0-9][a-z0-9-]*$/);
 
 /**
  * What the Computer tab shows of a bot's home: its files and folders (but
@@ -267,7 +273,7 @@ const botHomeSlugSchema = z
 export const botComputerLookSchema = z.object({
   type: z.literal('bot.computer.look'),
   commandId: commandIdSchema,
-  home: botHomeSlugSchema,
+  home: botHomeSlug(),
 });
 
 export type BotComputerLookMessage = z.infer<typeof botComputerLookSchema>;
@@ -324,7 +330,7 @@ export const botComputerReadSchema = z
   .object({
     type: z.literal('bot.computer.read'),
     commandId: commandIdSchema,
-    home: botHomeSlugSchema,
+    home: botHomeSlug(),
     path: z.string().min(1).max(1_024).optional(),
     job: z
       .string()

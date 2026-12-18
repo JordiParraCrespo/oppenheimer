@@ -3358,7 +3358,10 @@
           "$ref": "#/$defs/commandId"
         },
         "home": {
-          "$ref": "#/$defs/__schema0"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
         }
       },
       "required": [
@@ -3509,7 +3512,10 @@
           "$ref": "#/$defs/commandId"
         },
         "home": {
-          "$ref": "#/$defs/__schema0"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
         },
         "path": {
           "type": "string",
@@ -5149,12 +5155,6 @@
       "maxLength": 128,
       "pattern": "^[^\\p{Cc}]+$",
       "id": "codexEnvironmentRef"
-    },
-    "__schema0": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 64,
-      "pattern": "^[a-z0-9][a-z0-9-]*$"
     }
   },
   "x-constants": {
