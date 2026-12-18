@@ -18,7 +18,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
 
 const SIDEBAR_COOKIE_NAME = 'sidebar_state';
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
-const SIDEBAR_WIDTH = '16.5rem'; // 264px — the system's rail width
+const SIDEBAR_WIDTH = '18.75rem'; // 300px — the system's rail width
 
 const SIDEBAR_WIDTH_MOBILE = 'min(20rem, 82vw)';
 const SIDEBAR_WIDTH_ICON = '3.75rem'; // 60px collapsed
