@@ -38588,6 +38588,14 @@
             "type": "boolean",
             "description": "Whether what it decides to remember is saved without asking."
           },
+          "runtime": {
+            "type": "string",
+            "enum": [
+              "oppenheimer",
+              "host"
+            ],
+            "description": "Where its owner turns run: `oppenheimer`, in the API, or `host`, as Claude Code in its own folder on its home host."
+          },
           "urgentNoticesTo": {
             "type": "string",
             "enum": [
@@ -38649,6 +38657,7 @@
           "permission",
           "createdByBotId",
           "learnAutomatically",
+          "runtime",
           "urgentNoticesTo",
           "sections",
           "createdAt",
@@ -38854,6 +38863,13 @@
               null
             ],
             "nullable": true
+          },
+          "runtime": {
+            "type": "string",
+            "enum": [
+              "oppenheimer",
+              "host"
+            ]
           },
           "sections": {
             "type": "array",

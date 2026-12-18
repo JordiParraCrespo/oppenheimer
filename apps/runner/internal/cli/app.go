@@ -196,6 +196,10 @@ func New(version string) (*App, error) {
 		BrowserPolicies:       policyfile.Browser{Path: paths.BrowserPolicy()},
 		RemoteControlPolicies: policyfile.RemoteControl{Path: paths.RemoteControlPolicy()},
 		ClaudeHelp:            system.ClaudeHelp,
+		BotTurns:              system.BotTurns{},
+		AgentPath: func(ctx context.Context, command string) (string, error) {
+			return agentPath(ctx, command), nil
+		},
 		Browsers: chrome.New(chrome.Options{
 			Dir: paths.Browsers(), Display: os.Getenv("DISPLAY"), Wayland: os.Getenv("WAYLAND_DISPLAY"),
 		}),

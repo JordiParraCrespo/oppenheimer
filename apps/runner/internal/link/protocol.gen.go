@@ -75,6 +75,13 @@ const ChatCommandsMax = 200
 // keeps: the last ones.
 const ExecOutputMaxBytes = 32768
 
+// BotTurnOutputMaxLines is the most lines one `bot.turn.output` carries.
+const BotTurnOutputMaxLines = 256
+
+// BotTurnOutputLineMaxChars is the longest line `bot.turn.output` carries:
+// one stream-json event; the runner drops a longer one whole.
+const BotTurnOutputLineMaxChars = 160000
+
 // TerminalScreenMaxBytes is how much of a captured screen `terminal.screen`
 // carries: the last bytes.
 const TerminalScreenMaxBytes = 32768
@@ -135,6 +142,7 @@ const (
 	CapabilitySharedPreview            = "shared.preview"
 	CapabilityTranscriptRead           = "transcript.read"
 	CapabilityHostExec                 = "host.exec"
+	CapabilityBotTurn                  = "bot.turn"
 	CapabilityTerminalDrive            = "terminal.drive"
 	CapabilityComputerUse              = "computer.use"
 	CapabilityBrowserUse               = "browser.use"
@@ -220,6 +228,10 @@ const (
 	TypeDesktopClose            = "desktop.close"
 	TypeCloudReply              = "cloud.reply"
 	TypeCloudReplied            = "cloud.replied"
+	TypeBotTurn                 = "bot.turn"
+	TypeBotTurnOutput           = "bot.turn.output"
+	TypeBotTurnEnded            = "bot.turn.ended"
+	TypeBotTurnStop             = "bot.turn.stop"
 	TypeWhatsappLink            = "whatsapp.link"
 	TypeWhatsappUnlink          = "whatsapp.unlink"
 	TypeWhatsappState           = "whatsapp.state"
@@ -321,6 +333,10 @@ var MessageTypes = []string{
 	TypeDesktopClose,
 	TypeCloudReply,
 	TypeCloudReplied,
+	TypeBotTurn,
+	TypeBotTurnOutput,
+	TypeBotTurnEnded,
+	TypeBotTurnStop,
 	TypeWhatsappLink,
 	TypeWhatsappUnlink,
 	TypeWhatsappState,
@@ -495,6 +511,14 @@ func NewMessage(messageType string) (any, bool) {
 		return new(CloudReply), true
 	case TypeCloudReplied:
 		return new(CloudReplied), true
+	case TypeBotTurn:
+		return new(BotTurn), true
+	case TypeBotTurnOutput:
+		return new(BotTurnOutput), true
+	case TypeBotTurnEnded:
+		return new(BotTurnEnded), true
+	case TypeBotTurnStop:
+		return new(BotTurnStop), true
 	case TypeWhatsappLink:
 		return new(WhatsappLink), true
 	case TypeWhatsappUnlink:
@@ -1355,6 +1379,53 @@ type CloudReply struct {
 
 // CloudReplied is the `cloud.replied` message.
 type CloudReplied struct {
+	Type      string `json:"type"`
+	CommandID string `json:"commandId"`
+}
+
+// BotTurn is the `bot.turn` message.
+type BotTurn struct {
+	Type         string             `json:"type"`
+	CommandID    string             `json:"commandId"`
+	Home         string             `json:"home"`
+	Conversation string             `json:"conversation,omitempty"`
+	Message      string             `json:"message"`
+	SystemPrompt string             `json:"systemPrompt,omitempty"`
+	Model        string             `json:"model"`
+	Effort       string             `json:"effort,omitempty"`
+	Credential   *BotTurnCredential `json:"credential,omitempty"`
+	MaxSeconds   int                `json:"maxSeconds"`
+}
+
+// BotTurnCredential is BotTurn.Credential.
+type BotTurnCredential struct {
+	ApiKey  string `json:"apiKey"`
+	BaseURL string `json:"baseUrl,omitempty"`
+	Bearer  bool   `json:"bearer,omitempty"`
+}
+
+// BotTurnOutput is the `bot.turn.output` message.
+type BotTurnOutput struct {
+	Type      string   `json:"type"`
+	CommandID string   `json:"commandId"`
+	Seq       int      `json:"seq"`
+	Lines     []string `json:"lines"`
+}
+
+// BotTurnEnded is the `bot.turn.ended` message.
+type BotTurnEnded struct {
+	Type       string `json:"type"`
+	CommandID  string `json:"commandId"`
+	ExitCode   *int   `json:"exitCode"`
+	Stopped    bool   `json:"stopped"`
+	TimedOut   bool   `json:"timedOut"`
+	Outputs    int    `json:"outputs"`
+	Stderr     string `json:"stderr"`
+	DurationMs int64  `json:"durationMs"`
+}
+
+// BotTurnStop is the `bot.turn.stop` message.
+type BotTurnStop struct {
 	Type      string `json:"type"`
 	CommandID string `json:"commandId"`
 }

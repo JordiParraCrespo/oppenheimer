@@ -67,6 +67,8 @@ type Handler struct {
 	execs link.Replays[link.HostExecResult]
 	shots link.Replays[link.ComputerScreen]
 	pages link.Replays[link.BrowserPage]
+	// turns are the bots' turns running here.
+	turns botTurns
 }
 
 var _ link.Route = (*Handler)(nil)
@@ -78,7 +80,7 @@ func New(host *app.Service, port link.Port, prefs Preferences) *Handler {
 func (h *Handler) Types() []string {
 	return []string{
 		link.TypeHostExec, link.TypeComputerAct, link.TypeBrowserAct, link.TypeHostSettingsSet,
-		link.TypeFsList, link.TypeFsFind,
+		link.TypeFsList, link.TypeFsFind, link.TypeBotTurn, link.TypeBotTurnStop,
 	}
 }
 
@@ -86,7 +88,9 @@ func (h *Handler) Types() []string {
 // list, which every runner sends.
 func (h *Handler) Capabilities() []string { return nil }
 
-func (h *Handler) LinkUp() {}
+// LinkUp ends the bots' turns of the link before: the control plane failed
+// them when it went, and could not stop them on this one.
+func (h *Handler) LinkUp() { h.turns.stopAll() }
 
 // Handle runs each command on the daemon's context, not the link's: a run
 // outlives the link it was asked on and answers on the next.
@@ -116,6 +120,17 @@ func (h *Handler) Handle(msg link.Message) {
 		var m link.FsList
 		if msg.Decode(&m) == nil {
 			h.port.Run(laneFsList, func() { h.listFolders(m) })
+		}
+	case link.TypeBotTurn:
+		var m link.BotTurn
+		if msg.Decode(&m) == nil {
+			onLink := h.turns.linkNow()
+			h.port.Run(laneBotTurn+m.CommandID, func() { h.botTurn(m, onLink) })
+		}
+	case link.TypeBotTurnStop:
+		var m link.BotTurnStop
+		if msg.Decode(&m) == nil {
+			h.turns.stop(m.CommandID)
 		}
 	case link.TypeFsFind:
 		var m link.FsFind

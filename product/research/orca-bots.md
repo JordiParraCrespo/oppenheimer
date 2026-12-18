@@ -111,7 +111,8 @@ The notes that own each area decide these.
 
 Not to take:
 
-- Running the bot's loop as a CLI session on a host. It would cost our
+- Running the bot's loop as a CLI session on a host (reversed on
+  2026-12-12 at the owner's ask: `../design/bots/bot-homes.md`). It would cost our
   uptime and our enforced permissions, and §1 is the reason the two
   products differ.
 - Full access as the default for a bot.

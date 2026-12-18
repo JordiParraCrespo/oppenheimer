@@ -1499,6 +1499,11 @@ for a 404 or 428, 6 for a 502, 503 or 504, 7 for `PAIR_009`, and 1 for anything 
 | `EXEC_007` <a id="exec_007" />         | The session is not a blank terminal          | 409  |
 | `EXEC_008` <a id="exec_008" />         | Not a program name or an absolute path       | 400  |
 | `EXEC_009` <a id="exec_009" />         | The host's allowlist is full                 | 413  |
+| `BOTTURN_001` <a id="botturn_001" />   | This host does not run bots' turns           | 403  |
+| `BOTTURN_002` <a id="botturn_002" />   | Claude Code is not installed on this host    | 424  |
+| `BOTTURN_003` <a id="botturn_003" />   | The bot's folder is not usable               | 400  |
+| `BOTTURN_004` <a id="botturn_004" />   | The bot's turn could not be started          | 424  |
+| `BOTTURN_005` <a id="botturn_005" />   | The bot already has a turn running on this host | 409 |
 | `COMPUTER_001` <a id="computer_001" /> | Using this host's screen is off              | 403  |
 | `COMPUTER_002` <a id="computer_002" /> | This host has no screen the runner can use   | 424  |
 | `COMPUTER_003` <a id="computer_003" /> | The action does not fit the screen           | 400  |

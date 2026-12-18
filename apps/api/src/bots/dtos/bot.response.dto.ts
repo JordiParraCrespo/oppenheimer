@@ -7,12 +7,14 @@ import {
   BOT_FACE_MOUTHS,
   BOT_PERMISSIONS,
   BOT_PROVIDERS,
+  BOT_RUNTIMES,
   BOT_SECTIONS,
   BOT_URGENT_CHANNELS,
   type BotAvatarColor,
   type BotFace,
   type BotPermission,
   type BotProvider,
+  type BotRuntime,
   type BotSection,
   type BotUrgentChannel,
 } from '@oppenheimer/shared';
@@ -103,6 +105,13 @@ export class BotResponseDto {
 
   @ApiProperty({ description: 'Whether what it decides to remember is saved without asking.' })
   learnAutomatically!: boolean;
+
+  @ApiProperty({
+    enum: BOT_RUNTIMES,
+    description:
+      'Where its owner turns run: `oppenheimer`, in the API, or `host`, as Claude Code in its own folder on its home host.',
+  })
+  runtime!: BotRuntime;
 
   @ApiProperty({
     enum: BOT_URGENT_CHANNELS,

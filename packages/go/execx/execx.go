@@ -11,6 +11,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os/exec"
 	"strings"
 	"time"
@@ -65,6 +66,12 @@ type Spec struct {
 	// and marks the cut in Result: a command whose output nobody bounded
 	// cannot hold the caller's memory. Zero keeps everything.
 	Limit int
+	// Stdin, when set, is what the command reads; nil gives it none.
+	Stdin io.Reader
+	// Stream, when set, is also written stdout as the command prints it, for
+	// a caller that reads the output while it runs (a bot's turn streaming
+	// to the chat). Result.Out still keeps what Limit allows.
+	Stream io.Writer
 }
 
 // Result is what a command printed.
@@ -140,6 +147,10 @@ func Run(ctx context.Context, spec Spec) (Result, error) {
 
 	out, stderr := &tail{limit: spec.Limit}, &tail{limit: spec.Limit}
 	cmd.Stdout = out
+	if spec.Stream != nil {
+		cmd.Stdout = io.MultiWriter(out, spec.Stream)
+	}
+	cmd.Stdin = spec.Stdin
 	if spec.Output == Stdout || spec.Output == Separate {
 		cmd.Stderr = stderr
 	} else {

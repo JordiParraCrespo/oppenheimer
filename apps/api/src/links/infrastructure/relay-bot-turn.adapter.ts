@@ -1,0 +1,187 @@
+import { randomUUID } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  type HostTurnChunk,
+  type HostTurnStart,
+  HostTurnTransport,
+} from '@oppenheimer/backend-agents';
+import {
+  BOT_TURN_MAX_SECONDS,
+  BOT_TURN_MESSAGE_MAX_CHARS,
+  BOT_TURN_SYSTEM_PROMPT_MAX_CHARS,
+  type BotTurnMessage,
+  LINK_MAX_FRAME_BYTES,
+} from '@oppenheimer/shared/protocol';
+import type { LinkRegistryPort, RunnerLink } from '../application/link-registry.port';
+import type {
+  LinkStream,
+  LinkStreamFrame,
+  LinkStreamsPort,
+} from '../application/link-streams.port';
+import { LINK_REGISTRY, LINK_STREAMS } from '../links.di-tokens';
+
+/** How long the host may run a turn: the protocol's ceiling. */
+export const BOT_HOST_TURN_SECONDS = BOT_TURN_MAX_SECONDS;
+
+/** Past the run's own limit, how long its end may take to arrive before the turn is given up. */
+export const BOT_HOST_TURN_GRACE_MS = 30_000;
+
+/** How often a waiting turn checks that the link it was sent on is still the host's. */
+export const BOT_HOST_TURN_LINK_CHECK_MS = 5_000;
+
+/**
+ * `HostTurnTransport` over the runner link: `bot.turn` with a fresh
+ * `commandId`, then the `bot.turn.output` batches and the `bot.turn.ended`
+ * (or the `command.failed`) that name it, through `LinkStreamsPort`. Aborting
+ * sends `bot.turn.stop`; the runner kills the run and still sends its end.
+ * Sent only to a runner whose hello named `bot.turn`.
+ */
+@Injectable()
+export class RelayBotTurnAdapter extends HostTurnTransport {
+  constructor(
+    @Inject(LINK_REGISTRY)
+    private readonly links: LinkRegistryPort,
+    @Inject(LINK_STREAMS)
+    private readonly streams: LinkStreamsPort,
+  ) {
+    super();
+  }
+
+  async *start(start: HostTurnStart, signal: AbortSignal): AsyncGenerator<HostTurnChunk> {
+    const link = this.links.find(start.hostId);
+    if (!link) throw new Error('The bot’s home host is offline.');
+    if (!link.capabilities.includes('bot.turn')) {
+      throw new Error('The bot’s home host runs a runner too old to run its turns: update it.');
+    }
+    if (start.systemPrompt.length > BOT_TURN_SYSTEM_PROMPT_MAX_CHARS) {
+      throw new Error('The bot’s instructions are too long to send to its host.');
+    }
+    const message = botTurnMessage(start);
+    if (!message) throw new Error('The bot’s instructions are too long to send to its host.');
+    // Open before sending, so a frame faster than this line cannot be missed.
+    const stream = this.streams.open(start.hostId, message.commandId);
+    const stop = () => link.send({ type: 'bot.turn.stop', commandId: message.commandId });
+    let sent = false;
+    let settled = false;
+    try {
+      if (!link.send(message)) throw new Error('The bot’s home host went offline.');
+      sent = true;
+      signal.addEventListener('abort', stop, { once: true });
+      const deadline = Date.now() + BOT_HOST_TURN_SECONDS * 1000 + BOT_HOST_TURN_GRACE_MS;
+      for (;;) {
+        const frame = await this.nextFrame(stream, link, deadline);
+        if (frame.type === 'command.failed') {
+          settled = true;
+          throw new Error(frame.detail ?? `The host refused the turn (${frame.code}).`);
+        }
+        if (frame.type === 'bot.turn.ended') {
+          settled = true;
+          yield {
+            type: 'ended',
+            exitCode: frame.exitCode,
+            stopped: frame.stopped,
+            timedOut: frame.timedOut,
+            stderr: frame.stderr,
+          };
+          return;
+        }
+        for (const line of frame.lines) yield { type: 'line', line };
+      }
+    } finally {
+      signal.removeEventListener('abort', stop);
+      stream.close();
+      // Given up before its end (a fault here, a deadline, the reader gone):
+      // the run would hold the host's shell, and refuse the bot's next turns,
+      // until its own limit.
+      if (sent && !settled && this.links.find(link.hostId) === link) stop();
+    }
+  }
+
+  /**
+   * The stream's next frame, checking every few seconds that the link it
+   * was sent on still holds the host: a link that dropped or was replaced
+   * will never deliver the rest.
+   */
+  private async nextFrame(
+    stream: LinkStream,
+    link: RunnerLink,
+    deadline: number,
+  ): Promise<LinkStreamFrame> {
+    const next = stream.next();
+    for (;;) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const tick = new Promise<'tick'>((resolve) => {
+        timer = setTimeout(() => resolve('tick'), BOT_HOST_TURN_LINK_CHECK_MS);
+        timer.unref?.();
+      });
+      const frame = await Promise.race([next, tick]);
+      clearTimeout(timer);
+      if (frame === null) throw new Error('The host stopped answering before the turn ended.');
+      if (frame !== 'tick') return frame;
+      if (this.links.find(link.hostId) !== link) {
+        throw new Error('The link to the bot’s home host dropped during the turn.');
+      }
+      if (Date.now() > deadline) throw new Error('The host never said the turn ended.');
+    }
+  }
+}
+
+/**
+ * The link message for a run, inside the link's frame, which the runner
+ * closes the whole link past. A message past the protocol's ceiling, or one
+ * that with the rest would not fit the frame, keeps its end, where the
+ * person's words are, and drops the oldest of the transcript before them.
+ * Null when the rest alone does not fit.
+ */
+export function botTurnMessage(start: HostTurnStart): BotTurnMessage | null {
+  const commandId = randomUUID();
+  const text = tailWithin(start.message, BOT_TURN_MESSAGE_MAX_CHARS);
+  const fits = (units: number) => {
+    const message = turnMessage(start, commandId, tailWithin(text, units));
+    return Buffer.byteLength(JSON.stringify(message)) <= LINK_MAX_FRAME_BYTES ? message : null;
+  };
+  const whole = fits(text.length);
+  if (whole) return whole;
+  // The longest tail that fits: a unit can take one byte or six once escaped.
+  let [low, high] = [0, text.length];
+  if (!fits(low)) return null;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (fits(mid)) low = mid;
+    else high = mid - 1;
+  }
+  return fits(low);
+}
+
+function turnMessage(start: HostTurnStart, commandId: string, message: string): BotTurnMessage {
+  return {
+    type: 'bot.turn',
+    commandId,
+    home: start.home,
+    ...(start.conversation ? { conversation: start.conversation } : {}),
+    message,
+    ...(start.systemPrompt ? { systemPrompt: start.systemPrompt } : {}),
+    model: start.model,
+    ...(start.effort ? { effort: start.effort } : {}),
+    credential: {
+      apiKey: start.credential.apiKey,
+      ...(start.credential.baseUrl ? { baseUrl: start.credential.baseUrl } : {}),
+      bearer: start.credential.bearer,
+    },
+    maxSeconds: BOT_HOST_TURN_SECONDS,
+  };
+}
+
+/**
+ * The end of `text` that fits `max` UTF-16 units (what the protocol's schema
+ * counts), cut between code points so no surrogate pair is split.
+ */
+function tailWithin(text: string, max: number): string {
+  if (text.length <= max) return text;
+  if (max === 0) return '';
+  let start = text.length - max;
+  const unit = text.charCodeAt(start);
+  // A low surrogate whose high half was cut off starts one later.
+  if (unit >= 0xdc00 && unit <= 0xdfff) start += 1;
+  return text.slice(start);
+}

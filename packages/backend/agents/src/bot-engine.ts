@@ -165,6 +165,24 @@ export interface BotTurnRequest {
   scratchDir?: string;
   /** Absent: nothing the person sends meanwhile reaches this turn. */
   steering?: BotSteering;
+  /**
+   * Present: the turn runs on the bot's home host, as Claude Code in the
+   * bot's own folder there (`ClaudeHostBotEngine`), instead of here. Its
+   * `tools` are not offered there yet.
+   */
+  host?: BotHostTurn;
+}
+
+/** Where and in which conversation a turn on the bot's home host runs. */
+export interface BotHostTurn {
+  /** Null when the bot runs on its host but has none: the turn fails saying so. */
+  hostId: string | null;
+  /** The bot's own folder's name on the host. */
+  home: string;
+  /** The Claude Code conversation the chat continues; absent on its first turn there. */
+  conversation?: string;
+  /** Keeps the conversation the run reports, so the next turn continues it. */
+  remember(conversation: string): Promise<void>;
 }
 
 /** One of a subscription's usage windows: the share used, 0–100, and when it resets. */

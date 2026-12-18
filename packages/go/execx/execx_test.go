@@ -299,3 +299,25 @@ func TestReapGroupEndsWhatTheCommandLeftBehind(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+
+// A caller reading a command's output while it runs (a bot's turn streaming
+// to the chat) sees stdout as it is printed, gets stderr apart, and can give
+// the command its input; Result still holds the bounded tail.
+func TestStreamSeesStdoutWhileItRunsAndStdinIsRead(t *testing.T) {
+	spec := sh(`while IFS= read -r line; do echo "got $line"; done; echo oops >&2`)
+	spec.Output = execx.Separate
+	spec.Stdin = strings.NewReader("one\ntwo\n")
+	var seen strings.Builder
+	spec.Stream = &seen
+
+	res, err := execx.Run(context.Background(), spec)
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if seen.String() != "got one\ngot two\n" {
+		t.Fatalf("stream saw %q", seen.String())
+	}
+	if res.Out != "got one\ngot two" || res.Stderr != "oops" {
+		t.Fatalf("result out %q stderr %q", res.Out, res.Stderr)
+	}
+}

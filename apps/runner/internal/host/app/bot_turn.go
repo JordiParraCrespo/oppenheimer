@@ -1,0 +1,109 @@
+package app
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
+)
+
+// BotTurn runs one turn of a bot (`bot.turn`) as headless Claude Code in the
+// bot's own folder, handing line each line of its stream-json output as it
+// comes. A turn has the shell, so only a host whose exec policy is `full`
+// runs one; the policy is read from disk on every call, as Exec reads it. A
+// bot has one turn at a time here; a second is refused, not queued, since the
+// control plane already queues a bot's turns.
+func (s *Service) BotTurn(ctx context.Context, req domain.BotTurnRequest, line func(string)) (domain.BotTurnEnd, error) {
+	if s.botTurns == nil || s.agentPath == nil {
+		return domain.BotTurnEnd{}, domain.ErrBotTurnStart.WithDetail("this runner runs no bots' turns")
+	}
+	policy, err := s.ExecPolicy()
+	if err != nil {
+		return domain.BotTurnEnd{}, err
+	}
+	if policy.Mode != domain.ExecFull {
+		return domain.BotTurnEnd{}, domain.ErrBotTurnNeedsFull.WithDetail(
+			"a bot's turn has a shell, and this host's exec mode is %s; the person on this host can allow it with `runner exec mode full`", policy.Mode)
+	}
+	if s.workspace == "" {
+		return domain.BotTurnEnd{}, domain.ErrBotTurnFolder.WithDetail("this runner has no workspaces folder")
+	}
+	if err := domain.CheckExecHome(req.Home); err != nil {
+		return domain.BotTurnEnd{}, domain.ErrBotTurnFolder.WithDetail("%v", err).WithCause(err)
+	}
+	program, err := s.agentPath(ctx, "claude")
+	if err != nil || program == "" {
+		return domain.BotTurnEnd{}, domain.ErrBotTurnNoAgent.WithDetail(
+			"the person on this host can install it with `runner agents install claude`").WithCause(err)
+	}
+
+	if !s.claimTurn(req.Home) {
+		return domain.BotTurnEnd{}, domain.ErrBotTurnBusy
+	}
+	defer s.releaseTurn(req.Home)
+
+	dir := filepath.Join(s.workspace, domain.BotsDir, req.Home)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return domain.BotTurnEnd{}, domain.ErrBotTurnFolder.WithDetail("make %s: %v", dir, err).WithCause(err)
+	}
+
+	promptFile := ""
+	if req.SystemPrompt != "" {
+		file, err := writePrompt(req.SystemPrompt)
+		if err != nil {
+			return domain.BotTurnEnd{}, domain.ErrBotTurnStart.WithDetail("write the system prompt: %v", err).WithCause(err)
+		}
+		defer func() { _ = os.Remove(file) }()
+		promptFile = file
+	}
+
+	end, err := s.botTurns.Run(ctx, domain.BotTurnProcess{
+		Program: program,
+		Args:    req.Args(promptFile),
+		Env:     req.Env(os.Environ()),
+		Dir:     dir,
+		Stdin:   req.Message,
+		Timeout: req.Timeout,
+	}, line)
+	if err != nil {
+		return domain.BotTurnEnd{}, domain.ErrBotTurnStart.WithDetail("%v", err).WithCause(err)
+	}
+	return end, nil
+}
+
+func (s *Service) claimTurn(home string) bool {
+	s.turningMu.Lock()
+	defer s.turningMu.Unlock()
+	if s.turning[home] {
+		return false
+	}
+	s.turning[home] = true
+	return true
+}
+
+func (s *Service) releaseTurn(home string) {
+	s.turningMu.Lock()
+	defer s.turningMu.Unlock()
+	delete(s.turning, home)
+}
+
+// writePrompt keeps the system prompt in a file only the runner's account
+// reads, for `--append-system-prompt-file`, so a long one never meets the
+// kernel's limit on one argument.
+func writePrompt(prompt string) (string, error) {
+	file, err := os.CreateTemp("", "oppenheimer-bot-turn-*.md")
+	if err != nil {
+		return "", err
+	}
+	if _, err := file.WriteString(prompt); err != nil {
+		_ = file.Close()
+		_ = os.Remove(file.Name())
+		return "", err
+	}
+	if err := file.Close(); err != nil {
+		_ = os.Remove(file.Name())
+		return "", err
+	}
+	return file.Name(), nil
+}

@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
@@ -47,6 +48,10 @@ type Options struct {
 	// version takes `--remote-control` before the switch is turned on.
 	ClaudeHelp func(context.Context) (string, error)
 	Browsers   Browsers
+	// BotTurns runs bots' turns as Claude Code (`bot.turn`), found by
+	// AgentPath. Either nil refuses BotTurn.
+	BotTurns  BotTurnRunner
+	AgentPath func(ctx context.Context, command string) (string, error)
 }
 
 // Service collects the host inventory.
@@ -72,6 +77,11 @@ type Service struct {
 	remoteControlPolicy RemoteControlPolicies
 	claudeHelp          func(context.Context) (string, error)
 	browsers            Browsers
+	botTurns            BotTurnRunner
+	agentPath           func(ctx context.Context, command string) (string, error)
+	// turning names the bots with a turn running here: one at a time each.
+	turning   map[string]bool
+	turningMu sync.Mutex
 }
 
 // New builds the service.
@@ -84,6 +94,7 @@ func New(opts Options) *Service {
 		computers: opts.ComputerPolicies, desktop: opts.Desktop,
 		desktopTurn:   make(chan struct{}, 1),
 		browserPolicy: opts.BrowserPolicies, remoteControlPolicy: opts.RemoteControlPolicies, claudeHelp: opts.ClaudeHelp, browsers: opts.Browsers,
+		botTurns: opts.BotTurns, agentPath: opts.AgentPath, turning: map[string]bool{},
 	}
 }
 
