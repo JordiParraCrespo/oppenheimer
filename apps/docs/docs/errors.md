@@ -77,12 +77,22 @@ Raised by the guards on every protected route, before a handler runs.
 | ------------------------------ | ---------------------------------------------------- | ---- |
 | `AUTH_001` <a id="auth_001" /> | Authentication required                              | 401  |
 | `AUTH_002` <a id="auth_002" /> | You do not have permission to perform this action    | 403  |
+| `AUTH_003` <a id="auth_003" /> | That account is not signed in on this device         | 401  |
+| `AUTH_004` <a id="auth_004" /> | The account this request names is not a valid id     | 400  |
+| `AUTH_005` <a id="auth_005" /> | The account this request names is not the credential’s | 401  |
 
 These are deliberately coarse. Naming the rule that failed, or distinguishing
 an absent session from an expired one, would turn the endpoint into a probing
 oracle for the permission model — the specifics stay in the server log. Where
 the caller already proved who they are and needs to know what their credential
 is short of, the more precise `TOKEN_*` codes are used instead.
+
+`AUTH_003` to `AUTH_005` answer a request that names one of the accounts
+signed in on the device (`X-Oppenheimer-Account`, or `?account=` on a stream).
+The name only selects among the session cookies the browser already holds: an
+account with no live session there is `AUTH_003`, never served as the device's
+default account, and a bearer credential that belongs to someone else than the
+account named is `AUTH_005`.
 
 ## Users
 
@@ -616,6 +626,10 @@ are never reissued.
 | `SESSIONS_062` <a id="sessions_062" /> | This host's runner is too old to take its settings from here | 409 |
 | `SESSIONS_063` <a id="sessions_063" /> | The host did not answer in time | 504 |
 | `SESSIONS_064` <a id="sessions_064" /> | The host refused the settings | 422 |
+| `SESSIONS_065` <a id="sessions_065" /> | A session this deep may not start children | 409 |
+| `SESSIONS_066` <a id="sessions_066" /> | This session already has as many children running as it may | 409 |
+| `SESSIONS_067` <a id="sessions_067" /> | The child session could not be started | 500 |
+| `SESSIONS_068` <a id="sessions_068" /> | The session that asked for a child is not running | 409 |
 
 `SESSIONS_001` is also returned for a session that exists in another workspace: the
 scoped read cannot see it, and distinguishing the two would confirm the id.
@@ -703,6 +717,12 @@ runner older than `host.preferences`, which would drop the fields and answer as 
 saved, so it is not asked: update the runner. `SESSIONS_064` is the host refusing a value
 or failing to write its config, with the runner's code as `upstreamCode` (`RUNNER_001` a
 value its variable would not take; nothing changed).
+
+`SESSIONS_065` and `SESSIONS_066` refuse a child a session's agent asks for with `runner
+sessions run`: a tree is at most three sessions deep, and a session runs at most eight
+children at once. Close a child that is done (`runner sessions close <id>`) to start another.
+`SESSIONS_067` is a spawn that failed on the API's side; it is logged there. `SESSIONS_068`
+refuses a child of a session that is stopped, or whose owner left the workspace.
 
 `SESSIONS_005` is what closing makes final. A closed session cannot be renamed,
 stopped, restarted or given another checkout — the row is a tombstone for its
@@ -1530,6 +1550,8 @@ for a 404 or 428, 6 for a 502, 503 or 504, 7 for `PAIR_009`, and 1 for anything 
 | `PAIR_007` <a id="pair_007" />         | The control plane is limiting registrations  | 429  |
 | `PAIR_008` <a id="pair_008" />         | The control plane refused to unpair this host | 401  |
 | `PAIR_009` <a id="pair_009" />         | This host was erased here but is still paired at the control plane | 502  |
+| `PAIR_010` <a id="pair_010" />         | The identities on this host were written by a newer runner | 409  |
+| `PAIR_011` <a id="pair_011" />         | No account by that id is paired on this host | 404  |
 | `SVC_001` <a id="svc_001" />           | No service manager for this platform         | 400  |
 | `SVC_002` <a id="svc_002" />           | The runner service could not be installed    | 500  |
 | `SVC_003` <a id="svc_003" />           | The runner service is not installed          | 404  |
@@ -1593,6 +1615,7 @@ for a 404 or 428, 6 for a 502, 503 or 504, 7 for `PAIR_009`, and 1 for anything 
 | `SESS_023` <a id="sess_023" />         | The visual cannot be shown                   | 400  |
 | `SESS_024` <a id="sess_024" />         | Antigravity could not start the conversation in Google's cloud | 502 |
 | `SESS_025` <a id="sess_025" />         | Antigravity on this host is not signed in to Google | 502 |
+| `SESS_026` <a id="sess_026" />         | The control plane refused the child session | 409 |
 | `TMUX_001` <a id="tmux_001" />         | tmux is not available on this host           | 424  |
 | `TMUX_002` <a id="tmux_002" />         | The tmux server refused the command          | 500  |
 | `GIT_001` <a id="git_001" />           | The worktree could not be prepared           | 500  |

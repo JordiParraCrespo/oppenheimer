@@ -1,13 +1,11 @@
-import { posix } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { toPageMeta } from '@oppenheimer/backend-core';
 import type { Mapper } from '@oppenheimer/backend-ddd';
 import type { SessionDecision } from '@oppenheimer/shared';
-import type { HostFolderListing } from './application/host-folders.port';
 import type { SessionCheckoutOrmEntity } from './database/session-checkout.orm-entity';
 import type { SessionCloudRunOrmEntity } from './database/session-cloud-run.orm-entity';
 import { WorkSessionOrmEntity } from './database/work-session.orm-entity';
-import type { RecentFolder, SessionListPage } from './database/work-session.repository.port';
+import type { SessionListPage } from './database/work-session.repository.port';
 import { encodeSessionListCursor } from './domain/session-list-cursor.policy';
 import {
   launchPermissionFor,
@@ -21,7 +19,6 @@ import {
 } from './domain/session-state.policy';
 import { SESSION_ORIGINS } from './domain/session-turn.policy';
 import { WorkSessionEntity } from './domain/work-session.entity';
-import { HostFoldersResponseDto } from './dtos/host-folders.response.dto';
 import { SessionPageMetaDto, SessionResponseDto } from './dtos/session.response.dto';
 import type { SessionDecisionResponseDto } from './dtos/session-decision.response.dto';
 import { SessionCheckoutMapper } from './session-checkout.mapper';
@@ -58,6 +55,8 @@ export class WorkSessionMapper
     record.idempotencyKey = entity.idempotencyKey;
     record.origin = entity.origin;
     record.botId = entity.botId;
+    record.parentSessionId = entity.parentSessionId;
+    record.childOptions = entity.childOptions;
     const fold = entity.fold;
     record.state = fold.state;
     record.stateSeq = fold.stateSeq;
@@ -116,6 +115,8 @@ export class WorkSessionMapper
           ? record.origin
           : 'person',
         botId: record.botId,
+        parentSessionId: record.parentSessionId,
+        childOptions: record.childOptions,
         // Loaded by the repository when it folds, under the row lock.
         latestTurn: null,
         ...this.foldOf(record),
@@ -126,37 +127,6 @@ export class WorkSessionMapper
     for (const checkout of checkouts)
       session.attachCheckout(SessionCheckoutMapper.toDomain(checkout));
     return session;
-  }
-
-  /** One row of the recent-folders aggregate; the driver returns the `max` as a `Date`. */
-  recentFolderOf(row: unknown): RecentFolder {
-    const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {};
-    const at = record.lastUsedAt;
-    return {
-      path: String(record.path),
-      lastUsedAt: at instanceof Date ? at : new Date(String(at)),
-    };
-  }
-
-  /**
-   * The folder picker's answer: the runner's listing, each path joined on the
-   * host's separator, and the caller's recent folders. Absent branches and
-   * `truncated` are spelled out, so a client never tells "no" from "not said".
-   */
-  toFoldersResponse(listing: HostFolderListing, recent: RecentFolder[]): HostFoldersResponseDto {
-    const dto = new HostFoldersResponseDto();
-    dto.path = listing.path;
-    dto.parent = listing.parent;
-    dto.home = listing.home;
-    dto.branch = listing.branch ?? null;
-    dto.entries = listing.entries.map((entry) => ({
-      name: entry.name,
-      path: posix.join(listing.path, entry.name),
-      branch: entry.branch ?? null,
-    }));
-    dto.truncated = listing.truncated ?? false;
-    dto.recent = recent.map((folder) => ({ path: folder.path, lastUsedAt: folder.lastUsedAt }));
-    return dto;
   }
 
   /**
@@ -275,6 +245,7 @@ export class WorkSessionMapper
     dto.cloud = entity.cloudRun ? SessionCloudRunMapper.toResponse(entity.cloudRun) : null;
     dto.hidden = entity.hidden;
     dto.botId = entity.botId;
+    dto.parentSessionId = entity.parentSessionId;
     dto.unreadReport = entity.unreadReportHash;
     dto.lastReport = entity.lastReport;
     dto.lastActivityAt = entity.lastActivityAt;

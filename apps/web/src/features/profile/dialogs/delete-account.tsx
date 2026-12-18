@@ -18,7 +18,11 @@ export function DeleteAccountDialog({ email, onClose }: { email: string; onClose
   const { t } = useTranslation();
   const navigate = useNavigate();
   const logout = useLogout({
-    onSettled: () => navigate({ to: '/login', replace: true }),
+    // Another account still on the device takes the tab (to Sessions); with
+    // none, or a sign-out that failed, sign-in.
+    onSettled: (next) => {
+      if (!next) navigate({ to: '/login', replace: true });
+    },
   });
   const remove = useDeleteAccount({ onSuccess: () => logout.mutate() });
   const pending = remove.isPending || remove.isSuccess;

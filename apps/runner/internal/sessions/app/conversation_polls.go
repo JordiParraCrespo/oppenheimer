@@ -35,7 +35,11 @@ func (s *Service) FindTeleported() {
 		if since.IsZero() {
 			since = session.Created
 		}
-		conversation := s.transcripts.Teleported(session.Agent, session.Cwd(), since)
+		reader := s.readersOf(session).Transcripts
+		if reader == nil {
+			continue
+		}
+		conversation := reader.Teleported(session.Agent, session.Cwd(), since)
 		if conversation == "" {
 			continue
 		}
@@ -67,7 +71,11 @@ func (s *Service) FindServedConversations(ctx context.Context) {
 	}
 	s.mu.Unlock()
 	for _, session := range served {
-		conversation := s.transcripts.ServedConversation(ctx, session)
+		reader := s.readersOf(session).Transcripts
+		if reader == nil {
+			continue
+		}
+		conversation := reader.ServedConversation(ctx, session)
 		if conversation == "" || conversation == session.Launch.Server.Conversation {
 			continue
 		}
@@ -113,7 +121,7 @@ func (s *Service) FindReportedConversations() {
 		// The meter reads the conversation being left while the session still
 		// names it, so it keeps reading it after the move, even when no pass
 		// had read it yet (a Claude Code `/clear` in its first minute).
-		if meter, ok := s.transcripts.(UsageReader); ok {
+		if meter, ok := s.meterOf(session); ok {
 			meter.Usage(session)
 		}
 		s.commit(session.ID, func(cur domain.Session, known bool) (domain.Session, bool) {
@@ -133,7 +141,11 @@ func (s *Service) movedConversation(session domain.Session) string {
 	if s.transcripts == nil || session.Launch.Conversation == "" {
 		return ""
 	}
-	if current := s.transcripts.CurrentConversation(session); current != session.Launch.Conversation {
+	reader := s.readersOf(session).Transcripts
+	if reader == nil {
+		return ""
+	}
+	if current := reader.CurrentConversation(session); current != session.Launch.Conversation {
 		return current
 	}
 	return ""

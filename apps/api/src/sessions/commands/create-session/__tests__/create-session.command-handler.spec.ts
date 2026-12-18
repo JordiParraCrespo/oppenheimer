@@ -9,6 +9,7 @@ import type {
 import type { ParkedFilePort, StagedFile } from '../../../../links/application/parked-file.port';
 import type { StagedFileReaderPort } from '../../../../links/application/staged-file-reader.port';
 import { ProjectEntity } from '../../../../projects/domain/project.entity';
+import type { UserRepositoryPort } from '../../../../users/database/user.repository.port';
 import { CloudAttachmentsResolver } from '../../../application/cloud-attachments.resolver';
 import type { CloudFilesPort } from '../../../application/cloud-files.port';
 import { CloudTaskFactory } from '../../../application/cloud-task.factory';
@@ -70,6 +71,7 @@ function launches(cloudFiles: CloudFilesPort): SessionLaunchSpecFactory {
     },
     { for: vi.fn().mockResolvedValue({}) } as unknown as SessionLaunchCredentials,
     new CloudTaskFactory(cloudFiles),
+    { findOneById: vi.fn().mockResolvedValue(None) } as unknown as UserRepositoryPort,
   );
 }
 

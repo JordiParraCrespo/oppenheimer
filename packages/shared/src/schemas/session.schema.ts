@@ -128,6 +128,15 @@ export { hostPathSchema };
  */
 export const MAX_SESSION_CHECKOUTS = 5;
 
+/**
+ * How deep a tree of sessions may go: a session a person started is level 1,
+ * its child 2, a grandchild 3, and a session at this level starts no children.
+ */
+export const SESSION_CHILD_MAX_DEPTH = 3;
+
+/** How many children one session may have running at once. */
+export const SESSION_CHILD_MAX_RUNNING = 8;
+
 /** A Claude Code cloud session's id, as claude.ai/code and `claude --teleport` name it. */
 export const cloudSessionIdSchema = z.string().regex(CLOUD_SESSION_ID_PATTERN);
 

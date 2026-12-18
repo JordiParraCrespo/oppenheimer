@@ -1,9 +1,13 @@
 import type { ProjectEntity, SessionEntity } from '@oppenheimer/frontend-consumer';
+import { activeAccountStore } from '@oppenheimer/frontend-core';
 import { storedList } from '@oppenheimer/frontend-web';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useHiddenProjects } from '../hooks/use-hidden-projects';
 import { HIDDEN_PROJECTS_KEY, listedProjects, withHidden } from '../lib/hidden-projects';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+activeAccountStore.setState({ accountId: 'account-1' });
 
 /**
  * A project hidden from the sidebar stays hidden on the next visit, and one

@@ -1,8 +1,12 @@
 import { BotEntity } from '@oppenheimer/frontend-consumer';
+import { activeAccountStore } from '@oppenheimer/frontend-core';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useBotRowItem } from '../hooks/use-bot-row-item';
 import { useBotUnread, useClearBotUnreadOnOpen } from '../hooks/use-bot-unread';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+activeAccountStore.setState({ accountId: 'account-1' });
 
 /**
  * A bot's sidebar row reads as a session's: one state, first match wins.

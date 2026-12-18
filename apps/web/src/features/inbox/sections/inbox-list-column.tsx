@@ -1,15 +1,11 @@
-import { Button, cn, InboxListHead } from '@oppenheimer/design-system-web';
-import { ErrorAlert, QueryState } from '@oppenheimer/frontend-web';
+import { cn } from '@oppenheimer/design-system-web';
 import { useTranslation } from 'react-i18next';
-import { InboxListSkeleton } from '@/features/inbox/components/inbox-list-skeleton';
-import { InboxMenuToggle } from '@/features/inbox/components/inbox-menu-toggle';
-import { InboxList } from '@/features/inbox/sections/inbox-list';
+import { InboxListBody } from '@/features/inbox/sections/inbox-list-body';
 
 /**
- * The Inbox's list column, beside the reading pane: the list read under
- * Suspense, its head in every state. On a phone it
- * takes the width, and gives way to the reading pane once an item is opened
- * (`reading`).
+ * The Inbox's list on a phone, where it takes the width and gives way to the
+ * reading pane once an item is opened (`reading`). From 768px the list is the
+ * console's sidebar (`InboxSidebar`), as every other page's list is.
  */
 export function InboxListColumn({ reading }: { reading: boolean }) {
   const { t } = useTranslation();
@@ -17,36 +13,9 @@ export function InboxListColumn({ reading }: { reading: boolean }) {
   return (
     <aside
       aria-label={t('inbox.title')}
-      className={cn(
-        'flex min-h-0 w-full shrink-0 flex-col border-border-subtle md:w-90 md:border-r',
-        reading && 'max-md:hidden',
-      )}
+      className={cn('flex min-h-0 w-full shrink-0 flex-col', reading && 'hidden')}
     >
-      <QueryState>
-        <QueryState.Pending>
-          <InboxListSkeleton />
-        </QueryState.Pending>
-        <QueryState.Error>
-          {(error, retry) => (
-            <>
-              <InboxListHead leading={<InboxMenuToggle />} title={t('inbox.title')} />
-              <ErrorAlert
-                error={error}
-                fallback={t('inbox.list.failed')}
-                className="mx-3 mt-3"
-                action={
-                  <Button variant="ghost" size="sm" onClick={retry}>
-                    {t('common.retry')}
-                  </Button>
-                }
-              />
-            </>
-          )}
-        </QueryState.Error>
-        <QueryState.Data>
-          <InboxList />
-        </QueryState.Data>
-      </QueryState>
+      <InboxListBody />
     </aside>
   );
 }

@@ -64,7 +64,15 @@ vi.mock('@oppenheimer/frontend-web', async (original) => ({
 }));
 
 const FILTERS = vi.hoisted(() => ({
-  state: { status: 'all', automation: null, project: null, window: '30d', page: 1 },
+  state: {
+    status: 'all',
+    automation: null,
+    project: null,
+    range: 'd30',
+    days: { from: '2026-08-28', to: '2026-09-26' },
+    page: 1,
+  },
+  today: '2026-09-26',
   filter: {},
   dirty: false,
 }));
@@ -76,7 +84,7 @@ vi.mock('../hooks/use-runs-filters', async (original) => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({ getRouteApi: () => ({}), useNavigate: () => vi.fn() }));
-vi.mock('../components/choice-token', () => ({ ChoiceToken: () => null }));
+vi.mock('../components/runs-period', () => ({ RunsPeriod: () => null }));
 vi.mock('../sections/runs-facets', () => ({ RunsFacets: () => null }));
 
 const START = Date.parse('2026-09-26T10:00:00Z');

@@ -1,4 +1,5 @@
 import type { ProjectEntity, SessionEntity } from '@oppenheimer/frontend-consumer';
+import { accountStorage } from '@oppenheimer/frontend-core';
 
 /**
  * The reader's own order for the sidebar, kept on this device the way the
@@ -25,7 +26,7 @@ function ids(value: unknown): string[] {
 /** Anything unreadable, or storage switched off, is no order: the API's. */
 export function storedSidebarOrder(): SidebarOrder {
   try {
-    const stored: unknown = JSON.parse(window.localStorage.getItem(SIDEBAR_ORDER_KEY) ?? 'null');
+    const stored: unknown = JSON.parse(accountStorage.getItem(SIDEBAR_ORDER_KEY) ?? 'null');
     if (!stored || typeof stored !== 'object') return EMPTY;
     const { projects, sessions } = stored as Record<string, unknown>;
     return { projects: ids(projects), sessions: ids(sessions) };
@@ -36,7 +37,7 @@ export function storedSidebarOrder(): SidebarOrder {
 
 export function rememberSidebarOrder(order: SidebarOrder) {
   try {
-    window.localStorage.setItem(SIDEBAR_ORDER_KEY, JSON.stringify(order));
+    accountStorage.setItem(SIDEBAR_ORDER_KEY, JSON.stringify(order));
   } catch {
     // Private browsing or a full quota: the order holds until the page reloads.
   }

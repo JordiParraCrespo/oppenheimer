@@ -2,10 +2,13 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf16"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
@@ -24,6 +27,8 @@ import (
 type Children struct {
 	sessions  *Service
 	terminals Terminals
+	// spawner asks the control plane for a child; nil without a link.
+	spawner Spawner
 	// program is nil on a runner that wraps no agent: readiness is then the
 	// screen's, and nothing can say whether a message set an agent working.
 	program ProgramStatus
@@ -94,12 +99,16 @@ type DelegateInput struct {
 	// Task is the child's first message, in its arguments as any launch's.
 	Task string
 	Name string
-	// Repo and BaseBranch, set, give the child a worktree of its own cut
-	// from the base; unset, it runs in the parent's own folder, beside the
-	// parent, as a folder session (whose folder is never written to by the
-	// runner and never removed).
+	// Repo and BaseBranch place the child (childPlace): by default a
+	// worktree of its own of the parent's repository, cut from where the
+	// parent's HEAD is; Repo names another of the parent's repositories, and
+	// BaseBranch cuts from that branch on origin instead.
 	Repo       string
 	BaseBranch string
+	// Here runs the child in the parent's own folder, beside the parent, as
+	// a folder session (whose folder is never written to by the runner and
+	// never removed): two agents in one tree.
+	Here bool
 	// OutliveParent keeps the child running when its parent ends.
 	OutliveParent bool
 	// Quiet sends the parent no notes about the child.
@@ -108,7 +117,51 @@ type DelegateInput struct {
 	Keep bool
 }
 
+// Spawner asks the control plane for a child session (`session.spawn`), which
+// makes the child's row under the parent and sends this host its
+// `session.create`. It answers the child's id, ErrSpawnUnanswered when the
+// control plane cannot take the ask (no link, no answer, a parent it does not
+// hold), or the control plane's refusal.
+type Spawner interface {
+	Spawn(ctx context.Context, ask SpawnAsk) (string, error)
+}
+
+// SpawnAsk is one child asked of the control plane: in Folder, or in a
+// worktree of the parent's checkout GithubRepoID cut from StartCommit, or
+// from BaseBranch when it has none.
+type SpawnAsk struct {
+	Parent        string
+	Agent         string
+	Task          string
+	Name          string
+	Folder        string
+	GithubRepoID  int64
+	BaseBranch    string
+	StartCommit   string
+	OutliveParent bool
+	Quiet         bool
+	Keep          bool
+}
+
+// ErrSpawnUnanswered is a spawn the control plane did not take: the child is
+// made on this host alone, as before there was a control plane to ask.
+var ErrSpawnUnanswered = errors.New("the control plane did not take the spawn")
+
+// SetSpawner gives Delegate the control plane to ask; the link sets it once
+// it is up.
+func (c *Children) SetSpawner(s Spawner) {
+	c.mu.Lock()
+	c.spawner = s
+	c.mu.Unlock()
+}
+
 // Delegate starts a child session for a live parent.
+//
+// A parent the control plane knows asks it for the child, so the child is a
+// session the console lists under its parent and the control plane's caps
+// hold; the child is then made here by the `session.create` that follows,
+// and Delegate waits for it. Without a link, or without an answer, the child
+// is made here alone, as it was before; a refusal is the agent's to read.
 func (c *Children) Delegate(ctx context.Context, in DelegateInput) (domain.Session, error) {
 	parent, err := c.sessions.Get(in.Parent)
 	if err != nil {
@@ -117,26 +170,181 @@ func (c *Children) Delegate(ctx context.Context, in DelegateInput) (domain.Sessi
 	if !parent.State.Live() {
 		return domain.Session{}, domain.ErrNotRunning.WithDetail("session %s is %s", parent.ID, parent.State)
 	}
-	if in.Task == "" {
+	if strings.TrimSpace(in.Task) == "" {
 		return domain.Session{}, domain.ErrInvalidInput.WithDetail("a child needs a task")
 	}
 	if in.Agent != "" && in.Agent.DropsTask() {
 		return domain.Session{}, domain.ErrInvalidInput.WithDetail("%s takes no task on its command line, so a child on it would start idle", in.Agent)
 	}
+	place, err := c.placeOf(ctx, parent, in)
+	if err != nil {
+		return domain.Session{}, err
+	}
+	if session, asked, err := c.spawn(ctx, parent, in, place); asked {
+		return session, err
+	}
 	create := CreateInput{
 		Agent: in.Agent, Name: in.Name, Launch: domain.Launch{Prompt: in.Task},
 		Parent: parent.ID, OutliveParent: in.OutliveParent, Quiet: in.Quiet, Keep: in.Keep,
-		Tenant: domain.Tenant{Account: parent.AccountID, Workspace: parent.WorkspaceID},
+		// A child reports on its parent's link: it is the parent's account's.
+		Owner: parent.Owner,
+		// And signs its commits as its parent's do.
+		GitAuthor: parent.GitAuthor,
+		Tenant:    domain.Tenant{Account: parent.AccountID, Workspace: parent.WorkspaceID},
 	}
-	if in.Repo != "" {
-		create.Repo, create.BaseBranch = in.Repo, in.BaseBranch
-		if create.BaseBranch == "" {
-			create.BaseBranch = parent.BaseBranch
-		}
-	} else {
-		create.Folder = parent.Cwd()
-	}
+	place.create(&create)
 	return c.sessions.Create(ctx, create)
+}
+
+// childPlace is where a child runs: in folder, the parent's own, or in a
+// worktree of its own of repo, cut from from, or from base when from is
+// empty. githubRepoID is the control plane's id for repo, when the parent's
+// checkout of it has one.
+type childPlace struct {
+	folder       string
+	repo         string
+	githubRepoID int64
+	base         string
+	from         string
+}
+
+// create puts the place on a child made here. The store is found by GitHub's
+// id when the repository was renamed since the parent's was made, so the
+// child shares the parent's.
+func (p childPlace) create(in *CreateInput) {
+	if p.folder != "" {
+		in.Folder = p.folder
+		return
+	}
+	in.Repo, in.GithubRepoID, in.BaseBranch, in.StartCommit = p.repo, p.githubRepoID, p.base, p.from
+}
+
+// ask puts the place on an ask to the control plane, which knows a
+// repository by its id alone: false when it has none, and the child is made
+// here instead.
+func (p childPlace) ask(ask *SpawnAsk) bool {
+	switch {
+	case p.folder != "":
+		ask.Folder = p.folder
+	case p.githubRepoID == 0:
+		return false
+	default:
+		ask.GithubRepoID, ask.BaseBranch, ask.StartCommit = p.githubRepoID, p.base, p.from
+	}
+	return true
+}
+
+// placeOf decides where a child runs. By default it gets a worktree of its
+// own of its parent's repository, cut from the commit the parent's HEAD is
+// at, so it starts from the parent's committed work and the two never write
+// over each other's files; what the parent has not committed stays the
+// parent's. A parent in a plain folder, or over several repositories with no
+// Repo named, has no one repository to cut from, and shares its folder, as
+// a child asked to run Here does.
+func (c *Children) placeOf(ctx context.Context, parent domain.Session, in DelegateInput) (childPlace, error) {
+	if in.Here {
+		if in.Repo != "" || in.BaseBranch != "" {
+			return childPlace{}, domain.ErrInvalidInput.WithDetail(
+				"a child runs here, in its parent's folder, or in a worktree of its own (a repository, a base branch); not both")
+		}
+		return childPlace{folder: parent.Cwd()}, nil
+	}
+	checkouts := parent.Checkouts()
+	repo := in.Repo
+	if repo == "" {
+		if len(checkouts) != 1 {
+			return childPlace{folder: parent.Cwd()}, nil
+		}
+		repo = checkouts[0].Repo
+	}
+	place := childPlace{repo: repo, base: in.BaseBranch}
+	if at := slices.IndexFunc(checkouts, func(c domain.Checkout) bool { return c.Repo == repo }); at >= 0 {
+		checkout := checkouts[at]
+		place.githubRepoID = checkout.GithubRepoID
+		if place.base == "" {
+			place.base = checkout.BaseBranch
+		}
+		if in.Repo == "" && in.BaseBranch == "" {
+			head, err := c.sessions.worktrees.Head(ctx, checkout.Worktree)
+			if err != nil {
+				return childPlace{}, domain.ErrInvalidInput.WithDetail(
+					"the parent's HEAD in %s cannot be read, so there is nothing to cut the child's worktree from: %v; "+
+						"run the child here, in the parent's folder, or name a base branch", checkout.Worktree, err).WithCause(err)
+			}
+			place.from = head
+		}
+	}
+	if place.base == "" {
+		place.base = parent.BaseBranch
+	}
+	return place, nil
+}
+
+// childNameMax is the control plane's bound on a session's name, in UTF-16
+// code units as its schema counts them.
+const childNameMax = 200
+
+// spawn asks the control plane for the child and waits for its create to
+// make it here. asked is false when the child is to be made here instead:
+// no spawner, a parent the control plane never knew, a repository the
+// control plane has no id for, or an ask it did not take.
+func (c *Children) spawn(ctx context.Context, parent domain.Session, in DelegateInput, place childPlace) (domain.Session, bool, error) {
+	c.mu.Lock()
+	spawner := c.spawner
+	c.mu.Unlock()
+	if spawner == nil || !domain.KnownToControlPlane(parent.ID) {
+		return domain.Session{}, false, nil
+	}
+	// The control plane takes a session's first task and name at these
+	// bounds, as it does from the console; a longer one would be dropped
+	// unread there and leave the agent waiting out the ask.
+	if len(in.Task) > domain.FirstPromptMaxBytes {
+		return domain.Session{}, true, domain.ErrInvalidInput.WithDetail(
+			"a child's task is at most %d bytes, this one is %d; write the rest to a file in the folder and name it in the task",
+			domain.FirstPromptMaxBytes, len(in.Task))
+	}
+	if len(utf16.Encode([]rune(in.Name))) > childNameMax {
+		return domain.Session{}, true, domain.ErrInvalidInput.WithDetail("a child's name is at most %d characters", childNameMax)
+	}
+	agent := in.Agent
+	if agent == "" {
+		agent = domain.AgentClaude
+	}
+	ask := SpawnAsk{
+		Parent: parent.ID, Agent: agent.CatalogID(), Task: in.Task, Name: in.Name,
+		OutliveParent: in.OutliveParent, Quiet: in.Quiet, Keep: in.Keep,
+	}
+	if !place.ask(&ask) {
+		return domain.Session{}, false, nil
+	}
+	id, err := spawner.Spawn(ctx, ask)
+	if errors.Is(err, ErrSpawnUnanswered) {
+		return domain.Session{}, false, nil
+	}
+	if err != nil {
+		return domain.Session{}, true, err
+	}
+	session, err := c.created(ctx, id)
+	return session, true, err
+}
+
+// created waits for a spawned child's create to reach this host and record
+// it, as long as a message waits for an agent to be up.
+func (c *Children) created(ctx context.Context, id string) (domain.Session, error) {
+	deadline := c.now().Add(readyWithin)
+	for {
+		if session, err := c.sessions.Get(id); err == nil {
+			return session, nil
+		}
+		if !c.now().Before(deadline) {
+			return domain.Session{}, domain.ErrNotFound.WithDetail("the control plane started child %s, but its create has not reached this host yet; try `runner sessions children` in a moment", id)
+		}
+		select {
+		case <-ctx.Done():
+			return domain.Session{}, ctx.Err()
+		case <-time.After(pollEvery):
+		}
+	}
 }
 
 // Of lists a session's children, newest first.

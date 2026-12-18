@@ -31,7 +31,7 @@ func (h *linkHandler) FileShared(sessionID string, file sessionsdomain.SharedFil
 // kept when the file was shared, only for a session this host holds and a
 // file it shared; anything else is command.failed.
 func (h *linkHandler) sharedPreview(m link.SharedPreviewGet) {
-	session, err := h.app.Sessions.Get(m.SessionID)
+	session, err := h.view().Get(m.SessionID)
 	if err != nil {
 		h.fail(m.CommandID, err)
 		return
