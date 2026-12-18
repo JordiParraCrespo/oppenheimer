@@ -104,8 +104,9 @@ type BotHomeRepo interface {
 	// Bundle writes the whole history to path as one file.
 	Bundle(ctx context.Context, gitDir, workTree, path string) error
 	// Restore makes a missing repository from a bundle and checks its last
-	// commit out into the work tree.
-	Restore(ctx context.Context, gitDir, workTree, bundle, exclude string) error
+	// commit out into the work tree, deleting what previous (the repository
+	// the home had here, or "") tracked and the bundle's commit does not.
+	Restore(ctx context.Context, gitDir, workTree, bundle, exclude, previous string) error
 	// Contains answers whether the bundle's history is all in the home's
 	// own: the home is the bundle's, or newer.
 	Contains(ctx context.Context, gitDir, workTree, bundle string) (bool, error)

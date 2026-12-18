@@ -38,7 +38,9 @@ func (r *recordedRepo) Commit(_ context.Context, _, _, message string) (string, 
 
 func (*recordedRepo) Bundle(context.Context, string, string, string) error { return nil }
 
-func (*recordedRepo) Restore(context.Context, string, string, string, string) error { return nil }
+func (*recordedRepo) Restore(context.Context, string, string, string, string, string) error {
+	return nil
+}
 func (*recordedRepo) Contains(context.Context, string, string, string) (bool, error) {
 	return true, nil
 }
