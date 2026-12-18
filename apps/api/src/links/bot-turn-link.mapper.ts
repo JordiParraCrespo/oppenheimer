@@ -122,10 +122,8 @@ export class BotTurnLinkMapper {
 
 function turnMessage(start: HostTurnStart, commandId: string, message: string): BotTurnMessage {
   // A guest's turn reaches neither the home nor the tools, whatever it was handed.
-  if (start.guest) {
-    const { tools: _tools, files: _files, guest: _guest, ...rest } = start;
-    return { ...turnMessage(rest, commandId, message), guest: true };
-  }
+  const tools = start.guest ? undefined : start.tools;
+  const files = start.guest ? undefined : start.files;
   return {
     type: 'bot.turn',
     commandId,
@@ -141,16 +139,17 @@ function turnMessage(start: HostTurnStart, commandId: string, message: string): 
       bearer: start.credential.bearer,
     },
     maxSeconds: BOT_HOST_TURN_SECONDS,
-    ...(start.tools ? { tools: true } : {}),
-    ...(start.files
+    ...(tools ? { tools: true } : {}),
+    ...(files
       ? {
-          turnId: start.files.turnId,
-          bot: start.files.bot,
-          manual: start.files.manual,
-          userFile: start.files.userFile,
-          seed: start.files.seed,
+          turnId: files.turnId,
+          bot: files.bot,
+          manual: files.manual,
+          userFile: files.userFile,
+          seed: files.seed,
         }
       : {}),
+    ...(start.guest ? { guest: true } : {}),
   };
 }
 

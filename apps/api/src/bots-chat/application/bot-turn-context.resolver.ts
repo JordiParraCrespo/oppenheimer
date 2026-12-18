@@ -138,7 +138,8 @@ export class BotTurnContextResolver {
     // runner (`runner mcp`), less those whose work the home keeps as files; a
     // guest's turn runs on the host with none. A run on the owner's host acts
     // as the owner: one who can no longer act leaves none.
-    const place = owner === null ? 'api' : turnPlace(bot.runtime, turn.provider, reach);
+    const place =
+      owner === null ? 'api' : turnPlace(bot.runtime, turn.provider, reach, images.length);
     const onHost = place === 'home';
     // The summary covers the console chat; a channel's conversation is read without one.
     const summarized = turn.inConsole

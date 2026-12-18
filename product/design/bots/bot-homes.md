@@ -703,6 +703,9 @@ Guest turns (§4.1), as designed, with these differences:
   any folder, and a chat that was the owner's keeps its id once allowed as a
   contact, so a stored conversation would hand the contact the owner's
   transcript.
+- **Images.** A guest's turn that carries an image (a contact's photo)
+  still runs in the API, which reads it to the model: the host passes no
+  images yet.
 - **Old runners.** A runner whose hello lacks `bot.guests` is refused a
   guest's turn ("update it"), never handed it: it would run it in the home.
 

@@ -7,7 +7,8 @@ import type { TurnReach } from './bot-turn-reach.policy';
  * (a contact, a group) run on the host too, outside the home, with no shell,
  * files or tools, so a stranger's message never reaches what the owner keeps
  * there. A turn on a provider Claude Code cannot speak runs in the API,
- * rather than failing on the host.
+ * rather than failing on the host. So does a guest's turn that carries
+ * images: the host passes none yet, and the API reads them to the model.
  */
 export type TurnPlace = 'api' | 'home' | 'guest';
 
@@ -15,9 +16,11 @@ export function turnPlace(
   runtime: BotRuntime,
   provider: string,
   reach: Pick<TurnReach, 'contact'>,
+  images: number,
 ): TurnPlace {
   if (runtime !== 'host' || !botProviderRunsOnHost(provider)) return 'api';
-  return reach.contact === null ? 'home' : 'guest';
+  if (reach.contact === null) return 'home';
+  return images > 0 ? 'api' : 'guest';
 }
 
 /**
