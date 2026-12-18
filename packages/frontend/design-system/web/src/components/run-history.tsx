@@ -13,8 +13,14 @@ type RunHistoryDay = {
   failed: number;
 };
 
+/** A day's column at its widest, and the widest gap between two. */
+const BAR_MAX = 16;
+const BAR_GAP = 5;
+/** The narrowest the bars and their axis get: room for two dates apart. */
+const AXIS_MIN = 128;
+
 /**
- * RunHistory — the last thirty days as one column per day. A column's
+ * RunHistory — one column per day, thirty by default. A column's
  * height is its successful runs; a red dot above it means at least one
  * failed that day. Empty days keep a 3px stub so the time axis never
  * compresses. Hovering a column dims the rest. The header carries the
@@ -85,47 +91,53 @@ function RunHistory({
           </>
         ) : null}
       </div>
-      <div
-        data-slot="run-history-bars"
-        data-hover={hover !== null || undefined}
-        className="mt-3.5 flex h-[104px] items-end gap-[5px]"
-        onMouseLeave={() => setHover(null)}
-      >
-        {days.map((day, i) => {
-          const zero = day.ok === 0;
-          return (
-            <div
-              key={day.date}
-              data-slot="run-history-col"
-              data-zero={zero || undefined}
-              data-on={hover === i || undefined}
-              title={`${day.date}: ${day.ok} succeeded, ${day.failed} failed`}
-              onMouseEnter={() => setHover(i)}
-              className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-[3px]"
-              style={{ maxWidth: 16 }}
-            >
-              {day.failed > 0 ? (
-                <span aria-hidden className="size-1.5 shrink-0 rounded-pill bg-danger" />
-              ) : null}
-              <span
-                aria-hidden
-                className={cn(
-                  'w-full rounded-pill transition-opacity duration-base',
-                  zero ? 'bg-border' : 'bg-success',
-                  hover !== null && hover !== i && !zero && 'opacity-35',
-                )}
-                style={{ height: zero ? 3 : `${Math.max(8, (day.ok / max) * 100)}%` }}
-              />
-            </div>
-          );
-        })}
-      </div>
-      {axis ? (
-        <div className="mt-2 flex justify-between text-[11px] text-fg-subtle">
-          <span>{axis[0]}</span>
-          <span>{axis[1]}</span>
+      {/* As wide as its columns at their widest, so the axis's last day sits under the
+          last bar, and never so narrow that the axis's two days run into each other. */}
+      <div style={{ maxWidth: Math.max(AXIS_MIN, days.length * (BAR_MAX + BAR_GAP) - BAR_GAP) }}>
+        <div
+          data-slot="run-history-bars"
+          data-hover={hover !== null || undefined}
+          className="mt-3.5 flex h-[104px] items-end"
+          // At most a quarter of a day's column, so ninety days on a phone keep their bars.
+          style={{ columnGap: `min(${BAR_GAP}px, calc(25% / ${Math.max(1, days.length)}))` }}
+          onMouseLeave={() => setHover(null)}
+        >
+          {days.map((day, i) => {
+            const zero = day.ok === 0;
+            return (
+              <div
+                key={day.date}
+                data-slot="run-history-col"
+                data-zero={zero || undefined}
+                data-on={hover === i || undefined}
+                title={`${day.date}: ${day.ok} succeeded, ${day.failed} failed`}
+                onMouseEnter={() => setHover(i)}
+                className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-[3px]"
+                style={{ maxWidth: BAR_MAX }}
+              >
+                {day.failed > 0 ? (
+                  <span aria-hidden className="size-1.5 shrink-0 rounded-pill bg-danger" />
+                ) : null}
+                <span
+                  aria-hidden
+                  className={cn(
+                    'w-full rounded-pill transition-opacity duration-base',
+                    zero ? 'bg-border' : 'bg-success',
+                    hover !== null && hover !== i && !zero && 'opacity-35',
+                  )}
+                  style={{ height: zero ? 3 : `${Math.max(8, (day.ok / max) * 100)}%` }}
+                />
+              </div>
+            );
+          })}
         </div>
-      ) : null}
+        {axis ? (
+          <div className="mt-2 flex justify-between text-[11px] text-fg-subtle">
+            <span>{axis[0]}</span>
+            <span>{axis[1]}</span>
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }

@@ -1,5 +1,9 @@
+import { accountStorage, activeAccountStore } from '@oppenheimer/frontend-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { storedTexts } from './stored-text';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+activeAccountStore.setState({ accountId: 'account-1' });
 
 /**
  * A half-written text outlives its screen and a reload, and storage that
@@ -19,12 +23,26 @@ describe('storedTexts', () => {
     expect(storedTexts('oppenheimer.test.').read('a')).toBe('half a thought');
   });
 
+  // Regression: the texts held in memory were keyed by id alone, so a tab that
+  // switched account showed the previous account's half-written message.
+  it('never shows one account’s text to another after a switch', () => {
+    const texts = storedTexts('oppenheimer.test.');
+    texts.write('a', 'for account 1');
+
+    activeAccountStore.setState({ accountId: 'account-2' });
+    const asSecond = texts.read('a');
+    activeAccountStore.setState({ accountId: 'account-1' });
+
+    expect(asSecond).toBe('');
+    expect(texts.read('a')).toBe('for account 1');
+  });
+
   it('forgets an empty text, in storage too', () => {
     const texts = storedTexts('oppenheimer.test.');
     texts.write('a', 'x');
     texts.write('a', '');
 
-    expect(window.localStorage.getItem('oppenheimer.test.a')).toBeNull();
+    expect(accountStorage.getItem('oppenheimer.test.a')).toBeNull();
   });
 
   it('tells subscribers which text changed, and only when it did', () => {

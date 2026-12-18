@@ -54,6 +54,8 @@ import {
   checkoutIdSchema,
   codexEnvironmentRefSchema,
   commandIdSchema,
+  commitIdSchema,
+  gitAuthorSchema,
   githubRepoIdSchema,
   gitRefSchema,
   hostFactsSchema,
@@ -631,6 +633,14 @@ export const sessionCreateSchema = z
         /** Never reused inside a session: a retired name would inherit a stranger's history. */
         directoryName: gitRefSchema,
         baseBranch: gitRefSchema,
+        /**
+         * Cut the session's new branch from this commit instead of
+         * `baseBranch`'s tip: a child's own worktree starting where its
+         * parent's HEAD is, on the parent's host, whose store holds it. Sent
+         * only for a child a `session.spawn` asked for, so only to a runner
+         * that sends one; an older runner would cut from `baseBranch`.
+         */
+        startCommit: commitIdSchema.optional(),
       }),
     ),
     /**
@@ -668,6 +678,14 @@ export const sessionCreateSchema = z
      * cloud session.
      */
     codexEnvironment: codexEnvironmentRefSchema.optional(),
+    /**
+     * Who the session's commits are by: its creator, in the account the host
+     * was paired with. The runner sets git's author and committer from it on
+     * the session's environment, so work done on a machine several accounts
+     * paired is signed as the account it was done for. Absent, the machine's
+     * own git configuration signs it, as before. An older runner ignores it.
+     */
+    gitAuthor: gitAuthorSchema.optional(),
     /**
      * Present when another session's agent asked for this one (`session.spawn`):
      * the runner keeps it as that session's child, tells the parent when it
@@ -1755,7 +1773,10 @@ export type CredentialsRevokeMessage = z.infer<typeof credentialsRevokeSchema>;
  *
  * The child runs in `folder` (beside the parent, on its files) or in a
  * worktree of its own of one of the parent's checkouts (`githubRepoId`, cut
- * from `baseBranch`, the parent's own base when absent): exactly one.
+ * from `startCommit`, else from `baseBranch`, the parent's own base when
+ * absent): exactly one. `startCommit` is the parent's HEAD, which the host's
+ * store already holds; `baseBranch` is then still what the child's changes are
+ * read against.
  */
 export const sessionSpawnSchema = z
   .object({
@@ -1768,6 +1789,7 @@ export const sessionSpawnSchema = z
     folder: hostPathSchema.optional(),
     githubRepoId: githubRepoIdSchema.optional(),
     baseBranch: gitRefSchema.optional(),
+    startCommit: commitIdSchema.optional(),
     outliveParent: z.boolean(),
     quiet: z.boolean(),
     keep: z.boolean(),
@@ -1777,6 +1799,9 @@ export const sessionSpawnSchema = z
   })
   .refine((message) => message.baseBranch === undefined || message.githubRepoId !== undefined, {
     path: ['baseBranch'],
+  })
+  .refine((message) => message.startCommit === undefined || message.githubRepoId !== undefined, {
+    path: ['startCommit'],
   });
 
 export type SessionSpawnMessage = z.infer<typeof sessionSpawnSchema>;

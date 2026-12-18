@@ -200,6 +200,31 @@ export type DeleteOwnAccountRequest = {
     confirmation: string;
 };
 
+export type DeviceAccountWorkspaceResponseDto = {
+    name: string;
+    slug: string;
+};
+
+export type DeviceAccountResponseDto = {
+    userId: string;
+    name: string;
+    email: string;
+    image: string | null;
+    workspace: DeviceAccountWorkspaceResponseDto | null;
+    /**
+     * The account a request without the `X-Oppenheimer-Account` header acts as (the main session cookie’s).
+     */
+    isDefault: boolean;
+    /**
+     * Its session on this device has expired: listed so it can be signed in again; naming it answers AUTH_003.
+     */
+    sessionExpired: boolean;
+};
+
+export type DeviceAccountsResponseDto = {
+    accounts: Array<DeviceAccountResponseDto>;
+};
+
 export type ResourceActionDto = {
     name: string;
     label?: string;
@@ -8467,6 +8492,87 @@ export type UpdateUserResponses = {
 
 export type UpdateUserResponse = UpdateUserResponses[keyof UpdateUserResponses];
 
+export type ListDeviceAccountsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/device-accounts';
+};
+
+export type ListDeviceAccountsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type ListDeviceAccountsError = ListDeviceAccountsErrors[keyof ListDeviceAccountsErrors];
+
+export type ListDeviceAccountsResponses = {
+    200: DeviceAccountsResponseDto;
+};
+
+export type ListDeviceAccountsResponse = ListDeviceAccountsResponses[keyof ListDeviceAccountsResponses];
+
+export type SignOutDeviceAccountData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/device-accounts/sign-out';
+};
+
+export type SignOutDeviceAccountErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type SignOutDeviceAccountError = SignOutDeviceAccountErrors[keyof SignOutDeviceAccountErrors];
+
+export type SignOutDeviceAccountResponses = {
+    200: DeviceAccountsResponseDto;
+};
+
+export type SignOutDeviceAccountResponse = SignOutDeviceAccountResponses[keyof SignOutDeviceAccountResponses];
+
+export type SignOutAllDeviceAccountsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/device-accounts/sign-out-all';
+};
+
+export type SignOutAllDeviceAccountsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type SignOutAllDeviceAccountsError = SignOutAllDeviceAccountsErrors[keyof SignOutAllDeviceAccountsErrors];
+
+export type SignOutAllDeviceAccountsResponses = {
+    /**
+     * Every account on this device signed out
+     */
+    204: void;
+};
+
+export type SignOutAllDeviceAccountsResponse = SignOutAllDeviceAccountsResponses[keyof SignOutAllDeviceAccountsResponses];
+
 export type FindAuthzCatalogData = {
     body?: never;
     path?: never;
@@ -16510,6 +16616,14 @@ export type FindRunHistoryData = {
          * The viewer’s IANA zone, whose midnights split the days. Default `UTC`
          */
         timezone?: string;
+        /**
+         * Last day (`YYYY-MM-DD` in `timezone`), included
+         */
+        to?: string;
+        /**
+         * First day (`YYYY-MM-DD` in `timezone`), with `to`; together they win over `days`, 90 days at most
+         */
+        from?: string;
         /**
          * Default 30
          */

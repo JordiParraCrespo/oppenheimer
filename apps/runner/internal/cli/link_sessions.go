@@ -46,7 +46,7 @@ func (h *linkHandler) create(ctx context.Context, m link.SessionCreate) {
 	// A create sent again for a session this host already holds (a redelivery,
 	// a reconnect) makes nothing new, so it pulls nothing: its files were
 	// pulled once, and a parked file is handed over only once.
-	if _, notHeld := h.app.Sessions.Get(m.SessionID); notHeld != nil {
+	if _, notHeld := h.view().Get(m.SessionID); notHeld != nil {
 		in.Files, err = h.pullCreateFiles(ctx, m.Images)
 	}
 	if err != nil {
@@ -55,7 +55,7 @@ func (h *linkHandler) create(ctx context.Context, m link.SessionCreate) {
 		return
 	}
 	in.Progress = steps.stage
-	if _, err = h.app.Sessions.Create(ctx, in); err != nil {
+	if _, err = h.view().Create(ctx, in); err != nil {
 		h.fail(m.CommandID, err)
 		h.reporter.Append(m.SessionID, "session.failed", failurePayload(err))
 	}
@@ -87,6 +87,9 @@ func createInput(m link.SessionCreate, account string) (sessionsapp.CreateInput,
 			// A cloud session this one continues, in place of a new conversation.
 			Teleport: m.Launch.Teleport,
 		},
+	}
+	if m.GitAuthor != nil {
+		in.GitAuthor = sessionsdomain.GitAuthor{Name: m.GitAuthor.Name, Email: m.GitAuthor.Email}
 	}
 	// A child another session's agent asked for (`session.spawn`).
 	if m.Child != nil {
@@ -122,13 +125,13 @@ func createInput(m link.SessionCreate, account string) (sessionsapp.CreateInput,
 	in.Directory = first.DirectoryName
 	in.Repo = first.RepositoryFullName
 	in.Remote = githubRemote(first.RepositoryFullName)
-	in.BaseBranch = first.BaseBranch
+	in.BaseBranch, in.StartCommit = first.BaseBranch, first.StartCommit
 	in.Branch = m.Branch
 	in.CheckoutID, in.GithubRepoID = first.CheckoutID, first.GithubRepoID
 	for _, c := range checkouts[1:] {
 		in.More = append(in.More, sessionsapp.CheckoutInput{
 			Directory: c.DirectoryName, Repo: c.RepositoryFullName, Remote: githubRemote(c.RepositoryFullName),
-			BaseBranch: c.BaseBranch, CheckoutID: c.CheckoutID, GithubRepoID: c.GithubRepoID,
+			BaseBranch: c.BaseBranch, StartCommit: c.StartCommit, CheckoutID: c.CheckoutID, GithubRepoID: c.GithubRepoID,
 		})
 	}
 	return in, nil
@@ -212,18 +215,18 @@ func (h *linkHandler) lifecycle(ctx context.Context, m lifecycleCommand) {
 		h.mu.Lock()
 		h.decided[m.SessionID] = true
 		h.mu.Unlock()
-		if _, err = h.app.Sessions.Stop(ctx, m.SessionID); err != nil {
+		if _, err = h.view().Stop(ctx, m.SessionID); err != nil {
 			h.mu.Lock()
 			delete(h.decided, m.SessionID)
 			h.mu.Unlock()
 		}
 	case "session.restart":
 		var session sessionsdomain.Session
-		if session, err = h.app.Sessions.Restart(ctx, m.SessionID); err == nil {
+		if session, err = h.view().Restart(ctx, m.SessionID); err == nil {
 			h.reporter.Append(session.ID, "session.restarted", map[string]any{})
 		}
 	case "session.close":
-		_, err = h.app.Sessions.Close(ctx, m.SessionID, sessionsapp.CloseInput{Push: true, Force: m.AcceptUnpushedWork})
+		_, err = h.view().Close(ctx, m.SessionID, sessionsapp.CloseInput{Push: true, Force: m.AcceptUnpushedWork})
 		if err == nil && h.devices != nil {
 			// A closed session is resolved: its device goes back to the host.
 			h.devices.Release(m.SessionID)
@@ -238,11 +241,11 @@ func (h *linkHandler) lifecycle(ctx context.Context, m lifecycleCommand) {
 		in := sessionsapp.WindowInput{
 			Agent: agent, Model: m.Model, Permission: m.Permission, Effort: m.Effort, Prompt: m.Prompt,
 		}
-		if opened, err = h.app.Sessions.OpenWindow(ctx, m.SessionID, in); err == nil {
+		if opened, err = h.view().OpenWindow(ctx, m.SessionID, in); err == nil {
 			h.windows(ctx, m.CommandID, m.SessionID, opened.Index)
 		}
 	case "session.window.close":
-		if err = h.app.Sessions.CloseWindow(ctx, m.SessionID, m.Window); err == nil {
+		if err = h.view().CloseWindow(ctx, m.SessionID, m.Window); err == nil {
 			h.windows(ctx, m.CommandID, m.SessionID, 0)
 		}
 	}
@@ -269,7 +272,7 @@ func windowAgent(id string) (sessionsdomain.Agent, error) {
 // as tmux holds them now: what the console's Terminal tab draws. opened is
 // the window an open made, 0 for none (window 0 is never opened).
 func (h *linkHandler) windows(ctx context.Context, commandID, sessionID string, opened int) {
-	windows, err := h.app.Sessions.Windows(ctx, sessionID)
+	windows, err := h.view().Windows(ctx, sessionID)
 	if err != nil {
 		h.fail(commandID, err)
 		return
@@ -317,7 +320,7 @@ func (h *linkHandler) prepareRepository(ctx context.Context, m link.RepositoryPr
 		h.fail(m.CommandID, sessionsdomain.ErrInvalidInput.WithDetail("the prepare's token is not base64"))
 		return
 	}
-	token, err := h.app.Pairing.Unseal(sealed)
+	token, err := h.unseal(sealed)
 	if err != nil {
 		h.fail(m.CommandID, err)
 		return

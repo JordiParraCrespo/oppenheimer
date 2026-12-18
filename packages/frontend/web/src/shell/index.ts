@@ -9,6 +9,7 @@ export { PageFrame } from './components/page-frame';
 export { PaneBar } from './components/pane-bar';
 export { SettingsSidebar } from './components/settings-sidebar';
 export { SidebarPinnedGroup } from './components/sidebar-pinned-group';
+export { useAccountNotice } from './hooks/use-account-notice';
 export { usePaneDrop } from './hooks/use-pane';
 export type {
   NavItem,

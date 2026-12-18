@@ -1,3 +1,4 @@
+import { deviceStorage } from '@oppenheimer/frontend-core';
 import { useUserSettings } from '@oppenheimer/frontend-core/react';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -29,7 +30,7 @@ export function useApplyUserSettings(): void {
 
     let storedLocale: string | null = null;
     try {
-      storedLocale = localStorage.getItem(LOCALE_STORAGE_KEY);
+      storedLocale = deviceStorage.getItem(LOCALE_STORAGE_KEY);
     } catch {
       // No storage: the detector already fell back to the browser's language.
     }

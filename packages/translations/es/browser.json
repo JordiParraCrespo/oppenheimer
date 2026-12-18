@@ -346,6 +346,9 @@
       "VALIDATION_FAILED": "Algunos de los datos introducidos no son válidos.",
       "AUTH_001": "Inicia sesión para continuar.",
       "AUTH_002": "No tienes permiso para hacer eso.",
+      "AUTH_003": "Esa cuenta no tiene la sesión iniciada en este dispositivo. Vuelve a iniciar sesión en ella o cambia a otra cuenta.",
+      "AUTH_004": "No se pudo leer esa cuenta. Recarga la página.",
+      "AUTH_005": "Esta credencial pertenece a otra cuenta. Cambia a esa cuenta o usa su propio token.",
       "USER_001": "No se ha encontrado ese usuario.",
       "USER_002": "Ese nombre de usuario ya está en uso. Prueba con otro.",
       "USER_003": "Escribe tu dirección de correo exactamente para confirmar.",
@@ -879,6 +882,21 @@
       "sending": "Enviando…",
       "sent": "Enviado a {{email}}. Abre el enlace que contiene y vuelve a intentarlo.",
       "failed": "No se pudo enviar el correo. Inténtalo de nuevo en un momento."
+    },
+    "deviceAccounts": {
+      "title": "Cuentas en este teléfono",
+      "add": "Añadir otra cuenta",
+      "full": "Cierra la sesión de una cuenta para añadir otra (5 como máximo en un teléfono).",
+      "signedOut": "Sesión cerrada. Vuelve a iniciarla",
+      "signInAgainAs": "Vuelve a iniciar sesión como {{email}}",
+      "switchTo": "Cambiar a {{name}}",
+      "signOutAll": "Cerrar sesión en todas las cuentas",
+      "signOutAllFailed": "No se pudo cerrar la sesión de todas las cuentas. Inténtalo de nuevo."
+    },
+    "addAccount": {
+      "title": "Añadir otra cuenta",
+      "description": "Inicia sesión con la cuenta que quieres añadir. Este dispositivo sigue con la sesión iniciada en las demás.",
+      "back": "Volver a la consola"
     }
   },
   "projects": {
@@ -3311,7 +3329,12 @@
     },
     "history": {
       "title": "Historial de ejecuciones",
-      "range": "Últimos 30 días",
+      "range": {
+        "today": "Hoy",
+        "yesterday": "Ayer",
+        "d7": "Últimos 7 días",
+        "d30": "Últimos 30 días"
+      },
       "succeeded": "Correctas",
       "failed": "Fallidas",
       "runs_one": "{{count}} ejecución",
@@ -6047,7 +6070,18 @@
     "inbox": "Bandeja",
     "employeesShort": "Bots",
     "automationsShort": "Autos",
-    "analytics": "Analíticas"
+    "analytics": "Analíticas",
+    "accountsTitle": "Cuentas",
+    "addAccount": "Añadir otra cuenta",
+    "addAccountLimit": "Cierra la sesión de una cuenta para añadir otra (como máximo {{max}} en un dispositivo).",
+    "signInAgain": "Volver a iniciar sesión",
+    "signOutAll": "Cerrar sesión en todas las cuentas",
+    "signOutAllFailed": "No se pudo cerrar la sesión en todas las cuentas. Inténtalo de nuevo.",
+    "switchAccountTitle": "¿Cambiar a {{name}}?",
+    "switchAccountDescription": "Se perderá el texto que no hayas guardado en esta página.",
+    "switchAccount": "Cambiar de cuenta",
+    "leavePageTitle": "¿Salir de esta página?",
+    "leavePage": "Salir de la página"
   },
   "language": {
     "label": "Idioma",
@@ -6356,6 +6390,10 @@
     "inboxStillWaiting": "Marcado como hecho. El agente sigue esperando tu respuesta.",
     "inboxStillWaitingSome": "Marcado como hecho. {{count}} agentes siguen esperando tu respuesta.",
     "artifactDeleted": "Se ha eliminado «{{name}}».",
-    "artifactsDeleted": "{{n}} artefactos eliminados."
+    "artifactsDeleted": "{{n}} artefactos eliminados.",
+    "accountAdded": "Has iniciado sesión como {{email}}. Esta pestaña está ahora en esa cuenta.",
+    "accountAlreadyAdded": "{{email}} ya tenía la sesión iniciada en este dispositivo. Esta pestaña está ahora en esa cuenta.",
+    "accountFellBack": "Esa cuenta ya no tiene la sesión iniciada aquí. Esta pestaña está ahora en {{email}}.",
+    "accountSignedOut": "Has cerrado la sesión. Esta pestaña está ahora en {{email}}."
   }
 }

@@ -287,6 +287,7 @@ function createMessage(
     launch: launchFrame(session, agent),
     ...(spec.prompt ? { prompt: spec.prompt } : {}),
     ...(spec.images?.length ? { images: spec.images } : {}),
+    ...(spec.gitAuthor ? { gitAuthor: spec.gitAuthor } : {}),
     ...placeOf(session, spec),
     ...(spec.cloud
       ? { cloud: { sealed: spec.cloud.sealed, expiresAt: spec.cloud.expiresAt.toISOString() } }
@@ -355,6 +356,7 @@ function placeOf(
       repositoryFullName: checkout.repositoryFullName,
       directoryName: checkout.directoryName,
       baseBranch: checkout.baseBranch,
+      ...(checkout.startCommit ? { startCommit: checkout.startCommit } : {}),
     })),
     cwdCheckoutId: session.cwdCheckoutId,
   };

@@ -1,3 +1,4 @@
+import { accountStorage, activeAccountStore } from '@oppenheimer/frontend-core';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useOpenTabs } from '../hooks/use-open-tabs';
@@ -8,6 +9,9 @@ import {
   tabsToClose,
   withPlaceholdersCapped,
 } from '../lib/open-tabs';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+activeAccountStore.setState({ accountId: 'account-1' });
 
 /**
  * The tabs over Sessions are this device's, kept across a reload, in the
@@ -35,7 +39,7 @@ describe('open tabs', () => {
   });
 
   it('keeps the order the reader dragged the tabs into across a reload, a tab the strip did not draw in its place', () => {
-    window.localStorage.setItem(
+    accountStorage.setItem(
       'oppenheimer.sessions.tabs',
       JSON.stringify(['session:a', 'session:gone', 'session:b', 'bot:c']),
     );
@@ -55,24 +59,18 @@ describe('open tabs', () => {
   });
 
   it('keeps the page on screen where it was dropped, even before its tab was kept', () => {
-    window.localStorage.setItem(
-      'oppenheimer.sessions.tabs',
-      JSON.stringify(['session:a', 'session:b']),
-    );
+    accountStorage.setItem('oppenheimer.sessions.tabs', JSON.stringify(['session:a', 'session:b']));
     const strip = renderHook(() => useOpenTabs('session:new'));
     // Another browser tab closed it, so the page on screen is drawn but not kept.
     act(() => strip.result.current.close(['session:new']));
     act(() => strip.result.current.reorder(['session:a', 'session:new', 'session:b']));
-    expect(window.localStorage.getItem('oppenheimer.sessions.tabs')).toBe(
+    expect(accountStorage.getItem('oppenheimer.sessions.tabs')).toBe(
       JSON.stringify(['session:a', 'session:new', 'session:b']),
     );
   });
 
   it('leaves closed a tab another browser tab closed while the drag was held', () => {
-    window.localStorage.setItem(
-      'oppenheimer.sessions.tabs',
-      JSON.stringify(['session:a', 'session:b']),
-    );
+    accountStorage.setItem('oppenheimer.sessions.tabs', JSON.stringify(['session:a', 'session:b']));
     const strip = renderHook(() => useOpenTabs('session:a'));
     act(() => strip.result.current.close(['session:b']));
     // The drop names the tabs as they stood when it was picked up.
@@ -134,11 +132,13 @@ describe('open tabs', () => {
   it('redraws when another browser tab opens one, so both strips agree', () => {
     const strip = renderHook(() => useOpenTabs('session:a'));
     act(() => {
-      window.localStorage.setItem(
+      accountStorage.setItem(
         'oppenheimer.sessions.tabs',
         JSON.stringify(['session:a', 'session:z']),
       );
-      window.dispatchEvent(new StorageEvent('storage', { key: 'oppenheimer.sessions.tabs' }));
+      window.dispatchEvent(
+        new StorageEvent('storage', { key: accountStorage.keyOf('oppenheimer.sessions.tabs') }),
+      );
     });
     expect(strip.result.current.keys).toEqual(['session:a', 'session:z']);
   });

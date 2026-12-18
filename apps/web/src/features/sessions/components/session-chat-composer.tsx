@@ -24,6 +24,7 @@ import {
   dictateInto,
   dictationSlots,
   useCommandMenu,
+  useComposerDraft,
   useDictation,
   useFieldCaret,
   type VoiceInput,
@@ -133,7 +134,7 @@ export function SessionChatComposer({
   feedback?: ReactNode;
 }) {
   const { t } = useTranslation();
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useComposerDraft();
   const [sending, setSending] = useState(false);
   const { files, refusal, hold, release } = useHeldFiles(CHAT_MESSAGE_MAX_FILES);
   const picker = useRef<HTMLInputElement>(null);

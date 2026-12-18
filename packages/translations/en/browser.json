@@ -343,6 +343,9 @@
       "VALIDATION_FAILED": "Some of the details you entered are not valid.",
       "AUTH_001": "Please sign in to continue.",
       "AUTH_002": "You do not have permission to do that.",
+      "AUTH_003": "That account is not signed in on this device. Sign in to it again, or switch to another account.",
+      "AUTH_004": "That account could not be read. Reload the page.",
+      "AUTH_005": "This credential belongs to another account. Switch to that account, or use its own token.",
       "USER_001": "That user could not be found.",
       "USER_002": "That username is already taken. Try another.",
       "USER_003": "Type your email address exactly to confirm.",
@@ -876,6 +879,21 @@
       "sending": "Sending…",
       "sent": "Sent to {{email}}. Open the link in it, then try again.",
       "failed": "Could not send the email. Try again in a moment."
+    },
+    "deviceAccounts": {
+      "title": "Accounts on this phone",
+      "add": "Add another account",
+      "full": "Sign out of an account to add another (5 at most on one phone).",
+      "signedOut": "Signed out. Sign in again",
+      "signInAgainAs": "Sign in again as {{email}}",
+      "switchTo": "Switch to {{name}}",
+      "signOutAll": "Sign out of all accounts",
+      "signOutAllFailed": "Could not sign every account out. Try again."
+    },
+    "addAccount": {
+      "title": "Add another account",
+      "description": "Sign in with the account to add. This device stays signed in to the others.",
+      "back": "Back to the console"
     }
   },
   "projects": {
@@ -3228,7 +3246,12 @@
     },
     "history": {
       "title": "Run history",
-      "range": "Last 30 days",
+      "range": {
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "d7": "Last 7 days",
+        "d30": "Last 30 days"
+      },
       "succeeded": "Succeeded",
       "failed": "Failed",
       "runs_one": "{{count}} run",
@@ -5903,7 +5926,18 @@
     "inbox": "Inbox",
     "employeesShort": "Bots",
     "automationsShort": "Autos",
-    "analytics": "Analytics"
+    "analytics": "Analytics",
+    "accountsTitle": "Accounts",
+    "addAccount": "Add another account",
+    "addAccountLimit": "Sign out of an account to add another ({{max}} at most on one device).",
+    "signInAgain": "Sign in again",
+    "signOutAll": "Sign out of all accounts",
+    "signOutAllFailed": "Could not sign out of every account. Try again.",
+    "switchAccountTitle": "Switch to {{name}}?",
+    "switchAccountDescription": "Text you have not saved on this page is lost.",
+    "switchAccount": "Switch account",
+    "leavePageTitle": "Leave this page?",
+    "leavePage": "Leave page"
   },
   "language": {
     "label": "Language",
@@ -6212,6 +6246,10 @@
     "inboxStillWaiting": "Marked done. The agent is still waiting on your answer.",
     "inboxStillWaitingSome": "Marked done. {{count}} agents are still waiting on your answer.",
     "artifactDeleted": "“{{name}}” deleted.",
-    "artifactsDeleted": "{{n}} artifacts deleted."
+    "artifactsDeleted": "{{n}} artifacts deleted.",
+    "accountAdded": "Signed in as {{email}}. This tab is on that account now.",
+    "accountAlreadyAdded": "{{email}} was already signed in on this device. This tab is on it now.",
+    "accountFellBack": "That account is no longer signed in here. This tab is on {{email}} now.",
+    "accountSignedOut": "Signed out. This tab is on {{email}} now."
   }
 }

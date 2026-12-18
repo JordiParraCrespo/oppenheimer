@@ -77,12 +77,22 @@ Raised by the guards on every protected route, before a handler runs.
 | ------------------------------ | ---------------------------------------------------- | ---- |
 | `AUTH_001` <a id="auth_001" /> | Authentication required                              | 401  |
 | `AUTH_002` <a id="auth_002" /> | You do not have permission to perform this action    | 403  |
+| `AUTH_003` <a id="auth_003" /> | That account is not signed in on this device         | 401  |
+| `AUTH_004` <a id="auth_004" /> | The account this request names is not a valid id     | 400  |
+| `AUTH_005` <a id="auth_005" /> | The account this request names is not the credential’s | 401  |
 
 These are deliberately coarse. Naming the rule that failed, or distinguishing
 an absent session from an expired one, would turn the endpoint into a probing
 oracle for the permission model — the specifics stay in the server log. Where
 the caller already proved who they are and needs to know what their credential
 is short of, the more precise `TOKEN_*` codes are used instead.
+
+`AUTH_003` to `AUTH_005` answer a request that names one of the accounts
+signed in on the device (`X-Oppenheimer-Account`, or `?account=` on a stream).
+The name only selects among the session cookies the browser already holds: an
+account with no live session there is `AUTH_003`, never served as the device's
+default account, and a bearer credential that belongs to someone else than the
+account named is `AUTH_005`.
 
 ## Users
 
@@ -1519,6 +1529,8 @@ for a 404 or 428, 6 for a 502, 503 or 504, 7 for `PAIR_009`, and 1 for anything 
 | `PAIR_007` <a id="pair_007" />         | The control plane is limiting registrations  | 429  |
 | `PAIR_008` <a id="pair_008" />         | The control plane refused to unpair this host | 401  |
 | `PAIR_009` <a id="pair_009" />         | This host was erased here but is still paired at the control plane | 502  |
+| `PAIR_010` <a id="pair_010" />         | The identities on this host were written by a newer runner | 409  |
+| `PAIR_011` <a id="pair_011" />         | No account by that id is paired on this host | 404  |
 | `SVC_001` <a id="svc_001" />           | No service manager for this platform         | 400  |
 | `SVC_002` <a id="svc_002" />           | The runner service could not be installed    | 500  |
 | `SVC_003` <a id="svc_003" />           | The runner service is not installed          | 404  |

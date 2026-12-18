@@ -41,7 +41,9 @@ export class NotLoggedInError extends CliError {
     super(
       `No credential stored for profile "${profile}".`,
       ExitCode.AUTH,
-      'Run `opp login` first, or pass --token.',
+      profile === 'default'
+        ? 'Run `opp login` first, or pass --token.'
+        : `Run \`opp --profile ${profile} login\` first, or pass --token.`,
     );
   }
 }

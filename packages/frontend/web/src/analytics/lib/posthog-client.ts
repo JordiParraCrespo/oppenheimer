@@ -55,7 +55,10 @@ class PostHogAnalyticsClient implements IAnalyticsClient {
         // `PageViewTracker` sends them per navigation; PostHog's own capture
         // sees only the first hard load of a SPA.
         capture_pageview: false,
-        persistence: 'localStorage+cookie',
+        // In memory: a device's tabs can act as different accounts, and a
+        // shared `localStorage` identity would label one tab's events with
+        // another tab's account. Each load identifies the tab's own.
+        persistence: 'memory',
         before_send: stripUrlSecrets,
         advanced_disable_feature_flags: true,
       });

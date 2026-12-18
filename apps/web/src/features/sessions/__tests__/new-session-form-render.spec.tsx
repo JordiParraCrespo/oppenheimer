@@ -1,3 +1,4 @@
+import { accountStorage, activeAccountStore } from '@oppenheimer/frontend-core';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { type ReactNode, useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,6 +10,9 @@ import {
   setNewSessionTask,
 } from '../lib/new-session-task';
 import { NewSessionForm } from '../sections/new-session-form';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+activeAccountStore.setState({ accountId: 'account-1' });
 
 /**
  * New session's render budget across its three clocks: a pick renders the
@@ -458,7 +462,7 @@ describe('NewSessionForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'permission' }));
     fireEvent.click(screen.getByRole('button', { name: 'where' }));
 
-    const stored = JSON.parse(window.localStorage.getItem('oppenheimer.new-session.draft') ?? '{}');
+    const stored = JSON.parse(accountStorage.getItem('oppenheimer.new-session.draft') ?? '{}');
     expect(stored.efforts).toEqual({ 'claude-code': 'high' });
     expect(stored.permission).toBe('ask');
     expect(stored.where).toBe('folder');
@@ -522,9 +526,7 @@ describe('NewSessionForm', () => {
       fireEvent.click(screen.getByRole('button', { name: 'host' }));
       fireEvent.click(screen.getByRole('button', { name: 'folder:use' }));
 
-      const folders = JSON.parse(
-        window.localStorage.getItem('oppenheimer.new-session.folders') ?? '{}',
-      );
+      const folders = JSON.parse(accountStorage.getItem('oppenheimer.new-session.folders') ?? '{}');
       expect(folders['host-2']).toEqual({ path: '/home/me/code/atlas', home: '/home/me' });
     });
 
@@ -623,7 +625,7 @@ describe('NewSessionForm', () => {
         createOptions.current?.onSuccess?.({ id: 'session-1' }, created.mock.calls[0]?.[0]),
       );
       expect(newSessionTask()).toBe('');
-      expect(window.localStorage.getItem('oppenheimer.new-session.task')).toBeNull();
+      expect(accountStorage.getItem('oppenheimer.new-session.task')).toBeNull();
     });
   });
 });

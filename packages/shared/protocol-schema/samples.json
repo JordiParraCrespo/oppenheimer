@@ -791,7 +791,11 @@
         "baseBranch": "main"
       }
     ],
-    "cwdCheckoutId": "a1f2c3d4-5e6f-4a7b-8c9d-0e1f2a3b4c5d"
+    "cwdCheckoutId": "a1f2c3d4-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+    "gitAuthor": {
+      "name": "Jordi Parra",
+      "email": "jordi@example.com"
+    }
   },
   "session.attach": {
     "type": "session.attach",

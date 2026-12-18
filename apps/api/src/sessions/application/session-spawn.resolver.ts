@@ -36,7 +36,8 @@ import type { SessionSpawnPort } from './session-spawn.port';
  *   still get one child each until the cap and a refusal after.
  *
  * A worktree child is a checkout of one of the parent's repositories, cut
- * from the base it names or the parent's own: the installation is the
+ * from the commit it names (the parent's HEAD, which the host's store holds)
+ * or else from the base it names or the parent's own: the installation is the
  * parent's checkout's, so a host cannot name a repository the parent was
  * never given. The child takes the parent's permission level, and its model
  * and effort when it runs the same agent, so a parent the person let work
@@ -94,6 +95,7 @@ export class SessionSpawnResolver implements SessionSpawnPort {
         input: this.inputFor(parent, hostId, ask),
         idempotencyKey: `spawn:${ask.requestId}`,
         origin: 'person',
+        ...(ask.startCommit ? { startCommit: ask.startCommit } : {}),
         child: {
           parentSessionId: parent.id,
           outliveParent: ask.outliveParent,
