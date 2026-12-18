@@ -207,13 +207,19 @@ export function useSuspenseBotComputer(id: string) {
   });
 }
 
-/** One file of the bot's home or one job's log, while the reader has it open. */
+/**
+ * One file of the bot's home or one job's log, while the reader has it open.
+ * Dropped from the cache when the viewer closes, so each opening reads the
+ * file as it is now: a running job's log grows, and a reopened one shown
+ * from the cache would hide what it wrote since.
+ */
 export function useBotComputerFile(id: string, target: BotComputerTarget) {
   const app = useConsumerApp();
   const ref = target.kind === 'file' ? target.path : target.jobId;
   return useQuery<BotComputerFileResponse, Error>({
     queryKey: botsKeys.computerFile(id, target.kind, ref),
     queryFn: () => app.bots.findComputerFile(id, target),
+    gcTime: 0,
     retry: false,
   });
 }

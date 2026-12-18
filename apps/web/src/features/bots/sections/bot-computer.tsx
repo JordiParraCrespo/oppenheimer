@@ -15,6 +15,7 @@ import { BotComputerFolderCard } from '@/features/bots/components/bot-computer-f
 import { BotComputerJobRow } from '@/features/bots/components/bot-computer-job-row';
 import { BotComputerUnavailable } from '@/features/bots/components/bot-computer-unavailable';
 import { BotComputerFileDialog } from '@/features/bots/dialogs/bot-computer-file';
+import { COMPUTER_UNAVAILABLE } from '@/features/bots/lib/computer-unavailable';
 
 /**
  * The bot's computer: the jobs it started in its home, then its files by top
@@ -41,14 +42,15 @@ export function BotComputer({ botId }: { botId: string }) {
   );
 
   if (computer.state !== 'listed') {
+    const row = COMPUTER_UNAVAILABLE[computer.state];
     return (
       <div className="flex flex-col gap-3">
         <ErrorAlert error={error} fallback={t('bots.settings.computer.failed')} />
-        {computer.state === 'not_on_host' ? (
-          <BotComputerUnavailable
-            title={t('bots.settings.computer.notOnHost')}
-            description={t('bots.settings.computer.notOnHostBody')}
-          >
+        <BotComputerUnavailable
+          title={t(`bots.settings.computer.${row.title}`)}
+          description={t(`bots.settings.computer.${row.body}`)}
+        >
+          {row.action === 'homeHost' ? (
             <Button
               variant="secondary"
               size="sm"
@@ -56,12 +58,7 @@ export function BotComputer({ botId }: { botId: string }) {
             >
               {t('bots.settings.computer.openHomeHost')}
             </Button>
-          </BotComputerUnavailable>
-        ) : computer.state === 'not_laid_out' ? (
-          <BotComputerUnavailable
-            title={t('bots.settings.computer.notLaidOut')}
-            description={t('bots.settings.computer.notLaidOutBody')}
-          >
+          ) : row.action === 'chat' ? (
             <Button
               variant="secondary"
               size="sm"
@@ -69,19 +66,10 @@ export function BotComputer({ botId }: { botId: string }) {
             >
               {t('bots.settings.computer.openChat')}
             </Button>
-          </BotComputerUnavailable>
-        ) : (
-          <BotComputerUnavailable
-            title={t(
-              `bots.settings.computer.${computer.state === 'host_offline' ? 'hostOffline' : 'notSupported'}`,
-            )}
-            description={t(
-              `bots.settings.computer.${computer.state === 'host_offline' ? 'hostOfflineBody' : 'notSupportedBody'}`,
-            )}
-          >
-            {refresh}
-          </BotComputerUnavailable>
-        )}
+          ) : (
+            refresh
+          )}
+        </BotComputerUnavailable>
       </div>
     );
   }
