@@ -20,6 +20,7 @@ import (
 	hostdesktop "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/desktop"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/execpolicy"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/folders"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/jobproc"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/policyfile"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/system"
 	hostapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
@@ -199,6 +200,9 @@ func New(version string) (*App, error) {
 		BotTurns:              system.BotTurns{},
 		BotHomes:              system.BotHomeGit{},
 		BotState:              filepath.Join(paths.Home, "bots"),
+		BotJobs:               jobproc.Processes{},
+		RunnerPath:            runnerExecutable(),
+		Socket:                paths.Socket(),
 		AgentPath: func(ctx context.Context, command string) (string, error) {
 			return agentPath(ctx, command), nil
 		},

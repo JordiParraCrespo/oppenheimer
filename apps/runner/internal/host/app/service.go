@@ -57,6 +57,14 @@ type Options struct {
 	// BotHomes lays homes out without history.
 	BotHomes BotHomeRepo
 	BotState string
+	// BotJobs runs bots' jobs; nil refuses them. RunnerPath is this binary,
+	// which a turn and a job call as `opp`.
+	BotJobs    BotJobProcesses
+	RunnerPath string
+	// Socket is the runner's local socket, handed to turns and jobs.
+	Socket string
+	// Now is the clock; nil is time.Now.
+	Now func() time.Time
 }
 
 // Service collects the host inventory.
@@ -91,6 +99,13 @@ type Service struct {
 	botState  string
 	// homeNames are the bots' names by home, for `bots/README.md`.
 	homeNames map[string]string
+	jobs      BotJobProcesses
+	runner    string
+	socket    string
+	now       func() time.Time
+	// jobsMu keeps two starts from both passing the cap, and a watcher's
+	// write from crossing a cancel's.
+	jobsMu sync.Mutex
 }
 
 // New builds the service.
@@ -105,7 +120,15 @@ func New(opts Options) *Service {
 		browserPolicy: opts.BrowserPolicies, remoteControlPolicy: opts.RemoteControlPolicies, claudeHelp: opts.ClaudeHelp, browsers: opts.Browsers,
 		botTurns: opts.BotTurns, agentPath: opts.AgentPath, turning: map[string]bool{},
 		homeRepo: opts.BotHomes, botState: opts.BotState,
+		jobs: opts.BotJobs, runner: opts.RunnerPath, socket: opts.Socket, now: now(opts.Now),
 	}
+}
+
+func now(clock func() time.Time) func() time.Time {
+	if clock == nil {
+		return time.Now
+	}
+	return clock
 }
 
 // Collect inspects the machine. It answers with whatever it could learn even

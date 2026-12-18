@@ -470,3 +470,64 @@ func writeFile(path, content string) error {
 	}
 	return os.Rename(tmp.Name(), path)
 }
+
+// homeEnv is the environment a bot's turn and its jobs run with: who the bot
+// is, the runner's socket, and `opp` before the home's own `bin/` on PATH.
+func (s *Service) homeEnv(base []string, dir, home, bot, turn string) []string {
+	env := domain.WithHomeBin(slices.Clone(base), dir)
+	if opp := s.oppDir(home); opp != "" {
+		env = withPathBefore(env, opp, dir+"/bin")
+	}
+	return append(env,
+		"OPPENHEIMER_BOT="+home, "OPPENHEIMER_BOT_ID="+bot, "OPPENHEIMER_BOT_TURN="+turn,
+		"OPPENHEIMER_SOCKET="+s.socket)
+}
+
+// oppDir writes the `opp` command for a bot, a line that calls this runner's
+// `bot` subcommand, on the runner's side of the home, and answers its folder;
+// "" when this runner cannot.
+func (s *Service) oppDir(home string) string {
+	if s.runner == "" || s.botState == "" {
+		return ""
+	}
+	dir := filepath.Join(s.botState, home, "bin")
+	if err := privateDir(dir); err != nil {
+		return ""
+	}
+	script := "#!/bin/sh\n# opp: this bot's commands on its host (`opp job --help`).\nexec " + shellQuote(s.runner) + " bot \"$@\"\n"
+	path := filepath.Join(dir, "opp")
+	if current, err := os.ReadFile(path); err == nil && string(current) == script { //nolint:gosec // the shim, under the runner's own state
+		return dir
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, []byte(script), 0o700); err != nil { //nolint:gosec // an executable only the runner's account reads
+		return ""
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		return ""
+	}
+	return dir
+}
+
+// withPathBefore puts folder on PATH just before before, or at its end.
+func withPathBefore(env []string, folder, before string) []string {
+	for i, entry := range env {
+		value, ok := strings.CutPrefix(entry, "PATH=")
+		if !ok {
+			continue
+		}
+		parts := strings.Split(value, ":")
+		if at := slices.Index(parts, before); at >= 0 {
+			parts = slices.Insert(parts, at, folder)
+		} else {
+			parts = append(parts, folder)
+		}
+		env[i] = "PATH=" + strings.Join(parts, ":")
+		return env
+	}
+	return env
+}
+
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}

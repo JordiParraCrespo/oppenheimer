@@ -92,6 +92,8 @@ func dispatch(ctx context.Context, args []string) (int, error) {
 		})
 	case "sessions", "session":
 		return sessions(ctx, args)
+	case "bot":
+		return bot(ctx, args)
 	case "workspaces":
 		return workspaces(ctx, args)
 	case "update":
@@ -487,6 +489,67 @@ func desktopSharing(ctx context.Context, args []string) (int, error) {
 
 // sessions dispatches the session subcommands. They are what a person uses on
 // the host itself; the console drives the same use cases over the link.
+// stringList is a flag given more than once.
+type stringList []string
+
+func (l *stringList) String() string     { return strings.Join(*l, ",") }
+func (l *stringList) Set(v string) error { *l = append(*l, v); return nil }
+
+// bot is `runner bot …`, which a bot's turn calls as `opp`.
+func bot(ctx context.Context, args []string) (int, error) {
+	const jobUsage = "usage: opp job start --name N [--publish PATH]... -- CMD [ARGS...] | opp job list | opp job status|logs|cancel <id>"
+	if len(args) == 0 || args[0] != "job" {
+		return cli.ExitUsage, errors.New(jobUsage)
+	}
+	args = args[1:]
+	if len(args) == 0 {
+		return cli.ExitUsage, errors.New(jobUsage)
+	}
+	sub, args := args[0], args[1:]
+	withJobs := func(fn func(cli.BotJobs) error) (int, error) {
+		return withDelegation(func(d cli.Delegation) error {
+			jobs, err := cli.NewBotJobs(d)
+			if err != nil {
+				return err
+			}
+			return fn(jobs)
+		})
+	}
+	switch sub {
+	case "start":
+		fs := flag.NewFlagSet("opp job start", flag.ContinueOnError)
+		name := fs.String("name", "", "a short name for the job: lowercase letters, digits, dots, dashes")
+		var publish stringList
+		fs.Var(&publish, "publish", "a path under files/ or state/ to move into place from $OPPENHEIMER_JOB_OUT when it succeeds (repeat)")
+		if err := fs.Parse(args); err != nil {
+			return cli.ExitUsage, err
+		}
+		command := fs.Args()
+		if *name == "" || len(command) == 0 {
+			return cli.ExitUsage, errors.New(jobUsage)
+		}
+		return withJobs(func(j cli.BotJobs) error { return j.Start(ctx, *name, publish, command) })
+	case "list", "ls":
+		return withJobs(func(j cli.BotJobs) error { return j.List(ctx) })
+	case "status", "logs", "cancel":
+		if len(args) != 1 {
+			return cli.ExitUsage, errors.New(jobUsage)
+		}
+		id := args[0]
+		return withJobs(func(j cli.BotJobs) error {
+			switch sub {
+			case "status":
+				return j.Status(ctx, id)
+			case "logs":
+				return j.Logs(ctx, id)
+			default:
+				return j.Cancel(ctx, id)
+			}
+		})
+	}
+	return cli.ExitUsage, errors.New(jobUsage)
+}
+
 func sessions(ctx context.Context, args []string) (int, error) {
 	sub := "ls"
 	if len(args) > 0 {
@@ -828,6 +891,12 @@ var commandSections = []struct {
 		{"runner sessions wake-in <30m|2h|1d> \"note\"", "be woken then with the note, instead of polling"},
 		{"runner --skill", "the manual for an agent in a session (helpers, messages, waits)"},
 		{"runner mcp", "the same commands as an MCP server on stdio, which each session's agent is given"},
+	}},
+	{"From inside a bot's turn (as `opp`)", []commandEntry{
+		{"runner bot job start --name N [--publish files/…|state/…]... -- CMD [ARGS...]",
+			"run CMD in the bot's home past the end of its turn; the bot is\nwoken with the outcome, and a success moves what it named\nfrom $OPPENHEIMER_JOB_OUT into place (at most 4 at once, 24 h each)"},
+		{"runner bot job list", "the bot's jobs, newest first"},
+		{"runner bot job status|logs|cancel <id>", "one job: where it is, the end of its log, or end it"},
 	}},
 	{"Run by the service, git and agents", []commandEntry{
 		{"runner run", "the host agent (what the service unit starts)"},

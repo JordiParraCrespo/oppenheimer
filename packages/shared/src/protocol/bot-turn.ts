@@ -221,3 +221,38 @@ export const botHomeWrittenSchema = z.object({
 });
 
 export type BotHomeWrittenMessage = z.infer<typeof botHomeWrittenSchema>;
+
+/** Where a bot's job ended up. */
+export const BOT_JOB_STATES = ['succeeded', 'failed', 'cancelled', 'timed_out', 'lost'] as const;
+
+/** The most of a job's log its end carries, from the end. */
+export const BOT_JOB_LOG_TAIL_MAX_CHARS = 4_096;
+
+/**
+ * A bot's job ended (`opp job start`), sent unasked by a runner
+ * naming `bot.job`, again after each reconnect until it was sent once. The
+ * control plane wakes the bot in the conversation of the turn that started
+ * it; a second delivery of the same job queues nothing.
+ */
+export const botJobEndedSchema = z.object({
+  type: z.literal('bot.job.ended'),
+  bot: z.uuid(),
+  /** The turn that started it, or null for one started outside a turn. */
+  turn: z.uuid().nullable(),
+  job: z.object({
+    id: z.string().regex(/^j[0-9a-f]{12}$/),
+    name: z.string().min(1).max(64),
+    command: z.string().max(1_000),
+    state: z.enum(BOT_JOB_STATES),
+    /** Null when it never exited on its own (lost, ended for its time). */
+    exitCode: z.number().int().nullable(),
+    durationMs: z.number().int().min(0),
+    /** Why it ended other than by its own exit; empty when it did. */
+    reason: z.string().max(500),
+    /** The paths moved into place, relative to the home. */
+    published: z.array(z.string().min(1).max(512)).max(20),
+    logTail: z.string().max(BOT_JOB_LOG_TAIL_MAX_CHARS),
+  }),
+});
+
+export type BotJobEndedMessage = z.infer<typeof botJobEndedSchema>;

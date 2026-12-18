@@ -1507,6 +1507,9 @@ for a 404 or 428, 6 for a 502, 503 or 504, 7 for `PAIR_009`, and 1 for anything 
 | `BOTTURN_005` <a id="botturn_005" />   | The bot already has a turn running on this host | 409 |
 | `BOTTURN_006` <a id="botturn_006" />   | The bot has no home on this host yet         | 404  |
 | `BOTTURN_007` <a id="botturn_007" />   | The document changed on the host             | 409  |
+| `BOTTURN_008` <a id="botturn_008" />   | The bot has as many jobs running as it may   | 409  |
+| `BOTTURN_009` <a id="botturn_009" />   | No such job                                  | 404  |
+| `BOTTURN_010` <a id="botturn_010" />   | The job cannot be started as asked           | 400  |
 | `COMPUTER_001` <a id="computer_001" /> | Using this host's screen is off              | 403  |
 | `COMPUTER_002` <a id="computer_002" /> | This host has no screen the runner can use   | 424  |
 | `COMPUTER_003` <a id="computer_003" /> | The action does not fit the screen           | 400  |

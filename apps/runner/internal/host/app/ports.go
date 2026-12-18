@@ -103,6 +103,21 @@ type BotHomeRepo interface {
 	Commit(ctx context.Context, gitDir, workTree, message string) (string, error)
 }
 
+// BotJobProcesses runs bots' jobs: each detached in a process group of its
+// own, so it outlives the runner and is ended whole.
+type BotJobProcesses interface {
+	// Start runs argv in dir with env, its output appended to logPath, and
+	// the exit code written to exitPath when it ends; it answers the group's
+	// leader without waiting.
+	Start(argv []string, dir string, env []string, logPath, exitPath string) (pid int, err error)
+	// Alive says whether any process of the job's group is still there.
+	Alive(pid int) bool
+	// End signals the whole group: politely, or for good when force is set.
+	End(pid int, force bool) error
+	// Boot names this boot of the host, "" when it cannot be read.
+	Boot() string
+}
+
 // ComputerPolicies is where the host keeps whether bots may use its screen:
 // a file only the person on the host writes (`runner computer`). Load
 // answers the default, off, when nothing was ever saved.

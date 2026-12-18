@@ -10,6 +10,7 @@ import {
   botHomeBackupSchema,
   botHomeWriteSchema,
   botHomeWrittenSchema,
+  botJobEndedSchema,
   botTurnEndedSchema,
   botTurnOutputSchema,
   botTurnSchema,
@@ -318,6 +319,11 @@ export const RUNNER_CAPABILITIES = [
    * turns) and sends `bot.home.backup` after every commit of a home.
    */
   'bot.home.write',
+  /**
+   * Runs a bot's jobs on its host (`opp job`) and sends `bot.job.ended` when
+   * one ends.
+   */
+  'bot.job',
   /**
    * Answers `terminal.drive` with `terminal.screen`: a bot types into a
    * blank-terminal session's window and reads its screen back, when this
@@ -2165,6 +2171,7 @@ export const protocolMessageSchema = z.discriminatedUnion('type', [
   botTurnEndedSchema,
   botTurnStopSchema,
   botHomeBackupSchema,
+  botJobEndedSchema,
   botHomeWriteSchema,
   botHomeWrittenSchema,
   whatsappLinkSchema,

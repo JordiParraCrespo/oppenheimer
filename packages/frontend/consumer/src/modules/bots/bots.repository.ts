@@ -33,6 +33,7 @@ import {
   BOT_FORM_OUTCOMES,
   BOT_GITHUB_ASK_VIAS,
   BOT_GOAL_ACTIVITIES,
+  BOT_JOB_EVENT_STATES,
   BOT_LOOP_ACTIVITIES,
   BOT_PLAN_WATCH_SCOPES,
   BOT_QUESTION_OUTCOMES,
@@ -452,6 +453,21 @@ function toEvent(dto: NonNullable<BotMessageResponseDto['event']>): BotMessageEv
     }
     case 'compaction':
       return { kind: 'compaction', tokensBefore: dto.tokensBefore, tokensAfter: dto.tokensAfter };
+    case 'job': {
+      const state = BOT_JOB_EVENT_STATES.find((candidate) => candidate === dto.state);
+      return state
+        ? {
+            kind: 'job',
+            jobId: dto.jobId,
+            name: dto.name,
+            command: dto.command,
+            state,
+            exitCode: dto.exitCode ?? null,
+            durationMs: dto.durationMs,
+            published: dto.published,
+          }
+        : null;
+    }
     case 'check_back':
       return {
         kind: 'check_back',

@@ -230,6 +230,7 @@ import { WakeOnAgentNoticeCommandHandler } from './commands/wake-on-agent-notice
 import { WakeOnCheckBackCommandHandler } from './commands/wake-on-check-back/wake-on-check-back.command-handler';
 import { WakeOnFollowUpCommandHandler } from './commands/wake-on-follow-up/wake-on-follow-up.command-handler';
 import { WakeOnGithubAskCommandHandler } from './commands/wake-on-github-ask/wake-on-github-ask.command-handler';
+import { WakeOnJobEndCommandHandler } from './commands/wake-on-job-end/wake-on-job-end.command-handler';
 import { WakeOnPullRequestCommandHandler } from './commands/wake-on-pull-request/wake-on-pull-request.command-handler';
 import { WakeOnSlackCommandHandler } from './commands/wake-on-slack/wake-on-slack.command-handler';
 import { WakeOnTaskActivityCommandHandler } from './commands/wake-on-task-activity/wake-on-task-activity.command-handler';
@@ -415,6 +416,7 @@ const commandHandlers: Provider[] = [
   WakeSubscribedBotCommandHandler,
   CheckStalledSessionCommandHandler,
   WakeOnCheckBackCommandHandler,
+  WakeOnJobEndCommandHandler,
   WakeOnFollowUpCommandHandler,
   WakeOnAgentNoticeCommandHandler,
   WakeOnTerminalMatchCommandHandler,

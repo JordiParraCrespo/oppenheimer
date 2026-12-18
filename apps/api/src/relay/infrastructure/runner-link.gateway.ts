@@ -533,6 +533,8 @@ export class RunnerLinkGateway {
         return this.telegram.onMessages(link, message);
       case 'bot.home.backup':
         return this.homes.onBackup(link, message);
+      case 'bot.job.ended':
+        return this.homes.onJobEnded(link, message);
       case 'hello':
         // A second hello on an open link is a runner bug, not a reconnect.
         link.close(RUNNER_LINK_CLOSE_CODES.HELLO_EXPECTED, 'hello already received');

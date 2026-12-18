@@ -1,5 +1,5 @@
 <!-- fragment: home -->
-<!-- The home's sections of AGENTS.md (bot-homes.md §3.2), for a bot on the `host` runtime. "Work you will do again" is the slice-0 spike's manual, which passed its five computer tasks twice (scripts/evals/bot-home/). Jobs are left out until the runner runs them (slice 3). -->
+<!-- The home's sections of AGENTS.md (bot-homes.md §3.2), for a bot on the `host` runtime. "Work you will do again" is the slice-0 spike's manual, which passed its five computer tasks twice (scripts/evals/bot-home/). Jobs (§4.3) since slice 3b: an ordinary command ends with the turn, so work that outlives it is `opp job start`. -->
 
 # Your home
 
@@ -34,6 +34,14 @@ When a task will come back (every week, every month), do not solve it in the cha
 4. A note in `MEMORY.md` pointing at the skill.
 
 Next time: read the skill, run its check, run the entry point. Change the project only when the check fails, and then make the check pass again.
+
+## Work that outlives the turn
+
+Everything you start ends with this turn. Work that takes longer, or should go on after you answer (an export, a long download, a build), is a job:
+
+`opp job start --name <name> [--publish files/<path>] [--publish state/<path>] -- <command> [args...]`
+
+It answers a job id at once and runs in this folder. Write what it makes under `$OPPENHEIMER_JOB_OUT/` at the path you will publish (`$OPPENHEIMER_JOB_OUT/files/report.csv` for `--publish files/report.csv`; its folder is already there): when it succeeds, each path you named is moved into place here, and when it fails nothing is, so a checkpoint in `state/` never moves past work that failed. Tell the person it is running and end your turn: you are woken in this conversation with its outcome, its exit code and the end of its log. `opp job status <id>`, `opp job logs <id>`, `opp job cancel <id>` and `opp job list` follow it. At most 4 run at once, each for at most 24 hours.
 
 <!-- fragment: documents -->
 

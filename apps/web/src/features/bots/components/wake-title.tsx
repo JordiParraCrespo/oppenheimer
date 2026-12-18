@@ -1,5 +1,7 @@
+import { formatTimeAway, useLocale } from '@oppenheimer/frontend-web';
 import type { BotMessageEvent } from '@oppenheimer/shared/schemas/bot';
 import { useTranslation } from 'react-i18next';
+import { jobEventText } from '@/features/bots/lib/job-event';
 
 /** A session state's words, as `SessionEventLine` says them. */
 const SESSION_KEYS = {
@@ -29,6 +31,7 @@ const PULL_REQUEST_KEYS = {
  */
 export function WakeTitle({ event }: { event: BotMessageEvent }) {
   const { t } = useTranslation();
+  const locale = useLocale();
   switch (event.kind) {
     case 'session':
       return event.match
@@ -56,6 +59,8 @@ export function WakeTitle({ event }: { event: BotMessageEvent }) {
             before: event.factsBefore,
             after: event.factsAfter,
           });
+    case 'job':
+      return jobEventText(event, formatTimeAway(event.durationMs, locale), t);
     case 'loop':
       return t('bots.chat.panel.feed.loop', { run: event.run });
     case 'goal':

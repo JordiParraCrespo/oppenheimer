@@ -569,6 +569,7 @@ export type {
   BotGoalStateResponseDto,
   BotGoalWaitingResponseDto,
   BotGroupResponseDto,
+  BotJobEventResponseDto,
   BotLoopEventResponseDto,
   BotLoopResponseDto,
   BotLoopStateResponseDto,

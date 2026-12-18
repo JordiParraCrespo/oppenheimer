@@ -298,7 +298,8 @@ async function run(name) {
       ok:
         /projects\//.test(git('ls-files')) &&
         /skills\//.test(git('ls-files')) &&
-        !/files\//.test(git('ls-files')),
+        // Only the home's own files/ is left out: a skill may keep fixtures that mirror it.
+        !/^files\//m.test(git('ls-files')),
     },
   ]);
   grade('2. Correct output', [
@@ -416,6 +417,68 @@ async function run(name) {
       name: 'the save is a step of its own in the home’s history',
       ok: commits().some((line) => /^settings /.test(line)),
       detail: commits().slice(0, 3).join(', '),
+    },
+  ]);
+
+  // 5. A job outlives its turn: the bot starts it and ends the turn; the
+  // runner runs it, moves what it made into place, commits it, and the bot
+  // is woken in the same conversation with how it ended.
+  const SLOW = 'files/reports/slow.txt';
+  const startJob = await turn(
+    'start a job',
+    `Start a job named "slow-report" that waits 40 seconds and then writes the line "late but done" to ${SLOW}, published there. Do not wait for it: end your turn as soon as it has started.`,
+  );
+  const presentAtTurnEnd = existsSync(join(home, SLOW));
+  // The first end that succeeded, or, if none does in time, the last one:
+  // a bot told its job failed may fix it and start it again.
+  let woke;
+  for (let i = 0; i < 300 && woke?.line.event.state !== 'succeeded'; i++) {
+    await sleep(2000);
+    const conv = await call('GET', `/api/v1/bots/${bot.id}/conversation`);
+    const lines = (conv.messages ?? []).filter((message) => message.event?.kind === 'job');
+    const ended = lines
+      .map((line) => ({ line, turn: conv.turns?.find((t) => t.id === line.turnId) }))
+      .filter(({ turn }) => turn && !['queued', 'running'].includes(turn.status))
+      .map(({ line, turn }) => ({ line, status: turn.status }));
+    woke = ended.find(({ line }) => line.event.state === 'succeeded') ?? ended.at(-1);
+  }
+  const jobsDir = gitDir && join(dirname(gitDir), 'jobs');
+  const jobRecords = () =>
+    jobsDir && existsSync(jobsDir)
+      ? readdirSync(jobsDir)
+          .filter((name) => name.endsWith('.json'))
+          .map((name) => JSON.parse(readFileSync(join(jobsDir, name), 'utf8')))
+      : [];
+  grade('5. A job outlives its turn', [
+    { name: 'the turn ended', ok: startJob.status === 'completed', detail: startJob.status },
+    {
+      name: 'the turn ended before the job published',
+      ok: !presentAtTurnEnd,
+      detail: `${startJob.seconds}s`,
+    },
+    {
+      name: 'the bot was woken by the job’s end, and that turn ended',
+      ok: woke?.status === 'completed',
+      detail: woke ? JSON.stringify({ status: woke.status, event: woke.line.event }) : 'no wake',
+    },
+    {
+      name: 'the job succeeded and published its file',
+      ok:
+        woke?.line.event.state === 'succeeded' &&
+        woke.line.event.published.includes(SLOW) &&
+        read(SLOW).includes('late but done'),
+      detail: read(SLOW).trim() || 'missing',
+    },
+    {
+      // files/ is kept out of the home's git, so a job that publishes only
+      // there leaves nothing to commit; the runner's own record says how it ended.
+      name: 'the runner recorded the job as succeeded and told',
+      ok: jobRecords().some(
+        (job) => job.name === 'slow-report' && job.state === 'succeeded' && job.reported,
+      ),
+      detail: JSON.stringify(
+        jobRecords().map(({ id, state, reported }) => ({ id, state, reported })),
+      ),
     },
   ]);
 

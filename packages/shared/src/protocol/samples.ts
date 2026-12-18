@@ -235,6 +235,22 @@ export const SAMPLES: Record<ProtocolMessageType, ProtocolMessage> = {
     durationMs: 15234,
   },
   'bot.turn.stop': { type: 'bot.turn.stop', commandId },
+  'bot.job.ended': {
+    type: 'bot.job.ended',
+    bot: '0191d8f2-6a1b-7c3e-9f00-1a2b3c4d5e6f',
+    turn: '7d1f6c2e-3b4a-4c5d-8e9f-0a1b2c3d4e5f',
+    job: {
+      id: 'j0a1b2c3d4e5f',
+      name: 'export',
+      command: 'bin/export --week 50',
+      state: 'succeeded',
+      exitCode: 0,
+      durationMs: 312_000,
+      reason: '',
+      published: ['files/reports/2026-W50.csv'],
+      logTail: 'exported 412 rows',
+    },
+  },
   'bot.home.backup': {
     type: 'bot.home.backup',
     bot: '0191d8f2-6a1b-7c3e-9f00-1a2b3c4d5e6f',

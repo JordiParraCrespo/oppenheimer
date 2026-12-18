@@ -99,6 +99,8 @@ const INTEGER_TYPES = {
   'bot.turn.ended.outputs': 'int',
   'bot.turn.ended.durationMs': 'int64',
   'bot.home.backup.entries[].bytes': 'int64',
+  'bot.job.ended.job.exitCode': 'int',
+  'bot.job.ended.job.durationMs': 'int64',
   'terminal.drive.window': 'int',
   'terminal.drive.waitSeconds': 'int',
   'terminal.drive.history': 'int',

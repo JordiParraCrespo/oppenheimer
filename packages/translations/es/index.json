@@ -2355,6 +2355,14 @@
           "ended": "El bucle «{{prompt}}» terminó: el bot no dijo cuándo volver a ejecutarlo"
         },
         "checkBack": "Volví a revisar: {{about}}",
+        "job": {
+          "succeeded": "El trabajo {{name}} terminó en {{duration}}",
+          "failed": "El trabajo {{name}} falló (código {{code}}) tras {{duration}}",
+          "failedNoCode": "El trabajo {{name}} falló tras {{duration}}",
+          "cancelled": "El trabajo {{name}} se canceló tras {{duration}}",
+          "timed_out": "El trabajo {{name}} se detuvo tras 24 horas",
+          "lost": "El trabajo {{name}} se perdió al reiniciarse su host"
+        },
         "compaction": "Resumió el trabajo anterior para mantener su contexto pequeño · {{before}} → {{after}} tokens",
         "dream": {
           "dreamed": "Ordenó su memoria · {{before}} datos → {{after}}",
@@ -2505,6 +2513,12 @@
         "checkBacks_one": "{{count}} revisión",
         "checkBacks_other": "{{count}} revisiones",
         "checkBacks_many": "{{count}} revisiones",
+        "jobsDone_one": "{{count}} trabajo terminado",
+        "jobsDone_other": "{{count}} trabajos terminados",
+        "jobsDone_many": "{{count}} trabajos terminados",
+        "jobsFailed_one": "{{count}} trabajo falló",
+        "jobsFailed_other": "{{count}} trabajos fallaron",
+        "jobsFailed_many": "{{count}} trabajos fallaron",
         "routineRuns_one": "{{count}} ejecución de rutina",
         "routineRuns_other": "{{count}} ejecuciones de rutinas",
         "routineRuns_many": "{{count}} ejecuciones de rutinas",
