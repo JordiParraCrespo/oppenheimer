@@ -1040,7 +1040,7 @@ export function SidebarDemo({ empty }: { empty?: boolean }) {
     <div className="flex h-150 shrink-0 overflow-hidden">
       <DragProvider {...sortable} overlay={(item) => <DragCopy id={item.id} name={item.data.label ?? nameOf(item.id)} type={item.data.type} />}>
         <SortableRail items={order.rail ?? []} sessions={total} />
-        <div className="flex w-66 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
+        <div className="flex w-75 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
           <div className="flex h-14 items-center px-4">
             <Wordmark />
           </div>
@@ -2053,13 +2053,13 @@ export function RoutineItemsDemo() {
   );
   return (
     <div className="flex w-full flex-wrap gap-6">
-      <div className="flex w-66 flex-col gap-px rounded-lg border border-sidebar-border bg-sidebar p-3">
+      <div className="flex w-75 flex-col gap-px rounded-lg border border-sidebar-border bg-sidebar p-3">
         <RoutineItem name="Review new pull requests" meta="Running" icon={<BrandGlyph name="github" size={13} />} running lastRun="running" lastRunLabel="Last run: running" active={active === 'review'} onClick={() => setActive('review')} action={action('review')} menuOpen={menu === 'review'} />
         <RoutineItem name="Nightly dependency audit" meta="in 11m" lastRun="failed" lastRunLabel="Last run: failed" active={active === 'audit'} onClick={() => setActive('audit')} action={action('audit')} menuOpen={menu === 'audit'} />
         <RoutineItem name="Standup digest" meta="in 45h" lastRun="completed" lastRunLabel="Last run: completed" active={active === 'standup'} onClick={() => setActive('standup')} action={action('standup')} menuOpen={menu === 'standup'} />
         <RoutineItem name="Triage bug reports" meta="Paused" paused icon={<BrandGlyph name="github" size={13} />} active={active === 'triage'} onClick={() => setActive('triage')} action={action('triage', true)} menuOpen={menu === 'triage'} />
       </div>
-      <div className="flex w-66 flex-col gap-px rounded-lg border border-sidebar-border bg-sidebar p-3">
+      <div className="flex w-75 flex-col gap-px rounded-lg border border-sidebar-border bg-sidebar p-3">
         <RoutineItem name="Review new pull requests" meta={26} icon={<BrandGlyph name="github" size={13} />} active />
         <RoutineRunList>
           <RoutineRun title="Review #124 · Harden API config loading" ago="17h" active />
