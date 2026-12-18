@@ -33,6 +33,11 @@ const AnalyticsSidebar = lazy(() =>
     default: module.AnalyticsSidebar,
   })),
 );
+const InboxSidebar = lazy(() =>
+  import('@/features/inbox/sections/inbox-sidebar').then((module) => ({
+    default: module.InboxSidebar,
+  })),
+);
 const CalendarSidebar = lazy(() =>
   import('@/features/calendar/sections/calendar-sidebar').then((module) => ({
     default: module.CalendarSidebar,
@@ -54,7 +59,7 @@ const SearchableSectionBots = lazy(() =>
 /**
  * The sidebar body beside the rail, for the list the address is under. Route
  * composition, beside the layout that mounts it (the `-` keeps it out of the
- * route tree): the Inbox has none (its route says so); Plan's is the tasks
+ * route tree): the Inbox's is its list; Plan's is the tasks
  * feature's head (Tasks, TODO, Milestones, Calendar, Projects, Artifacts);
  * Analytics' is its tabs,
  * with the calendar's layers and accounts under it on the calendar; the
@@ -80,7 +85,9 @@ export function ConsoleSidebar({ list }: { list: ConsoleList }) {
   }
   return (
     <Suspense fallback={null}>
-      {list === 'inbox' ? null : list === 'analytics' ? (
+      {list === 'inbox' ? (
+        <InboxSidebar />
+      ) : list === 'analytics' ? (
         <AnalyticsSidebar />
       ) : list === 'bots' ? (
         <BotsSidebar />
