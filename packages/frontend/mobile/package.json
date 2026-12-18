@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./analytics": "./src/analytics/index.ts",
     "./auth": "./src/auth/index.ts",
+    "./device-accounts": "./src/platform/lib/device-accounts.ts",
     "./forms": "./src/forms/index.ts",
     "./i18n": "./src/i18n/index.ts",
     "./layout": "./src/layout/index.ts",

@@ -33,6 +33,7 @@ type childRequest struct {
 	Name          string `json:"name,omitempty"`
 	Repo          string `json:"repo,omitempty"`
 	Base          string `json:"base,omitempty"`
+	Here          bool   `json:"here,omitempty"`
 	OutliveParent bool   `json:"outliveParent,omitempty"`
 	Quiet         bool   `json:"quiet,omitempty"`
 	Keep          bool   `json:"keep,omitempty"`
@@ -90,7 +91,7 @@ func (a *App) delegateRoutes(router *httpx.Router) {
 		}
 		child, err := a.Children.Delegate(r.Context(), sessionsapp.DelegateInput{
 			Parent: r.PathValue("id"), Agent: sessionsdomain.Agent(in.Agent), Task: in.Task, Name: in.Name,
-			Repo: in.Repo, BaseBranch: in.Base, OutliveParent: in.OutliveParent, Quiet: in.Quiet, Keep: in.Keep,
+			Repo: in.Repo, BaseBranch: in.Base, Here: in.Here, OutliveParent: in.OutliveParent, Quiet: in.Quiet, Keep: in.Keep,
 		})
 		if err != nil {
 			return err
@@ -184,6 +185,7 @@ type ChildOptions struct {
 	Name          string
 	Repo          string
 	Base          string
+	Here          bool
 	OutliveParent bool
 	Quiet         bool
 	Keep          bool
@@ -214,7 +216,7 @@ func (d Delegation) Run(ctx context.Context, opts ChildOptions, task string) err
 	}
 	var child childView
 	if err := d.call(ctx, http.MethodPost, "/v1/sessions/"+parent+"/children", childRequest{
-		Agent: opts.Agent, Task: task, Name: opts.Name, Repo: opts.Repo, Base: opts.Base,
+		Agent: opts.Agent, Task: task, Name: opts.Name, Repo: opts.Repo, Base: opts.Base, Here: opts.Here,
 		OutliveParent: opts.OutliveParent, Quiet: opts.Quiet, Keep: opts.Keep,
 	}, &child); err != nil {
 		return err

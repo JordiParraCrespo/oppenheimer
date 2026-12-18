@@ -15,10 +15,10 @@ import { AnalyticsOverview } from '../sections/analytics-overview';
  */
 export function AnalyticsScreen() {
   const { t } = useTranslation();
-  const { range } = useAnalyticsRange();
+  const { days } = useAnalyticsRange();
   const { projectId } = useAnalyticsProject();
   return (
-    <QueryState key={`${range}:${projectId ?? 'all'}`}>
+    <QueryState key={`${days.from}:${days.to}:${projectId ?? 'all'}`}>
       <QueryState.Pending>
         <PageHeaderMeta indent={false}>
           <Skeleton shape="sm" className="h-2.5 w-64" />

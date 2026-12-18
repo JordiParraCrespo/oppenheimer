@@ -10,7 +10,15 @@ export const TOKENS = {
   ApiBaseUrl: Symbol.for('ApiBaseUrl'),
   /** How this platform dials a Server-Sent Events stream; unbound, the browser's `EventSource`. */
   EventSourceFactory: Symbol.for('EventSourceFactory'),
+  /** The account-scoped store: every key under the tab's account. */
   StorageService: Symbol.for('StorageService'),
+  /** The platform's store as it is, for what is the device's rather than an account's. */
+  DeviceStorageService: Symbol.for('DeviceStorageService'),
+  ActiveAccountStore: Symbol.for('ActiveAccountStore'),
+  ActiveAccountRepository: Symbol.for('ActiveAccountRepository'),
+  ActiveAccountService: Symbol.for('ActiveAccountService'),
+  /** How the tabs of a device reach each other; unbound, the browser's `BroadcastChannel`. */
+  BroadcastChannelFactory: Symbol.for('BroadcastChannelFactory'),
   AnalyticsClient: Symbol.for('AnalyticsClient'),
   AnalyticsService: Symbol.for('AnalyticsService'),
   AuthClient: Symbol.for('AuthClient'),

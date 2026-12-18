@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { type ContentPane, resolveContentPane, screenHidesTabBar, screenOwnsBar } from './pane';
+import {
+  type ContentPane,
+  resolveContentPane,
+  screenHidesTabBar,
+  screenOwnsBar,
+  screenOwnsBarOnPhone,
+} from './pane';
 
 /**
  * Which pane the shell draws is decided by the route, and the rule is the one
@@ -45,6 +51,13 @@ describe('screenOwnsBar', () => {
   it('leaves the bar to the shell unless a route in the chain claims it', () => {
     expect(screenOwnsBar([{ staticData: {} }, { staticData: {} }])).toBe(false);
     expect(screenOwnsBar([{ staticData: {} }, { staticData: { bar: 'own' as const } }])).toBe(true);
+  });
+
+  it('keeps the shell drawing its bar from 768px for a route that owns it on a phone only, as the Inbox does', () => {
+    const inbox = [{ staticData: {} }, { staticData: { bar: 'own-on-phone' as const } }];
+    expect(screenOwnsBar(inbox)).toBe(false);
+    expect(screenOwnsBarOnPhone(inbox)).toBe(true);
+    expect(screenOwnsBarOnPhone([{ staticData: { bar: 'own' as const } }])).toBe(false);
   });
 });
 

@@ -34,6 +34,7 @@ function checkout(sessionId: string, githubRepoId: string, directoryName: string
       directoryName,
       mode: 'worktree',
       baseBranch: 'main',
+      startCommit: null,
       branch: 'oppenheimer/xrp-mobile/bold-otter-3f9a7k',
       worktreeCreatedAt: null,
       pushedAt: null,

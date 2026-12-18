@@ -21,13 +21,13 @@ export function ProjectStatsRange() {
 
   return (
     <DateRangePicker
+      compact
       value={range}
       onValueChange={setRange}
       presets={presets}
       today={today}
       locale={locale}
       labels={{
-        custom: t('projects.stats.range.custom'),
         done: t('projects.stats.range.done'),
         previous: t('projects.stats.range.previousMonth'),
         next: t('projects.stats.range.nextMonth'),
