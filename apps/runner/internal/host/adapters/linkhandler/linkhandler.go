@@ -73,6 +73,8 @@ type Handler struct {
 	turns botTurns
 	// jobsWatched starts the jobs' watcher with the first link.
 	jobsWatched sync.Once
+	// tools carries the turns' tool calls; nil runs turns without them.
+	tools *ToolBridge
 }
 
 var _ link.Route = (*Handler)(nil)
@@ -81,10 +83,22 @@ func New(host *app.Service, port link.Port, prefs Preferences) *Handler {
 	return &Handler{host: host, port: port, prefs: prefs}
 }
 
+// WithTools hands the bots' turns their Oppenheimer tools through bridge,
+// which the daemon's socket asks on `runner mcp`'s behalf.
+func (h *Handler) WithTools(bridge *ToolBridge) *Handler {
+	if bridge == nil {
+		return h
+	}
+	bridge.attach(h.port)
+	h.tools = bridge
+	return h
+}
+
 func (h *Handler) Types() []string {
 	return []string{
 		link.TypeHostExec, link.TypeComputerAct, link.TypeBrowserAct, link.TypeHostSettingsSet,
 		link.TypeFsList, link.TypeFsFind, link.TypeBotTurn, link.TypeBotTurnStop, link.TypeBotHomeWrite,
+		link.TypeBotToolListed, link.TypeBotToolResult,
 	}
 }
 
@@ -146,6 +160,16 @@ func (h *Handler) Handle(msg link.Message) {
 		var m link.BotTurnStop
 		if msg.Decode(&m) == nil {
 			h.turns.stop(m.CommandID)
+		}
+	case link.TypeBotToolListed:
+		var m link.BotToolListed
+		if msg.Decode(&m) == nil && h.tools != nil {
+			h.tools.answered(m.RequestID, toolAnswer{listed: &m})
+		}
+	case link.TypeBotToolResult:
+		var m link.BotToolResult
+		if msg.Decode(&m) == nil && h.tools != nil {
+			h.tools.answered(m.RequestID, toolAnswer{result: &m})
 		}
 	case link.TypeFsFind:
 		var m link.FsFind

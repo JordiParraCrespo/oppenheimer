@@ -134,7 +134,8 @@ export class BotTurnContextResolver {
     const credential = await this.access.credential(turn.organizationId, turn.provider, now);
     const owner = await this.owners.resolve(turn.organizationId, bot.createdByUserId);
     const reach = turnReach(turn);
-    // On its host the bot works with Claude Code's own tools, not the API's.
+    // On its host the bot has Claude Code's own tools and ours, through the
+    // runner (`runner mcp`), less those whose work the home keeps as files.
     // A shell on the owner's host acts as the owner: one who can no longer act leaves none.
     const onHost = owner !== null && turnRunsOnHost(bot.runtime, turn.provider, reach);
     // The summary covers the console chat; a channel's conversation is read without one.
@@ -173,7 +174,7 @@ export class BotTurnContextResolver {
     };
     // An owner who can no longer act leaves the bot nothing to act through.
     let tools: BotTurnContext['tools'] = [];
-    if (owner && reach.tools && !onHost) {
+    if (owner && reach.tools) {
       const held = () => this.permissions.heldScopes(owner);
       const context: BotToolContext = {
         owner,
@@ -188,6 +189,7 @@ export class BotTurnContextResolver {
         credentialScopes: turn.credentialScopes,
         origin: turn.origin,
         lane: turn.lane,
+        onHost,
         ranCommand: command?.name ?? null,
         seesImages: botTakesImages(turn.provider),
         approvals: this.approvals,
@@ -248,12 +250,13 @@ export class BotTurnContextResolver {
         personAbout: reach.ownerMemory ? about : undefined,
         engineCapabilities: reach.tools ? engineCapabilities(turn.provider) : [],
         tools:
-          owner && reach.tools && !onHost
+          owner && reach.tools
             ? this.toolbox.catalog(turn.credentialScopes, {
                 preset: bot.permission,
                 permissions,
                 origin: turn.origin,
                 lane: turn.lane,
+                onHost,
               })
             : [],
         skills: reach.skills ? skills : [],

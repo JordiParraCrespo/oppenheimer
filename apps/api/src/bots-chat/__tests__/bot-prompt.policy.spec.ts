@@ -284,12 +284,21 @@ describe('composeBotSystemPrompt', () => {
 
   // What breaks this: a bot running in its folder on its host told it has
   // no shell and no files, so it refuses to touch the folder it lives in.
-  it('tells a bot on its host it has that host’s shell and its own folder, and that our tools are not there yet', () => {
+  // What breaks this: a bot on its host told it has no shell (it refuses its
+  // own folder), told its memory is a tool it no longer has, or not told
+  // Oppenheimer's tools are there (it says it cannot reach the chat).
+  it('tells a bot on its host it has Oppenheimer’s tools, the host’s shell and its folder, where its memory is files', () => {
     const prompt = composeBotSystemPrompt({ ...base, onHost: true });
-    expect(prompt).toContain('You run as Claude Code in your own folder on your home host');
-    expect(prompt).toContain('not offered here yet');
+    expect(prompt).toContain("These are Oppenheimer's tools, by area");
+    expect(prompt).toContain('You also run as Claude Code in your own folder on your home host');
+    expect(prompt).toContain('are files in your folder');
     expect(prompt).not.toContain('You have no shell');
     expect(prompt).not.toContain('These are all of your tools');
+  });
+
+  it('tells a bot on its host with none of Oppenheimer’s tools that it has none, never an empty list', () => {
+    const prompt = composeBotSystemPrompt({ ...base, tools: [], onHost: true });
+    expect(prompt).toContain('None on this turn');
   });
 
   // What breaks this: a manual that inlines documents the bot reads from its

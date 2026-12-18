@@ -100,6 +100,13 @@ export const botTurnSchema = z.object({
       memory: z.string().max(BOT_TURN_SEED_MAX_CHARS).optional(),
     })
     .optional(),
+  /**
+   * The run is handed the bot's Oppenheimer tools: the runner registers
+   * `runner mcp` with Claude Code as the `oppenheimer` server, which lists
+   * and calls them through the control plane (`bot.tool.list`,
+   * `bot.tool.call`). Sent only to a runner naming `bot.tools`.
+   */
+  tools: z.boolean().optional(),
 });
 
 export type BotTurnMessage = z.infer<typeof botTurnSchema>;
@@ -256,3 +263,99 @@ export const botJobEndedSchema = z.object({
 });
 
 export type BotJobEndedMessage = z.infer<typeof botJobEndedSchema>;
+
+/** The most tools a turn lists. */
+export const BOT_TOOLS_MAX = 400;
+
+/** The longest description of one tool. */
+export const BOT_TOOL_DESCRIPTION_MAX_CHARS = 16_000;
+
+/** The longest JSON a tool's input schema, or a call's arguments, is sent as. */
+export const BOT_TOOL_JSON_MAX_CHARS = 64_000;
+
+/** The longest text a tool's result carries; the API cuts a longer one to fit. */
+export const BOT_TOOL_RESULT_MAX_CHARS = 200_000;
+
+/** The most images a tool's result carries (a screenshot). */
+export const BOT_TOOL_RESULT_IMAGES_MAX = 4;
+
+/** The longest base64 image a tool's result carries. */
+export const BOT_TOOL_RESULT_IMAGE_MAX_CHARS = 300_000;
+
+/**
+ * The tools of the running turn `commandId`, asked by the runner when
+ * Claude Code starts `runner mcp` for it. Answered `bot.tool.listed`, or
+ * `bot.tool.result` with `isError` when the turn is not one the control
+ * plane is running.
+ */
+export const botToolListSchema = z.object({
+  type: z.literal('bot.tool.list'),
+  commandId: commandIdSchema,
+  requestId: z.uuid(),
+});
+
+export type BotToolListMessage = z.infer<typeof botToolListSchema>;
+
+/** The turn's tools, as its MCP server lists them. */
+export const botToolListedSchema = z.object({
+  type: z.literal('bot.tool.listed'),
+  commandId: commandIdSchema,
+  requestId: z.uuid(),
+  tools: z
+    .array(
+      z.object({
+        name: z
+          .string()
+          .min(1)
+          .max(64)
+          .regex(/^[a-z][a-z0-9_]*$/),
+        description: z.string().max(BOT_TOOL_DESCRIPTION_MAX_CHARS),
+        /** The input's JSON Schema, as JSON text. */
+        inputSchema: z.string().min(2).max(BOT_TOOL_JSON_MAX_CHARS),
+        /** It only reads, so calls to it may run side by side. */
+        readOnly: z.boolean().optional(),
+        /** Loaded up front rather than behind the tool search. */
+        alwaysLoad: z.boolean().optional(),
+      }),
+    )
+    .max(BOT_TOOLS_MAX),
+});
+
+export type BotToolListedMessage = z.infer<typeof botToolListedSchema>;
+
+/**
+ * Claude Code called one of the turn's tools. Runs in the control plane, as
+ * the turn's tools always have, and is answered `bot.tool.result`.
+ */
+export const botToolCallSchema = z.object({
+  type: z.literal('bot.tool.call'),
+  commandId: commandIdSchema,
+  requestId: z.uuid(),
+  name: z.string().min(1).max(64),
+  /** The call's input, as JSON text of an object. */
+  arguments: z.string().max(BOT_TOOL_JSON_MAX_CHARS),
+  /** Claude Code's id for the tool use, so the chat ties the call's data to its step. */
+  toolUseId: z.string().max(128).optional(),
+});
+
+export type BotToolCallMessage = z.infer<typeof botToolCallSchema>;
+
+/** What a tool answered, as the model reads it. */
+export const botToolResultSchema = z.object({
+  type: z.literal('bot.tool.result'),
+  commandId: commandIdSchema,
+  requestId: z.uuid(),
+  text: z.string().max(BOT_TOOL_RESULT_MAX_CHARS),
+  images: z
+    .array(
+      z.object({
+        data: z.string().max(BOT_TOOL_RESULT_IMAGE_MAX_CHARS),
+        mimeType: z.string().min(1).max(64),
+      }),
+    )
+    .max(BOT_TOOL_RESULT_IMAGES_MAX)
+    .optional(),
+  isError: z.boolean(),
+});
+
+export type BotToolResultMessage = z.infer<typeof botToolResultSchema>;

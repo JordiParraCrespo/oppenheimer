@@ -1,5 +1,9 @@
 import { z } from 'zod/v4';
-import { BOT_TURN_OUTPUT_LINE_MAX_CHARS, BOT_TURN_OUTPUT_MAX_LINES } from './bot-turn.js';
+import {
+  BOT_TOOL_JSON_MAX_CHARS,
+  BOT_TURN_OUTPUT_LINE_MAX_CHARS,
+  BOT_TURN_OUTPUT_MAX_LINES,
+} from './bot-turn.js';
 import {
   ATTACHMENT_CREDIT_WINDOW_BYTES,
   ATTACHMENT_HISTORY_MAX_BYTES,
@@ -83,6 +87,7 @@ export function toProtocolJsonSchema(): Record<string, unknown> {
       execOutputMaxBytes: HOST_EXEC_OUTPUT_MAX_BYTES,
       botTurnOutputMaxLines: BOT_TURN_OUTPUT_MAX_LINES,
       botTurnOutputLineMaxChars: BOT_TURN_OUTPUT_LINE_MAX_CHARS,
+      botToolJsonMaxChars: BOT_TOOL_JSON_MAX_CHARS,
       terminalScreenMaxBytes: TERMINAL_SCREEN_MAX_BYTES,
       attachmentHistoryMaxBytes: ATTACHMENT_HISTORY_MAX_BYTES,
       computerScreenMaxEdge: COMPUTER_SCREEN_MAX_EDGE,

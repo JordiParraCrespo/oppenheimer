@@ -123,6 +123,82 @@ describe('ClaudeHostBotEngine', () => {
     expect(next.message).toBe('Run the report');
   });
 
+  // What breaks this: a host turn that cannot reach Oppenheimer's tools, a
+  // call run outside the turn (no steering, no cards), or a manual that never
+  // says Claude Code names them mcp__oppenheimer__<name>, so the model calls
+  // the plain name and nothing runs.
+  it('serves a home’s turn its tools: listed for the host, run here when it calls one, named in its manual', async () => {
+    const run = vi.fn(async () => ({ content: 'Reacted.' }));
+    const tools = [
+      { name: 'react', description: 'React.', inputSchema: { type: 'object' }, run },
+      {
+        name: 'search_mail',
+        description: 'Search.',
+        inputSchema: {},
+        readOnly: true,
+        deferrable: true,
+        run,
+      },
+    ];
+    let answered: unknown;
+    const transport: ScriptedTransport = new ScriptedTransport(async function* (signal) {
+      answered = await transport.started[0]?.tools?.call(
+        'react',
+        { emoji: '👍' },
+        'toolu_1',
+        signal,
+      );
+      yield* replay(LINES);
+    });
+    const files = {
+      bot: { id: 'bot-1', name: 'Ledger', workspaceId: 'ws-1' },
+      manual: '# Manual',
+      userFile: 'About you',
+      seed: {},
+      turnId: 'turn-1',
+    };
+    await collect(new ClaudeHostBotEngine(transport).run(request(hostTurn({ files }), { tools })));
+    const [started] = transport.started;
+    expect(started?.tools?.list).toEqual([
+      expect.objectContaining({ name: 'react', alwaysLoad: true, readOnly: false }),
+      expect.objectContaining({ name: 'search_mail', alwaysLoad: false, readOnly: true }),
+    ]);
+    expect(run).toHaveBeenCalledWith({ emoji: '👍' }, expect.anything());
+    expect(answered).toMatchObject({ text: 'Reacted.', isError: false });
+    expect(started?.files?.manual).toContain('mcp__oppenheimer__send_to_session');
+  });
+
+  // What breaks this: a call the host's end cancelled still taking what the
+  // person sent from the queue, where nothing will ever deliver it.
+  it('takes what the person sent meanwhile only for a call still running, never for one the host cancelled', async () => {
+    const take = vi.fn(async () => [{ text: 'Use March instead.' }]);
+    const tools = [
+      {
+        name: 'react',
+        description: 'React.',
+        inputSchema: { type: 'object' },
+        run: async () => ({ content: 'Reacted.' }),
+      },
+    ];
+    const answers: unknown[] = [];
+    const transport: ScriptedTransport = new ScriptedTransport(async function* () {
+      const call = transport.started[0]?.tools?.call;
+      const gone = new AbortController();
+      gone.abort();
+      answers.push(await call?.('react', {}, 'toolu_1', gone.signal));
+      answers.push(await call?.('react', {}, 'toolu_2', new AbortController().signal));
+      yield* replay(LINES);
+    });
+    await collect(
+      new ClaudeHostBotEngine(transport).run(
+        request(hostTurn(), { tools, steering: { take } as unknown as BotTurnRequest['steering'] }),
+      ),
+    );
+    expect(take).toHaveBeenCalledTimes(1);
+    expect(answers[0]).toMatchObject({ steered: '' });
+    expect(answers[1]).toMatchObject({ steered: expect.stringContaining('Use March instead.') });
+  });
+
   // What breaks this: the manual sent twice, as AGENTS.md and again as an
   // appended system prompt, or a home's files dropped on the way to the host.
   it('sends a home’s turn its files, with the manual in their place of the system prompt', async () => {

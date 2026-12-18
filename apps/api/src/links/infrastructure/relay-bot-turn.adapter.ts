@@ -1,16 +1,15 @@
-import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   type HostTurnChunk,
   type HostTurnStart,
+  type HostTurnTools,
   HostTurnTransport,
+  type ToolAnswer,
 } from '@oppenheimer/backend-agents';
 import {
-  BOT_TURN_MAX_SECONDS,
-  BOT_TURN_MESSAGE_MAX_CHARS,
   BOT_TURN_SYSTEM_PROMPT_MAX_CHARS,
-  type BotTurnMessage,
-  LINK_MAX_FRAME_BYTES,
+  type BotToolCallMessage,
+  type BotToolResultMessage,
 } from '@oppenheimer/shared/protocol';
 import type { LinkRegistryPort, RunnerLink } from '../application/link-registry.port';
 import type {
@@ -18,10 +17,8 @@ import type {
   LinkStreamFrame,
   LinkStreamsPort,
 } from '../application/link-streams.port';
+import { BOT_HOST_TURN_SECONDS, BotTurnLinkMapper } from '../bot-turn-link.mapper';
 import { LINK_REGISTRY, LINK_STREAMS } from '../links.di-tokens';
-
-/** How long the host may run a turn: the protocol's ceiling. */
-export const BOT_HOST_TURN_SECONDS = BOT_TURN_MAX_SECONDS;
 
 /** Past the run's own limit, how long its end may take to arrive before the turn is given up. */
 export const BOT_HOST_TURN_GRACE_MS = 30_000;
@@ -56,14 +53,19 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
     if (start.files && !link.capabilities.includes('bot.home')) {
       throw new Error('The bot’s home host runs a runner too old to keep its home: update it.');
     }
+    // A runner that cannot hand the run its tools still runs the turn, without them.
+    const tools = link.capabilities.includes('bot.tools') ? start.tools : undefined;
     if (start.systemPrompt.length > BOT_TURN_SYSTEM_PROMPT_MAX_CHARS) {
       throw new Error('The bot’s instructions are too long to send to its host.');
     }
-    const message = botTurnMessage(start);
+    const message = BotTurnLinkMapper.toTurnMessage({ ...start, tools });
     if (!message) throw new Error('The bot’s instructions are too long to send to its host.');
     // Open before sending, so a frame faster than this line cannot be missed.
     const stream = this.streams.open(start.hostId, message.commandId);
     const stop = () => link.send({ type: 'bot.turn.stop', commandId: message.commandId });
+    // Tool calls answer on their own; the stream's end, however it ends, stops them.
+    const calls = new AbortController();
+    const callSignal = AbortSignal.any([signal, calls.signal]);
     let sent = false;
     let settled = false;
     try {
@@ -88,9 +90,21 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
           };
           return;
         }
+        if (frame.type === 'bot.tool.list') {
+          link.send(BotTurnLinkMapper.toToolsListed(frame.commandId, frame.requestId, tools));
+          continue;
+        }
+        if (frame.type === 'bot.tool.call') {
+          // Not awaited: a call that waits on a session must not hold up the stream.
+          void answerToolCall(frame, tools, callSignal).then((answer) => {
+            if (!calls.signal.aborted) link.send(answer);
+          });
+          continue;
+        }
         for (const line of frame.lines) yield { type: 'line', line };
       }
     } finally {
+      calls.abort();
       signal.removeEventListener('abort', stop);
       stream.close();
       // Given up before its end (a fault here, a deadline, the reader gone):
@@ -129,71 +143,25 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
   }
 }
 
-/**
- * The link message for a run, inside the link's frame, which the runner
- * closes the whole link past. A message past the protocol's ceiling, or one
- * that with the rest would not fit the frame, keeps its end, where the
- * person's words are, and drops the oldest of the transcript before them.
- * Null when the rest alone does not fit.
- */
-export function botTurnMessage(start: HostTurnStart): BotTurnMessage | null {
-  const commandId = randomUUID();
-  const text = tailWithin(start.message, BOT_TURN_MESSAGE_MAX_CHARS);
-  const fits = (units: number) => {
-    const message = turnMessage(start, commandId, tailWithin(text, units));
-    return Buffer.byteLength(JSON.stringify(message)) <= LINK_MAX_FRAME_BYTES ? message : null;
-  };
-  const whole = fits(text.length);
-  if (whole) return whole;
-  // The longest tail that fits: a unit can take one byte or six once escaped.
-  let [low, high] = [0, text.length];
-  if (!fits(low)) return null;
-  while (low < high) {
-    const mid = Math.ceil((low + high) / 2);
-    if (fits(mid)) low = mid;
-    else high = mid - 1;
+/** Runs the host's call; its answer is shaped by `BotTurnLinkMapper.toToolResult`. */
+export async function answerToolCall(
+  call: BotToolCallMessage,
+  tools: HostTurnTools | undefined,
+  signal: AbortSignal,
+): Promise<BotToolResultMessage> {
+  const answer = (text: string, isError: boolean, from?: Omit<ToolAnswer, 'text' | 'isError'>) =>
+    BotTurnLinkMapper.toToolResult(call, { text, isError, images: [], steered: '', ...from });
+  if (!tools) return answer('This turn has no Oppenheimer tools.', true);
+  let input: unknown;
+  try {
+    input = JSON.parse(call.arguments || '{}');
+  } catch {
+    return answer('The call’s arguments are not JSON.', true);
   }
-  return fits(low);
-}
-
-function turnMessage(start: HostTurnStart, commandId: string, message: string): BotTurnMessage {
-  return {
-    type: 'bot.turn',
-    commandId,
-    home: start.home,
-    ...(start.conversation ? { conversation: start.conversation } : {}),
-    message,
-    ...(start.systemPrompt ? { systemPrompt: start.systemPrompt } : {}),
-    model: start.model,
-    ...(start.effort ? { effort: start.effort } : {}),
-    credential: {
-      apiKey: start.credential.apiKey,
-      ...(start.credential.baseUrl ? { baseUrl: start.credential.baseUrl } : {}),
-      bearer: start.credential.bearer,
-    },
-    maxSeconds: BOT_HOST_TURN_SECONDS,
-    ...(start.files
-      ? {
-          turnId: start.files.turnId,
-          bot: start.files.bot,
-          manual: start.files.manual,
-          userFile: start.files.userFile,
-          seed: start.files.seed,
-        }
-      : {}),
-  };
-}
-
-/**
- * The end of `text` that fits `max` UTF-16 units (what the protocol's schema
- * counts), cut between code points so no surrogate pair is split.
- */
-function tailWithin(text: string, max: number): string {
-  if (text.length <= max) return text;
-  if (max === 0) return '';
-  let start = text.length - max;
-  const unit = text.charCodeAt(start);
-  // A low surrogate whose high half was cut off starts one later.
-  if (unit >= 0xdc00 && unit <= 0xdfff) start += 1;
-  return text.slice(start);
+  try {
+    const result = await tools.call(call.name, input, call.toolUseId, signal);
+    return BotTurnLinkMapper.toToolResult(call, result);
+  } catch (error) {
+    return answer(error instanceof Error ? error.message : 'The tool failed.', true);
+  }
 }

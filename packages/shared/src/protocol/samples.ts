@@ -215,6 +215,7 @@ export const SAMPLES: Record<ProtocolMessageType, ProtocolMessage> = {
       bearer: true,
     },
     maxSeconds: 3600,
+    tools: true,
   },
   'bot.turn.output': {
     type: 'bot.turn.output',
@@ -235,6 +236,39 @@ export const SAMPLES: Record<ProtocolMessageType, ProtocolMessage> = {
     durationMs: 15234,
   },
   'bot.turn.stop': { type: 'bot.turn.stop', commandId },
+  'bot.tool.list': {
+    type: 'bot.tool.list',
+    commandId,
+    requestId: '5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f',
+  },
+  'bot.tool.listed': {
+    type: 'bot.tool.listed',
+    commandId,
+    requestId: '5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f',
+    tools: [
+      {
+        name: 'react',
+        description: "React to the person's message with an emoji.",
+        inputSchema: '{"type":"object","properties":{"emoji":{"type":"string"}}}',
+        alwaysLoad: true,
+      },
+    ],
+  },
+  'bot.tool.call': {
+    type: 'bot.tool.call',
+    commandId,
+    requestId: '6d7e8f9a-0b1c-4d2e-8f3a-4b5c6d7e8f9a',
+    name: 'react',
+    arguments: '{"emoji":"👍"}',
+    toolUseId: 'toolu_01AbCdEf',
+  },
+  'bot.tool.result': {
+    type: 'bot.tool.result',
+    commandId,
+    requestId: '6d7e8f9a-0b1c-4d2e-8f3a-4b5c6d7e8f9a',
+    text: 'Reacted 👍.',
+    isError: false,
+  },
   'bot.job.ended': {
     type: 'bot.job.ended',
     bot: '0191d8f2-6a1b-7c3e-9f00-1a2b3c4d5e6f',

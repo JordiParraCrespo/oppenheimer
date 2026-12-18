@@ -3072,6 +3072,9 @@
               "maxLength": 100000
             }
           }
+        },
+        "tools": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -3459,6 +3462,176 @@
         "type",
         "commandId",
         "commit"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "bot.tool.list"
+        },
+        "commandId": {
+          "$ref": "#/$defs/commandId"
+        },
+        "requestId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+        }
+      },
+      "required": [
+        "type",
+        "commandId",
+        "requestId"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "bot.tool.listed"
+        },
+        "commandId": {
+          "$ref": "#/$defs/commandId"
+        },
+        "requestId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+        },
+        "tools": {
+          "maxItems": 400,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 16000
+              },
+              "inputSchema": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 64000
+              },
+              "readOnly": {
+                "type": "boolean"
+              },
+              "alwaysLoad": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "name",
+              "description",
+              "inputSchema"
+            ]
+          }
+        }
+      },
+      "required": [
+        "type",
+        "commandId",
+        "requestId",
+        "tools"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "bot.tool.call"
+        },
+        "commandId": {
+          "$ref": "#/$defs/commandId"
+        },
+        "requestId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "arguments": {
+          "type": "string",
+          "maxLength": 64000
+        },
+        "toolUseId": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "type",
+        "commandId",
+        "requestId",
+        "name",
+        "arguments"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "bot.tool.result"
+        },
+        "commandId": {
+          "$ref": "#/$defs/commandId"
+        },
+        "requestId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 200000
+        },
+        "images": {
+          "maxItems": 4,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "string",
+                "maxLength": 300000
+              },
+              "mimeType": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            },
+            "required": [
+              "data",
+              "mimeType"
+            ]
+          }
+        },
+        "isError": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "commandId",
+        "requestId",
+        "text",
+        "isError"
       ]
     },
     {
@@ -4938,6 +5111,7 @@
       "bot.turn",
       "bot.home",
       "bot.home.write",
+      "bot.tools",
       "bot.job",
       "terminal.drive",
       "computer.use",
@@ -4958,6 +5132,7 @@
     "execOutputMaxBytes": 32768,
     "botTurnOutputMaxLines": 256,
     "botTurnOutputLineMaxChars": 160000,
+    "botToolJsonMaxChars": 64000,
     "terminalScreenMaxBytes": 32768,
     "attachmentHistoryMaxBytes": 393216,
     "computerScreenMaxEdge": 1280,

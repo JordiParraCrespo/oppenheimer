@@ -26,7 +26,35 @@ import (
 // on its own goroutine, so a `wait` that takes minutes does not hold up a
 // ping; one writer at a time keeps the lines whole.
 func MCP(ctx context.Context, in io.Reader, out io.Writer, d Delegation, version string) error {
-	server := mcpServer{d: d, version: version, out: out}
+	server := &mcpServer{tools: sessionCommands{d: d}, version: version, out: out}
+	return server.serve(ctx, in)
+}
+
+// BotMCP is `runner mcp --bot <home>`: Oppenheimer's tools for the running
+// turn of the bot whose home it names, asked of the daemon (bot_tools.go)
+// instead of the session commands.
+func BotMCP(ctx context.Context, in io.Reader, out io.Writer, d Delegation, home, version string) error {
+	server := &mcpServer{tools: botTools{d: d, home: home}, version: version, out: out}
+	return server.serve(ctx, in)
+}
+
+// mcpToolSource is what one server offers: what it tells the model of
+// itself, its tools, and a call to one of them as MCP's tools/call result.
+type mcpToolSource interface {
+	instructions() string
+	list(ctx context.Context) ([]map[string]any, error)
+	// listWaits is whether listing may take long enough to answer on its
+	// own goroutine (a list the control plane answers).
+	listWaits() bool
+	call(ctx context.Context, params json.RawMessage) (map[string]any, error)
+}
+
+// waits is whether a method may take long enough to answer on its own goroutine.
+func (s *mcpServer) waits(method string) bool {
+	return method == "tools/call" || (method == "tools/list" && s.tools.listWaits())
+}
+
+func (s *mcpServer) serve(ctx context.Context, in io.Reader) error {
 	var calls sync.WaitGroup
 	lines := bufio.NewScanner(in)
 	lines.Buffer(make([]byte, 0, 64<<10), 4<<20)
@@ -37,18 +65,18 @@ func MCP(ctx context.Context, in io.Reader, out io.Writer, d Delegation, version
 		}
 		var req mcpRequest
 		if err := json.Unmarshal(line, &req); err != nil {
-			server.reply(nil, nil, &mcpError{Code: -32700, Message: "not JSON: " + err.Error()})
+			s.reply(nil, nil, &mcpError{Code: -32700, Message: "not JSON: " + err.Error()})
 			continue
 		}
-		if req.Method == "tools/call" && req.ID != nil {
+		if s.waits(req.Method) && req.ID != nil {
 			calls.Add(1)
 			go func() {
 				defer calls.Done()
-				server.handle(ctx, req)
+				s.handle(ctx, req)
 			}()
 			continue
 		}
-		server.handle(ctx, req)
+		s.handle(ctx, req)
 	}
 	// A call still running finishes and answers: a client that wrote its
 	// requests and closed stdin still reads them. One that is going away
@@ -69,7 +97,7 @@ type mcpError struct {
 }
 
 type mcpServer struct {
-	d       Delegation
+	tools   mcpToolSource
 	version string
 	mu      sync.Mutex
 	out     io.Writer
@@ -96,29 +124,24 @@ func (s *mcpServer) handle(ctx context.Context, req mcpRequest) {
 			"protocolVersion": version,
 			"capabilities":    map[string]any{"tools": map[string]any{}},
 			"serverInfo":      map[string]any{"name": "oppenheimer", "version": s.version},
-			"instructions":    mcpInstructions,
+			"instructions":    s.tools.instructions(),
 		}, nil)
 	case "ping":
 		s.reply(req.ID, map[string]any{}, nil)
 	case "tools/list":
-		s.reply(req.ID, map[string]any{"tools": toolList()}, nil)
-	case "tools/call":
-		var params struct {
-			Name      string          `json:"name"`
-			Arguments json.RawMessage `json:"arguments"`
+		tools, err := s.tools.list(ctx)
+		if err != nil {
+			s.reply(req.ID, nil, &mcpError{Code: -32603, Message: err.Error()})
+			return
 		}
-		if err := json.Unmarshal(req.Params, &params); err != nil {
+		s.reply(req.ID, map[string]any{"tools": tools}, nil)
+	case "tools/call":
+		result, err := s.tools.call(ctx, req.Params)
+		if err != nil {
 			s.reply(req.ID, nil, &mcpError{Code: -32602, Message: err.Error()})
 			return
 		}
-		text, err := s.call(ctx, params.Name, params.Arguments)
-		if err != nil {
-			text = strings.TrimSpace(text + "\n" + err.Error())
-		}
-		s.reply(req.ID, map[string]any{
-			"content": []map[string]any{{"type": "text", "text": text}},
-			"isError": err != nil,
-		}, nil)
+		s.reply(req.ID, result, nil)
 	default:
 		s.reply(req.ID, nil, &mcpError{Code: -32601, Message: "no method " + req.Method})
 	}
@@ -183,8 +206,38 @@ type mcpArgs struct {
 	Blocks         json.RawMessage `json:"blocks"`
 }
 
-// call runs one tool as its command, returning what the command prints.
-func (s *mcpServer) call(ctx context.Context, name string, raw json.RawMessage) (string, error) {
+// sessionCommands are the session commands (mcpTools), run through the
+// session's Delegation.
+type sessionCommands struct{ d Delegation }
+
+func (sessionCommands) instructions() string { return mcpInstructions }
+
+func (sessionCommands) listWaits() bool { return false }
+
+func (sessionCommands) list(context.Context) ([]map[string]any, error) { return toolList(), nil }
+
+// call runs the named command; what it printed, and its failure after,
+// is the result's text.
+func (t sessionCommands) call(ctx context.Context, params json.RawMessage) (map[string]any, error) {
+	var call struct {
+		Name      string          `json:"name"`
+		Arguments json.RawMessage `json:"arguments"`
+	}
+	if err := json.Unmarshal(params, &call); err != nil {
+		return nil, err
+	}
+	text, err := t.run(ctx, call.Name, call.Arguments)
+	if err != nil {
+		text = strings.TrimSpace(text + "\n" + err.Error())
+	}
+	return map[string]any{
+		"content": []map[string]any{{"type": "text", "text": text}},
+		"isError": err != nil,
+	}, nil
+}
+
+// run runs one tool as its command, returning what the command prints.
+func (t sessionCommands) run(ctx context.Context, name string, raw json.RawMessage) (string, error) {
 	tool, ok := toolNamed(name)
 	if !ok {
 		return "", fmt.Errorf("no tool %q", name)
@@ -210,7 +263,7 @@ func (s *mcpServer) call(ctx context.Context, name string, raw json.RawMessage) 
 		return "", fmt.Errorf("%s needs %s", name, strings.Join(missing, " and "))
 	}
 	var out bytes.Buffer
-	d := s.d
+	d := t.d
 	d.Out = &out
 	err := tool.run(ctx, d, args)
 	return strings.TrimSpace(out.String()), err

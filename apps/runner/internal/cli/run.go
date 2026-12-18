@@ -261,6 +261,8 @@ func (a *App) localRouter(errorTypeBaseURL string, logger *slog.Logger) http.Han
 	a.shareRoutes(router)
 	// A bot's turn starts and follows its jobs (bot_jobs.go).
 	a.botJobRoutes(router)
+	// A bot's turn calls Oppenheimer's tools (bot_tools.go).
+	a.botToolRoutes(router)
 	a.visualRoutes(router)
 	a.notifyRoutes(router)
 	a.watchRoutes(router)

@@ -2,8 +2,10 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -50,6 +52,9 @@ func (s *Service) BotTurn(ctx context.Context, req domain.BotTurnRequest, line f
 		return domain.BotTurnEnd{}, domain.ErrBotTurnBusy
 	}
 	defer s.releaseTurn(req.Home)
+	if req.Claimed != nil {
+		defer req.Claimed()()
+	}
 
 	dir := filepath.Join(s.workspace, domain.BotsDir, req.Home)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -69,6 +74,17 @@ func (s *Service) BotTurn(ctx context.Context, req domain.BotTurnRequest, line f
 			return domain.BotTurnEnd{}, domain.ErrBotTurnFolder.WithDetail("lay out the home: %v", err).WithCause(err)
 		}
 		env = s.homeEnv(env, dir, req.Home, req.HomeFiles.Bot.ID, req.HomeFiles.TurnID)
+	}
+
+	if req.Tools && s.runner != "" {
+		file, err := s.writeToolsConfig(req)
+		if err != nil {
+			return domain.BotTurnEnd{}, domain.ErrBotTurnStart.WithDetail("register the tools: %v", err).WithCause(err)
+		}
+		defer func() { _ = os.Remove(file) }()
+		req.MCPConfig = file
+		// A call may wait on a session for as long as the turn may run.
+		env = append(env, "MCP_TOOL_TIMEOUT="+strconv.FormatInt(req.Timeout.Milliseconds(), 10))
 	}
 
 	promptFile := ""
@@ -131,12 +147,34 @@ func (s *Service) releaseTurn(home string) {
 // writePrompt keeps the system prompt in a file only the runner's account
 // reads, for `--append-system-prompt-file`, so a long one never meets the
 // kernel's limit on one argument.
-func writePrompt(prompt string) (string, error) {
-	file, err := os.CreateTemp("", "oppenheimer-bot-turn-*.md")
+// writeToolsConfig writes the file that registers `runner mcp` with the run
+// as the `oppenheimer` server, naming the home it asks for, and answers its
+// path. Only the runner's account can read it.
+func (s *Service) writeToolsConfig(req domain.BotTurnRequest) (string, error) {
+	env := map[string]string{"OPPENHEIMER_BOT": req.Home, "OPPENHEIMER_SOCKET": s.socket}
+	if req.HomeFiles != nil {
+		env["OPPENHEIMER_BOT_ID"], env["OPPENHEIMER_BOT_TURN"] = req.HomeFiles.Bot.ID, req.HomeFiles.TurnID
+	}
+	config, err := json.Marshal(map[string]any{"mcpServers": map[string]any{
+		domain.BotToolsServer: map[string]any{"type": "stdio", "command": s.runner, "args": []string{"mcp", "--bot", req.Home, "--socket", s.socket}, "env": env},
+	}})
 	if err != nil {
 		return "", err
 	}
-	if _, err := file.WriteString(prompt); err != nil {
+	return writeTemp("oppenheimer-bot-tools-*.json", string(config))
+}
+
+func writePrompt(prompt string) (string, error) {
+	return writeTemp("oppenheimer-bot-turn-*.md", prompt)
+}
+
+// writeTemp writes content to a new file of the runner's own, 0600, and answers its path.
+func writeTemp(pattern, content string) (string, error) {
+	file, err := os.CreateTemp("", pattern)
+	if err != nil {
+		return "", err
+	}
+	if _, err := file.WriteString(content); err != nil {
 		_ = file.Close()
 		_ = os.Remove(file.Name())
 		return "", err

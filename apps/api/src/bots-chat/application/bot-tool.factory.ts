@@ -167,6 +167,11 @@ export interface BotToolContext extends BotToolCallContext {
    * preset, and where no call asks (a child's tools).
    */
   autoReviewer?: BotAutoReviewer;
+  /**
+   * The turn runs on the bot's home host, where its memory, documents and
+   * skills are files: the tools for them are not offered there.
+   */
+  onHost?: boolean;
 }
 
 /**

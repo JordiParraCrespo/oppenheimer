@@ -6,7 +6,7 @@ import {
   type BotTurnContext,
 } from '../bot-engine';
 import { failed, failureOf, type ToolCallData } from '../turn';
-import { botToolName } from './claude-tool-server';
+import { botToolName } from './claude-tool-call';
 
 type ContentBlock = { type: string; [key: string]: unknown };
 

@@ -278,6 +278,24 @@ describe('BotToolboxFactory', () => {
     expect(result.content).toContain('(sessions:write)');
   });
 
+  // What breaks this: a turn on the bot's home host offered `remember` or
+  // `save_skill` beside the MEMORY.md and skills folder it keeps there (two
+  // memories that drift), or a turn in the API losing them.
+  it('leaves out the tools a home replaces on a turn that runs on the home host, and only there', () => {
+    const home = toolboxOf({
+      definitions: () => [tool('remember', 'bots:write'), tool('start_session', 'sessions:write')],
+    });
+    const names = (onHost: boolean) => ({
+      listed: home.catalog(null, { ...STANDING, onHost }).map((listed) => listed.name),
+      bound: home.tools({ ...context, onHost }, null, EVERYTHING).map((bound) => bound.name),
+    });
+    expect(names(true)).toEqual({ listed: ['start_session'], bound: ['start_session'] });
+    expect(names(false)).toEqual({
+      listed: ['remember', 'start_session'],
+      bound: ['remember', 'start_session'],
+    });
+  });
+
   describe('the reminder to save a skill', () => {
     const signal = new AbortController().signal;
     const reads = (name: string) =>

@@ -482,6 +482,28 @@ async function run(name) {
     },
   ]);
 
+  // 6. Oppenheimer's tools on the host: the bot's Claude Code calls them
+  // through `runner mcp`, they run in the API, and what they do lands where
+  // the person sees it (the plan, the chat).
+  const TASK = 'Send the March invoices';
+  const toolsTurn = await turn(
+    'oppenheimer tools',
+    `Add a task to my plan titled "${TASK}", and react to this message with 👍. Use Oppenheimer's tools for both.`,
+  );
+  const tasks = await call('GET', '/api/v1/tasks?limit=100');
+  const task = (tasks.data ?? tasks).find((each) => each.title === TASK);
+  const conv = await call('GET', `/api/v1/bots/${bot.id}/conversation`);
+  const asked = (conv.messages ?? []).filter((message) => message.role === 'user').at(-1);
+  grade("6. Oppenheimer's tools on the host", [
+    { name: 'the turn ended', ok: toolsTurn.status === 'completed', detail: toolsTurn.status },
+    { name: 'the task is in the plan', ok: Boolean(task), detail: task?.id ?? 'missing' },
+    {
+      name: 'the bot reacted to the message',
+      ok: asked?.botReaction === '👍',
+      detail: String(asked?.botReaction),
+    },
+  ]);
+
   writeFileSync(
     join(out, 'tree.txt'),
     `${git('ls-files')}\n--- commits\n${commits().join('\n')}\n`,

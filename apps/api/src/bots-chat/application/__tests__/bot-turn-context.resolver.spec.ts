@@ -26,6 +26,7 @@ import {
   type BotTurnContext,
   BotTurnEntity,
 } from '../../domain/bot-turn.entity';
+import { offeredWhereTurnRuns } from '../../domain/bot-turn-runtime.policy';
 import { whatsappContactTurn } from '../../domain/bot-whatsapp-turn.policy';
 import type { OwnerHostsPort } from '../../infrastructure/owner-hosts.port';
 import type { BotApprovalRequestFactory } from '../bot-approval-request.factory';
@@ -174,7 +175,9 @@ function setup(
         },
       ],
       readOnlyTools: () => [],
-      catalog: () => offered,
+      // The toolbox's own rule for a home's turn, so the prompt shows what it offers.
+      catalog: (_granted: unknown, standing: { onHost?: boolean }) =>
+        offered.filter((tool) => offeredWhereTurnRuns(tool.name, standing.onHost === true)),
     } as unknown as BotToolboxFactory,
     {} as BotApprovalRequestFactory,
     { heldScopes: async () => new Set() } as unknown as BotOwnerPermissionsResolver,
@@ -295,10 +298,13 @@ describe('BotTurnContextResolver', () => {
   // What breaks this: a host bot's turn sent to the engine in the API, which
   // answers as a bot with no shell or files; or a run on the host that
   // starts a new Claude Code conversation every turn, forgetting the chat.
-  it('runs a host bot’s own turn in its folder on its home host, continuing its conversation there, with no API tools', async () => {
+  // What breaks this: a host turn offered `remember` beside the MEMORY.md it
+  // keeps (two memories that drift), or offered none of Oppenheimer's tools
+  // (a bot on its host that cannot reach the chat, its sessions or its mail).
+  it('runs a host bot’s own turn in its folder on its home host, continuing its conversation there, with Oppenheimer’s tools but not the ones its home replaces', async () => {
     const { resolve, hostConversations } = setup(async () => [], {
       runtime: 'host',
-      offered: ['archive_mail'],
+      offered: ['archive_mail', 'remember', 'save_skill'],
       hostConversation: '5f0c6f3e-1111-4c5d-8e6f-70819203b4c5',
     });
     const request = await resolve();
@@ -307,8 +313,9 @@ describe('BotTurnContextResolver', () => {
       home: 'bot-1',
       conversation: '5f0c6f3e-1111-4c5d-8e6f-70819203b4c5',
     });
-    expect(request.tools).toEqual([]);
-    expect(request.systemPrompt).not.toContain('archive_mail');
+    expect(request.tools.map((tool) => tool.name)).toEqual(['archive_mail']);
+    expect(request.systemPrompt).toContain('archive_mail');
+    expect(request.systemPrompt).not.toContain('save_skill');
     await request.host?.remember('5f0c6f3e-2222-4c5d-8e6f-70819203b4c5');
     expect(hostConversations.remember).toHaveBeenCalledWith(
       expect.objectContaining({ botId: 'bot-1', hostId: HOME }),

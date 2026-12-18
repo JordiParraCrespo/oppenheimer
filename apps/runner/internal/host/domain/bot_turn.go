@@ -18,6 +18,8 @@ var (
 	ErrBotTurnBusy      = problem.New("BOTTURN_005", http.StatusConflict, "The bot already has a turn running on this host")
 	ErrBotHomeMissing   = problem.New("BOTTURN_006", http.StatusNotFound, "The bot has no home on this host yet")
 	ErrBotHomeChanged   = problem.New("BOTTURN_007", http.StatusConflict, "The document changed on the host")
+	ErrBotToolsNoTurn   = problem.New("BOTTURN_011", http.StatusNotFound, "No turn of this bot is running with Oppenheimer's tools")
+	ErrBotToolsNoAnswer = problem.New("BOTTURN_012", http.StatusGatewayTimeout, "Oppenheimer did not answer the tool call")
 )
 
 // BotTurnRequest is one turn of a bot: a headless Claude Code run in the
@@ -48,7 +50,23 @@ type BotTurnRequest struct {
 	// commit and before the home is let go, so the backup leaves ahead of
 	// any write from Settings that waited for the turn.
 	Committed func(*BotHomeBackup)
+	// Tools hands the run the turn's Oppenheimer tools through `runner mcp`;
+	// the service writes the file that registers it (MCPConfig).
+	Tools bool
+	// Claimed, when set, is called once the home is this turn's, and what it
+	// answers when the turn ends, before the home is let go: a turn refused
+	// as busy never reaches it, so it cannot take over the running one's tools.
+	Claimed func() (done func())
+	// MCPConfig, when set, is the file that registers `runner mcp` with the
+	// run as the `oppenheimer` server, which serves the turn's Oppenheimer
+	// tools; its calls are allowed without asking, since the control plane
+	// asks the person for those that need it.
+	MCPConfig string
 }
+
+// BotToolsServer is the MCP server's name, so Claude Code names the tools
+// `mcp__oppenheimer__<name>`, as the control plane's manual says.
+const BotToolsServer = "oppenheimer"
 
 // BotTurnEnd is how a turn's run ended.
 type BotTurnEnd struct {
@@ -103,6 +121,9 @@ func (r BotTurnRequest) Args(promptFile string) []string {
 	}
 	if promptFile != "" {
 		args = append(args, "--append-system-prompt-file", promptFile)
+	}
+	if r.MCPConfig != "" {
+		args = append(args, "--mcp-config", r.MCPConfig, "--allowedTools", "mcp__"+BotToolsServer)
 	}
 	return args
 }

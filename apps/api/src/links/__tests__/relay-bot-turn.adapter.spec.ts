@@ -1,8 +1,16 @@
 import 'reflect-metadata';
-import type { HostTurnChunk, HostTurnStart } from '@oppenheimer/backend-agents';
+import type {
+  HostTurnChunk,
+  HostTurnStart,
+  HostTurnTools,
+  ToolAnswer,
+} from '@oppenheimer/backend-agents';
 import {
   BOT_TURN_MESSAGE_MAX_CHARS,
+  BOT_TURN_OUTPUT_LINE_MAX_CHARS,
   BOT_TURN_SYSTEM_PROMPT_MAX_CHARS,
+  botToolListedSchema,
+  botToolResultSchema,
   botTurnSchema,
   botTurnStopSchema,
   LINK_MAX_FRAME_BYTES,
@@ -10,10 +18,11 @@ import {
 } from '@oppenheimer/shared/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LinkRegistryPort, RunnerLink } from '../application/link-registry.port';
+import { BotTurnLinkMapper } from '../bot-turn-link.mapper';
 import { InProcessLinkStreams } from '../infrastructure/in-process-link-streams.adapter';
 import {
+  answerToolCall,
   BOT_HOST_TURN_LINK_CHECK_MS,
-  botTurnMessage,
   RelayBotTurnAdapter,
 } from '../infrastructure/relay-bot-turn.adapter';
 
@@ -181,7 +190,7 @@ describe('RelayBotTurnAdapter', () => {
   it('keeps the end of a message past the protocol’s ceiling, where the person’s words are, unsplit', () => {
     const tail = 'what I asked';
     const message = `${'🙂'.repeat(BOT_TURN_MESSAGE_MAX_CHARS)}${tail}`;
-    const sent = botTurnMessage({ ...START, message });
+    const sent = BotTurnLinkMapper.toTurnMessage({ ...START, message });
     if (!sent) throw new Error('no message');
     expect(sent.message.length).toBeLessThanOrEqual(BOT_TURN_MESSAGE_MAX_CHARS);
     expect(sent.message.endsWith(tail)).toBe(true);
@@ -194,7 +203,11 @@ describe('RelayBotTurnAdapter', () => {
     const tail = 'what I asked';
     // Quotes escape to two bytes each: inside the protocol's ceiling, past the frame.
     const message = `${'"'.repeat(BOT_TURN_MESSAGE_MAX_CHARS - tail.length)}${tail}`;
-    const sent = botTurnMessage({ ...START, systemPrompt: 'é'.repeat(100_000), message });
+    const sent = BotTurnLinkMapper.toTurnMessage({
+      ...START,
+      systemPrompt: 'é'.repeat(100_000),
+      message,
+    });
     if (!sent) throw new Error('no message');
     expect(Buffer.byteLength(JSON.stringify(sent))).toBeLessThanOrEqual(LINK_MAX_FRAME_BYTES);
     expect(sent.message.endsWith(tail)).toBe(true);
@@ -249,7 +262,7 @@ describe('RelayBotTurnAdapter', () => {
       seed: { soul: 'Soul', memory: '# Memory' },
       turnId: 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c7',
     };
-    const sent = botTurnMessage({ ...START, systemPrompt: '', files });
+    const sent = BotTurnLinkMapper.toTurnMessage({ ...START, systemPrompt: '', files });
     expect(botTurnSchema.strict().parse(sent)).toMatchObject({
       manual: '# Manual',
       userFile: 'About you',
@@ -258,5 +271,225 @@ describe('RelayBotTurnAdapter', () => {
       turnId: files.turnId,
     });
     expect(sent).not.toHaveProperty('systemPrompt');
+  });
+
+  // What breaks this: a call answered on another turn's command (its cards
+  // land in the wrong chat), arguments handed to the tool as text, or a
+  // runner too old for the tools told it has them.
+  it('runs a host turn’s tool calls here, on its own command, and offers tools only to a runner that carries them', async () => {
+    const call = vi.fn(async () => ({ text: 'Reacted.', isError: false, images: [], steered: '' }));
+    const tools: HostTurnTools = { list: [], call };
+    const { adapter, link, streams } = harness(['bot.turn', 'bot.tools']);
+    void collect(adapter.start({ ...START, tools }, new AbortController().signal));
+    await vi.waitFor(() => expect(link.send).toHaveBeenCalled());
+    const { commandId, tools: offered } = sentTurn(link);
+    expect(offered).toBe(true);
+    streams.deliver(HOST, {
+      type: 'bot.tool.call',
+      commandId,
+      requestId: '5f0c6f3e-3333-4c5d-8e6f-70819203b4c5',
+      name: 'react',
+      arguments: '{"emoji":"👍"}',
+      toolUseId: 'toolu_1',
+    });
+    await vi.waitFor(() => expect(link.send).toHaveBeenCalledTimes(2));
+    expect(call).toHaveBeenCalledWith('react', { emoji: '👍' }, 'toolu_1', expect.any(AbortSignal));
+    expect(botToolResultSchema.parse(vi.mocked(link.send).mock.calls[1]?.[0])).toMatchObject({
+      commandId,
+      requestId: '5f0c6f3e-3333-4c5d-8e6f-70819203b4c5',
+      text: 'Reacted.',
+      isError: false,
+    });
+
+    const old = harness(['bot.turn']);
+    void collect(old.adapter.start({ ...START, tools }, new AbortController().signal));
+    await vi.waitFor(() => expect(old.link.send).toHaveBeenCalled());
+    expect(sentTurn(old.link).tools).toBeUndefined();
+  });
+
+  // What breaks this: a catalog past the frame the runner reads, which closes
+  // the whole link, or a fit that cuts the always-loaded tools' words.
+  it('lists a catalog too big for one frame by cutting the deferred tools’ descriptions, never the always-loaded ones', () => {
+    const long = 'x'.repeat(15_000);
+    const list = Array.from({ length: 60 }, (_, i) => ({
+      name: `tool_${i}`,
+      description: long,
+      inputSchema: { type: 'object' },
+      readOnly: false,
+      alwaysLoad: i === 0,
+    }));
+    const listed = BotTurnLinkMapper.toToolsListed(
+      '5f0c6f3e-6666-4c5d-8e6f-70819203b4c5',
+      '5f0c6f3e-4444-4c5d-8e6f-70819203b4c5',
+      { list, call: vi.fn() },
+    );
+    expect(Buffer.byteLength(JSON.stringify(listed))).toBeLessThanOrEqual(LINK_MAX_FRAME_BYTES);
+    expect(botToolListedSchema.parse(listed).tools).toHaveLength(60);
+    expect(listed.tools[0]?.description).toBe(long);
+    expect(listed.tools[1]?.description.length).toBeLessThan(long.length);
+  });
+
+  // What breaks this: arguments that are not JSON thrown at the tool, or an
+  // answer past the line the runner reads: Claude Code writes the result
+  // twice in one stream-json line, and the runner drops a line past its
+  // limit whole, so the chat never sees the call end.
+  it('answers a call with arguments that are not JSON as an error, and fits a big answer in one transcript line', async () => {
+    const message = {
+      type: 'bot.tool.call' as const,
+      commandId: '5f0c6f3e-6666-4c5d-8e6f-70819203b4c5',
+      requestId: '5f0c6f3e-5555-4c5d-8e6f-70819203b4c5',
+      name: 'react',
+      arguments: '{not json',
+    };
+    const call = vi.fn();
+    const signal = new AbortController().signal;
+    await expect(answerToolCall(message, { list: [], call }, signal)).resolves.toMatchObject({
+      isError: true,
+    });
+    expect(call).not.toHaveBeenCalled();
+
+    const picture = { data: 'a'.repeat(290_000), mimeType: 'image/png' };
+    const big = await answerToolCall(
+      { ...message, arguments: '{}' },
+      {
+        list: [],
+        call: async () => ({
+          text: '🙂'.repeat(150_000),
+          isError: false,
+          images: [picture, picture, picture],
+          steered: '',
+        }),
+      },
+      signal,
+    );
+    expect(Buffer.byteLength(JSON.stringify(big))).toBeLessThanOrEqual(LINK_MAX_FRAME_BYTES);
+    const fitted = botToolResultSchema.parse(big);
+    expect(fitted.text.startsWith('🙂')).toBe(true);
+    expect(fitted.text).toContain('(The result was cut');
+    expect(fitted.images).toBeUndefined();
+    // The user event Claude Code writes for a result: the content, then `tool_use_result`.
+    const content = [
+      { type: 'text', text: fitted.text },
+      ...(fitted.images ?? []).map((image) => ({ type: 'image', source: image })),
+    ];
+    const line = JSON.stringify({
+      type: 'user',
+      message: {
+        role: 'user',
+        content: [{ type: 'tool_result', tool_use_id: 'toolu_01AbCdEfGhIjKlMnOpQrStUv', content }],
+      },
+      parent_tool_use_id: null,
+      session_id: '5f0c6f3e-7777-4c5d-8e6f-70819203b4c5',
+      uuid: '5f0c6f3e-8888-4c5d-8e6f-70819203b4c5',
+      tool_use_result: content,
+    });
+    expect(Buffer.byteLength(line)).toBeLessThanOrEqual(BOT_TURN_OUTPUT_LINE_MAX_CHARS);
+
+    const small = { data: 'a'.repeat(20_000), mimeType: 'image/png' };
+    const kept = await answerToolCall(
+      { ...message, arguments: '{}' },
+      {
+        list: [],
+        call: async () => ({
+          text: 'Shot.',
+          isError: false,
+          images: [small, picture],
+          steered: '',
+        }),
+      },
+      signal,
+    );
+    expect(kept.images).toEqual([small]);
+    expect(kept.text).toContain('(An image was too large');
+  });
+
+  // What breaks this: the person's message, already taken from the queue
+  // and reported delivered, cut away with the end of a long result.
+  it('keeps the messages the person sent meanwhile whole when it cuts a long result', async () => {
+    const steered =
+      '\n\n[The person wrote while you worked]\nStop, use the March invoices instead.';
+    const answer = await answerToolCall(
+      {
+        type: 'bot.tool.call',
+        commandId: '5f0c6f3e-6666-4c5d-8e6f-70819203b4c5',
+        requestId: '5f0c6f3e-5555-4c5d-8e6f-70819203b4c5',
+        name: 'read_mail',
+        arguments: '{}',
+      },
+      {
+        list: [],
+        call: async () => ({ text: 'x'.repeat(80_000), isError: false, images: [], steered }),
+      },
+      new AbortController().signal,
+    );
+    expect(answer.text.startsWith('x')).toBe(true);
+    expect(answer.text).toContain('(The result was cut');
+    expect(answer.text.endsWith(steered)).toBe(true);
+  });
+
+  // What breaks this: a message from the person that alone is past the line,
+  // sent whole anyway: the runner drops the line, and the call never ends in
+  // the chat although the message was taken from the queue.
+  it('fits the line even when what the person sent alone is past it, keeping its start', async () => {
+    const steered = `\n\n<person-sent-while-you-worked>\n${'y'.repeat(80_000)}\n</person-sent-while-you-worked>`;
+    const answer = await answerToolCall(
+      {
+        type: 'bot.tool.call',
+        commandId: '5f0c6f3e-6666-4c5d-8e6f-70819203b4c5',
+        requestId: '5f0c6f3e-5555-4c5d-8e6f-70819203b4c5',
+        name: 'react',
+        arguments: '{}',
+      },
+      { list: [], call: async () => ({ text: 'Reacted.', isError: false, images: [], steered }) },
+      new AbortController().signal,
+    );
+    expect(2 * Buffer.byteLength(JSON.stringify({ text: answer.text, images: [] }))).toBeLessThan(
+      BOT_TURN_OUTPUT_LINE_MAX_CHARS,
+    );
+    expect(answer.text).toContain('<person-sent-while-you-worked>\nyyy');
+    expect(answer.text).toContain('it is in the chat.)');
+  });
+
+  // What breaks this: a call still running after its turn ended (a session
+  // it waits on, a mail it sends) that goes on spending, and answers a
+  // command nobody reads.
+  it('stops the tool calls a turn started when the turn ends, and sends nothing for them', async () => {
+    let seen: AbortSignal | undefined;
+    const call = vi.fn(
+      (_name: string, _input: unknown, _id: string | undefined, signal: AbortSignal) =>
+        new Promise<ToolAnswer>((resolve) => {
+          seen = signal;
+          signal.addEventListener('abort', () =>
+            resolve({ text: 'Stopped.', isError: true, images: [], steered: '' }),
+          );
+        }),
+    );
+    const { adapter, link, streams } = harness(['bot.turn', 'bot.tools']);
+    const done = collect(
+      adapter.start({ ...START, tools: { list: [], call } }, new AbortController().signal),
+    );
+    await vi.waitFor(() => expect(link.send).toHaveBeenCalled());
+    const { commandId } = sentTurn(link);
+    streams.deliver(HOST, {
+      type: 'bot.tool.call',
+      commandId,
+      requestId: '5f0c6f3e-3333-4c5d-8e6f-70819203b4c5',
+      name: 'wait_for_session',
+      arguments: '{}',
+    });
+    await vi.waitFor(() => expect(call).toHaveBeenCalled());
+    expect(seen?.aborted).toBe(false);
+    streams.deliver(HOST, {
+      type: 'bot.turn.ended',
+      commandId,
+      exitCode: 0,
+      stopped: false,
+      timedOut: false,
+      stderr: '',
+    });
+    await done;
+    expect(seen?.aborted).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(link.send).toHaveBeenCalledTimes(1);
   });
 });
