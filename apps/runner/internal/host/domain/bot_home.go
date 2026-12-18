@@ -173,3 +173,58 @@ func BotHomeCommitMessage(turnID string) string {
 	}
 	return "turn " + turnID
 }
+
+// BotHomeDocumentMax is the most bytes of a document a backup carries; a
+// larger one is left out, not cut.
+const BotHomeDocumentMax = 32_768
+
+// BotHomeBackupEntriesMax is the most files a backup lists.
+const BotHomeBackupEntriesMax = 2_000
+
+// BotHomeBackupPathMax is the longest path a listing names (the protocol's
+// cap); a deeper file is left out of it.
+const BotHomeBackupPathMax = 512
+
+// BotHomeBackupListingBytes bounds the listing's paths together, so a
+// backup with its three documents stays well within one link frame.
+const BotHomeBackupListingBytes = 192 * 1024
+
+// BotHomeSettingsFiles are the documents Settings writes into a home.
+var BotHomeSettingsFiles = []string{"SOUL.md", "INSTRUCTIONS.md"}
+
+// BotHomeBackup is what a home holds after a commit: its documents whole,
+// and the files git keeps and its deliverables as a listing.
+type BotHomeBackup struct {
+	Bot, Commit, Step string
+	// Documents are by key: soul, instructions, memory.
+	Documents map[string]string
+	Entries   []BotHomeFileEntry
+}
+
+// BotHomeFileEntry is one file of a home, relative to it.
+type BotHomeFileEntry struct {
+	Path  string
+	Bytes int64
+}
+
+// BotHomeBackupDocuments maps each document's key in a backup to its file.
+var BotHomeBackupDocuments = map[string]string{
+	"soul": "SOUL.md", "instructions": "INSTRUCTIONS.md", "memory": "MEMORY.md",
+}
+
+// BotHomeListed are the folders a backup lists: what git keeps, and the
+// deliverables in files/.
+func BotHomeListed() []string {
+	var folders []string
+	for _, entry := range BotHomeEntries {
+		if entry.InGit && strings.HasSuffix(entry.Path, "/") {
+			folders = append(folders, strings.TrimSuffix(entry.Path, "/"))
+		}
+	}
+	return append(folders, "files")
+}
+
+// BotHomeSettingsMessage is the commit message of a write from Settings.
+func BotHomeSettingsMessage(step string) string {
+	return "settings " + step
+}

@@ -80,7 +80,7 @@ func New(host *app.Service, port link.Port, prefs Preferences) *Handler {
 func (h *Handler) Types() []string {
 	return []string{
 		link.TypeHostExec, link.TypeComputerAct, link.TypeBrowserAct, link.TypeHostSettingsSet,
-		link.TypeFsList, link.TypeFsFind, link.TypeBotTurn, link.TypeBotTurnStop,
+		link.TypeFsList, link.TypeFsFind, link.TypeBotTurn, link.TypeBotTurnStop, link.TypeBotHomeWrite,
 	}
 }
 
@@ -126,6 +126,11 @@ func (h *Handler) Handle(msg link.Message) {
 		if msg.Decode(&m) == nil {
 			onLink := h.turns.linkNow()
 			h.port.Run(laneBotTurn+m.CommandID, func() { h.botTurn(m, onLink) })
+		}
+	case link.TypeBotHomeWrite:
+		var m link.BotHomeWrite
+		if msg.Decode(&m) == nil {
+			h.port.Run(laneBotTurn+m.CommandID, func() { h.botHomeWrite(m) })
 		}
 	case link.TypeBotTurnStop:
 		var m link.BotTurnStop

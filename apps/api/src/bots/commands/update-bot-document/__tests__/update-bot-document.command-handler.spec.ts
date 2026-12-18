@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { Some } from 'oxide.ts';
+import { BotHomeDocumentPolicy } from '../../../application/bot-home-document.policy';
+import type { BotHomeFilesPort } from '../../../application/bot-home-files.port';
 import { BotLookupResolver } from '../../../application/bot-lookup.resolver';
 import type { BotRepositoryPort } from '../../../database/bot.repository.port';
 import type { BotDocumentRepositoryPort } from '../../../database/bot-document.repository.port';
@@ -25,7 +27,7 @@ const scope: AccessScope = {
   bypass: false,
 };
 
-function setup() {
+function setup(onHost?: Awaited<ReturnType<BotHomeFilesPort['write']>>) {
   const bot = BotEntity.createNew({
     organizationId,
     createdByUserId: userId,
@@ -33,9 +35,10 @@ function setup() {
     description: '',
     avatarColor: 'mint',
     groupId: null,
-    homeHostId: null,
+    homeHostId: onHost ? 'host-1' : null,
     provider: 'anthropic',
   });
+  if (onHost) bot.edit({ runtime: 'host' });
   const document = BotDocumentEntity.create({
     id: `${bot.id}:instructions`,
     props: {
@@ -55,9 +58,13 @@ function setup() {
     findOne: vi.fn<BotDocumentRepositoryPort['findOne']>(async () => Some(document)),
     save: vi.fn<BotDocumentRepositoryPort['save']>(async () => 'saved'),
   } satisfies Pick<BotDocumentRepositoryPort, 'findOne' | 'save'>;
+  const homes = {
+    write: vi.fn<BotHomeFilesPort['write']>(async () => onHost ?? { kind: 'written' }),
+  } satisfies BotHomeFilesPort;
   const handler = new UpdateBotDocumentCommandHandler(
     new BotLookupResolver(bots as unknown as BotRepositoryPort),
     documents as unknown as BotDocumentRepositoryPort,
+    new BotHomeDocumentPolicy(homes),
   );
   const save = (name: string, content: string, baseRevision: number) =>
     handler.execute(
@@ -68,7 +75,7 @@ function setup() {
         input: { content, baseRevision },
       }),
     );
-  return { document, documents, save };
+  return { bot, document, documents, homes, save };
 }
 
 describe('UpdateBotDocumentCommandHandler', () => {
@@ -104,5 +111,45 @@ describe('UpdateBotDocumentCommandHandler', () => {
     const { documents, save } = setup();
     await expect(save('readme', 'v3', 2)).rejects.toMatchObject({ code: 'BOTS_005' });
     expect(documents.findOne).not.toHaveBeenCalled();
+  });
+
+  it('writes a bot’s document into its home on its host first, then saves it', async () => {
+    const { bot, documents, homes, save } = setup({ kind: 'written' });
+    await save('instructions', 'v3', 2);
+    expect(homes.write).toHaveBeenCalledWith(
+      'host-1',
+      expect.objectContaining({
+        home: bot.id,
+        bot: bot.id,
+        file: 'INSTRUCTIONS.md',
+        content: 'v3',
+        base: 'v2',
+      }),
+    );
+    expect(documents.save).toHaveBeenCalled();
+  });
+
+  it('refuses with BOTS_054 and saves nothing when the bot’s host cannot take the change', async () => {
+    const { documents, save } = setup({ kind: 'host_offline' });
+    await expect(save('instructions', 'v3', 2)).rejects.toMatchObject({ code: 'BOTS_054' });
+    expect(documents.save).not.toHaveBeenCalled();
+  });
+
+  it('refuses with BOTS_006 and saves nothing when the bot changed the file on its host since it was loaded', async () => {
+    const { documents, save } = setup({ kind: 'changed' });
+    await expect(save('instructions', 'v3', 2)).rejects.toMatchObject({ code: 'BOTS_006' });
+    expect(documents.save).not.toHaveBeenCalled();
+  });
+
+  it('saves a change for a home not laid out yet, which its first turn seeds', async () => {
+    const { documents, save } = setup({ kind: 'no_home' });
+    await save('instructions', 'v3', 2);
+    expect(documents.save).toHaveBeenCalled();
+  });
+
+  it('asks no host for a bot that works in Oppenheimer', async () => {
+    const { homes, save } = setup();
+    await save('instructions', 'v3', 2);
+    expect(homes.write).not.toHaveBeenCalled();
   });
 });

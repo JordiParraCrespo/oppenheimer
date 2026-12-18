@@ -7,6 +7,9 @@ import {
 } from '../agents/catalog.js';
 import { FIELD_BOUNDS } from '../schemas/primitives.js';
 import {
+  botHomeBackupSchema,
+  botHomeWriteSchema,
+  botHomeWrittenSchema,
   botTurnEndedSchema,
   botTurnOutputSchema,
   botTurnSchema,
@@ -310,6 +313,11 @@ export const RUNNER_CAPABILITIES = [
    * home turn only to a runner naming both.
    */
   'bot.home',
+  /**
+   * Takes `bot.home.write` (a document from Settings into the home, between
+   * turns) and sends `bot.home.backup` after every commit of a home.
+   */
+  'bot.home.write',
   /**
    * Answers `terminal.drive` with `terminal.screen`: a bot types into a
    * blank-terminal session's window and reads its screen back, when this
@@ -2156,6 +2164,9 @@ export const protocolMessageSchema = z.discriminatedUnion('type', [
   botTurnOutputSchema,
   botTurnEndedSchema,
   botTurnStopSchema,
+  botHomeBackupSchema,
+  botHomeWriteSchema,
+  botHomeWrittenSchema,
   whatsappLinkSchema,
   whatsappUnlinkSchema,
   whatsappStateSchema,

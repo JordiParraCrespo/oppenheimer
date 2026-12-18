@@ -6,6 +6,7 @@ import { LinksModule } from '../links/links.module';
 import { OrganizationsModule } from '../organizations/organizations.module';
 import { SessionsModule } from '../sessions/sessions.module';
 import { HostUnpairedDomainEventHandler } from './application/event-handlers/host-unpaired.domain-event-handler';
+import { BotHomeLinkProcessor } from './infrastructure/bot-home-link.processor';
 import { BrowserAttachGateway } from './infrastructure/browser-attach.gateway';
 import { CredentialsProcessor } from './infrastructure/credentials.processor';
 import { DesktopAttachGateway } from './infrastructure/desktop-attach.gateway';
@@ -41,6 +42,7 @@ import { WhatsappLinkProcessor } from './infrastructure/whatsapp-link.processor'
     SessionSpawnProcessor,
     WhatsappLinkProcessor,
     TelegramLinkProcessor,
+    BotHomeLinkProcessor,
     RunnerLinkGateway,
     BrowserAttachGateway,
     DesktopAttachGateway,

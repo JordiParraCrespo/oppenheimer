@@ -3190,6 +3190,177 @@
       "properties": {
         "type": {
           "type": "string",
+          "const": "bot.home.backup"
+        },
+        "bot": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{7,64}$"
+        },
+        "step": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "documents": {
+          "type": "object",
+          "properties": {
+            "soul": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 32768
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "instructions": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 32768
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "memory": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 32768
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "soul",
+            "instructions",
+            "memory"
+          ]
+        },
+        "entries": {
+          "maxItems": 2000,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "bytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "path",
+              "bytes"
+            ]
+          }
+        }
+      },
+      "required": [
+        "type",
+        "bot",
+        "commit",
+        "step",
+        "documents",
+        "entries"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "bot.home.write"
+        },
+        "commandId": {
+          "$ref": "#/$defs/commandId"
+        },
+        "home": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "bot": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+        },
+        "file": {
+          "type": "string",
+          "enum": [
+            "SOUL.md",
+            "INSTRUCTIONS.md"
+          ]
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 32768
+        },
+        "base": {
+          "type": "string",
+          "maxLength": 32768
+        },
+        "step": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+        }
+      },
+      "required": [
+        "type",
+        "commandId",
+        "home",
+        "bot",
+        "file",
+        "content",
+        "base",
+        "step"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "bot.home.written"
+        },
+        "commandId": {
+          "$ref": "#/$defs/commandId"
+        },
+        "commit": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "type",
+        "commandId",
+        "commit"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
           "const": "whatsapp.link"
         },
         "commandId": {
@@ -4661,6 +4832,7 @@
       "host.exec",
       "bot.turn",
       "bot.home",
+      "bot.home.write",
       "terminal.drive",
       "computer.use",
       "browser.use",

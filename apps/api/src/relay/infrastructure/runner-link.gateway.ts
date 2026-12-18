@@ -21,6 +21,7 @@ import type { LinkRegistryPort } from '../../links/application/link-registry.por
 import type { LinkRepliesPort } from '../../links/application/link-replies.port';
 import type { LinkStreamsPort } from '../../links/application/link-streams.port';
 import { LINK_REGISTRY, LINK_REPLIES, LINK_STREAMS } from '../../links/links.di-tokens';
+import { BotHomeLinkProcessor } from './bot-home-link.processor';
 import { clientAddressOf } from './client-address.util';
 import { CredentialsProcessor } from './credentials.processor';
 import { decodeFrame } from './frame.util';
@@ -126,6 +127,7 @@ export class RunnerLinkGateway {
     private readonly telegram: TelegramLinkProcessor,
     @Inject(LINK_STREAMS)
     private readonly streams: LinkStreamsPort,
+    private readonly homes: BotHomeLinkProcessor,
   ) {}
 
   async handleUpgrade(request: IncomingMessage, socket: Duplex, head: Buffer): Promise<void> {
@@ -442,6 +444,7 @@ export class RunnerLinkGateway {
       case 'transcript.page':
       case 'host.exec.result':
       case 'host.settings':
+      case 'bot.home.written':
       case 'terminal.screen':
       case 'computer.screen':
       case 'browser.page':
@@ -528,6 +531,8 @@ export class RunnerLinkGateway {
         return this.telegram.onState(link, message);
       case 'telegram.messages':
         return this.telegram.onMessages(link, message);
+      case 'bot.home.backup':
+        return this.homes.onBackup(link, message);
       case 'hello':
         // A second hello on an open link is a runner bug, not a reconnect.
         link.close(RUNNER_LINK_CLOSE_CODES.HELLO_EXPECTED, 'hello already received');

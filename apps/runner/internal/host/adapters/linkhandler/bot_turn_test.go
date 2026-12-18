@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -109,9 +111,25 @@ func turnHandler(t *testing.T, policy app.ExecPolicies, turns app.BotTurnRunner)
 	host := app.New(app.Options{
 		Prober: fake.New(), WorkspaceRoot: t.TempDir(), ExecPolicies: policy, BotTurns: turns,
 		AgentPath: func(context.Context, string) (string, error) { return "/usr/bin/claude", nil },
+		BotHomes:  &countingRepo{}, BotState: t.TempDir(),
 	})
 	port := &recordingPort{}
 	return New(host, port, nil), port
+}
+
+// countingRepo commits every step, answering a hash of its own.
+type countingRepo struct {
+	mu sync.Mutex
+	n  int
+}
+
+func (r *countingRepo) Init(context.Context, string, string, string) error { return nil }
+
+func (r *countingRepo) Commit(context.Context, string, string, string) (string, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.n++
+	return fmt.Sprintf("c0ffee%d", r.n), nil
 }
 
 func turnMessage(t *testing.T, id string) link.Message {
@@ -296,5 +314,71 @@ func TestATurnFromTheLinkBeforeDoesNotStartOnTheNext(t *testing.T) {
 	sent := port.messages()
 	if end, ok := sent[len(sent)-1].(link.BotTurnEnded); ran.Load() != 0 || !ok || !end.Stopped {
 		t.Fatalf("ran %d, sent %#v", ran.Load(), sent)
+	}
+}
+
+// What breaks this: a runner whose route does not claim `bot.home.write`
+// (it drops it as unknown, and every save from Settings waits out its
+// timeout), or a write answered before it is on disk.
+func TestAHomeWriteFromTheLinkIsAnsweredThenBackedUp(t *testing.T) {
+	handler, port := turnHandler(t, fullExec{}, scriptedTurns{})
+	if !slices.Contains(handler.Types(), link.TypeBotHomeWrite) {
+		t.Fatalf("Types() = %v, want %s claimed", handler.Types(), link.TypeBotHomeWrite)
+	}
+	turn, err := json.Marshal(link.BotTurn{
+		Type: link.TypeBotTurn, CommandID: "turn-1", Home: "juno", Message: "hi", Model: "model-placeholder", MaxSeconds: 60,
+		TurnID: "t-1", Bot: &link.BotTurnBot{ID: "5f0c6f3e-1111-4c5d-8e6f-70819203b4c5", Name: "Ledger", WorkspaceID: "ws-1"},
+		Manual: "# Manual",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler.Handle(link.Message{Type: link.TypeBotTurn, Raw: turn})
+	port.jobs.Wait()
+	write, err := json.Marshal(link.BotHomeWrite{
+		Type: link.TypeBotHomeWrite, CommandID: "write-1", Home: "juno", Bot: "5f0c6f3e-1111-4c5d-8e6f-70819203b4c5",
+		File: "INSTRUCTIONS.md", Content: "Mondays.", Base: "", Step: "s-1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler.Handle(link.Message{Type: link.TypeBotHomeWrite, Raw: write})
+	port.jobs.Wait()
+
+	if len(port.failed) != 0 {
+		t.Fatalf("failed: %v", port.failed)
+	}
+	var written, backedUp bool
+	for _, message := range port.sent {
+		switch m := message.(type) {
+		case link.BotHomeWritten:
+			written = m.CommandID == "write-1"
+		case link.BotHomeBackup:
+			if m.Step == "settings s-1" {
+				backedUp = written && m.Documents.Instructions != nil && *m.Documents.Instructions == "Mondays."
+			}
+		}
+	}
+	if !written || !backedUp {
+		t.Errorf("sent %+v, want bot.home.written, then the backup with the new document", port.sent)
+	}
+}
+
+// What breaks this: a backup past the link's frame limit, refused whole by
+// the link, so Settings silently stops hearing what the bot wrote.
+func TestABackupTooLargeForOneFrameDropsItsListingNotItsDocuments(t *testing.T) {
+	handler, port := turnHandler(t, fullExec{}, scriptedTurns{})
+	soul := strings.Repeat("<", domain.BotHomeDocumentMax)
+	backup := &domain.BotHomeBackup{Bot: "b", Commit: "c0ffee1", Step: "turn t", Documents: map[string]string{"soul": soul}}
+	for i := range domain.BotHomeBackupEntriesMax {
+		backup.Entries = append(backup.Entries, domain.BotHomeFileEntry{Path: fmt.Sprintf("files/%d/%s", i, strings.Repeat("p", 400)), Bytes: 1})
+	}
+	handler.sendBackup(backup)
+	sent, ok := port.sent[len(port.sent)-1].(link.BotHomeBackup)
+	if !ok {
+		t.Fatalf("sent %T", port.sent[len(port.sent)-1])
+	}
+	if !fitsFrame(sent) || len(sent.Entries) != 0 || sent.Documents.Soul == nil || *sent.Documents.Soul != soul {
+		t.Errorf("entries %d, soul kept %v, fits %v", len(sent.Entries), sent.Documents.Soul != nil, fitsFrame(sent))
 	}
 }

@@ -156,6 +156,7 @@ func (h *Handler) botTurn(m link.BotTurn, onLink uint64) {
 			}
 		}
 		req.HomeFiles = &files
+		req.Committed = h.sendBackup
 	}
 	if m.Credential != nil {
 		req.APIKey, req.BaseURL, req.Bearer = m.Credential.ApiKey, m.Credential.BaseURL, m.Credential.Bearer
@@ -178,6 +179,68 @@ func (h *Handler) botTurn(m link.BotTurn, onLink uint64) {
 		ExitCode: exitCode, Stopped: end.Stopped || h.turns.wasStopped(turn), TimedOut: end.TimedOut,
 		Outputs: out.sentCount(), Stderr: end.Stderr, DurationMs: end.Duration.Milliseconds(),
 	})
+}
+
+// botHomeWriteWait is how long a write from Settings waits for the bot's
+// running turn to end; the control plane waits a little longer for the answer.
+const botHomeWriteWait = 2 * time.Minute
+
+// botHomeWrite is `bot.home.write`: a document from Settings into the
+// home, answered `bot.home.written`, then the home's backup.
+func (h *Handler) botHomeWrite(m link.BotHomeWrite) {
+	ctx, cancel := context.WithTimeout(h.port.Life(), botHomeWriteWait)
+	defer cancel()
+	commit, backup, err := h.host.WriteHomeFile(ctx, m.Home, m.Bot, m.File, m.Content, m.Base, m.Step)
+	if err != nil {
+		h.port.Fail(m.CommandID, err)
+		return
+	}
+	_ = h.port.Send(link.BotHomeWritten{Type: link.TypeBotHomeWritten, CommandID: m.CommandID, Commit: commit})
+	h.sendBackup(backup)
+}
+
+// document is a backup's document, or nil when the home had none to send.
+func document(backup *domain.BotHomeBackup, key string) *string {
+	if content, ok := backup.Documents[key]; ok {
+		return &content
+	}
+	return nil
+}
+
+// sendBackup sends what a home holds after a commit. One lost while the
+// link is down is replaced by the next commit's.
+func (h *Handler) sendBackup(backup *domain.BotHomeBackup) {
+	if backup == nil {
+		return
+	}
+	entries := make([]link.BotHomeBackupEntries, 0, len(backup.Entries))
+	for _, entry := range backup.Entries {
+		entries = append(entries, link.BotHomeBackupEntries{Path: entry.Path, Bytes: entry.Bytes})
+	}
+	message := link.BotHomeBackup{
+		Type: link.TypeBotHomeBackup, Bot: backup.Bot, Commit: backup.Commit, Step: backup.Step,
+		Documents: link.BotHomeBackupDocuments{
+			Soul: document(backup, "soul"), Instructions: document(backup, "instructions"), Memory: document(backup, "memory"),
+		},
+		Entries: entries,
+	}
+	// A frame past the link's limit is refused whole, so the listing gives
+	// way first, then memory: the documents Settings shows are what matter.
+	if !fitsFrame(message) {
+		message.Entries = []link.BotHomeBackupEntries{}
+	}
+	if !fitsFrame(message) {
+		message.Documents.Memory = nil
+	}
+	_ = h.port.Send(message)
+}
+
+// backupFrameMax leaves room under the link's frame limit for its envelope.
+const backupFrameMax = link.MaxFrameBytes - 16*1024
+
+func fitsFrame(message link.BotHomeBackup) bool {
+	encoded, err := json.Marshal(message)
+	return err == nil && len(encoded) <= backupFrameMax
 }
 
 // turnOutput batches a turn's lines into `bot.turn.output` messages: sent

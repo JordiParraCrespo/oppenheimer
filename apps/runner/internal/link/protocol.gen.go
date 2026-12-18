@@ -144,6 +144,7 @@ const (
 	CapabilityHostExec                 = "host.exec"
 	CapabilityBotTurn                  = "bot.turn"
 	CapabilityBotHome                  = "bot.home"
+	CapabilityBotHomeWrite             = "bot.home.write"
 	CapabilityTerminalDrive            = "terminal.drive"
 	CapabilityComputerUse              = "computer.use"
 	CapabilityBrowserUse               = "browser.use"
@@ -233,6 +234,9 @@ const (
 	TypeBotTurnOutput           = "bot.turn.output"
 	TypeBotTurnEnded            = "bot.turn.ended"
 	TypeBotTurnStop             = "bot.turn.stop"
+	TypeBotHomeBackup           = "bot.home.backup"
+	TypeBotHomeWrite            = "bot.home.write"
+	TypeBotHomeWritten          = "bot.home.written"
 	TypeWhatsappLink            = "whatsapp.link"
 	TypeWhatsappUnlink          = "whatsapp.unlink"
 	TypeWhatsappState           = "whatsapp.state"
@@ -338,6 +342,9 @@ var MessageTypes = []string{
 	TypeBotTurnOutput,
 	TypeBotTurnEnded,
 	TypeBotTurnStop,
+	TypeBotHomeBackup,
+	TypeBotHomeWrite,
+	TypeBotHomeWritten,
 	TypeWhatsappLink,
 	TypeWhatsappUnlink,
 	TypeWhatsappState,
@@ -520,6 +527,12 @@ func NewMessage(messageType string) (any, bool) {
 		return new(BotTurnEnded), true
 	case TypeBotTurnStop:
 		return new(BotTurnStop), true
+	case TypeBotHomeBackup:
+		return new(BotHomeBackup), true
+	case TypeBotHomeWrite:
+		return new(BotHomeWrite), true
+	case TypeBotHomeWritten:
+		return new(BotHomeWritten), true
 	case TypeWhatsappLink:
 		return new(WhatsappLink), true
 	case TypeWhatsappUnlink:
@@ -1448,6 +1461,48 @@ type BotTurnEnded struct {
 type BotTurnStop struct {
 	Type      string `json:"type"`
 	CommandID string `json:"commandId"`
+}
+
+// BotHomeBackup is the `bot.home.backup` message.
+type BotHomeBackup struct {
+	Type      string                 `json:"type"`
+	Bot       string                 `json:"bot"`
+	Commit    string                 `json:"commit"`
+	Step      string                 `json:"step"`
+	Documents BotHomeBackupDocuments `json:"documents"`
+	Entries   []BotHomeBackupEntries `json:"entries"`
+}
+
+// BotHomeBackupDocuments is BotHomeBackup.Documents.
+type BotHomeBackupDocuments struct {
+	Soul         *string `json:"soul"`
+	Instructions *string `json:"instructions"`
+	Memory       *string `json:"memory"`
+}
+
+// BotHomeBackupEntries is BotHomeBackup.Entries.
+type BotHomeBackupEntries struct {
+	Path  string `json:"path"`
+	Bytes int64  `json:"bytes"`
+}
+
+// BotHomeWrite is the `bot.home.write` message.
+type BotHomeWrite struct {
+	Type      string `json:"type"`
+	CommandID string `json:"commandId"`
+	Home      string `json:"home"`
+	Bot       string `json:"bot"`
+	File      string `json:"file"`
+	Content   string `json:"content"`
+	Base      string `json:"base"`
+	Step      string `json:"step"`
+}
+
+// BotHomeWritten is the `bot.home.written` message.
+type BotHomeWritten struct {
+	Type      string `json:"type"`
+	CommandID string `json:"commandId"`
+	Commit    string `json:"commit"`
 }
 
 // WhatsappLink is the `whatsapp.link` message.

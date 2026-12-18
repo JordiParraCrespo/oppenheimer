@@ -1,4 +1,5 @@
 import type {
+  BotHomeWrittenMessage,
   BrowserPageMessage,
   CloudRepliedMessage,
   CommandFailedMessage,
@@ -42,6 +43,7 @@ export type LinkReply =
   | ComputerScreenMessage
   | BrowserPageMessage
   | TerminalScreenMessage
+  | BotHomeWrittenMessage
   | CommandFailedMessage;
 
 /** One waiter: the reply, or null when none came in time. */

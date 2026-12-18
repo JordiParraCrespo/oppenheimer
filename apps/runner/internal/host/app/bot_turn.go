@@ -88,8 +88,14 @@ func (s *Service) BotTurn(ctx context.Context, req domain.BotTurnRequest, line f
 	if req.HomeFiles != nil {
 		// The run has ended, so the home is the runner's again, whatever ended
 		// the turn: a stop or a timeout still keeps what the turn wrote.
-		if err := s.finishHome(context.WithoutCancel(ctx), dir, *req.HomeFiles); err != nil {
+		commit, err := s.finishHome(context.WithoutCancel(ctx), dir, *req.HomeFiles)
+		if err != nil {
 			end.Stderr = strings.TrimSpace(end.Stderr + "\nthe home after the turn: " + err.Error())
+		} else if commit != "" {
+			end.Backup = homeBackup(dir, req.HomeFiles.Bot.ID, commit, domain.BotHomeCommitMessage(req.HomeFiles.TurnID))
+			if req.Committed != nil {
+				req.Committed(end.Backup)
+			}
 		}
 	}
 	return end, nil

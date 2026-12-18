@@ -43,7 +43,8 @@ func TestAHomeIsCommittedOutsideItKeepingOnlyItsOwnEntries(t *testing.T) {
 	write("stray.txt", "left at the top")
 	write(".git/hooks/pre-commit", "#!/bin/sh\ntouch "+filepath.Join(home, "hooked")+"\n")
 
-	committed, err := repo.Commit(ctx, gitDir, home, "turn t-1")
+	commit, err := repo.Commit(ctx, gitDir, home, "turn t-1")
+	committed := commit != ""
 	if err != nil || !committed {
 		t.Fatalf("commit: %v, %v", committed, err)
 	}
@@ -57,7 +58,7 @@ func TestAHomeIsCommittedOutsideItKeepingOnlyItsOwnEntries(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(home, "hooked")); err == nil {
 		t.Error("a hook in the home ran on the runner's commit")
 	}
-	if again, err := repo.Commit(ctx, gitDir, home, "turn t-2"); err != nil || again {
+	if again, err := repo.Commit(ctx, gitDir, home, "turn t-2"); err != nil || again != "" {
 		t.Errorf("a turn that changed nothing committed: %v, %v", again, err)
 	}
 }

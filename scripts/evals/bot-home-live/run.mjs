@@ -362,6 +362,63 @@ async function run(name) {
     },
   ]);
 
+  // 4. Settings and the host agree: what the bot writes on its host reaches
+  // Settings (the backup), and what the person saves in Settings reaches
+  // the host (a write between turns, committed as its own step).
+  const documents = async () => {
+    const list = await call('GET', `/api/v1/bots/${bot.id}/documents`);
+    return Object.fromEntries((list.items ?? list).map((doc) => [doc.name, doc]));
+  };
+  const RULE = 'Reports go out on Mondays.';
+  const edit = await turn(
+    'edit instructions',
+    `Add this line to your INSTRUCTIONS.md, exactly: "${RULE}" Change nothing else.`,
+  );
+  await new Promise((done) => setTimeout(done, 2000));
+  const mirrored = (await documents()).instructions;
+  const SAVED = `${mirrored?.content ?? ''}\nSend the report to finance@example.com.`;
+  await call('PUT', `/api/v1/bots/${bot.id}/documents/instructions`, {
+    content: SAVED,
+    baseRevision: mirrored?.revision,
+  });
+  const instructionsOnHost = readFileSync(join(home, 'INSTRUCTIONS.md'), 'utf8');
+  // A restore from the history goes to the host too: back to the bot's own
+  // revision, which the next backup must not undo.
+  await call(
+    'POST',
+    `/api/v1/bots/${bot.id}/documents/instructions/revisions/${mirrored?.revision}/revert`,
+  );
+  const restoredOnHost = readFileSync(join(home, 'INSTRUCTIONS.md'), 'utf8');
+  grade('4. Settings and the host agree', [
+    { name: 'the turn ended', ok: edit.status === 'completed', detail: edit.status },
+    {
+      name: 'what the bot wrote on its host is in Settings, by the bot',
+      ok: Boolean(mirrored?.content.includes(RULE)) && mirrored?.updatedBy === 'bot',
+      detail: JSON.stringify({ updatedBy: mirrored?.updatedBy, revision: mirrored?.revision }),
+    },
+    {
+      name: 'what Settings saved is on the host',
+      ok: instructionsOnHost === SAVED,
+      detail:
+        instructionsOnHost === SAVED
+          ? undefined
+          : JSON.stringify({ onHost: instructionsOnHost, saved: SAVED }),
+    },
+    {
+      name: 'a restore from Settings history is on the host',
+      ok: restoredOnHost === mirrored?.content,
+      detail:
+        restoredOnHost === mirrored?.content
+          ? undefined
+          : JSON.stringify({ onHost: restoredOnHost, restored: mirrored?.content }),
+    },
+    {
+      name: 'the save is a step of its own in the home’s history',
+      ok: commits().some((line) => /^settings /.test(line)),
+      detail: commits().slice(0, 3).join(', '),
+    },
+  ]);
+
   writeFileSync(
     join(out, 'tree.txt'),
     `${git('ls-files')}\n--- commits\n${commits().join('\n')}\n`,

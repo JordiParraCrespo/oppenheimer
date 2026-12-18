@@ -470,7 +470,7 @@ slices only, not as the product's long-term shape.
 | 0 | **Spike: the promise of §0.** One bot on `host` by hand: a home with a generated `AGENTS.md`, its documents and memory written in, one headless run per turn through the runner. It runs the computer tasks listed below, not the tool evals, whose tools come in slice 4 | Can a bot build a program once and run it again tomorrow? If not, stop here |
 | 1 | **The turn transport**: the link messages for a bot turn and its stream, Stop, the guards, owner turns only (§4.1) | A `host` bot chats in the console |
 | 2 | **The home on disk**: the layout of §2 and §3, the runner's side, git, the commands folder moved in | Its scripts and skills last between turns |
-| 3 | **The backup, Settings through the queue** (§3.3) **and jobs** (§4.3) | Settings shows and edits what is on the host; an export outlives its turn |
+| 3 | **The backup, Settings through the queue** (§3.3) **and jobs** (§4.3); 3a, Settings and the backup, built 2026-12-16 | Settings shows and edits what is on the host; an export outlives its turn |
 | 4 | **Oppenheimer's commands** in `runner mcp`, area by area (§4.2), and guest turns (§4.1). Each area's existing evals run on `host` as it lands (below) | Its tools come back, through one door |
 | 5 | **Evals, hard**, per provider; a provider that passes moves its bots and deletes its old path (§6.1) | — |
 | 6 | Moving a home (§6), routines while away | — |
@@ -553,6 +553,53 @@ committed after each turn, a tested project with `bin/invoice-report` and
 a skill, the right rows, and a fresh conversation that ran it again in 26
 seconds against the build's 260, with only the late invoice new and no
 program changed.
+
+### Slice 3a, built 2026-12-16
+
+Slice 3 is built in two parts. This first part has Settings and the host
+agree. Jobs (§4.3) are the second part.
+
+- **Settings writes into the home.** Saving Soul or Instructions for a bot
+  that works on its host sends `bot.home.write`. The runner waits for a
+  running turn in that home to end, up to two minutes, then writes the file
+  and commits it as `settings <id>`. The API saves the revision only once
+  the host has taken the file, so the two never disagree. A host that is
+  away, busy past that wait, or that refuses answers `BOTS_054`, and
+  nothing is saved. A home not laid out yet takes nothing: its first turn
+  seeds the file from the record. A restore from a document's history goes
+  the same way, or the next backup would bring back the text it replaced.
+- **The queue is the runner's lock.** §3.3 puts a Settings edit in the
+  bot's queue. Built, the runner's per-home lock holds the edit until the
+  turn ends, which gives the same order without a new kind of turn. An
+  edit that would wait longer than two minutes is refused rather than
+  held.
+- **A save never overwrites the bot's edit.** The write carries what
+  Settings showed, and the runner writes only over that. When the bot
+  changed the file on the host since, the save is refused as a conflict
+  (`BOTS_006`, the code an edit made elsewhere already answers), and the
+  person reloads to see the bot's text. A turn's backup leaves before the
+  home is let go, so it always reaches the control plane ahead of a save
+  that was waiting for that turn.
+- **The backup, first part.** After every commit of a home the runner sends
+  `bot.home.backup`: `SOUL.md`, `INSTRUCTIONS.md` and `MEMORY.md` whole (a
+  file over 32 KiB, not text or behind a link is left out), and a listing of the folders
+  git keeps and `files/` (at most 2,000 entries, never through a link). A
+  backup too large for one link frame drops its listing, then `MEMORY.md`. The
+  API keeps the soul and instructions a turn changed as their next
+  revision, by the bot, so Settings and its history show what is on the
+  host. Only the bot's own home host is heard, and a backup of a Settings
+  write is skipped because that write already saved it. `MEMORY.md` and the
+  listing are sent but not stored yet: they are for the Computer tab
+  (slice 7) and for moving a home (slice 6).
+
+The live eval (`scripts/evals/bot-home/run.mjs`, a real Claude Code turn on a
+real runner) gains task 4, "Settings and the host agree". On 2026-12-16 it
+passed with the four earlier tasks: a bot's edit of `INSTRUCTIONS.md` showed up
+in Settings as written by the bot, a save from Settings reached the host, and
+that save is its own `settings` commit in the home's history.
+
+Not built yet: jobs, the memory facts and skills screens reading from the
+host, and a stored, restorable backup.
 
 ### 7.1 The spike's computer tasks
 

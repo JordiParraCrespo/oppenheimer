@@ -40,6 +40,7 @@ import type {
 } from '../../sessions/application/session-lookup.port';
 import type { SessionReconciliationPort } from '../../sessions/application/session-reconciliation.port';
 import { HostUnpairedDomainEventHandler } from '../application/event-handlers/host-unpaired.domain-event-handler';
+import type { BotHomeLinkProcessor } from '../infrastructure/bot-home-link.processor';
 import { BrowserAttachGateway } from '../infrastructure/browser-attach.gateway';
 import { CredentialsProcessor } from '../infrastructure/credentials.processor';
 import { DesktopAttachGateway } from '../infrastructure/desktop-attach.gateway';
@@ -234,6 +235,7 @@ async function boot(): Promise<World> {
     {} as WhatsappLinkProcessor,
     {} as TelegramLinkProcessor,
     new InProcessLinkStreams(),
+    {} as BotHomeLinkProcessor,
   );
   const browsers = new BrowserAttachGateway(
     cache,
