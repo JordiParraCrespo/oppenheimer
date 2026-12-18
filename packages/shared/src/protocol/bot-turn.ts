@@ -243,6 +243,113 @@ export const botHomeWrittenSchema = z.object({
 
 export type BotHomeWrittenMessage = z.infer<typeof botHomeWrittenSchema>;
 
+/** The most entries `bot.computer.view` lists, depth first by path. */
+export const BOT_COMPUTER_ENTRIES_MAX = 2_000;
+
+/** The most jobs it lists, newest first. */
+export const BOT_COMPUTER_JOBS_MAX = 50;
+
+/** The most of a file `bot.computer.file` carries (its start), or of a job's log (its end). */
+export const BOT_COMPUTER_FILE_MAX_CHARS = 64_000;
+
+const botHomeSlugSchema = z
+  .string()
+  .min(1)
+  .max(64)
+  .regex(/^[a-z0-9][a-z0-9-]*$/);
+
+/**
+ * What the Computer tab shows of a bot's home: its files and folders (but
+ * what git ignores, the scratch folder and hidden ones) and its jobs.
+ * Answered `bot.computer.view` by a runner naming `bot.computer`; a home not
+ * laid out yet is answered with `laidOut: false` and nothing else.
+ */
+export const botComputerLookSchema = z.object({
+  type: z.literal('bot.computer.look'),
+  commandId: commandIdSchema,
+  home: botHomeSlugSchema,
+});
+
+export type BotComputerLookMessage = z.infer<typeof botComputerLookSchema>;
+
+export const BOT_COMPUTER_JOB_STATES = [
+  'running',
+  'succeeded',
+  'failed',
+  'cancelled',
+  'timed_out',
+  'lost',
+] as const;
+
+export const botComputerViewSchema = z.object({
+  type: z.literal('bot.computer.view'),
+  commandId: commandIdSchema,
+  laidOut: z.boolean(),
+  entries: z
+    .array(
+      z.object({
+        /** Relative to the home, `/`-separated; a folder's ends in `/`. */
+        path: z.string().min(1).max(1_024),
+        bytes: z.number().int().min(0),
+        modifiedAt: z.iso.datetime(),
+      }),
+    )
+    .max(BOT_COMPUTER_ENTRIES_MAX),
+  /** More entries than the list carries were left out. */
+  truncated: z.boolean(),
+  jobs: z
+    .array(
+      z.object({
+        id: z.string().regex(/^j[0-9a-f]{12}$/),
+        name: z.string().min(1).max(64),
+        command: z.string().max(1_000),
+        state: z.enum(BOT_COMPUTER_JOB_STATES),
+        startedAt: z.iso.datetime(),
+        endedAt: z.iso.datetime().nullable(),
+        exitCode: z.number().int().nullable(),
+        reason: z.string().max(500),
+      }),
+    )
+    .max(BOT_COMPUTER_JOBS_MAX),
+});
+
+export type BotComputerViewMessage = z.infer<typeof botComputerViewSchema>;
+
+/**
+ * One file of the home, from its start, or one job's log, from its end:
+ * exactly one of `path` and `job`. A path that leaves the home (`..`, a link
+ * pointing out) is refused, as is a folder.
+ */
+export const botComputerReadSchema = z
+  .object({
+    type: z.literal('bot.computer.read'),
+    commandId: commandIdSchema,
+    home: botHomeSlugSchema,
+    path: z.string().min(1).max(1_024).optional(),
+    job: z
+      .string()
+      .regex(/^j[0-9a-f]{12}$/)
+      .optional(),
+  })
+  .refine((m) => (m.path === undefined) !== (m.job === undefined), {
+    message: 'name a path or a job, not both',
+  });
+
+export type BotComputerReadMessage = z.infer<typeof botComputerReadSchema>;
+
+export const botComputerFileSchema = z.object({
+  type: z.literal('bot.computer.file'),
+  commandId: commandIdSchema,
+  /** Empty for a file that is not text. */
+  text: z.string().max(BOT_COMPUTER_FILE_MAX_CHARS),
+  bytes: z.number().int().min(0),
+  /** The text is a part: the start of a file, the end of a log. */
+  truncated: z.boolean(),
+  binary: z.boolean(),
+});
+
+export type BotComputerFileMessage = z.infer<typeof botComputerFileSchema>;
+
 /** Where a bot's job ended up. */
 export const BOT_JOB_STATES = ['succeeded', 'failed', 'cancelled', 'timed_out', 'lost'] as const;
 

@@ -151,6 +151,16 @@ func (h *Handler) Handle(msg link.Message) {
 			onLink := h.turns.linkNow()
 			h.port.Run(laneBotTurn+m.CommandID, func() { h.botTurn(m, onLink) })
 		}
+	case link.TypeBotComputerLook:
+		var m link.BotComputerLook
+		if msg.Decode(&m) == nil {
+			h.port.Run(laneBotComputer, func() { h.botComputerLook(m) })
+		}
+	case link.TypeBotComputerRead:
+		var m link.BotComputerRead
+		if msg.Decode(&m) == nil {
+			h.port.Run(laneBotComputer, func() { h.botComputerRead(m) })
+		}
 	case link.TypeBotHomeWrite:
 		var m link.BotHomeWrite
 		if msg.Decode(&m) == nil {

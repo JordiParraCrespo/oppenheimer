@@ -101,6 +101,9 @@ const INTEGER_TYPES = {
   'bot.home.backup.entries[].bytes': 'int64',
   'bot.job.ended.job.exitCode': 'int',
   'bot.job.ended.job.durationMs': 'int64',
+  'bot.computer.view.entries[].bytes': 'int64',
+  'bot.computer.view.jobs[].exitCode': 'int',
+  'bot.computer.file.bytes': 'int64',
   'terminal.drive.window': 'int',
   'terminal.drive.waitSeconds': 'int',
   'terminal.drive.history': 'int',
@@ -122,6 +125,8 @@ const INTEGER_TYPES = {
 
 /** Inline objects the runner already had a name for; the rest are `<Parent><Field>`. */
 const NESTED_NAMES = {
+  'bot.computer.view.entries[]': 'BotComputerEntry',
+  'bot.computer.view.jobs[]': 'BotComputerJob',
   'hello.protocol': 'Range',
   'heartbeat.load': 'Load',
   'events.append.events[]': 'Event',
@@ -198,6 +203,12 @@ const CONSTANT_DOCS = {
   botHomeBundleMaxBytes: [
     'BotHomeBundleMaxBytes is the largest bundle of a home the runner uploads',
     'for moving it, and the largest it restores.',
+  ],
+  botComputerEntriesMax: ['BotComputerEntriesMax is the most entries `bot.computer.view` lists.'],
+  botComputerJobsMax: ['BotComputerJobsMax is the most jobs `bot.computer.view` lists, newest first.'],
+  botComputerFileMaxChars: [
+    'BotComputerFileMaxChars is the most UTF-16 units of text `bot.computer.file` carries:',
+    "the start of a file, the end of a job's log.",
   ],
   botTurnOutputMaxLines: ['BotTurnOutputMaxLines is the most lines one `bot.turn.output` carries.'],
   botTurnOutputLineMaxChars: [
@@ -500,6 +511,15 @@ function render(schema = JSON.parse(readFileSync(schemaPath, 'utf8'))) {
     '',
     ...comment(CONSTANT_DOCS.botHomeBundleMaxBytes),
     `const BotHomeBundleMaxBytes = ${constants.botHomeBundleMaxBytes}`,
+    '',
+    ...comment(CONSTANT_DOCS.botComputerEntriesMax),
+    `const BotComputerEntriesMax = ${constants.botComputerEntriesMax}`,
+    '',
+    ...comment(CONSTANT_DOCS.botComputerJobsMax),
+    `const BotComputerJobsMax = ${constants.botComputerJobsMax}`,
+    '',
+    ...comment(CONSTANT_DOCS.botComputerFileMaxChars),
+    `const BotComputerFileMaxChars = ${constants.botComputerFileMaxChars}`,
     '',
     ...comment(CONSTANT_DOCS.terminalScreenMaxBytes),
     `const TerminalScreenMaxBytes = ${constants.terminalScreenMaxBytes}`,

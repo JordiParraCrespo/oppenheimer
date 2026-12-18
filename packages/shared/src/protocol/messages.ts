@@ -7,6 +7,10 @@ import {
 } from '../agents/catalog.js';
 import {
   botHomeBackupSchema,
+  botComputerFileSchema,
+  botComputerLookSchema,
+  botComputerReadSchema,
+  botComputerViewSchema,
   botHomeWriteSchema,
   botHomeWrittenSchema,
   botJobEndedSchema,
@@ -320,6 +324,11 @@ export const RUNNER_CAPABILITIES = [
    * turns) and sends `bot.home.backup` after every commit of a home.
    */
   'bot.home.write',
+  /**
+   * Answers `bot.computer.look` and `bot.computer.read`: what the Computer
+   * tab shows of a bot's home, its files and its jobs.
+   */
+  'bot.computer',
   /**
    * Hands a bot's turn its Oppenheimer tools (`bot.turn`'s `tools`): asks
    * for them with `bot.tool.list` and calls them with `bot.tool.call` on
@@ -2107,6 +2116,10 @@ export const protocolMessageSchema = z.discriminatedUnion('type', [
   botJobEndedSchema,
   botHomeWriteSchema,
   botHomeWrittenSchema,
+  botComputerLookSchema,
+  botComputerViewSchema,
+  botComputerReadSchema,
+  botComputerFileSchema,
   botToolListSchema,
   botToolListedSchema,
   botToolCallSchema,

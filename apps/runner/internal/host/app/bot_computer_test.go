@@ -1,0 +1,111 @@
+package app_test
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/fake"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
+)
+
+func computerHome(t *testing.T) (*app.Service, string, string) {
+	t.Helper()
+	workspace := t.TempDir()
+	home := filepath.Join(workspace, domain.BotsDir, "ledger")
+	for path, content := range map[string]string{
+		".oppenheimer/meta.json":           "{}",
+		"bin/invoice-report":               "#!/bin/sh\necho report\n",
+		"projects/invoices/report.py":      "print('report')\n",
+		"projects/invoices/.venv/lib/x.py": "vendored",
+		"scratch.noindex/tmp.txt":          "scratch",
+		"files/logo.png":                   "\x89PNG\x00\x00",
+		"files/big.txt":                    strings.Repeat("é", 40),
+	} {
+		full := filepath.Join(home, path)
+		if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	secret := filepath.Join(workspace, "secret.txt")
+	if err := os.WriteFile(secret, []byte("the host's own"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(secret, filepath.Join(home, "files", "out")); err != nil {
+		t.Fatal(err)
+	}
+	return app.New(app.Options{Prober: fake.New(), WorkspaceRoot: workspace, BotState: t.TempDir()}), home, secret
+}
+
+// The tab lists what the bot made, not what it installed or scribbled: a
+// project's virtualenv, the scratch folder and the runner's own `.oppenheimer`
+// are left out. Breaks when the walk lists them, which buries the programs
+// under thousands of vendored files and spends the entry cap on them.
+func TestTheComputerTabListsWhatTheBotMadeAndNotItsVendoredFiles(t *testing.T) {
+	service, _, _ := computerHome(t)
+	view, err := service.BotComputer("ledger", 100, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var paths []string
+	for _, entry := range view.Entries {
+		paths = append(paths, entry.Path)
+	}
+	got := strings.Join(paths, " ")
+	for _, want := range []string{"bin/", "bin/invoice-report", "projects/invoices/report.py", "files/logo.png"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the listing has no %s: %s", want, got)
+		}
+	}
+	for _, unwanted := range []string{".venv", "scratch.noindex", ".oppenheimer"} {
+		if strings.Contains(got, unwanted) {
+			t.Errorf("the listing shows %s: %s", unwanted, got)
+		}
+	}
+	if !view.LaidOut || view.Truncated {
+		t.Errorf("laid out %v, truncated %v", view.LaidOut, view.Truncated)
+	}
+	small, _ := service.BotComputer("ledger", 2, 10)
+	if len(small.Entries) != 2 || !small.Truncated {
+		t.Errorf("past the cap the listing has %d entries, truncated %v", len(small.Entries), small.Truncated)
+	}
+}
+
+// A read stays inside the home: `..` and a link pointing out are refused
+// like a missing file, so the tab cannot show the host's own files. A
+// picture is not sent as text, and a cut never splits a character.
+func TestTheComputerTabReadsOnlyTheHomesOwnFiles(t *testing.T) {
+	service, _, _ := computerHome(t)
+	for _, path := range []string{"../secret.txt", "files/out", "bin", "/", "nothing.txt"} {
+		if _, err := service.BotComputerFile("ledger", path, 1000); !errors.Is(err, domain.ErrBotComputerNoFile) {
+			t.Errorf("reading %q answered %v, want no such file", path, err)
+		}
+	}
+	file, err := service.BotComputerFile("ledger", "bin/invoice-report", 1000)
+	if err != nil || file.Text != "#!/bin/sh\necho report\n" || file.Binary {
+		t.Errorf("the program read as %+v, %v", file, err)
+	}
+	picture, _ := service.BotComputerFile("ledger", "files/logo.png", 1000)
+	if !picture.Binary || picture.Text != "" {
+		t.Errorf("a picture read as text: %+v", picture)
+	}
+	cut, _ := service.BotComputerFile("ledger", "files/big.txt", 7)
+	if !cut.Truncated || cut.Text != "ééé" || cut.Binary {
+		t.Errorf("a cut through a character read as %+v", cut)
+	}
+}
+
+// A home not laid out yet is said so, not listed as empty.
+func TestAHomeNotLaidOutIsSaidSo(t *testing.T) {
+	service := app.New(app.Options{Prober: fake.New(), WorkspaceRoot: t.TempDir(), BotState: t.TempDir()})
+	view, err := service.BotComputer("ledger", 100, 10)
+	if err != nil || view.LaidOut {
+		t.Fatalf("a home never laid out answered %+v, %v", view, err)
+	}
+}
