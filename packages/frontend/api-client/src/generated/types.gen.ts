@@ -14683,6 +14683,72 @@ export type CloseSessionWindowResponses = {
 
 export type CloseSessionWindowResponse = CloseSessionWindowResponses[keyof CloseSessionWindowResponses];
 
+export type FindBotHomeData = {
+    body?: never;
+    path: {
+        botId: string;
+    };
+    query?: never;
+    url: '/api/v1/hosts/self/bots/{botId}/home';
+};
+
+export type FindBotHomeErrors = {
+    /**
+     * HOSTS_005 — No valid host assertion was presented
+     */
+    401: ProblemDetailsDto;
+    /**
+     * BOTS_001 — No such bot works on this host
+     */
+    404: ProblemDetailsDto;
+};
+
+export type FindBotHomeError = FindBotHomeErrors[keyof FindBotHomeErrors];
+
+export type FindBotHomeResponses = {
+    /**
+     * The git bundle of the home
+     */
+    200: unknown;
+    /**
+     * No home was kept for the bot
+     */
+    204: void;
+};
+
+export type FindBotHomeResponse = FindBotHomeResponses[keyof FindBotHomeResponses];
+
+export type KeepBotHomeData = {
+    body?: never;
+    path: {
+        botId: string;
+    };
+    query?: never;
+    url: '/api/v1/hosts/self/bots/{botId}/home';
+};
+
+export type KeepBotHomeErrors = {
+    /**
+     * HOSTS_005 — No valid host assertion was presented
+     */
+    401: ProblemDetailsDto;
+    /**
+     * BOTS_001 — No such bot works on this host
+     */
+    404: ProblemDetailsDto;
+};
+
+export type KeepBotHomeError = KeepBotHomeErrors[keyof KeepBotHomeErrors];
+
+export type KeepBotHomeResponses = {
+    /**
+     * The bundle is kept
+     */
+    204: void;
+};
+
+export type KeepBotHomeResponse = KeepBotHomeResponses[keyof KeepBotHomeResponses];
+
 export type FindBotsData = {
     body?: never;
     path?: never;

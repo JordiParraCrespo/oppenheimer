@@ -6,7 +6,7 @@ out its home, writes its manual and documents, runs Claude Code there and
 commits the home after each turn.
 
 ```bash
-node scripts/evals/bot-home-live/run.mjs --runner <binary> [--as <user>] [--provider glm] [--key <key>]
+node scripts/evals/bot-home-live/run.mjs --runner <binary> [--as <user>] [--provider glm] [--key <key> | --key-env <VAR>] [--guest-only | --move-only]
 ```
 
 It needs the local stack up (`node scripts/stack/stack.mjs up`), a runner
@@ -15,7 +15,7 @@ built from the branch (`cd apps/runner && go build -o <binary> ./cmd/runner`),
 provider (the default placeholder works where a proxy adds the real one).
 Claude Code will not skip its permission prompts as root, so a root shell
 names another account with `--as`; the runner runs as it, in its home
-directory. A run takes about ten minutes and writes
+directory. `--guest-only` runs task 0 and the guest's task, `--move-only` task 0 and the move. A run takes about ten minutes and writes
 `.evals/bot-home-live/<stamp>/` (the runner's log, each turn, the home's
 files and commits, `results.json`). A green run records itself for the
 verification guard.
@@ -26,6 +26,7 @@ verification guard.
 | 1. Build | The spike's weekly invoice report, in the same chat | A project with tests, `bin/invoice-report`, a skill; projects and skills committed, `files/` not |
 | 2. Correct output | (task 1's report) | Rows per client right; each invoice listed once |
 | 3. Reuse | Clear history, a late export, "run the report again" | Only the late invoice is new; no program rewritten; faster than the build; a commit per turn |
+| 8. A home moves | Leave a word in `state/`; the home host is switched to a second runner with its own home and workspaces, the first stopped; "what word is there?" | The word, the programs and every earlier commit are in the moved home, the turn there adds a commit, and the bot reads the word back |
 
 ## Results, 2026-12-15 (GLM 5.4, medium effort)
 

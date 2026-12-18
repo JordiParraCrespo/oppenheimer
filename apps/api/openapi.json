@@ -14373,6 +14373,110 @@
         ]
       }
     },
+    "/api/v1/hosts/self/bots/{botId}/home": {
+      "put": {
+        "description": "Called by the runner after a commit in a bot’s home. Replaces the bundle kept before it. Only the bot’s home host may send it.",
+        "operationId": "keepBotHome",
+        "parameters": [
+          {
+            "name": "botId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The bundle is kept"
+          },
+          "401": {
+            "description": "HOSTS_005 — No valid host assertion was presented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOTS_001 — No such bot works on this host",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Keep a bot’s home off its host",
+        "tags": [
+          "Bots"
+        ]
+      },
+      "get": {
+        "description": "Called by the runner before a bot’s first turn on a host that has no history for its home. Only the bot’s home host may fetch it.",
+        "operationId": "findBotHome",
+        "parameters": [
+          {
+            "name": "botId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The git bundle of the home"
+          },
+          "204": {
+            "description": "No home was kept for the bot"
+          },
+          "304": {
+            "description": "The kept home is the one the host has"
+          },
+          "401": {
+            "description": "HOSTS_005 — No valid host assertion was presented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOTS_001 — No such bot works on this host",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Fetch a bot’s home kept off its host",
+        "tags": [
+          "Bots"
+        ]
+      }
+    },
     "/api/v1/bots": {
       "get": {
         "description": "Every bot, ungrouped first, then by group and position: the Employees sidebar.",

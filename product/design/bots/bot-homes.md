@@ -473,7 +473,7 @@ slices only, not as the product's long-term shape.
 | 3 | **The backup, Settings through the queue** (§3.3) **and jobs** (§4.3); 3a, Settings and the backup, built 2026-12-16 | Settings shows and edits what is on the host; an export outlives its turn |
 | 4 | **Oppenheimer's commands** in `runner mcp`, area by area (§4.2), and guest turns (§4.1). Each area's existing evals run on `host` as it lands (below) | Its tools come back, through one door |
 | 5 | **Evals, hard**, per provider; a provider that passes moves its bots and deletes its old path (§6.1) | — |
-| 6 | Moving a home (§6), routines while away | — |
+| 6 | Moving a home (§6), routines while away; the home's history moves, built 2026-12-18 | A bot keeps its programs and memory on another host |
 | 7 | **The Computer tab**: a bot's projects, `bin/`, jobs with their status and logs, `state/` and deliverables, read from its host (or its backup while the host is off) | The person inspects the scripts, jobs, logs and outputs behind a report |
 
 ### Slice 1, built 2026-12-14
@@ -748,6 +748,60 @@ Not run yet: the eval on real Claude. A cloud session cannot hold the
 token for Anthropic's hosts except as an environment variable that
 everyone using the environment can read. It runs on a machine where the
 owner has the token (`claude setup-token`).
+
+### Slice 6, first part, built 2026-12-18
+
+A home moves with its history. §6 planned to restore it from the backup;
+the backup of slice 3a holds only the documents, so this part keeps the
+whole home's git instead.
+
+- **The home's git is kept off the host.** After each commit (a turn, a
+  Settings write, a job's end) the runner bundles the home's history
+  (`git bundle --all`) and sends it to `PUT /hosts/self/bots/{botId}/home`,
+  in the background: a turn never waits on it, and a failure is logged and
+  sent again with the next commit. Oppenheimer keeps one bundle per bot in
+  the deployment's storage, the newest replacing the one before. What git
+  ignores (`.venv`, `scratch.noindex/`, caches) does not move, the same
+  as it is not committed.
+- **Before each turn the host checks its history against the kept one.**
+  It asks `GET` on the same route with the SHA-256 of the bundle it last
+  sent or restored (`If-None-Match`), and is answered 304 while that is
+  still the one kept. With no history here it restores the kept bundle into
+  a folder of its own, renamed into place only once whole, so a restore cut
+  short leaves nothing a later turn would take for the home's history. With
+  history here and another host's bundle kept (the home came back), the
+  host's own history is set aside (`git.replaced-<time>`) and the kept one
+  restored, unless the kept one is already in it. With nothing kept the
+  home starts new (204), and a home that has history here but none kept
+  (one from before homes were kept) sends it before the turn. A bundle that
+  cannot be fetched or used fails the turn of a home with no history here;
+  a host with history runs on it when the vault does not answer.
+- **Only the home host speaks for a home.** Both routes take the host's
+  boot assertion, and a host that is not the bot's home host is answered
+  "not found", for writing and reading alike. So the host a home left
+  cannot overwrite it or read it back while the home is elsewhere, and if
+  the home comes back, the check above makes it carry on from the newer
+  history.
+- **The limit is 7 MB** (`BOT_HOME_BUNDLE_MAX_BYTES`), under the
+  deployment proxy's 8 MB. A home whose history is larger is not sent, and
+  does not move with its history; the runner's log says so.
+- **A moved home starts a new Claude Code conversation**, since the
+  conversation a chat continues is kept per host.
+
+Not built yet: the routines pausing while a home moves, the projects'
+environments rebuilt and the skills checked before they resume,
+deliverables copied from the old host, and the old home renamed
+`.moved-<date>`. A turn the old host is still running when the home moves
+commits there, and that commit is not kept. A home moved within moments of
+a commit, before that commit's bundle has landed, or while its host was
+failing to send one, starts new on its new host: its history is still on
+the old host, which can no longer send it.
+
+Eval task 8 (`run.mjs`, `--move-only` runs task 0 and this one): the bot
+leaves a word in its home, the home host is switched to a second runner
+with its own home and workspaces, and the first runner is stopped. The
+next turn must run on the second, in a home with the word, the programs
+and every earlier commit, and the bot must read the word back.
 
 ### 7.1 The spike's computer tasks
 

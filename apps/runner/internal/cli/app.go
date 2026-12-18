@@ -188,6 +188,17 @@ func New(version string) (*App, error) {
 	if err := os.Setenv("PATH", runnerPATH(WithInstallBins(os.Getenv("PATH"), paths.UserHome), paths)); err != nil {
 		return nil, err
 	}
+	// The vault reaches the control plane with the primary identity's
+	// assertion: a bot's home belongs to the account that paired first.
+	vault := homeVault{
+		origin: func() (string, error) {
+			identity, err := pairingSvc.Identity()
+			return identity.ControlPlaneURL, err
+		},
+		bootToken: func(ctx context.Context) (string, error) { return pairingSvc.BootToken(ctx) },
+		version:   version,
+		client:    &http.Client{},
+	}
 	hostSvc := hostapp.New(hostapp.Options{
 		Prober:        system.New(),
 		Updater:       lockedUpdater{paths: paths, next: system.Updater{}},
@@ -203,6 +214,7 @@ func New(version string) (*App, error) {
 		ClaudeHelp:            system.ClaudeHelp,
 		BotTurns:              system.BotTurns{},
 		BotHomes:              system.BotHomeGit{},
+		BotHomeVault:          vault,
 		BotState:              filepath.Join(paths.Home, "bots"),
 		BotJobs:               jobproc.Processes{},
 		RunnerPath:            runnerExecutable(),

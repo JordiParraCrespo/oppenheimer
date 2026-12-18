@@ -287,6 +287,15 @@ export const BOT_TOOL_DESCRIPTION_MAX_CHARS = 16_000;
 /** The longest JSON a tool's input schema, or a call's arguments, is sent as. */
 export const BOT_TOOL_JSON_MAX_CHARS = 64_000;
 
+/**
+ * The largest home a host keeps in Oppenheimer for moving it: its git as one
+ * bundle (`git bundle create --all`), uploaded after each commit
+ * (`PUT /hosts/self/bots/{botId}/home`) and restored by the next home host
+ * that has none. Under the 8 MB a proxy in front of the API may take; a home
+ * past it is not kept, and the last one that fit stays.
+ */
+export const BOT_HOME_BUNDLE_MAX_BYTES = 7 * 1024 * 1024;
+
 /** The longest text a tool's result carries; the API cuts a longer one to fit. */
 export const BOT_TOOL_RESULT_MAX_CHARS = 200_000;
 

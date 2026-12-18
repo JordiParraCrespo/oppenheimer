@@ -195,6 +195,10 @@ const CONSTANT_DOCS = {
   botToolJsonMaxChars: [
     'BotToolJSONMaxChars is the most UTF-16 units of JSON a `bot.tool.call` carries as its arguments.',
   ],
+  botHomeBundleMaxBytes: [
+    'BotHomeBundleMaxBytes is the largest bundle of a home the runner uploads',
+    'for moving it, and the largest it restores.',
+  ],
   botTurnOutputMaxLines: ['BotTurnOutputMaxLines is the most lines one `bot.turn.output` carries.'],
   botTurnOutputLineMaxChars: [
     'BotTurnOutputLineMaxChars is the longest line `bot.turn.output` carries:',
@@ -493,6 +497,9 @@ function render(schema = JSON.parse(readFileSync(schemaPath, 'utf8'))) {
     '',
     ...comment(CONSTANT_DOCS.botToolJsonMaxChars),
     `const BotToolJSONMaxChars = ${constants.botToolJsonMaxChars}`,
+    '',
+    ...comment(CONSTANT_DOCS.botHomeBundleMaxBytes),
+    `const BotHomeBundleMaxBytes = ${constants.botHomeBundleMaxBytes}`,
     '',
     ...comment(CONSTANT_DOCS.terminalScreenMaxBytes),
     `const TerminalScreenMaxBytes = ${constants.terminalScreenMaxBytes}`,

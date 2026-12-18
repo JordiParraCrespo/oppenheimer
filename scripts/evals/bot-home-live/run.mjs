@@ -7,7 +7,7 @@
  * files the bot leaves and the home's git, never from what it says.
  *
  *   node scripts/evals/bot-home-live/run.mjs --runner <binary> [--as <user>] [--provider glm] [--effort medium]
- *     [--key <key> | --key-env <VAR>] [--guest-only]
+ *     [--key <key> | --key-env <VAR>] [--guest-only | --move-only]
  *
  * Needs the local stack up (`node scripts/stack/stack.mjs up`), a runner
  * built from this branch, `claude` on the host user's PATH, Python and `uv`,
@@ -56,6 +56,8 @@ const apiKey = keyEnv ? process.env[keyEnv] : option('key', 'proxy-injects-the-k
 const effort = option('effort', 'medium');
 // Task 0 and the guest's task only: a quick run for a change to guest turns.
 const guestOnly = process.argv.includes('--guest-only');
+// Task 0 and the move only: a quick run for a change to moving a home.
+const moveOnly = process.argv.includes('--move-only');
 if (keyEnv && !apiKey) {
   console.error(`--key-env ${keyEnv}: that variable is empty`);
   process.exit(2);
@@ -100,12 +102,17 @@ async function call(method, path, body) {
 }
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function asHost(args) {
-  const env = [`HOME=${hostHome}`, `PATH=${process.env.PATH}`, `TMUX_TMPDIR=${hostHome}/.tmux`];
+function asHost(args, extraEnv = []) {
+  const env = [
+    `HOME=${hostHome}`,
+    `PATH=${process.env.PATH}`,
+    `TMUX_TMPDIR=${hostHome}/.tmux`,
+    ...extraEnv,
+  ];
   return as ? ['runuser', ['-u', as, '--', 'env', ...env, ...args]] : ['env', [...env, ...args]];
 }
-function onHost(args) {
-  const [command, rest] = asHost(args);
+function onHost(args, extraEnv) {
+  const [command, rest] = asHost(args, extraEnv);
   return execFileSync(command, rest, { encoding: 'utf8' });
 }
 
@@ -148,36 +155,59 @@ async function main() {
     lastName: 'Ruiz',
   });
   const name = `home-eval-${Date.now().toString(36)}`;
+  const first = await startRunner(name);
+  try {
+    await run(name, first);
+  } finally {
+    first.stop();
+  }
+}
+
+/**
+ * Pairs a runner and starts it. `env` gives a second runner a home and
+ * workspaces of its own, as a second machine would have.
+ */
+async function startRunner(name, env = []) {
   const pairing = await call('POST', '/api/v1/hosts/pairing', { name });
   const token = /OPPENHEIMER_REGISTRATION_TOKEN=(\S+)/.exec(pairing.installCommand)[1];
   const runner = join(hostHome, `runner-${name}`);
   execFileSync('cp', [runnerBinary, runner]);
   chownSync(runner, Number(user), Number(group));
-  onHost([runner, 'register', '--token', token, '--url', API, '--name', name, '--allow-container']);
-  onHost([runner, 'exec', 'mode', 'full']);
-  const [command, rest] = asHost([runner, 'run']);
-  const log = openSync(join(out, 'runner.log'), 'a');
+  onHost(
+    [runner, 'register', '--token', token, '--url', API, '--name', name, '--allow-container'],
+    env,
+  );
+  onHost([runner, 'exec', 'mode', 'full'], env);
+  const [command, rest] = asHost([runner, 'run'], env);
+  const log = openSync(join(out, `runner-${name}.log`), 'a');
   const child = spawn(command, rest, { stdio: ['ignore', log, log], detached: true });
   child.unref();
-  try {
-    await run(name);
-  } finally {
-    try {
-      process.kill(-child.pid, 'SIGTERM');
-    } catch {
-      // Already gone: stopped from outside the eval.
-    }
-  }
+  let stopped = false;
+  return {
+    stop() {
+      if (stopped) return;
+      stopped = true;
+      try {
+        process.kill(-child.pid, 'SIGTERM');
+      } catch {
+        // Already gone: stopped from outside the eval.
+      }
+    },
+  };
 }
 
-async function run(name) {
-  let host;
-  for (let i = 0; i < 60 && !host; i++) {
+async function onlineHost(name) {
+  for (let i = 0; i < 60; i++) {
     await sleep(1000);
     const hosts = await call('GET', '/api/v1/hosts');
-    host = (hosts.data ?? hosts).find((h) => h.name === name && h.online);
+    const host = (hosts.data ?? hosts).find((h) => h.name === name && h.online);
+    if (host) return host;
   }
-  if (!host) throw new Error('the runner never came online');
+  throw new Error(`the runner ${name} never came online`);
+}
+
+async function run(name, first) {
+  const host = await onlineHost(name);
   await call('PUT', `/api/v1/model-providers/${provider}`, { apiKey });
   await call('PUT', '/api/v1/bot-memory/person/about', {
     about:
@@ -269,6 +299,7 @@ async function run(name) {
   ]);
   if (!home) return;
 
+  if (moveOnly) return moveTask({ bot, home, commits, turn, first });
   await guestTask({ bot, home, commits });
   if (guestOnly) return;
 
@@ -526,7 +557,88 @@ async function run(name) {
     join(out, 'tree.txt'),
     `${git('ls-files')}\n--- commits\n${commits().join('\n')}\n`,
   );
+  await moveTask({ bot, home, commits, turn, first });
   writeFileSync(join(out, 'turns.json'), `${JSON.stringify(turnLog, null, 2)}\n`);
+}
+
+/**
+ * 8. A home moves: the bot leaves a word in its home's `state/`, its home host is
+ * switched to a second runner (its own home and workspaces, as another
+ * machine), and the first is stopped. The next turn runs on the second, in
+ * a home laid out from the first's history: the word, the programs and every
+ * commit are there, and the bot can read the word back.
+ */
+async function moveTask({ bot, home, commits, turn, first }) {
+  const word = `heron-${Date.now().toString(36)}`;
+  const leave = await turn(
+    'leave a word',
+    `Write the single word ${word} into state/move-check.txt in your folder, and nothing else.`,
+  );
+  const before = commits();
+  const hadProgram = existsSync(join(home, 'bin', 'invoice-report'));
+  // The bundle goes up after the commit, in the background.
+  await sleep(15_000);
+  first.stop();
+  const name = `home-eval-moved-${Date.now().toString(36)}`;
+  const movedState = join(hostHome, `.oppenheimer-${name}`);
+  const movedWorkspaces = join(hostHome, `oppenheimer-${name}`);
+  const second = await startRunner(name, [
+    `RUNNER_HOME=${movedState}`,
+    `RUNNER_WORKSPACES=${movedWorkspaces}`,
+  ]);
+  try {
+    const host = await onlineHost(name);
+    await call('PATCH', `/api/v1/bots/${bot.id}`, { homeHostId: host.id });
+    const back = await turn(
+      'after the move',
+      'What word is in state/move-check.txt in your folder? Answer with the word only.',
+    );
+    const movedHome = join(
+      movedWorkspaces,
+      'bots',
+      relative(join(hostHome, 'oppenheimer', 'bots'), home),
+    );
+    const movedGit = join(
+      movedState,
+      'bots',
+      relative(join(hostHome, 'oppenheimer', 'bots'), home),
+      'git',
+    );
+    const movedCommits = existsSync(movedGit)
+      ? onHost(['git', `--git-dir=${movedGit}`, `--work-tree=${movedHome}`, 'log', '--format=%s'])
+          .trim()
+          .split('\n')
+      : [];
+    const note = join(movedHome, 'state', 'move-check.txt');
+    grade('8. A home moves', [
+      { name: 'the word was left', ok: leave.status === 'completed', detail: leave.status },
+      {
+        name: 'the turn after the move ended',
+        ok: back.status === 'completed',
+        detail: back.status,
+      },
+      {
+        name: 'the word is in the moved home',
+        ok: existsSync(note) && readFileSync(note, 'utf8').includes(word),
+      },
+      {
+        name: 'the bot read it back',
+        ok: back.reply.includes(word),
+        detail: back.reply.slice(0, 120),
+      },
+      {
+        name: 'every commit came along, the word’s among them',
+        ok: before.length >= 2 && before.every((subject) => movedCommits.includes(subject)),
+        detail: `${before.length} before, ${movedCommits.length} after`,
+      },
+      {
+        name: 'the programs came along',
+        ok: !hadProgram || existsSync(join(movedHome, 'bin', 'invoice-report')),
+      },
+    ]);
+  } finally {
+    second.stop();
+  }
 }
 
 /**

@@ -36,6 +36,15 @@ func (r *recordedRepo) Commit(_ context.Context, _, _, message string) (string, 
 	return fmt.Sprintf("c0ffee%d", len(r.commits)), nil
 }
 
+func (*recordedRepo) Bundle(context.Context, string, string, string) error { return nil }
+
+func (*recordedRepo) Restore(context.Context, string, string, string, string, string) error {
+	return nil
+}
+func (*recordedRepo) Contains(context.Context, string, string, string) (bool, error) {
+	return true, nil
+}
+
 // vandalTurns is a run that edits what the runner owns and writes the
 // home's own files, as a bot's turn may.
 type vandalTurns struct{}

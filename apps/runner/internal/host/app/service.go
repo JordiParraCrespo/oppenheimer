@@ -57,6 +57,10 @@ type Options struct {
 	// BotHomes lays homes out without history.
 	BotHomes BotHomeRepo
 	BotState string
+	// BotHomeVault keeps each home's bundle off the host after every
+	// commit, and gives one back to a host laying out a home it has not
+	// got: a home moves with its history. Nil keeps homes here only.
+	BotHomeVault BotHomeVault
 	// BotJobs runs bots' jobs; nil refuses them. RunnerPath is this binary,
 	// which a turn and a job call as `opp`.
 	BotJobs    BotJobProcesses
@@ -97,6 +101,10 @@ type Service struct {
 	turningMu sync.Mutex
 	homeRepo  BotHomeRepo
 	botState  string
+	vault     BotHomeVault
+	// vaultMu sends one home's bundle at a time, so a later commit's never
+	// lands before an earlier one's.
+	vaultMu sync.Mutex
 	// homeNames are the bots' names by home, for `bots/README.md`.
 	homeNames map[string]string
 	jobs      BotJobProcesses
@@ -119,7 +127,7 @@ func New(opts Options) *Service {
 		desktopTurn:   make(chan struct{}, 1),
 		browserPolicy: opts.BrowserPolicies, remoteControlPolicy: opts.RemoteControlPolicies, claudeHelp: opts.ClaudeHelp, browsers: opts.Browsers,
 		botTurns: opts.BotTurns, agentPath: opts.AgentPath, turning: map[string]bool{},
-		homeRepo: opts.BotHomes, botState: opts.BotState,
+		homeRepo: opts.BotHomes, botState: opts.BotState, vault: opts.BotHomeVault,
 		jobs: opts.BotJobs, runner: opts.RunnerPath, socket: opts.Socket, now: now(opts.Now),
 	}
 }

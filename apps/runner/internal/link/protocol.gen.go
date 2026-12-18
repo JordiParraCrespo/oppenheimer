@@ -85,6 +85,10 @@ const BotTurnOutputLineMaxChars = 160000
 // BotToolJSONMaxChars is the most UTF-16 units of JSON a `bot.tool.call` carries as its arguments.
 const BotToolJSONMaxChars = 64000
 
+// BotHomeBundleMaxBytes is the largest bundle of a home the runner uploads
+// for moving it, and the largest it restores.
+const BotHomeBundleMaxBytes = 7340032
+
 // TerminalScreenMaxBytes is how much of a captured screen `terminal.screen`
 // carries: the last bytes.
 const TerminalScreenMaxBytes = 32768

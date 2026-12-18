@@ -335,6 +335,7 @@ func (s *Service) finishJob(ctx context.Context, seen domain.BotJob, code *int) 
 		cancel()
 		if err == nil && commit != "" {
 			backup = homeBackup(dir, job.Bot, commit, domain.BotJobCommitMessage(job.ID))
+			s.keepHome(job.Home)
 		}
 	}
 	return s.endOf(job, backup, published...), true

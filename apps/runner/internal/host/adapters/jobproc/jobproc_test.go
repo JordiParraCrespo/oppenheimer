@@ -39,6 +39,11 @@ func (c *commits) Commit(_ context.Context, _, _, message string) (string, error
 	return "c0ffee1", nil
 }
 
+func (*commits) Bundle(context.Context, string, string, string) error { return nil }
+
+func (*commits) Restore(context.Context, string, string, string, string, string) error { return nil }
+func (*commits) Contains(context.Context, string, string, string) (bool, error)        { return true, nil }
+
 func (c *commits) all() []string {
 	c.mu.Lock()
 	defer c.mu.Unlock()

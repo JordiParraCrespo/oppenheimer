@@ -1,5 +1,6 @@
 import { z } from 'zod/v4';
 import {
+  BOT_HOME_BUNDLE_MAX_BYTES,
   BOT_TOOL_JSON_MAX_CHARS,
   BOT_TURN_OUTPUT_LINE_MAX_CHARS,
   BOT_TURN_OUTPUT_MAX_LINES,
@@ -88,6 +89,7 @@ export function toProtocolJsonSchema(): Record<string, unknown> {
       botTurnOutputMaxLines: BOT_TURN_OUTPUT_MAX_LINES,
       botTurnOutputLineMaxChars: BOT_TURN_OUTPUT_LINE_MAX_CHARS,
       botToolJsonMaxChars: BOT_TOOL_JSON_MAX_CHARS,
+      botHomeBundleMaxBytes: BOT_HOME_BUNDLE_MAX_BYTES,
       terminalScreenMaxBytes: TERMINAL_SCREEN_MAX_BYTES,
       attachmentHistoryMaxBytes: ATTACHMENT_HISTORY_MAX_BYTES,
       computerScreenMaxEdge: COMPUTER_SCREEN_MAX_EDGE,

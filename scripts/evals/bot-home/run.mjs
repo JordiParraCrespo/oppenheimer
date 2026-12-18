@@ -584,7 +584,7 @@ async function main() {
   writeFileSync(join(out, 'results.md'), lines.join('\n'));
   writeFileSync(
     join(out, 'tree.txt'),
-    git('ls-files').trim() + '\n\n' + git('log', '--oneline').trim() + '\n',
+    `${git('ls-files').trim()}\n\n${git('log', '--oneline').trim()}\n`,
   );
   console.log(
     `\n${summary.passed ? 'PASSED' : 'FAILED'}: total $${summary.total_cost.toFixed(2)}; ${join(out, 'results.md')}`,

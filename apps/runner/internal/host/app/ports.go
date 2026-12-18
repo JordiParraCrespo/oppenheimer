@@ -101,7 +101,40 @@ type BotHomeRepo interface {
 	// Commit records everything that changed since the last commit, and
 	// answers the new commit's hash, or "" when there was nothing to record.
 	Commit(ctx context.Context, gitDir, workTree, message string) (string, error)
+	// Bundle writes the whole history to path as one file.
+	Bundle(ctx context.Context, gitDir, workTree, path string) error
+	// Restore makes a missing repository from a bundle and checks its last
+	// commit out into the work tree, deleting what previous (the repository
+	// the home had here, or "") tracked and the bundle's commit does not.
+	Restore(ctx context.Context, gitDir, workTree, bundle, exclude, previous string) error
+	// Contains answers whether the bundle's history is all in the home's
+	// own: the home is the bundle's, or newer.
+	Contains(ctx context.Context, gitDir, workTree, bundle string) (bool, error)
 }
+
+// BotHomeVault is where a home's bundle is kept off the host, for moving the
+// home: the control plane, which keeps one per bot and hears only the bot's
+// home host.
+type BotHomeVault interface {
+	// Put keeps the bundle at path as the home's latest.
+	Put(ctx context.Context, home, path string) error
+	// Get writes the home's kept bundle to path, unless what is kept is the
+	// bundle whose digest is known (the one this host last sent or
+	// restored), or nothing is kept.
+	Get(ctx context.Context, home, path, known string) (BotHomeKept, error)
+}
+
+// BotHomeKept is what the vault answered for a home.
+type BotHomeKept int
+
+const (
+	// BotHomeNotKept: nothing is kept for the home.
+	BotHomeNotKept BotHomeKept = iota
+	// BotHomeKeptUnchanged: what is kept is the bundle this host knows.
+	BotHomeKeptUnchanged
+	// BotHomeKeptFetched: another bundle is kept, and was written to path.
+	BotHomeKeptFetched
+)
 
 // BotJobProcesses runs bots' jobs: each detached in a process group of its
 // own, so it outlives the runner and is ended whole.
