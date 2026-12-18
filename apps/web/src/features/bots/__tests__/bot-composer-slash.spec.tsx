@@ -30,7 +30,6 @@ vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }));
 
 vi.mock('@oppenheimer/frontend-core/react', () => ({
   useErrorMessage: () => (_error: unknown, fallback: string) => ({ message: fallback }),
-  useUnsavedInput: () => {},
 }));
 
 function skill(name: string, userInvocable = true) {

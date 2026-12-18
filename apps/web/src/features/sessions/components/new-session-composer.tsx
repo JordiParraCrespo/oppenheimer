@@ -101,7 +101,7 @@ export function NewSessionComposer({
           hold(picked);
         }}
       />
-      <ComposerEmojiBox draft={draft} setDraft={setNewSessionTask} kept>
+      <ComposerEmojiBox draft={draft} setDraft={setNewSessionTask}>
         <ComposerPill
           value={draft}
           onValueChange={setNewSessionTask}
