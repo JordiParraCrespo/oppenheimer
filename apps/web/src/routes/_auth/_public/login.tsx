@@ -10,14 +10,20 @@ export const Route = createFileRoute('/_auth/_public/login')({
     // from this screen on purpose. Hand them the screen that can finish it,
     // rather than an error on the one that cannot.
     if (search.error === 'signup_disabled') {
-      throw redirect({ to: '/register', search: { error: search.error }, replace: true });
+      throw redirect({
+        to: '/register',
+        search: { error: search.error, add: search.add },
+        replace: true,
+      });
     }
   },
   component: LoginPage,
 });
 
 function LoginPage() {
-  const { redirect: redirectTo, email, error } = Route.useSearch();
+  const { redirect: redirectTo, email, error, add } = Route.useSearch();
 
-  return <LoginScreen redirectTo={redirectTo} email={email} oauthError={error} />;
+  return (
+    <LoginScreen redirectTo={redirectTo} email={email} oauthError={error} adding={add === true} />
+  );
 }

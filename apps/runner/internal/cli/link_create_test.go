@@ -187,3 +187,24 @@ func TestCreateInputTakesEveryCheckoutAndPutsTheAgentsFirst(t *testing.T) {
 		}
 	}
 }
+
+// A child the control plane made for a parent's ask is cut from the commit
+// the parent's HEAD was at, and the create carries it on the checkout. The
+// frame's start commit was dropped here, so every such child was cut from
+// origin's base, without the parent's commits.
+func TestCreateInputKeepsEachCheckoutsStartCommit(t *testing.T) {
+	head := "0123456789abcdef0123456789abcdef01234567"
+	in, err := createInput(link.SessionCreate{
+		SessionID: sessionUnderTest, Agent: "claude-code", WorkspaceID: "ws-1", Branch: "feat/x",
+		Checkouts: []link.Checkout{
+			{CheckoutID: "c-web", GithubRepoID: 1, RepositoryFullName: "acme/web", DirectoryName: "web", BaseBranch: "main", StartCommit: head},
+			{CheckoutID: "c-api", GithubRepoID: 2, RepositoryFullName: "acme/api", DirectoryName: "api", BaseBranch: "main", StartCommit: head},
+		},
+	}, "acct-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if in.StartCommit != head || len(in.More) != 1 || in.More[0].StartCommit != head {
+		t.Fatalf("start commits = %q, %+v", in.StartCommit, in.More)
+	}
+}

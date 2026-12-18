@@ -26,15 +26,23 @@ type CreateSessionOptions struct {
 	Agent  string
 	// Existing checks out Branch instead of cutting a new one from Base.
 	Existing bool
+	// Account is the paired account the session is for; empty is the
+	// first paired.
+	Account string
 }
 
 // CreateSession opens a session: worktree, tmux session, agent in window 0. A
 // session made here has no control plane ids, so its folder and its store sit
 // under the work folder's `local/local/` (domain.LocalTenant).
 func (a *App) CreateSession(ctx context.Context, out io.Writer, opts CreateSessionOptions) error {
+	account, err := a.sessionAccount(opts.Account)
+	if err != nil {
+		return err
+	}
 	session, err := a.Sessions.Create(ctx, sessionsapp.CreateInput{
 		Repo: opts.Repo, Remote: opts.Remote, BaseBranch: opts.Base, Branch: opts.Branch,
 		Existing: opts.Existing, Name: opts.Name, Agent: sessionsdomain.Agent(opts.Agent),
+		Owner: account,
 	})
 	if err != nil {
 		return err
@@ -53,6 +61,26 @@ func (a *App) CreateSession(ctx context.Context, out io.Writer, opts CreateSessi
 		a.Worktrees.Wait()
 	}
 	return p.err
+}
+
+// sessionAccount is the account a session the host's CLI makes is for: the
+// one named, which must be paired here, or the first paired. A machine
+// paired with none makes sessions that are no account's.
+func (a *App) sessionAccount(named string) (string, error) {
+	accounts, err := a.Identities.Accounts()
+	if err != nil {
+		return "", err
+	}
+	if named == "" {
+		if len(accounts) == 0 {
+			return "", nil
+		}
+		return accounts[0], nil
+	}
+	if _, err := a.Identities.For(named); err != nil {
+		return "", err
+	}
+	return named, nil
 }
 
 // ListSessions prints what this host is running.

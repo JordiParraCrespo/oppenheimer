@@ -1,4 +1,5 @@
 import {
+  createAccountBoundMutationCache,
   createQueryPersistOptions,
   defaultQueryClientOptions,
   type QueryPersistConfig,
@@ -20,6 +21,9 @@ import { createMMKV } from 'react-native-mmkv';
  */
 export function createQueryPersistence(config: QueryPersistConfig = {}) {
   const queryClient = new QueryClient({
+    // A write that settles after the app moved to another account runs none
+    // of its callbacks, so nothing of the previous account is written back.
+    mutationCache: createAccountBoundMutationCache(),
     defaultOptions: defaultQueryClientOptions(1000 * 60 * 5),
   });
 

@@ -1,8 +1,12 @@
+import { accountStorage, activeAccountStore } from '@oppenheimer/frontend-core';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useSessionFilters } from '../hooks/use-session-filters';
 import { SESSION_FILTERS_KEY, withinOptions } from '../lib/session-filter-memory';
 import { ALL, DEFAULT_FILTERS, type FilterOption, type SessionFacet } from '../lib/session-filters';
+
+// Device-local state is the tab's account's, kept under `<user id>:<key>`.
+activeAccountStore.setState({ accountId: 'account-1' });
 
 /**
  * The sidebar's filters come back on the next visit on this device, as the
@@ -37,7 +41,7 @@ describe('useSessionFilters', () => {
   });
 
   it('reads an unreadable field as its default and keeps the rest', () => {
-    window.localStorage.setItem(
+    accountStorage.setItem(
       SESSION_FILTERS_KEY,
       JSON.stringify({ project: 'p1', repository: ['acme/app'], sort: 'loudest' }),
     );
@@ -46,7 +50,7 @@ describe('useSessionFilters', () => {
   });
 
   it('forgets a pick that is gone, so its repository coming back does not bring it back', () => {
-    window.localStorage.setItem(
+    accountStorage.setItem(
       SESSION_FILTERS_KEY,
       JSON.stringify({ ...DEFAULT_FILTERS, repository: ['acme/gone'] }),
     );
@@ -58,14 +62,14 @@ describe('useSessionFilters', () => {
 
     rerender({ offer: { ...options, repository: offered('acme/app', 'acme/gone') } });
     expect(result.current[0]).toEqual({ ...DEFAULT_FILTERS, project: ['p1'] });
-    expect(JSON.parse(window.localStorage.getItem(SESSION_FILTERS_KEY) ?? '')).toEqual({
+    expect(JSON.parse(accountStorage.getItem(SESSION_FILTERS_KEY) ?? '')).toEqual({
       ...DEFAULT_FILTERS,
       project: ['p1'],
     });
   });
 
   it('does not bring a gone pick back in the same visit when nothing else changed', () => {
-    window.localStorage.setItem(
+    accountStorage.setItem(
       SESSION_FILTERS_KEY,
       JSON.stringify({ ...DEFAULT_FILTERS, host: ['h-gone'] }),
     );
@@ -77,7 +81,7 @@ describe('useSessionFilters', () => {
   });
 
   it('starts unfiltered from something that is not JSON', () => {
-    window.localStorage.setItem(SESSION_FILTERS_KEY, '{');
+    accountStorage.setItem(SESSION_FILTERS_KEY, '{');
     const { result } = renderHook(() => useSessionFilters(options));
     expect(result.current[0]).toEqual(DEFAULT_FILTERS);
   });

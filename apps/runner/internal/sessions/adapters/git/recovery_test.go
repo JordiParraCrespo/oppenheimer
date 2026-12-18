@@ -117,7 +117,7 @@ func TestEnsureClonesAPrivateRepositoryForTheSessionItIsFor(t *testing.T) {
 
 	// And so does the push when the session closes.
 	worktree := checkout(layout, "session-private")
-	if err := c.Add(ctx, repo, worktree, "oppenheimer/private", "main", true); err != nil {
+	if err := c.Add(ctx, repo, worktree, "oppenheimer/private", "main", "", true); err != nil {
 		t.Fatal(err)
 	}
 	git(t, worktree, "-c", "user.email=t@example.com", "-c", "user.name=T", "commit", "--allow-empty", "-m", "work")
@@ -134,7 +134,7 @@ func TestPushForNoSessionIsRefusedBeforeTheNetwork(t *testing.T) {
 		t.Fatal(err)
 	}
 	worktree := checkout(layout, "session-unmarked")
-	if err := c.Add(ctx, repo, worktree, "oppenheimer/unmarked", "main", true); err != nil {
+	if err := c.Add(ctx, repo, worktree, "oppenheimer/unmarked", "main", "", true); err != nil {
 		t.Fatal(err)
 	}
 	before, _ := os.ReadFile(seen)
@@ -303,12 +303,12 @@ func TestAddAdoptsTheWorktreeItAlreadyMadeForTheSameBranch(t *testing.T) {
 		t.Fatal(err)
 	}
 	worktree := checkout(layout, "redelivered")
-	if err := c.Add(ctx, repo, worktree, "oppenheimer/redelivered", "main", true); err != nil {
+	if err := c.Add(ctx, repo, worktree, "oppenheimer/redelivered", "main", "", true); err != nil {
 		t.Fatal(err)
 	}
 
 	// The redelivered create: same session, so same path and same branch.
-	if err := c.Add(ctx, repo, worktree, "oppenheimer/redelivered", "main", true); err != nil {
+	if err := c.Add(ctx, repo, worktree, "oppenheimer/redelivered", "main", "", true); err != nil {
 		t.Fatalf("a redelivered add must adopt its own worktree: %v", err)
 	}
 }
@@ -321,7 +321,7 @@ func TestAddFinishesAWorktreeWhoseAddWasKilled(t *testing.T) {
 		t.Fatal(err)
 	}
 	worktree := checkout(layout, "killed")
-	if err := c.Add(ctx, repo, worktree, "oppenheimer/killed", "main", true); err != nil {
+	if err := c.Add(ctx, repo, worktree, "oppenheimer/killed", "main", "", true); err != nil {
 		t.Fatal(err)
 	}
 	// What a `git worktree add` killed half-way leaves: git's own
@@ -334,7 +334,7 @@ func TestAddFinishesAWorktreeWhoseAddWasKilled(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := c.Add(ctx, repo, worktree, "oppenheimer/killed", "main", true); err != nil {
+	if err := c.Add(ctx, repo, worktree, "oppenheimer/killed", "main", "", true); err != nil {
 		t.Fatalf("adopt: %v", err)
 	}
 
@@ -357,7 +357,7 @@ func TestAddReplacesARegistrationWhoseDirectoryIsGone(t *testing.T) {
 		t.Fatal(err)
 	}
 	worktree := checkout(layout, "vanished")
-	if err := c.Add(ctx, repo, worktree, "oppenheimer/vanished", "main", true); err != nil {
+	if err := c.Add(ctx, repo, worktree, "oppenheimer/vanished", "main", "", true); err != nil {
 		t.Fatal(err)
 	}
 	gitDir := strings.TrimSpace(git(t, worktree, "rev-parse", "--absolute-git-dir"))
@@ -368,7 +368,7 @@ func TestAddReplacesARegistrationWhoseDirectoryIsGone(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := c.Add(ctx, repo, worktree, "oppenheimer/vanished", "main", true); err != nil {
+	if err := c.Add(ctx, repo, worktree, "oppenheimer/vanished", "main", "", true); err != nil {
 		t.Fatalf("add over a stale registration: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(worktree, "README.md")); err != nil {
@@ -389,7 +389,7 @@ func TestAddReusesABranchAKilledAttemptCreatedWithoutItsWorktree(t *testing.T) {
 	git(t, layout.Store(repo), "branch", "oppenheimer/orphan", "origin/main")
 
 	worktree := checkout(layout, "orphan")
-	if err := c.Add(ctx, repo, worktree, "oppenheimer/orphan", "main", true); err != nil {
+	if err := c.Add(ctx, repo, worktree, "oppenheimer/orphan", "main", "", true); err != nil {
 		t.Fatalf("add with the branch already cut: %v", err)
 	}
 }
@@ -408,7 +408,7 @@ func TestAddKeepsABranchThatHasWorkOfItsOwn(t *testing.T) {
 		"commit-tree", "-m", "work", "-p", "oppenheimer/busy", "oppenheimer/busy^{tree}"))
 	git(t, mirror, "update-ref", "refs/heads/oppenheimer/busy", tip)
 
-	err := c.Add(ctx, repo, checkout(layout, "busy"), "oppenheimer/busy", "main", true)
+	err := c.Add(ctx, repo, checkout(layout, "busy"), "oppenheimer/busy", "main", "", true)
 
 	if err == nil {
 		t.Fatal("a branch with commits of its own must not be reset to the base")

@@ -8,7 +8,7 @@ export const Route = createFileRoute('/_auth/_public/register')({
 });
 
 function RegisterPage() {
-  const { error } = Route.useSearch();
+  const { error, add } = Route.useSearch();
 
-  return <RegisterScreen oauthError={error} />;
+  return <RegisterScreen oauthError={error} adding={add === true} />;
 }
