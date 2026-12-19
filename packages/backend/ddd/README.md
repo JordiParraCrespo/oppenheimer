@@ -44,6 +44,12 @@ rules.
   (decorator-free `EntitySchema` for the `outbox_message` table), and
   `TIMESTAMP_COLUMN_TYPE` — `timestamptz`, the type its dates and every date
   column of the API's ORM entities are stored as.
+- **Paging**: `keysetPage` and `keysetAfter` (a page of `limit + 1` rows and
+  the SQL that resumes after a `KeysetCursor`), `CursorCodec` (the one wire
+  cursor, base64url JSON), and `keysetCursorOf(allowed, label)`: a list's
+  `{ s, k, i }` cursor scoped by one of `allowed` (a sort, a status), whose
+  `decode` checks the id is a uuid and the scope is the one asked for, and
+  throws `ArgumentInvalidException` with the `label` in its message.
 - **Utilities**: `RequestContextService`.
 
 ## Usage

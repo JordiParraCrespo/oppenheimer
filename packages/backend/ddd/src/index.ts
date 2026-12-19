@@ -54,6 +54,7 @@ export {
   keysetAfter,
   keysetPage,
 } from './paging/keyset';
+export { type KeysetCursorPolicy, keysetCursorOf } from './paging/keyset-cursor';
 export { QueryBase } from './query.base';
 export { Paginated, type RepositoryPort } from './repository.port';
 export { RequestContextService } from './request-context.service';

@@ -4,19 +4,16 @@ import { accountStorage } from '@oppenheimer/frontend-core';
 
 import {
   useQueries,
-  useQuery,
   useSuspenseQueries,
   withCacheOnSuccess,
 } from '@oppenheimer/frontend-core/react';
 import {
-  keepPreviousData,
   type QueryKey,
-  skipToken,
   type UseMutationOptions,
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { RunsFilter } from '../modules/automations/automation.entity';
 import {
   composeInbox,
@@ -227,7 +224,7 @@ function sourcesOf(
  * polls and refreshes with the sources, and is what every mark written moves
  * at once. It reads the sources through their own keys, joining a fetch
  * already under way, so it asks about what the Inbox is about to draw. A key
- * a source brings later is asked by `useMarkGap` until this reads again.
+ * a source brings later sends it to read again (`useAskNewKeys`).
  */
 function useInboxMarksQuery(sources: SourceQueries, pulls: PullQueries) {
   const app = useConsumerApp();
@@ -256,43 +253,24 @@ function useInboxMarksQuery(sources: SourceQueries, pulls: PullQueries) {
 }
 
 /**
- * The marks of the items the sources hold that the last lookup did not ask
- * about (a session that started waiting, an approval just raised), asked by
- * those keys. Until it answers, those items are held back; once the lookup
- * reads again and asks them itself, there is no gap and this reads nothing.
- * While the next gap loads, the last answer stays: the keys it asked are still
- * known, so an item already on screen does not drop out for a round trip.
+ * Reads the marks again when a source brings a key the last lookup did not
+ * ask (a session that started waiting, an approval just raised): its item is
+ * held back until the lookup answers for it, so a done one never shows for a
+ * moment. The lookup keeps its key, so what it answered before stays on
+ * screen while it reads again; a lookup already under way is replaced, since
+ * it read the sources before the key came.
  */
-function useMarkGap(sources: InboxSources | null, lookup: InboxMarkLookup | undefined) {
-  const app = useConsumerApp();
+function useAskNewKeys(sources: InboxSources | null, lookup: InboxMarkLookup | undefined): void {
+  const queryClient = useQueryClient();
   const asked = new Set(lookup?.keys ?? []);
-  const missing =
+  const unasked =
     sources && lookup
-      ? [...new Set(inboxItemKeys(sources))].filter((key) => !asked.has(key)).sort()
-      : [];
-  return useQuery<InboxMarkLookup, Error>({
-    queryKey: inboxKeys.markGap(missing),
-    queryFn:
-      missing.length > 0
-        ? async () => ({ keys: missing, marks: await app.inbox.lookupMarks(missing) })
-        : skipToken,
-    placeholderData: keepPreviousData,
-  });
-}
-
-/**
- * What the composition knows of the marks: the lookup's, and the gap's for
- * the keys the lookup did not ask, with every key either asked. A key both
- * asked takes the lookup's answer, which a write moves too.
- */
-function knownMarks(
-  lookup: InboxMarkLookup,
-  gap: InboxMarkLookup | undefined,
-): { marks: InboxMarkEntity[]; asked: ReadonlySet<string> } {
-  const asked = new Set(lookup.keys);
-  const fromGap = (gap?.marks ?? []).filter((mark) => !asked.has(mark.itemKey));
-  for (const key of gap?.keys ?? []) asked.add(key);
-  return { marks: [...lookup.marks, ...fromGap], asked };
+      ? JSON.stringify([...new Set(inboxItemKeys(sources))].filter((key) => !asked.has(key)).sort())
+      : '[]';
+  useEffect(() => {
+    if (unasked === '[]') return;
+    void queryClient.invalidateQueries({ queryKey: inboxKeys.markLookup(), exact: true });
+  }, [queryClient, unasked]);
 }
 
 /** The Inbox's reads: its sources, the pull requests while they are shown, and the marks. */
@@ -380,11 +358,15 @@ export function useSuspenseInbox(
       mine,
     ],
   );
-  const gap = useMarkGap(sources, marks.data);
-  const view = useMemo(() => {
-    const known = knownMarks(marks.data, gap.data);
-    return composeInbox(sources, known.marks, now, answered, { unattended, asked: known.asked });
-  }, [sources, marks.data, gap.data, now, answered, unattended]);
+  useAskNewKeys(sources, marks.data);
+  const view = useMemo(
+    () =>
+      composeInbox(sources, marks.data.marks, now, answered, {
+        unattended,
+        asked: new Set(marks.data.keys),
+      }),
+    [sources, marks.data, now, answered, unattended],
+  );
   const error =
     sessions.error ??
     approvals.error ??
@@ -395,7 +377,6 @@ export function useSuspenseInbox(
     projects.error ??
     tasks.error ??
     marks.error ??
-    gap.error ??
     stoppedShort(runs.data, reports.data);
   return { ...view, projects: projects.data, answered, error };
 }
@@ -421,11 +402,12 @@ export function useInboxCount(now: number): number | undefined {
         )
       : null;
   const lookup = marks?.data as InboxMarkLookup | undefined;
-  const gap = useMarkGap(sources, lookup);
+  useAskNewKeys(sources, lookup);
   if (!sources || !lookup) return undefined;
-  const known = knownMarks(lookup, gap.data);
-  return composeInbox(sources, known.marks, now, answered, { unattended, asked: known.asked }).open
-    .length;
+  return composeInbox(sources, lookup.marks, now, answered, {
+    unattended,
+    asked: new Set(lookup.keys),
+  }).open.length;
 }
 
 /**
@@ -456,7 +438,7 @@ export interface PutInboxMarkVariables {
 }
 
 interface MarksContext {
-  previous?: [QueryKey, InboxMarkLookup | undefined][];
+  previous?: InboxMarkLookup;
 }
 
 /**
@@ -464,7 +446,7 @@ interface MarksContext {
  * `next` comes in their place (none, to clear them), and the keys count as
  * asked. Rows on other keys, a write still in flight among them, are left as
  * they are. Both the click and the server's answer go through it, for one
- * occurrence or a selection, on every lookup held.
+ * occurrence or a selection.
  */
 function replaceMarks(
   lookup: InboxMarkLookup | undefined,
@@ -479,41 +461,40 @@ function replaceMarks(
   };
 }
 
-/** Writes `next` on `keys` into every lookup held. */
+/** Writes `next` on `keys` into the lookup. */
 function setMarks(
   queryClient: ReturnType<typeof useQueryClient>,
   keys: Iterable<string>,
   next: readonly InboxMarkEntity[],
 ): void {
-  const written = [...keys];
-  queryClient.setQueriesData<InboxMarkLookup>({ queryKey: inboxKeys.marks() }, (lookup) =>
-    replaceMarks(lookup, written, next),
+  queryClient.setQueryData<InboxMarkLookup>(inboxKeys.markLookup(), (lookup) =>
+    replaceMarks(lookup, keys, next),
   );
 }
 
 /**
  * Writes the marks at once, so the row moves on the click, and returns what
- * every lookup held so a refusal can put them back.
+ * the lookup held so a refusal can put it back. A lookup under way (a poll,
+ * or one asking a source's new keys) read the marks before this write, so it
+ * is cancelled first: answering late, it would put the old mark back. The
+ * write moves the lookup it is cancelled back to, and the next read asks again.
  */
 async function writeMarks(
   queryClient: ReturnType<typeof useQueryClient>,
   keys: Iterable<string>,
   next: readonly InboxMarkEntity[],
 ): Promise<MarksContext> {
-  // Only the lookup: a key written counts as the lookup's, so a gap answering
-  // late cannot put an old mark back, and cancelling its first fetch would
-  // hold its items back until the next lookup.
-  const cancelled = queryClient.cancelQueries({ queryKey: inboxKeys.markLookup() });
-  const previous = queryClient.getQueriesData<InboxMarkLookup>({ queryKey: inboxKeys.marks() });
+  // Cancelling puts the lookup back as it was before the fetch, at once, so
+  // the write goes on after it, not before.
+  const cancelled = queryClient.cancelQueries({ queryKey: inboxKeys.markLookup(), exact: true });
+  const previous = queryClient.getQueryData<InboxMarkLookup>(inboxKeys.markLookup());
   setMarks(queryClient, keys, next);
   await cancelled;
   return { previous };
 }
 
 function restoreMarks(queryClient: ReturnType<typeof useQueryClient>, context?: MarksContext) {
-  for (const [queryKey, lookup] of context?.previous ?? []) {
-    queryClient.setQueryData(queryKey, lookup);
-  }
+  if (context?.previous) queryClient.setQueryData(inboxKeys.markLookup(), context.previous);
   void queryClient.invalidateQueries({ queryKey: inboxKeys.marks() });
 }
 
