@@ -235,9 +235,9 @@ describe('checkFor', () => {
   it('looks at a running task only when it moved since the last look', () => {
     expect(checkFor(subject(), 1, 1, task(), host, moved)).toEqual(look(1));
     expect(checkFor(subject(), 1, 30, task(), host, moved)).toEqual(look(30));
-    expect(checkFor(subject(), 1, 3, task(), host, { mark: 'm1', changed: false, quietMs: 3_600_000 })).toEqual(
-      { kind: 'quiet', next: true },
-    );
+    expect(
+      checkFor(subject(), 1, 3, task(), host, { mark: 'm1', changed: false, quietMs: 3_600_000 }),
+    ).toEqual({ kind: 'quiet', next: true });
   });
 
   // What breaks this: looks that never stop on a session left quiet, or a
@@ -270,9 +270,9 @@ describe('checkFor', () => {
   // field was cut, keeps its promise once and starts no chain of its own.
   it('runs a look queued for a time the bot asked for once, moved or not', () => {
     const asked = 29_000_000;
-    expect(checkFor(subject(), 1, asked, task(), host, { mark: 'm1', changed: false, quietMs: 0 })).toEqual(
-      { kind: 'wake', finding: { kind: 'progress', check: asked }, next: false },
-    );
+    expect(
+      checkFor(subject(), 1, asked, task(), host, { mark: 'm1', changed: false, quietMs: 0 }),
+    ).toEqual({ kind: 'wake', finding: { kind: 'progress', check: asked }, next: false });
   });
 
   // What breaks this: the person told twice that the agent waits on them.
