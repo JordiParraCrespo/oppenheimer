@@ -40,12 +40,18 @@ export function AnalyticsBreakdownTable({ locale }: { locale: string }) {
   const none = t('analytics.table.none');
   const { group } = query;
 
+  const failure = <ErrorAlert error={error} fallback={t('analytics.breakdown.loadFailed')} />;
   if (!data.rows.length) {
-    return <p className="m-0 text-sm text-fg-muted">{t('analytics.breakdown.noTasks')}</p>;
+    return (
+      <>
+        {failure}
+        <p className="m-0 text-sm text-fg-muted">{t('analytics.breakdown.noTasks')}</p>
+      </>
+    );
   }
   return (
     <>
-      <ErrorAlert error={error} fallback={t('analytics.breakdown.loadFailed')} />
+      {failure}
       <FigureTable>
         <AnalyticsBreakdownHead group={group} />
         {data.rows.map((row) => (
