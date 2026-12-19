@@ -437,3 +437,25 @@ export interface BotFollowUp {
   /** When the next check, or the expiry, is due; null once it ended. */
   nextCheckAt: Date | null;
 }
+
+/** What `findFollowUps` asks for: one status, and how many of its newest. */
+export interface BotFollowUpsQuery {
+  status?: BotFollowUp['status'];
+  limit?: number;
+}
+
+/**
+ * The newest of a bot's follow-ups in one status, and how many it has in
+ * that status: the panel draws a few and says how many more.
+ */
+export interface BotFollowUpPage {
+  followUps: BotFollowUp[];
+  total: number;
+}
+
+/** One page of a document's history, newest first, and where the next one starts. */
+export interface BotRevisionPage {
+  revisions: BotDocumentRevisionEntity[];
+  /** The cursor of the older revisions; null on the last page. */
+  nextCursor: string | null;
+}

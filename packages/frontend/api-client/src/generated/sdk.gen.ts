@@ -2252,7 +2252,7 @@ export const updateBotDocument = <ThrowOnError extends boolean = false>(options:
 /**
  * Read a bot document’s revisions
  *
- * Newest first, at most `limit` (50 unless asked, 100 at most).
+ * One page of the document's revisions, the newest first. A page holds `limit` revisions (50 unless asked, 100 at most); send `meta.nextCursor` back as `cursor` for the older ones, until it is null. The walk goes by revision number, so a revision written between two pages is never read twice.
  */
 export const findBotDocumentRevisions = <ThrowOnError extends boolean = false>(options: Options<FindBotDocumentRevisionsData, ThrowOnError>): RequestResult<FindBotDocumentRevisionsResponses, FindBotDocumentRevisionsErrors, ThrowOnError> => (options.client ?? client).get<FindBotDocumentRevisionsResponses, FindBotDocumentRevisionsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -3438,7 +3438,7 @@ export const resumeBotGoal = <ThrowOnError extends boolean = false>(options: Opt
 /**
  * A bot's follow-ups
  *
- * What the bot promised to check back on: the active follow-ups first, then the 50 newest in all, each with its status (active, completed, cancelled, expired), the last state a check verified, and when the next check is due.
+ * What the bot promised to check back on, one page at a time, newest first: every status unless `status` names one (`?status=active` is what it still watches). Each carries its status, the last state a check verified and when the next check is due; `meta.total` counts the follow-ups in that status. A page holds `limit` follow-ups (at most 50, which is also the default); send `meta.nextCursor` back as `cursor`, with the same `status`, for the next page, until it is null.
  */
 export const findBotFollowUps = <ThrowOnError extends boolean = false>(options: Options<FindBotFollowUpsData, ThrowOnError>): RequestResult<FindBotFollowUpsResponses, FindBotFollowUpsErrors, ThrowOnError> => (options.client ?? client).get<FindBotFollowUpsResponses, FindBotFollowUpsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -3548,7 +3548,7 @@ export const streamBot = <ThrowOnError extends boolean = false>(options: Options
 /**
  * A bot's approvals
  *
- * Its Needs input cards, newest first, at most 50: `?status=pending` is the one waiting for you (a bot has one at most).
+ * One page of its Needs input cards, newest first, every status unless `status` names one: `?status=pending` is the one waiting for you (a bot has one at most). A page holds `limit` cards (at most 50, which is also the default); send `meta.nextCursor` back as `cursor`, with the same `status`, for the next page, until it is null. The walk goes by key, so a card raised or decided between two pages is never read twice.
  */
 export const findBotApprovals = <ThrowOnError extends boolean = false>(options: Options<FindBotApprovalsData, ThrowOnError>): RequestResult<FindBotApprovalsResponses, FindBotApprovalsErrors, ThrowOnError> => (options.client ?? client).get<FindBotApprovalsResponses, FindBotApprovalsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

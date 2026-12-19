@@ -12,7 +12,8 @@ import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import { BOT_APPROVAL_STATUSES } from '@oppenheimer/shared';
+import type { KeysetPage } from '@oppenheimer/backend-ddd';
+import { BOT_APPROVAL_STATUSES, BOT_APPROVALS_PAGE_MAX } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -21,7 +22,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { BotApprovalMapper } from '../../bot-approval.mapper';
 import type { BotApprovalEntity } from '../../domain/bot-approval.entity';
-import { BotApprovalResponseDto } from '../../dtos/bot-approval.response.dto';
+import { BotApprovalPageResponseDto } from '../../dtos/bot-approval.response.dto';
 import { FindBotApprovalsQuery } from './find-bot-approvals.query';
 import { FindBotApprovalsRequest } from './find-bot-approvals.request.dto';
 
@@ -43,20 +44,21 @@ export class FindBotApprovalsHttpController {
   @RequireScopes('bots:read')
   @ApiOperation({
     summary: "A bot's approvals",
-    description:
-      'Its Needs input cards, newest first, at most 50: `?status=pending` is the one waiting for you (a bot has one at most).',
+    description: `One page of its Needs input cards, newest first, every status unless \`status\` names one: \`?status=pending\` is the one waiting for you (a bot has one at most). A page holds \`limit\` cards (at most ${BOT_APPROVALS_PAGE_MAX}, which is also the default); send \`meta.nextCursor\` back as \`cursor\`, with the same \`status\`, for the next page, until it is null. The walk goes by key, so a card raised or decided between two pages is never read twice.`,
   })
   @ApiQuery({ name: 'status', required: false, enum: BOT_APPROVAL_STATUSES })
-  @ApiResponse({ status: 200, type: BotApprovalResponseDto, isArray: true })
+  @ApiQuery({ name: 'limit', required: false, type: Number, example: BOT_APPROVALS_PAGE_MAX })
+  @ApiQuery({ name: 'cursor', required: false, type: String })
+  @ApiResponse({ status: 200, type: BotApprovalPageResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })
   async find(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: string,
     @Query() query: FindBotApprovalsRequest,
-  ): Promise<BotApprovalResponseDto[]> {
-    const approvals = await this.queryBus.execute<FindBotApprovalsQuery, BotApprovalEntity[]>(
-      new FindBotApprovalsQuery(scope, botId, query.status),
+  ): Promise<BotApprovalPageResponseDto> {
+    const page = await this.queryBus.execute<FindBotApprovalsQuery, KeysetPage<BotApprovalEntity>>(
+      new FindBotApprovalsQuery(scope, botId, query.status, query.limit, query.cursor),
     );
-    return approvals.map((approval) => this.mapper.toResponse(approval));
+    return this.mapper.toPageResponse(page, query.status, query.limit);
   }
 }

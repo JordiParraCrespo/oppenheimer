@@ -185,6 +185,12 @@ export interface BotApproval {
   status: 'pending' | 'approved' | 'denied' | 'expired' | 'failed';
 }
 
+/** One page of `GET /bots/:id/approvals`. */
+export interface BotApprovalPage {
+  data: BotApproval[];
+  meta: { limit: number; nextCursor: string | null };
+}
+
 export interface BotConversation {
   messages: BotMessage[];
   turns: BotTurn[];

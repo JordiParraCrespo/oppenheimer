@@ -15131,7 +15131,7 @@
     },
     "/api/v1/bots/{id}/documents/{name}/revisions": {
       "get": {
-        "description": "Newest first, at most `limit` (50 unless asked, 100 at most).",
+        "description": "One page of the document's revisions, the newest first. A page holds `limit` revisions (50 unless asked, 100 at most); send `meta.nextCursor` back as `cursor` for the older ones, until it is null. The walk goes by revision number, so a revision written between two pages is never read twice.",
         "operationId": "findBotDocumentRevisions",
         "parameters": [
           {
@@ -15155,11 +15155,19 @@
             }
           },
           {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
-            "description": "At most 100; 50 unless asked.",
             "schema": {
+              "example": 50,
               "type": "number"
             }
           }
@@ -15170,10 +15178,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/BotDocumentRevisionResponseDto"
-                  }
+                  "$ref": "#/components/schemas/BotDocumentRevisionPageResponseDto"
                 }
               }
             }
@@ -23316,7 +23321,7 @@
     },
     "/api/v1/bots/{id}/follow-ups": {
       "get": {
-        "description": "What the bot promised to check back on: the active follow-ups first, then the 50 newest in all, each with its status (active, completed, cancelled, expired), the last state a check verified, and when the next check is due.",
+        "description": "What the bot promised to check back on, one page at a time, newest first: every status unless `status` names one (`?status=active` is what it still watches). Each carries its status, the last state a check verified and when the next check is due; `meta.total` counts the follow-ups in that status. A page holds `limit` follow-ups (at most 50, which is also the default); send `meta.nextCursor` back as `cursor`, with the same `status`, for the next page, until it is null.",
         "operationId": "findBotFollowUps",
         "parameters": [
           {
@@ -23324,6 +23329,37 @@
             "required": true,
             "in": "path",
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "active",
+                "completed",
+                "cancelled",
+                "expired"
+              ],
               "type": "string"
             }
           }
@@ -23334,7 +23370,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BotFollowUpListResponseDto"
+                  "$ref": "#/components/schemas/BotFollowUpPageResponseDto"
                 }
               }
             }
@@ -23945,7 +23981,7 @@
     },
     "/api/v1/bots/{id}/approvals": {
       "get": {
-        "description": "Its Needs input cards, newest first, at most 50: `?status=pending` is the one waiting for you (a bot has one at most).",
+        "description": "One page of its Needs input cards, newest first, every status unless `status` names one: `?status=pending` is the one waiting for you (a bot has one at most). A page holds `limit` cards (at most 50, which is also the default); send `meta.nextCursor` back as `cursor`, with the same `status`, for the next page, until it is null. The walk goes by key, so a card raised or decided between two pages is never read twice.",
         "operationId": "findBotApprovals",
         "parameters": [
           {
@@ -23954,6 +23990,23 @@
             "in": "path",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 50,
+              "type": "number"
             }
           },
           {
@@ -23978,10 +24031,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/BotApprovalResponseDto"
-                  }
+                  "$ref": "#/components/schemas/BotApprovalPageResponseDto"
                 }
               }
             }
@@ -38871,6 +38921,43 @@
           "createdAt"
         ]
       },
+      "BotDocumentRevisionPageMetaDto": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "number",
+            "description": "Revisions per page, as asked for.",
+            "example": 50
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Send it back as `cursor`, for the same document, for the older revisions after this page. Null on the last page."
+          }
+        },
+        "required": [
+          "limit",
+          "nextCursor"
+        ]
+      },
+      "BotDocumentRevisionPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotDocumentRevisionResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/BotDocumentRevisionPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
       "BotMemoryFactResponseDto": {
         "type": "object",
         "properties": {
@@ -46928,18 +47015,47 @@
           "endedAt"
         ]
       },
-      "BotFollowUpListResponseDto": {
+      "BotFollowUpPageMetaDto": {
         "type": "object",
         "properties": {
-          "items": {
+          "limit": {
+            "type": "number",
+            "description": "Rows per page, as asked for.",
+            "example": 50
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Send it back as `cursor`, with the same `status`, for the page after this one. Null on the last page."
+          },
+          "total": {
+            "type": "integer",
+            "description": "How many follow-ups the bot has in the asked `status` (all of them when none is), on every page alike.",
+            "example": 4
+          }
+        },
+        "required": [
+          "limit",
+          "nextCursor",
+          "total"
+        ]
+      },
+      "BotFollowUpPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BotFollowUpResponseDto"
             }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/BotFollowUpPageMetaDto"
           }
         },
         "required": [
-          "items"
+          "data",
+          "meta"
         ]
       },
       "BotGoalPauseReason": {
@@ -47536,6 +47652,43 @@
           "decidedByUserId",
           "decidedAt",
           "createdAt"
+        ]
+      },
+      "BotListPageMetaDto": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "number",
+            "description": "Rows per page, as asked for.",
+            "example": 50
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Send it back as `cursor`, with the same `status`, for the page after this one. Null on the last page."
+          }
+        },
+        "required": [
+          "limit",
+          "nextCursor"
+        ]
+      },
+      "BotApprovalPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotApprovalResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/BotListPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "WorkspaceBotApprovalResponseDto": {
