@@ -395,6 +395,50 @@ describe('runTurn', () => {
     expect(model.requests).toHaveLength(1);
   });
 
+  // What breaks this: the person's messages taken on the last allowed step,
+  // when no model call is left to read them, and lost with the turn.
+  it('leaves the person’s messages waiting when no step is left to read them', async () => {
+    const model = new ScriptedModel([{ calls: [call('a', 'read_a')] }]);
+    let asked = 0;
+    const { end } = await collect(
+      runTurn(
+        { ...INPUT, maxSteps: 1 },
+        ports(model, undefined, {
+          steering: {
+            take: async () => {
+              asked += 1;
+              return [{ id: 'm1', text: 'Also check Rome.' }];
+            },
+          },
+        }),
+        new AbortController().signal,
+      ),
+    );
+    expect(end.reason).toBe('max_steps');
+    expect(asked).toBe(0);
+  });
+
+  // What breaks this: an answer that ends without running its calls kept
+  // with them, so the turn's messages hold a call with no result, which the
+  // next request and the session log refuse.
+  it.each(['max_tokens', 'error', 'refused'] as const)(
+    'keeps no unanswered call in the messages when the answer ends %s',
+    async (reason) => {
+      const model = new ScriptedModel([
+        {
+          text: 'Writing the file',
+          calls: [call('a', 'write_c')],
+          reason,
+          ...(reason === 'error' ? { error: new ModelError('network', 'fake', 'reset') } : {}),
+        },
+      ]);
+      const { end } = await collect(runTurn(INPUT, ports(model), new AbortController().signal));
+      expect(end.messages).toEqual([
+        { role: 'assistant', content: [{ type: 'text', text: 'Writing the file' }] },
+      ]);
+    },
+  );
+
   it('ends failed with the model error when the model call fails', async () => {
     const error = new ModelError('rate_limited', 'fake', 'slow down', { resetAt: new Date(0) });
     const model = new ScriptedModel([{ reason: 'error', error }]);

@@ -45,7 +45,7 @@ export type StepOutcome =
  * in its arguments, so every path is tested without a model.
  */
 export function decide(state: TurnState, outcome: StepOutcome, maxSteps?: number): TurnNext {
-  const stepsLeft = maxSteps === undefined || state.step < maxSteps;
+  const stepsLeft = hasStepsLeft(state, maxSteps);
   switch (outcome.after) {
     case 'start':
       return { do: 'call_model', reason: 'start' };
@@ -64,6 +64,10 @@ export function decide(state: TurnState, outcome: StepOutcome, maxSteps?: number
       if (!stepsLeft) return { do: 'end', reason: 'max_steps' };
       return { do: 'call_model', reason: outcome.steered ? 'steered' : 'tool_results' };
   }
+}
+
+function hasStepsLeft(state: TurnState, maxSteps?: number): boolean {
+  return maxSteps === undefined || state.step < maxSteps;
 }
 
 const ZERO: Usage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
@@ -108,7 +112,11 @@ export async function* runTurn(
         continue;
       }
       const stopped = yield* runTools(next.calls, ports, state, signal);
-      const steered = stopped ? false : yield* takeSteers(next.calls, ports, state, signal);
+      // With no step left, nothing would read them: they wait for the next turn.
+      const steered =
+        stopped || !hasStepsLeft(state, input.maxSteps)
+          ? false
+          : yield* takeSteers(next.calls, ports, state, signal);
       next = decide(
         state,
         { after: 'tools', steered, stopped: stopped || signal.aborted },
@@ -150,7 +158,13 @@ async function* callModel(
     } else if (event.type === 'done') done = event;
   }
   const message: AssistantMessage = done?.message ?? { role: 'assistant', content: [] };
-  if (message.content.length > 0) state.added.push(message);
+  // An answer that ends the turn runs none of its calls, so it keeps none:
+  // every call the turn keeps has a result.
+  const runsCalls = done?.reason === 'tool_use' || done?.reason === 'end_turn';
+  const kept = runsCalls
+    ? message
+    : { ...message, content: message.content.filter((part) => part.type !== 'tool_call') };
+  if (kept.content.length > 0) state.added.push(kept);
   if (done) {
     state.usage = add(state.usage, done.usage);
     yield { type: 'usage', step: done.usage, total: { ...state.usage } };
