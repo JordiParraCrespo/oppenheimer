@@ -82,7 +82,8 @@
     "unnamedProject": "Project not found",
     "unnamedSession": "Unnamed session",
     "noTasks": "No session in this range belongs to a task.",
-    "loadFailed": "Could not load the table."
+    "loadFailed": "Could not load the table.",
+    "namesFailed": "Could not load the project names."
   },
   "activity": {
     "title": "Activity",
