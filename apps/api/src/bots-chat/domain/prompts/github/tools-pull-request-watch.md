@@ -38,6 +38,8 @@ Stops following a pull request, so it no longer wakes you.
 
 The pull request itself is untouched. list_watches shows what you follow.
 
+Limits: none.
+
 <!-- fragment: watch -->
 
 Pull request #{{number}} of {{fullName}} is {{state}}: there is nothing left to follow. Read how it ended with get_pull_request if it matters.
