@@ -565,7 +565,9 @@ export class BotSessionToolsFactory implements BotToolArea {
       scope: 'sessions:write',
       asks: true,
       subject: (input, context) => this.sessionSubject(context, input.session_id),
-      description: promptText('sessions/tools.send-to-session'),
+      description: promptText('sessions/tools.send-to-session', {
+        maxBytes: String(FIELD_BOUNDS.prompt.maxBytes),
+      }),
       input: z.object({
         session_id: z.uuid().describe(promptText('sessions/tools.send-to-session-session-id')),
         text: z

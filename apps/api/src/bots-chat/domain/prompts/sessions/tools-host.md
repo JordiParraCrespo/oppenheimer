@@ -10,7 +10,9 @@ No host named and you have no home host: ask which host to use, and say they can
 
 <!-- fragment: list-hosts -->
 
-Lists the hosts (machines) the person has connected, whether each is online, how many sessions run on it, and which coding agents it can start. Offline means its runner is not connected now; it says nothing about the machine itself.
+Lists the person's hosts: online state, sessions, and agents each can start.
+
+Lists the hosts (machines) the person has connected: whether each is online, how many sessions run on it, its runner version, and which agents it can start. Offline means its runner is not connected now; it says nothing about the machine itself. Use it to pick a host_id for start_session, run_command or open_terminal, and to see whether a host's runner is too old for something (then update_host_runner).
 
 <!-- fragment: list-hosts-hosts-connected-person -->
 
@@ -18,11 +20,13 @@ No hosts are connected. The person adds one from Hosts in the console.
 
 <!-- fragment: update-host-runner -->
 
-Asks a connected host's runner to install the newest signed release now, as the console's Update runner does, rather than at its next check. Use it when a tool says a host's runner is too old for something, or the person asks. It returns once the request is sent: the runner verifies the release, restarts on it (running sessions keep running) and reconnects, usually within a minute; list_hosts then shows its new version. A runner already current, or pinned to a version, stays as it is. An offline host cannot be asked; its runner updates itself when it is back.
+Updates a host's runner to the newest signed release now.
+
+Asks a connected host's runner to install the newest signed release now, as the console's Update runner does, instead of at its next check. Use it when a tool says a host's runner is too old for what you need, or when the person asks. It returns once the request is sent. The runner verifies the release, restarts on it (running sessions keep running) and reconnects, usually within a minute. Check the new version with list_hosts before retrying what needed it. A runner already current, or pinned to a version, stays as it is. An offline host cannot be asked: its runner updates itself when it is back.
 
 <!-- fragment: update-host-runner-host-id -->
 
-The host to update (from list_hosts).
+The host to update (from list_hosts). Required.
 
 <!-- fragment: update-host-runner-asked-runner-update -->
 
@@ -62,11 +66,13 @@ Narrow by project_id, host_id, state or group, or raise limit.
 
 <!-- fragment: get-session -->
 
-Reads one session: its group and state, project, host, agent, branch, the latest task it was given, the agent's last result when it finished one, what it is waiting on when it asks a question or permission, when it last did something, and the files its agent shared (show_session_file shows an image one). It does not read the live terminal; read_session shows what it did lately, and read_session_transcript what the agent said and did.
+Shows one session's state, what it waits on, its result and files.
+
+Reads one session: its group and state, project, host, agent, branch, the task it was last given, the agent's last result when it finished one, what it waits on (a question or a permission dialog), when it last did something, and the files its agent shared (show_session_file shows an image one). Use it to see whether a session moved on, to get the decision id for answer_session, and for a cloud session's link. It does not read the session's log or its conversation: read_session reads its log, read_session_transcript what its agent said and did.
 
 <!-- fragment: get-session-session-id -->
 
-A session id from list_sessions.
+The session (from list_sessions). Required.
 
 <!-- fragment: get-session-none-runs-vendors -->
 
@@ -79,19 +85,21 @@ none (it runs in its vendor's cloud)
 
 <!-- fragment: get-session-unblock-answer-session -->
 
-unblock it with answer_session; tell the person only when it waits on something you cannot answer from here.
+unblock it with answer_session. Tell the person only when it waits on something you cannot answer from here.
 
 <!-- fragment: show-session -->
 
-Points the person at a session: in the console chat it draws a button that opens it on this call's line; in a WhatsApp or Telegram chat, which draws no buttons, it answers with the session's link for you to write in your reply. Use it when you point them at a session, above all one that needs them in its terminal (a permission dialog get_session cannot answer), and whenever they ask for a session's link. A session you start with start_session already carries one. The button or link adds to your answer and is never the answer: still say in your reply, in words, what you found (what the session did, why it failed, what it waits on).
+Points the person at a session: a button in the chat, or its link.
+
+Points the person at a session. In the console chat it adds a button that opens it; in WhatsApp or Telegram, which draw no buttons, it answers with the session's link for you to write in your reply. Use it when the person needs to look at a session themselves, above all one waiting on a permission dialog that answer_session cannot answer, or when they ask for its link. A session started with start_session already carries one. The button or link is extra: still say in words what you found (what it did, why it failed, what it waits on).
 
 <!-- fragment: show-session-content -->
 
-The person has a button that opens session {{id}} "{{name}}" on this call's line. It only opens the session and answers nothing: now write your reply as if there were no button, with what you found in words (what the session did, why it failed, what it waits on). The person reads your reply, never your thinking.
+The person has a button that opens session {{id}} "{{name}}". It only opens the session and answers nothing. Write your reply in words: what you found (what the session did, why it failed, what it waits on).
 
 <!-- fragment: show-session-channel-content -->
 
-Session {{id}} "{{name}}" opens at {{link}} for the person, signed in to the console. This chat draws no buttons, so write that link in your reply, on a line of its own, exactly as it is; never say a button was sent. It only opens the session and answers nothing: still write what you found in words (what the session did, why it failed, what it waits on). Someone other than the person needs a share link, which only the person can make, from the session's Share in the console.
+Session {{id}} "{{name}}" opens at {{link}} for the person, signed in to the console. This chat draws no buttons: write that link in your reply, on a line of its own, exactly as given. It only opens the session and answers nothing: still say in words what you found. Someone other than the person needs a share link, which only the person can make, from the session's Share in the console.
 
 <!-- fragment: read-session -->
 
