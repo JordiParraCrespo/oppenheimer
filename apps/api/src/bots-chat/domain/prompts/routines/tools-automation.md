@@ -38,7 +38,7 @@ Limits: the prompt is shown up to {{promptMax}} characters.
 
 <!-- fragment: list-automations-limit -->
 
-How many to show, up to {{automationsLimitMax}}. Default 25.
+How many to show, up to {{automationsLimitMax}}. Default {{automationsLimitDefault}}.
 
 <!-- fragment: get-automation-automation-id -->
 
@@ -66,7 +66,7 @@ Lists automation runs: when each fired, its status and the session it started.
 
 Lists automation runs, newest first: each run's cause (a trigger or by hand), status, when it fired and the session it started. Filter by automation, project, status or window. A run's status says whether its session finished, not whether tests passed: read the session with get_session for what the agent reported. Runs that never became a session (skipped, expired) are left out unless you ask for them by status.
 
-Limits: up to {{runsLimitMax}} runs a call; 30 days back at most.
+Limits: up to {{runsLimitMax}} runs a call; the window goes back {{runWindowLongest}} at most.
 
 <!-- fragment: run-history-automation-id -->
 
@@ -82,11 +82,11 @@ Only these statuses. Default: queued, running, completed, failed and cancelled.
 
 <!-- fragment: run-history-window -->
 
-How far back: 24h, 7d or 30d. Default 7d.
+How far back: {{runWindows}}. Default {{runWindowDefault}}.
 
 <!-- fragment: run-history-limit -->
 
-How many runs to show, up to {{runsLimitMax}}. Default 10.
+How many runs to show, up to {{runsLimitMax}}. Default {{runsLimitDefault}}.
 
 <!-- fragment: run-history-runs-last-match -->
 
