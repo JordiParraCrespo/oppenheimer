@@ -24,7 +24,8 @@
     "needsYou": "Te necesitan",
     "running": "En curso",
     "done": "Terminadas",
-    "showDone": "Mostrar terminadas"
+    "active": "Activas",
+    "view": "Vista de sesiones"
   },
   "clear": {
     "title": "Todo al día",
@@ -42,7 +43,8 @@
   },
   "row": {
     "copyCommand": "Copiar comando",
-    "copied": "Copiado"
+    "copied": "Copiado",
+    "now": "ahora"
   },
   "state": {
     "needs-input": "Te necesita",
@@ -77,6 +79,13 @@
     "permission": "Chrome necesita tu permiso para contactar con {{origin}}.",
     "refused": "Oppenheimer lo rechazó: {{detail}}",
     "connectTitle": "Conectar con Oppenheimer",
-    "connectHint": "Envía el estado de estas sesiones a tu consola y entérate de las sesiones en tus equipos."
-  }
+    "connectHint": "Sincroniza estados y conversaciones con tu consola, responde desde allí y consulta en el icono cuántas sesiones de tus equipos te necesitan. Usa un token con sessions:write y cloud-chat:write.",
+    "required": "Introduce la URL de la API y el token para conectarte.",
+    "connectionError": "No se pudo conectar. Comprueba la URL de la API y los permisos de Chrome.",
+    "connecting": "Conectando…"
+  },
+  "search": "Buscar sesiones o repositorios",
+  "noMatches": "No hay coincidencias",
+  "clearSearch": "Borrar búsqueda",
+  "noDone": "Aún no hay sesiones terminadas"
 }
