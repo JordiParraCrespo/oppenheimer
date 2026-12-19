@@ -8,6 +8,7 @@ import { SessionsModule } from '../sessions/sessions.module';
 import { TasksModule } from '../tasks/tasks.module';
 import { AnalyticsMapper } from './analytics.mapper';
 import { AnalyticsSourcesResolver } from './application/analytics-sources.resolver';
+import { SessionTabSourcesResolver } from './application/session-tab-sources.resolver';
 import { FindAnalyticsHttpController } from './queries/find-analytics/find-analytics.http.controller';
 import { FindAnalyticsQueryHandler } from './queries/find-analytics/find-analytics.query-handler';
 import { FindAnalyticsBreakdownHttpController } from './queries/find-analytics-breakdown/find-analytics-breakdown.http.controller';
@@ -18,6 +19,8 @@ import { FindLimitAnalyticsHttpController } from './queries/find-limit-analytics
 import { FindLimitAnalyticsQueryHandler } from './queries/find-limit-analytics/find-limit-analytics.query-handler';
 import { FindSessionAnalyticsHttpController } from './queries/find-session-analytics/find-session-analytics.http.controller';
 import { FindSessionAnalyticsQueryHandler } from './queries/find-session-analytics/find-session-analytics.query-handler';
+import { FindSessionAnalyticsBreakdownHttpController } from './queries/find-session-analytics-breakdown/find-session-analytics-breakdown.http.controller';
+import { FindSessionAnalyticsBreakdownQueryHandler } from './queries/find-session-analytics-breakdown/find-session-analytics-breakdown.query-handler';
 import { FindToolAnalyticsHttpController } from './queries/find-tool-analytics/find-tool-analytics.http.controller';
 import { FindToolAnalyticsQueryHandler } from './queries/find-tool-analytics/find-tool-analytics.query-handler';
 
@@ -43,6 +46,7 @@ import { FindToolAnalyticsQueryHandler } from './queries/find-tool-analytics/fin
   controllers: [
     FindAnalyticsBreakdownHttpController,
     FindAnalyticsHttpController,
+    FindSessionAnalyticsBreakdownHttpController,
     FindSessionAnalyticsHttpController,
     FindToolAnalyticsHttpController,
     FindLimitAnalyticsHttpController,
@@ -53,6 +57,8 @@ import { FindToolAnalyticsQueryHandler } from './queries/find-tool-analytics/fin
     FindAnalyticsBreakdownQueryHandler,
     AnalyticsSourcesResolver,
     FindSessionAnalyticsQueryHandler,
+    FindSessionAnalyticsBreakdownQueryHandler,
+    SessionTabSourcesResolver,
     FindToolAnalyticsQueryHandler,
     FindLimitAnalyticsQueryHandler,
     FindBotAnalyticsQueryHandler,

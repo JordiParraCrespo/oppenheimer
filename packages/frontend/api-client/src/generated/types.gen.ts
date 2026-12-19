@@ -4498,6 +4498,52 @@ export type AnalyticsResponseDto = {
     previousTo?: string | null;
 };
 
+export type SessionAnalyticsBreakdownRowDto = {
+    /**
+     * Seconds of the range from the request (or the range’s start) to the close, the range’s end or now.
+     */
+    durationSeconds: number;
+    /**
+     * Null when not measured.
+     */
+    workingSeconds?: number | null;
+    /**
+     * Null when not measured.
+     */
+    blockedSeconds?: number | null;
+    restarts: number;
+    pullsFollowed: number;
+    /**
+     * Your attended seconds on it.
+     */
+    attendedSeconds: number;
+    /**
+     * At API list prices, US dollars; null when no tokens were reported or none has a price.
+     */
+    costUsd?: number | null;
+    /**
+     * The session, task or project.
+     */
+    id: string;
+    /**
+     * A session's name or a task's title; null for a project, which clients name.
+     */
+    name?: string | null;
+    /**
+     * The project a session or a project row is; null for a task, which spans them.
+     */
+    projectId?: string | null;
+    /**
+     * Sessions counted; 1 for a session.
+     */
+    sessions: number;
+};
+
+export type SessionAnalyticsBreakdownResponseDto = {
+    data: Array<SessionAnalyticsBreakdownRowDto>;
+    meta: AnalyticsBreakdownMetaDto;
+};
+
 export type SessionAnalyticsTotalsDto = {
     /**
      * Sessions that lived in the range: requested in it, active in it, or still running through it.
@@ -4606,95 +4652,6 @@ export type SessionHostCountDto = {
     workingSeconds: number;
 };
 
-export type SessionAnalyticsSessionDto = {
-    /**
-     * Seconds of the range from the request (or the range’s start) to the close, the range’s end or now.
-     */
-    durationSeconds: number;
-    /**
-     * Null when not measured.
-     */
-    workingSeconds?: number | null;
-    /**
-     * Null when not measured.
-     */
-    blockedSeconds?: number | null;
-    restarts: number;
-    pullsFollowed: number;
-    /**
-     * Your attended seconds on it.
-     */
-    attendedSeconds: number;
-    /**
-     * At API list prices, US dollars; null when no tokens were reported or none has a price.
-     */
-    costUsd?: number | null;
-    sessionId: string;
-    name: string;
-    projectId: string;
-    hostId?: string | null;
-    agent: string;
-    place: 'worktree' | 'folder' | 'cloud';
-    origin: 'person' | 'automation' | 'review' | 'bot';
-    taskIds: Array<string>;
-    failedStarts: number;
-};
-
-export type SessionAnalyticsProjectDto = {
-    /**
-     * Seconds of the range from the request (or the range’s start) to the close, the range’s end or now.
-     */
-    durationSeconds: number;
-    /**
-     * Null when not measured.
-     */
-    workingSeconds?: number | null;
-    /**
-     * Null when not measured.
-     */
-    blockedSeconds?: number | null;
-    restarts: number;
-    pullsFollowed: number;
-    /**
-     * Your attended seconds on it.
-     */
-    attendedSeconds: number;
-    /**
-     * At API list prices, US dollars; null when no tokens were reported or none has a price.
-     */
-    costUsd?: number | null;
-    projectId: string;
-    sessions: number;
-};
-
-export type SessionAnalyticsTaskDto = {
-    /**
-     * Seconds of the range from the request (or the range’s start) to the close, the range’s end or now.
-     */
-    durationSeconds: number;
-    /**
-     * Null when not measured.
-     */
-    workingSeconds?: number | null;
-    /**
-     * Null when not measured.
-     */
-    blockedSeconds?: number | null;
-    restarts: number;
-    pullsFollowed: number;
-    /**
-     * Your attended seconds on it.
-     */
-    attendedSeconds: number;
-    /**
-     * At API list prices, US dollars; null when no tokens were reported or none has a price.
-     */
-    costUsd?: number | null;
-    taskId: string;
-    title: string;
-    sessions: number;
-};
-
 export type SessionAnalyticsResponseDto = {
     from: string;
     to: string;
@@ -4704,10 +4661,6 @@ export type SessionAnalyticsResponseDto = {
      * Every day of the range, `YYYY-MM-DD`; every `…ByDay` follows it.
      */
     days: Array<string>;
-    /**
-     * More sessions lived in the range than one read takes; the figures cover the most recently active.
-     */
-    truncated: boolean;
     totals: SessionAnalyticsTotalsDto;
     /**
      * Seconds working per day.
@@ -4736,9 +4689,6 @@ export type SessionAnalyticsResponseDto = {
      * Cloud sessions run on no host and are not here.
      */
     hosts: Array<SessionHostCountDto>;
-    sessions: Array<SessionAnalyticsSessionDto>;
-    projects: Array<SessionAnalyticsProjectDto>;
-    tasks: Array<SessionAnalyticsTaskDto>;
 };
 
 export type ToolAnalyticsTotalsDto = {
@@ -17986,6 +17936,44 @@ export type FindAnalyticsResponses = {
 };
 
 export type FindAnalyticsResponse = FindAnalyticsResponses[keyof FindAnalyticsResponses];
+
+export type FindSessionAnalyticsBreakdownData = {
+    body?: never;
+    path?: never;
+    query: {
+        limit?: number;
+        page?: number;
+        group: 'sessions' | 'tasks' | 'projects';
+        projectId?: string;
+        timeZone: string;
+        to: string;
+        from: string;
+    };
+    url: '/api/v1/analytics/sessions/breakdown';
+};
+
+export type FindSessionAnalyticsBreakdownErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindSessionAnalyticsBreakdownError = FindSessionAnalyticsBreakdownErrors[keyof FindSessionAnalyticsBreakdownErrors];
+
+export type FindSessionAnalyticsBreakdownResponses = {
+    200: SessionAnalyticsBreakdownResponseDto;
+};
+
+export type FindSessionAnalyticsBreakdownResponse = FindSessionAnalyticsBreakdownResponses[keyof FindSessionAnalyticsBreakdownResponses];
 
 export type FindSessionAnalyticsData = {
     body?: never;

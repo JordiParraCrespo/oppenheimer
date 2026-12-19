@@ -4,6 +4,7 @@ export {
   useSuspenseBotAnalytics,
   useSuspenseLimitAnalytics,
   useSuspenseSessionAnalytics,
+  useSuspenseSessionAnalyticsBreakdown,
   useSuspenseToolAnalytics,
 } from './analytics.queries';
 export {

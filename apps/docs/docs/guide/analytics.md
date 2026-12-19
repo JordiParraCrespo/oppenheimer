@@ -48,7 +48,7 @@ Under the tiles:
 - **Where they run**: sessions by place (worktree, folder or cloud) and by host.
 - A table **by session, task or project**: waited on you first, then working time, how long it was open, your own attended time, its cost at API prices, restarts and pull requests followed. A session row opens the session. A session in two tasks counts in both.
 
-One read takes at most 90 days and the 500 most recently active sessions; past that, the tab says its numbers cover those 500.
+One read takes at most 90 days, and counts every session that lived in them. The table shows ten rows at a time; the page is in the address, so a link opens on it.
 
 What the tab does not measure yet:
 

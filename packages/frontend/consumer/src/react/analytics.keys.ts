@@ -3,7 +3,10 @@
 import type { LimitAnalyticsQuery, ToolAnalyticsQuery } from '../modules/analytics/ai-pages';
 import type { AnalyticsBreakdownQuery, AnalyticsQuery } from '../modules/analytics/analytics';
 import type { BotAnalyticsQuery } from '../modules/analytics/bot-analytics';
-import type { SessionAnalyticsQuery } from '../modules/analytics/session-analytics';
+import type {
+  SessionAnalyticsBreakdownQuery,
+  SessionAnalyticsQuery,
+} from '../modules/analytics/session-analytics';
 
 export const analyticsKeys = {
   all: ['analytics'] as const,
@@ -15,6 +18,9 @@ export const analyticsKeys = {
   /** The Sessions tab's reads: one per range, day, zone and project. */
   sessions: () => [...analyticsKeys.all, 'sessions'] as const,
   sessionsOf: (query: SessionAnalyticsQuery) => [...analyticsKeys.sessions(), query] as const,
+  /** The Sessions tab's table: one per range, zone, project, grouping and page. */
+  sessionsBreakdownOf: (query: SessionAnalyticsBreakdownQuery) =>
+    [...analyticsKeys.all, 'sessions-breakdown', query] as const,
   /** The Bots tab's reads: one per range, day and zone. */
   bots: () => [...analyticsKeys.all, 'bots'] as const,
   botsOf: (query: BotAnalyticsQuery) => [...analyticsKeys.bots(), query] as const,

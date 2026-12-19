@@ -16,9 +16,11 @@ interface Breakdown {
 const today = () => new Date().toISOString().slice(0, 10);
 
 /**
- * Analytics' breakdown pages on the API: every session that counted is in
- * the total and on exactly one page, past the 500 the overview once cut its
- * list at, and `GET /analytics` no longer sends the list at all.
+ * Analytics' breakdowns page on the API: every session that counted is in
+ * the total and on exactly one page, past the 500 the overview and the
+ * Sessions tab once cut their lists at, and the figures' reads no longer send
+ * the lists at all. The Sessions tab's totals once counted only the 500 most
+ * recently active sessions.
  */
 test.describe('Analytics breakdown', () => {
   test('pages through 605 sessions, most attended first, and groups them by project', async () => {
@@ -67,6 +69,50 @@ test.describe('Analytics breakdown', () => {
     };
     expect(body).not.toHaveProperty('sessions');
     expect(body.totals.attendedSeconds).toBe(((605 * 606) / 2) * 5);
+  });
+
+  test('counts every one of 605 sessions on the Sessions tab and pages its table', async () => {
+    const { api, userId } = await signedUpContext('analytics-sessions');
+    const { session } = (await (await getSession(api)).json()) as {
+      session: { activeOrganizationId: string };
+    };
+    const { projectIds } = await insertAttendedSessions(session.activeOrganizationId, userId, 605);
+    const range = { from: today(), to: today(), timeZone: 'UTC' };
+
+    const tab = await api.get('/api/v1/analytics/sessions', { params: range });
+    expect(tab.status(), await tab.text()).toBe(200);
+    const figures = (await tab.json()) as Record<string, unknown> & {
+      totals: { sessions: number; started: number };
+    };
+    expect(figures.totals).toMatchObject({ sessions: 605, started: 605 });
+    expect(figures).not.toHaveProperty('truncated');
+    expect(figures).not.toHaveProperty('sessions');
+
+    const breakdown = async (params: Record<string, string | number>) => {
+      const answer = await api.get('/api/v1/analytics/sessions/breakdown', {
+        params: { ...range, ...params },
+      });
+      expect(answer.status(), await answer.text()).toBe(200);
+      return (await answer.json()) as Breakdown;
+    };
+    const first = await breakdown({ group: 'sessions', page: 1, limit: 10 });
+    expect(first.meta).toEqual({ total: 605, page: 1, limit: 10, totalPages: 61 });
+    expect(first.data[0]).toMatchObject({ sessions: 1 });
+    expect(first.data[0]?.name).toMatch(/^Session \d{4}$/);
+
+    const last = await breakdown({ group: 'sessions', page: 61, limit: 10 });
+    expect(last.data).toHaveLength(5);
+    const pastTheEnd = await breakdown({ group: 'sessions', page: 99, limit: 10 });
+    expect(pastTheEnd.meta.page).toBe(61);
+    expect(pastTheEnd.data.map((row) => row.id)).toEqual(last.data.map((row) => row.id));
+
+    const projects = await breakdown({ group: 'projects' });
+    expect(projects.meta.total).toBe(2);
+    const bySessions = [...projects.data].sort((a, b) => b.sessions - a.sessions);
+    expect(bySessions.map((row) => [row.projectId, row.sessions])).toEqual([
+      [projectIds[0], 303],
+      [projectIds[1], 302],
+    ]);
   });
 
   test('refuses a limit past the API page maximum', async () => {

@@ -5001,7 +5001,6 @@
     "sessions": {
       "loadFailed": "No se pudieron cargar las cifras de las sesiones.",
       "periodNote": "El tiempo de los agentes sale de los estados que informan.",
-      "truncated": "Hubo más de {{count}} sesiones activas en este periodo. Estas cifras cuentan las {{count}} activas más recientes.",
       "notMeasured": "Sin datos",
       "empty": {
         "title": "No hay sesiones en este periodo",
@@ -5082,6 +5081,7 @@
         "tasks": "Tareas",
         "projects": "Proyectos",
         "noTasks": "Ninguna sesión de este periodo pertenece a una tarea.",
+        "loadFailed": "No se pudo cargar la tabla.",
         "unnamedSession": "Sesión sin nombre",
         "unnamedProject": "Proyecto no encontrado"
       }

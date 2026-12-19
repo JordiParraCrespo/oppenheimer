@@ -5,6 +5,7 @@ import {
   type BotAnalyticsResponseDto,
   heyApiSdk,
   type LimitAnalyticsResponseDto,
+  type SessionAnalyticsBreakdownResponseDto,
   type SessionAnalyticsResponseDto,
   type ToolAnalyticsResponseDto,
 } from '@oppenheimer/api-client';
@@ -26,7 +27,12 @@ import type {
 } from './analytics';
 import { AnalyticsErrors } from './analytics.errors';
 import type { BotAnalytics, BotAnalyticsQuery } from './bot-analytics';
-import type { SessionAnalytics, SessionAnalyticsQuery } from './session-analytics';
+import type {
+  SessionAnalytics,
+  SessionAnalyticsBreakdown,
+  SessionAnalyticsBreakdownQuery,
+  SessionAnalyticsQuery,
+} from './session-analytics';
 
 /** A row's figures, with what was not measured as `null` whether the API left it out or sent it. */
 function toTotals(data: AnalyticsTotalsDto): AnalyticsTotals {
@@ -83,20 +89,6 @@ function toAnalytics(data: AnalyticsResponseDto): Analytics {
 
 /** The Sessions tab's read, with what was not measured as `null` whether the API left it out or sent it. */
 function toSessionAnalytics(data: SessionAnalyticsResponseDto): SessionAnalytics {
-  const figures = <
-    T extends {
-      workingSeconds?: number | null;
-      blockedSeconds?: number | null;
-      costUsd?: number | null;
-    },
-  >(
-    row: T,
-  ) => ({
-    ...row,
-    workingSeconds: row.workingSeconds ?? null,
-    blockedSeconds: row.blockedSeconds ?? null,
-    costUsd: row.costUsd ?? null,
-  });
   const { totals } = data;
   return {
     ...data,
@@ -116,9 +108,31 @@ function toSessionAnalytics(data: SessionAnalyticsResponseDto): SessionAnalytics
       answers: day.answers,
     })),
     slowestHour: data.slowestHour ?? null,
-    sessions: data.sessions.map((row) => ({ ...figures(row), hostId: row.hostId ?? null })),
-    projects: data.projects.map(figures),
-    tasks: data.tasks.map(figures),
+  };
+}
+
+function toSessionBreakdown({
+  data,
+  meta,
+}: SessionAnalyticsBreakdownResponseDto): SessionAnalyticsBreakdown {
+  return {
+    rows: data.map((row) => ({
+      id: row.id,
+      name: row.name ?? null,
+      projectId: row.projectId ?? null,
+      sessions: row.sessions,
+      durationSeconds: row.durationSeconds,
+      workingSeconds: row.workingSeconds ?? null,
+      blockedSeconds: row.blockedSeconds ?? null,
+      restarts: row.restarts,
+      pullsFollowed: row.pullsFollowed,
+      attendedSeconds: row.attendedSeconds,
+      costUsd: row.costUsd ?? null,
+    })),
+    total: meta.total,
+    page: meta.page,
+    limit: meta.limit,
+    pages: meta.totalPages,
   };
 }
 
@@ -250,6 +264,13 @@ export class AnalyticsRepository {
   sessions(query: SessionAnalyticsQuery): Promise<SessionAnalytics> {
     return callApi(AnalyticsErrors.FETCH_FAILED, async (api) =>
       toSessionAnalytics(await api.body(heyApiSdk.findSessionAnalytics({ query }))),
+    );
+  }
+
+  /** One page of the Sessions tab's table, by session, task or project, waited on you first. */
+  sessionsBreakdown(query: SessionAnalyticsBreakdownQuery): Promise<SessionAnalyticsBreakdown> {
+    return callApi(AnalyticsErrors.FETCH_FAILED, async (api) =>
+      toSessionBreakdown(await api.body(heyApiSdk.findSessionAnalyticsBreakdown({ query }))),
     );
   }
 
