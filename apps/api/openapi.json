@@ -25729,6 +25729,277 @@
         ]
       }
     },
+    "/api/v1/subscriptions": {
+      "get": {
+        "description": "Every plan, cancelled ones included, by name; at most 100.",
+        "operationId": "findSubscriptions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SubscriptionResponseDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the workspace’s subscriptions",
+        "tags": [
+          "Subscriptions"
+        ]
+      },
+      "post": {
+        "description": "A paid plan: its price a cycle, the day of its first charge, and its last day once cancelled.",
+        "operationId": "createSubscription",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSubscriptionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "SUBSCRIPTIONS_002 — Ends before it starts",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SUBSCRIPTIONS_003 — Too many subscriptions",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a subscription",
+        "tags": [
+          "Subscriptions"
+        ]
+      }
+    },
+    "/api/v1/subscriptions/{id}": {
+      "patch": {
+        "description": "Absent fields stay. `endsOn` cancels the plan on that day; `null` renews it again.",
+        "operationId": "updateSubscription",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSubscriptionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "SUBSCRIPTIONS_002 — Ends before it starts",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SUBSCRIPTIONS_001 — Subscription not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change a subscription",
+        "tags": [
+          "Subscriptions"
+        ]
+      },
+      "delete": {
+        "operationId": "deleteSubscription",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SUBSCRIPTIONS_001 — Subscription not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a subscription",
+        "tags": [
+          "Subscriptions"
+        ]
+      }
+    },
     "/api/v1/mail/gmail/connections": {
       "get": {
         "description": "Every Gmail account the caller connected for their bots, oldest first (five at most): its address, its name, and whether Google still honours it.",
@@ -30745,6 +31016,8 @@
                 "tasks:write",
                 "calendar:read",
                 "calendar:write",
+                "subscriptions:read",
+                "subscriptions:write",
                 "mail:read",
                 "mail:write",
                 "whatsapp:read",
@@ -30814,6 +31087,8 @@
                 "tasks:write",
                 "calendar:read",
                 "calendar:write",
+                "subscriptions:read",
+                "subscriptions:write",
                 "mail:read",
                 "mail:write",
                 "whatsapp:read",
@@ -30925,6 +31200,8 @@
                 "tasks:write",
                 "calendar:read",
                 "calendar:write",
+                "subscriptions:read",
+                "subscriptions:write",
                 "mail:read",
                 "mail:write",
                 "whatsapp:read",
@@ -31060,6 +31337,8 @@
               "tasks:write",
               "calendar:read",
               "calendar:write",
+              "subscriptions:read",
+              "subscriptions:write",
               "mail:read",
               "mail:write",
               "whatsapp:read",
@@ -31148,6 +31427,7 @@
               "bots",
               "tasks",
               "calendar",
+              "subscriptions",
               "mail",
               "whatsapp",
               "telegram",
@@ -31243,6 +31523,8 @@
                 "tasks:write",
                 "calendar:read",
                 "calendar:write",
+                "subscriptions:read",
+                "subscriptions:write",
                 "mail:read",
                 "mail:write",
                 "whatsapp:read",
@@ -31326,6 +31608,8 @@
                 "tasks:write",
                 "calendar:read",
                 "calendar:write",
+                "subscriptions:read",
+                "subscriptions:write",
                 "mail:read",
                 "mail:write",
                 "whatsapp:read",
@@ -31444,6 +31728,8 @@
                 "tasks:write",
                 "calendar:read",
                 "calendar:write",
+                "subscriptions:read",
+                "subscriptions:write",
                 "mail:read",
                 "mail:write",
                 "whatsapp:read",
@@ -48237,6 +48523,137 @@
           "events",
           "accounts"
         ]
+      },
+      "SubscriptionResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Claude Max"
+          },
+          "priceCents": {
+            "type": "number",
+            "description": "The price a cycle, in minor units of `currency`.",
+            "example": 20000
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO 4217, upper case.",
+            "example": "USD"
+          },
+          "cycle": {
+            "type": "string",
+            "enum": [
+              "monthly",
+              "yearly"
+            ]
+          },
+          "startedOn": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-06-13",
+            "description": "The first charge; each renewal falls on its day of the month."
+          },
+          "endsOn": {
+            "type": "string",
+            "nullable": true,
+            "format": "date",
+            "description": "A cancelled plan’s last day; no renewal falls on or after it."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "priceCents",
+          "currency",
+          "cycle",
+          "startedOn"
+        ]
+      },
+      "CreateSubscriptionRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "priceCents": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": false,
+            "maximum": 100000000,
+            "exclusiveMaximum": false
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{3}$"
+          },
+          "cycle": {
+            "type": "string",
+            "enum": [
+              "monthly",
+              "yearly"
+            ]
+          },
+          "startedOn": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "endsOn": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "priceCents",
+          "currency",
+          "cycle",
+          "startedOn"
+        ]
+      },
+      "UpdateSubscriptionRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "priceCents": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": false,
+            "maximum": 100000000,
+            "exclusiveMaximum": false
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{3}$"
+          },
+          "cycle": {
+            "type": "string",
+            "enum": [
+              "monthly",
+              "yearly"
+            ]
+          },
+          "startedOn": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "endsOn": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "nullable": true
+          }
+        }
       },
       "GmailWatchResponseDto": {
         "type": "object",

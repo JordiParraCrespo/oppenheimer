@@ -29,6 +29,7 @@ export const SCOPE_RESOURCES = [
   'bots',
   'tasks',
   'calendar',
+  'subscriptions',
   'mail',
   'whatsapp',
   'telegram',
@@ -536,6 +537,29 @@ export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
           { action: 'create', subject: 'Calendar' },
           { action: 'update', subject: 'Calendar' },
           { action: 'delete', subject: 'Calendar' },
+        ],
+      },
+    },
+  },
+  {
+    resource: 'subscriptions',
+    label: 'Subscriptions',
+    description: 'The paid plans the workspace keeps, and what they cost.',
+    levels: {
+      read: {
+        scope: 'subscriptions:read',
+        label: 'Read',
+        description: 'Read the plans, their prices and their renewals.',
+        policies: [{ action: 'read', subject: 'Subscription' }],
+      },
+      write: {
+        scope: 'subscriptions:write',
+        label: 'Edit',
+        description: 'Add, change and remove plans.',
+        policies: [
+          { action: 'create', subject: 'Subscription' },
+          { action: 'update', subject: 'Subscription' },
+          { action: 'delete', subject: 'Subscription' },
         ],
       },
     },

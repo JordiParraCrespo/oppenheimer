@@ -466,7 +466,8 @@
       "overview": "Overview",
       "models": "Models",
       "tools": "Tools",
-      "limits": "Limits"
+      "limits": "Limits",
+      "subscriptions": "Subscriptions"
     },
     "source": {
       "sessions": "Sessions",
@@ -584,6 +585,68 @@
       "fullOfWindows_one": "{{full}} of {{count}} window reached 100%",
       "fullOfWindows_other": "{{full}} of {{count}} windows reached 100%",
       "measuredFrom": "Measured from {{date}}"
+    },
+    "subscriptions": {
+      "loadFailed": "Couldn't load your subscriptions.",
+      "emptyTitle": "No subscriptions yet",
+      "emptyDescription": "Add the plans you pay for, like Claude Max or ChatGPT Pro, to see what they cost and when each renews.",
+      "addButton": "Add subscription",
+      "addTitle": "Add a subscription",
+      "editTitle": "Edit subscription",
+      "add": "Add",
+      "save": "Save",
+      "saveFailed": "Couldn't save the subscription.",
+      "edit": "Edit",
+      "remove": "Remove",
+      "removing": "Removing…",
+      "removeTitle": "Remove {{name}}?",
+      "removeBody": "Its charges leave every total. To keep its history, set the day it ends instead.",
+      "removeFailed": "Couldn't remove the subscription.",
+      "actions": "Actions for {{name}}",
+      "spent": "Spent",
+      "spentDetail_one": "Charged on this day",
+      "spentDetail_other": "Charged in these {{count}} days",
+      "monthly": "A month",
+      "monthlyDetail_one": "{{count}} plan running",
+      "monthlyDetail_other": "{{count}} plans running",
+      "next": "Next renewal",
+      "noRenewal": "None due",
+      "value": "Worth at API prices",
+      "times": "{{value}}×",
+      "valueDetail": "{{api}} at API prices for {{plans}} of plans",
+      "valueNone": "Needs a plan in USD and priced usage in these days",
+      "nothing": "Nothing",
+      "tableTitle": "Plans",
+      "column": {
+        "plan": "Plan",
+        "price": "Price",
+        "spent": "Spent",
+        "renews": "Renews",
+        "actions": "Actions"
+      },
+      "per": {
+        "monthly": "{{price}}/mo",
+        "yearly": "{{price}}/yr"
+      },
+      "cycle": {
+        "monthly": "Monthly",
+        "yearly": "Yearly"
+      },
+      "status": {
+        "ends": "Ends {{date}}",
+        "ended": "Ended",
+        "upcoming": "Starts {{date}}"
+      },
+      "form": {
+        "name": "Name",
+        "namePlaceholder": "Claude Max",
+        "price": "Price",
+        "currency": "Currency",
+        "cycle": "Billed",
+        "startedOn": "First charge",
+        "endsOn": "Ends",
+        "endsOnNone": "Keeps renewing"
+      }
     }
   },
   "kpi": {

@@ -12,6 +12,7 @@ import { InboxReportChangesDomainEventHandler } from './application/event-handle
 import { PlanChangesDomainEventHandler } from './application/event-handlers/plan-changes.domain-event-handler';
 import { ProjectChangesDomainEventHandler } from './application/event-handlers/project-changes.domain-event-handler';
 import { SessionChangesDomainEventHandler } from './application/event-handlers/session-changes.domain-event-handler';
+import { SubscriptionChangesDomainEventHandler } from './application/event-handlers/subscription-changes.domain-event-handler';
 import { RedisWorkspaceEventsAdapter } from './infrastructure/redis-workspace-events.adapter';
 import { StreamWorkspaceEventsHttpController } from './queries/stream-workspace-events/stream-workspace-events.http.controller';
 import { StreamWorkspaceEventsQueryHandler } from './queries/stream-workspace-events/stream-workspace-events.query-handler';
@@ -45,6 +46,7 @@ import { WORKSPACE_EVENT_BUS } from './workspace-events.di-tokens';
     InboxMarkChangesDomainEventHandler,
     InboxReportChangesDomainEventHandler,
     ArtifactChangesDomainEventHandler,
+    SubscriptionChangesDomainEventHandler,
   ],
 })
 export class WorkspaceEventsModule {}

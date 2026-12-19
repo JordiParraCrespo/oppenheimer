@@ -103,7 +103,7 @@ export const ANALYTICS_TABS = ['work', 'sessions', 'ai', 'github', 'bots'] as co
 export type AnalyticsTab = (typeof ANALYTICS_TABS)[number];
 
 /** The AI tab's pages, in the order its sidebar rows list them; Overview is the tab's own path. */
-export const AI_PAGES = ['overview', 'models', 'tools', 'limits'] as const;
+export const AI_PAGES = ['overview', 'models', 'tools', 'limits', 'subscriptions'] as const;
 export type AiPage = (typeof AI_PAGES)[number];
 
 /** The address of an AI page. */

@@ -93,6 +93,7 @@ import { RelayModule } from './relay/relay.module';
 import { RolesModule } from './roles/roles.module';
 import { SessionsModule } from './sessions/sessions.module';
 import { SlackModule } from './slack/slack.module';
+import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 import { TasksModule } from './tasks/tasks.module';
 import { TelegramModule } from './telegram/telegram.module';
 import { CredentialThrottlerGuard } from './throttling/guards/credential-throttler.guard';
@@ -298,6 +299,7 @@ import { WorkspaceEventsModule } from './workspace-events/workspace-events.modul
     TasksModule,
     AnalyticsModule,
     CalendarModule,
+    SubscriptionsModule,
     MailModule,
     WhatsappModule,
     TelegramModule,

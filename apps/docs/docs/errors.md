@@ -1179,6 +1179,17 @@ project, so leave `projectId` out when choosing one.
 Nothing changed; read it again and decide again. A write that names no version
 always lands, and still moves the version on.
 
+## Subscriptions
+
+The paid plans a workspace keeps, entered by hand for Analytics → AI →
+Subscriptions. See `product/design/analytics/subscriptions.md`.
+
+| Code                                             | Title                                                 | HTTP |
+| ------------------------------------------------ | ----------------------------------------------------- | ---- |
+| `SUBSCRIPTIONS_001` <a id="subscriptions_001" /> | Subscription not found                                | 404  |
+| `SUBSCRIPTIONS_002` <a id="subscriptions_002" /> | A subscription ends on or after its first charge      | 400  |
+| `SUBSCRIPTIONS_003` <a id="subscriptions_003" /> | That is as many subscriptions as a workspace keeps    | 409  |
+
 ## Calendar
 
 Plan's calendar: the workspace's own events, and a person's Google Calendar read

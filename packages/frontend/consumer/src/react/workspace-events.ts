@@ -13,6 +13,7 @@ import { hostsKeys } from './hosts.keys';
 import { inboxKeys } from './inbox.keys';
 import { projectsKeys } from './projects.keys';
 import { sessionsKeys } from './sessions.keys';
+import { subscriptionsKeys } from './subscriptions.keys';
 import { tasksKeys } from './tasks.keys';
 import { setWorkspaceStream } from './workspace-stream-status';
 
@@ -133,6 +134,8 @@ const REFRESHES: RefreshTable = {
       announcesEvery: true,
     },
   ],
+  // Every add, change and removal raises it, from the console, `opp` or MCP.
+  'subscription.changed': [{ prefix: subscriptionsKeys.all, announcesEvery: true }],
 };
 
 /** The reads one event refreshes, at the keys they already have. */

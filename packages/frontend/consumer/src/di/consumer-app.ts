@@ -33,6 +33,8 @@ import type { SessionsService } from '../modules/sessions';
 import { SessionsModule } from '../modules/sessions';
 import type { SlackRepository } from '../modules/slack';
 import { SlackModule } from '../modules/slack';
+import type { SubscriptionsRepository } from '../modules/subscriptions';
+import { SubscriptionsModule } from '../modules/subscriptions';
 import type { TasksRepository } from '../modules/tasks';
 import { TasksModule } from '../modules/tasks';
 import type { TelegramRepository } from '../modules/telegram';
@@ -57,6 +59,7 @@ export const consumerModules = [
   CalendarModule,
   AnalyticsModule,
   CloudAgentsModule,
+  SubscriptionsModule,
   MailModule,
   WhatsappModule,
   TelegramModule,
@@ -155,6 +158,11 @@ export class ConsumerApp {
   /** Coding agents in a vendor's cloud, on the reader's own key for the vendor. */
   get cloudAgents(): CloudAgentsRepository {
     return this.kernel.container.get(TOKENS.CloudAgentsRepository);
+  }
+
+  /** The paid plans the workspace keeps, for Analytics' spend and renewals. */
+  get subscriptions(): SubscriptionsRepository {
+    return this.kernel.container.get(TOKENS.SubscriptionsRepository);
   }
 
   get mail(): MailRepository {

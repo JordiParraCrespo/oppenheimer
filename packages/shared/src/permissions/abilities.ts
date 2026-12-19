@@ -92,6 +92,9 @@ export const KNOWN_SUBJECTS = [
   // key for that vendor. Workspace-owned like sessions, and every read is also
   // the caller's own.
   'CloudAgent',
+  // The paid plans the person keeps, entered by hand for Analytics' spend:
+  // workspace-owned like the calendar.
+  'Subscription',
   'all',
 ] as const;
 
@@ -420,6 +423,11 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<string, PermissionDefinition[]> = {
     {
       action: 'manage',
       subject: 'CloudAgent',
+      conditions: { organizationId: ACTIVE_ORGANIZATION_ID },
+    },
+    {
+      action: 'manage',
+      subject: 'Subscription',
       conditions: { organizationId: ACTIVE_ORGANIZATION_ID },
     },
   ],

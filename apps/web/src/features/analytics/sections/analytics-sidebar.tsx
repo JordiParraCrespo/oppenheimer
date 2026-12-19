@@ -4,6 +4,7 @@ import {
   ChartColumn,
   CircleCheck,
   Cpu,
+  CreditCard,
   Gauge,
   GitPullRequest,
   Sparkles,
@@ -35,6 +36,7 @@ const AI_ICONS: Record<AiPage, ReactNode> = {
   models: <Cpu />,
   tools: <Wrench />,
   limits: <Gauge />,
+  subscriptions: <CreditCard />,
 };
 
 /** A row's link keeps the range or the picked days, and the project where the tab takes one. */

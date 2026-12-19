@@ -11,6 +11,8 @@ function utcMidnight(iso: string): Date {
 const STYLES = {
   /** "Oct 7" */
   short: { month: 'short', day: 'numeric', timeZone: 'UTC' },
+  /** "Oct 7, 2027", for a day outside this year. */
+  shortWithYear: { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' },
   /** "Tue, Oct 6" */
   long: { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' },
   /** "Tue, Oct 6, 2027", for a day outside this year. */

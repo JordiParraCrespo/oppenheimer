@@ -74,6 +74,7 @@ import { Route as AuthenticatedSettingsWhatsappRouteImport } from './routes/_aut
 import { Route as AuthenticatedAnalyticsAiIndexRouteImport } from './routes/_authenticated/analytics/ai/index'
 import { Route as AuthenticatedAnalyticsAiLimitsRouteImport } from './routes/_authenticated/analytics/ai/limits'
 import { Route as AuthenticatedAnalyticsAiModelsRouteImport } from './routes/_authenticated/analytics/ai/models'
+import { Route as AuthenticatedAnalyticsAiSubscriptionsRouteImport } from './routes/_authenticated/analytics/ai/subscriptions'
 import { Route as AuthenticatedAnalyticsAiToolsRouteImport } from './routes/_authenticated/analytics/ai/tools'
 import { Route as AuthenticatedAutomationsBotsBotIdRouteImport } from './routes/_authenticated/automations_.bots.$botId'
 import { Route as AuthenticatedBotsBotIdSettingsRouteImport } from './routes/_authenticated/bots_.$botId.settings'
@@ -456,6 +457,12 @@ const AuthenticatedAnalyticsAiModelsRoute =
     path: '/models',
     getParentRoute: () => AuthenticatedAnalyticsAiRoute,
   } as any)
+const AuthenticatedAnalyticsAiSubscriptionsRoute =
+  AuthenticatedAnalyticsAiSubscriptionsRouteImport.update({
+    id: '/subscriptions',
+    path: '/subscriptions',
+    getParentRoute: () => AuthenticatedAnalyticsAiRoute,
+  } as any)
 const AuthenticatedAnalyticsAiToolsRoute =
   AuthenticatedAnalyticsAiToolsRouteImport.update({
     id: '/tools',
@@ -669,6 +676,7 @@ export interface FileRoutesByFullPath {
   '/settings/': typeof AuthenticatedSettingsIndexRoute
   '/analytics/ai/limits': typeof AuthenticatedAnalyticsAiLimitsRoute
   '/analytics/ai/models': typeof AuthenticatedAnalyticsAiModelsRoute
+  '/analytics/ai/subscriptions': typeof AuthenticatedAnalyticsAiSubscriptionsRoute
   '/analytics/ai/tools': typeof AuthenticatedAnalyticsAiToolsRoute
   '/automations/bots/$botId': typeof AuthenticatedAutomationsBotsBotIdRoute
   '/bots/$botId/settings': typeof AuthenticatedBotsBotIdSettingsRouteWithChildren
@@ -752,6 +760,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsIndexRoute
   '/analytics/ai/limits': typeof AuthenticatedAnalyticsAiLimitsRoute
   '/analytics/ai/models': typeof AuthenticatedAnalyticsAiModelsRoute
+  '/analytics/ai/subscriptions': typeof AuthenticatedAnalyticsAiSubscriptionsRoute
   '/analytics/ai/tools': typeof AuthenticatedAnalyticsAiToolsRoute
   '/automations/bots/$botId': typeof AuthenticatedAutomationsBotsBotIdRoute
   '/plan/artifacts/$artifactId': typeof AuthenticatedPlanArtifactsArtifactIdRoute
@@ -844,6 +853,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
   '/_authenticated/analytics/ai/limits': typeof AuthenticatedAnalyticsAiLimitsRoute
   '/_authenticated/analytics/ai/models': typeof AuthenticatedAnalyticsAiModelsRoute
+  '/_authenticated/analytics/ai/subscriptions': typeof AuthenticatedAnalyticsAiSubscriptionsRoute
   '/_authenticated/analytics/ai/tools': typeof AuthenticatedAnalyticsAiToolsRoute
   '/_authenticated/automations_/bots/$botId': typeof AuthenticatedAutomationsBotsBotIdRoute
   '/_authenticated/bots_/$botId/settings': typeof AuthenticatedBotsBotIdSettingsRouteWithChildren
@@ -935,6 +945,7 @@ export interface FileRouteTypes {
     | '/settings/'
     | '/analytics/ai/limits'
     | '/analytics/ai/models'
+    | '/analytics/ai/subscriptions'
     | '/analytics/ai/tools'
     | '/automations/bots/$botId'
     | '/bots/$botId/settings'
@@ -1018,6 +1029,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/analytics/ai/limits'
     | '/analytics/ai/models'
+    | '/analytics/ai/subscriptions'
     | '/analytics/ai/tools'
     | '/automations/bots/$botId'
     | '/plan/artifacts/$artifactId'
@@ -1109,6 +1121,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/'
     | '/_authenticated/analytics/ai/limits'
     | '/_authenticated/analytics/ai/models'
+    | '/_authenticated/analytics/ai/subscriptions'
     | '/_authenticated/analytics/ai/tools'
     | '/_authenticated/automations_/bots/$botId'
     | '/_authenticated/bots_/$botId/settings'
@@ -1606,6 +1619,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAnalyticsAiModelsRouteImport
       parentRoute: typeof AuthenticatedAnalyticsAiRoute
     }
+    '/_authenticated/analytics/ai/subscriptions': {
+      id: '/_authenticated/analytics/ai/subscriptions'
+      path: '/subscriptions'
+      fullPath: '/analytics/ai/subscriptions'
+      preLoaderRoute: typeof AuthenticatedAnalyticsAiSubscriptionsRouteImport
+      parentRoute: typeof AuthenticatedAnalyticsAiRoute
+    }
     '/_authenticated/analytics/ai/tools': {
       id: '/_authenticated/analytics/ai/tools'
       path: '/tools'
@@ -1837,6 +1857,7 @@ const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
 interface AuthenticatedAnalyticsAiRouteChildren {
   AuthenticatedAnalyticsAiLimitsRoute: typeof AuthenticatedAnalyticsAiLimitsRoute
   AuthenticatedAnalyticsAiModelsRoute: typeof AuthenticatedAnalyticsAiModelsRoute
+  AuthenticatedAnalyticsAiSubscriptionsRoute: typeof AuthenticatedAnalyticsAiSubscriptionsRoute
   AuthenticatedAnalyticsAiToolsRoute: typeof AuthenticatedAnalyticsAiToolsRoute
   AuthenticatedAnalyticsAiIndexRoute: typeof AuthenticatedAnalyticsAiIndexRoute
 }
@@ -1845,6 +1866,8 @@ const AuthenticatedAnalyticsAiRouteChildren: AuthenticatedAnalyticsAiRouteChildr
   {
     AuthenticatedAnalyticsAiLimitsRoute: AuthenticatedAnalyticsAiLimitsRoute,
     AuthenticatedAnalyticsAiModelsRoute: AuthenticatedAnalyticsAiModelsRoute,
+    AuthenticatedAnalyticsAiSubscriptionsRoute:
+      AuthenticatedAnalyticsAiSubscriptionsRoute,
     AuthenticatedAnalyticsAiToolsRoute: AuthenticatedAnalyticsAiToolsRoute,
     AuthenticatedAnalyticsAiIndexRoute: AuthenticatedAnalyticsAiIndexRoute,
   }
