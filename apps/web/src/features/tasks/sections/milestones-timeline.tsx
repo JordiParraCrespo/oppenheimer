@@ -3,7 +3,7 @@ import {
   MilestoneTimeline,
   type MilestoneTimelineControls,
 } from '@oppenheimer/design-system-web';
-import { useSuspensePlan } from '@oppenheimer/frontend-consumer/react';
+import { useSuspenseMilestonesTimeline } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, UNASSIGNED_SLUG, useLocale } from '@oppenheimer/frontend-web';
 import { useNavigate } from '@tanstack/react-router';
 import type { Ref } from 'react';
@@ -32,14 +32,14 @@ export function MilestonesTimeline({
   const today = useToday();
   const navigate = useNavigate();
   const { projectIds } = useScopeProject();
-  const { projects, milestones, tasks, error } = useSuspensePlan();
+  const { projects, milestones, breakdown, error } = useSuspenseMilestonesTimeline();
   const alert = <ErrorAlert error={error} fallback={t('tasks.milestones.loadFailed')} />;
 
   const named = projects.map((row) => ({
     id: row.id,
     name: row.isUnassigned ? t('tasks.filters.noProject') : row.name,
   }));
-  const rows = timelineRows(named, milestones, tasks, projectIds);
+  const rows = timelineRows(named, milestones, breakdown.byProject, projectIds);
   if (rows.length === 0) {
     return (
       <>

@@ -50,7 +50,9 @@ function harness(answer: Record<string, unknown> = {}) {
       findOpenReports: vi.fn().mockResolvedValue({ reports: [], stoppedShort: null }),
     },
     [TOKENS.ProjectsRepository]: { findAll: vi.fn().mockResolvedValue([]) },
-    [TOKENS.TasksRepository]: { findAll: vi.fn().mockResolvedValue([]) },
+    [TOKENS.TasksRepository]: {
+      findEvery: vi.fn().mockResolvedValue({ tasks: [], stoppedShort: null }),
+    },
     [TOKENS.PullRequestsRepository]: { queue },
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

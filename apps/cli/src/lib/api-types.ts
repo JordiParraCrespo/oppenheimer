@@ -218,3 +218,9 @@ export interface Task {
   sessions: unknown[];
   createdAt: string;
 }
+
+/** `GET /tasks`: one page in board order, and the cursor of the next (null on the last). */
+export interface TaskPage {
+  data: Task[];
+  meta: { total: number; limit: number; nextCursor: string | null };
+}

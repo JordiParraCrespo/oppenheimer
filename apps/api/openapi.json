@@ -20051,34 +20051,14 @@
     },
     "/api/v1/tasks": {
       "get": {
-        "description": "In board order: grouped by status, each column by `rank` compared byte by byte. Every filter narrows: a project, a milestone, the tasks a session is on, or a range of due dates (the calendar’s layer).",
+        "description": "In board order: by status, each column by `rank` compared byte by byte. Every filter narrows. `meta.total` is how many match in all; send `meta.nextCursor` back as `cursor`, with the same filters, for the next page, until it is null. The walk goes by column and rank, so a task added or removed between two pages is neither skipped nor read twice.",
         "operationId": "findTasks",
         "parameters": [
           {
-            "name": "dueTo",
+            "name": "projectId",
             "required": false,
             "in": "query",
-            "description": "Due on or before this day.",
-            "schema": {
-              "format": "date",
-              "type": "string"
-            }
-          },
-          {
-            "name": "dueFrom",
-            "required": false,
-            "in": "query",
-            "description": "Due on or after this day.",
-            "schema": {
-              "format": "date",
-              "type": "string"
-            }
-          },
-          {
-            "name": "sessionId",
-            "required": false,
-            "in": "query",
-            "description": "Only the tasks this session is on.",
+            "description": "Only this project’s tasks.",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -20095,12 +20075,115 @@
             }
           },
           {
-            "name": "projectId",
+            "name": "sessionId",
             "required": false,
             "in": "query",
-            "description": "Only this project’s tasks.",
+            "description": "Only the tasks this session is on.",
             "schema": {
               "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dueFrom",
+            "required": false,
+            "in": "query",
+            "description": "Due on or after this day.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dueTo",
+            "required": false,
+            "in": "query",
+            "description": "Due on or before this day.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Only these columns: `todo`, `doing`, `review`, `done`, separated by commas.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "blocked",
+            "required": false,
+            "in": "query",
+            "description": "`true` for the tasks waiting on a person (a blocked reason set), `false` for the rest.",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "awaitingTriage",
+            "required": false,
+            "in": "query",
+            "description": "`true` for the tasks an agent made that their person has not taken up and that are not done: the Inbox’s.",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "todoDay",
+            "required": false,
+            "in": "query",
+            "description": "The tasks To do may list on this day: on it or due on it, put on an earlier day and still open (or ticked done that day), due before it and overdue (or ticked done that day); never one taken off To do. Needs `today` and `timeZone`.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "today",
+            "required": false,
+            "in": "query",
+            "description": "The reader’s day, with `todoDay`: what is open from an earlier day comes along only from today on.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
+            "required": false,
+            "in": "query",
+            "description": "The reader’s zone, with `todoDay`: what “ticked done that day” is read in.",
+            "schema": {
+              "example": "Europe/Madrid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Tasks per page: 50 unless asked, at most 200.",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `meta.nextCursor`.",
+            "schema": {
               "type": "string"
             }
           }
@@ -20111,10 +20194,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TaskResponseDto"
-                  }
+                  "$ref": "#/components/schemas/TaskListPageResponseDto"
                 }
               }
             }
@@ -20145,7 +20225,7 @@
             "bearer": []
           }
         ],
-        "summary": "List the board’s tasks",
+        "summary": "One page of the tasks",
         "tags": [
           "Tasks"
         ]
@@ -21851,6 +21931,54 @@
           }
         ],
         "summary": "The board’s counts",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/v1/plan/breakdown": {
+      "get": {
+        "description": "How many tasks the workspace holds, and per project and per milestone how many there are and how many are done: what Plan’s filters and the milestones timeline count, without reading a task. A project or milestone with no task has no row.",
+        "operationId": "findTaskBreakdown",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskBreakdownResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The tasks counted by project and by milestone",
         "tags": [
           "Tasks"
         ]
@@ -42831,6 +42959,48 @@
           "updatedAt"
         ]
       },
+      "TaskListPageMetaDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "description": "How many tasks match the filters in all."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Tasks per page, as asked for.",
+            "example": 50
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Send it back as `cursor`, with the same filters, for the page after this one. Null on the last page."
+          }
+        },
+        "required": [
+          "total",
+          "limit",
+          "nextCursor"
+        ]
+      },
+      "TaskListPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/TaskListPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
       "CreateTaskRequest": {
         "type": "object",
         "properties": {
@@ -44079,6 +44249,74 @@
           "doing",
           "done",
           "overdue"
+        ]
+      },
+      "ProjectTaskTallyDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          },
+          "done": {
+            "type": "integer"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "total",
+          "done",
+          "projectId"
+        ]
+      },
+      "MilestoneTaskTallyDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          },
+          "done": {
+            "type": "integer"
+          },
+          "milestoneId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "total",
+          "done",
+          "milestoneId"
+        ]
+      },
+      "TaskBreakdownResponseDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "description": "Every task of the workspace."
+          },
+          "projects": {
+            "description": "One row per project that holds a task.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectTaskTallyDto"
+            }
+          },
+          "milestones": {
+            "description": "One row per milestone that holds a task.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MilestoneTaskTallyDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "projects",
+          "milestones"
         ]
       },
       "AnalyticsBreakdownRowDto": {

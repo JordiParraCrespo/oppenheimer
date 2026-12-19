@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { timeZoneSchema } from './automation.schema.js';
 import { createSessionSchema, startCloudSessionSchema } from './session.schema.js';
 
 /**
@@ -198,16 +199,59 @@ export const linkTaskSessionSchema = z.object({
 
 export type LinkTaskSessionDto = z.infer<typeof linkTaskSessionSchema>;
 
-/** `GET /tasks`. Every filter narrows; none returns the whole board. */
-export const listTasksQuerySchema = z.object({
-  projectId: z.string().uuid().optional(),
-  milestoneId: z.string().uuid().optional(),
-  sessionId: z.string().uuid().optional(),
-  dueFrom: calendarDateSchema.optional(),
-  dueTo: calendarDateSchema.optional(),
-});
+/** The most tasks one page of `GET /tasks` holds, and how many a page holds unless asked. */
+export const TASK_LIST_PAGE_MAX = 200;
+export const TASK_LIST_PAGE_DEFAULT = 50;
+
+/** `'true'` or `'false'` read as themselves: `z.coerce.boolean()` would take `'false'` for true. */
+const queryFlag = z
+  .enum(['true', 'false'])
+  .optional()
+  .transform((value) => (value === undefined ? undefined : value === 'true'));
+
+/**
+ * `GET /tasks`: one page of tasks in board order (status, then rank). Every
+ * filter narrows: a project, a milestone, the tasks a session is on, a range
+ * of due dates (the calendar's window), some statuses (comma-separated),
+ * blocked or not, the agent's tasks that wait for their person (the Inbox's),
+ * and the tasks To do lists on a day. That last one takes `todoDay`, `today`
+ * (the reader's day) and `timeZone` (the reader's zone, what "ticked done
+ * that day" is read in) together. `cursor` is the previous page's
+ * `meta.nextCursor`.
+ */
+export const listTasksQuerySchema = z
+  .object({
+    projectId: z.string().uuid().optional(),
+    milestoneId: z.string().uuid().optional(),
+    sessionId: z.string().uuid().optional(),
+    dueFrom: calendarDateSchema.optional(),
+    dueTo: calendarDateSchema.optional(),
+    status: z
+      .preprocess(
+        (value) => (typeof value === 'string' ? value.split(',').filter(Boolean) : value),
+        z.array(taskStatusSchema).min(1).max(TASK_STATUSES.length),
+      )
+      .optional(),
+    blocked: queryFlag,
+    awaitingTriage: queryFlag,
+    todoDay: calendarDateSchema.optional(),
+    today: calendarDateSchema.optional(),
+    timeZone: timeZoneSchema.optional(),
+    limit: z.coerce.number().int().min(1).max(TASK_LIST_PAGE_MAX).default(TASK_LIST_PAGE_DEFAULT),
+    cursor: z.string().min(1).max(512).optional(),
+  })
+  .refine((query) => !query.dueFrom || !query.dueTo || query.dueFrom <= query.dueTo, {
+    path: ['dueTo'],
+  })
+  .refine(
+    (query) =>
+      (query.todoDay === undefined) === (query.today === undefined) &&
+      (query.todoDay === undefined) === (query.timeZone === undefined),
+    { path: ['todoDay'], message: '`todoDay`, `today` and `timeZone` go together' },
+  );
 
 export type ListTasksQueryDto = z.infer<typeof listTasksQuerySchema>;
+export type ListTasksQueryInput = z.input<typeof listTasksQuerySchema>;
 
 /** The most cards one page of a board column holds, and how many a page holds unless asked. */
 export const TASK_COLUMN_PAGE_MAX = 100;

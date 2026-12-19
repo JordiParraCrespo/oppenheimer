@@ -20,6 +20,55 @@ export interface TaskListFilter {
   sessionId?: string;
   dueFrom?: string;
   dueTo?: string;
+  /** Only these columns. */
+  statuses?: readonly TaskStatus[];
+  /** Waiting on a person (`blockedReason` set), or not. */
+  blocked?: boolean;
+  /** An agent's tasks their person has not taken up, not done: the Inbox's. */
+  awaitingTriage?: boolean;
+  /** The tasks To do may list on a day; see `TodoDayFilter`. */
+  todo?: TodoDayFilter;
+}
+
+/**
+ * What To do may list on `day`, as the console decides it: a task on it or
+ * due on it; one put on an earlier day, still open (on today or a later
+ * day) or ticked done that day; one due before it, open and overdue (on
+ * today or a later day) or ticked done that day. A task taken off To do is
+ * on no day. `today` is the reader's day and `timeZone` their zone, what
+ * "ticked done that day" is read in. The console orders and narrows what
+ * this answers; it never lists a task this leaves out.
+ */
+export interface TodoDayFilter {
+  day: string;
+  today: string;
+  timeZone: string;
+}
+
+/** Where a walk of `findPage` stands: the last task's column and rank, board order's whole key. */
+export interface TaskListKey {
+  status: TaskStatus;
+  rank: string;
+}
+
+/** One page of tasks in board order, how many match in all, and the key to read after (null on the last). */
+export interface TaskListPage {
+  items: TaskEntity[];
+  total: number;
+  next: TaskListKey | null;
+}
+
+/** How many tasks each project and milestone holds, and how many of them are done. */
+export interface TaskTally {
+  total: number;
+  done: number;
+}
+
+/** The workspace's tasks counted by project and by milestone; see `findBreakdown`. */
+export interface TaskBreakdown {
+  total: number;
+  projects: (TaskTally & { projectId: string })[];
+  milestones: (TaskTally & { milestoneId: string })[];
 }
 
 /** What a board column is narrowed to, as the board narrows it: every filter narrows. */
@@ -72,8 +121,30 @@ export type TaskAttachOutcome = 'attached' | 'session-not-found';
  * its events, in one transaction.
  */
 export interface TaskRepositoryPort {
-  /** Every task matching the filter, in board order (status, then rank), with its links. */
+  /**
+   * Every task matching the filter, in board order, with its links: for the
+   * plan summary, which the API computes over a project's whole board. No
+   * HTTP list reads it; those read `findPage`.
+   */
   findAll(scope: AccessScope, filter: TaskListFilter): Promise<TaskEntity[]>;
+  /**
+   * One page of the tasks matching the filter, in board order (status, then
+   * rank), after `after` (from the start when absent), at most `limit`, with
+   * how many match in all and the tasks' links.
+   */
+  findPage(
+    scope: AccessScope,
+    filter: TaskListFilter,
+    limit: number,
+    after?: TaskListKey,
+  ): Promise<TaskListPage>;
+  /**
+   * The caller's tasks counted in one statement: in all, and per project and
+   * per milestone with how many are done. One row per project or milestone
+   * that holds a task, so the answer is as long as those lists, never the
+   * tasks'.
+   */
+  findBreakdown(scope: AccessScope): Promise<TaskBreakdown>;
   /**
    * One page of a column: the tasks in `status` matching the filter whose rank
    * sorts after `afterRank` (from the top when absent), at most `limit`, with

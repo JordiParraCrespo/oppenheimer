@@ -3,7 +3,7 @@ import {
   useGoogleCalendarConnections,
   useGoogleCalendarEvents,
   useScheduledAutomations,
-  useTasks,
+  useTaskWalk,
 } from '@oppenheimer/frontend-consumer/react';
 import { getRouteApi } from '@tanstack/react-router';
 import { automationItems, taskItems } from '../lib/calendar-items';
@@ -34,10 +34,15 @@ export function useViewCounts() {
     timeZone,
     !hidden.has('google') && connections.some((connection) => connection.isActive),
   );
-  const { data: due } = useTasks({
-    select: (rows) =>
-      taskItems(inScope(rows, scope), range.from, range.to).filter((item) => inView(item.day)),
-  });
+  const { data: due } = useTaskWalk(
+    { dueFrom: range.from, dueTo: range.to },
+    {
+      select: (walk) =>
+        taskItems(inScope(walk.tasks, scope), range.from, range.to).filter((item) =>
+          inView(item.day),
+        ),
+    },
+  );
   const { data: runs } = useScheduledAutomations((walk) =>
     automationItems(inProjects(walk.items, scope.projectIds), range.from, range.to).filter((item) =>
       inView(item.day),

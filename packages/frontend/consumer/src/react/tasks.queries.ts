@@ -1,8 +1,9 @@
-import { tabAccountId } from '@oppenheimer/frontend-core';
+import { tabAccountId, viewerTimeZone } from '@oppenheimer/frontend-core';
 
 ('use client');
 
 import {
+  shareEntities,
   useQuery,
   useSuspenseInfiniteQuery,
   useSuspenseQueries,
@@ -17,6 +18,7 @@ import {
   type UseMutationOptions,
   type UseQueryOptions,
   type UseSuspenseInfiniteQueryResult,
+  useInfiniteQuery,
   useMutation,
   usePrefetchInfiniteQuery,
   useQueryClient,
@@ -27,9 +29,11 @@ import {
   type MilestoneEntity,
   type MilestoneInput,
   TaskEntity,
+  type TaskFilter,
   type TaskInput,
   type TaskMove,
 } from '../modules/tasks/task.entity';
+import type { TaskBreakdown, TaskWalk } from '../modules/tasks/task-list';
 import type { StartedTaskSession, StartTaskSessionInput } from '../modules/tasks/tasks.repository';
 import type {
   WorkAnalytics,
@@ -54,46 +58,103 @@ import {
   pagesReached,
   placedIn,
   placeInColumns,
+  placeInReads,
   type TaskColumnData,
 } from './tasks.columns';
 import { tasksKeys } from './tasks.keys';
 
 /**
- * Every task on the board, in board order. One read serves the columns, the
- * sidebar's counts and the rail's: pass `select` for less than the whole list.
+ * The tasks `filter` keeps, walked page by page (`TaskWalk`): for a read
+ * narrowed to what one screen draws, never the whole list. Pass `select`
+ * for less than the walk. A walk that stopped short says so in its
+ * `stoppedShort`, for the screen to say beside what it drew.
  */
-export function useTasks<TData = TaskEntity[]>(
-  options?: Omit<UseQueryOptions<TaskEntity[], Error, TData>, 'queryKey' | 'queryFn'>,
+export function useTaskWalk<TData = TaskWalk>(
+  filter: TaskFilter,
+  options?: Omit<UseQueryOptions<TaskWalk, Error, TData>, 'queryKey' | 'queryFn'>,
 ) {
-  return useQuery<TaskEntity[], Error, TData>({ ...useTaskListQuery(), ...options });
+  return useQuery<TaskWalk, Error, TData>({ ...useTaskWalkQuery(filter), ...options });
+}
+
+/** A walk's read, for every hook over it: the key and the fetch, once. */
+export function useTaskWalkQuery(filter: TaskFilter) {
+  const app = useConsumerApp();
+  return { queryKey: tasksKeys.walk(filter), queryFn: () => app.tasks.findEvery(filter) };
 }
 
 /**
- * Start session's three reads under a Suspense `QueryState`: the tasks, the
- * projects and the hosts with their presence, polled while the dialog is
- * open. They fetch side by side; `error` is the first refetch that failed
- * over data already drawn.
+ * One task's read: the task, or null once it is gone. With no id (a dialog
+ * making a new task) it asks nothing and is null.
  */
-export function useSuspenseStartSession() {
-  const [tasks, projects, hosts] = useSuspenseQueries({
+function useTaskDetailQuery(id: string | undefined) {
+  const app = useConsumerApp();
+  return {
+    queryKey: tasksKeys.detail(id ?? ''),
+    queryFn: (): Promise<TaskEntity | null> => (id ? app.tasks.findOne(id) : Promise.resolve(null)),
+  };
+}
+
+/**
+ * One task, or `null` when it is gone (deleted, or never the caller's): the
+ * phone's task screen.
+ */
+export function useTask(id: string) {
+  return useQuery<TaskEntity | null>(useTaskDetailQuery(id));
+}
+
+/** The tasks counted per project and per milestone by the API; `select` for less. */
+export function useTaskBreakdown<TData = TaskBreakdown>(
+  options?: Omit<UseQueryOptions<TaskBreakdown, Error, TData>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery<TaskBreakdown, Error, TData>({ ...useTaskBreakdownQuery(), ...options });
+}
+
+function useTaskBreakdownQuery() {
+  const app = useConsumerApp();
+  return { queryKey: tasksKeys.breakdown(), queryFn: () => app.tasks.findBreakdown() };
+}
+
+/**
+ * What To do may list on `day` (`TaskFilter.todo`), with the reader's
+ * `today` and zone: the filter of the day's walk.
+ */
+function todoFilterOf(day: string, today: string): TaskFilter {
+  return { todo: { day, today, timeZone: viewerTimeZone() } };
+}
+
+/**
+ * The tasks To do may list on `day`, asked of the API with the reader's
+ * `today` and zone; the console decides the list from them (`todoEntries`).
+ * Pass `select` for less than the walk.
+ */
+export function useTodoTasks<TData = TaskWalk>(
+  day: string,
+  today: string,
+  options?: Omit<UseQueryOptions<TaskWalk, Error, TData>, 'queryKey' | 'queryFn'>,
+) {
+  return useTaskWalk(todoFilterOf(day, today), options);
+}
+
+/**
+ * Start session's three reads under a Suspense `QueryState`: the task, the
+ * projects and the hosts with their presence, polled while the dialog is
+ * open. They fetch side by side; `task` is null once the task is gone;
+ * `error` is the first refetch that failed over data already drawn.
+ */
+export function useSuspenseStartSession(taskId: string) {
+  const [task, projects, hosts] = useSuspenseQueries({
     queries: [
-      useTaskListQuery(),
+      useTaskDetailQuery(taskId),
       useProjectListQuery(),
       { ...useHostListQuery(), ...useHostPresencePoll(true) },
     ],
   });
   return {
-    tasks: tasks.data,
+    task: task.data,
     projects: projects.data,
     hosts: hosts.data,
-    error: tasks.error ?? projects.error ?? hosts.error,
+    error: task.error ?? projects.error ?? hosts.error,
   };
-}
-
-/** The tasks read, for both hooks over it: the key and the fetch, once. */
-export function useTaskListQuery() {
-  const app = useConsumerApp();
-  return { queryKey: tasksKeys.list(), queryFn: () => app.tasks.findAll() };
 }
 
 /**
@@ -123,33 +184,52 @@ export function useMilestones<TData = MilestoneEntity[]>(
 }
 
 /**
- * The task dialog's and the milestones timeline's three reads under a
- * Suspense `QueryState`: the tasks, the projects they are filed under and the
+ * The task dialog's reads under a Suspense `QueryState`: the task (when it
+ * edits one; `null` once it is gone), the projects it is filed under and the
  * milestones, fetched side by side. `error` is the first refetch that failed
  * over data already drawn.
  */
-export function useSuspensePlan() {
-  const [tasks, projects, milestones] = useSuspenseQueries({
-    queries: [useTaskListQuery(), useProjectListQuery(), useMilestoneListQuery()],
+export function useSuspenseTaskDialog(taskId: string | undefined) {
+  const [projects, milestones, task] = useSuspenseQueries({
+    queries: [useProjectListQuery(), useMilestoneListQuery(), useTaskDetailQuery(taskId)],
   });
   return {
-    tasks: tasks.data,
+    task: task.data,
     projects: projects.data,
     milestones: milestones.data,
-    error: tasks.error ?? projects.error ?? milestones.error,
+    error: projects.error ?? milestones.error ?? task.error,
   };
 }
 
 /**
- * The board's reads under a Suspense `QueryState`: the tasks, and what a card
- * names beside its title — its project, its milestone, its session and that
- * session's host — fetched side by side. `error` is the first refetch that
- * failed over data already drawn.
+ * The milestones timeline's reads under a Suspense `QueryState`: the
+ * projects, the milestones and the tasks counted per project, fetched side
+ * by side. `error` is the first refetch that failed over data already drawn.
  */
-export function useSuspenseTaskBoard() {
+export function useSuspenseMilestonesTimeline() {
+  const [projects, milestones, breakdown] = useSuspenseQueries({
+    queries: [useProjectListQuery(), useMilestoneListQuery(), useTaskBreakdownQuery()],
+  });
+  return {
+    projects: projects.data,
+    milestones: milestones.data,
+    breakdown: breakdown.data,
+    error: projects.error ?? milestones.error ?? breakdown.error,
+  };
+}
+
+/**
+ * To do's reads for `day` under a Suspense `QueryState`: the tasks it may
+ * list that day (`todoFilterOf`, asked of the API), and what a row names
+ * beside its title — its project, its milestone, its session and that
+ * session's host — fetched side by side. `stoppedShort` says the day's walk
+ * ended before its last page; `error` is the first refetch that failed over
+ * data already drawn.
+ */
+export function useSuspenseTodo(day: string, today: string) {
   const [tasks, projects, milestones, sessions, hosts] = useSuspenseQueries({
     queries: [
-      useTaskListQuery(),
+      useTaskWalkQuery(todoFilterOf(day, today)),
       useProjectListQuery(),
       useMilestoneListQuery(),
       { ...useSessionListQuery(), ...useSessionListPoll() },
@@ -157,12 +237,69 @@ export function useSuspenseTaskBoard() {
     ],
   });
   return {
-    tasks: tasks.data,
+    tasks: tasks.data.tasks,
+    stoppedShort: tasks.data.stoppedShort,
     projects: projects.data,
     milestones: milestones.data,
     sessions: sessions.data,
     hosts: hosts.data,
     error: tasks.error ?? projects.error ?? milestones.error ?? sessions.error ?? hosts.error,
+  };
+}
+
+/** The columns Add tasks offers from: every open one. */
+const OPEN_TASKS: TaskFilter = { statuses: ['todo', 'doing', 'review'] };
+
+/**
+ * Add tasks' reads for `day` under a Suspense `QueryState`: what To do
+ * lists that day (which it does not offer again), the open tasks it offers
+ * from and the projects they are filed under, fetched side by side.
+ * `stoppedShort` says a walk ended before its last page, so the tasks
+ * offered are some of them; `error` is the first refetch that failed over
+ * data already drawn.
+ */
+export function useSuspenseAddToDay(day: string, today: string) {
+  const [onDay, open, projects] = useSuspenseQueries({
+    queries: [
+      useTaskWalkQuery(todoFilterOf(day, today)),
+      useTaskWalkQuery(OPEN_TASKS),
+      useProjectListQuery(),
+    ],
+  });
+  return {
+    onDay: onDay.data.tasks,
+    open: open.data.tasks,
+    stoppedShort: onDay.data.stoppedShort ?? open.data.stoppedShort,
+    projects: projects.data,
+    error: onDay.error ?? open.error ?? projects.error,
+  };
+}
+
+/**
+ * A project's page under a Suspense `QueryState`: its tasks that wait on a
+ * person and those in progress that do not, asked of the API, and the
+ * projects, milestones and sessions the page names, fetched side by side.
+ * `stoppedShort` says a walk ended before its last page; `error` is the
+ * first refetch that failed over data already drawn.
+ */
+export function useSuspenseProjectOverview(projectId: string) {
+  const [blocked, doing, projects, milestones, sessions] = useSuspenseQueries({
+    queries: [
+      useTaskWalkQuery({ projectId, blocked: true }),
+      useTaskWalkQuery({ projectId, statuses: ['doing'], blocked: false }),
+      useProjectListQuery(),
+      useMilestoneListQuery(),
+      { ...useSessionListQuery(), ...useSessionListPoll() },
+    ],
+  });
+  return {
+    blocked: blocked.data.tasks,
+    doing: doing.data.tasks,
+    stoppedShort: blocked.data.stoppedShort ?? doing.data.stoppedShort,
+    projects: projects.data,
+    milestones: milestones.data,
+    sessions: sessions.data,
+    error: blocked.error ?? doing.error ?? projects.error ?? milestones.error ?? sessions.error,
   };
 }
 
@@ -293,6 +430,39 @@ export function useSuspenseBoardColumns(filter: BoardFilter) {
 }
 
 /**
+ * One board column read a page at a time without Suspense (the phone's
+ * board): the column as `useSuspenseBoardColumns` draws it once its first
+ * page is read. `pending` until then; `failed` when that page failed, never
+ * an empty column; a later page that fails is `moreError` and keeps the
+ * cards read.
+ */
+export function useBoardColumn(status: TaskStatus, filter: BoardFilter) {
+  const query = useInfiniteQuery({
+    ...useTaskColumnQuery(status, filter),
+    structuralSharing: shareEntities,
+  });
+  const placed = usePlacedIn(status, filter);
+  const data = query.data;
+  return {
+    column: data
+      ? {
+          tasks: columnTasksOf(data, placed),
+          total: columnTotalOf(data),
+          hasMore: query.hasNextPage,
+          showMore: () => {
+            if (!query.isFetchingNextPage) void query.fetchNextPage();
+          },
+          loadingMore: query.isFetchingNextPage,
+          moreError: query.isFetchNextPageError ? query.error : null,
+        }
+      : null,
+    pending: query.isPending,
+    failed: query.isLoadingError ? query.error : null,
+    retry: () => void query.refetch(),
+  };
+}
+
+/**
  * Plan's statistics for a range under a Suspense `QueryState`: a project's
  * when the query names one. Each range is its own read, so a range picked
  * twice is answered from the cache.
@@ -343,14 +513,15 @@ function useMilestoneListQuery() {
 }
 
 /**
- * The server's answer replaces that task's row on the board, in the whole list
- * and in every column read, or removes it on a delete; milestones refetch when
+ * The server's answer replaces that task's row on the board, in every walk,
+ * its single read and every column read, or removes it on a delete; milestones refetch when
  * a milestone's `doneCount` or `totalCount` can move. `previous` is the row
  * before the write: read from what the client holds unless the caller already
  * drew a provisional one there. A board read already in flight is cancelled
  * first, so an answer from before the write cannot land on top of it. The
- * columns and the header's counts are read again after, as the server keeps
- * them, unless `refetchColumns` is false (a run reads them once, at its end).
+ * board's reads are read again after, as the server keeps them
+ * (`refetchBoard`), unless `refetchColumns` is false (a run reads them once,
+ * at its end).
  */
 async function settleTask(
   queryClient: QueryClient,
@@ -363,12 +534,12 @@ async function settleTask(
   await cancelBoardReads(queryClient);
   // The card as the board draws it now (a provisional one, after a drop), which the columns' counts start from.
   const drawn = knownTask(queryClient, id);
-  queryClient.setQueryData<TaskEntity[]>(tasksKeys.list(), (rows) => {
-    if (!rows) return rows;
-    const rest = rows.filter((row) => row.id !== id);
-    return task ? [...rest, task] : rest;
-  });
+  const without = placeInReads(queryClient, id, task);
   placeInColumns(queryClient, id, task, drawn);
+  // A walk may take the task in now; one it left was written above.
+  if (task) {
+    for (const queryKey of without) void queryClient.invalidateQueries({ queryKey, exact: true });
+  }
   if (!boardKnown || movesMilestoneProgress(previous, task)) {
     void queryClient.invalidateQueries({ queryKey: tasksKeys.milestones() });
   }
@@ -376,18 +547,21 @@ async function settleTask(
   if (refetchColumns) refetchBoard(queryClient);
 }
 
-/** The board's columns and header counts, read again for what the server keeps. */
+/**
+ * The board's columns, its header counts and the tasks counted per project
+ * and milestone, read again for what the server keeps. The walks and single
+ * reads were written with the server's answer (`settleTask`).
+ */
 function refetchBoard(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: tasksKeys.columns() });
   void queryClient.invalidateQueries({ queryKey: tasksKeys.counts() });
+  void queryClient.invalidateQueries({ queryKey: tasksKeys.breakdown() });
 }
 
-/** Writes `task` in place of its row in the whole list and every column read. */
+/** Writes `task` in place of its row in every walk, its single read and every column read. */
 function drawTask(queryClient: QueryClient, task: TaskEntity) {
   const drawn = knownTask(queryClient, task.id);
-  queryClient.setQueryData<TaskEntity[]>(tasksKeys.list(), (rows) =>
-    rows?.map((row) => (row.id === task.id ? task : row)),
-  );
+  placeInReads(queryClient, task.id, task);
   placeInColumns(queryClient, task.id, task, drawn);
 }
 
@@ -529,7 +703,7 @@ async function sendRun(
   // further move is sent (it would be asked as the next account) and no answer
   // is written into the next account's board.
   const switched = () => tabAccountId() !== account;
-  // A board read, the whole list or a column, can land between two answers (a
+  // A board read, a walk or a column, can land between two answers (a
   // task.changed from this run's own moves): it has the waiting cards where they
   // were, so they go back under the run.
   const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
@@ -562,7 +736,7 @@ async function sendRun(
 
 /**
  * Writes `moves` onto the board, in order, each with the provisional key a
- * single move gets: in the whole list and in every column read.
+ * single move gets: in every walk and every column read.
  */
 function placeProvisionally(queryClient: QueryClient, moves: readonly MoveTaskVariables[]) {
   for (const move of moves) {

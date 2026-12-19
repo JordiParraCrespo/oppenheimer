@@ -1,10 +1,7 @@
 import {
   afterTaskIdFor,
-  boardColumnsOf,
-  boardCounts,
   cardView,
   columnOf,
-  doneCutoffOf,
   dueDayLabel,
   filingOf,
   TaskEntity,
@@ -101,21 +98,6 @@ describe('the board', () => {
     expect(afterTaskIdFor(column, 0)).toBeNull();
     expect(afterTaskIdFor(column, 2)).toBe('a');
   });
-
-  it('counts open, in progress, done and overdue on what the filter shows', () => {
-    const board = [
-      task('1', { dueDate: '2026-10-04' }),
-      task('2', { status: 'doing', dueDate: '2026-10-09' }),
-      task('3', { status: 'done', dueDate: '2026-09-01' }),
-      task('4', { projectId: 'p-2', dueDate: '2026-10-01' }),
-    ];
-    expect(boardCounts(board, { projectIds: ['p-1'] }, '2026-10-05')).toEqual({
-      open: 2,
-      doing: 1,
-      done: 1,
-      overdue: 1,
-    });
-  });
 });
 
 describe('a card', () => {
@@ -180,55 +162,6 @@ describe('boardSearchSchema', () => {
       task: 'new',
       start: undefined,
     });
-  });
-});
-
-/**
- * Done shows the past week and folds the rest under "Show older", so a
- * workspace's finished work stops burying the column (the board had 67).
- */
-describe("Done's older tasks", () => {
-  const done = (id: string, completedAt: Date | null, rank = id) =>
-    task(id, { status: 'done', rank, completedAt });
-
-  const ids = (rows: readonly TaskEntity[]) => rows.map((row) => row.id);
-
-  it('folds away what was finished before local midnight a week ago, keeping board order', () => {
-    const cutoff = doneCutoffOf('2026-11-09');
-    expect(cutoff).toEqual(new Date(2026, 10, 2));
-    const rows = [
-      done('a', new Date(2026, 10, 9, 10)),
-      done('b', new Date(2026, 9, 20)),
-      done('c', new Date(2026, 10, 2, 0, 0)),
-      done('d', new Date(2026, 10, 1, 23, 59)),
-      task('t'),
-    ];
-    const folded = boardColumnsOf(rows, {}, { cutoff, showOlder: false });
-    expect(ids(folded.columns.done)).toEqual(['a', 'c']);
-    expect(folded.folded).toEqual({ done: 2 });
-    expect(ids(folded.columns.todo)).toEqual(['t']);
-
-    // Opened, Done is the whole column in board order, and still says how many it folds.
-    const open = boardColumnsOf(rows, {}, { cutoff, showOlder: true });
-    expect(ids(open.columns.done)).toEqual(['a', 'b', 'c', 'd']);
-    expect(open.folded).toEqual({ done: 2 });
-  });
-
-  it('keeps a done task with no completion time in view rather than hiding it', () => {
-    const { columns, folded } = boardColumnsOf(
-      [done('x', null)],
-      {},
-      {
-        cutoff: doneCutoffOf('2026-11-09'),
-        showOlder: false,
-      },
-    );
-    expect(ids(columns.done)).toEqual(['x']);
-    expect(folded).toEqual({});
-  });
-
-  it('crosses a month boundary', () => {
-    expect(doneCutoffOf('2026-03-03')).toEqual(new Date(2026, 1, 24));
   });
 });
 

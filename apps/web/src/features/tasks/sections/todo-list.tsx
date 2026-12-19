@@ -11,11 +11,7 @@ import {
 } from '@oppenheimer/design-system-web';
 import { ListFilter, Play, X } from '@oppenheimer/design-system-web/icons';
 import { taskSessionsOf } from '@oppenheimer/frontend-consumer';
-import {
-  useMoveTask,
-  useSuspenseTaskBoard,
-  useUpdateTask,
-} from '@oppenheimer/frontend-consumer/react';
+import { useMoveTask, useSuspenseTodo, useUpdateTask } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, formatCalendarDay, useDragLabels, useLocale } from '@oppenheimer/frontend-web';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -43,8 +39,9 @@ const REMOVE_FROM_TODO = { focusDate: null, offTodo: true } as const;
  * A task an agent is working on keeps its row and shows its session's state
  * in place of its column; one that needs the person shows a mark
  * (`todoPlaceOf`). A row stays where it was drawn (`useTodoOrder`). It reads
- * under Suspense, in the screen's `QueryState`; a refetch that fails keeps
- * the list and says so above it.
+ * the tasks the API says the day may list, under Suspense, in the screen's
+ * `QueryState`; a refetch that fails keeps the list and says so above it, as
+ * does a read that could not reach every task of the day.
  */
 export function TodoList() {
   const { t } = useTranslation();
@@ -54,7 +51,7 @@ export function TodoList() {
   const { projectIds } = useScopeProject();
   const navigate = todo.useNavigate();
   const go = useNavigate();
-  const read = useSuspenseTaskBoard();
+  const read = useSuspenseTodo(day, today);
   const move = useMoveTask();
   const update = useUpdateTask();
   // Its own mutation, so a failed Remove says so in its own words and a Move's alert stays its own.
@@ -174,6 +171,7 @@ export function TodoList() {
   return (
     <>
       <ErrorAlert error={read.error} fallback={t('tasks.todo.loadFailed')} />
+      <ErrorAlert error={read.stoppedShort} fallback={t('tasks.todo.loadFailed')} />
       <ErrorAlert error={move.error} fallback={t('tasks.todo.toggleFailed')} />
       <ErrorAlert
         error={update.error}

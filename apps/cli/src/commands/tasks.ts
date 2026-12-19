@@ -1,9 +1,46 @@
 import { TASK_PRIORITIES, TASK_STATUSES } from '@oppenheimer/shared/schemas/task';
 import { Command, Option } from 'commander';
-import type { Task, TaskPriority, TaskStatus } from '../lib/api-types';
+import type { Task, TaskPage, TaskPriority, TaskStatus } from '../lib/api-types';
+import type { ApiClient } from '../lib/client';
 import { contextFor } from '../lib/context';
-import { formatDate, render, style, table } from '../lib/output';
+import { formatDate, render, style, table, warn } from '../lib/output';
 import { resolveProject } from '../lib/resolve';
+
+/** The largest page `GET /tasks` answers: the list reads as few as it can. */
+const LIST_PAGE_SIZE = 200;
+/** How far `list` walks: two thousand tasks; past them it says it stopped. */
+const LIST_PAGES_MAX = 10;
+
+/**
+ * The tasks the filter keeps, in board order, read page after page by the
+ * cursor each page hands back, up to `LIST_PAGES_MAX` pages: `total` is how
+ * many the API holds, so a walk that stopped there can say so.
+ */
+async function walkTasks(
+  client: ApiClient,
+  query: { projectId?: string; status?: string },
+): Promise<{ tasks: Task[]; total: number }> {
+  const tasks: Task[] = [];
+  const seen = new Set<string>();
+  let total = 0;
+  let cursor: string | undefined;
+  for (let page = 0; page < LIST_PAGES_MAX; page += 1) {
+    const answer = await client.get<TaskPage>('/tasks', {
+      query: { ...query, limit: LIST_PAGE_SIZE, cursor },
+    });
+    total = answer.meta.total;
+    // A task a move pushed onto the next page is listed once.
+    for (const task of answer.data) {
+      if (!seen.has(task.id)) {
+        seen.add(task.id);
+        tasks.push(task);
+      }
+    }
+    if (!answer.meta.nextCursor) break;
+    cursor = answer.meta.nextCursor;
+  }
+  return { tasks, total };
+}
 
 /** Plan's tasks. */
 export function tasksCommand(): Command {
@@ -23,8 +60,13 @@ export function tasksCommand(): Command {
         const projectId = options.project
           ? (await resolveProject(context.client, options.project)).id
           : undefined;
-        const all = await context.client.get<Task[]>('/tasks', { query: { projectId } });
-        const list = options.status ? all.filter((task) => task.status === options.status) : all;
+        const { tasks: list, total } = await walkTasks(context.client, {
+          projectId,
+          status: options.status,
+        });
+        if (list.length < total) {
+          warn(`Listed ${list.length} of ${total} tasks; narrow with --project or --status.`);
+        }
         render(context.json, list, () =>
           table(
             list,

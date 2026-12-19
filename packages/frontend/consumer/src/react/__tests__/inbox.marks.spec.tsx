@@ -5,6 +5,8 @@ import { type ReactNode, Suspense } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
 import { InboxMarkEntity } from '../../modules/inbox/inbox-mark.entity';
+import { TaskEntity } from '../../modules/tasks/task.entity';
+import type { TaskWalk } from '../../modules/tasks/task-list';
 import { botsKeys } from '../bots.keys';
 import { useInboxCount, usePutInboxMark, useSuspenseInbox } from '../inbox.queries';
 import { fakeKernel } from './fake-kernel';
@@ -33,7 +35,9 @@ function harness(
   approvals: () => unknown[],
   done: ReadonlySet<string>,
   inbox: Record<string, unknown> = {},
+  tasks: TaskWalk = { tasks: [], stoppedShort: null },
 ) {
+  const findEvery = vi.fn().mockResolvedValue(tasks);
   const lookupMarks = vi.fn(async (keys: readonly string[]) =>
     keys
       .filter((key) => done.has(key))
@@ -54,7 +58,7 @@ function harness(
       ...inbox,
     },
     [TOKENS.ProjectsRepository]: { findAll: vi.fn().mockResolvedValue([]) },
-    [TOKENS.TasksRepository]: { findAll: vi.fn().mockResolvedValue([]) },
+    [TOKENS.TasksRepository]: { findEvery },
     [TOKENS.PullRequestsRepository]: { queue: vi.fn() },
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -67,7 +71,7 @@ function harness(
       </QueryClientProvider>
     );
   }
-  return { lookupMarks, queryClient, wrapper };
+  return { lookupMarks, findEvery, queryClient, wrapper };
 }
 
 /** The rail's count, every value it drew, and `extra` beside it in the same render. */
@@ -91,8 +95,8 @@ function setup<T = null>(
 }
 
 /** The Inbox as its page reads it, under Suspense: `null` until it has drawn. */
-function setupInbox(approvals: () => unknown[]) {
-  const { wrapper, ...rest } = harness(approvals, new Set());
+function setupInbox(approvals: () => unknown[], tasks?: TaskWalk) {
+  const { wrapper, ...rest } = harness(approvals, new Set(), {}, tasks);
   const hook = renderHook(() => useSuspenseInbox(NOW), { wrapper });
   return { ...hook, ...rest };
 }
@@ -207,5 +211,34 @@ describe('the Inbox and its marks', () => {
 
     await waitFor(() => expect(result.current?.error).toBe(failure));
     expect(result.current?.open).toHaveLength(1);
+  });
+
+  it('lists the agents’ tasks it asked the API for, and says when their walk stopped short', async () => {
+    const made = new TaskEntity(
+      't-1',
+      'p-1',
+      null,
+      'todo',
+      'V',
+      'Rotate the keys',
+      '',
+      null,
+      null,
+      null,
+      [],
+      LONG_AGO,
+      LONG_AGO,
+      null,
+      1,
+      null,
+      'agent',
+      null,
+    );
+    const short = new Error('Not every task could be loaded');
+    const { result, findEvery } = setupInbox(() => [], { tasks: [made], stoppedShort: short });
+
+    await waitFor(() => expect(result.current?.open).toHaveLength(1));
+    expect(findEvery).toHaveBeenCalledWith({ awaitingTriage: true });
+    expect(result.current?.error).toBe(short);
   });
 });
