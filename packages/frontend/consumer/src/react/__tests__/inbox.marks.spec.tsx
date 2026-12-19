@@ -1,12 +1,12 @@
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { type ReactNode, Suspense } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
 import { InboxMarkEntity } from '../../modules/inbox/inbox-mark.entity';
 import { botsKeys } from '../bots.keys';
-import { useInboxCount } from '../inbox.queries';
+import { useInboxCount, usePutInboxMark, useSuspenseInbox } from '../inbox.queries';
 import { fakeKernel } from './fake-kernel';
 
 /**
@@ -29,7 +29,11 @@ function approval(id: string) {
   };
 }
 
-function setup(approvals: () => unknown[], done: ReadonlySet<string>) {
+function harness(
+  approvals: () => unknown[],
+  done: ReadonlySet<string>,
+  inbox: Record<string, unknown> = {},
+) {
   const lookupMarks = vi.fn(async (keys: readonly string[]) =>
     keys
       .filter((key) => done.has(key))
@@ -47,6 +51,7 @@ function setup(approvals: () => unknown[], done: ReadonlySet<string>) {
     [TOKENS.InboxRepository]: {
       lookupMarks,
       findOpenReports: vi.fn().mockResolvedValue({ reports: [], stoppedShort: null }),
+      ...inbox,
     },
     [TOKENS.ProjectsRepository]: { findAll: vi.fn().mockResolvedValue([]) },
     [TOKENS.TasksRepository]: { findAll: vi.fn().mockResolvedValue([]) },
@@ -56,20 +61,40 @@ function setup(approvals: () => unknown[], done: ReadonlySet<string>) {
   function wrapper({ children }: { children: ReactNode }) {
     return (
       <QueryClientProvider client={queryClient}>
-        <OppenheimerProvider app={app}>{children}</OppenheimerProvider>
+        <OppenheimerProvider app={app}>
+          <Suspense fallback={null}>{children}</Suspense>
+        </OppenheimerProvider>
       </QueryClientProvider>
     );
   }
+  return { lookupMarks, queryClient, wrapper };
+}
+
+/** The rail's count, every value it drew, and `extra` beside it in the same render. */
+function setup<T = null>(
+  approvals: () => unknown[],
+  done: ReadonlySet<string>,
+  inbox: Record<string, unknown> = {},
+  useExtra: () => T = () => null as T,
+) {
+  const { wrapper, ...rest } = harness(approvals, done, inbox);
   const counts: (number | undefined)[] = [];
   const hook = renderHook(
     () => {
       const count = useInboxCount(NOW);
       counts.push(count);
-      return count;
+      return { count, extra: useExtra() };
     },
     { wrapper },
   );
-  return { ...hook, counts, lookupMarks, queryClient };
+  return { ...hook, ...rest, counts };
+}
+
+/** The Inbox as its page reads it, under Suspense: `null` until it has drawn. */
+function setupInbox(approvals: () => unknown[]) {
+  const { wrapper, ...rest } = harness(approvals, new Set());
+  const hook = renderHook(() => useSuspenseInbox(NOW), { wrapper });
+  return { ...hook, ...rest };
 }
 
 describe('the Inbox and its marks', () => {
@@ -79,7 +104,7 @@ describe('the Inbox and its marks', () => {
       new Set(['approval:ap-old']),
     );
 
-    await waitFor(() => expect(result.current).toBe(1));
+    await waitFor(() => expect(result.current.count).toBe(1));
     expect(lookupMarks).toHaveBeenCalledTimes(1);
     expect([...lookupMarks.mock.calls[0][0]].sort()).toEqual([
       'approval:ap-old',
@@ -87,30 +112,35 @@ describe('the Inbox and its marks', () => {
     ]);
   });
 
-  it('holds back an item a source brings later until its mark is known, and never shows a done one', async () => {
+  it('holds back an item a source brings later until the lookup answers for it, and never shows a done one', async () => {
     let pending = [approval('ap-1')];
     const { result, counts, lookupMarks, queryClient } = setup(
       () => pending,
       new Set(['approval:ap-2']),
     );
-    await waitFor(() => expect(result.current).toBe(1));
+    await waitFor(() => expect(result.current.count).toBe(1));
 
     pending = [approval('ap-1'), approval('ap-2'), approval('ap-3')];
     await act(() => queryClient.refetchQueries({ queryKey: botsKeys.pendingApprovals() }));
 
-    await waitFor(() => expect(result.current).toBe(2));
+    await waitFor(() => expect(result.current.count).toBe(2));
     expect(counts.filter((count) => count !== undefined && count > 2)).toEqual([]);
-    expect([...lookupMarks.mock.calls[1][0]]).toEqual(['approval:ap-2', 'approval:ap-3']);
+    expect(lookupMarks).toHaveBeenCalledTimes(2);
+    expect([...lookupMarks.mock.calls[1][0]].sort()).toEqual([
+      'approval:ap-1',
+      'approval:ap-2',
+      'approval:ap-3',
+    ]);
   });
 
-  it('keeps the items an earlier gap answered while the next gap loads', async () => {
+  it('keeps the items the lookup answered on screen while it reads again for a new key', async () => {
     let pending = [approval('ap-1')];
     const { result, counts, lookupMarks, queryClient } = setup(() => pending, new Set());
-    await waitFor(() => expect(result.current).toBe(1));
+    await waitFor(() => expect(result.current.count).toBe(1));
 
     pending = [approval('ap-1'), approval('ap-2')];
     await act(() => queryClient.refetchQueries({ queryKey: botsKeys.pendingApprovals() }));
-    await waitFor(() => expect(result.current).toBe(2));
+    await waitFor(() => expect(result.current.count).toBe(2));
 
     let answer: (marks: InboxMarkEntity[]) => void = () => {};
     lookupMarks.mockImplementationOnce(
@@ -120,10 +150,62 @@ describe('the Inbox and its marks', () => {
     pending = [approval('ap-1'), approval('ap-2'), approval('ap-3')];
     await act(() => queryClient.refetchQueries({ queryKey: botsKeys.pendingApprovals() }));
     await waitFor(() => expect(lookupMarks).toHaveBeenCalledTimes(3));
-    expect(counts.slice(settled).filter((count) => count !== undefined && count < 2)).toEqual([]);
+    expect(counts.slice(settled).filter((count) => count === undefined || count < 2)).toEqual([]);
 
     await act(async () => answer([]));
-    await waitFor(() => expect(result.current).toBe(3));
-    expect(counts.slice(settled).filter((count) => count !== undefined && count < 2)).toEqual([]);
+    await waitFor(() => expect(result.current.count).toBe(3));
+    expect(counts.slice(settled).filter((count) => count === undefined || count < 2)).toEqual([]);
+  });
+
+  it('keeps a mark written while the lookup reads again: its late answer does not undo it', async () => {
+    const done = new Set<string>();
+    let pending = [approval('ap-1'), approval('ap-2')];
+    const putMark = vi.fn(async (itemKey: string) => {
+      done.add(itemKey);
+      return new InboxMarkEntity(itemKey, 'done', null, new Date());
+    });
+    const { result, lookupMarks, queryClient } = setup(
+      () => pending,
+      done,
+      { putMark },
+      () => usePutInboxMark(),
+    );
+    await waitFor(() => expect(result.current.count).toBe(2));
+
+    // The lookup for ap-3 read the marks before ap-1 was marked done.
+    let answer: (marks: InboxMarkEntity[]) => void = () => {};
+    lookupMarks.mockImplementationOnce(
+      () => new Promise<InboxMarkEntity[]>((resolve) => (answer = resolve)),
+    );
+    pending = [approval('ap-1'), approval('ap-2'), approval('ap-3')];
+    await act(() => queryClient.refetchQueries({ queryKey: botsKeys.pendingApprovals() }));
+    await waitFor(() => expect(lookupMarks).toHaveBeenCalledTimes(2));
+
+    await act(() => result.current.extra.mutateAsync({ itemKey: 'approval:ap-1', mark: 'done' }));
+    await waitFor(() => expect(result.current.count).toBe(1));
+    await act(async () => {
+      answer([]);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(result.current.count).toBe(1);
+
+    // The next key a source brings reads every key again, ap-3 with it.
+    pending = [approval('ap-1'), approval('ap-2'), approval('ap-3'), approval('ap-4')];
+    await act(() => queryClient.refetchQueries({ queryKey: botsKeys.pendingApprovals() }));
+    await waitFor(() => expect(result.current.count).toBe(3));
+  });
+
+  it('shows a lookup that fails as the error, keeping what it answered before', async () => {
+    let pending = [approval('ap-1')];
+    const { result, lookupMarks, queryClient } = setupInbox(() => pending);
+    await waitFor(() => expect(result.current?.open).toHaveLength(1));
+
+    const failure = new Error('lookup failed');
+    lookupMarks.mockRejectedValueOnce(failure);
+    pending = [approval('ap-1'), approval('ap-2')];
+    await act(() => queryClient.refetchQueries({ queryKey: botsKeys.pendingApprovals() }));
+
+    await waitFor(() => expect(result.current?.error).toBe(failure));
+    expect(result.current?.open).toHaveLength(1);
   });
 });

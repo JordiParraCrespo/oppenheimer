@@ -1,4 +1,4 @@
-import { assignProps } from '@oppenheimer/frontend-core';
+import { assignProps, type PageWalk } from '@oppenheimer/frontend-core';
 import type { CodingAgentId } from '@oppenheimer/shared/agents';
 import type {
   AutomationOverlapPolicy,
@@ -293,10 +293,7 @@ export interface RunPage {
  * walk ended before the last page (a page after the first failed, or the
  * walk reached its bound); `items` are the runs read until then.
  */
-export interface RunWalk {
-  items: AutomationRunEntity[];
-  stoppedShort: Error | null;
-}
+export type RunWalk = PageWalk<AutomationRunEntity>;
 
 export interface RunsFilter {
   automationId?: string;

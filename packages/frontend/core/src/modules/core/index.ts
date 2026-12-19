@@ -35,3 +35,4 @@ export {
   type ServerEventStreamStatus,
 } from './server-event-stream';
 export type { IStorageService } from './storage.service';
+export { type PageWalk, type WalkedPage, walkPages } from './walk-pages';
