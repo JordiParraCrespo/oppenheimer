@@ -1,6 +1,6 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
-import { CommandBus } from '@nestjs/cqrs';
+import { CommandBus, type ICommand } from '@nestjs/cqrs';
 import { LlmRateLimitError } from '@oppenheimer/backend-llm';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { DelayedError, type Job } from 'bullmq';
@@ -32,10 +32,7 @@ export class BotDreamsProcessor extends WorkerHost {
     super();
   }
 
-  async process(
-    job: Job<{ organizationId?: string; botId?: string; force?: boolean; turnId?: string }>,
-    token?: string,
-  ): Promise<void> {
+  async process(job: Job<BotDreamsJobData>, token?: string): Promise<void> {
     const command = commandOf(job);
     if (!command) {
       this.logger.warn({ message: 'Unknown bot-dreams job', jobName: job.name, jobId: job.id });
@@ -59,19 +56,32 @@ export class BotDreamsProcessor extends WorkerHost {
   }
 }
 
-/** The command a `bot-dreams` job runs, by its name; null for a job this worker does not know. */
-function commandOf(
-  job: Job<{ organizationId?: string; botId?: string; force?: boolean; turnId?: string }>,
-): DreamBotMemoryCommand | ReviewBotSkillsCommand | CurateBotSkillsCommand | null {
-  const { organizationId, botId, force, turnId } = job.data;
-  if (!organizationId || !botId) return null;
-  if (job.name === DREAM_BOT_MEMORY_JOB) {
-    return new DreamBotMemoryCommand({ organizationId, botId, force: force === true });
-  }
-  if (job.name === CURATE_BOT_SKILLS_JOB)
-    return new CurateBotSkillsCommand({ organizationId, botId });
-  if (job.name === REVIEW_BOT_SKILLS_JOB && turnId) {
-    return new ReviewBotSkillsCommand({ organizationId, botId, turnId });
-  }
-  return null;
+/** What a `bot-dreams` job carries; each job reads the fields its command needs. */
+type BotDreamsJobData = {
+  organizationId?: string;
+  botId?: string;
+  force?: boolean;
+  turnId?: string;
+};
+
+/**
+ * Each `bot-dreams` job by its name, and the command it runs: null when the
+ * payload lacks what that command needs. A job on this queue is a row here.
+ */
+const COMMANDS: Record<string, (data: BotDreamsJobData) => ICommand | null> = {
+  [DREAM_BOT_MEMORY_JOB]: ({ organizationId, botId, force }) =>
+    organizationId && botId
+      ? new DreamBotMemoryCommand({ organizationId, botId, force: force === true })
+      : null,
+  [CURATE_BOT_SKILLS_JOB]: ({ organizationId, botId }) =>
+    organizationId && botId ? new CurateBotSkillsCommand({ organizationId, botId }) : null,
+  [REVIEW_BOT_SKILLS_JOB]: ({ organizationId, botId, turnId }) =>
+    organizationId && botId && turnId
+      ? new ReviewBotSkillsCommand({ organizationId, botId, turnId })
+      : null,
+};
+
+/** The command a `bot-dreams` job runs; null for a job this worker does not know. */
+function commandOf(job: Job<BotDreamsJobData>): ICommand | null {
+  return Object.hasOwn(COMMANDS, job.name) ? COMMANDS[job.name](job.data) : null;
 }

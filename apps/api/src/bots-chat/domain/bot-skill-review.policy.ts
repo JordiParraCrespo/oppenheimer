@@ -3,7 +3,6 @@ import {
   BOT_SKILL_DESCRIPTION_MAX,
   BOT_SKILL_NAME_MAX,
   BOT_SKILL_NAME_PATTERN,
-  BOT_SKILL_RESERVED_NAMES,
   type BotAuthor,
   type BotMessageRole,
 } from '@oppenheimer/shared';
@@ -11,7 +10,12 @@ import { estimateTokens } from './bot-history.policy';
 import { jobAnswerObject, storableText } from './bot-job-answer.policy';
 import { secretIn } from './bot-peer-message.policy';
 import { promptText } from './bot-prompt-text.policy';
-import { BOT_SKILL_NUDGE_AFTER_STEPS, patchSkillBody } from './bot-skill-learning.policy';
+import {
+  BOT_SKILL_NUDGE_AFTER_STEPS,
+  isOppenheimersSkillName,
+  patchSkillBody,
+  skillChangeAllowed,
+} from './bot-skill-learning.policy';
 
 /**
  * The skill review (from Hermes Agent's background review, issue #1342):
@@ -346,11 +350,13 @@ export function skillReviewChange(
   skills: readonly SkillReviewSkill[],
 ): { ok: true; change: SkillReviewChange } | { ok: false; reason: SkillReviewRefusal } {
   const existing = skills.find((skill) => skill.name === plan.skill);
-  if (!existing && (BOT_SKILL_RESERVED_NAMES as readonly string[]).includes(plan.skill)) {
+  if (isOppenheimersSkillName(plan.skill, existing !== undefined)) {
     return { ok: false, reason: 'oppenheimers' };
   }
+  // Nobody is there to say they asked: the review never acts for the person.
+  const ours = existing && skillChangeAllowed({ source: existing.source, askedByPerson: false });
   if (plan.action === 'save') {
-    if (existing) return { ok: false, reason: existing.source === 'bot' ? 'taken' : 'theirs' };
+    if (existing) return { ok: false, reason: ours ? 'taken' : 'theirs' };
     if (secretIn(`${plan.description}\n${plan.body}`)) return { ok: false, reason: 'secret' };
     return {
       ok: true,
@@ -358,7 +364,7 @@ export function skillReviewChange(
     };
   }
   if (!existing) return { ok: false, reason: 'missing' };
-  if (existing.source !== 'bot') return { ok: false, reason: 'theirs' };
+  if (!ours) return { ok: false, reason: 'theirs' };
   if (secretIn(plan.newText)) return { ok: false, reason: 'secret' };
   const patch = patchSkillBody(existing.body, plan.oldText, plan.newText);
   if (!patch.ok) return { ok: false, reason: `patch_${patch.reason}` };
