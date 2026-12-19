@@ -2096,7 +2096,7 @@ export interface PromptSlots {
   "sessions/tools-watch.list-watches-session-line": { sessionId: string; parts: string; purpose: string };
   "sessions/tools-watch.list-watches-pull-request-line": { number: string; repository: string; githubRepoId: string; parts: string; purpose: string };
   "sessions/tools-watch.wait-for-session": { sessionWaitMaxSeconds: string; sessionWaitsPerTurn: string };
-  "sessions/tools-watch.wait-for-session-seconds": { sessionWaitMaxSeconds: string };
+  "sessions/tools-watch.wait-for-session-seconds": { sessionWaitMinSeconds: string; sessionWaitMaxSeconds: string; sessionWaitDefaultSeconds: string };
   "sessions/tools-watch.wait-for-session-have-waited-times": { sessionWaitsPerTurn: string };
   "sessions/tools.launch-no-task": { label: string };
   "sessions/tools.launch-no-models": { label: string };
@@ -3497,7 +3497,7 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "sessions/tools-watch.list-watches-pull-request-line": "pull request #{{number}} of {{repository}} (repository id {{githubRepoId}}) [{{parts}}]{{purpose}}",
   "sessions/tools-watch.wait-for-session": "Waits inside this turn, up to {{sessionWaitMaxSeconds}} seconds, for a short session task to need input or end.\n\nWaits until a session's current task needs input, finishes, fails or is stopped, or the session is closed, and answers at once if it already has. Use it only for a task short enough to report in this reply: for anything longer, end your turn instead, and watch_session wakes you when it ends.\n\nLimits: at most {{sessionWaitMaxSeconds}} seconds a wait and {{sessionWaitsPerTurn}} waits a turn.",
   "sessions/tools-watch.wait-for-session-session-id": "The session to wait on (from list_sessions). Required.",
-  "sessions/tools-watch.wait-for-session-seconds": "How long to wait at most, in seconds: 5 to {{sessionWaitMaxSeconds}}. Default 60.",
+  "sessions/tools-watch.wait-for-session-seconds": "How long to wait at most, in seconds: {{sessionWaitMinSeconds}} to {{sessionWaitMaxSeconds}}. Default {{sessionWaitDefaultSeconds}}.",
   "sessions/tools-watch.wait-for-session-have-waited-times": "You have already waited {{sessionWaitsPerTurn}} times this turn. Watch the session with watch_session and end your turn; it wakes you when the task ends.",
   "sessions/tools.unblock-rule": "You may approve a session's permissions and answer its questions yourself, when the session's task and the person's instructions point that way. Choose the No option for anything that goes against the task. Think each answer through against the task, and say in one sentence what was asked and why you answered as you did. If the person asked to approve first, a destructive dialog (a recursive delete, a forced push, a history rewrite, dropping data, sudo) goes to them on its own card, even where they allowed other things. If they let you act, the call is yours: weigh those with extra care. Either way, call answer_session with the option you recommend.",
   "sessions/tools.launch-no-task": "{{label}} takes no task on its command line, so a session on it would start idle with the task lost. Start it on another agent, or ask the person to start this one from the console and type the task there.",

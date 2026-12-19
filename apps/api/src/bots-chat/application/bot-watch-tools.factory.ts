@@ -10,7 +10,9 @@ import { BOT_SUBSCRIPTION_REPOSITORY } from '../bots-chat.di-tokens';
 import type { BotSubscriptionRepositoryPort } from '../database/bot-subscription.repository.port';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import {
+  BOT_SESSION_WAIT_DEFAULT_SECONDS,
   BOT_SESSION_WAIT_MAX_SECONDS,
+  BOT_SESSION_WAIT_MIN_SECONDS,
   BOT_SESSION_WAITS_PER_TURN,
 } from '../domain/bot-session-wait.policy';
 import {
@@ -190,11 +192,13 @@ export class BotWatchToolsFactory implements BotToolArea {
         seconds: z
           .number()
           .int()
-          .min(5)
+          .min(BOT_SESSION_WAIT_MIN_SECONDS)
           .max(BOT_SESSION_WAIT_MAX_SECONDS)
-          .default(60)
+          .default(BOT_SESSION_WAIT_DEFAULT_SECONDS)
           .describe(
             promptText('sessions/tools-watch.wait-for-session-seconds', {
+              sessionWaitMinSeconds: String(BOT_SESSION_WAIT_MIN_SECONDS),
+              sessionWaitDefaultSeconds: String(BOT_SESSION_WAIT_DEFAULT_SECONDS),
               sessionWaitMaxSeconds: String(BOT_SESSION_WAIT_MAX_SECONDS),
             }),
           ),
