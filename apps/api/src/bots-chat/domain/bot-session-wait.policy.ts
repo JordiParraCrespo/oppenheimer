@@ -15,6 +15,12 @@ import { wakeStateOf } from './bot-subscription.policy';
 /** The longest one wait may take. */
 export const BOT_SESSION_WAIT_MAX_SECONDS = 120;
 
+/** The shortest wait a call may ask for. */
+export const BOT_SESSION_WAIT_MIN_SECONDS = 5;
+
+/** How long a call that names no time waits. */
+export const BOT_SESSION_WAIT_DEFAULT_SECONDS = 60;
+
 /** How often a waiting call reads the session again. */
 export const BOT_SESSION_WAIT_POLL_MS = 3_000;
 

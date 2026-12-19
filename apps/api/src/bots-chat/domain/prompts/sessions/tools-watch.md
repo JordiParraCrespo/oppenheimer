@@ -122,7 +122,7 @@ The session to wait on (from list_sessions). Required.
 
 <!-- fragment: wait-for-session-seconds -->
 
-How long to wait at most, in seconds: 5 to {{sessionWaitMaxSeconds}}. Default 60.
+How long to wait at most, in seconds: {{sessionWaitMinSeconds}} to {{sessionWaitMaxSeconds}}. Default {{sessionWaitDefaultSeconds}}.
 
 <!-- fragment: wait-for-session-have-waited-times -->
 
