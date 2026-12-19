@@ -110,7 +110,7 @@ describe('composeBotSystemPrompt', () => {
       ],
     });
     expect(equipped).toContain(
-      'Say in general terms what you can help with (work on their own computers (hosts): start agents such as Claude Code and Codex in sessions, orchestrate several at once and report back; talk with them and others on WhatsApp)',
+      'Say in general terms what you can help with (pick two or three from: work on their own computers (hosts): start agents such as Claude Code and Codex in sessions, orchestrate several at once and report back; talk with them and others on WhatsApp; promise nothing else)',
     );
     expect(equipped.slice(equipped.indexOf('# Getting started'))).not.toContain('Gmail');
     // 2026-11-13: the offer to connect names only what the turn's tools reach.
@@ -176,6 +176,14 @@ describe('composeBotSystemPrompt', () => {
     expect(written).toContain('# Your job\n\nReview every PR.\n\nThe person wrote this.');
     expect(written).not.toContain('# Getting started');
     expect(prompt).not.toContain('# Your job');
+    // 2026-11-13: a bot named after one of the person's projects offered
+    // jobs on another; told only when it can list the projects.
+    const planner = composeBotSystemPrompt({
+      ...base,
+      tools: [{ name: 'list_projects', description: 'Lists projects.', group: 'plan' }],
+    });
+    expect(planner).toContain('check their projects with list_projects before you reply');
+    expect(prompt).not.toContain('list_projects');
   });
 
   // What breaks this (2026-11-15, the owner's read and the other assistants'

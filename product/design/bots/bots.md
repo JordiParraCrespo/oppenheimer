@@ -48,9 +48,11 @@ terms what it can help with from the areas of tools its turn offers, and
 asks for one job, naming no project unless the person did; a name or a
 job that matches one of their projects says which project it is for
 (2026-11-13). Then it looks before it asks, sets itself up one question at
-a time and offers a first task. The steps are `gettingStarted` in
-`bot-prompt.policy.ts` plus the `setupStep` of each tool the turn offers;
-they are the specification, not this paragraph.
+a time and offers a first task. The words are `gettingStarted` in
+`bot-prompt.policy.ts` and `core/system-getting-started.md` (since
+2026-12-19, #1351; how it keeps each thing is the end of `edit_soul`'s,
+`edit_instructions`' and `update_profile`'s descriptions); they are the
+specification, not this paragraph.
 
 **A copy of a bot** (2026-12-10). Duplicate, in a bot's menu (its sidebar
 row, its chat and its settings), makes a new bot right after it in its

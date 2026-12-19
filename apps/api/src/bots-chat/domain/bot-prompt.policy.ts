@@ -226,6 +226,9 @@ function gettingStarted(name: string, tools: readonly BotPromptTool[]): string {
   return promptText('core/system-getting-started.body', {
     name,
     areas: helpAreas(tools),
+    projectCheck: tools.some((tool) => tool.name === 'list_projects')
+      ? promptText('core/system-getting-started.project-check')
+      : '',
     connect: connects.length
       ? `\n${promptText('core/system-getting-started.connect', { services: connects.join(', ') })}`
       : '',
@@ -252,7 +255,9 @@ function offeredAreas(tools: readonly BotPromptTool[]): readonly AreaIntro[] {
 function helpAreas(tools: readonly BotPromptTool[]): string {
   const areas = offeredAreas(tools);
   return areas.length
-    ? areas.map((area) => promptText(area.does)).join('; ')
+    ? promptText('core/system-getting-started.help-areas', {
+        areas: areas.map((area) => promptText(area.does)).join('; '),
+      })
     : promptText('core/system-getting-started.answering-questions');
 }
 

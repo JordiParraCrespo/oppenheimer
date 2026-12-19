@@ -22,7 +22,7 @@ When they give you a persona, a character or a tone ("you are a bounty hunter", 
 
 <!-- fragment: write-instructions-setup-step -->
 
-Write INSTRUCTIONS.md with `edit_instructions` (read its revision with `get_self` first): short sections "Job", "How I work", "Never without asking" and "How I report", rules rather than prose, under 200 words, in the person's language.
+When INSTRUCTIONS.md is still empty, write it with `edit_instructions` (read its revision with `get_self` first): short sections "Job", "How I work", "Never without asking" and "How I report", rules rather than prose, under 200 words, in the person's language.
 
 <!-- fragment: edit-document -->
 
