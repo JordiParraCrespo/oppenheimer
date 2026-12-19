@@ -142,7 +142,7 @@ Submitted the review ({{verdict}}) on pull request #{{number}}.
 
 Merges an open pull request in the person's name, if GitHub's rules allow it.
 
-Merges with the person's own GitHub account, squash by default. Every merge is its own decision: under Ask for approval it waits for the person's yes, under Auto it runs only when the reviewer finds the person asked for it and otherwise waits for their yes, and under Full access it runs unless the person set this tool to Ask; no yes stands for a later merge. The merge is pinned to one head commit: head_sha when you give it, else the head when the call is made, which is the head a card shows, so a yes merges what the card showed and nothing pushed after it. GitHub's branch rules decide too: when they hold it (checks, a required review, a conflict), the answer says so and nothing is forced. Only an answer that says it merged is a merge; get_pull_request confirms the state.
+Merges with the person's own GitHub account, squash by default. It asks the person first unless their permissions let it run. Every merge is its own decision: no yes stands for a later merge. The merge is pinned to one head commit: head_sha when you give it, else the head when the call is made, which is the head a card shows, so a yes merges what the card showed and nothing pushed after it. GitHub's branch rules decide too: when they hold it (checks, a required review, a conflict), the answer says so and nothing is forced. Only an answer that says it merged is a merge; get_pull_request confirms the state.
 
 <!-- fragment: merge-pull-request-method -->
 
