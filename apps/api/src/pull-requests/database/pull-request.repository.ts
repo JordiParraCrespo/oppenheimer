@@ -5,7 +5,7 @@ import { likeContains } from '@oppenheimer/backend-core';
 import type { PullRequestLane, PullRequestScope } from '@oppenheimer/shared';
 import { Brackets, type EntityManager, In, Repository, type SelectQueryBuilder } from 'typeorm';
 import type { ReadGap } from '../../github/application/pull-request-access.port';
-import { SESSION_BRANCH_PREFIX } from '../domain/pull-request-merge.policy';
+import { scopeSql, scopeSqlParameters } from '../domain/pull-request-merge.policy';
 import type {
   GithubRefusalCode,
   RepositoryWalk,
@@ -60,13 +60,8 @@ const UPSERT_BATCH = 200;
 
 /** The lanes in the queue's order: the deepest reading first. */
 const LANE_RANK = `CASE "pull"."lane" WHEN 'deep' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END`;
-/**
- * Whose a pull request is, decided against the reader's login as
- * `scopeOf` decides it: a session's branch or the reader's own is mine, one
- * that asks the reader to review is requested, the rest are watching.
- */
-const MINE = `("pull"."headRef" LIKE :sessionBranch OR "pull"."authorLogin" = CAST(:viewer AS varchar))`;
-const SCOPE = `CASE WHEN ${MINE} THEN 'mine' WHEN CAST(:viewer AS varchar) = ANY("pull"."requestedReviewers") THEN 'requested' ELSE 'watching' END`;
+/** Whose a pull request is, decided against the reader's login: `scopeOf`'s one rule, as SQL. */
+const SCOPE = scopeSql((name) => `"pull"."${name}"`);
 
 @Injectable()
 export class PullRequestRepository
@@ -318,7 +313,7 @@ export class PullRequestRepository
       .andWhere('"pull"."githubRepoId" IN (:...githubRepoIds)', {
         githubRepoIds: filter.githubRepoIds.map(String),
       })
-      .setParameters({ viewer: filter.viewerLogin, sessionBranch: `${SESSION_BRANCH_PREFIX}%` });
+      .setParameters(scopeSqlParameters(filter.viewerLogin));
     const q = filter.q?.trim();
     if (!q) return query;
     const number = /^#?(\d{1,9})$/.exec(q)?.[1];

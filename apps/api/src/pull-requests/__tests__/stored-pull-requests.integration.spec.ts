@@ -11,8 +11,10 @@ import type {
 import { PullRequestRepositorySyncOrmEntity } from '../database/pull-request-repository-sync.orm-entity';
 import { WatchedRepositoryOrmEntity } from '../database/watched-repository.orm-entity';
 import { WatchedRepositoryRepository } from '../database/watched-repository.repository';
+import { scopeOf as scopeOfPull } from '../domain/pull-request-merge.policy';
 import { PullRequestMapper } from '../pull-request.mapper';
 import { PullRequestQueueMapper } from '../pull-request-queue.mapper';
+import { SCOPE_CASES } from './pull-request-scope.spec-support';
 import { REPO, storedPull } from './stored-pull-request.spec-support';
 
 /**
@@ -122,6 +124,36 @@ describe('stored pull requests (integration)', () => {
     const last = await pulls.page(scopeOf(organizationId), filter({ limit: 2, page: 3 }));
     expect(last.rows.map((row) => row.pull.number)).toEqual([5]);
     expect(last.total).toBe(5);
+  });
+
+  it('decides whose each one is in SQL exactly as scopeOf does, case by case', async () => {
+    // One rule in two renderings: a case decided one way here and another for
+    // a pull request read live put it in a different scope on every page and count.
+    await pulls.upsert(SCOPE_CASES.map((one, index) => pull(index + 1, one.pull)));
+    const viewers = [...new Set(SCOPE_CASES.map((one) => one.viewer))];
+    const decided = new Map<string | null, Map<number, string>>();
+    for (const viewer of viewers) {
+      const page = await pulls.page(
+        scopeOf(organizationId),
+        filter({ viewerLogin: viewer, limit: 100 }),
+      );
+      decided.set(viewer, new Map(page.rows.map((row) => [row.pull.number, row.scope])));
+    }
+
+    const answers = SCOPE_CASES.map((one, index) => ({
+      name: one.name,
+      sql: decided.get(one.viewer)?.get(index + 1),
+      scopeOf: scopeOfPull(one.pull, one.viewer),
+      expected: one.scope,
+    }));
+    expect(answers).toEqual(
+      SCOPE_CASES.map((one) => ({
+        name: one.name,
+        sql: one.scope,
+        scopeOf: one.scope,
+        expected: one.scope,
+      })),
+    );
   });
 
   it('decides whose each one is against the reader, and counts every scope from the same rows', async () => {

@@ -45,6 +45,19 @@ export interface OpenPullRequestsStretch extends OpenPullRequestsRead {
   next: string | null;
 }
 
+/** What GitHub's GraphQL read answered: each pull request with its parts, and where a walk resumes. */
+interface OpenGraphRead {
+  pulls: GithubOpenPullRequest[];
+  next: string | null;
+}
+
+/** What the REST listing answered: each pull request without its parts, and where a walk resumes. */
+interface OpenRestRead {
+  ok: true;
+  pulls: GithubPullRequestSummary[];
+  next: string | null;
+}
+
 /** How many pages one stretch of the walk reads: 500 pull requests on GraphQL, 1,000 on REST. */
 export const WALK_PAGES = 10;
 
@@ -75,45 +88,24 @@ export class PullRequestSourceResolver {
     scope: AccessScope,
     repository: WorkspaceRepository,
   ): Promise<OpenPullRequestsRead | Refused> {
-    let credential: GithubCredential;
-    try {
-      credential = await this.access.readCredential(scope, repository);
-    } catch (error) {
-      return { ok: false, refusal: refusalOf(error) };
-    }
-    try {
-      const read = await this.cache.getOrSet(
-        openListingKeys(credential, repository).graph,
-        OPEN_TTL_SECONDS,
-        () => this.pulls.listOpenPullRequests(credential, repository.fullName),
-      );
-      const whole: PullRequestSnapshot[] = [];
-      const known = new Map<number, GithubPullRequestDetail>();
-      for (const entry of read) {
-        const snapshot = wholeSnapshot(repository, entry);
-        if (snapshot) whole.push(snapshot);
-        else known.set(entry.pull.number, entry.pull);
-      }
-      return { ok: true, credential, whole, unfilled: [...known.values()], known };
-    } catch (error) {
-      const refusal = refusalOf(error);
-      if (refusal === 'rate_limited') return { ok: false, refusal };
-      // Logged, because a fallback that answers is otherwise invisible: a
-      // GraphQL answer this module misreads would quietly cost the old fan-out.
-      this.logger.warn(
-        {
-          message: 'The open pull requests read fell back to REST',
-          repository: repository.fullName,
-          refusal,
-        },
-        error instanceof Error ? error.stack : String(error),
-      );
-      // With the credential already resolved: asking for it again is a second
-      // lookup the fallback does not need.
-      const listing = await this.listWith(credential, repository, 'open', OPEN_TTL_SECONDS);
-      if (!listing.ok) return listing;
-      return { ok: true, credential, whole: [], unfilled: listing.pulls, known: new Map() };
-    }
+    const read = await this.readOpen(scope, repository, {
+      graph: async (credential) => ({
+        pulls: await this.cache.getOrSet(
+          openListingKeys(credential, repository).graph,
+          OPEN_TTL_SECONDS,
+          () => this.pulls.listOpenPullRequests(credential, repository.fullName),
+        ),
+        next: null,
+      }),
+      rest: async (credential) => {
+        const listing = await this.listWith(credential, repository, 'open', OPEN_TTL_SECONDS);
+        return listing.ok ? { ...listing, next: null } : listing;
+      },
+      fellBack: 'The open pull requests read fell back to REST',
+    });
+    if (!read.ok) return read;
+    const { next: _next, ...open } = read;
+    return open;
   }
 
   /**
@@ -124,57 +116,100 @@ export class PullRequestSourceResolver {
    * a REST walk resumes a page early, so a pull request closed meanwhile,
    * which moves the rest one place up, cannot make one slip past it.
    */
-  async walkOpen(
+  walkOpen(
     scope: AccessScope,
     repository: WorkspaceRepository,
     cursor: string | null,
   ): Promise<OpenPullRequestsStretch | Refused> {
-    let credential: GithubCredential;
-    try {
-      credential = await this.access.readCredential(scope, repository);
-    } catch (error) {
-      return { ok: false, refusal: refusalOf(error) };
-    }
     const restPage = cursor?.startsWith('r:') ? Math.max(1, Number(cursor.slice(2)) - 1) : null;
-    if (restPage === null) {
+    const after = cursor?.startsWith('g:') ? cursor.slice(2) : null;
+    return this.readOpen(scope, repository, {
+      graph:
+        restPage === null
+          ? async (credential) => {
+              const read = await this.pulls.walkOpenPullRequests(
+                credential,
+                repository.fullName,
+                after,
+                WALK_PAGES,
+              );
+              return { pulls: read.pulls, next: read.next ? `g:${read.next}` : null };
+            }
+          : null,
+      rest: async (credential) => {
+        try {
+          const read = await this.pulls.walkOpenPullRequestListing(
+            credential,
+            repository.fullName,
+            restPage ?? 1,
+            WALK_PAGES,
+          );
+          return { ok: true, pulls: read.pulls, next: read.nextPage ? `r:${read.nextPage}` : null };
+        } catch (error) {
+          return { ok: false, refusal: refusalOf(error) };
+        }
+      },
+      fellBack: 'The open pull requests walk fell back to REST',
+    });
+  }
+
+  /**
+   * The one fallback both open reads share: the credential resolved once,
+   * GraphQL asked first (unless `graph` is null) and what it answered whole
+   * split from what is left to fill, then REST, with that credential, for any
+   * GraphQL failure but a rate limit. Logged, because a fallback that answers
+   * is otherwise invisible: a GraphQL answer this module misreads would
+   * quietly cost the old fan-out.
+   */
+  private async readOpen(
+    scope: AccessScope,
+    repository: WorkspaceRepository,
+    read: {
+      graph: ((credential: GithubCredential) => Promise<OpenGraphRead>) | null;
+      rest: (credential: GithubCredential) => Promise<OpenRestRead | Refused>;
+      fellBack: string;
+    },
+  ): Promise<OpenPullRequestsStretch | Refused> {
+    const resolved = await this.credentialFor(scope, repository);
+    if (!resolved.ok) return resolved;
+    const { credential } = resolved;
+    if (read.graph) {
       try {
-        const after = cursor?.startsWith('g:') ? cursor.slice(2) : null;
-        const read = await this.pulls.walkOpenPullRequests(
-          credential,
-          repository.fullName,
-          after,
-          WALK_PAGES,
-        );
+        const answer = await read.graph(credential);
         const whole: PullRequestSnapshot[] = [];
         const known = new Map<number, GithubPullRequestDetail>();
-        for (const entry of read.pulls) {
+        for (const entry of answer.pulls) {
           const snapshot = wholeSnapshot(repository, entry);
           if (snapshot) whole.push(snapshot);
           else known.set(entry.pull.number, entry.pull);
         }
-        const next = read.next ? `g:${read.next}` : null;
-        return { ok: true, credential, whole, unfilled: [...known.values()], known, next };
+        return {
+          ok: true,
+          credential,
+          whole,
+          unfilled: [...known.values()],
+          known,
+          next: answer.next,
+        };
       } catch (error) {
         const refusal = refusalOf(error);
         if (refusal === 'rate_limited') return { ok: false, refusal };
         this.logger.warn(
-          { message: 'The open pull requests walk fell back to REST', refusal },
+          { message: read.fellBack, repository: repository.fullName, refusal },
           error instanceof Error ? error.stack : String(error),
         );
       }
     }
-    try {
-      const read = await this.pulls.walkOpenPullRequestListing(
-        credential,
-        repository.fullName,
-        restPage ?? 1,
-        WALK_PAGES,
-      );
-      const next = read.nextPage ? `r:${read.nextPage}` : null;
-      return { ok: true, credential, whole: [], unfilled: read.pulls, known: new Map(), next };
-    } catch (error) {
-      return { ok: false, refusal: refusalOf(error) };
-    }
+    const listing = await read.rest(credential);
+    if (!listing.ok) return listing;
+    return {
+      ok: true,
+      credential,
+      whole: [],
+      unfilled: listing.pulls,
+      known: new Map(),
+      next: listing.next,
+    };
   }
 
   /** The credential that reads a repository, or the refusal resolving it gave. */
