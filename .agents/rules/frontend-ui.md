@@ -158,6 +158,12 @@ The runs list is the worked example (`features/automations/lib/runs-search.ts`,
 - Every route that shows the list declares its schema; a key a route does
   not name is dropped, so a filter lives on the routes that draw it.
 
+- **The page is the server's too.** The request sends `page` and `limit`
+  and the API answers that page and the total; never a list sent whole and
+  sliced in the browser, a cap that hides the rest, or a fixed `limit` that
+  drops it. The lists not there yet, and how each moves, are
+  `/pagination-campaign`.
+
 Build those pieces in the feature that needs them and promote them to the kit
 when a second list does.
 
