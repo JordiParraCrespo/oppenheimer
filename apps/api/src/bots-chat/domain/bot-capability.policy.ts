@@ -27,7 +27,7 @@ export interface AreaIntro {
 
 /**
  * One thing a bot can do, and everything the prompt says about it: the
- * prompt's core (who the bot is, how a turn goes, the
+ * prompt's core (who the bot is, how it does the work, the
  * rules) names no capability; it reads this list. A capability's words are
  * the folder of its `name` under `prompts/`, and a new one is a row here and
  * a folder there.
