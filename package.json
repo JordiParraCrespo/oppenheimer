@@ -83,6 +83,7 @@
     "eval:bot-session-restart": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-session-restart/run.ts",
     "eval:bot-session-search": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-session-search/run.ts",
     "eval:bot-session-unblock": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-session-unblock/run.ts",
+    "eval:bot-skill-review": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-skill-review/run.ts",
     "eval:bot-skills": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-skills/run.ts",
     "eval:bot-slack-watch": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-slack-watch/run.ts",
     "eval:bot-suggestion": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-suggestion/run.ts",

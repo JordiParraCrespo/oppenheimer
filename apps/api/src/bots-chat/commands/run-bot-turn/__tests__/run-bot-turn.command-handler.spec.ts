@@ -11,9 +11,8 @@ import type { TurnCredentialsPort } from '../../../../bots/application/turn-cred
 import { BotErrors } from '../../../../bots/domain/bots.errors';
 import { BotChannelAsItGoesFactory } from '../../../application/bot-channel-as-it-goes.factory';
 import type { BotChannelReplyResolver } from '../../../application/bot-channel-reply.resolver';
-import type { BotDreamTriggerPolicy } from '../../../application/bot-dream-trigger.policy';
 import { BotSteeringFactory } from '../../../application/bot-steering.factory';
-import type { BotSummaryTriggerPolicy } from '../../../application/bot-summary-trigger.policy';
+import type { BotTurnAftermathPolicy } from '../../../application/bot-turn-aftermath.policy';
 import type { BotTurnContextResolver } from '../../../application/bot-turn-context.resolver';
 import { BotTurnFailureReportPolicy } from '../../../application/bot-turn-failure-report.policy';
 import { BotTurnKeyFailoverResolver } from '../../../application/bot-turn-key-failover.resolver';
@@ -157,8 +156,8 @@ function setup(
       };
     }),
   };
-  const summaries = { afterTurn: vi.fn(async () => false) } satisfies Pick<
-    BotSummaryTriggerPolicy,
+  const summaries = { afterTurn: vi.fn(async () => undefined) } satisfies Pick<
+    BotTurnAftermathPolicy,
     'afterTurn'
   >;
   const reporter = new RecordingReporter();
@@ -167,8 +166,7 @@ function setup(
     stream,
     context as unknown as BotTurnContextResolver,
     new TurnCancelWatchFactory(turns as unknown as BotTurnRepositoryPort),
-    summaries as unknown as BotSummaryTriggerPolicy,
-    { afterTurn: vi.fn(async () => false) } as unknown as BotDreamTriggerPolicy,
+    summaries,
     new BotTurnKeyFailoverResolver(
       new FakeBotEngine(script),
       credentials as unknown as TurnCredentialsPort,

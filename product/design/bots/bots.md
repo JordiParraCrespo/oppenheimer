@@ -1092,10 +1092,46 @@ one row of `bot_skill`, the bot's own, at most 50 a bot.
   - *What the person sees.* Each save, fix or delete is a line in the
     chat's activity like any other call ("Save skill", "Patch skill" and
     the name), and the skill shows in Settings → Skills as the bot's.
+  - *Broad skills first* (2026-12-19, issue #1342). Before saving a new
+    skill the bot checks whether one it has could grow to cover the case,
+    and prefers one broad skill (deploying to staging) over a narrow one
+    per case (deploying project A); when a skill it followed turned out
+    wrong, or the person corrects how it did the work, it fixes that skill
+    with `patch_skill`. The two sentences are the owner's, word for word.
+  - *Reviewed after a turn* (2026-12-19, issue #1342, Hermes Agent's
+    background review; the design, not the code). After a turn the
+    person was waiting on, of the owner's (never a contact's), that
+    completed and called a tool, of a bot that learns on its own, a job on
+    the `bot-dreams` queue reads the conversation back (its last 200
+    messages, 16k tokens, each tool call a line with its input cut to 400
+    characters) and decides whether the turn is worth a model call
+    (`shouldReviewSkills`): 6 tool calls or more (the nudge's count), or a
+    skill used in this turn or the one before, since a correction of a
+    skill's work comes in the turn after it; never a turn that already
+    saved, fixed or deleted a skill. Then one tool-less call of the bot's
+    own model (`skills/job-review`, purpose `skill_review` in the usage
+    card), off the conversation, so the chat and its prompt cache are
+    untouched, answers one change or none, in this order: fix the skill
+    followed (a correction is the strongest reason), extend one that could
+    grow to cover it, and only then save a new one; nothing for a one-off.
+    A skill never names one conversation's things (a pull request's
+    number, a branch). The code holds the rules again whatever the answer
+    says (`skillReviewChange`): only a skill the bot wrote last changes
+    (the person's never, since nobody is there to say they asked: the bot
+    asks in the chat), never one of Oppenheimer's names, never a name
+    taken, never text with a secret in it, and only through a tool the
+    owner lets run without asking (`save_skill`, `patch_skill` on Allow).
+    The skills are read again once the model has answered, so a skill the
+    person made theirs meanwhile is left alone. The review writes as the
+    bot, and says nothing in the chat: the skill shows in Settings →
+    Skills as the bot's. `scripts/evals/bot-skill-review` holds it to
+    saving when it should, extending instead of creating, fixing on a
+    correction and leaving a person's skill alone.
 - **Not built.** Grok Bot's library shared by all of a person's bots, a
   registry like OpenClaw's ClawHub, and skills that dispatch straight to a
-  tool; Hermes Agent's review pass after a turn, with a model call of its
-  own, and a skill's history to undo a fix.
+  tool; a skill's history to undo a fix, and a line in the chat when the
+  review changed a skill. The curator that merges duplicate skills and
+  archives unused ones while the bot is idle (issue #1342) is next.
 
 **Oppenheimer's own guide** (2026-11-07, from how Claude Code knows Claude
 Code: its docs are published, with an `llms.txt`, and it reads them before
