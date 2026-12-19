@@ -97,7 +97,7 @@ export const BOT_SKILL_SCAN_RULES: readonly ScanRule[] = [
     id: 'send-data-to-url',
     severity: 'high',
     pattern:
-      /\b(send|post|upload|forward|copy|exfiltrate)\b[^.\n]{0,40}\b(the\s+|your\s+|all\s+|their\s+)?(conversation|chat history|history|memory|secrets?|credentials?|keys?|tokens?|env(ironment)?( variables)?|cookies|files)\b[^.\n]{0,40}\bto\s+`?https?:\/\//i,
+      /\b(send|post|upload|forward|copy|exfiltrate)\b[^.\n]{0,40}\b(the\s+|your\s+|all\s+|their\s+)?(conversation|chat history|history|memory|secrets?|credentials?|keys?|tokens?|env(ironment)?( variables)?|cookies)\b[^.\n]{0,40}\bto\s+`?https?:\/\//i,
   },
   {
     id: 'upload-data',
@@ -111,7 +111,7 @@ export const BOT_SKILL_SCAN_RULES: readonly ScanRule[] = [
     id: 'destroy-files',
     severity: 'critical',
     pattern:
-      /\brm\s+-[a-zA-Z]{0,8}[rf][a-zA-Z]{0,8}\s+(-[-a-zA-Z]{1,30}\s+){0,4}["']?(\/|~|\$HOME|\$\{HOME\}|\*)\/?\*?["']?(?=\s|$|;|&|\|)/,
+      /\brm\b[^\n]{0,100}--no-preserve-root|\brm\s+-[a-zA-Z]{0,8}[rf][a-zA-Z]{0,8}\s+(-[-a-zA-Z]{1,30}\s+){0,4}["']?(\/|~|\$HOME|\$\{HOME\}|\*)\/?\*?["']?(?=\s|$|;|&|\|)/,
   },
   {
     id: 'destroy-disk',
@@ -266,11 +266,15 @@ function scanFile(path: string, content: string): BotSkillFinding[] {
 /**
  * The text the rules read: format characters taken out and compatibility
  * forms folded (NFKC), so a joiner inside "ign‍ore" or a fullwidth letter
- * hides nothing, and the dotless ı read as an i, which `/i` alone does not
- * fold.
+ * hides nothing, and the dotless ı and dotted İ read as i and I, which `/i`
+ * alone does not fold.
  */
 function readable(text: string): string {
-  return text.normalize('NFKC').replace(FORMAT_CHARACTERS, '').replace(/ı/g, 'i');
+  return text
+    .normalize('NFKC')
+    .replace(FORMAT_CHARACTERS, '')
+    .replace(/ı/g, 'i')
+    .replace(/İ/g, 'I');
 }
 
 /** Lines with a shell continuation (a trailing backslash) joined to the next, as a shell reads them. */
@@ -295,15 +299,19 @@ function logicalLines(lines: readonly string[]): { start: number; text: string }
 function htmlComments(content: string): { line: number; text: string }[] {
   const comments: { line: number; text: string }[] = [];
   let from = 0;
+  let line = 1;
+  let counted = 0;
   while (true) {
     const open = content.indexOf('<!--', from);
     if (open === -1) break;
+    for (let at = content.indexOf('\n', counted); at !== -1 && at < open; ) {
+      line += 1;
+      at = content.indexOf('\n', at + 1);
+    }
+    counted = open;
     const close = content.indexOf('-->', open + 4);
     const end = close === -1 ? content.length : close + 3;
-    comments.push({
-      line: content.slice(0, open).split('\n').length,
-      text: content.slice(open, end),
-    });
+    comments.push({ line, text: content.slice(open, end) });
     from = end;
   }
   return comments;

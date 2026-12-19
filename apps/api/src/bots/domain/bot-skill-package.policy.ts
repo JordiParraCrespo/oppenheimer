@@ -233,17 +233,19 @@ function textOf(bytes: Uint8Array): string | null {
 
 function parseSkillFile(
   text: string,
-): { ok: true; meta: Record<string, unknown>; body: string } | SkillPackageResult {
+):
+  | { ok: true; meta: Record<string, unknown>; body: string }
+  | { ok: false; refusal: SkillPackageRefusal } {
   const match = FRONT_MATTER.exec(text);
   if (!match) return { ok: true, meta: {}, body: text.trim() };
   let meta: unknown;
   try {
     meta = parseYaml(match[1] ?? '');
   } catch {
-    return refuse({ reason: 'front-matter' });
+    return { ok: false, refusal: { reason: 'front-matter' } };
   }
   if (meta !== null && meta !== undefined && (typeof meta !== 'object' || Array.isArray(meta))) {
-    return refuse({ reason: 'front-matter' });
+    return { ok: false, refusal: { reason: 'front-matter' } };
   }
   return {
     ok: true,
