@@ -12,6 +12,10 @@ their tooling over a loop of our own. The Claude Agent SDK engine stays for
 one case (§8). The `host` runtime of [`bot-homes.md`](bot-homes.md), Claude
 Code run in the bot's home, is not touched by this note.
 
+Where this note goes past the issue (the package, which provider sits on
+which adapter, the event and reason names, the order of work), the passage
+is marked **Proposed here**: the author's default, the owner's to change.
+
 ## Why
 
 The loop lives inside two SDKs today, and their limits shape the product:
@@ -45,12 +49,11 @@ The loop lives inside two SDKs today, and their limits shape the product:
    folder) decided by the program.
 6. **No code is copied from Claude Code.** We learn from its design and
    write our own. OpenClaw and Hermes Agent are MIT; whether to adapt
-   OpenClaw code, with its notice, is decided per piece (§10). Until the
-   owner says otherwise, every piece is written from scratch.
+   OpenClaw code, with its notice, is decided per piece (§10).
 
 ## 1. Where the code lives
 
-A new backend package, **`@oppenheimer/backend-engine`**
+**Proposed here.** A new backend package, **`@oppenheimer/backend-engine`**
 (`packages/backend/engine`), holds the model ports and adapters (§2) and,
 from layer 3, the turn (§3). It depends on nothing but Node: no NestJS, no
 vendor SDK, no database driver, `fetch` and `WebSocket` from the platform.
@@ -61,7 +64,11 @@ them along to a host (decision 3). `backend-agents` keeps the `BotEngine`
 port and plugs the new engine in behind it, beside the SDK engines, until
 each provider has moved (§9). Not `@oppenheimer/backend-llm` either: that is
 a pluggable service picking one driver per deployment for one-shot
-completions, and it depends on NestJS.
+completions, and it depends on NestJS. It is the **starting point**, as the
+issue says: the adapters start from its approach (plain `fetch` rather than
+a vendor SDK, every failure turned into one error type, a rate limit's
+`resetAt`), and its `LlmRateLimitError` stays the one rate-limit type the
+API maps.
 
 The package is a library in the sense of `.agents/rules/backend-packages.md`:
 it exports ports, types and building blocks, with no `@Global` module.
@@ -83,7 +90,9 @@ Transport      ── HTTP streaming (SSE) · WebSocket where offered, falling b
 - **One adapter per wire format, not per company.** GLM and DeepSeek are
   configuration of the Anthropic Messages adapter (a base URL, a header,
   what they lack); Gemini and xAI are configuration of the OpenAI ones.
-- **The stream is a short list of events**: `text.delta`, `thinking.delta`,
+  **Proposed here**: xAI and ChatGPT's Codex backend on the Responses
+  adapter, as their SDK engines run today, and Gemini on Chat Completions.
+- **The stream is a short list of events** (**proposed here**, the names): `text.delta`, `thinking.delta`,
   `tool_call.start`, `tool_call.delta`, `tool_call.end`, `usage` and one
   final `done` with why the model stopped (`end_turn`, `tool_use`,
   `max_tokens`, `refused`) or the error that ended it. Every adapter emits
@@ -92,8 +101,8 @@ Transport      ── HTTP streaming (SSE) · WebSocket where offered, falling b
   images, thinking, effort levels, prompt caching, the context window when
   known, the transports offered.
 - **A `Transport` port** carries the bytes: `HttpSseTransport`, and later
-  `WebSocketTransport` for the OpenAI Responses API, which falls back to
-  HTTP when the socket fails before its first event. The adapters never
+  `WebSocketTransport` for the OpenAI Responses API, falling back to HTTP
+  (**proposed here**: when the socket fails before its first event). The adapters never
   call `fetch` themselves, so a test hands them a transport that replays a
   recording.
 - **One error list.** Every adapter maps what its wire answers onto six
@@ -107,14 +116,16 @@ Transport      ── HTTP streaming (SSE) · WebSocket where offered, falling b
   responses: a text answer, a tool call, parallel tool calls, thinking,
   usage, each error kind, an abort mid-stream, a stream cut off.
 
-This follows `.agents/rules/provider-integrations.md` in spirit (one
-capability, a provider per vendor wire, one list). Its walk and fallback
-rule are the FailoverPolicy's (§6), not the registry's.
+This follows `.agents/rules/provider-integrations.md`: one capability as
+one port, a provider behind it per wire, one list the registry builds.
+**Proposed here**: the rule's walk (which provider is tried next, and when)
+is the `FailoverPolicy` (§6), which keeps its rule that a rate limit is not
+hidden by spending another provider's budget.
 
 ## 3. The turn
 
 - **A state machine.** One `TurnState`, one step function, and a named
-  reason for every continue (`tool_results`, `steered`, `compacted`,
+  reason (**proposed here**, the names) for every continue (`tool_results`, `steered`, `compacted`,
   `retry`) and every end (`answered`, `stopped`, `interrupted`, `adrift`,
   `loop`, `stalled`, `failed`, `max_steps`).
 - **Pure decisions, effects at the edges.** The model, the tools, the
@@ -178,7 +189,7 @@ rule are the FailoverPolicy's (§6), not the registry's.
   (16 for rate limits), rotates the sign-in profile, then the model; Hermes
   retries 3 times, rotates its key pool, then a fallback model with a
   cool-down. Our numbers are set in the layer that builds it.
-- Today's rules stay: up to ten keys per provider, a key out of credit
+- **Proposed here**, today's rules stay: up to ten keys per provider, a key out of credit
   marked and skipped (2026-11-28), and a routine's run or a wake not asking
   a provider again for an hour after it said the account is out of quota or
   the key is refused (2026-11-15).
@@ -201,7 +212,7 @@ rule are the FailoverPolicy's (§6), not the registry's.
 
 ## 8. What stays on the SDKs
 
-- **A Claude subscription sign-in** (an `sk-ant-oat` token from `claude
+- **A Claude subscription sign-in** (listed open in the issue, §10) (an `sk-ant-oat` token from `claude
   setup-token`, 2026-12-18) is meant for Claude Code, so those bots keep the
   Claude Agent SDK engine.
 - **The `host` runtime** of `bot-homes.md` runs Claude Code in the home and
@@ -212,7 +223,7 @@ rule are the FailoverPolicy's (§6), not the registry's.
 
 ## 9. The order of work
 
-Each layer is a pull request based on the one before; none merges until
+**Proposed here**, from the brief this work started with. Each layer is a pull request based on the one before; none merges until
 the owner accepts it.
 
 1. **This note**, the decisions and the brief.
@@ -234,6 +245,9 @@ the owner accepts it.
   scratch?** Default until the owner answers: write from scratch, reading
   OpenClaw (`packages/ai/src/{transports,providers}` is the reference shape)
   and Hermes Agent for ideas only.
+- **Claude subscription sign-ins**: the issue notes the `sk-ant-oat`
+  token is meant for Claude Code. Default, from the brief this work started
+  with: those bots keep the Claude Agent SDK engine (§8).
 - **Measure first**: Claude Code's start time per turn and the prompt cache
   hit rate, so the new engine is compared against numbers rather than a
   feeling.
