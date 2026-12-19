@@ -308,8 +308,8 @@ export class WorkSessionOrmEntity {
 
   /**
    * Who asked for the session: `person`, `automation` (whose run points back
-   * here), `review` (a pull request's review session, which the Sessions
-   * list leaves out) or `bot` (a bot acting for its owner).
+   * here), `review` (a pull request's review session) or `bot` (a bot acting
+   * for its owner).
    */
   @Column({ type: 'varchar', length: 16, default: 'person' })
   origin!: 'person' | 'automation' | 'review' | 'bot';
