@@ -209,7 +209,7 @@ describe('BotProjectToolsFactory', () => {
       });
 
       expect(result.isError).toBe(true);
-      expect(result.content).toContain('repositories: breaks the rule its description gives');
+      expect(result.content).toContain("repositories: breaks the rule in that field's description");
       expect(commandBus.execute).not.toHaveBeenCalled();
     });
 
@@ -263,7 +263,7 @@ describe('BotProjectToolsFactory', () => {
 
       const result = await call('update_project', { project_id: WEBSITE_ID });
 
-      expect(result.content).toMatch(/^Invalid input: .*nothing to change/);
+      expect(result.content).toMatch(/^Invalid input: .*Nothing to change/);
       expect(queryBus.execute).not.toHaveBeenCalled();
       expect(commandBus.execute).not.toHaveBeenCalled();
     });
@@ -395,7 +395,7 @@ describe('BotProjectToolsFactory', () => {
 
       const result = await call('restore_project', { project_id: WEBSITE_ID });
 
-      expect(result.content).toContain('is not archived. Nothing changed.');
+      expect(result.content).toContain('is not archived, so nothing changed.');
     });
 
     it('says a project of another workspace is not found, as the projects module answers', async () => {

@@ -128,10 +128,18 @@ export class BotPlanToolsFactory implements BotToolArea {
             .uuid()
             .optional()
             .describe(promptText('plan/tools.list-tasks-milestone-id')),
-          status: statusInput.optional(),
+          status: statusInput.optional().describe(promptText('plan/tools.list-tasks-status')),
           due_from: calendarDate.optional().describe(promptText('plan/tools.list-tasks-due-from')),
           due_to: calendarDate.optional().describe(promptText('plan/tools.list-tasks-due-to')),
-          limit: z.number().int().min(1).max(TASKS_LIMIT_MAX).default(25),
+          limit: z
+            .number()
+            .int()
+            .min(1)
+            .max(TASKS_LIMIT_MAX)
+            .default(25)
+            .describe(
+              promptText('plan/tools.list-tasks-limit', { tasksLimitMax: String(TASKS_LIMIT_MAX) }),
+            ),
         })
         .refine((value) => !value.due_from || !value.due_to || value.due_from <= value.due_to, {
           path: ['due_to'],
@@ -168,7 +176,7 @@ export class BotPlanToolsFactory implements BotToolArea {
       readOnly: true,
       scope: 'tasks:read',
       description: promptText('plan/tools.get-task'),
-      input: z.object({ task_id: z.uuid().describe('A task id from list_tasks.') }),
+      input: z.object({ task_id: z.uuid().describe(promptText('plan/tools.task-id')) }),
       run: async (input, context) => {
         const task = await this.readTask(input.task_id, context);
         return describeTaskInFull(task, context);
@@ -231,15 +239,28 @@ export class BotPlanToolsFactory implements BotToolArea {
       }),
       input: z
         .object({
-          title: z.string().trim().min(1).max(TASK_TITLE_MAX).describe('What the work is.'),
-          notes: z.string().max(TASK_NOTES_MAX).optional().describe('Details, in Markdown.'),
-          status: statusInput.default('todo'),
+          title: z
+            .string()
+            .trim()
+            .min(1)
+            .max(TASK_TITLE_MAX)
+            .describe(
+              promptText('plan/tools.create-task-title', { taskTitleMax: String(TASK_TITLE_MAX) }),
+            ),
+          notes: z
+            .string()
+            .max(TASK_NOTES_MAX)
+            .optional()
+            .describe(
+              promptText('plan/tools.create-task-notes', { taskNotesMax: String(TASK_NOTES_MAX) }),
+            ),
+          status: statusInput.default('todo').describe(promptText('plan/tools.create-task-status')),
           project_id: z.uuid().optional().describe(promptText('plan/tools.create-task-project-id')),
           milestone_id: z
             .uuid()
             .optional()
             .describe(promptText('plan/tools.create-task-milestone-id')),
-          due_date: calendarDate.optional().describe('A calendar day, YYYY-MM-DD.'),
+          due_date: calendarDate.optional().describe(promptText('plan/tools.create-task-due-date')),
           due_time: timeOfDay.optional().describe(promptText('plan/tools.create-task-due-time')),
           priority: priorityInput.optional(),
         })
@@ -279,10 +300,22 @@ export class BotPlanToolsFactory implements BotToolArea {
       }),
       input: z
         .object({
-          task_id: z.uuid().describe('A task id from list_tasks.'),
+          task_id: z.uuid().describe(promptText('plan/tools.task-id')),
           expected_version: expectedVersionInput,
-          title: z.string().trim().min(1).max(TASK_TITLE_MAX).optional(),
-          notes: z.string().max(TASK_NOTES_MAX).optional().describe('Replaces the notes whole.'),
+          title: z
+            .string()
+            .trim()
+            .min(1)
+            .max(TASK_TITLE_MAX)
+            .optional()
+            .describe(
+              promptText('plan/tools.update-task-title', { taskTitleMax: String(TASK_TITLE_MAX) }),
+            ),
+          notes: z
+            .string()
+            .max(TASK_NOTES_MAX)
+            .optional()
+            .describe(promptText('plan/tools.update-task-notes')),
           project_id: z.uuid().optional().describe(promptText('plan/tools.update-task-project-id')),
           milestone_id: z
             .uuid()
@@ -293,8 +326,14 @@ export class BotPlanToolsFactory implements BotToolArea {
             .nullable()
             .optional()
             .describe(promptText('plan/tools.update-task-due-date')),
-          due_time: timeOfDay.nullable().optional().describe('HH:MM, or null to clear.'),
-          priority: priorityInput.nullable().optional(),
+          due_time: timeOfDay
+            .nullable()
+            .optional()
+            .describe(promptText('plan/tools.update-task-due-time')),
+          priority: priorityInput
+            .nullable()
+            .optional()
+            .describe(promptText('plan/tools.update-task-priority')),
           blocked_reason: z
             .string()
             .trim()
@@ -302,7 +341,11 @@ export class BotPlanToolsFactory implements BotToolArea {
             .max(TASK_BLOCKED_REASON_MAX)
             .nullable()
             .optional()
-            .describe(promptText('plan/tools.update-task-blocked-reason')),
+            .describe(
+              promptText('plan/tools.update-task-blocked-reason', {
+                taskBlockedReasonMax: String(TASK_BLOCKED_REASON_MAX),
+              }),
+            ),
         })
         .refine(
           (value) =>
@@ -355,7 +398,7 @@ export class BotPlanToolsFactory implements BotToolArea {
       scope: 'tasks:write',
       description: promptText('plan/tools.move-task'),
       input: z.object({
-        task_id: z.uuid().describe('A task id from list_tasks.'),
+        task_id: z.uuid().describe(promptText('plan/tools.task-id')),
         status: statusInput,
         after_task_id: z
           .uuid()

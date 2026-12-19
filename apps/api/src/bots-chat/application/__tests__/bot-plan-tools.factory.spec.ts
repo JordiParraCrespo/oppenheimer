@@ -220,7 +220,7 @@ describe('BotPlanToolsFactory', () => {
     const empty = await call('update_task', { task_id: TASK_ID, expected_version: 3 });
     const unversioned = await call('update_task', { task_id: TASK_ID, title: 'New' });
     expect(empty.isError).toBe(true);
-    expect(empty.content).toContain('nothing to change');
+    expect(empty.content).toContain('Nothing to change');
     expect(unversioned.isError).toBe(true);
     expect(unversioned.content).toContain('expected_version');
     expect(commandBus.execute).not.toHaveBeenCalled();
