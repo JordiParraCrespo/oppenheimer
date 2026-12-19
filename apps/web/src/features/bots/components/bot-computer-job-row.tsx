@@ -1,22 +1,22 @@
-import { Button, SettingsListRow } from '@oppenheimer/design-system-web';
+import { Button, SettingsListRow, useNow } from '@oppenheimer/design-system-web';
 import { formatAge } from '@oppenheimer/frontend-web';
 import type { BotComputerJobResponse } from '@oppenheimer/shared/schemas/bot-computer';
 import { useTranslation } from 'react-i18next';
 
 /**
  * One job the bot started: its name and command, how it stands (and its exit
- * code when it failed), when it started, and its log.
+ * code when it failed), when it started, and its log. The row reads the
+ * minute clock itself, so a tick redraws the rows' ages and not the page.
  */
 export function BotComputerJobRow({
   job,
-  now,
   onOpenLog,
 }: {
   job: BotComputerJobResponse;
-  now: number;
   onOpenLog: () => void;
 }) {
   const { t } = useTranslation();
+  const now = useNow(60_000);
   const state =
     job.state === 'failed' && job.exitCode !== null
       ? t('bots.settings.computer.jobFailedWith', { code: job.exitCode })
