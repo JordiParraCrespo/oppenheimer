@@ -141,6 +141,16 @@ export interface OpenRepositoryPulls extends RepositoryPulls<PullRequestSnapshot
   listed: number[];
 }
 
+/**
+ * A stretch of the walk over every open pull request of a repository, for the
+ * stored queue: `listed` is this stretch's, `deferred` counts the ones it had
+ * no budget to fill that are not stored at their listed version yet.
+ */
+export interface OpenPullRequestStretch extends OpenRepositoryPulls {
+  /** Where the walk resumes; null once the listing ended in this stretch. */
+  next: string | null;
+}
+
 export interface ReviewSubmission {
   event: 'APPROVE' | 'REQUEST_CHANGES' | 'COMMENT';
   body?: string;

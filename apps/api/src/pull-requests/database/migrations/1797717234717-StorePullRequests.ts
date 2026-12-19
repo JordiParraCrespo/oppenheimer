@@ -41,7 +41,10 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  * workspace: whether and when GitHub last answered for the repository whole
  * (`"syncedAt"`, null until it has, which the queue reports as syncing, never
  * as empty), the refusal it gave last (`"refusal"`), and when the reconcile
- * is next due (`"dueAt"`, which the one-minute tick claims by). The row is
+ * is next due (`"dueAt"`, which the tick claims by). A reconcile walks
+ * every open pull request, oldest first, a stretch a pass; a walk that takes
+ * more than one pass resumes at `"walkCursor"` and sweeps, once it reaches
+ * the end, only what nothing listed or wrote since `"walkStartedAt"`. The row is
  * made when someone in the workspace watches the repository and removed with
  * the pull requests when nobody does; the watches that exist when this runs
  * get theirs here, due now.
@@ -64,7 +67,7 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  * workspace holds thousands of open pull requests.
  *
  * Bounded: the rows are the open pull requests of watched repositories, and a
- * tombstone lives one reconcile.
+ * tombstone lives one walk.
  */
 export class StorePullRequests1797717234717 implements MigrationInterface {
   name = 'StorePullRequests1797717234717';
@@ -80,7 +83,7 @@ export class StorePullRequests1797717234717 implements MigrationInterface {
         number integer NOT NULL,
         title text NOT NULL,
         "authorLogin" varchar(100) NOT NULL,
-        "headRef" varchar(255) NOT NULL,
+        "headRef" text NOT NULL,
         "headSha" varchar(64) NOT NULL,
         draft boolean NOT NULL DEFAULT false,
         "requestedReviewers" varchar(100)[] NOT NULL DEFAULT '{}',
@@ -133,6 +136,8 @@ export class StorePullRequests1797717234717 implements MigrationInterface {
         "syncedAt" timestamptz,
         refusal varchar(16),
         "dueAt" timestamptz NOT NULL DEFAULT now(),
+        "walkCursor" varchar(500),
+        "walkStartedAt" timestamptz,
         "createdAt" timestamptz NOT NULL DEFAULT now(),
         "updatedAt" timestamptz NOT NULL DEFAULT now(),
         CONSTRAINT "PK_pull_request_repository_sync" PRIMARY KEY ("organizationId", "githubRepoId"),

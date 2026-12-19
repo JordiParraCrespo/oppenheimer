@@ -37,6 +37,18 @@ export interface OpenPullRequestsRead {
 }
 
 /**
+ * One stretch of a walk over every open pull request, and where the walk
+ * resumes: `g:<cursor>` on the GraphQL read, `r:<page>` on the REST listing,
+ * null once the listing ended in this stretch.
+ */
+export interface OpenPullRequestsStretch extends OpenPullRequestsRead {
+  next: string | null;
+}
+
+/** How many pages one stretch of the walk reads: 500 pull requests on GraphQL, 1,000 on REST. */
+export const WALK_PAGES = 10;
+
+/**
  * Where a repository's pull requests come from before anything is filled: the
  * one GraphQL read of the open ones, the REST listing it falls back to, and
  * the REST listing the closed ones always come from. Each answer is cached
@@ -101,6 +113,67 @@ export class PullRequestSourceResolver {
       const listing = await this.listWith(credential, repository, 'open', OPEN_TTL_SECONDS);
       if (!listing.ok) return listing;
       return { ok: true, credential, whole: [], unfilled: listing.pulls, known: new Map() };
+    }
+  }
+
+  /**
+   * A stretch of the walk over every open pull request, oldest first, from
+   * `cursor` (null to start). Not cached: the walk is the stored queue's own
+   * read and each stretch is read once. GraphQL failing for anything but a
+   * rate limit falls back to REST from its first page, which only reads more;
+   * a REST walk resumes a page early, so a pull request closed meanwhile,
+   * which moves the rest one place up, cannot make one slip past it.
+   */
+  async walkOpen(
+    scope: AccessScope,
+    repository: WorkspaceRepository,
+    cursor: string | null,
+  ): Promise<OpenPullRequestsStretch | Refused> {
+    let credential: GithubCredential;
+    try {
+      credential = await this.access.readCredential(scope, repository);
+    } catch (error) {
+      return { ok: false, refusal: refusalOf(error) };
+    }
+    const restPage = cursor?.startsWith('r:') ? Math.max(1, Number(cursor.slice(2)) - 1) : null;
+    if (restPage === null) {
+      try {
+        const after = cursor?.startsWith('g:') ? cursor.slice(2) : null;
+        const read = await this.pulls.walkOpenPullRequests(
+          credential,
+          repository.fullName,
+          after,
+          WALK_PAGES,
+        );
+        const whole: PullRequestSnapshot[] = [];
+        const known = new Map<number, GithubPullRequestDetail>();
+        for (const entry of read.pulls) {
+          const snapshot = wholeSnapshot(repository, entry);
+          if (snapshot) whole.push(snapshot);
+          else known.set(entry.pull.number, entry.pull);
+        }
+        const next = read.next ? `g:${read.next}` : null;
+        return { ok: true, credential, whole, unfilled: [...known.values()], known, next };
+      } catch (error) {
+        const refusal = refusalOf(error);
+        if (refusal === 'rate_limited') return { ok: false, refusal };
+        this.logger.warn(
+          { message: 'The open pull requests walk fell back to REST', refusal },
+          error instanceof Error ? error.stack : String(error),
+        );
+      }
+    }
+    try {
+      const read = await this.pulls.walkOpenPullRequestListing(
+        credential,
+        repository.fullName,
+        restPage ?? 1,
+        WALK_PAGES,
+      );
+      const next = read.nextPage ? `r:${read.nextPage}` : null;
+      return { ok: true, credential, whole: [], unfilled: read.pulls, known: new Map(), next };
+    } catch (error) {
+      return { ok: false, refusal: refusalOf(error) };
     }
   }
 

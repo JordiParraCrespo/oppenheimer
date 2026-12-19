@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CacheService } from '@oppenheimer/backend-cache';
 import type { GithubInstallationRepositoryPort } from '../database/github-installation.repository.port';
+import type { GithubInstallationEntity } from '../domain/github-installation.entity';
 import { GITHUB_APP, GITHUB_INSTALLATION_REPOSITORY } from '../github.di-tokens';
 import type { GithubAppPort } from '../infrastructure/github-app.port';
 import type { GithubRefusal } from '../infrastructure/github-pulls.port';
@@ -43,41 +44,60 @@ export class PullRequestDirectoryResolver implements PullRequestDirectoryPort {
     return [...installed, ...tokens.filter((repository) => !covered.has(repository.githubRepoId))];
   }
 
+  /**
+   * Asks each installation and the caller's tokens apart, so one that fails
+   * says nothing about a repository another one lists: `not_found` only when
+   * every source answered and none lists it, else the failure, read as
+   * `rate_limited` or `failed` (never `forbidden`, which would read as gone).
+   */
   async repository(
     scope: AccessScope,
     githubRepoId: number,
   ): Promise<WorkspaceRepository | GithubRefusal> {
-    try {
-      const all = await this.repositories(scope);
-      return all.find((repository) => repository.githubRepoId === githubRepoId) ?? 'not_found';
-    } catch (error) {
-      return refusalOf(error);
+    const installations = (await this.installations.findAll(scope)).filter((i) => i.isUsable);
+    const answers = await Promise.allSettled([
+      ...installations.map((installation) => this.installationRepositories(installation)),
+      this.access.tokenRepositories(scope),
+    ]);
+    for (const answer of answers) {
+      if (answer.status !== 'fulfilled') continue;
+      const found = answer.value.find((repository) => repository.githubRepoId === githubRepoId);
+      if (found) return found;
     }
+    const failures = answers.flatMap((answer) =>
+      answer.status === 'rejected' ? [refusalOf(answer.reason)] : [],
+    );
+    if (failures.length === 0) return 'not_found';
+    return failures.includes('rate_limited') ? 'rate_limited' : 'failed';
   }
 
   private async installedRepositories(scope: AccessScope): Promise<WorkspaceRepository[]> {
     const installations = (await this.installations.findAll(scope)).filter((i) => i.isUsable);
     const lists = await Promise.all(
-      installations.map(async (installation) => {
-        const repositories = await this.cache.getOrSet(
-          `github:repositories:${installation.id}`,
-          REPOSITORIES_TTL_SECONDS,
-          () => this.github.listInstallationRepositories(installation.githubInstallationId),
-        );
-        return repositories
-          .filter((repository) => !repository.archived)
-          .map((repository) => ({
-            kind: 'installation' as const,
-            installationId: installation.id,
-            githubRepoId: repository.githubRepoId,
-            name: repository.name,
-            fullName: repository.fullName,
-            defaultBranch: repository.defaultBranch,
-            private: repository.private,
-          }));
-      }),
+      installations.map((installation) => this.installationRepositories(installation)),
     );
     return lists.flat();
+  }
+
+  private async installationRepositories(
+    installation: GithubInstallationEntity,
+  ): Promise<WorkspaceRepository[]> {
+    const repositories = await this.cache.getOrSet(
+      `github:repositories:${installation.id}`,
+      REPOSITORIES_TTL_SECONDS,
+      () => this.github.listInstallationRepositories(installation.githubInstallationId),
+    );
+    return repositories
+      .filter((repository) => !repository.archived)
+      .map((repository) => ({
+        kind: 'installation' as const,
+        installationId: installation.id,
+        githubRepoId: repository.githubRepoId,
+        name: repository.name,
+        fullName: repository.fullName,
+        defaultBranch: repository.defaultBranch,
+        private: repository.private,
+      }));
   }
 
   /**

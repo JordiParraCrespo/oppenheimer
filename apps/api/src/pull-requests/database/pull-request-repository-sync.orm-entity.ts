@@ -12,8 +12,8 @@ import {
 /**
  * Where a watched repository's stored pull requests stand against GitHub, in
  * one workspace (`1797717234717-StorePullRequests`): when GitHub last
- * answered for them whole, what it refused last, and when the reconcile is
- * next due.
+ * answered for them whole, what it refused last, when the reconcile is next
+ * due, and where a walk over the open pull requests stands.
  */
 @Entity('pull_request_repository_sync')
 @Index('IDX_pull_request_repository_sync_due', ['dueAt'])
@@ -40,6 +40,14 @@ export class PullRequestRepositorySyncOrmEntity {
 
   @Column({ type: TIMESTAMP_COLUMN_TYPE, default: () => 'now()' })
   dueAt!: Date;
+
+  /** Where a walk over the open pull requests resumes; null when none is under way. */
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  walkCursor!: string | null;
+
+  /** When the walk under way began: what its sweep removes is older than this. */
+  @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
+  walkStartedAt!: Date | null;
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;

@@ -2,6 +2,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import type {
   ClosedPullRequestSnapshot,
   CountedPullRequest,
+  OpenPullRequestStretch,
   OpenRepositoryPulls,
   ReadBudget,
   RepositoryPulls,
@@ -31,6 +32,22 @@ export interface PullRequestListingPort {
     repository: WorkspaceRepository,
     budget: ReadBudget,
   ): Promise<OpenRepositoryPulls>;
+  /**
+   * A stretch of the walk over every open pull request of a repository,
+   * oldest first, from `cursor` (null to start), for the stored queue. A pull
+   * request `isStored` at its listed `updated_at` is listed but neither
+   * filled nor counted as deferred, so each pass of the walk fills what the
+   * last one could not, whatever the cache has kept since.
+   */
+  walkOpenPullRequests(
+    scope: AccessScope,
+    repository: WorkspaceRepository,
+    input: {
+      cursor: string | null;
+      budget: ReadBudget;
+      isStored: (number: number, updatedAt: string) => boolean;
+    },
+  ): Promise<OpenPullRequestStretch>;
   /**
    * The pull requests closed since a moment across the repositories, the
    * `limit` most recently closed of them read in full; `complete` is false

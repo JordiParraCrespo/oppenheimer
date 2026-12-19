@@ -66,7 +66,8 @@ export class PullRequestOrmEntity {
   @Column({ type: 'varchar', length: 100 })
   authorLogin!: string;
 
-  @Column({ type: 'varchar', length: 255 })
+  /** `text`: git bounds a branch name by nothing a column should, and one too long would fail its whole batch. */
+  @Column({ type: 'text' })
   headRef!: string;
 
   @Column({ type: 'varchar', length: 64 })

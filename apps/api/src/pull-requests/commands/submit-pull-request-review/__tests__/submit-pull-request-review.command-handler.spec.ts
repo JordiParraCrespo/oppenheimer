@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PullRequestAddress } from '../../../../github/application/pull-request-access.port';
 import type { PullRequestWritePort } from '../../../../github/application/pull-request-write.port';
 import { GithubErrors } from '../../../../github/domain/github.errors';
+import type { PullRequestSyncJobsPort } from '../../../application/pull-request-sync-jobs.port';
+import type { PullRequestRepositoryPort } from '../../../database/pull-request.repository.port';
 import { SubmitPullRequestReviewCommand } from '../submit-pull-request-review.command';
 import { SubmitPullRequestReviewCommandHandler } from '../submit-pull-request-review.command-handler';
 
@@ -36,12 +38,23 @@ function access(merge: () => Promise<void>, autoMerge = true) {
   } satisfies Pick<PullRequestWritePort, 'submitReview' | 'merge' | 'enableAutoMerge'>;
 }
 
+const stored = {
+  pulls: { close: vi.fn().mockResolvedValue(undefined) },
+  jobs: { refresh: vi.fn().mockResolvedValue(undefined) },
+};
+
 function submit(
   port: ReturnType<typeof access>,
   verdict: SubmitPullRequestReviewDto['verdict'],
   address: PullRequestAddress = ADDRESS,
 ) {
-  return new SubmitPullRequestReviewCommandHandler(port as unknown as PullRequestWritePort).execute(
+  stored.pulls.close.mockClear();
+  stored.jobs.refresh.mockClear();
+  return new SubmitPullRequestReviewCommandHandler(
+    port as unknown as PullRequestWritePort,
+    stored.pulls as unknown as PullRequestRepositoryPort,
+    stored.jobs as unknown as PullRequestSyncJobsPort,
+  ).execute(
     new SubmitPullRequestReviewCommand({
       scope: SCOPE,
       address,
@@ -108,5 +121,21 @@ describe('submitting a review', () => {
     ).rejects.toMatchObject({ code: 'GITHUB_022' });
     expect(port.submitReview).not.toHaveBeenCalled();
     expect(port.merge).not.toHaveBeenCalled();
+  });
+
+  // The stored queue listed a pull request merged from the console as open,
+  // and a reviewed one with its old blocker, until a webhook or the next
+  // reconcile caught up.
+  it('closes the stored row once it merged, and reads it again after any other review', async () => {
+    await submit(
+      access(() => Promise.resolve()),
+      'approve_and_merge',
+    );
+    expect(stored.pulls.close).toHaveBeenCalledWith('org-acme', 1, 7, expect.any(Date));
+    expect(stored.jobs.refresh).not.toHaveBeenCalled();
+
+    await submit(access(refused), 'approve_and_merge');
+    expect(stored.pulls.close).not.toHaveBeenCalled();
+    expect(stored.jobs.refresh).toHaveBeenCalledWith('org-acme', 1, 7, expect.any(Number));
   });
 });

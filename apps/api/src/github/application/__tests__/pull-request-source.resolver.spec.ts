@@ -77,3 +77,78 @@ describe('the open pull requests read falling back to REST', () => {
     expect(pulls.listPullRequests).toHaveBeenCalledWith(credential, 'acme-labs/xrp', 'open', 1);
   });
 });
+
+/**
+ * The stored queue's walk over every open pull request. It used to read the
+ * hundred newest and take the rest for closed; now it says where it stopped,
+ * and a listing past the stretch resumes there next pass.
+ */
+describe('the walk over every open pull request', () => {
+  const credential = { token: 'ghs_read', bucket: 'installation:1' };
+  const sourceWith = (pulls: Partial<Record<keyof GithubPullsPort, unknown>>) =>
+    new PullRequestSourceResolver(
+      pulls as unknown as GithubPullsPort,
+      {} as CacheService,
+      { readCredential: vi.fn().mockResolvedValue(credential) } as unknown as GithubAccessResolver,
+    );
+
+  it('resumes GraphQL at its cursor, and says where the next stretch starts', async () => {
+    const walkOpenPullRequests = vi.fn().mockResolvedValue({ pulls: [], next: 'c2' });
+    const source = sourceWith({ walkOpenPullRequests });
+
+    const read = await source.walkOpen(SCOPE, REPOSITORY, 'g:c1');
+
+    expect(walkOpenPullRequests).toHaveBeenCalledWith(credential, 'acme-labs/xrp', 'c1', 10);
+    expect(read).toMatchObject({ ok: true, next: 'g:c2' });
+  });
+
+  it('falls back to REST from its first page, and resumes REST a page early', async () => {
+    const walkOpenPullRequestListing = vi.fn().mockResolvedValue({ pulls: [], nextPage: 11 });
+    const source = sourceWith({
+      walkOpenPullRequests: vi
+        .fn()
+        .mockRejectedValue(
+          new AppError(GithubErrors.UPSTREAM_FAILED, { extensions: { upstreamStatus: 502 } }),
+        ),
+      walkOpenPullRequestListing,
+    });
+
+    expect(await source.walkOpen(SCOPE, REPOSITORY, 'g:c1')).toMatchObject({
+      ok: true,
+      next: 'r:11',
+    });
+    expect(walkOpenPullRequestListing).toHaveBeenLastCalledWith(credential, 'acme-labs/xrp', 1, 10);
+
+    // A pull request closed meanwhile moves the rest one place up: reading
+    // from page 10 again cannot let one slip between the stretches.
+    walkOpenPullRequestListing.mockResolvedValue({ pulls: [], nextPage: null });
+    expect(await source.walkOpen(SCOPE, REPOSITORY, 'r:11')).toMatchObject({
+      ok: true,
+      next: null,
+    });
+    expect(walkOpenPullRequestListing).toHaveBeenLastCalledWith(
+      credential,
+      'acme-labs/xrp',
+      10,
+      10,
+    );
+  });
+
+  it('answers a rate limit without asking REST', async () => {
+    const walkOpenPullRequestListing = vi.fn();
+    const source = sourceWith({
+      walkOpenPullRequests: vi
+        .fn()
+        .mockRejectedValue(
+          new AppError(GithubErrors.RATE_LIMITED, { extensions: { upstreamStatus: 429 } }),
+        ),
+      walkOpenPullRequestListing,
+    });
+
+    expect(await source.walkOpen(SCOPE, REPOSITORY, null)).toEqual({
+      ok: false,
+      refusal: 'rate_limited',
+    });
+    expect(walkOpenPullRequestListing).not.toHaveBeenCalled();
+  });
+});

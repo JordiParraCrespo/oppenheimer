@@ -4,7 +4,7 @@ import type { ReadGap } from '../../github/application/pull-request-access.port'
 import type { RepositoryAddress } from '../../github/domain/repository-address.types';
 import type { LaneReason } from '../domain/pull-request-lane.policy';
 import type { MergeBlocker, MergeFacts } from '../domain/pull-request-merge.policy';
-import type { GithubRefusalCode } from '../domain/pull-request-sync.policy';
+import type { GithubRefusalCode, RepositoryWalk } from '../domain/pull-request-sync.policy';
 
 /**
  * One pull request of a watched repository as GitHub last answered for it,
@@ -103,16 +103,24 @@ export interface PullRequestRepositoryPort {
    */
   upsert(rows: StoredPullRequest[]): Promise<void>;
   /**
-   * The repository's reconcile: writes the rows, then removes the ones GitHub
-   * no longer lists that nothing wrote since `startedAt`.
+   * One pass of the repository's reconcile: writes the rows, marks every
+   * listed one as seen at `writtenAt` (one stored but not read again this
+   * pass is still open), and, once a walk has listed every open pull request
+   * (`sweepBefore`, when the walk began), removes what nothing listed or
+   * wrote since. A walk cut short sweeps nothing.
    */
   reconcile(input: {
     organizationId: string;
     githubRepoId: number;
     rows: StoredPullRequest[];
     listed: number[];
-    startedAt: Date;
+    writtenAt: Date;
+    sweepBefore: Date | null;
   }): Promise<void>;
+  /** The version of GitHub's answer each stored pull request of the repository holds, by number. */
+  storedVersionsForSystem(organizationId: string, githubRepoId: number): Promise<Map<number, Date>>;
+  /** Where the repository's walk stands: none under way is both null. */
+  walkForSystem(organizationId: string, githubRepoId: number): Promise<RepositoryWalk>;
   /** Marks one closed, unless the stored row is from a newer answer than `updatedAt`. */
   close(
     organizationId: string,
@@ -120,7 +128,11 @@ export interface PullRequestRepositoryPort {
     number: number,
     updatedAt: Date,
   ): Promise<void>;
-  /** Every row of the repository in the workspace, and its sync state: nobody there watches it any more. */
+  /**
+   * Every row of the repository in the workspace, and its sync state, when
+   * nobody there watches it any more; nothing when a watch exists by then,
+   * so an unwatch racing a new watch never takes the new one's sync row.
+   */
   dropRepository(organizationId: string, githubRepoId: number): Promise<void>;
   /** The repository's rows only, its sync state kept: GitHub says it is gone for this reader. */
   clearRepository(organizationId: string, githubRepoId: number): Promise<void>;
@@ -134,6 +146,8 @@ export interface PullRequestRepositoryPort {
     syncedAt?: Date;
     refusal: GithubRefusalCode | null;
     dueAt: Date;
+    /** Where the walk resumes next pass; both null once it ended or was given up. */
+    walk: RepositoryWalk;
   }): Promise<void>;
   /** Claims the repositories due by `now`, oldest due first, holding each until `leaseUntil`. */
   claimDue(now: Date, leaseUntil: Date, limit: number): Promise<DueRepository[]>;

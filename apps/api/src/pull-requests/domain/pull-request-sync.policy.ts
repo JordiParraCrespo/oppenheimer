@@ -9,8 +9,15 @@ const MINUTE = 60 * SECOND;
 
 /** A repository answered whole is reconciled again after this: what webhooks missed comes back by then. */
 export const RECONCILE_INTERVAL_MS = 5 * MINUTE;
-/** A read the budget cut short comes back for the rest soon, as the queue's reads used to. */
+/**
+ * A pass the fill budget or the walk's stretch cut short comes back for the
+ * rest soon. Each pass stores what it filled and the next skips what is
+ * stored at its listed version, so the walk moves on whatever the snapshot
+ * cache kept meanwhile.
+ */
 const PARTIAL_RETRY_MS = 15 * SECOND;
+/** How often the due repositories are claimed: no oftener than the soonest retry, or it waits for the tick. */
+export const RECONCILE_TICK_MS = PARTIAL_RETRY_MS;
 /** GitHub's secondary limits last minutes: asking sooner only earns the refusal again. */
 const RATE_LIMITED_RETRY_MS = 15 * MINUTE;
 /** How long a claimed reconcile holds its repository before the tick may claim it again. */
@@ -33,7 +40,7 @@ export type GithubRefusalCode = 'forbidden' | 'not_found' | 'rate_limited' | 'fa
 /** How one reconcile of a repository ended. */
 export type ReconcileOutcome =
   | { kind: 'whole' }
-  /** The budget ran out before every pull request was filled: the rest come on the next read. */
+  /** The budget or the walk's stretch ran out first: the rest come on the next pass. */
   | { kind: 'partial' }
   | { kind: 'refused'; refusal: GithubRefusalCode };
 
@@ -51,6 +58,61 @@ export function nextReconcileAt(outcome: ReconcileOutcome, now: Date): Date {
           ? RATE_LIMITED_RETRY_MS
           : RECONCILE_INTERVAL_MS;
   return new Date(now.getTime() + wait);
+}
+
+/**
+ * A walk over a repository's open pull requests, oldest first, that can take
+ * more than one pass: where it resumes, and when it began. Neither is set
+ * while no walk is under way.
+ */
+export interface RepositoryWalk {
+  cursor: string | null;
+  startedAt: Date | null;
+}
+
+/** What one pass of the walk does with what it read. */
+export interface WalkStep {
+  outcome: 'whole' | 'partial';
+  /** Set only once the walk listed every open pull request: what is older than this goes. */
+  sweepBefore: Date | null;
+  /** Where the next pass resumes. */
+  walk: RepositoryWalk;
+}
+
+/**
+ * The walk after one pass. A stretch with pull requests the budget could not
+ * fill is read again (what this pass filled is skipped then); a stretch filled
+ * whole moves on to `next`; the stretch that reaches the end with nothing
+ * left to fill finishes the walk, which sweeps what was not listed since it
+ * began. Nothing is swept before that: a listing cut short is not the list.
+ */
+export function walkStepOf(input: {
+  walk: RepositoryWalk;
+  passStartedAt: Date;
+  deferred: number;
+  next: string | null;
+}): WalkStep {
+  const began = input.walk.startedAt ?? input.passStartedAt;
+  if (input.deferred > 0) {
+    return {
+      outcome: 'partial',
+      sweepBefore: null,
+      walk: { cursor: input.walk.cursor, startedAt: began },
+    };
+  }
+  if (input.next) {
+    return {
+      outcome: 'partial',
+      sweepBefore: null,
+      walk: { cursor: input.next, startedAt: began },
+    };
+  }
+  return { outcome: 'whole', sweepBefore: began, walk: { cursor: null, startedAt: null } };
+}
+
+/** Whether the stored row already holds GitHub's answer at the listed `updated_at`, or a newer one. */
+export function isStoredAt(stored: Date | undefined, listedUpdatedAt: string): boolean {
+  return stored !== undefined && stored.getTime() >= Date.parse(listedUpdatedAt);
 }
 
 /**

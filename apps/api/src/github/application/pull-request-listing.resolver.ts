@@ -10,8 +10,10 @@ import type {
 import type {
   ClosedPullRequestSnapshot,
   CountedPullRequest,
+  OpenPullRequestStretch,
   OpenRepositoryPulls,
   PullRequestRead,
+  PullRequestSnapshot,
   ReadBudget,
   ReadGap,
   RepositoryPulls,
@@ -84,26 +86,7 @@ export class PullRequestListingResolver implements PullRequestListingPort {
   ): Promise<OpenRepositoryPulls> {
     const read = await this.source.open(scope, repository);
     if (!read.ok) return refusedRepository(repository, read.refusal);
-    // Kept under the key each pull request's own screen looks for, so opening
-    // one from the queue reads nothing but its `updated_at`.
-    await Promise.all(
-      read.whole.map((snapshot) =>
-        this.cache.set(
-          snapshotKey(
-            read.credential,
-            repository,
-            snapshot.pull.number,
-            snapshot.pull.updatedAt,
-            true,
-          ),
-          snapshot,
-          ttlFor(
-            [snapshot.files.refusal, snapshot.checks.refusal, snapshot.reviews.refusal],
-            OPEN_TTL_SECONDS,
-          ),
-        ),
-      ),
-    );
+    await this.keepWhole(read.credential, repository, read.whole);
     const filled = await this.readMany(
       repository,
       read.unfilled,
@@ -128,6 +111,47 @@ export class PullRequestListingResolver implements PullRequestListingPort {
         ...read.whole.map((snapshot) => snapshot.pull.number),
         ...read.unfilled.map((pull) => pull.number),
       ],
+    };
+  }
+
+  async walkOpenPullRequests(
+    scope: AccessScope,
+    repository: WorkspaceRepository,
+    input: {
+      cursor: string | null;
+      budget: ReadBudget;
+      isStored: (number: number, updatedAt: string) => boolean;
+    },
+  ): Promise<OpenPullRequestStretch> {
+    const read = await this.source.walkOpen(scope, repository, input.cursor);
+    if (!read.ok) return { ...refusedRepository(repository, read.refusal), next: null };
+    await this.keepWhole(read.credential, repository, read.whole);
+    const toFill = read.unfilled.filter((pull) => !input.isStored(pull.number, pull.updatedAt));
+    const filled = await this.readMany(
+      repository,
+      toFill,
+      input.budget,
+      (pull) => snapshotKey(read.credential, repository, pull.number, pull.updatedAt, true),
+      (entry) =>
+        this.snapshots.fill(
+          read.credential,
+          repository,
+          entry.pull.number,
+          read.known.get(entry.pull.number) ?? null,
+          entry.key,
+          OPEN_TTL_SECONDS,
+        ),
+    );
+    return {
+      repository,
+      snapshots: [...read.whole, ...filled.snapshots],
+      deferred: filled.deferred,
+      gaps: [...read.whole.flatMap(partGaps), ...filled.gaps],
+      listed: [
+        ...read.whole.map((snapshot) => snapshot.pull.number),
+        ...read.unfilled.map((pull) => pull.number),
+      ],
+      next: read.next,
     };
   }
 
@@ -211,6 +235,30 @@ export class PullRequestListingResolver implements PullRequestListingPort {
       (pull) => snapshotKey(credential, repository, pull.number, pull.updatedAt, false),
       (entry) =>
         this.snapshots.fillClosed(credential, repository, entry.pull.number, entry.key, ttlSeconds),
+    );
+  }
+
+  /**
+   * Keeps what the one read answered whole under the key each pull request's
+   * own screen looks for, so opening one from the queue reads nothing but its
+   * `updated_at`.
+   */
+  private async keepWhole(
+    credential: GithubCredential,
+    repository: WorkspaceRepository,
+    whole: PullRequestSnapshot[],
+  ): Promise<void> {
+    await Promise.all(
+      whole.map((snapshot) =>
+        this.cache.set(
+          snapshotKey(credential, repository, snapshot.pull.number, snapshot.pull.updatedAt, true),
+          snapshot,
+          ttlFor(
+            [snapshot.files.refusal, snapshot.checks.refusal, snapshot.reviews.refusal],
+            OPEN_TTL_SECONDS,
+          ),
+        ),
+      ),
     );
   }
 

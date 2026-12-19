@@ -6,7 +6,7 @@ import type { PullRequestLane, PullRequestScope } from '@oppenheimer/shared';
 import { Brackets, type EntityManager, In, Repository, type SelectQueryBuilder } from 'typeorm';
 import type { ReadGap } from '../../github/application/pull-request-access.port';
 import { SESSION_BRANCH_PREFIX } from '../domain/pull-request-merge.policy';
-import type { GithubRefusalCode } from '../domain/pull-request-sync.policy';
+import type { GithubRefusalCode, RepositoryWalk } from '../domain/pull-request-sync.policy';
 import { PullRequestQueueMapper } from '../pull-request-queue.mapper';
 import { PullRequestResource } from '../pull-requests.resource';
 import { PullRequestOrmEntity } from './pull-request.orm-entity';
@@ -138,19 +138,47 @@ export class PullRequestRepository
     githubRepoId: number;
     rows: StoredPullRequest[];
     listed: number[];
-    startedAt: Date;
+    writtenAt: Date;
+    sweepBefore: Date | null;
   }): Promise<void> {
+    const key = [input.organizationId, String(input.githubRepoId)];
     await this.repository.manager.transaction(async (manager) => {
       await this.write(manager, input.rows);
-      // What GitHub no longer lists and nothing wrote since the read began: a
+      await manager.query(
+        `UPDATE pull_request SET "syncedAt" = $3
+          WHERE "organizationId" = $1 AND "githubRepoId" = $2
+            AND number = ANY($4::int[]) AND "syncedAt" < $3`,
+        [...key, input.writtenAt, input.listed],
+      );
+      if (!input.sweepBefore) return;
+      // What no pass of the walk listed and nothing wrote since it began: a
       // pull request a webhook's refresh brought in meanwhile stays.
       await manager.query(
         `DELETE FROM pull_request
-          WHERE "organizationId" = $1 AND "githubRepoId" = $2
-            AND "syncedAt" < $3 AND NOT (number = ANY($4::int[]))`,
-        [input.organizationId, String(input.githubRepoId), input.startedAt, input.listed],
+          WHERE "organizationId" = $1 AND "githubRepoId" = $2 AND "syncedAt" < $3`,
+        [...key, input.sweepBefore],
       );
     });
+  }
+
+  async storedVersionsForSystem(
+    organizationId: string,
+    githubRepoId: number,
+  ): Promise<Map<number, Date>> {
+    const rows: { number: number; githubUpdatedAt: Date }[] = await this.repository.query(
+      `SELECT number, "githubUpdatedAt" FROM pull_request
+        WHERE "organizationId" = $1 AND "githubRepoId" = $2`,
+      [organizationId, String(githubRepoId)],
+    );
+    return new Map(rows.map((row) => [row.number, row.githubUpdatedAt]));
+  }
+
+  async walkForSystem(organizationId: string, githubRepoId: number): Promise<RepositoryWalk> {
+    const row = await this.syncs.findOne({
+      select: { walkCursor: true, walkStartedAt: true },
+      where: { organizationId, githubRepoId: String(githubRepoId) },
+    });
+    return { cursor: row?.walkCursor ?? null, startedAt: row?.walkStartedAt ?? null };
   }
 
   async close(
@@ -169,10 +197,20 @@ export class PullRequestRepository
   }
 
   async dropRepository(organizationId: string, githubRepoId: number): Promise<void> {
+    const key = [organizationId, String(githubRepoId)];
+    const unwatched = `NOT EXISTS (SELECT 1 FROM watched_repository AS watch
+      WHERE watch."organizationId" = $1 AND watch."githubRepoId" = $2)`;
     await this.repository.manager.transaction(async (manager) => {
-      const key = { organizationId, githubRepoId: String(githubRepoId) };
-      await manager.delete(PullRequestOrmEntity, key);
-      await manager.delete(PullRequestRepositorySyncOrmEntity, key);
+      await manager.query(
+        `DELETE FROM pull_request_repository_sync
+          WHERE "organizationId" = $1 AND "githubRepoId" = $2 AND ${unwatched}`,
+        key,
+      );
+      await manager.query(
+        `DELETE FROM pull_request
+          WHERE "organizationId" = $1 AND "githubRepoId" = $2 AND ${unwatched}`,
+        key,
+      );
     });
   }
 
@@ -195,6 +233,7 @@ export class PullRequestRepository
     syncedAt?: Date;
     refusal: GithubRefusalCode | null;
     dueAt: Date;
+    walk: RepositoryWalk;
   }): Promise<void> {
     // An update, never an insert: a repository nobody watches any more has no
     // row, and a reconcile that finishes after the unwatch must not bring it back.
@@ -203,6 +242,8 @@ export class PullRequestRepository
       {
         refusal: input.refusal,
         dueAt: input.dueAt,
+        walkCursor: input.walk.cursor,
+        walkStartedAt: input.walk.startedAt,
         ...(input.syncedAt ? { syncedAt: input.syncedAt } : {}),
       },
     );

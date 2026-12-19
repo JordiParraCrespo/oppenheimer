@@ -19,7 +19,7 @@ import { REPO, storedPull } from './stored-pull-request.spec-support';
  * The stored queue (`1797717234717-StorePullRequests`) on Postgres: a page
  * in the queue's order with every count from the same rows, whose a pull
  * request is decided against the reader, a search whose `%` and `_` are
- * literal, writes no older answer can undo, the reconcile's diff, the sync's
+ * literal, writes no older answer can undo, the reconcile's passes, the sync's
  * bookkeeping, and a workspace that reads nothing of another's.
  */
 describe('stored pull requests (integration)', () => {
@@ -232,33 +232,46 @@ describe('stored pull requests (integration)', () => {
     expect(await numbers()).toEqual([1]);
   });
 
-  it('reconciles: keeps what GitHub lists and what was written since the read began, removes the rest', async () => {
-    const startedAt = new Date();
-    const before = new Date(startedAt.getTime() - 60_000);
+  it('reconciles a pass: writes, marks the listed as seen, and removes nothing until the walk ends', async () => {
+    const walkStartedAt = new Date();
+    const before = new Date(walkStartedAt.getTime() - 60_000);
     await pulls.upsert([
       pull(1, { syncedAt: before }),
       pull(2, { syncedAt: before }),
       pull(3, { syncedAt: before, closedAt: before }),
-      // A webhook's refresh brought this in while the reconcile was reading.
-      pull(4, { syncedAt: new Date(startedAt.getTime() + 1_000) }),
+      // A webhook's refresh brought this in while the walk was reading.
+      pull(4, { syncedAt: new Date(walkStartedAt.getTime() + 1_000) }),
     ]);
+    const pass = (rows: StoredPullRequest[], listed: number[], sweepBefore: Date | null) =>
+      pulls.reconcile({
+        organizationId,
+        githubRepoId: REPO,
+        rows,
+        listed,
+        writtenAt: new Date(walkStartedAt.getTime() + 2_000),
+        sweepBefore,
+      });
 
-    await pulls.reconcile({
-      organizationId,
-      githubRepoId: REPO,
-      rows: [pull(5, { syncedAt: new Date(startedAt.getTime() + 2_000) })],
-      // 1 is listed but deferred: kept as it was.
-      listed: [1, 5],
-      startedAt,
-    });
+    // A stretch cut short: 1 listed but not read again, 5 new; 2 and 3 not reached yet.
+    await pass([pull(5, { syncedAt: new Date(walkStartedAt.getTime() + 2_000) })], [1, 5], null);
+    expect(await numbers()).toEqual([1, 2, 4, 5]);
+    const versions = await pulls.storedVersionsForSystem(organizationId, REPO);
+    expect([...versions.keys()].sort()).toEqual([1, 2, 3, 4, 5]);
 
+    // The last stretch lists nothing more: what no pass listed goes, the tombstone too.
+    await pass([], [], walkStartedAt);
     expect(await numbers()).toEqual([1, 4, 5]);
     const [{ count }] = await dataSource.query(
       `SELECT count(*)::int AS count FROM pull_request WHERE "organizationId" = $1`,
       [organizationId],
     );
-    // The tombstone GitHub no longer lists is gone too.
     expect(count).toBe(3);
+  });
+
+  it('stores a branch name longer than a varchar would take, in the batch with the rest', async () => {
+    await pulls.upsert([pull(1, { headRef: `feature/${'x'.repeat(400)}` }), pull(2)]);
+
+    expect(await numbers()).toEqual([1, 2]);
   });
 
   it('reports the gaps GitHub left once each, over the rows the page reads', async () => {
@@ -302,10 +315,15 @@ describe('stored pull requests (integration)', () => {
       syncedAt,
       refusal: 'rate_limited',
       dueAt: lease,
+      walk: { cursor: 'g:abc', startedAt: syncedAt },
     });
     expect(await pulls.syncStates(scopeOf(organizationId), [REPO])).toEqual([
       { githubRepoId: REPO, syncedAt, refusal: 'rate_limited' },
     ]);
+    expect(await pulls.walkForSystem(organizationId, REPO)).toEqual({
+      cursor: 'g:abc',
+      startedAt: syncedAt,
+    });
     // Another workspace reads none of it.
     const other = await insertOrganization();
     expect(await pulls.syncStates(scopeOf(other.organization), [REPO])).toEqual([]);
@@ -315,6 +333,13 @@ describe('stored pull requests (integration)', () => {
       1, 2,
     ]);
 
+    // Someone watches it again before the unwatch's drop runs: nothing goes.
+    await watches.watch(scopeOf(organizationId), { kind: 'tokens', githubRepoId: REPO });
+    await pulls.dropRepository(organizationId, REPO);
+    expect(await numbers()).toEqual([1, 2, 3]);
+    expect(await pulls.syncStates(scopeOf(organizationId), [REPO])).toHaveLength(1);
+
+    await watches.unwatch(scopeOf(organizationId), { kind: 'tokens', githubRepoId: REPO });
     await pulls.dropRepository(organizationId, REPO);
     expect(await numbers()).toEqual([]);
     expect(await pulls.syncStates(scopeOf(organizationId), [REPO])).toEqual([]);

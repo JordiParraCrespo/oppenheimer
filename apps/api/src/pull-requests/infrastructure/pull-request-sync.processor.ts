@@ -6,6 +6,7 @@ import type { Job, Queue } from 'bullmq';
 import { ClaimDueReconcilesCommand } from '../commands/claim-due-reconciles/claim-due-reconciles.command';
 import { ReconcilePullRequestsCommand } from '../commands/reconcile-pull-requests/reconcile-pull-requests.command';
 import { RefreshPullRequestCommand } from '../commands/refresh-pull-request/refresh-pull-request.command';
+import { RECONCILE_TICK_MS } from '../domain/pull-request-sync.policy';
 import {
   RECONCILE_JOB,
   REFRESH_JOB,
@@ -17,9 +18,9 @@ import {
 const SCHEDULER_ID = 'pull-request-sync-tick';
 
 /**
- * The stored queue's worker. A one-minute tick claims the repositories due a
- * reconcile (`pull_request_repository_sync."dueAt"`, so a lost Redis loses
- * nothing but a minute) and queues each; a reconcile reads one repository's
+ * The stored queue's worker. A tick every 15 seconds claims the repositories
+ * due a reconcile (`pull_request_repository_sync."dueAt"`, so a lost Redis
+ * loses nothing but a tick) and queues each; a reconcile reads one repository's
  * open pull requests again; a refresh reads the one pull request a webhook
  * named. One job at a time: every one of them spends GitHub's budget.
  */
@@ -35,7 +36,11 @@ export class PullRequestSyncProcessor extends WorkerHost implements OnApplicatio
   }
 
   async onApplicationBootstrap(): Promise<void> {
-    await this.queue.upsertJobScheduler(SCHEDULER_ID, { every: 60_000 }, { name: TICK_JOB });
+    await this.queue.upsertJobScheduler(
+      SCHEDULER_ID,
+      { every: RECONCILE_TICK_MS },
+      { name: TICK_JOB },
+    );
   }
 
   async process(job: Job): Promise<unknown> {

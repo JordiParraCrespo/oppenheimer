@@ -9,8 +9,11 @@ import type { WatchedRepositoryRepositoryPort } from '../../database/watched-rep
 import {
   type GithubRefusalCode,
   isGoneRefusal,
+  isStoredAt,
   nextReconcileAt,
   type ReconcileResult,
+  type RepositoryWalk,
+  walkStepOf,
 } from '../../domain/pull-request-sync.policy';
 import { PullRequestQueueMapper } from '../../pull-request-queue.mapper';
 import {
@@ -20,15 +23,12 @@ import {
 import { ReconcilePullRequestsCommand } from './reconcile-pull-requests.command';
 
 /**
- * One watched repository's open pull requests, read from GitHub again for one
- * workspace and stored: what it lists is written (an older answer than the
- * stored one never wins), and what it no longer lists goes. It reads as the
- * person whose watch it is, through the installation or their own token,
- * on one budget, so a repository the budget cannot fill whole is read again
- * soon for the rest (`nextReconcileAt`). A refusal keeps what was stored,
- * unless GitHub says the repository is gone for this reader (one it no
- * longer lists for them is `not_found`): that counts as answered, so the
- * queue says why rather than syncing for ever.
+ * One pass over a watched repository's open pull requests for one workspace,
+ * read as the person whose watch it is: what it reads is written (never over
+ * a newer answer), and once a walk (`walkStepOf`) has listed them all, what
+ * it did not list goes. A refusal keeps what was stored, unless GitHub says
+ * the repository is gone for this reader (`not_found` included): that counts
+ * as answered, so the queue says why rather than syncing for ever.
  */
 @CommandHandler(ReconcilePullRequestsCommand)
 export class ReconcilePullRequestsCommandHandler
@@ -52,41 +52,46 @@ export class ReconcilePullRequestsCommandHandler
     organizationId,
     githubRepoId,
   }: ReconcilePullRequestsCommand): Promise<ReconcileResult> {
-    const startedAt = new Date();
+    const passStartedAt = new Date();
     const reader = await this.watches.readerForSystem(organizationId, githubRepoId);
     if (!reader) {
       await this.pulls.dropRepository(organizationId, githubRepoId);
       return 'unwatched';
     }
+    const walk = await this.pulls.walkForSystem(organizationId, githubRepoId);
     const scope = emptyScope(reader.userId, organizationId);
     const repository = await this.directory.repository(scope, githubRepoId);
     if (typeof repository === 'string')
-      return this.refused(organizationId, githubRepoId, repository);
+      return this.refused(organizationId, githubRepoId, repository, walk);
 
-    const budget = this.listings.readBudget();
-    const read = await this.listings.openPullRequests(scope, repository, budget);
+    const stored = await this.pulls.storedVersionsForSystem(organizationId, githubRepoId);
+    const read = await this.listings.walkOpenPullRequests(scope, repository, {
+      cursor: walk.cursor,
+      budget: this.listings.readBudget(),
+      isStored: (number, updatedAt) => isStoredAt(stored.get(number), updatedAt),
+    });
     const refusal = read.gaps.find((gap) => gap.what === 'repository')?.refusal;
-    if (refusal) return this.refused(organizationId, githubRepoId, refusal);
+    if (refusal) return this.refused(organizationId, githubRepoId, refusal, walk);
 
     const writtenAt = new Date();
+    const step = walkStepOf({ walk, passStartedAt, deferred: read.deferred, next: read.next });
     await this.pulls.reconcile({
       organizationId,
       githubRepoId,
-      rows: read.snapshots.map((snapshot) =>
-        this.mapper.fromSnapshot(organizationId, snapshot, writtenAt),
-      ),
+      rows: read.snapshots.map((one) => this.mapper.fromSnapshot(organizationId, one, writtenAt)),
       listed: read.listed,
-      startedAt,
+      writtenAt,
+      sweepBefore: step.sweepBefore,
     });
-    const outcome = read.deferred > 0 ? 'partial' : 'whole';
     await this.pulls.recordSync({
       organizationId,
       githubRepoId,
-      ...(outcome === 'whole' ? { syncedAt: writtenAt } : {}),
+      ...(step.outcome === 'whole' ? { syncedAt: writtenAt } : {}),
       refusal: null,
-      dueAt: nextReconcileAt({ kind: outcome }, writtenAt),
+      dueAt: nextReconcileAt({ kind: step.outcome }, writtenAt),
+      walk: step.walk,
     });
-    return outcome;
+    return step.outcome;
   }
 
   /** Recorded for the queue to say; a repository gone for this reader also loses its rows. */
@@ -94,6 +99,7 @@ export class ReconcilePullRequestsCommandHandler
     organizationId: string,
     githubRepoId: number,
     refusal: GithubRefusalCode,
+    walk: RepositoryWalk,
   ): Promise<ReconcileResult> {
     const now = new Date();
     const gone = isGoneRefusal(refusal);
@@ -104,6 +110,8 @@ export class ReconcilePullRequestsCommandHandler
       ...(gone ? { syncedAt: now } : {}),
       refusal,
       dueAt: nextReconcileAt({ kind: 'refused', refusal }, now),
+      // A walk resumes where it stopped once GitHub answers again; one over rows now cleared ends.
+      walk: gone ? { cursor: null, startedAt: null } : walk,
     });
     this.logger.log({ message: 'A watched repository was not reconciled', githubRepoId, refusal });
     return refusal;

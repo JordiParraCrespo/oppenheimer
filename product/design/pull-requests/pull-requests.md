@@ -1112,11 +1112,20 @@ the stored copy.
   `pull_request_review`, `check_suite`, `status`) mark the pull requests
   they name; each is then read again from GitHub, alone, a few seconds
   later (a check completing waits out the read cache). A `closed` takes the
-  row out at once. A **reconciling read** of each watched repository runs
-  every 5 minutes, and at once when a repository is watched: it writes what
-  GitHub lists and removes what GitHub no longer lists. No answer older
-  than the one stored can overwrite it, a close included. Unwatching a
-  repository nobody else in the workspace watches drops its rows.
+  row out at once, and so does a merge made from the console. A
+  **reconciling read** of each watched repository runs every 5 minutes, and
+  at once when a repository is watched. It walks every open pull request,
+  oldest first, 10 pages a pass (500 on GitHub's GraphQL read, 1,000 on the
+  REST listing it falls back to), and fills at most 5 that GitHub's one
+  read could not answer whole; a pull request already stored at its listed
+  version is not read again. A pass that stops short is followed 15 seconds
+  later by one that resumes where it stopped. Only a walk that has listed
+  every open pull request removes the ones it did not list, and only then
+  is the repository read whole (`syncedAt`). No answer older than the one
+  stored can overwrite it, a close included. A repository counts as gone
+  for the reader (its rows cleared) only when every installation and token
+  answered and none lists it. Unwatching a repository nobody else in the
+  workspace watches drops its rows.
 - **How it is read.** `GET /v1/pulls` answers a page (`scope`, `lane`, `q`,
   `page`, `limit`: 25, up to 100) in the queue's order (deep lane first,
   then the longest wait), with the total, each scope's and lane's count

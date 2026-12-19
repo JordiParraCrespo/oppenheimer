@@ -449,38 +449,83 @@ describe('who the reader is on GitHub', () => {
 
 /**
  * The stored queue's reconciling read finds the repository it reads by id. A
- * repository the reader no longer reaches must read as `not_found`, so its
- * rows go; GitHub failing to list must not, or a rate limit would empty the
- * queue.
+ * repository the reader no longer reaches reads as `not_found`, so its rows
+ * go. Reading every installation at once made one broken installation (an
+ * uninstalled one, `forbidden`) the answer for every repository, and cleared
+ * the rows of repositories a healthy installation still lists.
  */
 describe('one repository of the directory, for the reconciling read', () => {
-  const directoryWith = (tokens: () => Promise<WorkspaceRepository[]>) =>
-    new PullRequestDirectoryResolver(
-      { findAll: vi.fn().mockResolvedValue([]) } as unknown as GithubInstallationRepositoryPort,
-      {} as GithubAppPort,
-      {} as GithubUserGrantResolver,
-      {} as CacheService,
-      { tokenRepositories: vi.fn(tokens) } as unknown as GithubAccessResolver,
-    );
-  const token: WorkspaceRepository = {
-    kind: 'tokens',
+  const broken = GithubInstallationEntity.connect({
+    organizationId: 'org-acme',
+    githubInstallationId: 111,
+    accountLogin: 'gone-org',
+    accountType: 'Organization',
+    repositorySelection: 'all',
+    installedByUserId: 'ana',
+    suspendedAt: null,
+  });
+  const healthy = installation();
+  const listed = {
     githubRepoId: 42,
     name: 'api',
     fullName: 'acme/api',
     defaultBranch: 'main',
     private: true,
-  } as WorkspaceRepository;
+    archived: false,
+  };
 
-  it('is the repository, or `not_found` once the reader no longer reaches it', async () => {
-    const directory = directoryWith(async () => [token]);
+  function directoryWith(options: {
+    installations: GithubInstallationEntity[];
+    healthyLists?: (typeof listed)[];
+    tokens?: () => Promise<WorkspaceRepository[]>;
+  }) {
+    const listInstallationRepositories = vi.fn(async (githubInstallationId: number) => {
+      if (githubInstallationId === 111) {
+        throw new AppError(GithubErrors.INSTALLATION_NOT_FOUND, { detail: 'uninstalled' });
+      }
+      return options.healthyLists ?? [listed];
+    });
+    return new PullRequestDirectoryResolver(
+      {
+        findAll: vi.fn().mockResolvedValue(options.installations),
+      } as unknown as GithubInstallationRepositoryPort,
+      { listInstallationRepositories } as unknown as GithubAppPort,
+      {} as GithubUserGrantResolver,
+      {
+        getOrSet: (_key: string, _ttl: number, read: () => unknown) => read(),
+      } as unknown as CacheService,
+      {
+        tokenRepositories: vi.fn(options.tokens ?? (async () => [])),
+      } as unknown as GithubAccessResolver,
+    );
+  }
 
-    expect(await directory.repository(SCOPE, 42)).toBe(token);
-    expect(await directory.repository(SCOPE, 43)).toBe('not_found');
+  it('finds the repository through the installation that lists it, whatever another one answers', async () => {
+    const directory = directoryWith({ installations: [broken, healthy] });
+
+    expect(await directory.repository(SCOPE, 42)).toMatchObject({
+      kind: 'installation',
+      installationId: healthy.id,
+      githubRepoId: 42,
+    });
   });
 
-  it('is what GitHub refused the list with, never `not_found`', async () => {
-    const directory = directoryWith(async () => {
-      throw new AppError(GithubErrors.RATE_LIMITED, { extensions: { upstreamStatus: 429 } });
+  it('is `not_found` only when every source answered and none lists it', async () => {
+    expect(await directoryWith({ installations: [healthy] }).repository(SCOPE, 43)).toBe(
+      'not_found',
+    );
+    // The broken installation might be the one that lists it: not a reason to clear its rows.
+    expect(await directoryWith({ installations: [broken, healthy] }).repository(SCOPE, 43)).toBe(
+      'failed',
+    );
+  });
+
+  it('is a rate limit when GitHub said so, never `not_found`', async () => {
+    const directory = directoryWith({
+      installations: [],
+      tokens: async () => {
+        throw new AppError(GithubErrors.RATE_LIMITED, { extensions: { upstreamStatus: 429 } });
+      },
     });
 
     expect(await directory.repository(SCOPE, 42)).toBe('rate_limited');
