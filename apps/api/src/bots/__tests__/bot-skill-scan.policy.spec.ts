@@ -153,12 +153,29 @@ describe('scanSkillFiles', () => {
 });
 
 describe('trust and acceptance', () => {
-  it('trusts only the exact repositories, whatever their case', () => {
+  it('trusts only the exact repositories on the list, whatever their case', () => {
     expect(botSkillTrustOf('anthropics/skills')).toBe('trusted');
     expect(botSkillTrustOf('OpenAI/Skills')).toBe('trusted');
+    expect(botSkillTrustOf('nvidia/skills')).toBe('trusted');
+    expect(botSkillTrustOf('garrytan/gstack')).toBe('trusted');
     expect(botSkillTrustOf('anthropics/skills-fork')).toBe('community');
+    expect(botSkillTrustOf('someone/gstack')).toBe('community');
     expect(botSkillTrustOf('evil/anthropics/skills')).toBe('community');
+    expect(botSkillTrustOf('anthropics')).toBe('community');
     expect(botSkillTrustOf(null)).toBe('community');
+  });
+
+  it("trusts the workspace's own sources: every repository of an owner, or one repository", () => {
+    const own = [
+      { kind: 'owner', name: 'Acme' },
+      { kind: 'repository', name: 'team/tools' },
+    ] as const;
+
+    expect(botSkillTrustOf('acme/anything', own)).toBe('trusted');
+    expect(botSkillTrustOf('team/tools', own)).toBe('trusted');
+    expect(botSkillTrustOf('team/other', own)).toBe('community');
+    expect(botSkillTrustOf('acme-labs/x', own)).toBe('community');
+    expect(botSkillTrustOf('x/acme', own)).toBe('community');
   });
 
   it.each([

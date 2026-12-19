@@ -13,12 +13,45 @@ export const BOT_SKILL_PACKAGE_FILE_BYTES_MAX = 256 * 1024;
 /** The whole folder, every file's bytes, at most this. */
 export const BOT_SKILL_PACKAGE_BYTES_MAX = 1024 * 1024;
 
+/** Why a repository is on the built-in list, as Settings → Skills groups it. */
+export type BotSkillTrustedSourceReason = 'vendor' | 'agent-project' | 'owner-pick';
+
 /**
  * The GitHub repositories whose skills install with their findings shown
- * rather than behind Install anyway, matched by exact `owner/name`, ignoring
- * case: a repository whose name only starts with one is not one.
+ * rather than behind Install anyway, one row each so adding one is a row.
+ * Matched by exact `owner/name`, ignoring case: a repository whose name only
+ * starts with one, or a fork under another owner, is not one. Everything
+ * published on a hub, Grok community repositories and Muse are left off:
+ * none has an official source to trust.
  */
-export const BOT_SKILL_TRUSTED_SOURCES = ['anthropics/skills', 'openai/skills'] as const;
+export const BOT_SKILL_TRUSTED_SOURCES: readonly {
+  repository: string;
+  reason: BotSkillTrustedSourceReason;
+}[] = [
+  { repository: 'anthropics/skills', reason: 'vendor' },
+  { repository: 'openai/skills', reason: 'vendor' },
+  { repository: 'huggingface/skills', reason: 'vendor' },
+  { repository: 'NVIDIA/skills', reason: 'vendor' },
+  { repository: 'wandb/skills', reason: 'vendor' },
+  { repository: 'qdrant/skills', reason: 'vendor' },
+  { repository: 'pinecone-io/skills', reason: 'vendor' },
+  { repository: 'makenotion/skills', reason: 'vendor' },
+  { repository: 'Airtable/skills', reason: 'vendor' },
+  { repository: 'Shopify/Shopify-AI-Toolkit', reason: 'vendor' },
+  { repository: 'openclaw/openclaw', reason: 'agent-project' },
+  { repository: 'NousResearch/hermes-agent', reason: 'agent-project' },
+  { repository: 'garrytan/gstack', reason: 'owner-pick' },
+];
+
+/**
+ * A source a workspace added in Settings: a GitHub account or organization,
+ * every repository under it, or one repository.
+ */
+export interface BotSkillWorkspaceTrustedSource {
+  kind: 'owner' | 'repository';
+  /** `acme` or `acme/tools`. */
+  name: string;
+}
 
 /** How far a skill's source is trusted: a known repository, or anything else. */
 export type BotSkillTrust = 'trusted' | 'community';
@@ -42,11 +75,26 @@ export interface BotSkillFinding {
 
 export const BOT_SKILL_FINDING_EXCERPT_MAX = 200;
 
-/** Whether a GitHub repository, `owner/name`, is one of the trusted sources. */
-export function botSkillTrustOf(repository: string | null): BotSkillTrust {
-  if (!repository) return 'community';
-  const name = repository.toLowerCase();
-  return (BOT_SKILL_TRUSTED_SOURCES as readonly string[]).includes(name) ? 'trusted' : 'community';
+/**
+ * How far a source is trusted: a GitHub repository on the built-in list or
+ * under one of the workspace's own sources is trusted; anything else (a hub's
+ * package, an upload, which pass no repository) is community.
+ */
+export function botSkillTrustOf(
+  repository: string | null,
+  workspaceSources: readonly BotSkillWorkspaceTrustedSource[] = [],
+): BotSkillTrust {
+  const name = repository?.trim().toLowerCase();
+  if (!name || !/^[^/\s]+\/[^/\s]+$/.test(name)) return 'community';
+  const owner = name.slice(0, name.indexOf('/'));
+  const trusted =
+    BOT_SKILL_TRUSTED_SOURCES.some((source) => source.repository.toLowerCase() === name) ||
+    workspaceSources.some((source) =>
+      source.kind === 'owner'
+        ? source.name.toLowerCase() === owner
+        : source.name.toLowerCase() === name,
+    );
+  return trusted ? 'trusted' : 'community';
 }
 
 /**
