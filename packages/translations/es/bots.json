@@ -761,6 +761,7 @@
       "deleteFailed": "No se pudo borrar la habilidad.",
       "pin": "Fijar {{name}}: el orden nunca la archiva ni la fusiona",
       "unpin": "Dejar de fijar {{name}}",
+      "pinned": "Fijada",
       "updateFailed": "No se pudo cambiar la habilidad.",
       "allArchived": "Todas las habilidades están archivadas. Restaura una abajo o añade una nueva.",
       "archived": {

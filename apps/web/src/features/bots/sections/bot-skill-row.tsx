@@ -1,5 +1,5 @@
 import { IconButton, SettingsListRow } from '@oppenheimer/design-system-web';
-import { Pencil, Pin, PinOff, X } from '@oppenheimer/design-system-web/icons';
+import { Pencil, Pin, X } from '@oppenheimer/design-system-web/icons';
 import type { BotSkillEntity } from '@oppenheimer/frontend-consumer';
 import { formatMediumDate, useLocale } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
@@ -8,8 +8,8 @@ import { skillRowModel } from '@/features/bots/lib/skill-row';
 /**
  * One skill: its command in mono and what it does, who saved it and when, a
  * tag when only the person or only the bot runs it, then pin, edit and
- * delete. A pinned skill is kept out of the curator's tidying; the pin is
- * pressed while it is.
+ * delete. A pinned skill is kept out of the curator's tidying: its meta says
+ * Pinned, and the pin is pressed while it is.
  */
 export function BotSkillRow({
   skill,
@@ -31,9 +31,12 @@ export function BotSkillRow({
 
   return (
     <SettingsListRow
-      meta={t(`bots.settings.skills.${row.meta}`, {
-        date: formatMediumDate(skill.updatedAt, locale),
-      })}
+      meta={[
+        t(`bots.settings.skills.${row.meta}`, { date: formatMediumDate(skill.updatedAt, locale) }),
+        skill.pinned ? t('bots.settings.skills.pinned') : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')}
       kind={row.kind ? t(`bots.settings.skills.${row.kind}`) : undefined}
       actions={
         <>
@@ -53,7 +56,7 @@ export function BotSkillRow({
             disabled={pinning}
             onClick={onPin}
           >
-            {skill.pinned ? <PinOff /> : <Pin />}
+            <Pin className={skill.pinned ? 'text-fg' : undefined} />
           </IconButton>
           <IconButton
             variant="quiet"
