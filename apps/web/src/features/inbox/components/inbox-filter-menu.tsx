@@ -44,6 +44,7 @@ export function InboxFilterMenu({
   onShowDoneChange,
   onPullsShownChange,
   onClear,
+  size = 'sm',
 }: {
   filter: InboxFilter;
   typeCounts: Record<InboxTypeFilter, number>;
@@ -57,6 +58,8 @@ export function InboxFilterMenu({
   onShowDoneChange: (show: boolean) => void;
   onPullsShownChange: (shown: boolean) => void;
   onClear: () => void;
+  /** The button's size: the head's (`useInboxHeadControl`). */
+  size?: 'xs' | 'sm';
 }) {
   const { t } = useTranslation();
   const projectValue = filter.project ?? ALL_PROJECTS;
@@ -70,7 +73,7 @@ export function InboxFilterMenu({
       <DropdownMenuTrigger
         render={
           <IconButton
-            size="sm"
+            size={size}
             variant="quiet"
             aria-label={t('inbox.filter.label')}
             data-dirty={dirty || undefined}
