@@ -7,7 +7,6 @@ import { Text } from '@oppenheimer/design-system-mobile/text';
 import { type AutomationEntity, runState, triggerListText } from '@oppenheimer/frontend-consumer';
 import { useSuspenseAutomationFeed } from '@oppenheimer/frontend-consumer/react';
 import { ErrorBoundary, formatAge, ListGroup } from '@oppenheimer/frontend-mobile';
-import { QueryErrorResetBoundary } from '@tanstack/react-query';
 import { Link } from 'expo-router';
 import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -31,42 +30,32 @@ const AGE_TICK_MS = 60_000;
 export function AutomationsList() {
   const { t } = useTranslation();
   return (
-    <QueryErrorResetBoundary>
-      {({ reset }) => (
-        <ErrorBoundary
-          fallback={(again) => (
-            <View className="items-start gap-3 px-5 pt-6">
-              <Text variant="body" tone="destructive">
-                {t('automations.sidebar.loadFailed')}
-              </Text>
-              <Button
-                variant="outline"
-                onPress={() => {
-                  reset();
-                  again();
-                }}
-              >
-                <Text>{t('common.retry')}</Text>
-              </Button>
-            </View>
-          )}
-        >
-          <Suspense
-            fallback={
-              <View aria-busy>
-                <ListGroup title={null} count={null}>
-                  {[0, 1, 2].map((index) => (
-                    <AutomationRowSkeleton key={index} first={index === 0} />
-                  ))}
-                </ListGroup>
-              </View>
-            }
-          >
-            <AutomationRows />
-          </Suspense>
-        </ErrorBoundary>
+    <ErrorBoundary
+      fallback={(again) => (
+        <View className="items-start gap-3 px-5 pt-6">
+          <Text variant="body" tone="destructive">
+            {t('automations.sidebar.loadFailed')}
+          </Text>
+          <Button variant="outline" onPress={again}>
+            <Text>{t('common.retry')}</Text>
+          </Button>
+        </View>
       )}
-    </QueryErrorResetBoundary>
+    >
+      <Suspense
+        fallback={
+          <View aria-busy>
+            <ListGroup title={null} count={null}>
+              {[0, 1, 2].map((index) => (
+                <AutomationRowSkeleton key={index} first={index === 0} />
+              ))}
+            </ListGroup>
+          </View>
+        }
+      >
+        <AutomationRows />
+      </Suspense>
+    </ErrorBoundary>
   );
 }
 

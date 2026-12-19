@@ -4,6 +4,7 @@
 '@oppenheimer/cli': minor
 '@oppenheimer/mcp': minor
 '@oppenheimer/mobile': patch
+'@oppenheimer/frontend-mobile': patch
 '@oppenheimer/shared': minor
 '@oppenheimer/frontend-consumer': minor
 '@oppenheimer/frontend-web': minor
