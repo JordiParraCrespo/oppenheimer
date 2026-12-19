@@ -62,3 +62,24 @@ export function keysetCursorOf<S extends string>(
     },
   };
 }
+
+/** The keyset cursor of a list with no scope: one order, no filter that changes it. */
+export interface ListCursorPolicy {
+  /** The cursor after `after`, bound to this list. */
+  encode(after: KeysetCursor): string;
+  /** A cursor back from the client: one another list issued, or one this API did not, is a 400. */
+  decode(text: string): KeysetCursor;
+}
+
+/**
+ * The keyset cursor of the list named `list` (the caller's scheduled mail, the
+ * facts about them): {@link keysetCursorOf} with the list's name as its only
+ * scope, so a cursor one list issued is refused by every other.
+ */
+export function listCursorOf(list: string, options: KeysetCursorOptions = {}): ListCursorPolicy {
+  const cursor = keysetCursorOf([list], 'list', options);
+  return {
+    encode: (after) => cursor.encode(list, after),
+    decode: (text) => cursor.decode(text, list),
+  };
+}

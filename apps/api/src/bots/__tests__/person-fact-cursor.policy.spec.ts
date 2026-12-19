@@ -26,7 +26,7 @@ describe('the person facts cursor', () => {
   // approvals) accepted here, paging this list from a stranger's key.
   it('refuses a cursor another list issued', () => {
     for (const text of [
-      CursorCodec.encode({ l: 'scheduled', k: after.key, i: after.id }),
+      CursorCodec.encode({ s: 'scheduled', k: after.key, i: after.id }),
       CursorCodec.encode({ s: '*', k: after.key, i: after.id }),
     ]) {
       expect(() => decodePersonFactCursor(text)).toThrow(expect.objectContaining(refused));
@@ -38,10 +38,10 @@ describe('the person facts cursor', () => {
   it('refuses a forged cursor, an impossible time included, as a 400', () => {
     for (const text of [
       'not-a-cursor',
-      CursorCodec.encode({ l: 'person-facts', k: after.key, i: 'not-a-uuid' }),
-      CursorCodec.encode({ l: 'person-facts', k: 'yesterday', i: after.id }),
-      CursorCodec.encode({ l: 'person-facts', k: '2026-02-30 08:00:00+00', i: after.id }),
-      CursorCodec.encode({ l: 'person-facts', k: '2026-10-03 08:00:00+25', i: after.id }),
+      CursorCodec.encode({ s: 'person-facts', k: after.key, i: 'not-a-uuid' }),
+      CursorCodec.encode({ s: 'person-facts', k: 'yesterday', i: after.id }),
+      CursorCodec.encode({ s: 'person-facts', k: '2026-02-30 08:00:00+00', i: after.id }),
+      CursorCodec.encode({ s: 'person-facts', k: '2026-10-03 08:00:00+25', i: after.id }),
     ]) {
       expect(() => decodePersonFactCursor(text)).toThrow(expect.objectContaining(refused));
     }

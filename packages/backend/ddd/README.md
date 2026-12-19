@@ -52,7 +52,9 @@ rules.
   scoped by one of `allowed` (a sort, a status, `*` for every status), whose
   `decode` checks the id is a uuid, the key passes `key` when given, and the
   scope is the one asked for, and throws `ArgumentInvalidException` with the
-  `label` in its message. Every keyset list builds its cursor on it.
+  `label` in its message; `listCursorOf(list, { key? })` is the same cursor
+  for a list with no scope, bound to its name. Every keyset list builds its
+  cursor on one of them.
 - **Utilities**: `RequestContextService`.
 
 ## Usage

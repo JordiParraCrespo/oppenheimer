@@ -60,6 +60,8 @@ export {
   type KeysetCursorOptions,
   type KeysetCursorPolicy,
   keysetCursorOf,
+  type ListCursorPolicy,
+  listCursorOf,
 } from './paging/keyset-cursor';
 export { QueryBase } from './query.base';
 export { Paginated, type RepositoryPort } from './repository.port';

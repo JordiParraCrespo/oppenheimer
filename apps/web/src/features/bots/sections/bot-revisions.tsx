@@ -3,7 +3,7 @@ import {
   useRevertBotDocument,
   useSuspenseBotRevisions,
 } from '@oppenheimer/frontend-consumer/react';
-import { ErrorAlert, formatDateTime, useLocale } from '@oppenheimer/frontend-web';
+import { ErrorAlert, formatDateTime, LoadMore, useLocale } from '@oppenheimer/frontend-web';
 import type { BotDocumentName } from '@oppenheimer/shared/schemas/bot';
 import { useTranslation } from 'react-i18next';
 import { DOCUMENT_FILE } from '@/features/bots/lib/document-files';
@@ -72,28 +72,12 @@ export function BotRevisions({ botId, name }: { botId: string; name: BotDocument
           </SettingsListRow>
         ))}
       </SettingsGroup>
-      {moreError ? (
-        <ErrorAlert
-          error={moreError}
-          fallback={t('bots.settings.instructions.olderFailed')}
-          action={
-            <Button size="sm" variant="outline" onClick={loadMore}>
-              {t('common.retry')}
-            </Button>
-          }
-        />
-      ) : hasMore ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="self-start"
-          pending={loadingMore}
-          pendingLabel={t('bots.settings.instructions.loadingOlder')}
-          onClick={loadMore}
-        >
-          {t('bots.settings.instructions.loadOlder')}
-        </Button>
-      ) : null}
+      <LoadMore
+        list={{ hasMore, loadMore, loadingMore, moreError }}
+        label={t('bots.settings.instructions.loadOlder')}
+        pendingLabel={t('bots.settings.instructions.loadingOlder')}
+        failedFallback={t('bots.settings.instructions.olderFailed')}
+      />
     </section>
   );
 }

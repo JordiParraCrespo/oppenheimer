@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ArgumentInvalidException } from '../exceptions';
 import { CursorCodec } from '../paging/cursor-codec';
 import { isPrintedTimestamptz } from '../paging/keyset';
-import { keysetCursorOf } from '../paging/keyset-cursor';
+import { keysetCursorOf, listCursorOf } from '../paging/keyset-cursor';
 
 /**
  * A list's keyset cursor is bound to the scope it was issued for (a sort, a
@@ -67,5 +67,19 @@ describe('keysetCursorOf', () => {
           .message,
       ).toBe('`cursor` is not a cursor this list issued for this status');
     }
+  });
+});
+
+describe('listCursorOf', () => {
+  // What breaks this: two unscoped lists sharing a key shape (the scheduled
+  // mail and the facts about you, both keyed by an instant) accept each
+  // other's cursors, and one pages from a stranger's key.
+  it('reads back its own cursor and refuses one another list issued', () => {
+    const scheduled = listCursorOf('scheduled', { key: isPrintedTimestamptz });
+    const facts = listCursorOf('person-facts', { key: isPrintedTimestamptz });
+    expect(scheduled.decode(scheduled.encode(after))).toEqual(after);
+    expect(refusal(() => facts.decode(scheduled.encode(after))).message).toBe(
+      '`cursor` is not a cursor this list issued for this list',
+    );
   });
 });
