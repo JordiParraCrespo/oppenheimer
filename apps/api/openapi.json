@@ -10051,6 +10051,19 @@
             }
           },
           {
+            "name": "unassigned",
+            "required": false,
+            "in": "query",
+            "description": "With `q`: `true` when the term matches the label the reader sees for the Unassigned project, so its sessions match too. That label is in the reader’s language, which only the client knows.",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "name": "q",
             "required": false,
             "in": "query",

@@ -61,18 +61,18 @@ afterEach(() => {
 
 describe('DeletedSessions', () => {
   it('reads nothing while folded, and on opening draws the page with the API’s count', () => {
-    closed.mockImplementation((_q: string, { enabled }: { enabled: boolean }) =>
+    closed.mockImplementation((_search: unknown, { enabled }: { enabled: boolean }) =>
       enabled ? list({ rows, total: 7, hasMore: true }) : list({ read: false }),
     );
     render(<DeletedSessions query="" />);
 
-    expect(closed).toHaveBeenLastCalledWith('', { enabled: false });
+    expect(closed).toHaveBeenLastCalledWith({ term: '', unassigned: false }, { enabled: false });
     expect(screen.queryByText('Fix login')).toBeNull();
     expect(screen.queryByText('7')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: /sessions.sidebar.deleted.title/ }));
 
-    expect(closed).toHaveBeenLastCalledWith('', { enabled: true });
+    expect(closed).toHaveBeenLastCalledWith({ term: '', unassigned: false }, { enabled: true });
     expect(screen.getByText('Fix login')).toBeTruthy();
     expect(screen.getByText('7')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'sessions.sidebar.deleted.loadMore' })).toBeTruthy();
@@ -100,7 +100,7 @@ describe('DeletedSessions', () => {
     );
     render(<DeletedSessions query="  fix " />);
 
-    await waitFor(() => expect(closed).toHaveBeenLastCalledWith('fix', { enabled: true }));
+    await waitFor(() => expect(closed).toHaveBeenLastCalledWith({ term: 'fix', unassigned: false }, { enabled: true }));
     expect(screen.getByText('sessions.sidebar.deleted.searchFailed')).toBeTruthy();
     expect(screen.queryByText(/sessions.sidebar.deleted.noMatches/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));

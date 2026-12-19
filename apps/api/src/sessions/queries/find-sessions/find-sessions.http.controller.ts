@@ -88,6 +88,13 @@ export class FindSessionsHttpController {
     type: String,
     description: `Only the sessions whose name, project name or a checkout’s \`owner/repo\` holds it, case-insensitive and literally (\`%\` and \`_\` match themselves). At most ${SESSIONS_QUERY_MAX} characters.`,
   })
+  @ApiQuery({
+    name: 'unassigned',
+    required: false,
+    enum: ['true', 'false'],
+    description:
+      'With `q`: `true` when the term matches the label the reader sees for the Unassigned project, so its sessions match too. That label is in the reader’s language, which only the client knows.',
+  })
   @ApiQuery({ name: 'agent', required: false, enum: codingAgentSchema.options })
   @ApiQuery({ name: 'sort', required: false, enum: SESSION_SORTS, description: 'Default `recent`' })
   @ApiResponse({ status: 200, type: PaginatedSessionsResponseDto })

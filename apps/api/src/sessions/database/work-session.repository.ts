@@ -3,7 +3,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { likeContains } from '@oppenheimer/backend-core';
 import { type KeysetOrder, keysetAfter, keysetPage, OutboxService } from '@oppenheimer/backend-ddd';
-import { SESSION_CHILD_MAX_RUNNING } from '@oppenheimer/shared';
+import {
+  SESSION_CHILD_MAX_RUNNING,
+  SESSION_SEARCH_FIELDS,
+  type SessionSearchField,
+} from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, Repository, type SelectQueryBuilder } from 'typeorm';
 import type { SessionCheckoutEntity } from '../domain/session-checkout.entity';
@@ -366,21 +370,12 @@ export class WorkSessionRepository
       });
     }
     if (filters.q) {
-      // What the console's search matches in the sessions it holds
-      // (`matchesQuery`): the name, the project's name, any checkout's
-      // repository. The project and the checkouts are read by the ids the
-      // scoped root query already admits, never on their own.
-      query.andWhere(
-        `(session.name ILIKE :pattern
-          OR EXISTS (SELECT 1 FROM "project" "named"
-                      WHERE "named"."id" = session."projectId"
-                        AND "named"."organizationId" = session."organizationId"
-                        AND "named"."name" ILIKE :pattern)
-          OR EXISTS (SELECT 1 FROM "session_checkout" "matched"
-                      WHERE "matched"."sessionId" = session.id
-                        AND "matched"."repositoryFullName" ILIKE :pattern))`,
-        { pattern: likeContains(filters.q) },
-      );
+      // The project and the checkouts are read by the ids the scoped root
+      // query already admits, never on their own.
+      query.andWhere(`(${SESSION_SEARCH_FIELDS.map((field) => SEARCHED[field]).join(' OR ')})`, {
+        pattern: likeContains(filters.q),
+        unassigned: filters.unassigned ?? false,
+      });
     }
     if (filters.githubRepoId !== undefined) {
       // A live checkout of the repository. The child table is read by the
@@ -989,6 +984,18 @@ export class WorkSessionRepository
  * `UQ_work_session_organization_slug`), a few thousand rows at most, sorted in memory
  * in well under a millisecond.
  */
+/** Each field of the session search as SQL over the scoped `session`; `:pattern` and `:unassigned` are bound once. */
+const SEARCHED: Record<SessionSearchField, string> = {
+  name: 'session.name ILIKE :pattern',
+  project: `EXISTS (SELECT 1 FROM "project" "named"
+             WHERE "named"."id" = session."projectId"
+               AND "named"."organizationId" = session."organizationId"
+               AND ("named"."name" ILIKE :pattern OR (:unassigned AND "named"."isUnassigned")))`,
+  repository: `EXISTS (SELECT 1 FROM "session_checkout" "matched"
+                WHERE "matched"."sessionId" = session.id
+                  AND "matched"."repositoryFullName" ILIKE :pattern)`,
+};
+
 const SORT_KEYS: Record<
   NonNullable<SessionFilters['sort']>,
   { expression: string; type: 'timestamptz' | 'text'; after: '<' | '>' }

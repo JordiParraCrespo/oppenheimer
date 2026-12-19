@@ -30,7 +30,7 @@ interface PagedQuery<TPage> {
  * A list read a page at a time (`useInfiniteQuery`), as its screen draws it.
  * A row a write elsewhere pushed onto the next page is drawn once.
  */
-export function loadMoreOf<T, TPage extends { items: T[]; total: number }>(
+export function loadMoreOf<T, TPage extends { items: T[]; total: number | null }>(
   query: PagedQuery<TPage>,
   keyOf: (row: T) => string,
 ): LoadMore<T> {
@@ -43,6 +43,7 @@ export function loadMoreOf<T, TPage extends { items: T[]; total: number }>(
         const key = keyOf(row);
         return !seen.has(key) && Boolean(seen.add(key));
       }),
+    // The first page carries the count; a list walked by cursor counts only that one.
     total: pages[0]?.total ?? 0,
     hasMore: query.hasNextPage,
     loadMore: () => {

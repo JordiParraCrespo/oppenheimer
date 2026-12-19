@@ -12662,6 +12662,10 @@ export type FindSessionsData = {
         sort?: 'recent' | 'oldest' | 'name';
         agent?: 'claude-code' | 'codex' | 'opencode' | 'grok' | 'pi' | 'omp' | 'antigravity' | 'zcode' | 'fx' | 'hermes' | 'muse' | 'qwen' | 'shell';
         /**
+         * With `q`: `true` when the term matches the label the reader sees for the Unassigned project, so its sessions match too. That label is in the reader’s language, which only the client knows.
+         */
+        unassigned?: 'true' | 'false';
+        /**
          * Only the sessions whose name, project name or a checkout’s `owner/repo` holds it, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
          */
         q?: string;

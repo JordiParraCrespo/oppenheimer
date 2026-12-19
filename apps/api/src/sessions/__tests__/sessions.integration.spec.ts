@@ -1445,6 +1445,33 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
         expect(await ids('MOBILE')).toHaveLength(5);
         expect(await ids('\\')).toEqual([]);
       });
+
+      /**
+       * The Unassigned project is drawn in the reader's language, which the
+       * stored name is not: the console says when the term matched its label,
+       * and only that project's sessions match for it.
+       */
+      it('matches the Unassigned project when the console says the term matched its label', async () => {
+        await sessions(2);
+        await dataSource.query(`UPDATE "project" SET "isUnassigned" = true WHERE "id" = $1`, [
+          projectId,
+        ]);
+        const count = async (unassigned: boolean) =>
+          (
+            await repository.findAllPaginated(scope(), {
+              page: 1,
+              limit: 10,
+              q: 'sin asignar',
+              unassigned,
+            })
+          ).data.length;
+        expect(await count(false)).toBe(0);
+        expect(await count(true)).toBe(2);
+        await dataSource.query(`UPDATE "project" SET "isUnassigned" = false WHERE "id" = $1`, [
+          projectId,
+        ]);
+        expect(await count(true)).toBe(0);
+      });
     });
   });
 

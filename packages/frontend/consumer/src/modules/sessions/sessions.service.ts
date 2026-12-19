@@ -46,7 +46,11 @@ export class SessionsService {
     return this.repository.findAll();
   }
 
-  findClosedPage(filter: { q?: string; cursor?: string }): Promise<ClosedSessionsPage> {
+  findClosedPage(filter: {
+    q?: string;
+    unassigned?: boolean;
+    cursor?: string;
+  }): Promise<ClosedSessionsPage> {
     return this.repository.findClosedPage(filter);
   }
 

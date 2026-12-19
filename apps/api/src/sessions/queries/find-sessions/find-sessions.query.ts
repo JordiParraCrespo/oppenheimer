@@ -21,8 +21,10 @@ export class FindSessionsQuery extends QueryBase {
   readonly cursor?: string;
   /** `false` leaves resolved sessions out, `true` keeps only them. */
   readonly resolved?: boolean;
-  /** Name, project name or a checkout's `owner/repo` holds it, case-insensitive. */
+  /** The session search, `SESSION_SEARCH_FIELDS` in `@oppenheimer/shared`. */
   readonly q?: string;
+  /** With `q`: the term matched the reader's label for the Unassigned project. */
+  readonly unassigned?: boolean;
 
   constructor(props: {
     scope: AccessScope;
@@ -37,6 +39,7 @@ export class FindSessionsQuery extends QueryBase {
     cursor?: string;
     resolved?: boolean;
     q?: string;
+    unassigned?: boolean;
   }) {
     super();
     this.scope = props.scope;
@@ -51,5 +54,6 @@ export class FindSessionsQuery extends QueryBase {
     this.cursor = props.cursor;
     this.resolved = props.resolved;
     this.q = props.q;
+    this.unassigned = props.unassigned;
   }
 }
