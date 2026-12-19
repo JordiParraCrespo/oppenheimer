@@ -135,7 +135,9 @@ Start it hidden from the person's sidebar in the console (default false): for wo
 
 <!-- fragment: start-session -->
 
-Starts a coding agent (Claude Code by default) on a host with a task: in a new worktree of one of a project's repositories, or in a folder already on the host. Use it for work that needs a shell or a checkout, as "Working on code through sessions" says; it returns at once with the session's id, and the agent works on its own. If the host is offline the answer says the session is queued: report it as queued, not running. You are subscribed to it unless watch is false. The host defaults to the project's default host, then your home host. Say where to work in one of two ways: project_id (and optionally repository) for a worktree of a project's repository, or folder for a path already on the host. A call with neither starts nothing and is refused at once, before any card, so you can call again in the same turn.
+Starts an agent on one of the person's hosts, for work that needs a real computer.
+
+Starts an agent (Claude Code by default) on a host with a task: in a new worktree of one of a project's repositories, or in a folder already on the host. Work on a repository goes to a cloud session first, with start_cloud_session; use this one when the work needs a real computer (a browser, a desktop app, the person's files on that machine), for a folder already on a host, or when the person asks for a host. It returns at once with the session's id, and the agent works on its own. If the host is offline the answer says the session is queued: report it as queued, not running. You are subscribed to it unless watch is false. The host defaults to the project's default host, then your home host. Say where to work in one of two ways: project_id (and optionally repository) for a worktree of a project's repository, or folder for a path already on the host. A call with neither starts nothing and is refused at once, before any card, so you can call again in the same turn.
 
 <!-- fragment: start-session-task-message -->
 
@@ -163,7 +165,7 @@ The host to run on (from list_hosts).
 
 <!-- fragment: start-session-agent -->
 
-Which coding agent; claude-code when omitted.
+Which agent; claude-code when omitted.
 
 <!-- fragment: start-session-model -->
 
@@ -203,7 +205,9 @@ It opens at {{link}} for the person, signed in to the console; this chat draws n
 
 <!-- fragment: start-cloud-session -->
 
-Starts a coding agent in a vendor's cloud with a task on one of a project's repositories, so it runs on the vendor's machines, not on a host. agent picks the cloud: claude-code (default; claude.ai/code) or codex (chatgpt.com/codex) are started by a host whose claude or codex CLI is signed in, and that account runs it; cursor is launched at Cursor on the person's own Cursor key (Settings → Cloud agents), bills their Cursor plan and takes no host. Use it when the person asks for a cloud session, or for work that should not hold a host. It returns the session's URL at the vendor once it exists: an answer with no link is not a start (still starting, queued on an offline host, or failed, most often because the host's CLI is not signed in; read_session says why). A cloud session's conversation stays at its vendor, so read_session_transcript cannot read it; follow it at its link and with get_session. You are subscribed to it unless watch is false. A cursor session takes follow-ups with send_to_session once its run ends; a claude-code or codex one takes follow-ups and answers at its vendor, not with send_to_session or answer_session. A host defaults to the project's default host, then your home host.
+Starts an agent in a vendor's cloud on a project's repository: the first choice for repository work.
+
+Starts an agent in a vendor's cloud with a task on one of a project's repositories, so it runs on the vendor's machines, not on a host. It is the default for work on a repository; use start_session instead when the work needs a real computer (a browser, a desktop app, the person's files) or a folder already on a host, or when the person asks for a host. agent picks the cloud: claude-code (default; claude.ai/code) or codex (chatgpt.com/codex) are started by a host whose claude or codex CLI is signed in, and that account runs it; cursor is launched at Cursor on the person's own Cursor key (Settings → Cloud agents), bills their Cursor plan and takes no host. It returns the session's URL at the vendor once it exists: an answer with no link is not a start (still starting, queued on an offline host, or failed, most often because the host's CLI is not signed in; read_session says why). A cloud session's conversation stays at its vendor, so read_session_transcript cannot read it; follow it at its link and with get_session. You are subscribed to it unless watch is false. A cursor session takes follow-ups with send_to_session once its run ends; a claude-code or codex one takes follow-ups and answers at its vendor, not with send_to_session or answer_session. A host defaults to the project's default host, then your home host.
 
 <!-- fragment: start-cloud-session-task-message -->
 
@@ -254,6 +258,8 @@ Be woken when its task needs input, ends or fails (default true).
 How long to wait for the session's link at its vendor before answering without it.
 
 <!-- fragment: start-cloud-sessions -->
+
+Starts several cloud sessions at once, one approval for all of them.
 
 Starts several cloud sessions at once, each with its own task, on one Needs input card: what start_cloud_session does, for {{min}} to {{max}} sessions. Use it whenever the person asks for more than one cloud session in one go (a batch, one session per module, the same brief on several repositories), rather than calling start_cloud_session once per session: the person answers one card, not one per session, and every start runs at the same time, so the whole batch takes about as long as one start. Each entry takes start_cloud_session's fields, model, effort, permission and base_branch included, so a batch launches exactly what single starts would. Every entry is checked before the card is raised: one that cannot start refuses the whole call, naming it, and nothing starts. The answer has one line per session, in the order given, with its link at the vendor or why it has none; one that failed does not stop the others, and one created whose link was not read in time is said to be created, not failed. You are subscribed to each one unless watch is false.
 

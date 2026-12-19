@@ -34,7 +34,7 @@ Asked the runner on {{name}} ({{hostId}}) to update. It restarts on the new rele
 
 <!-- fragment: list-sessions -->
 
-Lists sessions (a coding agent working in a worktree or folder on a host), newest first, each with its project and its group, as the console's sidebar shows them. Filter by project, host, state or group; at most {{sessionsLimitMax}} per call. Groups: {{groupGlossary}}. Use get_session for one session's details.
+Lists sessions (an agent working in a worktree or folder on a host), newest first, each with its project and its group, as the console's sidebar shows them. Filter by project, host, state or group; at most {{sessionsLimitMax}} per call. Groups: {{groupGlossary}}. Use get_session for one session's details.
 
 <!-- fragment: list-sessions-project-id -->
 
