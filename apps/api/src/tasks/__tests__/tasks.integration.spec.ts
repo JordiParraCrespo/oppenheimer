@@ -388,6 +388,35 @@ describe('tasks: the board (integration)', () => {
     // A done task waits for no one, triaged or not.
     expect(await titles({ awaitingTriage: true })).toEqual(['waiting']);
     expect((await tasks.findPage(scope(), { awaitingTriage: true }, 1)).total).toBe(1);
+    // The rest: triaged, a person's, or done while still untriaged.
+    expect(await titles({ awaitingTriage: false })).toEqual(['blocked', 'finished', 'open']);
+  });
+
+  it('narrows the list to a window of due dates, both ends kept, the undated left out', async () => {
+    const due = async (title: string, date: string | null) => {
+      const task = await reload((await add(title)).id);
+      task.edit({ dueDate: date });
+      expect(await tasks.saveFields(task)).toBe('saved');
+    };
+    await due('before', '2026-11-30');
+    await due('first day', '2026-12-01');
+    await due('inside', '2026-12-15');
+    await due('last day', '2026-12-31');
+    await due('after', '2027-01-01');
+    await due('undated', null);
+
+    const titles = async (filter: TaskListFilter) =>
+      (await listed(filter)).map((t) => t.title).sort();
+    expect(await titles({ dueFrom: '2026-12-01', dueTo: '2026-12-31' })).toEqual([
+      'first day',
+      'inside',
+      'last day',
+    ]);
+    expect(await titles({ dueFrom: '2026-12-31' })).toEqual(['after', 'last day']);
+    expect(await titles({ dueTo: '2026-11-30' })).toEqual(['before']);
+    expect(
+      (await tasks.findPage(scope(), { dueFrom: '2026-12-01', dueTo: '2026-12-31' }, 1)).total,
+    ).toBe(3);
   });
 
   it('reads the tasks To do may list on a day, from their due and TODO dates, done read in the reader’s zone', async () => {
