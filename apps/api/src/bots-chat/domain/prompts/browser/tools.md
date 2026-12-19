@@ -201,10 +201,6 @@ What the submit commits to, each as the page shows it, such as "Total: 49.00 EUR
 
 Text that only the confirmation or receipt shows, not the page you are on now, such as "Order confirmed" or "Booking reference".
 
-<!-- fragment: submit-needs-card -->
-
-A submit runs only from the person's yes on its card, and none came with this call: nothing was submitted.
-
 <!-- fragment: card-submit -->
 <!-- The approval card's line for a submit: what the person approves, word for word. -->
 

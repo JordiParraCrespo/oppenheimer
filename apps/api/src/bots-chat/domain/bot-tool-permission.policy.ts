@@ -49,8 +49,11 @@ export interface BotToolTraits {
   perCallOnly: boolean;
   /** It asks under Auto too, past the reviewer, until the owner allows it (trashing mail). */
   always?: boolean;
-  /** It runs only from a yes on its card, under Full access too (sending mail: keyed on the approval). */
-  cardOnly?: boolean;
+  /**
+   * It runs only as `normalize` pinned the call (a send's stored plan), never
+   * the model's input as given: under Full access too, where it raises no card.
+   */
+  pinned?: boolean;
 }
 
 /**
@@ -58,12 +61,12 @@ export interface BotToolTraits {
  * that reaches outside Oppenheimer asks under Ask for approval and Approve
  * for me (where the reviewer reads the call before its card,
  * `autoReviews`); one that stays inside runs. Full access runs every tool,
- * the ones that always ask under the other two included: it is the bots'
- * "skip permissions", and raises no card the owner did not set themselves,
- * but for a tool that runs only from its card (`cardOnly`).
+ * the ones that always ask under the other two included (sending mail,
+ * submitting in a browser, sharing a page): it is the bots' "skip
+ * permissions", and raises no card the owner did not set themselves.
  */
 export function defaultDecision(tool: BotToolTraits, preset: BotPermission): 'allow' | 'ask' {
-  return tool.asks && (preset !== 'full' || tool.cardOnly) ? 'ask' : 'allow';
+  return tool.asks && preset !== 'full' ? 'ask' : 'allow';
 }
 
 /**

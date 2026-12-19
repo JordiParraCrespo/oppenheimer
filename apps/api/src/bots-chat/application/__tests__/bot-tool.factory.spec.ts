@@ -23,7 +23,7 @@ function setup(
   options: {
     waiting?: boolean;
     summarize?: () => string;
-    asks?: true | 'always' | 'card';
+    asks?: true | 'always' | 'pinned';
     escalates?: boolean;
     /** Pins the call's host, as a merge pins the head it was read at. */
     pins?: string;
@@ -505,11 +505,31 @@ describe('defineBotTool, Full access', () => {
     }
   });
 
-  it('still raises the card of a tool that runs only from one', async () => {
-    const { run, approvals, call } = setup({ asks: 'card' });
-    await call({ task: 'deploy' }, { permission: 'full' });
-    expect(run).not.toHaveBeenCalled();
-    expect(approvals.request).toHaveBeenCalledTimes(1);
+  // What breaks this: Full access raising a card the person did not set
+  // (#1352), or a pinned tool running the model's input as given instead of
+  // the call as checked (a send's plan written by the model).
+  it('runs a pinned tool without a card, on the call as normalized', async () => {
+    const { run, approvals, call } = setup({ asks: 'pinned', pins: 'build-02' });
+    await call({ task: 'deploy', host: 'elsewhere' }, { permission: 'full' });
+    expect(approvals.request).not.toHaveBeenCalled();
+    expect(run).toHaveBeenCalledWith(
+      { task: 'deploy', host: 'build-02' },
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+
+  it('still asks for a tool the person set to Ask by hand', async () => {
+    for (const asks of [true, 'pinned'] as const) {
+      const { run, approvals, call } = setup({ asks });
+      const permissions = {
+        ...NO_PERMISSIONS,
+        decisions: new Map([['start_thing', 'ask' as const]]),
+      };
+      await call({ task: 'deploy' }, { permission: 'full', permissions });
+      expect(run).not.toHaveBeenCalled();
+      expect(approvals.request).toHaveBeenCalledTimes(1);
+    }
   });
 });
 

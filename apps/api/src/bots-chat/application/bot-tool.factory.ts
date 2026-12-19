@@ -261,13 +261,13 @@ export interface BotToolSpec<Input extends z.ZodType> {
    * to end its turn, and the call runs only when the owner approves it.
    * `'always'` skips the reviewer and asks under Auto too, until
    * the owner allows it (Settings, or a card's "always"): what the reviewer
-   * alone must not let run (trashing mail). Full access runs it. `'card'`
-   * runs only from a yes on its card, under every preset, Full access
-   * included: what is carried out once, keyed on the approval (sending
-   * mail). With `perCallOnly`, nothing makes it
-   * standing (mail sent from their address).
+   * alone must not let run (trashing mail). Full access runs it. `'pinned'`
+   * asks as `'always'` does, and runs only as `normalize` pinned the call,
+   * under Full access too, where it raises no card: what must run as the
+   * person would have seen it (a send's plan, a submit's details). With
+   * `perCallOnly`, nothing makes it standing (mail sent from their address).
    */
-  asks?: boolean | 'always' | 'card';
+  asks?: boolean | 'always' | 'pinned';
   /**
    * The tool only reads: it starts, changes and sends nothing, so a
    * `delegate` child may be offered it. Never set beside `asks`.
@@ -408,14 +408,14 @@ export function defineBotTool<Input extends z.ZodType>(
     throw new Error(`${spec.name} can escalate a call, so it must ask first.`);
   }
   // A tool that always asks skips the reviewer, until the owner allows it.
-  const cardOnly = spec.asks === 'card';
-  const always = spec.asks === 'always' || cardOnly;
+  const pinned = spec.asks === 'pinned';
+  const always = spec.asks === 'always' || pinned;
   const traits: BotToolTraits = {
     name: spec.name,
     asks: spec.asks === true || always,
     perCallOnly: spec.perCallOnly === true,
     ...(always && { always }),
-    ...(cardOnly && { cardOnly }),
+    ...(pinned && { pinned }),
   };
   const { $schema: _dialect, ...inputSchema } = z.toJSONSchema(spec.input, { io: 'input' });
   const call = async (
@@ -480,7 +480,8 @@ export function defineBotTool<Input extends z.ZodType>(
       // merge pinned to the head the reviewer saw), never the model's input again.
       const runDecided: DecidedRun<Input> = async (normalized, { signal, callId }) =>
         toEngineResult(await call(normalized, callId ? { ...context, callId } : context, signal));
-      return asks || reviews || escalates
+      // A pinned tool goes through the checks under Full access too: they run its call as normalized.
+      return asks || reviews || escalates || traits.pinned
         ? decidedFirst(tool, spec, traits, { ...context, asks }, runDecided)
         : tool;
     },
