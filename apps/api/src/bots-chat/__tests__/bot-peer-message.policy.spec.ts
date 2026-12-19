@@ -121,16 +121,14 @@ describe('peerAnswerOf', () => {
   it('says what happened when the turn wrote nothing, failed or was stopped', () => {
     expect(peerAnswerOf({ status: 'completed', error: null }, [])).toEqual({
       outcome: 'answered',
-      content:
-        'It ended without writing an answer. Tell the person; do not ask it again in this turn.',
+      content: 'It ended without writing an answer.',
     });
     expect(
       peerAnswerOf({ status: 'failed', error: 'The provider refused the key.' }, ['x']),
     ).toEqual({ outcome: 'failed', content: 'The provider refused the key.' });
     expect(peerAnswerOf({ status: 'cancelled', error: null }, [])).toEqual({
       outcome: 'cancelled',
-      content:
-        'It was stopped before it answered. Tell the person; do not ask it again in this turn.',
+      content: 'It was stopped before it answered.',
     });
   });
 

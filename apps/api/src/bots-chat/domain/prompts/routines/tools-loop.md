@@ -26,6 +26,6 @@ Your loop ended or moved on before it could be scheduled. Do not call this again
 
 <!-- fragment: end-loop -->
 
-Ends your self-paced loop when its work is done or it needs the person.
+Ends your loop when its work is done or it needs the person.
 
 Ends your loop, the one the person started with /loop: when what it watches has finished, when it has served its purpose, or when it cannot go on without the person. No more runs come. Say why in your reply. For a fixed schedule, use a routine (update_routine).

@@ -50,11 +50,11 @@ Not sent: the message contains what looks like {{kind}}. Credentials never trave
 
 <!-- fragment: answer-stopped -->
 
-It was stopped before it answered. Tell the person; do not ask it again in this turn.
+It was stopped before it answered.
 
 <!-- fragment: answer-empty -->
 
-It ended without writing an answer. Tell the person; do not ask it again in this turn.
+It ended without writing an answer.
 
 <!-- fragment: no-provider-key -->
 

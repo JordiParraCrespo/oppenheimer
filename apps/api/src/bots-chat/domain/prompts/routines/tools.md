@@ -30,7 +30,7 @@ Cron only: five fields, minute hour day-of-month month day-of-week (0 = Sunday),
 
 <!-- fragment: schedule-trigger-timezone -->
 
-An IANA zone, e.g. Europe/Madrid. The person's zone when omitted.
+An IANA zone, e.g. Europe/Madrid. Default: the time zone of the message that set it up.
 
 <!-- fragment: github-trigger-event -->
 
