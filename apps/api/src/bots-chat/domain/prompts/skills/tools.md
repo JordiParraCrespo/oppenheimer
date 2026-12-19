@@ -46,11 +46,13 @@ Skill "{{name}}": {{description}} Follow it for this request.
 
 <!-- fragment: skill-name-skills-name-skills -->
 
-The skill's name, as the skills list or /<name> shows it, e.g. "release-notes".
+The skill's name, as the skills list or /<name> shows it, e.g. "release-notes". Required.
 
 <!-- fragment: use-skill -->
 
-Reads one of your skills in full, by name, so you can follow it. Use it before starting a request that one of your skills (listed under "Your skills") covers, then follow its steps. A skill only the person may run (by typing /<name>) is not yours to use unasked.
+Reads one of your skills in full, before a request it covers.
+
+Reads one of your skills in full, by name, so you can follow it. Use it before starting a request that one of your skills (listed under "Your skills") covers, then follow its steps. A skill only the person may run (by typing /<name>) is not yours to use unasked: tell them it fits, if it does.
 
 <!-- fragment: use-skill-read-skill-only -->
 
@@ -58,15 +60,19 @@ Not read: "{{name}}" is a skill only the person runs, by typing /{{name}}. Tell 
 
 <!-- fragment: save-skill -->
 
-Saves a skill: a reusable way of doing one task, under a short name the person can run as /<name>. Use it when the person asks you to save how you did something ("save that as a skill called…"), or on your own after a task that took real work (several tool calls, or a dead end you worked around) and is likely to come up again, which the person saying they do it regularly is reason enough for: never for a one-off or a lookup of a call or two, and never with a secret or anyone's personal data in it (a key, token or password, bank or card details, a mail address, phone number or messages: leave them out and say where the person keeps them); at most one new skill a turn, and say in your answer that you saved it, by name. A skill of yours with that name is replaced: one the person wrote last only when they asked (set asked_by_person), and to fix one step use patch_skill rather than resending the whole body. The names of the skills Oppenheimer gives every bot are taken. The body says when it applies, what it needs, the steps, how to check the result and what to report, and what needs the person's OK. Name 1 to {{skillNameMax}} of a-z, 0-9 and -; description at most {{skillDescriptionMax}}; body at most {{skillBodyMax}}; at most {{skillsMax}} skills. The person sees and edits it in Settings → Skills.
+Saves a reusable way of doing a task as a skill the person can run.
+
+Saves a reusable way of doing one task as a skill, under a short name the person can run as /<name>. Use it when the person asks you to save how you did something ("save that as a skill called…"), or on your own after a task that took real work (several tool calls, or a dead end you worked around) and is likely to come up again; the person saying they do it regularly is reason enough. Never for a one-off or a lookup of a call or two. Before saving, look at your skills: if one already covers this kind of work, extend it with patch_skill rather than saving a near-duplicate. Never put a secret or anyone's personal data in it (a key, token or password, bank or card details, a mail address, phone number or messages): leave them out and say where the person keeps them. Save at most one new skill a turn, and say in your answer that you saved it, by name. A skill of yours with that name is replaced; one the person wrote last only when they asked (asked_by_person). To fix one step, use patch_skill rather than resending the whole body. The names of the skills Oppenheimer gives every bot are taken. The person sees and edits it in Settings → Skills.
+
+Limits: name 1 to {{skillNameMax}} of a-z, 0-9 and -; description at most {{skillDescriptionMax}} characters; body at most {{skillBodyMax}}; at most {{skillsMax}} skills.
 
 <!-- fragment: skill-name-one-sentence-what -->
 
-One sentence on what it does and when to use it.
+One sentence on what it does and when to use it. Required.
 
 <!-- fragment: save-skill-body -->
 
-The skill, in Markdown: when, inputs, steps, checks, what to report.
+The skill, in Markdown: when it applies, what it needs, the steps, how to check the result, what to report, and what needs the person's OK. Required.
 
 <!-- fragment: save-skill-user-invocable -->
 
@@ -78,7 +84,7 @@ Whether you may use it unasked when a request fits. Default true; false for a sk
 
 <!-- fragment: save-skill-asked-by-person -->
 
-True only when the person asked in this conversation to change this skill. Needed to replace a skill they wrote.
+True only when the person asked in this conversation to change this skill; needed to replace a skill they wrote. Default false.
 
 <!-- fragment: save-skill-use-when-request -->
 
@@ -90,25 +96,31 @@ you use it when a request fits
 
 <!-- fragment: patch-skill -->
 
-Fixes part of one of your skills: replaces one exact passage of its body with new text, so a step that turned out wrong or out of date is fixed without resending the whole skill. Use it once the task is done, when a skill you followed was wrong or stale, and say in your answer what you fixed. old_text must occur exactly once in the body, copied as use_skill showed it; the result is at most {{skillBodyMax}} characters. A skill you saved last you may fix unasked; one the person wrote last only when they asked for the change in this conversation (set asked_by_person), otherwise propose the change in your answer. The skills Oppenheimer gives every bot cannot be changed.
+Fixes one passage of one of your skills that proved wrong or stale.
+
+Replaces one exact passage of a skill's body with new text, so a step that turned out wrong or out of date is fixed without resending the whole skill. Use it once the task is done, when a skill you followed was wrong or stale, and say in your answer what you fixed. Use it also to extend a skill of yours when a new case fits it, rather than saving a near-duplicate. A skill you saved last you may fix unasked; one the person wrote last only when they asked for the change in this conversation (asked_by_person), otherwise propose the change in your answer. The skills Oppenheimer gives every bot cannot be changed.
+
+Limits: old_text occurs exactly once in the body; the result is at most {{skillBodyMax}} characters.
 
 <!-- fragment: patch-skill-old-text -->
 
-The passage to replace, exactly as it is in the skill, enough to be unique.
+The passage to replace, copied exactly as use_skill showed it, enough to be unique. Required.
 
 <!-- fragment: patch-skill-new-text -->
 
-What replaces it; empty removes the passage.
+What replaces it; empty removes the passage. Required.
 
 <!-- fragment: patch-skill-asked-by-person -->
 
-True only when the person asked for this change in this conversation. Needed to change a skill they wrote.
+True only when the person asked for this change in this conversation; needed to change a skill they wrote. Default false.
 
 <!-- fragment: patch-skill-fixed-skill-say -->
 
 Fixed skill "{{name}}". Say in your answer what you changed. The person can see and edit it in Settings → Skills.
 
 <!-- fragment: delete-skill -->
+
+Deletes one of your skills and its /<name> command, only when the person asks.
 
 Deletes one of your skills, by name, and its /<name> command with it. It cannot be undone; only when the person asks.
 

@@ -82,7 +82,7 @@ export class BotGoalToolsFactory implements BotToolArea {
       scope: 'bots:write',
       description: promptText('goals/tools.end-goal'),
       input: z.object({
-        outcome: z.enum(['met', 'blocked']),
+        outcome: z.enum(['met', 'blocked']).describe(promptText('goals/tools.end-goal-outcome')),
         reason: z.string().min(1).max(1_000).describe(promptText('goals/tools.end-goal-reason')),
       }),
       run: async (input, context) => {

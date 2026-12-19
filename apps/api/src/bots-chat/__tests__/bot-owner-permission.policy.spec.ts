@@ -18,6 +18,6 @@ describe('the owner permission refusal', () => {
     expect(words).toMatch(/^Not run:/);
     expect(words).toContain('"Pull requests: Review" permission (pulls:write)');
     expect(words).toContain('granted');
-    expect(words).toContain('Do not try to do it another way');
+    expect(words).toContain('Do not try another way');
   });
 });

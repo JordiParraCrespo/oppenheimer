@@ -2,7 +2,9 @@
 
 <!-- fragment: show-visual -->
 
-Shows the person a visual in the chat, drawn by the app with its own charts and type, in light and dark: figures, a chart, a table, a checklist and the like. Use it, without being asked, whenever your answer holds numbers to compare, a trend over time, a breakdown or shares of a whole, progress, or the state of several things at once: there a visual reads faster than words or a table of figures, and the person rarely asks for a chart by name. Use words when there are only one or two numbers, and a plain Markdown table in your reply when the person asks for a table. Never make up data: show only what you read or computed.
+Draws a chart, table or set of figures in the chat, for numbers to compare.
+
+Draws a visual in the chat with the app's own charts and type: figures, a chart, a table, a checklist or a record. Use it without being asked whenever your answer holds numbers to compare, a trend over time, a breakdown or shares of a whole, progress, or the state of several things at once: the person rarely asks for a chart by name. Use words for one or two numbers, and a plain Markdown table in your reply only when the person asks for a table. Show only data you read or computed; never make up numbers. The visual shows where you called it, before the rest of your reply: do not repeat its numbers in words, say what they mean.
 
 Give a `title`, an optional `subtitle` (the period or the source) and up to {{blocksMax}} `blocks`, each an object with a `type`:
 
@@ -19,19 +21,21 @@ Give a `title`, an optional `subtitle` (the period or the source) and up to {{bl
 - `links`: `title?`, `items` (1–12) of `{label, url, description?}`, http or https only.
 - `html`: `title?`, `html` (up to 50,000 characters), `height?`: a fragment of HTML (no `<html>`, `<head>` or `<body>`) with inline `<style>` and `<script>`, for what the other blocks cannot draw: a simulation, a custom diagram, a small calculator. It runs in a sandbox with the network closed: no fetch, no script, style, image or font from a URL; use inline SVG or canvas. The app's theme is in CSS variables (`--fg`, `--fg-muted`, `--background`, `--card`, `--border`, `--primary`, `--chart-1` to `--chart-5`), and classes `card`, `btn`, `btn-primary`, `muted`, `mono` match it. Use it last, when no other block says it.
 
-Numeric blocks take `format`: `{prefix?, suffix?, decimals?, compact?}` ("$", "%", " ms"; compact writes 1.2k). Up to {{visualsPerTurn}} visuals a turn. The visual shows where you called it, before the rest of your reply: do not repeat its numbers in words, say what they mean.
+Numeric blocks take `format`: `{prefix?, suffix?, decimals?, compact?}` ("$", "%", " ms"; compact writes 1.2k).
+
+Limits: {{visualsPerTurn}} visuals a turn, {{blocksMax}} blocks each, {{seriesMax}} series a chart.
 
 <!-- fragment: show-visual-title -->
 
-What the visual shows, in a few words: "Deploys this week".
+What the visual shows, in a few words: "Deploys this week". Required.
 
 <!-- fragment: show-visual-subtitle -->
 
-The period, the source or the scope, in a few words.
+The period, the source or the scope, in a few words. Optional.
 
 <!-- fragment: show-visual-blocks -->
 
-The blocks, in the order to show them; see the tool's description for each type's fields.
+The blocks, in the order to show them; the tool's description lists each type's fields. Required.
 
 <!-- fragment: shown -->
 
