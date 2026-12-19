@@ -28,9 +28,12 @@ not the code. Where we differ from it is said where it comes up.
   person wrote, it **stays theirs while it has an origin**: today whoever
   edits a skill's words last becomes its source, so one fix the person asked
   for would hand an installed skill to the bot for good. A skill with an
-  origin keeps `source = 'user'` whoever edits it (`BotSkillEntity.edit`
-  checks for it), and only deleting the origin's row, which nothing in these
-  slices does, would end that.
+  origin keeps `source = 'user'` whoever edits it, and only deleting the
+  origin's row, which nothing in these slices does, would end that. The
+  rule is one pure policy, `installedSkillAuthor(origin, actor)`, which the
+  edit, patch and update commands call with the origin they loaded and
+  whose answer they hand to `BotSkillEntity.edit` as the author; the entity
+  stays a skill row and knows nothing of provenance.
 - It also shows **where it came from**: the address, the commit (or the
   upload's hash), when it was installed and last checked, and what the scan
   found. **Check for updates** fetches the source again, scans it again, and
@@ -296,6 +299,16 @@ CREATE TABLE "bot_skill_origin" (
 ("organizationId", "id")`, the target both tables' keys reference, as
 `bot` has for `bot_skill`'s own.
 
+- **One locator per kind, in the code.** The kind-specific nullable
+  columns and their CHECK are the database's invariant only. The table's
+  mapper is the one place that reads them, and it builds a discriminated
+  `SkillOriginLocator` (`{ kind: 'github', repository, path, ref, foundVia }`,
+  `{ kind: 'clawhub', package, version }`, `{ kind: 'upload', fileName }`),
+  each with `revision`. Preview, install, check, update, the console's
+  response and Use in a session take the locator and never see a null or
+  the kind string; each source's reader is chosen once, by the locator's
+  kind, in a registry of readers. A new kind is a locator arm, a reader and
+  a CHECK arm.
 - **Q1, Q2** read by the primary key; Q1 joins it to the bot's skills, at
   most 50. No other index: nothing queries origins across skills.
 - **`findings` is `jsonb`** because it is shown, never queried: an array of
