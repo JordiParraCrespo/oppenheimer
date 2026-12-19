@@ -67,7 +67,7 @@ export class FindBotRoutinesHttpController {
     @Query() { page, limit, order }: FindBotRoutinesRequest,
   ): Promise<BotRoutinePageResponseDto> {
     const listing = await this.queryBus.execute<FindBotRoutinesQuery, BotRoutineListing>(
-      new FindBotRoutinesQuery({ scope, botId, withSkips: true, page: { page, limit, order } }),
+      new FindBotRoutinesQuery({ scope, botId, page: { page, limit, order } }),
     );
     return {
       data: listing.automations.map((routine) =>

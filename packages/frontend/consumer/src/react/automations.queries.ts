@@ -1,6 +1,6 @@
 'use client';
 
-import { shareEntities, useQuery, useSuspenseQuery } from '@oppenheimer/frontend-core/react';
+import { useQuery, useSuspenseQuery } from '@oppenheimer/frontend-core/react';
 import {
   type InfiniteData,
   keepPreviousData,
@@ -41,35 +41,6 @@ const FEED_PAGE_SIZE = 50;
 /** A picker's first matches: past them, the reader types more. */
 const OPTIONS_LIMIT = 20;
 
-/** Pages read one after the other (an infinite read); a single page's `pages` is a number. */
-function isPages(data: object): data is InfiniteData<AutomationPage> {
-  return 'pages' in data && Array.isArray(data.pages);
-}
-
-/** Every row of a list read, whichever shape it has: a page, a walk, or pages read one after the other. */
-function rowsOf(data: unknown): AutomationEntity[] {
-  if (!data || typeof data !== 'object') return [];
-  if (isPages(data)) {
-    return (data as unknown as InfiniteData<AutomationPage>).pages.flatMap((page) => page.items);
-  }
-  return 'items' in data ? (data as { items: AutomationEntity[] }).items : [];
-}
-
-/** A list read with `saved` in place of its row, in whichever shape the read has. */
-function withRow<T>(data: T, saved: AutomationEntity): T {
-  if (!data || typeof data !== 'object') return data;
-  if (isPages(data)) {
-    const pages = (data as unknown as InfiniteData<AutomationPage>).pages;
-    return { ...data, pages: pages.map((page) => withRow(page, saved)) };
-  }
-  if (!('items' in data)) return data;
-  const items = (data as { items: AutomationEntity[] }).items;
-  return {
-    ...data,
-    items: items.map((row) => (row.id === saved.id ? shareEntities(row, saved) : row)),
-  };
-}
-
 /** A list read fills each row's detail, so opening one renders on the click. */
 function useSeeded<A extends unknown[], T>(
   read: (...args: A) => Promise<T>,
@@ -84,10 +55,10 @@ function useSeeded<A extends unknown[], T>(
   };
 }
 
-/** A list polls while one of the rows it holds has a run going. */
-function useListPoll<T>(queryKey: QueryKey) {
+/** A list polls while one of the rows it holds, as `rows` reads them, has a run going. */
+function useListPoll<T>(queryKey: QueryKey, rows: (data: T) => AutomationEntity[]) {
   return usePollWhile<T>('liveRun', queryKey, (data) =>
-    rowsOf(data).some((automation) => automation.isRunning),
+    data ? rows(data).some((automation) => automation.isRunning) : false,
   );
 }
 
@@ -108,7 +79,7 @@ export function useSuspenseAutomationPage(filter: AutomationsFilter) {
       () => app.automations.findPage(filter),
       (page) => page.items,
     ),
-    ...useListPoll<AutomationPage>(queryKey),
+    ...useListPoll<AutomationPage>(queryKey, (page) => page.items),
   });
 }
 
@@ -136,7 +107,9 @@ export function useSuspenseAutomationFeed(q: string) {
     ),
     initialPageParam: 1,
     getNextPageParam: nextPageOf,
-    ...useListPoll<InfiniteData<AutomationPage, number>>(queryKey),
+    ...useListPoll<InfiniteData<AutomationPage, number>>(queryKey, (data) =>
+      data.pages.flatMap((page) => page.items),
+    ),
   });
   return {
     ...loadMoreOf(query, idOf),
@@ -284,11 +257,8 @@ async function settleAutomation(queryClient: QueryClient, write: AutomationWrite
     const { saved, runs } = write;
     await queryClient.cancelQueries({ queryKey: automationsKeys.detail(saved.id), exact: true });
     queryClient.setQueryData(automationsKeys.detail(saved.id), saved);
-    // The row changes in place at once; the lists are read again behind it,
-    // since a status or a name can move it out of a filter or a search.
-    queryClient.setQueriesData({ queryKey: automationsKeys.lists() }, (data: unknown) =>
-      withRow(data, saved),
-    );
+    // The lists are read again rather than patched: a status or a name can
+    // move the row out of a filter, a search or a page.
     return runs
       ? refetch(automationsKeys.lists(), automationsKeys.runs())
       : refetch(automationsKeys.lists());

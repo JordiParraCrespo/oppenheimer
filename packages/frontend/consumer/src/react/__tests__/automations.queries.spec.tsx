@@ -405,9 +405,9 @@ describe('automation writes', () => {
       if (lands) {
         const answer = lands.listRow ? saved : copy;
         expect(queryClient.getQueryData(automationsKeys.detail(lands.detail))).toBe(answer);
-        expect(queryClient.getQueryData<AutomationPage>(reads.list)?.items[0]).toBe(
-          lands.listRow ? answer : source,
-        );
+        // The lists are read again, never patched: a saved row can leave a
+        // filter, a search or a page, which only the API can tell.
+        expect(queryClient.getQueryData<AutomationPage>(reads.list)?.items[0]).toBe(source);
         if (!lands.listRow) expect(queryClient.getQueryData(reads.detail)).toBe(source);
       }
       if (removed) expect(queryClient.getQueryState(reads.detail)).toBeUndefined();
