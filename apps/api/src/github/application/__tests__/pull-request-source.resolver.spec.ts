@@ -134,6 +134,23 @@ describe('the walk over every open pull request', () => {
     );
   });
 
+  it('resumes a REST walk on REST without asking GraphQL, and answers the refusal REST gives', async () => {
+    const walkOpenPullRequests = vi.fn();
+    const walkOpenPullRequestListing = vi
+      .fn()
+      .mockRejectedValue(
+        new AppError(GithubErrors.UPSTREAM_FAILED, { extensions: { upstreamStatus: 404 } }),
+      );
+    const source = sourceWith({ walkOpenPullRequests, walkOpenPullRequestListing });
+
+    expect(await source.walkOpen(SCOPE, REPOSITORY, 'r:3')).toEqual({
+      ok: false,
+      refusal: 'not_found',
+    });
+    expect(walkOpenPullRequests).not.toHaveBeenCalled();
+    expect(walkOpenPullRequestListing).toHaveBeenCalledWith(credential, 'acme-labs/xrp', 2, 10);
+  });
+
   it('answers a rate limit without asking REST', async () => {
     const walkOpenPullRequestListing = vi.fn();
     const source = sourceWith({

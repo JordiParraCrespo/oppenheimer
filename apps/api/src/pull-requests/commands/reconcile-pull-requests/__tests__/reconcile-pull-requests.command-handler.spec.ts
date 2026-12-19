@@ -9,8 +9,10 @@ import {
   REPO,
   repositoryOf,
 } from '../../../__tests__/stored-pull-request.spec-support';
+import { RepositoryWalkResolver } from '../../../application/repository-walk.resolver';
 import type { PullRequestRepositoryPort } from '../../../database/pull-request.repository.port';
 import type { WatchedRepositoryRepositoryPort } from '../../../database/watched-repository.repository.port';
+import { IDLE_WALK, type RepositoryWalk } from '../../../domain/pull-request-sync.policy';
 import { PullRequestMapper } from '../../../pull-request.mapper';
 import { PullRequestQueueMapper } from '../../../pull-request-queue.mapper';
 import { ReconcilePullRequestsCommand } from '../reconcile-pull-requests.command';
@@ -28,17 +30,15 @@ const reader = {
   address: { kind: 'installation' as const, installationId: INSTALLATION, githubRepoId: REPO },
 };
 
-type Walk = { cursor: string | null; startedAt: Date | null };
-
 function setup(
   read: Partial<OpenPullRequestStretch> | Error,
-  options: { watched?: boolean; walk?: Walk } = {},
+  options: { watched?: boolean; walk?: RepositoryWalk } = {},
 ) {
   const watches = {
     readerForSystem: vi.fn().mockResolvedValue(options.watched === false ? null : reader),
   };
   const pulls = {
-    walkForSystem: vi.fn().mockResolvedValue(options.walk ?? { cursor: null, startedAt: null }),
+    walkForSystem: vi.fn().mockResolvedValue(options.walk ?? IDLE_WALK),
     storedVersionsForSystem: vi.fn().mockResolvedValue(new Map()),
     reconcile: vi.fn().mockResolvedValue(undefined),
     recordSync: vi.fn().mockResolvedValue(undefined),
@@ -55,17 +55,29 @@ function setup(
             repository: repositoryOf(),
             snapshots: [],
             deferred: 0,
+            unfilled: [],
+            refused: [],
             gaps: [],
             listed: [],
             next: null,
             ...read,
           }),
+    fillListed: vi.fn(
+      async (_scope: unknown, repository: unknown, pulls: { number: number }[]) => ({
+        repository,
+        snapshots: pulls.map((pull) => openSnapshot(pull.number)),
+        deferred: 0,
+        unfilled: [],
+        refused: [],
+        gaps: [],
+      }),
+    ),
   };
   const handler = new ReconcilePullRequestsCommandHandler(
     watches as unknown as WatchedRepositoryRepositoryPort,
     pulls as unknown as PullRequestRepositoryPort,
     directory as unknown as PullRequestDirectoryPort,
-    listings as unknown as PullRequestListingPort,
+    new RepositoryWalkResolver(listings as unknown as PullRequestListingPort),
     new PullRequestQueueMapper(new PullRequestMapper()),
   );
   const run = () =>
@@ -100,10 +112,16 @@ describe('reconciling a watched repository', () => {
     expect(sync.dueAt.getTime() - sync.syncedAt.getTime()).toBe(5 * 60_000);
   });
 
-  it('keeps a pull request the budget deferred, and comes back soon without calling it synced', async () => {
+  it('keeps a pull request the budget deferred, and comes back without calling it synced', async () => {
     // What breaks this: a deferred pull request taken for closed, or the queue
     // saying "updated just now" over a repository read in part.
-    const subject = setup({ snapshots: [openSnapshot(3)], listed: [3, 4], deferred: 1 });
+    const left = { number: 4, updatedAt: '2026-12-19T09:00:00Z' };
+    const subject = setup({
+      snapshots: [openSnapshot(3)],
+      listed: [3, 4],
+      deferred: 1,
+      unfilled: [left],
+    });
 
     expect(await subject.run()).toBe('partial');
 
@@ -112,9 +130,26 @@ describe('reconciling a watched repository', () => {
     expect(input.sweepBefore).toBeNull();
     const [sync] = subject.pulls.recordSync.mock.calls[0];
     expect(sync.syncedAt).toBeUndefined();
-    expect(sync.dueAt.getTime() - Date.now()).toBeLessThanOrEqual(15_000);
-    // The same stretch is read again: what this pass filled is skipped then.
-    expect(sync.walk).toEqual({ cursor: null, startedAt: expect.any(Date) });
+    expect(sync.dueAt.getTime() - Date.now()).toBeLessThanOrEqual(60_000);
+    // The listing ended; the one left is kept to fill, not listed again.
+    expect(sync.walk).toEqual({ cursor: 'listed', startedAt: expect.any(Date), pending: [left] });
+  });
+
+  it('fills what the walk left before listing anything more, then ends the walk', async () => {
+    // Listing the stretch again on every pass to reach these is what spent an
+    // installation's GitHub budget on a long REST walk.
+    const began = new Date('2026-12-19T09:00:00Z');
+    const left = { number: 4, updatedAt: '2026-12-19T09:00:00Z' };
+    const subject = setup({}, { walk: { cursor: 'listed', startedAt: began, pending: [left] } });
+
+    expect(await subject.run()).toBe('whole');
+
+    expect(subject.listings.walkOpenPullRequests).not.toHaveBeenCalled();
+    expect(subject.listings.fillListed.mock.calls[0][2]).toEqual([left]);
+    const [input] = subject.pulls.reconcile.mock.calls[0];
+    expect(input.rows.map((row: { number: number }) => row.number)).toEqual([4]);
+    expect(input.sweepBefore).toEqual(began);
+    expect(subject.pulls.recordSync.mock.calls[0][0].walk).toEqual(IDLE_WALK);
   });
 
   it('removes nothing while the listing is cut short, and resumes where it stopped', async () => {
@@ -125,14 +160,14 @@ describe('reconciling a watched repository', () => {
     expect(subject.pulls.reconcile.mock.calls[0][0].sweepBefore).toBeNull();
     const [sync] = subject.pulls.recordSync.mock.calls[0];
     expect(sync.syncedAt).toBeUndefined();
-    expect(sync.walk).toEqual({ cursor: 'g:after-3', startedAt: expect.any(Date) });
+    expect(sync.walk).toEqual({ cursor: 'g:after-3', startedAt: expect.any(Date), pending: [] });
   });
 
   it('sweeps from when the walk began once its last stretch is read, and ends the walk', async () => {
     const began = new Date('2026-12-19T09:00:00Z');
     const subject = setup(
       { snapshots: [openSnapshot(9)], listed: [9] },
-      { walk: { cursor: 'g:after-3', startedAt: began } },
+      { walk: { cursor: 'g:after-3', startedAt: began, pending: [] } },
     );
 
     expect(await subject.run()).toBe('whole');
@@ -143,7 +178,7 @@ describe('reconciling a watched repository', () => {
     expect(subject.pulls.reconcile.mock.calls[0][0].sweepBefore).toEqual(began);
     const [sync] = subject.pulls.recordSync.mock.calls[0];
     expect(sync.syncedAt).toBeInstanceOf(Date);
-    expect(sync.walk).toEqual({ cursor: null, startedAt: null });
+    expect(sync.walk).toEqual(IDLE_WALK);
   });
 
   it('keeps what was stored when GitHub says "not now", and waits out a rate limit', async () => {
@@ -168,7 +203,7 @@ describe('reconciling a watched repository', () => {
     expect(subject.listings.walkOpenPullRequests).not.toHaveBeenCalled();
     expect(subject.pulls.clearRepository).toHaveBeenCalledWith(ORG, REPO);
     const [sync] = subject.pulls.recordSync.mock.calls[0];
-    expect(sync).toMatchObject({ refusal: 'not_found' });
+    expect(sync).toMatchObject({ refusal: 'not_found', walk: IDLE_WALK });
     expect(sync.syncedAt).toBeInstanceOf(Date);
   });
 

@@ -12,7 +12,7 @@ import type { PullRequestSyncJobsPort } from '../pull-request-sync-jobs.port';
 function setup(organizations: string[]) {
   const pulls = {
     organizationsTrackingForSystem: vi.fn().mockResolvedValue(organizations),
-    close: vi.fn().mockResolvedValue(undefined),
+    close: vi.fn().mockResolvedValue(true),
     numbersAtHeadForSystem: vi.fn().mockResolvedValue([8, 9]),
   };
   const jobs = { refresh: vi.fn().mockResolvedValue(undefined) };
@@ -46,6 +46,21 @@ describe('a webhook about a watched repository', () => {
       ['org-b', 42, 7, new Date('2026-12-19T10:00:00Z')],
     ]);
     expect(subject.jobs.refresh).not.toHaveBeenCalled();
+  });
+
+  // A close that came before the first reconcile stored the row changed
+  // nothing, and the reconcile then stored the pull request open.
+  it('reads a closed pull request again where no row was stored for it yet', async () => {
+    const subject = setup(['org-a', 'org-b']);
+    subject.pulls.close.mockResolvedValueOnce(false);
+
+    await subject.handler.handle({
+      ...touch,
+      kind: 'closed',
+      updatedAt: '2026-12-19T10:00:00Z',
+    });
+
+    expect(subject.jobs.refresh.mock.calls).toEqual([['org-a', 42, 7, 5_000]]);
   });
 
   it('reads a changed pull request again after the burst, and a check after its cached answer is gone', async () => {

@@ -118,9 +118,13 @@ export class PullRequestOrmEntity {
   @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
   closedAt!: Date | null;
 
-  /** When GitHub last answered for it. */
+  /** When GitHub last listed or answered for it. */
   @Column({ type: TIMESTAMP_COLUMN_TYPE, default: () => 'now()' })
   syncedAt!: Date;
+
+  /** When GitHub last answered for it whole, its parts read: what a walk reads again. */
+  @Column({ type: TIMESTAMP_COLUMN_TYPE, default: () => 'now()' })
+  readAt!: Date;
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;

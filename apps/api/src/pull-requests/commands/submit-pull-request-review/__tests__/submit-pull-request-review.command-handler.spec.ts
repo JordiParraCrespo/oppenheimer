@@ -138,4 +138,15 @@ describe('submitting a review', () => {
     expect(stored.pulls.close).not.toHaveBeenCalled();
     expect(stored.jobs.refresh).toHaveBeenCalledWith('org-acme', 1, 7, expect.any(Number));
   });
+
+  // A queue that failed after GitHub took the review answered 500, and the
+  // review was posted twice when it was sent again.
+  it('answers the review GitHub took though the queue failed to follow it', async () => {
+    stored.jobs.refresh.mockRejectedValueOnce(new Error('redis unavailable'));
+    await expect(submit(access(refused), 'approve')).resolves.toEqual({
+      merged: false,
+      autoMerge: false,
+    });
+    expect(stored.jobs.refresh).toHaveBeenCalled();
+  });
 });

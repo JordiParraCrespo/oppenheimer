@@ -56,4 +56,12 @@ describe('merging from the console', () => {
 
     expect(subject.pulls.close).not.toHaveBeenCalled();
   });
+
+  // A table that failed after GitHub merged answered 500 for a merge that happened.
+  it('answers the merge GitHub made though the row failed to close', async () => {
+    const subject = merge(() => Promise.resolve());
+    subject.pulls.close.mockRejectedValue(new Error('connection terminated'));
+
+    await expect(subject.run()).resolves.toBeUndefined();
+  });
 });

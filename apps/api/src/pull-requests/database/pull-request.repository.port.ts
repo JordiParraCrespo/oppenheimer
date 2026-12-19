@@ -4,7 +4,11 @@ import type { ReadGap } from '../../github/application/pull-request-access.port'
 import type { RepositoryAddress } from '../../github/domain/repository-address.types';
 import type { LaneReason } from '../domain/pull-request-lane.policy';
 import type { MergeBlocker, MergeFacts } from '../domain/pull-request-merge.policy';
-import type { GithubRefusalCode, RepositoryWalk } from '../domain/pull-request-sync.policy';
+import type {
+  GithubRefusalCode,
+  RepositoryWalk,
+  StoredVersion,
+} from '../domain/pull-request-sync.policy';
 
 /**
  * One pull request of a watched repository as GitHub last answered for it,
@@ -35,7 +39,10 @@ export interface StoredPullRequest {
   githubUpdatedAt: Date;
   /** Null while open; a closed one is kept until its repository's next reconcile. */
   closedAt: Date | null;
+  /** When GitHub last listed or answered for it. */
   syncedAt: Date;
+  /** When GitHub last answered for it whole, its parts read. */
+  readAt: Date;
 }
 
 /** One page of the queue: what the reader asked for, narrowed in SQL. */
@@ -117,17 +124,24 @@ export interface PullRequestRepositoryPort {
     writtenAt: Date;
     sweepBefore: Date | null;
   }): Promise<void>;
-  /** The version of GitHub's answer each stored pull request of the repository holds, by number. */
-  storedVersionsForSystem(organizationId: string, githubRepoId: number): Promise<Map<number, Date>>;
-  /** Where the repository's walk stands: none under way is both null. */
+  /** The version of GitHub's answer each stored pull request of the repository holds, and when it was read whole. */
+  storedVersionsForSystem(
+    organizationId: string,
+    githubRepoId: number,
+  ): Promise<Map<number, StoredVersion>>;
+  /** Where the repository's walk stands: none under way is `IDLE_WALK`. */
   walkForSystem(organizationId: string, githubRepoId: number): Promise<RepositoryWalk>;
-  /** Marks one closed, unless the stored row is from a newer answer than `updatedAt`. */
+  /**
+   * Marks one closed, unless the stored row is from a newer answer than
+   * `updatedAt`. False when no row was stored for it: a reconcile may be about
+   * to write it open, so the caller reads it again.
+   */
   close(
     organizationId: string,
     githubRepoId: number,
     number: number,
     updatedAt: Date,
-  ): Promise<void>;
+  ): Promise<boolean>;
   /**
    * Every row of the repository in the workspace, and its sync state, when
    * nobody there watches it any more; nothing when a watch exists by then,

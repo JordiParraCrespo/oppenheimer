@@ -8,6 +8,7 @@ import {
   PrimaryColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import type { PendingPull } from '../domain/pull-request-sync.policy';
 
 /**
  * Where a watched repository's stored pull requests stand against GitHub, in
@@ -18,6 +19,7 @@ import {
 @Entity('pull_request_repository_sync')
 @Index('IDX_pull_request_repository_sync_due', ['dueAt'])
 @Index('IDX_pull_request_repository_sync_repo', ['githubRepoId'])
+@Check('CHK_pull_request_repository_sync_pending', `jsonb_typeof("walkPending") = 'array'`)
 @Check(
   'CHK_pull_request_repository_sync_refusal',
   `refusal IN ('forbidden', 'not_found', 'rate_limited', 'failed')`,
@@ -48,6 +50,10 @@ export class PullRequestRepositorySyncOrmEntity {
   /** When the walk under way began: what its sweep removes is older than this. */
   @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
   walkStartedAt!: Date | null;
+
+  /** What the walk listed and has yet to read whole, with each one's listed `updated_at`. */
+  @Column({ type: 'jsonb', default: () => "'[]'" })
+  walkPending!: PendingPull[];
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;

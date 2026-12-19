@@ -11,8 +11,10 @@ import type {
 import { PullRequestRepositorySyncOrmEntity } from '../database/pull-request-repository-sync.orm-entity';
 import { WatchedRepositoryOrmEntity } from '../database/watched-repository.orm-entity';
 import { WatchedRepositoryRepository } from '../database/watched-repository.repository';
+import { scopeOf as scopeOfPull } from '../domain/pull-request-merge.policy';
 import { PullRequestMapper } from '../pull-request.mapper';
 import { PullRequestQueueMapper } from '../pull-request-queue.mapper';
+import { SCOPE_CASES } from './pull-request-scope.spec-support';
 import { REPO, storedPull } from './stored-pull-request.spec-support';
 
 /**
@@ -124,6 +126,36 @@ describe('stored pull requests (integration)', () => {
     expect(last.total).toBe(5);
   });
 
+  it('decides whose each one is in SQL exactly as scopeOf does, case by case', async () => {
+    // One rule in two renderings: a case decided one way here and another for
+    // a pull request read live put it in a different scope on every page and count.
+    await pulls.upsert(SCOPE_CASES.map((one, index) => pull(index + 1, one.pull)));
+    const viewers = [...new Set(SCOPE_CASES.map((one) => one.viewer))];
+    const decided = new Map<string | null, Map<number, string>>();
+    for (const viewer of viewers) {
+      const page = await pulls.page(
+        scopeOf(organizationId),
+        filter({ viewerLogin: viewer, limit: 100 }),
+      );
+      decided.set(viewer, new Map(page.rows.map((row) => [row.pull.number, row.scope])));
+    }
+
+    const answers = SCOPE_CASES.map((one, index) => ({
+      name: one.name,
+      sql: decided.get(one.viewer)?.get(index + 1),
+      scopeOf: scopeOfPull(one.pull, one.viewer),
+      expected: one.scope,
+    }));
+    expect(answers).toEqual(
+      SCOPE_CASES.map((one) => ({
+        name: one.name,
+        sql: one.scope,
+        scopeOf: one.scope,
+        expected: one.scope,
+      })),
+    );
+  });
+
   it('decides whose each one is against the reader, and counts every scope from the same rows', async () => {
     await pulls.upsert([
       pull(1, { authorLogin: 'ana' }),
@@ -232,6 +264,22 @@ describe('stored pull requests (integration)', () => {
     expect(await numbers()).toEqual([1]);
   });
 
+  it('says when a close found no row, so a close before the first reconcile is not lost', async () => {
+    // The first reconcile read it open; it closed before the reconcile stored it.
+    const openRead = new Date('2026-12-19T09:00:00Z');
+    const closedAt = new Date('2026-12-19T10:00:00Z');
+
+    expect(await pulls.close(organizationId, REPO, 1, closedAt)).toBe(false);
+    // The caller's refresh reads it again and stores it closed ...
+    await pulls.upsert([pull(1, { githubUpdatedAt: closedAt, closedAt })]);
+    // ... so the reconcile's older open answer, stored after, loses.
+    await pulls.upsert([pull(1, { githubUpdatedAt: openRead })]);
+    expect(await numbers()).toEqual([]);
+
+    // A row there, even one a newer answer keeps, is no reason to read again.
+    expect(await pulls.close(organizationId, REPO, 1, openRead)).toBe(true);
+  });
+
   it('reconciles a pass: writes, marks the listed as seen, and removes nothing until the walk ends', async () => {
     const walkStartedAt = new Date();
     const before = new Date(walkStartedAt.getTime() - 60_000);
@@ -253,10 +301,14 @@ describe('stored pull requests (integration)', () => {
       });
 
     // A stretch cut short: 1 listed but not read again, 5 new; 2 and 3 not reached yet.
-    await pass([pull(5, { syncedAt: new Date(walkStartedAt.getTime() + 2_000) })], [1, 5], null);
+    const readAt = new Date(walkStartedAt.getTime() + 2_000);
+    await pass([pull(5, { syncedAt: readAt, readAt })], [1, 5], null);
     expect(await numbers()).toEqual([1, 2, 4, 5]);
     const versions = await pulls.storedVersionsForSystem(organizationId, REPO);
     expect([...versions.keys()].sort()).toEqual([1, 2, 3, 4, 5]);
+    // Read in this walk is what 5 is; 1 was only listed, so the walk still reads it.
+    expect(versions.get(5)?.readAt).toEqual(readAt);
+    expect(versions.get(1)?.readAt).toEqual(pull(1).readAt);
 
     // The last stretch lists nothing more: what no pass listed goes, the tombstone too.
     await pass([], [], walkStartedAt);
@@ -315,14 +367,15 @@ describe('stored pull requests (integration)', () => {
       syncedAt,
       refusal: 'rate_limited',
       dueAt: lease,
-      walk: { cursor: 'g:abc', startedAt: syncedAt },
+      walk: { cursor: 'listed', startedAt: syncedAt, pending: [{ number: 7, updatedAt: 'x' }] },
     });
     expect(await pulls.syncStates(scopeOf(organizationId), [REPO])).toEqual([
       { githubRepoId: REPO, syncedAt, refusal: 'rate_limited' },
     ]);
     expect(await pulls.walkForSystem(organizationId, REPO)).toEqual({
-      cursor: 'g:abc',
+      cursor: 'listed',
       startedAt: syncedAt,
+      pending: [{ number: 7, updatedAt: 'x' }],
     });
     // Another workspace reads none of it.
     const other = await insertOrganization();

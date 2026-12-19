@@ -5,8 +5,12 @@ import { likeContains } from '@oppenheimer/backend-core';
 import type { PullRequestLane, PullRequestScope } from '@oppenheimer/shared';
 import { Brackets, type EntityManager, In, Repository, type SelectQueryBuilder } from 'typeorm';
 import type { ReadGap } from '../../github/application/pull-request-access.port';
-import { SESSION_BRANCH_PREFIX } from '../domain/pull-request-merge.policy';
-import type { GithubRefusalCode, RepositoryWalk } from '../domain/pull-request-sync.policy';
+import { scopeSql, scopeSqlParameters } from '../domain/pull-request-merge.policy';
+import type {
+  GithubRefusalCode,
+  RepositoryWalk,
+  StoredVersion,
+} from '../domain/pull-request-sync.policy';
 import { PullRequestQueueMapper } from '../pull-request-queue.mapper';
 import { PullRequestResource } from '../pull-requests.resource';
 import { PullRequestOrmEntity } from './pull-request.orm-entity';
@@ -47,6 +51,7 @@ const COLUMNS = [
   'githubUpdatedAt',
   'closedAt',
   'syncedAt',
+  'readAt',
 ] as const;
 const KEY = ['organizationId', 'githubRepoId', 'number'];
 const JSON_COLUMNS = new Set<string>(['laneReason', 'gaps']);
@@ -55,13 +60,8 @@ const UPSERT_BATCH = 200;
 
 /** The lanes in the queue's order: the deepest reading first. */
 const LANE_RANK = `CASE "pull"."lane" WHEN 'deep' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END`;
-/**
- * Whose a pull request is, decided against the reader's login as
- * `scopeOf` decides it: a session's branch or the reader's own is mine, one
- * that asks the reader to review is requested, the rest are watching.
- */
-const MINE = `("pull"."headRef" LIKE :sessionBranch OR "pull"."authorLogin" = CAST(:viewer AS varchar))`;
-const SCOPE = `CASE WHEN ${MINE} THEN 'mine' WHEN CAST(:viewer AS varchar) = ANY("pull"."requestedReviewers") THEN 'requested' ELSE 'watching' END`;
+/** Whose a pull request is, decided against the reader's login: `scopeOf`'s one rule, as SQL. */
+const SCOPE = scopeSql((name) => `"pull"."${name}"`);
 
 @Injectable()
 export class PullRequestRepository
@@ -164,21 +164,27 @@ export class PullRequestRepository
   async storedVersionsForSystem(
     organizationId: string,
     githubRepoId: number,
-  ): Promise<Map<number, Date>> {
-    const rows: { number: number; githubUpdatedAt: Date }[] = await this.repository.query(
-      `SELECT number, "githubUpdatedAt" FROM pull_request
+  ): Promise<Map<number, StoredVersion>> {
+    const rows: ({ number: number } & StoredVersion)[] = await this.repository.query(
+      `SELECT number, "githubUpdatedAt", "readAt" FROM pull_request
         WHERE "organizationId" = $1 AND "githubRepoId" = $2`,
       [organizationId, String(githubRepoId)],
     );
-    return new Map(rows.map((row) => [row.number, row.githubUpdatedAt]));
+    return new Map(
+      rows.map((row) => [row.number, { githubUpdatedAt: row.githubUpdatedAt, readAt: row.readAt }]),
+    );
   }
 
   async walkForSystem(organizationId: string, githubRepoId: number): Promise<RepositoryWalk> {
     const row = await this.syncs.findOne({
-      select: { walkCursor: true, walkStartedAt: true },
+      select: { walkCursor: true, walkStartedAt: true, walkPending: true },
       where: { organizationId, githubRepoId: String(githubRepoId) },
     });
-    return { cursor: row?.walkCursor ?? null, startedAt: row?.walkStartedAt ?? null };
+    return {
+      cursor: row?.walkCursor ?? null,
+      startedAt: row?.walkStartedAt ?? null,
+      pending: row?.walkPending ?? [],
+    };
   }
 
   async close(
@@ -186,14 +192,19 @@ export class PullRequestRepository
     githubRepoId: number,
     number: number,
     updatedAt: Date,
-  ): Promise<void> {
-    await this.repository.query(
-      `UPDATE pull_request
-          SET "closedAt" = now(), "githubUpdatedAt" = $4, "updatedAt" = now()
-        WHERE "organizationId" = $1 AND "githubRepoId" = $2 AND number = $3
-          AND "githubUpdatedAt" <= $4`,
+  ): Promise<boolean> {
+    const key = `"organizationId" = $1 AND "githubRepoId" = $2 AND number = $3`;
+    // The SELECT sees the table as the statement found it: whether a row was there at all.
+    const [{ stored }]: { stored: boolean }[] = await this.repository.query(
+      `WITH closed AS (
+         UPDATE pull_request
+            SET "closedAt" = now(), "githubUpdatedAt" = $4, "updatedAt" = now()
+          WHERE ${key} AND "githubUpdatedAt" <= $4
+       )
+       SELECT EXISTS (SELECT 1 FROM pull_request WHERE ${key}) AS stored`,
       [organizationId, String(githubRepoId), number, updatedAt],
     );
+    return stored;
   }
 
   async dropRepository(organizationId: string, githubRepoId: number): Promise<void> {
@@ -244,6 +255,7 @@ export class PullRequestRepository
         dueAt: input.dueAt,
         walkCursor: input.walk.cursor,
         walkStartedAt: input.walk.startedAt,
+        walkPending: input.walk.pending,
         ...(input.syncedAt ? { syncedAt: input.syncedAt } : {}),
       },
     );
@@ -306,7 +318,7 @@ export class PullRequestRepository
       .andWhere('"pull"."githubRepoId" IN (:...githubRepoIds)', {
         githubRepoIds: filter.githubRepoIds.map(String),
       })
-      .setParameters({ viewer: filter.viewerLogin, sessionBranch: `${SESSION_BRANCH_PREFIX}%` });
+      .setParameters(scopeSqlParameters(filter.viewerLogin));
     const q = filter.q?.trim();
     if (!q) return query;
     const number = /^#?(\d{1,9})$/.exec(q)?.[1];

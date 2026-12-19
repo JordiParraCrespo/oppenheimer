@@ -1,0 +1,92 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import type { AccessScope } from '@oppenheimer/backend-authz';
+import type {
+  OpenPullRequestStretch,
+  WorkspaceRepository,
+} from '../../github/application/pull-request-access.port';
+import type { PullRequestListingPort } from '../../github/application/pull-request-listing.port';
+import { PULL_REQUEST_LISTINGS } from '../../github/github.di-tokens';
+import {
+  isReadFresh,
+  type PendingPull,
+  pendingAfter,
+  type RepositoryWalk,
+  type StoredVersion,
+  WALK_LISTED,
+} from '../domain/pull-request-sync.policy';
+
+/**
+ * A pass's reads: what it wrote, what it listed, where the walk resumes, what
+ * is left to read, and whether GitHub's rate limit stopped it.
+ */
+export type WalkPass = Omit<OpenPullRequestStretch, 'unfilled' | 'refused'> & {
+  pending: PendingPull[];
+  rateLimited: boolean;
+};
+
+/**
+ * One pass of a repository's walk on one read budget. What the walk listed
+ * and the budget left (`pending`) is filled first, by number, so no page is
+ * listed twice to reach it; the next stretch is listed only once none is
+ * left, so each listing page is read once a walk. A pull request is skipped
+ * only when it was read at its listed version this walk or shortly before
+ * (`isReadFresh`), because GitHub does not move `updated_at` when checks
+ * finish or mergeability changes.
+ */
+@Injectable()
+export class RepositoryWalkResolver {
+  private readonly logger = new Logger(RepositoryWalkResolver.name);
+
+  constructor(
+    @Inject(PULL_REQUEST_LISTINGS)
+    private readonly listings: PullRequestListingPort,
+  ) {}
+
+  /** `next` is where the walk resumes: `WALK_LISTED` once the listing has ended. */
+  async pass(
+    scope: AccessScope,
+    repository: WorkspaceRepository,
+    walk: RepositoryWalk & { startedAt: Date },
+    stored: Map<number, StoredVersion>,
+  ): Promise<WalkPass> {
+    const isRead = (number: number, updatedAt: string) =>
+      isReadFresh(stored.get(number), updatedAt, walk.startedAt);
+    const budget = this.listings.readBudget();
+    const pending = walk.pending.filter((pull) => !isRead(pull.number, pull.updatedAt));
+    if (pending.length > 0 || walk.cursor === WALK_LISTED) {
+      const read = await this.listings.fillListed(scope, repository, pending, budget);
+      return this.after(walk, { ...read, listed: [], next: walk.cursor }, repository);
+    }
+    const read = await this.listings.walkOpenPullRequests(scope, repository, {
+      cursor: walk.cursor,
+      budget,
+      isRead,
+    });
+    return this.after(walk, { ...read, next: read.next ?? WALK_LISTED }, repository);
+  }
+
+  private after(
+    walk: RepositoryWalk,
+    { unfilled, refused, ...read }: OpenPullRequestStretch,
+    repository: WorkspaceRepository,
+  ): WalkPass {
+    const left = pendingAfter(walk.pending, unfilled, refused);
+    if (left.givenUp.length > 0) {
+      this.logger.warn({
+        message: 'Pull requests whose reads kept failing were stored as far as they were read',
+        githubRepoId: repository.githubRepoId,
+        numbers: left.givenUp,
+      });
+    }
+    // One given up on is stored as far as it was read, its gaps saying the rest.
+    const partly = refused.flatMap((pull) =>
+      pull.snapshot && left.givenUp.includes(pull.number) ? [pull.snapshot] : [],
+    );
+    return {
+      ...read,
+      snapshots: [...read.snapshots, ...partly],
+      pending: left.pending,
+      rateLimited: left.rateLimited,
+    };
+  }
+}

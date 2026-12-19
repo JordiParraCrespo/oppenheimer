@@ -1115,17 +1115,46 @@ the stored copy.
   row out at once, and so does a merge made from the console. A
   **reconciling read** of each watched repository runs every 5 minutes, and
   at once when a repository is watched. It walks every open pull request,
-  oldest first, 10 pages a pass (500 on GitHub's GraphQL read, 1,000 on the
-  REST listing it falls back to), and fills at most 5 that GitHub's one
-  read could not answer whole; a pull request already stored at its listed
-  version is not read again. A pass that stops short is followed 15 seconds
-  later by one that resumes where it stopped. Only a walk that has listed
-  every open pull request removes the ones it did not list, and only then
-  is the repository read whole (`syncedAt`). No answer older than the one
+  oldest first, and lists each page once a walk: a stretch of 10 pages (500
+  on GitHub's GraphQL read, 1,000 on the REST listing it falls back to),
+  then the ones that read could not answer whole are filled 5 a pass, by
+  number from what was listed (`walkPending`), a minute apart, and the next
+  stretch is listed only once none is left. A pull request is skipped only
+  when it was read whole at its listed version (`readAt`) earlier in the
+  walk or within 15 minutes before it began (`READ_FRESH_MS`); past that
+  it is read again whatever its version, because GitHub moves no
+  `updated_at` when checks finish or mergeability changes, and a
+  repository read through a token gets no webhooks. Such a change shows
+  within about 20 minutes. A read GitHub refuses for its rate limit, its
+  files', checks' or reviews' included, stays to read and stops the walk,
+  which keeps what it read and its place and tries again 15 minutes later;
+  one that fails, in whole or in part, is tried 3 times, then stored as far
+  as it was read, its gaps saying the rest. Only a walk that has listed and read every open
+  pull request removes the ones it did not list, and only then is the
+  repository read whole (`syncedAt`). No answer older than the one
   stored can overwrite it, a close included. A repository counts as gone
   for the reader (its rows cleared) only when every installation and token
   answered and none lists it. Unwatching a repository nobody else in the
   workspace watches drops its rows.
+- **What the walk costs GitHub.** Counted against the bucket of whoever
+  reads the repository: the installation's 5,000 REST requests and 5,000
+  GraphQL points an hour, or the token's. On GraphQL a stretch is at most
+  10 queries of 50 pull requests, and only one past 100 files, reviews or
+  check contexts is filled. On the REST fallback every pull request is
+  filled, about 4 requests each (the pull request, its files, reviews and
+  checks), plus a page per 100 listed on each walk. A walk comes about
+  every 5 minutes, and a pull request is read again only once its last
+  read is 15 minutes older than the walk, so about every 20 minutes:
+  three reads, some 12 requests, a pull request an hour, a quarter of
+  reading every one on every walk. A repository of 30 open pull requests
+  costs about 370 requests an hour. However many it has, one repository
+  costs at most 5 fills a minute, about 20 requests, some 1,200 an hour,
+  which it reaches at about 100; past that its rows are read less often,
+  not at a higher cost. The bucket is shared by the installation's
+  repositories: on the REST fallback it carries about 400 open pull
+  requests across them under 5,000 an hour. Past that, or with the bucket
+  spent by anything else, the walk stops on GitHub's rate limit: it keeps
+  the stored rows and its place, and tries again 15 minutes later.
 - **How it is read.** `GET /v1/pulls` answers a page (`scope`, `lane`, `q`,
   `page`, `limit`: 25, up to 100) in the queue's order (deep lane first,
   then the longest wait), with the total, each scope's and lane's count

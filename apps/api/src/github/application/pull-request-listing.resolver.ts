@@ -4,12 +4,15 @@ import { CacheService } from '@oppenheimer/backend-cache';
 import { planClosedReads } from '../domain/closed-read.policy';
 import type {
   GithubCredential,
+  GithubPullRequestDetail,
   GithubPullRequestSummary,
   GithubRefusal,
 } from '../infrastructure/github-pulls.port';
 import type {
   ClosedPullRequestSnapshot,
   CountedPullRequest,
+  ListedPull,
+  OpenPullRequestFill,
   OpenPullRequestStretch,
   OpenRepositoryPulls,
   PullRequestRead,
@@ -120,38 +123,87 @@ export class PullRequestListingResolver implements PullRequestListingPort {
     input: {
       cursor: string | null;
       budget: ReadBudget;
-      isStored: (number: number, updatedAt: string) => boolean;
+      isRead: (number: number, updatedAt: string) => boolean;
     },
   ): Promise<OpenPullRequestStretch> {
     const read = await this.source.walkOpen(scope, repository, input.cursor);
-    if (!read.ok) return { ...refusedRepository(repository, read.refusal), next: null };
+    if (!read.ok) {
+      return {
+        ...refusedRepository(repository, read.refusal),
+        unfilled: [],
+        refused: [],
+        next: null,
+      };
+    }
     await this.keepWhole(read.credential, repository, read.whole);
-    const toFill = read.unfilled.filter((pull) => !input.isStored(pull.number, pull.updatedAt));
-    const filled = await this.readMany(
+    const filled = await this.fillWith(
+      read.credential,
       repository,
-      toFill,
+      read.unfilled.filter((pull) => !input.isRead(pull.number, pull.updatedAt)),
       input.budget,
-      (pull) => snapshotKey(read.credential, repository, pull.number, pull.updatedAt, true),
-      (entry) =>
-        this.snapshots.fill(
-          read.credential,
-          repository,
-          entry.pull.number,
-          read.known.get(entry.pull.number) ?? null,
-          entry.key,
-          OPEN_TTL_SECONDS,
-        ),
+      read.known,
     );
     return {
       repository,
       snapshots: [...read.whole, ...filled.snapshots],
       deferred: filled.deferred,
+      unfilled: filled.unfilled,
+      refused: filled.refused,
       gaps: [...read.whole.flatMap(partGaps), ...filled.gaps],
       listed: [
         ...read.whole.map((snapshot) => snapshot.pull.number),
         ...read.unfilled.map((pull) => pull.number),
       ],
       next: read.next,
+    };
+  }
+
+  async fillListed(
+    scope: AccessScope,
+    repository: WorkspaceRepository,
+    pulls: ListedPull[],
+    budget: ReadBudget,
+  ): Promise<OpenPullRequestFill> {
+    const credential = await this.source.credentialFor(scope, repository);
+    if (!credential.ok) {
+      return { ...refusedRepository(repository, credential.refusal), unfilled: [], refused: [] };
+    }
+    return this.fillWith(credential.credential, repository, pulls, budget, new Map());
+  }
+
+  /** The open pull requests the budget reaches, read whole and cached; the rest come back unfilled. */
+  private async fillWith(
+    credential: GithubCredential,
+    repository: WorkspaceRepository,
+    pulls: ListedPull[],
+    budget: ReadBudget,
+    known: Map<number, GithubPullRequestDetail>,
+  ): Promise<OpenPullRequestFill> {
+    const filled = await this.readMany(
+      repository,
+      pulls,
+      budget,
+      (pull) => snapshotKey(credential, repository, pull.number, pull.updatedAt, true),
+      (entry) =>
+        this.snapshots.fill(
+          credential,
+          repository,
+          entry.pull.number,
+          known.get(entry.pull.number) ?? null,
+          entry.key,
+          OPEN_TTL_SECONDS,
+        ),
+    );
+    const { left, refused, snapshots, ...pullsRead } = filled;
+    const partly = snapshots.flatMap((snapshot) => {
+      const refusal = retriedPart(snapshot);
+      return refusal ? [{ ...listedOf(snapshot.pull), refusal, snapshot }] : [];
+    });
+    return {
+      ...pullsRead,
+      snapshots: snapshots.filter((snapshot) => retriedPart(snapshot) === null),
+      unfilled: left.map(listedOf),
+      refused: [...refused.map(({ pull, refusal }) => ({ ...listedOf(pull), refusal })), ...partly],
     };
   }
 
@@ -273,13 +325,18 @@ export class PullRequestListingResolver implements PullRequestListingPort {
    * — paying a detail request per unfilled row on every reconciling
    * read of the repository was the fan-out this is here to stop.
    */
-  private async readMany<TSnapshot extends PullRequestRead, TPull extends GithubPullRequestSummary>(
+  private async readMany<TSnapshot extends PullRequestRead, TPull extends ListedPull>(
     repository: WorkspaceRepository,
     pulls: TPull[],
     budget: ReadBudget,
     keyOf: (pull: TPull) => string,
     fillOne: (entry: { pull: TPull; key: string }) => Promise<TSnapshot>,
-  ): Promise<RepositoryPulls<TSnapshot>> {
+  ): Promise<
+    RepositoryPulls<TSnapshot> & {
+      left: TPull[];
+      refused: { pull: TPull; refusal: GithubRefusal }[];
+    }
+  > {
     const keyed = pulls.map((pull) => ({ pull, key: keyOf(pull) }));
     const probed = await Promise.all(keyed.map((entry) => this.cache.get<TSnapshot>(entry.key)));
     const hits: TSnapshot[] = [];
@@ -290,19 +347,41 @@ export class PullRequestListingResolver implements PullRequestListingPort {
       else misses.push(entry);
     }
     const granted = budget.reserve(misses.length);
-    const settled = await Promise.allSettled(misses.slice(0, granted).map(fillOne));
+    const read = misses.slice(0, granted);
+    const settled = await Promise.allSettled(read.map(fillOne));
     const snapshots = [
       ...hits,
       ...settled.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : [])),
     ];
-    const gaps: ReadGap[] = settled.flatMap((result) =>
+    const refused = settled.flatMap((result, index) =>
       result.status === 'rejected'
-        ? [{ what: 'pull_requests' as const, refusal: refusalOf(result.reason) }]
+        ? [{ pull: read[index].pull, refusal: refusalOf(result.reason) }]
         : [],
     );
+    const gaps: ReadGap[] = refused.map(({ refusal }) => ({
+      what: 'pull_requests' as const,
+      refusal,
+    }));
     gaps.push(...snapshots.flatMap(partGaps));
-    return { repository, snapshots, deferred: misses.length - granted, gaps };
+    const left = misses.slice(granted).map((entry) => entry.pull);
+    return { repository, snapshots, deferred: left.length, gaps, left, refused };
   }
+}
+
+const listedOf = (pull: ListedPull): ListedPull => ({
+  number: pull.number,
+  updatedAt: pull.updatedAt,
+});
+
+/**
+ * The refusal a snapshot's parts make it worth reading again for: GitHub's
+ * rate limit before a failure, null when every part answered or was refused
+ * for good. Stored as it is, such a snapshot would pass for read whole.
+ */
+function retriedPart(snapshot: PullRequestSnapshot): 'rate_limited' | 'failed' | null {
+  const refusals = [snapshot.files.refusal, snapshot.checks.refusal, snapshot.reviews.refusal];
+  if (refusals.includes('rate_limited')) return 'rate_limited';
+  return refusals.includes('failed') ? 'failed' : null;
 }
 
 /** A refused listing: the repository's one gap, and no rows. */
