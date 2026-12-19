@@ -192,14 +192,19 @@ export class PullRequestRepository
     githubRepoId: number,
     number: number,
     updatedAt: Date,
-  ): Promise<void> {
-    await this.repository.query(
-      `UPDATE pull_request
-          SET "closedAt" = now(), "githubUpdatedAt" = $4, "updatedAt" = now()
-        WHERE "organizationId" = $1 AND "githubRepoId" = $2 AND number = $3
-          AND "githubUpdatedAt" <= $4`,
+  ): Promise<boolean> {
+    const key = `"organizationId" = $1 AND "githubRepoId" = $2 AND number = $3`;
+    // The SELECT sees the table as the statement found it: whether a row was there at all.
+    const [{ stored }]: { stored: boolean }[] = await this.repository.query(
+      `WITH closed AS (
+         UPDATE pull_request
+            SET "closedAt" = now(), "githubUpdatedAt" = $4, "updatedAt" = now()
+          WHERE ${key} AND "githubUpdatedAt" <= $4
+       )
+       SELECT EXISTS (SELECT 1 FROM pull_request WHERE ${key}) AS stored`,
       [organizationId, String(githubRepoId), number, updatedAt],
     );
+    return stored;
   }
 
   async dropRepository(organizationId: string, githubRepoId: number): Promise<void> {

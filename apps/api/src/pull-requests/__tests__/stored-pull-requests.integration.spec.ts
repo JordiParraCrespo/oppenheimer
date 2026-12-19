@@ -264,6 +264,22 @@ describe('stored pull requests (integration)', () => {
     expect(await numbers()).toEqual([1]);
   });
 
+  it('says when a close found no row, so a close before the first reconcile is not lost', async () => {
+    // The first reconcile read it open; it closed before the reconcile stored it.
+    const openRead = new Date('2026-12-19T09:00:00Z');
+    const closedAt = new Date('2026-12-19T10:00:00Z');
+
+    expect(await pulls.close(organizationId, REPO, 1, closedAt)).toBe(false);
+    // The caller's refresh reads it again and stores it closed ...
+    await pulls.upsert([pull(1, { githubUpdatedAt: closedAt, closedAt })]);
+    // ... so the reconcile's older open answer, stored after, loses.
+    await pulls.upsert([pull(1, { githubUpdatedAt: openRead })]);
+    expect(await numbers()).toEqual([]);
+
+    // A row there, even one a newer answer keeps, is no reason to read again.
+    expect(await pulls.close(organizationId, REPO, 1, openRead)).toBe(true);
+  });
+
   it('reconciles a pass: writes, marks the listed as seen, and removes nothing until the walk ends', async () => {
     const walkStartedAt = new Date();
     const before = new Date(walkStartedAt.getTime() - 60_000);

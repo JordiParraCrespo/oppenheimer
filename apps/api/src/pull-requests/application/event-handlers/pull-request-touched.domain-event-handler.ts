@@ -10,7 +10,9 @@ import type { PullRequestSyncJobsPort } from '../pull-request-sync-jobs.port';
  * A webhook said a repository's pull requests moved: for every workspace that
  * watches the repository, a pull request that closed is marked closed at
  * once (guarded by GitHub's `updated_at`, so a late `closed` never hides a
- * reopen), and one that changed is read again a moment later, once per burst
+ * reopen), and one with no row yet is read again, since a reconcile may be
+ * about to store it open from an answer read before it closed; one that
+ * changed is read again a moment later, once per burst
  * (`refreshDelayMs`). A status names a commit, so the pull requests at that
  * head are the ones read. Workspaces that do not watch the repository are
  * not touched: they have no rows.
@@ -35,12 +37,20 @@ export class PullRequestTouchedDomainEventHandler {
     for (const organizationId of organizations) {
       if (event.kind === 'closed' && event.updatedAt) {
         for (const number of event.numbers) {
-          await this.pulls.close(
+          const stored = await this.pulls.close(
             organizationId,
             event.githubRepoId,
             number,
             new Date(event.updatedAt),
           );
+          if (!stored) {
+            await this.jobs.refresh(
+              organizationId,
+              event.githubRepoId,
+              number,
+              refreshDelayMs('pull'),
+            );
+          }
         }
         continue;
       }

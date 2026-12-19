@@ -131,13 +131,17 @@ export interface PullRequestRepositoryPort {
   ): Promise<Map<number, StoredVersion>>;
   /** Where the repository's walk stands: none under way is `IDLE_WALK`. */
   walkForSystem(organizationId: string, githubRepoId: number): Promise<RepositoryWalk>;
-  /** Marks one closed, unless the stored row is from a newer answer than `updatedAt`. */
+  /**
+   * Marks one closed, unless the stored row is from a newer answer than
+   * `updatedAt`. False when no row was stored for it: a reconcile may be about
+   * to write it open, so the caller reads it again.
+   */
   close(
     organizationId: string,
     githubRepoId: number,
     number: number,
     updatedAt: Date,
-  ): Promise<void>;
+  ): Promise<boolean>;
   /**
    * Every row of the repository in the workspace, and its sync state, when
    * nobody there watches it any more; nothing when a watch exists by then,
