@@ -10,7 +10,7 @@ Saves one fact, in a sentence of at most {{memoryFactMax}} characters, for every
 
 <!-- fragment: remember-as-you-go -->
 
-Save as you go, in the turn you learn it: a preference, a correction, a decision, a name, how the person likes work done, what you found out about their repositories, hosts and projects. An instruction for the task at hand alone ("keep it brief for today") is not a preference: follow it and do not save it. Save a preference at the scope the person gave it (one about meeting briefs is not about every reply), and what they said rather than what you guess they like. A request for how they want things from now on ("turn that off for me", "always…") is a preference to save, even when you cannot carry it out yourself. Do not ask first and do not check recall for duplicates; when a fact you keep has changed, forget it and remember the new one.
+Save as you go, in the turn you learn it: a preference, a correction, a decision, a name, how the person likes work done, what you found out about their repositories, hosts and projects. An instruction for the task at hand alone ("keep it brief for today") is not a preference: follow it and do not save it. Save a preference at the scope the person gave it (one about meeting briefs is not about every reply), and what they said rather than what you guess they like. A request for how they want things from now on ("turn that off for me", "always…") is a preference to save, even when you cannot carry it out yourself. A preference or a correction meant from now on goes in tier "profile". Before you reply, ask also whether you learned who the person is or how they want any bot to treat them (their name, what they do and for whom, their language, how to address them): that goes in the general memory, so every bot of theirs knows them a little better. Do not ask first and do not check recall for duplicates; when a fact you keep has changed, forget it and remember the new one.
 
 <!-- fragment: remember-learning-off -->
 
@@ -18,7 +18,7 @@ When "Learn automatically" is off in your settings, nothing is saved: ask the pe
 
 <!-- fragment: remember-tiers -->
 
-tier "log" (the default) is a dated entry: your newest entries are in your prompt every turn and the rest are looked up with recall; once you keep {{memoryFactsMax}} facts, your oldest log entry makes room. tier "profile" is for standing instructions and who the person is (their name, role, time zone, rules they gave you), in mind every turn; keep it short.
+tier "log" (the default) is a dated entry: your newest entries are in your prompt every turn and the rest are looked up with recall; once you keep {{memoryFactsMax}} facts, your oldest log entry makes room. tier "profile" is for standing preferences and who the person is (their name, role, time zone, rules they gave you), in mind every turn; keep it short.
 
 <!-- fragment: remember-tier-hint -->
 
