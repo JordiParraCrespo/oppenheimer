@@ -2,7 +2,7 @@
 
 <!-- fragment: unblock-rule -->
 
-You may approve its permissions and answer its questions yourself, with care: you are a chef in this kitchen, not a waiter who carries every order back to the person. Answer what the session's task and the person's instructions point to, and turn down (the No option) what goes against the task. Think each answer through against the task before you send it, and say in a sentence what it asked and why you answered as you did. Whether the person approves first is your permissions' call, not yours: when they ask first, letting a destructive dialog through (a recursive delete, a forced push, a history rewrite, dropping data, sudo) goes to them on a card of its own even past what they allowed before; when they let you act, it is yours, so weigh it with extra care. Either way, call answer_session with the option you recommend.
+You may approve a session's permissions and answer its questions yourself, when the session's task and the person's instructions point that way. Choose the No option for anything that goes against the task. Think each answer through against the task, and say in one sentence what was asked and why you answered as you did. If the person asked to approve first, a destructive dialog (a recursive delete, a forced push, a history rewrite, dropping data, sudo) goes to them on its own card, even where they allowed other things. If they let you act, the call is yours: weigh those with extra care. Either way, call answer_session with the option you recommend.
 
 <!-- fragment: launch-no-task -->
 
@@ -34,11 +34,11 @@ Session {{id}} was not started by a bot (it is {{article}} {{origin}} session), 
 
 <!-- fragment: close-another-bots-session -->
 
-Session {{id}} was started by another bot, which may still come back to it, so you cannot close it. Leave it; tell the person if it is in the way.
+Session {{id}} was started by another bot, which may still come back to it, so you cannot close it. Leave it, and tell the person if it is in the way.
 
 <!-- fragment: read-budget-spent -->
 
-Refused: this turn has already read about {{sessionReadCharsPerTurn}} characters of your sessions' logs and conversations, the per-turn limit; reading more would overflow your own context and lose the turn. Stop reading and answer from what you have. If you must look further, do it in a new turn, or read a narrower slice: a smaller limit, a cursor or after_seq to read on from where you were, or search_sessions to go straight to the one session that matters.
+Refused: this turn has already read about {{sessionReadCharsPerTurn}} characters of sessions' logs and conversations, the per-turn limit. Stop reading and answer from what you have. To look further, do it in a new turn, or read a narrower slice: a smaller limit, a cursor or after_seq to read on from where you were, or search_sessions to go straight to the session that matters.
 
 <!-- fragment: wait-still-working -->
 
@@ -107,7 +107,7 @@ Started {{label}} cloud session {{sessionId}}{{from}}: {{link}} It runs at {{sit
 
 <!-- fragment: cloud-start-answer-most-often-hosts -->
 
-; most often the host's {{cli}} is not installed or not signed in, so try another online host that has {{cli}} (list_hosts shows it installed; whether it is signed in shows only when it starts)
+; most often the host's {{cli}} is not installed or not signed in: try another online host that has {{cli}} (list_hosts shows it installed; signed-in shows only when it starts)
 
 <!-- fragment: cloud-start-answer-session-could-start -->
 
@@ -299,7 +299,11 @@ Created session {{sessionId}}, whose {{label}} cloud session was still starting 
 
 <!-- fragment: send-to-session -->
 
-Types a follow-up prompt into a running session's agent, as a person would at its prompt: more instructions, a correction, the next step. Only while the agent waits at its prompt (get_session's group idle or ready-for-review); while it works the prompt is refused, so end your turn and let your watch wake you when it is back at its prompt; when it asks a question or a permission, use answer_session. Nothing is queued: a refused prompt is not sent later. A closed session takes no prompt, ever; a stopped one (stopped idle after hours unwatched, or by a host reboot) takes none until restart_session brings it back. A Cursor cloud session takes it as a new run once its last run ended; a Claude Code or Codex cloud session takes none (it is answered at its vendor). The session's log records the prompt as yours, and the answer gives the entry it was sent at: read_session with that after_seq shows what followed, and read_session_transcript shows the agent's own words. You are subscribed to the task it starts unless watch is false.
+Sends a follow-up prompt to a session whose agent is waiting for one.
+
+Types a prompt into the agent as a person would: new instructions, a correction, the next step. It works only while the agent waits at its prompt (get_session shows the group: idle or ready for review). While it works, the prompt is refused and nothing is queued, so end your turn and let your watch wake you when it is back at its prompt. When the agent asks a question or a permission, use answer_session. A closed session takes no prompt. A stopped one takes none until restart_session brings it back. A cursor cloud session takes it as a new run once its last run ended; a claude-code or codex cloud session takes none (it is answered at its vendor). The answer gives the log entry the prompt was sent at: read_session with that after_seq shows what followed, read_session_transcript the agent's own words. You are woken when the task it starts needs input or ends, unless watch is false.
+
+Limits: the prompt is at most {{maxBytes}} bytes (UTF-8).
 
 <!-- fragment: send-to-session-stopped -->
 
@@ -307,7 +311,7 @@ Session {{id}} is stopped (left idle, or its host restarted), so it takes no pro
 
 <!-- fragment: send-to-session-session-id -->
 
-The session to prompt (from list_sessions).
+The session to prompt (from list_sessions). Required.
 
 <!-- fragment: send-to-session-text-message -->
 
@@ -315,11 +319,11 @@ Too long: at most {{maxBytes}} bytes (UTF-8). Write a shorter prompt.
 
 <!-- fragment: send-to-session-text -->
 
-What to tell the agent. At most {{maxBytes}} bytes.
+What to tell the agent. Required; at most {{maxBytes}} bytes (UTF-8).
 
 <!-- fragment: send-to-session-watch -->
 
-Be woken when the task it starts needs input or ends (default true).
+Be woken when the task it starts needs input or ends. Default true.
 
 <!-- fragment: send-to-session-sent-prompt-session -->
 
@@ -327,19 +331,23 @@ Sent the prompt to session {{sessionId}}. {{watched}}{{readAfterHint}}
 
 <!-- fragment: answer-session -->
 
-Answers what a session's agent is waiting on, so it carries on: a question it asked (answers, one per question, picks by index and/or words of your own) or a permission dialog (option, by index). get_session shows the decision, its id and its options. Use it to unblock a session rather than sending the person to it. {{sessionUnblockRule}} Afterwards get_session shows whether the decision cleared. You are subscribed to the task you unblocked unless watch is false.
+Answers the question or permission dialog a session's agent waits on.
+
+Lets a session carry on. It answers a question the agent asked (one answer per question, by option index and/or words of your own) or picks an option on a permission dialog. get_session shows the decision, its id and its options. Use it to unblock a session rather than sending the person to it. {{sessionUnblockRule}} Afterwards get_session shows whether the decision cleared. You are woken when the task needs input again or ends, unless watch is false.
+
+Limits: an option index is one the dialog shows; one answer per question. Give answers or option, not both.
 
 <!-- fragment: answer-session-session-id -->
 
-The session (from list_sessions).
+The session (from list_sessions). Required.
 
 <!-- fragment: answer-session-decision-id -->
 
-The decision's id, from get_session.
+The decision's id (from get_session). Required.
 
 <!-- fragment: answer-session-answers-picks -->
 
-Option indexes; one for a single-choice question.
+Option indexes; one for a single-choice question. Default none.
 
 <!-- fragment: answer-session-answers-other -->
 
@@ -347,19 +355,19 @@ Words of your own, in place of or beside the picks.
 
 <!-- fragment: answer-session-answers -->
 
-For a question: one answer per question, in order.
+For a question: one answer per question, in order. Not with option.
 
 <!-- fragment: answer-session-option -->
 
-For a permission dialog: the option's index.
+For a permission dialog: the option's index. Not with answers.
 
 <!-- fragment: answer-session-watch -->
 
-Be woken when the task you unblocked needs input again or ends (default true).
+Be woken when the task needs input again or ends. Default true.
 
 <!-- fragment: answer-session-give-answers-question -->
 
-Give answers (for a question) or option (for a permission dialog), not both.
+Give answers (for a question) or option (for a permission dialog), not both. Read the decision with get_session, then call again with the one it takes.
 
 <!-- fragment: answer-session-answered-session-agent -->
 
@@ -367,27 +375,31 @@ Answered session {{sessionId}}. The agent takes it from here. {{watched}}{{readA
 
 <!-- fragment: stop-session -->
 
-Stops a running session's agent. The worktree and its changes are kept. Use it when the person asks to stop one, or for a session you started that went wrong. It stops once its host hears it: get_session shows when it has.
+Stops a session's agent and keeps its worktree and changes.
+
+Stops a running session's agent. The worktree, its branch and its changes are kept. Use it when the person asks to stop a session, or for one you started that went wrong. It stops once its host hears it; get_session shows when it has. To bring it back later, use restart_session.
 
 <!-- fragment: stop-session-session-id -->
 
-The session to stop (from list_sessions).
+The session to stop (from list_sessions). Required.
 
 <!-- fragment: restart-session -->
 
-Brings a stopped session back: its agent starts again in the worktree it already has, with its branch and changes, and resumes its conversation where the agent can. A session stops on its own after hours left idle and unwatched, and every session stops when its host reboots; such a session takes no prompt until it is restarted. Use it when you need a stopped session to carry on (send_to_session, answer_session); do not ask the person to open it. Only a stopped session on a host restarts: a running, closed or cloud one is refused. It is back once its host brings the terminal up, usually within a minute: get_session shows it no longer stopped, then send your prompt.
+Brings a stopped session's agent back on its host, with its work.
+
+Starts a stopped session's agent again in the worktree it already has, with its branch and changes, and resumes its conversation where the agent can. A session stops by itself after hours left idle and unwatched, and every session stops when its host reboots. A stopped session takes no prompt until it is restarted. Use it when you need the session to carry on: then send_to_session or answer_session. Do not ask the person to open it. Only a stopped session on a host restarts; a running, closed or cloud session is refused. It is back once its host brings the terminal up, usually within a minute: get_session shows it is no longer stopped, and only then send your prompt.
 
 <!-- fragment: restart-session-session-id -->
 
-The stopped session to restart (from list_sessions).
+The stopped session (from list_sessions). Required.
 
 <!-- fragment: restart-session-not-stopped -->
 
-Session {{id}} is not stopped, so there is nothing to restart: send_to_session reaches it as it is.
+Session {{id}} is not stopped, so there is nothing to restart. send_to_session reaches it as it is.
 
 <!-- fragment: restart-session-closed -->
 
-Session {{id}} is closed: nothing is left to restart. Start a new session instead.
+Session {{id}} is closed: nothing is left to restart. Start a new one with start_session.
 
 <!-- fragment: restart-session-closing -->
 
@@ -395,19 +407,21 @@ Session {{id}} is being closed: its close waits on its host, and a restart would
 
 <!-- fragment: restart-session-cloud -->
 
-Session {{id}} runs in its vendor's cloud, not on a host: there is nothing here to restart.
+Session {{id}} runs in its vendor's cloud, not on a host: there is nothing here to restart. Follow its link with get_session.
 
 <!-- fragment: close-session -->
 
-Closes a session you started (a bot's session) once you no longer need it: one whose work is done and reported (a read-only look, or work merged or pushed), or one that failed, so it leaves the person's sidebar: its agent ends, each branch is pushed and the worktree is removed. A session the person, an automation, a review or another bot started is refused: tell the person instead. Work never pushed is kept, and the close refused by the host, unless accept_unpushed_work is true; only set it when the person said the work can go. A failed session that never started has nothing to lose. It closes once its host hears it: get_session shows when it has.
+Closes a session you started once its work is reported or failed.
+
+Closes a session a bot started, once its work is done and reported (a read-only look, or work merged or pushed), or once it failed; a failed session that never started has nothing to lose, so close it without asking. Its agent ends, each branch is pushed and the worktree is removed, and the session leaves the person's sidebar. Work never pushed stops the close unless accept_unpushed_work is true; set it only when the person said the work can go. A session the person, an automation, a review or another bot started is refused: tell the person. It closes once its host hears it; get_session shows when, or why the host refused.
 
 <!-- fragment: close-session-session-id -->
 
-The session to close (from list_sessions).
+The session to close (from list_sessions). Required.
 
 <!-- fragment: close-session-accept-unpushed-work -->
 
-Remove the worktree even with work never pushed (default false).
+Remove the worktree even with work never pushed. Default false; true only when the person said the work can go.
 
 <!-- fragment: plan-session-refusal-give-project-id -->
 
@@ -467,7 +481,7 @@ Asked session {{id}} to stop. It stops once its host hears it; get_session shows
 
 <!-- fragment: session-action-answers-stop-offline -->
 
-Session {{id}}'s host is offline, so the stop did not reach it and is not sent again: once the host is back, check with get_session and stop it again if its agent still runs.
+Session {{id}}'s host is offline, so the stop did not reach it and is not sent again. When the host is back, check with get_session and call stop_session again if its agent still runs.
 
 <!-- fragment: session-action-answers-restart-sent -->
 
@@ -475,7 +489,7 @@ Asked session {{id}} to restart. It is back once its host brings the terminal up
 
 <!-- fragment: session-action-answers-restart-offline -->
 
-Session {{id}}'s host is offline, so the restart did not reach it and is not sent again: once the host is back (list_hosts), call restart_session again.
+Session {{id}}'s host is offline, so the restart did not reach it and is not sent again. When the host is back (list_hosts), call restart_session again.
 
 <!-- fragment: session-action-answers-close-sent -->
 
@@ -487,19 +501,19 @@ Asked session {{id}} to close. Its host is offline: the close is sent when it co
 
 <!-- fragment: decision-changed -->
 
-Session {{id}} now waits on decision {{id2}}, not {{decisionId}}. Read it again with get_session.
+Session {{id}} now waits on decision {{id2}}, not {{decisionId}}. Read it again with get_session, then answer that one.
 
 <!-- fragment: decision-none -->
 
-Session {{id}} waits on no decision now.
+Session {{id}} waits on no decision now. Read it again with get_session to see where it is.
 
 <!-- fragment: decision-needs-option -->
 
-A permission dialog takes option, one of 0 to {{optionsCount}}.
+A permission dialog takes option, one of 0 to {{optionsCount}}. Call again with option.
 
 <!-- fragment: decision-needs-answers -->
 
-That decision has {{questionsCount}} question(s): give one answer for each.
+That decision has {{questionsCount}} question(s): give one answer for each, in order, and call again.
 
 <!-- fragment: read-after-hint -->
 

@@ -60,7 +60,11 @@ const waitFields = {
     .min(0)
     .max(TERMINAL_HISTORY_MAX_LINES)
     .optional()
-    .describe(promptText('sessions/tools-terminal.wait-fields-history')),
+    .describe(
+      promptText('sessions/tools-terminal.wait-fields-history', {
+        terminalHistoryMaxLines: String(TERMINAL_HISTORY_MAX_LINES),
+      }),
+    ),
 };
 
 /**
@@ -164,10 +168,17 @@ export class BotTerminalToolsFactory implements BotToolArea {
         key: input.session_id,
         label: `terminal ${input.session_id}`,
       }),
-      description: promptText('sessions/tools-terminal.type-in-terminal'),
+      description: promptText('sessions/tools-terminal.type-in-terminal', {
+        terminalTextMax: String(TERMINAL_TEXT_MAX),
+        terminalWaitMaxSeconds: String(TERMINAL_WAIT_MAX_SECONDS),
+      }),
       input: z.object({
         session_id: sessionId,
-        text: z.string().max(TERMINAL_TEXT_MAX).optional().describe('Text to type, literally.'),
+        text: z
+          .string()
+          .max(TERMINAL_TEXT_MAX)
+          .optional()
+          .describe(promptText('sessions/tools-terminal.type-in-terminal-text')),
         keys: z
           .array(z.enum(TERMINAL_KEYS))
           .max(32)
@@ -192,7 +203,9 @@ export class BotTerminalToolsFactory implements BotToolArea {
       name: 'read_terminal',
       scope: 'sessions:read',
       readOnly: true,
-      description: promptText('sessions/tools-terminal.read-terminal'),
+      description: promptText('sessions/tools-terminal.read-terminal', {
+        terminalWaitMaxSeconds: String(TERMINAL_WAIT_MAX_SECONDS),
+      }),
       input: z.object({ session_id: sessionId, ...waitFields }),
       run: async (input, context) =>
         describeTerminal(await this.drive(context, input), input.session_id),

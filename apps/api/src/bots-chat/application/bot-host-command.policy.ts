@@ -6,14 +6,29 @@ import { cut, fenceUntrusted } from '../domain/bot-tool-text.policy';
 /**
  * What each of the runner's refusals means, said plainly, so the bot does
  * not guess (EXEC_001 read as "not on the list" sends the person to the
- * wrong fix).
+ * wrong fix), and the next step for it.
  */
-const REFUSALS: Readonly<Record<string, string>> = {
-  EXEC_001: promptText('sessions/tools-host-command.refusals-exec-001'),
-  EXEC_002: promptText('sessions/tools-host-command.refusals-exec-002'),
-  EXEC_003: promptText('sessions/tools-host-command.refusals-exec-003'),
-  EXEC_004: promptText('sessions/tools-host-command.refusals-exec-004'),
-  EXEC_005: promptText('sessions/tools-host-command.refusals-exec-005'),
+const REFUSALS: Readonly<Record<string, { meaning: string; advice: string }>> = {
+  EXEC_001: {
+    meaning: promptText('sessions/tools-host-command.refusals-exec-001'),
+    advice: promptText('sessions/tools-host-command.refusals-exec-001-advice'),
+  },
+  EXEC_002: {
+    meaning: promptText('sessions/tools-host-command.refusals-exec-002'),
+    advice: promptText('sessions/tools-host-command.refusals-exec-002-advice'),
+  },
+  EXEC_003: {
+    meaning: promptText('sessions/tools-host-command.refusals-exec-003'),
+    advice: promptText('sessions/tools-host-command.refusals-exec-003-advice'),
+  },
+  EXEC_004: {
+    meaning: promptText('sessions/tools-host-command.refusals-exec-004'),
+    advice: promptText('sessions/tools-host-command.refusals-exec-004-advice'),
+  },
+  EXEC_005: {
+    meaning: promptText('sessions/tools-host-command.refusals-exec-005'),
+    advice: promptText('sessions/tools-host-command.refusals-exec-005-advice'),
+  },
 };
 
 /** How much of the command line a Needs input card shows. */
@@ -61,12 +76,13 @@ export function describeHostCommand(outcome: HostExecOutcome, host: string): str
         host,
       });
     case 'failed': {
-      const meaning = REFUSALS[outcome.code];
+      const known = REFUSALS[outcome.code];
       return promptText('sessions/tools-host-command.host-refused', {
         host,
         code: outcome.code,
-        meaning: meaning ? `: ${meaning}` : '',
+        meaning: known ? `: ${known.meaning}` : '',
         detail: outcome.detail ?? 'no reason given',
+        advice: known?.advice ?? promptText('sessions/tools-host-command.refusal-advice-other'),
       });
     }
   }

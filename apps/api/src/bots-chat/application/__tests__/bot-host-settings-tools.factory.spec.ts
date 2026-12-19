@@ -80,6 +80,6 @@ describe('set_host_settings', () => {
     const result = await call({});
     expect(request).not.toHaveBeenCalled();
     expect(commandBus.execute).not.toHaveBeenCalled();
-    expect(JSON.stringify(result)).toContain('Give at least one of');
+    expect(JSON.stringify(result)).toContain('give at least one of');
   });
 });

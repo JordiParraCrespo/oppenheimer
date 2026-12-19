@@ -410,7 +410,7 @@ describe('BotHostToolsFactory', () => {
       expect(result.data?.sessionId).toBe(found.id);
       // 2026-11-10: a bot answered with the button alone, its finding left
       // in its thinking; the result says the reply still answers.
-      expect(result.content).toContain('now write your reply as if there were no button');
+      expect(result.content).toContain('Write your reply in words');
     });
 
     // The regression: on WhatsApp the bot "sent" a button the chat never
