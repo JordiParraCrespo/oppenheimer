@@ -10,6 +10,7 @@ import { checkBackPrompt } from './bot-check-back.policy';
 import { githubAskPrompt } from './bot-github-ask.policy';
 import { eventNote, type HistoryMessage } from './bot-history.policy';
 import { jobWakePrompt } from './bot-job-wake.policy';
+import { memorySection } from './bot-memory.policy';
 import { peerMessagePrompt, peerReplyPrompt } from './bot-peer-message.policy';
 import { type PlainPromptId, promptText } from './bot-prompt-text.policy';
 import { pullRequestWakePrompt } from './bot-pull-request-wake.policy';
@@ -136,7 +137,7 @@ const SECTIONS: readonly PromptSection[] = [
   ),
   () => promptText('core/system-tone'),
   // Memory is something it does only when it can save to it.
-  ({ offered }) => (offered.includes('remember') ? promptText('core/system-memory') : null),
+  ({ offered }) => (offered.includes('remember') ? memorySection() : null),
   () => whenSomethingBreaks(),
   ({ input, sessions, commands, terminals }) =>
     input.onHost
