@@ -32,13 +32,13 @@ Make or rename it even though another project has that name; only when the perso
 
 Makes a project, with its repositories and default host and agent.
 
-Makes a project: a name and, optionally, the repositories its sessions usually work on and the host and agent a new session is offered. It answers the new project's id; to start work in its repositories, pass that project_id to start_session. It refuses a name a project already has, archived ones included: ask the person which they mean before passing allow_same_name. When the person names a project loosely, call list_projects first; never guess between two.
+Makes a project: a name and, optionally, the repositories its sessions usually work on and the host and agent a new session is offered. It answers the new project's id; to start work in its repositories, pass that project_id to start_cloud_session (start_session when the work needs a host). It refuses a name a project already has, archived ones included: ask the person which they mean before passing allow_same_name. When the person names a project loosely, call list_projects first; never guess between two.
 
 Limits: up to {{maxProjectRepositories}} repositories.
 
 <!-- fragment: create-project-next -->
 
-To start work in its repositories, pass project_id {{id}} to start_session, exactly as written here.
+To start work in its repositories, pass project_id {{id}} to start_cloud_session (start_session when the work needs a host), exactly as written here.
 
 <!-- fragment: create-project-name -->
 
