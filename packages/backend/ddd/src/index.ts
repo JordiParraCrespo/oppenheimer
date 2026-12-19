@@ -49,7 +49,6 @@ export {
 export { CursorCodec } from './paging/cursor-codec';
 export {
   isPrintedTimestamptz,
-  isUuidText,
   type KeysetCursor,
   type KeysetOrder,
   type KeysetPage,
