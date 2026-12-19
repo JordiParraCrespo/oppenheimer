@@ -1,5 +1,5 @@
 import type { ServerEvent, Transport } from '../transport/transport';
-import { ModelError, type ModelErrorKind, providerDetail } from './model.errors';
+import { ModelError, providerDetail } from './model.errors';
 import type {
   ImagePart,
   ModelCapabilities,
@@ -9,14 +9,8 @@ import type {
   ModelRequest,
   TextPart,
 } from './model.types';
-import {
-  KEY_REFUSED,
-  type MessageBuilder,
-  parseJson,
-  runModelStream,
-  type StreamEnd,
-  TOO_LONG,
-} from './model-stream';
+import { type MessageBuilder, parseJson, runModelStream, type StreamEnd } from './model-stream';
+import { errorOf, kindOfError, type WireError } from './openai-errors';
 
 /** What sets one Responses endpoint apart from another. */
 export interface OpenAiResponsesSettings {
@@ -158,12 +152,6 @@ function inputPart(part: TextPart | ImagePart): Item {
     : { type: 'input_image', image_url: `data:${part.mimeType};base64,${part.data}` };
 }
 
-type WireError = {
-  code?: string | number | null;
-  type?: string;
-  status?: string;
-  message?: string;
-};
 type WireItem = {
   type?: string;
   id?: string;
@@ -275,66 +263,4 @@ function addUsage(builder: MessageBuilder, usage: NonNullable<Event['response']>
   builder.usage.inputTokens = usage.input_tokens ?? 0;
   builder.usage.outputTokens = usage.output_tokens ?? 0;
   builder.usage.cacheReadTokens = usage.input_tokens_details?.cached_tokens ?? 0;
-}
-
-/**
- * An OpenAI-family error, whatever shape it came in: OpenAI's
- * `{error: {code, type, message}}`, Gemini's list of one with a numeric
- * `code` and a `status` word, xAI's `{code, error: "<message>"}`.
- */
-export function errorOf(body: unknown): WireError | undefined {
-  const value = (Array.isArray(body) ? body[0] : body) as
-    | { error?: unknown; code?: unknown }
-    | null
-    | undefined;
-  if (!value || typeof value !== 'object') return undefined;
-  const { error } = value;
-  if (typeof error === 'string') return { message: error, code: String(value.code ?? '') };
-  if (error && typeof error === 'object') return error as WireError;
-  return undefined;
-}
-
-/** OpenAI's error codes, and Gemini's status words, as the list's kinds. */
-export function kindOfError(
-  error: WireError | undefined,
-): { kind: ModelErrorKind; outOfCredit?: boolean } | null {
-  if (!error) return null;
-  const code = String(error.code ?? error.type ?? '');
-  const status = String(error.status ?? '');
-  const message = String(error.message ?? '');
-  if (code === 'insufficient_quota') return { kind: 'rate_limited', outOfCredit: true };
-  if (code === 'rate_limit_exceeded' || code === 'rate_limit_error') {
-    return { kind: 'rate_limited', outOfCredit: false };
-  }
-  // Gemini answers both a per-minute limit and an empty prepaid balance as
-  // RESOURCE_EXHAUSTED: the words decide which (`OUT_OF_CREDIT`).
-  if (status === 'RESOURCE_EXHAUSTED') return { kind: 'rate_limited' };
-  if (code === 'context_length_exceeded' || TOO_LONG.test(message))
-    return { kind: 'context_too_long' };
-  if (
-    code === 'invalid_api_key' ||
-    code === 'authentication_error' ||
-    status === 'UNAUTHENTICATED' ||
-    status === 'PERMISSION_DENIED' ||
-    KEY_REFUSED.test(message)
-  ) {
-    return { kind: 'auth' };
-  }
-  if (
-    code === 'server_error' ||
-    code === 'server_is_overloaded' ||
-    code === 'overloaded_error' ||
-    status === 'UNAVAILABLE' ||
-    status === 'INTERNAL'
-  ) {
-    return { kind: 'overloaded' };
-  }
-  if (
-    code === 'invalid_request_error' ||
-    code === 'invalid_prompt' ||
-    status === 'INVALID_ARGUMENT'
-  ) {
-    return { kind: 'bad_request' };
-  }
-  return null;
 }

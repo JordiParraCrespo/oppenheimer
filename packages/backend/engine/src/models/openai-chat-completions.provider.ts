@@ -11,7 +11,7 @@ import type {
   TextPart,
 } from './model.types';
 import { type MessageBuilder, parseJson, runModelStream, type StreamEnd } from './model-stream';
-import { errorOf, kindOfError } from './openai-responses.provider';
+import { errorOf, kindOfError, type WireError } from './openai-errors';
 
 /** What sets one Chat Completions endpoint apart from another. */
 export interface OpenAiChatCompletionsSettings {
@@ -166,12 +166,6 @@ function contentPart(part: TextPart | ImagePart): WireMessage {
     : { type: 'image_url', image_url: { url: `data:${part.mimeType};base64,${part.data}` } };
 }
 
-type WireError = {
-  code?: string | number | null;
-  type?: string;
-  status?: string;
-  message?: string;
-};
 type Chunk = {
   error?: WireError;
   choices?: {

@@ -18,6 +18,7 @@ src/
 │   ├── anthropic-messages.provider.ts       # Anthropic, GLM, DeepSeek
 │   ├── openai-responses.provider.ts         # OpenAI, ChatGPT, xAI
 │   ├── openai-chat-completions.provider.ts  # Gemini
+│   ├── openai-errors.ts                     # the OpenAI-family error shapes and kinds both OpenAI adapters read
 │   ├── model-registry.ts                    # createModelProvider: provider id → adapter
 │   └── __tests__/                           # the contract suite, request specs, recorded fixtures
 ├── transport/                               # Transport port, HTTP + SSE, the SSE parser
