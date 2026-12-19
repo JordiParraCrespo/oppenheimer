@@ -633,8 +633,8 @@ export interface StoredPullSeed {
  * A repository a person watches through their own tokens, already read from
  * GitHub whole, with its open pull requests stored: what the webhooks and the
  * reconciling read leave behind, written straight into the tables, so a spec
- * about paging and searching the queue needs no GitHub. The person's one
- * workspace is theirs from sign-up. One statement.
+ * about paging and searching the queue needs no GitHub. The workspace is the
+ * one the person's latest session has active, else their first. One statement.
  */
 export async function seedStoredPullRequests(
   userId: string,
@@ -644,7 +644,12 @@ export async function seedStoredPullRequests(
 ): Promise<void> {
   await query(
     `WITH workspace AS (
-            SELECT "organizationId" FROM "member" WHERE "userId" = $1 LIMIT 1
+            SELECT COALESCE(
+              (SELECT "activeOrganizationId" FROM "session"
+                WHERE "userId" = $1 AND "activeOrganizationId" IS NOT NULL
+                ORDER BY "createdAt" DESC LIMIT 1),
+              (SELECT "organizationId" FROM "member" WHERE "userId" = $1 ORDER BY "createdAt" LIMIT 1)
+            ) AS "organizationId"
           ),
           watch AS (
             INSERT INTO watched_repository ("organizationId", "userId", "installationId", "githubRepoId")
