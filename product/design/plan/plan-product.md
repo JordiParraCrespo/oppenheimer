@@ -110,7 +110,9 @@ for, and a session is where it gets done.
   prefilled with the title and the notes, and choices for
   **Repository** (the project's default repositories, with their base
   branch), **Host** (with its live dot), **Agent** and **Model** (with a
-  one-line description). ⌘↩ starts. The defaults are the project's.
+  one-line description). ⌘↩ starts. The session is named after the task's title
+  (cut to a session name's 200 characters), and the namer, which renames
+  only a title it derived, leaves it (2026-12-19). The defaults are the project's.
   Model and agent lists come from `packages/shared/src/agents/catalog.ts`,
   not the frame's names. **Branch**, **Permission** and **Effort**
   (added 2026-11-30, not in the frames) are New session's own pickers:
