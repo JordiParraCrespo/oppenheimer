@@ -1,4 +1,4 @@
-<!-- The skill review: a model call that is not a bot's turn (from Hermes Agent's background review, 2026-12-19, issue #1342). After a turn with real work, it rereads the conversation and decides whether a skill should be saved or fixed, off the main conversation, so the chat and its prompt cache are untouched. This is its whole system prompt; the skills and the conversation follow as data. The code holds the rules again (`readSkillReview`, `skillReviewRefusal`): a person's skill, a built-in and a second change are refused whatever the answer says. -->
+<!-- The skill review: a model call that is not a bot's turn (from Hermes Agent's background review, 2026-12-19, issue #1342). After a turn with real work, it rereads the conversation and decides whether a skill should be saved or fixed, off the main conversation, so the chat and its prompt cache are untouched. This is its whole system prompt; the skills and the conversation follow as data. The code holds the rules again (`readSkillReview`, `skillReviewChange`): a person's skill, a built-in and a second change are refused whatever the answer says. -->
 
 <!-- fragment: system -->
 

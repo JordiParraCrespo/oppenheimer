@@ -66,7 +66,7 @@ describe('shouldReviewSkills', () => {
       message('t1', 'activity', '', ['use_skill'], { name: 'deploy-staging' }),
       message('t1', 'assistant', 'Deployed.'),
       message('t2', 'user', 'No, always run the migrations first.'),
-      message('t2', 'activity', '', ['run_host_command']),
+      message('t2', 'assistant', 'Understood: migrations first from now on.'),
     ];
     expect(shouldReviewSkills(messages, 't2', ['deploy-staging'])).toBe(true);
   });
@@ -140,6 +140,29 @@ describe('readSkillReview', () => {
     const answer =
       'Thinking: save it.\n\n```json\n{"action":"save","skill":"a","description":"d","body":"b"}\n```';
     expect(readSkillReview(answer)).toMatchObject({ action: 'save', skill: 'a' });
+  });
+
+  it('reads a fenced answer whose skill body holds a fence of its own', () => {
+    const json = JSON.stringify({
+      action: 'save',
+      skill: 'a',
+      description: 'd',
+      body: 'Steps:\n```bash\npnpm build\n```\nthen deploy',
+    });
+    expect(readSkillReview(`\`\`\`json\n${json}\n\`\`\``)).toMatchObject({
+      action: 'save',
+      skill: 'a',
+    });
+    expect(readSkillReview(`I will save it.\n\n\`\`\`json\n${json}\n\`\`\``)).toMatchObject({
+      skill: 'a',
+    });
+  });
+
+  it('takes NUL out of what it would write, so Postgres takes it', () => {
+    const plan = readSkillReview(
+      '{"action":"save","skill":"a","description":"d\\u0000","body":"b\\u0000c"}',
+    );
+    expect(plan).toMatchObject({ description: 'd', body: 'bc' });
   });
 
   it('answers nothing for none, prose, an unknown action or a name a skill cannot have', () => {

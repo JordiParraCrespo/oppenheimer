@@ -1101,7 +1101,8 @@ one row of `bot_skill`, the bot's own, at most 50 a bot.
   - *Reviewed after a turn* (2026-12-19, issue #1342, Hermes Agent's
     background review; the design, not the code). After a turn the
     person was waiting on, of the owner's (never a contact's), that
-    completed and called a tool, of a bot that learns on its own, a job on
+    completed, of a bot that learns on its own (a turn of words alone
+    too: a correction often calls no tool), a job on
     the `bot-dreams` queue reads the conversation back (its last 200
     messages, 16k tokens, each tool call a line with its input cut to 400
     characters) and decides whether the turn is worth a model call

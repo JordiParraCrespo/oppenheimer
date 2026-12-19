@@ -228,25 +228,31 @@ export function reviewTranscript(messages: readonly SkillReviewMessage[]): strin
 /**
  * What a review's answer says to change, or null for nothing: `none`, an
  * answer that is not JSON, an action it does not know, or a field missing,
- * of the wrong kind or past the skill's limits. Read whole, then inside its
- * last code fence.
+ * of the wrong kind or past the skill's limits. Read whole, then between
+ * its first fence and its last (a skill's body can hold a fence of its own),
+ * then from its first brace to its last. NUL bytes are taken out of what is
+ * written: Postgres refuses them, and a refused write would retry the paid
+ * call.
  */
 export function readSkillReview(answer: string): SkillReviewPlan | null {
   const parsed = parseAnswer(answer);
   if (!parsed) return null;
   const skill = typeof parsed.skill === 'string' ? parsed.skill.trim() : '';
-  const why = typeof parsed.why === 'string' ? oneLine(parsed.why) : '';
+  const why = typeof parsed.why === 'string' ? oneLine(storable(parsed.why)) : '';
   if (parsed.action === 'patch') {
     if (!BOT_SKILL_NAME_PATTERN.test(skill)) return null;
     if (typeof parsed.old_text !== 'string' || typeof parsed.new_text !== 'string') return null;
-    if (!parsed.old_text || parsed.old_text.length > BOT_SKILL_BODY_MAX) return null;
-    if (parsed.new_text.length > BOT_SKILL_BODY_MAX) return null;
-    return { action: 'patch', skill, oldText: parsed.old_text, newText: parsed.new_text, why };
+    const oldText = parsed.old_text;
+    const newText = storable(parsed.new_text);
+    if (!oldText || oldText.length > BOT_SKILL_BODY_MAX) return null;
+    if (newText.length > BOT_SKILL_BODY_MAX) return null;
+    return { action: 'patch', skill, oldText, newText, why };
   }
   if (parsed.action === 'save') {
     if (!BOT_SKILL_NAME_PATTERN.test(skill)) return null;
-    const description = typeof parsed.description === 'string' ? oneLine(parsed.description) : '';
-    const body = typeof parsed.body === 'string' ? parsed.body.trim() : '';
+    const description =
+      typeof parsed.description === 'string' ? oneLine(storable(parsed.description)) : '';
+    const body = typeof parsed.body === 'string' ? storable(parsed.body).trim() : '';
     if (!description || description.length > BOT_SKILL_DESCRIPTION_MAX) return null;
     if (!body || body.length > BOT_SKILL_BODY_MAX) return null;
     return { action: 'save', skill, description, body, why };
@@ -305,11 +311,16 @@ function stepInput(input: unknown): string {
 
 function parseAnswer(answer: string): Record<string, unknown> | null {
   const whole = answer.trim();
-  // A model that thinks aloud before its fence still answered: the last fence is the answer.
-  const fenced = [...whole.matchAll(/```(?:json)?\s*([\s\S]*?)\s*```/g)].map((match) => match[1]);
-  for (const candidate of [whole, ...fenced.reverse()]) {
+  const candidates = [whole];
+  const open = /```(?:json)?[^\S\n]*\n?/.exec(whole);
+  const close = whole.lastIndexOf('```');
+  if (open && close > open.index) candidates.push(whole.slice(open.index + open[0].length, close));
+  const first = whole.indexOf('{');
+  const last = whole.lastIndexOf('}');
+  if (first !== -1 && last > first) candidates.push(whole.slice(first, last + 1));
+  for (const candidate of candidates) {
     try {
-      const parsed: unknown = JSON.parse(candidate);
+      const parsed: unknown = JSON.parse(candidate.trim());
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
         return parsed as Record<string, unknown>;
       }
@@ -318,6 +329,11 @@ function parseAnswer(answer: string): Record<string, unknown> | null {
     }
   }
   return null;
+}
+
+/** Text as Postgres keeps it: no NUL. */
+function storable(text: string): string {
+  return text.replaceAll('\u0000', '');
 }
 
 /** At most `max` code points, never half of one. */
