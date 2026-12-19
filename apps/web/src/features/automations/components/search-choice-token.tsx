@@ -14,7 +14,9 @@ import { type ReactNode, useState } from 'react';
  * Bots picker's search list (`SearchList`) rather than radio rows; a pick
  * closes it. A fixed set (a window, a frequency) stays a `ChoiceToken`.
  * With `search`, the API searches: the typed text goes to the caller, whose
- * answer `options` are, and `search.more` says what it left out.
+ * answer `options` are, and `search.more` says what it left out. `failed`
+ * takes its place when the read of the options failed: what failed and Try
+ * again, under the rows the token can still offer.
  */
 export function SearchChoiceToken({
   label,
@@ -24,6 +26,7 @@ export function SearchChoiceToken({
   searchPlaceholder,
   emptyText,
   search,
+  failed,
   onValueChange,
 }: {
   label: string;
@@ -38,6 +41,8 @@ export function SearchChoiceToken({
     loadingText: string;
     more?: ReactNode;
   };
+  /** The options' read failed: what failed and the way to try again. */
+  failed?: ReactNode;
   onValueChange: (value: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -68,6 +73,7 @@ export function SearchChoiceToken({
           searchPlaceholder={searchPlaceholder}
           emptyText={emptyText}
           {...search}
+          more={failed ?? search?.more}
         />
       </ChipSelectPopup>
     </Popover>

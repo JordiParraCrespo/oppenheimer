@@ -57,7 +57,7 @@ fired, guarded and dispatched is `automations-architecture.md`; the tables and m
   Automation facet and the Calendar read the API a page at a time instead
   of every automation in one answer, which the console then narrowed,
   counted and grouped in the browser. `GET /v1/automations` and `GET
-  /v1/routines` take `status` (all, active, paused), `trigger`, `q` (the
+  /v1/automations/routines` take `status` (all, active, paused), `trigger`, `q` (the
   name, or for an automation its project's; `%` and `_` literal), `page`
   and `limit` (25, up to 100) and answer `{ data, meta: { total, page,
   limit, totalPages }, counts, facets }`, oldest first with the id breaking
