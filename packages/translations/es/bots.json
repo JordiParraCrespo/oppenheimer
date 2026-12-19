@@ -1024,6 +1024,7 @@
       "add": "Añadir chats",
       "noneHere": "Este bot aún no responde por nombre a ningún chat de este número.",
       "more_one": "{{count}} más en la página del número",
+      "more_many": "{{count}} más en la página del número",
       "more_other": "{{count}} más en la página del número",
       "group": "Grupo",
       "person": "Persona",
