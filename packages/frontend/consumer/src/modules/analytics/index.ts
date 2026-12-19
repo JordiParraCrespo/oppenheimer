@@ -38,4 +38,10 @@ export type {
   BotAnalyticsTotals,
   BotAnalyticsWaiting,
 } from './bot-analytics';
-export type { SessionAnalytics, SessionAnalyticsQuery } from './session-analytics';
+export type {
+  SessionAnalytics,
+  SessionAnalyticsBreakdown,
+  SessionAnalyticsBreakdownQuery,
+  SessionAnalyticsBreakdownRow,
+  SessionAnalyticsQuery,
+} from './session-analytics';

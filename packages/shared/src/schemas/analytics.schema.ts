@@ -13,9 +13,6 @@ import { calendarDateSchema } from './task.schema.js';
 /** The longest range one read covers. */
 export const ANALYTICS_MAX_DAYS = 366;
 
-/** The most sessions the Sessions tab's answer lists; the rest are in the totals. */
-export const ANALYTICS_MAX_SESSIONS = 500;
-
 export const analyticsQuerySchema = z
   .object({
     from: calendarDateSchema,
@@ -240,6 +237,28 @@ export const sessionAnalyticsQuerySchema = z
   });
 
 export type SessionAnalyticsQueryDto = z.infer<typeof sessionAnalyticsQuerySchema>;
+
+/**
+ * `GET /analytics/sessions/breakdown`: one page of the Sessions tab's table,
+ * by session, task or project, the ones that kept agents waiting on you first.
+ */
+export const sessionAnalyticsBreakdownQuerySchema = paginationSchema
+  .extend({
+    from: calendarDateSchema,
+    /** Included. */
+    to: calendarDateSchema,
+    timeZone: timeZoneSchema,
+    projectId: z.string().uuid().optional(),
+    group: z.enum(ANALYTICS_BREAKDOWN_GROUPS),
+  })
+  .refine((query) => query.from <= query.to, { path: ['to'] })
+  .refine((query) => planStatsDays(query.from, query.to) <= SESSION_ANALYTICS_MAX_DAYS, {
+    path: ['from'],
+  });
+
+export type SessionAnalyticsBreakdownQueryDto = z.infer<
+  typeof sessionAnalyticsBreakdownQuerySchema
+>;
 
 const DAY_MS = 86_400_000;
 

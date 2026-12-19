@@ -4622,7 +4622,6 @@
     "sessions": {
       "loadFailed": "Could not load the sessions' numbers.",
       "periodNote": "Agents' time comes from the states they report.",
-      "truncated": "More than {{count}} sessions were active in this range. These numbers count the {{count}} most recently active.",
       "notMeasured": "Not reported",
       "empty": {
         "title": "No sessions in this range",
@@ -4699,6 +4698,7 @@
         "tasks": "Tasks",
         "projects": "Projects",
         "noTasks": "No session in this range belongs to a task.",
+        "loadFailed": "Could not load the table.",
         "unnamedSession": "Unnamed session",
         "unnamedProject": "Project not found"
       }
