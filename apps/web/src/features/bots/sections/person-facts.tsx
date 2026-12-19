@@ -1,6 +1,6 @@
-import { Button, SettingsGroup, SettingsListRow } from '@oppenheimer/design-system-web';
+import { SettingsGroup, SettingsListRow } from '@oppenheimer/design-system-web';
 import { useSuspensePersonFacts } from '@oppenheimer/frontend-consumer/react';
-import { ErrorAlert } from '@oppenheimer/frontend-web';
+import { ErrorAlert, LoadMore } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { KeptFactRow } from './kept-fact-row';
 
@@ -31,28 +31,12 @@ export function PersonFacts() {
           facts.map((fact) => <KeptFactRow key={fact.id} fact={fact} />)
         )}
       </SettingsGroup>
-      {moreError ? (
-        <ErrorAlert
-          error={moreError}
-          fallback={t('settings.memory.olderFailed')}
-          action={
-            <Button size="sm" variant="outline" onClick={loadMore}>
-              {t('common.retry')}
-            </Button>
-          }
-        />
-      ) : hasMore ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="self-start"
-          pending={loadingMore}
-          pendingLabel={t('settings.memory.loadingOlder')}
-          onClick={loadMore}
-        >
-          {t('settings.memory.loadOlder')}
-        </Button>
-      ) : null}
+      <LoadMore
+        list={{ hasMore, loadMore, loadingMore, moreError }}
+        label={t('settings.memory.loadOlder')}
+        pendingLabel={t('settings.memory.loadingOlder')}
+        failedFallback={t('settings.memory.olderFailed')}
+      />
     </section>
   );
 }

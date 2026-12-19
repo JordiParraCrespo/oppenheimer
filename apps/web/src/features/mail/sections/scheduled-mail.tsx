@@ -1,6 +1,6 @@
-import { Button, SettingsGroup, SettingsHeading } from '@oppenheimer/design-system-web';
+import { SettingsGroup, SettingsHeading } from '@oppenheimer/design-system-web';
 import { useSuspenseScheduledMail } from '@oppenheimer/frontend-consumer/react';
-import { ErrorAlert } from '@oppenheimer/frontend-web';
+import { ErrorAlert, LoadMore } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { ScheduledMailRow } from '@/features/mail/sections/scheduled-mail-row';
 
@@ -25,28 +25,12 @@ export function ScheduledMail() {
           <ScheduledMailRow key={send.id} send={send} />
         ))}
       </SettingsGroup>
-      {moreError ? (
-        <ErrorAlert
-          error={moreError}
-          fallback={t('settings.mail.laterFailed')}
-          action={
-            <Button size="sm" variant="outline" onClick={loadMore}>
-              {t('common.retry')}
-            </Button>
-          }
-        />
-      ) : hasMore ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="self-start"
-          pending={loadingMore}
-          pendingLabel={t('settings.mail.loadingLater')}
-          onClick={loadMore}
-        >
-          {t('settings.mail.loadLater')}
-        </Button>
-      ) : null}
+      <LoadMore
+        list={{ hasMore, loadMore, loadingMore, moreError }}
+        label={t('settings.mail.loadLater')}
+        pendingLabel={t('settings.mail.loadingLater')}
+        failedFallback={t('settings.mail.laterFailed')}
+      />
     </div>
   );
 }

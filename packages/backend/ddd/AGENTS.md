@@ -29,7 +29,7 @@ src/
 ├── paging/
 │   ├── keyset.ts               # keysetAfter (the row comparison) + keysetPage (limit + 1 → page, next cursor)
 │   ├── cursor-codec.ts         # the one wire cursor: base64url JSON; also reads the older `|`-joined form
-│   └── keyset-cursor.ts        # keysetCursorOf(allowed, label): a list's `{ s, k, i }` cursor, uuid id, scope checked, its 400s
+│   └── keyset-cursor.ts        # keysetCursorOf(allowed, label, { key? }): every keyset list's `{ s, k, i }` cursor, uuid id, key and scope checked, its 400s
 ├── request-context.service.ts  # request-scoped context
 ├── exceptions.ts               # domain exceptions
 ├── guard.ts                    # invariant guards

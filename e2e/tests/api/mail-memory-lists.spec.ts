@@ -48,7 +48,7 @@ async function newBot(api: Api): Promise<string> {
 /** A cursor shaped like the list's own, its time a day no calendar has. */
 function forged(list: string): string {
   return Buffer.from(
-    JSON.stringify({ l: list, k: '2027-02-31 09:00:00+00', i: crypto.randomUUID() }),
+    JSON.stringify({ s: list, k: '2027-02-31 09:00:00+00', i: crypto.randomUUID() }),
     'utf8',
   ).toString('base64url');
 }
