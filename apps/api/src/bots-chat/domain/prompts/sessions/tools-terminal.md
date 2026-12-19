@@ -48,7 +48,7 @@ Types text and keys into a blank terminal, then returns its screen.
 
 Types into a blank terminal from open_terminal, as a person would, then waits and returns the screen. `text` is typed literally: a command line or an answer. `keys` are pressed after it by name: Enter runs a command, C-c interrupts, C-d ends input, Tab, Escape, and the arrows. So a command is text plus keys ["Enter"]. Wait for something that shows the command finished (wait_for your prompt, or a program's question), not a fixed time. Never type a password or secret: when a program asks for one, tell the person to type it in the console. If the answer says what you gave may already have been typed, read the screen with read_terminal before typing again.
 
-Limits: text is at most {{terminalTextMax}} characters; at most 32 keys a call; waits are at most {{terminalWaitMaxSeconds}} s.
+Limits: text is at most {{terminalTextMax}} characters; at most {{terminalKeysMax}} keys a call; waits are at most {{terminalWaitMaxSeconds}} s.
 
 <!-- fragment: type-in-terminal-text -->
 
