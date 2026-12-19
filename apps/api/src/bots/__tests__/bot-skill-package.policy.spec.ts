@@ -1,4 +1,8 @@
-import { readSkillPackage, type SkillPackageEntry } from '../domain/bot-skill-package.policy';
+import { parse } from 'yaml';
+import {
+  readSkillPackage as readWith,
+  type SkillPackageEntry,
+} from '../domain/bot-skill-package.policy';
 
 /**
  * Reading a skill folder written elsewhere: the Agent Skills layout, read
@@ -6,6 +10,9 @@ import { readSkillPackage, type SkillPackageEntry } from '../domain/bot-skill-pa
  * past a limit here is installed in part, or with a file that leaves its
  * folder.
  */
+const readSkillPackage = (entries: readonly SkillPackageEntry[], fallbackName?: string) =>
+  readWith(entries, parse, fallbackName);
+
 const text = (path: string, content: string): SkillPackageEntry => ({
   path,
   bytes: new TextEncoder().encode(content),

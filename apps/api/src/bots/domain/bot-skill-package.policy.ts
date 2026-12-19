@@ -6,7 +6,6 @@ import {
   BOT_SKILL_PACKAGE_FILES_MAX,
   botSkillNameOf,
 } from '@oppenheimer/shared';
-import { parse as parseYaml } from 'yaml';
 
 /**
  * Reads a skill folder written elsewhere (a GitHub folder, an upload): the
@@ -69,6 +68,9 @@ const BINARY_EXTENSIONS = /\.(exe|dll|so|dylib|bin|o|a|class|jar|pyc|wasm)$/i;
 const FRONT_MATTER = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 const utf8 = new TextDecoder('utf-8', { fatal: true });
 
+/** Parses YAML front matter: the API's `yaml`, which the domain does not import. Throws on bad YAML. */
+export type FrontMatterParser = (yaml: string) => unknown;
+
 /**
  * Reads the folder. `fallbackName` is the folder's own name, for a
  * `SKILL.md` whose front matter names none (a GitHub folder's last segment,
@@ -76,6 +78,7 @@ const utf8 = new TextDecoder('utf-8', { fatal: true });
  */
 export function readSkillPackage(
   entries: readonly SkillPackageEntry[],
+  parseYaml: FrontMatterParser,
   fallbackName = '',
 ): SkillPackageResult {
   const files = entries.filter((entry) => !isDirectory(entry));
@@ -124,7 +127,7 @@ export function readSkillPackage(
   texts.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 
   const skillFile = texts.find((file) => file.path === SKILL_FILE)?.content ?? '';
-  const parsed = parseSkillFile(skillFile);
+  const parsed = parseSkillFile(skillFile, parseYaml);
   if (!parsed.ok) return parsed;
   const { meta, body } = parsed;
 
@@ -233,6 +236,7 @@ function textOf(bytes: Uint8Array): string | null {
 
 function parseSkillFile(
   text: string,
+  parseYaml: FrontMatterParser,
 ):
   | { ok: true; meta: Record<string, unknown>; body: string }
   | { ok: false; refusal: SkillPackageRefusal } {
