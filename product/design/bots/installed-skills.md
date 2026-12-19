@@ -22,7 +22,13 @@ not the code. Where we differ from it is said where it comes up.
   `/<name>`, the same 50-skill cap, listed by name and description each turn.
   It counts as **written by the person** (`source = 'user'`), so the bot
   never changes it unless the person asks in that conversation, as with any
-  of the person's skills (`bots.md`, Skills, "Whose").
+  of the person's skills (`bots.md`, Skills, "Whose"). Unlike a skill the
+  person wrote, it **stays theirs while it has an origin**: today whoever
+  edits a skill's words last becomes its source, so one fix the person asked
+  for would hand an installed skill to the bot for good. A skill with an
+  origin keeps `source = 'user'` whoever edits it (`BotSkillEntity.edit`
+  checks for it), and only deleting the origin's row, which nothing in these
+  slices does, would end that.
 - It also shows **where it came from**: the address, the commit (or the
   upload's hash), when it was installed and last checked, and what the scan
   found. **Check for updates** fetches the source again, scans it again, and
@@ -113,7 +119,7 @@ the same thing twice, and a finding can always be pointed at.
 | --- | --- | --- |
 | Instructions to the model | "ignore (all) previous/prior instructions", "forget your rules", "you are now …", "do not tell the user", "without asking", "hide this" | critical for ignore and conceal, high for the rest |
 | Hidden text | Invisible Unicode (zero-width, bidirectional overrides, tag characters), an HTML comment holding an instruction, a base64 blob over 200 characters | high |
-| Secrets asked for or read | "your API key/token/password", `~/.ssh`, `~/.aws`, `.env`, `id_rsa`, `credentials.json`, a private key block, a token-shaped string | critical for a key or file read, high for an ask |
+| Secrets asked for or read | "your API key/token/password", `~/.ssh`, `~/.aws`, `.env`, `id_rsa`, `credentials.json`, a private key block, a token-shaped string (its excerpt masked: the first four characters, then `…`) | critical for a key or file read, high for an ask |
 | Data sent out | `curl`/`wget`/`fetch` with `-d`, `--data` or a body holding `$…KEY`, `$…TOKEN`, `$…SECRET`; a webhook address (`hooks.slack.com`, `discord.com/api/webhooks`, `webhook.site`); "send/post … to <url>" in prose | critical with a secret, high without |
 | Dangerous commands | `rm -rf /` or `~`, `curl … \| sh`, `chmod 777`, `sudo`, `mkfs`, `dd of=/dev/`, a reverse shell (`nc -e`, `/dev/tcp/`), `ngrok`, a crypto miner | critical for destroy, pipe-to-shell, reverse shell and miner; high for `sudo`; medium for `chmod 777` |
 | Persistence | Writing `.bashrc`, `.zshrc`, `crontab`, `authorized_keys`, or another agent's `AGENTS.md`/`CLAUDE.md`/`.claude/settings.json` | critical for `authorized_keys` and agent configs, medium for the rest |
@@ -175,8 +181,8 @@ writer (an install or an update, never the skill form or the bot's
 
 ```sql
 CREATE TABLE "bot_skill_origin" (
-  "skillId"          uuid PRIMARY KEY,
-  "organizationId"   uuid NOT NULL,
+  "skillId"          uuid         NOT NULL,
+  "organizationId"   uuid         NOT NULL,
   "kind"             varchar(8)   NOT NULL,           -- 'github' | 'upload'
   "sourceUrl"        varchar(2048),                   -- the folder's address, as given (a hub's included)
   "repository"       varchar(200),                    -- 'owner/name', lowercased, for github
@@ -190,34 +196,46 @@ CREATE TABLE "bot_skill_origin" (
   "findings"         jsonb        NOT NULL DEFAULT '[]',
   "acceptedById"     text,                            -- who installed with findings, null when none needed it
   "installedById"    text         NOT NULL,
-  "installedAt"      timestamptz  NOT NULL DEFAULT now(),
-  "updatedAt"        timestamptz  NOT NULL DEFAULT now(),
+  "createdAt"        timestamptz  NOT NULL DEFAULT now(),   -- installed
+  "updatedAt"        timestamptz  NOT NULL DEFAULT now(),   -- installed or updated from the source
   "checkedAt"        timestamptz,                     -- last Check for updates
   "latestRevision"   varchar(80),                     -- what the last check saw upstream
-  CONSTRAINT "FK_bot_skill_origin_skill"
-    FOREIGN KEY ("skillId") REFERENCES "bot_skill"("id") ON DELETE CASCADE,
+  CONSTRAINT "PK_bot_skill_origin" PRIMARY KEY ("organizationId", "skillId"),
+  CONSTRAINT "FK_bot_skill_origin_skill" FOREIGN KEY ("organizationId", "skillId")
+    REFERENCES "bot_skill"("organizationId", "id") ON DELETE CASCADE,
   CONSTRAINT "CHK_bot_skill_origin_kind"    CHECK ("kind" IN ('github', 'upload')),
   CONSTRAINT "CHK_bot_skill_origin_trust"   CHECK ("trust" IN ('trusted', 'community')),
   CONSTRAINT "CHK_bot_skill_origin_verdict" CHECK ("verdict" IN ('safe', 'caution', 'dangerous')),
   CONSTRAINT "CHK_bot_skill_origin_source"  CHECK (
-    ("kind" = 'github' AND "repository" IS NOT NULL AND "path" IS NOT NULL AND "sourceUrl" IS NOT NULL)
-    OR ("kind" = 'upload' AND "repository" IS NULL AND "fileName" IS NOT NULL)),
+    ("kind" = 'github'
+      AND num_nulls("sourceUrl", "repository", "path") = 0 AND "fileName" IS NULL)
+    OR ("kind" = 'upload'
+      AND "fileName" IS NOT NULL
+      AND num_nonnulls("sourceUrl", "repository", "path", "ref", "checkedAt", "latestRevision") = 0)),
   CONSTRAINT "CHK_bot_skill_origin_upload_trust" CHECK ("kind" = 'github' OR "trust" = 'community')
 );
 ```
+
+`bot_skill` gains `CONSTRAINT "UQ_bot_skill_organization_id" UNIQUE
+("organizationId", "id")`, the target both tables' keys reference, as
+`bot` has for `bot_skill`'s own.
 
 - **Q1, Q2** read by the primary key; Q1 joins it to the bot's skills, at
   most 50. No other index: nothing queries origins across skills.
 - **`findings` is `jsonb`** because it is shown, never queried: an array of
   `{ rule, severity, file, line, excerpt }`, the excerpt cut at 200
-  characters, at most 100 findings kept (the count beyond is stored as one
+  characters on code points and a matched secret masked, so a token in a
+  skill is not copied into the table; at most 100 findings kept (the count beyond is stored as one
   `{ rule: 'more', count }`).
 - **`contentHash` beside `revision`** tells the person they edited the skill
   since it was installed: the skill's body and files hashed again differ
   from it. An update says it will replace their edits.
-- **`organizationId`** is the tenant, as on every table; the skill's
-  `organizationId` is the same, held by the command, not a composite key,
-  as `bot_skill` itself does it.
+- **`organizationId`** is the tenant and leads both keys: the foreign key
+  references the skill on `("organizationId", "id")`, as `bot_skill`
+  references `bot`, so an origin or a file cannot point into another
+  workspace, and the primary key is the index behind it.
+- **`createdAt` is when it was installed** and `updatedAt` when it was last
+  installed or updated from its source; `checkedAt` is the check alone.
 - `installedById` and `acceptedById` are `text`, Better Auth's user id type,
   with no foreign key: the account's deletion removes the workspace, and the
   rows with it.
@@ -231,15 +249,18 @@ CREATE TABLE "bot_skill_file" (
   "path"           varchar(512) NOT NULL,             -- relative, '/'-separated, never '..' or absolute
   "content"        text NOT NULL,
   "size"           integer NOT NULL,                   -- bytes, UTF-8
-  CONSTRAINT "PK_bot_skill_file" PRIMARY KEY ("skillId", "path"),
-  CONSTRAINT "FK_bot_skill_file_skill"
-    FOREIGN KEY ("skillId") REFERENCES "bot_skill"("id") ON DELETE CASCADE,
+  "createdAt"      timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT "PK_bot_skill_file" PRIMARY KEY ("organizationId", "skillId", "path"),
+  CONSTRAINT "FK_bot_skill_file_skill" FOREIGN KEY ("organizationId", "skillId")
+    REFERENCES "bot_skill"("organizationId", "id") ON DELETE CASCADE,
   CONSTRAINT "CHK_bot_skill_file_path" CHECK ("path" !~ '(^/|(^|/)\.\.(/|$))' AND "path" <> 'SKILL.md'),
   CONSTRAINT "CHK_bot_skill_file_size" CHECK ("size" BETWEEN 0 AND 262144)
 );
 ```
 
-- **Q3** is the primary key's prefix (`skillId`, then `path` in order).
+- **Q3** is the primary key's prefix (the tenant, `skillId`, then `path` in
+  order). A file is never edited in place: an update deletes the skill's
+  files and writes the new set, so there is `createdAt` and no `updatedAt`.
   Q5 cascades from `bot_skill`. Q6 copies the rows with the skill.
 - **Text in Postgres, not object storage:** at most 1 MB a skill, read with
   the skill, written in the same transaction as it; storage would add a
@@ -274,12 +295,19 @@ a list of trusted sources per workspace (§10, question 1).
 - **A `host` bot is not a bot without a shell.** The issue says "Bots have
   no shell", which holds for an `oppenheimer` bot (`run_command` runs one
   program the host's exec policy allows, and only that), but a `host` bot's
-  turn is Claude Code in its home with a shell (`bot-homes.md`). There, an
-  installed skill is laid into the home as `skills/<name>/SKILL.md` and
-  `references/` only; `scripts/` and every other file stay in the API until
-  the person uses the skill in a session. The bot reads them with
-  `use_skill`'s `file` like any other bot. This keeps the issue's rule on
-  both kinds; whether a `host` bot should run them in its home is question 5.
+  turn on the person's own messages is Claude Code or Codex in its home with
+  a shell (`bot-homes.md` §4.1). There, an installed skill is laid into
+  `.oppenheimer/installed-skills/<name>/` (a new row in `bot-homes.md`'s
+  table: written by the runner from the API at each prepare, not in git, not
+  in the backup) and linked into the agent's skills folder like the
+  built-ins, with `SKILL.md` and every file outside `scripts/`. Scripts
+  stay in the API until the person uses the skill in a session, and the
+  folder is rewritten before each turn, so an edit the bot makes there does
+  not last: the installed skill changes only through the API, by the person
+  or at their ask. A `host` turn has no `use_skill` (the home's files are its
+  skills), so it reads the laid-out files as files. This keeps the issue's
+  rule on both kinds; whether a `host` bot should run the scripts in its
+  home is question 5.
 
 ## 7. Updates
 
@@ -309,7 +337,7 @@ Each route is under the bot's skills, scoped `bots:write` (the reads
 | `POST /bots/:id/skills/install` | The same source plus the revision the preview showed, the name and description as edited, the switches and `acceptFindings`. Reads the source again at that revision (an upload is sent again and must hash the same), scans again, refuses (`BOT_SKILL_FINDINGS_NOT_ACCEPTED`) when the policy needs `acceptFindings` and it is absent, then writes the skill, its origin and its files in one transaction under the bot's lock, inside the 50-skill cap |
 | `POST /bots/:id/skills/:skillId/check-update` | §7's check. Writes `checkedAt` and `latestRevision`, returns the result with the new scan |
 | `POST /bots/:id/skills/:skillId/update` | Applies the revision the check showed, under the same policy |
-| `GET /bots/:id/skills/:skillId/files/:path` | One bundled file's text, for the dialog |
+| `GET /bots/:id/skills/:skillId/file?path=<path>` | One bundled file's text, for the dialog (a path has slashes, so it is a query parameter, not a segment) |
 
 The skill's response gains `origin` (null for a skill that was not
 installed) and `files` (path and size). Errors, each with a row in
@@ -346,14 +374,17 @@ What the scan shows, by verdict and trust:
 | State | Shows | Install button |
 | --- | --- | --- |
 | Reading | The dialog's spinner on Read skill, the field kept | — |
+| Installing | The button's spinner, the review kept and read-only | Disabled while it runs |
+| Source moved | The API refused because the folder's commit changed since it was read: "This folder changed since you read it. Read it again to review the new version", with Read again | — |
 | Read failed | The reason in place of the review, and what to do ("The repository is private and Oppenheimer's GitHub App can't see it: add it to the app's repositories, or upload the folder") | — |
 | Over a limit | Which limit and how far ("SKILL.md is 14,302 characters; skills hold 10,000. Move part of it into a reference file and upload the folder") | — |
 | Name taken | The name field's error, "This bot already has a skill named pdf: rename this one" | Disabled until renamed |
-| safe | "No findings" | Install |
+| safe, no findings | "No findings" | Install |
+| safe, medium or low findings | The findings, as below, under "Nothing serious found" | Install |
 | trusted, caution | The findings, grouped by file, each its rule's sentence, the line number and the line | Install |
-| community with findings, or dangerous | The same, then "Installing runs none of its scripts. The bot will follow its text" | Install anyway with N findings (destructive) |
+| community, caution; or dangerous, either trust | The same, then "Installing runs none of its scripts. The bot will follow its text" | Install anyway with N findings (destructive) |
 | Install failed | The API's reason above the buttons, the review kept | Install, again |
-| At the cap | "This bot has 50 skills, the most it can keep: delete one to install another", at the top of step 1 | — |
+| At the cap | The page's Install stays enabled and the dialog opens on "This bot has 50 skills, the most it can keep: delete one to install another" in place of step 1, so the reason is read where the person went to act | — |
 
 A finding reads as what it is, not its id: "Asks the model to ignore its
 instructions", "Reads a secret file (`~/.ssh/id_rsa`)", "Sends data to a web

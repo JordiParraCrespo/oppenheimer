@@ -127,6 +127,7 @@ runner, `bothome.Entries`), so a new entry is one row here and one there.
 | `AGENTS.md`, `CLAUDE.md` | runner, with bytes the API renders (§3.2) | before each turn | no | no |
 | `USER.md` | runner, from the API's shared memory | before each turn | no | no |
 | `.oppenheimer/skills/` | runner, from the API's built-in skills | each prepare | no | no |
+| `.oppenheimer/installed-skills/` | runner, from the API's installed skills, without `scripts/` (proposed, `installed-skills.md` §6) | each prepare | no | no |
 | skill links | runner, from the agent catalog | each prepare | no | no |
 | `inbox/` | runner, from what was sent to the bot | as it arrives | no | no |
 | `SOUL.md`, `INSTRUCTIONS.md` | bot; person through Settings | never | yes | whole |
