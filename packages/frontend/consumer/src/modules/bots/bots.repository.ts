@@ -689,11 +689,6 @@ function toConversation(dto: BotConversationResponseDto): BotConversationEntity 
   );
 }
 
-/**
- * The workspace's bots, their sidebar groups, their two documents and what they
- * remember. Every call is the API's; nothing here holds a rule of its own, so
- * there is no service.
- */
 /** The workspace routines list's filters, with the one bot it may be narrowed to. */
 export interface RoutinesFilter extends AutomationListFilter {
   botId?: string;
@@ -702,6 +697,11 @@ export interface RoutinesFilter extends AutomationListFilter {
 /** One page of every bot's routines, with the pills' counts and the facets. */
 export type RoutinePage = Omit<AutomationPage, 'items'> & { items: BotRoutineEntity[] };
 
+/**
+ * The workspace's bots, their sidebar groups, their two documents and what they
+ * remember. Every call is the API's; nothing here holds a rule of its own, so
+ * there is no service.
+ */
 @injectable()
 export class BotsRepository {
   constructor(
