@@ -226,7 +226,15 @@ export class BotMailOrganizeToolsFactory implements BotToolArea {
       asks: true,
       scope: 'mail:write',
       description: promptText('mail/tools-organize.create-label'),
-      input: z.object({ account, name: z.string().trim().min(1).max(225) }),
+      input: z.object({
+        account,
+        name: z
+          .string()
+          .trim()
+          .min(1)
+          .max(225)
+          .describe(promptText('mail/tools-organize.create-label-name')),
+      }),
       normalize: async (call, context) => ({
         ...call,
         account: (await this.connection(call, context)).id,

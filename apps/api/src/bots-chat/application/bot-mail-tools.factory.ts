@@ -50,6 +50,15 @@ export const MAIL_ATTACHMENTS_PER_TURN = 10;
 
 const account = z.string().trim().min(1).max(320).describe(promptText('mail/tools.account'));
 
+/** How many one search or drafts call answers per account. */
+const mailLimit = z
+  .number()
+  .int()
+  .min(1)
+  .max(MAIL_SEARCH_LIMIT_MAX)
+  .default(10)
+  .describe(promptText('mail/tools.limit', { max: String(MAIL_SEARCH_LIMIT_MAX), fallback: '10' }));
+
 /**
  * Mail, the reads: the owner's own Gmail accounts, searched in Gmail's query
  * language, threads read in full, labels, drafts, and attachments opened. Every
@@ -108,14 +117,17 @@ export class BotMailToolsFactory implements BotToolArea {
           .max(500)
           .default('')
           .describe(promptText('mail/tools.search-mail-query')),
-        account: account.optional(),
-        limit: z.number().int().min(1).max(MAIL_SEARCH_LIMIT_MAX).default(10),
+        account: account.optional().describe(promptText('mail/tools.search-mail-account')),
+        limit: mailLimit,
         page_token: z
           .string()
           .max(500)
           .optional()
           .describe(promptText('mail/tools.search-mail-page-token')),
-        include_spam_trash: z.boolean().default(false),
+        include_spam_trash: z
+          .boolean()
+          .default(false)
+          .describe(promptText('mail/tools.search-mail-include-spam-trash')),
       }),
       run: async (input, context) => {
         if (input.page_token && !input.account) {
@@ -227,8 +239,8 @@ export class BotMailToolsFactory implements BotToolArea {
       }),
       input: z.object({
         account,
-        limit: z.number().int().min(1).max(MAIL_SEARCH_LIMIT_MAX).default(10),
-        page_token: z.string().max(500).optional(),
+        limit: mailLimit,
+        page_token: z.string().max(500).optional().describe(promptText('mail/tools.page-token')),
       }),
       run: async (input, context) => {
         const connection = await this.accounts.one(context.owner, input.account);
@@ -267,7 +279,12 @@ export class BotMailToolsFactory implements BotToolArea {
           .min(1)
           .max(100)
           .describe(promptText('mail/tools.read-mail-attachment-message-id')),
-        part_id: z.string().trim().min(1).max(50).describe("The attachment's part id."),
+        part_id: z
+          .string()
+          .trim()
+          .min(1)
+          .max(50)
+          .describe(promptText('mail/tools.read-mail-attachment-part-id')),
       }),
       run: async (input, context) => {
         if (!context.budget.take('read_mail_attachment', MAIL_ATTACHMENTS_PER_TURN)) {

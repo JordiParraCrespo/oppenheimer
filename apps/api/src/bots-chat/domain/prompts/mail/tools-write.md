@@ -2,23 +2,23 @@
 
 <!-- fragment: account -->
 
-Which Gmail account: its account id, its address, or its name, as list_gmail_accounts gives them.
+Which Gmail account: its account id, its address, or its name, as list_gmail_accounts gives them. Required.
 
 <!-- fragment: recipients -->
 
-Email addresses, with or without a name: "Ana <ana@acme.test>".
+Email addresses, with or without a name: "Ana <ana@acme.test>". Default none.
 
 <!-- fragment: message-kind -->
 
-reply and reply_all answer message_id in its thread, to its sender (and everyone, for reply_all); forward sends it on with its files.
+new, reply, reply_all or forward. A reply or reply_all answers message_id in its thread, to its sender (and everyone, for reply_all); a forward sends message_id on with its files. Default new.
 
 <!-- fragment: message-message-id -->
 
-The message answered or forwarded.
+The message answered or forwarded, from search_mail or read_mail_thread. Required for a reply, reply_all or forward.
 
 <!-- fragment: message-subject -->
 
-Leave out on a reply or forward to keep the original with Re: or Fwd:.
+The subject. Leave it out on a reply or forward to keep the original with Re: or Fwd:.
 
 <!-- fragment: message-body -->
 
@@ -26,15 +26,15 @@ What you write, in plain text with light markdown (paragraphs, - lists, **bold**
 
 <!-- fragment: message-from -->
 
-Send from one of the account's Gmail send-as addresses; leave out for its default.
+One of the account's Gmail send-as addresses. Default: the account's own address.
 
 <!-- fragment: message-signature -->
 
-Add the address's Gmail signature.
+Add the address's Gmail signature. Default true.
 
 <!-- fragment: message-attachments -->
 
-Files to attach: a file of a message in the account by { message_id, part_id }, or an image the person sent in this chat by { chat_image } with its image id. A forward carries its own files already.
+Files to attach: a file of a message in the account as { message_id, part_id }, or an image the person sent in this chat as { chat_image } with its image id. A forward carries its own files already. Default none.
 
 <!-- fragment: plan-leave-out-oppenheimer -->
 
@@ -42,19 +42,29 @@ Leave out: Oppenheimer fills it in with the message as it will go.
 
 <!-- fragment: create-draft -->
 
-Saves a message as a draft in the person's Gmail: new, a reply or reply-all in its thread, or a forward with its files. Nothing is sent: the person sees the draft in Gmail and sends it, or asks you to with send_draft. Prefer a draft when the person has not said to send. Answers the draft id and a link that opens it.
+Saves a new, reply or forward message as a draft in the person's Gmail. Nothing is sent.
+
+Use it when the person has not said to send. A reply or reply-all goes in its thread; a forward carries its files. The answer gives the draft id and a link that opens it in Gmail. The person sends it from Gmail, or asks you to with send_draft.
+
+Limits: at most {{mailRecipientsMax}} recipients.
 
 <!-- fragment: update-draft -->
 
-Rewrites a draft in the person's Gmail, whole: give every field as the draft should now be (the recipients, subject and body you want, not only what changes). Use list_mail_drafts or an earlier answer for its draft id. Nothing is sent.
+Rewrites a Gmail draft as a whole. Nothing is sent.
+
+Give every field as the draft should now be, not only what changes: the recipients, subject and body you want. Take the draft id from list_mail_drafts or from create_draft's answer.
+
+Limits: at most {{mailRecipientsMax}} recipients.
 
 <!-- fragment: update-draft-draft-id -->
 
-The draft (from list_mail_drafts or create_draft).
+The draft, from list_mail_drafts or create_draft. Required.
 
 <!-- fragment: delete-draft -->
 
-Deletes a draft from the person's Gmail, for good. Asks the person first.
+Deletes a Gmail draft for good, after the person says yes.
+
+It asks the person first, showing the draft, unless your permissions allow it. Nothing else is deleted. For mail that is not a draft, use trash_mail.
 
 <!-- fragment: send-mail -->
 
@@ -62,15 +72,19 @@ Sends a message from the person's Gmail: new, a reply or reply-all in its thread
 
 <!-- fragment: schedule-mail -->
 
-Schedules a message, or one of the person's drafts (give draft_id and leave the message fields out), to send from their Gmail at a time: up to {{mailScheduleMaxDays}} days ahead, sent within a minute of it. Always asks the person first, showing the message and the time; their yes is for that message at that time, and changing either means asking again. It is scheduled, not sent: say so, with when it goes. list_sent_mail shows it; cancel_scheduled_mail stops it until it goes. Files from mail only: an image from this chat cannot wait.
+Schedules a Gmail message, or one of its drafts, to send at a set time after approval.
+
+Give the message fields, or draft_id with the message fields left out. It is sent within a minute of send_at. Always asks the person first, showing the message and the time; their yes covers that message at that time, and a change to either means asking again. It is scheduled, not sent: say so, with when it goes. list_sent_mail shows it; cancel_scheduled_mail stops it until it goes. Files come from mail only: an image from this chat cannot wait.
+
+Limits: up to {{mailScheduleMaxDays}} days ahead; at most {{mailRecipientsMax}} recipients.
 
 <!-- fragment: schedule-mail-send-at -->
 
-When to send, as ISO 8601 with its offset: 2026-11-02T09:00:00+01:00.
+When to send, as ISO 8601 with its offset: 2026-11-02T09:00:00+01:00. Required.
 
 <!-- fragment: schedule-mail-draft-id -->
 
-Send this draft as it stands at that time, instead of a new message.
+Send this draft as it stands at that time, instead of a new message; leave the message fields out. Default: a new message from the fields.
 
 <!-- fragment: schedule-mail-scheduled-id-from -->
 
@@ -78,11 +92,13 @@ Scheduled (id {{id}}) from {{email}} for {{formatToolTime}}: "{{subject}}". It g
 
 <!-- fragment: cancel-scheduled-mail -->
 
-Cancels a scheduled send before it goes; it is never sent. Its id is in schedule_mail's answer and in list_sent_mail.
+Cancels a scheduled Gmail send before it goes.
+
+The message is never sent. The id is in schedule_mail's answer and in list_sent_mail.
 
 <!-- fragment: cancel-scheduled-mail-id -->
 
-The scheduled send (from schedule_mail or list_sent_mail).
+The scheduled send, from schedule_mail or list_sent_mail. Required.
 
 <!-- fragment: cancel-scheduled-mail-done -->
 
@@ -94,11 +110,13 @@ Sends one of the person's Gmail drafts as it stands. Always asks the person firs
 
 <!-- fragment: list-sent-mail -->
 
-Lists what bots sent or scheduled from the person's Gmail accounts, newest first: when, from which account, to whom, the subject and Gmail's message id, or for a scheduled one its id and when it goes. Only bot sends are listed; the person's own are in Gmail's Sent.
+Lists the Gmail messages bots sent or scheduled for the person, newest first.
+
+Shows when, from which account, to whom, the subject and Gmail's message id; a scheduled send shows its id and when it goes. Only bot sends are listed: the person's own mail is in Gmail's Sent folder.
 
 <!-- fragment: list-sent-mail-bot-has-sent -->
 
-No bot has sent mail from these accounts.
+No bot has sent mail from these accounts. The person's own mail is in Gmail's Sent folder.
 
 <!-- fragment: send -->
 
@@ -119,3 +137,7 @@ This send has no planned message. Call the tool again to ask.
 <!-- fragment: draft-answer-content -->
 
 {{said}} in {{accountEmail}} (draft id {{draftId}}); nothing was sent.
+
+<!-- fragment: list-sent-mail-limit -->
+
+How many sends to list, 1 to 50. Default 20.
