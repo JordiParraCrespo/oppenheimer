@@ -2,7 +2,7 @@ import { HttpSseTransport } from '../transport/http-sse.transport';
 import type { Transport } from '../transport/transport';
 import { AnthropicMessagesProvider } from './anthropic-messages.provider';
 import { ModelError } from './model.errors';
-import type { ModelProvider } from './model.types';
+import type { ModelEffort, ModelProvider } from './model.types';
 import { OpenAiChatCompletionsProvider } from './openai-chat-completions.provider';
 import { OpenAiResponsesProvider } from './openai-responses.provider';
 
@@ -23,11 +23,30 @@ export interface ModelProviderSettings {
   provider: ModelProviderId;
   /** The workspace's key; for `chatgpt` the sign-in's access token. */
   apiKey: string;
-  /** Overrides the provider's endpoint. */
+  /**
+   * Overrides the provider's endpoint. Deployment configuration only: the
+   * engine calls it and returns the start of its error bodies, so a value a
+   * workspace or a bot can set is checked where that setting is validated
+   * (https, and no private or loopback address) before it reaches here.
+   */
   baseUrl?: string;
   /** The ChatGPT account the access token acts for. Required for `chatgpt`. */
   accountId?: string;
 }
+
+/**
+ * The effort levels each provider takes, lowest first, from the coding-agent
+ * catalog's lists (`@oppenheimer/shared`, `agents/effort-levels.ts`) and
+ * the bot catalog: a level above the provider's highest is sent as its
+ * highest rather than refused with a 400. A model that takes fewer, or none,
+ * is the bot catalog's to offer.
+ */
+const CLAUDE: readonly ModelEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
+const GLM: readonly ModelEffort[] = ['low', 'medium', 'high'];
+const DEEPSEEK: readonly ModelEffort[] = ['low', 'high', 'max'];
+const CODEX: readonly ModelEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
+const GROK: readonly ModelEffort[] = ['low', 'medium', 'high', 'xhigh'];
+const GEMINI: readonly ModelEffort[] = ['low', 'medium', 'high', 'xhigh'];
 
 /** A Claude subscription's token (`claude setup-token`), which only Claude Code may use. */
 const SUBSCRIPTION_TOKEN = /^sk-ant-oat/;
@@ -60,7 +79,7 @@ export function createModelProvider(
           baseUrl: at('https://api.anthropic.com'),
           auth: 'x-api-key',
           images: true,
-          effort: true,
+          effort: CLAUDE,
           defaultMaxOutputTokens: 64_000,
         },
         transport,
@@ -73,7 +92,7 @@ export function createModelProvider(
           baseUrl: at('https://api.z.ai/api/anthropic'),
           auth: 'bearer',
           images: false,
-          effort: true,
+          effort: GLM,
           defaultMaxOutputTokens: 32_000,
         },
         transport,
@@ -86,7 +105,7 @@ export function createModelProvider(
           baseUrl: at('https://api.deepseek.com/anthropic'),
           auth: 'bearer',
           images: false,
-          effort: true,
+          effort: DEEPSEEK,
           defaultMaxOutputTokens: 32_000,
         },
         transport,
@@ -98,6 +117,7 @@ export function createModelProvider(
           apiKey,
           baseUrl: at('https://api.openai.com/v1'),
           images: true,
+          effort: CODEX,
           reasoningReplay: true,
         },
         transport,
@@ -121,6 +141,7 @@ export function createModelProvider(
             originator: 'oppenheimer',
           },
           images: true,
+          effort: CODEX,
           reasoningReplay: true,
         },
         transport,
@@ -132,6 +153,7 @@ export function createModelProvider(
           apiKey,
           baseUrl: at('https://api.x.ai/v1'),
           images: true,
+          effort: GROK,
           reasoningReplay: false,
         },
         transport,
@@ -143,6 +165,7 @@ export function createModelProvider(
           apiKey,
           baseUrl: at('https://generativelanguage.googleapis.com/v1beta/openai'),
           images: true,
+          effort: GEMINI,
         },
         transport,
       );

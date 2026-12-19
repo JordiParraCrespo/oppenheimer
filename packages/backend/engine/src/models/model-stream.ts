@@ -154,7 +154,7 @@ export async function* runModelStream(
     reason,
     message: builder.message(),
     usage: { ...builder.usage },
-    ...(error ? { error } : {}),
+    ...(error ? { error: builder.toolCalls > 0 ? afterToolCall(error) : error } : {}),
   });
   const network = (what: string) =>
     new ModelError('network', call.provider, `${call.provider}: ${what}. Try again.`);
@@ -182,18 +182,26 @@ export async function* runModelStream(
     }
     const reader = call.read(response.events(), builder);
     let end: StreamEnd | null = null;
-    for (;;) {
-      const step = await reader.next();
-      if (signal.aborted) {
-        await reader.return(null).catch(() => undefined);
-        yield done('aborted');
-        return;
+    let finished = false;
+    try {
+      for (;;) {
+        const step = await reader.next();
+        if (signal.aborted) {
+          yield done('aborted');
+          return;
+        }
+        if (step.done) {
+          finished = true;
+          end = step.value;
+          break;
+        }
+        yield step.value;
       }
-      if (step.done) {
-        end = step.value;
-        break;
-      }
-      yield step.value;
+    } finally {
+      // Stopped early (an abort, or a caller that stopped reading): closing
+      // the reader cancels the response body, so the provider stops
+      // generating tokens nobody reads.
+      if (!finished) await reader.return(null).catch(() => undefined);
     }
     if (!end) yield done('error', network('the stream ended before the model finished'));
     else if (end.reason === 'error') yield done('error', end.error);
@@ -235,7 +243,7 @@ export function kindOfStatus(status: number, text: string): ModelErrorKind {
 
 /** How the providers word a request past the model's window, where no code says it. */
 export const TOO_LONG =
-  /prompt is too long|context[_ ]length|context window|maximum context|exceed context limit|too many tokens|input token count|exceeds the maximum/i;
+  /prompt is too long|context[_ ]length|context window|maximum context|exceed context limit|too many tokens|input token count|maximum number of tokens/i;
 
 /**
  * How the providers word a refused key when the status does not say 401:
@@ -270,4 +278,15 @@ export function resetAtOf(
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/** The same error, marked as following a tool call the stream already handed out. */
+function afterToolCall(error: ModelError): ModelError {
+  if (error.afterToolCall) return error;
+  return new ModelError(error.kind, error.provider, error.message, {
+    status: error.status,
+    resetAt: error.resetAt,
+    outOfCredit: error.outOfCredit,
+    afterToolCall: true,
+  });
 }

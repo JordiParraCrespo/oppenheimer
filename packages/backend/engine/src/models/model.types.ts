@@ -10,6 +10,23 @@ export type WireFormat = 'anthropic-messages' | 'openai-responses' | 'openai-cha
 /** How hard the model thinks. An adapter maps it to what its wire takes; one that takes none ignores it. */
 export type ModelEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
+const EFFORT_ORDER: readonly ModelEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
+
+/**
+ * The level a provider is sent for the one asked: the highest it takes at or
+ * below it, else its lowest; none when it takes none. A level past what the
+ * provider knows is refused with a 400 on every call, so it is never sent.
+ */
+export function effortFor(
+  asked: ModelEffort | null | undefined,
+  takes: readonly ModelEffort[],
+): ModelEffort | null {
+  if (!asked || takes.length === 0) return null;
+  const rank = EFFORT_ORDER.indexOf(asked);
+  const below = takes.filter((level) => EFFORT_ORDER.indexOf(level) <= rank);
+  return below.at(-1) ?? takes[0] ?? null;
+}
+
 export interface TextPart {
   type: 'text';
   text: string;
@@ -147,8 +164,8 @@ export type ModelEvent =
 /** What the program must know about a provider before it asks. */
 export interface ModelCapabilities {
   images: boolean;
-  /** Whether `effort` changes anything. */
-  effort: boolean;
+  /** The effort levels the provider takes, lowest first; empty when it takes none. */
+  effort: readonly ModelEffort[];
   /** `explicit`: the adapter marks what to cache; `automatic`: the provider caches prefixes itself. */
   promptCache: 'explicit' | 'automatic' | 'none';
   /** In tokens, when the provider says; otherwise the caller's catalog knows. */

@@ -1,14 +1,15 @@
 import type { ServerEvent, Transport } from '../transport/transport';
 import { ModelError, providerDetail } from './model.errors';
-import type {
-  ImagePart,
-  ModelCapabilities,
-  ModelEffort,
-  ModelEvent,
-  ModelMessage,
-  ModelProvider,
-  ModelRequest,
-  TextPart,
+import {
+  effortFor,
+  type ImagePart,
+  type ModelCapabilities,
+  type ModelEffort,
+  type ModelEvent,
+  type ModelMessage,
+  type ModelProvider,
+  type ModelRequest,
+  type TextPart,
 } from './model.types';
 import { type MessageBuilder, parseJson, runModelStream, type StreamEnd } from './model-stream';
 import { errorOf, kindOfError, type WireError } from './openai-errors';
@@ -19,18 +20,11 @@ export interface OpenAiChatCompletionsSettings {
   apiKey: string;
   baseUrl: string;
   images: boolean;
+  /** The effort levels the endpoint takes, lowest first; empty when it takes none. */
+  effort: readonly ModelEffort[];
 }
 
 const WIRE = 'openai-chat-completions' as const;
-
-/** Chat Completions' `reasoning_effort` stops at `high`. */
-const EFFORT: Record<ModelEffort, string> = {
-  low: 'low',
-  medium: 'medium',
-  high: 'high',
-  xhigh: 'high',
-  max: 'high',
-};
 
 /**
  * OpenAI's Chat Completions over a streaming transport: Gemini's
@@ -55,7 +49,7 @@ export class OpenAiChatCompletionsProvider implements ModelProvider {
   capabilities(): ModelCapabilities {
     return {
       images: this.settings.images,
-      effort: true,
+      effort: this.settings.effort,
       promptCache: 'automatic',
       contextWindow: null,
       transports: ['http'],
@@ -64,6 +58,7 @@ export class OpenAiChatCompletionsProvider implements ModelProvider {
 
   stream(request: ModelRequest, signal: AbortSignal): AsyncIterable<ModelEvent> {
     const { id, apiKey, baseUrl } = this.settings;
+    const effort = effortFor(request.effort, this.settings.effort);
     return runModelStream(
       {
         provider: id,
@@ -89,7 +84,7 @@ export class OpenAiChatCompletionsProvider implements ModelProvider {
                   })),
                 }
               : {}),
-            ...(request.effort ? { reasoning_effort: EFFORT[request.effort] } : {}),
+            ...(effort ? { reasoning_effort: effort } : {}),
             ...(request.maxOutputTokens ? { max_completion_tokens: request.maxOutputTokens } : {}),
           },
         },
@@ -109,7 +104,7 @@ type WireMessage = Record<string, unknown>;
  * `tool` message carries text only.
  */
 function toMessages(system: string, messages: ModelMessage[]): WireMessage[] {
-  const out: WireMessage[] = [{ role: 'system', content: system }];
+  const out: WireMessage[] = system.trim() === '' ? [] : [{ role: 'system', content: system }];
   let images: ImagePart[] = [];
   const flushImages = () => {
     if (images.length === 0) return;
@@ -194,7 +189,8 @@ async function* read(
   provider: string,
   apiKey: string,
 ): AsyncGenerator<ModelEvent, StreamEnd | null> {
-  const calls = new Map<number, { id: string; extra?: unknown }>();
+  const calls: { id: string; extra?: unknown }[] = [];
+  const current = new Map<number, { id: string; extra?: unknown }>();
   let finish: string | null = null;
   let finished = false;
   for await (const raw of events) {
@@ -226,11 +222,14 @@ async function* read(
     if (delta.reasoning_content) yield builder.thinking(delta.reasoning_content);
     if (delta.content) yield builder.text(delta.content);
     for (const call of delta.tool_calls ?? []) {
+      // A chunk names its call by index; a new id is a new call even at an
+      // index already open, since Gemini can send parallel calls without one.
       const index = call.index ?? 0;
-      let open = calls.get(index);
-      if (!open && call.id && call.function?.name) {
+      let open = current.get(index);
+      if (call.id && call.function?.name && call.id !== open?.id) {
         open = { id: call.id };
-        calls.set(index, open);
+        current.set(index, open);
+        calls.push(open);
         yield builder.toolStart(call.id, call.function.name);
       }
       if (!open) continue;
@@ -246,7 +245,12 @@ async function* read(
     }
   }
   if (!finished) return null;
-  for (const [, call] of [...calls].sort(([a], [b]) => a - b)) {
+  if (finish === 'length') return { reason: 'max_tokens' };
+  if (finish === 'content_filter') return { reason: 'refused' };
+  // Only a clean finish closes the calls: one cut off by the limit or a
+  // filter has unfinished arguments and stays out of the message, as on the
+  // other wires.
+  for (const call of calls) {
     const step = builder.toolEnd(
       call.id,
       undefined,
@@ -254,7 +258,5 @@ async function* read(
     );
     if (step) yield step;
   }
-  if (finish === 'length') return { reason: 'max_tokens' };
-  if (finish === 'content_filter') return { reason: 'refused' };
   return { reason: builder.toolCalls > 0 ? 'tool_use' : 'end_turn' };
 }

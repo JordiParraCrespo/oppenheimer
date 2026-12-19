@@ -27,6 +27,8 @@ interface Wire {
   midStreamError: string;
   /** The opening of a text answer, with no end. */
   opening: string;
+  /** A tool call whose arguments never finish, then how the wire ends there. */
+  cutCall: { body: string; ending: 'whole' | 'cut' };
 }
 
 const sse = (name: string, data: unknown) => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -106,6 +108,20 @@ const WIRES: Wire[] = [
         index: 0,
         delta: { type: 'text_delta', text: 'Half an' },
       }),
+    cutCall: {
+      body:
+        sse('content_block_start', {
+          type: 'content_block_start',
+          index: 0,
+          content_block: { type: 'tool_use', id: 'call_1', name: 'get_weather', input: {} },
+        }) +
+        sse('content_block_delta', {
+          type: 'content_block_delta',
+          index: 0,
+          delta: { type: 'input_json_delta', partial_json: '{"ci' },
+        }),
+      ending: 'cut',
+    },
   },
   {
     wire: 'openai-responses',
@@ -168,6 +184,23 @@ const WIRES: Wire[] = [
       item_id: 'msg_1',
       delta: 'Half an',
     }),
+    cutCall: {
+      body:
+        sse('response.output_item.added', {
+          type: 'response.output_item.added',
+          item: { id: 'fc_1', type: 'function_call', call_id: 'call_1', name: 'get_weather' },
+        }) +
+        sse('response.function_call_arguments.delta', {
+          type: 'response.function_call_arguments.delta',
+          item_id: 'fc_1',
+          delta: '{"ci',
+        }) +
+        sse('response.incomplete', {
+          type: 'response.incomplete',
+          response: { incomplete_details: { reason: 'max_output_tokens' } },
+        }),
+      ending: 'whole',
+    },
   },
   {
     wire: 'openai-chat-completions',
@@ -219,6 +252,24 @@ const WIRES: Wire[] = [
       `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: 'Half an' } }] })}\n\n` +
       `data: ${JSON.stringify({ error: { code: 'server_error', message: 'The model is overloaded.' } })}\n\n`,
     opening: `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: 'Half an' } }] })}\n\n`,
+    cutCall: {
+      body:
+        `data: ${JSON.stringify({
+          choices: [
+            {
+              index: 0,
+              delta: {
+                tool_calls: [
+                  { index: 0, id: 'call_1', function: { name: 'get_weather', arguments: '{"ci' } },
+                ],
+              },
+            },
+          ],
+        })}\n\n` +
+        `data: ${JSON.stringify({ choices: [{ index: 0, finish_reason: 'length', delta: {} }] })}\n\n` +
+        'data: [DONE]\n\n',
+      ending: 'whole',
+    },
   },
 ];
 
@@ -415,6 +466,22 @@ describe.each(WIRES)('$wire', (wire) => {
     expect(done.message.content).toEqual([{ type: 'text', text: 'Half an' }]);
   });
 
+  it('leaves a tool call whose arguments never finished out of the message', async () => {
+    server.answer({ body: wire.cutCall.body, ending: wire.cutCall.ending });
+    const { done } = await run();
+    expect(done.message.content.filter((part) => part.type === 'tool_call')).toEqual([]);
+    expect(done.reason).not.toBe('tool_use');
+  });
+
+  it('stops the provider when the caller stops reading', async () => {
+    server.answer({ body: wire.opening, ending: 'hang' });
+    const before = server.closedEarly;
+    for await (const event of provider().stream(REQUEST, new AbortController().signal)) {
+      if (event.type === 'text.delta') break;
+    }
+    await expect.poll(() => server.closedEarly, { timeout: 2000 }).toBe(before + 1);
+  });
+
   it('reads a stream that ended cleanly but early as a network error', async () => {
     server.answer({ body: wire.opening });
     const { done } = await run();
@@ -536,6 +603,18 @@ describe('provider error bodies', () => {
     expect(error).toMatchObject({ kind: 'auth' });
   });
 
+  it('reads a 400 that only says a value exceeds the maximum as bad_request, not context_too_long', async () => {
+    const error = await errorFor('openai', 400, {
+      error: {
+        type: 'invalid_request_error',
+        code: null,
+        message:
+          "Invalid 'metadata': string too long. The value exceeds the maximum allowed length of 512.",
+      },
+    });
+    expect(error).toMatchObject({ kind: 'bad_request' });
+  });
+
   it("reads Anthropic's input-plus-max_tokens refusal as context_too_long", async () => {
     const error = await errorFor('anthropic', 400, {
       type: 'error',
@@ -590,8 +669,24 @@ describe('the recorded event stream', () => {
     expect(done.usage).toMatchObject({ inputTokens: 120, cacheReadTokens: 64 });
   });
 
-  it('leaves a tool call whose arguments never finished out of the message', async () => {
-    const opening =
+  it("reads Gemini's parallel calls sent without an index as separate calls, each with its signature", async () => {
+    server.answer({ body: fixture('openai-chat-completions', 'parallel-no-index') });
+    const provider = createModelProvider({ provider: 'gemini', apiKey: KEY, baseUrl });
+    const { done } = await collect(provider.stream(REQUEST, new AbortController().signal));
+    const calls = done.message.content.flatMap((part) => (part.type === 'tool_call' ? [part] : []));
+    expect(calls.map((call) => [call.id, call.input])).toEqual([
+      ['call_paris', { city: 'Paris' }],
+      ['call_rome', { city: 'Rome' }],
+    ]);
+    expect(calls[0]?.replay).toEqual({
+      wire: 'openai-chat-completions',
+      data: JSON.stringify({ google: { thought_signature: 'sig-paris' } }),
+    });
+    expect(done.reason).toBe('tool_use');
+  });
+
+  it('marks a failure after a complete tool call as not worth sending again, which would run the tool twice', async () => {
+    const body =
       sse('content_block_start', {
         type: 'content_block_start',
         index: 0,
@@ -600,13 +695,16 @@ describe('the recorded event stream', () => {
       sse('content_block_delta', {
         type: 'content_block_delta',
         index: 0,
-        delta: { type: 'input_json_delta', partial_json: '{"ci' },
-      });
-    server.answer({ body: opening, ending: 'cut' });
+        delta: { type: 'input_json_delta', partial_json: '{"city":"Paris"}' },
+      }) +
+      sse('content_block_stop', { type: 'content_block_stop', index: 0 });
+    server.answer({ body, ending: 'cut' });
     const provider = createModelProvider({ provider: 'glm', apiKey: KEY, baseUrl });
     const { done } = await collect(provider.stream(REQUEST, new AbortController().signal));
-    expect(done.message.content).toEqual([]);
-    expect(done.error?.kind).toBe('network');
+    expect(done.message.content).toEqual([
+      expect.objectContaining({ type: 'tool_call', id: 'call_1' }),
+    ]);
+    expect(done.error).toMatchObject({ kind: 'network', afterToolCall: true, retryable: false });
   });
 
   it('answers arguments that are not a JSON object with a call that says so instead of guessing', async () => {

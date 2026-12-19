@@ -244,7 +244,7 @@ describe('OpenAI Chat Completions', () => {
     );
     expect(url).toBe('/chat/completions');
     expect(body).toMatchObject({
-      reasoning_effort: 'high',
+      reasoning_effort: 'xhigh',
       stream_options: { include_usage: true },
     });
     const messages = body.messages as Record<string, unknown>[];
@@ -279,6 +279,50 @@ describe('OpenAI Chat Completions', () => {
       role: 'user',
       content: [{ type: 'image_url', image_url: { url: `data:image/png;base64,${PNG.data}` } }],
     });
+  });
+});
+
+describe('effort and the system prompt, on every wire', () => {
+  it.each([
+    ['anthropic', 'anthropic-messages', 'max', ['output_config', 'effort'], 'max'],
+    ['glm', 'anthropic-messages', 'xhigh', ['output_config', 'effort'], 'high'],
+    ['deepseek', 'anthropic-messages', 'medium', ['output_config', 'effort'], 'low'],
+    ['openai', 'openai-responses', 'max', ['reasoning', 'effort'], 'max'],
+    ['xai', 'openai-responses', 'max', ['reasoning', 'effort'], 'xhigh'],
+    ['gemini', 'openai-chat-completions', 'max', ['reasoning_effort'], 'xhigh'],
+  ] as const)(
+    'sends %s (%s) the highest effort it takes at or below %s',
+    async (provider, wire, asked, path, sent) => {
+      const { body } = await send({ provider, apiKey: KEY }, wire, {
+        ...CONVERSATION,
+        effort: asked,
+      });
+      let value: unknown = body;
+      for (const key of path) value = (value as Record<string, unknown>)[key];
+      expect(value).toBe(sent);
+    },
+  );
+
+  it.each([
+    ['anthropic', 'anthropic-messages', 'system'],
+    ['openai', 'openai-responses', 'instructions'],
+  ] as const)(
+    'leaves a blank system prompt out of %s, which refuses an empty one',
+    async (provider, wire, field) => {
+      const { body } = await send({ provider, apiKey: KEY }, wire, {
+        ...CONVERSATION,
+        system: ' ',
+      });
+      expect(body).not.toHaveProperty(field);
+    },
+  );
+
+  it('sends Gemini no system message for a blank system prompt', async () => {
+    const { body } = await send({ provider: 'gemini', apiKey: KEY }, 'openai-chat-completions', {
+      ...CONVERSATION,
+      system: '',
+    });
+    expect((body.messages as { role: string }[])[0]?.role).toBe('user');
   });
 });
 

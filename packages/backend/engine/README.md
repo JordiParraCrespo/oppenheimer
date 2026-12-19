@@ -24,6 +24,13 @@ platform's, so the package can later run on a host as a plain Node process.
 A Claude subscription token (`sk-ant-oat…`) is refused: those bots stay on
 the Claude Agent SDK engine in `@oppenheimer/backend-agents`.
 
+**Effort** is sent as the highest level the provider takes at or below the
+one asked (`effortFor`), from each provider's list in the registry: a level
+past what it knows would be a 400 on every call. **`baseUrl`** is deployment
+configuration: the engine calls it and returns the start of its error
+bodies, so a value a workspace or a bot could set is checked where that
+setting is validated (https, no private or loopback address).
+
 ## Usage
 
 ```ts
@@ -45,7 +52,9 @@ for await (const event of model.stream(
   `end_turn`, `tool_use`, `max_tokens`, `refused`, `aborted` or `error`;
   `done.message` is the assistant message as it stands and `done.usage`
   what the call spent (`inputTokens` counts cached input too).
-- **An abort keeps what arrived**: `aborted`, with the partial text.
+- **An abort keeps what arrived**: `aborted`, with the partial text. A
+  caller that stops reading cancels the response, so the provider stops
+  generating.
 - **A tool call joins the message only when complete.** One whose arguments
   are not a JSON object comes with `input: {}` and an `inputError` saying
   so, for the turn to answer instead of running the tool.
@@ -58,8 +67,10 @@ for await (const event of model.stream(
 Every failure is a `ModelError` of one kind: `rate_limited` (with `resetAt`
 from `Retry-After`, and `outOfCredit` for an account out of quota, which
 waiting does not cure), `overloaded`, `context_too_long`, `auth`,
-`bad_request`, `network`. `retryable` says whether the same request may
-succeed later. The message carries the provider's words, cut to 300
+`bad_request`, `network`. `retryable` says whether the same request may be
+sent again: not for an account out of credit, and not once the stream had
+handed out a complete tool call (`afterToolCall`), which a resend could run
+twice. The message carries the provider's words, cut to 300
 characters, with the key replaced by `[redacted]` wherever it was echoed.
 
 Retries, the next key and fallback models are the `FailoverPolicy`'s, a

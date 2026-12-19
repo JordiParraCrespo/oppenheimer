@@ -38,6 +38,8 @@ export class RecordedServer {
   private server: Server | null = null;
   private reply: Reply = { body: '' };
   readonly received: Received[] = [];
+  /** Answers whose connection the client closed before the server ended it. */
+  closedEarly = 0;
 
   async start(): Promise<string> {
     this.server = createServer((request, response) => {
@@ -50,6 +52,9 @@ export class RecordedServer {
           body: JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'),
         });
         const { status = 200, headers = SSE, body, ending = 'whole' } = this.reply;
+        response.on('close', () => {
+          if (!response.writableFinished && ending !== 'cut') this.closedEarly += 1;
+        });
         response.writeHead(status, headers);
         const bytes = Buffer.from(body, 'utf8');
         for (let at = 0; at < bytes.length; at += 7) {

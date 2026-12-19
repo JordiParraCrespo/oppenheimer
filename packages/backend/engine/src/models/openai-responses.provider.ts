@@ -1,13 +1,15 @@
 import type { ServerEvent, Transport } from '../transport/transport';
 import { ModelError, providerDetail } from './model.errors';
-import type {
-  ImagePart,
-  ModelCapabilities,
-  ModelEvent,
-  ModelMessage,
-  ModelProvider,
-  ModelRequest,
-  TextPart,
+import {
+  effortFor,
+  type ImagePart,
+  type ModelCapabilities,
+  type ModelEffort,
+  type ModelEvent,
+  type ModelMessage,
+  type ModelProvider,
+  type ModelRequest,
+  type TextPart,
 } from './model.types';
 import { type MessageBuilder, parseJson, runModelStream, type StreamEnd } from './model-stream';
 import { errorOf, kindOfError, type WireError } from './openai-errors';
@@ -20,6 +22,8 @@ export interface OpenAiResponsesSettings {
   /** Sent on every request: ChatGPT's account and client headers. */
   headers?: Readonly<Record<string, string>>;
   images: boolean;
+  /** The effort levels the endpoint takes, lowest first; empty when it takes none. */
+  effort: readonly ModelEffort[];
   /** Whether to ask for the reasoning back encrypted, to send it on the next request (nothing is stored on the provider's side). */
   reasoningReplay: boolean;
 }
@@ -51,7 +55,7 @@ export class OpenAiResponsesProvider implements ModelProvider {
   capabilities(): ModelCapabilities {
     return {
       images: this.settings.images,
-      effort: true,
+      effort: this.settings.effort,
       promptCache: 'automatic',
       contextWindow: null,
       transports: ['http'],
@@ -78,9 +82,10 @@ export class OpenAiResponsesProvider implements ModelProvider {
   }
 
   private body(request: ModelRequest): Record<string, unknown> {
+    const effort = effortFor(request.effort, this.settings.effort);
     return {
       model: request.model,
-      instructions: request.system,
+      ...(request.system.trim() === '' ? {} : { instructions: request.system }),
       input: toInput(request.messages),
       stream: true,
       store: false,
@@ -97,7 +102,7 @@ export class OpenAiResponsesProvider implements ModelProvider {
           }
         : {}),
       ...(this.settings.reasoningReplay ? { include: ['reasoning.encrypted_content'] } : {}),
-      ...(request.effort ? { reasoning: { effort: request.effort, summary: 'auto' } } : {}),
+      ...(effort ? { reasoning: { effort, summary: 'auto' } } : {}),
       ...(request.maxOutputTokens ? { max_output_tokens: request.maxOutputTokens } : {}),
       ...(request.cacheKey ? { prompt_cache_key: request.cacheKey } : {}),
     };

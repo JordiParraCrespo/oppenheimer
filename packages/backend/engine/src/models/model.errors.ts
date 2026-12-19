@@ -31,12 +31,23 @@ export class ModelError extends Error {
   readonly status: number | null;
   readonly resetAt: Date | null;
   readonly outOfCredit: boolean;
+  /**
+   * The stream had already handed out a complete tool call when it failed.
+   * Sending the request again could run that tool twice, so it is not
+   * retried as it stands.
+   */
+  readonly afterToolCall: boolean;
 
   constructor(
     kind: ModelErrorKind,
     provider: string,
     message: string,
-    details: { status?: number | null; resetAt?: Date | null; outOfCredit?: boolean } = {},
+    details: {
+      status?: number | null;
+      resetAt?: Date | null;
+      outOfCredit?: boolean;
+      afterToolCall?: boolean;
+    } = {},
   ) {
     super(message);
     this.kind = kind;
@@ -44,11 +55,16 @@ export class ModelError extends Error {
     this.status = details.status ?? null;
     this.resetAt = details.resetAt ?? null;
     this.outOfCredit = details.outOfCredit ?? false;
+    this.afterToolCall = details.afterToolCall ?? false;
   }
 
-  /** Whether the same request may succeed later. An account out of credit does not, on that key. */
+  /**
+   * Whether the same request may be sent again. An account out of credit
+   * fails again on that key, and a stream that already handed out a tool
+   * call would run it twice.
+   */
   get retryable(): boolean {
-    return RETRYABLE.has(this.kind) && !this.outOfCredit;
+    return RETRYABLE.has(this.kind) && !this.outOfCredit && !this.afterToolCall;
   }
 }
 

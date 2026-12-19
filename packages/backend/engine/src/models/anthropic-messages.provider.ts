@@ -1,13 +1,15 @@
 import type { ServerEvent, Transport } from '../transport/transport';
 import { ModelError, type ModelErrorKind, providerDetail } from './model.errors';
-import type {
-  ImagePart,
-  ModelCapabilities,
-  ModelEvent,
-  ModelMessage,
-  ModelProvider,
-  ModelRequest,
-  TextPart,
+import {
+  effortFor,
+  type ImagePart,
+  type ModelCapabilities,
+  type ModelEffort,
+  type ModelEvent,
+  type ModelMessage,
+  type ModelProvider,
+  type ModelRequest,
+  type TextPart,
 } from './model.types';
 import {
   type MessageBuilder,
@@ -25,7 +27,8 @@ export interface AnthropicMessagesSettings {
   /** Anthropic's own API takes `x-api-key`; the compatible endpoints a bearer token. */
   auth: 'x-api-key' | 'bearer';
   images: boolean;
-  effort: boolean;
+  /** The effort levels the endpoint takes, lowest first; empty when it takes none. */
+  effort: readonly ModelEffort[];
   defaultMaxOutputTokens: number;
 }
 
@@ -92,11 +95,17 @@ export class AnthropicMessagesProvider implements ModelProvider {
     const messages = toMessages(request.messages);
     const last = messages.at(-1)?.content.at(-1);
     if (last) last.cache_control = { type: 'ephemeral' };
+    const effort = effortFor(request.effort, this.settings.effort);
     return {
       model: request.model,
       max_tokens: request.maxOutputTokens ?? this.settings.defaultMaxOutputTokens,
       stream: true,
-      system: [{ type: 'text', text: request.system, cache_control: { type: 'ephemeral' } }],
+      // A blank system prompt would be an empty text block, which the API refuses.
+      ...(request.system.trim() === ''
+        ? {}
+        : {
+            system: [{ type: 'text', text: request.system, cache_control: { type: 'ephemeral' } }],
+          }),
       messages,
       ...(request.tools.length > 0
         ? {
@@ -107,9 +116,7 @@ export class AnthropicMessagesProvider implements ModelProvider {
             })),
           }
         : {}),
-      ...(this.settings.effort && request.effort
-        ? { output_config: { effort: request.effort } }
-        : {}),
+      ...(effort ? { output_config: { effort } } : {}),
     };
   }
 }
