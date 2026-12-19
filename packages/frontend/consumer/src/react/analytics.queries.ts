@@ -7,7 +7,12 @@ import type {
   ToolAnalytics,
   ToolAnalyticsQuery,
 } from '../modules/analytics/ai-pages';
-import type { Analytics, AnalyticsQuery } from '../modules/analytics/analytics';
+import type {
+  Analytics,
+  AnalyticsBreakdown,
+  AnalyticsBreakdownQuery,
+  AnalyticsQuery,
+} from '../modules/analytics/analytics';
 import type { BotAnalytics, BotAnalyticsQuery } from '../modules/analytics/bot-analytics';
 import type {
   SessionAnalytics,
@@ -29,6 +34,21 @@ export function useSuspenseAnalytics(query: AnalyticsQuery) {
   return useSuspenseQuery<Analytics>({
     queryKey,
     queryFn: () => app.analytics.find(query),
+    ...usePollWhile('analytics', queryKey, true),
+  });
+}
+
+/**
+ * One page of the breakdown under a Suspense `QueryState`. Each grouping and
+ * page is its own read, polled with the rest of Analytics, since an agent
+ * still working keeps adding to today.
+ */
+export function useSuspenseAnalyticsBreakdown(query: AnalyticsBreakdownQuery) {
+  const app = useConsumerApp();
+  const queryKey = analyticsKeys.breakdownOf(query);
+  return useSuspenseQuery<AnalyticsBreakdown>({
+    queryKey,
+    queryFn: () => app.analytics.breakdown(query),
     ...usePollWhile('analytics', queryKey, true),
   });
 }

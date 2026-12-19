@@ -1,5 +1,6 @@
 export {
   useSuspenseAnalytics,
+  useSuspenseAnalyticsBreakdown,
   useSuspenseBotAnalytics,
   useSuspenseLimitAnalytics,
   useSuspenseSessionAnalytics,

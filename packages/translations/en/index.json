@@ -4856,7 +4856,7 @@
       "unnamedProject": "Project not found",
       "unnamedSession": "Unnamed session",
       "noTasks": "No session in this range belongs to a task.",
-      "truncated": "Showing the {{count}} most attended sessions. The totals above count them all."
+      "loadFailed": "Could not load the table."
     },
     "activity": {
       "title": "Activity",
