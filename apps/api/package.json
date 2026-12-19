@@ -73,6 +73,7 @@
     "typeorm": "^0.3.31",
     "unpdf": "^2.0.0",
     "ws": "^8.21.1",
+    "yaml": "^2.9.1",
     "zod": "^3.25.76"
   },
   "devDependencies": {
@@ -92,7 +93,6 @@
     "ts-node": "^10.9.2",
     "typescript": "^6.0.3",
     "unplugin-swc": "^1.5.9",
-    "vitest": "^5.0.0",
-    "yaml": "^2.9.1"
+    "vitest": "^5.0.0"
   }
 }
