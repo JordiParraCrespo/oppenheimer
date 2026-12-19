@@ -1,0 +1,80 @@
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":"The"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" user"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" is"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" asking"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" a"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" simple"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" factual"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" question"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":":"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" What"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" is"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" the"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" capital"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" of"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" France"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":"?"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" The"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" answer"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" is"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" Paris"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":"."}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" The"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" instruction"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" says"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" to"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" answer"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" in"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" one"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" short"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" sentence"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":"."}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","content":"The"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","content":" capital"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","content":" of"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","content":" France"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","content":" is"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","content":" Paris"}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","content":"."}}]}
+
+data: {"id":"202612192314081429ee3b6183419d","created":1797693249,"object":"chat.completion.chunk","model":"glm-5.4","choices":[{"index":0,"finish_reason":"stop","delta":{"role":"assistant","content":""}}],"usage":{"prompt_tokens":26,"completion_tokens":40,"total_tokens":66,"prompt_tokens_details":{"cached_tokens":0},"completion_tokens_details":{"reasoning_tokens":31}}}
+
+data: [DONE]
+

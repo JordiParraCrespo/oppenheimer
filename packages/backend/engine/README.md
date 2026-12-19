@@ -1,0 +1,82 @@
+# @oppenheimer/backend-engine
+
+The bots' own agent loop, in TypeScript, with no server-only dependency
+(`product/design/bots/engine.md`). This first layer is **talking to
+models**: one `ModelProvider` port, an adapter per wire format, a
+`Transport` port under them, one error list and a registry. Nothing in the
+API uses it yet; the turn (layer 3) plugs it in behind `BotEngine`.
+
+It depends on nothing but Node 22: no NestJS, no vendor SDK. `fetch` is the
+platform's, so the package can later run on a host as a plain Node process.
+
+## Providers
+
+| `provider`  | Adapter                | Endpoint (overridden by `baseUrl`)                      |
+| ----------- | ---------------------- | ------------------------------------------------------- |
+| `anthropic` | Anthropic Messages     | `https://api.anthropic.com`, `x-api-key`                 |
+| `glm`       | Anthropic Messages     | `https://api.z.ai/api/anthropic`, bearer token, no images |
+| `deepseek`  | Anthropic Messages     | `https://api.deepseek.com/anthropic`, bearer, no images   |
+| `openai`    | OpenAI Responses       | `https://api.openai.com/v1`                              |
+| `chatgpt`   | OpenAI Responses       | `https://chatgpt.com/backend-api/codex`, needs `accountId` |
+| `xai`       | OpenAI Responses       | `https://api.x.ai/v1`                                    |
+| `gemini`    | OpenAI Chat Completions | `https://generativelanguage.googleapis.com/v1beta/openai` |
+
+A Claude subscription token (`sk-ant-oat…`) is refused: those bots stay on
+the Claude Agent SDK engine in `@oppenheimer/backend-agents`.
+
+## Usage
+
+```ts
+import { createModelProvider } from '@oppenheimer/backend-engine';
+
+const model = createModelProvider({ provider: 'glm', apiKey });
+
+for await (const event of model.stream(
+  { model: bot.model, system, messages, tools, effort: bot.effort, cacheKey: chatId },
+  signal,
+)) {
+  // text.delta · thinking.delta · tool_call.start · tool_call.delta · tool_call.end · done
+}
+```
+
+## The stream contract
+
+- **Exactly one `done`, last, and never a throw.** `done.reason` is
+  `end_turn`, `tool_use`, `max_tokens`, `refused`, `aborted` or `error`;
+  `done.message` is the assistant message as it stands and `done.usage`
+  what the call spent (`inputTokens` counts cached input too).
+- **An abort keeps what arrived**: `aborted`, with the partial text.
+- **A tool call joins the message only when complete.** One whose arguments
+  are not a JSON object comes with `input: {}` and an `inputError` saying
+  so, for the turn to answer instead of running the tool.
+- **What the provider wants back rides on the part** (`replay`): Anthropic's
+  thinking signature, the Responses API's encrypted reasoning, Gemini's
+  thought signature. An adapter of another wire drops it.
+
+## Errors
+
+Every failure is a `ModelError` of one kind: `rate_limited` (with `resetAt`
+from `Retry-After`, and `outOfCredit` for an account out of quota, which
+waiting does not cure), `overloaded`, `context_too_long`, `auth`,
+`bad_request`, `network`. `retryable` says whether the same request may
+succeed later. The message carries the provider's words, cut to 300
+characters, with the key replaced by `[redacted]` wherever it was echoed.
+
+Retries, the next key and fallback models are the `FailoverPolicy`'s, a
+later layer: an adapter calls once and reports.
+
+## Rate limits
+
+`integrations.md`, "Outside the API": a package with no workspace
+dependency cannot use the API's `UpstreamLimiter`. Each provider counts per
+key (requests and tokens a minute, per model); this package reports a
+refusal as `rate_limited` with `resetAt` and does not retry it. The
+`FailoverPolicy` is what will not call again before `resetAt`.
+
+## Tests
+
+`src/models/__tests__/model-provider.contract.spec.ts` runs one suite
+against every adapter, over a provider on localhost that replays recorded
+streams in 7-byte pieces. The Anthropic Messages and Chat Completions
+recordings are real, from z.ai; the Responses ones are written from
+OpenAI's reference until a key records them (`fixtures/README.md`).
