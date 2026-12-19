@@ -86,7 +86,13 @@ export {
   AttentionClock,
   type AttentionState,
 } from './session-attention';
-export { groupByProject, matchesQuery, type ProjectGroup } from './session-groups';
+export {
+  groupByProject,
+  matchesQuery,
+  type ProjectGroup,
+  type SessionSearch,
+  sessionSearchOf,
+} from './session-groups';
 export { isSessionNotFound } from './session-not-found';
 export { type SessionStateWord, stateWordFor } from './session-state-word';
 export type {

@@ -10051,6 +10051,19 @@
             }
           },
           {
+            "name": "resolved",
+            "required": false,
+            "in": "query",
+            "description": "`false` keeps the live set, every session not closed (the console’s sidebar reads it whole); `true` keeps only the closed ones, which the sidebar reads a page at a time by `cursor`. Absent, both.",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "name": "q",
             "required": false,
             "in": "query",
@@ -10060,10 +10073,10 @@
             }
           },
           {
-            "name": "resolved",
+            "name": "unassigned",
             "required": false,
             "in": "query",
-            "description": "`false` keeps the live set, every session not closed (the console’s sidebar reads it whole); `true` keeps only the closed ones, which the sidebar reads a page at a time by `cursor`. Absent, both.",
+            "description": "With `q`: `true` when the term matches the label the reader sees for the Unassigned project, so its sessions match too. That label is in the reader’s language, which only the client knows.",
             "schema": {
               "enum": [
                 "true",

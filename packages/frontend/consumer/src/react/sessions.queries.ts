@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  shareEntities,
   useQueries,
   useQuery,
   useSuspenseQueries,
@@ -11,14 +10,11 @@ import {
 import type { AnswerSessionDecisionDto } from '@oppenheimer/shared/schemas/session-decision';
 import type { PutSessionShareDto } from '@oppenheimer/shared/schemas/session-share';
 import {
-  type InfiniteData,
-  keepPreviousData,
   type QueryClient,
   skipToken,
   type UseMutationOptions,
   type UseQueryOptions,
   type UseQueryResult,
-  useInfiniteQuery,
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
@@ -52,7 +48,6 @@ import {
   RESTART_WATCH_MS,
   usePollWhile,
 } from './live-poll';
-import { loadMoreOf } from './load-more';
 import { mutation } from './mutation';
 import { useProjectListQuery } from './projects.queries';
 import { seedDetails } from './seed-details';
@@ -234,74 +229,6 @@ export function useSessionListPoll() {
   );
   return eitherPoll(starting, cloud);
 }
-
-/** A closed page as the hook keeps it: the first page's count carried onto every page. */
-interface ClosedPage {
-  items: SessionEntity[];
-  total: number;
-  nextCursor: string | null;
-}
-
-/** The page after one: its cursor, and the count the first page read. */
-type ClosedPageParam = { cursor: string; total: number } | null;
-
-/**
- * The closed sessions, last activity first, a page at a time: the sidebar's
- * Deleted section, and with `q` (settled) its search, which the API runs
- * over every closed session, not only the pages read. The live set is
- * {@link useSessions}, whole; these are not in it.
- *
- * `total` is the API's count from the first page, so a heading never claims
- * more than the API said. The answer on screen stays while the next search
- * is on its way (`searching`). A first read that fails is `failed`, never an
- * empty list; a later page that fails is `moreError` and keeps the rows read.
- * Nothing is asked while `enabled` is false.
- */
-export function useClosedSessions(q: string, { enabled = true }: { enabled?: boolean } = {}) {
-  const app = useConsumerApp();
-  const queryClient = useQueryClient();
-  const query = useInfiniteQuery<
-    ClosedPage,
-    Error,
-    InfiniteData<ClosedPage, ClosedPageParam>,
-    ReturnType<typeof sessionsKeys.closed>,
-    ClosedPageParam
-  >({
-    queryKey: sessionsKeys.closed(q),
-    queryFn: async ({ pageParam }) => {
-      const askedAt = Date.now();
-      const page = await app.sessions.findClosedPage({
-        ...(q ? { q } : {}),
-        ...(pageParam ? { cursor: pageParam.cursor } : {}),
-      });
-      seedDetails(queryClient, page.items, sessionsKeys.detail, askedAt);
-      return {
-        items: page.items,
-        total: page.total ?? pageParam?.total ?? page.items.length,
-        nextCursor: page.nextCursor,
-      };
-    },
-    initialPageParam: null,
-    getNextPageParam: (last) =>
-      last.nextCursor ? { cursor: last.nextCursor, total: last.total } : undefined,
-    placeholderData: keepPreviousData,
-    // A refetch hands back the rows that did not change, so they do not redraw.
-    structuralSharing: shareEntities,
-    enabled,
-  });
-  return {
-    ...loadMoreOf(query, idOf),
-    /** Whether any answer is on screen, this search's or the one before it. */
-    read: query.data !== undefined,
-    /** The first page failed: there is nothing to draw but the failure. */
-    failed: query.isLoadingError ? query.error : null,
-    retry: () => void query.refetch(),
-    /** The rows are the previous search's while this one is on its way. */
-    searching: query.isPlaceholderData,
-  };
-}
-
-const idOf = (session: SessionEntity) => session.id;
 
 /**
  * One session under a Suspense `QueryState`, polling while it is being

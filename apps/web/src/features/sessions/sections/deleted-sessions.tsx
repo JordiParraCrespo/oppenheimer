@@ -8,6 +8,7 @@ import {
   useDebouncedValue,
   useNow,
 } from '@oppenheimer/design-system-web';
+import { sessionSearchOf } from '@oppenheimer/frontend-consumer';
 import { useClosedSessions } from '@oppenheimer/frontend-consumer/react';
 import { CORE_CONFIG } from '@oppenheimer/frontend-core/config';
 import { ErrorAlert, LoadMore } from '@oppenheimer/frontend-web';
@@ -39,7 +40,9 @@ export function DeletedSessions({ query }: { query: string }) {
   // Null until the reader folds or opens it: folded, and open while a search is.
   const [opened, setOpened] = useState<boolean | null>(null);
   const open = opened ?? term.length > 0;
-  const closed = useClosedSessions(term, { enabled: open });
+  const closed = useClosedSessions(sessionSearchOf(term, t('projects.unassigned')), {
+    enabled: open,
+  });
   const now = useNow(CORE_CONFIG.clock.everyMinuteMs);
   const retry = (
     <Button size="sm" variant="outline" onClick={closed.retry}>

@@ -3,12 +3,7 @@ import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
-import {
-  codingAgentSchema,
-  SESSION_SORTS,
-  SESSION_STATES,
-  SESSIONS_QUERY_MAX,
-} from '@oppenheimer/shared';
+import { codingAgentSchema, SESSION_SORTS, SESSION_STATES } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -17,6 +12,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { SessionResponseFactory } from '../../application/session-response.factory';
 import type { SessionListPage } from '../../database/work-session.repository.port';
+import { ApiSessionSearchQueries } from '../../decorators/api-session-search-queries.decorator';
 import { PaginatedSessionsResponseDto } from '../../dtos/session.response.dto';
 import { FindSessionsQuery } from './find-sessions.query';
 import { FindSessionsRequest } from './find-sessions.request.dto';
@@ -75,19 +71,7 @@ export class FindSessionsHttpController {
     type: Number,
     description: 'A live checkout of it',
   })
-  @ApiQuery({
-    name: 'resolved',
-    required: false,
-    enum: ['true', 'false'],
-    description:
-      '`false` keeps the live set, every session not closed (the console’s sidebar reads it whole); `true` keeps only the closed ones, which the sidebar reads a page at a time by `cursor`. Absent, both.',
-  })
-  @ApiQuery({
-    name: 'q',
-    required: false,
-    type: String,
-    description: `Only the sessions whose name, project name or a checkout’s \`owner/repo\` holds it, case-insensitive and literally (\`%\` and \`_\` match themselves). At most ${SESSIONS_QUERY_MAX} characters.`,
-  })
+  @ApiSessionSearchQueries()
   @ApiQuery({ name: 'agent', required: false, enum: codingAgentSchema.options })
   @ApiQuery({ name: 'sort', required: false, enum: SESSION_SORTS, description: 'Default `recent`' })
   @ApiResponse({ status: 200, type: PaginatedSessionsResponseDto })

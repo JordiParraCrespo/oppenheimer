@@ -8,6 +8,7 @@ import {
   matchesQuery,
   type SessionEntity,
   sessionAgentLabel,
+  sessionSearchOf,
 } from '@oppenheimer/frontend-consumer';
 import {
   useSuspenseSessionsSidebar,
@@ -159,8 +160,10 @@ export function SessionsSidebarBody() {
   };
   const [filters, setFilters] = useSessionFilters(options);
   const hiddenSessions = listedSessions(all, showHidden);
+  const projectsById = new Map(projects.map((project) => [project.id, project]));
+  const search = sessionSearchOf(query, t('projects.unassigned'));
   const visible = applyFilters(hiddenSessions.sessions, filters).filter((session) =>
-    matchesQuery(session, query, projectNames.get(session.projectId)),
+    matchesQuery(session, search, projectsById.get(session.projectId)),
   );
   const dirty = isFiltered(filters);
   const narrowed = dirty || query.trim().length > 0;

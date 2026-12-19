@@ -55,11 +55,10 @@ export interface SessionFilters {
   agent?: string;
   /** `false` leaves resolved sessions out, `true` keeps only them; absent, both. */
   resolved?: boolean;
-  /**
-   * The session's name, its project's name or a checkout's `owner/repo` holds
-   * it, case-insensitive, its `%`, `_` and `\` taken literally.
-   */
+  /** The session search, `SESSION_SEARCH_FIELDS` in `@oppenheimer/shared`. */
   q?: string;
+  /** With `q`: the term matched the reader's label for the Unassigned project. */
+  unassigned?: boolean;
   /** Last activity first by default. */
   sort?: SessionSortDto;
 }

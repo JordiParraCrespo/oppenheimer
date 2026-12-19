@@ -309,7 +309,11 @@ export class SessionsRepository {
    * it). Without `cursor` it is the first page, which the API counts; with
    * one, the page after the one that issued it, uncounted.
    */
-  findClosedPage(filter: { q?: string; cursor?: string }): Promise<ClosedSessionsPage> {
+  findClosedPage(filter: {
+    q?: string;
+    unassigned?: boolean;
+    cursor?: string;
+  }): Promise<ClosedSessionsPage> {
     return callApi(SessionsErrors.FETCH_LIST_FAILED, async (api) => {
       const data = await api.body(
         heyApiSdk.findSessions({
@@ -317,6 +321,7 @@ export class SessionsRepository {
             limit: CONSUMER_CONFIG.sessions.closedPageSize,
             resolved: 'true',
             ...(filter.q ? { q: searchableQuery(filter.q) } : {}),
+            ...(filter.q && filter.unassigned ? { unassigned: 'true' as const } : {}),
             ...(filter.cursor ? { cursor: filter.cursor } : {}),
           },
         }),
