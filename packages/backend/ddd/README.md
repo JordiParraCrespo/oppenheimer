@@ -46,8 +46,8 @@ rules.
   column of the API's ORM entities are stored as.
 - **Paging**: `keysetPage` and `keysetAfter` (a page of `limit + 1` rows and
   the SQL that resumes after a `KeysetCursor`), `CursorCodec` (the one wire
-  cursor, base64url JSON), `isPrintedTimestamptz` and `isUuidText` (whether a
-  cursor's key and id are what Postgres can cast), and
+  cursor, base64url JSON), `isPrintedTimestamptz` (whether a cursor's key is an
+  instant Postgres can cast), and
   `keysetCursorOf(allowed, label, { key? })`: a list's `{ s, k, i }` cursor
   scoped by one of `allowed` (a sort, a status, `*` for every status), whose
   `decode` checks the id is a uuid, the key passes `key` when given, and the
