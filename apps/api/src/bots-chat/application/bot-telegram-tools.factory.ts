@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { TELEGRAM_RETENTION_DAYS } from '@oppenheimer/shared';
 import { TELEGRAM_TEXT_MAX_CHARS } from '@oppenheimer/shared/protocol';
 import { z } from 'zod/v4';
 import { SendTelegramMessageCommand } from '../../telegram/commands/send-telegram-message/send-telegram-message.command';
@@ -32,6 +33,7 @@ import {
   type BotToolDefinition,
   BotToolRefusal,
   defineBotTool,
+  toolLimit,
 } from './bot-tool.factory';
 
 /** Chats one list shows at most. */
@@ -41,15 +43,13 @@ export const TELEGRAM_READ_LIMIT_MAX = 100;
 /** Matches one search shows at most. */
 export const TELEGRAM_SEARCH_LIMIT_MAX = 50;
 
-/** How many one call answers, from 1 to `max`, `fallback` when left out. */
+/** Chats, messages and matches a call shows when it names no limit. */
+const TELEGRAM_CHATS_LIMIT_DEFAULT = 20;
+const TELEGRAM_READ_LIMIT_DEFAULT = 30;
+const TELEGRAM_SEARCH_LIMIT_DEFAULT = 20;
+
 function telegramLimit(max: number, fallback: number) {
-  return z
-    .number()
-    .int()
-    .min(1)
-    .max(max)
-    .default(fallback)
-    .describe(promptText('telegram/tools.limit', { max: String(max), fallback: String(fallback) }));
+  return toolLimit(max, fallback, (bounds) => promptText('telegram/tools.limit', bounds));
 }
 
 const account = z.string().trim().min(1).max(100).describe(promptText('telegram/tools.account'));
@@ -112,10 +112,11 @@ export class BotTelegramToolsFactory implements BotToolArea {
       scope: 'telegram:read',
       description: promptText('telegram/tools.list-telegram-chats', {
         telegramChatsLimitMax: String(TELEGRAM_CHATS_LIMIT_MAX),
+        retentionDays: String(TELEGRAM_RETENTION_DAYS),
       }),
       input: z.object({
         account: account.optional(),
-        limit: telegramLimit(TELEGRAM_CHATS_LIMIT_MAX, 20),
+        limit: telegramLimit(TELEGRAM_CHATS_LIMIT_MAX, TELEGRAM_CHATS_LIMIT_DEFAULT),
       }),
       run: async (input, context) => {
         const chosen = await this.one(context.owner, input.account);
@@ -148,7 +149,7 @@ export class BotTelegramToolsFactory implements BotToolArea {
       input: z.object({
         account: account.optional(),
         chat,
-        limit: telegramLimit(TELEGRAM_READ_LIMIT_MAX, 30),
+        limit: telegramLimit(TELEGRAM_READ_LIMIT_MAX, TELEGRAM_READ_LIMIT_DEFAULT),
         before: z.iso
           .datetime({ offset: true })
           .optional()
@@ -198,7 +199,7 @@ export class BotTelegramToolsFactory implements BotToolArea {
           .min(2)
           .max(200)
           .describe(promptText('telegram/tools.search-telegram-query')),
-        limit: telegramLimit(TELEGRAM_SEARCH_LIMIT_MAX, 20),
+        limit: telegramLimit(TELEGRAM_SEARCH_LIMIT_MAX, TELEGRAM_SEARCH_LIMIT_DEFAULT),
       }),
       run: async (input, context) => {
         const chosen = await this.one(context.owner, input.account);

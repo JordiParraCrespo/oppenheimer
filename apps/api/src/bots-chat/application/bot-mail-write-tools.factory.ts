@@ -5,6 +5,7 @@ import {
   type BotMailDraft,
   MAIL_RECIPIENTS_MAX,
   MAIL_SCHEDULE_MAX_DAYS,
+  MAIL_SENDS_PER_DAY,
   type MailPlan,
   mailPlanSchema,
 } from '@oppenheimer/shared';
@@ -41,7 +42,12 @@ import {
   type BotToolDefinition,
   BotToolRefusal,
   defineBotTool,
+  toolLimit,
 } from './bot-tool.factory';
+
+/** Sends one list_sent_mail call shows at most, and when it names no limit. */
+const SENT_MAIL_LIMIT_MAX = 50;
+const SENT_MAIL_LIMIT_DEFAULT = 20;
 
 const account = z.string().trim().min(1).max(320).describe(promptText('mail/tools-write.account'));
 const recipients = z
@@ -222,6 +228,7 @@ export class BotMailWriteToolsFactory implements BotToolArea {
       name: 'send_mail',
       description: promptText('mail/tools-write.send-mail', {
         mailRecipientsMax: String(MAIL_RECIPIENTS_MAX),
+        mailSendsPerDay: String(MAIL_SENDS_PER_DAY),
       }),
       input: message.extend({ plan }),
       planOf: (input, context) => this.plan(input, context),
@@ -304,7 +311,9 @@ export class BotMailWriteToolsFactory implements BotToolArea {
   private sendDraft(): BotToolDefinition {
     return this.sending({
       name: 'send_draft',
-      description: promptText('mail/tools-write.send-draft'),
+      description: promptText('mail/tools-write.send-draft', {
+        mailSendsPerDay: String(MAIL_SENDS_PER_DAY),
+      }),
       input: z.object({
         account,
         draft_id: z
@@ -348,15 +357,13 @@ export class BotMailWriteToolsFactory implements BotToolArea {
       name: 'list_sent_mail',
       readOnly: true,
       scope: 'mail:read',
-      description: promptText('mail/tools-write.list-sent-mail'),
+      description: promptText('mail/tools-write.list-sent-mail', {
+        sentMailLimitMax: String(SENT_MAIL_LIMIT_MAX),
+      }),
       input: z.object({
-        limit: z
-          .number()
-          .int()
-          .min(1)
-          .max(50)
-          .default(20)
-          .describe(promptText('mail/tools-write.list-sent-mail-limit')),
+        limit: toolLimit(SENT_MAIL_LIMIT_MAX, SENT_MAIL_LIMIT_DEFAULT, (bounds) =>
+          promptText('mail/tools.limit', bounds),
+        ),
       }),
       run: async (input, context) => {
         const sends = await this.queryBus.execute<FindSentMailQuery, MailSendEntity[]>(
