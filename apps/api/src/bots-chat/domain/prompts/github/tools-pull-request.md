@@ -82,6 +82,8 @@ Posts a comment on a pull request's conversation, or on one line of its diff.
 
 Posts the comment in the person's name, with their own GitHub account: on the conversation, or on one line of the diff when path and line are given. To approve or ask for changes, use review_pull_request instead. It asks the person first unless their permissions let it run.
 
+Limits: a comment of at most {{bodyMax}} characters.
+
 <!-- fragment: comment-on-pull-request-body -->
 
 The comment, in Markdown.
@@ -116,7 +118,7 @@ Submits a review in the person's name: approve, request changes, or comment.
 
 Submits the review with the person's own GitHub account, with an optional summary and line comments. Approving does not merge: to merge, use merge_pull_request. Requesting changes or commenting needs a summary or a line comment. It asks the person first unless their permissions let it run.
 
-Limits: up to 50 line comments per review.
+Limits: up to {{lineCommentsMax}} line comments per review, and a summary of at most {{bodyMax}} characters.
 
 <!-- fragment: review-pull-request-verdict -->
 
@@ -128,7 +130,7 @@ The summary, in Markdown. Optional when you approve.
 
 <!-- fragment: review-pull-request-comments -->
 
-Line comments, each with path, line, side and body, up to 50. Default: none.
+Line comments, each with path, line, side and body, up to {{max}}. Default: none.
 
 <!-- fragment: review-pull-request-message -->
 
@@ -143,6 +145,8 @@ Submitted the review ({{verdict}}) on pull request #{{number}}.
 Merges an open pull request in the person's name, if GitHub's rules allow it.
 
 Merges with the person's own GitHub account, squash by default. It asks the person first unless their permissions let it run. Every merge is its own decision: no yes stands for a later merge. The merge is pinned to one head commit: head_sha when you give it, else the head when the call is made, which is the head a card shows, so a yes merges what the card showed and nothing pushed after it. GitHub's branch rules decide too: when they hold it (checks, a required review, a conflict), the answer says so and nothing is forced. Only an answer that says it merged is a merge; get_pull_request confirms the state.
+
+Limits: none.
 
 <!-- fragment: merge-pull-request-method -->
 
@@ -165,6 +169,8 @@ New commits were pushed to #{{number}} since you read it (its head is now {{head
 Starts a review session for one pull request on a host, and returns at once.
 
 Starts a session on a worktree of the pull request's head branch, with Claude Code reviewing it, and returns at once with the session's id. When the host is offline the session is queued and starts when the host is back. You are woken when the review needs input, ends or fails, unless watch is false, so end your turn rather than check on it. The host defaults to your home host, not a project's: a pull request names no project. A pull request from a fork cannot be reviewed this way. It asks the person first unless their permissions let it run.
+
+Limits: none.
 
 <!-- fragment: start-review-session-host-id -->
 

@@ -26,7 +26,7 @@ open, closed or all. Default open.
 
 <!-- fragment: list-issues-labels -->
 
-Only issues with every one of these labels, up to 10. Default: no label filter.
+Only issues with every one of these labels, up to {{max}}. Default: no label filter.
 
 <!-- fragment: list-issues-assignee -->
 
@@ -59,6 +59,8 @@ Opens a GitHub issue in one of the workspace's repositories, in the person's nam
 
 Opens an issue with a title and a description in Markdown, made with the person's own GitHub account so GitHub records them. Labels and assignees are optional and must already exist on GitHub. Search with list_issues first, so you do not open a duplicate. It asks the person first unless their permissions let it run; the answer gives the new issue's number and link.
 
+Limits: a title of at most {{titleMax}} characters, a description of at most {{bodyMax}}, and up to {{tagsMax}} labels and {{tagsMax}} assignees.
+
 <!-- fragment: create-issue-title -->
 
 The issue's title, at most {{max}} characters.
@@ -69,17 +71,19 @@ The description, in Markdown. Default: none.
 
 <!-- fragment: create-issue-labels -->
 
-Labels the repository already has, up to 10. Default: none.
+Labels the repository already has, up to {{max}}. Default: none.
 
 <!-- fragment: create-issue-assignees -->
 
-GitHub logins to assign, up to 10. Default: none.
+GitHub logins to assign, up to {{max}}. Default: none.
 
 <!-- fragment: comment-on-issue -->
 
 Posts a comment on a GitHub issue's conversation, in the person's name.
 
 Posts the comment with the person's own GitHub account, so GitHub records them. For a pull request, use comment_on_pull_request: a pull request's number is refused here. It asks the person first unless their permissions let it run; the answer gives the comment's link.
+
+Limits: a comment of at most {{bodyMax}} characters.
 
 <!-- fragment: comment-on-issue-body -->
 

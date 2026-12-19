@@ -30,7 +30,7 @@ Installation {{id}} ({{accountLogin}}) is suspended or uninstalled, so its repos
 
 <!-- fragment: repositories-installation-unlisted -->
 
-Installation {{id}} ({{accountLogin}}) could not be listed: {{describeToolFailure}} Try again later; the repositories above are complete for the other installations.
+Installation {{id}} ({{accountLogin}}) could not be listed: {{describeToolFailure}} Try again later, and tell the person if it keeps failing; the repositories above are complete for the other installations.
 
 <!-- fragment: repositories-none-match -->
 
