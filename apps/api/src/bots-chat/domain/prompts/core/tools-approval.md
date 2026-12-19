@@ -2,7 +2,7 @@
 
 <!-- fragment: asked-for-approval -->
 
-Not done yet: this needs the person's approval, so it is now waiting on an approval card in the chat ("{{summary}}"). Nothing has run. End your turn now: say in one sentence what you asked for and that you will carry on once they answer. Do not try to do it another way meanwhile.
+Not done yet: this needs the person's approval, so it waits on an approval card in Oppenheimer ("{{summary}}"). Nothing has run. End your turn now: say in one sentence what you asked for and that you will carry on once they answer. Do not try to do it another way meanwhile.
 
 <!-- fragment: waiting-for-approval -->
 

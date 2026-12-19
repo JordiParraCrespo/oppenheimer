@@ -25,7 +25,9 @@ const playEffectsInput = z.object({
     .array(z.enum(CHAT_EFFECTS))
     .min(2)
     .max(CHAT_EFFECT_SEQUENCE_MAX)
-    .describe(promptText('core/tools-effects.play-effects-effects')),
+    .describe(
+      promptText('core/tools-effects.play-effects-effects', { effects: CHAT_EFFECTS.join(', ') }),
+    ),
 });
 
 /** The budget kinds the two tools count under. */
@@ -75,9 +77,7 @@ export class BotEffectToolsFactory implements BotToolArea {
         name: 'play_effects',
         scope: 'bots:write',
         notOn: [...BOT_CHANNEL_ORIGINS, ...NOT_ON_A_GITHUB_ASK],
-        description: promptText('core/tools-effects.play-effects', {
-          effects: CHAT_EFFECTS.join(', '),
-        }),
+        description: promptText('core/tools-effects.play-effects'),
         input: playEffectsInput,
         run: async ({ effects }, context) => {
           if (!context.budget.take(SEQUENCE, EFFECT_SEQUENCES_PER_TURN)) {

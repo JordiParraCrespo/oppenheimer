@@ -85,7 +85,7 @@ const PLAY_EFFECT: EvalTool = {
 
 const PLAY_EFFECTS: EvalTool = {
   name: 'play_effects',
-  description: promptText('core/tools-effects.play-effects', { effects: CHAT_EFFECTS.join(', ') }),
+  description: promptText('core/tools-effects.play-effects'),
   inputSchema: {
     type: 'object',
     additionalProperties: false,
@@ -96,7 +96,9 @@ const PLAY_EFFECTS: EvalTool = {
         minItems: 2,
         maxItems: CHAT_EFFECTS.length,
         items: { type: 'string', enum: [...CHAT_EFFECTS] },
-        description: promptText('core/tools-effects.play-effects-effects'),
+        description: promptText('core/tools-effects.play-effects-effects', {
+          effects: CHAT_EFFECTS.join(', '),
+        }),
       },
     },
   },

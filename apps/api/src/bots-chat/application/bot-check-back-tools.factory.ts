@@ -134,7 +134,12 @@ export class BotCheckBackToolsFactory implements BotToolArea {
           .min(BOT_CHECK_BACK_MINUTES.min)
           .max(BOT_CHECK_BACK_MINUTES.max)
           .optional()
-          .describe(promptText('core/tools-check-back.check-back-minutes')),
+          .describe(
+            promptText('core/tools-check-back.check-back-minutes', {
+              minutesMin: String(BOT_CHECK_BACK_MINUTES.min),
+              minutesMax: String(BOT_CHECK_BACK_MINUTES.max),
+            }),
+          ),
       }),
       run: async (input, context) => {
         // A check starts a turn with no bot chain, so one set on a turn another
