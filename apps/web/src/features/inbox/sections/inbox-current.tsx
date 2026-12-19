@@ -172,15 +172,14 @@ export function InboxCurrent() {
   const position = t('inbox.pane.position', { n: index + 1, total: open.length });
   return (
     <>
-      <InboxPaneBar position={position} progress={progress} />
-      <InboxToolbar
-        aria-label={t('inbox.pane.toolbar')}
-        position={position}
-        progress={progress}
-        className="md:hidden"
-      >
-        {back}
-      </InboxToolbar>
+      {/* One place on screen: the page bar's from 768px, the toolbar's on a phone. */}
+      {phone ? (
+        <InboxToolbar aria-label={t('inbox.pane.toolbar')} position={position} progress={progress}>
+          {back}
+        </InboxToolbar>
+      ) : (
+        <InboxPaneBar position={position} progress={progress} />
+      )}
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
         {errors}
         {/* Keyed by the item (`inboxCardKey`): the next card starts with no
