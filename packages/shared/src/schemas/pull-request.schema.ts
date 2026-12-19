@@ -60,7 +60,7 @@ export const reviewLineCommentSchema = z.object({
 });
 export type ReviewLineCommentDto = z.infer<typeof reviewLineCommentSchema>;
 
-/** `POST /pulls/…/reviews`: the verdict, its comment, and the pending line comments it carries. */
+/** A review a bot submits: the verdict, its comment, and the line comments it carries. */
 export const submitPullRequestReviewSchema = z
   .object({
     verdict: z.enum(REVIEW_VERDICTS),
@@ -80,7 +80,7 @@ export const submitPullRequestReviewSchema = z
   );
 export type SubmitPullRequestReviewDto = z.infer<typeof submitPullRequestReviewSchema>;
 
-/** `POST /pulls/…/comments`: one line comment posted at once, outside a review. */
+/** One line comment a bot posts at once, outside a review. */
 export const addPullRequestCommentSchema = reviewLineCommentSchema;
 export type AddPullRequestCommentDto = z.infer<typeof addPullRequestCommentSchema>;
 
@@ -89,16 +89,6 @@ export const mergePullRequestSchema = z.object({
   method: z.enum(MERGE_METHODS).default('squash'),
 });
 export type MergePullRequestDto = z.infer<typeof mergePullRequestSchema>;
-
-/**
- * `POST /pulls/…/review-session`: start a review session on one of the
- * caller's hosts. What it checks out and what the agent starts on are the
- * pull request's, decided by the API.
- */
-export const startReviewSessionSchema = z.object({
-  hostId: z.string().uuid(),
-});
-export type StartReviewSessionDto = z.infer<typeof startReviewSessionSchema>;
 
 /** `PUT /pulls/repositories/…`: watch a repository, or stop. */
 export const setRepositoryWatchSchema = z.object({

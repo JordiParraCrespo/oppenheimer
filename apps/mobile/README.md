@@ -81,7 +81,7 @@ app/                   # expo-router routes: a default export that mounts a scre
 ├── _layout.tsx        # providers, theme vars, error boundaries, AuthGate
 ├── (auth)/            # welcome, login (email), register, forgot-password, reset-password
 ├── onboarding/        # workspace (name it, claim its address), ready
-└── (app)/             # (tabs)/: plan, index (sessions), employees; automations/, pull-requests (from the menu drawer); account (a sheet)
+└── (app)/             # (tabs)/: plan, index (sessions), employees; automations/ (from the menu drawer); account (a sheet)
 features/              # <module>/{screens,sections,dialogs,forms,components,hooks,lib,__tests__}
 lib/                   # configuration only: oppenheimer.ts, auth-client.ts, query.ts
 app.config.ts          # Expo config — the source of truth for native
