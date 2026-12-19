@@ -59,7 +59,11 @@ export class BotLoopToolsFactory implements BotToolArea {
           .int()
           .min(1)
           .max(BOT_LOOP_SELF_PACED_MAX_MINUTES)
-          .describe(promptText('routines/tools-loop.schedule-loop-minutes')),
+          .describe(
+            promptText('routines/tools-loop.schedule-loop-minutes', {
+              loopSelfPacedMaxMinutes: String(BOT_LOOP_SELF_PACED_MAX_MINUTES),
+            }),
+          ),
       }),
       run: async (input, context) => {
         const loop = await this.loopFor(context);

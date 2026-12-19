@@ -66,7 +66,17 @@ export class BotAutomationToolsFactory implements BotToolArea {
           .uuid()
           .optional()
           .describe(promptText('routines/tools-automation.list-automations-project-id')),
-        limit: z.number().int().min(1).max(AUTOMATIONS_LIMIT_MAX).default(25),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(AUTOMATIONS_LIMIT_MAX)
+          .default(25)
+          .describe(
+            promptText('routines/tools-automation.list-automations-limit', {
+              automationsLimitMax: String(AUTOMATIONS_LIMIT_MAX),
+            }),
+          ),
       }),
       run: async (input, context) => {
         const listing = await this.queryBus.execute<FindAutomationsQuery, AutomationListing>(
@@ -98,6 +108,7 @@ export class BotAutomationToolsFactory implements BotToolArea {
       scope: 'automations:read',
       description: promptText('routines/tools-automation.get-automation', {
         runHistoryDays: String(RUN_HISTORY_DAYS),
+        promptMax: String(PROMPT_MAX),
       }),
       input: z.object({
         automation_id: z
@@ -112,7 +123,11 @@ export class BotAutomationToolsFactory implements BotToolArea {
         const { target } = automation;
         // The query answers a session automation or not found; a routine is read with update_routine.
         if (target.kind !== 'session') {
-          throw new BotToolRefusal(`No automation has the id ${input.automation_id}.`);
+          throw new BotToolRefusal(
+            promptText('routines/tools-automation.get-automation-not-found', {
+              id: input.automation_id,
+            }),
+          );
         }
         const { revision } = target;
         const lines = [
@@ -164,7 +179,17 @@ export class BotAutomationToolsFactory implements BotToolArea {
           .enum(RUN_WINDOWS)
           .default('7d')
           .describe(promptText('routines/tools-automation.run-history-window')),
-        limit: z.number().int().min(1).max(RUNS_LIMIT_MAX).default(10),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(RUNS_LIMIT_MAX)
+          .default(10)
+          .describe(
+            promptText('routines/tools-automation.run-history-limit', {
+              runsLimitMax: String(RUNS_LIMIT_MAX),
+            }),
+          ),
       }),
       run: async (input, context) => {
         const page = await this.queryBus.execute<FindAutomationRunsQuery, RunPage>(
