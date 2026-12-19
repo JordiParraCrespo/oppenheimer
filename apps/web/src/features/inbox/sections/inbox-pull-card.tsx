@@ -12,7 +12,6 @@ import { SquareArrowOutUpRight } from '@oppenheimer/design-system-web/icons';
 import type { InboxItem } from '@oppenheimer/frontend-consumer';
 import { useMergePullRequest } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
-import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { InboxKindIcon } from '@/features/inbox/components/inbox-kind-icon';
 import type { InboxCopy } from '@/features/inbox/lib/inbox-copy';
@@ -91,21 +90,6 @@ export function InboxPullCard({
         ) : null}
         <Button
           variant={pull.canMerge ? 'secondary' : 'primary'}
-          render={
-            <Link
-              to="/pulls/$installationId/$githubRepoId/$number"
-              params={{
-                installationId: pull.installationId,
-                githubRepoId: String(pull.githubRepoId),
-                number: String(pull.number),
-              }}
-            />
-          }
-        >
-          {t('inbox.pull.open')}
-        </Button>
-        <Button
-          variant="secondary"
           render={<a href={pull.htmlUrl} target="_blank" rel="noreferrer" />}
         >
           <SquareArrowOutUpRight />

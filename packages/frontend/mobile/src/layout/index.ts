@@ -6,7 +6,6 @@ export { MenuButton } from './components/menu-button';
 export { MenuDrawer } from './components/menu-drawer';
 export { PUSHED_SCREEN_OPTIONS, PushedScreen } from './components/pushed-screen';
 export { RecordState } from './components/record-state';
-export { TabPlaceholder } from './components/tab-placeholder';
 export { TabScreen } from './components/tab-screen';
 export { type MenuDrawerControls, useMenuDrawer } from './hooks/use-menu-drawer';
 export { type StickToBottom, useStickToBottom } from './hooks/use-stick-to-bottom';

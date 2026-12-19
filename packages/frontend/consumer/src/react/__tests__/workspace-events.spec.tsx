@@ -15,7 +15,6 @@ import { useHostPresence } from '../hosts.queries';
 import { inboxKeys } from '../inbox.keys';
 import { LIVE_POLL, usePollWhile } from '../live-poll';
 import { projectsKeys } from '../projects.keys';
-import { pullRequestsKeys } from '../pull-requests.keys';
 import { sessionsKeys } from '../sessions.keys';
 import { useSessionStartProgress, useSessions, useSuspenseSession } from '../sessions.queries';
 import { tasksKeys } from '../tasks.keys';
@@ -114,7 +113,6 @@ describe('useWorkspaceEvents', () => {
       sessionsKeys.detail('s-1'),
       sessionsKeys.lists(),
       hostsKeys.lists(),
-      pullRequestsKeys.reviewSessions(),
     ]);
 
     quiet();

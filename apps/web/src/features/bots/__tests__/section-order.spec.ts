@@ -28,7 +28,7 @@ function bot(id: string, groupId: string | null, position: number): BotEntity {
     at,
     at,
     null,
-    ['pulls'],
+    ['automations'],
   );
 }
 

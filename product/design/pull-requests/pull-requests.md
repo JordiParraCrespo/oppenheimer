@@ -1070,3 +1070,14 @@ Gathered on 2026-09-27. Vendor numbers are the vendors' own.
 Not verified: Codex web's PR list and how it orders it; Phabricator's
 full default bucket list; CodeApprove's "whose turn" view. Stacked PRs
 have vendor claims only, no peer-reviewed numbers.
+
+
+## Update 2026-12-19: the section is removed
+
+The owner did not use it, so the console's Pull requests section is gone:
+the rail item, the queue, the review deck, the PR page and its brief, the
+For review list, the bots placed in the section, and the phone's screen.
+What this note says about them is history. What stays: §5's Analytics, as
+Analytics → GitHub, counted from Settings → Watched repositories; the
+Inbox's PR cards; and what bots do with pull requests, review sessions
+included, which are now listed in Sessions.

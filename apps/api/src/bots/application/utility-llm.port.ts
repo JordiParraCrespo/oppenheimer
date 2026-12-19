@@ -19,8 +19,8 @@ export interface UtilityLlm {
 
 /**
  * What a workspace's short product calls run on (`UTILITY_LLM`): a session's
- * title, a pull request's brief. Null is no model at all, and the caller
- * falls back to what needs none (the prompt's words, the description).
+ * title. Null is no model at all, and the caller falls back to what needs
+ * none (the prompt's words).
  */
 export interface UtilityLlmPort {
   for(organizationId: string, now: Date): Promise<UtilityLlm | null>;

@@ -32,7 +32,7 @@ test('a bot dragged under a section’s Bots heading moves there and in Employee
     ['Cy', group.id],
   ] as const) {
     const made = await owner.api.post('/api/v1/bots', {
-      data: { name, provider: 'anthropic', sections: ['pulls', 'sessions'] },
+      data: { name, provider: 'anthropic', sections: ['automations', 'sessions'] },
     });
     expect(made.ok()).toBe(true);
     if (groupId) {
@@ -43,7 +43,7 @@ test('a bot dragged under a section’s Bots heading moves there and in Employee
   await signInAs(page, owner.user);
 
   // The heading draws Employees' order: the group's bot first, then Ungrouped.
-  await page.goto('/pulls');
+  await page.goto('/automations');
   const heading = page.getByRole('region', { name: 'Bots' });
   await expect(heading.getByRole('link', { name: /Bea/ })).toBeVisible();
   expect(await names(page)).toEqual(['Cy', 'Ada', 'Bea']);
@@ -58,7 +58,7 @@ test('a bot dragged under a section’s Bots heading moves there and in Employee
   await page.keyboard.press('Space');
   await expect.poll(() => names(page)).toEqual(['Cy', 'Bea', 'Ada']);
   // The drop did not open the chat: Space is not Enter.
-  await expect(page).toHaveURL(/\/pulls$/);
+  await expect(page).toHaveURL(/\/automations$/);
 
   // Saved: a reload, another section and the list Employees reads keep it.
   await page.reload();

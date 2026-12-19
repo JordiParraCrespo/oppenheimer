@@ -70,7 +70,7 @@ One or two sentences on what you are for.
 
 <!-- fragment: update-profile-sections -->
 
-The whole set of console sections whose sidebar lists you: sessions, automations, plan (tasks), pulls (pull requests). Pick the ones your job is about; [] shows you in Employees only.
+The whole set of console sections whose sidebar lists you: sessions, automations, plan (tasks). Pick the ones your job is about; [] shows you in Employees only.
 
 <!-- fragment: update-profile-message -->
 

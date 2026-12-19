@@ -54,8 +54,8 @@ afterEach(() => {
 
 describe('DeleteBotDialog', () => {
   it('leaves the bot’s chat inside a section for that section’s own page', () => {
-    deleteFrom('/pulls/bots/b1');
-    expect(navigate).toHaveBeenLastCalledWith({ to: '/pulls' });
+    deleteFrom('/automations/bots/b1');
+    expect(navigate).toHaveBeenLastCalledWith({ to: '/automations' });
     cleanup();
     deleteFrom('/sessions/bots/b1');
     expect(navigate).toHaveBeenLastCalledWith({ to: '/sessions' });
@@ -67,7 +67,7 @@ describe('DeleteBotDialog', () => {
   });
 
   it('stays put when the page open is another bot’s', () => {
-    deleteFrom('/pulls/bots/b2');
+    deleteFrom('/automations/bots/b2');
     expect(navigate).not.toHaveBeenCalled();
   });
 });
