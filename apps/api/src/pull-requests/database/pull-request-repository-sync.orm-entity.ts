@@ -1,0 +1,49 @@
+import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
+import {
+  Check,
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  PrimaryColumn,
+  UpdateDateColumn,
+} from 'typeorm';
+
+/**
+ * Where a watched repository's stored pull requests stand against GitHub, in
+ * one workspace (`1797717234717-StorePullRequests`): when GitHub last
+ * answered for them whole, what it refused last, and when the reconcile is
+ * next due.
+ */
+@Entity('pull_request_repository_sync')
+@Index('IDX_pull_request_repository_sync_due', ['dueAt'])
+@Index('IDX_pull_request_repository_sync_repo', ['githubRepoId'])
+@Check(
+  'CHK_pull_request_repository_sync_refusal',
+  `refusal IN ('forbidden', 'not_found', 'rate_limited', 'failed')`,
+)
+export class PullRequestRepositorySyncOrmEntity {
+  @PrimaryColumn({ type: 'uuid' })
+  organizationId!: string;
+
+  /** GitHub's own id. A bigint, which the driver exchanges as a string. */
+  @PrimaryColumn({ type: 'bigint' })
+  githubRepoId!: string;
+
+  /** Null until GitHub has answered for the repository whole: the queue says it is syncing. */
+  @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
+  syncedAt!: Date | null;
+
+  /** What GitHub refused on the last reconcile; null when it answered. */
+  @Column({ type: 'varchar', length: 16, nullable: true })
+  refusal!: string | null;
+
+  @Column({ type: TIMESTAMP_COLUMN_TYPE, default: () => 'now()' })
+  dueAt!: Date;
+
+  @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
+  createdAt!: Date;
+
+  @UpdateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
+  updatedAt!: Date;
+}

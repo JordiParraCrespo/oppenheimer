@@ -131,6 +131,16 @@ export interface RepositoryPulls<TSnapshot = PullRequestSnapshot> {
   gaps: ReadGap[];
 }
 
+/**
+ * A repository's open pull requests as above, with the number of every one
+ * its listing gave, filled or deferred: what a reconcile keeps, so a pull
+ * request this read had no budget to fill is not taken for closed.
+ */
+export interface OpenRepositoryPulls extends RepositoryPulls<PullRequestSnapshot> {
+  /** Empty when the listing was refused (the `repository` gap). */
+  listed: number[];
+}
+
 export interface ReviewSubmission {
   event: 'APPROVE' | 'REQUEST_CHANGES' | 'COMMENT';
   body?: string;

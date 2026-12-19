@@ -4,7 +4,7 @@ import {
   type PullRequestQueueResponseDto,
   type PullRequestRowDto,
 } from '@oppenheimer/api-client';
-import { callApi } from '@oppenheimer/frontend-core';
+import { callApi, type WalkedPage, walkPages } from '@oppenheimer/frontend-core';
 import { injectable } from 'inversify';
 import {
   type LaneReason,
@@ -69,19 +69,33 @@ function toEntity(dto: PullRequestRowDto): PullRequestEntity {
   });
 }
 
-function toQueue(dto: PullRequestQueueResponseDto): PullRequestQueue {
+/** What the queue says about itself, the same on every page of it. */
+type QueueSummary = Omit<PullRequestQueue, 'items' | 'stoppedShort'>;
+
+function summaryOf(dto: PullRequestQueueResponseDto): QueueSummary {
   return {
-    items: dto.items.map(toEntity),
+    total: dto.meta.total,
     scopes: dto.scopes,
     lanes: dto.lanes,
     readyToMerge: dto.readyToMerge,
     withConflicts: dto.withConflicts,
     oldestWaitingSeconds: dto.oldestWaitingSeconds ?? null,
     viewerLogin: dto.viewerLogin ?? null,
-    filling: dto.filling,
+    syncing: dto.syncing,
+    syncedAt: dto.syncedAt ? new Date(dto.syncedAt) : null,
     unreadable: dto.unreadable,
   };
 }
+
+/** The largest page `GET /pulls` serves (`PULL_REQUESTS_MAX_LIMIT`). */
+const QUEUE_PAGE_MAX = 100;
+
+/**
+ * How many pages a walk of one scope reads at most: a thousand open pull
+ * requests waiting on one person is past what the Inbox can be read as, and
+ * the walk says it stopped short rather than reading on.
+ */
+const QUEUE_WALK_PAGES_MAX = 10;
 
 function toAnalytics(dto: PullRequestAnalyticsResponseDto): PullRequestAnalytics {
   const median = (m: { value?: number | null; previous?: number | null }) => ({
@@ -152,16 +166,54 @@ function toAnalytics(dto: PullRequestAnalyticsResponseDto): PullRequestAnalytics
 
 /**
  * Pull request reads and writes: the Inbox's queues and merge, the watched
- * repositories and GitHub analytics. Everything is GitHub's, read live by the
- * API: a merge is made with the caller's own GitHub token, so it lands in
+ * repositories and GitHub analytics. The queue is the API's stored copy of
+ * GitHub's open pull requests, kept current by webhooks and a reconciling
+ * read; a merge is made with the caller's own GitHub token, so it lands in
  * GitHub as that person.
  */
 @injectable()
 export class PullRequestsRepository {
-  queue(scope: PullRequestQueueName): Promise<PullRequestQueue> {
+  /**
+   * One scope's whole queue, in its order, walked a page at a time at the
+   * largest page the API serves, up to {@link QUEUE_WALK_PAGES_MAX} pages: the
+   * Inbox lists every one, so it reads them all. The first page failing is
+   * the read failing; a later one keeps the rows read until then and says it
+   * stopped short, as reaching the bound does. A row pushed onto the next
+   * page while the walk reads is read once.
+   */
+  async queue(scope: PullRequestQueueName): Promise<PullRequestQueue> {
+    let summary: QueueSummary | undefined;
+    const { items, stoppedShort } = await walkPages({
+      readPage: async (page?: number) => {
+        const read = await this.readQueuePage(scope, page ?? 1);
+        summary ??= read.summary;
+        return read.page;
+      },
+      maxPages: QUEUE_WALK_PAGES_MAX,
+      stoppedShort: PullRequestsErrors.QUEUE_STOPPED_SHORT,
+      keyOf: (pull) => `${pull.installationId}:${pull.githubRepoId}#${pull.number}`,
+    });
+    // The first page answered, or the walk would have thrown.
+    return { ...(summary as QueueSummary), items, stoppedShort };
+  }
+
+  /** One page of a scope's queue, with the number of the next (null after the last). */
+  private readQueuePage(
+    scope: PullRequestQueueName,
+    page: number,
+  ): Promise<{ page: WalkedPage<PullRequestEntity, number>; summary: QueueSummary }> {
     return callApi(PullRequestsErrors.FETCH_QUEUE_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findPullRequests({ query: { scope } }));
-      return toQueue(data);
+      const data = await api.body(
+        heyApiSdk.findPullRequests({ query: { scope, page, limit: QUEUE_PAGE_MAX } }),
+        (body) => Array.isArray(body.data),
+      );
+      return {
+        page: {
+          items: data.data.map(toEntity),
+          next: data.meta.page < data.meta.totalPages ? data.meta.page + 1 : null,
+        },
+        summary: summaryOf(data),
+      };
     });
   }
 

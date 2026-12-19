@@ -70,7 +70,7 @@ GitHub did not answer every part of this read: {{unreadable}}. The list may be i
 
 <!-- fragment: list-pull-requests-some-pull-requests -->
 
-Some pull requests were only partly read; asking again later fills more.
+A watched repository is still being read from GitHub, so some of its pull requests may be missing; asking again in a minute brings them.
 
 <!-- fragment: get-pull-request -->
 

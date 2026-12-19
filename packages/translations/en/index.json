@@ -4258,6 +4258,7 @@
       "bringBack": "Bring back",
       "failed": "Could not load the Inbox.",
       "markFailed": "Could not save that. Try again.",
+      "pullsSyncing": "Still reading pull requests from GitHub. Some may not be here yet.",
       "back": "Back {{when}}",
       "unread": "{{count}} unread",
       "search": "Search inbox",

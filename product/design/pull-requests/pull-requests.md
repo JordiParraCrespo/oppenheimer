@@ -1088,3 +1088,47 @@ What this note says about them is history. What stays: §5's Analytics, as
 Analytics → GitHub, counted from Settings → Watched repositories; the
 Inbox's PR cards; and what bots do with pull requests, review sessions
 included, which are now listed in Sessions.
+
+## Update 2026-12-19: the queue is stored, and paged in SQL
+
+At the owner's word (`.agents/answers.md`, 2026-12-19), the open pull
+requests of the watched repositories are kept in a table of their own
+instead of listed from GitHub on every read. §6's "the queue can stay live"
+and "one GraphQL search per section family, cached for a minute" are
+history; the Inbox, which is now the one place the queue is drawn, reads
+the stored copy.
+
+- **What is stored.** `pull_request` holds a row per open pull request per
+  workspace, the whole row the queue draws (lane and its reason, checks,
+  blocker, what GitHub did not give), and `pull_request_repository_sync`
+  one row per watched repository per workspace: when it was last read from
+  GitHub whole, what GitHub refused, and when it is next due. Rows are a
+  workspace's, never shared between workspaces, because each is read with
+  that workspace's installation or a token of one of its people. Whose a
+  pull request is (yours, asked of you, watching) is decided when it is
+  read, against the reader's GitHub login, so one row serves everyone in
+  the workspace.
+- **How it stays current.** GitHub's webhooks (`pull_request`,
+  `pull_request_review`, `check_suite`, `status`) mark the pull requests
+  they name; each is then read again from GitHub, alone, a few seconds
+  later (a check completing waits out the read cache). A `closed` takes the
+  row out at once. A **reconciling read** of each watched repository runs
+  every 5 minutes, and at once when a repository is watched: it writes what
+  GitHub lists and removes what GitHub no longer lists. No answer older
+  than the one stored can overwrite it, a close included. Unwatching a
+  repository nobody else in the workspace watches drops its rows.
+- **How it is read.** `GET /v1/pulls` answers a page (`scope`, `lane`, `q`,
+  `page`, `limit`: 25, up to 100) in the queue's order (deep lane first,
+  then the longest wait), with the total, each scope's and lane's count
+  from the same rows, and a search over the title, branch, repository and
+  author (`ILIKE`, `%` and `_` literal, NUL dropped, 200 characters at
+  most), or the number. It asks GitHub nothing.
+- **Freshness.** The answer says when the least recently read repository
+  was last read whole (`syncedAt`), or that one is still being read
+  (`syncing`): never drawn as an empty queue. The Inbox polls while it is,
+  and says "Still reading pull requests from GitHub. Some may not be here
+  yet." beside what it lists. The Inbox walks every page of the two scopes
+  it shows (requested, mine), 100 at a time; a page that fails after the
+  first keeps what was read and says so, with Try again.
+- **The bots' `list_pull_requests`** reads the same first page and says
+  when a repository is still being read.

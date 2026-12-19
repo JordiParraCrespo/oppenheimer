@@ -132,29 +132,40 @@ describe('BotGithubToolsFactory', () => {
     expect(result.content).toContain(`Installation ${SUSPENDED} (old-org) is suspended`);
   });
 
-  it('reads the asked queue in the owner’s scope and keeps one repository’s pull requests, ids inline', async () => {
+  it('asks the stored queue for the asked scope, one repository and the limit, in the owner’s scope, ids inline', async () => {
     const { call, dispatched } = setup((query) =>
       query instanceof FindInstallationsQuery
         ? [installation(INSTALLATION, 'acme', true)]
         : {
-            items: [row(41, 7), row(42, 8)],
+            data: [row(41, 7)],
+            meta: { total: 3 },
             scopes: { mine: 2, requested: 0, watching: 5 },
             viewerLogin: 'jordi',
             unreadable: [],
-            filling: false,
+            syncing: true,
           },
     );
 
-    const result = await call('list_pull_requests', { queue: 'requested', github_repo_id: 7 });
+    const result = await call('list_pull_requests', {
+      queue: 'requested',
+      github_repo_id: 7,
+      limit: 1,
+    });
 
     const queue = dispatched().find((query) => query instanceof FindPullRequestsQuery);
-    expect(queue).toMatchObject({ scope: owner, queue: 'requested' });
+    // What breaks this: the tool reading every page and narrowing in memory,
+    // or losing the repository on the way to the query.
+    expect(queue).toMatchObject({
+      scope: owner,
+      filter: { scope: 'requested', page: 1, limit: 1, githubRepoId: 7 },
+    });
     expect(result.content).toContain(
       `#41 "Fix the thing 41" [installation ${INSTALLATION}; repo 7 acme/api; by jordi (a session)`,
     );
     expect(result.content).toContain('ready to merge');
-    expect(result.content).not.toContain('#42');
     expect(result.content).toContain('Queue sizes: mine 2, requested 0, watching 5.');
+    // A repository not yet read is said, so an empty answer is not taken for none.
+    expect(result.content).toContain('still being read from GitHub');
   });
 
   it('reads one pull request with its files and conversation, fencing GitHub’s text as data and cutting a long body', async () => {

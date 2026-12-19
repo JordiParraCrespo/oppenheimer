@@ -2,6 +2,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import type {
   ClosedPullRequestSnapshot,
   CountedPullRequest,
+  OpenRepositoryPulls,
   ReadBudget,
   RepositoryPulls,
   WorkspaceRepository,
@@ -20,12 +21,16 @@ export interface PullRequestListingPort {
    * ceiling belongs to the view and not to each repository under it.
    */
   readBudget(): ReadBudget;
-  /** One repository's open pull requests, each with its paths, checks and reviews. Never throws for GitHub's refusals. */
+  /**
+   * One repository's open pull requests, each with its paths, checks and
+   * reviews, and the numbers of every one listed. Never throws for GitHub's
+   * refusals.
+   */
   openPullRequests(
     scope: AccessScope,
     repository: WorkspaceRepository,
     budget: ReadBudget,
-  ): Promise<RepositoryPulls>;
+  ): Promise<OpenRepositoryPulls>;
   /**
    * The pull requests closed since a moment across the repositories, the
    * `limit` most recently closed of them read in full; `complete` is false

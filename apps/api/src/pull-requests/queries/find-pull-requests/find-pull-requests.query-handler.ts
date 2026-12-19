@@ -1,27 +1,29 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
+import { AppError } from '@oppenheimer/backend-core';
 import type { PullRequestDirectoryPort } from '../../../github/application/pull-request-directory.port';
-import type { PullRequestListingPort } from '../../../github/application/pull-request-listing.port';
-import { PULL_REQUEST_DIRECTORY, PULL_REQUEST_LISTINGS } from '../../../github/github.di-tokens';
-import { WatchedRepositoriesResolver } from '../../application/watched-repositories.resolver';
+import { PULL_REQUEST_DIRECTORY } from '../../../github/github.di-tokens';
+import type {
+  PullRequestQueueFilter,
+  PullRequestRepositoryPort,
+} from '../../database/pull-request.repository.port';
+import type { WatchedRepositoryRepositoryPort } from '../../database/watched-repository.repository.port';
+import { PullRequestsErrors } from '../../domain/pull-requests.errors';
 import type { PullRequestQueueResponseDto } from '../../dtos/pull-request.response.dto';
-import { PullRequestMapper } from '../../pull-request.mapper';
+import { PullRequestQueueMapper } from '../../pull-request-queue.mapper';
+import {
+  PULL_REQUEST_REPOSITORY,
+  WATCHED_REPOSITORY_REPOSITORY,
+} from '../../pull-requests.di-tokens';
 import { FindPullRequestsQuery } from './find-pull-requests.query';
 
 /**
- * The queue: the open pull requests of the repositories the reader watches,
- * each sorted into whose it is and which lane it needs. All three scopes are
- * counted from the one read, so the scope control's numbers and the list never
- * disagree.
- *
- * **Watched is the whole of it.** Reading every repository an installation
- * reaches so that yours and your review requests could come from anywhere cost
- * one page view a request per pull request per repository — on an account with
- * 79 of them, a burst GitHub answers with a secondary limit, from the
- * moment a reader watched their first. The cheap way to find your pull
- * requests outside what you watch is one search, not 79 listings; until that
- * exists, the queue shows what
- * you asked it to watch.
+ * One page of the queue, from the stored open pull requests of the
+ * repositories the reader watches: narrowed to a scope, a lane and a search
+ * in SQL, with every scope's and lane's count from the same rows, so the
+ * controls and the list never disagree. It asks GitHub nothing: the sync
+ * keeps the rows current, and the answer says how fresh they are
+ * (`syncedAt`) or that a repository is still being read (`syncing`).
  */
 @QueryHandler(FindPullRequestsQuery)
 export class FindPullRequestsQueryHandler
@@ -30,34 +32,37 @@ export class FindPullRequestsQueryHandler
   constructor(
     @Inject(PULL_REQUEST_DIRECTORY)
     private readonly directory: PullRequestDirectoryPort,
-    @Inject(PULL_REQUEST_LISTINGS)
-    private readonly listings: PullRequestListingPort,
-    private readonly watched: WatchedRepositoriesResolver,
-    private readonly mapper: PullRequestMapper,
+    @Inject(WATCHED_REPOSITORY_REPOSITORY)
+    private readonly watches: WatchedRepositoryRepositoryPort,
+    @Inject(PULL_REQUEST_REPOSITORY)
+    private readonly pulls: PullRequestRepositoryPort,
+    private readonly mapper: PullRequestQueueMapper,
   ) {}
 
-  async execute({ scope, queue }: FindPullRequestsQuery): Promise<PullRequestQueueResponseDto> {
-    // Nothing watched is where every workspace starts, and it is answered from
-    // our own rows: a queue drawn before the reader has picked a repository
-    // asks GitHub for nothing at all.
-    if (!(await this.watched.anyWatched(scope))) {
-      return this.mapper.toQueue([], queue, null, []);
-    }
-    const [repositories, viewerLogin] = await Promise.all([
-      this.watched.watched(scope),
+  async execute({ scope, filter }: FindPullRequestsQuery): Promise<PullRequestQueueResponseDto> {
+    if (!scope.organizationId) throw new AppError(PullRequestsErrors.NO_ACTIVE_ORGANIZATION);
+    const [watches, viewerLogin] = await Promise.all([
+      this.watches.findOwn(scope),
       this.directory.viewerLogin(scope),
     ]);
-    // A repository GitHub will not answer costs its own rows, not the queue.
-    // One budget for the whole view: the rows all draw, and as many of them as
-    // it allows come back filled, the rest on the reads after this one.
-    const budget = this.listings.readBudget();
-    const reads = await Promise.all(
-      repositories.map((repository) => this.listings.openPullRequests(scope, repository, budget)),
+    // A token watch counts for the installation that now covers its
+    // repository: one repository, whichever way it is reached.
+    const githubRepoIds = [...new Set(watches.map((watch) => watch.githubRepoId))].filter(
+      (id) => filter.githubRepoId === undefined || id === filter.githubRepoId,
     );
-    const now = new Date();
-    const rows = reads.flatMap((read) =>
-      read.snapshots.map((snapshot) => this.mapper.toRow(snapshot, viewerLogin, now)),
-    );
-    return this.mapper.toQueue(rows, queue, viewerLogin, reads);
+    const queue: PullRequestQueueFilter = {
+      queue: filter.scope,
+      ...(filter.lane ? { lane: filter.lane } : {}),
+      ...(filter.q ? { q: filter.q } : {}),
+      page: filter.page,
+      limit: filter.limit,
+      githubRepoIds,
+      viewerLogin,
+    };
+    const [page, syncs] = await Promise.all([
+      this.pulls.page(scope, queue),
+      this.pulls.syncStates(scope, githubRepoIds),
+    ]);
+    return this.mapper.toQueue({ page, syncs, filter: queue, now: new Date() });
   }
 }

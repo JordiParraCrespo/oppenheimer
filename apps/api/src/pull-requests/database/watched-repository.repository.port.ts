@@ -7,11 +7,27 @@ import type { RepositoryAddress } from '../../github/domain/repository-address.t
  */
 export type RepositoryWatch = RepositoryAddress;
 
-/** The caller's own watches; every read and write is narrowed to the scope's person. */
+/** Who reads a repository for a workspace's sync, and how: a watch of theirs. */
+export interface RepositoryReader {
+  userId: string;
+  address: RepositoryAddress;
+}
+
+/**
+ * The caller's own watches; every read and write is narrowed to the scope's
+ * person. The sync's reads name the workspace instead, since it runs for one
+ * and nobody calls it.
+ */
 export interface WatchedRepositoryRepositoryPort {
   findOwn(scope: AccessScope): Promise<RepositoryWatch[]>;
   /** Idempotent: watching a watched repository changes nothing. */
   watch(scope: AccessScope, watch: RepositoryWatch): Promise<void>;
   /** Idempotent: unwatching one with no row changes nothing. */
   unwatch(scope: AccessScope, watch: RepositoryWatch): Promise<void>;
+  /**
+   * The watch the workspace's sync reads a repository through: one by an
+   * installation before one through a person's tokens, the oldest first;
+   * null when nobody in the workspace watches it.
+   */
+  readerForSystem(organizationId: string, githubRepoId: number): Promise<RepositoryReader | null>;
 }

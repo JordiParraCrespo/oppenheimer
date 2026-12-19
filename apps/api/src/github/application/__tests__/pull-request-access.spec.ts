@@ -448,6 +448,46 @@ describe('who the reader is on GitHub', () => {
 });
 
 /**
+ * The stored queue's reconciling read finds the repository it reads by id. A
+ * repository the reader no longer reaches must read as `not_found`, so its
+ * rows go; GitHub failing to list must not, or a rate limit would empty the
+ * queue.
+ */
+describe('one repository of the directory, for the reconciling read', () => {
+  const directoryWith = (tokens: () => Promise<WorkspaceRepository[]>) =>
+    new PullRequestDirectoryResolver(
+      { findAll: vi.fn().mockResolvedValue([]) } as unknown as GithubInstallationRepositoryPort,
+      {} as GithubAppPort,
+      {} as GithubUserGrantResolver,
+      {} as CacheService,
+      { tokenRepositories: vi.fn(tokens) } as unknown as GithubAccessResolver,
+    );
+  const token: WorkspaceRepository = {
+    kind: 'tokens',
+    githubRepoId: 42,
+    name: 'api',
+    fullName: 'acme/api',
+    defaultBranch: 'main',
+    private: true,
+  } as WorkspaceRepository;
+
+  it('is the repository, or `not_found` once the reader no longer reaches it', async () => {
+    const directory = directoryWith(async () => [token]);
+
+    expect(await directory.repository(SCOPE, 42)).toBe(token);
+    expect(await directory.repository(SCOPE, 43)).toBe('not_found');
+  });
+
+  it('is what GitHub refused the list with, never `not_found`', async () => {
+    const directory = directoryWith(async () => {
+      throw new AppError(GithubErrors.RATE_LIMITED, { extensions: { upstreamStatus: 429 } });
+    });
+
+    expect(await directory.repository(SCOPE, 42)).toBe('rate_limited');
+  });
+});
+
+/**
  * The regression: one page view asked GitHub for five requests times every pull
  * request it found — on a real account, hundreds in a burst, which GitHub
  * answers with a secondary rate limit. A view now spends a budget: every pull
@@ -515,7 +555,7 @@ describe('what one read spends', () => {
   /**
    * The regression that made this worth rewriting: a deferred pull request
    * used to be read for its detail anyway and the result thrown away uncached,
-   * so every `pullRequestsFilling` tick paid one request for every row it had
+   * so every read of the queue paid one request for every row it had
    * not filled yet — the fan-out the budget exists to stop.
    */
   it('does not read the detail of a pull request it defers, on this poll or the next', async () => {

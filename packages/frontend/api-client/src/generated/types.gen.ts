@@ -7294,6 +7294,16 @@ export type PullRequestRowDto = {
     htmlUrl: string;
 };
 
+export type PullRequestQueuePageMetaDto = {
+    /**
+     * Pull requests the scope, lane and search keep, across every page.
+     */
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+};
+
 export type PullRequestScopeCountsDto = {
     /**
      * Every open pull request, whatever its scope.
@@ -7322,13 +7332,14 @@ export type UnreadableRepositoryDto = {
 };
 
 export type PullRequestQueueResponseDto = {
+    data: Array<PullRequestRowDto>;
+    meta: PullRequestQueuePageMetaDto;
     /**
-     * Longest wait first.
+     * Every scope under the search, whatever the page asks for.
      */
-    items: Array<PullRequestRowDto>;
     scopes: PullRequestScopeCountsDto;
     /**
-     * Within the scope asked for.
+     * Within the scope asked for, under the search, whatever lane the page narrows to.
      */
     lanes: PullRequestLaneCountsDto;
     /**
@@ -7342,13 +7353,17 @@ export type PullRequestQueueResponseDto = {
      */
     viewerLogin?: string | null;
     /**
-     * Watched repositories this read could not fully answer.
+     * What GitHub did not give on the reads behind the stored pull requests.
      */
     unreadable: Array<UnreadableRepositoryDto>;
     /**
-     * Some rows still have parts nobody has read: the next read fills more. Ask again while this is true.
+     * A watched repository has not been read from GitHub whole yet, so its pull requests may be missing: not an empty queue. Ask again while this is true.
      */
-    filling: boolean;
+    syncing: boolean;
+    /**
+     * When the least recently read of the watched repositories was last read from GitHub whole; null while one is syncing or none is watched.
+     */
+    syncedAt: string | null;
 };
 
 export type AnalyticsFigureDto = {
@@ -21374,6 +21389,22 @@ export type FindPullRequestsData = {
     body?: never;
     path?: never;
     query?: {
+        /**
+         * Default 25, at most 100
+         */
+        limit?: number;
+        /**
+         * From 1
+         */
+        page?: number;
+        /**
+         * Text in the title, branch, `owner/repo` or author, or the number; at most 200 characters
+         */
+        q?: string;
+        /**
+         * Only this lane; the counts stay the scope’s
+         */
+        lane?: 'deep' | 'medium' | 'quick';
         /**
          * Whose queue, or `all`; default `all`
          */

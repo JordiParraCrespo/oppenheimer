@@ -4,9 +4,11 @@ import { CacheService } from '@oppenheimer/backend-cache';
 import type { GithubInstallationRepositoryPort } from '../database/github-installation.repository.port';
 import { GITHUB_APP, GITHUB_INSTALLATION_REPOSITORY } from '../github.di-tokens';
 import type { GithubAppPort } from '../infrastructure/github-app.port';
+import type { GithubRefusal } from '../infrastructure/github-pulls.port';
 import { GithubAccessResolver } from './github-access.resolver';
 import { GithubUserGrantResolver } from './github-user-grant.resolver';
 import type { WorkspaceRepository } from './pull-request-access.port';
+import { refusalOf } from './pull-request-cache.policy';
 import type { PullRequestDirectoryPort } from './pull-request-directory.port';
 
 const REPOSITORIES_TTL_SECONDS = 60;
@@ -39,6 +41,18 @@ export class PullRequestDirectoryResolver implements PullRequestDirectoryPort {
     ]);
     const covered = new Set(installed.map((repository) => repository.githubRepoId));
     return [...installed, ...tokens.filter((repository) => !covered.has(repository.githubRepoId))];
+  }
+
+  async repository(
+    scope: AccessScope,
+    githubRepoId: number,
+  ): Promise<WorkspaceRepository | GithubRefusal> {
+    try {
+      const all = await this.repositories(scope);
+      return all.find((repository) => repository.githubRepoId === githubRepoId) ?? 'not_found';
+    } catch (error) {
+      return refusalOf(error);
+    }
   }
 
   private async installedRepositories(scope: AccessScope): Promise<WorkspaceRepository[]> {

@@ -10,8 +10,8 @@ import type {
 import type {
   ClosedPullRequestSnapshot,
   CountedPullRequest,
+  OpenRepositoryPulls,
   PullRequestRead,
-  PullRequestSnapshot,
   ReadBudget,
   ReadGap,
   RepositoryPulls,
@@ -81,7 +81,7 @@ export class PullRequestListingResolver implements PullRequestListingPort {
     scope: AccessScope,
     repository: WorkspaceRepository,
     budget: ReadBudget,
-  ): Promise<RepositoryPulls<PullRequestSnapshot>> {
+  ): Promise<OpenRepositoryPulls> {
     const read = await this.source.open(scope, repository);
     if (!read.ok) return refusedRepository(repository, read.refusal);
     // Kept under the key each pull request's own screen looks for, so opening
@@ -124,6 +124,10 @@ export class PullRequestListingResolver implements PullRequestListingPort {
       snapshots: [...read.whole, ...filled.snapshots],
       deferred: filled.deferred,
       gaps: [...read.whole.flatMap(partGaps), ...filled.gaps],
+      listed: [
+        ...read.whole.map((snapshot) => snapshot.pull.number),
+        ...read.unfilled.map((pull) => pull.number),
+      ],
     };
   }
 
@@ -218,8 +222,8 @@ export class PullRequestListingResolver implements PullRequestListingPort {
    * left is reserved in a single synchronous call, in listing order, and only
    * those are read. The rest are `deferred`: not rows, so nothing shows a
    * lane, a checks state or a blocker nobody read, and not read either
-   * — paying a detail request per unfilled row on every `pullRequestsFilling`
-   * tick was the fan-out this is here to stop.
+   * — paying a detail request per unfilled row on every reconciling
+   * read of the repository was the fan-out this is here to stop.
    */
   private async readMany<TSnapshot extends PullRequestRead, TPull extends GithubPullRequestSummary>(
     repository: WorkspaceRepository,
@@ -257,6 +261,12 @@ export class PullRequestListingResolver implements PullRequestListingPort {
 function refusedRepository(
   repository: WorkspaceRepository,
   refusal: GithubRefusal,
-): RepositoryPulls<PullRequestSnapshot> {
-  return { repository, snapshots: [], deferred: 0, gaps: [{ what: 'repository', refusal }] };
+): OpenRepositoryPulls {
+  return {
+    repository,
+    snapshots: [],
+    deferred: 0,
+    gaps: [{ what: 'repository', refusal }],
+    listed: [],
+  };
 }

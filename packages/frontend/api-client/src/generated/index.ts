@@ -1963,6 +1963,7 @@ export type {
   PullRequestAnalyticsResponseDto,
   PullRequestLaneCountsDto,
   PullRequestLaneReasonDto,
+  PullRequestQueuePageMetaDto,
   PullRequestQueueResponseDto,
   PullRequestRowDto,
   PullRequestScopeCountsDto,
