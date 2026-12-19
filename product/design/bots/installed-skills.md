@@ -355,7 +355,7 @@ where a skill comes from, whichever bot it goes to.
 | # | Query | Filter / sort | Frequency |
 | --- | --- | --- | --- |
 | Q7 | The workspace's trusted sources, to list them and to decide a source's trust | `organizationId`; by `kind`, `name` | each preview, install, check, and the list's view |
-| Q8 | Is this source already trusted (add is idempotent) | `organizationId`, `kind`, `name` | each add |
+| Q8 | Is this source already trusted: the console checks the list it holds before it sends, and the API answers an add of one already there with the existing row | `organizationId`, `kind`, `name` | each add |
 
 ```sql
 CREATE TABLE "bot_skill_trusted_source" (
