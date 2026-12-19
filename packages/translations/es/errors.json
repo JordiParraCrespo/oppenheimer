@@ -395,7 +395,10 @@
     "BOTS_053": "El servicio del tiempo está ocupado. Inténtalo de nuevo en un momento.",
     "BOTS_054": "El host del bot no pudo aplicar el cambio. Comprueba que está en línea y vuelve a intentarlo.",
     "BOTS_055": "El archivo ya no está en la casa del bot.",
-    "BOTS_056": "No se pudo leer el host del bot. Comprueba que está en línea y vuelve a intentarlo."
+    "BOTS_056": "No se pudo leer el host del bot. Comprueba que está en línea y vuelve a intentarlo.",
+    "SUBSCRIPTIONS_001": "Esa suscripción no existe o se ha eliminado.",
+    "SUBSCRIPTIONS_002": "Una suscripción no puede terminar antes de su primer cobro.",
+    "SUBSCRIPTIONS_003": "Ya tienes tantas suscripciones como admite un espacio de trabajo. Elimina una primero."
   },
   "notFound": {
     "title": "Esta página no existe",

@@ -484,7 +484,8 @@
       "overview": "Resumen",
       "models": "Modelos",
       "tools": "Herramientas",
-      "limits": "Límites"
+      "limits": "Límites",
+      "subscriptions": "Suscripciones"
     },
     "source": {
       "sessions": "Sesiones",
@@ -609,6 +610,71 @@
       "fullOfWindows_other": "{{full}} de {{count}} ventanas llegaron al 100 %",
       "fullOfWindows_many": "{{full}} de {{count}} ventanas llegaron al 100 %",
       "measuredFrom": "Medido desde el {{date}}"
+    },
+    "subscriptions": {
+      "loadFailed": "No se pudieron cargar tus suscripciones.",
+      "emptyTitle": "Aún no hay suscripciones",
+      "emptyDescription": "Añade los planes que pagas, como Claude Max o ChatGPT Pro, para ver cuánto cuestan y cuándo se renueva cada uno.",
+      "addButton": "Añadir suscripción",
+      "addTitle": "Añadir una suscripción",
+      "editTitle": "Editar suscripción",
+      "add": "Añadir",
+      "save": "Guardar",
+      "saveFailed": "No se pudo guardar la suscripción.",
+      "edit": "Editar",
+      "remove": "Eliminar",
+      "removing": "Eliminando…",
+      "removeTitle": "¿Eliminar {{name}}?",
+      "removeBody": "Sus cobros salen de todos los totales. Para conservar su historial, indica el día en que termina.",
+      "removeFailed": "No se pudo eliminar la suscripción.",
+      "actions": "Acciones de {{name}}",
+      "spent": "Gastado",
+      "spentDetail_one": "Cobrado este día",
+      "spentDetail_other": "Cobrado en estos {{count}} días",
+      "monthly": "Al mes",
+      "monthlyDetail_one": "{{count}} plan activo",
+      "monthlyDetail_other": "{{count}} planes activos",
+      "next": "Próxima renovación",
+      "noRenewal": "Ninguna pendiente",
+      "value": "Valor a precios de API",
+      "times": "{{value}}×",
+      "valueDetail": "{{api}} a precios de API por {{plans}} de planes",
+      "valueNone": "Requiere un plan en USD y uso con precio",
+      "nothing": "Nada",
+      "tableTitle": "Planes",
+      "column": {
+        "plan": "Plan",
+        "price": "Precio",
+        "spent": "Gastado",
+        "renews": "Se renueva",
+        "actions": "Acciones"
+      },
+      "per": {
+        "monthly": "{{price}}/mes",
+        "yearly": "{{price}}/año"
+      },
+      "cycle": {
+        "monthly": "Mensual",
+        "yearly": "Anual"
+      },
+      "status": {
+        "renews": "Se renueva",
+        "ends": "Termina el {{date}}",
+        "ended": "Terminada",
+        "upcoming": "Empieza el {{date}}"
+      },
+      "form": {
+        "name": "Nombre",
+        "namePlaceholder": "Claude Max",
+        "price": "Precio",
+        "currency": "Moneda",
+        "cycle": "Facturación",
+        "startedOn": "Primer cobro",
+        "endsOn": "Termina",
+        "endsOnNone": "Se sigue renovando"
+      },
+      "spentDetail_many": "Cobrado en estos {{count}} días",
+      "monthlyDetail_many": "{{count}} planes activos"
     }
   },
   "kpi": {

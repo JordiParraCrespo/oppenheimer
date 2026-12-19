@@ -24,6 +24,7 @@ export const TOKENS = {
   TasksRepository: Symbol.for('TasksRepository'),
   CalendarRepository: Symbol.for('CalendarRepository'),
   CloudAgentsRepository: Symbol.for('CloudAgentsRepository'),
+  SubscriptionsRepository: Symbol.for('SubscriptionsRepository'),
   MailRepository: Symbol.for('MailRepository'),
   WhatsappRepository: Symbol.for('WhatsappRepository'),
   TelegramRepository: Symbol.for('TelegramRepository'),

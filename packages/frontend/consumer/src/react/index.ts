@@ -371,6 +371,13 @@ export {
   useSuspenseBotSlack,
 } from './slack.queries';
 export {
+  type UpdateSubscriptionVariables,
+  useCreateSubscription,
+  useDeleteSubscription,
+  useSuspenseSubscriptions,
+  useUpdateSubscription,
+} from './subscriptions.queries';
+export {
   HOST_HOME,
   type HostHomeSessionInput,
   type LinkTaskSessionVariables,

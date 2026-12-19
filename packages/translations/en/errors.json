@@ -395,7 +395,10 @@
     "BOTS_053": "The weather service is busy. Try again in a moment.",
     "BOTS_054": "The bot’s host could not take the change. Check that it is online and try again.",
     "BOTS_055": "The file is no longer in the bot’s home.",
-    "BOTS_056": "The bot’s host could not be read. Check that it is online and try again."
+    "BOTS_056": "The bot’s host could not be read. Check that it is online and try again.",
+    "SUBSCRIPTIONS_001": "That subscription doesn't exist, or it was removed.",
+    "SUBSCRIPTIONS_002": "A subscription can't end before its first charge.",
+    "SUBSCRIPTIONS_003": "That's as many subscriptions as a workspace keeps. Remove one first."
   },
   "notFound": {
     "title": "That page does not exist",

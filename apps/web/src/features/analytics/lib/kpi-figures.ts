@@ -20,11 +20,15 @@ import {
   MessagesSquare,
   PackagePlus,
   Play,
+  Receipt,
+  RefreshCw,
   RotateCcw,
+  Scale,
   ShieldCheck,
   Sparkles,
   Target,
   Timer,
+  Wallet,
   Workflow,
   Wrench,
 } from '@oppenheimer/design-system-web/icons';
@@ -106,6 +110,33 @@ export const LIMIT_FIGURES = {
     label: 'analytics.ai.limits.windowsFull',
     family: 'limit',
     icon: BatteryFull,
+    sparkline: false,
+  },
+} as const satisfies Record<string, KpiFigure>;
+
+export const SUBSCRIPTION_FIGURES = {
+  spent: {
+    label: 'analytics.ai.subscriptions.spent',
+    family: 'spend',
+    icon: Wallet,
+    sparkline: false,
+  },
+  monthly: {
+    label: 'analytics.ai.subscriptions.monthly',
+    family: 'spend',
+    icon: Receipt,
+    sparkline: false,
+  },
+  next: {
+    label: 'analytics.ai.subscriptions.next',
+    family: 'time',
+    icon: RefreshCw,
+    sparkline: false,
+  },
+  value: {
+    label: 'analytics.ai.subscriptions.value',
+    family: 'outcome',
+    icon: Scale,
     sparkline: false,
   },
 } as const satisfies Record<string, KpiFigure>;
