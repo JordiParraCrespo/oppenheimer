@@ -10,7 +10,7 @@ Every change to something agentic, i.e. what a model is shown or can call,
 is run through the evals that cover it before the branch is pushed. The
 paths are `CHECKS.evals` in `.agents/hooks/verification.mjs`: the bots
 (`apps/api/src/bots-chat/`, `apps/api/src/bots/domain/`), the agent engines
-(`packages/backend/agents/`), the LLM package (`packages/backend/llm/`), every
+(`packages/backend/agents/`, `packages/backend/engine/`), the LLM package (`packages/backend/llm/`), every
 `domain/prompts/` folder, the guide bots read (`packages/shared/src/guide/`), session titles, the voice polish and pull request
 briefs. The verification guard (`.agents/hooks/verify-guard.mjs`) refuses
 the push until one of these answers the change as it is now:
