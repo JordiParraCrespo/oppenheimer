@@ -8,6 +8,7 @@ import {
   type BotMessageRole,
 } from '@oppenheimer/shared';
 import { estimateTokens } from './bot-history.policy';
+import { jobAnswerObject, storableText } from './bot-job-answer.policy';
 import { secretIn } from './bot-peer-message.policy';
 import { promptText } from './bot-prompt-text.policy';
 import { BOT_SKILL_NUDGE_AFTER_STEPS, patchSkillBody } from './bot-skill-learning.policy';
@@ -306,15 +307,15 @@ export function reviewTranscript(messages: readonly SkillReviewMessage[]): strin
  * call.
  */
 export function readSkillReview(answer: string): SkillReviewPlan | null {
-  const parsed = parseAnswer(answer);
+  const parsed = jobAnswerObject(answer);
   if (!parsed) return null;
   const skill = typeof parsed.skill === 'string' ? parsed.skill.trim() : '';
-  const why = typeof parsed.why === 'string' ? oneLine(storable(parsed.why)) : '';
+  const why = typeof parsed.why === 'string' ? oneLine(storableText(parsed.why)) : '';
   if (parsed.action === 'patch') {
     if (!BOT_SKILL_NAME_PATTERN.test(skill)) return null;
     if (typeof parsed.old_text !== 'string' || typeof parsed.new_text !== 'string') return null;
     const oldText = parsed.old_text;
-    const newText = storable(parsed.new_text);
+    const newText = storableText(parsed.new_text);
     if (!oldText || oldText.length > BOT_SKILL_BODY_MAX) return null;
     if (newText.length > BOT_SKILL_BODY_MAX) return null;
     return { action: 'patch', skill, oldText, newText, why };
@@ -322,8 +323,8 @@ export function readSkillReview(answer: string): SkillReviewPlan | null {
   if (parsed.action === 'save') {
     if (!BOT_SKILL_NAME_PATTERN.test(skill)) return null;
     const description =
-      typeof parsed.description === 'string' ? oneLine(storable(parsed.description)) : '';
-    const body = typeof parsed.body === 'string' ? storable(parsed.body).trim() : '';
+      typeof parsed.description === 'string' ? oneLine(storableText(parsed.description)) : '';
+    const body = typeof parsed.body === 'string' ? storableText(parsed.body).trim() : '';
     if (!description || description.length > BOT_SKILL_DESCRIPTION_MAX) return null;
     if (!body || body.length > BOT_SKILL_BODY_MAX) return null;
     return { action: 'save', skill, description, body, why };
@@ -394,33 +395,6 @@ function stepInput(input: unknown): string {
   } catch {
     return '';
   }
-}
-
-function parseAnswer(answer: string): Record<string, unknown> | null {
-  const whole = answer.trim();
-  const candidates = [whole];
-  const open = /```(?:json)?[^\S\n]*\n?/.exec(whole);
-  const close = whole.lastIndexOf('```');
-  if (open && close > open.index) candidates.push(whole.slice(open.index + open[0].length, close));
-  const first = whole.indexOf('{');
-  const last = whole.lastIndexOf('}');
-  if (first !== -1 && last > first) candidates.push(whole.slice(first, last + 1));
-  for (const candidate of candidates) {
-    try {
-      const parsed: unknown = JSON.parse(candidate.trim());
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        return parsed as Record<string, unknown>;
-      }
-    } catch {
-      // The next candidate.
-    }
-  }
-  return null;
-}
-
-/** Text as Postgres keeps it: no NUL. */
-function storable(text: string): string {
-  return text.replaceAll('\u0000', '');
 }
 
 /** At most `max` code points, never half of one. */

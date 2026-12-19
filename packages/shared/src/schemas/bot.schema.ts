@@ -1255,6 +1255,7 @@ export const BOT_MODEL_CALL_PURPOSES = [
   'suggestion',
   'auto_review',
   'skill_review',
+  'skill_curation',
 ] as const;
 export type BotModelCallPurpose = (typeof BOT_MODEL_CALL_PURPOSES)[number];
 

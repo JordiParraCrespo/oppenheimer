@@ -1137,11 +1137,40 @@ one row of `bot_skill`, the bot's own, at most 50 a bot.
     Skills as the bot's. `scripts/evals/bot-skill-review` holds it to
     saving when it should, extending instead of creating, fixing on a
     correction and leaving a person's skill alone.
+  - *Curated while idle* (2026-12-19, issue #1342, Hermes Agent's
+    curator; the dream's second half). After a turn of a bot that learns on
+    its own and keeps a skill of its own the person has not pinned, the
+    dream's trigger claims the curator's day (`bot."skillsCuratedAt"`, one
+    conditional `UPDATE`, at most once a day) and stages a job on the
+    `bot-dreams` queue for 30 minutes later, when the bot is idle or nearly.
+    It touches only skills the bot wrote last and the person has not
+    pinned, and only for a bot whose `patch_skill` is on Allow. First, by
+    rule, it archives the ones not used for 30 days (`lastUsedAt`, set when
+    `use_skill` reads a skill or a command runs it; the save's day when
+    never used). Then, when two or more remain, one tool-less call of the
+    bot's own model (`skills/job-curate`, purpose `skill_curation`, "skill
+    tidy" in the usage card) is sent them whole while 24k tokens last, and
+    every other skill by name. It answers at most three merges of skills
+    that do the same kind of task: the kept skill gets the merged words,
+    and the others are archived. The code holds the rules again
+    (`readCuration`): only skills it was sent whole, at least two a merge,
+    one merge a skill, no secret. Each write is made only over the skill as
+    it was read, so a person's edit or pin since is never written over; a
+    merged-away skill is archived only once the kept one was written. It
+    never deletes. `scripts/evals/bot-skill-curation` holds it to merging
+    duplicates and leaving distinct, pinned and person's skills alone.
+  - *Pinned and archived.* Settings → Skills has a pin on each skill
+    (tidying never archives or merges a pinned one) and lists the archived
+    ones apart, each with Restore and delete. An archived skill keeps its
+    row and its name, is not listed to the model, cannot be run as a
+    command (the `/` menu leaves it out, and a built-in it shadowed runs
+    again), and `use_skill` answers that it is archived; `save_skill` under
+    its name brings it back. It still counts toward the 50. Pinning an
+    archived skill restores it.
 - **Not built.** Grok Bot's library shared by all of a person's bots, a
   registry like OpenClaw's ClawHub, and skills that dispatch straight to a
   tool; a skill's history to undo a fix, and a line in the chat when the
-  review changed a skill. The curator that merges duplicate skills and
-  archives unused ones while the bot is idle (issue #1342) is next.
+  review or the curator changed a skill.
 
 **Oppenheimer's own guide** (2026-11-07, from how Claude Code knows Claude
 Code: its docs are published, with an `llms.txt`, and it reads them before

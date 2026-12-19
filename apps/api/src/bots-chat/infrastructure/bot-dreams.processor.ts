@@ -4,16 +4,21 @@ import { CommandBus } from '@nestjs/cqrs';
 import { LlmRateLimitError } from '@oppenheimer/backend-llm';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { DelayedError, type Job } from 'bullmq';
+import { CurateBotSkillsCommand } from '../commands/curate-bot-skills/curate-bot-skills.command';
 import { DreamBotMemoryCommand } from '../commands/dream-bot-memory/dream-bot-memory.command';
 import { ReviewBotSkillsCommand } from '../commands/review-bot-skills/review-bot-skills.command';
-import { DREAM_BOT_MEMORY_JOB } from '../database/bot-memory-dream.repository';
+import {
+  CURATE_BOT_SKILLS_JOB,
+  DREAM_BOT_MEMORY_JOB,
+} from '../database/bot-memory-dream.repository';
 import { summaryRetryAt } from '../domain/bot-summary.policy';
 import { REVIEW_BOT_SKILLS_JOB } from './outbox-bot-skill-reviews.adapter';
 
 /**
  * The `bot-dreams` worker: one job per dream of a bot's memory, staged on the
  * outbox when a turn ends past the trigger or the owner asks, and one per
- * turn owed a skill review (`REVIEW_BOT_SKILLS_JOB`). The queue retries
+ * turn owed a skill review (`REVIEW_BOT_SKILLS_JOB`), and one per day a bot's
+ * skills are curated (`CURATE_BOT_SKILLS_JOB`), the dream's second half. The queue retries
  * a job that throws (a model that failed); the write is refused when the memory
  * changed since the dream read it, so a retry or a second job never writes over
  * a newer memory. A rate limit on the workspace's key delays this job alone
@@ -57,12 +62,14 @@ export class BotDreamsProcessor extends WorkerHost {
 /** The command a `bot-dreams` job runs, by its name; null for a job this worker does not know. */
 function commandOf(
   job: Job<{ organizationId?: string; botId?: string; force?: boolean; turnId?: string }>,
-): DreamBotMemoryCommand | ReviewBotSkillsCommand | null {
+): DreamBotMemoryCommand | ReviewBotSkillsCommand | CurateBotSkillsCommand | null {
   const { organizationId, botId, force, turnId } = job.data;
   if (!organizationId || !botId) return null;
   if (job.name === DREAM_BOT_MEMORY_JOB) {
     return new DreamBotMemoryCommand({ organizationId, botId, force: force === true });
   }
+  if (job.name === CURATE_BOT_SKILLS_JOB)
+    return new CurateBotSkillsCommand({ organizationId, botId });
   if (job.name === REVIEW_BOT_SKILLS_JOB && turnId) {
     return new ReviewBotSkillsCommand({ organizationId, botId, turnId });
   }

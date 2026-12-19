@@ -4,9 +4,9 @@ import type { Option } from 'oxide.ts';
 import type { BotSkillEntity } from '../domain/bot-skill.entity';
 
 export interface BotSkillRepositoryPort {
-  /** A bot's skills, by name. */
+  /** A bot's skills, by name, archived ones included (Settings lists them with Restore). */
   findAll(scope: AccessScope, botId: string): Promise<BotSkillEntity[]>;
-  /** The same, for a turn the worker runs in the bot's workspace. */
+  /** The ones in use, for a turn the worker runs in the bot's workspace: archived ones are left out. */
   findAllForTurn(organizationId: string, botId: string): Promise<BotSkillEntity[]>;
   findOneById(scope: AccessScope, botId: string, skillId: string): Promise<Option<BotSkillEntity>>;
   findOneByName(scope: AccessScope, botId: string, name: string): Promise<Option<BotSkillEntity>>;
@@ -26,5 +26,11 @@ export interface BotSkillRepositoryPort {
      */
     expected?: { body: string; source: BotAuthor },
   ): Promise<'saved' | 'taken' | 'missing'>;
+  /**
+   * Notes that the skill of that name was used at `at` (`use_skill` read it,
+   * a slash command ran it): what the curator reads as unused. Never moves
+   * it back in time, and is not an edit (`updatedAt` stays).
+   */
+  markUsed(organizationId: string, botId: string, name: string, at: Date): Promise<void>;
   delete(skill: BotSkillEntity): Promise<void>;
 }

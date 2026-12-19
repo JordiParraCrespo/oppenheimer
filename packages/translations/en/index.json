@@ -2416,6 +2416,8 @@
           "autoReview_other": "{{count}} auto reviews",
           "skillReview_one": "{{count}} skill review",
           "skillReview_other": "{{count}} skill reviews",
+          "skillCuration_one": "{{count}} skill tidy",
+          "skillCuration_other": "{{count}} skill tidies",
           "dream_one": "{{count}} memory tidy",
           "dream_other": "{{count}} memory tidies",
           "suggestion_one": "{{count}} suggested reply",
@@ -2673,6 +2675,19 @@
         "onlyBot": "Only the bot uses it",
         "loadFailed": "Could not load the skills.",
         "deleteFailed": "Could not delete the skill.",
+        "pin": "Pin {{name}}: tidying never archives or merges it",
+        "unpin": "Unpin {{name}}",
+        "updateFailed": "Could not change the skill.",
+        "allArchived": "Every skill is archived. Restore one below, or add a new one.",
+        "archived": {
+          "count_one": "Archived · {{count}}",
+          "count_other": "Archived · {{count}}",
+          "hint": "Put away because they went unused or were merged into another skill. The bot no longer sees them, and they still count toward its 50.",
+          "meta": "Archived {{date}}",
+          "restore": "Restore",
+          "restoreNamed": "Restore {{name}}",
+          "restoring": "Restoring…"
+        },
         "builtIn": {
           "count_one": "Built in · {{count}}",
           "count_other": "Built in · {{count}}",

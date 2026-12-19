@@ -2882,6 +2882,18 @@ export type BotSkillResponseDto = {
      * Who wrote it last.
      */
     source: 'user' | 'bot';
+    /**
+     * The person keeps it out of the curator's merges and archiving.
+     */
+    pinned: boolean;
+    /**
+     * When it was archived: not listed to the bot, not runnable. Null while in use.
+     */
+    archivedAt: string | null;
+    /**
+     * When the bot read it or the person ran it last; null for never.
+     */
+    lastUsedAt: string | null;
     createdAt: string;
     updatedAt: string;
 };
@@ -2968,6 +2980,8 @@ export type UpdateBotSkillRequest = {
     body?: string;
     userInvocable?: boolean;
     modelInvocable?: boolean;
+    pinned?: boolean;
+    archived?: boolean;
 };
 
 export type BotGroupResponseDto = {
@@ -6009,7 +6023,7 @@ export type BotUsageBackgroundResponseDto = {
     /**
      * Why the bot called its model outside a turn: a goal's review, the conversation's summary, a review of the owner's rules, or a dream of its memory.
      */
-    purpose: 'goal_review' | 'summary' | 'rule_review' | 'dream' | 'suggestion' | 'auto_review' | 'skill_review';
+    purpose: 'goal_review' | 'summary' | 'rule_review' | 'dream' | 'suggestion' | 'auto_review' | 'skill_review' | 'skill_curation';
     calls: number;
 };
 

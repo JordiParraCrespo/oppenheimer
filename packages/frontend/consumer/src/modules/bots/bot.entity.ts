@@ -206,7 +206,16 @@ export class BotSkillEntity {
     public readonly source: BotAuthor,
     public readonly createdAt: Date,
     public readonly updatedAt: Date,
+    /** The person keeps it out of the curator's merges and archiving. */
+    public readonly pinned = false,
+    /** When it was archived: not listed to the bot, not runnable; null while in use. */
+    public readonly archivedAt: Date | null = null,
   ) {}
+
+  /** Put away by the curator or the person: Settings lists it apart, with Restore. */
+  get archived(): boolean {
+    return this.archivedAt !== null;
+  }
 
   /** What the composer's `/` menu inserts. */
   get command(): string {
@@ -223,8 +232,14 @@ export interface CreateBotSkillInput {
   modelInvocable?: boolean;
 }
 
-/** A change to a skill; what is left out stays. */
-export type UpdateBotSkillInput = Partial<CreateBotSkillInput>;
+/**
+ * A change to a skill; what is left out stays. `pinned` keeps it out of the
+ * curator; `archived` puts it away or brings it back.
+ */
+export type UpdateBotSkillInput = Partial<CreateBotSkillInput> & {
+  pinned?: boolean;
+  archived?: boolean;
+};
 
 /** A change to a fact: its words, its tier or its scope; what is left out stays. */
 export interface UpdateBotFactInput {

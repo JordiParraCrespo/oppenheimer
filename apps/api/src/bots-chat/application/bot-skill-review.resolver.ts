@@ -83,7 +83,8 @@ export class BotSkillReviewResolver {
         ...target,
         systemPrompt: BOT_SKILL_REVIEWER_PROMPT,
         message: composeSkillReviewRequest({
-          skills,
+          // An archived skill is not one to fix; its name stays taken (`skillReviewChange`).
+          skills: skills.filter((skill) => !skill.archived),
           builtIns: BOT_BUILT_IN_SKILLS.map((skill) => skill.name),
           used: skillsUsed(messages, names),
           allowed: { save: allowed.has('save_skill'), patch: allowed.has('patch_skill') },

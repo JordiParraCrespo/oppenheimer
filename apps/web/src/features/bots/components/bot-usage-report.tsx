@@ -26,6 +26,7 @@ const PURPOSE_KEYS = {
   suggestion: 'bots.chat.usage.purpose.suggestion',
   auto_review: 'bots.chat.usage.purpose.autoReview',
   skill_review: 'bots.chat.usage.purpose.skillReview',
+  skill_curation: 'bots.chat.usage.purpose.skillCuration',
 } as const;
 
 /**

@@ -80,6 +80,7 @@ import { BotSessionToolsFactory } from './application/bot-session-tools.factory'
 import { BotSessionWaitResolver } from './application/bot-session-wait.resolver';
 import { BotSessionWakeResolver } from './application/bot-session-wake.resolver';
 import { BotSessionWatchResolver } from './application/bot-session-watch.resolver';
+import { BotSkillCurationResolver } from './application/bot-skill-curation.resolver';
 import { BotSkillReviewResolver } from './application/bot-skill-review.resolver';
 import { BotSkillReviewTriggerPolicy } from './application/bot-skill-review-trigger.policy';
 import { BotSkillToolsFactory } from './application/bot-skill-tools.factory';
@@ -193,6 +194,7 @@ import { ClearBotLoopHttpController } from './commands/clear-bot-loop/clear-bot-
 import { ContinueBotGoalCommandHandler } from './commands/continue-bot-goal/continue-bot-goal.command-handler';
 import { CreateBotPermissionRuleCommandHandler } from './commands/create-bot-permission-rule/create-bot-permission-rule.command-handler';
 import { CreateBotPermissionRuleHttpController } from './commands/create-bot-permission-rule/create-bot-permission-rule.http.controller';
+import { CurateBotSkillsCommandHandler } from './commands/curate-bot-skills/curate-bot-skills.command-handler';
 import { DecideBotApprovalCommandHandler } from './commands/decide-bot-approval/decide-bot-approval.command-handler';
 import { DecideBotApprovalHttpController } from './commands/decide-bot-approval/decide-bot-approval.http.controller';
 import { DeleteBotPermissionRuleCommandHandler } from './commands/delete-bot-permission-rule/delete-bot-permission-rule.command-handler';
@@ -418,6 +420,7 @@ const commandHandlers: Provider[] = [
   SummarizeBotConversationCommandHandler,
   DreamBotMemoryCommandHandler,
   ReviewBotSkillsCommandHandler,
+  CurateBotSkillsCommandHandler,
   RequestBotMemoryDreamCommandHandler,
   UndoBotMemoryDreamCommandHandler,
   WakeSubscribedBotCommandHandler,
@@ -584,6 +587,7 @@ const queryHandlers: Provider[] = [
     BotDreamResolver,
     BotSkillReviewTriggerPolicy,
     BotSkillReviewResolver,
+    BotSkillCurationResolver,
     BotTurnAftermathPolicy,
     BotModelAccessResolver,
     BotTurnChannelPolicy,

@@ -1,0 +1,87 @@
+/**
+ * What a skill curation writes. What breaks this: a merged-away skill archived
+ * while the skill that should keep its steps could not be written (its steps
+ * lost from use), a write made over a skill the person changed or pinned
+ * since it was read, or a refusal that stops the rest of the curation. Which
+ * skills are candidates and which merges are allowed is the policy's spec.
+ */
+import type { CommandBus } from '@nestjs/cqrs';
+import type { AccessScope } from '@oppenheimer/backend-authz';
+import { AppError } from '@oppenheimer/backend-core';
+import { UpdateBotSkillCommand } from '../../../../bots/commands/update-bot-skill/update-bot-skill.command';
+import type { BotSkillEntity } from '../../../../bots/domain/bot-skill.entity';
+import { BotErrors } from '../../../../bots/domain/bots.errors';
+import type {
+  BotSkillCurationResolver,
+  SkillCuration,
+} from '../../../application/bot-skill-curation.resolver';
+import { CurateBotSkillsCommand } from '../curate-bot-skills.command';
+import { CurateBotSkillsCommandHandler } from '../curate-bot-skills.command-handler';
+
+const owner = { userId: 'u1' } as unknown as AccessScope;
+const command = new CurateBotSkillsCommand({ organizationId: 'o1', botId: 'b1' });
+
+function skill(name: string): BotSkillEntity {
+  return {
+    id: `id-${name}`,
+    botId: 'b1',
+    name,
+    body: `Steps for ${name}.`,
+  } as unknown as BotSkillEntity;
+}
+
+function setup(curation: Omit<SkillCuration, 'owner'>, refuse: string[] = []) {
+  const curator = {
+    curate: vi.fn(async () => ({ ...curation, owner })),
+  } satisfies Pick<BotSkillCurationResolver, 'curate'>;
+  const sent: UpdateBotSkillCommand[] = [];
+  const bus = {
+    execute: vi.fn(async (sentCommand: UpdateBotSkillCommand) => {
+      if (refuse.includes(sentCommand.skillId)) throw new AppError(BotErrors.SKILL_NOT_FOUND);
+      sent.push(sentCommand);
+    }),
+  };
+  const handler = new CurateBotSkillsCommandHandler(
+    curator as unknown as BotSkillCurationResolver,
+    bus as unknown as CommandBus,
+  );
+  return { handler, sent };
+}
+
+const web = skill('deploy-web');
+const api = skill('deploy-api');
+const stale = skill('stale');
+const merge = {
+  into: 'deploy-web',
+  from: ['deploy-api'],
+  description: 'Deploys.',
+  body: 'Both.',
+  why: '',
+};
+
+describe('CurateBotSkillsCommandHandler', () => {
+  it('archives the unused, writes the kept skill, then archives what merged into it, each over what was read', async () => {
+    const { handler, sent } = setup({
+      skills: [web, api, stale],
+      unused: [stale],
+      merges: [merge],
+    });
+    await handler.execute(command);
+    expect(sent.map((each) => [each.skillId, each.change])).toEqual([
+      ['id-stale', { archived: true }],
+      ['id-deploy-web', { description: 'Deploys.', body: 'Both.' }],
+      ['id-deploy-api', { archived: true }],
+    ]);
+    expect(sent.every((each) => each.author === 'bot')).toBe(true);
+    expect(sent[1].expected).toEqual({ body: 'Steps for deploy-web.', source: 'bot' });
+  });
+
+  it('archives nothing merged into a skill it could not write, and goes on with the rest', async () => {
+    const { handler, sent } = setup(
+      { skills: [web, api, stale], unused: [stale], merges: [merge] },
+      ['id-deploy-web'],
+    );
+    await handler.execute(command);
+    expect(sent.map((each) => each.skillId)).toEqual(['id-stale']);
+  });
+});

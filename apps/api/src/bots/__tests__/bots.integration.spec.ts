@@ -698,6 +698,42 @@ describe('bots (integration)', () => {
       expect(await skills.save(fresh, { body: kept.body, source: 'user' })).toBe('saved');
     });
 
+    it('keeps an archived skill and its pin, leaves it out of a turn, and marks a use without moving it back', async () => {
+      const bot = await create('Ana');
+      const archived = skill(bot.id, 'old-deploy');
+      const kept = skill(bot.id, 'triage');
+      await skills.insert(archived, 10);
+      await skills.insert(kept, 10);
+      archived.edit({ archived: true }, { kind: 'bot' });
+      kept.edit({ pinned: true }, userActor(userId));
+      expect(await skills.save(archived)).toBe('saved');
+      expect(await skills.save(kept)).toBe('saved');
+      expect(
+        (await skills.findAllForTurn(organizationId, bot.id)).map((each) => each.name),
+      ).toEqual(['triage']);
+      const all = await skills.findAll(scope(), bot.id);
+      expect(all.find((each) => each.name === 'old-deploy')?.archivedAt).toBeInstanceOf(Date);
+      expect(all.find((each) => each.name === 'triage')?.pinned).toBe(true);
+      const before = (await skills.findOneByName(scope(), bot.id, 'triage')).unwrap();
+      const later = new Date('2026-12-19T10:00:00Z');
+      await skills.markUsed(organizationId, bot.id, 'triage', later);
+      await skills.markUsed(organizationId, bot.id, 'triage', new Date('2026-12-01T10:00:00Z'));
+      const used = (await skills.findOneByName(scope(), bot.id, 'triage')).unwrap();
+      expect(used.lastUsedAt).toEqual(later);
+      expect(used.updatedAt).toEqual(before.updatedAt);
+    });
+
+    it('refuses a skill both pinned and archived', async () => {
+      const bot = await create('Ana');
+      const both = skill(bot.id, 'triage');
+      await skills.insert(both, 10);
+      await expect(
+        dataSource.query(`UPDATE bot_skill SET pinned = true, "archivedAt" = now() WHERE id = $1`, [
+          both.id,
+        ]),
+      ).rejects.toThrow(/CHK_bot_skill_pinned_not_archived/);
+    });
+
     it('lets only one of two adders take the last skill place', async () => {
       const bot = await create('Ana');
       const outcomes = await Promise.all([

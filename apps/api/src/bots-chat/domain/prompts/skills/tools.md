@@ -56,6 +56,11 @@ Reads one of your skills in full, by name, so you can follow it. Use it before s
 
 Not read: "{{name}}" is a skill only the person runs, by typing /{{name}}. Tell them it fits, if it does.
 
+<!-- fragment: use-skill-archived -->
+<!-- A skill the curator (or the person) archived: kept, not listed, not followed. Saving one of that name brings it back (`save_skill`). -->
+
+Not read: "{{name}}" is archived, put away because it went unused or was merged into another skill. The person can restore it in Settings → Skills; if the task needs it, save it again with save_skill and it comes back.
+
 <!-- fragment: save-skill -->
 
 Saves a skill: a reusable way of doing one task, under a short name the person can run as /<name>. Use it when the person asks you to save how you did something ("save that as a skill called…"), or on your own after a task that took real work (several tool calls, or a dead end you worked around) and is likely to come up again, which the person saying they do it regularly is reason enough for: never for a one-off or a lookup of a call or two, and never with a secret or anyone's personal data in it (a key, token or password, bank or card details, a mail address, phone number or messages: leave them out and say where the person keeps them); at most one new skill a turn, and say in your answer that you saved it, by name. A skill of yours with that name is replaced: one the person wrote last only when they asked (set asked_by_person), and to fix one step use patch_skill rather than resending the whole body. The names of the skills Oppenheimer gives every bot are taken. The body says when it applies, what it needs, the steps, how to check the result and what to report, and what needs the person's OK. Name 1 to {{skillNameMax}} of a-z, 0-9 and -; description at most {{skillDescriptionMax}}; body at most {{skillBodyMax}}; at most {{skillsMax}} skills. The person sees and edits it in Settings → Skills.

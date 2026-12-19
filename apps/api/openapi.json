@@ -38327,6 +38327,22 @@
             ],
             "description": "Who wrote it last."
           },
+          "pinned": {
+            "type": "boolean",
+            "description": "The person keeps it out of the curator's merges and archiving."
+          },
+          "archivedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When it was archived: not listed to the bot, not runnable. Null while in use."
+          },
+          "lastUsedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the bot read it or the person ran it last; null for never."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -38344,6 +38360,9 @@
           "userInvocable",
           "modelInvocable",
           "source",
+          "pinned",
+          "archivedAt",
+          "lastUsedAt",
           "createdAt",
           "updatedAt"
         ]
@@ -38552,6 +38571,12 @@
             "type": "boolean"
           },
           "modelInvocable": {
+            "type": "boolean"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "archived": {
             "type": "boolean"
           }
         }
@@ -46558,7 +46583,8 @@
               "dream",
               "suggestion",
               "auto_review",
-              "skill_review"
+              "skill_review",
+              "skill_curation"
             ],
             "description": "Why the bot called its model outside a turn: a goal's review, the conversation's summary, a review of the owner's rules, or a dream of its memory."
           },
