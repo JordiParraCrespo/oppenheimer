@@ -9,6 +9,7 @@ import { SessionsModule } from '../sessions/sessions.module';
 import { PullRequestTouchedDomainEventHandler } from './application/event-handlers/pull-request-touched.domain-event-handler';
 import { KeptAnalyticsResolver } from './application/kept-analytics.resolver';
 import { ProjectRepositoriesResolver } from './application/project-repositories.resolver';
+import { RepositoryWalkResolver } from './application/repository-walk.resolver';
 import { WatchedRepositoriesResolver } from './application/watched-repositories.resolver';
 import { CiFindingMapper } from './ci-finding.mapper';
 import { AddPullRequestCommentCommandHandler } from './commands/add-pull-request-comment/add-pull-request-comment.command-handler';
@@ -128,6 +129,7 @@ const queryHandlers: Provider[] = [
     CiFindingMapper,
     WatchedRepositoriesResolver,
     ProjectRepositoriesResolver,
+    RepositoryWalkResolver,
     KeptAnalyticsResolver,
     PullRequestTouchedDomainEventHandler,
     PullRequestSyncProcessor,

@@ -2,6 +2,8 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import type {
   ClosedPullRequestSnapshot,
   CountedPullRequest,
+  ListedPull,
+  OpenPullRequestFill,
   OpenPullRequestStretch,
   OpenRepositoryPulls,
   ReadBudget,
@@ -34,10 +36,10 @@ export interface PullRequestListingPort {
   ): Promise<OpenRepositoryPulls>;
   /**
    * A stretch of the walk over every open pull request of a repository,
-   * oldest first, from `cursor` (null to start), for the stored queue. A pull
-   * request `isStored` at its listed `updated_at` is listed but neither
-   * filled nor counted as deferred, so each pass of the walk fills what the
-   * last one could not, whatever the cache has kept since.
+   * oldest first, from `cursor` (null to start), for the stored queue. One
+   * the caller already holds read (`isRead`) is listed but not filled; what
+   * the budget does not reach comes back `unfilled`, for `fillListed` on a
+   * later pass, so no page is listed twice to reach it.
    */
   walkOpenPullRequests(
     scope: AccessScope,
@@ -45,9 +47,20 @@ export interface PullRequestListingPort {
     input: {
       cursor: string | null;
       budget: ReadBudget;
-      isStored: (number: number, updatedAt: string) => boolean;
+      isRead: (number: number, updatedAt: string) => boolean;
     },
   ): Promise<OpenPullRequestStretch>;
+  /**
+   * Reads whole, on the budget, open pull requests a walk listed earlier.
+   * Never throws for GitHub's refusals: no credential is the `repository`
+   * gap, a pull request it could not read is a `pull_requests` gap.
+   */
+  fillListed(
+    scope: AccessScope,
+    repository: WorkspaceRepository,
+    pulls: ListedPull[],
+    budget: ReadBudget,
+  ): Promise<OpenPullRequestFill>;
   /**
    * The pull requests closed since a moment across the repositories, the
    * `limit` most recently closed of them read in full; `complete` is false

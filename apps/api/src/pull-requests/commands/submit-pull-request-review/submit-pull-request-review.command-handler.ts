@@ -1,4 +1,4 @@
-import { Inject } from '@nestjs/common';
+import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
 import type { InstallationPullRequestAddress } from '../../../github/application/pull-request-access.port';
@@ -29,12 +29,16 @@ type Submitted = { merged: boolean; autoMerge: boolean };
  * pass. When the repository does not allow auto-merge the pull request waits
  * rather than anything being forced. What happened to the merge is the one
  * thing answered. The stored row follows at once: closed when it merged,
- * else read again, since a review moves its blocker.
+ * else read again, since a review moves its blocker. The review is posted
+ * whatever the table or the queue says: a row that fails to follow is
+ * logged, not answered as a failure someone would post the review again for.
  */
 @CommandHandler(SubmitPullRequestReviewCommand)
 export class SubmitPullRequestReviewCommandHandler
   implements ICommandHandler<SubmitPullRequestReviewCommand, Submitted>
 {
+  private readonly logger = new Logger(SubmitPullRequestReviewCommandHandler.name);
+
   constructor(
     @Inject(PULL_REQUEST_WRITES)
     private readonly writes: PullRequestWritePort,
@@ -53,18 +57,30 @@ export class SubmitPullRequestReviewCommandHandler
       comments: review.comments,
     });
     const submitted = await this.mergeIfAsked(scope, app, review.verdict);
-    const organizationId = scope.organizationId;
-    if (organizationId && submitted.merged) {
-      await this.pulls.close(organizationId, app.githubRepoId, app.number, new Date());
-    } else if (organizationId) {
-      await this.jobs.refresh(
-        organizationId,
-        app.githubRepoId,
-        app.number,
-        refreshDelayMs('review'),
+    if (scope.organizationId) await this.follow(scope.organizationId, app, submitted.merged);
+    return submitted;
+  }
+
+  private async follow(
+    organizationId: string,
+    app: InstallationPullRequestAddress,
+    merged: boolean,
+  ): Promise<void> {
+    try {
+      if (merged) await this.pulls.close(organizationId, app.githubRepoId, app.number, new Date());
+      else
+        await this.jobs.refresh(
+          organizationId,
+          app.githubRepoId,
+          app.number,
+          refreshDelayMs('review'),
+        );
+    } catch (error) {
+      this.logger.warn(
+        { message: 'A reviewed pull request was not followed in the queue', number: app.number },
+        error instanceof Error ? error.stack : String(error),
       );
     }
-    return submitted;
   }
 
   private async mergeIfAsked(

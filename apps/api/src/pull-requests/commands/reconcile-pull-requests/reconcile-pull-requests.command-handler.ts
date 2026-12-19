@@ -2,14 +2,14 @@ import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { PullRequestDirectoryPort } from '../../../github/application/pull-request-directory.port';
-import type { PullRequestListingPort } from '../../../github/application/pull-request-listing.port';
-import { PULL_REQUEST_DIRECTORY, PULL_REQUEST_LISTINGS } from '../../../github/github.di-tokens';
+import { PULL_REQUEST_DIRECTORY } from '../../../github/github.di-tokens';
+import { RepositoryWalkResolver } from '../../application/repository-walk.resolver';
 import type { PullRequestRepositoryPort } from '../../database/pull-request.repository.port';
 import type { WatchedRepositoryRepositoryPort } from '../../database/watched-repository.repository.port';
 import {
   type GithubRefusalCode,
+  IDLE_WALK,
   isGoneRefusal,
-  isStoredAt,
   nextReconcileAt,
   type ReconcileResult,
   type RepositoryWalk,
@@ -25,8 +25,8 @@ import { ReconcilePullRequestsCommand } from './reconcile-pull-requests.command'
 /**
  * One pass over a watched repository's open pull requests for one workspace,
  * read as the person whose watch it is: what it reads is written (never over
- * a newer answer), and once a walk (`walkStepOf`) has listed them all, what
- * it did not list goes. A refusal keeps what was stored, unless GitHub says
+ * a newer answer), and once a walk (`walkStepOf`) has listed and read them
+ * all, what it did not list goes. A refusal keeps what was stored, unless GitHub says
  * the repository is gone for this reader (`not_found` included): that counts
  * as answered, so the queue says why rather than syncing for ever.
  */
@@ -43,8 +43,7 @@ export class ReconcilePullRequestsCommandHandler
     private readonly pulls: PullRequestRepositoryPort,
     @Inject(PULL_REQUEST_DIRECTORY)
     private readonly directory: PullRequestDirectoryPort,
-    @Inject(PULL_REQUEST_LISTINGS)
-    private readonly listings: PullRequestListingPort,
+    private readonly walks: RepositoryWalkResolver,
     private readonly mapper: PullRequestQueueMapper,
   ) {}
 
@@ -64,17 +63,14 @@ export class ReconcilePullRequestsCommandHandler
     if (typeof repository === 'string')
       return this.refused(organizationId, githubRepoId, repository, walk);
 
+    const startedAt = walk.startedAt ?? passStartedAt;
     const stored = await this.pulls.storedVersionsForSystem(organizationId, githubRepoId);
-    const read = await this.listings.walkOpenPullRequests(scope, repository, {
-      cursor: walk.cursor,
-      budget: this.listings.readBudget(),
-      isStored: (number, updatedAt) => isStoredAt(stored.get(number), updatedAt),
-    });
+    const read = await this.walks.pass(scope, repository, { ...walk, startedAt }, stored);
     const refusal = read.gaps.find((gap) => gap.what === 'repository')?.refusal;
     if (refusal) return this.refused(organizationId, githubRepoId, refusal, walk);
 
     const writtenAt = new Date();
-    const step = walkStepOf({ walk, passStartedAt, deferred: read.deferred, next: read.next });
+    const step = walkStepOf({ startedAt, cursor: read.next, pending: read.unfilled });
     await this.pulls.reconcile({
       organizationId,
       githubRepoId,
@@ -111,7 +107,7 @@ export class ReconcilePullRequestsCommandHandler
       refusal,
       dueAt: nextReconcileAt({ kind: 'refused', refusal }, now),
       // A walk resumes where it stopped once GitHub answers again; one over rows now cleared ends.
-      walk: gone ? { cursor: null, startedAt: null } : walk,
+      walk: gone ? IDLE_WALK : walk,
     });
     this.logger.log({ message: 'A watched repository was not reconciled', githubRepoId, refusal });
     return refusal;

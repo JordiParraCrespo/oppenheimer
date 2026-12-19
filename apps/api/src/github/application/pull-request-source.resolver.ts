@@ -177,6 +177,18 @@ export class PullRequestSourceResolver {
     }
   }
 
+  /** The credential that reads a repository, or the refusal resolving it gave. */
+  async credentialFor(
+    scope: AccessScope,
+    repository: WorkspaceRepository,
+  ): Promise<{ ok: true; credential: GithubCredential } | Refused> {
+    try {
+      return { ok: true, credential: await this.access.readCredential(scope, repository) };
+    } catch (error) {
+      return { ok: false, refusal: refusalOf(error) };
+    }
+  }
+
   /** One repository's newest page of pull requests in a state, or the refusal GitHub gave. */
   async listing(
     scope: AccessScope,

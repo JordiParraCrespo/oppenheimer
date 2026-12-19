@@ -81,6 +81,7 @@ export class PullRequestQueueMapper {
       githubUpdatedAt: new Date(pull.updatedAt),
       closedAt: pull.state === 'closed' || pull.merged ? syncedAt : null,
       syncedAt,
+      readAt: syncedAt,
     };
   }
 
@@ -110,6 +111,7 @@ export class PullRequestQueueMapper {
       githubUpdatedAt: stored.githubUpdatedAt,
       closedAt: stored.closedAt,
       syncedAt: stored.syncedAt,
+      readAt: stored.readAt,
     };
   }
 
@@ -138,6 +140,7 @@ export class PullRequestQueueMapper {
       githubUpdatedAt: row.githubUpdatedAt,
       closedAt: row.closedAt,
       syncedAt: row.syncedAt,
+      readAt: row.readAt,
     };
   }
 

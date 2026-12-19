@@ -253,10 +253,14 @@ describe('stored pull requests (integration)', () => {
       });
 
     // A stretch cut short: 1 listed but not read again, 5 new; 2 and 3 not reached yet.
-    await pass([pull(5, { syncedAt: new Date(walkStartedAt.getTime() + 2_000) })], [1, 5], null);
+    const readAt = new Date(walkStartedAt.getTime() + 2_000);
+    await pass([pull(5, { syncedAt: readAt, readAt })], [1, 5], null);
     expect(await numbers()).toEqual([1, 2, 4, 5]);
     const versions = await pulls.storedVersionsForSystem(organizationId, REPO);
     expect([...versions.keys()].sort()).toEqual([1, 2, 3, 4, 5]);
+    // Read in this walk is what 5 is; 1 was only listed, so the walk still reads it.
+    expect(versions.get(5)?.readAt).toEqual(readAt);
+    expect(versions.get(1)?.readAt).toEqual(pull(1).readAt);
 
     // The last stretch lists nothing more: what no pass listed goes, the tombstone too.
     await pass([], [], walkStartedAt);
@@ -315,14 +319,15 @@ describe('stored pull requests (integration)', () => {
       syncedAt,
       refusal: 'rate_limited',
       dueAt: lease,
-      walk: { cursor: 'g:abc', startedAt: syncedAt },
+      walk: { cursor: 'listed', startedAt: syncedAt, pending: [{ number: 7, updatedAt: 'x' }] },
     });
     expect(await pulls.syncStates(scopeOf(organizationId), [REPO])).toEqual([
       { githubRepoId: REPO, syncedAt, refusal: 'rate_limited' },
     ]);
     expect(await pulls.walkForSystem(organizationId, REPO)).toEqual({
-      cursor: 'g:abc',
+      cursor: 'listed',
       startedAt: syncedAt,
+      pending: [{ number: 7, updatedAt: 'x' }],
     });
     // Another workspace reads none of it.
     const other = await insertOrganization();

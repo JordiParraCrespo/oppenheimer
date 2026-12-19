@@ -28,10 +28,14 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  *   Every write is guarded by GitHub's own `updated_at`
  *   (`"githubUpdatedAt"`): an older answer never overwrites a newer one, a
  *   closed row included. Every read filters `"closedAt" IS NULL`.
- * - **`"syncedAt"`**: when GitHub last answered for the row. A reconcile
- *   removes the rows of its repository GitHub no longer lists and that were
+ * - **`"syncedAt"`**: when GitHub last listed or answered for the row. A
+ *   walk removes the rows of its repository it did not list and that were
  *   not written since it began, so a pull request a webhook brought in
  *   mid-read stays.
+ * - **`"readAt"`**: when GitHub last answered for the row whole, its parts
+ *   read. A walk reads again every row it has not read since it began:
+ *   GitHub moves no `updated_at` when checks finish or mergeability is
+ *   computed, so a version match alone would keep a stale blocker for good.
  * - **`"installationId"`** is how the workspace reaches the repository, null
  *   for one read through a person's own tokens; disconnecting the
  *   installation takes its rows (`FK_pull_request_installation`, composite so
@@ -43,8 +47,10 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  * as empty), the refusal it gave last (`"refusal"`), and when the reconcile
  * is next due (`"dueAt"`, which the tick claims by). A reconcile walks
  * every open pull request, oldest first, a stretch a pass; a walk that takes
- * more than one pass resumes at `"walkCursor"` and sweeps, once it reaches
- * the end, only what nothing listed or wrote since `"walkStartedAt"`. The row is
+ * more than one pass resumes its listing at `"walkCursor"`, keeps what it
+ * listed and has yet to read in `"walkPending"` (read on later passes
+ * without listing it again), and sweeps, once it has listed and read them
+ * all, only what nothing listed or wrote since `"walkStartedAt"`. The row is
  * made when someone in the workspace watches the repository and removed with
  * the pull requests when nobody does; the watches that exist when this runs
  * get theirs here, due now.
@@ -100,6 +106,7 @@ export class StorePullRequests1797717234717 implements MigrationInterface {
         "githubUpdatedAt" timestamptz NOT NULL,
         "closedAt" timestamptz,
         "syncedAt" timestamptz NOT NULL DEFAULT now(),
+        "readAt" timestamptz NOT NULL DEFAULT now(),
         "createdAt" timestamptz NOT NULL DEFAULT now(),
         "updatedAt" timestamptz NOT NULL DEFAULT now(),
         CONSTRAINT "PK_pull_request" PRIMARY KEY (id),
@@ -138,10 +145,12 @@ export class StorePullRequests1797717234717 implements MigrationInterface {
         "dueAt" timestamptz NOT NULL DEFAULT now(),
         "walkCursor" varchar(500),
         "walkStartedAt" timestamptz,
+        "walkPending" jsonb NOT NULL DEFAULT '[]',
         "createdAt" timestamptz NOT NULL DEFAULT now(),
         "updatedAt" timestamptz NOT NULL DEFAULT now(),
         CONSTRAINT "PK_pull_request_repository_sync" PRIMARY KEY ("organizationId", "githubRepoId"),
-        CONSTRAINT "CHK_pull_request_repository_sync_refusal" CHECK (refusal IN ('forbidden', 'not_found', 'rate_limited', 'failed'))
+        CONSTRAINT "CHK_pull_request_repository_sync_refusal" CHECK (refusal IN ('forbidden', 'not_found', 'rate_limited', 'failed')),
+        CONSTRAINT "CHK_pull_request_repository_sync_pending" CHECK (jsonb_typeof("walkPending") = 'array')
       )
     `);
     await queryRunner.query(

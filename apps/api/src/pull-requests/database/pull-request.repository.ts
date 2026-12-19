@@ -6,7 +6,11 @@ import type { PullRequestLane, PullRequestScope } from '@oppenheimer/shared';
 import { Brackets, type EntityManager, In, Repository, type SelectQueryBuilder } from 'typeorm';
 import type { ReadGap } from '../../github/application/pull-request-access.port';
 import { SESSION_BRANCH_PREFIX } from '../domain/pull-request-merge.policy';
-import type { GithubRefusalCode, RepositoryWalk } from '../domain/pull-request-sync.policy';
+import type {
+  GithubRefusalCode,
+  RepositoryWalk,
+  StoredVersion,
+} from '../domain/pull-request-sync.policy';
 import { PullRequestQueueMapper } from '../pull-request-queue.mapper';
 import { PullRequestResource } from '../pull-requests.resource';
 import { PullRequestOrmEntity } from './pull-request.orm-entity';
@@ -47,6 +51,7 @@ const COLUMNS = [
   'githubUpdatedAt',
   'closedAt',
   'syncedAt',
+  'readAt',
 ] as const;
 const KEY = ['organizationId', 'githubRepoId', 'number'];
 const JSON_COLUMNS = new Set<string>(['laneReason', 'gaps']);
@@ -164,21 +169,27 @@ export class PullRequestRepository
   async storedVersionsForSystem(
     organizationId: string,
     githubRepoId: number,
-  ): Promise<Map<number, Date>> {
-    const rows: { number: number; githubUpdatedAt: Date }[] = await this.repository.query(
-      `SELECT number, "githubUpdatedAt" FROM pull_request
+  ): Promise<Map<number, StoredVersion>> {
+    const rows: ({ number: number } & StoredVersion)[] = await this.repository.query(
+      `SELECT number, "githubUpdatedAt", "readAt" FROM pull_request
         WHERE "organizationId" = $1 AND "githubRepoId" = $2`,
       [organizationId, String(githubRepoId)],
     );
-    return new Map(rows.map((row) => [row.number, row.githubUpdatedAt]));
+    return new Map(
+      rows.map((row) => [row.number, { githubUpdatedAt: row.githubUpdatedAt, readAt: row.readAt }]),
+    );
   }
 
   async walkForSystem(organizationId: string, githubRepoId: number): Promise<RepositoryWalk> {
     const row = await this.syncs.findOne({
-      select: { walkCursor: true, walkStartedAt: true },
+      select: { walkCursor: true, walkStartedAt: true, walkPending: true },
       where: { organizationId, githubRepoId: String(githubRepoId) },
     });
-    return { cursor: row?.walkCursor ?? null, startedAt: row?.walkStartedAt ?? null };
+    return {
+      cursor: row?.walkCursor ?? null,
+      startedAt: row?.walkStartedAt ?? null,
+      pending: row?.walkPending ?? [],
+    };
   }
 
   async close(
@@ -244,6 +255,7 @@ export class PullRequestRepository
         dueAt: input.dueAt,
         walkCursor: input.walk.cursor,
         walkStartedAt: input.walk.startedAt,
+        walkPending: input.walk.pending,
         ...(input.syncedAt ? { syncedAt: input.syncedAt } : {}),
       },
     );

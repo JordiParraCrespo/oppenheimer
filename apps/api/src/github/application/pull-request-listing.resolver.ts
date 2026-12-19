@@ -4,12 +4,15 @@ import { CacheService } from '@oppenheimer/backend-cache';
 import { planClosedReads } from '../domain/closed-read.policy';
 import type {
   GithubCredential,
+  GithubPullRequestDetail,
   GithubPullRequestSummary,
   GithubRefusal,
 } from '../infrastructure/github-pulls.port';
 import type {
   ClosedPullRequestSnapshot,
   CountedPullRequest,
+  ListedPull,
+  OpenPullRequestFill,
   OpenPullRequestStretch,
   OpenRepositoryPulls,
   PullRequestRead,
@@ -120,38 +123,75 @@ export class PullRequestListingResolver implements PullRequestListingPort {
     input: {
       cursor: string | null;
       budget: ReadBudget;
-      isStored: (number: number, updatedAt: string) => boolean;
+      isRead: (number: number, updatedAt: string) => boolean;
     },
   ): Promise<OpenPullRequestStretch> {
     const read = await this.source.walkOpen(scope, repository, input.cursor);
-    if (!read.ok) return { ...refusedRepository(repository, read.refusal), next: null };
+    if (!read.ok) {
+      return { ...refusedRepository(repository, read.refusal), unfilled: [], next: null };
+    }
     await this.keepWhole(read.credential, repository, read.whole);
-    const toFill = read.unfilled.filter((pull) => !input.isStored(pull.number, pull.updatedAt));
-    const filled = await this.readMany(
+    const filled = await this.fillWith(
+      read.credential,
       repository,
-      toFill,
+      read.unfilled.filter((pull) => !input.isRead(pull.number, pull.updatedAt)),
       input.budget,
-      (pull) => snapshotKey(read.credential, repository, pull.number, pull.updatedAt, true),
-      (entry) =>
-        this.snapshots.fill(
-          read.credential,
-          repository,
-          entry.pull.number,
-          read.known.get(entry.pull.number) ?? null,
-          entry.key,
-          OPEN_TTL_SECONDS,
-        ),
+      read.known,
     );
     return {
       repository,
       snapshots: [...read.whole, ...filled.snapshots],
       deferred: filled.deferred,
+      unfilled: filled.unfilled,
       gaps: [...read.whole.flatMap(partGaps), ...filled.gaps],
       listed: [
         ...read.whole.map((snapshot) => snapshot.pull.number),
         ...read.unfilled.map((pull) => pull.number),
       ],
       next: read.next,
+    };
+  }
+
+  async fillListed(
+    scope: AccessScope,
+    repository: WorkspaceRepository,
+    pulls: ListedPull[],
+    budget: ReadBudget,
+  ): Promise<OpenPullRequestFill> {
+    const credential = await this.source.credentialFor(scope, repository);
+    if (!credential.ok) {
+      return { ...refusedRepository(repository, credential.refusal), unfilled: [] };
+    }
+    return this.fillWith(credential.credential, repository, pulls, budget, new Map());
+  }
+
+  /** The open pull requests the budget reaches, read whole and cached; the rest come back unfilled. */
+  private async fillWith(
+    credential: GithubCredential,
+    repository: WorkspaceRepository,
+    pulls: ListedPull[],
+    budget: ReadBudget,
+    known: Map<number, GithubPullRequestDetail>,
+  ): Promise<OpenPullRequestFill> {
+    const filled = await this.readMany(
+      repository,
+      pulls,
+      budget,
+      (pull) => snapshotKey(credential, repository, pull.number, pull.updatedAt, true),
+      (entry) =>
+        this.snapshots.fill(
+          credential,
+          repository,
+          entry.pull.number,
+          known.get(entry.pull.number) ?? null,
+          entry.key,
+          OPEN_TTL_SECONDS,
+        ),
+    );
+    const { left, ...pullsRead } = filled;
+    return {
+      ...pullsRead,
+      unfilled: left.map((pull) => ({ number: pull.number, updatedAt: pull.updatedAt })),
     };
   }
 
@@ -273,13 +313,13 @@ export class PullRequestListingResolver implements PullRequestListingPort {
    * — paying a detail request per unfilled row on every reconciling
    * read of the repository was the fan-out this is here to stop.
    */
-  private async readMany<TSnapshot extends PullRequestRead, TPull extends GithubPullRequestSummary>(
+  private async readMany<TSnapshot extends PullRequestRead, TPull extends ListedPull>(
     repository: WorkspaceRepository,
     pulls: TPull[],
     budget: ReadBudget,
     keyOf: (pull: TPull) => string,
     fillOne: (entry: { pull: TPull; key: string }) => Promise<TSnapshot>,
-  ): Promise<RepositoryPulls<TSnapshot>> {
+  ): Promise<RepositoryPulls<TSnapshot> & { left: TPull[] }> {
     const keyed = pulls.map((pull) => ({ pull, key: keyOf(pull) }));
     const probed = await Promise.all(keyed.map((entry) => this.cache.get<TSnapshot>(entry.key)));
     const hits: TSnapshot[] = [];
@@ -301,7 +341,8 @@ export class PullRequestListingResolver implements PullRequestListingPort {
         : [],
     );
     gaps.push(...snapshots.flatMap(partGaps));
-    return { repository, snapshots, deferred: misses.length - granted, gaps };
+    const left = misses.slice(granted).map((entry) => entry.pull);
+    return { repository, snapshots, deferred: left.length, gaps, left };
   }
 }
 

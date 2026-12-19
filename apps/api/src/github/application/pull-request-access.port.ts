@@ -141,12 +141,27 @@ export interface OpenRepositoryPulls extends RepositoryPulls<PullRequestSnapshot
   listed: number[];
 }
 
+/** An open pull request as a listing names it: what a later read fills without listing it again. */
+export interface ListedPull {
+  number: number;
+  updatedAt: string;
+}
+
+/**
+ * Pull requests read whole for the stored queue, and the ones the budget left
+ * (`unfilled`, which `deferred` counts) for a later pass.
+ */
+export interface OpenPullRequestFill extends RepositoryPulls<PullRequestSnapshot> {
+  unfilled: ListedPull[];
+}
+
 /**
  * A stretch of the walk over every open pull request of a repository, for the
- * stored queue: `listed` is this stretch's, `deferred` counts the ones it had
- * no budget to fill that are not stored at their listed version yet.
+ * stored queue: `listed` is this stretch's, and `unfilled` the ones it listed
+ * that the caller does not hold read and the budget did not reach.
  */
-export interface OpenPullRequestStretch extends OpenRepositoryPulls {
+export interface OpenPullRequestStretch extends OpenPullRequestFill {
+  listed: number[];
   /** Where the walk resumes; null once the listing ended in this stretch. */
   next: string | null;
 }

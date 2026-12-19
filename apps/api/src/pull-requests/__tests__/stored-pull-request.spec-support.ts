@@ -93,6 +93,7 @@ export function storedPull(
     githubUpdatedAt: new Date('2026-12-19T09:00:00Z'),
     closedAt: null,
     syncedAt: new Date('2026-12-19T09:30:00Z'),
+    readAt: new Date('2026-12-19T09:30:00Z'),
     ...over,
   };
 }
