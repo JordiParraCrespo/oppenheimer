@@ -20313,7 +20313,7 @@
     },
     "/api/v1/tasks/{id}/move": {
       "post": {
-        "description": "Into `status`, directly after `afterTaskId` (a task of that column), or first when it is null. Only this task’s place changes; the column is never renumbered.",
+        "description": "Into `status`, directly after `afterTaskId` (a task of that column), first when it is null, or after the column’s last task with `position: \"end\"` (and no `afterTaskId`). Only this task’s place changes; the column is never renumbered.",
         "operationId": "moveTask",
         "parameters": [
           {
@@ -21322,6 +21322,182 @@
           }
         ],
         "summary": "Analytics’ Work tab for a range",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/v1/plan/columns/{status}": {
+      "get": {
+        "description": "The tasks in one status, in board order (`rank` compared byte by byte), narrowed as the board is: to some projects, to a milestone, or both. A page holds `limit` tasks (50 unless asked, at most 100); `meta.total` is how many the whole column holds under the same filters. Send `meta.nextCursor` back as `cursor`, for the same column, for the next page, until it is null. The walk goes by rank, so a task moved, added or removed between two pages is neither skipped nor read twice.",
+        "operationId": "findTaskColumn",
+        "parameters": [
+          {
+            "name": "status",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "todo",
+                "doing",
+                "review",
+                "done"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "milestoneId",
+            "required": false,
+            "in": "query",
+            "description": "Only this milestone’s tasks.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "projectIds",
+            "required": false,
+            "in": "query",
+            "description": "Only these projects’ tasks: ids separated by commas, at most 50. Absent is every project.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskColumnPageResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One page of a board column",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/v1/plan/counts": {
+      "get": {
+        "description": "How many tasks are open, in progress, done and overdue, narrowed as the board is: to some projects, to a milestone, or both. A task is overdue when it is open and due before `today`, the reader’s own day, so the count turns at the reader’s midnight. The column totals of `GET /plan/columns/{status}` add up to `open` + `done` under the same filters.",
+        "operationId": "findTaskCounts",
+        "parameters": [
+          {
+            "name": "today",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-12-19",
+              "type": "string"
+            }
+          },
+          {
+            "name": "milestoneId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "projectIds",
+            "required": false,
+            "in": "query",
+            "description": "Only these projects’ tasks: ids separated by commas, at most 50. Absent is every project.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskCountsResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The board’s counts",
         "tags": [
           "Tasks"
         ]
@@ -42043,6 +42219,12 @@
             "format": "uuid",
             "nullable": true
           },
+          "position": {
+            "type": "string",
+            "enum": [
+              "end"
+            ]
+          },
           "expectedVersion": {
             "type": "integer",
             "minimum": 1,
@@ -42050,8 +42232,7 @@
           }
         },
         "required": [
-          "status",
-          "afterTaskId"
+          "status"
         ]
       },
       "StartTaskSessionRequest": {
@@ -43039,6 +43220,75 @@
           "todo",
           "projects",
           "milestoneRows"
+        ]
+      },
+      "TaskColumnPageMetaDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "description": "How many tasks the whole column holds under the same filters: the column’s count."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Tasks per page, as asked for.",
+            "example": 50
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Send it back as `cursor`, for the same column, for the page after this one. Null on the last page."
+          }
+        },
+        "required": [
+          "total",
+          "limit",
+          "nextCursor"
+        ]
+      },
+      "TaskColumnPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/TaskColumnPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "TaskCountsResponseDto": {
+        "type": "object",
+        "properties": {
+          "open": {
+            "type": "integer",
+            "description": "Tasks not done: every column but Done."
+          },
+          "doing": {
+            "type": "integer",
+            "description": "Tasks in progress."
+          },
+          "done": {
+            "type": "integer",
+            "description": "Tasks done."
+          },
+          "overdue": {
+            "type": "integer",
+            "description": "Open tasks due before `today`. A task due on `today` is not overdue."
+          }
+        },
+        "required": [
+          "open",
+          "doing",
+          "done",
+          "overdue"
         ]
       },
       "AnalyticsBreakdownRowDto": {

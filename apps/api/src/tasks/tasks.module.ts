@@ -48,6 +48,10 @@ import { FindPlanStatsQueryHandler } from './queries/find-plan-stats/find-plan-s
 import { FindPlanSummaryQueryHandler } from './queries/find-plan-summary/find-plan-summary.query-handler';
 import { FindTaskHttpController } from './queries/find-task/find-task.http.controller';
 import { FindTaskQueryHandler } from './queries/find-task/find-task.query-handler';
+import { FindTaskColumnHttpController } from './queries/find-task-column/find-task-column.http.controller';
+import { FindTaskColumnQueryHandler } from './queries/find-task-column/find-task-column.query-handler';
+import { FindTaskCountsHttpController } from './queries/find-task-counts/find-task-counts.http.controller';
+import { FindTaskCountsQueryHandler } from './queries/find-task-counts/find-task-counts.query-handler';
 import { FindTasksHttpController } from './queries/find-tasks/find-tasks.http.controller';
 import { FindTasksQueryHandler } from './queries/find-tasks/find-tasks.query-handler';
 import { FindWorkAnalyticsHttpController } from './queries/find-work-analytics/find-work-analytics.http.controller';
@@ -81,6 +85,8 @@ const httpControllers = [
   DeleteMilestoneHttpController,
   FindPlanStatsHttpController,
   FindWorkAnalyticsHttpController,
+  FindTaskColumnHttpController,
+  FindTaskCountsHttpController,
 ];
 
 const commandHandlers: Provider[] = [
@@ -99,6 +105,8 @@ const commandHandlers: Provider[] = [
 const queryHandlers: Provider[] = [
   FindTasksQueryHandler,
   FindTaskQueryHandler,
+  FindTaskColumnQueryHandler,
+  FindTaskCountsQueryHandler,
   FindMilestonesQueryHandler,
   FindMilestoneQueryHandler,
   FindPlanSummaryQueryHandler,

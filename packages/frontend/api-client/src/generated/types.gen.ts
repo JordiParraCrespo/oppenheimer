@@ -3834,7 +3834,8 @@ export type UpdateTaskRequest = {
 
 export type MoveTaskRequest = {
     status: 'todo' | 'doing' | 'review' | 'done';
-    afterTaskId: string | null;
+    afterTaskId?: string | null;
+    position?: 'end';
     expectedVersion?: number;
 };
 
@@ -4202,6 +4203,45 @@ export type WorkAnalyticsResponseDto = {
     todo: Array<WorkTodoDayDto>;
     projects: Array<WorkRowDto>;
     milestoneRows: Array<WorkRowDto>;
+};
+
+export type TaskColumnPageMetaDto = {
+    /**
+     * How many tasks the whole column holds under the same filters: the column’s count.
+     */
+    total: number;
+    /**
+     * Tasks per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor`, for the same column, for the page after this one. Null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+export type TaskColumnPageResponseDto = {
+    data: Array<TaskResponseDto>;
+    meta: TaskColumnPageMetaDto;
+};
+
+export type TaskCountsResponseDto = {
+    /**
+     * Tasks not done: every column but Done.
+     */
+    open: number;
+    /**
+     * Tasks in progress.
+     */
+    doing: number;
+    /**
+     * Tasks done.
+     */
+    done: number;
+    /**
+     * Open tasks due before `today`. A task due on `today` is not overdue.
+     */
+    overdue: number;
 };
 
 export type AnalyticsBreakdownRowDto = {
@@ -17611,6 +17651,78 @@ export type FindWorkAnalyticsResponses = {
 };
 
 export type FindWorkAnalyticsResponse = FindWorkAnalyticsResponses[keyof FindWorkAnalyticsResponses];
+
+export type FindTaskColumnData = {
+    body?: never;
+    path: {
+        status: 'todo' | 'doing' | 'review' | 'done';
+    };
+    query?: {
+        cursor?: string;
+        limit?: number;
+        /**
+         * Only this milestone’s tasks.
+         */
+        milestoneId?: string;
+        /**
+         * Only these projects’ tasks: ids separated by commas, at most 50. Absent is every project.
+         */
+        projectIds?: string;
+    };
+    url: '/api/v1/plan/columns/{status}';
+};
+
+export type FindTaskColumnErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindTaskColumnError = FindTaskColumnErrors[keyof FindTaskColumnErrors];
+
+export type FindTaskColumnResponses = {
+    200: TaskColumnPageResponseDto;
+};
+
+export type FindTaskColumnResponse = FindTaskColumnResponses[keyof FindTaskColumnResponses];
+
+export type FindTaskCountsData = {
+    body?: never;
+    path?: never;
+    query: {
+        today: string;
+        milestoneId?: string;
+        /**
+         * Only these projects’ tasks: ids separated by commas, at most 50. Absent is every project.
+         */
+        projectIds?: string;
+    };
+    url: '/api/v1/plan/counts';
+};
+
+export type FindTaskCountsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindTaskCountsError = FindTaskCountsErrors[keyof FindTaskCountsErrors];
+
+export type FindTaskCountsResponses = {
+    200: TaskCountsResponseDto;
+};
+
+export type FindTaskCountsResponse = FindTaskCountsResponses[keyof FindTaskCountsResponses];
 
 export type FindAnalyticsBreakdownData = {
     body?: never;

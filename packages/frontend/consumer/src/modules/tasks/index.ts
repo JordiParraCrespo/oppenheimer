@@ -1,5 +1,6 @@
 export {
   afterTaskIdFor,
+  type BoardCounts,
   type BoardFilter,
   boardColumnsOf,
   boardCounts,
@@ -7,6 +8,7 @@ export {
   doneCutoffOf,
   filingOf,
   soleProjectOf,
+  type TaskColumnPage,
 } from './board';
 export type {
   PlanStats,

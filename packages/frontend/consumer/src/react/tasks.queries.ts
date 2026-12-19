@@ -4,17 +4,24 @@ import { tabAccountId } from '@oppenheimer/frontend-core';
 
 import {
   useQuery,
+  useSuspenseInfiniteQuery,
   useSuspenseQueries,
   useSuspenseQuery,
   withCacheOnSuccess,
 } from '@oppenheimer/frontend-core/react';
+import type { TaskStatus } from '@oppenheimer/shared/schemas/task';
 import {
+  infiniteQueryOptions,
+  matchQuery,
   type QueryClient,
   type UseMutationOptions,
   type UseQueryOptions,
+  type UseSuspenseInfiniteQueryResult,
   useMutation,
+  usePrefetchInfiniteQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import type { BoardCounts, BoardFilter, TaskColumnPage } from '../modules/tasks/board';
 import type { PlanStats, PlanStatsQuery } from '../modules/tasks/plan-stats';
 import {
   type MilestoneEntity,
@@ -32,6 +39,18 @@ import { mutation } from './mutation';
 import { useProjectListQuery } from './projects.queries';
 import { sessionsKeys } from './sessions.keys';
 import { useSessionListPoll, useSessionListQuery } from './sessions.queries';
+import {
+  cancelBoardReads,
+  columnTasksOf,
+  columnTotalOf,
+  holdsBoard,
+  knownTask,
+  knownTasks,
+  pagesReached,
+  placedIn,
+  placeInColumns,
+  type TaskColumnData,
+} from './tasks.columns';
 import { tasksKeys } from './tasks.keys';
 
 /**
@@ -70,6 +89,25 @@ export function useSuspenseStartSession() {
 export function useTaskListQuery() {
   const app = useConsumerApp();
   return { queryKey: tasksKeys.list(), queryFn: () => app.tasks.findAll() };
+}
+
+/**
+ * The board header's counts (open, in progress, done, overdue) under `filter`,
+ * counted by the API against `today`, the reader's day: a page that shows them
+ * reads no task. Under `lists()`, so `task.changed` and every settled write
+ * read it again.
+ */
+export function useTaskCounts<TData = BoardCounts>(
+  filter: BoardFilter,
+  today: string,
+  options?: Omit<UseQueryOptions<BoardCounts, Error, TData>, 'queryKey' | 'queryFn'>,
+) {
+  const app = useConsumerApp();
+  return useQuery<BoardCounts, Error, TData>({
+    queryKey: tasksKeys.countsOf(filter, today),
+    queryFn: () => app.tasks.findCounts(filter, today),
+    ...options,
+  });
 }
 
 /** The milestones of the workspace, with their progress. */
@@ -123,6 +161,132 @@ export function useSuspenseTaskBoard() {
   };
 }
 
+/** One board column as the board draws it, read a page at a time. */
+export interface BoardColumnRead {
+  /** The cards read so far, in board order. */
+  tasks: TaskEntity[];
+  /** How many cards the whole column holds: the column's count. */
+  total: number;
+  /** Whether a page after the ones read is there to ask for. */
+  hasMore: boolean;
+  /** Reads the next page; the cards already read stay. */
+  showMore: () => void;
+  loadingMore: boolean;
+  /** The next page's read that failed, for the column to say beside itself with its retry. */
+  moreError: Error | null;
+}
+
+/** A column's read: its key, its first page and the page after each. */
+function useTaskColumnQuery(status: TaskStatus, filter: BoardFilter) {
+  const app = useConsumerApp();
+  const queryClient = useQueryClient();
+  return infiniteQueryOptions<
+    TaskColumnPage,
+    Error,
+    TaskColumnData,
+    ReturnType<typeof tasksKeys.column>,
+    string | null
+  >({
+    queryKey: tasksKeys.column(status, filter),
+    queryFn: async ({ pageParam }) => {
+      const page = await app.tasks.findColumn(status, filter, pageParam ?? undefined);
+      pagesReached(queryClient, tasksKeys.placedIn(status, filter), page);
+      return page;
+    },
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+  });
+}
+
+/**
+ * The cards this client placed in a column past its pages (`placeInColumns`),
+ * subscribed to so the column draws them as they come and go. Nothing reads
+ * them from the server: the read answers what the cache holds.
+ */
+function usePlacedIn(status: TaskStatus, filter: BoardFilter) {
+  const queryClient = useQueryClient();
+  const queryKey = tasksKeys.placedIn(status, filter);
+  return (
+    useQuery<TaskEntity[]>({
+      queryKey,
+      queryFn: () => placedIn(queryClient, queryKey),
+      initialData: () => placedIn(queryClient, queryKey),
+      staleTime: Number.POSITIVE_INFINITY,
+    }).data ?? NOTHING_PLACED
+  );
+}
+
+const NOTHING_PLACED: readonly TaskEntity[] = [];
+
+function columnReadOf(
+  query: UseSuspenseInfiniteQueryResult<TaskColumnData, Error>,
+  placed: readonly TaskEntity[],
+): BoardColumnRead {
+  return {
+    tasks: columnTasksOf(query.data, placed),
+    total: columnTotalOf(query.data),
+    hasMore: query.hasNextPage,
+    showMore: () => {
+      if (!query.isFetchingNextPage) void query.fetchNextPage();
+    },
+    loadingMore: query.isFetchingNextPage,
+    moreError: query.isFetchNextPageError ? query.error : null,
+  };
+}
+
+/**
+ * Plan's board under a Suspense `QueryState`: each of the four columns' first
+ * page, narrowed as the board is, and what a card names beside its title (its
+ * project, milestone, session and host). Every read starts in the same render:
+ * the columns are prefetched before anything suspends, so they fetch side by
+ * side with the rest. A column's next page is its own `showMore`; `error` is
+ * the first refetch that failed over data already drawn.
+ */
+export function useSuspenseBoardColumns(filter: BoardFilter) {
+  const todoQuery = useTaskColumnQuery('todo', filter);
+  const doingQuery = useTaskColumnQuery('doing', filter);
+  const reviewQuery = useTaskColumnQuery('review', filter);
+  const doneQuery = useTaskColumnQuery('done', filter);
+  usePrefetchInfiniteQuery(todoQuery);
+  usePrefetchInfiniteQuery(doingQuery);
+  usePrefetchInfiniteQuery(reviewQuery);
+  usePrefetchInfiniteQuery(doneQuery);
+  const [projects, milestones, sessions, hosts] = useSuspenseQueries({
+    queries: [
+      useProjectListQuery(),
+      useMilestoneListQuery(),
+      { ...useSessionListQuery(), ...useSessionListPoll() },
+      useHostListQuery(),
+    ],
+  });
+  const todo = useSuspenseInfiniteQuery(todoQuery);
+  const doing = useSuspenseInfiniteQuery(doingQuery);
+  const review = useSuspenseInfiniteQuery(reviewQuery);
+  const done = useSuspenseInfiniteQuery(doneQuery);
+  const placed = {
+    todo: usePlacedIn('todo', filter),
+    doing: usePlacedIn('doing', filter),
+    review: usePlacedIn('review', filter),
+    done: usePlacedIn('done', filter),
+  };
+  const columns: Record<TaskStatus, BoardColumnRead> = {
+    todo: columnReadOf(todo, placed.todo),
+    doing: columnReadOf(doing, placed.doing),
+    review: columnReadOf(review, placed.review),
+    done: columnReadOf(done, placed.done),
+  };
+  const refetchError = [todo, doing, review, done].find((query) => query.isRefetchError)?.error;
+  return {
+    columns,
+    projects: projects.data,
+    milestones: milestones.data,
+    sessions: sessions.data,
+    hosts: hosts.data,
+    error:
+      refetchError ?? projects.error ?? milestones.error ?? sessions.error ?? hosts.error ?? null,
+  };
+}
+
 /**
  * Plan's statistics for a range under a Suspense `QueryState`: a project's
  * when the query names one. Each range is its own read, so a range picked
@@ -159,29 +323,52 @@ function useMilestoneListQuery() {
 }
 
 /**
- * The server's answer replaces that task's row on the board, or removes it on a
- * delete; milestones refetch when a milestone's `doneCount` or `totalCount` can move.
- * `previous` is the row before the write: read from the board unless the caller
- * already drew a provisional one there. A board read already in flight is
- * cancelled first, so an answer from before the write cannot land on top of it.
+ * The server's answer replaces that task's row on the board, in the whole list
+ * and in every column read, or removes it on a delete; milestones refetch when
+ * a milestone's `doneCount` or `totalCount` can move. `previous` is the row
+ * before the write: read from what the client holds unless the caller already
+ * drew a provisional one there. A board read already in flight is cancelled
+ * first, so an answer from before the write cannot land on top of it. The
+ * columns and the header's counts are read again after, as the server keeps
+ * them, unless `refetchColumns` is false (a run reads them once, at its end).
  */
 async function settleTask(
   queryClient: QueryClient,
   id: string,
   task: TaskEntity | null,
-  previous = queryClient.getQueryData<TaskEntity[]>(tasksKeys.list())?.find((row) => row.id === id),
+  previous = knownTask(queryClient, id),
+  refetchColumns = true,
 ) {
-  const boardKnown = queryClient.getQueryData(tasksKeys.list()) !== undefined;
-  if (boardKnown) await queryClient.cancelQueries({ queryKey: tasksKeys.list(), exact: true });
+  const boardKnown = holdsBoard(queryClient);
+  await cancelBoardReads(queryClient);
+  // The card as the board draws it now (a provisional one, after a drop), which the columns' counts start from.
+  const drawn = knownTask(queryClient, id);
   queryClient.setQueryData<TaskEntity[]>(tasksKeys.list(), (rows) => {
     if (!rows) return rows;
     const rest = rows.filter((row) => row.id !== id);
     return task ? [...rest, task] : rest;
   });
+  placeInColumns(queryClient, id, task, drawn);
   if (!boardKnown || movesMilestoneProgress(previous, task)) {
     void queryClient.invalidateQueries({ queryKey: tasksKeys.milestones() });
   }
   void queryClient.invalidateQueries({ queryKey: tasksKeys.stats() });
+  if (refetchColumns) refetchBoard(queryClient);
+}
+
+/** The board's columns and header counts, read again for what the server keeps. */
+function refetchBoard(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: tasksKeys.columns() });
+  void queryClient.invalidateQueries({ queryKey: tasksKeys.counts() });
+}
+
+/** Writes `task` in place of its row in the whole list and every column read. */
+function drawTask(queryClient: QueryClient, task: TaskEntity) {
+  const drawn = knownTask(queryClient, task.id);
+  queryClient.setQueryData<TaskEntity[]>(tasksKeys.list(), (rows) =>
+    rows?.map((row) => (row.id === task.id ? task : row)),
+  );
+  placeInColumns(queryClient, task.id, task, drawn);
 }
 
 /** A task joined or left a milestone, or one on a milestone turned Done or back. */
@@ -207,9 +394,7 @@ export const useUpdateTask = mutation<TaskEntity, UpdateTaskVariables>({
   update: (queryClient, task) => settleTask(queryClient, task.id, task),
 });
 
-export interface MoveTaskVariables extends TaskMove {
-  id: string;
-}
+export type MoveTaskVariables = TaskMove & { id: string };
 
 /**
  * A drag or a tick. The card moves on the drop: the board is written at once with
@@ -218,7 +403,12 @@ export interface MoveTaskVariables extends TaskMove {
  * reads the board again, since other writes may have settled while it was out.
  */
 export function useMoveTask(
-  options?: UseMutationOptions<TaskEntity, Error, MoveTaskVariables, { previous?: TaskEntity }>,
+  options?: UseMutationOptions<
+    TaskEntity,
+    Error,
+    MoveTaskVariables,
+    { previous?: TaskEntity; provisional?: TaskEntity }
+  >,
 ) {
   const app = useConsumerApp();
   const queryClient = useQueryClient();
@@ -226,29 +416,24 @@ export function useMoveTask(
     ...withCacheOnSuccess(options, (task, _move, context) =>
       settleTask(queryClient, task.id, task, context?.previous),
     ),
-    mutationFn: ({ id, status, afterTaskId }: MoveTaskVariables) =>
-      app.tasks.move(id, { status, afterTaskId }),
+    mutationFn: ({ id, ...move }: MoveTaskVariables) => app.tasks.move(id, move),
     onMutate: async (move) => {
       // Written before anything is awaited: the board lets go of its drag order in the
       // drop's own handler, and a read that lands later shows the card back home for a
       // frame. Cancelling first reverts a read on its way now, so it cannot undo this.
-      const cancelled = queryClient.cancelQueries({ queryKey: tasksKeys.list() });
-      const rows = queryClient.getQueryData<TaskEntity[]>(tasksKeys.list());
-      const previous = rows?.find((row) => row.id === move.id);
-      queryClient.setQueryData<TaskEntity[]>(tasksKeys.list(), (current) =>
-        current?.map((row) => (row.id === move.id ? provisionallyMoved(row, move, current) : row)),
-      );
+      const cancelled = queryClient.cancelQueries({ queryKey: tasksKeys.lists() });
+      const previous = knownTask(queryClient, move.id);
+      const provisional = previous
+        ? provisionallyMoved(previous, move, knownTasks(queryClient))
+        : undefined;
+      if (provisional) drawTask(queryClient, provisional);
       await cancelled;
-      return { previous };
+      return { previous, provisional };
     },
     onError: (error, move, context, mutation) => {
       const previous = context?.previous;
-      if (previous) {
-        queryClient.setQueryData<TaskEntity[]>(tasksKeys.list(), (rows) =>
-          rows?.map((row) => (row.id === previous.id ? previous : row)),
-        );
-      }
-      void queryClient.invalidateQueries({ queryKey: tasksKeys.list() });
+      if (previous) drawTask(queryClient, previous);
+      void queryClient.invalidateQueries({ queryKey: tasksKeys.lists() });
       return options?.onError?.(error, move, context, mutation);
     },
   });
@@ -280,18 +465,19 @@ export function useMoveTasks() {
   const mutation = useMutation<void, Error, TaskRun>({
     mutationFn: (run) => sendRun(app, queryClient, run),
     onError: (_error, { before, unsettled }) => {
-      queryClient.setQueryData<TaskEntity[]>(tasksKeys.list(), (rows) =>
-        rows?.map((row) => (unsettled.has(row.id) ? (before.get(row.id) ?? row) : row)),
-      );
-      void queryClient.invalidateQueries({ queryKey: tasksKeys.list() });
+      for (const id of unsettled) {
+        const row = before.get(id);
+        if (row) drawTask(queryClient, row);
+      }
+      void queryClient.invalidateQueries({ queryKey: tasksKeys.lists() });
     },
   });
   return {
     run: (moves: readonly MoveTaskVariables[], onSettled?: () => void) => {
-      const rows = queryClient.getQueryData<TaskEntity[]>(tasksKeys.list()) ?? [];
+      const rows = knownTasks(queryClient);
       const ids = new Set(moves.map((move) => move.id));
       // Written before anything is awaited, as a single move's is: the drop lets go of its order in this handler.
-      void queryClient.cancelQueries({ queryKey: tasksKeys.list() });
+      void queryClient.cancelQueries({ queryKey: tasksKeys.lists() });
       placeProvisionally(queryClient, moves);
       mutation.mutate(
         {
@@ -323,16 +509,15 @@ async function sendRun(
   // further move is sent (it would be asked as the next account) and no answer
   // is written into the next account's board.
   const switched = () => tabAccountId() !== account;
-  // A board read can land between two answers (a task.changed from this run's own
-  // moves): it has the waiting cards where they were, so they go back under the run.
-  // Hashed as the client hashes it, which names the tab's account.
-  const board = queryClient.defaultQueryOptions({ queryKey: tasksKeys.list() }).queryHash;
+  // A board read, the whole list or a column, can land between two answers (a
+  // task.changed from this run's own moves): it has the waiting cards where they
+  // were, so they go back under the run.
   const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
     if (
       event.type === 'updated' &&
       event.action.type === 'success' &&
       !event.action.manual &&
-      event.query.queryHash === board &&
+      matchQuery({ queryKey: tasksKeys.lists() }, event.query) &&
       !switched()
     ) {
       placeProvisionally(queryClient, waiting);
@@ -341,38 +526,58 @@ async function sendRun(
   try {
     for (const [index, move] of moves.entries()) {
       if (switched()) return;
-      const task = await app.tasks.move(move.id, {
-        status: move.status,
-        afterTaskId: move.afterTaskId,
-      });
+      const { id, ...place } = move;
+      const task = await app.tasks.move(id, place);
       if (switched()) return;
       unsettled.delete(move.id);
       waiting = moves.slice(index + 1);
-      await settleTask(queryClient, task.id, task, before.get(move.id));
+      await settleTask(queryClient, task.id, task, before.get(move.id), false);
       placeProvisionally(queryClient, waiting);
     }
   } finally {
     unsubscribe();
+    if (!switched()) refetchBoard(queryClient);
   }
 }
 
-/** Writes `moves` onto the board, in order, each with the provisional key a single move gets. */
+/**
+ * Writes `moves` onto the board, in order, each with the provisional key a
+ * single move gets: in the whole list and in every column read.
+ */
 function placeProvisionally(queryClient: QueryClient, moves: readonly MoveTaskVariables[]) {
-  queryClient.setQueryData<TaskEntity[]>(tasksKeys.list(), (current) =>
-    current
-      ? moves.reduce(
-          (rows, move) =>
-            rows.map((row) => (row.id === move.id ? provisionallyMoved(row, move, rows) : row)),
-          current,
-        )
-      : current,
-  );
+  for (const move of moves) {
+    const rows = knownTasks(queryClient);
+    const row = rows.find((candidate) => candidate.id === move.id);
+    if (row) drawTask(queryClient, provisionallyMoved(row, move, rows));
+  }
 }
 
-function provisionallyMoved(task: TaskEntity, move: TaskMove, rows: TaskEntity[]): TaskEntity {
+function rankAfter(move: TaskMove, rows: readonly TaskEntity[]): string {
   const above = move.afterTaskId ? rows.find((row) => row.id === move.afterTaskId) : undefined;
+  return above ? `${above.rank}\u0000` : '';
+}
+
+/**
+ * A key after every card of `status` the board has read but `id`: the card
+ * sits at the foot of the pages loaded until the server's key, past cards not
+ * read yet, replaces it.
+ */
+function lastRankAfter(id: string, status: TaskStatus, rows: readonly TaskEntity[]): string {
+  let last = '';
+  for (const row of rows) {
+    if (row.id !== id && row.status === status && row.rank > last) last = row.rank;
+  }
+  return `${last}\u0000`;
+}
+
+function provisionallyMoved(
+  task: TaskEntity,
+  move: TaskMove,
+  rows: readonly TaskEntity[],
+): TaskEntity {
   // `''` sorts before every key; a key plus the lowest code point sorts directly after it.
-  const rank = above ? `${above.rank}\u0000` : '';
+  const rank =
+    move.position === 'end' ? lastRankAfter(task.id, move.status, rows) : rankAfter(move, rows);
   return new TaskEntity(
     task.id,
     task.projectId,

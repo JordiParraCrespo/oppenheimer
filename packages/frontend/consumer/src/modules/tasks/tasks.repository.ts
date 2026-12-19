@@ -16,10 +16,12 @@ import {
   toCreateSessionRequest,
   toStartCloudSessionRequest,
 } from '../sessions/sessions.repository';
+import type { BoardCounts, BoardFilter, TaskColumnPage } from './board';
 import type { PlanStats, PlanStatsQuery, PlanStatsTotals } from './plan-stats';
 import {
   MilestoneEntity,
   type MilestoneInput,
+  moveBodyOf,
   type TaskEntity as Task,
   TaskEntity,
   type TaskFilter,
@@ -124,6 +126,60 @@ export class TasksRepository {
     });
   }
 
+  /**
+   * One page of a board column, narrowed as the board is: the first without a
+   * cursor, then the one after the page whose `nextCursor` is passed. A board
+   * narrowed to no project has no cards, and asks nothing.
+   */
+  findColumn(status: TaskStatus, filter: BoardFilter, cursor?: string): Promise<TaskColumnPage> {
+    if (filter.projectIds?.length === 0) {
+      return Promise.resolve({ tasks: [], total: 0, nextCursor: null });
+    }
+    return callApi(TasksErrors.FETCH_LIST_FAILED, async (api) => {
+      const { data, meta } = await api.body(
+        heyApiSdk.findTaskColumn({
+          path: { status },
+          query: {
+            ...(filter.projectIds ? { projectIds: filter.projectIds.join(',') } : {}),
+            ...(filter.milestoneId ? { milestoneId: filter.milestoneId } : {}),
+            ...(cursor ? { cursor } : {}),
+          },
+        }),
+        (body) => Array.isArray(body.data),
+      );
+      return { tasks: data.map(toTask), total: meta.total, nextCursor: meta.nextCursor ?? null };
+    });
+  }
+
+  /**
+   * The board header's counts under `filter`, counted by the API; overdue is
+   * counted against `today`, the reader's day. A board narrowed to no project
+   * counts nothing, without asking.
+   */
+  findCounts(filter: BoardFilter, today: string): Promise<BoardCounts> {
+    if (filter.projectIds?.length === 0) {
+      return Promise.resolve({ open: 0, doing: 0, done: 0, overdue: 0 });
+    }
+    return callApi(TasksErrors.FETCH_LIST_FAILED, async (api) => {
+      const counts = await api.body(
+        heyApiSdk.findTaskCounts({
+          query: {
+            today,
+            ...(filter.projectIds ? { projectIds: filter.projectIds.join(',') } : {}),
+            ...(filter.milestoneId ? { milestoneId: filter.milestoneId } : {}),
+          },
+        }),
+        (body) => typeof body.open === 'number',
+      );
+      return {
+        open: counts.open,
+        doing: counts.doing,
+        done: counts.done,
+        overdue: counts.overdue,
+      };
+    });
+  }
+
   create(input: TaskInput): Promise<Task> {
     return callApi(TasksErrors.SAVE_FAILED, async (api) => {
       const data = await api.body(heyApiSdk.createTask({ body: { status: 'todo', ...input } }));
@@ -141,7 +197,7 @@ export class TasksRepository {
 
   move(id: string, move: TaskMove): Promise<Task> {
     return callApi(TasksErrors.MOVE_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.moveTask({ path: { id }, body: move }));
+      const data = await api.body(heyApiSdk.moveTask({ path: { id }, body: moveBodyOf(move) }));
       return toTask(data);
     });
   }
