@@ -13,6 +13,9 @@ import { type BotToolArea, type BotToolDefinition, defineBotTool } from './bot-t
  * when to read it. Listed under Itself in Settings → Permissions: it reads
  * nothing of the workspace.
  */
+/** The longest page name a call may give. */
+const GUIDE_PAGE_NAME_MAX = 80;
+
 @Injectable()
 export class BotGuideToolsFactory implements BotToolArea {
   readonly group = 'self' as const;
@@ -28,12 +31,14 @@ export class BotGuideToolsFactory implements BotToolArea {
       name: 'read_oppenheimer_docs',
       readOnly: true,
       scope: 'bots:read',
-      description: promptText('core/tools-guide.read-oppenheimer-docs'),
+      description: promptText('core/tools-guide.read-oppenheimer-docs', {
+        pageNameMax: String(GUIDE_PAGE_NAME_MAX),
+      }),
       input: z.strictObject({
         page: z
           .string()
           .trim()
-          .max(80)
+          .max(GUIDE_PAGE_NAME_MAX)
           .optional()
           .describe(promptText('core/tools-guide.read-oppenheimer-docs-page')),
       }),

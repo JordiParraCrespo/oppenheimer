@@ -21,11 +21,14 @@ import {
 } from './bot-tool.factory';
 import { BotUrgentNoticeResolver } from './bot-urgent-notice.resolver';
 
+/** The longest line `checked` may give. */
+const QUIET_CHECKED_MAX = 200;
+
 const nothingToReportInput = z.object({
   checked: z
     .string()
     .trim()
-    .max(200)
+    .max(QUIET_CHECKED_MAX)
     .optional()
     .describe(promptText('core/tools-notice.nothing-to-report-checked')),
 });
@@ -94,7 +97,9 @@ export class BotNoticeToolsFactory implements BotToolArea {
         name: QUIET_TOOL,
         scope: 'bots:read',
         notOn: BOT_ATTENDED_ORIGINS,
-        description: promptText('core/tools-notice.quiet-tool'),
+        description: promptText('core/tools-notice.quiet-tool', {
+          checkedMax: String(QUIET_CHECKED_MAX),
+        }),
         input: nothingToReportInput,
         run: async () => quietTurnAnswer(),
       }),

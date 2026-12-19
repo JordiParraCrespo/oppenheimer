@@ -225,7 +225,10 @@ export class BotCheckBackToolsFactory implements BotToolArea {
       name: 'report_check',
       scope: 'bots:write',
       notOn: ['github', 'goal'],
-      description: promptText('core/tools-check-back.report-check'),
+      description: promptText('core/tools-check-back.report-check', {
+        stateMax: String(BOT_FOLLOW_UP_STATE_MAX),
+        evidenceMax: String(BOT_FOLLOW_UP_EVIDENCE_MAX),
+      }),
       input: z.object({
         outcome: z
           .enum(BOT_FOLLOW_UP_OUTCOMES)
@@ -324,7 +327,9 @@ export class BotCheckBackToolsFactory implements BotToolArea {
     return defineBotTool({
       name: 'list_follow_ups',
       scope: 'bots:read',
-      description: promptText('core/tools-check-back.list-follow-ups'),
+      description: promptText('core/tools-check-back.list-follow-ups', {
+        listLimit: String(LIST_LIMIT),
+      }),
       input: z.object({}),
       run: async (_input, context) => {
         const followUps = await this.followUps.findForBot(
