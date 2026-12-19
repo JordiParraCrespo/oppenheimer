@@ -917,7 +917,7 @@
       },
       "decisionFor": "What {{tool}} does",
       "reset": "Default",
-      "perCall": "Every call asks: it is never allowed for good.",
+      "perCall": "Under Ask and Auto every call asks: it is never allowed for good.",
       "groups": {
         "self": "Itself",
         "sessions": "Sessions and hosts",
