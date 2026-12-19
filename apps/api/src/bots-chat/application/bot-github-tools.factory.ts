@@ -41,6 +41,10 @@ import {
   describeToolFailure,
 } from './bot-tool.factory';
 
+/** How many repositories and pull requests a list shows when the model names no limit. */
+const REPOSITORIES_LIMIT_DEFAULT = 30;
+const PULL_REQUESTS_LIMIT_DEFAULT = 15;
+
 /**
  * GitHub and pull requests, the reads: which repositories
  * the workspace's installations cover, the pull request queue, and one pull
@@ -81,7 +85,18 @@ export class BotGithubToolsFactory implements BotToolArea {
           .max(100)
           .optional()
           .describe(promptText('github/tools.list-repositories-name-contains')),
-        limit: z.number().int().min(1).max(REPOSITORIES_LIMIT_MAX).default(30),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(REPOSITORIES_LIMIT_MAX)
+          .default(REPOSITORIES_LIMIT_DEFAULT)
+          .describe(
+            promptText('github/tools.list-repositories-limit', {
+              max: String(REPOSITORIES_LIMIT_MAX),
+              default: String(REPOSITORIES_LIMIT_DEFAULT),
+            }),
+          ),
       }),
       run: async (input, context) => {
         const installations = await this.installations(context.owner);
@@ -171,7 +186,18 @@ export class BotGithubToolsFactory implements BotToolArea {
           .positive()
           .optional()
           .describe(promptText('github/tools.list-pull-requests-github-repo-id')),
-        limit: z.number().int().min(1).max(PULL_REQUESTS_LIMIT_MAX).default(15),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(PULL_REQUESTS_LIMIT_MAX)
+          .default(PULL_REQUESTS_LIMIT_DEFAULT)
+          .describe(
+            promptText('github/tools.list-pull-requests-limit', {
+              max: String(PULL_REQUESTS_LIMIT_MAX),
+              default: String(PULL_REQUESTS_LIMIT_DEFAULT),
+            }),
+          ),
       }),
       run: async (input, context) => {
         const installations = await this.installations(context.owner);
@@ -246,7 +272,11 @@ export class BotGithubToolsFactory implements BotToolArea {
           .int()
           .positive()
           .describe(promptText('github/tools.get-pull-request-github-repo-id')),
-        number: z.number().int().positive().describe('The pull request number.'),
+        number: z
+          .number()
+          .int()
+          .positive()
+          .describe(promptText('github/tools.get-pull-request-number')),
       }),
       run: async (input, context) => {
         const props = {
