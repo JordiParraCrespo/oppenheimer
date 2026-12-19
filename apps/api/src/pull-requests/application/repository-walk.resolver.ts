@@ -7,7 +7,7 @@ import type {
 import type { PullRequestListingPort } from '../../github/application/pull-request-listing.port';
 import { PULL_REQUEST_LISTINGS } from '../../github/github.di-tokens';
 import {
-  isReadInWalk,
+  isReadFresh,
   type RepositoryWalk,
   type StoredVersion,
   WALK_LISTED,
@@ -18,8 +18,8 @@ import {
  * and the budget left (`pending`) is filled first, by number, so no page is
  * listed twice to reach it; the next stretch is listed only once none is
  * left, so each listing page is read once a walk. A pull request is skipped
- * only when this walk already read it at its listed version: each walk reads
- * everything again, because GitHub does not move `updated_at` when checks
+ * only when it was read at its listed version this walk or shortly before
+ * (`isReadFresh`), because GitHub does not move `updated_at` when checks
  * finish or mergeability changes.
  */
 @Injectable()
@@ -37,7 +37,7 @@ export class RepositoryWalkResolver {
     stored: Map<number, StoredVersion>,
   ): Promise<OpenPullRequestStretch> {
     const isRead = (number: number, updatedAt: string) =>
-      isReadInWalk(stored.get(number), updatedAt, walk.startedAt);
+      isReadFresh(stored.get(number), updatedAt, walk.startedAt);
     const budget = this.listings.readBudget();
     const pending = walk.pending.filter((pull) => !isRead(pull.number, pull.updatedAt));
     if (pending.length > 0 || walk.cursor === WALK_LISTED) {

@@ -22,7 +22,11 @@ import type {
   StoredPullRequest,
 } from '../../../database/pull-request.repository.port';
 import type { WatchedRepositoryRepositoryPort } from '../../../database/watched-repository.repository.port';
-import { IDLE_WALK, type RepositoryWalk } from '../../../domain/pull-request-sync.policy';
+import {
+  IDLE_WALK,
+  READ_FRESH_MS,
+  type RepositoryWalk,
+} from '../../../domain/pull-request-sync.policy';
 import { PullRequestMapper } from '../../../pull-request.mapper';
 import { PullRequestQueueMapper } from '../../../pull-request-queue.mapper';
 import { ReconcilePullRequestsCommand } from '../reconcile-pull-requests.command';
@@ -35,9 +39,9 @@ import { ReconcilePullRequestsCommandHandler } from '../reconcile-pull-requests.
  * and the table faked. What broke here: progress counted against the snapshot
  * cache, so the sixth was never stored; the stretch listed again on every
  * pass to reach the ones left to fill, ten pages a pass for as long as the
- * fills took; and a pull request stored at its listed version never read
- * again, though GitHub leaves `updated_at` alone when checks finish or
- * mergeability changes.
+ * fills took; a pull request stored at its listed version never read again,
+ * though GitHub leaves `updated_at` alone when checks finish or mergeability
+ * changes; and every one read again each walk, which spent the shared bucket.
  */
 
 /** A repository's walk and rows as the table keeps them, for one workspace. */
@@ -205,7 +209,7 @@ describe('the reconcile over passes', () => {
     expect(github.port.walkOpenPullRequests).toHaveBeenCalledTimes(1);
   });
 
-  it('reads every pull request again on the next walk, though GitHub moved none of their versions', async () => {
+  it('reads every pull request again on a walk that starts past the fresh window, though GitHub moved none of their versions', async () => {
     const table = storedTable();
     const { pass, fill } = setup(3, table);
 
@@ -213,8 +217,28 @@ describe('the reconcile over passes', () => {
     expect(fill).toHaveBeenCalledTimes(3);
 
     // Checks finished and mergeability changed meanwhile, which leaves `updated_at` as it was.
+    vi.advanceTimersByTime(READ_FRESH_MS);
     expect(await pass()).toBe('whole');
     expect(fill).toHaveBeenCalledTimes(6);
+  });
+
+  it('reads nothing again on a walk that starts within the fresh window, unless its version moved', async () => {
+    // Reading every one again each walk, every five minutes or so, spent the
+    // installation's shared bucket on the REST fallback.
+    const table = storedTable();
+    const { pass, fill } = setup(3, table);
+
+    expect(await pass()).toBe('whole');
+    vi.advanceTimersByTime(READ_FRESH_MS - 3 * 60_000);
+    expect(await pass()).toBe('whole');
+    expect(fill).toHaveBeenCalledTimes(3);
+
+    // A version GitHub moved is read again at once.
+    const row = table.rows.get(2);
+    if (row) table.rows.set(2, { ...row, githubUpdatedAt: new Date('2026-12-19T08:00:00Z') });
+    expect(await pass()).toBe('whole');
+    expect(fill).toHaveBeenCalledTimes(4);
+    expect(fill.mock.calls[3][2]).toBe(2);
   });
 
   it('removes a stored pull request no pass listed once the walk ends, and keeps the listed ones', async () => {

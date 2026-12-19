@@ -1120,10 +1120,12 @@ the stored copy.
   then the ones that read could not answer whole are filled 5 a pass, by
   number from what was listed (`walkPending`), a minute apart, and the next
   stretch is listed only once none is left. A pull request is skipped only
-  when this walk already read it at its listed version (`readAt`); each
-  walk reads every one again, because GitHub moves no `updated_at` when
-  checks finish or mergeability changes, and a repository read through a
-  token gets no webhooks. Only a walk that has listed and read every open
+  when it was read whole at its listed version (`readAt`) earlier in the
+  walk or within 15 minutes before it began (`READ_FRESH_MS`); past that
+  it is read again whatever its version, because GitHub moves no
+  `updated_at` when checks finish or mergeability changes, and a
+  repository read through a token gets no webhooks. Such a change shows
+  within about 20 minutes. Only a walk that has listed and read every open
   pull request removes the ones it did not list, and only then is the
   repository read whole (`syncedAt`). No answer older than the one
   stored can overwrite it, a close included. A repository counts as gone
@@ -1136,14 +1138,19 @@ the stored copy.
   10 queries of 50 pull requests, and only one past 100 files, reviews or
   check contexts is filled. On the REST fallback every pull request is
   filled, about 4 requests each (the pull request, its files, reviews and
-  checks), plus a page per 100 listed: a repository of 30 open pull
-  requests costs about 120 requests a walk, and at one walk every 11
-  minutes about 660 an hour. However many it has, one repository costs at
-  most 5 fills a minute, about 20 requests, some 1,200 an hour. The bucket
-  is shared by the installation's repositories, so five or more walking on
-  the REST fallback at once can reach it; GitHub's rate limit then answers,
-  the stored rows stay, and the repository is read again 15 minutes
-  later.
+  checks), plus a page per 100 listed on each walk. A walk comes about
+  every 5 minutes, and a pull request is read again only once its last
+  read is 15 minutes older than the walk, so about every 20 minutes:
+  three reads, some 12 requests, a pull request an hour, a quarter of
+  reading every one on every walk. A repository of 30 open pull requests
+  costs about 370 requests an hour. However many it has, one repository
+  costs at most 5 fills a minute, about 20 requests, some 1,200 an hour,
+  which it reaches at about 100; past that its rows are read less often,
+  not at a higher cost. The bucket is shared by the installation's
+  repositories: on the REST fallback it carries about 400 open pull
+  requests across them under 5,000 an hour. Past that, or with the bucket
+  spent by anything else, the walk stops on GitHub's rate limit: it keeps
+  the stored rows and its place, and tries again 15 minutes later.
 - **How it is read.** `GET /v1/pulls` answers a page (`scope`, `lane`, `q`,
   `page`, `limit`: 25, up to 100) in the queue's order (deep lane first,
   then the longest wait), with the total, each scope's and lane's count

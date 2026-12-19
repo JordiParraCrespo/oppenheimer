@@ -123,19 +123,29 @@ export interface StoredVersion {
 }
 
 /**
- * Whether this walk already read the pull request whole at its listed
- * version. A row read before the walk began is read again whatever its
- * version: GitHub moves no `updated_at` when checks finish or mergeability is
- * computed, so a version match alone would keep a stale blocker for good.
+ * How long a pull request read whole stays fresh enough for a walk to skip it
+ * at an unchanged version. GitHub moves no `updated_at` when checks finish or
+ * mergeability is computed, so a version match alone kept a stale blocker for
+ * good; reading every one again each walk, every 5 minutes or so, spent the
+ * installation's shared bucket on the REST fallback, where each costs about 4
+ * requests. A change GitHub does not version is picked up within about 20
+ * minutes, three reads an hour (`pull-requests.md`, "the queue is stored").
  */
-export function isReadInWalk(
+export const READ_FRESH_MS = 15 * MINUTE;
+
+/**
+ * Whether the pull request was read whole at its listed version earlier in
+ * this walk, or within `READ_FRESH_MS` before it began: one that was is not
+ * read again.
+ */
+export function isReadFresh(
   stored: StoredVersion | undefined,
   listedUpdatedAt: string,
   walkStartedAt: Date,
 ): boolean {
   return (
     stored !== undefined &&
-    stored.readAt.getTime() >= walkStartedAt.getTime() &&
+    stored.readAt.getTime() >= walkStartedAt.getTime() - READ_FRESH_MS &&
     stored.githubUpdatedAt.getTime() >= Date.parse(listedUpdatedAt)
   );
 }
