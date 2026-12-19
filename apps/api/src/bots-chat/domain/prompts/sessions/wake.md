@@ -50,7 +50,7 @@ started, but its agent has not been seen working {{minutes}} minutes after it wa
 <!-- fragment: still-running-asked -->
 <!-- A look a bot asked for with `check_in_minutes` before it was cut (2026-12-19), still queued, or a regular one queued before looks carried their start. -->
 
-{{session}} its task #{{seq}} is still running, and something moved since your last look. This is a look at how it is going.
+{{session}} its task #{{seq}} is still running. This is a look at how it is going.
 
 <!-- fragment: cloud-waits -->
 <!-- A cloud session is watch-only (#1342): this line overrides the needs-input ask's answer_session. -->

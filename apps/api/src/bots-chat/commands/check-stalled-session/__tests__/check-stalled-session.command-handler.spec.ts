@@ -171,7 +171,7 @@ describe('CheckStalledSessionCommandHandler', () => {
     });
     await run();
     const [turn, opening] = turns.enqueueOnce.mock.calls[0];
-    expect(turn.sourceKey).toBe('subscription:sub-1:1:progress:2');
+    expect(turn.sourceKey).toMatch(/^subscription:sub-1:1:progress:seen-[0-9a-f]{16}$/);
     expect(opening.event).toMatchObject({ kind: 'session', state: 'progress', turn: 1 });
     expect(opening.content).toContain(
       'is still running, about 15 minutes after you started following it',
@@ -181,6 +181,20 @@ describe('CheckStalledSessionCommandHandler', () => {
     expect(next.look).toMatchObject({ step: 0, handedOffAt });
     expect(at.getTime() - Date.now()).toBeGreaterThan(9 * 60_000);
     expect(subscriptions.recordWake).not.toHaveBeenCalled();
+  });
+
+  // What breaks this: two chains of looks on one task (a second follow, a
+  // watch) each waking the bot for the same change.
+  it('keys a look by what it saw, so two chains wake the bot once for one change', async () => {
+    const at = Date.now() - 15 * 60_000;
+    const keys: string[] = [];
+    for (const check of [2, 5]) {
+      const look = { seen: 'before', since: at, step: 0, handedOffAt: at };
+      const { turns, run } = setup({ read: session('in_progress', true), check, look });
+      await run();
+      keys.push(turns.enqueueOnce.mock.calls[0][0].sourceKey as string);
+    }
+    expect(keys[0]).toBe(keys[1]);
   });
 
   // What breaks this: a look that spends a turn on a session where nothing

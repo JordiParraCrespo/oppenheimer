@@ -201,7 +201,7 @@ This is that check, for one task:
   records nothing on the subscription, so the task's end still wakes the bot.
 - **Cost.** One read per task handed off, and a turn only when it is stuck.
 
-### 4.2 Looking at the work, every few minutes
+### 4.2 Looking at the work, when it moves
 
 The wakes and the stall check speak for a task that changed state or never
 got going. A task that got going and then drifts (the agent idle at its
@@ -227,7 +227,11 @@ done: they look over the work every so often. So does a bot now:
   check wakes the bot once (`subscription:<id>:<seq>:quiet-day`, drawn as a
   stall), which tells the person, with `notify`, and the regular looks stop;
   events still wake it. The numbers are a starting point to tune against
-  real use.
+  real use. The day applies whatever the task waits on (a person who never
+  answers, a host that stays offline): the looks stop quietly there, since
+  that wake already told the person. Two chains of looks on one task (a
+  second follow, a watch) wake the bot once for one change: a look is keyed
+  by the activity it saw, not by its number.
 - **What it decides** (`checkFor`, pure). A stall, as §4.1, first, once. A
   task still `queued` or `in_progress` that moved since the last check wakes
   the bot for a look (`subscription:<id>:<seq>:progress:<n>`), whatever its

@@ -197,10 +197,10 @@ describe('checkFor', () => {
     finding: { kind: 'stall', reason },
     next: true,
   });
-  const moved = { changed: true, quietMs: 0 };
+  const moved = { mark: 'm2', changed: true, quietMs: 0 };
   const look = (check: number, next = true) => ({
     kind: 'wake',
-    finding: { kind: 'progress', check },
+    finding: { kind: 'progress', check, seen: 'm2' },
     next,
   });
 
@@ -235,15 +235,30 @@ describe('checkFor', () => {
   it('looks at a running task only when it moved since the last look', () => {
     expect(checkFor(subject(), 1, 1, task(), host, moved)).toEqual(look(1));
     expect(checkFor(subject(), 1, 30, task(), host, moved)).toEqual(look(30));
-    expect(checkFor(subject(), 1, 3, task(), host, { changed: false, quietMs: 3_600_000 })).toEqual(
+    expect(checkFor(subject(), 1, 3, task(), host, { mark: 'm1', changed: false, quietMs: 3_600_000 })).toEqual(
       { kind: 'quiet', next: true },
     );
   });
 
   // What breaks this: looks that never stop on a session left quiet, or a
   // person who never hears that it went quiet.
+  // What breaks this: a task left waiting on a person, or on a host that
+  // stays offline, looked at every hour for ever.
+  it('stops the looks quietly after a day of a task waiting or stuck and already told', () => {
+    const quiet = { mark: 'm1', changed: false, quietMs: BOT_QUIET_CEILING_MS };
+    expect(checkFor(subject(), 1, 30, task({ state: 'requires_action' }), host, quiet)).toEqual({
+      kind: 'quiet',
+      next: false,
+    });
+    const told = subject({ lastTurn: 1, lastState: 'requires_action', wakes: 1 });
+    expect(checkFor(told, 1, 30, task({ state: 'queued' }), host, quiet)).toEqual({
+      kind: 'quiet',
+      next: false,
+    });
+  });
+
   it('wakes once after a day with nothing new, and stages no more looks', () => {
-    const quiet = { changed: false, quietMs: BOT_QUIET_CEILING_MS };
+    const quiet = { mark: 'm1', changed: false, quietMs: BOT_QUIET_CEILING_MS };
     expect(checkFor(subject(), 1, 9, task(), host, quiet)).toEqual({
       kind: 'wake',
       finding: { kind: 'quiet_day' },
@@ -255,8 +270,8 @@ describe('checkFor', () => {
   // field was cut, keeps its promise once and starts no chain of its own.
   it('runs a look queued for a time the bot asked for once, moved or not', () => {
     const asked = 29_000_000;
-    expect(checkFor(subject(), 1, asked, task(), host, { changed: false, quietMs: 0 })).toEqual(
-      look(asked, false),
+    expect(checkFor(subject(), 1, asked, task(), host, { mark: 'm1', changed: false, quietMs: 0 })).toEqual(
+      { kind: 'wake', finding: { kind: 'progress', check: asked }, next: false },
     );
   });
 
@@ -341,9 +356,9 @@ describe('the looks at a running task', () => {
 
   it('reads how long the session has been quiet, and a check with no looks yet as moved', () => {
     const look = { seen: 'a', since: 1_000, step: 2, handedOffAt: 0 };
-    expect(readLook(look, 'a', 61_000)).toEqual({ changed: false, quietMs: 60_000 });
-    expect(readLook(look, 'b', 61_000)).toEqual({ changed: true, quietMs: 0 });
-    expect(readLook(null, 'a', 61_000)).toEqual({ changed: true, quietMs: 0 });
+    expect(readLook(look, 'a', 61_000)).toEqual({ mark: 'a', changed: false, quietMs: 60_000 });
+    expect(readLook(look, 'b', 61_000)).toEqual({ mark: 'b', changed: true, quietMs: 0 });
+    expect(readLook(null, 'a', 61_000)).toEqual({ mark: 'a', changed: true, quietMs: 0 });
   });
 });
 

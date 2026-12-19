@@ -246,6 +246,8 @@ export function firstLookOf(session: SessionActivity, now: number): LookState {
 
 /** What a check found of the session against the last one: whether it moved, and how long it has been quiet. */
 export interface LookReading {
+  /** The session's activity now (`activityMarkOf`). */
+  mark: string;
   changed: boolean;
   quietMs: number;
 }
@@ -253,7 +255,7 @@ export interface LookReading {
 /** The session read at a check against the looks so far; a check with none (queued before them) sees it moved. */
 export function readLook(previous: LookState | null, mark: string, now: number): LookReading {
   const changed = previous === null || previous.seen !== mark;
-  return { changed, quietMs: changed || !previous ? 0 : now - previous.since };
+  return { mark, changed, quietMs: changed || !previous ? 0 : now - previous.since };
 }
 
 /**
@@ -285,6 +287,11 @@ export function lookStateOf(value: unknown): LookState | null {
   return typeof seen === 'string' && numbers
     ? { seen, since: since as number, step: step as number, handedOffAt: handedOffAt as number }
     : null;
+}
+
+/** A look's activity as a wake key's part: short, and the same for the same activity. */
+function lookKeyOf(seen: string): string {
+  return `seen-${createHash('sha256').update(seen).digest('hex').slice(0, 16)}`;
 }
 
 /** Whether a check is one a bot asked for before `check_in_minutes` was cut. */
@@ -367,7 +374,12 @@ export interface StallTask {
 /** What a check found that wakes the bot: a stall, a task that moved since the last look, or a day with nothing new. */
 export type CheckFinding =
   | { kind: 'stall'; reason: StallReason }
-  | { kind: 'progress'; check: number }
+  | {
+      kind: 'progress';
+      check: number;
+      /** The activity the look is for; none on a look the bot asked for. */
+      seen?: string;
+    }
   | { kind: 'quiet_day' };
 
 /**
@@ -416,7 +428,9 @@ export function checkFor(
   if (subject.watchedTurn !== null && subject.watchedTurn !== checkedTurn) return { kind: 'skip' };
   if (subject.lastTurn !== null && subject.lastTurn > checkedTurn) return { kind: 'skip' };
   const asked = isRequestedCheck(check);
-  const next = !asked;
+  // A day with nothing new ends the looks whatever the task waits on.
+  const ceiling = look.quietMs >= BOT_QUIET_CEILING_MS;
+  const next = !asked && !ceiling;
   if (task.state === 'requires_action') return { kind: 'quiet', next };
   if (task.state !== 'queued' && task.state !== 'in_progress') return { kind: 'skip' };
   const reason = stallReasonOf(task, session.place);
@@ -425,11 +439,9 @@ export function checkFor(
     return { kind: 'wake', finding: { kind: 'stall', reason }, next };
   }
   if (asked) return { kind: 'wake', finding: { kind: 'progress', check }, next };
-  if (look.quietMs >= BOT_QUIET_CEILING_MS) {
-    return { kind: 'wake', finding: { kind: 'quiet_day' }, next: false };
-  }
+  if (ceiling) return { kind: 'wake', finding: { kind: 'quiet_day' }, next: false };
   if (!look.changed) return { kind: 'quiet', next };
-  return { kind: 'wake', finding: { kind: 'progress', check }, next };
+  return { kind: 'wake', finding: { kind: 'progress', check, seen: look.mark }, next };
 }
 
 /**
@@ -497,6 +509,8 @@ export type SessionWakeCause =
       task: WatchedTask;
       /** Which check of the task this is, from 1. */
       check: number;
+      /** The activity the look is for (`activityMarkOf`); none on a look the bot asked for. */
+      seen?: string;
       /** Minutes since the task was handed off; null for a check queued before looks carried it. */
       minutes: number | null;
     }
@@ -579,8 +593,12 @@ export function wakeSourceKey(wake: Pick<SessionWake, 'subscriptionId' | 'cause'
   }
   if (cause.kind === 'stall')
     return `subscription:${wake.subscriptionId}:${cause.task.seq}:stalled`;
-  if (cause.kind === 'progress')
-    return `subscription:${wake.subscriptionId}:${cause.task.seq}:progress:${cause.check}`;
+  // A look is keyed by what it saw, so two chains of looks on one task (a
+  // second follow, a watch) wake the bot once for one change.
+  if (cause.kind === 'progress') {
+    const look = cause.seen ? lookKeyOf(cause.seen) : String(cause.check);
+    return `subscription:${wake.subscriptionId}:${cause.task.seq}:progress:${look}`;
+  }
   if (cause.kind === 'quiet_day')
     return `subscription:${wake.subscriptionId}:${cause.task.seq}:quiet-day`;
   if (cause.kind === 'notice')
