@@ -1,10 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import {
+  GMAIL_TRACK_PHRASE_MAX,
+  GMAIL_TRACK_RECONCILE_DAYS_MAX,
+  GMAIL_TRACK_STATES_MAX,
+  GMAIL_TRIGGER_QUERY_MAX,
+} from '@oppenheimer/shared';
+import {
   CRON_MIN_GAP_MINUTES,
   cronToEnglish,
   GITHUB_EVENT_TYPES,
   SCHEDULE_FREQUENCIES,
+  SCHEDULE_MAX_DAY_OF_MONTH,
+  SLACK_TRIGGER_CHANNELS_MAX,
 } from '@oppenheimer/shared/automations';
 import { z } from 'zod/v4';
 import { DeleteBotRoutineCommand } from '../../automations/commands/delete-bot-routine/delete-bot-routine.command';
@@ -17,7 +25,7 @@ import type { AutomationEntity } from '../../automations/domain/automation.entit
 import type { AutomationListing } from '../../automations/domain/automation-read.types';
 import { FindBotRoutinesQuery } from '../../automations/queries/find-bot-routines/find-bot-routines.query';
 import { describeAccount } from '../bot-mail-tool.mapper';
-import { routineTriggers } from '../bot-routine-tool.mapper';
+import { GMAIL_TRACK_RECONCILE_DAYS_DEFAULT, routineTriggers } from '../bot-routine-tool.mapper';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import { ROUTINE_ACTIONS, routineCallAsks } from '../domain/bot-routine.policy';
 import { idempotencyKeyOf } from '../domain/bot-tool-idempotency.policy';
@@ -35,7 +43,9 @@ import {
 const PROMPT_MAX = 8_000;
 const NAME_MAX = 200;
 const TRIGGERS_MAX = 5;
-const MAIL_QUERY_MAX = 500;
+/** When a schedule runs if the call names no time: 9:00 in its zone. */
+const SCHEDULE_HOUR_DEFAULT = 9;
+const SCHEDULE_MINUTE_DEFAULT = 0;
 
 const scheduleTrigger = z.object({
   source: z.literal('schedule'),
@@ -47,15 +57,23 @@ const scheduleTrigger = z.object({
     .int()
     .min(0)
     .max(23)
-    .default(9)
-    .describe(promptText('routines/tools.schedule-trigger-hour')),
+    .default(SCHEDULE_HOUR_DEFAULT)
+    .describe(
+      promptText('routines/tools.schedule-trigger-hour', {
+        hourDefault: String(SCHEDULE_HOUR_DEFAULT),
+      }),
+    ),
   minute: z
     .number()
     .int()
     .min(0)
     .max(59)
-    .default(0)
-    .describe(promptText('routines/tools.schedule-trigger-minute')),
+    .default(SCHEDULE_MINUTE_DEFAULT)
+    .describe(
+      promptText('routines/tools.schedule-trigger-minute', {
+        minuteDefault: String(SCHEDULE_MINUTE_DEFAULT),
+      }),
+    ),
   days: z
     .array(z.number().int().min(0).max(6))
     .optional()
@@ -64,9 +82,13 @@ const scheduleTrigger = z.object({
     .number()
     .int()
     .min(1)
-    .max(28)
+    .max(SCHEDULE_MAX_DAY_OF_MONTH)
     .optional()
-    .describe(promptText('routines/tools.schedule-trigger-day-of-month')),
+    .describe(
+      promptText('routines/tools.schedule-trigger-day-of-month', {
+        dayOfMonthMax: String(SCHEDULE_MAX_DAY_OF_MONTH),
+      }),
+    ),
   date: z.string().optional().describe(promptText('routines/tools.schedule-trigger-date')),
   cron: z
     .string()
@@ -95,10 +117,12 @@ const gmailTrigger = z.object({
   query: z
     .string()
     .trim()
-    .max(MAIL_QUERY_MAX)
+    .max(GMAIL_TRIGGER_QUERY_MAX)
     .optional()
     .describe(
-      promptText('routines/tools.gmail-trigger-query', { mailQueryMax: String(MAIL_QUERY_MAX) }),
+      promptText('routines/tools.gmail-trigger-query', {
+        mailQueryMax: String(GMAIL_TRIGGER_QUERY_MAX),
+      }),
     ),
   track: z
     .object({
@@ -106,20 +130,29 @@ const gmailTrigger = z.object({
         .string()
         .trim()
         .min(1)
-        .max(60)
+        .max(GMAIL_TRACK_PHRASE_MAX)
         .describe(promptText('routines/tools.gmail-trigger-track-key-after')),
       states: z
-        .array(z.string().trim().min(1).max(60))
+        .array(z.string().trim().min(1).max(GMAIL_TRACK_PHRASE_MAX))
         .min(1)
-        .max(8)
-        .describe(promptText('routines/tools.gmail-trigger-track-states')),
+        .max(GMAIL_TRACK_STATES_MAX)
+        .describe(
+          promptText('routines/tools.gmail-trigger-track-states', {
+            statesMax: String(GMAIL_TRACK_STATES_MAX),
+          }),
+        ),
       reconcile_days: z
         .number()
         .int()
         .min(1)
-        .max(14)
+        .max(GMAIL_TRACK_RECONCILE_DAYS_MAX)
         .optional()
-        .describe(promptText('routines/tools.gmail-trigger-track-reconcile-days')),
+        .describe(
+          promptText('routines/tools.gmail-trigger-track-reconcile-days', {
+            reconcileDaysMax: String(GMAIL_TRACK_RECONCILE_DAYS_MAX),
+            reconcileDaysDefault: String(GMAIL_TRACK_RECONCILE_DAYS_DEFAULT),
+          }),
+        ),
     })
     .optional()
     .describe(promptText('routines/tools.gmail-trigger-track')),
@@ -131,8 +164,12 @@ const slackTrigger = z
     channels: z
       .array(z.string().trim().min(1).max(32))
       .min(1)
-      .max(20)
-      .describe(promptText('routines/tools.slack-trigger-channels')),
+      .max(SLACK_TRIGGER_CHANNELS_MAX)
+      .describe(
+        promptText('routines/tools.slack-trigger-channels', {
+          channelsMax: String(SLACK_TRIGGER_CHANNELS_MAX),
+        }),
+      ),
     author: z
       .string()
       .trim()
@@ -246,7 +283,7 @@ export class BotRoutineToolsFactory implements BotToolArea {
         triggersMax: String(TRIGGERS_MAX),
         nameMax: String(NAME_MAX),
         promptMax: String(PROMPT_MAX),
-        mailQueryMax: String(MAIL_QUERY_MAX),
+        mailQueryMax: String(GMAIL_TRIGGER_QUERY_MAX),
         cronGapMinutes: String(CRON_MIN_GAP_MINUTES),
       }),
       input,

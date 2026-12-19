@@ -6,11 +6,11 @@ once (needs date), hourly (at minute), daily, weekdays, weekly (needs days), mon
 
 <!-- fragment: schedule-trigger-hour -->
 
-The hour it runs, 0 to 23, in the zone. Default 9.
+The hour it runs, 0 to 23, in the zone. Default {{hourDefault}}.
 
 <!-- fragment: schedule-trigger-minute -->
 
-The minute it runs, 0 to 59 (for hourly, the minute past each hour). Default 0.
+The minute it runs, 0 to 59 (for hourly, the minute past each hour). Default {{minuteDefault}}.
 
 <!-- fragment: schedule-trigger-days -->
 
@@ -18,7 +18,7 @@ Weekly only: the days it runs, 0 = Sunday … 6 = Saturday.
 
 <!-- fragment: schedule-trigger-day-of-month -->
 
-Monthly only: the day it runs, 1 to 28.
+Monthly only: the day it runs, 1 to {{dayOfMonthMax}}.
 
 <!-- fragment: schedule-trigger-date -->
 
@@ -58,7 +58,7 @@ Runs on each new message someone writes in these Slack channels of your own Slac
 
 <!-- fragment: slack-trigger-channels -->
 
-Slack channel ids (C…, as a channel's link or details show them), at most 20.
+Slack channel ids (C…, as a channel's link or details show them), at most {{channelsMax}}.
 
 <!-- fragment: slack-trigger-author -->
 
@@ -74,11 +74,11 @@ The words just before an item's id in a subject, e.g. Shipment or Tracking numbe
 
 <!-- fragment: gmail-trigger-track-states -->
 
-The words that say an item's state, most advanced first, e.g. delivered, out for delivery, shipped; up to 8.
+The words that say an item's state, most advanced first, e.g. delivered, out for delivery, shipped; up to {{statesMax}}.
 
 <!-- fragment: gmail-trigger-track-reconcile-days -->
 
-On its first watch, a re-enable or a gap, the days of matching mail it reads once, as one wake: 1 to 14. Default 3.
+On its first watch, a re-enable or a gap, the days of matching mail it reads once, as one wake: 1 to {{reconcileDaysMax}}. Default {{reconcileDaysDefault}}.
 
 <!-- fragment: describe-call-gmail-track -->
 
@@ -155,4 +155,4 @@ You have no routines. Create one when the person asks you to do something regula
 
 <!-- fragment: routine-triggers-refusal -->
 
-Trigger {{index}} is not valid ({{value}}). A weekly schedule needs days, a monthly one day_of_month, a once one date (YYYY-MM-DD), a cron one a five-field cron with no two firings closer than 5 minutes; a GitHub trigger needs repository ids; a mail query is at most 500 characters. Fix that trigger and save again.
+Trigger {{index}} is not valid ({{value}}). A weekly schedule needs days, a monthly one day_of_month, a once one date (YYYY-MM-DD), a cron one a five-field cron with no two firings closer than {{cronGapMinutes}} minutes; a GitHub trigger needs repository ids; a mail query is at most {{mailQueryMax}} characters. Fix that trigger and save again.

@@ -126,11 +126,15 @@ Lists the person's bots with what each is for, its group, model and home host.
 
 Lists the workspace's bots, you included and marked, with what each is for, its sidebar group, provider, model and home host. Use it first for the bot ids that message_bot, ask_bot and update_bot take, and before create_bot so you do not make a second bot for the same job. Use get_bot for one bot's details.
 
+Limits: none.
+
 <!-- fragment: get-bot -->
 
 Reads one bot's purpose, model, permission, group and home host.
 
 Reads one bot of the workspace: its name, what it is for, its provider, model and effort, its permission, its group, its home host and when its chat was last used. It does not read the bot's soul, instructions, memory or chat. Use list_bots for every bot at once.
+
+Limits: none.
 
 <!-- fragment: get-bot-bot-id -->
 
