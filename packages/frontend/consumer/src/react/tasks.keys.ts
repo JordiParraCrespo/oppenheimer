@@ -13,6 +13,11 @@ import type { WorkAnalyticsQuery } from '../modules/tasks/work-analytics';
  * column read a page at a time, as the board narrows it; and
  * `countsOf(filter, today)`, the board header's counts, counted by the API.
  * `list()` is `lists()` itself, so a write to it is exact, never a prefix.
+ *
+ * `placedIn(status, filter)` is not a read: it holds the cards this client
+ * wrote into a column past the pages it has read (`tasks.columns.ts`), so a
+ * refetch of those pages does not take them off the board. It sits outside
+ * `lists()` on purpose: a task change refetches the pages, never these.
  */
 export const tasksKeys = {
   all: ['tasks'] as const,
@@ -23,6 +28,9 @@ export const tasksKeys = {
     [...tasksKeys.columns(), status, filter] as const,
   counts: () => [...tasksKeys.lists(), 'counts'] as const,
   countsOf: (filter: BoardFilter, today: string) => [...tasksKeys.counts(), filter, today] as const,
+  placed: () => [...tasksKeys.all, 'placed'] as const,
+  placedIn: (status: TaskStatus, filter: BoardFilter) =>
+    [...tasksKeys.placed(), status, filter] as const,
   milestones: () => [...tasksKeys.all, 'milestones'] as const,
   milestoneList: () => [...tasksKeys.milestones(), 'list'] as const,
   stats: () => [...tasksKeys.all, 'stats'] as const,

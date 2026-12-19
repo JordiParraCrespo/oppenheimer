@@ -46,6 +46,8 @@ import {
   holdsBoard,
   knownTask,
   knownTasks,
+  pagesReached,
+  placedIn,
   placeInColumns,
   type TaskColumnData,
 } from './tasks.columns';
@@ -177,6 +179,7 @@ export interface BoardColumnRead {
 /** A column's read: its key, its first page and the page after each. */
 function useTaskColumnQuery(status: TaskStatus, filter: BoardFilter) {
   const app = useConsumerApp();
+  const queryClient = useQueryClient();
   return infiniteQueryOptions<
     TaskColumnPage,
     Error,
@@ -185,17 +188,42 @@ function useTaskColumnQuery(status: TaskStatus, filter: BoardFilter) {
     string | null
   >({
     queryKey: tasksKeys.column(status, filter),
-    queryFn: ({ pageParam }) => app.tasks.findColumn(status, filter, pageParam ?? undefined),
+    queryFn: async ({ pageParam }) => {
+      const page = await app.tasks.findColumn(status, filter, pageParam ?? undefined);
+      pagesReached(queryClient, tasksKeys.placedIn(status, filter), page);
+      return page;
+    },
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor,
   });
 }
 
+/**
+ * The cards this client placed in a column past its pages (`placeInColumns`),
+ * subscribed to so the column draws them as they come and go. Nothing reads
+ * them from the server: the read answers what the cache holds.
+ */
+function usePlacedIn(status: TaskStatus, filter: BoardFilter) {
+  const queryClient = useQueryClient();
+  const queryKey = tasksKeys.placedIn(status, filter);
+  return (
+    useQuery<TaskEntity[]>({
+      queryKey,
+      queryFn: () => placedIn(queryClient, queryKey),
+      initialData: () => placedIn(queryClient, queryKey),
+      staleTime: Number.POSITIVE_INFINITY,
+    }).data ?? NOTHING_PLACED
+  );
+}
+
+const NOTHING_PLACED: readonly TaskEntity[] = [];
+
 function columnReadOf(
   query: UseSuspenseInfiniteQueryResult<TaskColumnData, Error>,
+  placed: readonly TaskEntity[],
 ): BoardColumnRead {
   return {
-    tasks: columnTasksOf(query.data),
+    tasks: columnTasksOf(query.data, placed),
     total: columnTotalOf(query.data),
     hasMore: query.hasNextPage,
     showMore: () => {
@@ -235,11 +263,17 @@ export function useSuspenseBoardColumns(filter: BoardFilter) {
   const doing = useSuspenseInfiniteQuery(doingQuery);
   const review = useSuspenseInfiniteQuery(reviewQuery);
   const done = useSuspenseInfiniteQuery(doneQuery);
+  const placed = {
+    todo: usePlacedIn('todo', filter),
+    doing: usePlacedIn('doing', filter),
+    review: usePlacedIn('review', filter),
+    done: usePlacedIn('done', filter),
+  };
   const columns: Record<TaskStatus, BoardColumnRead> = {
-    todo: columnReadOf(todo),
-    doing: columnReadOf(doing),
-    review: columnReadOf(review),
-    done: columnReadOf(done),
+    todo: columnReadOf(todo, placed.todo),
+    doing: columnReadOf(doing, placed.doing),
+    review: columnReadOf(review, placed.review),
+    done: columnReadOf(done, placed.done),
   };
   const refetchError = [todo, doing, review, done].find((query) => query.isRefetchError)?.error;
   return {
@@ -307,12 +341,14 @@ async function settleTask(
 ) {
   const boardKnown = holdsBoard(queryClient);
   await cancelBoardReads(queryClient);
+  // The card as the board draws it now (a provisional one, after a drop), which the columns' counts start from.
+  const drawn = knownTask(queryClient, id);
   queryClient.setQueryData<TaskEntity[]>(tasksKeys.list(), (rows) => {
     if (!rows) return rows;
     const rest = rows.filter((row) => row.id !== id);
     return task ? [...rest, task] : rest;
   });
-  placeInColumns(queryClient, id, task);
+  placeInColumns(queryClient, id, task, drawn);
   if (!boardKnown || movesMilestoneProgress(previous, task)) {
     void queryClient.invalidateQueries({ queryKey: tasksKeys.milestones() });
   }
@@ -328,10 +364,11 @@ function refetchBoard(queryClient: QueryClient) {
 
 /** Writes `task` in place of its row in the whole list and every column read. */
 function drawTask(queryClient: QueryClient, task: TaskEntity) {
+  const drawn = knownTask(queryClient, task.id);
   queryClient.setQueryData<TaskEntity[]>(tasksKeys.list(), (rows) =>
     rows?.map((row) => (row.id === task.id ? task : row)),
   );
-  placeInColumns(queryClient, task.id, task);
+  placeInColumns(queryClient, task.id, task, drawn);
 }
 
 /** A task joined or left a milestone, or one on a milestone turned Done or back. */

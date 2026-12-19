@@ -10,10 +10,12 @@ import { TaskEntity } from '../../modules/tasks/task.entity';
 import type { TasksRepository } from '../../modules/tasks/tasks.repository';
 import { tasksKeys } from '../tasks.keys';
 import {
+  useCreateTask,
   useMoveTask,
   useMoveTasks,
   useSuspenseBoardColumns,
   useTaskCounts,
+  useUpdateTask,
 } from '../tasks.queries';
 import { fakeKernel } from './fake-kernel';
 
@@ -60,7 +62,12 @@ type ColumnFake = (
 
 function setup(
   findColumn: ColumnFake,
-  tasks: Partial<Pick<TasksRepository, 'findMilestones' | 'move' | 'findCounts'>> = {},
+  tasks: Partial<
+    Pick<
+      TasksRepository,
+      'findMilestones' | 'move' | 'findCounts' | 'create' | 'update' | 'findAll'
+    >
+  > = {},
 ) {
   const app = fakeKernel({
     [TOKENS.TasksRepository]: {
@@ -266,5 +273,105 @@ describe('useTaskCounts', () => {
       await result.current.move.mutateAsync({ id: 'a', status: 'done', afterTaskId: null });
     });
     await waitFor(() => expect(findCounts).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe('a card written past the pages a column has read', () => {
+  // To do holds 120 cards and the board read the first two; the server has
+  // `new` (or a moved card) past them, at rank 'zz', on its third page.
+  function server(extra: () => TaskEntity | null) {
+    return async (status: TaskStatus, _filter: BoardFilter, cursor?: string) => {
+      if (status !== 'todo') return page([], 0);
+      const added = extra();
+      const total = 120 + (added ? 1 : 0);
+      if (!cursor) return page([task('a'), task('b')], total, 'after-b');
+      if (cursor === 'after-b') return page([task('c')], total, 'after-c');
+      return page(added ? [task('y'), added] : [task('y')], total);
+    };
+  }
+
+  it('stays on the board after Add task at the foot, when the refetch ends before it, and Show more reaching it draws it once', async () => {
+    let created: TaskEntity | null = null;
+    const findColumn = vi.fn(server(() => created));
+    const { wrapper } = setup(findColumn, {
+      create: vi.fn(async () => {
+        created = task('new', 'todo', 'zz');
+        return created;
+      }),
+    });
+    const { result } = renderHook(
+      () => ({ board: useSuspenseBoardColumns({}), create: useCreateTask() }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current).not.toBeNull());
+
+    await act(async () => {
+      await result.current.create.mutateAsync({ title: 'new', status: 'todo' } as never);
+    });
+    // The refetch after the create read page 1 again: it ends at `b`.
+    await waitFor(() =>
+      expect(findColumn.mock.calls.filter(([s]) => s === 'todo')).toHaveLength(2),
+    );
+    await waitFor(() => expect(result.current.board.columns.todo.total).toBe(121));
+    expect(ids(result.current.board.columns.todo.tasks)).toEqual(['a', 'b', 'new']);
+
+    act(() => result.current.board.columns.todo.showMore());
+    await waitFor(() => expect(ids(result.current.board.columns.todo.tasks)).toContain('c'));
+    expect(ids(result.current.board.columns.todo.tasks)).toEqual(['a', 'b', 'c', 'new']);
+    act(() => result.current.board.columns.todo.showMore());
+    await waitFor(() => expect(result.current.board.columns.todo.hasMore).toBe(false));
+    expect(ids(result.current.board.columns.todo.tasks)).toEqual(['a', 'b', 'c', 'y', 'new']);
+  });
+
+  it('stays on the board after Move to the end of a column, the column’s count moving once', async () => {
+    let moved: TaskEntity | null = null;
+    const findColumn = vi.fn(async (status: TaskStatus, filter: BoardFilter, cursor?: string) =>
+      status === 'done'
+        ? page(moved ? [] : [task('d', 'done')], moved ? 0 : 1)
+        : server(() => moved)(status, filter, cursor),
+    );
+    const { wrapper } = setup(findColumn, {
+      move: vi.fn(async () => {
+        moved = task('d', 'todo', 'zz');
+        return moved;
+      }),
+    });
+    const { result } = renderHook(
+      () => ({ board: useSuspenseBoardColumns({}), move: useMoveTask() }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current).not.toBeNull());
+
+    await act(async () => {
+      await result.current.move.mutateAsync({ id: 'd', status: 'todo', position: 'end' });
+    });
+    await waitFor(() =>
+      expect(findColumn.mock.calls.filter(([s]) => s === 'todo')).toHaveLength(2),
+    );
+    await waitFor(() => expect(ids(result.current.board.columns.done.tasks)).toEqual([]));
+    expect(ids(result.current.board.columns.todo.tasks)).toEqual(['a', 'b', 'd']);
+    expect(result.current.board.columns.todo.total).toBe(121);
+  });
+
+  it('leaves a card past the pages where it is when its dialog edits it: not drawn, not counted again', async () => {
+    const far = task('y');
+    const { wrapper, queryClient } = setup(
+      server(() => null),
+      {
+        update: vi.fn(async () => task('y', 'todo', 'y')),
+      },
+    );
+    queryClient.setQueryData(tasksKeys.list(), [task('a'), task('b'), task('c'), far]);
+    const { result } = renderHook(
+      () => ({ board: useSuspenseBoardColumns({}), update: useUpdateTask() }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current).not.toBeNull());
+
+    await act(async () => {
+      await result.current.update.mutateAsync({ id: 'y', input: { title: 'renamed' } });
+    });
+    expect(ids(result.current.board.columns.todo.tasks)).toEqual(['a', 'b']);
+    expect(result.current.board.columns.todo.total).toBe(120);
   });
 });
