@@ -67,6 +67,56 @@ export interface PendingPull {
   number: number;
   /** GitHub's `updated_at` as listed. */
   updatedAt: string;
+  /** How many of its reads failed; absent until one has. */
+  failures?: number;
+}
+
+/**
+ * How many times a pull request's read may fail before the walk gives up on it
+ * for this walk, keeping its stored row: one that always fails must not keep
+ * the walk from ending.
+ */
+export const MAX_FILL_FAILURES = 3;
+
+/** What a pass leaves to read: the pending pull requests, the ones given up on, and whether GitHub said "not now". */
+export interface PendingAfter {
+  pending: PendingPull[];
+  givenUp: number[];
+  rateLimited: boolean;
+}
+
+/**
+ * The walk's pending reads after a pass. One the budget did not reach stays,
+ * and so does one GitHub refused for its rate limit, which also stops the
+ * walk until the limit resets. One whose read failed stays until it has
+ * failed `MAX_FILL_FAILURES` times. One GitHub says is gone or forbidden
+ * leaves: the queue says what was not read.
+ */
+export function pendingAfter(
+  previous: readonly PendingPull[],
+  unfilled: readonly { number: number; updatedAt: string }[],
+  refused: readonly { number: number; updatedAt: string; refusal: GithubRefusalCode }[],
+): PendingAfter {
+  const failuresOf = new Map(previous.map((pull) => [pull.number, pull.failures ?? 0]));
+  const kept = (number: number, updatedAt: string, failures: number): PendingPull =>
+    failures > 0 ? { number, updatedAt, failures } : { number, updatedAt };
+  const pending: PendingPull[] = [];
+  const givenUp: number[] = [];
+  let rateLimited = false;
+  for (const pull of refused) {
+    const failures = failuresOf.get(pull.number) ?? 0;
+    if (pull.refusal === 'rate_limited') {
+      rateLimited = true;
+      pending.push(kept(pull.number, pull.updatedAt, failures));
+    } else if (pull.refusal === 'failed') {
+      if (failures + 1 >= MAX_FILL_FAILURES) givenUp.push(pull.number);
+      else pending.push(kept(pull.number, pull.updatedAt, failures + 1));
+    }
+  }
+  for (const pull of unfilled) {
+    pending.push(kept(pull.number, pull.updatedAt, failuresOf.get(pull.number) ?? 0));
+  }
+  return { pending, givenUp, rateLimited };
 }
 
 /**

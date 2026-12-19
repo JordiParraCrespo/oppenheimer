@@ -128,7 +128,12 @@ export class PullRequestListingResolver implements PullRequestListingPort {
   ): Promise<OpenPullRequestStretch> {
     const read = await this.source.walkOpen(scope, repository, input.cursor);
     if (!read.ok) {
-      return { ...refusedRepository(repository, read.refusal), unfilled: [], next: null };
+      return {
+        ...refusedRepository(repository, read.refusal),
+        unfilled: [],
+        refused: [],
+        next: null,
+      };
     }
     await this.keepWhole(read.credential, repository, read.whole);
     const filled = await this.fillWith(
@@ -143,6 +148,7 @@ export class PullRequestListingResolver implements PullRequestListingPort {
       snapshots: [...read.whole, ...filled.snapshots],
       deferred: filled.deferred,
       unfilled: filled.unfilled,
+      refused: filled.refused,
       gaps: [...read.whole.flatMap(partGaps), ...filled.gaps],
       listed: [
         ...read.whole.map((snapshot) => snapshot.pull.number),
@@ -160,7 +166,7 @@ export class PullRequestListingResolver implements PullRequestListingPort {
   ): Promise<OpenPullRequestFill> {
     const credential = await this.source.credentialFor(scope, repository);
     if (!credential.ok) {
-      return { ...refusedRepository(repository, credential.refusal), unfilled: [] };
+      return { ...refusedRepository(repository, credential.refusal), unfilled: [], refused: [] };
     }
     return this.fillWith(credential.credential, repository, pulls, budget, new Map());
   }
@@ -188,10 +194,15 @@ export class PullRequestListingResolver implements PullRequestListingPort {
           OPEN_TTL_SECONDS,
         ),
     );
-    const { left, ...pullsRead } = filled;
+    const { left, refused, ...pullsRead } = filled;
     return {
       ...pullsRead,
       unfilled: left.map((pull) => ({ number: pull.number, updatedAt: pull.updatedAt })),
+      refused: refused.map(({ pull, refusal }) => ({
+        number: pull.number,
+        updatedAt: pull.updatedAt,
+        refusal,
+      })),
     };
   }
 
@@ -319,7 +330,12 @@ export class PullRequestListingResolver implements PullRequestListingPort {
     budget: ReadBudget,
     keyOf: (pull: TPull) => string,
     fillOne: (entry: { pull: TPull; key: string }) => Promise<TSnapshot>,
-  ): Promise<RepositoryPulls<TSnapshot> & { left: TPull[] }> {
+  ): Promise<
+    RepositoryPulls<TSnapshot> & {
+      left: TPull[];
+      refused: { pull: TPull; refusal: GithubRefusal }[];
+    }
+  > {
     const keyed = pulls.map((pull) => ({ pull, key: keyOf(pull) }));
     const probed = await Promise.all(keyed.map((entry) => this.cache.get<TSnapshot>(entry.key)));
     const hits: TSnapshot[] = [];
@@ -330,19 +346,24 @@ export class PullRequestListingResolver implements PullRequestListingPort {
       else misses.push(entry);
     }
     const granted = budget.reserve(misses.length);
-    const settled = await Promise.allSettled(misses.slice(0, granted).map(fillOne));
+    const read = misses.slice(0, granted);
+    const settled = await Promise.allSettled(read.map(fillOne));
     const snapshots = [
       ...hits,
       ...settled.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : [])),
     ];
-    const gaps: ReadGap[] = settled.flatMap((result) =>
+    const refused = settled.flatMap((result, index) =>
       result.status === 'rejected'
-        ? [{ what: 'pull_requests' as const, refusal: refusalOf(result.reason) }]
+        ? [{ pull: read[index].pull, refusal: refusalOf(result.reason) }]
         : [],
     );
+    const gaps: ReadGap[] = refused.map(({ refusal }) => ({
+      what: 'pull_requests' as const,
+      refusal,
+    }));
     gaps.push(...snapshots.flatMap(partGaps));
     const left = misses.slice(granted).map((entry) => entry.pull);
-    return { repository, snapshots, deferred: left.length, gaps, left };
+    return { repository, snapshots, deferred: left.length, gaps, left, refused };
   }
 }
 

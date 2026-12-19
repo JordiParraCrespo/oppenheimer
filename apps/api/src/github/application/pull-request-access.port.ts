@@ -153,6 +153,13 @@ export interface ListedPull {
  */
 export interface OpenPullRequestFill extends RepositoryPulls<PullRequestSnapshot> {
   unfilled: ListedPull[];
+  /** The ones GitHub refused to read whole, each with its refusal: whether to try again is the caller's. */
+  refused: RefusedPull[];
+}
+
+/** An open pull request whose read GitHub refused. */
+export interface RefusedPull extends ListedPull {
+  refusal: GithubRefusal;
 }
 
 /**

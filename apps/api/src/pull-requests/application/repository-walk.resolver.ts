@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type {
   OpenPullRequestStretch,
@@ -8,10 +8,21 @@ import type { PullRequestListingPort } from '../../github/application/pull-reque
 import { PULL_REQUEST_LISTINGS } from '../../github/github.di-tokens';
 import {
   isReadFresh,
+  type PendingPull,
+  pendingAfter,
   type RepositoryWalk,
   type StoredVersion,
   WALK_LISTED,
 } from '../domain/pull-request-sync.policy';
+
+/**
+ * A pass's reads: what it wrote, what it listed, where the walk resumes, what
+ * is left to read, and whether GitHub's rate limit stopped it.
+ */
+export type WalkPass = Omit<OpenPullRequestStretch, 'unfilled' | 'refused'> & {
+  pending: PendingPull[];
+  rateLimited: boolean;
+};
 
 /**
  * One pass of a repository's walk on one read budget. What the walk listed
@@ -24,6 +35,8 @@ import {
  */
 @Injectable()
 export class RepositoryWalkResolver {
+  private readonly logger = new Logger(RepositoryWalkResolver.name);
+
   constructor(
     @Inject(PULL_REQUEST_LISTINGS)
     private readonly listings: PullRequestListingPort,
@@ -35,20 +48,36 @@ export class RepositoryWalkResolver {
     repository: WorkspaceRepository,
     walk: RepositoryWalk & { startedAt: Date },
     stored: Map<number, StoredVersion>,
-  ): Promise<OpenPullRequestStretch> {
+  ): Promise<WalkPass> {
     const isRead = (number: number, updatedAt: string) =>
       isReadFresh(stored.get(number), updatedAt, walk.startedAt);
     const budget = this.listings.readBudget();
     const pending = walk.pending.filter((pull) => !isRead(pull.number, pull.updatedAt));
     if (pending.length > 0 || walk.cursor === WALK_LISTED) {
       const read = await this.listings.fillListed(scope, repository, pending, budget);
-      return { ...read, listed: [], next: walk.cursor };
+      return this.after(walk, { ...read, listed: [], next: walk.cursor }, repository);
     }
     const read = await this.listings.walkOpenPullRequests(scope, repository, {
       cursor: walk.cursor,
       budget,
       isRead,
     });
-    return { ...read, next: read.next ?? WALK_LISTED };
+    return this.after(walk, { ...read, next: read.next ?? WALK_LISTED }, repository);
+  }
+
+  private after(
+    walk: RepositoryWalk,
+    { unfilled, refused, ...read }: OpenPullRequestStretch,
+    repository: WorkspaceRepository,
+  ): WalkPass {
+    const left = pendingAfter(walk.pending, unfilled, refused);
+    if (left.givenUp.length > 0) {
+      this.logger.warn({
+        message: 'Pull requests whose reads kept failing were left as stored for this walk',
+        githubRepoId: repository.githubRepoId,
+        numbers: left.givenUp,
+      });
+    }
+    return { ...read, pending: left.pending, rateLimited: left.rateLimited };
   }
 }

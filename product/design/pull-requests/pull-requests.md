@@ -1125,7 +1125,10 @@ the stored copy.
   it is read again whatever its version, because GitHub moves no
   `updated_at` when checks finish or mergeability changes, and a
   repository read through a token gets no webhooks. Such a change shows
-  within about 20 minutes. Only a walk that has listed and read every open
+  within about 20 minutes. A read GitHub refuses for its rate limit stays
+  to read and stops the walk, which keeps what it read and its place and
+  tries again 15 minutes later; one that fails is tried 3 times, then its
+  stored row is left as it is for that walk. Only a walk that has listed and read every open
   pull request removes the ones it did not list, and only then is the
   repository read whole (`syncedAt`). No answer older than the one
   stored can overwrite it, a close included. A repository counts as gone

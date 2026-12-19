@@ -70,7 +70,7 @@ export class ReconcilePullRequestsCommandHandler
     if (refusal) return this.refused(organizationId, githubRepoId, refusal, walk);
 
     const writtenAt = new Date();
-    const step = walkStepOf({ startedAt, cursor: read.next, pending: read.unfilled });
+    const step = walkStepOf({ startedAt, cursor: read.next, pending: read.pending });
     await this.pulls.reconcile({
       organizationId,
       githubRepoId,
@@ -79,6 +79,9 @@ export class ReconcilePullRequestsCommandHandler
       writtenAt,
       sweepBefore: step.sweepBefore,
     });
+    // What it read is kept; the rest waits for the limit to reset.
+    if (read.rateLimited)
+      return this.refused(organizationId, githubRepoId, 'rate_limited', step.walk);
     await this.pulls.recordSync({
       organizationId,
       githubRepoId,

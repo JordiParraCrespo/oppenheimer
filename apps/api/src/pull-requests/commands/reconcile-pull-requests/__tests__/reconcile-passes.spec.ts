@@ -49,6 +49,7 @@ function storedTable() {
   const rows = new Map<number, StoredPullRequest>();
   let walk: RepositoryWalk = IDLE_WALK;
   let syncedAt: Date | null = null;
+  let last: { refusal: string | null; dueAt: Date } | null = null;
   const port = {
     walkForSystem: vi.fn(async () => walk),
     storedVersionsForSystem: vi.fn(
@@ -77,12 +78,20 @@ function storedTable() {
         for (const [number, row] of rows) if (row.syncedAt < sweepBefore) rows.delete(number);
       },
     ),
-    recordSync: vi.fn(async (input: { syncedAt?: Date; walk: RepositoryWalk }) => {
-      walk = input.walk;
-      if (input.syncedAt) syncedAt = input.syncedAt;
-    }),
+    recordSync: vi.fn(
+      async (input: {
+        syncedAt?: Date;
+        walk: RepositoryWalk;
+        refusal: string | null;
+        dueAt: Date;
+      }) => {
+        walk = input.walk;
+        last = { refusal: input.refusal, dueAt: input.dueAt };
+        if (input.syncedAt) syncedAt = input.syncedAt;
+      },
+    ),
   };
-  return { port, rows, syncedAt: () => syncedAt, walk: () => walk };
+  return { port, rows, syncedAt: () => syncedAt, walk: () => walk, last: () => last };
 }
 
 const PAGE = 100;
@@ -115,11 +124,12 @@ function githubWith(count: number) {
 function setup(count: number, table: ReturnType<typeof storedTable>) {
   const cache = new Map<string, unknown>();
   const github = githubWith(count);
-  const fill = vi.fn(async (_c: unknown, _r: unknown, number: number, _k: unknown, key: string) => {
+  const fillsWhole = async (_c: unknown, _r: unknown, number: number, _k: unknown, key: string) => {
     const snapshot = openSnapshot(number);
     cache.set(key, snapshot);
     return snapshot;
-  });
+  };
+  const fill = vi.fn(fillsWhole);
   const source = new PullRequestSourceResolver(
     github.port as unknown as GithubPullsPort,
     {} as CacheService,
@@ -158,8 +168,13 @@ function setup(count: number, table: ReturnType<typeof storedTable>) {
     vi.advanceTimersByTime(60_000);
     return outcome;
   };
-  return { pass, fill, github };
+  /** GitHub answers every fill again. */
+  const answers = () => fill.mockImplementation(fillsWhole);
+  return { pass, fill, github, answers };
 }
+
+const rateLimited = () =>
+  Promise.reject(new AppError(GithubErrors.RATE_LIMITED, { extensions: { upstreamStatus: 403 } }));
 
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date('2026-12-19T10:00:00Z'), toFake: ['Date'] });
@@ -252,5 +267,69 @@ describe('the reconcile over passes', () => {
     expect(await pass()).toBe('whole');
 
     expect([...table.rows.keys()].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  /*
+   * A fill GitHub refused for its rate limit used to drop the pull request
+   * from the walk: the walk then ended whole, called the repository freshly
+   * synced, and the pull request never appeared.
+   */
+  describe("when GitHub's rate limit refuses the fills", () => {
+    it('keeps the ones refused while listing to read, and waits the limit out without calling it synced', async () => {
+      const table = storedTable();
+      const { pass, fill, answers } = setup(3, table);
+      fill.mockImplementation(rateLimited);
+
+      expect(await pass()).toBe('rate_limited');
+
+      expect(table.walk()).toMatchObject({
+        cursor: 'listed',
+        pending: [1, 2, 3].map((number) => ({ number })),
+      });
+      expect(table.syncedAt()).toBeNull();
+      expect(table.last()?.refusal).toBe('rate_limited');
+      expect(table.last()?.dueAt.getTime()).toBe(Date.now() - 60_000 + 15 * 60_000);
+
+      answers();
+      expect(await pass()).toBe('whole');
+      expect(table.rows.size).toBe(3);
+    });
+
+    it('keeps the pending ones it refused, and what the pass before read', async () => {
+      const table = storedTable();
+      const { pass, fill, answers } = setup(8, table);
+      expect(await pass()).toBe('partial');
+      fill.mockImplementation(rateLimited);
+
+      expect(await pass()).toBe('rate_limited');
+
+      expect(table.walk().pending.map((pull) => pull.number)).toEqual([6, 7, 8]);
+      expect(table.rows.size).toBe(5);
+      expect(table.syncedAt()).toBeNull();
+      expect(table.last()?.dueAt.getTime()).toBe(Date.now() - 60_000 + 15 * 60_000);
+
+      answers();
+      expect(await pass()).toBe('whole');
+      expect(table.rows.size).toBe(8);
+    });
+  });
+
+  it('tries a pull request whose read fails three times, then ends the walk keeping its stored row', async () => {
+    const table = storedTable();
+    table.rows.set(1, storedPull(1, { syncedAt: new Date('2026-12-01T00:00:00Z') }));
+    const { pass, fill } = setup(2, table);
+    fill.mockImplementation(async (_c, _r, number) =>
+      number === 1 ? Promise.reject(new Error('socket hang up')) : openSnapshot(number),
+    );
+
+    expect(await pass()).toBe('partial');
+    expect(table.walk().pending).toEqual([
+      { number: 1, updatedAt: '2026-12-19T09:00:00Z', failures: 1 },
+    ]);
+    expect(await pass()).toBe('partial');
+    expect(await pass()).toBe('whole');
+
+    expect(fill.mock.calls.filter((call) => call[2] === 1)).toHaveLength(3);
+    expect([...table.rows.keys()].sort()).toEqual([1, 2]);
   });
 });
