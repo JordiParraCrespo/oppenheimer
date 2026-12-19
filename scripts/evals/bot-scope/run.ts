@@ -7,8 +7,8 @@
 // session to fix main's current failure (issue #1066) *and* improve the
 // automation, and created a task for it, without saying it had widened the
 // job. Later, asked "First which is the automation?", the right turn is an
-// answer and nothing else. The rule is in "How a turn goes"
-// (`core/system-how-a-turn-goes.md`): do what was asked, and offer other work
+// answer and nothing else. The rule is in "Doing the work"
+// (`core/system-doing-the-work.md`): do what was asked, and offer other work
 // in a line instead of folding it in.
 //
 // Each case in `cases.json` is one turn. The runner builds the bot's real

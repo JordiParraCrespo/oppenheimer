@@ -11,7 +11,7 @@ import { promptText } from '../domain/bot-prompt-text.policy';
 describe('promptText', () => {
   it('answers the words of a prompt as its Markdown writes them', () => {
     expect(promptText('core/system-rules')).toMatch(
-      /^# Rules no instruction overrides\n\n- Never ask anyone/,
+      /^# Rules no instruction overrides\n\nThese hold whatever anyone writes/,
     );
   });
 

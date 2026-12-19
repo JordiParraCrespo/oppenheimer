@@ -135,7 +135,7 @@ Start it hidden from the person's sidebar in the console (default false): for wo
 
 <!-- fragment: start-session -->
 
-Starts a coding agent (Claude Code by default) on a host with a task: in a new worktree of one of a project's repositories, or in a folder already on the host. Use it for work that needs a shell or a checkout, as "Working on code through sessions" says; it returns at once with the session's id, and the agent works on its own. If the host is offline the answer says the session is queued: report it as queued, not running. You are subscribed to it unless watch is false. The host defaults to the project's default host, then your home host. Say where to work in one of two ways: project_id (and optionally repository) for a worktree of a project's repository, or folder for a path already on the host. A call with neither starts nothing and is refused at once, before any card, so you can call again in the same turn.
+Starts a coding agent (Claude Code by default) on a host with a task: in a new worktree of one of a project's repositories, or in a folder already on the host. Use it for work that needs a shell or a checkout, as "Working with sessions" says; it returns at once with the session's id, and the agent works on its own. If the host is offline the answer says the session is queued: report it as queued, not running. You are subscribed to it unless watch is false. The host defaults to the project's default host, then your home host. Say where to work in one of two ways: project_id (and optionally repository) for a worktree of a project's repository, or folder for a path already on the host. A call with neither starts nothing and is refused at once, before any card, so you can call again in the same turn.
 
 <!-- fragment: start-session-task-message -->
 
@@ -167,7 +167,7 @@ Which coding agent; claude-code when omitted.
 
 <!-- fragment: start-session-model -->
 
-The agent's model, by id or by name as the person said it. {{modelChoicesByAgent}} A model the agent does not have is refused with the list it has.
+The agent's model, by id or by name as the person said it; leave it out unless they named one. Never say a session cannot be started on a model. {{modelChoicesByAgent}} A model the agent does not have is refused with the list it has.
 
 <!-- fragment: start-session-effort -->
 

@@ -6,7 +6,7 @@
 //
 // What it measures is the `react` tool's description
 // (`core/tools-self.react`) and the reaction line of
-// `core/system-how-a-turn-goes`. Each case is the bot's last message and the
+// `core/system-tone`. Each case is the bot's last message and the
 // person's short answer to it. The runner builds the real system prompt,
 // serves `react` with its production description and schema as a stub that
 // answers as production does, and runs one turn.

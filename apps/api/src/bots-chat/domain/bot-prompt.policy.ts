@@ -13,7 +13,7 @@ import { jobWakePrompt } from './bot-job-wake.policy';
 import { peerMessagePrompt, peerReplyPrompt } from './bot-peer-message.policy';
 import { type PlainPromptId, promptText } from './bot-prompt-text.policy';
 import { pullRequestWakePrompt } from './bot-pull-request-wake.policy';
-import { recoveryBullets } from './bot-recovery.policy';
+import { whenSomethingBreaks } from './bot-recovery.policy';
 import { canFollowSkill, skillsPromptSection, withBuiltInSkills } from './bot-skill.policy';
 import type { BotSkillView } from './bot-skill.types';
 import { sessionWakePrompt } from './bot-subscription.policy';
@@ -104,13 +104,17 @@ const DOCUMENT_SECTIONS: readonly PromptSection[] = [
 ];
 
 /**
- * The prompt's sections in the order they are sent: who the bot is, how a
- * turn goes, how it checks what it did, what it can and cannot do (a closed
- * list, so a missing tool is a plain "I can't" rather than a search of the
- * machine it runs on), the rules no instruction overrides, what holds for
- * each capability the turn can use (`BOT_CAPABILITIES`), its own documents,
- * its skills and memory. A new section is a row; where the row is, is where it
- * is sent. An empty document is left out rather than shown blank.
+ * The prompt's sections in the order they are sent, the fixed part first so
+ * the provider's cache keeps it (#1351): who the bot is and how work is
+ * organized, how it does the work and delegates it (with each capability's
+ * part of that loop, `delegation`: working with sessions), how it talks,
+ * what it remembers, what it does when something breaks, what it can and
+ * cannot do (a closed list, so a missing tool is a plain "I can't" rather
+ * than a search of the machine it runs on), the rules no instruction
+ * overrides, what holds for each capability the turn can use
+ * (`BOT_CAPABILITIES`), its own documents, its skills and memory. A new
+ * section is a row; where the row is, is where it is sent. An empty document
+ * is left out rather than shown blank.
  */
 const SECTIONS: readonly PromptSection[] = [
   ({ input }) => promptText('core/system-identity.opening', { name: input.name }),
@@ -120,9 +124,17 @@ const SECTIONS: readonly PromptSection[] = [
     ),
   // In its home the documents are files it reads, and the home is laid out here first.
   ({ input }) => (input.onHost ? promptText('core/system-home.home') : null),
-  ({ offered }) => howATurnGoes(offered.includes('remember')),
-  () => promptText('core/system-check-before-report'),
+  () => promptText('core/system-how-work-is-organized'),
   () => promptText('core/system-turn-context', { tag: TURN_CONTEXT_TAG }),
+  () => promptText('core/system-doing-the-work'),
+  () => promptText('core/system-delegate'),
+  ...BOT_CAPABILITIES.flatMap((capability) =>
+    capability.delegation ? [capability.delegation] : [],
+  ),
+  () => promptText('core/system-tone'),
+  // Memory is something it does only when it can save to it.
+  ({ offered }) => (offered.includes('remember') ? promptText('core/system-memory') : null),
+  () => whenSomethingBreaks(),
   ({ input, sessions, commands, terminals }) =>
     input.onHost
       ? whatYouCanDoOnHost(input.tools, sessions)
@@ -298,16 +310,6 @@ function connectOffer(tools: readonly BotPromptTool[]): string {
   return connects.length
     ? ` ${promptText('core/system-getting-started.connect-offer', { services: connects.join(', ') })}`
     : '';
-}
-
-/**
- * How a turn goes. With `remember` offered it also says to save as it goes:
- * Grok Bot saves without asking, and a bot told only in the tool's own
- * description saved almost nothing past its first chat.
- */
-function howATurnGoes(remembers: boolean): string {
-  const body = promptText('core/system-how-a-turn-goes.body', { recovery: recoveryBullets() });
-  return remembers ? `${body}\n${promptText('core/system-how-a-turn-goes.save-as-you-go')}` : body;
 }
 
 /** How the prompt names each area of tools: the bot's own, then each capability's, in the list's order. */

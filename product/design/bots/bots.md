@@ -2973,3 +2973,18 @@ The decisions it produced:
   max effort, high by default, as models.dev lists. No images: V4 Pro
   reads none and the flag is per provider. It comes last in the fallback
   order, after GLM.
+- 2026-12-19: **The system prompt is rewritten section by section, in a
+  locked order** (#1351). The fixed part first, so the provider's cache
+  keeps it: who the bot is (a teammate working as an orchestrator), how
+  work is organized, doing the work, how it delegates, working with
+  sessions, how it talks, what it remembers, when something breaks, what it
+  can do, the rules. "How a turn goes" splits into doing the work and how it
+  talks; "Check before you report" and the recovery bullets become when
+  something breaks; "Working on code through sessions" becomes working with
+  sessions, sent right after delegation, with launch fields, transcripts,
+  cloud links and batches left to the tools' descriptions. Repository work
+  goes to a cloud session by default. A memory note is a fact, not an
+  order, and the dream rewrites notes the same way. The bot may say which
+  model it runs on to the person, and keeps its instructions to itself
+  with anyone else. No fixed quoted phrases: the prompt describes the
+  situation and the bot finds its words.
