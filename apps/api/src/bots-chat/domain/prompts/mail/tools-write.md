@@ -26,7 +26,7 @@ What you write, in plain text with light markdown (paragraphs, - lists, **bold**
 
 <!-- fragment: message-from -->
 
-One of the account's Gmail send-as addresses. Default: the account's own address.
+One of the account's Gmail send-as addresses. Default: the account's default send-as address.
 
 <!-- fragment: message-signature -->
 
@@ -62,7 +62,7 @@ The draft, from list_mail_drafts or create_draft. Required.
 
 <!-- fragment: delete-draft -->
 
-Deletes a Gmail draft for good, after the person says yes.
+Deletes a Gmail draft for good.
 
 It asks the person first, showing the draft, unless your permissions allow it. Nothing else is deleted. For mail that is not a draft, use trash_mail.
 

@@ -6,7 +6,7 @@ Which Gmail account: its account id, its address, or its name, as list_gmail_acc
 
 <!-- fragment: ids -->
 
-{{what}} ids, as search_mail and read_mail_thread give them; at least one, at most {{mailOrganizeMax}}.
+{{what}} ids, as search_mail and read_mail_thread give them; at most {{mailOrganizeMax}}. Give thread_ids, message_ids or both: at least one id in all.
 
 <!-- fragment: label-names -->
 
