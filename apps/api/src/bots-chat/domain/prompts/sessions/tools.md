@@ -42,11 +42,11 @@ Refused: this turn has already read about {{sessionReadCharsPerTurn}} characters
 
 <!-- fragment: wait-still-working -->
 
-Session {{sessionId}} is still working after {{waitedSeconds}}s. Wait again, watch it with watch_session to be woken when it ends, or tell the person it is under way.
+Session {{sessionId}} is still working after {{waitedSeconds}}s. Wait again, or follow it with watch_session and end your turn: it wakes you when it ends. Tell the person it is under way.
 
 <!-- fragment: wait-ended -->
 
-Session {{sessionId}} {{what}} (after {{waitedSeconds}}s). get_session shows its result or what it waits on; read_session what it did.
+Session {{sessionId}} {{what}} (after {{waitedSeconds}}s). get_session shows its result or what it waits on; read_session shows what it did.
 
 <!-- fragment: shared-file-can-be-shown -->
 
@@ -71,7 +71,7 @@ and once in {{minutes}} minutes, as you asked
 
 <!-- fragment: check-in-while-it-runs -->
 
-While it runs you are also woken every few minutes{{asked}} to look at how it is going.
+While it runs you are also woken for looks at how it is going: {{firstMinutes}} minutes from now, then every {{everyMinutes}} minutes, {{looks}} looks in all{{asked}}. After those, only its end or a question wakes you.
 
 <!-- fragment: cloud-check-task-name-model -->
 

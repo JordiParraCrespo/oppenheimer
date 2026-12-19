@@ -119,7 +119,9 @@ export class BotWatchToolsFactory implements BotToolArea {
     return defineBotTool({
       name: 'unwatch_session',
       scope: 'sessions:read',
-      description: promptText('sessions/tools-watch.unwatch-session'),
+      description: promptText('sessions/tools-watch.unwatch-session', {
+        subscriptionsPerBot: String(BOT_SUBSCRIPTIONS_PER_BOT),
+      }),
       input: z.object({
         session_id: z
           .uuid()
@@ -191,7 +193,11 @@ export class BotWatchToolsFactory implements BotToolArea {
           .min(5)
           .max(BOT_SESSION_WAIT_MAX_SECONDS)
           .default(60)
-          .describe('How long to wait at most.'),
+          .describe(
+            promptText('sessions/tools-watch.wait-for-session-seconds', {
+              sessionWaitMaxSeconds: String(BOT_SESSION_WAIT_MAX_SECONDS),
+            }),
+          ),
       }),
       run: async (input, context, signal) => {
         if (!context.budget.take('wait_for_session', BOT_SESSION_WAITS_PER_TURN)) {

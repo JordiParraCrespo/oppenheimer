@@ -245,7 +245,12 @@ export function checkInAnswer(running: boolean, minutes: number | null): string 
     minutes === null
       ? ''
       : ` ${promptText('sessions/tools.check-in-as-asked', { minutes: String(minutes) })}`;
-  return promptText('sessions/tools.check-in-while-it-runs', { asked });
+  return promptText('sessions/tools.check-in-while-it-runs', {
+    firstMinutes: String(BOT_STALL_CHECK_DELAY_MS / 60_000),
+    everyMinutes: String(BOT_PROGRESS_CHECK_INTERVAL_MS / 60_000),
+    looks: String(BOT_PROGRESS_CHECKS_PER_TASK),
+    asked,
+  });
 }
 
 /** The soonest and latest a bot may ask to look at a task it follows again (`watch_session`'s `check_in_minutes`). */

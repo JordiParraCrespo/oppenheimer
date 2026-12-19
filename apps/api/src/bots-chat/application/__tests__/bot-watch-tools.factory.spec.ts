@@ -390,7 +390,7 @@ describe('BotWatchToolsFactory', () => {
 
     subscriptions.subscribe.mockRejectedValueOnce(new Error('connection reset'));
     expect(await resolver.follow(context, SESSION, 'first_task')).toBe(
-      'It could not be watched (connection reset); read it later with get_session.',
+      'It could not be watched (connection reset), so nothing will wake you for it. Read it now with get_session, and use check_back if you must come back to it.',
     );
     expect(commands.execute).not.toHaveBeenCalled();
     expect(stallChecks.schedule).not.toHaveBeenCalled();
