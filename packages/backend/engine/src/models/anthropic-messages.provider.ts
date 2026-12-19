@@ -162,9 +162,9 @@ function toMessages(messages: ModelMessage[]): WireMessage[] {
   return out;
 }
 
-/** The API refuses an empty text block, which a command that printed nothing would make. */
+/** The API refuses a blank text block, which a command that printed nothing would make. */
 function contentBlocks(parts: (TextPart | ImagePart)[]): Block[] {
-  return parts.filter((part) => part.type !== 'text' || part.text !== '').map(contentBlock);
+  return parts.filter((part) => part.type !== 'text' || part.text.trim() !== '').map(contentBlock);
 }
 
 function contentBlock(part: TextPart | ImagePart): Block {

@@ -477,6 +477,33 @@ describe('provider error bodies', () => {
     expect(error).toMatchObject({ kind: 'rate_limited', outOfCredit: false, retryable: true });
   });
 
+  it("reads Gemini's depleted prepaid balance, also RESOURCE_EXHAUSTED, as out of credit", async () => {
+    const error = await errorFor('gemini', 429, [
+      {
+        error: {
+          code: 429,
+          message:
+            'Your prepayment credits are depleted. Please go to AI Studio at https://ai.studio/projects to manage your project and billing.',
+          status: 'RESOURCE_EXHAUSTED',
+        },
+      },
+    ]);
+    expect(error).toMatchObject({ kind: 'rate_limited', outOfCredit: true, retryable: false });
+  });
+
+  it("reads Gemini's expired key, answered 400, as auth", async () => {
+    const error = await errorFor('gemini', 400, [
+      {
+        error: {
+          code: 400,
+          message: 'API key expired. Please renew the API key.',
+          status: 'INVALID_ARGUMENT',
+        },
+      },
+    ]);
+    expect(error).toMatchObject({ kind: 'auth' });
+  });
+
   it("reads OpenAI's rate limit that links to billing as a rate limit worth waiting for", async () => {
     const error = await errorFor('openai', 429, {
       error: {

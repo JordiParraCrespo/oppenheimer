@@ -243,14 +243,15 @@ export const TOO_LONG =
  * message that merely mentions keys elsewhere does not read as one.
  */
 export const KEY_REFUSED =
-  /api key not valid|incorrect api key|invalid api key|invalid x-api-key|didn't provide an api key|no api key provided/i;
+  /api key not valid|api key expired|incorrect api key|invalid api key|invalid x-api-key|didn't provide an api key|no api key provided/i;
 
 /**
  * An account out of credit or quota, which waiting does not cure. Narrow on
  * purpose: a per-minute limit's message also says "quota" and links to
  * "billing", and reading that as out of credit would skip a wait that works.
  */
-const OUT_OF_CREDIT = /insufficient_quota|credit balance is too low/i;
+const OUT_OF_CREDIT =
+  /insufficient_quota|credit balance is too low|prepayment credits are depleted|insufficient balance/i;
 
 /** When a rate limit lifts, from `retry-after-ms` or `retry-after` (seconds or a date). */
 export function resetAtOf(

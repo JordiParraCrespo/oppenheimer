@@ -303,13 +303,12 @@ export function kindOfError(
   const status = String(error.status ?? '');
   const message = String(error.message ?? '');
   if (code === 'insufficient_quota') return { kind: 'rate_limited', outOfCredit: true };
-  if (
-    code === 'rate_limit_exceeded' ||
-    code === 'rate_limit_error' ||
-    status === 'RESOURCE_EXHAUSTED'
-  ) {
+  if (code === 'rate_limit_exceeded' || code === 'rate_limit_error') {
     return { kind: 'rate_limited', outOfCredit: false };
   }
+  // Gemini answers both a per-minute limit and an empty prepaid balance as
+  // RESOURCE_EXHAUSTED: the words decide which (`OUT_OF_CREDIT`).
+  if (status === 'RESOURCE_EXHAUSTED') return { kind: 'rate_limited' };
   if (code === 'context_length_exceeded' || TOO_LONG.test(message))
     return { kind: 'context_too_long' };
   if (
