@@ -186,6 +186,14 @@ test('routes a chat past the first thousand by its id, and lists it under its bo
   // No default bot: the reader's chat waits on one, neither answered nor no one's.
   expect(mine.meta.facets).toMatchObject({ count: SEEN + 1, answeredCount: 1 });
   expect(mine.meta.facets.byCounts).toMatchObject({ none: SEEN - 1, default: 1, answered: 1 });
+
+  // Breaks if Add chats' page holds the bot's own chats and the reader's:
+  // dropped in the browser, a first page full of them read "No chat
+  // matches" while the chats it could take sat past it.
+  const candidates = await chats({ tab: 'person', except: botId, limit: 100 });
+  expect(candidates.meta.total).toBe(SEEN - 1);
+  expect(candidates.data.some((row) => row.isOwner || row.chatId === far)).toBe(false);
+  expect(candidates.data).toHaveLength(100);
 });
 
 test('refuses a page size past the API’s maximum', async () => {

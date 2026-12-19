@@ -25,6 +25,8 @@ export interface WhatsappChatFilter {
   by: WhatsappChatsBy;
   /** Each found in the chat's name, a person's number or its id, case aside. */
   words: readonly string[];
+  /** A bot whose own chats, with the owner's, are left out (null: none). */
+  except: string | null;
   page: number;
   limit: number;
 }

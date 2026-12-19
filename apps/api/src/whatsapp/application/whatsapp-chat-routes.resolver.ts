@@ -47,6 +47,7 @@ export class WhatsappChatRoutesResolver {
       kind: filter.tab === undefined ? null : filter.tab === 'group' ? 'group' : 'direct',
       by: filter.by,
       words: whatsappChatSearchWords(filter.q),
+      except: filter.except ?? null,
       page: filter.page,
       limit: filter.limit,
     });

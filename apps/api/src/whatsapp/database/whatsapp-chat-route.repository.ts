@@ -98,7 +98,8 @@ const CHATS = `
 
 /**
  * The chats narrowed: `worded` holds every word ($7, escaped for `ILIKE`)
- * somewhere in what the row shows, `tabbed` is of the kind asked ($8; null:
+ * somewhere in what the row shows, less the chats bot $9 answers and the
+ * owner's own when $9 is set; `tabbed` is of the kind asked ($8; null:
  * both). `ILIKE` folds case one character at a time, so `İ` is found by `i`
  * and an accented name by its capitals.
  */
@@ -109,14 +110,16 @@ const NARROWED = `
        SELECT 1 FROM unnest($7::text[]) w(word)
         WHERE NOT (c.words ILIKE '%' || w.word || '%' ESCAPE '\\')
      )
+       AND ($9::varchar IS NULL
+            OR NOT (c."isOwner" OR (c.answer = 'bot' AND c."botId"::text = $9::varchar)))
   ),
   tabbed AS (SELECT * FROM worded WHERE $8::varchar IS NULL OR kind = $8::varchar)`;
 
-/** Whether a row is answered as `$9` asks: `all`, `answered`, `none`, `default` or a bot's id. */
-const BY = `($9::varchar = 'all'
-  OR ($9::varchar = 'answered' AND answered)
-  OR ($9::varchar IN ('none', 'default') AND answer = $9::varchar)
-  OR (answer = 'bot' AND "botId"::text = $9::varchar))`;
+/** Whether a row is answered as `$10` asks: `all`, `answered`, `none`, `default` or a bot's id. */
+const BY = `($10::varchar = 'all'
+  OR ($10::varchar = 'answered' AND answered)
+  OR ($10::varchar IN ('none', 'default') AND answer = $10::varchar)
+  OR (answer = 'bot' AND "botId"::text = $10::varchar))`;
 
 /**
  * The list's order: the owner's own, then seen (newest first), then reported
@@ -173,7 +176,12 @@ export class WhatsappChatRouteRepository implements WhatsappChatRouteRepositoryP
     listing: WhatsappChatListing,
     filter: WhatsappChatFilter,
   ): Promise<WhatsappChatRoutePageRecord> {
-    const base = [...this.params(listing, null), filter.words.map(escapeLike), filter.kind];
+    const base = [
+      ...this.params(listing, null),
+      filter.words.map(escapeLike),
+      filter.kind,
+      filter.except,
+    ];
     // The counts and the page from one snapshot, so the page agrees with its total.
     return this.repository.manager.transaction('REPEATABLE READ', async (manager) => {
       const facets = await this.facets(manager, base);
@@ -184,7 +192,7 @@ export class WhatsappChatRouteRepository implements WhatsappChatRouteRepositoryP
         `WITH ${CHATS}, ${NARROWED}
          SELECT ${ROW_COLUMNS} FROM tabbed WHERE ${BY}
           ORDER BY ${ORDER}
-          LIMIT $10 OFFSET $11`,
+          LIMIT $11 OFFSET $12`,
         [...base, filter.by, filter.limit, (page - 1) * filter.limit],
       );
       return { rows: rows.map((row) => this.toRecord(listing, row)), total, page, facets };

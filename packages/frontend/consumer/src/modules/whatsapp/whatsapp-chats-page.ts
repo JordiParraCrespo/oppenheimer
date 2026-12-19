@@ -7,6 +7,8 @@ export interface WhatsappChatsQuery {
   by: WhatsappChatsBy;
   /** Words, each to be found in a chat's name, a person's number or its id, case aside. */
   q: string;
+  /** A bot chats are being added to: its own, and the owner's, are left out. */
+  except?: string;
   page: number;
   limit: number;
 }

@@ -197,6 +197,12 @@ export const WHATSAPP_CHATS_QUERY_MAX = 200;
 export const findWhatsappChatRoutesSchema = paginationSchema.extend({
   tab: z.enum(WHATSAPP_CHAT_TABS).optional(),
   by: whatsappChatsBySchema.default('all'),
+  /**
+   * A bot a chat is being added to: the chats it already answers and the
+   * owner's own (which only the default answers) are left out, counts and
+   * all, so the page is the chats it can take.
+   */
+  except: z.string().uuid().optional(),
   // A NUL can come in a query string and Postgres refuses it in a text parameter.
   q: z
     .string()

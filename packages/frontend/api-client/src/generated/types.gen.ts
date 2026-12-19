@@ -20712,6 +20712,10 @@ export type FindWhatsappChatRoutesData = {
         limit?: number;
         page?: number;
         /**
+         * A bot whose chats, and the owner’s own, are left out, counts and all.
+         */
+        except?: string;
+        /**
          * Words, each to be found, case aside; at most 200 characters.
          */
         q?: string;

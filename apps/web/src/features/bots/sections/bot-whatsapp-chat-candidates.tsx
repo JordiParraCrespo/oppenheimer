@@ -8,7 +8,7 @@ import { useWhatsappChatCandidatesQuery } from '@/features/bots/hooks/use-whatsa
 
 /**
  * The chats of one number Add chats offers: the tab's, matching the words,
- * as the API found them, less those this bot already answers and the
+ * as the API found them less those this bot already answers and the
  * reader's own chat, each with a tick and who answers it now. Past the first
  * hundred it says to search for the rest.
  */
@@ -32,12 +32,10 @@ export function BotWhatsappChatCandidates({
   onPick: (chatId: string, on: boolean) => void;
 }) {
   const { t } = useTranslation();
-  const { query, loading } = useWhatsappChatCandidatesQuery(tab, words);
+  const { query, loading } = useWhatsappChatCandidatesQuery(botId, tab, words);
   const { data: page, error } = useSuspenseWhatsappChats(accountId, query);
   const names = new Map(bots.map((bot) => [bot.id, bot.name]));
-  const candidates = page.rows.filter(
-    (chat) => !chat.isOwner && !(chat.answer.kind === 'bot' && chat.answer.botId === botId),
-  );
+  const candidates = page.rows;
   const nowAnswering = (chat: WhatsappChatRouteEntity) => {
     const answer = chat.answer;
     if (answer.kind === 'bot')

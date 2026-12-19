@@ -27755,6 +27755,16 @@
             }
           },
           {
+            "name": "except",
+            "required": false,
+            "in": "query",
+            "description": "A bot whose chats, and the owner’s own, are left out, counts and all.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "q",
             "required": false,
             "in": "query",

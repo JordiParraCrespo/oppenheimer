@@ -72,6 +72,13 @@ export class FindWhatsappChatRoutesHttpController {
     type: String,
     description: `Words, each to be found, case aside; at most ${WHATSAPP_CHATS_QUERY_MAX} characters.`,
   })
+  @ApiQuery({
+    name: 'except',
+    required: false,
+    type: String,
+    format: 'uuid',
+    description: 'A bot whose chats, and the owner’s own, are left out, counts and all.',
+  })
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
   @ApiQuery({
     name: 'limit',

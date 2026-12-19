@@ -439,6 +439,7 @@ describe('whatsapp chats list (integration)', () => {
       kind: kindOf(tab),
       by,
       words: whatsappChatSearchWords(q),
+      except: null,
       page: at,
       limit,
     });
@@ -564,7 +565,7 @@ describe('whatsapp chats list (integration)', () => {
     const withDefault = await page(undefined, 'answered', '', 1, 1);
     const without = await routes.findPage(
       { ...listing, hasDefault: false },
-      { kind: null, by: 'answered', words: [], page: 1, limit: 1 },
+      { kind: null, by: 'answered', words: [], except: null, page: 1, limit: 1 },
     );
     const bots = model.filter((chat) => answerOf(chat) === 'bot').length;
     expect(without.total).toBe(bots);

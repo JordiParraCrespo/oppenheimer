@@ -175,6 +175,7 @@ export class WhatsappRepository {
             ...(query.tab ? { tab: query.tab } : {}),
             ...(query.by === 'all' ? {} : { by: query.by }),
             ...(query.q.trim() ? { q: query.q.trim() } : {}),
+            ...(query.except ? { except: query.except } : {}),
             page: query.page,
             limit: query.limit,
           },
