@@ -6,7 +6,7 @@ import {
   heyApiSdk,
   type UpdateAutomationRequest,
 } from '@oppenheimer/api-client';
-import { callApi } from '@oppenheimer/frontend-core';
+import { AppError, callApi } from '@oppenheimer/frontend-core';
 import { isCodingAgentId } from '@oppenheimer/shared/agents';
 import type { TriggerFilter } from '@oppenheimer/shared/automations';
 import { CLOUD_AGENT_IDS } from '@oppenheimer/shared/schemas/cloud-agent';
@@ -21,11 +21,17 @@ import {
   type RunHistoryFilter,
   type RunPage,
   type RunsFilter,
+  type RunWalk,
   type TriggerInput,
   type TriggerPreview,
   type UpdateAutomationInput,
 } from './automation.entity';
 import { AutomationsErrors } from './automations.errors';
+
+/** The largest page `GET /automation-runs` answers. */
+const RUN_WALK_PAGE_SIZE = 100;
+/** How far `findEveryRun` walks: a thousand runs, far past a day of failures. */
+const RUN_WALK_PAGES_MAX = 10;
 
 function date(value: string | null | undefined): Date | null {
   return value ? new Date(value) : null;
@@ -317,6 +323,37 @@ export class AutomationsRepository {
       );
       return { ...data, items: data.items.map(toRunEntity) };
     });
+  }
+
+  /**
+   * Every run `filter` matches, page by page at the largest page the API
+   * allows, up to {@link RUN_WALK_PAGES_MAX} pages. The first page failing is
+   * the read failing; a later one keeps the runs read until then and says it
+   * stopped short, as reaching the bound does. A run that a newer one pushed
+   * onto the next page mid-walk is read once.
+   */
+  async findEveryRun(filter: Omit<RunsFilter, 'page' | 'limit'>): Promise<RunWalk> {
+    const items = new Map<string, AutomationRunEntity>();
+    for (let page = 1; page <= RUN_WALK_PAGES_MAX; page++) {
+      let answer: RunPage;
+      try {
+        answer = await this.findRuns({ ...filter, page, limit: RUN_WALK_PAGE_SIZE });
+      } catch (error) {
+        if (page === 1) throw error;
+        return {
+          items: [...items.values()],
+          stoppedShort: new AppError(AutomationsErrors.RUNS_STOPPED_SHORT, { cause: error }),
+        };
+      }
+      for (const run of answer.items) if (!items.has(run.id)) items.set(run.id, run);
+      if (answer.items.length === 0 || page * RUN_WALK_PAGE_SIZE >= answer.total) {
+        return { items: [...items.values()], stoppedShort: null };
+      }
+    }
+    return {
+      items: [...items.values()],
+      stoppedShort: new AppError(AutomationsErrors.RUNS_STOPPED_SHORT),
+    };
   }
 
   history(filter: RunHistoryFilter): Promise<RunHistory> {

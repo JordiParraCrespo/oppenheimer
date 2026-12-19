@@ -30,6 +30,8 @@ import { FindInboxReportHttpController } from './queries/find-inbox-report/find-
 import { FindInboxReportQueryHandler } from './queries/find-inbox-report/find-inbox-report.query-handler';
 import { FindInboxReportsHttpController } from './queries/find-inbox-reports/find-inbox-reports.http.controller';
 import { FindInboxReportsQueryHandler } from './queries/find-inbox-reports/find-inbox-reports.query-handler';
+import { LookupInboxMarksHttpController } from './queries/lookup-inbox-marks/lookup-inbox-marks.http.controller';
+import { LookupInboxMarksQueryHandler } from './queries/lookup-inbox-marks/lookup-inbox-marks.query-handler';
 import { ReadInboxReportImageHttpController } from './queries/read-inbox-report-image/read-inbox-report-image.http.controller';
 import { ReadInboxReportImageQueryHandler } from './queries/read-inbox-report-image/read-inbox-report-image.query-handler';
 
@@ -44,6 +46,7 @@ import { ReadInboxReportImageQueryHandler } from './queries/read-inbox-report-im
   imports: [CqrsModule, TypeOrmModule.forFeature([InboxMarkOrmEntity, InboxReportOrmEntity])],
   controllers: [
     FindInboxMarksHttpController,
+    LookupInboxMarksHttpController,
     PutInboxMarkHttpController,
     PutInboxMarksHttpController,
     DeleteInboxMarkHttpController,
@@ -58,6 +61,7 @@ import { ReadInboxReportImageQueryHandler } from './queries/read-inbox-report-im
     PutInboxMarksCommandHandler,
     DeleteInboxMarkCommandHandler,
     FindInboxMarksQueryHandler,
+    LookupInboxMarksQueryHandler,
     FindInboxMarkQueryHandler,
     InboxMarkMapper,
     { provide: INBOX_MARK_REPOSITORY, useClass: InboxMarkRepository },

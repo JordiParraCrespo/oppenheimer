@@ -3,11 +3,15 @@ import {
   type InboxMarkResponseDto,
   type InboxReportResponseDto,
 } from '@oppenheimer/api-client';
-import { callApi } from '@oppenheimer/frontend-core';
+import { AppError, callApi } from '@oppenheimer/frontend-core';
+import { INBOX_MARKS_LOOKUP_MAX, INBOX_REPORTS_PAGE_MAX } from '@oppenheimer/shared/schemas/inbox';
 import { injectable } from 'inversify';
 import { InboxErrors } from './inbox.errors';
 import { type InboxMark, InboxMarkEntity } from './inbox-mark.entity';
-import { InboxReportEntity } from './inbox-report.entity';
+import { InboxReportEntity, type InboxReportWalk } from './inbox-report.entity';
+
+/** How far the open reports are walked: five thousand reports, a page of a hundred at a time. */
+const REPORT_WALK_PAGES_MAX = 50;
 
 function toEntity(dto: InboxMarkResponseDto): InboxMarkEntity {
   return new InboxMarkEntity(
@@ -32,16 +36,28 @@ function toReport(dto: InboxReportResponseDto): InboxReportEntity {
 }
 
 /**
- * The caller's Inbox marks (`GET/PUT/DELETE /v1/inbox/marks`) and the
+ * The caller's Inbox marks (`/v1/inbox/marks`, read by key) and the
  * workspace's reports (`/v1/inbox/reports`).
  */
 @injectable()
 export class InboxRepository {
-  /** The caller's marks; a snooze that has ended is left out by the API. */
-  findMarks(): Promise<InboxMarkEntity[]> {
+  /**
+   * The caller's marks on these occurrences, asked by key in lookups of at
+   * most {@link INBOX_MARKS_LOOKUP_MAX}, side by side: an occurrence with no
+   * mark, or whose snooze has ended, has none in the answer. One lookup
+   * failing fails the read, since a mark left out would put a done item back.
+   */
+  lookupMarks(itemKeys: readonly string[]): Promise<InboxMarkEntity[]> {
     return callApi(InboxErrors.FETCH_MARKS_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findInboxMarks());
-      return data.map(toEntity);
+      const keys = [...new Set(itemKeys)];
+      const chunks: string[][] = [];
+      for (let at = 0; at < keys.length; at += INBOX_MARKS_LOOKUP_MAX) {
+        chunks.push(keys.slice(at, at + INBOX_MARKS_LOOKUP_MAX));
+      }
+      const answers = await Promise.all(
+        chunks.map((chunk) => api.body(heyApiSdk.lookupInboxMarks({ body: { itemKeys: chunk } }))),
+      );
+      return answers.flat().map(toEntity);
     });
   }
 
@@ -60,7 +76,7 @@ export class InboxRepository {
 
   /**
    * Marks a selection in one request, or clears each one's mark (`null`), and
-   * answers the caller's marks in force afterwards.
+   * answers the caller's marks in force on the selection afterwards.
    */
   putMarks(
     itemKeys: readonly string[],
@@ -84,11 +100,45 @@ export class InboxRepository {
     });
   }
 
-  /** The reports still waiting on the person, newest first. */
-  findReports(): Promise<InboxReportEntity[]> {
+  /**
+   * Every report still waiting on the person, newest first, walked by cursor
+   * at the largest page the API allows, up to {@link REPORT_WALK_PAGES_MAX}
+   * pages. The first page failing is the read failing; a later one keeps the
+   * reports read until then and says it stopped short, as reaching the bound
+   * does.
+   */
+  async findOpenReports(): Promise<InboxReportWalk> {
+    const reports: InboxReportEntity[] = [];
+    let cursor: string | undefined;
+    for (let page = 1; page <= REPORT_WALK_PAGES_MAX; page++) {
+      let next: string | null;
+      try {
+        next = await this.readReportPage(reports, cursor);
+      } catch (error) {
+        if (page === 1) throw error;
+        return {
+          reports,
+          stoppedShort: new AppError(InboxErrors.REPORTS_STOPPED_SHORT, { cause: error }),
+        };
+      }
+      // A cursor the walk already sent would loop for ever; stop instead.
+      if (!next || next === cursor) return { reports, stoppedShort: null };
+      cursor = next;
+    }
+    return { reports, stoppedShort: new AppError(InboxErrors.REPORTS_STOPPED_SHORT) };
+  }
+
+  /** One page of the open reports into `into`; the cursor for the next, null after the last. */
+  private readReportPage(into: InboxReportEntity[], cursor?: string): Promise<string | null> {
     return callApi(InboxErrors.FETCH_REPORTS_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findInboxReports());
-      return data.map(toReport);
+      const { data, meta } = await api.body(
+        heyApiSdk.findInboxReports({
+          query: { status: 'open', limit: INBOX_REPORTS_PAGE_MAX, ...(cursor ? { cursor } : {}) },
+        }),
+        (body) => Array.isArray(body.data),
+      );
+      into.push(...data.map(toReport));
+      return meta.nextCursor ?? null;
     });
   }
 

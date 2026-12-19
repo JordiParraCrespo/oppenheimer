@@ -127,7 +127,7 @@ describe('bot notices (integration)', () => {
     await send(elsewhere, 'Not yours.');
     await send(ops, 'Ops again.');
 
-    const found = await notices.findInWorkspace(scopeOf(organizationId), 50);
+    const found = await notices.findInWorkspace(scopeOf(organizationId));
     // The name comes from the same read: a regression to a second roster
     // read, or a join that pairs rows wrongly, names the wrong bot.
     expect(found.map(({ notice, botName }) => [botName, notice.text])).toEqual([

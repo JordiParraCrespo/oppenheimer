@@ -288,6 +288,16 @@ export interface RunPage {
   counts: RunStatusCounts;
 }
 
+/**
+ * Every run a filter matches, walked page by page. `stoppedShort` is why the
+ * walk ended before the last page (a page after the first failed, or the
+ * walk reached its bound); `items` are the runs read until then.
+ */
+export interface RunWalk {
+  items: AutomationRunEntity[];
+  stoppedShort: Error | null;
+}
+
 export interface RunsFilter {
   automationId?: string;
   projectId?: string;

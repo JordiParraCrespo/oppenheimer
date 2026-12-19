@@ -1,9 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import type { Mapper } from '@oppenheimer/backend-ddd';
+import type { KeysetPage, Mapper } from '@oppenheimer/backend-ddd';
 import type { InboxReportStatus } from '@oppenheimer/shared';
 import { InboxReportOrmEntity } from './database/inbox-report.orm-entity';
 import { InboxReportEntity } from './domain/inbox-report.entity';
-import { InboxReportResponseDto } from './dtos/inbox-report.response.dto';
+import { encodeInboxReportCursor } from './domain/inbox-report-cursor.policy';
+import {
+  type InboxReportPageResponseDto,
+  InboxReportResponseDto,
+} from './dtos/inbox-report.response.dto';
 
 @Injectable()
 export class InboxReportMapper
@@ -45,6 +49,18 @@ export class InboxReportMapper
         answeredAt: record.answeredAt,
       },
     });
+  }
+
+  /** A page of the walk, its cursor issued for the status it was read in. */
+  toPageResponse(
+    page: KeysetPage<InboxReportEntity>,
+    status: InboxReportStatus,
+    limit: number,
+  ): InboxReportPageResponseDto {
+    return {
+      data: page.items.map((report) => this.toResponse(report)),
+      meta: { limit, nextCursor: page.next ? encodeInboxReportCursor(status, page.next) : null },
+    };
   }
 
   /** The stored key stays here: a picture is read by its id, through the API. */

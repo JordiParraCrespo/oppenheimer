@@ -20,6 +20,9 @@ export const automationsKeys = {
   detail: (id: string | undefined) => [...automationsKeys.details(), id] as const,
   runs: () => [...automationsKeys.all, 'runs'] as const,
   runList: (filter: RunsFilter) => [...automationsKeys.runs(), 'list', filter] as const,
+  /** Every run a filter matches, walked page by page (the Inbox's failed runs). */
+  runWalk: (filter: Omit<RunsFilter, 'page' | 'limit'>) =>
+    [...automationsKeys.runs(), 'walk', filter] as const,
   history: (filter: RunHistoryFilter) => [...automationsKeys.runs(), 'history', filter] as const,
   preview: (trigger: GithubTriggerInput | undefined) =>
     [...automationsKeys.all, 'preview', trigger] as const,

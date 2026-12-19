@@ -2082,7 +2082,12 @@ export const findWorkspaceBotApprovalsSchema = z.object({
 });
 export type FindWorkspaceBotApprovalsDto = z.infer<typeof findWorkspaceBotApprovalsSchema>;
 
-/** The most approvals the workspace read returns, newest first. */
+/**
+ * The most approvals the workspace read returns, newest first, in a status
+ * other than `pending`: those are a history no client lists. `pending` has no
+ * cap, since a bot holds one pending approval at most (`UQ_bot_approval_pending`),
+ * so the read is bounded by the bots the caller may read.
+ */
 export const WORKSPACE_BOT_APPROVALS_MAX = 100;
 
 /**
@@ -2092,9 +2097,6 @@ export const WORKSPACE_BOT_APPROVALS_MAX = 100;
  * session notice's (`SESSION_NOTICE_TEXT_MAX`): a line, not a report.
  */
 export const BOT_NOTICE_TEXT_MAX = 500;
-
-/** The most notices the workspace read (`GET /bot-notices`) returns, newest first. */
-export const WORKSPACE_BOT_NOTICES_MAX = 50;
 
 /** One bot's latest notice, as the workspace read answers it. */
 export const workspaceBotNoticeSchema = z.object({
