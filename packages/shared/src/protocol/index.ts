@@ -9,6 +9,7 @@
  */
 export * from './attach.js';
 export * from './bot-turn.js';
+export * from './chat-command.js';
 export * from './cloud-reply.js';
 export * from './desktop.js';
 export * from './devices.js';

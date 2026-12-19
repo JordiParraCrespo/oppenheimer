@@ -1,4 +1,5 @@
 import { z } from 'zod/v4';
+import { chatCommandSchema } from './chat-command.js';
 import { DEVICE_CHOICES_MAX, deviceChoiceSchema, deviceSwipeDurationSchema } from './devices.js';
 import { attachTicketHintSchema } from './hint.js';
 import {
@@ -11,7 +12,6 @@ import {
   DEVICE_INPUT_KINDS,
   DEVICE_KEYS,
 } from './link.js';
-import { chatCommandSchema } from './messages.js';
 
 /**
  * The browser attach socket's control vocabulary — the second of the two

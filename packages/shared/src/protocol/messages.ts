@@ -24,6 +24,7 @@ import {
   botTurnSchema,
   botTurnStopSchema,
 } from './bot-turn.js';
+import { chatCommandSchema } from './chat-command.js';
 import { cloudRepliedSchema, cloudReplySchema } from './cloud-reply.js';
 import {
   desktopCloseSchema,
@@ -514,8 +515,6 @@ export const eventIdempotencyKeySchema = z
   .min(3)
   .max(128)
   .regex(/^[A-Za-z0-9_-]+:\d+$/);
-
-z.globalRegistry.add(eventIdempotencyKeySchema, { id: 'eventIdempotencyKey' });
 
 /**
  * One entry for a session's append-only log, which is the truth per session.
@@ -2002,24 +2001,6 @@ export const attachmentPathSchema = z.object({
 export type AttachmentPathMessage = z.infer<typeof attachmentPathSchema>;
 
 // the chat view (0.7)
-
-/**
- * A slash command the session's agent takes, for the chat composer's `/`
- * menu: one of the project's skills (`.claude/skills/<name>/SKILL.md`) or
- * commands (`.claude/commands/<name>.md`, a subfolder joined with `:`), read
- * from the folder the agent runs in.
- */
-export const chatCommandSchema = z.object({
-  name: z
-    .string()
-    .min(1)
-    .max(64)
-    .regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]*$/),
-  kind: z.enum(['skill', 'command']),
-  description: z.string().max(300).optional(),
-});
-
-export type ChatCommand = z.infer<typeof chatCommandSchema>;
 
 /**
  * Entries of a session's agent transcript, for the chat view beside the
