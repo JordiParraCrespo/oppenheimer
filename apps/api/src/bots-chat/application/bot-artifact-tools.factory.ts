@@ -99,6 +99,7 @@ export class BotArtifactToolsFactory implements BotToolArea {
         description: promptText('core/tools-artifacts.publish-artifact', {
           contentMax: String(ARTIFACT_CONTENT_MAX),
           artifactsPerTurn: String(ARTIFACTS_PER_TURN),
+          artifactsMax: String(ARTIFACTS_PER_WORKSPACE_MAX),
         }),
         input: publishArtifactInput,
         run: async (input, context) => {

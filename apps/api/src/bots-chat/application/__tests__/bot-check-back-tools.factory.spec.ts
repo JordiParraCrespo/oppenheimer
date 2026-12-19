@@ -374,7 +374,7 @@ describe('BotCheckBackToolsFactory', () => {
     it('says there is no follow-up outside a check of one', async () => {
       const { turn } = setup();
       const result = await turn()('report_check', { outcome: 'unchanged' });
-      expect(result.content).toContain('no check of a kept follow-up');
+      expect(result.content).toContain('not a check of a kept follow-up');
     });
   });
 
