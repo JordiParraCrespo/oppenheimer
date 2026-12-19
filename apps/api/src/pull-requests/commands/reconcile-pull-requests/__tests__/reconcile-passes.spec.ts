@@ -332,4 +332,49 @@ describe('the reconcile over passes', () => {
     expect(fill.mock.calls.filter((call) => call[2] === 1)).toHaveLength(3);
     expect([...table.rows.keys()].sort()).toEqual([1, 2]);
   });
+
+  /*
+   * A pull request GitHub answered but whose parts it refused came back as a
+   * snapshot, not a refusal: the walk went on a minute later, could end whole,
+   * and the part-read row then passed for fresh.
+   */
+  describe('when GitHub answers a pull request but refuses one of its parts', () => {
+    it('keeps one whose checks hit the rate limit to read, stores nothing of it, and waits', async () => {
+      const table = storedTable();
+      const { pass, fill, answers } = setup(2, table);
+      fill.mockImplementation(async (_c, _r, number) =>
+        number === 2
+          ? { ...openSnapshot(number), checks: { value: null, refusal: 'rate_limited' as const } }
+          : openSnapshot(number),
+      );
+
+      expect(await pass()).toBe('rate_limited');
+
+      expect(table.walk().pending).toEqual([{ number: 2, updatedAt: '2026-12-19T09:00:00Z' }]);
+      expect([...table.rows.keys()]).toEqual([1]);
+      expect(table.syncedAt()).toBeNull();
+      expect(table.last()?.dueAt.getTime()).toBe(Date.now() - 60_000 + 15 * 60_000);
+
+      answers();
+      expect(await pass()).toBe('whole');
+      expect(table.rows.get(2)?.checks).toBe('passing');
+    });
+
+    it('tries one whose files keep failing three times, then stores it as far as it was read', async () => {
+      const table = storedTable();
+      const { pass, fill } = setup(1, table);
+      fill.mockImplementation(async (_c, _r, number) => ({
+        ...openSnapshot(number),
+        files: { value: null, refusal: 'failed' as const },
+      }));
+
+      expect(await pass()).toBe('partial');
+      expect(table.rows.size).toBe(0);
+      expect(await pass()).toBe('partial');
+      expect(await pass()).toBe('whole');
+
+      expect(fill).toHaveBeenCalledTimes(3);
+      expect(table.rows.get(1)?.gaps).toContainEqual({ what: 'files', refusal: 'failed' });
+    });
+  });
 });

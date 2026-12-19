@@ -157,9 +157,14 @@ export interface OpenPullRequestFill extends RepositoryPulls<PullRequestSnapshot
   refused: RefusedPull[];
 }
 
-/** An open pull request whose read GitHub refused. */
+/**
+ * An open pull request whose read GitHub refused, or read only in part: one
+ * of its parts refused for the rate limit or failing counts as that refusal,
+ * with what was read (`snapshot`) for a caller that gives up on the rest.
+ */
 export interface RefusedPull extends ListedPull {
   refusal: GithubRefusal;
+  snapshot?: PullRequestSnapshot;
 }
 
 /**

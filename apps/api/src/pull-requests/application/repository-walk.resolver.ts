@@ -73,11 +73,20 @@ export class RepositoryWalkResolver {
     const left = pendingAfter(walk.pending, unfilled, refused);
     if (left.givenUp.length > 0) {
       this.logger.warn({
-        message: 'Pull requests whose reads kept failing were left as stored for this walk',
+        message: 'Pull requests whose reads kept failing were stored as far as they were read',
         githubRepoId: repository.githubRepoId,
         numbers: left.givenUp,
       });
     }
-    return { ...read, pending: left.pending, rateLimited: left.rateLimited };
+    // One given up on is stored as far as it was read, its gaps saying the rest.
+    const partly = refused.flatMap((pull) =>
+      pull.snapshot && left.givenUp.includes(pull.number) ? [pull.snapshot] : [],
+    );
+    return {
+      ...read,
+      snapshots: [...read.snapshots, ...partly],
+      pending: left.pending,
+      rateLimited: left.rateLimited,
+    };
   }
 }

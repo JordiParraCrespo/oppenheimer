@@ -194,15 +194,16 @@ export class PullRequestListingResolver implements PullRequestListingPort {
           OPEN_TTL_SECONDS,
         ),
     );
-    const { left, refused, ...pullsRead } = filled;
+    const { left, refused, snapshots, ...pullsRead } = filled;
+    const partly = snapshots.flatMap((snapshot) => {
+      const refusal = retriedPart(snapshot);
+      return refusal ? [{ ...listedOf(snapshot.pull), refusal, snapshot }] : [];
+    });
     return {
       ...pullsRead,
-      unfilled: left.map((pull) => ({ number: pull.number, updatedAt: pull.updatedAt })),
-      refused: refused.map(({ pull, refusal }) => ({
-        number: pull.number,
-        updatedAt: pull.updatedAt,
-        refusal,
-      })),
+      snapshots: snapshots.filter((snapshot) => retriedPart(snapshot) === null),
+      unfilled: left.map(listedOf),
+      refused: [...refused.map(({ pull, refusal }) => ({ ...listedOf(pull), refusal })), ...partly],
     };
   }
 
@@ -365,6 +366,22 @@ export class PullRequestListingResolver implements PullRequestListingPort {
     const left = misses.slice(granted).map((entry) => entry.pull);
     return { repository, snapshots, deferred: left.length, gaps, left, refused };
   }
+}
+
+const listedOf = (pull: ListedPull): ListedPull => ({
+  number: pull.number,
+  updatedAt: pull.updatedAt,
+});
+
+/**
+ * The refusal a snapshot's parts make it worth reading again for: GitHub's
+ * rate limit before a failure, null when every part answered or was refused
+ * for good. Stored as it is, such a snapshot would pass for read whole.
+ */
+function retriedPart(snapshot: PullRequestSnapshot): 'rate_limited' | 'failed' | null {
+  const refusals = [snapshot.files.refusal, snapshot.checks.refusal, snapshot.reviews.refusal];
+  if (refusals.includes('rate_limited')) return 'rate_limited';
+  return refusals.includes('failed') ? 'failed' : null;
 }
 
 /** A refused listing: the repository's one gap, and no rows. */
