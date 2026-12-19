@@ -744,10 +744,16 @@ export type PromptId =
   | "plan/tools-projects.create-project"
   | "plan/tools-projects.create-project-next"
   | "plan/tools-projects.create-project-name"
+  | "plan/tools-projects.create-project-default-host-id"
+  | "plan/tools-projects.create-project-default-agent"
   | "plan/tools-projects.update-project"
   | "plan/tools-projects.update-project-project-id"
+  | "plan/tools-projects.update-project-name"
+  | "plan/tools-projects.update-project-default-host-id"
+  | "plan/tools-projects.update-project-default-agent"
   | "plan/tools-projects.update-project-message"
   | "plan/tools-projects.archive-project"
+  | "plan/tools-projects.archive-project-project-id"
   | "plan/tools-projects.archive-unassigned"
   | "plan/tools-projects.archive-already-archived"
   | "plan/tools-projects.archive-open-sessions"
@@ -786,23 +792,34 @@ export type PromptId =
   | "plan/tools.list-tasks"
   | "plan/tools.list-tasks-project-id"
   | "plan/tools.list-tasks-milestone-id"
+  | "plan/tools.list-tasks-status"
   | "plan/tools.list-tasks-due-from"
   | "plan/tools.list-tasks-due-to"
+  | "plan/tools.list-tasks-limit"
   | "plan/tools.list-tasks-hint"
   | "plan/tools.get-task"
+  | "plan/tools.task-id"
   | "plan/tools.plan-summary"
   | "plan/tools.plan-summary-project-id"
   | "plan/tools.plan-summary-project-has-tasks"
   | "plan/tools.plan-summary-plan-empty-project"
   | "plan/tools.plan-summary-plan-tasks-done"
   | "plan/tools.create-task"
+  | "plan/tools.create-task-title"
+  | "plan/tools.create-task-notes"
+  | "plan/tools.create-task-status"
   | "plan/tools.create-task-project-id"
   | "plan/tools.create-task-milestone-id"
+  | "plan/tools.create-task-due-date"
   | "plan/tools.create-task-due-time"
   | "plan/tools.update-task"
+  | "plan/tools.update-task-title"
+  | "plan/tools.update-task-notes"
   | "plan/tools.update-task-project-id"
   | "plan/tools.update-task-milestone-id"
   | "plan/tools.update-task-due-date"
+  | "plan/tools.update-task-due-time"
+  | "plan/tools.update-task-priority"
   | "plan/tools.update-task-blocked-reason"
   | "plan/tools.update-task-message"
   | "plan/tools.update-task-updated-task-now"
@@ -1845,7 +1862,9 @@ export interface PromptSlots {
   "memory/wake-dream.tidied": { factsBefore: string; factsAfter: string; note: string };
   "plan/tools-projects.namesake-refusal": { name: string; listed: string };
   "plan/tools-projects.repositories": { maxProjectRepositories: string };
+  "plan/tools-projects.create-project": { maxProjectRepositories: string };
   "plan/tools-projects.create-project-next": { id: string };
+  "plan/tools-projects.update-project": { maxProjectRepositories: string };
   "plan/tools-projects.archive-already-archived": { name: string };
   "plan/tools-projects.archive-open-sessions": { name: string; listed: string };
   "plan/tools-projects.archive-project-archived-project-tasks": { id: string; name: string };
@@ -1864,9 +1883,14 @@ export interface PromptSlots {
   "plan/tools-watch.watch": { scope: string; id: string };
   "plan/tools-watch.assert-room": { subscriptionsPerBot: string };
   "plan/tools.list-tasks": { tasksLimitMax: string };
+  "plan/tools.list-tasks-limit": { tasksLimitMax: string };
   "plan/tools.plan-summary-plan-tasks-done": { done: string; total: string; doing: string; needsInput: string; milestonesCompleted: string; milestones: string };
   "plan/tools.create-task": { taskTitleMax: string; taskNotesMax: string };
+  "plan/tools.create-task-title": { taskTitleMax: string };
+  "plan/tools.create-task-notes": { taskNotesMax: string };
   "plan/tools.update-task": { taskBlockedReasonMax: string };
+  "plan/tools.update-task-title": { taskTitleMax: string };
+  "plan/tools.update-task-blocked-reason": { taskBlockedReasonMax: string };
   "plan/tools.update-task-updated-task-now": { id: string; title: string; version: string; describeTaskInFull: string };
   "plan/tools.move-task-moved-task-now": { id: string; title: string; status: string; place: string; version: string };
   "plan/tools.describe-summary-project-tasks-done": { projectId: string; name: string; replace: string; done: string; total: string };
@@ -2929,38 +2953,44 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "memory/wake-dream.tidied": "Oppenheimer tidied your memory while you were idle: your {{factsBefore}} notes are now {{factsAfter}}, merged, rewritten and checked against the conversation.{{note}} Use recall to read them.",
   "plan/system-intro.does": "keep their plan, projects and tasks up to date",
   "plan/system-intro.example": "keeping a project's plan up to date",
-  "plan/tools-projects.namesake-refusal": "A project named \"{{name}}\" already exists: {{listed}}. Ask the person whether they mean that one; only if they want a second project with the same name, call again with allow_same_name true.",
-  "plan/tools-projects.repository-installation-id": "The installation id list_repositories or get_project shows.",
-  "plan/tools-projects.repository-github-repo-id": "GitHub's repository id, from the same.",
-  "plan/tools-projects.repository-base-branch": "The branch its sessions start from, usually main.",
-  "plan/tools-projects.repository-is-default": "Offered first for a new session; exactly one should be.",
-  "plan/tools-projects.repositories": "The project's repositories as a whole set, at most {{maxProjectRepositories}}: one marked is_default when there are any, none twice.",
-  "plan/tools-projects.allow-same-name": "Only when the person said they want a second project with a name another already has.",
-  "plan/tools-projects.create-project": "Makes a project: a name, optionally the repositories its sessions usually work on (ids from list_repositories) and the host and agent a new session is offered. Answers the new project's id. It refuses a name a project already has, archived ones included, so ask the person which they mean before passing allow_same_name. When the person names a project loosely, call list_projects first; never guess between two.",
+  "plan/tools-projects.namesake-refusal": "A project named \"{{name}}\" already exists: {{listed}}. Nothing was saved. Ask the person whether they mean that one; only if they want a second project with the same name, call again with allow_same_name true.",
+  "plan/tools-projects.repository-installation-id": "The installation id list_repositories or get_project shows. Required.",
+  "plan/tools-projects.repository-github-repo-id": "GitHub's repository id, from the same list. Required.",
+  "plan/tools-projects.repository-base-branch": "The branch its sessions start from, usually main. Required.",
+  "plan/tools-projects.repository-is-default": "Whether it is offered first for a new session; exactly one repository should be. Required.",
+  "plan/tools-projects.repositories": "The project's repositories, as a whole set, at most {{maxProjectRepositories}}: ids from list_repositories, one marked is_default when there are any, none twice. On update_project the ones left out are removed. Default: none on create_project, unchanged on update_project.",
+  "plan/tools-projects.allow-same-name": "Make or rename it even though another project has that name; only when the person said they want a second project with that name. Default false.",
+  "plan/tools-projects.create-project": "Makes a project, with its repositories and default host and agent.\n\nMakes a project: a name and, optionally, the repositories its sessions usually work on and the host and agent a new session is offered. It answers the new project's id; to start work in its repositories, pass that project_id to start_session. It refuses a name a project already has, archived ones included: ask the person which they mean before passing allow_same_name. When the person names a project loosely, call list_projects first; never guess between two.\n\nLimits: up to {{maxProjectRepositories}} repositories.",
   "plan/tools-projects.create-project-next": "To start work in its repositories, pass project_id {{id}} to start_session, exactly as written here.",
-  "plan/tools-projects.create-project-name": "What the person calls it, as they wrote it.",
-  "plan/tools-projects.update-project": "Changes a project's name, repositories or default host and agent; only the fields you pass change, and null clears a default. repositories replaces the whole set: read get_project first and pass back the ones to keep with their ids. The slug never changes, the Unassigned project keeps its name, an archived project cannot be changed, and sessions already running are not touched. A rename onto another project's name is refused unless allow_same_name.",
-  "plan/tools-projects.update-project-project-id": "A project id from list_projects.",
-  "plan/tools-projects.update-project-message": "nothing to change: pass at least one field",
-  "plan/tools-projects.archive-project": "Archives a project: nothing new can be started or listed in it, its automations are paused, and its tasks and closed sessions stay where they are. restore_project brings it back with its name and slug, but its automations stay paused until the person resumes them. It is refused while the project has sessions that are not closed; move them (move_session) or close them first. Projects are never deleted: archiving is what the console calls deleting. Always asks the person first.",
-  "plan/tools-projects.archive-unassigned": "The Unassigned project is where work with no project goes; it cannot be archived.",
-  "plan/tools-projects.archive-already-archived": "Project \"{{name}}\" is already archived.",
+  "plan/tools-projects.create-project-name": "The project's name, as the person wrote it. Required.",
+  "plan/tools-projects.create-project-default-host-id": "The host a new session is offered (from list_hosts). Default none.",
+  "plan/tools-projects.create-project-default-agent": "The agent a new session is offered. Default none.",
+  "plan/tools-projects.update-project": "Changes a project's name, repositories, or default host and agent.\n\nChanges a project. Only the fields you pass change, and null clears a default. repositories replaces the whole set, so read get_project first and pass back the ones to keep, with their ids. The slug never changes, the Unassigned project keeps its name, an archived project cannot be changed, and sessions already running are not touched. A rename onto another project's name is refused unless allow_same_name is true.\n\nLimits: up to {{maxProjectRepositories}} repositories.",
+  "plan/tools-projects.update-project-project-id": "A project id from list_projects. Required.",
+  "plan/tools-projects.update-project-name": "The new name. Default unchanged.",
+  "plan/tools-projects.update-project-default-host-id": "The host a new session is offered (from list_hosts), or null to clear. Default unchanged.",
+  "plan/tools-projects.update-project-default-agent": "The agent a new session is offered, or null to clear. Default unchanged.",
+  "plan/tools-projects.update-project-message": "Nothing to change: pass at least one of name, repositories, default_host_id or default_agent.",
+  "plan/tools-projects.archive-project": "Archives a project: nothing new starts or lists in it, and its automations pause.\n\nArchives a project. Nothing new can be started or listed in it, its automations are paused, and its tasks and closed sessions stay where they are. It is refused while the project has sessions that are not closed: move them with move_session, or close them first. Projects are never deleted; archiving is what the console calls deleting. It asks the person first, every time, under every permission setting. restore_project brings it back with its name and slug, but its automations stay paused until the person resumes them.",
+  "plan/tools-projects.archive-project-project-id": "The project to archive (from list_projects). Required.",
+  "plan/tools-projects.archive-unassigned": "The Unassigned project is where work with no project goes, so it cannot be archived. Nothing changed.",
+  "plan/tools-projects.archive-already-archived": "Project \"{{name}}\" is already archived. Nothing changed; restore_project brings it back.",
   "plan/tools-projects.archive-open-sessions": "Project \"{{name}}\" still has sessions that are not closed: {{listed}}. Nothing was archived. Ask the person whether to move them to another project (move_session) or close them first.",
   "plan/tools-projects.archive-project-archived-project-tasks": "Archived project {{id}} \"{{name}}\". Its tasks and past sessions stay listed under it; list_projects shows it only with include_archived.",
-  "plan/tools-projects.restore-project": "Restores an archived project (list_projects with include_archived shows them): work can be started and listed in it again, with its name, slug, repositories, tasks and past sessions as they were. The automations its archive paused stay paused; say so, and point the person at them (list_automations with its project_id). Restoring an active project changes nothing. When the person names an archived project loosely and more than one fits, ask which.",
-  "plan/tools-projects.restore-project-project-id": "An archived project id from list_projects with include_archived.",
-  "plan/tools-projects.restore-not-archived": "Project {{id}} \"{{name}}\" is not archived. Nothing changed.",
+  "plan/tools-projects.restore-project": "Brings an archived project back, so work can start in it again.\n\nRestores an archived project (list_projects with include_archived shows them). Work can be started and listed in it again, with its name, slug, repositories, tasks and past sessions as they were. The automations its archive paused stay paused until the person resumes them: say so, and point the person at them (list_automations with its project_id). Restoring an active project changes nothing. When the person names an archived project loosely and more than one fits, ask which.",
+  "plan/tools-projects.restore-project-project-id": "An archived project id, from list_projects with include_archived. Required.",
+  "plan/tools-projects.restore-not-archived": "Project {{id}} \"{{name}}\" is not archived, so nothing changed. Work can already be started in it.",
   "plan/tools-projects.restore-project-restored-project-work": "Restored project {{id}} \"{{name}}\"; work can be started in it again. The automations its archive paused are still paused.\n{{describeProjectInFull}}",
-  "plan/tools-projects.move-session": "Moves a session to another project, or to Unassigned when project_id is null. Only the project it is filed under changes: the session keeps its id, history, state, worktree and branch, and a running agent is not interrupted. The move is recorded in the session's log. A closed session cannot be moved, nor one moved into an archived project. When the person names the session or the project loosely, find it with list_sessions or list_projects, and ask if more than one fits.",
-  "plan/tools-projects.move-session-session-id": "The session to move (from list_sessions).",
-  "plan/tools-projects.move-session-project-id": "The project to list it under (from list_projects); null for Unassigned.",
-  "plan/tools-projects.move-session-workspace-has-unassigned": "This workspace has no Unassigned project to move the session to.",
-  "plan/tools-projects.move-session-project-workspace-list": "No project {{projectId}} in this workspace. list_projects names the ones there are.",
-  "plan/tools-projects.move-session-project-archived-so": "Project \"{{name}}\" is archived, so nothing new can be listed in it. Nothing was moved; ask the person for another project.",
+  "plan/tools-projects.move-session": "Moves a session to another project, or to Unassigned.\n\nMoves a session to another project, or to Unassigned when project_id is null. Only the project it is filed under changes: the session keeps its id, history, state, worktree and branch, and a running agent is not interrupted. The move is recorded in the session's log. A closed session cannot be moved, nor one moved into an archived project. When the person names the session or the project loosely, find them with list_sessions or list_projects, and ask if more than one fits.",
+  "plan/tools-projects.move-session-session-id": "The session to move (from list_sessions). Required.",
+  "plan/tools-projects.move-session-project-id": "The project to list it under (from list_projects), or null for Unassigned. Required.",
+  "plan/tools-projects.move-session-workspace-has-unassigned": "This workspace has no Unassigned project to move the session to. Nothing was moved; ask the person which project to use.",
+  "plan/tools-projects.move-session-project-workspace-list": "No project {{projectId}} in this workspace. Nothing was moved; list_projects names the ones there are.",
+  "plan/tools-projects.move-session-project-archived-so": "Project \"{{name}}\" is archived, so nothing new can be listed in it. Nothing was moved. Ask the person for another project.",
   "plan/tools-projects.move-session-session-already-nothing": "Session {{id}} \"{{name}}\" is already in \"{{name2}}\". Nothing changed.",
   "plan/tools-projects.move-session-moved-session-from": "Moved session {{id}} \"{{name}}\" from {{fromLabel}} to \"{{name2}}\" ({{id2}}). It keeps its id, history, state ({{state}}) and worktree; nothing on the host changed.",
-  "plan/tools-projects.checked": "{{field}}breaks the rule its description gives",
-  "plan/tools-projects.checked-refusal": "Not a project the console would take: {{issues}}.",
+  "plan/tools-projects.checked": "{{field}}breaks the rule in that field's description",
+  "plan/tools-projects.checked-refusal": "Not a valid project, so nothing was saved: {{issues}}. Fix the fields named and call again.",
   "plan/tools-watch.events-help": "created (a task was added), status_changed (moved between Not started, In progress and In review), completed (moved to Done), reopened (moved out of Done), blocked, unblocked, deleted, rescheduled (its due date changed), reassigned (moved to another project or milestone), session_linked (a session was attached to it)",
   "plan/tools-watch.events": "The changes that wake you. Default: {{taskWakeDefault}}. One of: {{eventsHelp}}.",
   "plan/tools-watch.purpose": "Why you follow it, in a line; you are reminded of it when it wakes you.",
@@ -2973,40 +3003,51 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "plan/tools-watch.unwatch-description": "Stops following a {{scope}}'s tasks: they will no longer wake you. The {{scope}} itself is untouched.",
   "plan/tools-watch.watch": "There is no {{scope}} {{id}} you can read: list_projects lists the projects, list_tasks names each task's milestone.",
   "plan/tools-watch.assert-room": "You already follow {{subscriptionsPerBot}} sessions, pull requests, projects and milestones. Unwatch one you no longer need (list_watches shows them) first.",
-  "plan/tools.list-projects": "Lists the workspace's projects with their ids, how many repositories each holds, and the host and agent a new session is offered. Archived projects are left out unless include_archived is true. Use get_project for one project's repositories.",
-  "plan/tools.list-projects-include-archived": "Also list retired projects, marked archived.",
-  "plan/tools.list-projects-there-projects-task": "There are no projects. A task with no project is filed under Unassigned.",
-  "plan/tools.get-project": "Reads one project: its name, its repositories with their base branches (the default marked) and the installation_id and github_repo_id update_project takes back, and the host and agent a new session is offered. Use plan_summary for how its tasks stand, and list_sessions with project_id for the sessions in it.",
-  "plan/tools.get-project-project-id": "A project id from list_projects.",
-  "plan/tools.list-tasks": "Lists tasks on the plan's board with their column, version, project, milestone, due date, priority and blocked reason, filtered by project, milestone, column or due dates; at most {{tasksLimitMax}} per call. Use get_task for a task's notes and sessions, and plan_summary for progress and what needs the person. No tasks means none match the filters, not that the board is empty.",
-  "plan/tools.list-tasks-project-id": "Only tasks of this project (list_projects).",
-  "plan/tools.list-tasks-milestone-id": "Only tasks under this milestone.",
-  "plan/tools.list-tasks-due-from": "Due on or after this day, YYYY-MM-DD.",
-  "plan/tools.list-tasks-due-to": "Due on or before this day, YYYY-MM-DD.",
+  "plan/tools.list-projects": "Lists the workspace's projects, with their ids and repository counts.\n\nLists the workspace's projects with their ids, how many repositories each holds, and the host and agent a new session is offered there. Archived projects are left out unless include_archived is true. A task or session with no project goes under Unassigned, the project for work with no project. Use get_project for one project's repositories.",
+  "plan/tools.list-projects-include-archived": "Also list archived projects, marked archived. Default false.",
+  "plan/tools.list-projects-there-projects-task": "There are no projects yet. A task with no project goes to Unassigned; make a project with create_project when the person wants one.",
+  "plan/tools.get-project": "Reads one project: its repositories, default host and agent, and the ids to update it.\n\nReads one project: its name, its repositories with their base branches (the default marked), and the host and agent a new session is offered. Its installation_id and github_repo_id are the ones update_project takes back. For how its tasks stand, use plan_summary; for its sessions, use list_sessions with project_id.",
+  "plan/tools.get-project-project-id": "A project id from list_projects. Required.",
+  "plan/tools.list-tasks": "Lists tasks on the plan board, filtered by project, milestone, column or due dates.\n\nLists tasks on the plan's board with their column, version, project, milestone, due date, priority and blocked reason. Filter by project, milestone, column (status) or due dates. For a task's notes and sessions, use get_task; for progress and what needs the person, use plan_summary. No tasks means none match the filters, not that the board is empty.\n\nLimits: at most {{tasksLimitMax}} tasks per call.",
+  "plan/tools.list-tasks-project-id": "Only tasks of this project (from list_projects). Default: every project.",
+  "plan/tools.list-tasks-milestone-id": "Only tasks under this milestone (plan_summary or a task's milestone shows its id). Default: every milestone.",
+  "plan/tools.list-tasks-status": "Only tasks in this column: todo (Not started), doing (In progress), review (In review) or done. Default: every column.",
+  "plan/tools.list-tasks-due-from": "Only tasks due on or after this day, YYYY-MM-DD. Default: no lower bound.",
+  "plan/tools.list-tasks-due-to": "Only tasks due on or before this day, YYYY-MM-DD. Default: no upper bound.",
+  "plan/tools.list-tasks-limit": "How many tasks to show, 1 to {{tasksLimitMax}}. Default 25.",
   "plan/tools.list-tasks-hint": "Narrow by project_id, milestone_id, status or due dates, or raise limit.",
-  "plan/tools.get-task": "Reads one task: its title, column, version, project, milestone, due date, priority, blocked reason, notes, and the sessions working on it. Read it again before update_task or move_task when your version may be old.",
-  "plan/tools.plan-summary": "Says where each project stands: tasks done of total, what is in progress, what needs the person (blocked, or past its due date in the person's zone), the next task due, and each milestone's progress and target date. Pass project_id for one project. Projects with no task and no milestone are not listed.",
-  "plan/tools.plan-summary-project-id": "Only this project (list_projects).",
-  "plan/tools.plan-summary-project-has-tasks": "That project has no tasks and no milestones yet.",
-  "plan/tools.plan-summary-plan-empty-project": "The plan is empty: no project has a task or a milestone yet.",
+  "plan/tools.get-task": "Reads one task: its column, version, notes and the sessions working on it.\n\nReads one task: its title, column, version, project, milestone, due date, priority, blocked reason, notes, and the sessions working on it. Read it again before update_task or move_task when the version you hold may be old.",
+  "plan/tools.task-id": "A task id from list_tasks. Required.",
+  "plan/tools.plan-summary": "Says where each project and milestone stands, and what needs the person.\n\nSays where each project stands: tasks done of total, what is in progress, what needs the person (blocked, or past its due date in the person's time zone), the next task due, and each milestone's progress and target date. Pass project_id for one project. Projects with no task and no milestone are left out. For the tasks themselves, use list_tasks.",
+  "plan/tools.plan-summary-project-id": "Only this project (from list_projects). Default: every project.",
+  "plan/tools.plan-summary-project-has-tasks": "That project has no tasks and no milestones yet. Add a task with create_task if the person wants one.",
+  "plan/tools.plan-summary-plan-empty-project": "The plan is empty: no project has a task or a milestone yet. Add a task with create_task if the person wants one.",
   "plan/tools.plan-summary-plan-tasks-done": "Plan: {{done}} of {{total}} tasks done, {{doing}} in progress, {{needsInput}} need the person, {{milestonesCompleted}} of {{milestones}} milestones complete.",
-  "plan/tools.create-task": "Adds a task to the plan's board, at the end of its column (Not started unless status says otherwise). A task you make waits in your person's Inbox until they take it up. Without project_id or milestone_id it is filed under Unassigned; a milestone brings its own project. Title up to {{taskTitleMax}} characters, notes up to {{taskNotesMax}}. Use list_tasks first when the task may already exist.",
-  "plan/tools.create-task-project-id": "The project to file it under.",
-  "plan/tools.create-task-milestone-id": "A milestone of that project.",
-  "plan/tools.create-task-due-time": "HH:MM on the due day; needs due_date.",
-  "plan/tools.update-task": "Edits a task's title, notes, project, milestone, due date, priority or blocked reason; only the fields you pass change, and null clears one. Use move_task to change its column. blocked_reason (up to {{taskBlockedReasonMax}} characters) marks it as waiting on the person; null unblocks it. Needs the version you read.",
-  "plan/tools.update-task-project-id": "File it under this project; a milestone of another project is dropped.",
-  "plan/tools.update-task-milestone-id": "A milestone (it moves the task to the milestone's project), or null.",
-  "plan/tools.update-task-due-date": "YYYY-MM-DD, or null to clear.",
-  "plan/tools.update-task-blocked-reason": "Why it waits on the person, in a sentence; null unblocks it.",
-  "plan/tools.update-task-message": "nothing to change: pass at least one field",
+  "plan/tools.create-task": "Adds a task to the plan board; it waits in the person's Inbox until they take it up.\n\nAdds a task to the plan's board, at the end of its column (Not started unless status says otherwise). A task you make waits in the person's Inbox until they take it up. Without project_id or milestone_id it goes under Unassigned; a milestone brings its own project. Use list_tasks first when the task may already exist; to change one that does, use update_task.\n\nLimits: title up to {{taskTitleMax}} characters, notes up to {{taskNotesMax}}.",
+  "plan/tools.create-task-title": "What the work is, up to {{taskTitleMax}} characters. Required.",
+  "plan/tools.create-task-notes": "Details, in Markdown, up to {{taskNotesMax}} characters. Default none.",
+  "plan/tools.create-task-status": "The column to add it to: todo (Not started), doing (In progress), review (In review) or done. Default todo.",
+  "plan/tools.create-task-project-id": "The project to file it under (from list_projects). Default: the milestone's project, else Unassigned.",
+  "plan/tools.create-task-milestone-id": "A milestone of that project. Default none.",
+  "plan/tools.create-task-due-date": "The day it is due, YYYY-MM-DD. Default none.",
+  "plan/tools.create-task-due-time": "HH:MM (24-hour) on the due day; needs due_date. Default none.",
+  "plan/tools.update-task": "Edits a task's title, notes, project, milestone, due date, priority or blocked reason.\n\nEdits a task. Only the fields you pass change, and null clears one. To change its column or its place in the column, use move_task. blocked_reason marks the task as waiting on the person; null unblocks it. Needs expected_version, the version you read with get_task or list_tasks: if someone changed the task since, the write is refused; read it again and decide again.\n\nLimits: blocked_reason up to {{taskBlockedReasonMax}} characters.",
+  "plan/tools.update-task-title": "The new title, up to {{taskTitleMax}} characters. Default unchanged.",
+  "plan/tools.update-task-notes": "New notes, in Markdown; they replace the notes whole. Default unchanged.",
+  "plan/tools.update-task-project-id": "File it under this project (from list_projects); a milestone of another project is dropped. Default unchanged.",
+  "plan/tools.update-task-milestone-id": "A milestone (it moves the task to that milestone's project), or null to clear. Default unchanged.",
+  "plan/tools.update-task-due-date": "The day it is due, YYYY-MM-DD, or null to clear. Default unchanged.",
+  "plan/tools.update-task-due-time": "HH:MM (24-hour) on the due day, or null to clear. Default unchanged.",
+  "plan/tools.update-task-priority": "urgent, high, medium or low, as for create_task, or null to clear. Default unchanged.",
+  "plan/tools.update-task-blocked-reason": "Why it waits on the person, in a sentence, up to {{taskBlockedReasonMax}} characters; null unblocks it. Default unchanged.",
+  "plan/tools.update-task-message": "Nothing to change: pass at least one field besides task_id and expected_version.",
   "plan/tools.update-task-updated-task-now": "Updated task {{id}} \"{{title}}\", now at v{{version}}.\n{{describeTaskInFull}}",
-  "plan/tools.move-task": "Moves a task to a column (todo, doing, review, done), first in it or directly after another task of that column. Moving to done completes it and clears a blocked reason; moving out of done reopens it. Needs the version you read. Use update_task for anything but the column or the order.",
-  "plan/tools.move-task-after-task-id": "Place it directly after this task of the target column; omit or null for first.",
+  "plan/tools.move-task": "Moves a task to another column, or to a place in its column.\n\nMoves a task to a column: todo, doing, review or done. It goes first in that column, or directly after another task there. Moving to done completes it and clears a blocked reason; moving out of done reopens it. Needs expected_version, the version you read. For anything but the column or the order, use update_task.",
+  "plan/tools.move-task-after-task-id": "Place it directly after this task of the target column. Default null: first in the column.",
   "plan/tools.move-task-moved-task-now": "Moved task {{id}} \"{{title}}\" to {{status}} ({{place}}), now at v{{version}}.",
-  "plan/tools.status": "The column: todo (Not started), doing (In progress), review (In review) or done.",
-  "plan/tools.priority": "How much it matters: urgent (drop other work for it), high, medium or low. Leave it off unless the person said or it is plainly urgent.",
-  "plan/tools.expected-version": "The version you last read the task at (list_tasks or get_task shows it as \"v<n>\"). If someone changed the task since, the write is refused: read it again and decide again.",
+  "plan/tools.status": "The column: todo (Not started), doing (In progress), review (In review) or done. Required.",
+  "plan/tools.priority": "How much it matters: urgent (drop other work for it), high, medium or low. Leave it off unless the person said so or it is plainly urgent. Default none.",
+  "plan/tools.expected-version": "The version you last read the task at: list_tasks and get_task show it as \"v<n>\", and it changes each time the task changes. Required. If someone changed the task since, the write is refused: read it again and decide again.",
   "plan/tools.describe-project": "Unassigned: where work with no project goes",
   "plan/tools.describe-project-in-full": "(Unassigned: where work with no project goes)",
   "plan/tools.describe-summary-project-tasks-done": "Project {{projectId}}{{name}}: {{replace}}, {{done}} of {{total}} tasks done",
