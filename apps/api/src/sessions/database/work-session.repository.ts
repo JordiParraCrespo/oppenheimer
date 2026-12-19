@@ -973,17 +973,6 @@ export class WorkSessionRepository
   }
 }
 
-/**
- * Each order's sort key: the expression, the type its printed text casts back to, and
- * which side of the cursor the next page is on. Both halves of `(key, id)` sort the
- * same way, so one row comparison resumes a walk.
- *
- * No index serves these, deliberately: `lastEventAt` is rewritten by every fold, and
- * an index on it would make every append a non-HOT update of `work_session`. A page is
- * a top-N sort over one workspace's sessions (found by the organization prefix of
- * `UQ_work_session_organization_slug`), a few thousand rows at most, sorted in memory
- * in well under a millisecond.
- */
 /** Each field of the session search as SQL over the scoped `session`; `:pattern` and `:unassigned` are bound once. */
 const SEARCHED: Record<SessionSearchField, string> = {
   name: 'session.name ILIKE :pattern',
@@ -996,6 +985,17 @@ const SEARCHED: Record<SessionSearchField, string> = {
                   AND "matched"."repositoryFullName" ILIKE :pattern)`,
 };
 
+/**
+ * Each order's sort key: the expression, the type its printed text casts back to, and
+ * which side of the cursor the next page is on. Both halves of `(key, id)` sort the
+ * same way, so one row comparison resumes a walk.
+ *
+ * No index serves these, deliberately: `lastEventAt` is rewritten by every fold, and
+ * an index on it would make every append a non-HOT update of `work_session`. A page is
+ * a top-N sort over one workspace's sessions (found by the organization prefix of
+ * `UQ_work_session_organization_slug`), a few thousand rows at most, sorted in memory
+ * in well under a millisecond.
+ */
 const SORT_KEYS: Record<
   NonNullable<SessionFilters['sort']>,
   { expression: string; type: 'timestamptz' | 'text'; after: '<' | '>' }
