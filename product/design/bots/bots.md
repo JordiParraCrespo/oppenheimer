@@ -1838,8 +1838,8 @@ person can, past the installation that is the workspace's access control
 | Tool | Does | Default |
 |------|------|---------|
 | `list_automations` / `get_automation` / `run_history` | The workspace's automations, one with its trigger and settings, and their past runs | auto |
-| `automations_create` | Save an automation: an agent's task in a session, on a host or in a cloud, started by its triggers (the routine's own trigger fields). Built 2026-12-19 (#1352) over the create-automation command, checked by the shared schema before any card; one whose agent runs at full permission is a card of its own under Ask and Auto, past every grant | ask |
-| `automations_run` | Start one run of a session automation now, over run-automation (it runs while paused and outside the hourly cap, as the console's Run now does), keyed on the call or its approval. A routine's id is refused: a routine runs with `update_routine` | ask |
+| `automations_create` | Save an automation: an agent's task in a session, on a host or in a cloud, started by a schedule, a GitHub event or new Gmail mail (the routine's own trigger fields; a webhook or a Slack message starts only a routine). Built 2026-12-19 (#1352) over the create-automation command, checked by the shared schema before any card; one whose agent runs at full permission is a card of its own under Ask and Auto, past every grant | ask |
+| `automations_run` | Start one run of a session automation now, over run-automation (it runs while paused and outside the hourly cap, as the console's Run now does), keyed on the call or its approval; a run of an automation at full permission is a card of its own under Ask and Auto. A routine's id is refused: a routine runs with `update_routine` | ask |
 | `update_automation` / `delete_automation` / `pause_automation` / `resume_automation` | Change, delete, stop and restart an automation (not built) | ask |
 
 **A routine or an automation** (2026-12-19, #1352). A routine is a turn of

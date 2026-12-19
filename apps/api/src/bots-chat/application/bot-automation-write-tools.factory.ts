@@ -5,6 +5,8 @@ import {
   CLOUD_AGENT_IDS,
   type CreateAutomationDto,
   createAutomationSchema,
+  FIELD_BOUNDS,
+  fitsPromptBound,
   MAX_AUTOMATION_REPOSITORIES,
   MAX_AUTOMATION_TRIGGERS,
 } from '@oppenheimer/shared';
@@ -17,6 +19,7 @@ import {
 import { z } from 'zod/v4';
 import { CreateAutomationCommand } from '../../automations/commands/create-automation/create-automation.command';
 import { RunAutomationCommand } from '../../automations/commands/run-automation/run-automation.command';
+import type { AutomationTarget } from '../../automations/domain/automation.types';
 import type { AutomationDetail } from '../../automations/domain/automation-read.types';
 import { FindAutomationQuery } from '../../automations/queries/find-automation/find-automation.query';
 import { toCreateAutomationInput } from '../bot-automation-tool.mapper';
@@ -26,7 +29,7 @@ import { idempotencyKeyOf } from '../domain/bot-tool-idempotency.policy';
 import { cut } from '../domain/bot-tool-text.policy';
 import { describePlace, describeState, describeTrigger } from './bot-automation-tools.factory';
 import { BotMailAccountsResolver } from './bot-mail-accounts.resolver';
-import { routineTriggerSchema } from './bot-routine-tools.factory';
+import { automationTriggerSchema } from './bot-routine-tools.factory';
 import {
   type BotToolArea,
   type BotToolCallContext,
@@ -36,7 +39,6 @@ import {
 } from './bot-tool.factory';
 
 const NAME_MAX = 200;
-const PROMPT_MAX = 8_000;
 
 const createInput = z.object({
   name: z
@@ -48,9 +50,18 @@ const createInput = z.object({
   prompt: z
     .string()
     .trim()
-    .min(1)
-    .max(PROMPT_MAX)
-    .describe(promptText('routines/tools-automation-write.automations-create-prompt')),
+    .min(FIELD_BOUNDS.prompt.min)
+    .max(FIELD_BOUNDS.prompt.maxBytes)
+    .refine(fitsPromptBound, {
+      message: promptText('routines/tools-automation-write.automations-create-prompt-too-long', {
+        maxBytes: String(FIELD_BOUNDS.prompt.maxBytes),
+      }),
+    })
+    .describe(
+      promptText('routines/tools-automation-write.automations-create-prompt', {
+        maxBytes: String(FIELD_BOUNDS.prompt.maxBytes),
+      }),
+    ),
   project_id: z
     .uuid()
     .describe(promptText('routines/tools-automation-write.automations-create-project-id')),
@@ -78,7 +89,7 @@ const createInput = z.object({
     .max(MAX_AUTOMATION_REPOSITORIES)
     .describe(promptText('routines/tools-automation-write.automations-create-repositories')),
   triggers: z
-    .array(routineTriggerSchema)
+    .array(automationTriggerSchema)
     .min(1)
     .max(MAX_AUTOMATION_TRIGGERS)
     .describe(promptText('routines/tools-automation-write.automations-create-triggers')),
@@ -183,9 +194,17 @@ export class BotAutomationWriteToolsFactory implements BotToolArea {
           .uuid()
           .describe(promptText('routines/tools-automation-write.automations-run-automation-id')),
       }),
+      // A run of an automation at full permission is a card of its own under Ask and Auto.
+      escalates: async (input, context) => {
+        const automation = await this.sessionAutomation(input.automation_id, context).catch(
+          () => null,
+        );
+        return automation !== null && atFullPermission(automation.target);
+      },
       summarize: async (input, context) => {
         const automation = await this.sessionAutomation(input.automation_id, context);
-        return `Run automation "${automation.name}" now`;
+        const full = atFullPermission(automation.target) ? ', at full permission' : '';
+        return `Run automation "${automation.name}" now${full}`;
       },
       run: async (input, context) => {
         const automation = await this.sessionAutomation(input.automation_id, context);
@@ -249,4 +268,9 @@ export class BotAutomationWriteToolsFactory implements BotToolArea {
       ),
     );
   }
+}
+
+/** Whether a session automation's agent runs at full permission. */
+function atFullPermission(target: AutomationTarget): boolean {
+  return target.kind === 'session' && target.revision.permission === 'full';
 }

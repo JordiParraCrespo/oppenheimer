@@ -106,14 +106,20 @@ const webhookTrigger = z
   .object({ source: z.literal('webhook') })
   .describe(promptText('routines/tools.webhook-trigger'));
 
-/** One trigger as a bot names it, for a routine or an automation (`routineTriggers` maps it). */
-export const routineTriggerSchema = z.union([
+const routineTriggerSchema = z.union([
   scheduleTrigger,
   githubTrigger,
   gmailTrigger,
   slackTrigger,
   webhookTrigger,
 ]);
+
+/**
+ * One trigger of an automation (a session's), as a bot names it: a routine's
+ * but a webhook or a Slack message, which start only a routine (a webhook URL
+ * is a routine's own, a Slack message comes through the bot's Slack app).
+ */
+export const automationTriggerSchema = z.union([scheduleTrigger, githubTrigger, gmailTrigger]);
 
 const routineInput = z.object({
   action: z.enum(ROUTINE_ACTIONS).describe(promptText('routines/tools.routine-action')),

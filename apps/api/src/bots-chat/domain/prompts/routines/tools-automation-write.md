@@ -2,7 +2,7 @@
 
 <!-- fragment: automations-create -->
 
-Saves a new automation: a task an agent runs in a session (on a host, in Claude Code's cloud started from a host, or at a vendor), started by its triggers (a schedule, a GitHub event, new Gmail mail, a Slack message or a webhook). Use it when the work is an agent's session on a repository, such as a nightly dependency update or a triage of new issues. When the work is a turn of your own (reading mail, posting a summary, checking something and telling the person), it is a routine: use update_routine instead. The person approves it first, unless they gave you full access; an automation whose agent runs at full permission always asks. Check list_automations first so you do not make a second one. It listens as soon as it is saved, unless active is false; its runs show in run_history. Up to {{triggersMax}} triggers and {{repositoriesMax}} repositories.
+Saves a new automation: a task an agent runs in a session (on a host, in Claude Code's cloud started from a host, or at a vendor), started by its triggers (a schedule, a GitHub event or new Gmail mail). Use it when the work is an agent's session on a repository, such as a nightly dependency update or a triage of new issues. When the work is a turn of your own (reading mail, posting a summary, checking something and telling the person), it is a routine: use update_routine instead. The person approves it first, unless they gave you full access; an automation whose agent runs at full permission always asks. Check list_automations first so you do not make a second one. It listens as soon as it is saved, unless active is false; its runs show in run_history. Up to {{triggersMax}} triggers and {{repositoriesMax}} repositories.
 
 <!-- fragment: automations-create-name -->
 
@@ -10,7 +10,11 @@ What it is called, in a few words: "Nightly dependency update".
 
 <!-- fragment: automations-create-prompt -->
 
-What the agent does each time it runs, written for the agent: complete on its own, since it sees nothing of this chat.
+What the agent does each time it runs, written for the agent: complete on its own, since it sees nothing of this chat. At most {{maxBytes}} bytes.
+
+<!-- fragment: automations-create-prompt-too-long -->
+
+Too long: at most {{maxBytes}} bytes (UTF-8). Write a shorter brief; the agent can read the repository for the rest.
 
 <!-- fragment: automations-create-project-id -->
 
@@ -38,7 +42,7 @@ The repositories its runs work in, each by installation_id and github_repo_id as
 
 <!-- fragment: automations-create-triggers -->
 
-What starts a run, one or more: the same triggers update_routine takes.
+What starts a run, one or more: a schedule, a GitHub event or new Gmail mail, with the fields update_routine takes. A webhook or a Slack message starts only a routine (update_routine).
 
 <!-- fragment: automations-create-permission -->
 
@@ -66,7 +70,7 @@ Saved automation {{id}} "{{name}}", {{state}}: {{agent}} runs it {{where}} when 
 
 <!-- fragment: automations-run -->
 
-Starts one run of an automation now, outside its triggers, and gives back the run's id; it runs while paused too, and outside its hourly cap. The person approves it first, unless they gave you full access. If another run of it is still live, its overlap rule decides whether this one is skipped or queued. Use run_history afterwards to see the run, and get_session to read what its agent did. For a routine, use update_routine with action run_now: a routine is a turn of your own, an automation runs an agent in a session.
+Starts one run of an automation now, outside its triggers, and gives back the run's id; it runs while paused too, and outside its hourly cap. The person approves it first, unless they gave you full access; one whose agent runs at full permission always asks. If another run of it is still live, its overlap rule decides whether this one is skipped or queued. Use run_history afterwards to see the run, and get_session to read what its agent did. For a routine, use update_routine with action run_now: a routine is a turn of your own, an automation runs an agent in a session.
 
 <!-- fragment: automations-run-automation-id -->
 

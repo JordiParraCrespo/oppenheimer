@@ -32,7 +32,7 @@ const CREATE = {
   triggers: [{ source: 'schedule', frequency: 'weekly', days: [0], hour: 22, minute: 0 }],
 };
 
-function setup(permission: BotToolContext['permission'], target = 'session') {
+function setup(permission: BotToolContext['permission'], target = 'session', runsAt = 'auto') {
   const request = vi.fn(async () => ({ status: 'requested' as const, approvalId: 'approval-1' }));
   const context: BotToolContext = {
     owner,
@@ -62,7 +62,7 @@ function setup(permission: BotToolContext['permission'], target = 'session') {
           isPaused: false,
           pausedReason: null,
           triggers: [],
-          target: { kind: target },
+          target: { kind: target, revision: { permission: runsAt } },
         },
         digest: null,
       };
@@ -125,6 +125,18 @@ describe('automations_create', () => {
     expect(commandBus.execute).not.toHaveBeenCalled();
   });
 
+  // What breaks this: an automation saved with a trigger that can never fire
+  // for it (a webhook URL and a Slack message start only a routine).
+  it('takes no webhook or Slack trigger, which start only a routine', async () => {
+    for (const trigger of [{ source: 'webhook' }, { source: 'slack', channels: ['C01'] }]) {
+      const { call, request, commandBus } = setup('full');
+      const result = await call('automations_create', { ...CREATE, triggers: [trigger] });
+      expect(result.isError).toBe(true);
+      expect(request).not.toHaveBeenCalled();
+      expect(commandBus.execute).not.toHaveBeenCalled();
+    }
+  });
+
   // What breaks this: an agent at full permission set running unattended on a
   // standing grant or Auto's reviewer.
   it('asks on a card of its own for an automation at full permission, but under Full access', async () => {
@@ -142,6 +154,17 @@ describe('automations_create', () => {
 });
 
 describe('automations_run', () => {
+  // What breaks this: another run of a full-permission agent let through by
+  // a standing grant or Auto's reviewer.
+  it('asks on a card of its own to run an automation at full permission, but under Full access', async () => {
+    const { call, request } = setup('auto', 'session', 'full');
+    await call('automations_run', { automation_id: AUTOMATION });
+    expect(request.mock.calls[0]?.[0]).toMatchObject({ perCallOnly: true });
+    expect(request.mock.calls[0]?.[0].summary).toBe(
+      'Run automation "Weekly lockfile audit" now, at full permission',
+    );
+  });
+
   it('asks first under Auto, then runs through run-automation keyed on the call', async () => {
     const asked = setup('auto');
     await asked.call('automations_run', { automation_id: AUTOMATION });
