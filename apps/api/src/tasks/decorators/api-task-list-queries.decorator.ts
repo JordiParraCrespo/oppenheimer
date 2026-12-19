@@ -44,7 +44,8 @@ export function ApiTaskListQueries() {
       required: false,
       type: String,
       example: 'Europe/Madrid',
-      description: 'The reader’s zone, with `todoDay`: what “ticked done that day” is read in.',
+      description:
+        'The reader’s zone as an IANA name (an offset such as `+05:30` is refused), with `todoDay`: what “ticked done that day” is read in.',
     }),
     ApiQuery({
       name: 'limit',

@@ -20163,7 +20163,7 @@
             "name": "timeZone",
             "required": false,
             "in": "query",
-            "description": "The reader’s zone, with `todoDay`: what “ticked done that day” is read in.",
+            "description": "The reader’s zone as an IANA name (an offset such as `+05:30` is refused), with `todoDay`: what “ticked done that day” is read in.",
             "schema": {
               "example": "Europe/Madrid",
               "type": "string"

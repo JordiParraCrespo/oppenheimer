@@ -210,6 +210,16 @@ const queryFlag = z
   .transform((value) => (value === undefined ? undefined : value === 'true'));
 
 /**
+ * A zone Postgres reads as JavaScript does: an IANA name (`Europe/Madrid`,
+ * `UTC`, `Etc/GMT+5`). An offset (`+05:30`, `-0300`) passes `Intl`, but
+ * `AT TIME ZONE` reads it as POSIX, its sign flipped, so it is refused.
+ */
+const ianaTimeZoneSchema = timeZoneSchema.refine(
+  (zone) => /^[A-Za-z]/.test(zone) && !/^(UTC|GMT)[+-]/i.test(zone),
+  { message: 'an IANA time zone name, not an offset' },
+);
+
+/**
  * `GET /tasks`: one page of tasks in board order (status, then rank). Every
  * filter narrows: a project, a milestone, the tasks a session is on, a range
  * of due dates (the calendar's window), some statuses (comma-separated),
@@ -236,7 +246,7 @@ export const listTasksQuerySchema = z
     awaitingTriage: queryFlag,
     todoDay: calendarDateSchema.optional(),
     today: calendarDateSchema.optional(),
-    timeZone: timeZoneSchema.optional(),
+    timeZone: ianaTimeZoneSchema.optional(),
     limit: z.coerce.number().int().min(1).max(TASK_LIST_PAGE_MAX).default(TASK_LIST_PAGE_DEFAULT),
     cursor: z.string().min(1).max(512).optional(),
   })

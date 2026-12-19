@@ -17410,7 +17410,7 @@ export type FindTasksData = {
          */
         today?: string;
         /**
-         * The reader’s zone, with `todoDay`: what “ticked done that day” is read in.
+         * The reader’s zone as an IANA name (an offset such as `+05:30` is refused), with `todoDay`: what “ticked done that day” is read in.
          */
         timeZone?: string;
         /**
