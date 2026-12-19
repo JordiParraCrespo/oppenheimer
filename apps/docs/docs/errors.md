@@ -488,8 +488,9 @@ repository, or a pin names a token that does not open it.
 
 ## Pull requests
 
-The Pull requests area reads GitHub live through the workspace's installations
-and keeps nothing of a pull request but which repositories the caller watches.
+Pull requests (the Inbox's cards, Analytics' GitHub tab and the bots' GitHub
+tools) are read live from GitHub through the workspace's installations
+and nothing of a pull request is kept but which repositories the caller watches.
 
 | Code                               | Title                                | HTTP |
 | ---------------------------------- | ------------------------------------ | ---- |

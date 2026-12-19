@@ -1,7 +1,6 @@
 import {
   heyApiSdk,
   type PullRequestAnalyticsResponseDto,
-  type PullRequestDetailResponseDto,
   type PullRequestQueueResponseDto,
   type PullRequestRowDto,
 } from '@oppenheimer/api-client';
@@ -9,23 +8,13 @@ import { callApi } from '@oppenheimer/frontend-core';
 import { injectable } from 'inversify';
 import {
   type LaneReason,
-  type LineCommentInput,
   type MergeMethod,
-  type PullRequestActivityItem,
   type PullRequestAddress,
   type PullRequestAnalytics,
   type PullRequestAnalyticsRange,
-  type PullRequestBrief,
-  type PullRequestComment,
-  PullRequestDetailEntity,
   PullRequestEntity,
-  type PullRequestEntityProps,
-  type PullRequestFile,
   type PullRequestQueue,
   type PullRequestQueueName,
-  type ReviewInput,
-  type ReviewOutcome,
-  type ReviewSession,
   sourceOf,
   type WatchedRepository,
 } from './pull-request.entity';
@@ -51,11 +40,7 @@ function laneReasonOf(dto: PullRequestRowDto['laneReason']): LaneReason {
 }
 
 function toEntity(dto: PullRequestRowDto): PullRequestEntity {
-  return new PullRequestEntity(toEntityProps(dto));
-}
-
-function toEntityProps(dto: PullRequestRowDto): PullRequestEntityProps {
-  return {
+  return new PullRequestEntity({
     installationId: sourceOf(dto.installationId),
     githubRepoId: dto.githubRepoId,
     repository: dto.repository,
@@ -79,7 +64,7 @@ function toEntityProps(dto: PullRequestRowDto): PullRequestEntityProps {
     unread: dto.unread,
     headSha: dto.headSha,
     openedAt: new Date(Math.floor(Date.now() / 1000) * 1000 - dto.waitingSeconds * 1000),
-  };
+  });
 }
 
 function toQueue(dto: PullRequestQueueResponseDto): PullRequestQueue {
@@ -94,33 +79,6 @@ function toQueue(dto: PullRequestQueueResponseDto): PullRequestQueue {
     filling: dto.filling,
     unreadable: dto.unreadable,
   };
-}
-
-function toDetail(dto: PullRequestDetailResponseDto): PullRequestDetailEntity {
-  return new PullRequestDetailEntity({
-    ...toEntityProps(dto),
-    body: dto.body,
-    baseRef: dto.baseRef,
-    fromFork: dto.fromFork,
-    state: dto.state,
-    changedFiles: dto.changedFiles,
-    folders: dto.folders,
-    checkCounts: {
-      total: dto.checkCounts.total,
-      passed: dto.checkCounts.passed,
-      failed: dto.checkCounts.failed,
-      pending: dto.checkCounts.pending,
-    },
-    gates: dto.gates,
-    reviewers: dto.reviewers,
-    viewerLogin: dto.viewerLogin ?? null,
-    failingChecks: dto.checkCounts.failing.map(({ name, url, title }) => ({ name, url, title })),
-    ciFindings: dto.ciFindings.map((finding) => ({
-      ...finding,
-      evidence: [...finding.evidence],
-      updatedAt: new Date(finding.updatedAt),
-    })),
-  });
 }
 
 function toAnalytics(dto: PullRequestAnalyticsResponseDto): PullRequestAnalytics {
@@ -192,9 +150,10 @@ function toAnalytics(dto: PullRequestAnalyticsResponseDto): PullRequestAnalytics
 }
 
 /**
- * The Pull requests area's reads and writes. Everything is GitHub's, read live
- * by the API: a review, a comment and a merge are made with the caller's own
- * GitHub token, so they land in GitHub as that person.
+ * Pull request reads and writes: the Inbox's queues and merge, the watched
+ * repositories and GitHub analytics. Everything is GitHub's, read live by the
+ * API: a merge is made with the caller's own GitHub token, so it lands in
+ * GitHub as that person.
  */
 @injectable()
 export class PullRequestsRepository {
@@ -205,126 +164,9 @@ export class PullRequestsRepository {
     });
   }
 
-  find(address: PullRequestAddress): Promise<PullRequestDetailEntity> {
-    return callApi(PullRequestsErrors.FETCH_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findPullRequest({ path: address }));
-      return toDetail(data);
-    });
-  }
-
-  files(address: PullRequestAddress): Promise<PullRequestFile[]> {
-    return callApi(PullRequestsErrors.FETCH_FILES_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findPullRequestFiles({ path: address }));
-      return data.map((file) => ({
-        ...file,
-        previousPath: file.previousPath ?? null,
-        patch: file.patch ?? null,
-      }));
-    });
-  }
-
-  brief(address: PullRequestAddress): Promise<PullRequestBrief> {
-    return callApi(PullRequestsErrors.FETCH_BRIEF_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findPullRequestBrief({ path: address }));
-      return { ...data, lookFirst: data.lookFirst ?? null };
-    });
-  }
-
-  comments(address: PullRequestAddress): Promise<PullRequestComment[]> {
-    return callApi(PullRequestsErrors.FETCH_FILES_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findPullRequestComments({ path: address }));
-      return data.map((comment) => ({
-        ...comment,
-        line: comment.line ?? null,
-        createdAt: new Date(comment.createdAt),
-      }));
-    });
-  }
-
-  activity(address: PullRequestAddress): Promise<PullRequestActivityItem[]> {
-    return callApi(PullRequestsErrors.FETCH_ACTIVITY_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findPullRequestActivity({ path: address }));
-      return data.flatMap((item): PullRequestActivityItem[] => {
-        const base = { id: item.id, author: item.author, at: new Date(item.at) };
-        switch (item.kind) {
-          case 'comment':
-            return [{ ...base, kind: 'comment', body: item.body ?? '' }];
-          case 'commit':
-            return [{ ...base, kind: 'commit', sha: item.sha ?? '', message: item.body ?? '' }];
-          case 'review':
-            return item.state
-              ? [{ ...base, kind: 'review', state: item.state, body: item.body ?? '' }]
-              : [];
-          case 'event':
-            return item.event
-              ? [{ ...base, kind: 'event', event: item.event, subject: item.subject ?? null }]
-              : [];
-          default:
-            return [];
-        }
-      });
-    });
-  }
-
-  /**
-   * Answers what happened to the merge: approve and merge merges now when
-   * GitHub allows it, and otherwise GitHub's auto-merge takes it once the
-   * required checks pass (`autoMerge`), or it waits.
-   */
-  submitReview(address: PullRequestAddress, review: ReviewInput): Promise<ReviewOutcome> {
-    return callApi(PullRequestsErrors.REVIEW_FAILED, async (api) => {
-      return api.body(
-        heyApiSdk.submitPullRequestReview({
-          path: address,
-          body: {
-            verdict: review.verdict,
-            ...(review.body ? { body: review.body } : {}),
-            comments: review.comments,
-          },
-        }),
-      );
-    });
-  }
-
-  addComment(address: PullRequestAddress, comment: LineCommentInput): Promise<void> {
-    return callApi(PullRequestsErrors.COMMENT_FAILED, async (api) => {
-      await api.result(heyApiSdk.addPullRequestComment({ path: address, body: comment }));
-    });
-  }
-
   merge(address: PullRequestAddress, method: MergeMethod = 'squash'): Promise<void> {
     return callApi(PullRequestsErrors.MERGE_FAILED, async (api) => {
       await api.result(heyApiSdk.mergePullRequest({ path: address, body: { method } }));
-    });
-  }
-
-  /** The caller's review sessions not closed, newest first. */
-  reviewSessions(): Promise<ReviewSession[]> {
-    return callApi(PullRequestsErrors.FETCH_REVIEW_SESSIONS_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findReviewSessions());
-      return data.map((row) => ({ ...row, createdAt: new Date(row.createdAt) }));
-    });
-  }
-
-  /**
-   * Starts a review session on `hostId` and answers its id. The key belongs
-   * to the attempt, as New session's does: a retry after a lost answer finds
-   * the session the first one made.
-   */
-  startReviewSession(
-    address: PullRequestAddress,
-    hostId: string,
-    idempotencyKey: string,
-  ): Promise<string> {
-    return callApi(PullRequestsErrors.START_REVIEW_FAILED, async (api) => {
-      const data = await api.body(
-        heyApiSdk.startReviewSession({
-          path: address,
-          body: { hostId },
-          headers: { 'Idempotency-Key': idempotencyKey },
-        }),
-      );
-      return data.sessionId;
     });
   }
 

@@ -59,7 +59,7 @@ function renderMenu(props: Partial<Parameters<typeof SectionBotsMenu>[0]> = {}) 
   const onCreate = vi.fn();
   render(
     <SectionBotsMenu
-      section="pulls"
+      section="automations"
       open
       onOpenChange={() => {}}
       creating={false}
@@ -74,7 +74,7 @@ function renderMenu(props: Partial<Parameters<typeof SectionBotsMenu>[0]> = {}) 
 
 describe('SectionBotsMenu', () => {
   it('checks the bots this section lists and places another here when it is checked', async () => {
-    const release = bot('b1', 'Release Bot', ['pulls']);
+    const release = bot('b1', 'Release Bot', ['automations']);
     const planner = bot('b2', 'Planning Bot', ['plan']);
     read.bots = [release, planner];
     const { onPlace } = renderMenu();
@@ -89,8 +89,8 @@ describe('SectionBotsMenu', () => {
   });
 
   it('holds only the bot whose placement is in flight, showing what was asked', async () => {
-    read.bots = [bot('b1', 'Release Bot', ['pulls']), bot('b2', 'Planning Bot', ['plan'])];
-    renderMenu({ saving: new Map([['b2', ['plan', 'pulls']]]) });
+    read.bots = [bot('b1', 'Release Bot', ['automations']), bot('b2', 'Planning Bot', ['plan'])];
+    renderMenu({ saving: new Map([['b2', ['plan', 'automations']]]) });
     const saving = await screen.findByRole('option', { name: /Planning Bot/ });
     const other = screen.getByRole('option', { name: /Release Bot/ });
     expect(saving.getAttribute('aria-selected')).toBe('true');
@@ -101,14 +101,14 @@ describe('SectionBotsMenu', () => {
   it('holds a bot whose placement is in flight against a second click', async () => {
     const planner = bot('b2', 'Planning Bot', ['plan']);
     read.bots = [planner];
-    const { onPlace } = renderMenu({ saving: new Map([['b2', ['plan', 'pulls']]]) });
+    const { onPlace } = renderMenu({ saving: new Map([['b2', ['plan', 'automations']]]) });
     fireEvent.click(await screen.findByRole('option', { name: /Planning Bot/ }));
     expect(onPlace).not.toHaveBeenCalled();
   });
 
   it('narrows the bots to what the search matches, by name or description', async () => {
     read.bots = [
-      bot('b1', 'Release Bot', ['pulls']),
+      bot('b1', 'Release Bot', ['automations']),
       bot('b2', 'Planning Bot', ['plan'], 'Keeps the roadmap'),
     ];
     renderMenu();
@@ -120,7 +120,7 @@ describe('SectionBotsMenu', () => {
   });
 
   it('says so when the search matches no bot', async () => {
-    read.bots = [bot('b1', 'Release Bot', ['pulls'])];
+    read.bots = [bot('b1', 'Release Bot', ['automations'])];
     renderMenu();
     fireEvent.change(await screen.findByRole('combobox', { name: 'bots.sidebar.search' }), {
       target: { value: 'zzz' },
@@ -130,7 +130,7 @@ describe('SectionBotsMenu', () => {
   });
 
   it('places the highlighted bot on Enter, so the search never needs the mouse', async () => {
-    const release = bot('b1', 'Release Bot', ['pulls']);
+    const release = bot('b1', 'Release Bot', ['automations']);
     const planner = bot('b2', 'Planning Bot', ['plan']);
     read.bots = [release, planner];
     const { onPlace } = renderMenu();

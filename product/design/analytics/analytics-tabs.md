@@ -254,6 +254,11 @@ the largest build in this note, so they are not in its first slices
 **Out on purpose:** lines changed per person and commit counts measure
 typing, not work (§5.3).
 
+*Update 2026-12-19:* the console's Pull requests section is removed
+(`../pull-requests/pull-requests.md`), so there is no `/pulls/analytics`
+redirect and no Pull requests sidebar to link from. The GitHub tab is the one
+place these figures show; the read is still `GET /pulls/analytics`.
+
 ## 7. Bots
 
 What the bots did, mostly while you were away. The facts are in

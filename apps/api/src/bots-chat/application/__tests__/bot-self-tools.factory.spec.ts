@@ -212,16 +212,16 @@ describe('BotSelfToolsFactory', () => {
   it('places itself in console sections and confirms the set from the saved bot', async () => {
     let saved = false;
     const { commandBus, call } = setup(
-      () => bot({ sections: saved ? ['sessions', 'pulls'] : [] }),
+      () => bot({ sections: saved ? ['sessions', 'plan'] : [] }),
       () => {
         saved = true;
         return BOT_ID;
       },
     );
-    const result = await call('update_profile', { sections: ['pulls', 'sessions'] });
+    const result = await call('update_profile', { sections: ['plan', 'sessions'] });
     const command = commandBus.execute.mock.calls[0][0] as UpdateBotCommand;
-    expect(command).toMatchObject({ input: { sections: ['pulls', 'sessions'] } });
-    expect(result.content).toBe('Profile saved: sections [] → [sessions, pulls].');
+    expect(command).toMatchObject({ input: { sections: ['plan', 'sessions'] } });
+    expect(result.content).toBe('Profile saved: sections [] → [sessions, plan].');
   });
 
   it('refuses a section the console does not have, and dispatches nothing', async () => {

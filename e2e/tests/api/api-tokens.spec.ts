@@ -164,11 +164,11 @@ test.describe('Channel owners are named in a browser session only', () => {
   });
 });
 
-test.describe('Where titles and briefs run is chosen only by a token that reads them', () => {
+test.describe('Where session titles run is chosen only by a token that reads them', () => {
   // What breaks this: a token with only bots:write points the workspace's
-  // titles and briefs at a provider of its choosing, and with them every
-  // session's first prompt and every pull request's diff.
-  test('bots:write alone cannot choose the model; with sessions:read and pulls:read it can', async () => {
+  // titles at a provider of its choosing, and with them every session's
+  // first prompt.
+  test('bots:write alone cannot choose the model; with sessions:read it can', async () => {
     const { api } = await signedUpContext('utilscope', { verified: true });
     // Bound to the workspace, so the token acts inside it as its owner.
     const { session } = (await (await getSession(api)).json()) as {
@@ -190,7 +190,7 @@ test.describe('Where titles and briefs run is chosen only by a token that reads 
     expect(((await refused.json()) as { code?: string }).code).toBe('TOKEN_005');
     await asNarrow.dispose();
 
-    const asWide = await mint(['bots:write', 'sessions:read', 'pulls:read']);
+    const asWide = await mint(['bots:write', 'sessions:read']);
     const saved = await asWide.put('/api/v1/utility-model', {
       data: { provider: 'off', model: null },
       failOnStatusCode: false,

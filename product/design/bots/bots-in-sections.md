@@ -122,3 +122,8 @@ says what the bot is *for*, which permissions do not.
   picks a row up, the arrows move it, Space drops it, Enter still opens the
   chat), with the drag layer's announcements. Replaces "Grouping, order and
   delete stay in Employees" in slice D for the order only.
+
+- 2026-12-19: **Pull requests is no longer a section.** The console's Pull
+  requests section was removed (`design/pull-requests/pull-requests.md`),
+  so `BOT_SECTIONS` is `sessions`, `automations`, `plan`, and a migration
+  takes `pulls` off every bot that had it.

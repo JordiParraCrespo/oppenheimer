@@ -5,5 +5,4 @@ export const SECTION_NAMES = {
   sessions: 'nav.sessions',
   automations: 'nav.automations',
   plan: 'nav.plan',
-  pulls: 'nav.pullRequests',
 } as const satisfies Record<BotSection, string>;

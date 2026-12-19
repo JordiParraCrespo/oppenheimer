@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UtilityModelSection } from '../sections/utility-model';
 
 /**
- * Settings → Model providers, Titles & briefs. What breaks this: Automatic
+ * Settings → Model providers, Titles. What breaks this: Automatic
  * promising a model on a server that has none, a provider the workspace holds
  * no credential for offered as if it worked, Off missing (the one choice that
  * sends nothing anywhere), or a pick saved with the last provider's model.

@@ -21,7 +21,7 @@ Around sessions sit the things that organise and automate the work: **projects**
 | Routine and watch | How a bot works without being written to: on a schedule, on an event, or when a session or pull request it follows changes. | [Routines and watches](./routines-and-watches.md) |
 | Automation | A saved prompt with a project, host, agent and triggers. Each run is an ordinary session. | [Automations](./automations.md) |
 | Inbox | One list of what needs you: waiting sessions, bot approvals, pull requests, failed runs, notices. | [Inbox](./inbox.md) |
-| GitHub | The Oppenheimer GitHub App gives sessions access to your repositories; the Pull requests section is a review queue. | [GitHub](./github.md) |
+| GitHub | The Oppenheimer GitHub App gives sessions access to your repositories; Analytics counts the pull requests of the repositories you watch. | [GitHub](./github.md) |
 | CLI and MCP | `opp` and an MCP server drive the same things from scripts and other agents. | [CLI and MCP](./cli-and-mcp.md) |
 
 How they fit: a session always runs somewhere you own (a host) or at a vendor you hold a key for. A person, a task, an automation, a bot or `opp` can start it, and it is the same kind of session in every case. Bots and automations never get more access than you have: they act as you.
@@ -35,11 +35,10 @@ The console is a rail of sections on the left, a sidebar for the section you are
 | **Inbox** | What needs you, one card at a time. It has no sidebar. |
 | **Employees** | Your bots: a sidebar of bots in groups, a chat with each, and each bot's settings. |
 | **Sessions** | New session, and the sidebar of your sessions grouped by project, with Pinned at the top. |
-| **Pull requests** | The PR queue, the review deck, a link to Analytics' GitHub tab, and review sessions under For review. |
 | **Automations** | The automations list by project, their runs and run history. |
 | **Plan** | Tasks (the board), TODO, Milestones, Calendar and Projects. |
 
-You can drag the rail items into another order; the order is kept on that device. The console opens on the **Inbox** unless you dragged another item to the top, in which case it opens on that one. Sessions, Automations, Plan and Pull requests can also list bots you place there, under a Bots heading in their sidebar; clicking one opens its chat without leaving the section.
+You can drag the rail items into another order; the order is kept on that device. The console opens on the **Inbox** unless you dragged another item to the top, in which case it opens on that one. Sessions, Automations and Plan can also list bots you place there, under a Bots heading in their sidebar; clicking one opens its chat without leaving the section.
 
 **Settings** opens from the account menu and has these pages:
 
@@ -48,8 +47,8 @@ You can drag the rail items into another order; the order is kept on that device
 | Profile | Change your name, picture, username, email, password, signed-in devices, or delete the account. |
 | Memory | Write **About you**, which every bot reads, and see, edit or forget what your bots learned about you. |
 | Hosts | See, rename, update and remove hosts; Add host; open a blank terminal on a host. A host's **Settings…** sets when idle sessions stop, agent updates, WhatsApp, Telegram, the device screen width and the release channel; a setting fixed by a variable on the host says so. |
-| Watched repositories | Pick repositories whose open pull requests fill the Watching tab of the PR queue. |
-| Model providers | Add the API keys (or a ChatGPT sign-in) your bots run on. **Titles & briefs** picks the model that names sessions and briefs pull requests: Automatic (the server's), one of your providers on your key, so your prompts and code go only to it, or Off, which sends nothing. |
+| Watched repositories | Pick repositories whose pull requests Analytics' GitHub tab counts. |
+| Model providers | Add the API keys (or a ChatGPT sign-in) your bots run on. **Titles** picks the model that names sessions: Automatic (the server's), one of your providers on your key, so your prompts go only to it, or Off, which sends nothing. |
 | Cloud agents | Connect a Cursor API key to run sessions in Cursor's cloud. |
 | Mail | Connect Gmail accounts your bots may read and, with your approval, send from. |
 | WhatsApp | Link a spare WhatsApp number on a host so bots can read and send messages. |

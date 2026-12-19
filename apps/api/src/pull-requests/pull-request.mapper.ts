@@ -18,7 +18,6 @@ import type {
   GithubReviewComment,
   GithubTimelineItem,
 } from '../github/infrastructure/github-pulls.port';
-import type { ReviewSessionRow } from './database/review-session.repository.port';
 import {
   type AnalyticsWindow,
   barOf,
@@ -59,8 +58,6 @@ export type LivePullRequestAnalytics = Omit<
   PullRequestAnalyticsResponseDto,
   'ci' | 'agentFunnel' | 'reviewSessions'
 >;
-
-import type { ReviewSessionDto } from './dtos/review-session.response.dto';
 
 const LANES: PullRequestLane[] = ['deep', 'medium', 'quick'];
 
@@ -184,21 +181,6 @@ export class PullRequestMapper {
       })),
       reviewers: this.reviewersOf(snapshot),
       viewerLogin,
-    };
-  }
-
-  toReviewSession(row: ReviewSessionRow): ReviewSessionDto {
-    return {
-      sessionId: row.sessionId,
-      installationId: row.installationId,
-      githubRepoId: row.githubRepoId,
-      number: row.number,
-      repository: row.repository,
-      title: row.title,
-      headRef: row.headRef,
-      hostId: row.hostId,
-      state: row.state,
-      createdAt: row.createdAt.toISOString(),
     };
   }
 

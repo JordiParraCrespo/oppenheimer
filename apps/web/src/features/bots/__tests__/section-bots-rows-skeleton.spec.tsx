@@ -12,8 +12,8 @@ const rows = (container: HTMLElement) =>
 // difference when the list answered (71px over an empty section).
 describe("a section's bots placeholder", () => {
   it('draws as many rows as the section listed last time on this device', () => {
-    sectionBotCounts.write('pulls', '5');
-    const { container } = render(<SectionBotsRowsSkeleton count={rememberedBotCount('pulls')} />);
+    sectionBotCounts.write('plan', '5');
+    const { container } = render(<SectionBotsRowsSkeleton count={rememberedBotCount('plan')} />);
     expect(rows(container)).toBe(5);
   });
 
