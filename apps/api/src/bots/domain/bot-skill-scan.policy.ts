@@ -7,7 +7,7 @@ import {
 
 /**
  * The scan a skill written elsewhere goes through before it is installed
- * (`installed-skills.md` §4.2, from Hermes Agent's skills guard): every line
+ * (from Hermes Agent's skills guard): every line
  * of every file against one table of rules, each a pattern and a severity.
  * Patterns only, no model call, so it says the same thing twice and every
  * finding points at a line. It catches the plain attacks and the careless

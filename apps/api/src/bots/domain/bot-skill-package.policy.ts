@@ -9,7 +9,7 @@ import {
 import { parse as parseYaml } from 'yaml';
 
 /**
- * Reads a skill folder written elsewhere (`installed-skills.md` §3): the
+ * Reads a skill folder written elsewhere (a GitHub folder, an upload): the
  * Agent Skills layout, `SKILL.md` with YAML front matter, then any other
  * files. Checks the limits before anything is parsed, and refuses rather
  * than trims: a package that does not fit is never installed in part.
