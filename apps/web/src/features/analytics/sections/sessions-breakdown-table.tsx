@@ -1,4 +1,5 @@
 import {
+  Button,
   FigureTable,
   FigureTableCell,
   FigureTableLabel,
@@ -32,16 +33,30 @@ export function SessionsBreakdownTable({ locale }: { locale: string }) {
   const { data, error } = useSuspenseSessionAnalyticsBreakdown(query);
   const { setPage } = useAnalyticsPage();
   // Names in rows: blank until the list answers, unnamed if it never names one.
-  const names = useProjects({
-    select: (projects) => new Map(projects.map((project) => [project.id, project.name])),
-  }).data;
+  const projects = useProjects({
+    select: (list) => new Map(list.map((project) => [project.id, project.name])),
+  });
+  const names = projects.data;
   const { group } = query;
   const time = (seconds: number | null) =>
     seconds === null ? t('analytics.table.none') : formatWorkTime(seconds, locale);
   const count = (value: number) => formatPoints(value, locale, 0);
 
   const failure = (
-    <ErrorAlert error={error} fallback={t('analytics.sessions.breakdown.loadFailed')} />
+    <>
+      <ErrorAlert error={error} fallback={t('analytics.sessions.breakdown.loadFailed')} />
+      {group === 'projects' ? (
+        <ErrorAlert
+          error={projects.error}
+          fallback={t('analytics.breakdown.namesFailed')}
+          action={
+            <Button variant="ghost" size="sm" onClick={() => void projects.refetch()}>
+              {t('common.retry')}
+            </Button>
+          }
+        />
+      ) : null}
+    </>
   );
   if (!data.rows.length) {
     return (
