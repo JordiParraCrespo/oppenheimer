@@ -2,7 +2,7 @@ import { SettingsGroup, SettingsListRow, Skeleton } from '@oppenheimer/design-sy
 import { useTranslation } from 'react-i18next';
 
 /**
- * The Titles & briefs tab before the workspace's choice answers: its one row
+ * The Titles tab before the workspace's choice answers: its one row
  * is known, so its name and what it does are written, and only the select is
  * a bar.
  */

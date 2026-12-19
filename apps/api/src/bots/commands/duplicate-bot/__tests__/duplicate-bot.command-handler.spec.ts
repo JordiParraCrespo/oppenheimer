@@ -42,7 +42,7 @@ function sourceBot(): BotEntity {
     homeHostId: randomUUID(),
     provider: 'anthropic',
     permission: 'full',
-    sections: ['pulls'],
+    sections: ['plan'],
   });
   bot.placed(3);
   bot.edit({ learnAutomatically: false, urgentNoticesTo: 'telegram' });
@@ -110,7 +110,7 @@ describe('DuplicateBotCommandHandler', () => {
       model: source.model,
       permission: 'full',
       learnAutomatically: false,
-      sections: ['pulls'],
+      sections: ['plan'],
       createdByUserId: userId,
     });
     expect(bot.placement).toBe(4);

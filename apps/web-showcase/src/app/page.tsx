@@ -59,7 +59,7 @@ import {
   TerminalHostLinkDemo,
 } from '../components/host-link-demos';
 import { AgendaCalendarDemo, CalendarRailDemo, DatePickerDemo, MonthCalendarDemo, TodoListDemo } from '../components/calendar-demos';
-import { DiffDemo } from '../components/diff-demos';
+import { DiffDemo, ProseDemo } from '../components/diff-demos';
 import { ProjectCardsDemo } from '../components/project-demos';
 import { ArtifactCardsDemo } from '../components/artifact-demos';
 import { ChatSection } from '../components/chat-demos';
@@ -77,7 +77,6 @@ import { NumberStepperDemo, PillGroupDemo, SwitchDemo } from '../components/cont
 import { FigureTableDemo } from '../components/figure-table-demos';
 import { KpiTileDemo } from '../components/kpi-tile-demos';
 import { PullRequestAnalyticsDemo } from '../components/pr-analytics-demos';
-import { PullRequestDescriptionDemo, PullRequestQueueDemo } from '../components/pull-request-demos';
 import { DragPrimitivesDemo } from '../components/drag-demos';
 import { LauncherDemo } from '../components/launcher-demos';
 import { PlanDialogsDemo, SessionPaneHeaderDemo } from '../components/plan-dialog-demos';
@@ -151,7 +150,6 @@ const PROVIDER_MARKS = [
 const EMPTY_ARTS: EmptyArtName[] = [
   'inbox',
   'projects',
-  'pullRequests',
   'done',
   'automations',
   'milestones',
@@ -1545,46 +1543,24 @@ const drag = useDraggable({ id, data: { type: 'task' } });    // drag.handleProp
         <PlanDialogsDemo />
       </Spec>
 
-      <GroupHead>Pull requests</GroupHead>
+      <GroupHead>Code and GitHub</GroupHead>
 
       <Spec
-        id="prqueue"
-        title="PullRequestTable"
-        meta="pull-request-table.tsx"
-        desc="The queue of pull requests waiting on the reader, on the card. A row is its lane as a Badge (strong for Deep, soft for Medium and Quick), the title with repo #number in mono and who opened it (a session's bot glyph or a person's), a note when something holds it, the size as a DiffStat, checks and conflicts as StatusDot gate states (passing, blocked, waiting) and a word, the wait in mono (full ink once it is late), and the actions. The title is the row's button, stretched over it, so the actions are never inside it. The table reads its own width in three steps: from 1080px Size, Checks and Conflicts are columns; from 720px they fold into a line under the title and the actions keep their column; narrower, the actions wrap under the title. MergeButton asks once in place (Cancel, Confirm merge) and says why it is off while checks, conflicts or a code owner hold it. The page opens on PageHeaderRow display with Review next, the scopes are PillTabs with counts, the filters are a search, a ChipSelect of repositories with a count per row and the Difficulty, Checks and Waiting FacetSelects; the order is fixed (Deep first, then the longest wait), and the foot is RunsListFoot."
-        code={`<PullRequestTable>
-  <PullRequestTableHead />
-  <PullRequestRow lane={<Badge variant="strong">Deep</Badge>} title="Move session tokens to the runner keychain" reference="oppenheimer #482" author="Session · auth-hardening" additions={612} deletions={248} checks="passing" checksLabel="Passing" conflicts="passing" conflictsLabel="No conflicts" waiting="1d 3h" onOpen={open}
-    actions={<MergeButton confirming={confirming} onConfirmingChange={setConfirming} onMerge={merge} />} />
-</PullRequestTable>`}
-        bare
+        id="prose"
+        title="Prose"
+        meta="prose.tsx"
+        desc="Markdown someone wrote, rendered at reading measure: headings, paragraphs, lists, code. An artifact's page and a bot's built-in skill draw it on a Card."
+        code={`<Card><CardContent><Prose>{rendered}</Prose></CardContent></Card>`}
       >
-        <PullRequestQueueDemo />
-      </Spec>
-
-      <Spec
-        id="prdescription"
-        title="Description · ReviewDecision"
-        meta="pull-request-header.tsx · merge-path.tsx · review-decision.tsx · prose.tsx"
-        desc="One pull request, opened on its Description. The bar holds the two views (small PillTabs, Changes carrying its DiffStat), GitHub and Submit review, which opens ReviewDecision in a popover: the verdicts as a RadioGroup (Comment, Approve, Approve and merge, Request changes), the optional comment (the same field a diff's draft uses: ⌘↵ submits, Esc closes), what posts with it, Discard, and the primary named for the verdict. PullRequestHeader is the state (a StatusDot pill) and reference, the title at H2 and the branch head → base. MergePath is the status strip under it: the DiffStat and the file count, then Checks, Conflicts and Merge, each a dot in its state's colour with its word, and Review changes and a MergeButton on the right; it wraps on a narrow pane. Under it the author's markdown renders in Prose on a Card. The second frame is the same page held by a conflict."
-        code={`<PullRequestHeader state="active" stateLabel="Open" reference="oppenheimer #482" title="…" author="Session · auth-hardening" head="agent/auth-keychain" base="main" />
-<MergePath leading={<><DiffStat additions={612} deletions={248} /><span>4 files in 2 folders</span></>} steps={[{ id: 'checks', label: 'Checks', meta: 'All passing', state: 'done' }, …]} actions={…} />
-<Popover><PopoverTrigger render={<SubmitReviewButton count={2} />}>Submit review</PopoverTrigger><PopoverContent align="end"><ReviewDecision verdicts={…} verdict={v} onVerdictChange={setV} comment={c} onCommentChange={setC} submitLabel="Approve and merge" onSubmit={submit} /></PopoverContent></Popover>`}
-        bare
-      >
-        <PullRequestDescriptionDemo />
+        <ProseDemo />
       </Spec>
 
       <Spec
         id="diffview"
-        title="DiffView · DiffFileTree"
-        meta="diff-view.tsx · diff-file-tree.tsx · file-icon.tsx · diff-stat.tsx"
-        desc="A pull request's Changes on @pierre/diffs, the library DiffsHub runs on: Shiki highlighting, unified or split, long lines wrapped, hunks under their @@ line. A file is a DiffFile: its sticky header (fold chevron, the file's type mark, the path with its folder muted, comments, the DiffStat, Viewed) over its lines. Comments are annotations on one side of one line, drawn as a DiffComment (the review agent's bot glyph or a person's avatar) or a DiffCommentDraft; hovering a line number offers the blue + that starts one. Beside it, DiffFileTree on @pierre/trees: single-child folders flattened, each file's mark and DiffStat, a filter, and how many are viewed. The diff takes the app's theme as colorScheme rather than reading the OS. The marks are the trees' published icon set, which FileIcon draws anywhere else."
-        code={`<DiffFile>
-  <DiffFileHeader path={file.path} additions={318} deletions={40} comments={1} collapsed={collapsed} onCollapsedChange={setCollapsed} viewed={viewed} onViewedChange={setViewed} />
-  <DiffView patch={file.patch} layout="unified" colorScheme={theme} annotations={notes} onCommentLine={openDraft} renderAnnotation={({ metadata }) => <DiffComment bot author="Full-review agent" status="Pending">{metadata.text}</DiffComment>} />
-</DiffFile>
-<DiffFileTree files={files} selected={path} onSelect={scrollTo} viewed={1} />`}
+        title="DiffView"
+        meta="diff-view.tsx · file-icon.tsx · diff-stat.tsx"
+        desc="One file's diff on @pierre/diffs, the library DiffsHub runs on: Shiki highlighting, long lines wrapped, hunks under their @@ line, unchanged runs folded. A session's chat shows an edit with it, under the file's type mark (FileIcon, the published icon set of @pierre/trees), its path and its DiffStat. The diff takes the app's theme as colorScheme rather than reading the OS."
+        code={`<DiffView patch={file.patch} colorScheme={theme} />`}
         bare
       >
         <DiffDemo />

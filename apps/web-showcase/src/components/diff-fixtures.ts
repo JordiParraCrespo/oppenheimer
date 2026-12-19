@@ -1,4 +1,4 @@
-/** What the Pull requests demos share: one pull request's files, as git hands them over. */
+/** What the diff demo draws: two files' diffs, as git hands them over. */
 
 export const KEYCHAIN_PATCH = `diff --git a/runner/internal/keychain/keychain.go b/runner/internal/keychain/keychain.go
 --- a/runner/internal/keychain/keychain.go
@@ -59,10 +59,3 @@ export const RECONNECT_PATCH = `diff --git a/web/src/session/reconnect.ts b/web/
    return openLink(session, token);
  }
 `;
-
-export const PR_FILES = [
-  { path: 'runner/internal/keychain/keychain.go', additions: 318, deletions: 40 },
-  { path: 'runner/internal/keychain/keychain_test.go', additions: 236, deletions: 0 },
-  { path: 'runner/internal/tokens/tokens.go', additions: 0, deletions: 96 },
-  { path: 'web/src/session/reconnect.ts', additions: 58, deletions: 112 },
-] as const;

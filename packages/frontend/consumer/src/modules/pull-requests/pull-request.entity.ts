@@ -1,7 +1,5 @@
 import { assignProps } from '@oppenheimer/frontend-core';
 import type {
-  CiFindingAction,
-  CiFindingConfidence,
   CiFindingFlake,
   CiFindingRelation,
   MergeMethod,
@@ -9,7 +7,6 @@ import type {
   PullRequestLane,
   PullRequestQueueName,
   PullRequestScope,
-  ReviewVerdict,
 } from '@oppenheimer/shared/schemas/pull-request';
 
 export type {
@@ -19,7 +16,6 @@ export type {
   PullRequestLane,
   PullRequestQueueName,
   PullRequestScope,
-  ReviewVerdict,
 };
 
 /**
@@ -182,166 +178,6 @@ export interface PullRequestQueue {
   viewerLogin: string | null;
 }
 
-export type MergeGateId = 'checks' | 'conflicts' | 'merge';
-export type MergeGateState = 'done' | 'failed' | 'pending';
-
-export interface PullRequestReviewer {
-  login: string;
-  state: 'approved' | 'changes_requested' | 'commented' | 'requested';
-}
-
-/** One check that failed on the head, as GitHub named it and summed it up. */
-export interface PullRequestFailingCheck {
-  name: string;
-  /** Where its log or details are. */
-  url: string | null;
-  /** Its one-line result ("2 tests failed"). */
-  title: string | null;
-}
-
-/**
- * What one failing check on the head came to, as a bot recorded it.
- */
-export interface CiFinding {
-  id: string;
-  check: string;
-  rootCause: string;
-  relation: CiFindingRelation;
-  flake: CiFindingFlake;
-  action: CiFindingAction;
-  /** The action in words. */
-  next: string;
-  confidence: CiFindingConfidence;
-  evidence: string[];
-  /** The bot that recorded it; null when it is gone. */
-  recordedByBotId: string | null;
-  updatedAt: Date;
-}
-
-/** What a {@link PullRequestDetailEntity} is made from: its row's props and its own fields. */
-export type PullRequestDetailEntityProps = PullRequestEntityProps &
-  Pick<
-    PullRequestDetailEntity,
-    | 'body'
-    | 'baseRef'
-    | 'fromFork'
-    | 'state'
-    | 'changedFiles'
-    | 'folders'
-    | 'checkCounts'
-    | 'gates'
-    | 'reviewers'
-    | 'viewerLogin'
-  > &
-  Partial<Pick<PullRequestDetailEntity, 'failingChecks' | 'ciFindings'>>;
-
-/** The briefing: the row, and what the page around it reads. */
-export class PullRequestDetailEntity extends PullRequestEntity {
-  /** The description, as written (Markdown). */
-  readonly body!: string;
-  readonly baseRef!: string;
-  /** The head branch is in a fork, which a session cannot check out yet. */
-  readonly fromFork!: boolean;
-  readonly state!: 'open' | 'merged' | 'closed';
-  readonly changedFiles!: number;
-  /** Top-level directories, most files first. */
-  readonly folders!: string[];
-  readonly checkCounts!: { total: number; passed: number; failed: number; pending: number };
-  readonly gates!: { id: MergeGateId; state: MergeGateState }[];
-  readonly reviewers!: PullRequestReviewer[];
-  readonly viewerLogin!: string | null;
-  /** The checks that failed on the head; empty when none did or they were not read. */
-  readonly failingChecks: PullRequestFailingCheck[] = [];
-  /** What the head's failing checks came to, one per check looked into. */
-  readonly ciFindings: CiFinding[] = [];
-
-  constructor(props: PullRequestDetailEntityProps) {
-    super(props);
-    // A subclass's fields are defined after `super` returns, so its own are set here.
-    assignProps(this, props);
-  }
-
-  get isOpen(): boolean {
-    return this.state === 'open';
-  }
-}
-
-export interface PullRequestFile {
-  path: string;
-  previousPath: string | null;
-  status: string;
-  additions: number;
-  deletions: number;
-  /** The unified diff; null for a binary file or one GitHub will not show. */
-  patch: string | null;
-}
-
-/**
- * What the review deck leads a pull request with, for its head commit: one
- * sentence, a few points, where to look first and the description's pictures.
- */
-export interface PullRequestBrief {
-  headSha: string;
-  /** `model`: written from the diff. `description`: the author's own words. */
-  source: 'model' | 'description';
-  headline: string;
-  points: readonly string[];
-  lookFirst: string | null;
-  images: readonly { url: string; alt: string }[];
-}
-
-export interface PullRequestComment {
-  id: number;
-  path: string;
-  line: number | null;
-  side: 'LEFT' | 'RIGHT';
-  body: string;
-  author: string;
-  createdAt: Date;
-}
-
-/** What else happened on a pull request that its conversation shows. */
-export type PullRequestActivityEvent =
-  | 'review_requested'
-  | 'merged'
-  | 'closed'
-  | 'reopened'
-  | 'ready_for_review'
-  | 'convert_to_draft'
-  | 'head_ref_force_pushed';
-
-/** One entry of a pull request's conversation, oldest first. */
-export type PullRequestActivityItem = { id: string; author: string; at: Date } & (
-  | { kind: 'comment'; body: string }
-  | { kind: 'commit'; sha: string; message: string }
-  | {
-      kind: 'review';
-      state: 'approved' | 'changes_requested' | 'commented' | 'dismissed';
-      body: string;
-    }
-  | { kind: 'event'; event: PullRequestActivityEvent; subject: string | null }
-);
-
-export interface LineCommentInput {
-  path: string;
-  line: number;
-  side: 'LEFT' | 'RIGHT';
-  body: string;
-}
-
-export interface ReviewInput {
-  verdict: ReviewVerdict;
-  body?: string;
-  comments: LineCommentInput[];
-}
-
-/** What submitting a review did to the merge. */
-export interface ReviewOutcome {
-  merged: boolean;
-  /** GitHub merges it once its required checks pass. */
-  autoMerge: boolean;
-}
-
 export interface WatchedRepository {
   installationId: string;
   githubRepoId: number;
@@ -455,31 +291,4 @@ interface PullRequestAnalyticsReviews {
   /** False when more started than one read takes. */
   complete: boolean;
   latest: AnalyticsReviewSession[];
-}
-
-/**
- * A review session: a session started from a pull request's Chat tab, in a
- * worktree of its head branch, listed under For review and never under
- * Sessions. The title and repository are as they were when it started.
- */
-export interface ReviewSession {
-  sessionId: string;
-  installationId: string;
-  githubRepoId: number;
-  number: number;
-  repository: string;
-  title: string;
-  headRef: string;
-  hostId: string;
-  state: string;
-  createdAt: Date;
-}
-
-/** Whether a review session reviews the pull request at `address`. */
-export function reviews(session: ReviewSession, address: PullRequestAddress): boolean {
-  return (
-    session.installationId === address.installationId &&
-    session.githubRepoId === address.githubRepoId &&
-    session.number === address.number
-  );
 }

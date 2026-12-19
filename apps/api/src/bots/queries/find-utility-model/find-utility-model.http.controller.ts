@@ -28,9 +28,9 @@ export class FindUtilityModelHttpController {
   @CheckPolicies({ action: 'read', subject: 'Bot' })
   @RequireScopes('bots:read')
   @ApiOperation({
-    summary: 'What the workspace’s titles and briefs run on',
+    summary: 'What the workspace’s session titles run on',
     description:
-      'The provider and model that name sessions and write pull request briefs: null is automatic (the server’s own model), `off` sends nothing. `available` lists the bot providers the workspace holds a credential for; `server` says whether automatic has a model to run on.',
+      'The provider and model that name sessions: null is automatic (the server’s own model), `off` sends nothing. `available` lists the bot providers the workspace holds a credential for; `server` says whether automatic has a model to run on.',
   })
   @ApiResponse({ status: 200, type: UtilityModelResponseDto })
   @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })

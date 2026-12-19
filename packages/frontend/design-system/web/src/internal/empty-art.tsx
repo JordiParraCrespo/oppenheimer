@@ -16,7 +16,6 @@ const EMPTY_ART = {
   milestones: MilestonesArt,
   notFound: NotFoundArt,
   projects: ProjectsArt,
-  pullRequests: PullRequestsArt,
   tasks: TasksArt,
 } as const;
 
@@ -104,22 +103,6 @@ function ProjectsArt() {
       />
       <path d="M26 52 H94" stroke="currentColor" strokeWidth="1.35" opacity="0.35" />
       <path d="M36 62 H60" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" opacity="0.3" />
-    </>
-  );
-}
-
-/** A card with a branch merging back into its base, a second card behind it. */
-function PullRequestsArt() {
-  return (
-    <>
-      <rect x="38" y="20" width="58" height="46" rx="6" className="fill-canvas-recessed" {...ink} />
-      <rect x="26" y="30" width="62" height="47" rx="6" className="fill-card" {...ink} />
-      <path d="M43 46 V61" {...ink} />
-      <path d="M72 61 V54 Q72 46 64 46 H54" {...ink} />
-      <path d="M58 42 L54 46 L58 50" {...ink} />
-      <circle cx="43" cy="42" r="4" className="fill-card" {...ink} />
-      <circle cx="43" cy="65" r="4" className="fill-card" {...ink} />
-      <circle cx="72" cy="65" r="4" fill="currentColor" opacity="0.7" />
     </>
   );
 }

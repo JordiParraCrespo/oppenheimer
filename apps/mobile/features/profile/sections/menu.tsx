@@ -1,5 +1,5 @@
 import { Icon } from '@oppenheimer/design-system-mobile/icon';
-import { AlarmClock, GitPullRequest } from '@oppenheimer/design-system-mobile/icons';
+import { AlarmClock } from '@oppenheimer/design-system-mobile/icons';
 import { Text } from '@oppenheimer/design-system-mobile/text';
 import { AccountButton, useMenuDrawer } from '@oppenheimer/frontend-mobile';
 import { type Href, useRouter } from 'expo-router';
@@ -9,11 +9,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 /**
  * The places the tab bar has no room for, as the console's phone menu holds
- * them: Automations and Pull requests.
+ * them: Automations.
  */
 const PLACES = [
   { href: '/automations', label: 'nav.automations', icon: AlarmClock },
-  { href: '/pull-requests', label: 'nav.pullRequests', icon: GitPullRequest },
 ] as const satisfies readonly { href: Href; label: string; icon: unknown }[];
 
 /**

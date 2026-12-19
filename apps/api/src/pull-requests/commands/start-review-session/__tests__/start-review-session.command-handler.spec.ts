@@ -42,7 +42,6 @@ function setup(fromFork = false) {
   } satisfies Pick<PullRequestReadPort, 'pullRequest'>;
   const reviews = {
     link: vi.fn().mockResolvedValue(undefined),
-    findOpen: vi.fn(),
     startedIn: vi.fn(),
   } satisfies ReviewSessionRepositoryPort;
   const commandBus = { execute: vi.fn().mockResolvedValue({ sessionId: 'session-1', hints: [] }) };

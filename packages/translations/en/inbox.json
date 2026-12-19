@@ -111,7 +111,6 @@
     "readyShort": "Merge #{{number}} {{title}}",
     "readyTitle": "Merge #{{number}} · {{title}}?",
     "readyBody": "Nothing is holding it: it can merge now.",
-    "open": "Open",
     "viewOnGithub": "View on GitHub",
     "merge": "Merge",
     "checks": {

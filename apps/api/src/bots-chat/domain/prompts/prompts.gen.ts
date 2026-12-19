@@ -2547,7 +2547,7 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "core/tools-self.update-profile-setup-step": "With `update_profile`, save the name they chose and set your description to the job in a few words, specific enough to tell you apart from other bots (for example \"Reviews pull requests on acme/web\").",
   "core/tools-self.update-profile": "Changes your own name, description (what you are for, as the sidebar and other bots see it) and/or the console sections you show in beside Employees. Name 1 to {{nameMax}} characters, description at most {{descriptionMax}}. Not a revision: the person sees it in the chat and changes it back in Settings → Profile. Persona and job go in edit_soul and edit_instructions.",
   "core/tools-self.update-profile-description": "One or two sentences on what you are for.",
-  "core/tools-self.update-profile-sections": "The whole set of console sections whose sidebar lists you: sessions, automations, plan (tasks), pulls (pull requests). Pick the ones your job is about; [] shows you in Employees only.",
+  "core/tools-self.update-profile-sections": "The whole set of console sections whose sidebar lists you: sessions, automations, plan (tasks). Pick the ones your job is about; [] shows you in Employees only.",
   "core/tools-self.update-profile-message": "Give a name, a description, sections, or any of them",
   "core/tools-self.update-profile-profile-unchanged-name": "Profile unchanged: name \"{{name}}\", description \"{{description}}\".",
   "core/tools-self.remember-setup-step": "Save what you learned about them that will matter later (their repositories, their hosts, when they work) with `remember`, saying where you learned it.",

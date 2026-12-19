@@ -87,9 +87,9 @@ afterEach(() => {
 
 describe('SectionBotsList', () => {
   it('opens a bot’s chat inside Pull requests, beside that section’s list', () => {
-    listed.bots = [bot('b1', 'Release Bot', ['pulls'])];
-    render(<SectionBotsList section="pulls" onAdd={() => {}} onHide={() => {}} {...heading} />);
-    expect(screen.getByRole('link').getAttribute('href')).toBe('/pulls/bots/b1');
+    listed.bots = [bot('b1', 'Release Bot', ['plan'])];
+    render(<SectionBotsList section="plan" onAdd={() => {}} onHide={() => {}} {...heading} />);
+    expect(screen.getByRole('link').getAttribute('href')).toBe('/plan/bots/b1');
   });
 
   it('opens a bot’s chat inside Sessions, Automations and Plan too, never in Employees', () => {
@@ -111,26 +111,26 @@ describe('SectionBotsList', () => {
   });
 
   it('hands a row’s Hide to the heading with the bot it hides', async () => {
-    const release = bot('b3', 'Release Bot', ['sessions', 'pulls']);
+    const release = bot('b3', 'Release Bot', ['sessions', 'plan']);
     listed.bots = [release];
     const onHide = vi.fn();
-    render(<SectionBotsList section="pulls" onAdd={() => {}} onHide={onHide} {...heading} />);
+    render(<SectionBotsList section="plan" onAdd={() => {}} onHide={onHide} {...heading} />);
     fireEvent.click(screen.getByRole('button', { name: 'bots.sidebar.rowActions' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'bots.section.hide' }));
     expect(onHide).toHaveBeenCalledWith(release);
   });
 
   it('opens a row’s own menu on a right-click, not the browser’s', async () => {
-    listed.bots = [bot('b7', 'Release Bot', ['pulls'])];
-    render(<SectionBotsList section="pulls" onAdd={() => {}} onHide={() => {}} {...heading} />);
+    listed.bots = [bot('b7', 'Release Bot', ['plan'])];
+    render(<SectionBotsList section="plan" onAdd={() => {}} onHide={() => {}} {...heading} />);
     const prevented = !fireEvent.contextMenu(screen.getByRole('link'));
     expect(prevented).toBe(true);
     expect(await screen.findByRole('menuitem', { name: 'bots.sidebar.settings' })).toBeTruthy();
   });
 
   it('lets each row be picked up from the keyboard, while Enter still opens its chat', () => {
-    listed.bots = [bot('b5', 'Release Bot', ['pulls']), bot('b6', 'Planning Bot', ['pulls'])];
-    render(<SectionBotsList section="pulls" onAdd={() => {}} onHide={() => {}} {...heading} />);
+    listed.bots = [bot('b5', 'Release Bot', ['plan']), bot('b6', 'Planning Bot', ['plan'])];
+    render(<SectionBotsList section="plan" onAdd={() => {}} onHide={() => {}} {...heading} />);
     for (const link of screen.getAllByRole('link')) {
       // The drag layer's role description, and its instructions for a row that is also a link.
       expect(link.getAttribute('aria-roledescription')).toBe('sortable');
@@ -178,7 +178,7 @@ describe('SectionBotsList', () => {
 
   it('finds a bot not placed in the section and adds it there in one click', () => {
     const release = bot('b11', 'Release Bot', ['sessions']);
-    const factory = bot('b12', 'Factory Bot', ['pulls']);
+    const factory = bot('b12', 'Factory Bot', ['plan']);
     listed.bots = [release];
     listed.all = [release, factory];
     const onPlace = vi.fn();

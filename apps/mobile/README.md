@@ -94,7 +94,7 @@ metro.config.js, tailwind.config.js, global.css
 ## Where the shared code lives
 
 - UI and native glue — `FormField`, `useZodResolver`,
-  `ErrorBoundary`, `ScreenViewTracker`, `NAV_THEME`, `TabScreen`, `TabPlaceholder`,
+  `ErrorBoundary`, `ScreenViewTracker`, `NAV_THEME`, `TabScreen`,
   `createQueryPersistence`, `ExpoSecureStoreService` — are in
   `@oppenheimer/frontend-mobile` (`packages/frontend/mobile`).
 - Primitives are in `@oppenheimer/design-system-mobile`.

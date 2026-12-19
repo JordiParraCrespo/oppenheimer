@@ -9,7 +9,6 @@ import {
   ChartColumnIcon,
   FileDiffIcon,
   FileTextIcon,
-  GitPullRequestIcon,
   HeartIcon,
   ChevronDownCircleIcon,
   CircleCheckIcon,
@@ -207,11 +206,10 @@ export const TOC: TocGroup[] = [
     ],
   },
   {
-    group: 'Pull requests',
+    group: 'Code and GitHub',
     items: [
-      { id: 'prqueue', label: 'PullRequestTable', icon: GitPullRequestIcon, components: ['pull-request-table'] },
-      { id: 'prdescription', label: 'Description · ReviewDecision', icon: FileTextIcon, components: ['pull-request-header', 'merge-path', 'review-decision', 'prose'] },
-      { id: 'diffview', label: 'DiffView · DiffFileTree', icon: FileDiffIcon, components: ['diff-view', 'diff-file-tree', 'file-icon', 'diff-stat'] },
+      { id: 'prose', label: 'Prose', icon: FileTextIcon, components: ['prose'] },
+      { id: 'diffview', label: 'DiffView', icon: FileDiffIcon, components: ['diff-view', 'file-icon', 'diff-stat'] },
       { id: 'pranalytics', label: 'Charts · StatCard · Panel', icon: ChartColumnIcon, components: ['charts', 'stat-card', 'panel'] },
       { id: 'kpitiles', label: 'KpiTile · Sparkline', icon: ChartColumnIcon, components: ['kpi-tile', 'sparkline'] },
       { id: 'figuretable', label: 'FigureTable', icon: ListIcon, components: ['figure-table'] },

@@ -5,7 +5,6 @@ import { calendarKeys } from '../calendar.keys';
 import { cloudAgentsKeys } from '../cloud-agents.keys';
 import { hostsKeys } from '../hosts.keys';
 import { installationsKeys } from '../installations.keys';
-import { pullRequestsKeys } from '../pull-requests.keys';
 import { sessionsKeys } from '../sessions.keys';
 import { tasksKeys } from '../tasks.keys';
 
@@ -113,21 +112,6 @@ describe('sessionsKeys', () => {
     expect(invalidated(client, sessionsKeys.detail('s-1'))).toBe(true);
     expect(invalidated(client, start)).toBe(true);
     expect(invalidated(client, share)).toBe(false);
-  });
-});
-
-describe('pullRequestsKeys', () => {
-  const address = { installationId: 'inst-1', githubRepoId: 42, number: 7 };
-
-  it('refreshes one pull request’s files with it, and no other’s', async () => {
-    const files = pullRequestsKeys.files(address);
-    const other = pullRequestsKeys.files({ ...address, number: 8 });
-    const client = cacheWith(files, other);
-
-    await client.invalidateQueries({ queryKey: pullRequestsKeys.detail(address) });
-
-    expect(invalidated(client, files)).toBe(true);
-    expect(invalidated(client, other)).toBe(false);
   });
 });
 

@@ -76,7 +76,7 @@ export type BotPermission = (typeof BOT_PERMISSIONS)[number];
  * lists the bots that name it under a Bots heading. A bot names none until its
  * owner, or the section's plus that made it, puts it there.
  */
-export const BOT_SECTIONS = ['sessions', 'automations', 'plan', 'pulls'] as const;
+export const BOT_SECTIONS = ['sessions', 'automations', 'plan'] as const;
 export type BotSection = (typeof BOT_SECTIONS)[number];
 
 /** Who wrote a document revision or a memory fact: a person, or the bot through its tools. */
