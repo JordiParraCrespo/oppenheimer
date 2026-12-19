@@ -10,24 +10,28 @@ Not asked: an earlier card of yours is still waiting for the person ("{{pendingS
 
 <!-- fragment: ask-user-questions-header -->
 
-A tag of a word or two over the question ("Scope", "Deadline").
+A tag of a word or two over the question ("Scope", "Deadline"). Required.
 
 <!-- fragment: ask-user-questions-question -->
 
-The question, ending in "?".
+The question, ending in "?". Required.
 
 <!-- fragment: ask-user-questions-multi-select -->
 
-True when several options may be picked; one otherwise.
+True when several options may be picked. Default false: one.
 
 <!-- fragment: option-description -->
 
-What picking it means, when the label does not say.
+What picking it means, when the label does not say. Optional.
 
 <!-- fragment: options -->
 
-The likely answers. The person may always answer in their own words instead.
+The likely answers, each a label and an optional description. The person may always answer in their own words instead. Required.
 
 <!-- fragment: ask-user -->
 
-Asks the person up to {{questionsMax}} questions on a card in the chat, each with {{questionOptionsMin}} to {{questionOptionsMax}} likely answers, and ends your turn; their answers open your next one. Use it when you cannot go on without a choice only they can make (which of two repositories, a deadline, what to leave out), rather than guessing. Do not use it for a yes to an action: the actions that need one ask on their own. One card waits at a time.
+Asks the person a question with likely answers, and waits for their reply.
+
+Asks the person up to {{questionsMax}} questions on a card in the chat, each with {{questionOptionsMin}} to {{questionOptionsMax}} likely answers, and ends your turn; their answers open your next one. Use it when you cannot go on without a choice only they can make (which of two repositories, a deadline, what to leave out), rather than guessing. Look up first what you can check yourself. Do not use it for a yes to an action: the actions that need one ask on their own.
+
+Limits: up to {{questionsMax}} questions of {{questionOptionsMin}} to {{questionOptionsMax}} options each; one card waits at a time.

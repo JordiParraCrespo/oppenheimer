@@ -91,22 +91,19 @@ function newestWithin(facts: readonly RememberedFact[], chars: number): Remember
 export const MEMORY_CHOICE_RULE = promptText('memory/tools.which-memory');
 
 /**
- * What `remember` tells the model: save as it goes,
- * without asking or checking for duplicates, and how the two choices it
- * makes keep a fact. Kept beside the policy that reads the tiers, so the
- * words and the rule change together.
+ * What `remember` tells the model: what a fact is, to save as it goes
+ * without asking or checking for duplicates, and its limits. Which memory
+ * and which tier are its fields' words, so the rule is said once. Kept
+ * beside the policy that reads the tiers, so the words and the rule change
+ * together.
  */
 export const REMEMBER_DESCRIPTION = [
-  promptText('memory/tools.remember-what-it-saves', {
+  promptText('memory/tools.remember-what-it-saves'),
+  promptText('memory/tools.remember-as-you-go', {
     memoryFactMax: String(BOT_MEMORY_FACT_MAX),
-  }),
-  promptText('memory/tools.remember-as-you-go'),
-  promptText('memory/tools.remember-learning-off'),
-  MEMORY_CHOICE_RULE,
-  promptText('memory/tools.remember-tiers', {
     memoryFactsMax: String(BOT_MEMORY_FACTS_MAX),
   }),
-].join(' ');
+].join('\n\n');
 
 export const REMEMBER_TIER_HINT = promptText('memory/tools.remember-tier-hint');
 
@@ -116,7 +113,8 @@ export const REMEMBER_DEFAULT_TIER: BotMemoryTier = 'log';
 /** Which memory `remember` writes to, as the model names it. */
 export const REMEMBER_MEMORY = ['yours', 'general'] as const;
 
-export const REMEMBER_MEMORY_HINT = promptText('memory/tools.remember-memory-hint');
+/** The memory field's words: the choice rule itself, as the dream reads it. */
+export const REMEMBER_MEMORY_HINT = MEMORY_CHOICE_RULE;
 
 /** The memory a fact is in, by the name `remember` and the dream use for it. */
 export function memoryNameOf(scope: BotMemoryScope): (typeof REMEMBER_MEMORY)[number] {

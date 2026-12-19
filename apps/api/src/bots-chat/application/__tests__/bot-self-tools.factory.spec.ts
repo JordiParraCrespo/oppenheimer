@@ -370,7 +370,7 @@ describe('BotSelfToolsFactory', () => {
   it('says plainly when nothing in the chat matches', async () => {
     const { call } = setup(() => []);
     expect((await call('search_chat', { query: 'coffee' })).content).toBe(
-      'No message in this chat matches "coffee". Try other words, or fewer.',
+      'No message in this chat matches "coffee". Try other words or fewer, or say you could not find it.',
     );
   });
 

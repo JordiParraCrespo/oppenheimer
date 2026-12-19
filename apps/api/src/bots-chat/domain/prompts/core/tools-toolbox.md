@@ -2,7 +2,7 @@
 
 <!-- fragment: approval-started-refusal -->
 
-Not in this turn: the call they approved is still running. Say in one sentence that you are on it and end your turn; how it went comes in your next turn.
+Not run yet: the call they approved is still running. Say in one sentence that you are on it and end your turn; how it went comes in your next turn.
 
 <!-- fragment: resolve-content -->
 
@@ -14,7 +14,7 @@ The tool failed unexpectedly. Say so; do not retry it in this turn.
 
 <!-- fragment: run-approved-content-run-longer-tool -->
 
-Not run: {{tool}} is no longer a tool.
+Not run: {{tool}} is no longer available to you.
 
 <!-- fragment: run-approved-content-run-turned-off -->
 
