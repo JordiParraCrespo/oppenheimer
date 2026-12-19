@@ -208,7 +208,7 @@ const WIRES: Wire[] = [
       body: [
         {
           error: {
-            code: 'invalid_api_key',
+            code: 400,
             message: `API key not valid: ${KEY}. Please pass a valid API key.`,
             status: 'INVALID_ARGUMENT',
           },
@@ -436,6 +436,100 @@ describe.each(WIRES)('$wire', (wire) => {
     });
     const { done } = await collect(closed.stream(REQUEST, new AbortController().signal));
     expect(done.error).toMatchObject({ kind: 'network', retryable: true });
+  });
+});
+
+/**
+ * The error bodies each provider really sends, where a status or a code
+ * alone would mislead: a per-minute limit whose message mentions quota and
+ * billing, a refused key answered 400, an error with no message.
+ */
+describe('provider error bodies', () => {
+  const server = new RecordedServer();
+  let baseUrl = '';
+  beforeAll(async () => {
+    baseUrl = await server.start();
+  });
+  afterAll(() => server.stop());
+
+  async function errorFor(provider: ModelProviderId, status: number, body: unknown) {
+    server.answer({ status, headers: JSON_HEADERS, body: json(body) });
+    const { done } = await collect(
+      createModelProvider({ provider, apiKey: KEY, baseUrl }).stream(
+        REQUEST,
+        new AbortController().signal,
+      ),
+    );
+    return done.error;
+  }
+
+  it("reads Gemini's per-minute limit as a rate limit worth waiting for, though it mentions quota and billing", async () => {
+    const error = await errorFor('gemini', 429, [
+      {
+        error: {
+          code: 429,
+          message:
+            'You exceeded your current quota, please check your plan and billing details. Please retry in 21s.',
+          status: 'RESOURCE_EXHAUSTED',
+        },
+      },
+    ]);
+    expect(error).toMatchObject({ kind: 'rate_limited', outOfCredit: false, retryable: true });
+  });
+
+  it("reads OpenAI's rate limit that links to billing as a rate limit worth waiting for", async () => {
+    const error = await errorFor('openai', 429, {
+      error: {
+        type: 'requests',
+        code: 'rate_limit_exceeded',
+        message:
+          'Rate limit reached for requests per min. Add a payment method at https://platform.openai.com/account/billing to increase it.',
+      },
+    });
+    expect(error).toMatchObject({ kind: 'rate_limited', outOfCredit: false, retryable: true });
+  });
+
+  it("reads xAI's refused key, answered 400 with the error as a string, as auth", async () => {
+    const error = await errorFor('xai', 400, {
+      code: 'Client specified an invalid argument',
+      error: `Incorrect API key provided: ${KEY}. You can obtain an API key from https://console.x.ai.`,
+    });
+    expect(error).toMatchObject({ kind: 'auth' });
+    expect(error?.message).not.toContain(KEY);
+  });
+
+  it('reads a 401 as auth even when the body calls it an invalid request', async () => {
+    const error = await errorFor('openai', 401, {
+      error: {
+        type: 'invalid_request_error',
+        code: null,
+        message: "You didn't provide an API key.",
+      },
+    });
+    expect(error).toMatchObject({ kind: 'auth' });
+  });
+
+  it("reads Anthropic's input-plus-max_tokens refusal as context_too_long", async () => {
+    const error = await errorFor('anthropic', 400, {
+      type: 'error',
+      error: {
+        type: 'invalid_request_error',
+        message: 'input length and `max_tokens` exceed context limit: 190000 + 64000 > 200000',
+      },
+    });
+    expect(error).toMatchObject({ kind: 'context_too_long' });
+  });
+
+  it('reads an in-stream error with a numeric code and no message as one of the list, not a crash', async () => {
+    server.answer({ body: `data: ${json({ error: { code: 500, status: 'INTERNAL' } })}\n\n` });
+    const { done } = await collect(
+      createModelProvider({ provider: 'gemini', apiKey: KEY, baseUrl }).stream(
+        REQUEST,
+        new AbortController().signal,
+      ),
+    );
+    expect(done.error).toMatchObject({ kind: 'overloaded' });
+    expect(done.error?.message).toContain('500');
   });
 });
 

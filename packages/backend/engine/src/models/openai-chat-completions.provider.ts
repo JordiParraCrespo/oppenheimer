@@ -11,7 +11,7 @@ import type {
   TextPart,
 } from './model.types';
 import { type MessageBuilder, parseJson, runModelStream, type StreamEnd } from './model-stream';
-import { kindOfError } from './openai-responses.provider';
+import { errorOf, kindOfError } from './openai-responses.provider';
 
 /** What sets one Chat Completions endpoint apart from another. */
 export interface OpenAiChatCompletionsSettings {
@@ -94,7 +94,7 @@ export class OpenAiChatCompletionsProvider implements ModelProvider {
           },
         },
         read: (events, builder) => read(events, builder, id, apiKey),
-        kindOfBody: (body) => kindOfError(firstError(body)),
+        kindOfBody: (body) => kindOfError(errorOf(body)),
       },
       signal,
     );
@@ -166,7 +166,12 @@ function contentPart(part: TextPart | ImagePart): WireMessage {
     : { type: 'image_url', image_url: { url: `data:${part.mimeType};base64,${part.data}` } };
 }
 
-type WireError = { code?: string | null; type?: string; message?: string };
+type WireError = {
+  code?: string | number | null;
+  type?: string;
+  status?: string;
+  message?: string;
+};
 type Chunk = {
   error?: WireError;
   choices?: {
@@ -188,12 +193,6 @@ type Chunk = {
     prompt_tokens_details?: { cached_tokens?: number };
   } | null;
 };
-
-/** Gemini answers an error as a list of one; everyone else as an object. */
-function firstError(body: unknown): WireError | undefined {
-  const value = Array.isArray(body) ? body[0] : body;
-  return (value as Chunk | null)?.error;
-}
 
 async function* read(
   events: AsyncIterable<ServerEvent>,

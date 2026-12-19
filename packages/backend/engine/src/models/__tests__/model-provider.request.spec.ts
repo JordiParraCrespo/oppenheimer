@@ -140,6 +140,31 @@ describe('Anthropic Messages', () => {
     ]);
   });
 
+  it('sends a tool result with no output without an empty text block, which the API refuses', async () => {
+    const { body } = await send({ provider: 'anthropic', apiKey: KEY }, 'anthropic-messages', {
+      ...CONVERSATION,
+      messages: [
+        ...CONVERSATION.messages.slice(0, 2),
+        {
+          role: 'tool',
+          callId: 'call_paris',
+          name: 'get_weather',
+          content: [{ type: 'text', text: '' }],
+        },
+        {
+          role: 'tool',
+          callId: 'call_rome',
+          name: 'get_weather',
+          content: [{ type: 'text', text: 'rain' }],
+        },
+      ],
+    });
+    const messages = body.messages as { content: Record<string, unknown>[] }[];
+    const results = messages.at(-1)?.content ?? [];
+    expect(results[0]).toEqual({ type: 'tool_result', tool_use_id: 'call_paris' });
+    expect(JSON.stringify(body)).not.toContain('"text":""');
+  });
+
   it("sends GLM's key as a bearer token to z.ai, never as Anthropic's header", async () => {
     const { headers } = await send({ provider: 'glm', apiKey: KEY }, 'anthropic-messages');
     expect(headers.authorization).toBe(`Bearer ${KEY}`);

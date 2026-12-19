@@ -122,12 +122,14 @@ function toMessages(messages: ModelMessage[]): WireMessage[] {
   const out: WireMessage[] = [];
   for (const message of messages) {
     if (message.role === 'user') {
-      out.push({ role: 'user', content: message.content.map(contentBlock) });
+      const content = contentBlocks(message.content);
+      if (content.length > 0) out.push({ role: 'user', content });
     } else if (message.role === 'tool') {
+      const content = contentBlocks(message.content);
       const block: Block = {
         type: 'tool_result',
         tool_use_id: message.callId,
-        content: message.content.map(contentBlock),
+        ...(content.length > 0 ? { content } : {}),
         ...(message.isError ? { is_error: true } : {}),
       };
       const previous = out.at(-1);
@@ -158,6 +160,11 @@ function toMessages(messages: ModelMessage[]): WireMessage[] {
     }
   }
   return out;
+}
+
+/** The API refuses an empty text block, which a command that printed nothing would make. */
+function contentBlocks(parts: (TextPart | ImagePart)[]): Block[] {
+  return parts.filter((part) => part.type !== 'text' || part.text !== '').map(contentBlock);
 }
 
 function contentBlock(part: TextPart | ImagePart): Block {

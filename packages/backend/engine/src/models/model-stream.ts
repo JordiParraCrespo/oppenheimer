@@ -211,10 +211,11 @@ function httpFailure(call: WireCall, response: TransportResponse, text: string):
   const body = parseJson(text);
   const detail = providerDetail(text || `HTTP ${status}`, call.apiKey);
   const named = call.kindOfBody(body, status);
-  const kind = named?.kind ?? kindOfStatus(status, text);
-  const outOfCredit =
-    named?.outOfCredit ??
-    (status === 402 || /insufficient_quota|credit balance|billing/i.test(text));
+  const kind: ModelErrorKind =
+    status === 401 || status === 403 || KEY_REFUSED.test(text)
+      ? 'auth'
+      : (named?.kind ?? kindOfStatus(status, text));
+  const outOfCredit = named?.outOfCredit ?? (status === 402 || OUT_OF_CREDIT.test(text));
   return new ModelError(kind, call.provider, `${call.provider} answered ${status}: ${detail}`, {
     status,
     outOfCredit: (kind === 'rate_limited' && outOfCredit) || undefined,
@@ -234,7 +235,22 @@ export function kindOfStatus(status: number, text: string): ModelErrorKind {
 
 /** How the providers word a request past the model's window, where no code says it. */
 export const TOO_LONG =
-  /prompt is too long|context[_ ]length|context window|maximum context|too many tokens|input token count|exceeds the maximum/i;
+  /prompt is too long|context[_ ]length|context window|maximum context|exceed context limit|too many tokens|input token count|exceeds the maximum/i;
+
+/**
+ * How the providers word a refused key when the status does not say 401:
+ * Gemini and xAI answer 400. Matched on the words about the key only, so a
+ * message that merely mentions keys elsewhere does not read as one.
+ */
+export const KEY_REFUSED =
+  /api key not valid|incorrect api key|invalid api key|invalid x-api-key|didn't provide an api key|no api key provided/i;
+
+/**
+ * An account out of credit or quota, which waiting does not cure. Narrow on
+ * purpose: a per-minute limit's message also says "quota" and links to
+ * "billing", and reading that as out of credit would skip a wait that works.
+ */
+const OUT_OF_CREDIT = /insufficient_quota|credit balance is too low/i;
 
 /** When a rate limit lifts, from `retry-after-ms` or `retry-after` (seconds or a date). */
 export function resetAtOf(

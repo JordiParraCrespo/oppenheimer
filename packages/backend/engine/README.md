@@ -71,7 +71,10 @@ later layer: an adapter calls once and reports.
 dependency cannot use the API's `UpstreamLimiter`. Each provider counts per
 key (requests and tokens a minute, per model); this package reports a
 refusal as `rate_limited` with `resetAt` and does not retry it. The
-`FailoverPolicy` is what will not call again before `resetAt`.
+`FailoverPolicy` is what will not call again before `resetAt`. It is not
+`backend-llm`'s `LlmRateLimitError`, the one type the API handles today:
+the layer that plugs this package in behind `BotEngine` turns a
+`rate_limited` `ModelError` into one (`integrations.md` says so).
 
 ## Tests
 
