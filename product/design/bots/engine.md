@@ -345,8 +345,12 @@ the owner accepts it.
    list, the registry, and the contract suite over recorded responses. Not
    wired to any bot.
 3. **The turn** (§3) behind the existing `BotEngine` port, with a fake
-   provider in its tests, and a switch per bot (or a feature flag) so bots
-   move one provider at a time.
+   provider in its tests. **Built 2026-12-19**: the switch is a variant
+   flag, `bot_engine` (`sdk` by default, `own`), targeted by workspace; a
+   turn on a Claude subscription's token or on the bot's host stays where
+   it runs whatever the flag says. On `own` a bot has no engine tools yet
+   (web search, a to-do list), and its prompt says so; a turn does not
+   compact and a refused call is not retried, until the layers below.
 4. Then, each its own layer: the append-only session log (§7, with
    `/design-database`), the conversation inbox (§4), background compaction
    (§5), the `FailoverPolicy` (§6), host tools through the runner (§4),

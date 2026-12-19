@@ -96,7 +96,7 @@ export interface TurnRequest {
 }
 
 export interface Transport {
-  engine: 'messages-api' | 'claude-code';
+  engine: 'messages-api' | 'claude-code' | 'own';
   model: string;
   turn(request: TurnRequest): Promise<Turn>;
 }
@@ -108,10 +108,19 @@ export function arg(name: string): string | undefined {
 }
 
 /**
- * The transport this machine can run: the Messages API when
- * `ANTHROPIC_API_KEY` is set, else the Agent SDK on the Claude Code login.
+ * The transport this machine can run: Oppenheimer's own loop when
+ * `BOT_EVAL_ENGINE=own` (on `BOT_EVAL_PROVIDER`, GLM unless set, its key in
+ * `BOT_EVAL_PROVIDER_KEY`, its model in `BOT_EVAL_MODEL`), else the Messages
+ * API when `ANTHROPIC_API_KEY` is set, else the Agent SDK on the Claude Code
+ * login.
  */
 export function transport(model: string): Transport {
+  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
+  if (process.env.BOT_EVAL_ENGINE === 'own') {
+    // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
+    const own = process.env.BOT_EVAL_MODEL ?? model;
+    return { engine: 'own', model: own, turn: ownLoop(own) };
+  }
   // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
   const apiKey = process.env.ANTHROPIC_API_KEY;
   return apiKey
@@ -187,6 +196,58 @@ function messagesApi(apiKey: string, model: string): Transport['turn'] {
       messages.push({ role: 'user', content: results });
     }
     return { calls, answer: answerOf(said), blocks: said, stopped: 'max_turns', usage };
+  };
+}
+
+/**
+ * A turn on Oppenheimer's own loop (`engine: 'own'`), through the same
+ * `createBotEngine` the API builds, so what is evaluated is the adapter, the
+ * turn and the provider port the bots run on.
+ */
+function ownLoop(model: string): Transport['turn'] {
+  const agents = fromAgents('./dist/index.js') as typeof import('@oppenheimer/backend-agents');
+  const engine = agents.createBotEngine();
+  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
+  const provider = (process.env.BOT_EVAL_PROVIDER ??
+    'glm') as import('@oppenheimer/backend-agents').BotProvider;
+  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
+  const apiKey = process.env.BOT_EVAL_PROVIDER_KEY ?? 'set-by-the-proxy';
+  return async (request) => {
+    const calls: TurnCall[] = [];
+    const said: Turn['blocks'] = [];
+    const usage = { input: 0, output: 0 };
+    let stopped: string | undefined;
+    for await (const event of engine.run({
+      provider,
+      apiKey,
+      model,
+      systemPrompt: request.system,
+      history: [],
+      message: request.message,
+      tools: request.tools.map((tool) => ({
+        name: tool.name,
+        description: tool.description,
+        inputSchema: { type: 'object', ...tool.inputSchema },
+        run: async (input: unknown) => {
+          const made = await runCall(request.tools, tool.name, input);
+          calls.push(made);
+          return { content: made.content, isError: made.isError };
+        },
+      })),
+      maxSteps: request.maxTurns,
+      signal: new AbortController().signal,
+      engine: 'own',
+    })) {
+      if (event.type === 'text.done') said.push({ text: event.text, after: calls.length });
+      if (event.type === 'usage') {
+        usage.input = event.inputTokens;
+        usage.output = event.outputTokens;
+      }
+      if (event.type === 'done' && event.reason !== 'completed') {
+        stopped = event.reason === 'max_steps' ? 'max_turns' : (event.error ?? event.reason);
+      }
+    }
+    return { calls, answer: answerOf(said), blocks: said, usage, ...(stopped ? { stopped } : {}) };
   };
 }
 

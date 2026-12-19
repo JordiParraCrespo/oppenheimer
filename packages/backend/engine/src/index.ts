@@ -44,3 +44,14 @@ export type {
   TransportRequest,
   TransportResponse,
 } from './transport/transport';
+export { decide, runTurn, type StepOutcome, type TurnNext, type TurnState } from './turn/turn';
+export type {
+  ContinueReason,
+  EndReason,
+  TurnEvent,
+  TurnInput,
+  TurnPorts,
+  TurnSteer,
+  TurnTool,
+  TurnToolResult,
+} from './turn/turn.types';

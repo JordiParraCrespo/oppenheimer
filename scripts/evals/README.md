@@ -80,7 +80,12 @@ pnpm eval:bot-memory --case name --runs 1
 
 A bot eval runs on the Messages API with `ANTHROPIC_API_KEY`, else through
 the Claude Agent SDK on the machine's Claude Code login, which works in a
-cloud session as it is. On the Claude Code login any bot eval also runs
+cloud session as it is. `BOT_EVAL_ENGINE=own` runs it on Oppenheimer's own
+loop instead (`createBotEngine` with `engine: 'own'`), on
+`BOT_EVAL_PROVIDER` (GLM unless set) with its key in
+`BOT_EVAL_PROVIDER_KEY` and its model in `BOT_EVAL_MODEL`; in a cloud
+session whose proxy holds the z.ai key, `BOT_EVAL_ENGINE=own
+BOT_EVAL_MODEL=glm-5.4 NODE_USE_ENV_PROXY=1` needs nothing else. On the Claude Code login any bot eval also runs
 under another set-up, to compare them on the same cases:
 `BOT_EVAL_EFFORT=high`, `BOT_EVAL_ADVISOR=claude-opus-5-5` (with
 `BOT_EVAL_ADVISOR_NUDGE=1`, a line telling the bot to consult it), each

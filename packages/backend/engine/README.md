@@ -46,6 +46,28 @@ for await (const event of model.stream(
 }
 ```
 
+## The turn
+
+`runTurn(input, ports, signal)` calls the model, runs the tools it calls,
+hands it their results, and repeats until it answers or something ends
+the turn. The model, the tools and the person's new messages are ports
+(`TurnPorts`), so a turn is tested with fakes.
+
+- **One decision, pure** (`decide`): a turn goes on for `tool_results` or
+  `steered`, and ends `answered`, `stopped`, `max_steps`, `max_tokens`,
+  `refused` or `failed`.
+- **Every tool call gets exactly one result**: a call to no such tool, or
+  with arguments that are not an object, is answered saying so and not
+  run; calls Stop left unrun are answered as not run.
+- **Read-only calls** next to each other run side by side; the rest one at
+  a time; results go back in the order of the calls.
+- **What the person sent meanwhile** becomes a message of the turn after a
+  batch of results.
+- **One `end`, last**, carrying what the turn added to the conversation.
+
+Not yet: compaction, retries, the inbox's modes, notes from Oppenheimer,
+Code Mode (`product/design/bots/engine.md` §9).
+
 ## The stream contract
 
 - **Exactly one `done`, last, and never a throw.** `done.reason` is
