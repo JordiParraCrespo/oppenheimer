@@ -8,6 +8,7 @@ import { ComboboxField } from '../internal/combobox-field';
 import { cn } from '../lib/utils';
 import {
   ChipSelectCombobox,
+  ChipSelectEmpty,
   ChipSelectItem,
   ChipSelectList,
   type ChipSelectOption,
@@ -46,6 +47,13 @@ function matches(option: SearchListOption<string | null>, term: string) {
  * uncheck it (a set only). The caller decides whether that closes anything.
  * The field empties when the list unmounts with its popup.
  *
+ * `onQueryChange` hands the search to the caller, as `ChipSelect`'s does:
+ * each change of the typed text goes out, and `options` is taken as the
+ * answer, never filtered again here. Use it once the options come from an
+ * endpoint that pages: debounce there, set `loading` while the first answer
+ * is in flight, and say what the answer left out in `more` ("12 more: type
+ * to narrow"), drawn under the rows.
+ *
  * ```tsx
  * <SearchList
  *   options={projects}
@@ -64,6 +72,10 @@ function SearchList<V extends string | null>({
   emptyText,
   rows = 8,
   size = 'md',
+  onQueryChange,
+  loading = false,
+  loadingText,
+  more,
   className,
   'aria-label': ariaLabel,
 }: {
@@ -80,12 +92,19 @@ function SearchList<V extends string | null>({
    * stands among 30px rows; `md` in a picker of its own.
    */
   size?: 'sm' | 'md';
+  /** Hands the search to the caller, who answers with `options`. */
+  onQueryChange?: (query: string) => void;
+  /** The caller's first answer is in flight. */
+  loading?: boolean;
+  loadingText?: React.ReactNode;
+  /** What the caller's answer left out, under the rows. */
+  more?: React.ReactNode;
   className?: string;
   'aria-label'?: string;
 }) {
   const [query, setQuery] = React.useState('');
   const term = query.trim().toLowerCase();
-  const visible = options.filter((option) => matches(option, term));
+  const visible = onQueryChange ? options : options.filter((option) => matches(option, term));
   const set = Array.isArray(value) ? (value as readonly V[]) : null;
   const isSelected = (option: SearchListOption<V>) =>
     set ? set.includes(option.value) : option.value === value;
@@ -95,7 +114,14 @@ function SearchList<V extends string | null>({
 
   return (
     <div data-slot="search-list" className={cn('flex min-w-0 flex-col', className)}>
-      <ChipSelectCombobox query={query} onQueryChange={setQuery} autoHighlight="always">
+      <ChipSelectCombobox
+        query={query}
+        onQueryChange={(next) => {
+          setQuery(next);
+          onQueryChange?.(next);
+        }}
+        autoHighlight="always"
+      >
         <div className="px-1 pt-1">
           <ComboboxField
             size={size}
@@ -115,6 +141,8 @@ function SearchList<V extends string | null>({
           aria-multiselectable={set ? true : undefined}
           rows={rows}
           total={options.length}
+          loading={loading}
+          loadingText={loadingText}
           empty={visible.length === 0}
           emptyText={emptyText(query.trim())}
           className="p-1"
@@ -135,6 +163,7 @@ function SearchList<V extends string | null>({
               {option.label}
             </ChipSelectItem>
           ))}
+          {more && visible.length ? <ChipSelectEmpty>{more}</ChipSelectEmpty> : null}
         </ChipSelectList>
       </ChipSelectCombobox>
     </div>

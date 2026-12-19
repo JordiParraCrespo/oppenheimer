@@ -12,7 +12,11 @@
     "noRuns": "No runs yet.",
     "running": "Running",
     "paused": "Paused",
-    "loadFailed": "Could not load your automations."
+    "loadFailed": "Could not load your automations.",
+    "loadMore_one": "Load {{count}} more",
+    "loadMore_other": "Load {{count}} more",
+    "loadingMore": "Loading automations…",
+    "moreFailed": "Could not load more automations."
   },
   "page": {
     "tabs": {
@@ -244,6 +248,9 @@
     "automation": "Automation",
     "time": "Time",
     "allAutomations": "All automations",
+    "automationsLoading": "Loading automations…",
+    "moreAutomations_one": "{{count}} more: type to narrow",
+    "moreAutomations_other": "{{count}} more: type to narrow",
     "allProjects": "All projects",
     "period": {
       "label": "Period",

@@ -2701,7 +2701,7 @@ export const findCloudAgentRepositories = <ThrowOnError extends boolean = false>
 /**
  * List the workspace’s automations
  *
- * Oldest first, as the sidebar groups them by project. Each carries its status (running while a run is live), its next run, its run count over the last 30 days and its last six runs.
+ * One page, oldest first, narrowed to a project, a status, a trigger source and a search over the automation’s and its project’s names. Each carries its status (running while a run is live), its next run, its run count over the last 30 days and its last six runs. `counts` is what each status would hold under the other filters; `facets` the projects and trigger sources some live automation has.
  */
 export const findAutomations = <ThrowOnError extends boolean = false>(options?: Options<FindAutomationsData, ThrowOnError>): RequestResult<FindAutomationsResponses, FindAutomationsErrors, ThrowOnError> => (options?.client ?? client).get<FindAutomationsResponses, FindAutomationsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -2727,7 +2727,7 @@ export const createAutomation = <ThrowOnError extends boolean = false>(options: 
 /**
  * List the workspace’s bot routines
  *
- * Every bot’s routines, oldest first, each with its bot, its triggers, whether it is on or running now, its next run and its latest run. Session automations are `GET /automations`; one bot’s routines are `GET /bots/{id}/routines`.
+ * One page of every bot’s routines, oldest first, narrowed to a bot, a status, a trigger source and a search over the routine’s name; each with its bot, its triggers, whether it is on or running now, its next run and its latest run. `counts` is what each status would hold under the other filters; `facets` the bots and trigger sources some live routine has. Session automations are `GET /automations`; one bot’s routines are `GET /bots/{id}/routines`.
  */
 export const findRoutines = <ThrowOnError extends boolean = false>(options?: Options<FindRoutinesData, ThrowOnError>): RequestResult<FindRoutinesResponses, FindRoutinesErrors, ThrowOnError> => (options?.client ?? client).get<FindRoutinesResponses, FindRoutinesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -2891,7 +2891,7 @@ export const updateAutomationSettings = <ThrowOnError extends boolean = false>(o
 /**
  * List a bot’s routines
  *
- * The routines the bot runs on its own, oldest first, each with its triggers, whether it is on or running now, its next run, its latest run and its recent runs (skips included, each with how its turn ended and whether its Inbox notice was sent). A bot makes and changes them in chat; this is what its Routines tab reads.
+ * One page of the routines the bot runs on its own, oldest first, each with its triggers, whether it is on or running now, its next run, its latest run and its recent runs (skips included, each with how its turn ended and whether its Inbox notice was sent). A bot makes and changes them in chat; this is what its Routines tab reads.
  */
 export const findBotRoutines = <ThrowOnError extends boolean = false>(options: Options<FindBotRoutinesData, ThrowOnError>): RequestResult<FindBotRoutinesResponses, FindBotRoutinesErrors, ThrowOnError> => (options.client ?? client).get<FindBotRoutinesResponses, FindBotRoutinesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -4360,7 +4360,7 @@ export const findPullRequestAnalytics = <ThrowOnError extends boolean = false>(o
 /**
  * The repositories the queue can watch
  *
- * Every repository the workspace’s installations cover, and whether the caller watches it. None is watched until they switch it on.
+ * One page of the repositories the workspace’s installations and the caller’s own tokens reach, by full name, each with whether the caller watches it; narrowed to the watched ones (`watching=true`) or the others, and to a search over the full name. None is watched until they switch it on.
  */
 export const findWatchedRepositories = <ThrowOnError extends boolean = false>(options?: Options<FindWatchedRepositoriesData, ThrowOnError>): RequestResult<FindWatchedRepositoriesResponses, FindWatchedRepositoriesErrors, ThrowOnError> => (options?.client ?? client).get<FindWatchedRepositoriesResponses, FindWatchedRepositoriesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

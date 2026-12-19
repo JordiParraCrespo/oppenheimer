@@ -479,6 +479,7 @@
       "PROFILE_CLIENT_015": "We could not change the idle threshold. It is as it was.",
       "INBOX_CLIENT_007": "Some reports could not be loaded. The Inbox shows the ones that were.",
       "AUTOMATIONS_CLIENT_010": "Some failed runs could not be loaded. The Inbox shows the ones that were.",
+      "AUTOMATIONS_CLIENT_011": "Some scheduled automations could not be loaded. The calendar shows the runs of the ones that were.",
       "FLAG_001": "That feature flag does not exist.",
       "FLAG_002": "Those targeting rules are not valid for this flag.",
       "FLAG_003": "This feature is not available right now.",
@@ -2457,6 +2458,8 @@
         "watchingMore_one": "{{count}} more",
         "watchingMore_other": "{{count}} more",
         "routines": "Routines",
+        "routinesMore_one": "{{count}} more",
+        "routinesMore_other": "{{count}} more",
         "paused": "Paused",
         "feed": {
           "title": "Activity",
@@ -2712,6 +2715,9 @@
         "title": "Routines",
         "empty": "Routines are tasks this bot runs on a schedule or when something happens. Ask it in chat to set one up.",
         "askInChat": "Ask in chat",
+        "loadMore": "Load more routines",
+        "loadingMore": "Loading routines…",
+        "moreFailed": "Could not load more routines.",
         "schedule": "Schedule · {{when}}",
         "github": "GitHub · {{when}}",
         "gmail": "Gmail · {{when}}",
@@ -3112,7 +3118,11 @@
       "noRuns": "No runs yet.",
       "running": "Running",
       "paused": "Paused",
-      "loadFailed": "Could not load your automations."
+      "loadFailed": "Could not load your automations.",
+      "loadMore_one": "Load {{count}} more",
+      "loadMore_other": "Load {{count}} more",
+      "loadingMore": "Loading automations…",
+      "moreFailed": "Could not load more automations."
     },
     "page": {
       "tabs": {
@@ -3344,6 +3354,9 @@
       "automation": "Automation",
       "time": "Time",
       "allAutomations": "All automations",
+      "automationsLoading": "Loading automations…",
+      "moreAutomations_one": "{{count}} more: type to narrow",
+      "moreAutomations_other": "{{count}} more: type to narrow",
       "allProjects": "All projects",
       "period": {
         "label": "Period",
@@ -3553,7 +3566,13 @@
       "private": "Private",
       "failed": "Could not update the watched repositories.",
       "empty": "Add a repository to start tracking its pull requests.",
-      "loadFailed": "Could not load the watched repositories."
+      "loadFailed": "Could not load the watched repositories.",
+      "loadMore": "Load more repositories",
+      "loadingMore": "Loading repositories…",
+      "moreFailed": "Could not load more repositories.",
+      "more_one": "{{count}} more: type to narrow",
+      "more_other": "{{count}} more: type to narrow",
+      "searchFailed": "Could not search the repositories."
     },
     "analytics": {
       "compared_one": "compared with the day before · watched repositories",
@@ -3656,7 +3675,8 @@
         "noneToMeasure": "Nothing reviewed to measure",
         "latest": "Latest review sessions",
         "open": "Still open",
-        "capped": "Counted from the {{count}} newest review sessions.",
+        "more_one": "And {{count}} more in this period.",
+        "more_other": "And {{count}} more in this period.",
         "empty": "No pull request was reviewed in a session in this period. Start one from a pull request's Chat tab."
       }
     }

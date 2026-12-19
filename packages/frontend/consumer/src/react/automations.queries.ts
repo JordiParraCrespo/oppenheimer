@@ -1,24 +1,22 @@
 'use client';
 
+import { shareEntities, useQuery, useSuspenseQuery } from '@oppenheimer/frontend-core/react';
 import {
-  shareEntities,
-  useQuery,
-  useSuspenseQueries,
-  useSuspenseQuery,
-} from '@oppenheimer/frontend-core/react';
-import {
+  type InfiniteData,
   keepPreviousData,
   type QueryClient,
   type QueryKey,
   skipToken,
-  type UseQueryOptions,
   useQueryClient,
+  useSuspenseInfiniteQuery,
 } from '@tanstack/react-query';
 import { CONSUMER_CONFIG } from '../config';
 import type {
   AutomationEntity,
   AutomationInput,
+  AutomationPage,
   AutomationRunEntity,
+  AutomationWalk,
   RunHistory,
   RunHistoryFilter,
   RunPage,
@@ -27,85 +25,173 @@ import type {
   TriggerPreview,
   UpdateAutomationInput,
 } from '../modules/automations/automation.entity';
+import type { AutomationsFilter } from '../modules/automations/automations.repository';
 import { automationsKeys } from './automations.keys';
 import { useConsumerApp } from './context';
-import { type PollKeys, usePollWhile } from './live-poll';
+import { usePollWhile } from './live-poll';
+import { loadMoreOf, nextPageOf } from './load-more';
 import { mutation } from './mutation';
-import { useProjectListQuery } from './projects.queries';
 import { seedDetails } from './seed-details';
 
 type GithubTriggerInput = Extract<TriggerInput, { source: 'github' }>;
 
-/**
- * The workspace's automations, oldest first: the sidebar's groups and the
- * overview's table read the same list. Each carries its status, its next run
- * and its last six runs, and is the same document as its detail, which it
- * fills (`seedDetails`).
- */
-export function useAutomations<TData = AutomationEntity[]>(
-  options?: Omit<
-    UseQueryOptions<AutomationEntity[], Error, TData>,
-    'queryKey' | 'queryFn' | PollKeys
-  >,
+/** The sidebar's page: long enough to fill it, so Load more is for a long workspace. */
+const FEED_PAGE_SIZE = 50;
+
+/** A picker's first matches: past them, the reader types more. */
+const OPTIONS_LIMIT = 20;
+
+/** Pages read one after the other (an infinite read); a single page's `pages` is a number. */
+function isPages(data: object): data is InfiniteData<AutomationPage> {
+  return 'pages' in data && Array.isArray(data.pages);
+}
+
+/** Every row of a list read, whichever shape it has: a page, a walk, or pages read one after the other. */
+function rowsOf(data: unknown): AutomationEntity[] {
+  if (!data || typeof data !== 'object') return [];
+  if (isPages(data)) {
+    return (data as unknown as InfiniteData<AutomationPage>).pages.flatMap((page) => page.items);
+  }
+  return 'items' in data ? (data as { items: AutomationEntity[] }).items : [];
+}
+
+/** A list read with `saved` in place of its row, in whichever shape the read has. */
+function withRow<T>(data: T, saved: AutomationEntity): T {
+  if (!data || typeof data !== 'object') return data;
+  if (isPages(data)) {
+    const pages = (data as unknown as InfiniteData<AutomationPage>).pages;
+    return { ...data, pages: pages.map((page) => withRow(page, saved)) };
+  }
+  if (!('items' in data)) return data;
+  const items = (data as { items: AutomationEntity[] }).items;
+  return {
+    ...data,
+    items: items.map((row) => (row.id === saved.id ? shareEntities(row, saved) : row)),
+  };
+}
+
+/** A list read fills each row's detail, so opening one renders on the click. */
+function useSeeded<A extends unknown[], T>(
+  read: (...args: A) => Promise<T>,
+  rows: (answer: T) => AutomationEntity[],
 ) {
-  return useQuery<AutomationEntity[], Error, TData>({
-    ...useAutomationListQuery(),
-    ...options,
-    ...useAutomationListPoll(),
-  });
-}
-
-/**
- * {@link useAutomations} for a section under a Suspense `QueryState`: the
- * same list, seeding the same details, polling while a run is live, and
- * `data` is always the automations.
- */
-export function useSuspenseAutomations() {
-  return useSuspenseQuery<AutomationEntity[], Error>({
-    ...useAutomationListQuery(),
-    ...useAutomationListPoll(),
-  });
-}
-
-/**
- * The automations and the projects they are grouped under, under a Suspense
- * `QueryState`, fetched side by side: the sidebar's groups and the runs
- * list's facets.
- * `error` is the first refetch that failed over data already drawn.
- */
-export function useSuspenseAutomationsByProject() {
-  const [automations, projects] = useSuspenseQueries({
-    queries: [{ ...useAutomationListQuery(), ...useAutomationListPoll() }, useProjectListQuery()],
-  });
-  return {
-    automations: automations.data,
-    projects: projects.data,
-    error: automations.error ?? projects.error,
-  };
-}
-
-/** The automations read, for both hooks over it: the key, and a fetch that fills each detail. */
-function useAutomationListQuery() {
-  const app = useConsumerApp();
   const queryClient = useQueryClient();
-  return {
-    queryKey: automationsKeys.list(),
-    queryFn: async () => {
-      const askedAt = Date.now();
-      const automations = await app.automations.findAll();
-      seedDetails(queryClient, automations, automationsKeys.detail, askedAt);
-      return automations;
-    },
+  return async (...args: A) => {
+    const askedAt = Date.now();
+    const answer = await read(...args);
+    seedDetails(queryClient, rows(answer), automationsKeys.detail, askedAt);
+    return answer;
   };
 }
 
-/** The list polls while any of its automations has a run going. */
-function useAutomationListPoll() {
-  return usePollWhile<AutomationEntity[]>(
-    'liveRun',
-    automationsKeys.list(),
-    (rows) => rows?.some((automation) => automation.isRunning) ?? false,
+/** A list polls while one of the rows it holds has a run going. */
+function useListPoll<T>(queryKey: QueryKey) {
+  return usePollWhile<T>('liveRun', queryKey, (data) =>
+    rowsOf(data).some((automation) => automation.isRunning),
   );
+}
+
+/**
+ * One page of the workspace's automations under the table's filters, oldest
+ * first, under a Suspense `QueryState`, with the total, each status pill's
+ * count and the facets the filter row offers. Each row carries its status,
+ * its next run and its last six runs, and fills its detail. A new filter is a
+ * new key, which suspends: the table reads its filter through
+ * `useDeferredValue`, so the page on screen stays until the next answers.
+ */
+export function useSuspenseAutomationPage(filter: AutomationsFilter) {
+  const app = useConsumerApp();
+  const queryKey = automationsKeys.page(filter);
+  return useSuspenseQuery<AutomationPage, Error>({
+    queryKey,
+    queryFn: useSeeded(
+      () => app.automations.findPage(filter),
+      (page) => page.items,
+    ),
+    ...useListPoll<AutomationPage>(queryKey),
+  });
+}
+
+/**
+ * The sidebar's automations under its search (`q`, settled), oldest first, a
+ * page at a time under a Suspense `QueryState`: Load more reads the next one.
+ * `rows` are the ones read, `total` every one the search keeps (`LoadMore`),
+ * `owners` how many projects have one.
+ */
+export function useSuspenseAutomationFeed(q: string) {
+  const app = useConsumerApp();
+  const queryKey = automationsKeys.feed(q);
+  const query = useSuspenseInfiniteQuery<
+    AutomationPage,
+    Error,
+    InfiniteData<AutomationPage, number>,
+    ReturnType<typeof automationsKeys.feed>,
+    number
+  >({
+    queryKey,
+    queryFn: useSeeded(
+      ({ pageParam }: { pageParam: number }) =>
+        app.automations.findPage({ ...(q ? { q } : {}), page: pageParam, limit: FEED_PAGE_SIZE }),
+      (page) => page.items,
+    ),
+    initialPageParam: 1,
+    getNextPageParam: nextPageOf,
+    ...useListPoll<InfiniteData<AutomationPage, number>>(queryKey),
+  });
+  return {
+    ...loadMoreOf(query, idOf),
+    /** How many projects have an automation, whatever the search. */
+    owners: query.data.pages[0]?.facets.owners.length ?? 0,
+  };
+}
+
+const idOf = (automation: AutomationEntity) => automation.id;
+
+/**
+ * A picker's automations for what the reader typed (`q`, settled): the first
+ * {@link OPTIONS_LIMIT} matches, oldest first, and how many match in all.
+ * The answer on screen stays while the next search is on its way.
+ */
+export function useAutomationOptions(q: string) {
+  const app = useConsumerApp();
+  return useQuery<AutomationPage, Error>({
+    queryKey: automationsKeys.options(q),
+    queryFn: () => app.automations.findPage({ ...(q ? { q } : {}), limit: OPTIONS_LIMIT }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * Every automation that runs on a schedule and is not paused (the calendar's
+ * runs), walked a page at a time. `stoppedShort` says the walk ended before
+ * the last page, and the calendar says so beside the ones it read.
+ */
+export function useScheduledAutomations<TData = AutomationWalk>(
+  select?: (walk: AutomationWalk) => TData,
+) {
+  const app = useConsumerApp();
+  return useQuery<AutomationWalk, Error, TData>({
+    queryKey: automationsKeys.scheduled(),
+    queryFn: useSeeded(
+      () => app.automations.findEveryScheduled(),
+      (walk) => walk.items,
+    ),
+    ...(select ? { select } : {}),
+  });
+}
+
+/**
+ * One automation for a reader that draws its own loading (the phone's page,
+ * the name of the Runs tab's picked automation), polling while one of its
+ * runs is going. Nothing is asked while `id` is undefined.
+ */
+export function useAutomation(id: string | undefined) {
+  const app = useConsumerApp();
+  return useQuery<AutomationEntity, Error>({
+    queryKey: automationsKeys.detail(id),
+    queryFn: id ? () => app.automations.findById(id) : skipToken,
+    ...useAutomationPoll(id),
+  });
 }
 
 /**
@@ -122,7 +208,7 @@ export function useSuspenseAutomation(id: string) {
 }
 
 /** An automation polls while one of its runs is going. */
-function useAutomationPoll(id: string) {
+function useAutomationPoll(id: string | undefined) {
   return usePollWhile<AutomationEntity>(
     'liveRun',
     automationsKeys.detail(id),
@@ -196,20 +282,16 @@ async function settleAutomation(queryClient: QueryClient, write: AutomationWrite
     Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
   if ('saved' in write) {
     const { saved, runs } = write;
-    await Promise.all([
-      queryClient.cancelQueries({ queryKey: automationsKeys.detail(saved.id), exact: true }),
-      // A list still on its first read has no row to write, and is left to land.
-      queryClient.cancelQueries({
-        queryKey: automationsKeys.list(),
-        exact: true,
-        predicate: (query) => query.state.data !== undefined,
-      }),
-    ]);
+    await queryClient.cancelQueries({ queryKey: automationsKeys.detail(saved.id), exact: true });
     queryClient.setQueryData(automationsKeys.detail(saved.id), saved);
-    queryClient.setQueryData<AutomationEntity[]>(automationsKeys.list(), (rows) =>
-      rows?.map((row) => (row.id === saved.id ? shareEntities(row, saved) : row)),
+    // The row changes in place at once; the lists are read again behind it,
+    // since a status or a name can move it out of a filter or a search.
+    queryClient.setQueriesData({ queryKey: automationsKeys.lists() }, (data: unknown) =>
+      withRow(data, saved),
     );
-    return runs ? refetch(automationsKeys.runs()) : undefined;
+    return runs
+      ? refetch(automationsKeys.lists(), automationsKeys.runs())
+      : refetch(automationsKeys.lists());
   }
   if ('added' in write) {
     queryClient.setQueryData(automationsKeys.detail(write.added.id), write.added);

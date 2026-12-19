@@ -13,13 +13,16 @@ import {
 import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
 import type { AutomationRunRepositoryPort } from '../../database/automation-run.repository.port';
 import type { AutomationWebhookRepositoryPort } from '../../database/automation-webhook.repository.port';
-import type { AutomationListing } from '../../domain/automation-read.types';
+import type { BotRoutineListing } from '../../domain/automation-read.types';
 import { FindBotRoutinesQuery } from './find-bot-routines.query';
 
-/** A bot's live routines, oldest first, each with its run digest: the shape the console's list reads. */
+/**
+ * A bot's live routines, oldest first, each with its run digest: a page of
+ * them and their total for the Routines tab, every one for the bot's tools.
+ */
 @QueryHandler(FindBotRoutinesQuery)
 export class FindBotRoutinesQueryHandler
-  implements IQueryHandler<FindBotRoutinesQuery, AutomationListing>
+  implements IQueryHandler<FindBotRoutinesQuery, BotRoutineListing>
 {
   constructor(
     @Inject(AUTOMATION_REPOSITORY)
@@ -30,8 +33,8 @@ export class FindBotRoutinesQueryHandler
     private readonly webhooks: AutomationWebhookRepositoryPort,
   ) {}
 
-  async execute(query: FindBotRoutinesQuery): Promise<AutomationListing> {
-    const automations = await this.automations.findRoutinesOfBot(query.scope, query.botId);
+  async execute(query: FindBotRoutinesQuery): Promise<BotRoutineListing> {
+    const { automations, total } = await this.routines(query);
     const since = new Date(Date.now() - RUN_HISTORY_DAYS * 86_400_000);
     const ids = automations.map((automation) => automation.id);
     const [digests, webhooks] = await Promise.all([
@@ -45,6 +48,20 @@ export class FindBotRoutinesQueryHandler
         ? this.webhooks.findViews(query.scope.organizationId, ids)
         : new Map(),
     ]);
-    return { automations, digests, webhooks };
+    return { automations, digests, webhooks, total };
+  }
+
+  private async routines(query: FindBotRoutinesQuery) {
+    if (!query.page) {
+      const automations = await this.automations.findRoutinesOfBot(query.scope, query.botId);
+      return { automations, total: automations.length };
+    }
+    const { order, ...page } = query.page;
+    const listed = await this.automations.page(
+      query.scope,
+      { runTarget: 'bot', botId: query.botId, status: 'all', order },
+      page,
+    );
+    return { automations: listed.items, total: listed.total };
   }
 }

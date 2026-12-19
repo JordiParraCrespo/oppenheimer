@@ -1,14 +1,20 @@
 export {
   type AutomationAgentId,
   AutomationEntity,
+  type AutomationFacets,
   type AutomationInput,
+  type AutomationListFilter,
+  type AutomationPage,
   type AutomationRepository,
   type AutomationRevision,
   AutomationRunEntity,
   type AutomationRunSummary,
   type AutomationStatus,
+  type AutomationStatusCounts,
   type AutomationTrigger,
+  type AutomationWalk,
   type GithubTrigger,
+  type ListPageOf,
   type RunCause,
   type RunHistory,
   type RunHistoryDay,
@@ -33,7 +39,7 @@ export {
   runState,
 } from './automation-words';
 export { AutomationsModule } from './automations.module';
-export { AutomationsRepository } from './automations.repository';
+export { type AutomationsFilter, AutomationsRepository } from './automations.repository';
 export {
   calendarDate,
   daysText,

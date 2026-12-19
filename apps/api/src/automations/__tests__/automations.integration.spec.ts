@@ -517,6 +517,91 @@ describe('automations: firing under the caps, and the runs list (integration)', 
     });
   });
 
+  // The console used to read every automation and filter, count and slice it
+  // in the browser; the API now answers one page and the counts around it.
+  describe('the automations list', () => {
+    const named = async (
+      name: string,
+      triggers: AutomationTriggerProps[],
+      overrides: { org?: string; project?: string; paused?: boolean } = {},
+    ) => {
+      const automation = await createAutomation(triggers, overrides);
+      await dataSource.query(
+        `UPDATE automation
+            SET name = $2,
+                "pausedAt" = CASE WHEN $3 THEN now() END,
+                "pausedReason" = CASE WHEN $3 THEN 'user' END
+          WHERE id = $1`,
+        [automation.id, name, overrides.paused ?? false],
+      );
+      return automation;
+    };
+    const names = (page: { items: AutomationEntity[] }) => page.items.map((row) => row.name);
+    const sessions = (
+      filter: Partial<Parameters<AutomationRepository['page']>[1]>,
+      page = 1,
+      limit = 25,
+    ) =>
+      automations.page(
+        scope(),
+        { runTarget: 'session', status: 'all', ...filter },
+        { page, limit },
+      );
+
+    it('pages oldest first, with the total and every status counted past the page', async () => {
+      await named('First', [hourly(1)]);
+      await named('Second', [prOpened()]);
+      await named('Third', [hourly(3)], { paused: true });
+      await named('Elsewhere', [hourly(4)], { org: otherOrganizationId, project: otherProjectId });
+
+      const first = await sessions({}, 1, 2);
+      expect(names(first)).toEqual(['First', 'Second']);
+      expect(first.total).toBe(3);
+      expect(first.counts).toEqual({ all: 3, active: 2, paused: 1 });
+      expect(names(await sessions({}, 2, 2))).toEqual(['Third']);
+      expect(names(await sessions({}, 3, 2))).toEqual([]);
+
+      // The pills count under the other filters and before the status, so a
+      // pill says what picking it would show.
+      const paused = await sessions({ status: 'paused' });
+      expect(names(paused)).toEqual(['Third']);
+      expect(paused.total).toBe(1);
+      expect(paused.counts).toEqual({ all: 3, active: 2, paused: 1 });
+      const github = await sessions({ trigger: 'github' });
+      expect(names(github)).toEqual(['Second']);
+      expect(github.counts).toEqual({ all: 1, active: 1, paused: 0 });
+    });
+
+    it("narrows to a project, and searches the name and its project's, literally", async () => {
+      const other = await insertProject(organizationId, 'beacon');
+      await named('Nightly 100% build', [hourly(1)]);
+      await named('Deploy', [hourly(2)], { project: other });
+      await named('Nightly_report', [hourly(3)], { project: other });
+
+      expect(names(await sessions({ projectId: other }))).toEqual(['Deploy', 'Nightly_report']);
+      // `%` and `_` are characters, not wildcards that would match every name.
+      expect(names(await sessions({ q: '%' }))).toEqual(['Nightly 100% build']);
+      expect(names(await sessions({ q: '_' }))).toEqual(['Nightly_report']);
+      expect(names(await sessions({ q: 'BEACON' }))).toEqual(['Deploy', 'Nightly_report']);
+      expect((await sessions({ q: 'nothing like it' })).total).toBe(0);
+    });
+
+    it('offers as facets the projects and trigger sources some live automation has', async () => {
+      const other = await insertProject(organizationId, 'beacon');
+      await named('Hourly', [hourly(1)]);
+      await named('On a pull request', [prOpened()], { project: other });
+      const gamma = await insertProject(organizationId, 'gamma');
+      const gone = await named('Deleted', [hourly(2)], { project: gamma });
+      await dataSource.query(`UPDATE automation SET "deletedAt" = now() WHERE id = $1`, [gone.id]);
+      await named('Elsewhere', [hourly(4)], { org: otherOrganizationId, project: otherProjectId });
+
+      const facets = await automations.facets(scope(), 'session');
+      expect([...facets.owners].sort()).toEqual([projectId, other].sort());
+      expect(facets.sources).toEqual(['schedule', 'github']);
+      expect(await automations.facets(scope(), 'bot')).toEqual({ owners: [], sources: [] });
+    });
+  });
+
   describe('the run-limit sweep', () => {
     it('a zombie run no longer blocks the sweep', async () => {
       const automation = await createAutomation([hourly(0)]);
@@ -628,11 +713,93 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       // The console's list is session automations'; the bot's list is its
       // routines, and the workspace's routines are every bot's and nothing else.
       const ids = (rows: { id: string }[]) => rows.map((automation) => automation.id);
-      expect(ids(await automations.findSessions(scope(), {}))).not.toContain(routine.id);
+      const page = { page: 1, limit: 100 };
+      const sessions = await automations.page(
+        scope(),
+        { runTarget: 'session', status: 'all' },
+        page,
+      );
+      expect(ids(sessions.items)).not.toContain(routine.id);
       expect(ids(await automations.findRoutinesOfBot(scope(), botId))).toEqual([routine.id]);
-      const everyRoutine = await automations.findRoutines(scope());
-      expect(ids(everyRoutine)).toContain(routine.id);
-      expect(everyRoutine.every((automation) => automation.runTarget === 'bot')).toBe(true);
+      const everyRoutine = await automations.page(
+        scope(),
+        { runTarget: 'bot', status: 'all' },
+        page,
+      );
+      expect(ids(everyRoutine.items)).toContain(routine.id);
+      expect(everyRoutine.items.every((automation) => automation.runTarget === 'bot')).toBe(true);
+    });
+
+    // The chat's panel asks for the two soonest: sorting in the browser needed
+    // every routine, and a routine with no slot to come would take a place.
+    it("lists a bot's routines by next run, only the ones with a run coming or paused", async () => {
+      const { botId, routine: later } = await insertBotRoutine('Later', 'Later.', 50);
+      const sooner = AutomationEntity.createRoutine({
+        organizationId,
+        ownerUserId: userId,
+        botId,
+        name: 'Sooner',
+        prompt: 'Sooner.',
+        triggers: [hourly(10)],
+        active: true,
+        credentialScopes: null,
+        now: new Date(),
+      });
+      const paused = AutomationEntity.createRoutine({
+        organizationId,
+        ownerUserId: userId,
+        botId,
+        name: 'Paused',
+        prompt: 'Paused.',
+        triggers: [hourly(20)],
+        active: false,
+        credentialScopes: null,
+        now: new Date(),
+      });
+      const hookOnly = AutomationEntity.createRoutine({
+        organizationId,
+        ownerUserId: userId,
+        botId,
+        name: 'Hook',
+        prompt: 'Hook.',
+        triggers: [triggerFromInput({ source: 'webhook', event: 'webhook_received' }, 0)],
+        active: true,
+        credentialScopes: null,
+        now: new Date(),
+      });
+      for (const routine of [sooner, paused, hookOnly]) await automations.insert(routine);
+      await dataSource.query(
+        `UPDATE automation_trigger SET "nextFireAt" = now() + ($2 || ' minutes')::interval
+          WHERE "automationId" = $1`,
+        [sooner.id, '5'],
+      );
+      await dataSource.query(
+        `UPDATE automation_trigger SET "nextFireAt" = now() + ($2 || ' minutes')::interval
+          WHERE "automationId" = $1`,
+        [later.id, '50'],
+      );
+
+      const next = (page: number, limit: number) =>
+        automations.page(
+          scope(),
+          { runTarget: 'bot', botId, status: 'all', order: 'next' },
+          { page, limit },
+        );
+      const first = await next(1, 2);
+      expect(first.items.map((routine) => routine.name)).toEqual(['Sooner', 'Later']);
+      expect(first.total).toBe(3);
+      expect((await next(2, 2)).items.map((routine) => routine.name)).toEqual(['Paused']);
+      const created = await automations.page(
+        scope(),
+        { runTarget: 'bot', botId, status: 'all' },
+        { page: 1, limit: 10 },
+      );
+      expect(created.items.map((routine) => routine.name)).toEqual([
+        'Later',
+        'Sooner',
+        'Paused',
+        'Hook',
+      ]);
     });
 
     it('refuses a routine without its bot, and a session automation without its project', async () => {

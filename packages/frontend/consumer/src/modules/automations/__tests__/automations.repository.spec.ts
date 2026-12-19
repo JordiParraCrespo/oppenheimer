@@ -1,6 +1,11 @@
 import { AppError } from '@oppenheimer/frontend-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AutomationRunEntity, RunPage } from '../automation.entity';
+import type {
+  AutomationEntity,
+  AutomationPage,
+  AutomationRunEntity,
+  RunPage,
+} from '../automation.entity';
 import { AutomationsErrors } from '../automations.errors';
 import { AutomationsRepository } from '../automations.repository';
 
@@ -68,5 +73,54 @@ describe('AutomationsRepository.findEveryRun', () => {
     await expect(
       repository.findEveryRun({ statuses: ['failed'], window: '24h' }),
     ).rejects.toMatchObject({ code: 'AUTOMATIONS_CLIENT_007' });
+  });
+});
+
+/**
+ * The calendar drew the runs of every automation the list read in one
+ * answer. The list is a page now: `findEveryScheduled` asks only for the
+ * scheduled, unpaused ones and walks their pages, so a calendar that read
+ * the first page alone would miss the rest; a later page that fails keeps
+ * what it read and says so.
+ */
+describe('AutomationsRepository.findEveryScheduled', () => {
+  const automationPage = (ids: string[], at: number, pages: number): AutomationPage =>
+    ({
+      items: ids.map((id) => ({ id }) as AutomationEntity),
+      total: pages * 100,
+      page: at,
+      limit: 100,
+      pages,
+      counts: { all: 0, active: 0, paused: 0 },
+      facets: { owners: [], sources: [] },
+    }) as AutomationPage;
+
+  it('asks for the scheduled, unpaused automations and reads every page', async () => {
+    const repository = new AutomationsRepository();
+    const findPage = vi
+      .spyOn(repository, 'findPage')
+      .mockResolvedValueOnce(automationPage(['a-1'], 1, 3))
+      .mockResolvedValueOnce(automationPage(['a-2'], 2, 3))
+      .mockResolvedValueOnce(automationPage(['a-3'], 3, 3));
+
+    const walk = await repository.findEveryScheduled();
+
+    expect(walk.items.map((each) => each.id)).toEqual(['a-1', 'a-2', 'a-3']);
+    expect(walk.stoppedShort).toBeNull();
+    expect(findPage.mock.calls.map(([filter]) => filter)).toEqual(
+      [1, 2, 3].map((page) => ({ status: 'active', trigger: 'schedule', page, limit: 100 })),
+    );
+  });
+
+  it('keeps what it read when a later page fails, and says it stopped short', async () => {
+    const repository = new AutomationsRepository();
+    vi.spyOn(repository, 'findPage')
+      .mockResolvedValueOnce(automationPage(['a-1'], 1, 2))
+      .mockRejectedValueOnce(new AppError(AutomationsErrors.FETCH_LIST_FAILED));
+
+    const walk = await repository.findEveryScheduled();
+
+    expect(walk.items.map((each) => each.id)).toEqual(['a-1']);
+    expect(walk.stoppedShort).toMatchObject({ code: 'AUTOMATIONS_CLIENT_011' });
   });
 });

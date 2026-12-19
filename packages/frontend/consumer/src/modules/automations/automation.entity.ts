@@ -13,8 +13,9 @@ import type {
   RunWindow,
   ScheduleFrequency,
   TriggerFilter,
+  TriggerSource,
 } from '@oppenheimer/shared/automations';
-import type { TriggerInputDto } from '@oppenheimer/shared/schemas/automation';
+import type { AutomationListStatus, TriggerInputDto } from '@oppenheimer/shared/schemas/automation';
 import type { CloudAgentId } from '@oppenheimer/shared/schemas/cloud-agent';
 
 /**
@@ -271,6 +272,46 @@ export class AutomationRunEntity {
     return this.status === 'queued' || this.status === 'running';
   }
 }
+
+/** What a page of automations or routines is narrowed to; a default is left out. */
+export interface AutomationListFilter {
+  status?: AutomationListStatus;
+  trigger?: TriggerSource;
+  /** Text in the name, or for an automation its project's. */
+  q?: string;
+  page?: number;
+  limit?: number;
+}
+
+/** A page of a list, with where it sits in the whole. */
+export interface ListPageOf<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+  pages: number;
+}
+
+/** What each status pill holds under the other filters. */
+export type AutomationStatusCounts = Record<AutomationListStatus, number>;
+
+/** What a list's filter row offers: the owners (projects, bots) and trigger sources some live row has. */
+export interface AutomationFacets {
+  owners: string[];
+  sources: TriggerSource[];
+}
+
+/** One page of the session automations, oldest first. */
+export interface AutomationPage extends ListPageOf<AutomationEntity> {
+  counts: AutomationStatusCounts;
+  facets: AutomationFacets;
+}
+
+/**
+ * Every automation a walk read (the calendar's scheduled ones), and why it
+ * stopped before the last page, if it did.
+ */
+export type AutomationWalk = PageWalk<AutomationEntity>;
 
 /** The counts on the Runs tab's status pills, under the same facets as the page. */
 export interface RunStatusCounts {

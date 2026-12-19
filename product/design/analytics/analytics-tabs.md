@@ -512,7 +512,11 @@ read took; one not among them (still open, or past the 150 cap) is counted
 apart, and the merged share reads "at least" when the read was capped.
 **Review sessions** counts the reader's own reviews started in the period,
 each timed from its start to the first stop or close in its log, as median
-and p75, with open reviews counted apart. CI and follows count the
+and p75, with open reviews counted apart. **Changed 2026-12-19:** every
+review of the period is counted and timed, read 500 at a time newest first
+on a keyset cursor, instead of the newest 500 with "Counted from the 500
+newest review sessions"; the panel lists the newest ten and "And *n* more
+in this period", and the answer's `complete` flag goes. CI and follows count the
 workspace; reviews count the reader, as For review does. The window is the
 tab's own (rolling 7, 30 or 90 days; today the reader's day), and the new
 figures carry no comparison with the period before. A share or time over

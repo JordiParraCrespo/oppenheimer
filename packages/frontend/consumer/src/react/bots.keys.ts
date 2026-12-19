@@ -2,6 +2,7 @@
 
 import type { BotDocumentName } from '@oppenheimer/shared/schemas/bot';
 import type { BotFollowUpsQuery } from '../modules/bots/bot.entity';
+import type { RoutinesFilter } from '../modules/bots/bots.repository';
 
 /**
  * Query key factory for the `bots` feature. A bot's documents and memory hang
@@ -45,10 +46,14 @@ export const botsKeys = {
     ] as const,
   suggestion: (id: string) => [...botsKeys.detail(id), 'suggestion'] as const,
   routines: (id: string) => [...botsKeys.detail(id), 'routines'] as const,
+  /** The Routines tab's pages, oldest first, read one after the other. */
   routineList: (id: string) => [...botsKeys.routines(id), 'list'] as const,
+  /** The chat panel's next ones: the soonest runs, then the paused. */
+  routineNext: (id: string) => [...botsKeys.routines(id), 'next'] as const,
   // Every bot's, for `/automations`: apart from any one bot's, so a write to
   // one routine refreshes both by name.
   allRoutines: () => [...botsKeys.all, 'routine', 'list'] as const,
+  allRoutinePage: (filter: RoutinesFilter) => [...botsKeys.allRoutines(), filter] as const,
   conversation: (id: string) => [...botsKeys.detail(id), 'conversation'] as const,
   // The pages older than the conversation's window the reader scrolled up into: only loading one writes it.
   olderMessages: (id: string) => [...botsKeys.detail(id), 'older-messages'] as const,

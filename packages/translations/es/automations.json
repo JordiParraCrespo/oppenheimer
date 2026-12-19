@@ -12,7 +12,12 @@
     "noRuns": "Todavía no hay ejecuciones.",
     "running": "En curso",
     "paused": "En pausa",
-    "loadFailed": "No se han podido cargar tus automatizaciones."
+    "loadFailed": "No se han podido cargar tus automatizaciones.",
+    "loadMore_one": "Cargar {{count}} más",
+    "loadMore_other": "Cargar {{count}} más",
+    "loadMore_many": "Cargar {{count}} más",
+    "loadingMore": "Cargando automatizaciones…",
+    "moreFailed": "No se han podido cargar más automatizaciones."
   },
   "page": {
     "tabs": {
@@ -246,6 +251,10 @@
     "automation": "Automatización",
     "time": "Hora",
     "allAutomations": "Todas las automatizaciones",
+    "automationsLoading": "Cargando automatizaciones…",
+    "moreAutomations_one": "{{count}} más: escribe para acotar",
+    "moreAutomations_other": "{{count}} más: escribe para acotar",
+    "moreAutomations_many": "{{count}} más: escribe para acotar",
     "allProjects": "Todos los proyectos",
     "period": {
       "label": "Periodo",

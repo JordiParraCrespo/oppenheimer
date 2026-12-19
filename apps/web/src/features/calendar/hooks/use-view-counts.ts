@@ -1,8 +1,8 @@
 import {
-  useAutomations,
   useCalendarEvents,
   useGoogleCalendarConnections,
   useGoogleCalendarEvents,
+  useScheduledAutomations,
   useTasks,
 } from '@oppenheimer/frontend-consumer/react';
 import { getRouteApi } from '@tanstack/react-router';
@@ -38,12 +38,11 @@ export function useViewCounts() {
     select: (rows) =>
       taskItems(inScope(rows, scope), range.from, range.to).filter((item) => inView(item.day)),
   });
-  const { data: runs } = useAutomations({
-    select: (rows) =>
-      automationItems(inProjects(rows, scope.projectIds), range.from, range.to).filter((item) =>
-        inView(item.day),
-      ),
-  });
+  const { data: runs } = useScheduledAutomations((walk) =>
+    automationItems(inProjects(walk.items, scope.projectIds), range.from, range.to).filter((item) =>
+      inView(item.day),
+    ),
+  );
   if (!events) return undefined;
   const meetings = [
     ...(hidden.has('events') ? [] : events),

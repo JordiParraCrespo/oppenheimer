@@ -23,16 +23,18 @@ export {
   type PauseAutomationVariables,
   type RunAutomationVariables,
   type UpdateAutomationVariables,
-  useAutomations,
+  useAutomation,
+  useAutomationOptions,
   useCreateAutomation,
   useDeleteAutomation,
   useDuplicateAutomation,
   useRunAutomation,
+  useScheduledAutomations,
   useSetAutomationPaused,
   useSuspenseAutomation,
+  useSuspenseAutomationFeed,
+  useSuspenseAutomationPage,
   useSuspenseAutomationRuns,
-  useSuspenseAutomations,
-  useSuspenseAutomationsByProject,
   useSuspenseRunHistory,
   useTriggerPreview,
   useUpdateAutomation,
@@ -107,7 +109,7 @@ export {
   type RunBotRoutineVariables,
   type SetBotRoutineEnabledVariables,
   type UpdateBotRoutineVariables,
-  useBotRoutines,
+  useBotNextRoutines,
   useDeleteBotRoutine,
   useIssueBotRoutineWebhook,
   useRevokeBotRoutineWebhook,
@@ -241,6 +243,7 @@ export {
   useStartInstallation,
 } from './installations.queries';
 export { RESTART_WATCH_MS } from './live-poll';
+export type { LoadMore } from './load-more';
 export {
   useCancelScheduledMail,
   useConnectGmail,
@@ -299,10 +302,11 @@ export {
   type MergePullRequestVariables,
   type SetRepositoryWatchVariables,
   useMergePullRequest,
+  useRepositorySearch,
   useSetRepositoryWatch,
   useSuspensePullRequestAnalytics,
   useSuspenseWatchedRepositories,
-  useWatchedRepositories,
+  useWatchedRepositoryCount,
 } from './pull-requests.queries';
 export { useRegister } from './register.queries';
 export { useRecordSessionAttention } from './session-attention.queries';

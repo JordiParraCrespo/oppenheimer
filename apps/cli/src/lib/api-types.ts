@@ -152,6 +152,12 @@ export interface Automation {
   createdAt: string;
 }
 
+/** One page of `GET /automations`, oldest first. */
+export interface AutomationPage {
+  data: Automation[];
+  meta: { total: number; page: number; limit: number; totalPages: number };
+}
+
 export interface Bot {
   id: string;
   name: string;

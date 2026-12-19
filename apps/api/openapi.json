@@ -18088,7 +18088,7 @@
     },
     "/api/v1/automations": {
       "get": {
-        "description": "Oldest first, as the sidebar groups them by project. Each carries its status (running while a run is live), its next run, its run count over the last 30 days and its last six runs.",
+        "description": "One page, oldest first, narrowed to a project, a status, a trigger source and a search over the automation’s and its project’s names. Each carries its status (running while a run is live), its next run, its run count over the last 30 days and its last six runs. `counts` is what each status would hold under the other filters; `facets` the projects and trigger sources some live automation has.",
         "operationId": "findAutomations",
         "parameters": [
           {
@@ -18099,6 +18099,63 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "`active` is not paused. Default `all`",
+            "schema": {
+              "enum": [
+                "all",
+                "active",
+                "paused"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "trigger",
+            "required": false,
+            "in": "query",
+            "description": "Only the ones with a trigger of this source",
+            "schema": {
+              "enum": [
+                "schedule",
+                "github",
+                "gmail",
+                "webhook",
+                "slack"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Text in the name (or, for an automation, its project’s), case-insensitive; at most 200 characters",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "From 1",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Default 25, at most 100",
+            "schema": {
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -18107,10 +18164,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/AutomationResponseDto"
-                  }
+                  "$ref": "#/components/schemas/AutomationPageResponseDto"
                 }
               }
             }
@@ -18235,19 +18289,83 @@
     },
     "/api/v1/automations/routines": {
       "get": {
-        "description": "Every bot’s routines, oldest first, each with its bot, its triggers, whether it is on or running now, its next run and its latest run. Session automations are `GET /automations`; one bot’s routines are `GET /bots/{id}/routines`.",
+        "description": "One page of every bot’s routines, oldest first, narrowed to a bot, a status, a trigger source and a search over the routine’s name; each with its bot, its triggers, whether it is on or running now, its next run and its latest run. `counts` is what each status would hold under the other filters; `facets` the bots and trigger sources some live routine has. Session automations are `GET /automations`; one bot’s routines are `GET /bots/{id}/routines`.",
         "operationId": "findRoutines",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "botId",
+            "required": false,
+            "in": "query",
+            "description": "One bot’s routines",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "`active` is not paused. Default `all`",
+            "schema": {
+              "enum": [
+                "all",
+                "active",
+                "paused"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "trigger",
+            "required": false,
+            "in": "query",
+            "description": "Only the ones with a trigger of this source",
+            "schema": {
+              "enum": [
+                "schedule",
+                "github",
+                "gmail",
+                "webhook",
+                "slack"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Text in the name (or, for an automation, its project’s), case-insensitive; at most 200 characters",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "From 1",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Default 25, at most 100",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/BotRoutineResponseDto"
-                  }
+                  "$ref": "#/components/schemas/RoutinePageResponseDto"
                 }
               }
             }
@@ -19267,7 +19385,7 @@
     },
     "/api/v1/bots/{id}/routines": {
       "get": {
-        "description": "The routines the bot runs on its own, oldest first, each with its triggers, whether it is on or running now, its next run, its latest run and its recent runs (skips included, each with how its turn ended and whether its Inbox notice was sent). A bot makes and changes them in chat; this is what its Routines tab reads.",
+        "description": "One page of the routines the bot runs on its own, oldest first, each with its triggers, whether it is on or running now, its next run, its latest run and its recent runs (skips included, each with how its turn ended and whether its Inbox notice was sent). A bot makes and changes them in chat; this is what its Routines tab reads.",
         "operationId": "findBotRoutines",
         "parameters": [
           {
@@ -19275,6 +19393,37 @@
             "required": true,
             "in": "path",
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Default 25, at most 100",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "From 1",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "order",
+            "required": false,
+            "in": "query",
+            "description": "`created` (default): oldest first. `next`: only the ones with a run coming or paused, the soonest run first, the paused last",
+            "schema": {
+              "enum": [
+                "created",
+                "next"
+              ],
               "type": "string"
             }
           }
@@ -19285,10 +19434,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/BotRoutineResponseDto"
-                  }
+                  "$ref": "#/components/schemas/BotRoutinePageResponseDto"
                 }
               }
             }
@@ -29091,19 +29237,57 @@
     },
     "/api/v1/pulls/repositories": {
       "get": {
-        "description": "Every repository the workspace’s installations cover, and whether the caller watches it. None is watched until they switch it on.",
+        "description": "One page of the repositories the workspace’s installations and the caller’s own tokens reach, by full name, each with whether the caller watches it; narrowed to the watched ones (`watching=true`) or the others, and to a search over the full name. None is watched until they switch it on.",
         "operationId": "findWatchedRepositories",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Default 25, at most 100",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "From 1",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Text in `owner/repo`",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "watching",
+            "required": false,
+            "in": "query",
+            "description": "Only the watched repositories, or only the others",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/WatchedRepositoryDto"
-                  }
+                  "$ref": "#/components/schemas/WatchedRepositoryPageDto"
                 }
               }
             }
@@ -40457,6 +40641,112 @@
           "updatedAt"
         ]
       },
+      "AutomationListMetaDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "Rows the filters keep, status included, across every page."
+          },
+          "page": {
+            "type": "number",
+            "description": "1-based page answered.",
+            "example": 1
+          },
+          "limit": {
+            "type": "number",
+            "description": "Rows per page.",
+            "example": 25
+          },
+          "totalPages": {
+            "type": "number",
+            "example": 2
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "limit",
+          "totalPages"
+        ]
+      },
+      "AutomationStatusCountsDto": {
+        "type": "object",
+        "properties": {
+          "all": {
+            "type": "number"
+          },
+          "active": {
+            "type": "number",
+            "description": "Not paused: their triggers fire."
+          },
+          "paused": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "all",
+          "active",
+          "paused"
+        ]
+      },
+      "AutomationFacetsDto": {
+        "type": "object",
+        "properties": {
+          "owners": {
+            "description": "The projects (automations) or bots (routines) some live row belongs to.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "description": "The trigger sources some live row uses, in the catalog’s order.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "schedule",
+                "github",
+                "gmail",
+                "webhook",
+                "slack"
+              ]
+            }
+          }
+        },
+        "required": [
+          "owners",
+          "sources"
+        ]
+      },
+      "AutomationPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutomationResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AutomationListMetaDto"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/AutomationStatusCountsDto"
+          },
+          "facets": {
+            "$ref": "#/components/schemas/AutomationFacetsDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "counts",
+          "facets"
+        ]
+      },
       "BotRoutineRunResponseDto": {
         "type": "object",
         "properties": {
@@ -40666,6 +40956,32 @@
           "recentRuns",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "RoutinePageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotRoutineResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AutomationListMetaDto"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/AutomationStatusCountsDto"
+          },
+          "facets": {
+            "$ref": "#/components/schemas/AutomationFacetsDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "counts",
+          "facets"
         ]
       },
       "CreateAutomationRequest": {
@@ -42158,6 +42474,24 @@
             "nullable": true
           }
         }
+      },
+      "BotRoutinePageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotRoutineResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AutomationListMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
       },
       "UpdateBotRoutineRequest": {
         "type": "object",
@@ -50918,12 +51252,8 @@
             "nullable": true,
             "description": "In hours."
           },
-          "complete": {
-            "type": "boolean",
-            "description": "False when more started than one read takes; the figures count the newest."
-          },
           "latest": {
-            "description": "The newest ten.",
+            "description": "The newest ten; `started` says how many there are in all.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AnalyticsReviewSessionDto"
@@ -50934,7 +51264,6 @@
           "started",
           "finished",
           "open",
-          "complete",
           "latest"
         ]
       },
@@ -51114,6 +51443,51 @@
           "fullName",
           "private",
           "watching"
+        ]
+      },
+      "WatchedRepositoryPageMetaDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "Repositories the filter keeps, across every page."
+          },
+          "page": {
+            "type": "number",
+            "example": 1
+          },
+          "limit": {
+            "type": "number",
+            "example": 25
+          },
+          "totalPages": {
+            "type": "number",
+            "example": 2
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "limit",
+          "totalPages"
+        ]
+      },
+      "WatchedRepositoryPageDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WatchedRepositoryDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/WatchedRepositoryPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "SetRepositoryWatchRequest": {

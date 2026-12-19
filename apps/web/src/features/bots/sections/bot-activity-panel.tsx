@@ -22,7 +22,7 @@ import {
 import {
   useBotConversation,
   useBotFollowUps,
-  useBotRoutines,
+  useBotNextRoutines,
 } from '@oppenheimer/frontend-consumer/react';
 import { dateFormatter, ErrorAlert, useLocale } from '@oppenheimer/frontend-web';
 import type * as React from 'react';
@@ -73,8 +73,8 @@ const WATCHED = { status: 'active', limit: 3 } as const;
  * What the bot is doing and what happened under the hood, beside its chat
  * (`product/design/bots/quiet-wakes.md`): Now (a wake running, or waiting
  * behind your conversation), Activity (the last day summed up, opening the
- * feed), Watching (what it promised to check back on) and Routines (when each
- * runs next). Each section is left out when it has nothing to say. It reads
+ * feed), Watching (what it promised to check back on) and Routines (the two
+ * that run next, and how many more). Each section is left out when it has nothing to say. It reads
  * the chat's own conversation, its follow-ups and its routines, and draws
  * nothing of a read until it lands: the chat beside it is the page's loading.
  */
@@ -84,8 +84,7 @@ export function BotActivityPanel({ botId, onOpenFeed }: { botId: string; onOpenF
   const now = useNow(MINUTE);
   const conversation = useBotConversation(botId);
   const followUpsRead = useBotFollowUps(botId, WATCHED);
-  const routinesRead = useBotRoutines(botId);
-  const routines = routinesRead.data ?? [];
+  const routinesRead = useBotNextRoutines(botId);
   // A read that failed is said where its section stands, never drawn as an empty one.
   const failed = followUpsRead.error ?? routinesRead.error;
 
@@ -97,10 +96,9 @@ export function BotActivityPanel({ botId, onOpenFeed }: { botId: string; onOpenF
   const rest = kinds.slice(shown.length).reduce((sum, key) => sum + summary[key], 0);
   const watched = followUpsRead.data?.followUps ?? [];
   const unnamed = (followUpsRead.data?.total ?? 0) - watched.length;
-  const scheduled = routines
-    .filter((routine) => routine.nextRunAt || routine.isPaused)
-    .sort((a, b) => (a.nextRunAt?.getTime() ?? Infinity) - (b.nextRunAt?.getTime() ?? Infinity))
-    .slice(0, 2);
+  // The API picks and orders them: the soonest first, then the paused ones.
+  const scheduled = routinesRead.data?.items ?? [];
+  const unshown = (routinesRead.data?.total ?? 0) - scheduled.length;
   const today = dateFormatter(locale, { hour: 'numeric', minute: '2-digit' });
   const other = dateFormatter(locale, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
   const when = (date: Date) => shortWhen(date, now, today, other);
@@ -176,6 +174,11 @@ export function BotActivityPanel({ botId, onOpenFeed }: { botId: string; onOpenF
               {routine.name}
             </ActivityPanelRow>
           ))}
+          {unshown > 0 ? (
+            <ActivityPanelText>
+              {t('bots.chat.panel.routinesMore', { count: unshown })}
+            </ActivityPanelText>
+          ) : null}
         </ActivityPanelSection>
       ) : null}
       {failed ? (

@@ -7,10 +7,13 @@ import {
   withCacheOnSuccess,
 } from '@oppenheimer/frontend-core/react';
 import {
+  type InfiniteData,
+  keepPreviousData,
   type UseMutationOptions,
-  type UseQueryOptions,
+  useInfiniteQuery,
   useMutation,
   useQueryClient,
+  useSuspenseInfiniteQuery,
 } from '@tanstack/react-query';
 import type {
   MergeMethod,
@@ -19,10 +22,12 @@ import type {
   PullRequestAnalyticsRange,
   PullRequestQueue,
   PullRequestQueueName,
+  RepositoryPage,
   WatchedRepository,
 } from '../modules/pull-requests/pull-request.entity';
 import { useConsumerApp } from './context';
 import { usePollWhile } from './live-poll';
+import { loadMoreOf, nextPageOf } from './load-more';
 import { pullRequestsKeys } from './pull-requests.keys';
 
 /**
@@ -42,33 +47,68 @@ export function usePullRequestQueueQuery(scope: PullRequestQueueName) {
   };
 }
 
-/** Every repository the workspace's installations reach, and whether the caller watches it. */
-export function useWatchedRepositories<TData = WatchedRepository[]>(
-  options?: Omit<UseQueryOptions<WatchedRepository[], Error, TData>, 'queryKey' | 'queryFn'>,
-) {
-  return useQuery<WatchedRepository[], Error, TData>({ ...useRepositoriesQuery(), ...options });
+/** Settings' page of watched repositories: Load more reads the rest. */
+const WATCHED_PAGE_SIZE = 25;
+
+/** The picker's first matches: past them, the reader types more. */
+const SEARCH_LIMIT = 20;
+
+function useWatchedOptions() {
+  const app = useConsumerApp();
+  return {
+    queryKey: pullRequestsKeys.watchedRepositories(),
+    queryFn: ({ pageParam }: { pageParam: number }) =>
+      app.pullRequests.repositories({ watching: true, page: pageParam, limit: WATCHED_PAGE_SIZE }),
+    initialPageParam: 1,
+    getNextPageParam: nextPageOf,
+  };
 }
 
 /**
- * {@link useWatchedRepositories} for a section under a Suspense `QueryState`;
- * `select` reads less than the whole list, as there.
+ * The repositories the caller watches, by name, a page at a time under a
+ * Suspense `QueryState`: `rows` are the ones read, `total` how many they
+ * watch in all (`LoadMore`).
  */
-export function useSuspenseWatchedRepositories<TData = WatchedRepository[]>(
-  select?: (rows: WatchedRepository[]) => TData,
-) {
-  return useSuspenseQuery<WatchedRepository[], Error, TData>({
-    ...useRepositoriesQuery(),
-    ...(select ? { select } : {}),
-  });
+export function useSuspenseWatchedRepositories() {
+  const query = useSuspenseInfiniteQuery<
+    RepositoryPage,
+    Error,
+    InfiniteData<RepositoryPage, number>,
+    ReturnType<typeof pullRequestsKeys.watchedRepositories>,
+    number
+  >(useWatchedOptions());
+  return loadMoreOf(
+    query,
+    (repository: WatchedRepository) => `${repository.installationId}:${repository.githubRepoId}`,
+  );
 }
 
-/** What the repositories read is, for both hooks over it: the key and the fetch, once. */
-function useRepositoriesQuery() {
+/**
+ * How many repositories the caller watches, from the API's total on the same
+ * read Settings lists them with; undefined until it answers.
+ */
+export function useWatchedRepositoryCount() {
+  return useInfiniteQuery<
+    RepositoryPage,
+    Error,
+    number,
+    ReturnType<typeof pullRequestsKeys.watchedRepositories>,
+    number
+  >({ ...useWatchedOptions(), select: (data) => data.pages[0]?.total ?? 0 });
+}
+
+/**
+ * The picker's repositories for what the reader typed (`q`, settled),
+ * watched or not, by name: the first {@link SEARCH_LIMIT} and how many match
+ * in all. The answer on screen stays while the next search is on its way.
+ */
+export function useRepositorySearch(q: string) {
   const app = useConsumerApp();
-  return {
-    queryKey: pullRequestsKeys.repositories(),
-    queryFn: () => app.pullRequests.repositories(),
-  };
+  return useQuery<RepositoryPage, Error>({
+    queryKey: pullRequestsKeys.repositorySearch(q),
+    queryFn: () => app.pullRequests.repositories({ ...(q ? { q } : {}), limit: SEARCH_LIMIT }),
+    placeholderData: keepPreviousData,
+  });
 }
 
 /**

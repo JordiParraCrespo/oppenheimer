@@ -6,13 +6,15 @@ import {
   SearchList,
   type SearchListOption,
 } from '@oppenheimer/design-system-web';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 /**
  * `ChoiceToken` over a list the workspace grows: the runs list's Automation
  * and Project facets. The same token, blue while it narrows, opening the
  * Bots picker's search list (`SearchList`) rather than radio rows; a pick
  * closes it. A fixed set (a window, a frequency) stays a `ChoiceToken`.
+ * With `search`, the API searches: the typed text goes to the caller, whose
+ * answer `options` are, and `search.more` says what it left out.
  */
 export function SearchChoiceToken({
   label,
@@ -21,6 +23,7 @@ export function SearchChoiceToken({
   dirty,
   searchPlaceholder,
   emptyText,
+  search,
   onValueChange,
 }: {
   label: string;
@@ -29,11 +32,24 @@ export function SearchChoiceToken({
   dirty?: boolean;
   searchPlaceholder: string;
   emptyText: (query: string) => string;
+  search?: {
+    onQueryChange: (query: string) => void;
+    loading: boolean;
+    loadingText: string;
+    more?: ReactNode;
+  };
   onValueChange: (value: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        // The field empties with the popup: so does the search it asked for.
+        if (!next) search?.onQueryChange('');
+      }}
+    >
       <PopoverTrigger
         render={
           <InlineToken size="sm" dirty={dirty} open={open} title={label} className="max-w-52" />
@@ -51,6 +67,7 @@ export function SearchChoiceToken({
           }}
           searchPlaceholder={searchPlaceholder}
           emptyText={emptyText}
+          {...search}
         />
       </ChipSelectPopup>
     </Popover>

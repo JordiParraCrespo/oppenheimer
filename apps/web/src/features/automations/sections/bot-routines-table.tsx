@@ -8,12 +8,14 @@ import { triggerListText } from '@oppenheimer/frontend-consumer';
 import { useBots, useSuspenseAllBotRoutines } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, useLocale } from '@oppenheimer/frontend-web';
 import { useNavigate } from '@tanstack/react-router';
+import { useDeferredValue } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BotRoutineTableRow } from '../components/bot-routine-table-row';
 import { ListFilterBar } from '../components/list-filter-bar';
+import { ListPageFoot } from '../components/list-page-foot';
 import { useListFilters } from '../hooks/use-list-filters';
 import { botRoutineColumns } from '../lib/automation-view';
-import { filterList, usedTriggerSources } from '../lib/list-filters';
+import { knownTriggerSources } from '../lib/list-filters';
 
 /**
  * The workspace's bot routines, the overview's Bot routines tab: a bot's
@@ -22,31 +24,38 @@ import { filterList, usedTriggerSources } from '../lib/list-filters';
  * empty state says where they are made: a bot's chat, not here.
  *
  * Above the rows, the Runs tab's filter row: status pills with counts, then
- * the Bot and Trigger facets and Clear, all in the URL. The endpoint answers
- * every routine at once, so the facets narrow the whole list, not a page.
+ * the Bot and Trigger facets and Clear, all in the URL with the page. The API
+ * filters, counts and pages: the pills' counts, the facets' choices and the
+ * pager's total are its answer, never the rows on screen.
  *
  * Read under Suspense: the screen's `QueryState` draws the placeholder and a
- * first failure. A refetch that fails keeps the rows and says so above them.
+ * first failure. The filter is read deferred, so the page on screen stays
+ * while the next loads. A refetch that fails keeps the rows and says so
+ * above them.
  */
 export function BotRoutinesTable() {
   const { t } = useTranslation();
   const locale = useLocale();
   const navigate = useNavigate();
   const filters = useListFilters('routines');
-  const { data: routines, error } = useSuspenseAllBotRoutines();
+  const { state } = filters;
+  const settled = useDeferredValue({
+    status: state.status,
+    ...(state.owner ? { botId: state.owner } : {}),
+    ...(state.trigger ? { trigger: state.trigger } : {}),
+    page: filters.page,
+  });
+  const { data: page, error } = useSuspenseAllBotRoutines(settled);
   const { data: botNames = new Map<string, string>() } = useBots({
     select: (bots) => new Map(bots.map((bot) => [bot.id, bot.name])),
   });
-  const { rows, counts } = filterList(routines, filters.state, (routine) => routine.botId);
-
-  // Only the bots and triggers some routine has: a pick never lands on nothing.
-  const botIds = [...new Set(routines.map((routine) => routine.botId))];
+  const rows = page.items;
 
   return (
     <div className="flex flex-col gap-3">
       <ErrorAlert error={error} fallback={t('automations.routines.loadFailed')} />
       <RoutineTable>
-        {routines.length === 0 ? (
+        {page.facets.owners.length === 0 ? (
           <EmptyState className="py-14">
             <EmptyState.Header>
               <EmptyState.Art name="automations" />
@@ -58,13 +67,17 @@ export function BotRoutinesTable() {
           <>
             <ListFilterBar
               filters={filters}
-              counts={counts}
+              counts={page.counts}
               owner={{
                 allLabel: t('automations.routines.filter.allBots'),
                 searchPlaceholder: t('automations.routines.filter.searchBots'),
-                options: botIds.map((id) => ({ value: id, label: botNames.get(id) ?? '…' })),
+                // Only the bots some routine has: a pick never lands on nothing.
+                options: page.facets.owners.map((id) => ({
+                  value: id,
+                  label: botNames.get(id) ?? '…',
+                })),
               }}
-              sources={usedTriggerSources(routines)}
+              sources={knownTriggerSources(page.facets.sources)}
             />
             <RoutineTableHead columns={botRoutineColumns(t)} />
             {rows.length === 0 ? (
@@ -85,6 +98,7 @@ export function BotRoutinesTable() {
                 />
               ))
             )}
+            <ListPageFoot page={page} onPage={filters.setPage} />
           </>
         )}
       </RoutineTable>

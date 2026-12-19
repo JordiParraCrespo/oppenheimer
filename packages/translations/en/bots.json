@@ -499,6 +499,8 @@
       "watchingMore_one": "{{count}} more",
       "watchingMore_other": "{{count}} more",
       "routines": "Routines",
+      "routinesMore_one": "{{count}} more",
+      "routinesMore_other": "{{count}} more",
       "paused": "Paused",
       "feed": {
         "title": "Activity",
@@ -754,6 +756,9 @@
       "title": "Routines",
       "empty": "Routines are tasks this bot runs on a schedule or when something happens. Ask it in chat to set one up.",
       "askInChat": "Ask in chat",
+      "loadMore": "Load more routines",
+      "loadingMore": "Loading routines…",
+      "moreFailed": "Could not load more routines.",
       "schedule": "Schedule · {{when}}",
       "github": "GitHub · {{when}}",
       "gmail": "Gmail · {{when}}",

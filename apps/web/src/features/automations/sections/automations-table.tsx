@@ -5,18 +5,19 @@ import {
   RunsListEmpty,
 } from '@oppenheimer/design-system-web';
 import type { AutomationEntity } from '@oppenheimer/frontend-consumer';
-import { useProjects, useSuspenseAutomations } from '@oppenheimer/frontend-consumer/react';
+import { useProjects, useSuspenseAutomationPage } from '@oppenheimer/frontend-consumer/react';
 import { ConfirmDialog, ErrorAlert, useLocale } from '@oppenheimer/frontend-web';
 import { useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useDeferredValue, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleDialog } from '@/lib/console';
 import { AutomationTableRow } from '../components/automation-table-row';
 import { ListFilterBar } from '../components/list-filter-bar';
+import { ListPageFoot } from '../components/list-page-foot';
 import { useAutomationActions } from '../hooks/use-automation-actions';
 import { useListFilters } from '../hooks/use-list-filters';
 import { automationColumns, automationSubline } from '../lib/automation-view';
-import { filterList, usedTriggerSources } from '../lib/list-filters';
+import { knownTriggerSources } from '../lib/list-filters';
 import { runLocation } from '../lib/run-location';
 import { automationTriggerText } from '../lib/trigger-text';
 
@@ -31,19 +32,30 @@ import { automationTriggerText } from '../lib/trigger-text';
  *
  * Above the rows, the filter row the Runs and Bot routines tabs share:
  * status pills with counts, then the Project and Trigger facets and Clear,
- * all in the URL. The endpoint answers every automation at once, so the
- * facets narrow the whole list, not a page.
+ * all in the URL with the page. The API filters, counts and pages: the pills'
+ * counts, the facets' choices and the pager's total are its answer, never
+ * the rows on screen.
  *
  * Read under Suspense: the screen's `QueryState` draws the placeholder and a
- * first failure. A refetch that fails keeps the rows and says so above them.
+ * first failure. The filter is read deferred, so the page on screen stays
+ * while the next loads. A refetch that fails keeps the rows and says so
+ * above them.
  */
 export function AutomationsTable() {
   const { t } = useTranslation();
   const locale = useLocale();
   const navigate = useNavigate();
   const dialogs = useConsoleDialog();
-  const { data: rows, error } = useSuspenseAutomations();
   const filters = useListFilters('automations');
+  const { state } = filters;
+  const settled = useDeferredValue({
+    status: state.status,
+    ...(state.owner ? { projectId: state.owner } : {}),
+    ...(state.trigger ? { trigger: state.trigger } : {}),
+    page: filters.page,
+  });
+  const { data: page, error } = useSuspenseAutomationPage(settled);
+  const rows = page.items;
   const { data: projectNames = new Map<string, string>() } = useProjects({
     select: (projects) => new Map(projects.map((project) => [project.id, project.name])),
   });
@@ -54,13 +66,6 @@ export function AutomationsTable() {
       navigate({ to: '/automations/$automationId', params: { automationId: id } }),
     onDeleted: () => setDeleting(null),
   });
-  const { rows: shown, counts } = filterList(
-    rows,
-    filters.state,
-    (automation) => automation.projectId,
-  );
-  // Only the projects some automation is in: a pick never lands on nothing.
-  const projectIds = [...new Set(rows.map((automation) => automation.projectId))];
   // The list holds many automations, so its one alert says which one failed.
   const failedName = rows.find((row) => row.id === actions.failedId)?.name;
 
@@ -73,7 +78,7 @@ export function AutomationsTable() {
         onDismiss={actions.dismissFailure}
       />
       <ErrorAlert error={error} fallback={t('automations.page.loadFailed')} />
-      {rows.length === 0 ? (
+      {page.facets.owners.length === 0 ? (
         <RoutineTable>
           <EmptyState className="py-14">
             <EmptyState.Header>
@@ -87,19 +92,23 @@ export function AutomationsTable() {
         <RoutineTable>
           <ListFilterBar
             filters={filters}
-            counts={counts}
+            counts={page.counts}
             owner={{
               allLabel: t('automations.runs.allProjects'),
               searchPlaceholder: t('common.search.projects'),
-              options: projectIds.map((id) => ({ value: id, label: projectNames.get(id) ?? '…' })),
+              // Only the projects some automation is in: a pick never lands on nothing.
+              options: page.facets.owners.map((id) => ({
+                value: id,
+                label: projectNames.get(id) ?? '…',
+              })),
             }}
-            sources={usedTriggerSources(rows)}
+            sources={knownTriggerSources(page.facets.sources)}
           />
           <RoutineTableHead columns={automationColumns(t)} />
-          {shown.length === 0 ? (
+          {rows.length === 0 ? (
             <RunsListEmpty>{t('automations.page.filterNoMatch')}</RunsListEmpty>
           ) : null}
-          {shown.map((automation) => (
+          {rows.map((automation) => (
             <AutomationTableRow
               key={automation.id}
               automation={automation}
@@ -118,6 +127,7 @@ export function AutomationsTable() {
               onDelete={() => setDeleting(automation)}
             />
           ))}
+          <ListPageFoot page={page} onPage={filters.setPage} />
         </RoutineTable>
       )}
       {deleting ? (

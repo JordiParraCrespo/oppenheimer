@@ -1,5 +1,12 @@
-import { useSuspenseAutomationsByProject } from '@oppenheimer/frontend-consumer/react';
+import { useDebouncedCallback } from '@oppenheimer/design-system-web';
+import {
+  useAutomation,
+  useAutomationOptions,
+  useProjects,
+} from '@oppenheimer/frontend-consumer/react';
+import { CORE_CONFIG } from '@oppenheimer/frontend-core/config';
 import { useLocale } from '@oppenheimer/frontend-web';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SearchChoiceToken } from '../components/search-choice-token';
 import { useRunsFilters } from '../hooks/use-runs-filters';
@@ -10,29 +17,44 @@ const ALL = '__all__';
 /**
  * The workspace-wide runs list's Automation and Project facets; an
  * automation's own page has neither, so `RunsTable` renders this only on the
- * Runs tab. It reads the automations and the projects under the same
- * Suspense boundary as the runs (the sidebar has usually read both already).
+ * Runs tab. The API searches the automations: the facet lists its first
+ * matches for what was typed, once typing settles, and says how many more
+ * there are to narrow down. The picked one is named from its own read, so a
+ * pick past the first matches still reads by name. Neither read suspends:
+ * the runs beside them do not wait on a facet. A read that fails is not
+ * drawn here: the facets keep the options they have.
  */
 export function RunsFacets() {
   const { t } = useTranslation();
   const locale = useLocale();
   const filters = useRunsFilters({});
-  // A refetch that fails is not drawn here: the facets keep the options they
-  // have, and the sidebar beside them says the same read failed.
-  const { automations, projects: all } = useSuspenseAutomationsByProject();
-  const projects = all.filter((project) => !project.isUnassigned);
   const { state } = filters;
-  const automationName = automations.find((row) => row.id === state.automation)?.name;
+  const [query, setQuery] = useState('');
+  const settle = useDebouncedCallback(setQuery, CORE_CONFIG.input.searchDebounceMs);
+  const options = useAutomationOptions(query.trim());
+  const automations = options.data?.items ?? [];
+  const more = (options.data?.total ?? 0) - automations.length;
+  const picked = useAutomation(state.automation ?? undefined);
+  const { data: projects = [] } = useProjects({
+    select: (all) => all.filter((project) => !project.isUnassigned),
+  });
+  const automationName = state.automation ? picked.data?.name : undefined;
   const projectName = projects.find((row) => row.id === state.project)?.name;
 
   return (
     <>
       <SearchChoiceToken
-        label={automationName ?? t('automations.runs.allAutomations')}
+        label={automationName ?? (state.automation ? '…' : t('automations.runs.allAutomations'))}
         value={state.automation ?? ALL}
         dirty={state.automation !== null}
         searchPlaceholder={t('common.search.automations')}
-        emptyText={(query) => t('common.search.noMatch', { query })}
+        emptyText={(typed) => t('common.search.noMatch', { query: typed })}
+        search={{
+          onQueryChange: settle,
+          loading: options.isPending,
+          loadingText: t('automations.runs.automationsLoading'),
+          more: more > 0 ? t('automations.runs.moreAutomations', { count: more }) : undefined,
+        }}
         options={[
           { value: ALL, label: t('automations.runs.allAutomations') },
           ...automations.map((automation) => ({
@@ -48,7 +70,7 @@ export function RunsFacets() {
         value={state.project ?? ALL}
         dirty={state.project !== null}
         searchPlaceholder={t('common.search.projects')}
-        emptyText={(query) => t('common.search.noMatch', { query })}
+        emptyText={(typed) => t('common.search.noMatch', { query: typed })}
         options={[
           { value: ALL, label: t('automations.runs.allProjects') },
           ...projects.map((project) => ({ value: project.id, label: project.name })),

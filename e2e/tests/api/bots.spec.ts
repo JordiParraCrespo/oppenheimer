@@ -271,7 +271,11 @@ test.describe('Bots', () => {
     );
     // The outbox delivers soon after the write; give an event time to land.
     await new Promise((resolve) => setTimeout(resolve, 1500));
-    expect(await ok<unknown[]>(await api.get(`/api/v1/bots/${bot.id}/routines`))).toEqual([]);
+    expect(
+      await ok<{ data: unknown[]; meta: { total: number } }>(
+        await api.get(`/api/v1/bots/${bot.id}/routines`),
+      ),
+    ).toMatchObject({ data: [], meta: { total: 0 } });
   });
 
   test("a provider's key replaced in place, another added and removed, none ever shown", async () => {

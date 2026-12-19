@@ -27,6 +27,7 @@ import {
   type WorkspaceBotNoticeResponseDto,
 } from '@oppenheimer/api-client';
 import { AppError, callApi, type EventSourceFactory } from '@oppenheimer/frontend-core';
+import type { BotRoutineOrder } from '@oppenheimer/shared/schemas/automation';
 import {
   BOT_APPROVAL_DECISIONS,
   BOT_DREAM_ACTIVITIES,
@@ -77,6 +78,11 @@ import type {
 import { parseVisual, type Visual } from '@oppenheimer/shared/schemas/visual';
 import { inject, injectable, optional } from 'inversify';
 import { TOKENS } from '../../di/tokens';
+import type {
+  AutomationListFilter,
+  AutomationPage,
+  ListPageOf,
+} from '../automations/automation.entity';
 import { triggerOf } from '../automations/automations.repository';
 import {
   BotDocumentEntity,
@@ -688,6 +694,14 @@ function toConversation(dto: BotConversationResponseDto): BotConversationEntity 
  * remember. Every call is the API's; nothing here holds a rule of its own, so
  * there is no service.
  */
+/** The workspace routines list's filters, with the one bot it may be narrowed to. */
+export interface RoutinesFilter extends AutomationListFilter {
+  botId?: string;
+}
+
+/** One page of every bot's routines, with the pills' counts and the facets. */
+export type RoutinePage = Omit<AutomationPage, 'items'> & { items: BotRoutineEntity[] };
+
 @injectable()
 export class BotsRepository {
   constructor(
@@ -1145,19 +1159,50 @@ export class BotsRepository {
     });
   }
 
-  /** A bot's routines, oldest first. */
-  findRoutines(id: string): Promise<BotRoutineEntity[]> {
+  /**
+   * One page of a bot's routines: oldest first, or (`next`) only the ones
+   * with a run coming or paused, the soonest run first.
+   */
+  findRoutines(
+    id: string,
+    page: { page?: number; limit?: number; order?: BotRoutineOrder } = {},
+  ): Promise<ListPageOf<BotRoutineEntity>> {
     return callApi(BotsErrors.FETCH_ROUTINES_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findBotRoutines({ path: { id } }));
-      return data.map(toRoutine);
+      const data = await api.body(heyApiSdk.findBotRoutines({ path: { id }, query: page }));
+      return {
+        items: data.data.map(toRoutine),
+        total: data.meta.total,
+        page: data.meta.page,
+        limit: data.meta.limit,
+        pages: data.meta.totalPages,
+      };
     });
   }
 
-  /** Every bot's routines in the workspace, oldest first, for `/automations`. */
-  findAllRoutines(): Promise<BotRoutineEntity[]> {
+  /** One page of every bot's routines in the workspace, oldest first, for `/automations`. */
+  findAllRoutines(filter: RoutinesFilter = {}): Promise<RoutinePage> {
     return callApi(BotsErrors.FETCH_ROUTINES_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findRoutines());
-      return data.map(toRoutine);
+      const data = await api.body(
+        heyApiSdk.findRoutines({
+          query: {
+            ...(filter.botId ? { botId: filter.botId } : {}),
+            ...(filter.status && filter.status !== 'all' ? { status: filter.status } : {}),
+            ...(filter.trigger ? { trigger: filter.trigger } : {}),
+            ...(filter.q ? { q: filter.q } : {}),
+            ...(filter.page ? { page: filter.page } : {}),
+            ...(filter.limit ? { limit: filter.limit } : {}),
+          },
+        }),
+      );
+      return {
+        items: data.data.map(toRoutine),
+        total: data.meta.total,
+        page: data.meta.page,
+        limit: data.meta.limit,
+        pages: data.meta.totalPages,
+        counts: data.counts,
+        facets: data.facets,
+      };
     });
   }
 

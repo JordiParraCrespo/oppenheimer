@@ -9,14 +9,12 @@ import {
 import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
 import type { AutomationRunRepositoryPort } from '../../database/automation-run.repository.port';
 import type { AutomationWebhookRepositoryPort } from '../../database/automation-webhook.repository.port';
-import type { AutomationListing } from '../../domain/automation-read.types';
+import type { AutomationPage } from '../../domain/automation-read.types';
 import { FindRoutinesQuery } from './find-routines.query';
 
-/** The workspace's live bot routines, oldest first, each with its run digest. */
+/** One page of the workspace's live bot routines, oldest first, each with its run digest. */
 @QueryHandler(FindRoutinesQuery)
-export class FindRoutinesQueryHandler
-  implements IQueryHandler<FindRoutinesQuery, AutomationListing>
-{
+export class FindRoutinesQueryHandler implements IQueryHandler<FindRoutinesQuery, AutomationPage> {
   constructor(
     @Inject(AUTOMATION_REPOSITORY)
     private readonly automations: AutomationRepositoryPort,
@@ -26,16 +24,30 @@ export class FindRoutinesQueryHandler
     private readonly webhooks: AutomationWebhookRepositoryPort,
   ) {}
 
-  async execute(query: FindRoutinesQuery): Promise<AutomationListing> {
-    const automations = await this.automations.findRoutines(query.scope);
+  async execute(query: FindRoutinesQuery): Promise<AutomationPage> {
+    const [page, facets] = await Promise.all([
+      this.automations.page(
+        query.scope,
+        { ...query.filter, runTarget: 'bot' },
+        { page: query.page, limit: query.limit },
+      ),
+      this.automations.facets(query.scope, 'bot'),
+    ]);
     const since = new Date(Date.now() - RUN_HISTORY_DAYS * 86_400_000);
-    const ids = automations.map((automation) => automation.id);
+    const ids = page.items.map((automation) => automation.id);
     const [digests, webhooks] = await Promise.all([
       this.runs.digests(query.scope, ids, since),
       query.scope.organizationId
         ? this.webhooks.findViews(query.scope.organizationId, ids)
         : new Map(),
     ]);
-    return { automations, digests, webhooks };
+    return {
+      automations: page.items,
+      digests,
+      webhooks,
+      total: page.total,
+      counts: page.counts,
+      facets,
+    };
   }
 }

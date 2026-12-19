@@ -3351,6 +3351,49 @@ export type AutomationResponseDto = {
     updatedAt: string;
 };
 
+export type AutomationListMetaDto = {
+    /**
+     * Rows the filters keep, status included, across every page.
+     */
+    total: number;
+    /**
+     * 1-based page answered.
+     */
+    page: number;
+    /**
+     * Rows per page.
+     */
+    limit: number;
+    totalPages: number;
+};
+
+export type AutomationStatusCountsDto = {
+    all: number;
+    /**
+     * Not paused: their triggers fire.
+     */
+    active: number;
+    paused: number;
+};
+
+export type AutomationFacetsDto = {
+    /**
+     * The projects (automations) or bots (routines) some live row belongs to.
+     */
+    owners: Array<string>;
+    /**
+     * The trigger sources some live row uses, in the catalog’s order.
+     */
+    sources: Array<'schedule' | 'github' | 'gmail' | 'webhook' | 'slack'>;
+};
+
+export type AutomationPageResponseDto = {
+    data: Array<AutomationResponseDto>;
+    meta: AutomationListMetaDto;
+    counts: AutomationStatusCountsDto;
+    facets: AutomationFacetsDto;
+};
+
 export type BotRoutineRunResponseDto = {
     id: string;
     status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'skipped' | 'expired';
@@ -3418,6 +3461,13 @@ export type BotRoutineResponseDto = {
     webhook?: RoutineWebhookResponseDto | null;
     createdAt: string;
     updatedAt: string;
+};
+
+export type RoutinePageResponseDto = {
+    data: Array<BotRoutineResponseDto>;
+    meta: AutomationListMetaDto;
+    counts: AutomationStatusCountsDto;
+    facets: AutomationFacetsDto;
 };
 
 export type CreateAutomationRequest = {
@@ -3720,6 +3770,11 @@ export type UpdateAutomationSettingsRequest = {
     staleTtlSeconds?: number | null;
     missedGraceSeconds?: number | null;
     maxRunSeconds?: number | null;
+};
+
+export type BotRoutinePageResponseDto = {
+    data: Array<BotRoutineResponseDto>;
+    meta: AutomationListMetaDto;
 };
 
 export type UpdateBotRoutineRequest = {
@@ -7466,11 +7521,7 @@ export type AnalyticsReviewSessionsDto = {
      */
     p75Hours?: number | null;
     /**
-     * False when more started than one read takes; the figures count the newest.
-     */
-    complete: boolean;
-    /**
-     * The newest ten.
+     * The newest ten; `started` says how many there are in all.
      */
     latest: Array<AnalyticsReviewSessionDto>;
 };
@@ -7540,6 +7591,21 @@ export type WatchedRepositoryDto = {
      * Not watched until the caller switches it on.
      */
     watching: boolean;
+};
+
+export type WatchedRepositoryPageMetaDto = {
+    /**
+     * Repositories the filter keeps, across every page.
+     */
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+};
+
+export type WatchedRepositoryPageDto = {
+    data: Array<WatchedRepositoryDto>;
+    meta: WatchedRepositoryPageMetaDto;
 };
 
 export type SetRepositoryWatchRequest = {
@@ -16328,6 +16394,26 @@ export type FindAutomationsData = {
          * One project’s automations
          */
         projectId?: string;
+        /**
+         * `active` is not paused. Default `all`
+         */
+        status?: 'all' | 'active' | 'paused';
+        /**
+         * Only the ones with a trigger of this source
+         */
+        trigger?: 'schedule' | 'github' | 'gmail' | 'webhook' | 'slack';
+        /**
+         * Text in the name (or, for an automation, its project’s), case-insensitive; at most 200 characters
+         */
+        q?: string;
+        /**
+         * From 1
+         */
+        page?: number;
+        /**
+         * Default 25, at most 100
+         */
+        limit?: number;
     };
     url: '/api/v1/automations';
 };
@@ -16346,7 +16432,7 @@ export type FindAutomationsErrors = {
 export type FindAutomationsError = FindAutomationsErrors[keyof FindAutomationsErrors];
 
 export type FindAutomationsResponses = {
-    200: Array<AutomationResponseDto>;
+    200: AutomationPageResponseDto;
 };
 
 export type FindAutomationsResponse = FindAutomationsResponses[keyof FindAutomationsResponses];
@@ -16396,7 +16482,32 @@ export type CreateAutomationResponse = CreateAutomationResponses[keyof CreateAut
 export type FindRoutinesData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * One bot’s routines
+         */
+        botId?: string;
+        /**
+         * `active` is not paused. Default `all`
+         */
+        status?: 'all' | 'active' | 'paused';
+        /**
+         * Only the ones with a trigger of this source
+         */
+        trigger?: 'schedule' | 'github' | 'gmail' | 'webhook' | 'slack';
+        /**
+         * Text in the name (or, for an automation, its project’s), case-insensitive; at most 200 characters
+         */
+        q?: string;
+        /**
+         * From 1
+         */
+        page?: number;
+        /**
+         * Default 25, at most 100
+         */
+        limit?: number;
+    };
     url: '/api/v1/automations/routines';
 };
 
@@ -16414,7 +16525,7 @@ export type FindRoutinesErrors = {
 export type FindRoutinesError = FindRoutinesErrors[keyof FindRoutinesErrors];
 
 export type FindRoutinesResponses = {
-    200: Array<BotRoutineResponseDto>;
+    200: RoutinePageResponseDto;
 };
 
 export type FindRoutinesResponse = FindRoutinesResponses[keyof FindRoutinesResponses];
@@ -16890,7 +17001,20 @@ export type FindBotRoutinesData = {
     path: {
         id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Default 25, at most 100
+         */
+        limit?: number;
+        /**
+         * From 1
+         */
+        page?: number;
+        /**
+         * `created` (default): oldest first. `next`: only the ones with a run coming or paused, the soonest run first, the paused last
+         */
+        order?: 'created' | 'next';
+    };
     url: '/api/v1/bots/{id}/routines';
 };
 
@@ -16908,7 +17032,7 @@ export type FindBotRoutinesErrors = {
 export type FindBotRoutinesError = FindBotRoutinesErrors[keyof FindBotRoutinesErrors];
 
 export type FindBotRoutinesResponses = {
-    200: Array<BotRoutineResponseDto>;
+    200: BotRoutinePageResponseDto;
 };
 
 export type FindBotRoutinesResponse = FindBotRoutinesResponses[keyof FindBotRoutinesResponses];
@@ -21367,7 +21491,24 @@ export type FindPullRequestAnalyticsResponse = FindPullRequestAnalyticsResponses
 export type FindWatchedRepositoriesData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Default 25, at most 100
+         */
+        limit?: number;
+        /**
+         * From 1
+         */
+        page?: number;
+        /**
+         * Text in `owner/repo`
+         */
+        q?: string;
+        /**
+         * Only the watched repositories, or only the others
+         */
+        watching?: 'true' | 'false';
+    };
     url: '/api/v1/pulls/repositories';
 };
 
@@ -21411,7 +21552,7 @@ export type FindWatchedRepositoriesErrors = {
 export type FindWatchedRepositoriesError = FindWatchedRepositoriesErrors[keyof FindWatchedRepositoriesErrors];
 
 export type FindWatchedRepositoriesResponses = {
-    200: Array<WatchedRepositoryDto>;
+    200: WatchedRepositoryPageDto;
 };
 
 export type FindWatchedRepositoriesResponse = FindWatchedRepositoriesResponses[keyof FindWatchedRepositoriesResponses];

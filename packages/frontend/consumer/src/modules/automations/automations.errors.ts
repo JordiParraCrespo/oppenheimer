@@ -20,4 +20,8 @@ export const AutomationsErrors = {
     code: 'AUTOMATIONS_CLIENT_010',
     message: 'Not every run could be loaded',
   },
+  SCHEDULES_STOPPED_SHORT: {
+    code: 'AUTOMATIONS_CLIENT_011',
+    message: 'Not every scheduled automation could be loaded',
+  },
 } as const satisfies Record<string, ErrorDefinition>;
