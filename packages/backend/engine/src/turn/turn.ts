@@ -145,6 +145,9 @@ async function* callModel(
   for await (const event of ports.model.stream(request, signal)) {
     if (event.type === 'text.delta') yield { type: 'text.delta', text: event.text };
     else if (event.type === 'thinking.delta') yield { type: 'thinking.delta', text: event.text };
+    else if (event.type === 'tool_call.start' || event.type === 'tool_call.delta') {
+      yield { type: 'writing' };
+    }
     else if (event.type === 'done') done = event;
   }
   const message: AssistantMessage = done?.message ?? { role: 'assistant', content: [] };

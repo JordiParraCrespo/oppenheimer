@@ -108,7 +108,7 @@ export class OwnBotEngine extends BotEngine {
         lastInput = event.step.inputTokens;
         continue;
       }
-      if (event.type === 'thinking.delta') {
+      if (event.type === 'thinking.delta' || event.type === 'writing') {
         const now = Date.now();
         if (now - lastWorking >= BOT_ENGINE_WORKING_EVERY_MS) {
           lastWorking = now;
@@ -177,8 +177,13 @@ function* translate(event: TurnEvent, data: Map<string, BotToolData>): Generator
 function doneOf(end: Extract<TurnEvent, { type: 'end' }>): BotEngineEvent {
   switch (end.reason) {
     case 'answered':
-    case 'max_tokens':
       return { type: 'done', reason: 'completed' };
+    case 'max_tokens':
+      // Cut off: a tool call it was writing is lost and its words stop
+      // mid-way, so it is not a completed turn.
+      return failed(
+        "The model's answer reached its output limit and was cut off before it finished. Ask for the work in smaller parts.",
+      );
     case 'stopped':
       return { type: 'done', reason: 'cancelled' };
     case 'max_steps':

@@ -10,7 +10,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { BotEngineEvent, BotEngineTool, BotTurnRequest } from '../../bot-engine';
-import { runsOnOwnLoop } from '../../bot-engine.factory';
+import { createBotEngine, runsOnOwnLoop } from '../../bot-engine.factory';
 import { OwnBotEngine } from '../own-bot-engine';
 
 const KEY = 'sk-test-key-1234567890';
@@ -133,7 +133,11 @@ describe('OwnBotEngine', () => {
       { body: answer('It is 18°C in Paris.') },
     ];
     const events = await run(request({ tools: [weather] }));
-    expect(events.filter((event) => event.type !== 'text.delta')).toEqual([
+    // The model writing the call's input keeps the turn alive, as a long write must not read as silence.
+    expect(events.filter((event) => event.type === 'working')).toHaveLength(1);
+    expect(
+      events.filter((event) => event.type !== 'text.delta' && event.type !== 'working'),
+    ).toEqual([
       { type: 'text.done', text: 'Checking.' },
       { type: 'tool.started', callId: 'call_1', name: 'get_weather', input: { city: 'Paris' } },
       {
@@ -231,11 +235,45 @@ describe('OwnBotEngine', () => {
     },
   );
 
+  it('fails an answer cut off at the output limit, saying so, rather than calling it done', async () => {
+    const cut =
+      sse({ type: 'message_start', message: { usage: { input_tokens: 30, output_tokens: 0 } } }) +
+      sse({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }) +
+      sse({
+        type: 'content_block_delta',
+        index: 0,
+        delta: { type: 'text_delta', text: 'Here is the whole rep' },
+      }) +
+      sse({ type: 'content_block_stop', index: 0 }) +
+      sse({
+        type: 'message_delta',
+        delta: { stop_reason: 'max_tokens' },
+        usage: { output_tokens: 64 },
+      }) +
+      sse({ type: 'message_stop' });
+    replies = [{ body: cut }];
+    const done = (await run(request())).at(-1);
+    expect(done).toMatchObject({ type: 'done', reason: 'failed', failure: 'other' });
+    expect(done?.type === 'done' && done.error).toContain('output limit');
+  });
+
   it('refuses a Claude subscription token as a credential failure, never calling a model', async () => {
     const before = sent.length;
     const done = (await run(request({ provider: 'anthropic', apiKey: 'sk-ant-oat01-abc' }))).at(-1);
     expect(done).toMatchObject({ type: 'done', reason: 'failed', failure: 'credential' });
     expect(sent.length).toBe(before);
+  });
+});
+
+describe('createBotEngine', () => {
+  it('sends a turn that asks for the own loop to it, which calls the model itself', async () => {
+    sent.length = 0;
+    replies = [{ body: answer('Hello from the own loop.') }];
+    const events: BotEngineEvent[] = [];
+    for await (const event of createBotEngine().run(request())) events.push(event);
+    expect(sent).toHaveLength(1);
+    expect(events).toContainEqual({ type: 'text.done', text: 'Hello from the own loop.' });
+    expect(events.at(-1)).toEqual({ type: 'done', reason: 'completed' });
   });
 });
 

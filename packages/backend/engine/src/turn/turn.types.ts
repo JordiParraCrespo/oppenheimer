@@ -85,6 +85,11 @@ export type EndReason = 'answered' | 'stopped' | 'max_steps' | 'max_tokens' | 'r
 export type TurnEvent =
   | { type: 'text.delta'; text: string }
   | { type: 'thinking.delta'; text: string }
+  /**
+   * The model is writing what the chat does not show (a tool call's input):
+   * the turn is alive, though no text moves.
+   */
+  | { type: 'writing' }
   /** One text block of an answer, complete. */
   | { type: 'text.done'; text: string }
   | { type: 'tool.started'; call: ToolCallPart }
