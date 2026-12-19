@@ -11,6 +11,7 @@ import { ErrorAlert } from '@oppenheimer/frontend-web';
 import type { CreateSubscriptionDto } from '@oppenheimer/shared/schemas/subscription';
 import { useTranslation } from 'react-i18next';
 import { SubscriptionForm } from '../forms/subscription-form';
+import { editsOf } from '../lib/subscriptions-view';
 
 /** Add a plan, or change one: given a subscription, it edits that one. */
 export function SubscriptionDialog({
@@ -28,7 +29,7 @@ export function SubscriptionDialog({
   const save = subscription ? update : create;
   const submit = (values: CreateSubscriptionDto) =>
     subscription
-      ? update.mutate({ id: subscription.id, input: { ...values, endsOn: values.endsOn ?? null } })
+      ? update.mutate({ id: subscription.id, input: editsOf(subscription, values) })
       : create.mutate(values);
 
   return (

@@ -1,4 +1,4 @@
-import type { SubscriptionEntity } from '@oppenheimer/frontend-consumer';
+import type { SubscriptionEntity, SubscriptionInput } from '@oppenheimer/frontend-consumer';
 import {
   chargesBetween,
   isRunning,
@@ -137,4 +137,20 @@ export function centsOf(text: string): number {
 /** Minor units as the price field shows them: `200`, `19.99`. */
 export function priceText(cents: number): string {
   return cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2);
+}
+
+/**
+ * The fields the person changed against the plan the dialog opened on, so a
+ * save does not put back what another device changed since.
+ */
+export function editsOf(
+  opened: SubscriptionEntity,
+  values: SubscriptionInput,
+): Partial<SubscriptionInput> {
+  const next = { ...values, endsOn: values.endsOn ?? null };
+  const edits: Partial<SubscriptionInput> = {};
+  for (const key of Object.keys(next) as (keyof SubscriptionInput)[]) {
+    if (next[key] !== opened[key]) Object.assign(edits, { [key]: next[key] });
+  }
+  return edits;
 }

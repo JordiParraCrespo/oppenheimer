@@ -614,7 +614,7 @@
       "value": "Worth at API prices",
       "times": "{{value}}×",
       "valueDetail": "{{api}} at API prices for {{plans}} of plans",
-      "valueNone": "Needs a plan in USD and priced usage",
+      "valueNone": "Needs a plan in USD and priced usage in these days",
       "nothing": "Nothing",
       "tableTitle": "Plans",
       "column": {
@@ -633,7 +633,6 @@
         "yearly": "Yearly"
       },
       "status": {
-        "renews": "Renews",
         "ends": "Ends {{date}}",
         "ended": "Ended",
         "upcoming": "Starts {{date}}"

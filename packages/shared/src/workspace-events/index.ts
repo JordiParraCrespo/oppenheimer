@@ -39,6 +39,8 @@ export const WORKSPACE_EVENT_TYPES = [
   'inboxReport.changed',
   /** A page was published, replaced, shared, unshared or deleted in Artifacts; `id` is the artifact. */
   'artifact.changed',
+  /** A paid plan was added, changed or removed in Subscriptions; `id` is the plan. */
+  'subscription.changed',
 ] as const;
 
 export type WorkspaceEventType = (typeof WORKSPACE_EVENT_TYPES)[number];
@@ -56,7 +58,8 @@ export type WorkspaceEvent =
   | { type: 'botTurn.changed'; id: string; botId: string }
   | { type: 'inboxMark.changed'; itemKey: string }
   | { type: 'inboxReport.changed'; id: string }
-  | { type: 'artifact.changed'; id: string };
+  | { type: 'artifact.changed'; id: string }
+  | { type: 'subscription.changed'; id: string };
 
 /**
  * The SSE `event:` name of the frame the API sends once a stream is
@@ -81,6 +84,7 @@ export function isWorkspaceEvent(value: unknown): value is WorkspaceEvent {
     case 'project.changed':
     case 'inboxReport.changed':
     case 'artifact.changed':
+    case 'subscription.changed':
       return true;
     case 'pairing.spent':
       return typeof event.hostId === 'string';

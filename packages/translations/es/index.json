@@ -5262,7 +5262,7 @@
         "value": "Valor a precios de API",
         "times": "{{value}}×",
         "valueDetail": "{{api}} a precios de API por {{plans}} de planes",
-        "valueNone": "Requiere un plan en USD y uso con precio",
+        "valueNone": "Requiere un plan en USD y uso con precio en estos días",
         "nothing": "Nada",
         "tableTitle": "Planes",
         "column": {
@@ -5281,7 +5281,6 @@
           "yearly": "Anual"
         },
         "status": {
-          "renews": "Se renueva",
           "ends": "Termina el {{date}}",
           "ended": "Terminada",
           "upcoming": "Empieza el {{date}}"

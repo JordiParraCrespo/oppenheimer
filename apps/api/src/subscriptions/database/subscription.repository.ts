@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
+import { OutboxService } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
 import type { SubscriptionEntity } from '../domain/subscription.entity';
@@ -21,6 +22,7 @@ export class SubscriptionRepository
     @InjectRepository(SubscriptionOrmEntity)
     protected readonly repository: Repository<SubscriptionOrmEntity>,
     private readonly mapper: SubscriptionMapper,
+    private readonly outbox: OutboxService,
   ) {
     super();
   }
@@ -33,29 +35,49 @@ export class SubscriptionRepository
     return records.map((record) => this.mapper.toDomain(record));
   }
 
-  count(scope: AccessScope): Promise<number> {
-    return this.scopedQuery(scope).getCount();
-  }
-
   async findOneById(scope: AccessScope, id: string): Promise<Option<SubscriptionEntity>> {
     const record = await this.scopedQuery(scope).andWhere('subscription.id = :id', { id }).getOne();
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async insert(subscription: SubscriptionEntity): Promise<void> {
-    await this.repository.insert(this.mapper.toPersistence(subscription));
+  async insertWithinLimit(subscription: SubscriptionEntity, limit: number): Promise<boolean> {
+    const record = this.mapper.toPersistence(subscription);
+    const inserted = await this.outbox.transaction(async (manager) => {
+      // One add per workspace at a time, so two adds at 99 cannot both pass the cap.
+      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+        `subscription:${subscription.organizationId}`,
+      ]);
+      const repository = manager.getRepository(SubscriptionOrmEntity);
+      const kept = await repository.count({
+        where: { organizationId: subscription.organizationId },
+      });
+      if (kept >= limit) return false;
+      await repository.insert(record);
+      await this.outbox.stageEvents(manager, subscription.domainEvents);
+      return true;
+    });
+    if (inserted) subscription.clearEvents();
+    return inserted;
   }
 
   async save(subscription: SubscriptionEntity): Promise<void> {
     const { id, organizationId, createdByUserId, ...fields } =
       this.mapper.toPersistence(subscription);
-    await this.repository.update({ id, organizationId }, fields);
+    await this.outbox.transaction(async (manager) => {
+      await manager.getRepository(SubscriptionOrmEntity).update({ id, organizationId }, fields);
+      await this.outbox.stageEvents(manager, subscription.domainEvents);
+    });
+    subscription.clearEvents();
   }
 
   async delete(subscription: SubscriptionEntity): Promise<void> {
-    await this.repository.delete({
-      id: subscription.id,
-      organizationId: subscription.organizationId,
+    await this.outbox.transaction(async (manager) => {
+      await manager.getRepository(SubscriptionOrmEntity).delete({
+        id: subscription.id,
+        organizationId: subscription.organizationId,
+      });
+      await this.outbox.stageEvents(manager, subscription.domainEvents);
     });
+    subscription.clearEvents();
   }
 }

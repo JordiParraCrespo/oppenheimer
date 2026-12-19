@@ -5,9 +5,9 @@ import type { SubscriptionEntity } from '../domain/subscription.entity';
 export interface SubscriptionRepositoryPort {
   /** Every plan the workspace keeps, by name. */
   findAll(scope: AccessScope): Promise<SubscriptionEntity[]>;
-  count(scope: AccessScope): Promise<number>;
   findOneById(scope: AccessScope, id: string): Promise<Option<SubscriptionEntity>>;
-  insert(subscription: SubscriptionEntity): Promise<void>;
+  /** Adds the plan unless the workspace already keeps `limit`; false when it does. */
+  insertWithinLimit(subscription: SubscriptionEntity, limit: number): Promise<boolean>;
   save(subscription: SubscriptionEntity): Promise<void>;
   delete(subscription: SubscriptionEntity): Promise<void>;
 }

@@ -27,11 +27,6 @@ export class CreateSubscriptionCommandHandler
         detail: `${endsOn} is before ${input.startedOn}`,
       });
     }
-    if ((await this.subscriptions.count(scope)) >= SUBSCRIPTIONS_MAX) {
-      throw new AppError(SubscriptionsErrors.LIMIT_REACHED, {
-        detail: `A workspace keeps at most ${SUBSCRIPTIONS_MAX} subscriptions`,
-      });
-    }
     const subscription = SubscriptionEntity.createNew({
       organizationId: scope.organizationId,
       name: input.name,
@@ -42,7 +37,11 @@ export class CreateSubscriptionCommandHandler
       endsOn,
       createdByUserId: userId,
     });
-    await this.subscriptions.insert(subscription);
+    if (!(await this.subscriptions.insertWithinLimit(subscription, SUBSCRIPTIONS_MAX))) {
+      throw new AppError(SubscriptionsErrors.LIMIT_REACHED, {
+        detail: `A workspace keeps at most ${SUBSCRIPTIONS_MAX} subscriptions`,
+      });
+    }
     return subscription.id;
   }
 }

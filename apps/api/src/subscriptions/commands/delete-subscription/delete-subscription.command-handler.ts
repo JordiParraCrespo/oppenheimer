@@ -23,6 +23,7 @@ export class DeleteSubscriptionCommandHandler
       SubscriptionsErrors.SUBSCRIPTION_NOT_FOUND,
       { detail: `No subscription with id ${subscriptionId}` },
     );
+    subscription.remove();
     await this.subscriptions.delete(subscription);
     return subscription.id;
   }

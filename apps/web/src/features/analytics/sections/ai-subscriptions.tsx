@@ -61,6 +61,7 @@ export function AiSubscriptions() {
   const day = (value: string) => formatCalendarDay(value, locale);
   const none = t('analytics.table.none');
   const apiCost = analytics.totals.costUsd;
+  const measured = apiCost !== null && apiCost > 0 && view.usdForDays > 0;
   const plansUsd = view.usdForDays / 100;
 
   const statusOf = (row: SubscriptionRow) =>
@@ -70,7 +71,7 @@ export function AiSubscriptions() {
         ? t('analytics.ai.subscriptions.status.upcoming', {
             date: day(row.subscription.startedOn),
           })
-        : t(`analytics.ai.subscriptions.status.${row.status}`);
+        : t('analytics.ai.subscriptions.status.ended');
 
   const add = (
     <Button size="sm" variant="secondary" onClick={() => setOpen({ kind: 'add' })}>
@@ -141,17 +142,17 @@ export function AiSubscriptions() {
             <AnalyticsTile
               figure={FIGURES.value}
               value={
-                apiCost === null || plansUsd <= 0
+                !measured
                   ? t('analytics.ai.efficiency.notMeasured')
                   : t('analytics.ai.subscriptions.times', {
-                      value: formatPoints(apiCost / plansUsd, locale, 1),
+                      value: formatPoints((apiCost ?? 0) / plansUsd, locale, 1),
                     })
               }
               detail={
-                apiCost === null || plansUsd <= 0
+                !measured
                   ? t('analytics.ai.subscriptions.valueNone')
                   : t('analytics.ai.subscriptions.valueDetail', {
-                      api: formatUsd(apiCost, locale),
+                      api: formatUsd(apiCost ?? 0, locale),
                       plans: formatUsd(plansUsd, locale),
                     })
               }
@@ -185,7 +186,9 @@ export function AiSubscriptions() {
                   >
                     <FigureTableLabel>
                       {subscription.name}
-                      <span className="ml-2 text-xs text-fg-subtle">{statusOf(row)}</span>
+                      {row.status === 'renews' ? null : (
+                        <span className="ml-2 text-xs text-fg-subtle">{statusOf(row)}</span>
+                      )}
                     </FigureTableLabel>
                     <FigureTableCell className="w-28">
                       {t(`analytics.ai.subscriptions.per.${subscription.cycle}`, {

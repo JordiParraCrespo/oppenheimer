@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { storableText } from '@oppenheimer/backend-core';
 import {
   AggregateRoot,
   ArgumentInvalidException,
@@ -10,6 +11,7 @@ import {
   SUBSCRIPTION_PRICE_MAX_CENTS,
   type SubscriptionCycle,
 } from '@oppenheimer/shared';
+import { SubscriptionChangedDomainEvent } from './events/subscription-changed.domain-event';
 
 export interface SubscriptionProps {
   organizationId: string;
@@ -46,9 +48,11 @@ export class SubscriptionEntity extends AggregateRoot<SubscriptionProps> {
   }
 
   static createNew(props: SubscriptionProps): SubscriptionEntity {
-    const subscription = new SubscriptionEntity({ id: randomUUID(), props: { ...props } });
-    subscription.normalise();
-    subscription.validate();
+    const subscription = new SubscriptionEntity({
+      id: randomUUID(),
+      props: SubscriptionEntity.normalised(props),
+    });
+    subscription.announce('added');
     return subscription;
   }
 
@@ -81,9 +85,14 @@ export class SubscriptionEntity extends AggregateRoot<SubscriptionProps> {
     for (const [key, value] of Object.entries(changes)) {
       if (value !== undefined) Object.assign(this.props, { [key]: value });
     }
-    this.normalise();
+    Object.assign(this.props, SubscriptionEntity.normalised(this.props));
     this.setUpdatedAt(new Date());
     this.validate();
+    this.announce('changed');
+  }
+
+  remove(): void {
+    this.announce('removed');
   }
 
   public validate(): void {
@@ -109,8 +118,23 @@ export class SubscriptionEntity extends AggregateRoot<SubscriptionProps> {
     }
   }
 
-  private normalise(): void {
-    this.props.name = this.props.name.trim();
-    this.props.currency = this.props.currency.trim().toUpperCase();
+  private announce(what: string): void {
+    this.addEvent(
+      new SubscriptionChangedDomainEvent({
+        aggregateId: this.id,
+        organizationId: this.props.organizationId,
+        subscriptionId: this.id,
+        reason: `subscription ${this.id}: ${what}`,
+      }),
+    );
+  }
+
+  /** NUL is stripped, since Postgres refuses it in text; the currency is upper case. */
+  private static normalised<T extends Pick<SubscriptionProps, 'name' | 'currency'>>(props: T): T {
+    return {
+      ...props,
+      name: storableText(props.name).trim(),
+      currency: props.currency.trim().toUpperCase(),
+    };
   }
 }
