@@ -231,7 +231,7 @@ function describeAutomation(
   return `${automation.id} "${automation.name}" [${parts.join('; ')}]`;
 }
 
-function describeState(automation: AutomationEntity): string {
+export function describeState(automation: AutomationEntity): string {
   if (!automation.isPaused) return 'active';
   return `paused (${automation.pausedReason ?? 'user'})`;
 }
@@ -329,7 +329,7 @@ function describeRun(run: RunReadModel, context: BotToolCallContext): string {
 }
 
 /** Where an automation's runs go, as a bot reads it. */
-function describePlace(revision: { place: string; hostId: string | null }): string {
+export function describePlace(revision: { place: string; hostId: string | null }): string {
   if (revision.place === 'host') return `on: host ${revision.hostId}`;
   if (revision.place === 'claude-cloud') {
     return promptText('routines/tools-automation.describe-place-claude-codes-cloud', {

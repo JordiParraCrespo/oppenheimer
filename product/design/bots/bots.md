@@ -1838,8 +1838,16 @@ person can, past the installation that is the workspace's access control
 | Tool | Does | Default |
 |------|------|---------|
 | `list_automations` / `get_automation` / `run_history` | The workspace's automations, one with its trigger and settings, and their past runs | auto |
-| `create_automation` / `update_automation` / `delete_automation` | Make, change or delete an automation | ask |
-| `run_automation` / `pause_automation` / `resume_automation` | Run one now, or stop and restart its triggers | ask |
+| `automations_create` | Save an automation: an agent's task in a session, on a host or in a cloud, started by its triggers (the routine's own trigger fields). Built 2026-12-19 (#1352) over the create-automation command, checked by the shared schema before any card; one whose agent runs at full permission is a card of its own under Ask and Auto, past every grant | ask |
+| `automations_run` | Start one run of a session automation now, over run-automation (it runs while paused and outside the hourly cap, as the console's Run now does), keyed on the call or its approval. A routine's id is refused: a routine runs with `update_routine` | ask |
+| `update_automation` / `delete_automation` / `pause_automation` / `resume_automation` | Change, delete, stop and restart an automation (not built) | ask |
+
+**A routine or an automation** (2026-12-19, #1352). A routine is a turn of
+the bot's own (reading mail, posting a summary, checking and telling); an
+automation runs an agent in a session (a dependency update, an issue
+triage). Both new tools' descriptions say so, and send the other kind to
+the other tool; `scripts/evals/bot-automations` holds it (3 of 12 runs
+right without the tools, 12 of 12 with them).
 | `list_events` | Events on a connected calendar | auto |
 | `create_event` / `update_event` / `delete_event` | Add, change or delete an event on a connected calendar | ask |
 

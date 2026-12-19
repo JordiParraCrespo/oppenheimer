@@ -106,6 +106,15 @@ const webhookTrigger = z
   .object({ source: z.literal('webhook') })
   .describe(promptText('routines/tools.webhook-trigger'));
 
+/** One trigger as a bot names it, for a routine or an automation (`routineTriggers` maps it). */
+export const routineTriggerSchema = z.union([
+  scheduleTrigger,
+  githubTrigger,
+  gmailTrigger,
+  slackTrigger,
+  webhookTrigger,
+]);
+
 const routineInput = z.object({
   action: z.enum(ROUTINE_ACTIONS).describe(promptText('routines/tools.routine-action')),
   routine_id: z.uuid().optional().describe(promptText('routines/tools.routine-routine-id')),
@@ -118,7 +127,7 @@ const routineInput = z.object({
     .optional()
     .describe(promptText('routines/tools.routine-prompt')),
   triggers: z
-    .array(z.union([scheduleTrigger, githubTrigger, gmailTrigger, slackTrigger, webhookTrigger]))
+    .array(routineTriggerSchema)
     .min(1)
     .max(TRIGGERS_MAX)
     .optional()
