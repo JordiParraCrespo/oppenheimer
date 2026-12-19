@@ -171,7 +171,9 @@ describe('use_browser', () => {
     const { call } = setup({}, { kind: 'failed', code: 'BROWSER_003', detail: 'no element e9' });
     const { content } = await call({ action: 'click', ref: 'e9', snapshot: 'p3' });
     expect(content).toContain('no element e9');
-    expect(content.indexOf('Read the page again')).toBeGreaterThan(content.indexOf('no element e9'));
+    expect(content.indexOf('Read the page again')).toBeGreaterThan(
+      content.indexOf('no element e9'),
+    );
   });
 
   // A purchase is never a click here: the action is not offered, and the
