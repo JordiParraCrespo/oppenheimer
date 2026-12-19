@@ -440,7 +440,7 @@ Each its own pull request, stacked.
 5. **Updates.** Check for updates and Update, the edited-since warning.
 6. **Use in a session** (the skill's files carried on `session.create` to
    the runner, which writes them into the worktree), and a `host` bot's home
-   laying out `SKILL.md` and `references/`.
+   laying out the skill without `scripts/` in `.oppenheimer/installed-skills/`.
 
 Not in these slices: ClawHub and other registries that host bundles; a
 weekly background update check; the bot's `suggest_skill`; bodies over
