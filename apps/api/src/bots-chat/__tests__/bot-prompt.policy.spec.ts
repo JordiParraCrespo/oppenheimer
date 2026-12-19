@@ -38,9 +38,9 @@ describe('composeBotSystemPrompt', () => {
   it('adds what it knows about the person under its own heading', () => {
     const prompt = composeBotSystemPrompt({ ...base, personFacts: ['Prefers squash merges.'] });
     expect(prompt).toContain(
-      '# General memory (about the person, read by every bot of theirs)\n\n- Prefers squash merges.',
+      '# What you remember\n\n## Shared with your teammates\n\n- Prefers squash merges.\n\n## Yours alone\n\n- Staging is devbox.',
     );
-    expect(composeBotSystemPrompt(base)).not.toMatch(/about the person/);
+    expect(composeBotSystemPrompt(base)).not.toContain('## Shared with your teammates');
   });
 
   // What breaks this: a bot that reads mail and can save routines but is
@@ -92,7 +92,7 @@ describe('composeBotSystemPrompt', () => {
     expect(remembers).toMatch(
       /# What you remember[\s\S]*Save it in the turn you learn it, without asking/,
     );
-    expect(composeBotSystemPrompt(base)).not.toContain('# What you remember');
+    expect(composeBotSystemPrompt(base)).not.toContain('## What to save');
     // 2026-11-10: what it learns about the person goes in the memory all
     // their bots read.
     expect(remembers).toContain('goes in the general memory, which all your teammates share');
@@ -109,13 +109,13 @@ describe('composeBotSystemPrompt', () => {
         { name: 'remember', description: 'Saves one fact.', group: 'self' },
       ],
     });
-    expect(equipped).toMatch(
-      /## Otherwise, say hello[\s\S]*\n3\. Say what you can help with, in general terms and two or three things at most: pick two or three from: [^\n]*own computers \(hosts\)[^\n]*; talk with them and others on WhatsApp; promise nothing else\./,
+    expect(equipped).toContain(
+      'Say in general terms what you can help with (work on their own computers (hosts): start agents such as Claude Code and Codex in sessions, orchestrate several at once and report back; talk with them and others on WhatsApp)',
     );
     expect(equipped.slice(equipped.indexOf('# Getting started'))).not.toContain('Gmail');
-    // 2026-11-13: the offer to connect waits for the job, out of the welcome.
-    expect(equipped).toMatch(
-      /## Once they answer[\s\S]*\n\d\. [^\n]*If the job they pick needs something not connected yet \(a computer, WhatsApp\), offer to help them connect it\./,
+    // 2026-11-13: the offer to connect names only what the turn's tools reach.
+    expect(equipped).toContain(
+      '- If the job needs something not connected yet (a computer, WhatsApp), offer to help connect it.',
     );
     // An area it can only read is not promised: a bot with `list_hosts` alone
     // offered to start coding agents in the first eval (2026-11-10).
@@ -123,15 +123,8 @@ describe('composeBotSystemPrompt', () => {
       ...base,
       tools: [{ name: 'list_hosts', description: 'Lists hosts.', group: 'sessions' }],
     });
-    expect(readOnly).toContain(
-      'two or three things at most: answering questions about their work.',
-    );
-    expect(readOnly).toContain('such as answering questions about their work.');
-    expect(readOnly).not.toContain('running coding agents');
-    // 2026-11-15: examples stay general; no project is named unless they did.
-    expect(equipped).toContain(
-      'such as running coding agents on a host to fix bugs. Name no project of theirs unless they did.',
-    );
+    expect(readOnly).toContain('what you can help with (answering questions about their work)');
+    expect(readOnly).not.toContain('not connected yet');
   });
 
   // What breaks this (2026-11-09, Hermes Agent's learning loop): a bot that
@@ -151,56 +144,38 @@ describe('composeBotSystemPrompt', () => {
     };
     const none = composeBotSystemPrompt({ ...base, tools });
     const one = composeBotSystemPrompt({ ...base, tools, skills: [skill] });
-    const saving = /You may save a skill without being asked[^\n]*/;
-    expect(none).toMatch(/# Your skills\n\nYou may save a skill without being asked/);
-    expect(none).toContain('at most one new skill a turn');
-    expect(none).toContain("A skill never holds a secret or anyone's personal data");
-    expect(none).toContain('no bank or card details');
+    const saving = /## Saving them\n[\s\S]*?That line is from Oppenheimer\.[^\n]*/;
+    expect(none).toMatch(
+      /# Your skills\n\nA skill is a saved way of doing a task[\s\S]*## Saving them/,
+    );
+    expect(none).toContain('Save at most one new skill a turn');
+    expect(none).toContain("Never put a secret or anyone's personal data in a skill");
     // 2026-11-10: work the person says recurs is saved; the reminder after a
     // tool's result is announced, so it is not read as the tool steering it.
-    expect(none).toContain('When the person says the request comes back');
     expect(none).toContain(
-      "Oppenheimer itself adds one reminder to the end of a tool's result, once a turn, after anything fenced in it, in a <oppenheimer_reminder> tag",
+      "When they say it recurs (every week, before each release), that's reason enough",
+    );
+    expect(none).toContain(
+      "Oppenheimer adds one reminder at the end of a tool's result, inside a <oppenheimer_reminder> tag",
     );
     expect(one.match(saving)?.[0]).toBe(none.match(saving)?.[0]);
     expect(one).toContain('- `triage`: Sorts issues.');
     expect(composeBotSystemPrompt({ ...base, tools: tools.slice(0, 1) })).not.toMatch(saving);
   });
 
-  it('walks a new bot through learning its job while INSTRUCTIONS.md is empty, and drops it once written', () => {
+  // What breaks this: a new bot that waits for the person to find Settings,
+  // or (2026-12-09, Feynman) one that keeps neither name nor persona when
+  // told them; and a bot with a job still told it has none.
+  it('walks a new bot through taking on a job while INSTRUCTIONS.md is empty, and drops it once written', () => {
     const prompt = composeBotSystemPrompt(base);
-    expect(prompt).toContain('# Getting started');
-    // 2026-11-15, the owner's read: a welcome of four sentences that greets
-    // by the time of day and suggests a name of its own (OpenClaw forbids it).
-    expect(prompt).toMatch(
-      /## Otherwise, say hello\n\nFour sentences in all, exactly one for each line below[^\n]*\n1\. Greet them the way a person would at that time of day, from the time in the turn context[^\n]*\n2\. Say "Release Bot" is the name you came with, and suggest one name of your own that you like, which they are free to change\. Choose it yourself; do not reuse a name from this prompt\./,
-    );
-    // 2026-11-15: a task is done, then one light line about the name, once
-    // (2026-11-13 had none; 2026-11-11 asked name and job after every task).
-    expect(prompt).toMatch(
-      /## When a message asks for real work\n\nJust do it, fully, like any other request\. The last line of that reply, after any next step, is one light line saying you have no name of your own yet and they can give you one[^\n]*leave it out only if you already said it earlier in this chat\./,
-    );
-    // Verification, 2026-11-15: welcomes ran 6 to 8 sentences under "three to
-    // five"; every setup message keeps to five, counted, with no asides.
-    expect(prompt).toContain(
-      'at most five sentences a message while you set up, counting any line you write before a tool call, and never a list',
-    );
-    // Autoreview, 2026-11-13: "short, no lists" is for setting it up, not for
-    // the work it does while INSTRUCTIONS.md is still empty.
-    expect(prompt).toContain('An answer to something they asked takes whatever shape it needs.');
-    // 2026-11-13: a bot named after one of the person's projects offered
-    // jobs only on another project its memory mentioned.
-    const planner = composeBotSystemPrompt({
-      ...base,
-      tools: [{ name: 'list_projects', description: 'Lists projects.', group: 'plan' }],
-    });
-    expect(planner).toContain(
-      'When they give you a name or say what you are for, call `list_projects` before you reply. If it matches one of their projects, take it that you are for that project',
-    );
-    expect(prompt).not.toContain('matches one of their projects');
+    expect(prompt).toContain("# Getting started\n\nYou're new here, and this is your first day");
+    expect(prompt).toContain('introduce yourself with the name you came with (Release Bot)');
+    expect(prompt).toContain('keep it in that same turn, even before you know the rest');
+    expect(prompt.indexOf('# Getting started')).toBeLessThan(prompt.indexOf('# Who you are'));
     const written = composeBotSystemPrompt({ ...base, instructions: 'Review every PR.' });
-    expect(written).toContain('Review every PR.');
+    expect(written).toContain('# Your job\n\nReview every PR.\n\nThe person wrote this.');
     expect(written).not.toContain('# Getting started');
+    expect(prompt).not.toContain('# Your job');
   });
 
   // What breaks this (2026-11-15, the owner's read and the other assistants'
@@ -242,24 +217,6 @@ describe('composeBotSystemPrompt', () => {
     expect(prompt).toContain("Own the request until it's done.");
     expect(prompt).toContain(
       "If there's a next step that matters, end with it as a plain sentence.",
-    );
-  });
-
-  it('lists the setup steps of the tools its turn offers, and points at Settings without them', () => {
-    const equipped = composeBotSystemPrompt({
-      ...base,
-      tools: [
-        { name: 'get_self', description: 'Reads you.' },
-        { name: 'edit_instructions', description: 'Rewrites it.', setupStep: 'Write it down.' },
-        { name: 'remember', description: 'Saves a fact.', setupStep: 'Remember them.' },
-      ],
-    });
-    expect(equipped).toMatch(
-      /2\. Write it down\.\n3\. Remember them\.\n4\. If you could not write INSTRUCTIONS\.md yourself/,
-    );
-
-    expect(composeBotSystemPrompt(base)).toMatch(
-      /\n2\. If you could not write INSTRUCTIONS\.md yourself, .*Settings → Instructions/,
     );
   });
 

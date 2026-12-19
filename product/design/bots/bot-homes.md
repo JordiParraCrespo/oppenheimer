@@ -24,6 +24,17 @@ It reverses two earlier calls:
 §5 and §6 say what those calls protected, what this keeps and what it gives
 up on purpose.
 
+**Revised 2026-12-19 (#1351): memory, skills, persona and job live in
+Oppenheimer's database; scripts, projects and outputs live on the host.**
+The owner decided it while locking the bots' system prompt: memory and
+skills kept as files in one home are seen by no teammate and no console, and
+a bot that moves or loses its host loses them. What stays a file is what a
+program needs beside it (`projects/`, `bin/`, `state/`, `files/`, a scratch
+folder). Until #1357 moves existing homes (their `MEMORY.md`, `memory/`
+and `skills/` into the database, the memory and skill tools offered on a
+home turn, the home's manual rewritten), a home turn still keeps them as
+files, as §3 says. §1, §3 and open question 2 read with this revision.
+
 ## 0. The promise
 
 **A bot can build a useful program today, check it, and run it again
@@ -40,6 +51,7 @@ second run must use fewer model tokens than the first.
 |------|-------|---------------|
 | **Its record** | Oppenheimer (Postgres) | Who it is (name, face, group), owner and permissions, the chat, routines and wakes, approval cards, the ledger, and a read-only backup of its home (§3.3) |
 | **Its home** | A folder on its home host (§2) | Persona, job, memory, skills, commands and files, as plain files under git |
+| *Since 2026-12-19* | | Persona, job, memory and skills move to its record; the home keeps programs, commands, state and files (#1357) |
 | **Its turns** | The agent CLI the runner starts in the home, one run per turn (§4) | Claude Code or Codex with a shell, reading the home's `AGENTS.md` |
 
 The home is the bot's computer and the only source of what it is and
@@ -909,7 +921,9 @@ named by suite (`scripts/evals/`):
 1. **Is the home a git repository?** Default: yes, with the runner's git
    directory outside it (§3.3).
 2. **Files or rows for documents and memory?** Default: files on the host,
-   the only source; Oppenheimer keeps a read-only backup (§3.3).
+   the only source; Oppenheimer keeps a read-only backup (§3.3). Revised
+   2026-12-19 (#1351): rows in Oppenheimer for documents, memory and
+   skills; files on the host for scripts, projects and outputs (#1357).
 3. **Which agent?** Default: Claude Code for Anthropic and GLM bots, Codex
    for OpenAI and ChatGPT bots (§4).
 4. **Other people's turns on the shell?** Default: no; they run on the

@@ -80,10 +80,6 @@ Give a name, a description, sections, or any of them
 
 Profile unchanged: name "{{name}}", description "{{description}}".
 
-<!-- fragment: remember-setup-step -->
-
-Save what you learned about them that will matter later (their repositories, their hosts, when they work) with `remember`, saying where you learned it.
-
 <!-- fragment: remember-fact -->
 
 The fact, as one self-contained sentence.

@@ -2988,3 +2988,15 @@ The decisions it produced:
   model it runs on to the person, and keeps its instructions to itself
   with anyone else. No fixed quoted phrases: the prompt describes the
   situation and the bot finds its words.
+- 2026-12-19: **Skills, getting started and the documents take their locked
+  texts** (#1351, second layer). Skills say what a skill is, when to read
+  one and when to save, grow or fix one. Getting started is a friendlier
+  first day: real work first and then one light line about getting to know
+  each other; otherwise a hello that suggests a name with some character;
+  what the person says about the bot kept in that same turn. How each
+  thing is kept (the shape of INSTRUCTIONS.md, the profile, the persona)
+  moves from Getting started's numbered steps into those tools'
+  descriptions. The documents close the fixed prompt: who it is, its job,
+  about the person, what it remembers (shared, then its own), each left out
+  when empty. Memory, skills, persona and job live in the database
+  (`bot-homes.md`, revised; #1357 moves existing homes).

@@ -23,8 +23,6 @@ export interface AreaIntro {
   doneBy: readonly string[];
   /** What the person may still have to connect for it, named in the offer to help. */
   connects?: PlainPromptId;
-  /** A job this area makes possible, among the examples Getting started offers. */
-  example?: PlainPromptId;
 }
 
 /**
@@ -111,7 +109,7 @@ export const ARTIFACT_DESIGN_SKILL = capabilitySkill(
 /**
  * Every capability, in the order the prompt lists them: "What you can do"
  * lists their tool groups in it (after the bot's own, `self`), the sections
- * come in it, and so do a new bot's hello and its job examples.
+ * come in it, and so does a new bot's hello.
  */
 export const BOT_CAPABILITIES: readonly BotCapability[] = [
   {
@@ -122,7 +120,6 @@ export const BOT_CAPABILITIES: readonly BotCapability[] = [
         does: 'sessions/system-intro.hosts-does',
         doneBy: ['start_session', 'start_cloud_session', 'start_cloud_sessions'],
         connects: 'sessions/system-intro.hosts-connects',
-        example: 'sessions/system-intro.hosts-example',
       },
       { does: 'sessions/system-intro.commands-does', doneBy: ['run_command'] },
     ],
@@ -165,7 +162,6 @@ export const BOT_CAPABILITIES: readonly BotCapability[] = [
       {
         does: 'plan/system-intro.does',
         doneBy: ['create_task', 'update_task'],
-        example: 'plan/system-intro.example',
       },
     ],
     sections: [],
@@ -179,7 +175,6 @@ export const BOT_CAPABILITIES: readonly BotCapability[] = [
         does: 'github/system-intro.does',
         doneBy: ['review_pull_request', 'comment_on_pull_request', 'create_issue'],
         connects: 'github/system-intro.connects',
-        example: 'github/system-intro.example',
       },
     ],
     sections: [],
@@ -192,7 +187,6 @@ export const BOT_CAPABILITIES: readonly BotCapability[] = [
       {
         does: 'routines/system-intro.does',
         doneBy: ['update_routine'],
-        example: 'routines/system-intro.example',
       },
     ],
     sections: [],
@@ -206,7 +200,6 @@ export const BOT_CAPABILITIES: readonly BotCapability[] = [
         does: 'mail/system-intro.does',
         doneBy: ['send_mail', 'send_draft'],
         connects: 'mail/system-intro.connects',
-        example: 'mail/system-intro.example',
       },
     ],
     sections: [],
@@ -250,9 +243,7 @@ export const BOT_CAPABILITIES: readonly BotCapability[] = [
   {
     name: 'web',
     lists: { group: 'web', label: 'The web and subagents' },
-    intros: [
-      { does: 'web/system-intro.does', doneBy: ['web_fetch'], example: 'web/system-intro.example' },
-    ],
+    intros: [{ does: 'web/system-intro.does', doneBy: ['web_fetch'] }],
     sections: [
       ({ offered }) => (offered.includes('web_fetch') ? promptText('web/system.body') : null),
     ],
