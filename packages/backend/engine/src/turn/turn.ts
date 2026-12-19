@@ -185,6 +185,7 @@ async function* runTools(
   for (const batch of batches(calls, readOnly)) {
     if (signal.aborted) break;
     for (const call of batch) yield { type: 'tool.started', call };
+    if (signal.aborted) break;
     const answered = await Promise.all(batch.map((call) => runOne(call, ports, signal)));
     batch.forEach((call, index) => {
       const result = answered[index] as TurnToolResult;

@@ -300,6 +300,30 @@ describe('runTurn', () => {
     expect(model.requests).toHaveLength(1);
   });
 
+  it('runs no call when Stop comes while its start is being handled', async () => {
+    const model = new ScriptedModel([{ calls: [call('a', 'write_c')] }]);
+    const controller = new AbortController();
+    const ran: string[] = [];
+    const turn = runTurn(
+      INPUT,
+      ports(model, async (c) => {
+        ran.push(c.id);
+        return text('ran');
+      }),
+      controller.signal,
+    );
+    const events: TurnEvent[] = [];
+    for await (const event of turn) {
+      events.push(event);
+      if (event.type === 'tool.started') controller.abort();
+    }
+    expect(ran).toEqual([]);
+    const end = events.at(-1);
+    expect(end).toMatchObject({ type: 'end', reason: 'stopped' });
+    const finished = events.flatMap((event) => (event.type === 'tool.finished' ? [event] : []));
+    expect(finished.map((event) => [event.call.id, event.result.isError])).toEqual([['a', true]]);
+  });
+
   it('ends stopped on Stop while the model writes, keeping what it wrote', async () => {
     const model = new ScriptedModel([{ text: 'Half', hang: true }]);
     const controller = new AbortController();
