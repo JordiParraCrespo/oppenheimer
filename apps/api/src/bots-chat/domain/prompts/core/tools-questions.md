@@ -2,7 +2,7 @@
 
 <!-- fragment: asked-questions -->
 
-Asked: your {{count}} now on a card in the chat, waiting for the person's answer. End your turn now without guessing the answer or acting on one; their answer opens your next turn.
+Asked: your {{count}} now on a card in Oppenheimer, waiting for the person's answer. End your turn now without guessing the answer or acting on one; their answer opens your next turn.
 
 <!-- fragment: waiting-for-answer -->
 
@@ -32,6 +32,6 @@ The likely answers, each a label and an optional description. The person may alw
 
 Asks the person a question with likely answers, and waits for their reply.
 
-Asks the person up to {{questionsMax}} questions on a card in the chat, each with {{questionOptionsMin}} to {{questionOptionsMax}} likely answers, and ends your turn; their answers open your next one. Use it when you cannot go on without a choice only they can make (which of two repositories, a deadline, what to leave out), rather than guessing. Look up first what you can check yourself. Do not use it for a yes to an action: the actions that need one ask on their own.
+Asks the person up to {{questionsMax}} questions on a card in Oppenheimer, each with {{questionOptionsMin}} to {{questionOptionsMax}} likely answers, and ends your turn; their answers open your next one. Use it when you cannot go on without a choice only they can make (which of two repositories, a deadline, what to leave out), rather than guessing. Look up first what you can check yourself. Do not use it for a yes to an action: the actions that need one ask on their own.
 
 Limits: up to {{questionsMax}} questions of {{questionOptionsMin}} to {{questionOptionsMax}} options each; one card waits at a time.

@@ -42,7 +42,7 @@ Your job and rules go in edit_instructions.
 
 <!-- fragment: persona-goes-in-soul -->
 
-Your persona and tone go in edit_soul. Keep it in short sections ("Job", "How I work", "Never without asking", "How I report"), rules rather than prose.
+Your persona and tone go in edit_soul. Keep INSTRUCTIONS.md in short sections ("Job", "How I work", "Never without asking", "How I report"), rules rather than prose.
 
 <!-- fragment: edit-document-content -->
 
@@ -114,6 +114,8 @@ Deletes one remembered fact, by its id from recall.
 
 Deletes one fact from your memory, by its id from recall. It cannot be undone, and the person sees what was forgotten in the chat. To correct a fact, forget it and remember the new one. A fact another of the person's bots shared is that bot's to forget: tell the person instead.
 
+Limits: one fact a call.
+
 <!-- fragment: recall -->
 
 Searches what you remember by words; lists the newest facts without a query.
@@ -179,7 +181,9 @@ off (ask before remembering)
 
 Puts one emoji on the person's message, as a quiet acknowledgement.
 
-Reacts to a message of the person's in this chat with one emoji, as a person would: 👍 for "got it" or "done", ❤️ for thanks, 😂 for a joke. One reaction at a time: a new one replaces yours, and an empty emoji takes it back. Always reply in words too, a short line at least: a reaction never stands in for your reply.
+Reacts to a message of the person's in this chat with one emoji, as a person would: 👍 for "got it" or "done", ❤️ for thanks, 😂 for a joke. On Slack and WhatsApp the reaction shows on that message there; on WhatsApp it comes from the linked number, as your replies there do. One reaction at a time: a new one replaces yours, and an empty emoji takes it back. Always reply in words too, a short line at least: a reaction never stands in for your reply.
+
+Limits: one emoji on one message; one reaction of yours a message.
 
 <!-- fragment: react-emoji -->
 
@@ -243,8 +247,8 @@ The fact's id, from recall. Required.
 
 <!-- fragment: recall-limit -->
 
-How many facts to return, at most {{recallLimitMax}}. Default 10.
+How many facts to return, at most {{recallLimitMax}}. Default {{recallLimitDefault}}.
 
 <!-- fragment: search-chat-limit -->
 
-How many messages to return, at most {{chatSearchLimitMax}}. Default 10.
+How many messages to return, at most {{chatSearchLimitMax}}. Default {{chatSearchLimitDefault}}.

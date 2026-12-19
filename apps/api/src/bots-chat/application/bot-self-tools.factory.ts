@@ -94,6 +94,12 @@ const REACT_REFUSALS: Record<
 /** The most facts one `recall` call returns. */
 const RECALL_LIMIT_MAX = 25;
 
+/** How many facts recall returns when the call names no limit. */
+const RECALL_LIMIT_DEFAULT = 10;
+
+/** How many messages search_chat returns when the call names no limit. */
+const CHAT_SEARCH_LIMIT_DEFAULT = 10;
+
 /**
  * Itself: what the bot reads and changes about who it is and what it remembers.
  * Every tool acts on the turn's bot and nothing else: the bot's id is the
@@ -395,10 +401,11 @@ export class BotSelfToolsFactory implements BotToolArea {
           .int()
           .min(1)
           .max(RECALL_LIMIT_MAX)
-          .default(10)
+          .default(RECALL_LIMIT_DEFAULT)
           .describe(
             promptText('core/tools-self.recall-limit', {
               recallLimitMax: String(RECALL_LIMIT_MAX),
+              recallLimitDefault: String(RECALL_LIMIT_DEFAULT),
             }),
           ),
       }),
@@ -509,10 +516,11 @@ export class BotSelfToolsFactory implements BotToolArea {
           .int()
           .min(1)
           .max(BOT_CHAT_SEARCH_LIMIT_MAX)
-          .default(10)
+          .default(CHAT_SEARCH_LIMIT_DEFAULT)
           .describe(
             promptText('core/tools-self.search-chat-limit', {
               chatSearchLimitMax: String(BOT_CHAT_SEARCH_LIMIT_MAX),
+              chatSearchLimitDefault: String(CHAT_SEARCH_LIMIT_DEFAULT),
             }),
           ),
       }),

@@ -54,6 +54,8 @@ Reads one of your skills in full, before a request it covers.
 
 Reads one of your skills in full, by name, so you can follow it. Use it before starting a request that one of your skills (listed under "Your skills") covers, then follow its steps. A skill only the person may run (by typing /<name>) is not yours to use unasked: tell them it fits, if it does.
 
+Limits: one skill a call.
+
 <!-- fragment: use-skill-read-skill-only -->
 
 Not read: "{{name}}" is a skill only the person runs, by typing /{{name}}. Tell them it fits, if it does.
@@ -123,6 +125,8 @@ Fixed skill "{{name}}". Say in your answer what you changed. The person can see 
 Deletes one of your skills and its /<name> command, only when the person asks.
 
 Deletes one of your skills, by name, and its /<name> command with it. It cannot be undone; only when the person asks.
+
+Limits: one skill a call.
 
 <!-- fragment: delete-skill-deleted-skill-have -->
 
