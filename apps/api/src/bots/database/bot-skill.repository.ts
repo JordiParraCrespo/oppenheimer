@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
+import type { BotAuthor } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, Repository } from 'typeorm';
 import { BotSkillMapper } from '../bot-skill.mapper';
@@ -95,9 +96,12 @@ export class BotSkillRepository
     }
   }
 
-  async save(skill: BotSkillEntity): Promise<'saved' | 'taken' | 'missing'> {
+  async save(
+    skill: BotSkillEntity,
+    expected?: { body: string; source: BotAuthor },
+  ): Promise<'saved' | 'taken' | 'missing'> {
     try {
-      const result = await this.repository
+      const query = this.repository
         .createQueryBuilder()
         .update(BotSkillOrmEntity)
         .set({
@@ -112,8 +116,14 @@ export class BotSkillRepository
           id: skill.id,
           organizationId: skill.organizationId,
           botId: skill.botId,
-        })
-        .execute();
+        });
+      if (expected) {
+        query.andWhere('body = :expectedBody AND source = :expectedSource', {
+          expectedBody: expected.body,
+          expectedSource: expected.source,
+        });
+      }
+      const result = await query.execute();
       return result.affected === 1 ? 'saved' : 'missing';
     } catch (error) {
       if (violated(error, UNIQUE_VIOLATION, NAME_CONSTRAINT)) return 'taken';

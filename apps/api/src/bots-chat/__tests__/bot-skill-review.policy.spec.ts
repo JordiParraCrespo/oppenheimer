@@ -10,6 +10,8 @@
  */
 import { BOT_SKILL_NUDGE_AFTER_STEPS } from '../domain/bot-skill-learning.policy';
 import {
+  BOT_SKILL_REVIEW_INTERVAL_MS,
+  composeSkillReviewRequest,
   readSkillReview,
   reviewTranscript,
   type SkillReviewMessage,
@@ -57,8 +59,8 @@ describe('shouldReviewSkills', () => {
       message('t1', 'user', 'go'),
       message('t1', 'activity', '', calls(BOT_SKILL_NUDGE_AFTER_STEPS - 1)),
     ];
-    expect(shouldReviewSkills(work, 't1', [])).toBe(true);
-    expect(shouldReviewSkills(short, 't1', [])).toBe(false);
+    expect(shouldReviewSkills(work, 't1', [], null, at)).toBe(true);
+    expect(shouldReviewSkills(short, 't1', [], null, at)).toBe(false);
   });
 
   it('reviews the short turn after one that used a skill: where a correction comes', () => {
@@ -68,7 +70,7 @@ describe('shouldReviewSkills', () => {
       message('t2', 'user', 'No, always run the migrations first.'),
       message('t2', 'assistant', 'Understood: migrations first from now on.'),
     ];
-    expect(shouldReviewSkills(messages, 't2', ['deploy-staging'])).toBe(true);
+    expect(shouldReviewSkills(messages, 't2', ['deploy-staging'], null, at)).toBe(true);
   });
 
   it('reviews a short turn the person opened with one of the skills', () => {
@@ -76,8 +78,8 @@ describe('shouldReviewSkills', () => {
       message('t1', 'user', '/deploy-staging now'),
       message('t1', 'activity', '', ['run_host_command']),
     ];
-    expect(shouldReviewSkills(messages, 't1', ['deploy-staging'])).toBe(true);
-    expect(shouldReviewSkills(messages, 't1', [])).toBe(false);
+    expect(shouldReviewSkills(messages, 't1', ['deploy-staging'], null, at)).toBe(true);
+    expect(shouldReviewSkills(messages, 't1', [], null, at)).toBe(false);
   });
 
   it('does not reach back past the turn before', () => {
@@ -87,16 +89,39 @@ describe('shouldReviewSkills', () => {
       message('t3', 'user', 'and the weather?'),
       message('t3', 'activity', '', ['weather_forecast']),
     ];
-    expect(shouldReviewSkills(messages, 't3', ['deploy-staging'])).toBe(false);
+    expect(shouldReviewSkills(messages, 't3', ['deploy-staging'], null, at)).toBe(false);
   });
 
   it('leaves a turn that already saved or fixed a skill, however long', () => {
     const messages = [message('t1', 'activity', '', [...calls(8), 'save_skill'])];
-    expect(shouldReviewSkills(messages, 't1', [])).toBe(false);
+    expect(shouldReviewSkills(messages, 't1', [], null, at)).toBe(false);
+  });
+
+  it('leaves a turn a newer one followed: that one is reviewed, with this one in view', () => {
+    const messages = [
+      message('t1', 'activity', '', calls(BOT_SKILL_NUDGE_AFTER_STEPS)),
+      message('t2', 'user', 'thanks'),
+    ];
+    expect(shouldReviewSkills(messages, 't1', [], null, at)).toBe(false);
+  });
+
+  it('waits out the interval after a review, but never for the turn after a skill', () => {
+    const work = [message('t1', 'activity', '', calls(BOT_SKILL_NUDGE_AFTER_STEPS))];
+    const justNow = new Date(at.getTime() - 60_000);
+    const longAgo = new Date(at.getTime() - BOT_SKILL_REVIEW_INTERVAL_MS);
+    expect(shouldReviewSkills(work, 't1', [], justNow, at)).toBe(false);
+    expect(shouldReviewSkills(work, 't1', [], longAgo, at)).toBe(true);
+    const correction = [
+      message('t1', 'activity', '', ['use_skill'], { name: 'deploy-staging' }),
+      message('t2', 'user', 'No, migrations first.'),
+    ];
+    expect(shouldReviewSkills(correction, 't2', ['deploy-staging'], justNow, at)).toBe(true);
   });
 
   it('leaves a turn it cannot find in what it read', () => {
-    expect(shouldReviewSkills([message('t1', 'activity', '', calls(9))], 't2', [])).toBe(false);
+    expect(shouldReviewSkills([message('t1', 'activity', '', calls(9))], 't2', [], null, at)).toBe(
+      false,
+    );
   });
 });
 
@@ -109,6 +134,30 @@ describe('skillsUsed', () => {
     expect(
       skillsUsed([message('t1', 'activity', '', ['use_skill'], { name: 'b' }), failed], []),
     ).toEqual(['b']);
+  });
+});
+
+describe('composeSkillReviewRequest', () => {
+  const big = (name: string): SkillReviewSkill => ({ ...own, name, body: 'step '.repeat(6_000) });
+  const request = (used: string[], allowed = { save: true, patch: true }) =>
+    composeSkillReviewRequest({
+      skills: ['a-skill', 'b-skill', 'c-skill', 'z-used'].map(big),
+      builtIns: [],
+      used,
+      allowed,
+      messages: [],
+    });
+
+  it('sends the skill used whole and leaves bodies out past the budget', () => {
+    const text = request(['z-used']);
+    expect(text).toMatch(/<skill name="z-used" written_by="yours">/);
+    expect(text).toMatch(/<skill name="c-skill" written_by="yours" body="left out">/);
+    expect(text.length).toBeLessThan(5 * 6_000 * 3);
+  });
+
+  it('says when the owner allows only one of the two writes', () => {
+    expect(request([], { save: false, patch: true })).toContain('saving a new one is not allowed');
+    expect(request([], { save: true, patch: false })).toContain('changing one is not allowed');
   });
 });
 

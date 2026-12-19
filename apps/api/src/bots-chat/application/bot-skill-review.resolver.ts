@@ -3,9 +3,14 @@ import { QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { BotSkillEntity } from '../../bots/domain/bot-skill.entity';
 import { FindBotSkillsQuery } from '../../bots/queries/find-bot-skills/find-bot-skills.query';
-import { BOT_MESSAGE_REPOSITORY, BOT_TURN_REPOSITORY } from '../bots-chat.di-tokens';
+import {
+  BOT_MESSAGE_REPOSITORY,
+  BOT_TURN_REPOSITORY,
+  BOT_USAGE_REPOSITORY,
+} from '../bots-chat.di-tokens';
 import type { BotMessageRepositoryPort } from '../database/bot-message.repository.port';
 import type { BotTurnRepositoryPort } from '../database/bot-turn.repository.port';
+import type { BotUsageRepositoryPort } from '../database/bot-usage.repository.port';
 import { BOT_BUILT_IN_SKILLS } from '../domain/bot-skill.policy';
 import {
   BOT_SKILL_REVIEW_READ_MAX,
@@ -32,8 +37,9 @@ export interface SkillReview {
 /**
  * What a turn's skill review says to change: the bot (still learning on its
  * own), the turn, its owner (whose scope the skills are read and written
- * in), what its owner allows of save_skill and patch_skill, the bot's skills
- * and the conversation the turn was in; then, when `shouldReviewSkills`
+ * in), what its owner allows of save_skill and patch_skill (and the request
+ * says), the bot's skills, the conversation the turn was in and when the
+ * bot's last review ran; then, when `shouldReviewSkills`
  * finds the turn worth it, one tool-less call of the bot's own model, read
  * by `readSkillReview`. Null when there is nothing to do, or nothing of the
  * answer to use. A model that fails throws, and the queue retries.
@@ -50,6 +56,7 @@ export class BotSkillReviewResolver {
     private readonly queryBus: QueryBus,
     @Inject(BOT_TURN_REPOSITORY) private readonly turns: BotTurnRepositoryPort,
     @Inject(BOT_MESSAGE_REPOSITORY) private readonly messages: BotMessageRepositoryPort,
+    @Inject(BOT_USAGE_REPOSITORY) private readonly usage: BotUsageRepositoryPort,
   ) {}
 
   async review(organizationId: string, botId: string, turnId: string): Promise<SkillReview | null> {
@@ -62,12 +69,13 @@ export class BotSkillReviewResolver {
     if (allowed.size === 0) return null;
     const owner = await this.owners.resolve(organizationId, bot.createdByUserId);
     if (!owner) return null;
-    const [skills, messages] = await Promise.all([
+    const [skills, messages, lastReviewAt] = await Promise.all([
       this.skills(owner, botId),
       this.messages.findConversation(owner, turn.conversationId, BOT_SKILL_REVIEW_READ_MAX),
+      this.usage.lastCallAt(organizationId, botId, 'skill_review'),
     ]);
     const names = skills.map((skill) => skill.name);
-    if (!shouldReviewSkills(messages, turnId, names)) return null;
+    if (!shouldReviewSkills(messages, turnId, names, lastReviewAt, new Date())) return null;
     const target = await this.access.ownModel(organizationId, botId, new Date());
     if (!target) return null;
     const answer = await this.completions.complete(
@@ -78,6 +86,7 @@ export class BotSkillReviewResolver {
           skills,
           builtIns: BOT_BUILT_IN_SKILLS.map((skill) => skill.name),
           used: skillsUsed(messages, names),
+          allowed: { save: allowed.has('save_skill'), patch: allowed.has('patch_skill') },
           messages,
         }),
         signal: AbortSignal.timeout(BOT_COMPLETION_TIME_LIMIT_MS),

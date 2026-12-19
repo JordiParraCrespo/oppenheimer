@@ -75,6 +75,34 @@ export const BOT_SKILL_REVIEW_TRANSCRIPT_TOKENS = 16_000;
 /** The most messages a review reads before the budget decides. */
 export const BOT_SKILL_REVIEW_READ_MAX = 200;
 
+/**
+ * The most tokens of skill bodies a review is sent: the skills the
+ * conversation used first, whole, then the rest in name order while they
+ * fit; past it a skill is its name and when to use it. Fifty skills of
+ * 10,000 characters would otherwise be some 125k tokens a review.
+ */
+export const BOT_SKILL_REVIEW_SKILL_TOKENS = 12_000;
+
+/**
+ * How long a review waits after its turn: a newer turn of the conversation
+ * that ends meanwhile is reviewed instead, with this one in view, so a chat
+ * of quick turns pays one review when it goes quiet, not one a turn.
+ */
+export const BOT_SKILL_REVIEW_DELAY_MS = 5 * 60_000;
+
+/**
+ * The least time between two of a bot's reviews, unless the turn follows
+ * one that used a skill: the person correcting a skill's work is never
+ * waited out.
+ */
+export const BOT_SKILL_REVIEW_INTERVAL_MS = 30 * 60_000;
+
+/** What the owner lets the review do: the skill tools set to Allow. */
+export interface SkillReviewAllowed {
+  save: boolean;
+  patch: boolean;
+}
+
 /** How much of a call's input the review reads: the command, not the file it wrote. */
 const STEP_INPUT_MAX = 400;
 
@@ -119,29 +147,37 @@ export function skillsUsed(
 
 /**
  * Whether the turn that just ended is worth a review, decided on the
- * conversation as the job reads it. A turn with real work is one of
- * `BOT_SKILL_NUDGE_AFTER_STEPS` tool calls or more, the count the bot's own
- * reminder to save uses. A turn that used a skill, or follows one that did,
- * is reviewed whatever its size: the person correcting how a skill's work
- * was done is the strongest signal there is, and it comes in the turn after.
- * A turn that already saved, fixed or deleted a skill is not: the bot did
- * the review's work itself, or the person asked for exactly that.
+ * conversation as the job reads it, and when the bot's last review ran. A
+ * turn with real work is one of `BOT_SKILL_NUDGE_AFTER_STEPS` tool calls or
+ * more, the count the bot's own reminder to save uses. A turn that used a
+ * skill, or follows one that did, is reviewed whatever its size, words alone
+ * included: the person correcting how a skill's work was done is the
+ * strongest signal there is, and it comes in the turn after. Not reviewed: a
+ * turn a newer one of the conversation has followed (that one's review reads
+ * both); a turn that already saved, fixed or deleted a skill (the bot did
+ * the review's work, or the person asked for exactly that); and, inside
+ * `BOT_SKILL_REVIEW_INTERVAL_MS` of the last review, any turn but one that
+ * used a skill or follows one that did.
  */
 export function shouldReviewSkills(
   messages: readonly SkillReviewMessage[],
   turnId: string,
   skillNames: readonly string[],
+  lastReviewAt: Date | null,
+  now: Date,
 ): boolean {
   const order = turnOrder(messages);
   const at = order.lastIndexOf(turnId);
-  if (at === -1) return false;
+  if (at === -1 || at !== order.length - 1) return false;
   const own = messages.filter((message) => message.turnId === turnId);
   const steps = own.flatMap((message) => message.steps);
   if (steps.some((step) => SKILL_WRITE_TOOLS.has(step.name))) return false;
-  if (steps.length >= BOT_SKILL_NUDGE_AFTER_STEPS) return true;
   const recent = new Set(order.slice(Math.max(0, at - 1), at + 1));
   const window = messages.filter((message) => message.turnId && recent.has(message.turnId));
-  return skillsUsed(window, skillNames).length > 0;
+  if (skillsUsed(window, skillNames).length > 0) return true;
+  const spaced =
+    !lastReviewAt || now.getTime() - lastReviewAt.getTime() >= BOT_SKILL_REVIEW_INTERVAL_MS;
+  return spaced && steps.length >= BOT_SKILL_NUDGE_AFTER_STEPS;
 }
 
 function turnOrder(messages: readonly SkillReviewMessage[]): string[] {
@@ -153,28 +189,37 @@ function turnOrder(messages: readonly SkillReviewMessage[]): string[] {
 }
 
 /**
- * The review's message: the bot's skills, Oppenheimer's names, the skills
- * the conversation used, and the conversation with its tool calls, each
- * fenced as data. Skills are sorted by name, so the request is the same
- * bytes while the skills are.
+ * The review's message: what the owner lets it do, the bot's skills,
+ * Oppenheimer's names, the skills the conversation used, and the
+ * conversation with its tool calls, each fenced as data. Skills are listed
+ * by name; the ones used come whole, then the rest while
+ * `BOT_SKILL_REVIEW_SKILL_TOKENS` lasts, and past it a skill is its name and
+ * when to use it, which the review may not patch (it cannot quote a body it
+ * was not sent).
  */
 export function composeSkillReviewRequest(input: {
   skills: readonly SkillReviewSkill[];
   builtIns: readonly string[];
   used: readonly string[];
+  allowed: SkillReviewAllowed;
   messages: readonly SkillReviewMessage[];
 }): string {
+  const whole = wholeSkills(input.skills, input.used);
   const skills = [...input.skills]
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((skill) =>
-      promptText('skills/job-review.skill', {
-        name: skill.name,
-        writtenBy: skill.source === 'bot' ? 'yours' : "the person's",
-        description: oneLine(skill.description),
-        body: skill.body,
-      }),
+      promptText(
+        whole.has(skill.name) ? 'skills/job-review.skill' : 'skills/job-review.skill-short',
+        {
+          name: skill.name,
+          writtenBy: skill.source === 'bot' ? 'yours' : "the person's",
+          description: oneLine(skill.description),
+          body: skill.body,
+        },
+      ),
     );
   return [
+    promptText(allowedFragment(input.allowed)),
     '<skills>',
     skills.length ? skills.join('\n') : '(none)',
     '</skills>',
@@ -188,6 +233,32 @@ export function composeSkillReviewRequest(input: {
     reviewTranscript(input.messages) || '(none)',
     '</latest_messages>',
   ].join('\n');
+}
+
+/** The skills the request sends whole: those used, then the rest by name while the budget lasts. */
+function wholeSkills(skills: readonly SkillReviewSkill[], used: readonly string[]): Set<string> {
+  const order = [...skills].sort(
+    (a, b) =>
+      Number(used.includes(b.name)) - Number(used.includes(a.name)) || a.name.localeCompare(b.name),
+  );
+  const whole = new Set<string>();
+  let spent = 0;
+  for (const skill of order) {
+    spent += estimateTokens(skill.body);
+    if (spent > BOT_SKILL_REVIEW_SKILL_TOKENS && !used.includes(skill.name)) break;
+    whole.add(skill.name);
+  }
+  return whole;
+}
+
+function allowedFragment(
+  allowed: SkillReviewAllowed,
+):
+  | 'skills/job-review.allowed-both'
+  | 'skills/job-review.allowed-patch'
+  | 'skills/job-review.allowed-save' {
+  if (allowed.save && allowed.patch) return 'skills/job-review.allowed-both';
+  return allowed.patch ? 'skills/job-review.allowed-patch' : 'skills/job-review.allowed-save';
 }
 
 const SPEAKERS: Partial<Record<BotMessageRole, string>> = {
@@ -292,6 +363,22 @@ export function skillReviewChange(
   if (!patch.ok) return { ok: false, reason: `patch_${patch.reason}` };
   return { ok: true, change: { kind: 'patch', skill: existing.name, body: patch.body } };
 }
+
+/**
+ * Whether a refused review is final: the provider refused the request for
+ * itself (past the model's context, its content) or for the account (a spent
+ * quota, a refused key), which the same request asked again only pays for.
+ */
+export function isFinalRefusal(failure: string | null): boolean {
+  return failure !== null && FINAL_REFUSALS.has(failure);
+}
+
+const FINAL_REFUSALS: ReadonlySet<string> = new Set([
+  'context',
+  'refused',
+  'usage_limit',
+  'credential',
+]);
 
 function stepSkillName(step: SkillReviewStep): string | null {
   const input = step.input;

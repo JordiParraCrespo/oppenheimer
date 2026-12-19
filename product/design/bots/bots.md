@@ -1109,7 +1109,15 @@ one row of `bot_skill`, the bot's own, at most 50 a bot.
     (`shouldReviewSkills`): 6 tool calls or more (the nudge's count), or a
     skill used in this turn or the one before, since a correction of a
     skill's work comes in the turn after it; never a turn that already
-    saved, fixed or deleted a skill. Then one tool-less call of the bot's
+    saved, fixed or deleted a skill. The job waits five minutes and goes on
+    only for the conversation's newest turn, so a run of quick turns pays
+    one review once the chat is quiet, and a bot is reviewed at most every
+    30 minutes but for a turn after a skill was used (a correction is
+    never waited out). The request carries the skills used whole and the
+    rest while 12k tokens last, the others by name and when to use them,
+    and it says which of fix and save the owner allows; a call the
+    provider refuses for its size, its content or the account is not
+    retried. Then one tool-less call of the bot's
     own model (`skills/job-review`, purpose `skill_review` in the usage
     card), off the conversation, so the chat and its prompt cache are
     untouched, answers one change or none, in this order: fix the skill
@@ -1122,8 +1130,9 @@ one row of `bot_skill`, the bot's own, at most 50 a bot.
     asks in the chat), never one of Oppenheimer's names, never a name
     taken, never text with a secret in it, and only through a tool the
     owner lets run without asking (`save_skill`, `patch_skill` on Allow).
-    The skills are read again once the model has answered, so a skill the
-    person made theirs meanwhile is left alone. The review writes as the
+    The skills are read again once the model has answered, and a fix is
+    written only while the skill still holds the body it was made on and
+    is still the bot's, so a person's edit since is never written over. The review writes as the
     bot, and says nothing in the chat: the skill shows in Settings →
     Skills as the bot's. `scripts/evals/bot-skill-review` holds it to
     saving when it should, extending instead of creating, fixing on a

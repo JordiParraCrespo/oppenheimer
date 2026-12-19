@@ -1,10 +1,14 @@
 import { Logger } from '@nestjs/common';
 import { CommandBus, CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { BotCompletionError } from '@oppenheimer/backend-agents';
 import { AppError } from '@oppenheimer/backend-core';
 import { CreateBotSkillCommand } from '../../../bots/commands/create-bot-skill/create-bot-skill.command';
 import { UpdateBotSkillCommand } from '../../../bots/commands/update-bot-skill/update-bot-skill.command';
-import { BotSkillReviewResolver } from '../../application/bot-skill-review.resolver';
-import { skillReviewChange } from '../../domain/bot-skill-review.policy';
+import {
+  BotSkillReviewResolver,
+  type SkillReview,
+} from '../../application/bot-skill-review.resolver';
+import { isFinalRefusal, skillReviewChange } from '../../domain/bot-skill-review.policy';
 import { ReviewBotSkillsCommand } from './review-bot-skills.command';
 
 /**
@@ -12,7 +16,8 @@ import { ReviewBotSkillsCommand } from './review-bot-skills.command';
  * checked against the bot's skills as they are once the model has answered
  * (`skillReviewChange`: the bot's own skill only, no secret, a patch that
  * still applies), then written as the bot, as save_skill and patch_skill
- * write. A change refused, or a write the skill commands refuse (the bot
+ * write, and a fix only over the body it was made on (`expected`), so a
+ * person's edit since is never written over. A change refused, or a write the skill commands refuse (the bot
  * keeps its most, a name taken meanwhile), is logged and dropped: the next
  * turn's review reads the skills afresh.
  */
@@ -28,7 +33,7 @@ export class ReviewBotSkillsCommandHandler
   ) {}
 
   async execute({ organizationId, botId, turnId }: ReviewBotSkillsCommand): Promise<void> {
-    const review = await this.reviewer.review(organizationId, botId, turnId);
+    const review = await this.reviewed(organizationId, botId, turnId);
     if (!review) return;
     const skills = await this.reviewer.skills(review.owner, botId);
     const decided = skillReviewChange(review.plan, skills);
@@ -64,6 +69,7 @@ export class ReviewBotSkillsCommandHandler
             skillId: skill.id,
             change: { body: change.body },
             author: 'bot',
+            expected: { body: skill.body, source: 'bot' },
           }),
         );
       }
@@ -76,6 +82,32 @@ export class ReviewBotSkillsCommandHandler
     } catch (error) {
       if (!(error instanceof AppError)) throw error;
       this.logger.log({ message: 'A skill review was refused', botId, turnId, code: error.code });
+    }
+  }
+
+  /**
+   * What the review answered; null, and no retry, when the provider refused
+   * the request for itself (too long for the model's context, its content)
+   * or for the account (a spent quota, a refused key): asking again would
+   * pay for the same refusal. A provider that was down throws, and the
+   * queue retries; a rate limit is the worker's to delay.
+   */
+  private async reviewed(
+    organizationId: string,
+    botId: string,
+    turnId: string,
+  ): Promise<SkillReview | null> {
+    try {
+      return await this.reviewer.review(organizationId, botId, turnId);
+    } catch (error) {
+      if (!(error instanceof BotCompletionError) || !isFinalRefusal(error.failure)) throw error;
+      this.logger.warn({
+        message: 'A skill review was refused',
+        botId,
+        turnId,
+        failure: error.failure,
+      });
+      return null;
     }
   }
 }

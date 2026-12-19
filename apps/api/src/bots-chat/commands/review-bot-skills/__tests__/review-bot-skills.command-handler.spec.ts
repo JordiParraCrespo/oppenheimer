@@ -1,6 +1,7 @@
 /**
  * What a skill review writes. What breaks this: the reviewer's answer
  * written over a skill the person changed while the model was answering, or
+ * a fix written over a body the person changed after the review read it, or
  * a save not marked as the bot's, so the next review could no longer change
  * it and the person could not tell who wrote it. Which answers are refused
  * is the policy's spec; whether the model answers well is the eval's.

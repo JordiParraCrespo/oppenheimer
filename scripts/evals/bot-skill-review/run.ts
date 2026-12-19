@@ -77,6 +77,7 @@ function request(each: Case): string {
       messages,
       each.skills.map((skill) => skill.name),
     ),
+    allowed: { save: true, patch: true },
     messages,
   });
 }
@@ -84,7 +85,15 @@ function request(each: Case): string {
 function digest(): string {
   return createHash('sha256')
     .update(BOT_SKILL_REVIEWER_PROMPT)
-    .update(composeSkillReviewRequest({ skills: [], builtIns: [], used: [], messages: [] }))
+    .update(
+      composeSkillReviewRequest({
+        skills: [],
+        builtIns: [],
+        used: [],
+        allowed: { save: true, patch: true },
+        messages: [],
+      }),
+    )
     .digest('hex')
     .slice(0, 12);
 }

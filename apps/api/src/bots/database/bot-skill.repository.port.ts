@@ -1,4 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { BotAuthor } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { BotSkillEntity } from '../domain/bot-skill.entity';
 
@@ -16,6 +17,14 @@ export interface BotSkillRepositoryPort {
    */
   insert(skill: BotSkillEntity, max: number): Promise<'inserted' | 'full' | 'taken' | 'missing'>;
   /** `taken` when a rename meets another skill's name. */
-  save(skill: BotSkillEntity): Promise<'saved' | 'taken' | 'missing'>;
+  save(
+    skill: BotSkillEntity,
+    /**
+     * Write only if the row still holds this body and author: what a writer
+     * that read it unattended (the skill review) decided on. Otherwise
+     * nothing is written and the answer is `missing`.
+     */
+    expected?: { body: string; source: BotAuthor },
+  ): Promise<'saved' | 'taken' | 'missing'>;
   delete(skill: BotSkillEntity): Promise<void>;
 }

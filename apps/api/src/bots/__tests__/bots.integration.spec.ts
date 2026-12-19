@@ -680,6 +680,24 @@ describe('bots (integration)', () => {
       expect((await skills.findOneById(scope(), ana.id, deploy.id)).unwrap().name).toBe('deploy');
     });
 
+    it('writes a change made on a body only while the skill still holds it, and is the bot’s', async () => {
+      const bot = await create('Ana');
+      const read = skill(bot.id, 'deploy');
+      read.edit({ body: 'Pull, then deploy.' }, { kind: 'bot' });
+      await skills.insert(read, 10);
+      const expected = { body: 'Pull, then deploy.', source: 'bot' as const };
+      const person = (await skills.findOneById(scope(), bot.id, read.id)).unwrap();
+      person.edit({ body: 'Pull, migrate, then deploy.' }, userActor(userId));
+      expect(await skills.save(person)).toBe('saved');
+      read.edit({ body: 'Pull, build, then deploy.' }, { kind: 'bot' });
+      expect(await skills.save(read, expected)).toBe('missing');
+      const kept = (await skills.findOneById(scope(), bot.id, read.id)).unwrap();
+      expect(kept).toMatchObject({ body: 'Pull, migrate, then deploy.', source: 'user' });
+      const fresh = (await skills.findOneById(scope(), bot.id, read.id)).unwrap();
+      fresh.edit({ body: 'Pull, migrate, build, then deploy.' }, { kind: 'bot' });
+      expect(await skills.save(fresh, { body: kept.body, source: 'user' })).toBe('saved');
+    });
+
     it('lets only one of two adders take the last skill place', async () => {
       const bot = await create('Ana');
       const outcomes = await Promise.all([

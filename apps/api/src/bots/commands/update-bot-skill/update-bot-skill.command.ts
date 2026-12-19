@@ -10,6 +10,13 @@ export class UpdateBotSkillCommand extends CommandBase {
   readonly change: BotSkillChange;
   /** Who changes it: a person in Settings (the default), or the bot through `save_skill`. */
   readonly author?: BotAuthor;
+  /**
+   * The body and author the writer read: the change is made only if the
+   * skill still holds both, else `SKILL_NOT_FOUND` (the skill as read is
+   * gone). For a writer nobody watches, so it never writes over a person's
+   * edit made since.
+   */
+  readonly expected?: { body: string; source: BotAuthor };
 
   constructor(props: CommandProps<UpdateBotSkillCommand>) {
     super(props);
@@ -18,5 +25,6 @@ export class UpdateBotSkillCommand extends CommandBase {
     this.skillId = props.skillId;
     this.change = props.change;
     this.author = props.author;
+    this.expected = props.expected;
   }
 }
