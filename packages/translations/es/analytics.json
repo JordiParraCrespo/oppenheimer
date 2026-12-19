@@ -86,7 +86,8 @@
     "unnamedProject": "Proyecto no encontrado",
     "unnamedSession": "Sesión sin nombre",
     "noTasks": "Ninguna sesión de este periodo pertenece a una tarea.",
-    "loadFailed": "No se pudo cargar la tabla."
+    "loadFailed": "No se pudo cargar la tabla.",
+    "namesFailed": "No se pudieron cargar los nombres de los proyectos."
   },
   "activity": {
     "title": "Actividad",
