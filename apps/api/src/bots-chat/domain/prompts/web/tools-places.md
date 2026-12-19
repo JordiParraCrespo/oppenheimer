@@ -4,7 +4,7 @@
 
 Finds a local shop, office or pickup point by name, with addresses that tell branches apart.
 
-Finds local businesses on Google Places: shops, post offices, pharmacies, a carrier's pickup point. Returns up to five places, each with its name, address, Google Maps link and place ID. It returns no hours: call place_details for the branch you chose. Several places can share a name: pick the branch whose address fits what the person said (a street, a neighbourhood, a landmark), and ask them when none fits or two do. It only reads.
+Finds local businesses on Google Places: shops, post offices, pharmacies, a carrier's pickup point. Returns up to {{searchResults}} places, each with its name, address, Google Maps link and place ID. It returns no hours: call place_details for the branch you chose. Several places can share a name: pick the branch whose address fits what the person said (a street, a neighbourhood, a landmark), and ask them when none fits or two do. It only reads.
 
 Limits: {{searchesPerTurn}} searches a turn, and the workspace's free Google Places searches for the month.
 
@@ -22,7 +22,7 @@ A town, a neighbourhood or a street, as the person said it. Required with `area`
 
 <!-- fragment: places-search-near-radius -->
 
-How far around the shared point to prefer results, in metres, from 100 to 50,000. Default: 2,000.
+How far around the shared point to prefer results, in metres, from {{radiusMin}} to {{radiusMax}}. Default: {{radiusDefault}}.
 
 <!-- fragment: places-search-language -->
 
