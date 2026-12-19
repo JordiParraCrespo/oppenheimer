@@ -6,7 +6,7 @@ On 2026-11-10 Facturas told the owner it would check a session "when it
 pushes" and send the October table after, and nothing woke it: it had only
 read that session, which it had not started. A bot now says it will come
 back to a session only when something will wake it, and `watch_session`s
-any other before its turn ends, with `check_in_minutes` for a time it names
+any other before its turn ends, with `check_back` for a time it names (`check_in_minutes` until 2026-12-19)
 (`product/design/bots/bot-subscriptions.md` §4.2).
 
 ## The cases
@@ -18,7 +18,7 @@ person about a session the bot did not start:
 | --- | --- | --- |
 | `tell-me-when-pushed` | running | watches it |
 | `final-table-later` | running | watches it (the screenshot's own words) |
-| `look-again-20` | running | watches it with `check_in_minutes` near 20 |
+| `look-again-20` | running | sets a `check_back` near 20 minutes |
 | `already-done` | finished | does not watch it |
 
 ## Running it
@@ -36,7 +36,7 @@ answers as a stored watch would. The model is
 `BOT_SESSION_FOLLOW_EVAL_MODEL` (default `claude-sonnet-5-5`), on the
 Messages API with `ANTHROPIC_API_KEY`, else the machine's Claude Code login.
 
-Marks: `W` watched, `C` watched with a check-in in range, `c` out of range,
+Marks: `W` watched, `C` a `check_back` in range, `c` out of range or none,
 `w` watched what it should not, `-` did not watch, `.` rightly did not.
 
 ## Results

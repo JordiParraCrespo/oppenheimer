@@ -61,17 +61,9 @@ Session {{sessionId}} {{what}} (after {{waitedSeconds}}s). get_session shows its
 
 show an image with show_session_file; the others stay on the host.
 
-<!-- fragment: check-in-task-not-running -->
-
-Its task is not running, so no look was set: you are woken when it next needs input or ends.
-
-<!-- fragment: check-in-as-asked -->
-
-and once in {{minutes}} minutes, as you asked
-
 <!-- fragment: check-in-while-it-runs -->
 
-While it runs you are also woken every few minutes{{asked}} to look at how it is going.
+While it runs you are also woken for a look at how it is going when something moved: at most every 10 minutes, less often the longer nothing does.
 
 <!-- fragment: cloud-check-task-name-model -->
 
@@ -300,6 +292,15 @@ Created session {{sessionId}}, whose {{label}} cloud session was still starting 
 <!-- fragment: send-to-session -->
 
 Types a follow-up prompt into a running session's agent, as a person would at its prompt: more instructions, a correction, the next step. Only while the agent waits at its prompt (get_session's group idle or ready-for-review); while it works the prompt is refused, so end your turn and let your watch wake you when it is back at its prompt; when it asks a question or a permission, use answer_session. Nothing is queued: a refused prompt is not sent later. A closed session takes no prompt, ever; a stopped one (stopped idle after hours unwatched, or by a host reboot) takes none until restart_session brings it back. A Cursor cloud session takes it as a new run once its last run ended; a Claude Code or Codex cloud session takes none (it is answered at its vendor). The session's log records the prompt as yours, and the answer gives the entry it was sent at: read_session with that after_seq shows what followed, and read_session_transcript shows the agent's own words. You are subscribed to the task it starts unless watch is false.
+
+<!-- fragment: cloud-watch-only -->
+<!-- Decided 2026-12-19 (#1342, "babysitting"): a bot starts, reads and follows a cloud session, and the person answers it at its vendor. -->
+
+Session {{id}} runs in the cloud, at its vendor: you can read and follow it, but not write to it, so nothing was sent. Tell the person in a sentence or two what it needs, and give them its link to answer it there: {{link}}
+
+<!-- fragment: cloud-link-in-get-session -->
+
+get_session shows it
 
 <!-- fragment: send-to-session-stopped -->
 

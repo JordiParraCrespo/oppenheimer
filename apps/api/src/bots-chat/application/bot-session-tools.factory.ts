@@ -661,7 +661,10 @@ export class BotSessionToolsFactory implements BotToolArea {
         watch: z.boolean().optional().describe(promptText('sessions/tools.answer-session-watch')),
       }),
       summarize: async (input, context) => {
-        const summary = decisionAnswerSummary(input, await this.session(context, input.session_id));
+        const summary = decisionAnswerSummary(
+          input,
+          await this.writable(context, input.session_id),
+        );
         if ('refusal' in summary) throw new BotToolRefusal(summary.refusal);
         return summary.line;
       },
@@ -672,7 +675,7 @@ export class BotSessionToolsFactory implements BotToolArea {
           );
         }
         // Read first: the task answered, so its end wakes the bot even if it comes before the watch.
-        const task = (await this.session(context, input.session_id)).latestTurn;
+        const task = (await this.writable(context, input.session_id)).latestTurn;
         const answered = await this.commandBus.execute<
           AnswerSessionDecisionCommand,
           SessionCommandResult
@@ -821,10 +824,24 @@ export class BotSessionToolsFactory implements BotToolArea {
    * prompt the session could not take.
    */
   private async promptable(context: BotToolCallContext, sessionId: string) {
-    const session = await this.session(context, sessionId);
+    const session = await this.writable(context, sessionId);
     if (stoppedOnHost(session)) {
       throw new BotToolRefusal(
         promptText('sessions/tools.send-to-session-stopped', { id: sessionId }),
+      );
+    }
+    return session;
+  }
+
+  /** A session the bot may write to: never a cloud one, which the person answers at its vendor. */
+  private async writable(context: BotToolCallContext, sessionId: string) {
+    const session = await this.session(context, sessionId);
+    if (session.place === 'cloud') {
+      throw new BotToolRefusal(
+        promptText('sessions/tools.cloud-watch-only', {
+          id: sessionId,
+          link: session.vendorUrl ?? promptText('sessions/tools.cloud-link-in-get-session'),
+        }),
       );
     }
     return session;

@@ -43,6 +43,7 @@ recording), and add a `pnpm eval:<name>` script.
 | Starting several cloud sessions at once: `start_cloud_sessions`, and one staying `start_cloud_session` | `pnpm eval:bot-cloud-batch` |
 | Closing the sessions a bot started once done (`sessions/wake.md`'s `ask-completed`, "Clean up after yourself"), `close_session` | `pnpm eval:bot-session-housekeeping` |
 | Following, searching and unblocking sessions | `pnpm eval:bot-session-follow`, `eval:bot-session-search`, `eval:bot-session-unblock` |
+| Babysitting a session: the day-with-nothing-new wake (`sessions/wake.quiet-a-day`), cloud sessions watch-only (`sessions/system-working-on-code`, `sessions/tools.cloud-watch-only`) | `pnpm eval:bot-session-babysit` |
 | Check-backs, loops, waiting on async work | `pnpm eval:bot-check-back` |
 | A routine's run meeting a blocker | `pnpm eval:bot-blocked-run` |
 | A routine on Slack channels: the routine tool's Slack trigger, a channel message's run (`routines/tools.slack-trigger*`) | `pnpm eval:bot-slack-watch` |

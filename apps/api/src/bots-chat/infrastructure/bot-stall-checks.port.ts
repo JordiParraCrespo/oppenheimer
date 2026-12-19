@@ -1,3 +1,5 @@
+import type { LookState } from '../domain/bot-subscription.policy';
+
 /** One task a bot handed a session, owed its stall check. */
 export interface StallCheck {
   subscriptionId: string;
@@ -7,6 +9,8 @@ export interface StallCheck {
   turn: number;
   /** Which check of the task, from 1. */
   check: number;
+  /** What the looks so far saw (`LookState`); none on a check queued before they carried it. */
+  look: LookState | null;
 }
 
 /**

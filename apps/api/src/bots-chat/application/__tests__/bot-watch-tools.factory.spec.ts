@@ -20,7 +20,6 @@ import { BotSubscriptionEntity } from '../../domain/bot-subscription.entity';
 import {
   BOT_STALL_CHECK_DELAY_MS,
   BOT_SUBSCRIPTIONS_PER_BOT,
-  requestedCheckNumber,
 } from '../../domain/bot-subscription.policy';
 import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
@@ -277,6 +276,7 @@ describe('BotWatchToolsFactory', () => {
       sessionId: SESSION,
       turn: 1,
       check: 1,
+      look: expect.objectContaining({ step: -1 }),
     });
     expect(sent.turn).toBe(3);
     expect(firstAt.getTime()).toBeGreaterThanOrEqual(before + BOT_STALL_CHECK_DELAY_MS);
@@ -284,42 +284,34 @@ describe('BotWatchToolsFactory', () => {
 
   // What breaks this: a bot that watches a session it did not start (the
   // person's, another bot's) hears nothing until the task ends, and an agent
-  // gone quiet half way sits unseen; or it says "I'll look again in 20
-  // minutes" and nothing wakes it then.
-  it('owes a watched running task its regular looks, and the one look the bot asked for', async () => {
+  // gone quiet half way sits unseen.
+  it('owes a watched running task its looks, from the session as it is now', async () => {
     const { stallChecks, call } = setup({ read: liveSession('in_progress', 2) });
     const before = Date.now();
-    const result = await call('watch_session', { session_id: SESSION, check_in_minutes: 20 });
-    const [[regular, regularAt], [asked, askedAt]] = stallChecks.schedule.mock.calls;
-    expect(regular).toMatchObject({ turn: 2, check: 1 });
-    expect(regularAt.getTime()).toBeGreaterThanOrEqual(before + BOT_STALL_CHECK_DELAY_MS);
-    expect(asked).toMatchObject({ turn: 2, check: requestedCheckNumber(askedAt) });
-    expect(askedAt.getTime()).toBeGreaterThanOrEqual(before + 20 * 60_000);
-    expect(result.content).toContain('and once in 20 minutes, as you asked');
+    const result = await call('watch_session', { session_id: SESSION });
+    const [[first, firstAt]] = stallChecks.schedule.mock.calls;
+    expect(stallChecks.schedule).toHaveBeenCalledTimes(1);
+    expect(first).toMatchObject({ turn: 2, check: 1, look: { step: -1 } });
+    expect(firstAt.getTime()).toBeGreaterThanOrEqual(before + BOT_STALL_CHECK_DELAY_MS);
+    expect(result.content).toContain('when something moved');
   });
 
   // What breaks this: a watch until the session closes names no task, so
   // its running task got no looks and was reported as not running.
   it('owes the running task of a watch until the session closes its looks too', async () => {
     const { stallChecks, call } = setup({ read: liveSession('in_progress', 4) });
-    const result = await call('watch_session', {
-      session_id: SESSION,
-      until: 'closed',
-      check_in_minutes: 15,
-    });
-    expect(stallChecks.schedule.mock.calls.map(([check]) => check.turn)).toEqual([4, 4]);
-    expect(result.content).toContain('and once in 15 minutes, as you asked');
+    await call('watch_session', { session_id: SESSION, until: 'closed' });
+    expect(stallChecks.schedule.mock.calls.map(([check]) => check.turn)).toEqual([4]);
   });
 
-  it('owes no look at a task that is not running, and says the asked-for one was not set', async () => {
+  it('owes no look at a task that is not running', async () => {
     const waiting = setup({ read: liveSession('requires_action', 2) });
     await waiting.call('watch_session', { session_id: SESSION });
     expect(waiting.stallChecks.schedule).not.toHaveBeenCalled();
 
     const ended = setup({ read: liveSession('completed', 3) });
-    const result = await ended.call('watch_session', { session_id: SESSION, check_in_minutes: 10 });
+    await ended.call('watch_session', { session_id: SESSION });
     expect(ended.stallChecks.schedule).not.toHaveBeenCalled();
-    expect(result.content).toContain('no look was set');
   });
 
   // What breaks this: a bot that unblocks a session and is never told how
@@ -456,12 +448,16 @@ describe('wait_for_session', () => {
     expect((await waiting).content).toMatch(/still working after 9s/);
   });
 
-  it('refuses a fourth wait in one turn, reading nothing', async () => {
+  // What breaks this: a turn idling on a session minute after minute instead
+  // of ending and being woken (#1352: 60 seconds, once a turn).
+  it('refuses a second wait in one turn, reading nothing, and a wait past 60 seconds', async () => {
     const { call, queries } = setup({ read: liveSession('completed') });
-    for (let i = 0; i < 3; i++) await call('wait_for_session', { session_id: SESSION });
-    const fourth = await call('wait_for_session', { session_id: SESSION });
-    expect(fourth.isError).toBe(true);
-    expect(fourth.content).toContain('watch_session');
-    expect(queries.execute).toHaveBeenCalledTimes(3);
+    const long = await call('wait_for_session', { session_id: SESSION, seconds: 61 });
+    expect(long.isError).toBe(true);
+    await call('wait_for_session', { session_id: SESSION });
+    const second = await call('wait_for_session', { session_id: SESSION });
+    expect(second.isError).toBe(true);
+    expect(second.content).toContain('watch_session');
+    expect(queries.execute).toHaveBeenCalledTimes(1);
   });
 });

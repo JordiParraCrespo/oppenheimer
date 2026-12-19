@@ -221,6 +221,7 @@ export class BotSubscriptionMapper {
       sessionName: session.name,
       purpose: subscription.purpose,
       ends,
+      cloudLink: session.place === 'cloud' ? (session.vendorUrl ?? '') : null,
     };
   }
 
@@ -230,8 +231,11 @@ export class BotSubscriptionMapper {
     session: WorkSessionEntity,
     task: WatchedTask,
     finding: CheckFinding,
+    minutes: number | null,
   ): SessionWake {
-    return { ...this.wakeOf(subscription, session, false), cause: { ...finding, task } };
+    const cause: SessionWake['cause'] =
+      finding.kind === 'progress' ? { ...finding, task, minutes } : { ...finding, task };
+    return { ...this.wakeOf(subscription, session, false), cause };
   }
 }
 

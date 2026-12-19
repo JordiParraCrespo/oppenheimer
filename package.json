@@ -90,7 +90,8 @@
     "eval:session-title": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/session-title/run.ts",
     "changeset": "changeset",
     "version-packages": "changeset version",
-    "release": "changeset publish"
+    "release": "changeset publish",
+    "eval:bot-session-babysit": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-session-babysit/run.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.5",
