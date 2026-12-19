@@ -84,10 +84,15 @@ this note says what the real thing does instead.
   API's count"). The board no longer reads every task: each column asks
   `GET /v1/plan/columns/{status}` for its first 50 cards in board order
   (rank), narrowed by the board's project and milestone filter, with the
-  column's total; the head shows that total, and **Show more** at the
-  column's foot reads the next 50 by a keyset cursor (the last rank
-  read). A page that fails keeps the cards already shown and says so
-  beside the column, with Try again. A card dragged or ticked across
+  column's total; the head shows that total, and **Load more**, a quiet
+  row on a card's frame right after the last card read, reads the next 50
+  by a keyset cursor (the last rank read); a hairline then separates it
+  from the column's Add task, the last row of the column (the user's
+  reference, 2026-12-19). A page that fails keeps the cards already shown
+  and says so where Load more was, with Try again. A card this client adds
+  or moves past the pages read (Add task at the foot, Move to, a drop under
+  the last card) stays drawn after the column is read again, until a page
+  reaches it or it leaves. A card dragged or ticked across
   columns leaves one column's pages and enters the other's at once, both
   counts moving, and goes back if the API refuses; the columns are read
   again once the move settles, and on every task change the workspace

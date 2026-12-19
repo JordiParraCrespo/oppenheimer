@@ -7,6 +7,8 @@ import {
   TaskCard,
   TaskColumn,
   TaskColumnAdd,
+  TaskColumnDivider,
+  TaskColumnLoadMore,
   TaskMarquee,
   TaskSelectionBar,
   TaskSessionChip,
@@ -51,9 +53,9 @@ const board = getRouteApi('/_authenticated/plan/');
  * server's answer settles it; a refused move puts it back and says why
  * above the columns. Each column reads its own first page, narrowed as the
  * board is, and its head counts every card the column holds, as the API
- * counts them; Show more at its foot reads the next page under the cards
- * already there, and a page that fails says so at the foot with Try again,
- * the cards read so far still drawn. It reads under Suspense, in the screen's
+ * counts them. After the last card, Load more reads the next page under the
+ * cards already there (a page that fails says so in its place, with Try
+ * again, the cards read so far still drawn), then a hairline, then Add task. It reads under Suspense, in the screen's
  * `QueryState`; a refetch that fails keeps the columns and says so above them.
  *
  * Cards can be picked to act on together (`useCardSelection`): ⌘/Ctrl-click
@@ -230,53 +232,52 @@ export function BoardColumns() {
                 onAdd={() => setComposing(status)}
                 addLabel={t('tasks.board.addTo', { column: label })}
                 foot={
-                  composing === status ? (
-                    <ColumnComposer
-                      label={t('tasks.board.quickPlaceholder')}
-                      placeholder={t('tasks.board.quickPlaceholder')}
-                      hint={
-                        filed
-                          ? t('tasks.board.filedUnder', { name: filed })
-                          : t('tasks.board.filedAll')
-                      }
-                      keys={{ add: t('tasks.board.keyAdd'), cancel: t('tasks.board.keyCancel') }}
-                      onCancel={() => setComposing(null)}
-                      onSubmit={(title) =>
-                        create.mutate({
-                          title,
-                          status,
-                          ...filing,
-                        })
-                      }
-                    />
-                  ) : (
-                    <>
+                  <>
+                    {column.moreError ? (
+                      <ErrorAlert
+                        error={column.moreError}
+                        fallback={t('tasks.board.moreFailed')}
+                        action={
+                          <Button size="sm" variant="outline" onClick={column.showMore}>
+                            {t('common.retry')}
+                          </Button>
+                        }
+                      />
+                    ) : column.hasMore ? (
+                      <TaskColumnLoadMore
+                        pending={column.loadingMore}
+                        pendingLabel={t('tasks.board.loadingMore')}
+                        onClick={column.showMore}
+                      >
+                        {t('tasks.board.loadMore')}
+                      </TaskColumnLoadMore>
+                    ) : null}
+                    {column.moreError || column.hasMore ? <TaskColumnDivider /> : null}
+                    {composing === status ? (
+                      <ColumnComposer
+                        label={t('tasks.board.quickPlaceholder')}
+                        placeholder={t('tasks.board.quickPlaceholder')}
+                        hint={
+                          filed
+                            ? t('tasks.board.filedUnder', { name: filed })
+                            : t('tasks.board.filedAll')
+                        }
+                        keys={{ add: t('tasks.board.keyAdd'), cancel: t('tasks.board.keyCancel') }}
+                        onCancel={() => setComposing(null)}
+                        onSubmit={(title) =>
+                          create.mutate({
+                            title,
+                            status,
+                            ...filing,
+                          })
+                        }
+                      />
+                    ) : (
                       <TaskColumnAdd onClick={() => setComposing(status)}>
                         {t('tasks.board.addTask')}
                       </TaskColumnAdd>
-                      {column.moreError ? (
-                        <ErrorAlert
-                          error={column.moreError}
-                          fallback={t('tasks.board.moreFailed')}
-                          action={
-                            <Button size="sm" variant="outline" onClick={column.showMore}>
-                              {t('common.retry')}
-                            </Button>
-                          }
-                        />
-                      ) : column.hasMore ? (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          pending={column.loadingMore}
-                          pendingLabel={t('tasks.board.showingMore')}
-                          onClick={column.showMore}
-                        >
-                          {t('tasks.board.showMore')}
-                        </Button>
-                      ) : null}
-                    </>
-                  )
+                    )}
+                  </>
                 }
               >
                 {ids.map((id) => {

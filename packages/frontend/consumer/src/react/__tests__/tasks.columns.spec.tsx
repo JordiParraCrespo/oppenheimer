@@ -22,7 +22,7 @@ import { fakeKernel } from './fake-kernel';
 /**
  * The board read a column at a time. What matters: each column asks for its
  * own first page by status and narrowed as the board is, its head is the API's
- * count and not the cards read, Show more reads the page after the cursor under
+ * count and not the cards read, Load more reads the page after the cursor under
  * the cards already there, a page that fails keeps them and says so, and a card
  * moved between columns leaves one column's pages and enters the other's with
  * both counts moving, all of it put back when the move is refused. Move to
@@ -290,15 +290,17 @@ describe('a card written past the pages a column has read', () => {
     };
   }
 
-  it('stays on the board after Add task at the foot, when the refetch ends before it, and Show more reaching it draws it once', async () => {
+  it('stays on the board after Add task at the foot, when the refetch ends before it, and Load more reaching it draws it once', async () => {
     let created: TaskEntity | null = null;
     const findColumn = vi.fn(server(() => created));
-    const { wrapper } = setup(findColumn, {
+    const { wrapper, queryClient } = setup(findColumn, {
       create: vi.fn(async () => {
         created = task('new', 'todo', 'zz');
         return created;
       }),
     });
+    // As on the console: Plan's nav reads the whole list, so the create's answer is written there first.
+    queryClient.setQueryData(tasksKeys.list(), [task('a'), task('b'), task('c'), task('y')]);
     const { result } = renderHook(
       () => ({ board: useSuspenseBoardColumns({}), create: useCreateTask() }),
       { wrapper },
@@ -330,12 +332,13 @@ describe('a card written past the pages a column has read', () => {
         ? page(moved ? [] : [task('d', 'done')], moved ? 0 : 1)
         : server(() => moved)(status, filter, cursor),
     );
-    const { wrapper } = setup(findColumn, {
+    const { wrapper, queryClient } = setup(findColumn, {
       move: vi.fn(async () => {
         moved = task('d', 'todo', 'zz');
         return moved;
       }),
     });
+    queryClient.setQueryData(tasksKeys.list(), [task('a'), task('b'), task('d', 'done')]);
     const { result } = renderHook(
       () => ({ board: useSuspenseBoardColumns({}), move: useMoveTask() }),
       { wrapper },

@@ -143,7 +143,10 @@ export function placeInColumns(
   queryClient: QueryClient,
   id: string,
   now: TaskEntity | null,
-  before: TaskEntity | undefined = knownTask(queryClient, id),
+  // Required, never defaulted: the caller reads it before it writes the whole
+  // list, and a default read after that write would find `now` itself, so a
+  // new card would look as if it had been in the column all along.
+  before: TaskEntity | undefined,
 ) {
   for (const [key, data] of heldColumns(queryClient)) {
     const [, , , status, filter] = key;

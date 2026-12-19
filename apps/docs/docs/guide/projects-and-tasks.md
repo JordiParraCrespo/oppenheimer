@@ -25,7 +25,7 @@ A project is a saved scope with a name, zero or more repositories (each with a b
 - **New task** (or `n`) opens the task dialog: title, notes, Status, Priority, Project, Milestone, Sessions, TODO day (the day it goes on your TODO list, apart from when it is due) and Due (a date with Today, Tomorrow, Next Monday, and an optional time).
 - **Add task** at a column's foot adds a one-line task to that column under the current filter.
 - Drag cards within and across columns. Ticking a card's checkbox moves it to Done.
-- A column shows its first 50 cards, and its head counts every card in it under the current filter. **Show more** at its foot shows the next 50; if they cannot be loaded, the column says so beside its cards with **Try again**.
+- A column shows its first 50 cards, and its head counts every card in it under the current filter. **Load more**, after its last card, shows the next 50; if they cannot be loaded, the column says so there with **Try again**.
 - A card shows its title, notes, priority, project, milestone, due date (red when overdue) and its session line.
 
 ### Priority
