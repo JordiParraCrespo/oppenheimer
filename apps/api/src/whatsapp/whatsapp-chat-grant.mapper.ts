@@ -1,10 +1,17 @@
 import { Injectable } from '@nestjs/common';
+import { toPageMeta } from '@oppenheimer/backend-core';
 import type { Mapper } from '@oppenheimer/backend-ddd';
 import { WhatsappChatGrantOrmEntity } from './database/whatsapp-chat-grant.orm-entity';
 import { WhatsappChatGrantEntity } from './domain/whatsapp-chat-grant.entity';
-import type { WhatsappChatRouteRow } from './domain/whatsapp-chat-route.policy';
+import type {
+  WhatsappChatRoutePage,
+  WhatsappChatRouteRow,
+} from './domain/whatsapp-chat-route.policy';
 import { WhatsappChatGrantResponseDto } from './dtos/whatsapp-chat-grant.response.dto';
-import { WhatsappChatRouteResponseDto } from './dtos/whatsapp-chat-route.response.dto';
+import {
+  WhatsappChatRouteResponseDto,
+  type WhatsappChatRoutesResponseDto,
+} from './dtos/whatsapp-chat-route.response.dto';
 
 @Injectable()
 export class WhatsappChatGrantMapper
@@ -66,6 +73,26 @@ export class WhatsappChatGrantMapper
     response.lastAt = row.lastAt?.toISOString() ?? null;
     response.grant = row.grant ? this.toResponse(row.grant) : null;
     response.health = row.health;
+    response.isOwner = row.isOwner;
     return response;
+  }
+
+  /** A page of a number's chats, where it sits in the narrowed list, and the counts the list draws. */
+  toRoutePageResponse(page: WhatsappChatRoutePage): WhatsappChatRoutesResponseDto {
+    return {
+      data: page.rows.map((row) => this.toRouteResponse(row)),
+      meta: {
+        ...toPageMeta({ count: page.total, page: page.page, limit: page.limit }),
+        facets: {
+          tabCounts: { ...page.facets.tabCounts },
+          byCounts: {
+            ...page.facets.byCounts,
+            bots: page.facets.byCounts.bots.map((bot) => ({ ...bot })),
+          },
+          count: page.facets.count,
+          answeredCount: page.facets.answeredCount,
+        },
+      },
+    };
   }
 }

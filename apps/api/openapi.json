@@ -27722,7 +27722,7 @@
     },
     "/api/v1/whatsapp/accounts/{id}/chats": {
       "get": {
-        "description": "Every group and person the number has seen (the most recently active first, up to 1,000), then any it allows with no message kept, each with its grant: answered by a bot, by the number’s default, or by no one (`grant: null`). The owner’s own chat and the number’s chat with itself are not listed.",
+        "description": "Every chat of the number: the owner’s own first (once confirmed, always answered by the default bot), then every group and person it has seen (the most recently active first), then those its device reports with no message kept (groups, then people, by name), then any it allows that is neither (the oldest grant first), the chat’s id breaking ties so a chat is on one page only. Each comes with its grant: answered by a bot, by the number’s default, or by no one (`grant: null`). `tab` keeps groups or people (both when absent), `by` who answers, `q` the chats holding every word (in the name, a person’s number or the id, case aside). `meta.total` counts the narrowed chats, a page past the end answers the last page, and `meta.facets` says what each tab (with the words) and each `by` (with the words and the tab) would leave, and how many chats the number has and answers in all. The number’s chat with itself is not listed.",
         "operationId": "findWhatsappChatRoutes",
         "parameters": [
           {
@@ -27734,6 +27734,65 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "At most 100.",
+            "schema": {
+              "example": 25,
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "except",
+            "required": false,
+            "in": "query",
+            "description": "A bot whose chats, and the owner’s own, are left out, counts and all.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Words, each to be found, case aside; at most 200 characters.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "by",
+            "required": false,
+            "in": "query",
+            "description": "`all` (the default), `answered`, `none`, `default`, or a bot’s id.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tab",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "group",
+                "person"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -27742,10 +27801,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/WhatsappChatRouteResponseDto"
-                  }
+                  "$ref": "#/components/schemas/WhatsappChatRoutesResponseDto"
                 }
               }
             }
@@ -27786,7 +27842,7 @@
             "bearer": []
           }
         ],
-        "summary": "List a WhatsApp number’s chats and who answers each",
+        "summary": "List a WhatsApp number’s chats and who answers each, one page at a time",
         "tags": [
           "WhatsApp"
         ]
@@ -27794,7 +27850,7 @@
     },
     "/api/v1/whatsapp/accounts/{id}/routes": {
       "post": {
-        "description": "Up to 200 chats the number lists at once: `none` stops answering them (their messages are only kept), `default` has the number’s default bot answer them, `bot` one of the caller’s bots (`botId`). A chat not allowed yet is allowed. Answers the number’s chats as they are now.",
+        "description": "Up to 200 chats the number lists at once: `none` stops answering them (their messages are only kept), `default` has the number’s default bot answer them, `bot` one of the caller’s bots (`botId`). A chat not allowed yet is allowed. Answers the chats named as they are now, in the order the number lists them.",
         "operationId": "routeWhatsappChats",
         "parameters": [
           {
@@ -49656,6 +49712,10 @@
               "stopped"
             ],
             "description": "How an allowed chat stands: `stopped` while the person’s request to stop holds, `unanswered` when the number’s last three messages there went unanswered, else `ok`."
+          },
+          "isOwner": {
+            "type": "boolean",
+            "description": "The owner’s own chat with the number, listed first among people: always answered by the number’s default bot, never routed (`grant` is null)."
           }
         },
         "required": [
@@ -49665,7 +49725,158 @@
           "messageCount",
           "lastAt",
           "grant",
-          "health"
+          "health",
+          "isOwner"
+        ]
+      },
+      "WhatsappChatTabCountsDto": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "number",
+            "example": 25
+          },
+          "person": {
+            "type": "number",
+            "example": 215
+          }
+        },
+        "required": [
+          "group",
+          "person"
+        ]
+      },
+      "WhatsappChatBotCountDto": {
+        "type": "object",
+        "properties": {
+          "botId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "count": {
+            "type": "number",
+            "example": 12
+          }
+        },
+        "required": [
+          "botId",
+          "count"
+        ]
+      },
+      "WhatsappChatByCountsDto": {
+        "type": "object",
+        "properties": {
+          "all": {
+            "type": "number",
+            "example": 140
+          },
+          "answered": {
+            "type": "number",
+            "description": "Answered by a bot of their own, or by the default while the number has one.",
+            "example": 40
+          },
+          "none": {
+            "type": "number",
+            "example": 100
+          },
+          "default": {
+            "type": "number",
+            "description": "Answered by the number’s default bot.",
+            "example": 28
+          },
+          "bots": {
+            "description": "Each bot that answers at least one by name; a bot not listed answers none.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WhatsappChatBotCountDto"
+            }
+          }
+        },
+        "required": [
+          "all",
+          "answered",
+          "none",
+          "default",
+          "bots"
+        ]
+      },
+      "WhatsappChatFacetsDto": {
+        "type": "object",
+        "properties": {
+          "tabCounts": {
+            "$ref": "#/components/schemas/WhatsappChatTabCountsDto"
+          },
+          "byCounts": {
+            "$ref": "#/components/schemas/WhatsappChatByCountsDto"
+          },
+          "count": {
+            "type": "number",
+            "description": "Every chat of the number, nothing narrowed.",
+            "example": 240
+          },
+          "answeredCount": {
+            "type": "number",
+            "description": "Of `count`, those answered at all.",
+            "example": 41
+          }
+        },
+        "required": [
+          "tabCounts",
+          "byCounts",
+          "count",
+          "answeredCount"
+        ]
+      },
+      "WhatsappChatRoutesMetaDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "The narrowed chats in all, across every page.",
+            "example": 140
+          },
+          "page": {
+            "type": "number",
+            "description": "1-based page answered; the last one when the one asked for is past the end.",
+            "example": 1
+          },
+          "limit": {
+            "type": "number",
+            "description": "Chats per page.",
+            "example": 25
+          },
+          "totalPages": {
+            "type": "number",
+            "example": 6
+          },
+          "facets": {
+            "$ref": "#/components/schemas/WhatsappChatFacetsDto"
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "limit",
+          "totalPages",
+          "facets"
+        ]
+      },
+      "WhatsappChatRoutesResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WhatsappChatRouteResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/WhatsappChatRoutesMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "RouteWhatsappChatsRequest": {

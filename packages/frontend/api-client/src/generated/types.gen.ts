@@ -6945,6 +6945,72 @@ export type WhatsappChatRouteResponseDto = {
      * How an allowed chat stands: `stopped` while the person’s request to stop holds, `unanswered` when the number’s last three messages there went unanswered, else `ok`.
      */
     health: 'ok' | 'unanswered' | 'stopped';
+    /**
+     * The owner’s own chat with the number, listed first among people: always answered by the number’s default bot, never routed (`grant` is null).
+     */
+    isOwner: boolean;
+};
+
+export type WhatsappChatTabCountsDto = {
+    group: number;
+    person: number;
+};
+
+export type WhatsappChatBotCountDto = {
+    botId: string;
+    count: number;
+};
+
+export type WhatsappChatByCountsDto = {
+    all: number;
+    /**
+     * Answered by a bot of their own, or by the default while the number has one.
+     */
+    answered: number;
+    none: number;
+    /**
+     * Answered by the number’s default bot.
+     */
+    default: number;
+    /**
+     * Each bot that answers at least one by name; a bot not listed answers none.
+     */
+    bots: Array<WhatsappChatBotCountDto>;
+};
+
+export type WhatsappChatFacetsDto = {
+    tabCounts: WhatsappChatTabCountsDto;
+    byCounts: WhatsappChatByCountsDto;
+    /**
+     * Every chat of the number, nothing narrowed.
+     */
+    count: number;
+    /**
+     * Of `count`, those answered at all.
+     */
+    answeredCount: number;
+};
+
+export type WhatsappChatRoutesMetaDto = {
+    /**
+     * The narrowed chats in all, across every page.
+     */
+    total: number;
+    /**
+     * 1-based page answered; the last one when the one asked for is past the end.
+     */
+    page: number;
+    /**
+     * Chats per page.
+     */
+    limit: number;
+    totalPages: number;
+    facets: WhatsappChatFacetsDto;
+};
+
+export type WhatsappChatRoutesResponseDto = {
+    data: Array<WhatsappChatRouteResponseDto>;
+    meta: WhatsappChatRoutesMetaDto;
 };
 
 export type RouteWhatsappChatsRequest = {
@@ -20639,7 +20705,26 @@ export type FindWhatsappChatRoutesData = {
          */
         id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * At most 100.
+         */
+        limit?: number;
+        page?: number;
+        /**
+         * A bot whose chats, and the owner’s own, are left out, counts and all.
+         */
+        except?: string;
+        /**
+         * Words, each to be found, case aside; at most 200 characters.
+         */
+        q?: string;
+        /**
+         * `all` (the default), `answered`, `none`, `default`, or a bot’s id.
+         */
+        by?: string;
+        tab?: 'group' | 'person';
+    };
     url: '/api/v1/whatsapp/accounts/{id}/chats';
 };
 
@@ -20661,7 +20746,7 @@ export type FindWhatsappChatRoutesErrors = {
 export type FindWhatsappChatRoutesError = FindWhatsappChatRoutesErrors[keyof FindWhatsappChatRoutesErrors];
 
 export type FindWhatsappChatRoutesResponses = {
-    200: Array<WhatsappChatRouteResponseDto>;
+    200: WhatsappChatRoutesResponseDto;
 };
 
 export type FindWhatsappChatRoutesResponse = FindWhatsappChatRoutesResponses[keyof FindWhatsappChatRoutesResponses];

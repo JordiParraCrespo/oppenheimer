@@ -20,7 +20,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { WhatsappChatRouteRow } from '../../domain/whatsapp-chat-route.policy';
 import { WhatsappChatRouteResponseDto } from '../../dtos/whatsapp-chat-route.response.dto';
-import { FindWhatsappChatRoutesQuery } from '../../queries/find-whatsapp-chat-routes/find-whatsapp-chat-routes.query';
+import { ReadWhatsappChatRoutesQuery } from '../../queries/read-whatsapp-chat-routes/read-whatsapp-chat-routes.query';
 import { WhatsappChatGrantMapper } from '../../whatsapp-chat-grant.mapper';
 import { RouteWhatsappChatsCommand } from './route-whatsapp-chats.command';
 import { RouteWhatsappChatsRequest } from './route-whatsapp-chats.request.dto';
@@ -48,7 +48,7 @@ export class RouteWhatsappChatsHttpController {
   @ApiOperation({
     summary: 'Choose who answers a set of a WhatsApp number’s chats',
     description:
-      'Up to 200 chats the number lists at once: `none` stops answering them (their messages are only kept), `default` has the number’s default bot answer them, `bot` one of the caller’s bots (`botId`). A chat not allowed yet is allowed. Answers the number’s chats as they are now.',
+      'Up to 200 chats the number lists at once: `none` stops answering them (their messages are only kept), `default` has the number’s default bot answer them, `bot` one of the caller’s bots (`botId`). A chat not allowed yet is allowed. Answers the chats named as they are now, in the order the number lists them.',
   })
   @ApiParam({ name: 'id', format: 'uuid', description: 'The linked number.' })
   @ApiResponse({ status: 200, type: [WhatsappChatRouteResponseDto] })
@@ -88,8 +88,8 @@ export class RouteWhatsappChatsHttpController {
         botId: body.botId ?? null,
       }),
     );
-    const rows = await this.queryBus.execute<FindWhatsappChatRoutesQuery, WhatsappChatRouteRow[]>(
-      new FindWhatsappChatRoutesQuery({ scope, accountId: id }),
+    const rows = await this.queryBus.execute<ReadWhatsappChatRoutesQuery, WhatsappChatRouteRow[]>(
+      new ReadWhatsappChatRoutesQuery({ scope, accountId: id, chatIds: body.chatIds }),
     );
     return rows.map((row) => this.mapper.toRouteResponse(row));
   }
