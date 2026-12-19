@@ -64,6 +64,7 @@
   "GET /v1/analytics/sessions": ["sessions:read", "tasks:read"],
   "GET /v1/analytics/sessions/breakdown": ["sessions:read", "tasks:read"],
   "GET /v1/analytics/tools": ["sessions:read", "bots:read"],
+  "GET /v1/analytics/tools/breakdown": ["sessions:read", "bots:read"],
   "GET /v1/artifacts": ["artifacts:read"],
   "GET /v1/artifacts/:id": ["artifacts:read"],
   "GET /v1/auth/device-accounts": "session-only",

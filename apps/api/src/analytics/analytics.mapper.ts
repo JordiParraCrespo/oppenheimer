@@ -16,7 +16,6 @@ import type {
   sessionsPerTask,
   sessionTabTotals,
 } from './domain/session-tab.policy';
-import type { ToolReport } from './domain/tool-analytics.policy';
 import {
   AnalyticsResponseDto,
   AnalyticsSourceFiguresDto,
@@ -36,7 +35,6 @@ import {
   SessionAnalyticsBreakdownResponseDto,
   SessionAnalyticsBreakdownRowDto,
 } from './dtos/session-analytics-breakdown.response.dto';
-import { ToolAnalyticsResponseDto } from './dtos/tool-analytics.response.dto';
 
 export interface AnalyticsSourcesForResponse {
   range: { from: string; to: string; timeZone: string; projectId: string | null };
@@ -52,14 +50,6 @@ export interface BreakdownSourcesForResponse {
   /** The names of the page's sessions; empty for tasks and projects. */
   labels: readonly SessionLabel[];
   taskTitles: ReadonlyMap<string, string>;
-}
-
-export interface ToolSourcesForResponse {
-  range: { from: string; to: string; timeZone: string; projectId: string | null };
-  previous: { from: string; to: string };
-  botsLeftOut: boolean;
-  days: string[];
-  report: ToolReport;
 }
 
 export interface LimitSourcesForResponse {
@@ -154,23 +144,6 @@ export class AnalyticsMapper {
         }),
       ),
       meta: toPageMeta({ count: page.total, page: page.page, limit: page.limit }),
-    });
-  }
-
-  /** AI's Tools page, as read. */
-  toToolsResponse(sources: ToolSourcesForResponse): ToolAnalyticsResponseDto {
-    const { report } = sources;
-    return Object.assign(new ToolAnalyticsResponseDto(), sources.range, {
-      previousFrom: sources.previous.from,
-      previousTo: sources.previous.to,
-      botsLeftOut: sources.botsLeftOut,
-      days: sources.days,
-      totals: report.totals,
-      bySource: report.bySource,
-      callsByDay: report.callsByDay,
-      errorsByDay: report.errorsByDay,
-      tools: report.tools,
-      servers: report.servers,
     });
   }
 

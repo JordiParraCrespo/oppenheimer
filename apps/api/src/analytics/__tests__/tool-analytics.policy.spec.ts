@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { type SessionToolDayRow, toolReport } from '../domain/tool-analytics.policy';
+import { breakdownPage } from '../domain/analytics-breakdown.policy';
+import {
+  failingTools,
+  grownTools,
+  type SessionToolDayRow,
+  TOOL_RANKED_ROWS,
+  type ToolRow,
+  toolReport,
+} from '../domain/tool-analytics.policy';
 
 const DAYS = ['2026-12-03', '2026-12-04'];
 
@@ -95,5 +103,115 @@ describe('toolReport', () => {
     expect(report.totals.calls).toBe(5);
     expect(report.bySource.bots).toBeNull();
     expect(report.callsByDay.bots).toBeNull();
+  });
+});
+
+const tool = (
+  name: string,
+  calls: number,
+  previousCalls: number,
+  errors: number | null,
+  measuredCalls = errors === null ? 0 : calls,
+): ToolRow => ({
+  source: 'sessions',
+  tool: name,
+  server: null,
+  calls,
+  errors,
+  measuredCalls,
+  previousCalls,
+  callsByDay: [],
+  errorsByDay: [],
+});
+
+describe('the Tools page lists', () => {
+  it('ranks tools by how much they grew, a new one by all its calls', () => {
+    const grown = grownTools(
+      [tool('Read', 10, 9, 0), tool('Bash', 6, 0, 0), tool('Edit', 1, 3, 0)],
+      5,
+    );
+    expect(grown.map((row) => row.tool)).toEqual(['Bash', 'Read']);
+  });
+
+  // A tool nobody reported failures for has no rate, and one failure in two
+  // calls is noise: neither is ranked.
+  it('ranks failure rates only for tools with reported failures and enough calls', () => {
+    const failing = failingTools(
+      [
+        tool('Bash', 10, 0, 5),
+        tool('Read', 9, 0, null),
+        tool('Edit', 2, 0, 1),
+        tool('Grep', 20, 0, 2),
+      ],
+      5,
+    );
+    expect(failing.map((row) => [row.tool, row.rate])).toEqual([
+      ['Bash', 0.5],
+      ['Grep', 0.1],
+    ]);
+  });
+
+  // 3 of the 6 calls that were reported failed; the other 94 said nothing.
+  // Regression: dividing by every call ranked it at 3%, under healthier tools.
+  it('divides a failure rate by the calls whose outcome was reported', () => {
+    const [failing] = failingTools([tool('Bash', 100, 0, 3, 6)], 5);
+    expect(failing?.rate).toBe(0.5);
+  });
+
+  // The lists are ranked over every tool the range called, not over the
+  // table's page: the console no longer receives the whole list to rank.
+  it('ranks over every tool in the report and keeps the top eight', () => {
+    const report = toolReport(
+      {
+        sessions: Array.from({ length: 12 }, (_, i) =>
+          used(`tool_${String(i).padStart(2, '0')}`, 10 + i, i),
+        ),
+        bots: [],
+      },
+      { sessions: [], bots: [] },
+      DAYS,
+      null,
+    );
+    expect(report.grown).toHaveLength(TOOL_RANKED_ROWS);
+    expect(report.grown[0]?.tool).toBe('tool_11');
+    expect(report.failing).toHaveLength(TOOL_RANKED_ROWS);
+    expect(report.failing.map((row) => row.tool)).toEqual(
+      ['11', '10', '09', '08', '07', '06', '05', '04'].map((n) => `tool_${n}`),
+    );
+  });
+});
+
+describe("the Tools page's table", () => {
+  // Ties on calls fall to the name, then the source, so a tool sits on one
+  // page: a bot's and an agent's tool of the same name are two rows.
+  it('puts every tool on exactly one page, most calls first', () => {
+    const report = toolReport(
+      {
+        sessions: Array.from({ length: 23 }, (_, i) => used(`t${i % 7}_${i}`, 1 + (i % 3), 0)),
+        bots: [{ day: '2026-12-04', tool: 't0_0', calls: 1, errors: 0 }],
+      },
+      { sessions: [], bots: [] },
+      DAYS,
+      null,
+    );
+    const pages = [1, 2, 3].map((page) => breakdownPage(report.tools, page, 10));
+    const keys = pages.flatMap((page) => page.rows.map((row) => `${row.source}:${row.tool}`));
+    expect(pages[0]?.total).toBe(24);
+    expect(new Set(keys).size).toBe(24);
+    const calls = pages.flatMap((page) => page.rows.map((row) => row.calls));
+    expect(calls).toEqual([...calls].sort((a, b) => b - a));
+    expect(keys.indexOf('bots:t0_0') + 1).toBe(keys.indexOf('sessions:t0_0'));
+  });
+
+  it('answers the last page for a page past the end', () => {
+    const report = toolReport(
+      { sessions: Array.from({ length: 25 }, (_, i) => used(`t${i}`, 1, 0)), bots: [] },
+      { sessions: [], bots: [] },
+      DAYS,
+      null,
+    );
+    const page = breakdownPage(report.tools, 9, 10);
+    expect(page).toMatchObject({ page: 3, total: 25 });
+    expect(page.rows).toHaveLength(5);
   });
 });

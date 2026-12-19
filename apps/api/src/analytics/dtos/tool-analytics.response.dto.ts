@@ -1,5 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { ANALYTICS_SOURCES, type AnalyticsSource } from '@oppenheimer/shared';
+import {
+  ANALYTICS_SOURCES,
+  type AnalyticsSource,
+  TOOL_FAILURE_RATE_MIN_CALLS,
+} from '@oppenheimer/shared';
+import { TOOL_RANKED_ROWS } from '../domain/tool-analytics.policy';
 
 /** Calls, and how many failed. */
 export class ToolCallsDto {
@@ -72,14 +77,17 @@ export class ToolAnalyticsToolDto extends ToolCallsDto {
   })
   server!: string | null;
 
-  @ApiProperty({ type: [Number], description: 'In the order of `days`.' })
-  callsByDay!: number[];
-
-  @ApiProperty({ type: [Number], description: 'Reported failures, in the order of `days`.' })
-  errorsByDay!: number[];
-
   @ApiProperty({ description: 'Calls in the range before; 0 for a tool that appeared.' })
   previousCalls!: number;
+}
+
+/** A tool ranked by how often it failed. */
+export class ToolAnalyticsFailingToolDto extends ToolAnalyticsToolDto {
+  @ApiProperty({
+    description: 'Failures over the calls whose agent reported them, 0 to 1.',
+    example: 0.25,
+  })
+  rate!: number;
 }
 
 /** One MCP server's tools. */
@@ -132,8 +140,17 @@ export class ToolAnalyticsResponseDto {
   @ApiProperty({ type: [Number], description: 'Reported failures per day, both sources.' })
   errorsByDay!: number[];
 
-  @ApiProperty({ type: [ToolAnalyticsToolDto], description: 'Most calls first.' })
-  tools!: ToolAnalyticsToolDto[];
+  @ApiProperty({
+    type: [ToolAnalyticsToolDto],
+    description: `At most ${TOOL_RANKED_ROWS} tools whose calls grew most against the range before, a tool that appeared by all its calls. Every tool is \`GET /analytics/tools/breakdown\`.`,
+  })
+  grown!: ToolAnalyticsToolDto[];
+
+  @ApiProperty({
+    type: [ToolAnalyticsFailingToolDto],
+    description: `At most ${TOOL_RANKED_ROWS} tools by the share of their reported calls that failed, of those with at least ${TOOL_FAILURE_RATE_MIN_CALLS} reported calls and a failure.`,
+  })
+  failing!: ToolAnalyticsFailingToolDto[];
 
   @ApiProperty({ type: [ToolAnalyticsServerDto], description: 'Most calls first.' })
   servers!: ToolAnalyticsServerDto[];

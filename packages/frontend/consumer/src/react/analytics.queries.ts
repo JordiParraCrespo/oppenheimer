@@ -5,6 +5,8 @@ import type {
   LimitAnalytics,
   LimitAnalyticsQuery,
   ToolAnalytics,
+  ToolAnalyticsBreakdown,
+  ToolAnalyticsBreakdownQuery,
   ToolAnalyticsQuery,
 } from '../modules/analytics/ai-pages';
 import type {
@@ -111,6 +113,21 @@ export function useSuspenseToolAnalytics(query: ToolAnalyticsQuery) {
   return useSuspenseQuery<ToolAnalytics>({
     queryKey,
     queryFn: () => app.analytics.tools(query),
+    ...usePollWhile('analytics', queryKey, true),
+  });
+}
+
+/**
+ * One page of the Tools page's table under a Suspense `QueryState`. Each page
+ * is its own read, polled with the rest of Analytics, since an agent still
+ * working keeps adding to today.
+ */
+export function useSuspenseToolAnalyticsBreakdown(query: ToolAnalyticsBreakdownQuery) {
+  const app = useConsumerApp();
+  const queryKey = analyticsKeys.toolsBreakdownOf(query);
+  return useSuspenseQuery<ToolAnalyticsBreakdown>({
+    queryKey,
+    queryFn: () => app.analytics.toolsBreakdown(query),
     ...usePollWhile('analytics', queryKey, true),
   });
 }
