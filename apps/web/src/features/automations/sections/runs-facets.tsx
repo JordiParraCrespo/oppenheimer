@@ -45,12 +45,12 @@ export function RunsFacets() {
     ? (picked.data?.name ?? (picked.isError ? t('automations.runs.automationUnread') : undefined))
     : undefined;
   const failed = (text: string, retry: () => unknown) => (
-    <span className="flex items-center justify-between gap-2" role="alert">
+    <>
       {text}
       <Button size="sm" variant="outline" onClick={() => retry()}>
         {t('common.retry')}
       </Button>
-    </span>
+    </>
   );
   const projectName = projects.find((row) => row.id === state.project)?.name;
 

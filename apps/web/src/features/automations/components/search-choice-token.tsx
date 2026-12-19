@@ -15,8 +15,8 @@ import { type ReactNode, useState } from 'react';
  * closes it. A fixed set (a window, a frequency) stays a `ChoiceToken`.
  * With `search`, the API searches: the typed text goes to the caller, whose
  * answer `options` are, and `search.more` says what it left out. `failed`
- * takes its place when the read of the options failed: what failed and Try
- * again, under the rows the token can still offer.
+ * says the read of the options failed: what failed and Try again, under the
+ * rows the token can still offer.
  */
 export function SearchChoiceToken({
   label,
@@ -73,7 +73,7 @@ export function SearchChoiceToken({
           searchPlaceholder={searchPlaceholder}
           emptyText={emptyText}
           {...search}
-          more={failed ?? search?.more}
+          failed={failed}
         />
       </ChipSelectPopup>
     </Popover>

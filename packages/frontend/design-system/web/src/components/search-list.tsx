@@ -52,7 +52,9 @@ function matches(option: SearchListOption<string | null>, term: string) {
  * answer, never filtered again here. Use it once the options come from an
  * endpoint that pages: debounce there, set `loading` while the first answer
  * is in flight, and say what the answer left out in `more` ("12 more: type
- * to narrow"), drawn under the rows.
+ * to narrow"), drawn under the rows. `failed` says the caller's read failed,
+ * and what to do (Try again), under the list and outside its row cap, so it is
+ * never scrolled out of sight.
  *
  * ```tsx
  * <SearchList
@@ -76,6 +78,7 @@ function SearchList<V extends string | null>({
   loading = false,
   loadingText,
   more,
+  failed,
   className,
   'aria-label': ariaLabel,
 }: {
@@ -99,6 +102,8 @@ function SearchList<V extends string | null>({
   loadingText?: React.ReactNode;
   /** What the caller's answer left out, under the rows. */
   more?: React.ReactNode;
+  /** The caller's read failed: what failed and the way to try again. */
+  failed?: React.ReactNode;
   className?: string;
   'aria-label'?: string;
 }) {
@@ -165,6 +170,14 @@ function SearchList<V extends string | null>({
           ))}
           {more && visible.length ? <ChipSelectEmpty>{more}</ChipSelectEmpty> : null}
         </ChipSelectList>
+        {failed ? (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-2 border-t border-border-subtle px-3 py-2 text-[12.5px] text-fg-muted"
+          >
+            {failed}
+          </div>
+        ) : null}
       </ChipSelectCombobox>
     </div>
   );
