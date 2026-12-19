@@ -1,41 +1,62 @@
-<!-- What `use_computer` tells a model: its description, its parameters' (the tool, then the parameter), and its answers and refusals, from `bot-computer-tools.factory.ts` and `bot-computer.policy.ts` (`product/design/bots/bots.md` §4.2, "Using a computer"). -->
+<!-- What `use_computer` tells a model: its description (its line, what it does, when to use it, its limits), its parameters' (the tool, then the parameter), and its answers and refusals, in the pattern of issue #1352, from `bot-computer-tools.factory.ts` and `bot-computer.policy.ts` (`product/design/bots/bots.md` §4.2, "Using a computer"). -->
 
 <!-- fragment: use-computer -->
 
-Does one thing on the screen of one of the person's hosts (look, click, type, press keys, scroll, drag) and returns a picture of the screen after it, for work that only has a graphical interface: an app, a simulator, a website that needs a real browser. Start with action "screenshot"; every other action also answers with the new screen, so look at it before the next step. x and y are pixels of the latest image, from its top left. "type" types text where the keyboard focus is (click the field first); "key" presses keys with modifiers, such as "cmd+s", "ctrl+c" or "enter" (cmd is Command on a Mac, Super elsewhere). Its screen is off for bots until turned on (set_host_settings says when you may). On a Mac it is the person's own screen and pointer, so they see what you do. The host defaults to your home host.
+Works a host's screen with mouse and keyboard, and returns the screen after each step.
+
+Does one step on the screen of one of the person's hosts (look, click, type, press keys, scroll, drag) and answers with a picture of the screen after it. Use it for work that only has a graphical interface: an app, a simulator, a desktop program. Start with action "screenshot", look at each picture before the next step, and point only at what the latest image shows, in its pixels from its top left.
+
+When another tool does the job (GitHub, mail, a command, a session), use it: it is faster, and its result is text you can check.
+
+On a Mac this is the person's own screen and pointer, so they see what you do: touch only what the task needs and close nothing you did not open. Before anything that sends, buys, deletes or publishes, stop and ask the person in the chat: being let to use the screen is not their yes to that step. Never type or read out a password, a code or a card number; when a login or a permission dialog appears, let the person do that step.
+
+The screen is off for bots on a host until turned on: set_host_settings says when you may. The host defaults to your home host.
+
+Limits: wait at most {{maxSeconds}} s per call.
 
 <!-- fragment: use-computer-action -->
 
-screenshot (only look), wait (wait `seconds`, then look), move, click, double_click, right_click, middle_click (at x, y), drag (from x, y to to_x, to_y), scroll (at x, y by scroll_y and scroll_x), type (`text`), key (`keys`).
+What to do (required): screenshot (only look), wait (`seconds`, then look), move, click, double_click, right_click, middle_click (at `x`, `y`), drag (from `x`, `y` to `to_x`, `to_y`), scroll (at `x`, `y` by `scroll_y` or `scroll_x`), type (`text`), key (`keys`).
 
-<!-- fragment: use-computer-coordinate -->
-<!-- `what` is where the coordinate points: "Where to act, across". -->
+<!-- fragment: use-computer-x -->
 
-{{what}}, in pixels of the latest screen image, from its top left.
+For the actions at a point: pixels across the latest screen image, from its left.
+
+<!-- fragment: use-computer-y -->
+
+For the actions at a point: pixels down the latest screen image, from its top.
+
+<!-- fragment: use-computer-to-x -->
+
+For drag: where it ends, in pixels across the latest screen image.
+
+<!-- fragment: use-computer-to-y -->
+
+For drag: where it ends, in pixels down the latest screen image.
 
 <!-- fragment: use-computer-scroll-y -->
 
-Wheel notches down; negative scrolls up.
+For scroll: wheel notches down; negative scrolls up.
 
 <!-- fragment: use-computer-scroll-x -->
 
-Wheel notches right; negative scrolls left.
+For scroll: wheel notches right; negative scrolls left.
 
 <!-- fragment: use-computer-text -->
 
-The text to type, as it is: never a password or a card number.
+For type: the text to type where the keyboard focus is (click the field first). Never a password or a card number.
 
 <!-- fragment: use-computer-keys -->
 
-Key presses, in order. Each is optional modifiers (ctrl, alt, shift, cmd) then one key, joined by +: a letter, a digit, f1 to f12, enter, tab, escape, backspace, delete, space, up, down, left, right, home, end, pageup, pagedown.
+For key: key presses in order, each optional modifiers (ctrl, alt, shift, cmd) then one key, joined by +, such as "cmd+s", "ctrl+c" or "enter". cmd is Command on a Mac, Super elsewhere. A key is a letter, a digit, f1 to f12, enter, tab, escape, backspace, delete, space, up, down, left, right, home, end, pageup or pagedown.
 
 <!-- fragment: use-computer-seconds -->
 
-How long "wait" waits; at most {{maxSeconds}}.
+For wait: how many seconds to wait, at most {{maxSeconds}}.
 
 <!-- fragment: use-computer-host-id -->
 
-The host whose screen to use (from list_hosts); your home host when omitted.
+The host whose screen to use (from list_hosts). Default: your home host.
 
 <!-- fragment: needs-eyes -->
 <!-- Said when the turn's model cannot read the screenshot every action answers with. -->
@@ -60,11 +81,11 @@ this host has no screen the runner can use
 
 <!-- fragment: refusals-computer-002-advice -->
 
-Tell the person what the reason above says is missing; `runner computer` on the host shows the same.
+Tell the person what the host's reason says is missing; `runner computer` on the host shows the same.
 
 <!-- fragment: refusals-computer-003 -->
 
-the action does not fit the screen
+the action does not fit the screen. Take a screenshot and point inside the latest image
 
 <!-- fragment: refusals-computer-005 -->
 
@@ -93,7 +114,7 @@ Done on {{host}}{{display}}. The image is the screen after it, {{width}} by {{he
 
 <!-- fragment: runner-too-old -->
 
-The runner on {{host}} is too old to use its screen: nothing was done. The person can update it from the host's page.
+The runner on {{host}} is too old to use its screen: nothing was done. Tell the person: they can update it from the host's page.
 
 <!-- fragment: timed-out -->
 
