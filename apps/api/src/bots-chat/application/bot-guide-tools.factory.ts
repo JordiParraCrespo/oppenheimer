@@ -5,6 +5,9 @@ import { guideIndexText, guidePageText } from '../domain/bot-guide.policy';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import { type BotToolArea, type BotToolDefinition, defineBotTool } from './bot-tool.factory';
 
+/** The longest page name a call may give. */
+const GUIDE_PAGE_NAME_MAX = 80;
+
 /**
  * Oppenheimer's own guide: the pages the docs site publishes as "Using
  * Oppenheimer", generated into `@oppenheimer/shared/guide` from
@@ -13,9 +16,6 @@ import { type BotToolArea, type BotToolDefinition, defineBotTool } from './bot-t
  * when to read it. Listed under Itself in Settings → Permissions: it reads
  * nothing of the workspace.
  */
-/** The longest page name a call may give. */
-const GUIDE_PAGE_NAME_MAX = 80;
-
 @Injectable()
 export class BotGuideToolsFactory implements BotToolArea {
   readonly group = 'self' as const;
