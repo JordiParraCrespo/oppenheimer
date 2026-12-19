@@ -8,6 +8,7 @@ import { TOKENS } from '../../di/tokens';
 import type { BoardFilter, TaskColumnPage } from '../../modules/tasks/board';
 import { TaskEntity } from '../../modules/tasks/task.entity';
 import type { TasksRepository } from '../../modules/tasks/tasks.repository';
+import { placeInColumns } from '../tasks.columns';
 import { tasksKeys } from '../tasks.keys';
 import {
   useCreateTask,
@@ -376,5 +377,21 @@ describe('a card written past the pages a column has read', () => {
     });
     expect(ids(result.current.board.columns.todo.tasks)).toEqual(['a', 'b']);
     expect(result.current.board.columns.todo.total).toBe(120);
+  });
+
+  it('writes nothing into a column for a card past its pages that the client never drew there', () => {
+    // Breaks if an edit to a card the column has not read yet draws it after
+    // the last card loaded and keeps it there, out of its place, until the
+    // pages reach it: the hook-level test above cannot see it, because the
+    // refetch that follows puts the column back.
+    const queryClient = new QueryClient();
+    const key = tasksKeys.column('todo', {});
+    const column = { pages: [page([task('a'), task('b')], 120, 'after-b')], pageParams: [null] };
+    queryClient.setQueryData(key, column);
+
+    placeInColumns(queryClient, 'y', task('y'), task('y'));
+
+    expect(queryClient.getQueryData(key)).toBe(column);
+    expect(queryClient.getQueryData(tasksKeys.placedIn('todo', {}))).toBeUndefined();
   });
 });

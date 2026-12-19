@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ArgumentInvalidException } from '../exceptions';
 import { CursorCodec } from '../paging/cursor-codec';
-import { keysetCursorOf } from '../paging/keyset-cursor';
+import { isPrintedTimestamptz } from '../paging/keyset';
+import { keysetCursorOf, listCursorOf } from '../paging/keyset-cursor';
 
 /**
  * A list's keyset cursor is bound to the scope it was issued for (a sort, a
@@ -53,5 +54,32 @@ describe('keysetCursorOf', () => {
         '`cursor` is not a cursor this list issued for this sort',
       );
     }
+  });
+
+  it('refuses a key its list cannot cast, when the list says what a key is', () => {
+    const byInstant = keysetCursorOf(['pending', '*'] as const, 'status', {
+      key: isPrintedTimestamptz,
+    });
+    expect(byInstant.decode(byInstant.encode('*', after), '*')).toEqual(after);
+    for (const key of ['yesterday', '2026-02-31 10:00:00+00']) {
+      expect(
+        refusal(() => byInstant.decode(byInstant.encode('pending', { key, id: ID }), 'pending'))
+          .message,
+      ).toBe('`cursor` is not a cursor this list issued for this status');
+    }
+  });
+});
+
+describe('listCursorOf', () => {
+  // What breaks this: two unscoped lists sharing a key shape (the scheduled
+  // mail and the facts about you, both keyed by an instant) accept each
+  // other's cursors, and one pages from a stranger's key.
+  it('reads back its own cursor and refuses one another list issued', () => {
+    const scheduled = listCursorOf('scheduled', { key: isPrintedTimestamptz });
+    const facts = listCursorOf('person-facts', { key: isPrintedTimestamptz });
+    expect(scheduled.decode(scheduled.encode(after))).toEqual(after);
+    expect(refusal(() => facts.decode(scheduled.encode(after))).message).toBe(
+      '`cursor` is not a cursor this list issued for this list',
+    );
   });
 });

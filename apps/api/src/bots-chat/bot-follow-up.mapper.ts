@@ -12,7 +12,7 @@ import { BotFollowUpOrmEntity } from './database/bot-follow-up.orm-entity';
 import type { BotFollowUpPage } from './database/bot-follow-up.repository.port';
 import { BotFollowUpEntity } from './domain/bot-follow-up.entity';
 import type { FollowUpJob } from './domain/bot-follow-up.policy';
-import { encodeBotListCursor } from './domain/bot-list-cursor.policy';
+import { botFollowUpListCursor } from './domain/bot-list-cursor.policy';
 import { promptText } from './domain/bot-prompt-text.policy';
 import { formatToolTime } from './domain/bot-tool-text.policy';
 import {
@@ -113,7 +113,7 @@ export class BotFollowUpMapper {
       data: page.items.map((followUp) => this.toResponse(followUp)),
       meta: {
         limit,
-        nextCursor: page.next ? encodeBotListCursor(status, page.next) : null,
+        nextCursor: page.next ? botFollowUpListCursor.encode(status, page.next) : null,
         total: page.total,
       },
     };
