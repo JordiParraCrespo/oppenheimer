@@ -6,15 +6,19 @@ A run's status says whether its session finished, not whether tests passed: test
 
 <!-- fragment: list-automations -->
 
-Lists the workspace's automations (a saved task a coding agent runs on a schedule, on a GitHub event, or by hand), each with its triggers, whether it is paused or running, and its last run. Filter by project; at most {{automationsLimitMax}} per call. Use get_automation for one automation's settings and prompt, and run_history for its runs.
+Lists the workspace's automations: their triggers, state and last run.
+
+Lists the workspace's automations: saved tasks an agent runs in a session, on a host or in the cloud, started by a schedule, a GitHub event, new Gmail mail, a Slack message or a webhook, or by hand. Each shows its triggers, whether it is paused or active, and its last run. Use get_automation for one automation's settings and prompt, and run_history for its runs. Your own routines are not listed here: update_routine lists them. You cannot make, change or run an automation: the person does that under Automations in the console.
+
+Limits: up to {{automationsLimitMax}} a call.
 
 <!-- fragment: list-automations-project-id -->
 
-Only automations of this project (an id from list_projects).
+Only this project's automations, an id from list_projects. All when omitted.
 
 <!-- fragment: list-none-in-project -->
 
-That project has no automations.
+That project has no automations. Check the project id with list_projects, or leave project_id out to see them all.
 
 <!-- fragment: list-none-in-workspace -->
 
@@ -26,11 +30,23 @@ Filter by project_id, or raise limit.
 
 <!-- fragment: get-automation -->
 
-Reads one automation: its triggers and when each fires next, the host, agent, model and permission its runs use, the repositories it works in, its limits, its prompt, and a digest of its last {{runHistoryDays}} days of runs. Use run_history for the runs themselves.
+Reads one automation's triggers, place, agent, prompt and recent runs.
+
+Reads one automation: its triggers and when each fires next; where its runs go (a host, Claude Code's cloud started from a host, or a vendor's cloud); the agent, model, permission and effort they use; its repositories; its overlap rule and hourly cap; its prompt; and a digest of its last {{runHistoryDays}} days of runs. Use run_history for the runs themselves, and list_automations for the id. A routine is read with update_routine, not here.
+
+Limits: the prompt is shown up to {{promptMax}} characters.
+
+<!-- fragment: list-automations-limit -->
+
+How many to show, up to {{automationsLimitMax}}. Default 25.
 
 <!-- fragment: get-automation-automation-id -->
 
-An automation id from list_automations.
+The automation, an id from list_automations. Required.
+
+<!-- fragment: get-automation-not-found -->
+
+No automation has the id {{id}}. Use list_automations for the ids; a routine's id is read with update_routine.
 
 <!-- fragment: get-automation-none-runs-checkout -->
 
@@ -46,15 +62,19 @@ none (it runs in no checkout)
 
 <!-- fragment: run-history -->
 
-Lists automation runs, newest first: each run's cause, status, when it fired, and the session it started. Filter by automation, project, status or window (24h, 7d, 30d); at most {{runsLimitMax}} per call. Runs that never became a session (skipped, expired) are left out unless asked for by status. A run's status is not its test results; read the session with get_session for what the agent reported.
+Lists automation runs: when each fired, its status and the session it started.
+
+Lists automation runs, newest first: each run's cause (a trigger or by hand), status, when it fired and the session it started. Filter by automation, project, status or window. A run's status says whether its session finished, not whether tests passed: read the session with get_session for what the agent reported. Runs that never became a session (skipped, expired) are left out unless you ask for them by status.
+
+Limits: up to {{runsLimitMax}} runs a call; 30 days back at most.
 
 <!-- fragment: run-history-automation-id -->
 
-Only runs of this automation (an id from list_automations).
+Only this automation's runs, an id from list_automations. Every automation when omitted.
 
 <!-- fragment: run-history-project-id -->
 
-Only runs of this project's automations.
+Only runs of this project's automations, an id from list_projects. Every project when omitted.
 
 <!-- fragment: run-history-status -->
 
@@ -62,11 +82,15 @@ Only these statuses. Default: queued, running, completed, failed and cancelled.
 
 <!-- fragment: run-history-window -->
 
-How far back: 24h, 7d or 30d.
+How far back: 24h, 7d or 30d. Default 7d.
+
+<!-- fragment: run-history-limit -->
+
+How many runs to show, up to {{runsLimitMax}}. Default 10.
 
 <!-- fragment: run-history-runs-last-match -->
 
-No runs in the last {{window}} match. That says nothing ran, not that anything is wrong.
+No runs in the last {{window}} match. That says nothing ran, not that anything is wrong. Try a longer window, or fewer filters.
 
 <!-- fragment: run-history-hint -->
 

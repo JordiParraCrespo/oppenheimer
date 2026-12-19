@@ -2,31 +2,55 @@
 
 <!-- fragment: schedule-trigger-frequency -->
 
-once (needs date), hourly (at minute), daily, weekdays, weekly (needs days), monthly (needs day_of_month), cron (needs cron) for what the others cannot say.
+once (needs date), hourly (at minute), daily, weekdays, weekly (needs days), monthly (needs day_of_month), or cron (needs cron) for what the others cannot say. Required.
+
+<!-- fragment: schedule-trigger-hour -->
+
+The hour it runs, 0 to 23, in the zone. Default 9.
+
+<!-- fragment: schedule-trigger-minute -->
+
+The minute it runs, 0 to 59 (for hourly, the minute past each hour). Default 0.
+
+<!-- fragment: schedule-trigger-days -->
+
+Weekly only: the days it runs, 0 = Sunday … 6 = Saturday.
+
+<!-- fragment: schedule-trigger-day-of-month -->
+
+Monthly only: the day it runs, 1 to 28.
+
+<!-- fragment: schedule-trigger-date -->
+
+Once only: the day it runs, YYYY-MM-DD.
 
 <!-- fragment: schedule-trigger-cron -->
 
-Cron only: five fields, minute hour day-of-month month day-of-week (0 = Sunday), in the zone; write it from the person's words. Several times a day: 0 9,13,18 * * *. Every 15 minutes in work hours: */15 9-17 * * 1-5. Last weekday of the month: 0 17 LW * *. Second Tuesday: 0 10 * * 2#2. Last Friday: 0 16 * * 5L. No two firings closer than 5 minutes. Leave hour and minute out.
+Cron only: five fields, minute hour day-of-month month day-of-week (0 = Sunday), in the zone; write it from the person's words. Several times a day: 0 9,13,18 * * *. Every 15 minutes in work hours: */15 9-17 * * 1-5. Last weekday of the month: 0 17 LW * *. Second Tuesday: 0 10 * * 2#2. Last Friday: 0 16 * * 5L. No two firings closer than {{cronGapMinutes}} minutes. When frequency is cron, leave hour and minute out.
 
 <!-- fragment: schedule-trigger-timezone -->
 
-An IANA zone; default the sender's.
+An IANA zone, e.g. Europe/Madrid. The person's zone when omitted.
+
+<!-- fragment: github-trigger-event -->
+
+The GitHub event that starts a run. Required.
 
 <!-- fragment: github-trigger-repositories -->
 
-GitHub repository ids (list_repositories).
+GitHub repository ids, from list_repositories; at least one. Required.
 
 <!-- fragment: github-trigger-branch -->
 
-Only for this branch; any branch when absent.
+Only events on this branch. Any branch when omitted.
 
 <!-- fragment: gmail-trigger-account -->
 
-The Gmail account to watch: its id, address or name.
+The Gmail account to watch: its id, address or name. Required.
 
 <!-- fragment: gmail-trigger-query -->
 
-Only mail matching this Gmail search (from:billing@x.com is:important); any new mail when absent.
+Only mail matching this Gmail search (from:billing@x.com is:important), at most {{mailQueryMax}} characters. Any new mail when omitted.
 
 <!-- fragment: slack-trigger -->
 
@@ -44,6 +68,18 @@ Only this person's messages: their Slack user id (U…); anyone's when absent.
 
 Also run on replies in a thread. Leave it out unless the person asked for replies: without it, only messages at the top of the channel run it.
 
+<!-- fragment: gmail-trigger-track-key-after -->
+
+The words just before an item's id in a subject, e.g. Shipment or Tracking number.
+
+<!-- fragment: gmail-trigger-track-states -->
+
+The words that say an item's state, most advanced first, e.g. delivered, out for delivery, shipped; up to 8.
+
+<!-- fragment: gmail-trigger-track-reconcile-days -->
+
+On its first watch, a re-enable or a gap, the days of matching mail it reads once, as one wake: 1 to 14. Default 3.
+
 <!-- fragment: describe-call-gmail-track -->
 
 the state of each {{keyAfter}} in {{watched}} ({{states}})
@@ -51,7 +87,7 @@ the state of each {{keyAfter}} in {{watched}} ({{states}})
 <!-- fragment: gmail-trigger-track -->
 
 <!-- For a watch over something with a state (a parcel, an order) that should catch up after a pause and stay quiet on reminders. -->
-Follow items by state instead of waking on each mail, for things like parcels or orders: the routine wakes when an item's state changes, never for a reminder repeating it, and on its first watch, a re-enable or a gap it reads the last reconcile_days of matching mail once, as one wake. key_after is the words just before an item's id in a subject (Shipment, Tracking number); states are the words that say its state, most advanced first (delivered, out for delivery, shipped). Leave out for a watch on new mail.
+Follow items by state instead of waking on each mail, for things like parcels or orders: the routine wakes when an item's state changes, never for a reminder repeating it. Leave it out for a watch on new mail.
 
 <!-- fragment: webhook-trigger -->
 
@@ -71,39 +107,47 @@ no webhook URL yet: the person issues it on the Routines tab
 
 <!-- fragment: routine-action -->
 
-What to do. Every action but list answers your whole list of routines.
+What to do: list, create, update, pause, resume, delete or run_now. Required. Each answers with your whole list of routines.
 
 <!-- fragment: routine-routine-id -->
 
-The routine to act on (from list); not for create or list.
+The routine to act on, from list. Required for every action but list and create.
+
+<!-- fragment: routine-name -->
+
+The routine's name, up to {{nameMax}} characters. Required on create; unchanged on update when omitted.
 
 <!-- fragment: routine-prompt -->
 
-What you will do each time it runs, written to yourself.
+What you will do each time it runs, written to yourself. Required on create; unchanged on update when omitted.
 
 <!-- fragment: routine-triggers -->
 
-When it runs; any one starts a run. Replaces the set on update.
+When it runs; any one starts a run. At least one on create; on update it replaces the whole set, and the set is unchanged when omitted.
 
 <!-- fragment: routine-enabled -->
 
-Create only: start paused with false. Default true.
+Create only: false saves it paused. Default true.
 
 <!-- fragment: input-message-create-needs-name -->
 
-create needs a name, a prompt and at least one trigger
+create needs a name, a prompt and at least one trigger: add what is missing and send it again
 
 <!-- fragment: input-message-action-needs-routine -->
 
-this action needs routine_id
+this action needs routine_id: get it with action list
 
 <!-- fragment: update-routine -->
 
-Lists, creates, changes, pauses, resumes, deletes or runs your routines: tasks you run on your own, on a schedule (your heartbeat: "every weekday at 9, check open PRs"), when a GitHub event happens, when new mail reaches one of the person's Gmail accounts (checked about once a minute), or when an outside system posts to its webhook URL (after saving one, tell the person to issue the URL on the Routines tab). list them; create one (a name, a prompt written to yourself, and one or more triggers); update, pause, resume or delete one; or run_now to run one at once. Everything but list and pause asks the person first. When a routine runs, you get a turn opened by it, with nobody writing to you. Use it when the person asks you to do something regularly or when something happens; a one-off task is not a routine.
+Lists, creates, changes, pauses, resumes, deletes or runs your routines.
+
+Your routines are tasks you run yourself, as a turn of your own, when a schedule fires (your heartbeat: "every weekday at 9, check open PRs"), a GitHub event happens, new mail reaches one of the person's Gmail accounts (checked about once a minute), a message arrives in a Slack channel, or an outside system posts to the routine's webhook URL. Use it when the person asks you to do something regularly or when something happens; a one-off task is not a routine. An agent working in a session on a repository or a host, run by triggers, is an automation, not a routine: list_automations reads those, and the person makes them under Automations in the console. For a self-paced check inside this chat, the person starts a loop with /loop. Every action answers with your whole routine list. Listing and pausing happen at once; for every other action your permissions decide whether the person approves it first, except a create in the turn of their own /schedule, which is their ask already. When a routine runs, you get a turn opened by it, with nobody writing to you. After saving a webhook trigger, tell the person to issue its URL on the Routines tab.
+
+Limits: up to {{triggersMax}} triggers; name up to {{nameMax}} characters; prompt up to {{promptMax}} characters; a mail query up to {{mailQueryMax}} characters; cron firings at least {{cronGapMinutes}} minutes apart.
 
 <!-- fragment: routine-of -->
 
-No routine of yours has the id {{routineId}}. Use update_routine list for their ids.
+No routine of yours has the id {{routineId}}. Use update_routine with action list for their ids.
 
 <!-- fragment: listing -->
 
@@ -111,4 +155,4 @@ You have no routines. Create one when the person asks you to do something regula
 
 <!-- fragment: routine-triggers-refusal -->
 
-Trigger {{index}} is not valid ({{value}}). A weekly schedule needs days, a monthly one day_of_month, a once one date (YYYY-MM-DD), a cron one a five-field cron with no two firings closer than 5 minutes; a GitHub trigger needs repository ids; a mail query is at most 500 characters.
+Trigger {{index}} is not valid ({{value}}). A weekly schedule needs days, a monthly one day_of_month, a once one date (YYYY-MM-DD), a cron one a five-field cron with no two firings closer than 5 minutes; a GitHub trigger needs repository ids; a mail query is at most 500 characters. Fix that trigger and save again.

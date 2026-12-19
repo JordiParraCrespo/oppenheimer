@@ -50,11 +50,11 @@ Not sent: the message contains what looks like {{kind}}. Credentials never trave
 
 <!-- fragment: answer-stopped -->
 
-It was stopped before it answered.
+It was stopped before it answered. Tell the person; do not ask it again in this turn.
 
 <!-- fragment: answer-empty -->
 
-It ended without writing an answer.
+It ended without writing an answer. Tell the person; do not ask it again in this turn.
 
 <!-- fragment: no-provider-key -->
 
@@ -74,7 +74,7 @@ The workspace has no {{label}} key, so a bot on {{label}} could not answer. Prov
 
 <!-- fragment: resolve-permission-refusal -->
 
-You run under {{ceiling}}, and a bot you create can have no looser permissions than yours. Leave permission out (it gets {{ceiling}}); the person can raise it in the new bot's settings.
+You run under {{ceiling}}, and a bot you create can have no looser permissions than yours. Leave permission out and the new bot gets auto, or {{ceiling}} when that is stricter. The person can raise it in the new bot's settings.
 
 <!-- fragment: resolve-group-refusal -->
 

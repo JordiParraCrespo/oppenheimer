@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import {
+  CRON_MIN_GAP_MINUTES,
   cronToEnglish,
   GITHUB_EVENT_TYPES,
   SCHEDULE_FREQUENCIES,
@@ -34,27 +35,53 @@ import {
 const PROMPT_MAX = 8_000;
 const NAME_MAX = 200;
 const TRIGGERS_MAX = 5;
+const MAIL_QUERY_MAX = 500;
 
 const scheduleTrigger = z.object({
   source: z.literal('schedule'),
   frequency: z
     .enum(SCHEDULE_FREQUENCIES)
     .describe(promptText('routines/tools.schedule-trigger-frequency')),
-  hour: z.number().int().min(0).max(23).default(9),
-  minute: z.number().int().min(0).max(59).default(0),
+  hour: z
+    .number()
+    .int()
+    .min(0)
+    .max(23)
+    .default(9)
+    .describe(promptText('routines/tools.schedule-trigger-hour')),
+  minute: z
+    .number()
+    .int()
+    .min(0)
+    .max(59)
+    .default(0)
+    .describe(promptText('routines/tools.schedule-trigger-minute')),
   days: z
     .array(z.number().int().min(0).max(6))
     .optional()
-    .describe('Weekly: 0 = Sunday … 6 = Saturday.'),
-  day_of_month: z.number().int().min(1).max(28).optional(),
-  date: z.string().optional().describe('Once: YYYY-MM-DD.'),
-  cron: z.string().optional().describe(promptText('routines/tools.schedule-trigger-cron')),
+    .describe(promptText('routines/tools.schedule-trigger-days')),
+  day_of_month: z
+    .number()
+    .int()
+    .min(1)
+    .max(28)
+    .optional()
+    .describe(promptText('routines/tools.schedule-trigger-day-of-month')),
+  date: z.string().optional().describe(promptText('routines/tools.schedule-trigger-date')),
+  cron: z
+    .string()
+    .optional()
+    .describe(
+      promptText('routines/tools.schedule-trigger-cron', {
+        cronGapMinutes: String(CRON_MIN_GAP_MINUTES),
+      }),
+    ),
   timezone: z.string().optional().describe(promptText('routines/tools.schedule-trigger-timezone')),
 });
 
 const githubTrigger = z.object({
   source: z.literal('github'),
-  event: z.enum(GITHUB_EVENT_TYPES),
+  event: z.enum(GITHUB_EVENT_TYPES).describe(promptText('routines/tools.github-trigger-event')),
   repositories: z
     .array(z.number().int().positive())
     .min(1)
@@ -68,14 +95,31 @@ const gmailTrigger = z.object({
   query: z
     .string()
     .trim()
-    .max(500)
+    .max(MAIL_QUERY_MAX)
     .optional()
-    .describe(promptText('routines/tools.gmail-trigger-query')),
+    .describe(
+      promptText('routines/tools.gmail-trigger-query', { mailQueryMax: String(MAIL_QUERY_MAX) }),
+    ),
   track: z
     .object({
-      key_after: z.string().trim().min(1).max(60),
-      states: z.array(z.string().trim().min(1).max(60)).min(1).max(8),
-      reconcile_days: z.number().int().min(1).max(14).optional(),
+      key_after: z
+        .string()
+        .trim()
+        .min(1)
+        .max(60)
+        .describe(promptText('routines/tools.gmail-trigger-track-key-after')),
+      states: z
+        .array(z.string().trim().min(1).max(60))
+        .min(1)
+        .max(8)
+        .describe(promptText('routines/tools.gmail-trigger-track-states')),
+      reconcile_days: z
+        .number()
+        .int()
+        .min(1)
+        .max(14)
+        .optional()
+        .describe(promptText('routines/tools.gmail-trigger-track-reconcile-days')),
     })
     .optional()
     .describe(promptText('routines/tools.gmail-trigger-track')),
@@ -109,7 +153,13 @@ const webhookTrigger = z
 const routineInput = z.object({
   action: z.enum(ROUTINE_ACTIONS).describe(promptText('routines/tools.routine-action')),
   routine_id: z.uuid().optional().describe(promptText('routines/tools.routine-routine-id')),
-  name: z.string().trim().min(1).max(NAME_MAX).optional(),
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(NAME_MAX)
+    .optional()
+    .describe(promptText('routines/tools.routine-name', { nameMax: String(NAME_MAX) })),
   prompt: z
     .string()
     .trim()
@@ -192,7 +242,13 @@ export class BotRoutineToolsFactory implements BotToolArea {
     return {
       name: 'update_routine',
       scope: 'automations:write' as const,
-      description: promptText('routines/tools.update-routine'),
+      description: promptText('routines/tools.update-routine', {
+        triggersMax: String(TRIGGERS_MAX),
+        nameMax: String(NAME_MAX),
+        promptMax: String(PROMPT_MAX),
+        mailQueryMax: String(MAIL_QUERY_MAX),
+        cronGapMinutes: String(CRON_MIN_GAP_MINUTES),
+      }),
       input,
       normalize: (call: RoutineCall, context: BotToolCallContext) => this.checked(call, context),
       summarize: async (call: RoutineCall, context: BotToolCallContext) => {
