@@ -3,7 +3,7 @@
 import type { TaskStatus } from '@oppenheimer/shared/schemas/task';
 import type { BoardFilter } from '../modules/tasks/board';
 import type { PlanStatsQuery } from '../modules/tasks/plan-stats';
-import type { WorkAnalyticsQuery } from '../modules/tasks/work-analytics';
+import type { WorkAnalyticsQuery, WorkMilestonesQuery } from '../modules/tasks/work-analytics';
 
 /**
  * Three reads of the board's tasks, all under `lists()`, so a change to a task
@@ -37,4 +37,6 @@ export const tasksKeys = {
   statsOf: (query: PlanStatsQuery) => [...tasksKeys.stats(), query] as const,
   work: () => [...tasksKeys.all, 'work'] as const,
   workOf: (query: WorkAnalyticsQuery) => [...tasksKeys.work(), query] as const,
+  workMilestonesOf: (query: WorkMilestonesQuery) =>
+    [...tasksKeys.work(), 'milestones', query] as const,
 };

@@ -21327,6 +21327,122 @@
         ]
       }
     },
+    "/api/v1/plan/analytics/milestones": {
+      "get": {
+        "description": "Every milestone of the workspace (or of `projectId`) with tasks not all done, each with its tasks done and in all, its target, and when it finishes at the pace of the four weeks to `to`. Late ones first (projected past their target, or the target passed with no pace), then by target date (none last), name and id, so a milestone sits on one page only. `meta.total` counts them all; a page past the end answers the last page.",
+        "operationId": "findWorkMilestones",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "At most 50.",
+            "schema": {
+              "example": 10,
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "projectId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "Europe/Madrid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-12-07",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-11-08",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkMilestonesResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Analytics’ Work tab: the open milestones, one page at a time",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
     "/api/v1/plan/columns/{status}": {
       "get": {
         "description": "The tasks in one status, in board order (`rank` compared byte by byte), narrowed as the board is: to some projects, to a milestone, or both. A page holds `limit` tasks (50 unless asked, at most 100); `meta.total` is how many the whole column holds under the same filters. Send `meta.nextCursor` back as `cursor`, for the same column, for the next page, until it is null. The walk goes by rank, so a task moved, added or removed between two pages is neither skipped nor read twice.",
@@ -42969,56 +43085,6 @@
           "moves"
         ]
       },
-      "WorkMilestoneDto": {
-        "type": "object",
-        "properties": {
-          "milestoneId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
-          },
-          "projectId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "done": {
-            "type": "number"
-          },
-          "total": {
-            "type": "number"
-          },
-          "targetDate": {
-            "type": "string",
-            "nullable": true,
-            "format": "date"
-          },
-          "projectedDate": {
-            "type": "string",
-            "nullable": true,
-            "format": "date",
-            "description": "When it reaches 100% at the last four weeks’ pace; null with no pace."
-          },
-          "late": {
-            "type": "boolean",
-            "description": "Projected past its target, or its target passed with work left."
-          },
-          "pacePerWeek": {
-            "type": "number",
-            "description": "Tasks completed per week over the last four weeks."
-          }
-        },
-        "required": [
-          "milestoneId",
-          "name",
-          "projectId",
-          "done",
-          "total",
-          "late",
-          "pacePerWeek"
-        ]
-      },
       "WorkTodoDayDto": {
         "type": "object",
         "properties": {
@@ -43135,10 +43201,6 @@
               "type": "string"
             }
           },
-          "truncated": {
-            "type": "boolean",
-            "description": "More tasks qualified than one read follows; the figures are of the first ones only."
-          },
           "tiles": {
             "$ref": "#/components/schemas/WorkTilesDto"
           },
@@ -43168,15 +43230,9 @@
               "$ref": "#/components/schemas/WorkStageWeekDto"
             }
           },
-          "milestones": {
-            "description": "Open milestones, late ones first.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/WorkMilestoneDto"
-            }
-          },
-          "milestonesTruncated": {
-            "type": "boolean"
+          "openMilestones": {
+            "type": "number",
+            "description": "Milestones with tasks not all done, whatever the range; `GET /plan/analytics/milestones` lists them a page at a time."
           },
           "todoMeasuredFrom": {
             "type": "string",
@@ -43209,17 +43265,113 @@
           "timeZone",
           "days",
           "weeks",
-          "truncated",
           "tiles",
           "createdByDay",
           "completedByPersonByDay",
           "completedByAgentByDay",
           "stages",
-          "milestones",
-          "milestonesTruncated",
+          "openMilestones",
           "todo",
           "projects",
           "milestoneRows"
+        ]
+      },
+      "WorkMilestoneDto": {
+        "type": "object",
+        "properties": {
+          "milestoneId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "done": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "targetDate": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "projectedDate": {
+            "type": "string",
+            "nullable": true,
+            "format": "date",
+            "description": "When it reaches 100% at the last four weeks’ pace; null with no pace."
+          },
+          "late": {
+            "type": "boolean",
+            "description": "Projected past its target, or its target passed with work left."
+          },
+          "pacePerWeek": {
+            "type": "number",
+            "description": "Tasks completed per week over the last four weeks."
+          }
+        },
+        "required": [
+          "milestoneId",
+          "name",
+          "projectId",
+          "done",
+          "total",
+          "late",
+          "pacePerWeek"
+        ]
+      },
+      "WorkMilestonesMetaDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "Open milestones in all, across every page.",
+            "example": 23
+          },
+          "page": {
+            "type": "number",
+            "description": "1-based page answered; the last one when the one asked for is past the end.",
+            "example": 1
+          },
+          "limit": {
+            "type": "number",
+            "description": "Milestones per page.",
+            "example": 10
+          },
+          "totalPages": {
+            "type": "number",
+            "example": 3
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "limit",
+          "totalPages"
+        ]
+      },
+      "WorkMilestonesResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkMilestoneDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/WorkMilestonesMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "TaskColumnPageMetaDto": {

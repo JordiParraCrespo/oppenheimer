@@ -31,7 +31,12 @@ import {
   type TaskMove,
 } from '../modules/tasks/task.entity';
 import type { StartedTaskSession, StartTaskSessionInput } from '../modules/tasks/tasks.repository';
-import type { WorkAnalytics, WorkAnalyticsQuery } from '../modules/tasks/work-analytics';
+import type {
+  WorkAnalytics,
+  WorkAnalyticsQuery,
+  WorkMilestonePage,
+  WorkMilestonesQuery,
+} from '../modules/tasks/work-analytics';
 import { useConsumerApp } from './context';
 import { useHostListQuery, useHostPresencePoll } from './hosts.queries';
 import { usePollWhile } from './live-poll';
@@ -312,6 +317,21 @@ export function useSuspenseWorkAnalytics(query: WorkAnalyticsQuery) {
   return useSuspenseQuery<WorkAnalytics>({
     queryKey,
     queryFn: () => app.tasks.findWorkAnalytics(query),
+    ...usePollWhile('analytics', queryKey, true),
+  });
+}
+
+/**
+ * One page of the Work tab's open milestones under a Suspense `QueryState`,
+ * late ones first. Each range, project and page is its own read, read again
+ * every minute while on screen, as the tab is.
+ */
+export function useSuspenseWorkMilestones(query: WorkMilestonesQuery) {
+  const app = useConsumerApp();
+  const queryKey = tasksKeys.workMilestonesOf(query);
+  return useSuspenseQuery<WorkMilestonePage>({
+    queryKey,
+    queryFn: () => app.tasks.findWorkMilestones(query),
     ...usePollWhile('analytics', queryKey, true),
   });
 }

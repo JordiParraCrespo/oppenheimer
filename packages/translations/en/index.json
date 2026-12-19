@@ -4733,7 +4733,6 @@
     "work": {
       "loadFailed": "Could not load the work analytics. Reload the page to try again.",
       "period": "{{from}} to {{to}}",
-      "capped": "More than {{count}} tasks moved in these days. The figures count the first {{count}}.",
       "empty": {
         "title": "No task moved in these days",
         "description": "Tasks you create, move, plan and finish on Plan show here. Pick a longer range to see earlier work.",
@@ -4794,7 +4793,7 @@
         "target": "target {{date}}",
         "noTarget": "no target",
         "noPace": "Nothing completed in the last four weeks",
-        "truncated": "Showing the first {{count}}, late ones first."
+        "loadFailed": "Could not load the milestones."
       },
       "todo": {
         "title": "The To do list",

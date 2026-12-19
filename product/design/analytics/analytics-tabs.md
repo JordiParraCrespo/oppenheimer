@@ -104,7 +104,7 @@ current status when it never moved. It shows the stage work stalls in, the way t
   pull requests' cycle time shows theirs.
 - **Milestones**: each open milestone's done against total over time, with
   the date it reaches 100% at the last four weeks' pace, against its target
-  date. Late milestones are drawn first.
+  date. Late milestones are drawn first, ten a page (2026-12-19).
 - **The To do list**: tasks planned for a day (focused on it, or due), and
   how many of them were done that day. The rest carry over. It shows
   whether the list is honest.
@@ -409,6 +409,22 @@ the range, of the sessions linked to the tasks completed in it, divided by
 those tasks. Throughput is grouped bars (the design system has no stacked
 bar), one per week above 14 days. Plan's Stats links to the tab for its
 project.
+
+Since 2026-12-19 the Work tab counts every task the range touches: the read
+walks them by id, 1,000 at a time, each batch's log and rows read together,
+instead of following at most the first 2,000, so its figures are no longer
+short for a busy workspace and the "the figures count the first 2,000"
+callout is gone. Every list of ids it reads (tasks, the sessions' tasks, the
+milestones the rows name) is read 1,000 at a time. The open milestones are
+no longer cut at 20 ("and n more") or read only 500 at a time:
+`GET /v1/plan/analytics` sends only how many are open, and the Milestones
+panel reads `GET /v1/plan/analytics/milestones?from&to&timeZone&projectId?&page&limit`
+(10 a page by default, at most 50), every milestone with tasks not all done,
+late ones first, then by target date (none last), name and id, ordered and
+cut in SQL with each milestone's pace over the 28 days to `to`; a page past
+the end answers the last one. It needs `sessions:read` and `tasks:read`,
+as the tab does. The panel's page is `?page=` in the address, with the
+pager the AI and Sessions tables use ("1–10 of 23").
 
 As built (2026-12-07), slice 4: Sessions is `/analytics/sessions`, listed
 before AI, and reads `GET /v1/analytics/sessions`, which needs

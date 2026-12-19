@@ -1,6 +1,7 @@
 export { ProjectFacet } from './components/project-facet';
 export { useManageRepositoryAccess } from './hooks/use-manage-repository-access';
 export { type MintAddress, useOpenMinted } from './hooks/use-open-minted';
+export { useSearchPage } from './hooks/use-search-page';
 export { useStoredBoolean } from './hooks/use-stored-boolean';
 export { useStoredFold } from './hooks/use-stored-fold';
 export { useStoredList } from './hooks/use-stored-list';

@@ -5,6 +5,7 @@ import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
 import { ProjectsModule } from '../projects/projects.module';
 import { SessionsModule } from '../sessions/sessions.module';
 import { TaskFilingResolver } from './application/task-filing.resolver';
+import { WorkTaskLogResolver } from './application/work-task-log.resolver';
 import { CreateMilestoneCommandHandler } from './commands/create-milestone/create-milestone.command-handler';
 import { CreateMilestoneHttpController } from './commands/create-milestone/create-milestone.http.controller';
 import { CreateTaskCommandHandler } from './commands/create-task/create-task.command-handler';
@@ -56,6 +57,8 @@ import { FindTasksHttpController } from './queries/find-tasks/find-tasks.http.co
 import { FindTasksQueryHandler } from './queries/find-tasks/find-tasks.query-handler';
 import { FindWorkAnalyticsHttpController } from './queries/find-work-analytics/find-work-analytics.http.controller';
 import { FindWorkAnalyticsQueryHandler } from './queries/find-work-analytics/find-work-analytics.query-handler';
+import { FindWorkMilestonesHttpController } from './queries/find-work-milestones/find-work-milestones.http.controller';
+import { FindWorkMilestonesQueryHandler } from './queries/find-work-milestones/find-work-milestones.query-handler';
 import { TaskMapper } from './task.mapper';
 import {
   MILESTONE_REPOSITORY,
@@ -85,6 +88,7 @@ const httpControllers = [
   DeleteMilestoneHttpController,
   FindPlanStatsHttpController,
   FindWorkAnalyticsHttpController,
+  FindWorkMilestonesHttpController,
   FindTaskColumnHttpController,
   FindTaskCountsHttpController,
 ];
@@ -112,6 +116,7 @@ const queryHandlers: Provider[] = [
   FindPlanSummaryQueryHandler,
   FindPlanStatsQueryHandler,
   FindWorkAnalyticsQueryHandler,
+  FindWorkMilestonesQueryHandler,
 ];
 
 /**
@@ -145,6 +150,7 @@ const queryHandlers: Provider[] = [
     PlanStatsMapper,
     WorkAnalyticsMapper,
     TaskFilingResolver,
+    WorkTaskLogResolver,
     { provide: TASK_REPOSITORY, useClass: TaskRepository },
     { provide: MILESTONE_REPOSITORY, useClass: MilestoneRepository },
     { provide: PLAN_EVENT_REPOSITORY, useClass: PlanEventRepository },

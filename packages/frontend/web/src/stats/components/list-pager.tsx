@@ -1,16 +1,16 @@
 import { RunsListFoot } from '@oppenheimer/design-system-web';
 import { useTranslation } from 'react-i18next';
-import type { AnalyticsPage } from '../lib/analytics-page';
+import type { ListPage } from '../lib/list-page';
 
 /**
  * Where a long list's page sits ("11–20 of 64") and the buttons to the pages
  * either side. A list that fits on one page draws none.
  */
-export function AnalyticsPager({
+export function ListPager({
   page,
   onPage,
 }: {
-  page: AnalyticsPage<unknown>;
+  page: ListPage<unknown>;
   onPage: (next: number) => void;
 }) {
   const { t } = useTranslation();

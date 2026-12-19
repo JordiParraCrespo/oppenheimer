@@ -49,6 +49,8 @@ export type {
   WorkCostReason,
   WorkDuration,
   WorkMilestone,
+  WorkMilestonePage,
+  WorkMilestonesQuery,
   WorkRow,
   WorkStageWeek,
   WorkTodoDay,

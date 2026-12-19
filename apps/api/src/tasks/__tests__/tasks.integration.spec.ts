@@ -518,8 +518,9 @@ describe('tasks: the board (integration)', () => {
       to: '2026-11-12',
       timeZone: 'Europe/Madrid',
     };
-    const { rows, followed } = await reader.taskEvents(range, 10);
-    expect(followed).toBe(1);
+    const followed = await reader.followedTasks(range, null, 10);
+    expect(followed).toEqual([a.id]);
+    const rows = await reader.taskEvents(range, followed);
     const log = rows.map((row) => ({ ...row, at: row.occurredAt.getTime() }));
     const days = todoDays(
       new Map([[a.id, log]]),
@@ -601,7 +602,7 @@ describe('tasks: the board (integration)', () => {
       to: '2026-12-07',
       timeZone: 'UTC',
     };
-    const { rows } = await reader.taskEvents(range, 10);
+    const rows = await reader.taskEvents(range, await reader.followedTasks(range, null, 10));
     const log = rows.map((row) => ({ ...row, at: row.occurredAt.getTime() }));
     const [task] = await reader.tasks(organizationId, [a.id]);
     const report = workReport({
@@ -620,7 +621,6 @@ describe('tasks: the board (integration)', () => {
       tasks: new Map(task ? [[a.id, task]] : []),
       retargets: [],
       milestones: [],
-      pace: new Map(),
       sessions: new Map(),
       sessionLinks: [],
       measuredFrom: '2026-12-01',

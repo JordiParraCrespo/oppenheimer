@@ -485,6 +485,8 @@ export type {
   WorkCostPerCompletedDto,
   WorkDurationDto,
   WorkMilestoneDto,
+  WorkMilestonesMetaDto,
+  WorkMilestonesResponseDto,
   WorkOnTimeDto,
   WorkRowDto,
   WorkStageWeekDto,

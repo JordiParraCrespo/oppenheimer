@@ -8,6 +8,7 @@ import {
 import { LoadingStatus } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { WORK_FIGURES } from '../lib/work-figures';
+import { WorkRowsSkeleton } from './work-rows-skeleton';
 
 /** A day chart's bar heights: a shape, not data. */
 const BARS = ['h-[30%]', 'h-[45%]', 'h-[35%]', 'h-[60%]', 'h-[40%]', 'h-[70%]', 'h-[50%]'];
@@ -27,20 +28,7 @@ export function WorkAnalyticsSkeleton() {
       ))}
     </div>
   );
-  const rows = (
-    <div aria-hidden className="flex flex-col gap-3">
-      {['w-3/4', 'w-1/2', 'w-2/5'].map((width) => (
-        <div key={width} className="flex h-13.5 flex-col justify-center gap-2">
-          <div className="flex items-center justify-between">
-            <Skeleton shape="sm" className="h-2.5 w-32" />
-            <Skeleton shape="sm" className="h-2.5 w-10" />
-          </div>
-          <Skeleton shape="pill" className={`h-1.5 ${width}`} />
-          <Skeleton shape="sm" className="h-2 w-48" />
-        </div>
-      ))}
-    </div>
-  );
+  const rows = <WorkRowsSkeleton />;
   return (
     <div aria-busy className="contents">
       <LoadingStatus />
