@@ -88,16 +88,8 @@ export class TaskRepository
     // order; narrowed to projects, IDX_task_project_column adds the project
     // ahead of it. The rank is unique in an organization's column, so it is the
     // whole keyset.
-    const column = () => {
-      const query = this.scopedQuery(scope).andWhere('task.status = :status', { status });
-      if (filter.projectIds) {
-        query.andWhere('task.projectId IN (:...projectIds)', { projectIds: filter.projectIds });
-      }
-      if (filter.milestoneId) {
-        query.andWhere('task.milestoneId = :milestoneId', { milestoneId: filter.milestoneId });
-      }
-      return query;
-    };
+    const column = () =>
+      this.filteredQuery(scope, filter).andWhere('task.status = :status', { status });
     const page = column()
       .orderBy('task.rank', 'ASC')
       .limit(limit + 1);
@@ -118,7 +110,7 @@ export class TaskRepository
     filter: TaskColumnFilter,
     today: string,
   ): Promise<TaskCounts> {
-    const query = this.scopedQuery(scope)
+    const query = this.filteredQuery(scope, filter)
       .select(`count(*) FILTER (WHERE task.status <> 'done')::int`, 'open')
       .addSelect(`count(*) FILTER (WHERE task.status = 'doing')::int`, 'doing')
       .addSelect(`count(*) FILTER (WHERE task.status = 'done')::int`, 'done')
@@ -128,12 +120,6 @@ export class TaskRepository
         'overdue',
       )
       .setParameter('today', today);
-    if (filter.projectIds) {
-      query.andWhere('task.projectId IN (:...projectIds)', { projectIds: filter.projectIds });
-    }
-    if (filter.milestoneId) {
-      query.andWhere('task.milestoneId = :milestoneId', { milestoneId: filter.milestoneId });
-    }
     const row = await query.getRawOne<TaskCounts>();
     return {
       open: row?.open ?? 0,
@@ -141,6 +127,18 @@ export class TaskRepository
       done: row?.done ?? 0,
       overdue: row?.overdue ?? 0,
     };
+  }
+
+  /** The caller's tasks narrowed as the board is: to its projects and its milestone, when set. */
+  private filteredQuery(scope: AccessScope, filter: TaskColumnFilter) {
+    const query = this.scopedQuery(scope);
+    if (filter.projectIds) {
+      query.andWhere('task.projectId IN (:...projectIds)', { projectIds: filter.projectIds });
+    }
+    if (filter.milestoneId) {
+      query.andWhere('task.milestoneId = :milestoneId', { milestoneId: filter.milestoneId });
+    }
+    return query;
   }
 
   async findOneById(scope: AccessScope, id: string): Promise<Option<TaskEntity>> {

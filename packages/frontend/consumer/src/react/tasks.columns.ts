@@ -152,23 +152,60 @@ export function placeInColumns(
     const [, , , status, filter] = key;
     const inColumn = (task: TaskEntity) => isInColumn(task, status, filter as BoardFilter);
     const placedKey = tasksKeys.placedIn(status, filter as BoardFilter);
-    const placed = placedIn(queryClient, placedKey);
-    const held = data.pages.some((page) => page.tasks.some((task) => task.id === id));
-    const wasPlaced = placed.some((task) => task.id === id);
-    const wasIn = held || wasPlaced || (before !== undefined && inColumn(before));
-    const entering = now && inColumn(now) ? now : null;
-    const past = entering !== null && hasMoreThan(data) && entering.rank > lastRankOf(data, id);
-    // Already in the column past the pages, and still there: nothing to draw.
-    const unread = past && wasIn && !held && !wasPlaced;
-    const drawn = unread ? null : entering;
-    const next = rewriteColumn(data, id, drawn, (entering ? 1 : 0) - (wasIn ? 1 : 0));
+    const placement = placementIn(
+      data,
+      placedIn(queryClient, placedKey),
+      id,
+      before,
+      now,
+      inColumn,
+    );
+    const next = rewriteColumn(data, id, placement.drawn, placement.delta);
     if (next !== data) queryClient.setQueryData<TaskColumnData>(key, next);
-    const rest = placed.filter((task) => task.id !== id);
-    const nextPlaced = past && drawn ? [...rest, drawn] : rest;
-    if (wasPlaced || nextPlaced.length !== rest.length) {
-      queryClient.setQueryData<TaskEntity[]>(placedKey, nextPlaced);
-    }
+    if (placement.placed) queryClient.setQueryData<TaskEntity[]>(placedKey, placement.placed);
   }
+}
+
+/**
+ * What one column the client holds does with the task `id`: the card it draws
+ * (null: none), how its count moves, and the cards kept past its pages when
+ * they change (null: as they are).
+ */
+interface Placement {
+  drawn: TaskEntity | null;
+  delta: number;
+  placed: TaskEntity[] | null;
+}
+
+/** `placeInColumns` for one column, decided from what it holds; it writes nothing. */
+function placementIn(
+  data: TaskColumnData,
+  placed: readonly TaskEntity[],
+  id: string,
+  before: TaskEntity | undefined,
+  now: TaskEntity | null,
+  inColumn: (task: TaskEntity) => boolean,
+): Placement {
+  const held = data.pages.some((page) => page.tasks.some((task) => task.id === id));
+  const wasPlaced = placed.some((task) => task.id === id);
+  const wasIn = held || wasPlaced || (before !== undefined && inColumn(before));
+  const entering = now && inColumn(now) ? now : null;
+  const delta = (entering ? 1 : 0) - (wasIn ? 1 : 0);
+  const rest = placed.filter((task) => task.id !== id);
+  const letGo = wasPlaced ? rest : null;
+
+  // Leaving the column, or never in it: it is drawn nowhere here.
+  if (!entering) return { drawn: null, delta, placed: letGo };
+  // Within the pages read, or the column has no more: it is drawn by its rank.
+  if (!hasMoreThan(data) || entering.rank <= lastRankOf(data, id)) {
+    return { drawn: entering, delta, placed: letGo };
+  }
+  // Past the pages, where it already was and the client never drew it (edited
+  // in its dialog): it stays unread and uncounted.
+  if (wasIn && !held && !wasPlaced) return { drawn: null, delta, placed: null };
+  // Past the pages, arriving or drawn already: drawn, and kept so the refetch
+  // that ends before it does not take it off the board.
+  return { drawn: entering, delta, placed: [...rest, entering] };
 }
 
 function rewriteColumn(
