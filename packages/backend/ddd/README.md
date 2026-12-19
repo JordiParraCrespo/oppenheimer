@@ -46,10 +46,13 @@ rules.
   column of the API's ORM entities are stored as.
 - **Paging**: `keysetPage` and `keysetAfter` (a page of `limit + 1` rows and
   the SQL that resumes after a `KeysetCursor`), `CursorCodec` (the one wire
-  cursor, base64url JSON), and `keysetCursorOf(allowed, label)`: a list's
-  `{ s, k, i }` cursor scoped by one of `allowed` (a sort, a status), whose
-  `decode` checks the id is a uuid and the scope is the one asked for, and
-  throws `ArgumentInvalidException` with the `label` in its message.
+  cursor, base64url JSON), `isPrintedTimestamptz` and `isUuidText` (whether a
+  cursor's key and id are what Postgres can cast), and
+  `keysetCursorOf(allowed, label, { key? })`: a list's `{ s, k, i }` cursor
+  scoped by one of `allowed` (a sort, a status, `*` for every status), whose
+  `decode` checks the id is a uuid, the key passes `key` when given, and the
+  scope is the one asked for, and throws `ArgumentInvalidException` with the
+  `label` in its message. Every keyset list builds its cursor on it.
 - **Utilities**: `RequestContextService`.
 
 ## Usage

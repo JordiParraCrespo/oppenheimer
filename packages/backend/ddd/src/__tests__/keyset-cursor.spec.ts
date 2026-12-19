@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ArgumentInvalidException } from '../exceptions';
 import { CursorCodec } from '../paging/cursor-codec';
+import { isPrintedTimestamptz } from '../paging/keyset';
 import { keysetCursorOf } from '../paging/keyset-cursor';
 
 /**
@@ -52,6 +53,19 @@ describe('keysetCursorOf', () => {
       expect(refusal(() => cursor.decode(text, 'recent')).message).toBe(
         '`cursor` is not a cursor this list issued for this sort',
       );
+    }
+  });
+
+  it('refuses a key its list cannot cast, when the list says what a key is', () => {
+    const byInstant = keysetCursorOf(['pending', '*'] as const, 'status', {
+      key: isPrintedTimestamptz,
+    });
+    expect(byInstant.decode(byInstant.encode('*', after), '*')).toEqual(after);
+    for (const key of ['yesterday', '2026-02-31 10:00:00+00']) {
+      expect(
+        refusal(() => byInstant.decode(byInstant.encode('pending', { key, id: ID }), 'pending'))
+          .message,
+      ).toBe('`cursor` is not a cursor this list issued for this status');
     }
   });
 });

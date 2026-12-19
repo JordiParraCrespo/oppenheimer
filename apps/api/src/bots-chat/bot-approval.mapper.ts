@@ -10,7 +10,7 @@ import {
 } from '@oppenheimer/shared';
 import { BotApprovalOrmEntity } from './database/bot-approval.orm-entity';
 import { BotApprovalEntity } from './domain/bot-approval.entity';
-import { encodeBotListCursor } from './domain/bot-list-cursor.policy';
+import { botApprovalListCursor } from './domain/bot-list-cursor.policy';
 import {
   type BotApprovalPageResponseDto,
   BotApprovalResponseDto,
@@ -109,7 +109,10 @@ export class BotApprovalMapper
   ): BotApprovalPageResponseDto {
     return {
       data: page.items.map((approval) => this.toResponse(approval)),
-      meta: { limit, nextCursor: page.next ? encodeBotListCursor(status, page.next) : null },
+      meta: {
+        limit,
+        nextCursor: page.next ? botApprovalListCursor.encode(status, page.next) : null,
+      },
     };
   }
 

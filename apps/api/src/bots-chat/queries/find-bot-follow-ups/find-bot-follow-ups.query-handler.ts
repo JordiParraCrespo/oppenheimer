@@ -1,6 +1,5 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { BOT_FOLLOW_UP_STATUSES } from '@oppenheimer/shared';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
 import { BOT_FOLLOW_UP_REPOSITORY } from '../../bots-chat.di-tokens';
@@ -8,7 +7,7 @@ import type {
   BotFollowUpPage,
   BotFollowUpRepositoryPort,
 } from '../../database/bot-follow-up.repository.port';
-import { decodeBotListCursor } from '../../domain/bot-list-cursor.policy';
+import { botFollowUpListCursor } from '../../domain/bot-list-cursor.policy';
 import { FindBotFollowUpsQuery } from './find-bot-follow-ups.query';
 
 /**
@@ -32,7 +31,7 @@ export class FindBotFollowUpsQueryHandler
     limit,
     cursor,
   }: FindBotFollowUpsQuery): Promise<BotFollowUpPage> {
-    const after = cursor ? decodeBotListCursor(cursor, status, BOT_FOLLOW_UP_STATUSES) : undefined;
+    const after = cursor ? botFollowUpListCursor.decode(cursor, status) : undefined;
     const bot = await this.lookup.bot(scope, botId);
     return this.followUps.findPage(bot.organizationId, bot.id, status, limit, after);
   }

@@ -2,11 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { BotEngineEvent } from '@oppenheimer/backend-agents';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
-import {
-  BOT_APPROVAL_STATUSES,
-  botFormSpecSchema,
-  type PlanTaskEventKind,
-} from '@oppenheimer/shared';
+import { botFormSpecSchema, type PlanTaskEventKind } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { BotCopyRegistry } from '../../bots/application/bot-copy.registry';
@@ -101,7 +97,7 @@ import { BotConversationSummaryEntity } from '../domain/bot-conversation-summary
 import { BotFormEntity } from '../domain/bot-form.entity';
 import { BotGoalEntity } from '../domain/bot-goal.entity';
 import { goalContinuationTurn, goalEndLine, goalPauseLine } from '../domain/bot-goal.policy';
-import { decodeBotListCursor, encodeBotListCursor } from '../domain/bot-list-cursor.policy';
+import { botApprovalListCursor } from '../domain/bot-list-cursor.policy';
 import { BotLoopEntity } from '../domain/bot-loop.entity';
 import { loopEndLine, loopRunTurn } from '../domain/bot-loop-message.factory';
 import { BotMessageEntity } from '../domain/bot-message.entity';
@@ -2152,17 +2148,13 @@ describe('bots chat (integration)', () => {
     const walk = async (status: 'denied' | undefined) => {
       const seen: string[] = [];
       const sizes: number[] = [];
-      let after: ReturnType<typeof decodeBotListCursor> | undefined;
+      let after: ReturnType<typeof botApprovalListCursor.decode> | undefined;
       do {
         const page = await approvals.findForBot(scope(), bot.id, status, 50, after);
         seen.push(...page.items.map((approval) => approval.id));
         sizes.push(page.items.length);
         after = page.next
-          ? decodeBotListCursor(
-              encodeBotListCursor(status, page.next),
-              status,
-              BOT_APPROVAL_STATUSES,
-            )
+          ? botApprovalListCursor.decode(botApprovalListCursor.encode(status, page.next), status)
           : undefined;
       } while (after && sizes.length < 5);
       return { seen, sizes };
