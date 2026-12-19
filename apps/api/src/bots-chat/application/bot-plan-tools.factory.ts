@@ -17,6 +17,8 @@ import {
   botActor,
   COLUMN_NAMES,
   calendarDate,
+  columnLegend,
+  DEFAULT_COLUMN,
   describeProject,
   describeProjectInFull,
   describeSummary,
@@ -24,10 +26,13 @@ import {
   describeTaskInFull,
   dueTimeHasDate,
   expectedVersionInput,
+  notesInput,
   priorityInput,
   statusInput,
+  TASKS_LIMIT_DEFAULT,
   TASKS_LIMIT_MAX,
   timeOfDay,
+  titleInput,
   todayIn,
 } from '../bot-plan-tool.mapper';
 import { promptText } from '../domain/bot-prompt-text.policy';
@@ -128,7 +133,9 @@ export class BotPlanToolsFactory implements BotToolArea {
             .uuid()
             .optional()
             .describe(promptText('plan/tools.list-tasks-milestone-id')),
-          status: statusInput.optional().describe(promptText('plan/tools.list-tasks-status')),
+          status: statusInput
+            .optional()
+            .describe(promptText('plan/tools.list-tasks-status', { columns: columnLegend() })),
           due_from: calendarDate.optional().describe(promptText('plan/tools.list-tasks-due-from')),
           due_to: calendarDate.optional().describe(promptText('plan/tools.list-tasks-due-to')),
           limit: z
@@ -136,9 +143,12 @@ export class BotPlanToolsFactory implements BotToolArea {
             .int()
             .min(1)
             .max(TASKS_LIMIT_MAX)
-            .default(25)
+            .default(TASKS_LIMIT_DEFAULT)
             .describe(
-              promptText('plan/tools.list-tasks-limit', { tasksLimitMax: String(TASKS_LIMIT_MAX) }),
+              promptText('plan/tools.list-tasks-limit', {
+                tasksLimitMax: String(TASKS_LIMIT_MAX),
+                tasksLimitDefault: String(TASKS_LIMIT_DEFAULT),
+              }),
             ),
         })
         .refine((value) => !value.due_from || !value.due_to || value.due_from <= value.due_to, {
@@ -239,22 +249,20 @@ export class BotPlanToolsFactory implements BotToolArea {
       }),
       input: z
         .object({
-          title: z
-            .string()
-            .trim()
-            .min(1)
-            .max(TASK_TITLE_MAX)
-            .describe(
-              promptText('plan/tools.create-task-title', { taskTitleMax: String(TASK_TITLE_MAX) }),
-            ),
-          notes: z
-            .string()
-            .max(TASK_NOTES_MAX)
+          title: titleInput.describe(
+            promptText('plan/tools.create-task-title', { taskTitleMax: String(TASK_TITLE_MAX) }),
+          ),
+          notes: notesInput
             .optional()
             .describe(
               promptText('plan/tools.create-task-notes', { taskNotesMax: String(TASK_NOTES_MAX) }),
             ),
-          status: statusInput.default('todo').describe(promptText('plan/tools.create-task-status')),
+          status: statusInput.default(DEFAULT_COLUMN).describe(
+            promptText('plan/tools.create-task-status', {
+              columns: columnLegend(),
+              defaultColumn: DEFAULT_COLUMN,
+            }),
+          ),
           project_id: z.uuid().optional().describe(promptText('plan/tools.create-task-project-id')),
           milestone_id: z
             .uuid()
@@ -302,20 +310,12 @@ export class BotPlanToolsFactory implements BotToolArea {
         .object({
           task_id: z.uuid().describe(promptText('plan/tools.task-id')),
           expected_version: expectedVersionInput,
-          title: z
-            .string()
-            .trim()
-            .min(1)
-            .max(TASK_TITLE_MAX)
+          title: titleInput
             .optional()
             .describe(
               promptText('plan/tools.update-task-title', { taskTitleMax: String(TASK_TITLE_MAX) }),
             ),
-          notes: z
-            .string()
-            .max(TASK_NOTES_MAX)
-            .optional()
-            .describe(promptText('plan/tools.update-task-notes')),
+          notes: notesInput.optional().describe(promptText('plan/tools.update-task-notes')),
           project_id: z.uuid().optional().describe(promptText('plan/tools.update-task-project-id')),
           milestone_id: z
             .uuid()

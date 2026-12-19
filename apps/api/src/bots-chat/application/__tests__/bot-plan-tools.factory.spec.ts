@@ -340,4 +340,27 @@ describe('BotPlanToolsFactory', () => {
     expect(result.content).toMatch(/^Invalid input: project_id/);
     expect(queryBus.execute).not.toHaveBeenCalled();
   });
+
+  // The legend was written by hand in three fragments and could drift from
+  // the names the console shows; it is now read from COLUMN_NAMES.
+  it('names every column by its status and the name the console shows', () => {
+    const factory = new BotPlanToolsFactory({} as QueryBus, {} as CommandBus);
+    const schemas = JSON.stringify(
+      ['list_tasks', 'create_task', 'move_task'].map(
+        (name) =>
+          factory
+            .definitions()
+            .find((d) => d.name === name)
+            ?.bind(context).inputSchema,
+      ),
+    );
+    for (const pair of [
+      'todo (Not started)',
+      'doing (In progress)',
+      'review (In review)',
+      'done (Done)',
+    ]) {
+      expect(schemas.split(pair).length - 1).toBe(3);
+    }
+  });
 });
