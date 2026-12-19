@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
-  approvalNoticeOf,
   channelConversationFor,
   channelReplyOf,
   releasedHeldReplies,
   replacesHeld,
   sendsAsItGoes,
+  waitingCardNoticeOf,
   withoutHeldMark,
 } from '../domain/bot-channel-turn.policy';
 import { BotTurnEntity } from '../domain/bot-turn.entity';
@@ -38,12 +38,22 @@ describe('channelReplyOf', () => {
   // and no way to the card, which is answered only in the console.
   it('says the turn waits on its approval card, with where to give it', () => {
     const turn = { id: 't1', botId: 'b1' };
-    const notice = approvalNoticeOf(turn, { turnId: 't1' }, 'https://console.example/');
+    const origin = 'https://console.example/';
+    const notice = waitingCardNoticeOf(turn, { approval: { turnId: 't1' }, form: null }, origin);
     expect(notice).toBe(
       'Waiting for your approval in Oppenheimer: https://console.example/bots/b1',
     );
-    expect(approvalNoticeOf(turn, { turnId: 'another' }, 'https://console.example')).toBeNull();
-    expect(approvalNoticeOf(turn, null, 'https://console.example')).toBeNull();
+    expect(
+      waitingCardNoticeOf(turn, { approval: { turnId: 'another' }, form: null }, origin),
+    ).toBeNull();
+    expect(waitingCardNoticeOf(turn, { approval: null, form: null }, origin)).toBeNull();
+    // A form is answered in the console too (#1352).
+    expect(waitingCardNoticeOf(turn, { approval: null, form: { turnId: 't1' } }, origin)).toBe(
+      'Waiting for your answers in Oppenheimer: https://console.example/bots/b1',
+    );
+    expect(
+      waitingCardNoticeOf(turn, { approval: null, form: { turnId: 'another' } }, origin),
+    ).toBeNull();
     expect(channelReplyOf({ status: 'completed', error: null }, ['I will merge it.'], notice)).toBe(
       `I will merge it.\n\n${notice}`,
     );

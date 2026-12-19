@@ -2,19 +2,21 @@ import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   BOT_APPROVAL_REPOSITORY,
+  BOT_FORM_REPOSITORY,
   BOT_MESSAGE_REPOSITORY,
   BOT_TURN_REPOSITORY,
 } from '../bots-chat.di-tokens';
 import type { BotApprovalRepositoryPort } from '../database/bot-approval.repository.port';
+import type { BotFormRepositoryPort } from '../database/bot-form.repository.port';
 import type { BotMessageRepositoryPort } from '../database/bot-message.repository.port';
 import type { BotTurnRepositoryPort } from '../database/bot-turn.repository.port';
 import {
-  approvalNoticeOf,
   channelReplyOf,
   releasedHeldReplies,
   replacesHeld,
   sendsAsItGoes,
   unsentTexts,
+  waitingCardNoticeOf,
   withoutHeldMark,
 } from '../domain/bot-channel-turn.policy';
 import type { BotTurnEntity } from '../domain/bot-turn.entity';
@@ -50,6 +52,7 @@ export class BotHeldReplyResolver {
     @Inject(BOT_TURN_REPOSITORY) private readonly turns: BotTurnRepositoryPort,
     @Inject(BOT_MESSAGE_REPOSITORY) private readonly messages: BotMessageRepositoryPort,
     @Inject(BOT_APPROVAL_REPOSITORY) private readonly approvals: BotApprovalRepositoryPort,
+    @Inject(BOT_FORM_REPOSITORY) private readonly forms: BotFormRepositoryPort,
     private readonly config: ConfigService,
   ) {}
 
@@ -91,9 +94,20 @@ export class BotHeldReplyResolver {
     return { text: reply, replaces: replacesHeld(written) };
   }
 
+  /** The line that points the chat at the card its turn ended on, approval or form (`waitingCardNoticeOf`). */
   private async notice(turn: BotTurnEntity): Promise<string | null> {
-    const card = await this.approvals.findPending(turn.organizationId, turn.botId);
-    return approvalNoticeOf(turn, card.isSome() ? card.unwrap() : null, this.consoleOrigin);
+    const [approval, form] = await Promise.all([
+      this.approvals.findPending(turn.organizationId, turn.botId),
+      this.forms.findPending(turn.organizationId, turn.botId),
+    ]);
+    return waitingCardNoticeOf(
+      turn,
+      {
+        approval: approval.isSome() ? approval.unwrap() : null,
+        form: form.isSome() ? form.unwrap() : null,
+      },
+      this.consoleOrigin,
+    );
   }
 
   private get consoleOrigin(): string {

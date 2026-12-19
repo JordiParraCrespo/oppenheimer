@@ -20,6 +20,7 @@ import type {
   BotChannelChat,
   BotConversationRepositoryPort,
 } from '../../../database/bot-conversation.repository.port';
+import type { BotFormRepositoryPort } from '../../../database/bot-form.repository.port';
 import type { BotMessageRepositoryPort } from '../../../database/bot-message.repository.port';
 import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
 import type { ChannelTurnLine } from '../../../domain/bot-channel-turn.policy';
@@ -113,6 +114,7 @@ function setup(
   lines: ChannelTurnLine[] = LINES,
   pendingApprovalOf: string | null = null,
   voice: VoiceSetup = {},
+  pendingFormOf: string | null = null,
 ) {
   const turns = {
     findForRun: vi.fn(async (id: string) => (turn && id === turn.id ? Some(turn) : None)),
@@ -130,6 +132,9 @@ function setup(
     findPending: vi.fn(async () =>
       pendingApprovalOf ? Some({ turnId: pendingApprovalOf }) : None,
     ),
+  };
+  const forms = {
+    findPending: vi.fn(async () => (pendingFormOf ? Some({ turnId: pendingFormOf }) : None)),
   };
   const config = { get: vi.fn(() => 'https://console.example/') };
   const bus = {
@@ -164,6 +169,7 @@ function setup(
       turns as unknown as BotTurnRepositoryPort,
       messages as unknown as BotMessageRepositoryPort,
       approvals as unknown as BotApprovalRepositoryPort,
+      forms as unknown as BotFormRepositoryPort,
       config as unknown as ConfigService,
     ),
     voiceReplies,
@@ -329,6 +335,25 @@ describe('DeliverChannelReplyCommandHandler', () => {
     await other.deliver();
     const [plain] = other.bus.execute.mock.calls[0] as unknown as [ReplyOnTelegramCommand];
     expect(plain.text).not.toMatch(/approval/);
+  });
+
+  // Breaks if a turn that asked with a form leaves the chat with no way to it
+  // (#1352): a form, like an approval, is answered only in the console.
+  it('links to the bot in the console when the turn ended on its form card', async () => {
+    const turn = ended(telegram());
+    const waiting = setup(turn, telegramChat, LINES, null, {}, turn.id);
+    await waiting.deliver();
+    const [sent] = waiting.bus.execute.mock.calls[0] as unknown as [ReplyOnTelegramCommand];
+    expect(sent.text).toMatch(
+      new RegExp(
+        `Waiting for your answers in Oppenheimer: https://console\\.example/bots/${botId}$`,
+      ),
+    );
+
+    const other = setup(turn, telegramChat, LINES, null, {}, randomUUID());
+    await other.deliver();
+    const [plain] = other.bus.execute.mock.calls[0] as unknown as [ReplyOnTelegramCommand];
+    expect(plain.text).not.toMatch(/Oppenheimer:/);
   });
 
   it('tells the owner a failed turn failed, with why', async () => {
