@@ -49,7 +49,8 @@ function columnRead(read: ReturnType<typeof useBoardColumn>): Read {
  * order, each read a page at a time from the API with Show more at its foot
  * (a page that fails says so there, with Try again, keeping the rows read),
  * narrowed to a project with the system's picker, the counts under the
- * title (counted by the API; left out until they answer), and Add task
+ * title (counted by the API; left out until they answer, and a read of
+ * them that failed says so with Try again), and Add task
  * at the foot of Not started, filing the task where the board is looking.
  * The board waits for each column's first page and for the projects and
  * milestones that name each row, and fails with them, rather than drawing an
@@ -69,7 +70,8 @@ export function PlanBoard() {
     review: useBoardColumn('review', filter),
     done: useBoardColumn('done', filter),
   };
-  const { data: counts } = useTaskCounts(filter, today);
+  const countsRead = useTaskCounts(filter, today);
+  const counts = countsRead.data;
   const projectsRead = useProjects();
   const milestonesRead = useMilestones();
   const sessionsRead = useSessions();
@@ -195,6 +197,15 @@ export function PlanBoard() {
             </Text>
           ) : null}
         </Text>
+      ) : countsRead.isError ? (
+        <View className="flex-row items-center gap-3 px-5 pt-2">
+          <Text variant="caption" tone="destructive" className="flex-1">
+            {t('tasks.board.countsFailed')}
+          </Text>
+          <Button variant="outline" size="sm" onPress={() => countsRead.refetch()}>
+            <Text>{t('common.retry')}</Text>
+          </Button>
+        </View>
       ) : null}
       {sessionsState === 'failed' ? (
         <View className="flex-row items-center gap-3 px-5 pt-2">

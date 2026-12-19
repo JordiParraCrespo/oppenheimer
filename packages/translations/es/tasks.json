@@ -22,6 +22,7 @@
     "loadMore": "Cargar más",
     "loadingMore": "Cargando…",
     "moreFailed": "No se pudieron cargar más tareas.",
+    "countsFailed": "No se pudieron cargar los recuentos.",
     "addTo": "Añadir una tarea a {{column}}",
     "quickPlaceholder": "Título de la tarea",
     "filedUnder": "En {{name}}",

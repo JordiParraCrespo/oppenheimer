@@ -317,3 +317,8 @@ export function todoCounts(
   ).length;
   return { left: entries.length - done - working, done };
 }
+
+/** A count as drawn: "*n*+" when the read it came from stopped short, so it is at least `n`. */
+export function atLeast(count: number, short: boolean): string {
+  return short ? `${count}+` : String(count);
+}
