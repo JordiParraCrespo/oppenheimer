@@ -166,8 +166,9 @@ export interface BotMemoryDreamState {
  * facts their bots learned about them.
  */
 export const PERSON_ABOUT_MAX = 4_000;
-/** The most revisions one read returns, newest first. */
+/** The most revisions one page of `GET /bots/:id/documents/:name/revisions` holds. */
 export const BOT_REVISIONS_PAGE_MAX = 100;
+/** How many revisions a page holds unless `limit` says otherwise. */
 export const BOT_REVISIONS_PAGE_DEFAULT = 50;
 
 /**
@@ -640,7 +641,13 @@ export const updateBotDocumentSchema = z.object({
 });
 export type UpdateBotDocumentDto = z.infer<typeof updateBotDocumentSchema>;
 
-/** `GET /bots/:id/documents/:name/revisions`: newest first, at most `limit`. */
+/**
+ * `GET /bots/:id/documents/:name/revisions?limit=&cursor=`: one page of a
+ * document's revisions, newest first. `cursor` is the previous page's
+ * `meta.nextCursor`, opaque, for the same document; the walk goes by
+ * revision number, so a revision written between two pages is neither
+ * skipped nor read twice.
+ */
 export const findBotDocumentRevisionsSchema = z.object({
   limit: z.coerce
     .number()
@@ -648,6 +655,7 @@ export const findBotDocumentRevisionsSchema = z.object({
     .min(1)
     .max(BOT_REVISIONS_PAGE_MAX)
     .default(BOT_REVISIONS_PAGE_DEFAULT),
+  cursor: z.string().min(1).max(512).optional(),
 });
 export type FindBotDocumentRevisionsDto = z.infer<typeof findBotDocumentRevisionsSchema>;
 
@@ -1172,6 +1180,26 @@ export const BOT_FOLLOW_UP_CONDITION_MAX = 300;
 export const BOT_FOLLOW_UP_STATE_MAX = 300;
 /** The longest evidence a check that found the condition met records. */
 export const BOT_FOLLOW_UP_EVIDENCE_MAX = 500;
+
+/** The most follow-ups one page of `GET /bots/:id/follow-ups` holds, and how many it holds unless asked. */
+export const BOT_FOLLOW_UPS_PAGE_MAX = 50;
+
+/**
+ * `GET /bots/:id/follow-ups?status=&limit=&cursor=`: one page of a bot's
+ * follow-ups, newest first, every status unless one is named. `cursor` is
+ * the previous page's `meta.nextCursor`, opaque, for the same `status`.
+ */
+export const findBotFollowUpsSchema = z.object({
+  status: z.enum(BOT_FOLLOW_UP_STATUSES).optional(),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(BOT_FOLLOW_UPS_PAGE_MAX)
+    .default(BOT_FOLLOW_UPS_PAGE_MAX),
+  cursor: z.string().min(1).max(512).optional(),
+});
+export type FindBotFollowUpsDto = z.infer<typeof findBotFollowUpsSchema>;
 
 /** Where a bot's job on its host ended up (`opp job start`). */
 export const BOT_JOB_EVENT_STATES = [
@@ -2064,14 +2092,20 @@ export function namedBotApprovalDecision({
 export const denyBotApprovalSchema = decideBotApprovalSchema.pick({ note: true });
 export type DenyBotApprovalDto = z.infer<typeof denyBotApprovalSchema>;
 
-/** `GET /bots/:id/approvals`: newest first, every status unless one is named. */
+/** The most approvals one page of `GET /bots/:id/approvals` holds, and how many it holds unless asked. */
+export const BOT_APPROVALS_PAGE_MAX = 50;
+
+/**
+ * `GET /bots/:id/approvals?status=&limit=&cursor=`: one page of a bot's
+ * approvals, newest first, every status unless one is named. `cursor` is the
+ * previous page's `meta.nextCursor`, opaque, for the same `status`.
+ */
 export const findBotApprovalsSchema = z.object({
   status: z.enum(BOT_APPROVAL_STATUSES).optional(),
+  limit: z.coerce.number().int().min(1).max(BOT_APPROVALS_PAGE_MAX).default(BOT_APPROVALS_PAGE_MAX),
+  cursor: z.string().min(1).max(512).optional(),
 });
 export type FindBotApprovalsDto = z.infer<typeof findBotApprovalsSchema>;
-
-/** The most approvals one read returns, newest first. */
-export const BOT_APPROVALS_PAGE_MAX = 50;
 
 /**
  * `GET /bot-approvals`: the workspace's approvals across its bots, in one

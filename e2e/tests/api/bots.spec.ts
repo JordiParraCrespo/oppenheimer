@@ -165,9 +165,11 @@ test.describe('Bots', () => {
       await api.post(`/api/v1/bots/${first.id}/documents/instructions/revisions/1/revert`),
     );
     expect(reverted).toMatchObject({ content: '', revision: 3 });
-    const revisions = await ok<
-      { revision: number; note: string; revertedFrom: number | null; authorUserId: string }[]
-    >(await api.get(`/api/v1/bots/${first.id}/documents/instructions/revisions?limit=10`));
+    const { data: revisions, meta } = await ok<{
+      data: { revision: number; note: string; revertedFrom: number | null; authorUserId: string }[];
+      meta: { limit: number; nextCursor: string | null };
+    }>(await api.get(`/api/v1/bots/${first.id}/documents/instructions/revisions?limit=10`));
+    expect(meta).toEqual({ limit: 10, nextCursor: null });
     expect(revisions.map((r) => [r.revision, r.note, r.revertedFrom])).toEqual([
       [3, '', 1],
       [2, 'first cut', null],

@@ -66,6 +66,9 @@ const SUMMARY_ICONS = {
 /** The Activity section's rows at most: the last one sums up the rest. */
 const SUMMARY_ROWS = 3;
 
+/** The newest active follow-ups the Watching section names; it counts the rest. */
+const WATCHED = { status: 'active', limit: 3 } as const;
+
 /**
  * What the bot is doing and what happened under the hood, beside its chat
  * (`product/design/bots/quiet-wakes.md`): Now (a wake running, or waiting
@@ -80,9 +83,8 @@ export function BotActivityPanel({ botId, onOpenFeed }: { botId: string; onOpenF
   const locale = useLocale();
   const now = useNow(MINUTE);
   const conversation = useBotConversation(botId);
-  const followUpsRead = useBotFollowUps(botId);
+  const followUpsRead = useBotFollowUps(botId, WATCHED);
   const routinesRead = useBotRoutines(botId);
-  const followUps = followUpsRead.data ?? [];
   const routines = routinesRead.data ?? [];
   // A read that failed is said where its section stands, never drawn as an empty one.
   const failed = followUpsRead.error ?? routinesRead.error;
@@ -93,7 +95,8 @@ export function BotActivityPanel({ botId, onOpenFeed }: { botId: string; onOpenF
   const kinds = SUMMARY_ORDER.filter((key) => summary[key] > 0);
   const shown = kinds.length > SUMMARY_ROWS ? kinds.slice(0, SUMMARY_ROWS - 1) : kinds;
   const rest = kinds.slice(shown.length).reduce((sum, key) => sum + summary[key], 0);
-  const watched = followUps.filter((followUp) => followUp.status === 'active').slice(0, 3);
+  const watched = followUpsRead.data?.followUps ?? [];
+  const unnamed = (followUpsRead.data?.total ?? 0) - watched.length;
   const scheduled = routines
     .filter((routine) => routine.nextRunAt || routine.isPaused)
     .sort((a, b) => (a.nextRunAt?.getTime() ?? Infinity) - (b.nextRunAt?.getTime() ?? Infinity))
@@ -151,6 +154,11 @@ export function BotActivityPanel({ botId, onOpenFeed }: { botId: string; onOpenF
               <span title={followUp.target}>{followUp.target}</span>
             </ActivityPanelRow>
           ))}
+          {unnamed > 0 ? (
+            <ActivityPanelText>
+              {t('bots.chat.panel.watchingMore', { count: unnamed })}
+            </ActivityPanelText>
+          ) : null}
         </ActivityPanelSection>
       ) : null}
       {scheduled.length > 0 ? (

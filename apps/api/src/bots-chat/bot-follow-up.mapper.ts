@@ -4,16 +4,19 @@ import {
   BOT_FOLLOW_UP_NOTIFY,
   BOT_FOLLOW_UP_OUTCOMES,
   BOT_FOLLOW_UP_STATUSES,
+  type BotFollowUpStatus,
   SCOPES,
   type Scope,
 } from '@oppenheimer/shared';
 import { BotFollowUpOrmEntity } from './database/bot-follow-up.orm-entity';
+import type { BotFollowUpPage } from './database/bot-follow-up.repository.port';
 import { BotFollowUpEntity } from './domain/bot-follow-up.entity';
 import type { FollowUpJob } from './domain/bot-follow-up.policy';
+import { encodeBotListCursor } from './domain/bot-list-cursor.policy';
 import { promptText } from './domain/bot-prompt-text.policy';
 import { formatToolTime } from './domain/bot-tool-text.policy';
 import {
-  BotFollowUpListResponseDto,
+  type BotFollowUpPageResponseDto,
   BotFollowUpResponseDto,
 } from './dtos/bot-follow-up.response.dto';
 
@@ -100,10 +103,20 @@ export class BotFollowUpMapper {
     return dto;
   }
 
-  toListResponse(followUps: readonly BotFollowUpEntity[]): BotFollowUpListResponseDto {
-    const dto = new BotFollowUpListResponseDto();
-    dto.items = followUps.map((followUp) => this.toResponse(followUp));
-    return dto;
+  /** A page of the walk, its cursor issued for the status it was read in. */
+  toPageResponse(
+    page: BotFollowUpPage,
+    status: BotFollowUpStatus | undefined,
+    limit: number,
+  ): BotFollowUpPageResponseDto {
+    return {
+      data: page.items.map((followUp) => this.toResponse(followUp)),
+      meta: {
+        limit,
+        nextCursor: page.next ? encodeBotListCursor(status, page.next) : null,
+        total: page.total,
+      },
+    };
   }
 
   /** What a follow-up last verified, as a tool or a check is told it. */

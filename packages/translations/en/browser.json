@@ -2454,6 +2454,8 @@
         "other_one": "{{count}} other update",
         "other_other": "{{count}} other updates",
         "watching": "Watching",
+        "watchingMore_one": "{{count}} more",
+        "watchingMore_other": "{{count}} more",
         "routines": "Routines",
         "paused": "Paused",
         "feed": {
@@ -2591,6 +2593,9 @@
         "reload": "Reload",
         "history": "Revision history",
         "historyFailed": "Could not load the revision history.",
+        "loadOlder": "Load older revisions",
+        "loadingOlder": "Loading…",
+        "olderFailed": "Could not load the older revisions.",
         "loadFailed": "Could not load the instructions.",
         "you": "You",
         "bot": "Bot",

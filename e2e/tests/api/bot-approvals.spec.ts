@@ -51,9 +51,11 @@ test('a card offers the decisions its call allows, and a stop gives the bot no t
     id: string;
   };
   const approvalId = await insertPendingBotApproval(bot.id, 'start_session', 'Start it');
-  const [card] = (await (
-    await api.get(`/api/v1/bots/${bot.id}/approvals?status=pending`)
-  ).json()) as (Approval & { availableDecisions: string[] })[];
+  const [card] = (
+    (await (await api.get(`/api/v1/bots/${bot.id}/approvals?status=pending`)).json()) as {
+      data: (Approval & { availableDecisions: string[] })[];
+    }
+  ).data;
   expect(card.availableDecisions).toEqual(['approve', 'approve_always', 'deny', 'stop']);
   await expectProblemDocument(
     await api.post(`/api/v1/bots/${bot.id}/approvals/${approvalId}/decision`, {
@@ -88,7 +90,7 @@ test('a bot with no card lists none, and a decision on a card that is not its ow
   };
   const listed = await api.get(`/api/v1/bots/${bot.id}/approvals?status=pending`);
   expect(listed.status()).toBe(200);
-  expect(await listed.json()).toEqual([]);
+  expect(await listed.json()).toEqual({ data: [], meta: { limit: 50, nextCursor: null } });
   await expectProblemDocument(
     await api.post(`/api/v1/bots/${bot.id}/approvals/${randomUUID()}/decision`, {
       data: { decision: 'approve' },
@@ -122,7 +124,11 @@ test('a start_session under Ask for approval waits on a card, and a denial is re
   expect(sent.status(), await sent.text()).toBe(202);
 
   const pending = async () =>
-    (await (await api.get(`/api/v1/bots/${bot.id}/approvals?status=pending`)).json()) as Approval[];
+    (
+      (await (await api.get(`/api/v1/bots/${bot.id}/approvals?status=pending`)).json()) as {
+        data: Approval[];
+      }
+    ).data;
   await expect
     .poll(async () => (await pending()).length, { timeout: 150_000, intervals: [1_000] })
     .toBe(1);
@@ -191,7 +197,11 @@ test('approving a card answers at once, runs the call in its job, and the bot re
   });
   expect(sent.status(), await sent.text()).toBe(202);
   const pending = async () =>
-    (await (await api.get(`/api/v1/bots/${bot.id}/approvals?status=pending`)).json()) as Approval[];
+    (
+      (await (await api.get(`/api/v1/bots/${bot.id}/approvals?status=pending`)).json()) as {
+        data: Approval[];
+      }
+    ).data;
   await expect
     .poll(async () => (await pending()).length, { timeout: 150_000, intervals: [1_000] })
     .toBe(1);
@@ -207,9 +217,11 @@ test('approving a card answers at once, runs the call in its job, and the bot re
   await expect
     .poll(
       async () => {
-        const all = (await (
-          await api.get(`/api/v1/bots/${bot.id}/approvals`)
-        ).json()) as Approval[];
+        const all = (
+          (await (await api.get(`/api/v1/bots/${bot.id}/approvals`)).json()) as {
+            data: Approval[];
+          }
+        ).data;
         return all.find((row) => row.id === card.id)?.result ?? null;
       },
       { timeout: 60_000, intervals: [500] },

@@ -3,6 +3,7 @@
 import {
   shareEntities,
   useQuery,
+  useSuspenseInfiniteQuery,
   useSuspenseQueries,
   useSuspenseQuery,
   withCacheOnSuccess,
@@ -21,10 +22,10 @@ import {
 } from '@tanstack/react-query';
 import {
   type BotDocumentEntity,
-  type BotDocumentRevisionEntity,
   BotEntity,
   type BotGroupEntity,
   type BotMemoryFactEntity,
+  type BotRevisionPage,
   type PersonMemoryEntity,
   type SaveBotDocumentInput,
   type UpdateBotFactInput,
@@ -165,13 +166,35 @@ export function useSuspenseBotDocuments(id: string) {
   });
 }
 
-/** One document's revisions, newest first, under a Suspense `QueryState`. */
+/**
+ * One document's revisions, newest first, under a Suspense `QueryState`: the
+ * first page, then each older one `loadMore` reads. A page that fails keeps
+ * the rows already read and is `moreError`; `error` is a refetch that failed
+ * over rows already drawn.
+ */
 export function useSuspenseBotRevisions(id: string, name: BotDocumentName) {
   const app = useConsumerApp();
-  return useSuspenseQuery<BotDocumentRevisionEntity[], Error>({
+  const query = useSuspenseInfiniteQuery<
+    BotRevisionPage,
+    Error,
+    ReturnType<typeof botsKeys.revisions>,
+    string | null
+  >({
     queryKey: botsKeys.revisions(id, name),
-    queryFn: () => app.bots.findRevisions(id, name),
+    queryFn: ({ pageParam }) => app.bots.findRevisions(id, name, pageParam ?? undefined),
+    initialPageParam: null,
+    getNextPageParam: (page) => page.nextCursor,
   });
+  return {
+    revisions: query.data.pages.flatMap((page) => page.revisions),
+    hasMore: query.hasNextPage,
+    loadMore: () => {
+      if (!query.isFetchingNextPage) void query.fetchNextPage();
+    },
+    loadingMore: query.isFetchingNextPage,
+    moreError: query.isFetchNextPageError ? query.error : null,
+    error: query.isRefetchError ? query.error : null,
+  };
 }
 
 /**

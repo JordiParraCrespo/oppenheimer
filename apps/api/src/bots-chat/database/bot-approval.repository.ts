@@ -2,7 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
-import { OutboxService } from '@oppenheimer/backend-ddd';
+import {
+  type KeysetCursor,
+  type KeysetOrder,
+  type KeysetPage,
+  keysetAfter,
+  keysetPage,
+  OutboxService,
+} from '@oppenheimer/backend-ddd';
 import { type BotApprovalStatus, QUEUE_NAMES } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import type { EntityManager } from 'typeorm';
@@ -24,6 +31,15 @@ import { enqueueWithin, lockBot, waitingCardWithin } from './bot-turn.repository
 
 /** The job that carries out an approved call; its payload is `{ approvalId, by }`. */
 export const RUN_APPROVED_CALL_JOB = 'run-approved-call';
+
+/** A bot's approvals, newest first: `IDX_bot_approval_bot` read backwards. */
+const BOT_PAGE_ORDER: KeysetOrder = {
+  key: '"approval"."createdAt"',
+  keyType: 'timestamptz',
+  id: '"approval"."id"',
+  idType: 'uuid',
+  direction: 'DESC',
+};
 
 /** The insert broke `UQ_bot_approval_pending`: the bot already has a card waiting. */
 function isPendingTaken(error: unknown): boolean {
@@ -106,16 +122,28 @@ export class BotApprovalRepository
     botId: string,
     status: BotApprovalStatus | undefined,
     limit: number,
-  ): Promise<BotApprovalEntity[]> {
-    // IDX_bot_approval_bot, read backwards.
-    const query = this.scopedQuery(scope).andWhere('approval.botId = :botId', { botId });
+    after?: KeysetCursor,
+  ): Promise<KeysetPage<BotApprovalEntity>> {
+    // IDX_bot_approval_bot, read backwards from the cursor.
+    const query = this.scopedQuery(scope)
+      .andWhere('approval.botId = :botId', { botId })
+      .addSelect(`(${BOT_PAGE_ORDER.key})::text`, 'sortKey')
+      .orderBy(BOT_PAGE_ORDER.key, 'DESC')
+      .addOrderBy(BOT_PAGE_ORDER.id, 'DESC')
+      // One more than asked for, so "is there another page" needs no count.
+      .limit(limit + 1);
     if (status) query.andWhere('approval.status = :status', { status });
-    const records = await query
-      .orderBy('approval.createdAt', 'DESC')
-      .addOrderBy('approval.id', 'DESC')
-      .take(limit)
-      .getMany();
-    return records.map((record) => this.mapper.toDomain(record));
+    if (after) {
+      const predicate = keysetAfter(BOT_PAGE_ORDER, after);
+      query.andWhere(predicate.sql, predicate.params);
+    }
+    const { entities, raw } = await query.getRawAndEntities<{ sortKey: string }>();
+    const page = keysetPage(
+      entities.map((record, index) => ({ record, sortKey: String(raw[index]?.sortKey) })),
+      limit,
+      (row) => ({ key: row.sortKey, id: row.record.id }),
+    );
+    return { items: page.items.map((row) => this.mapper.toDomain(row.record)), next: page.next };
   }
 
   async findInWorkspace(

@@ -94,6 +94,9 @@ items. Three of the reads exist. Three things are missing:
    it mirrors (deciding still asks `update`), and the full
    `IDX_bot_approval_org_status ("organizationId", status, "createdAt", id)`,
    since the route takes any status (`pending` by default), at most 100.
+   The per-bot route is paged since 2026-12-19: newest first, at most 50
+   a page, a keyset cursor (`{ data, meta: { limit, nextCursor } }`); the
+   console reads a bot's one pending card from it with `limit=1`.
    *Since 2026-12-19 pending approvals are read whole, without the 100: a
    bot has at most one (see "The Inbox reads past its caps").*
 2. **A workspace event for approvals.** Approvals only stream on the

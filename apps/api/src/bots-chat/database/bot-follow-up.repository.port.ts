@@ -1,4 +1,12 @@
+import type { KeysetCursor, KeysetPage } from '@oppenheimer/backend-ddd';
+import type { BotFollowUpStatus } from '@oppenheimer/shared';
 import type { BotFollowUpEntity } from '../domain/bot-follow-up.entity';
+
+/** One page of a bot's follow-ups, and how many it has in the status asked for. */
+export interface BotFollowUpPage extends KeysetPage<BotFollowUpEntity> {
+  total: number;
+}
+
 import type { FollowUpJob } from '../domain/bot-follow-up.policy';
 
 export interface BotFollowUpRepositoryPort {
@@ -22,6 +30,18 @@ export interface BotFollowUpRepositoryPort {
   ): Promise<BotFollowUpEntity | null>;
   /** A bot's follow-ups, the active ones first, then the newest ended; at most `limit`. */
   findForBot(organizationId: string, botId: string, limit: number): Promise<BotFollowUpEntity[]>;
+  /**
+   * One page of a bot's follow-ups in one status (every status when none is
+   * named), newest first, after `after` when it is given; `total` counts the
+   * whole status, not the page.
+   */
+  findPage(
+    organizationId: string,
+    botId: string,
+    status: BotFollowUpStatus | undefined,
+    limit: number,
+    after?: KeysetCursor,
+  ): Promise<BotFollowUpPage>;
   /**
    * Writes it at the version it was loaded at, staging `job` in the same
    * transaction. Whether this write won; a loser writes and stages nothing.

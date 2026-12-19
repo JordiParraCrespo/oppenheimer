@@ -2795,6 +2795,22 @@ export type BotDocumentRevisionResponseDto = {
     createdAt: string;
 };
 
+export type BotDocumentRevisionPageMetaDto = {
+    /**
+     * Revisions per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor`, for the same document, for the older revisions after this page. Null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+export type BotDocumentRevisionPageResponseDto = {
+    data: Array<BotDocumentRevisionResponseDto>;
+    meta: BotDocumentRevisionPageMetaDto;
+};
+
 export type BotMemoryFactResponseDto = {
     id: string;
     content: string;
@@ -5842,8 +5858,24 @@ export type BotFollowUpResponseDto = {
     endedAt: string | null;
 };
 
-export type BotFollowUpListResponseDto = {
-    items: Array<BotFollowUpResponseDto>;
+export type BotFollowUpPageMetaDto = {
+    /**
+     * Rows per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor`, with the same `status`, for the page after this one. Null on the last page.
+     */
+    nextCursor: string | null;
+    /**
+     * How many follow-ups the bot has in the asked `status` (all of them when none is), on every page alike.
+     */
+    total: number;
+};
+
+export type BotFollowUpPageResponseDto = {
+    data: Array<BotFollowUpResponseDto>;
+    meta: BotFollowUpPageMetaDto;
 };
 
 export type BotGoalPauseReason = 'blocked' | 'usage_limit' | 'no_progress' | 'budget' | 'stopped' | 'failed';
@@ -6120,6 +6152,22 @@ export type BotApprovalResponseDto = {
     decidedByUserId: string | null;
     decidedAt: string | null;
     createdAt: string;
+};
+
+export type BotListPageMetaDto = {
+    /**
+     * Rows per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor`, with the same `status`, for the page after this one. Null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+export type BotApprovalPageResponseDto = {
+    data: Array<BotApprovalResponseDto>;
+    meta: BotListPageMetaDto;
 };
 
 export type WorkspaceBotApprovalResponseDto = {
@@ -14827,9 +14875,7 @@ export type FindBotDocumentRevisionsData = {
         name: 'soul' | 'instructions';
     };
     query?: {
-        /**
-         * At most 100; 50 unless asked.
-         */
+        cursor?: string;
         limit?: number;
     };
     url: '/api/v1/bots/{id}/documents/{name}/revisions';
@@ -14855,7 +14901,7 @@ export type FindBotDocumentRevisionsErrors = {
 export type FindBotDocumentRevisionsError = FindBotDocumentRevisionsErrors[keyof FindBotDocumentRevisionsErrors];
 
 export type FindBotDocumentRevisionsResponses = {
-    200: Array<BotDocumentRevisionResponseDto>;
+    200: BotDocumentRevisionPageResponseDto;
 };
 
 export type FindBotDocumentRevisionsResponse = FindBotDocumentRevisionsResponses[keyof FindBotDocumentRevisionsResponses];
@@ -18489,7 +18535,11 @@ export type FindBotFollowUpsData = {
     path: {
         id: string;
     };
-    query?: never;
+    query?: {
+        cursor?: string;
+        limit?: number;
+        status?: 'active' | 'completed' | 'cancelled' | 'expired';
+    };
     url: '/api/v1/bots/{id}/follow-ups';
 };
 
@@ -18511,7 +18561,7 @@ export type FindBotFollowUpsErrors = {
 export type FindBotFollowUpsError = FindBotFollowUpsErrors[keyof FindBotFollowUpsErrors];
 
 export type FindBotFollowUpsResponses = {
-    200: BotFollowUpListResponseDto;
+    200: BotFollowUpPageResponseDto;
 };
 
 export type FindBotFollowUpsResponse = FindBotFollowUpsResponses[keyof FindBotFollowUpsResponses];
@@ -18812,6 +18862,8 @@ export type FindBotApprovalsData = {
         id: string;
     };
     query?: {
+        cursor?: string;
+        limit?: number;
         status?: 'pending' | 'approved' | 'denied' | 'expired' | 'failed';
     };
     url: '/api/v1/bots/{id}/approvals';
@@ -18835,7 +18887,7 @@ export type FindBotApprovalsErrors = {
 export type FindBotApprovalsError = FindBotApprovalsErrors[keyof FindBotApprovalsErrors];
 
 export type FindBotApprovalsResponses = {
-    200: Array<BotApprovalResponseDto>;
+    200: BotApprovalPageResponseDto;
 };
 
 export type FindBotApprovalsResponse = FindBotApprovalsResponses[keyof FindBotApprovalsResponses];

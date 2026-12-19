@@ -81,9 +81,11 @@ import {
   BotDocumentEntity,
   BotDocumentRevisionEntity,
   BotEntity,
-  type BotFollowUp,
+  type BotFollowUpPage,
+  type BotFollowUpsQuery,
   BotGroupEntity,
   BotMemoryFactEntity,
+  type BotRevisionPage,
   BotRoutineEntity,
   type BotRoutineWebhook,
   BotSkillEntity,
@@ -818,16 +820,24 @@ export class BotsRepository {
     });
   }
 
-  /** What the bot promised to check back on: the active ones first, then the newest. */
-  findFollowUps(id: string): Promise<BotFollowUp[]> {
+  /**
+   * The newest of what the bot promised to check back on, in one status when
+   * the query names it, and how many it has in that status.
+   */
+  findFollowUps(id: string, query: BotFollowUpsQuery = {}): Promise<BotFollowUpPage> {
     return callApi(BotsErrors.FETCH_FOLLOW_UPS_FAILED, async (api) => {
-      const { items } = await api.body(heyApiSdk.findBotFollowUps({ path: { id } }));
-      return items.map((row) => ({
-        id: row.id,
-        target: row.target,
-        status: row.status,
-        nextCheckAt: row.nextCheckAt ? new Date(row.nextCheckAt) : null,
-      }));
+      const { data, meta } = await api.body(
+        heyApiSdk.findBotFollowUps({ path: { id }, query: { ...query } }),
+      );
+      return {
+        followUps: data.map((row) => ({
+          id: row.id,
+          target: row.target,
+          status: row.status,
+          nextCheckAt: row.nextCheckAt ? new Date(row.nextCheckAt) : null,
+        })),
+        total: meta.total,
+      };
     });
   }
 
@@ -885,8 +895,8 @@ export class BotsRepository {
   /** The card the bot waits on, if any: at most one is pending. */
   findPendingApproval(id: string): Promise<BotApprovalEntity | null> {
     return callApi(BotsErrors.FETCH_APPROVALS_FAILED, async (api) => {
-      const data = await api.body(
-        heyApiSdk.findBotApprovals({ path: { id }, query: { status: 'pending' } }),
+      const { data } = await api.body(
+        heyApiSdk.findBotApprovals({ path: { id }, query: { status: 'pending', limit: 1 } }),
       );
       return data[0] ? toApproval(data[0]) : null;
     });
@@ -1108,11 +1118,16 @@ export class BotsRepository {
     });
   }
 
-  /** Newest first. */
-  findRevisions(id: string, name: BotDocumentName): Promise<BotDocumentRevisionEntity[]> {
+  /**
+   * One page of a document's history, newest first: the first without a
+   * cursor, then the one after the page whose `nextCursor` is passed.
+   */
+  findRevisions(id: string, name: BotDocumentName, cursor?: string): Promise<BotRevisionPage> {
     return callApi(BotsErrors.FETCH_REVISIONS_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findBotDocumentRevisions({ path: { id, name } }));
-      return data.map(toRevision);
+      const { data, meta } = await api.body(
+        heyApiSdk.findBotDocumentRevisions({ path: { id, name }, query: cursor ? { cursor } : {} }),
+      );
+      return { revisions: data.map(toRevision), nextCursor: meta.nextCursor ?? null };
     });
   }
 

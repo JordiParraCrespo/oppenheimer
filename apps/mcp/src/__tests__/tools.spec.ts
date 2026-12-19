@@ -138,7 +138,10 @@ describe('waitForTurn', () => {
   it('stops at an approval only the person can decide, and says what it is', async () => {
     const client = clientAnswering((path) =>
       path.endsWith('/approvals')
-        ? [{ turnId: 't-1', summary: 'Start a session on mac-studio', status: 'pending' }]
+        ? {
+            data: [{ turnId: 't-1', summary: 'Start a session on mac-studio', status: 'pending' }],
+            meta: { limit: 50, nextCursor: null },
+          }
         : { turns: [{ id: 't-1', status: 'running', error: null }], messages: [] },
     );
 
@@ -151,7 +154,7 @@ describe('waitForTurn', () => {
   it('returns only this turn’s replies once it completes', async () => {
     const client = clientAnswering((path) =>
       path.endsWith('/approvals')
-        ? []
+        ? { data: [], meta: { limit: 50, nextCursor: null } }
         : {
             turns: [{ id: 't-1', status: 'completed', error: null }],
             messages: [

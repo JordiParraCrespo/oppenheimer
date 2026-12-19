@@ -4,6 +4,12 @@ import type { Option } from 'oxide.ts';
 import type { BotDocumentRevision } from '../domain/bot.types';
 import type { BotDocumentEntity } from '../domain/bot-document.entity';
 
+/** One page of a document's revisions, and the number to read below for the next; null on the last page. */
+export interface BotDocumentRevisionPage {
+  items: BotDocumentRevision[];
+  next: number | null;
+}
+
 /** `conflict`: the stored revision moved since the document was read; nothing was written. */
 export type BotDocumentWriteOutcome = 'saved' | 'conflict';
 
@@ -22,13 +28,14 @@ export interface BotDocumentRepositoryPort {
    * transaction, conditioned on the revision it was read at.
    */
   save(document: BotDocumentEntity): Promise<BotDocumentWriteOutcome>;
-  /** Newest first, at most `limit`. */
+  /** Newest first, at most `limit`, below revision `before` when it is given. */
   findRevisions(
     scope: AccessScope,
     botId: string,
     name: BotDocumentName,
     limit: number,
-  ): Promise<BotDocumentRevision[]>;
+    before?: number,
+  ): Promise<BotDocumentRevisionPage>;
   findRevision(
     scope: AccessScope,
     botId: string,

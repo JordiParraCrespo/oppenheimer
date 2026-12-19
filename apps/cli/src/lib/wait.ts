@@ -1,6 +1,7 @@
 import { agentTookWorkAfter, isSessionSettled, isWorkSettled } from '@oppenheimer/shared/sessions';
 import type {
   BotApproval,
+  BotApprovalPage,
   BotConversation,
   BotMessage,
   BotTurn,
@@ -128,9 +129,10 @@ export async function waitForTurn(
   for (;;) {
     const [conversation, approvals] = await Promise.all([
       client.get<BotConversation>(`/bots/${botId}/conversation`),
-      client.get<BotApproval[]>(`/bots/${botId}/approvals`),
+      // A bot holds one pending card at most, so the first page is all of them.
+      client.get<BotApprovalPage>(`/bots/${botId}/approvals?status=pending`),
     ]);
-    const outcome = turnOutcome(conversation, approvals, turnId);
+    const outcome = turnOutcome(conversation, approvals.data, turnId);
     if ((outcome.turn && isTurnOver(outcome.turn)) || outcome.pending.length > 0) {
       return { ...outcome, timedOut: false };
     }

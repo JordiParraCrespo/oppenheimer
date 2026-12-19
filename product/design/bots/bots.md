@@ -2259,7 +2259,12 @@ picked, and "Use its own face" goes back to the id's).
   what Settings reads and reverts. A self-edit of the profile (`update_profile`)
   or of memory (`remember`, `forget`) has no revision table; it is a
   `bot_message` of kind activity in the chat, carrying who changed what,
-  from what to what, and it is undone by hand.
+  from what to what, and it is undone by hand. Settings reads a document's
+  history a page at a time (`GET /v1/bots/:id/documents/:name/revisions`,
+  50 newest first unless `limit` says up to 100, a keyset cursor on the
+  revision number), and **Load older revisions** under the list reads the
+  next page; a page that fails says so under the rows already read, with
+  Try again (2026-12-19; before, the newest 50 were all it showed).
 - **Worker:** a BullMQ queue `bot-turns`, processed in the API process for
   now, for the turns someone waits on (a person's message, another bot's),
   and `bot-background-turns` for the rest (a goal's continuation, a loop's

@@ -1,6 +1,7 @@
 'use client';
 
 import type { BotDocumentName } from '@oppenheimer/shared/schemas/bot';
+import type { BotFollowUpsQuery } from '../modules/bots/bot.entity';
 
 /**
  * Query key factory for the `bots` feature. A bot's documents and memory hang
@@ -35,6 +36,11 @@ export const botsKeys = {
   usage: (id: string) => [...botsKeys.detail(id), 'usage'] as const,
   loop: (id: string) => [...botsKeys.detail(id), 'loop'] as const,
   followUps: (id: string) => [...botsKeys.detail(id), 'follow-ups'] as const,
+  followUpsOf: (id: string, query: BotFollowUpsQuery) =>
+    [
+      ...botsKeys.followUps(id),
+      { status: query.status ?? null, limit: query.limit ?? null },
+    ] as const,
   suggestion: (id: string) => [...botsKeys.detail(id), 'suggestion'] as const,
   routines: (id: string) => [...botsKeys.detail(id), 'routines'] as const,
   routineList: (id: string) => [...botsKeys.routines(id), 'list'] as const,
