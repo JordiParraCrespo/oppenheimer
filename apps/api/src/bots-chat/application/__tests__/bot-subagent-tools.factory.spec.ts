@@ -71,7 +71,7 @@ describe('BotSubagentToolsFactory', () => {
       'call-1',
     );
     expect(result.isError).toBe(false);
-    expect(result.content).toContain('2 subagents ran; 1 did not complete.');
+    expect(result.content).toContain('2 helpers ran; 1 did not complete.');
     expect(result.content).toContain('Subagent 2: timed_out.');
     expect(result.content.match(/<\/subagent_result>/g)).toHaveLength(2);
     expect(JSON.parse(result.data?.[SUBAGENT_DATA_KEY] ?? '')).toEqual(runs);

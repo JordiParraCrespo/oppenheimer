@@ -99,8 +99,8 @@ const languageCode = z
  * point they shared); there is no device location to fall back on. What
  * comes back keeps three schedules apart: the place's own hours, the hours
  * Google typed for a kind of service there (`PICKUP`…), and a named service
- * the person asked about, whose hours are unknown here and are the
- * operator's to say.
+ * the person asked about, whose hours are unknown here and are for the
+ * service's own page to say.
  */
 @Injectable()
 export class BotPlacesToolsFactory implements BotToolArea {

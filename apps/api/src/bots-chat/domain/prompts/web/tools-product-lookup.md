@@ -1,36 +1,40 @@
-<!-- What `product_lookup` tells a model: its description, its inputs, and the words of its answer, from `bot-product-lookup.policy.ts`. The tool is read-only by design (#1141): no checkout, no price watching, no broad recommendations, so nothing here offers them. -->
+<!-- What `product_lookup` tells a model: its description (the first line is the tool's one-line summary), its inputs, and the words of its answer, from `bot-product-lookup.policy.ts`. The tool is read-only by design (#1141): no checkout, no price watching, no broad recommendations, so nothing here offers them. -->
 
 <!-- fragment: description -->
 
-Checks retailer pages for an exact product variant and returns only the offers the pages themselves verify. Find candidate product pages with web search first, then pass their addresses here: a search snippet or a price for the whole product family is never a verified offer. Each page is read for its product structured data; an offer counts only when its listing states the exact model and every variant attribute you ask for (a black listing is not a white one), and the offer states its own price in the market's currency and its stock. Accessories, bundles, used or refurbished offers, out-of-stock, stale and unstated-stock offers are left out, with why. Item price and delivered total are kept apart: shipping not stated means unknown, never free. maxPrice is checked against the item price. Markets covered: {{markets}}. Up to {{pagesPerCall}} pages a call; each counts against the turn's {{webFetchesPerTurn}} page fetches. It only reads: it never buys, adds to a basket or watches a price.
+Checks retailer pages for one exact product variant and returns only verified offers.
+
+Checks retailer product pages for an exact model and variant, and returns only the offers the pages themselves verify: the item price in the market's currency, the stock, and the delivered total when shipping is stated. Find candidate product pages with web search first, then pass their addresses here: a search snippet or a price for the whole product family is never a verified offer. Each page is read for its product structured data; an offer counts only when its listing states the exact model and every variant attribute you ask for (a black listing is not a white one), and the offer states its own price in the market's currency and its stock. Accessories, bundles, used or refurbished offers, out-of-stock, stale and unstated-stock offers are left out, with why. Item price and delivered total are kept apart: shipping not stated means the total is unknown, never free. maxPrice is checked against the item price. It only reads: it never buys, adds to a basket or watches a price.
+
+Limits: markets covered: {{markets}}. Up to {{pagesPerCall}} pages a call; each counts against the turn's {{webFetchesPerTurn}} page fetches.
 
 <!-- fragment: model -->
 
-The exact model, as the maker names it (e.g. "Roborock Saros 10R"). A different model word after it ("Pro", "Max") is another product.
+The exact model, as the maker names it (e.g. "Roborock Saros 10R"). A different model word after it ("Pro", "Max") is another product. Required.
 
 <!-- fragment: variant -->
 
-The variant's attributes, by name: {"color": "white"}, {"capacity": "256 GB"}. Leave empty only when the product has no variants.
+The variant's attributes, by name: {"color": "white"}, {"capacity": "256 GB"}. Default: none; leave it empty only when the product has no variants.
 
 <!-- fragment: country -->
 
-The market to check, as an ISO code (ES).
+The market to check, as an ISO code (ES); it must be one of the markets covered. Required.
 
 <!-- fragment: max-price -->
 
-The most the item may cost, in the market's currency, before shipping.
+The most the item may cost, in the market's currency, before shipping. Default: no limit.
 
 <!-- fragment: urls -->
 
-Retailer product pages to check, each its full address with https://, from web search or the person.
+Retailer product pages to check, each its full address with https://, from web search or the person. Required.
 
 <!-- fragment: market-not-covered -->
 
-Refused: product_lookup covers {{markets}} so far, not {{country}}. Say so rather than guess at offers there.
+Refused: product_lookup covers {{markets}} so far, not {{country}}. Find the retailer page with web search, read it with web_fetch, and tell the person any offer you found there is unverified.
 
 <!-- fragment: refused-turn-has -->
 
-this turn has already fetched {{webFetchesPerTurn}} pages, the limit; not read.
+this turn has already fetched {{webFetchesPerTurn}} pages, the limit; not read. Tell the person this page was not checked.
 
 <!-- fragment: no-structured-data -->
 
