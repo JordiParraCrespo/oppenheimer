@@ -95,7 +95,12 @@ export class BotBrowserToolsFactory implements BotToolArea {
           .min(0)
           .max(BROWSER_VIEWPORT_WIDTH)
           .optional()
-          .describe(promptText('browser/tools.use-browser-x')),
+          .describe(
+            promptText('browser/tools.use-browser-x', {
+              viewportWidth: String(BROWSER_VIEWPORT_WIDTH),
+              viewportHeight: String(BROWSER_VIEWPORT_HEIGHT),
+            }),
+          ),
         y: z
           .number()
           .int()

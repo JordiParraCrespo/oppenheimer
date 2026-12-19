@@ -165,6 +165,15 @@ describe('use_browser', () => {
     expect(result.content).not.toContain('only they can');
   });
 
+  // The next step follows the runner's detail, so it is not read as part of
+  // what the refusal means (it was inside the parenthesis before).
+  it('puts a stale action’s next step after the host’s detail', async () => {
+    const { call } = setup({}, { kind: 'failed', code: 'BROWSER_003', detail: 'no element e9' });
+    const { content } = await call({ action: 'click', ref: 'e9', snapshot: 'p3' });
+    expect(content).toContain('no element e9');
+    expect(content.indexOf('Read the page again')).toBeGreaterThan(content.indexOf('no element e9'));
+  });
+
   // A purchase is never a click here: the action is not offered, and the
   // host is not asked.
   it('offers no submit, so browsing a host never submits on it', async () => {

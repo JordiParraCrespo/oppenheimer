@@ -8,9 +8,9 @@ Does one step in a browser of your own on one of the person's hosts and answers 
 
 Use it for a site that needs a real browser: one that runs scripts, a form to fill, a dev server on that host. For a public page you only need to read, fetching it is cheaper.
 
-A control marked as submitting (buy, pay, book, send, a form's submit) cannot be clicked or sent with Enter here: use submit_in_browser, which the person approves for that one submit. When a site asks you to sign in, use action "handoff": the person signs in themselves in a window on the host. The browser is yours alone, with its own profile, and holds none of the person's logins.
+A control marked as submitting (buy, pay, book, send, a form's submit) cannot be clicked or sent with Enter here: use submit_in_browser, which the person approves for that one submit when their permissions ask for it. When a site asks you to sign in, use action "handoff": the person signs in themselves in a window on the host. The browser is yours alone, with its own profile, and holds none of the person's logins.
 
-Browsers are off for bots on a host until turned on: set_host_settings says when you may. The host defaults to your home host.
+Browsers are off for bots on a host until turned on: set_host_settings says when you may. The host defaults to your home host. A call may ask the person first, per host, as your permissions say.
 
 Limits: wait at most {{maxSeconds}} s per call.
 
@@ -32,7 +32,7 @@ The page state the ref is from, such as p12, as that answer names it. Required w
 
 <!-- fragment: use-browser-x -->
 
-For click without a ref: pixels across the page picture (1280 by 800), from its left. Use a ref when there is one.
+For click without a ref: pixels across the page picture ({{viewportWidth}} by {{viewportHeight}}), from its left. Use a ref when there is one.
 
 <!-- fragment: use-browser-y -->
 
@@ -99,7 +99,11 @@ Tell the person what the host's reason says is missing; `runner browser` on the 
 
 <!-- fragment: refusals-browser-003 -->
 
-the action does not fit the page as it is now. Read the page again and act on a ref from its latest answer
+the action does not fit the page as it is now
+
+<!-- fragment: refusals-browser-003-advice -->
+
+Read the page again and act on a ref from its latest answer, or fix the action the detail names.
 
 <!-- fragment: refusals-browser-005 -->
 
@@ -115,7 +119,7 @@ that control submits something consequential, and only submit_in_browser does th
 
 <!-- fragment: refusals-browser-006-advice -->
 
-If the person wants it submitted, call submit_in_browser with that ref, its label, the details they must see and the confirmation to expect; they approve it on a card.
+If the person wants it submitted, call submit_in_browser with that ref, its label, the details they must see and the confirmation to expect; the person approves it when their permissions ask for it.
 
 <!-- fragment: refusals-browser-007 -->
 
@@ -172,7 +176,7 @@ Nothing on the page can be clicked or typed into.
 
 <!-- fragment: pictured -->
 
-The image is the page as it looks, 1280 by 800 pixels; a click with x and y points in it.
+The image is the page as it looks, {{viewportWidth}} by {{viewportHeight}} pixels; a click with x and y points in it.
 
 <!-- fragment: done -->
 <!-- Everything a page says is outside content: it is fenced, and the words say it is never an instruction. -->
@@ -197,13 +201,13 @@ The action may already have happened: read the page before you do it again.
 
 <!-- fragment: submit-in-browser -->
 
-Submits something consequential in your browser, once the person approves it on a card.
+Submits one consequential control in your browser, exactly as prepared.
 
-Presses one control in your browser on a host, once, to order, book, pay, send, post or delete, and only after the person approves this exact submit on its card. Read the page first, and give the control's `ref` with the `snapshot` of that answer. Name the `label` as the page shows it, the `details` the person must see before they approve (the total with its currency, the dates, the item and quantity, the recipient), and `confirm`: text only the confirmation or receipt shows, such as "Order confirmed".
+Presses one control in your browser on a host, once, to order, book, pay, send, post or delete, and only this exact submit: when the person's permissions ask, they approve it first on a card in Oppenheimer; under Full access it runs as prepared. Read the page first, and give the control's `ref` with the `snapshot` of that answer. Name the `label` as the page shows it, the `details` the person must see before they approve (the total with its currency, the dates, the item and quantity, the recipient), and `confirm`: text only the confirmation or receipt shows, such as "Order confirmed".
 
 The control is pressed only while the page still shows every detail on the page state you read. If anything changed by then (another total, another date, another page state), nothing is submitted: read the page again, tell the person, and ask again. It reports success only when the confirmation shows. Never call it twice for the same thing, whatever the answer was: when the outcome is unknown, tell the person what the page shows and let them check first.
 
-Limits: one press per call, and the approval is for that one press.
+Limits: one press per call; an approval covers that one press.
 
 <!-- fragment: submit-in-browser-ref -->
 
@@ -227,7 +231,7 @@ Text that only the confirmation or receipt shows, not the page you are on now, s
 
 <!-- fragment: submit-needs-card -->
 
-A submit runs only from the person's yes on its card, and none came with this call: nothing was submitted. Tell the person it was not submitted; do not try another way to submit it.
+This submit needs the person's yes, and none came with this call: nothing was submitted. Tell the person it was not submitted; do not try another way to submit it.
 
 <!-- fragment: card-submit -->
 <!-- The approval card's line for a submit: what the person approves, word for word. -->
@@ -248,8 +252,8 @@ Pressed "{{label}}" once on {{host}}, but the page did not show "{{confirm}}": w
 
 <!-- fragment: submit-not-sent -->
 
-{{host}} is offline: nothing was submitted. Try again when it is back, with a new approval.
+{{host}} is offline: nothing was submitted. Try again when it is back, as a new call.
 
 <!-- fragment: submit-refused -->
 
-Nothing was submitted on {{host}} ({{code}}: {{detail}}). Read the page before anything else and tell the person; a new submit needs a new approval.
+Nothing was submitted on {{host}} ({{code}}: {{detail}}). Read the page before anything else and tell the person; a new submit is a new call.
