@@ -1,4 +1,5 @@
 import {
+  type AnalyticsBreakdownResponseDto,
   type AnalyticsResponseDto,
   type AnalyticsTotalsDto,
   type BotAnalyticsResponseDto,
@@ -17,6 +18,8 @@ import type {
 } from './ai-pages';
 import type {
   Analytics,
+  AnalyticsBreakdown,
+  AnalyticsBreakdownQuery,
   AnalyticsQuery,
   AnalyticsSourceFigures,
   AnalyticsTotals,
@@ -73,26 +76,6 @@ function toAnalytics(data: AnalyticsResponseDto): Analytics {
       server: row.server ?? null,
       errors: row.errors ?? null,
       previousCalls: row.previousCalls ?? null,
-    })),
-    sessions: data.sessions.map((row) => ({
-      ...toTotals(row),
-      sessionId: row.sessionId,
-      name: row.name,
-      projectId: row.projectId,
-      agent: row.agent,
-      taskIds: row.taskIds,
-    })),
-    sessionsTruncated: data.sessionsTruncated,
-    projects: data.projects.map((row) => ({
-      ...toTotals(row),
-      projectId: row.projectId,
-      sessions: row.sessions,
-    })),
-    tasks: data.tasks.map((row) => ({
-      ...toTotals(row),
-      taskId: row.taskId,
-      title: row.title,
-      sessions: row.sessions,
     })),
     previous: data.previous ? toTotals(data.previous) : null,
   };
@@ -214,6 +197,22 @@ function toLimitAnalytics(data: LimitAnalyticsResponseDto): LimitAnalytics {
   };
 }
 
+function toBreakdown({ data, meta }: AnalyticsBreakdownResponseDto): AnalyticsBreakdown {
+  return {
+    rows: data.map((row) => ({
+      ...toTotals(row),
+      id: row.id,
+      name: row.name ?? null,
+      projectId: row.projectId ?? null,
+      sessions: row.sessions,
+    })),
+    total: meta.total,
+    page: meta.page,
+    limit: meta.limit,
+    pages: meta.totalPages,
+  };
+}
+
 /** Analytics' one read: a range of the reader's days, against the range before it unless asked not to. */
 @injectable()
 export class AnalyticsRepository {
@@ -224,6 +223,13 @@ export class AnalyticsRepository {
       );
       return toAnalytics(data);
     });
+  }
+
+  /** One page of where a range went, by session, task or project, most attended first. */
+  breakdown(query: AnalyticsBreakdownQuery): Promise<AnalyticsBreakdown> {
+    return callApi(AnalyticsErrors.FETCH_FAILED, async (api) =>
+      toBreakdown(await api.body(heyApiSdk.findAnalyticsBreakdown({ query }))),
+    );
   }
 
   /** AI's Tools page: the agents' and the bots' tool calls over a range of the reader's days. */

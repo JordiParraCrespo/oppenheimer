@@ -14,14 +14,15 @@ export type {
 } from './ai-pages';
 export type {
   Analytics,
+  AnalyticsBreakdown,
+  AnalyticsBreakdownGroup,
+  AnalyticsBreakdownQuery,
+  AnalyticsBreakdownRow,
   AnalyticsModel,
   AnalyticsModelSource,
-  AnalyticsProject,
   AnalyticsQuery,
-  AnalyticsSession,
   AnalyticsSource,
   AnalyticsSourceFigures,
-  AnalyticsTask,
   AnalyticsTool,
   AnalyticsTotals,
 } from './analytics';
