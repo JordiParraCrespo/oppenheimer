@@ -67,6 +67,9 @@ const waitFields = {
     ),
 };
 
+/** The most keys one type_in_terminal call may press. */
+const TERMINAL_KEYS_MAX = 32;
+
 /**
  * Driving a terminal: a bot opens a blank terminal (a session whose window 0 is
  * a plain shell) on a host, types into it as a person would, and reads the
@@ -170,6 +173,7 @@ export class BotTerminalToolsFactory implements BotToolArea {
       }),
       description: promptText('sessions/tools-terminal.type-in-terminal', {
         terminalTextMax: String(TERMINAL_TEXT_MAX),
+        terminalKeysMax: String(TERMINAL_KEYS_MAX),
         terminalWaitMaxSeconds: String(TERMINAL_WAIT_MAX_SECONDS),
       }),
       input: z.object({
@@ -181,7 +185,7 @@ export class BotTerminalToolsFactory implements BotToolArea {
           .describe(promptText('sessions/tools-terminal.type-in-terminal-text')),
         keys: z
           .array(z.enum(TERMINAL_KEYS))
-          .max(32)
+          .max(TERMINAL_KEYS_MAX)
           .optional()
           .describe(promptText('sessions/tools-terminal.type-in-terminal-keys')),
         ...waitFields,

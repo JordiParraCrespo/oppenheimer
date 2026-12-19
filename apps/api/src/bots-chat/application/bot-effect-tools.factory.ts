@@ -77,7 +77,9 @@ export class BotEffectToolsFactory implements BotToolArea {
         name: 'play_effects',
         scope: 'bots:write',
         notOn: [...BOT_CHANNEL_ORIGINS, ...NOT_ON_A_GITHUB_ASK],
-        description: promptText('core/tools-effects.play-effects'),
+        description: promptText('core/tools-effects.play-effects', {
+          sequencesPerTurn: String(EFFECT_SEQUENCES_PER_TURN),
+        }),
         input: playEffectsInput,
         run: async ({ effects }, context) => {
           if (!context.budget.take(SEQUENCE, EFFECT_SEQUENCES_PER_TURN)) {

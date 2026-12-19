@@ -62,7 +62,7 @@ Not published: Artifacts are turned off in this workspace. Give the answer in th
 
 Makes a public link to a page you published; anyone with it can read it.
 
-Opens a public link to one of your artifacts: anyone who has the link reads the page, without an account. It always asks the person first, on a card in Oppenheimer; the link comes only once they say yes, and then you give it to them. A page already shared answers the link it has. Use it only when the person asks for a link, or to pass a page to someone. Being asked to show, send, give or update a page is not that: the page is already theirs in Artifacts, so say where it is, and offer a link in one line only if they want to pass it on. If the page changes, or its link is stopped, after they approve, the approval lapses and the page stays private.
+Opens a public link to one of your artifacts: anyone who has the link reads the page, without an account. It may need the person's yes on a card in Oppenheimer first, depending on your permissions; the link comes once it runs, and then you give it to them. A page already shared answers the link it has. Use it only when the person asks for a link, or to pass a page to someone. Being asked to show, send, give or update a page is not that: the page is already theirs in Artifacts, so say where it is, and offer a link in one line only if they want to pass it on. If the page changes, or its link is stopped, after they approve, the approval lapses and the page stays private.
 
 Limits: one card waits at a time; public links can be turned off in the workspace.
 
@@ -87,6 +87,8 @@ Shared: "{{title}}" is public at {{link}}. Give the person this link; anyone who
 Stops the public link to a page you published; the page itself stays.
 
 Closes the public link of one of your artifacts: the link opens nothing from now on, and sharing the page again later gives a new link. The page stays in Artifacts. Use it when the person asks to stop sharing a page or to take a link down. It does not delete the page: the person deletes pages in Plan's Artifacts.
+
+Limits: one page a call.
 
 <!-- fragment: unshare-artifact-id -->
 

@@ -14,11 +14,13 @@ Lists the person's Telegram bots connected to Oppenheimer, with their account id
 
 Returns each one's name, @username and account id, and whether it is connected. Every other Telegram tool takes one of these.
 
+Limits: none.
+
 <!-- fragment: list-telegram-chats -->
 
 Lists a connected Telegram bot's chats, most recently active first.
 
-A Telegram bot has only the chats people opened with it and the groups it was added to, and only what arrived since it was connected, kept for 90 days. Returns each chat's id and name, whether it is a group, how many messages are kept, and its last message. Read one with read_telegram_chat.
+A Telegram bot has only the chats people opened with it and the groups it was added to, and only what arrived since it was connected, kept for {{retentionDays}} days. Returns each chat's id and name, whether it is a group, how many messages are kept, and its last message. Read one with read_telegram_chat.
 
 Limits: at most {{telegramChatsLimitMax}} chats.
 

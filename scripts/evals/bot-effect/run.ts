@@ -25,7 +25,10 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EFFECTS_PER_TURN } from '../../../apps/api/src/bots-chat/domain/bot-effect.policy';
+import {
+  EFFECT_SEQUENCES_PER_TURN,
+  EFFECTS_PER_TURN,
+} from '../../../apps/api/src/bots-chat/domain/bot-effect.policy';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
 import { promptText } from '../../../apps/api/src/bots-chat/domain/bot-prompt-text.policy';
 import {
@@ -85,7 +88,9 @@ const PLAY_EFFECT: EvalTool = {
 
 const PLAY_EFFECTS: EvalTool = {
   name: 'play_effects',
-  description: promptText('core/tools-effects.play-effects'),
+  description: promptText('core/tools-effects.play-effects', {
+    sequencesPerTurn: String(EFFECT_SEQUENCES_PER_TURN),
+  }),
   inputSchema: {
     type: 'object',
     additionalProperties: false,

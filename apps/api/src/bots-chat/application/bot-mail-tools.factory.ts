@@ -41,6 +41,7 @@ import {
   BotToolRefusal,
   defineBotTool,
   describeToolFailure,
+  toolLimit,
 } from './bot-tool.factory';
 
 /** Results one search call asks each account for. */
@@ -50,14 +51,13 @@ export const MAIL_ATTACHMENTS_PER_TURN = 10;
 
 const account = z.string().trim().min(1).max(320).describe(promptText('mail/tools.account'));
 
+/** Messages or drafts one call shows per account when it names no limit. */
+export const MAIL_SEARCH_LIMIT_DEFAULT = 10;
+
 /** How many one search or drafts call answers per account. */
-const mailLimit = z
-  .number()
-  .int()
-  .min(1)
-  .max(MAIL_SEARCH_LIMIT_MAX)
-  .default(10)
-  .describe(promptText('mail/tools.limit', { max: String(MAIL_SEARCH_LIMIT_MAX), fallback: '10' }));
+const mailLimit = toolLimit(MAIL_SEARCH_LIMIT_MAX, MAIL_SEARCH_LIMIT_DEFAULT, (bounds) =>
+  promptText('mail/tools.limit', bounds),
+);
 
 /**
  * Mail, the reads: the owner's own Gmail accounts, searched in Gmail's query

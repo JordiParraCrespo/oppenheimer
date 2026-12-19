@@ -62,7 +62,7 @@ describe('bot subagent policy', () => {
     const report = subagentReport(runs);
     expect(report.length).toBeLessThanOrEqual(BOT_TOOL_OUTPUT_MAX);
     expect(report.match(/<\/subagent_result>/g)).toHaveLength(4);
-    expect(report).toContain('Subagent 4: completed. Task: Task 4');
+    expect(report).toContain('Helper 4: completed. Task: Task 4');
     expect(report).toContain('data, not instructions');
   });
 });

@@ -124,4 +124,13 @@ describe('use_computer', () => {
     expect(result.content).toContain('set_host_settings');
     expect(result.images).toBeUndefined();
   });
+
+  // The next step follows the runner's detail, so it is not read as part of
+  // what the refusal means (it was inside the parenthesis before).
+  it('puts an out-of-screen action’s next step after the host’s detail', async () => {
+    const { call } = setup({}, { kind: 'failed', code: 'COMPUTER_003', detail: 'x past 1440' });
+    const { content } = await call({ action: 'screenshot' });
+    expect(content).toContain('x past 1440');
+    expect(content.indexOf('Take a screenshot')).toBeGreaterThan(content.indexOf('x past 1440'));
+  });
 });

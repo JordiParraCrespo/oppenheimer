@@ -22,7 +22,7 @@ Ends your goal as met or blocked, with the check or what you need.
 
 Says your goal is done or stuck. outcome met: you ran its check and it holds; when this turn ends a reviewer reads what you showed and ends the goal, or sends you on with its reason. outcome blocked: it cannot go on without the person; it pauses until they resume it. Say why in reason and in your reply. When the person asks you to stop the goal outside its own turns, met ends it at once: say in reason that they stopped it.
 
-Limits: reason at most 1,000 characters.
+Limits: reason at most {{reasonMax}} characters.
 
 <!-- fragment: end-goal-reason -->
 

@@ -86,6 +86,8 @@ Archives a project: nothing new starts or lists in it, and its automations pause
 
 Archives a project. Nothing new can be started or listed in it, its automations are paused, and its tasks and closed sessions stay where they are. It is refused while the project has sessions that are not closed: move them with move_session, or close them first. Projects are never deleted; archiving is what the console calls deleting. It asks the person first, on every call, unless their permissions let it run, so make sure in the chat that they mean it. restore_project brings it back with its name and slug, but its automations stay paused until the person resumes them.
 
+Limits: none.
+
 <!-- fragment: archive-project-project-id -->
 
 The project to archive (from list_projects). Required.
@@ -112,6 +114,8 @@ Brings an archived project back, so work can start in it again.
 
 Restores an archived project (list_projects with include_archived shows them). Work can be started and listed in it again, with its name, slug, repositories, tasks and past sessions as they were. The automations its archive paused stay paused until the person resumes them: say so, and point the person at them (list_automations with its project_id). Restoring an active project changes nothing. When the person names an archived project loosely and more than one fits, ask which.
 
+Limits: none.
+
 <!-- fragment: restore-project-project-id -->
 
 An archived project id, from list_projects with include_archived. Required.
@@ -130,6 +134,8 @@ Restored project {{id}} "{{name}}"; work can be started in it again. The automat
 Moves a session to another project, or to Unassigned.
 
 Moves a session to another project, or to Unassigned when project_id is null. Only the project it is filed under changes: the session keeps its id, history, state, worktree and branch, and a running agent is not interrupted. The move is recorded in the session's log. A closed session cannot be moved, nor one moved into an archived project. When the person names the session or the project loosely, find them with sessions_list or list_projects, and ask if more than one fits.
+
+Limits: none.
 
 <!-- fragment: move-session-session-id -->
 

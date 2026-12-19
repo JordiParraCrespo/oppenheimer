@@ -11,6 +11,7 @@ import {
   placesErrorMessageOf,
 } from './google-places.util';
 import {
+  PLACES_SEARCH_RESULTS,
   type PlaceCandidate,
   type PlaceDetails,
   type PlaceSearch,
@@ -20,8 +21,6 @@ import {
 } from './places.port';
 
 const TIMEOUT_MS = 10_000;
-/** Results a search returns: enough to see every branch of a name in an area. */
-const SEARCH_RESULTS = 5;
 
 /**
  * Field masks, each the least a step needs, since Google bills by the
@@ -111,7 +110,7 @@ export class GooglePlacesGateway implements PlacesPort {
   ): Promise<PlaceCandidate[]> {
     const body = await this.call(access, 'POST', '/v1/places:searchText', SEARCH_FIELDS, signal, {
       textQuery: search.textQuery,
-      pageSize: SEARCH_RESULTS,
+      pageSize: PLACES_SEARCH_RESULTS,
       ...(search.languageCode ? { languageCode: search.languageCode } : {}),
       ...(search.near
         ? {

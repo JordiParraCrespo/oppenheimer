@@ -12,6 +12,8 @@ Reads a page of Oppenheimer's own guide; use it before answering about the produ
 
 Reads Oppenheimer's own guide: what Oppenheimer is, how its hosts, sessions, projects, bots, routines, automations, inbox, GitHub, CLI and MCP work, where things are in the console and how to set them up. Use it before answering any question about Oppenheimer itself or about what bots can do in it, and answer from what it says. With no page it lists the pages and what each covers; with a page id it returns that page.
 
+Limits: one page a call, its name at most {{pageNameMax}} characters.
+
 <!-- fragment: read-oppenheimer-docs-page -->
 
 The page to read, by its id from the index ("sessions"); a `./sessions.md` link works too. Leave it out for the index.

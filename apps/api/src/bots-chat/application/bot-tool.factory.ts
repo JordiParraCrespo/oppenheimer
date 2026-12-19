@@ -389,6 +389,25 @@ export interface BotToolArea {
 }
 
 /**
+ * A call's `limit`: how many it answers, from 1 to `max`, `fallback` when left
+ * out. The schema is one shape for every area; `describe` is the area's own
+ * words for it, given the two bounds as text.
+ */
+export function toolLimit(
+  max: number,
+  fallback: number,
+  describe: (bounds: { max: string; fallback: string }) => string,
+) {
+  return z
+    .number()
+    .int()
+    .min(1)
+    .max(max)
+    .default(fallback)
+    .describe(describe({ max: String(max), fallback: String(fallback) }));
+}
+
+/**
  * Turns a spec into a tool both engines can run: the input checked against
  * its schema (a bad call comes back as an error the model can correct), the
  * answer cut to a size a prompt can hold, and an `AppError` read back as its

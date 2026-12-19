@@ -55,6 +55,9 @@ const ISSUES_LIMIT_DEFAULT = 20;
 
 /** GitHub's own limit on an issue title. */
 const TITLE_LIMIT = 256;
+
+/** The most labels a filter, or labels and assignees an issue, takes in one call. */
+const ISSUE_TAGS_MAX = 10;
 const LOGIN = z.string().trim().min(1).max(39);
 const LABEL = z.string().trim().min(1).max(50);
 
@@ -103,9 +106,11 @@ export class BotIssueToolsFactory implements BotToolArea {
           .describe(promptText('github/tools-issue.list-issues-state')),
         labels: z
           .array(LABEL)
-          .max(10)
+          .max(ISSUE_TAGS_MAX)
           .default([])
-          .describe(promptText('github/tools-issue.list-issues-labels')),
+          .describe(
+            promptText('github/tools-issue.list-issues-labels', { max: String(ISSUE_TAGS_MAX) }),
+          ),
         assignee: LOGIN.optional().describe(promptText('github/tools-issue.list-issues-assignee')),
         author: LOGIN.optional().describe(promptText('github/tools-issue.list-issues-author')),
         limit: z
@@ -188,7 +193,11 @@ export class BotIssueToolsFactory implements BotToolArea {
       sharesOutside: true,
       subject: async (input, context) =>
         repositorySubject(input, await this.repositoryName(context, input).catch(() => null)),
-      description: promptText('github/tools-issue.create-issue'),
+      description: promptText('github/tools-issue.create-issue', {
+        titleMax: String(TITLE_LIMIT),
+        bodyMax: String(REVIEW_COMMENT_MAX),
+        tagsMax: String(ISSUE_TAGS_MAX),
+      }),
       input: z.object({
         ...repository,
         title: z
@@ -207,14 +216,20 @@ export class BotIssueToolsFactory implements BotToolArea {
           .describe(promptText('github/tools-issue.create-issue-body')),
         labels: z
           .array(LABEL)
-          .max(10)
+          .max(ISSUE_TAGS_MAX)
           .default([])
-          .describe(promptText('github/tools-issue.create-issue-labels')),
+          .describe(
+            promptText('github/tools-issue.create-issue-labels', { max: String(ISSUE_TAGS_MAX) }),
+          ),
         assignees: z
           .array(LOGIN)
-          .max(10)
+          .max(ISSUE_TAGS_MAX)
           .default([])
-          .describe(promptText('github/tools-issue.create-issue-assignees')),
+          .describe(
+            promptText('github/tools-issue.create-issue-assignees', {
+              max: String(ISSUE_TAGS_MAX),
+            }),
+          ),
       }),
       // A repository the installations no longer cover raises no card.
       normalize: async (input, context) => {
@@ -256,7 +271,9 @@ export class BotIssueToolsFactory implements BotToolArea {
       sharesOutside: true,
       subject: async (input, context) =>
         repositorySubject(input, await this.repositoryName(context, input).catch(() => null)),
-      description: promptText('github/tools-issue.comment-on-issue'),
+      description: promptText('github/tools-issue.comment-on-issue', {
+        bodyMax: String(REVIEW_COMMENT_MAX),
+      }),
       input: z.object({
         ...issue,
         body: z

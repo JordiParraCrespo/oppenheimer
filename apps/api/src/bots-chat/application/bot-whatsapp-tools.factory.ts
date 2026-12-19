@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { WHATSAPP_RETENTION_DAYS } from '@oppenheimer/shared';
 import { WHATSAPP_TEXT_MAX_CHARS } from '@oppenheimer/shared/protocol';
 import { z } from 'zod/v4';
 import {
@@ -38,6 +39,7 @@ import {
   type BotToolDefinition,
   BotToolRefusal,
   defineBotTool,
+  toolLimit,
 } from './bot-tool.factory';
 import {
   whatsappAccountInput as account,
@@ -52,15 +54,13 @@ export const WHATSAPP_READ_LIMIT_MAX = 100;
 /** Matches one search shows at most. */
 export const WHATSAPP_SEARCH_LIMIT_MAX = 50;
 
-/** How many one call answers, from 1 to `max`, `fallback` when left out. */
+/** Chats, messages and matches a call shows when it names no limit. */
+const WHATSAPP_CHATS_LIMIT_DEFAULT = 20;
+const WHATSAPP_READ_LIMIT_DEFAULT = 30;
+const WHATSAPP_SEARCH_LIMIT_DEFAULT = 20;
+
 function whatsappLimit(max: number, fallback: number) {
-  return z
-    .number()
-    .int()
-    .min(1)
-    .max(max)
-    .default(fallback)
-    .describe(promptText('whatsapp/tools.limit', { max: String(max), fallback: String(fallback) }));
+  return toolLimit(max, fallback, (bounds) => promptText('whatsapp/tools.limit', bounds));
 }
 
 /** What a send carries once its card is raised: the number and the chat, resolved. */
@@ -144,10 +144,11 @@ export class BotWhatsappToolsFactory implements BotToolArea {
       scope: 'whatsapp:read',
       description: promptText('whatsapp/tools.list-whatsapp-chats', {
         whatsappChatsLimitMax: String(WHATSAPP_CHATS_LIMIT_MAX),
+        retentionDays: String(WHATSAPP_RETENTION_DAYS),
       }),
       input: z.object({
         account: account.optional(),
-        limit: whatsappLimit(WHATSAPP_CHATS_LIMIT_MAX, 20),
+        limit: whatsappLimit(WHATSAPP_CHATS_LIMIT_MAX, WHATSAPP_CHATS_LIMIT_DEFAULT),
       }),
       run: async (input, context) => {
         const chosen = await this.accounts.one(context.owner, input.account);
@@ -180,7 +181,7 @@ export class BotWhatsappToolsFactory implements BotToolArea {
       input: z.object({
         account: account.optional(),
         chat,
-        limit: whatsappLimit(WHATSAPP_READ_LIMIT_MAX, 30),
+        limit: whatsappLimit(WHATSAPP_READ_LIMIT_MAX, WHATSAPP_READ_LIMIT_DEFAULT),
         before: z.iso
           .datetime({ offset: true })
           .optional()
@@ -230,7 +231,7 @@ export class BotWhatsappToolsFactory implements BotToolArea {
           .min(2)
           .max(200)
           .describe(promptText('whatsapp/tools.search-whatsapp-query')),
-        limit: whatsappLimit(WHATSAPP_SEARCH_LIMIT_MAX, 20),
+        limit: whatsappLimit(WHATSAPP_SEARCH_LIMIT_MAX, WHATSAPP_SEARCH_LIMIT_DEFAULT),
       }),
       run: async (input, context) => {
         const chosen = await this.accounts.one(context.owner, input.account);

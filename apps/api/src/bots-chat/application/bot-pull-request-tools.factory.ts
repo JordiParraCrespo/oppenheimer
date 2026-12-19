@@ -43,6 +43,9 @@ import {
   repositorySubject,
 } from './bot-tool.factory';
 
+/** The most line comments one review takes. */
+const REVIEW_LINE_COMMENTS_MAX = 50;
+
 /** The three ids every pull request tool takes, as list_pull_requests gives them. */
 const address = {
   installation_id: z
@@ -216,7 +219,9 @@ export class BotPullRequestToolsFactory implements BotToolArea {
       asks: true,
       sharesOutside: true,
       subject: (input, context) => this.repositorySubject(context, input),
-      description: promptText('github/tools-pull-request.comment-on-pull-request'),
+      description: promptText('github/tools-pull-request.comment-on-pull-request', {
+        bodyMax: String(REVIEW_COMMENT_MAX),
+      }),
       input: z
         .object({
           ...address,
@@ -295,7 +300,10 @@ export class BotPullRequestToolsFactory implements BotToolArea {
       asks: true,
       sharesOutside: true,
       subject: (input, context) => this.repositorySubject(context, input),
-      description: promptText('github/tools-pull-request.review-pull-request'),
+      description: promptText('github/tools-pull-request.review-pull-request', {
+        lineCommentsMax: String(REVIEW_LINE_COMMENTS_MAX),
+        bodyMax: String(REVIEW_COMMENT_MAX),
+      }),
       input: z
         .object({
           ...address,
@@ -310,9 +318,13 @@ export class BotPullRequestToolsFactory implements BotToolArea {
             .describe(promptText('github/tools-pull-request.review-pull-request-body')),
           comments: z
             .array(lineComment)
-            .max(50)
+            .max(REVIEW_LINE_COMMENTS_MAX)
             .default([])
-            .describe(promptText('github/tools-pull-request.review-pull-request-comments')),
+            .describe(
+              promptText('github/tools-pull-request.review-pull-request-comments', {
+                max: String(REVIEW_LINE_COMMENTS_MAX),
+              }),
+            ),
         })
         .refine(
           (value) =>
