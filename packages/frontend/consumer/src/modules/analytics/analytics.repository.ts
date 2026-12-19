@@ -7,7 +7,9 @@ import {
   type LimitAnalyticsResponseDto,
   type SessionAnalyticsBreakdownResponseDto,
   type SessionAnalyticsResponseDto,
+  type ToolAnalyticsBreakdownResponseDto,
   type ToolAnalyticsResponseDto,
+  type ToolAnalyticsToolDto,
 } from '@oppenheimer/api-client';
 import { callApi } from '@oppenheimer/frontend-core';
 import { injectable } from 'inversify';
@@ -15,7 +17,10 @@ import type {
   LimitAnalytics,
   LimitAnalyticsQuery,
   ToolAnalytics,
+  ToolAnalyticsBreakdown,
+  ToolAnalyticsBreakdownQuery,
   ToolAnalyticsQuery,
+  ToolAnalyticsTool,
 } from './ai-pages';
 import type {
   Analytics,
@@ -167,6 +172,19 @@ function toBotAnalytics(data: BotAnalyticsResponseDto): BotAnalytics {
   };
 }
 
+/** A tool's row, with failures nobody reported as `null` whether the API left them out or sent them. */
+function toTool(row: ToolAnalyticsToolDto): ToolAnalyticsTool {
+  return {
+    source: row.source,
+    tool: row.tool,
+    server: row.server ?? null,
+    calls: row.calls,
+    errors: row.errors ?? null,
+    measuredCalls: row.measuredCalls,
+    previousCalls: row.previousCalls,
+  };
+}
+
 /** AI's Tools page, with failures nobody reported as `null` whether the API left them out or sent them. */
 function toToolAnalytics(data: ToolAnalyticsResponseDto): ToolAnalytics {
   const calls = <T extends { errors?: number | null }>(row: T) => ({
@@ -187,8 +205,22 @@ function toToolAnalytics(data: ToolAnalyticsResponseDto): ToolAnalytics {
     },
     callsByDay: { sessions: data.callsByDay.sessions, bots: data.callsByDay.bots ?? null },
     errorsByDay: data.errorsByDay,
-    tools: data.tools.map((row) => ({ ...calls(row), server: row.server ?? null })),
+    grown: data.grown.map(toTool),
+    failing: data.failing.map((row) => ({ ...toTool(row), rate: row.rate })),
     servers: data.servers.map(calls),
+  };
+}
+
+function toToolBreakdown({
+  data,
+  meta,
+}: ToolAnalyticsBreakdownResponseDto): ToolAnalyticsBreakdown {
+  return {
+    rows: data.map(toTool),
+    total: meta.total,
+    page: meta.page,
+    limit: meta.limit,
+    pages: meta.totalPages,
   };
 }
 
@@ -250,6 +282,13 @@ export class AnalyticsRepository {
   tools(query: ToolAnalyticsQuery): Promise<ToolAnalytics> {
     return callApi(AnalyticsErrors.FETCH_FAILED, async (api) =>
       toToolAnalytics(await api.body(heyApiSdk.findToolAnalytics({ query }))),
+    );
+  }
+
+  /** One page of every tool called over a range, most calls first. */
+  toolsBreakdown(query: ToolAnalyticsBreakdownQuery): Promise<ToolAnalyticsBreakdown> {
+    return callApi(AnalyticsErrors.FETCH_FAILED, async (api) =>
+      toToolBreakdown(await api.body(heyApiSdk.findToolAnalyticsBreakdown({ query }))),
     );
   }
 

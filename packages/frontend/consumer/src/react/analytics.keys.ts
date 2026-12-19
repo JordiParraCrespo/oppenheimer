@@ -1,6 +1,10 @@
 'use client';
 
-import type { LimitAnalyticsQuery, ToolAnalyticsQuery } from '../modules/analytics/ai-pages';
+import type {
+  LimitAnalyticsQuery,
+  ToolAnalyticsBreakdownQuery,
+  ToolAnalyticsQuery,
+} from '../modules/analytics/ai-pages';
 import type { AnalyticsBreakdownQuery, AnalyticsQuery } from '../modules/analytics/analytics';
 import type { BotAnalyticsQuery } from '../modules/analytics/bot-analytics';
 import type {
@@ -26,6 +30,9 @@ export const analyticsKeys = {
   botsOf: (query: BotAnalyticsQuery) => [...analyticsKeys.bots(), query] as const,
   /** AI's Tools page: one per range, day, zone and project. */
   toolsOf: (query: ToolAnalyticsQuery) => [...analyticsKeys.all, 'tools', query] as const,
+  /** The Tools page's table: one per range, zone, project and page. */
+  toolsBreakdownOf: (query: ToolAnalyticsBreakdownQuery) =>
+    [...analyticsKeys.all, 'tools-breakdown', query] as const,
   /** AI's Limits page: one per range, day and zone. */
   limitsOf: (query: LimitAnalyticsQuery) => [...analyticsKeys.all, 'limits', query] as const,
 };

@@ -4691,6 +4691,39 @@ export type SessionAnalyticsResponseDto = {
     hosts: Array<SessionHostCountDto>;
 };
 
+export type ToolAnalyticsToolDto = {
+    calls: number;
+    /**
+     * Calls whose result was an error; null when no agent behind them said.
+     */
+    errors?: number | null;
+    /**
+     * Calls whose agent said whether they failed: what a failure rate divides by.
+     */
+    measuredCalls: number;
+    /**
+     * An agent’s tool in a session, or a bot’s own.
+     */
+    source: 'sessions' | 'bots';
+    /**
+     * As called; an agent’s MCP tool keeps `mcp__server__tool`.
+     */
+    tool: string;
+    /**
+     * The MCP server of an agent’s MCP tool; null for an agent’s own tools and every bot’s.
+     */
+    server?: string | null;
+    /**
+     * Calls in the range before; 0 for a tool that appeared.
+     */
+    previousCalls: number;
+};
+
+export type ToolAnalyticsBreakdownResponseDto = {
+    data: Array<ToolAnalyticsToolDto>;
+    meta: AnalyticsBreakdownMetaDto;
+};
+
 export type ToolAnalyticsTotalsDto = {
     calls: number;
     /**
@@ -4740,7 +4773,7 @@ export type ToolCallsByDayDto = {
     bots?: Array<number> | null;
 };
 
-export type ToolAnalyticsToolDto = {
+export type ToolAnalyticsFailingToolDto = {
     calls: number;
     /**
      * Calls whose result was an error; null when no agent behind them said.
@@ -4763,17 +4796,13 @@ export type ToolAnalyticsToolDto = {
      */
     server?: string | null;
     /**
-     * In the order of `days`.
-     */
-    callsByDay: Array<number>;
-    /**
-     * Reported failures, in the order of `days`.
-     */
-    errorsByDay: Array<number>;
-    /**
      * Calls in the range before; 0 for a tool that appeared.
      */
     previousCalls: number;
+    /**
+     * Failures over the calls whose agent reported them, 0 to 1.
+     */
+    rate: number;
 };
 
 export type ToolAnalyticsServerDto = {
@@ -4820,9 +4849,13 @@ export type ToolAnalyticsResponseDto = {
      */
     errorsByDay: Array<number>;
     /**
-     * Most calls first.
+     * At most 8 tools whose calls grew most against the range before, a tool that appeared by all its calls. Every tool is `GET /analytics/tools/breakdown`.
      */
-    tools: Array<ToolAnalyticsToolDto>;
+    grown: Array<ToolAnalyticsToolDto>;
+    /**
+     * At most 8 tools by the share of their reported calls that failed, of those with at least 5 reported calls and a failure.
+     */
+    failing: Array<ToolAnalyticsFailingToolDto>;
     /**
      * Most calls first.
      */
@@ -17705,6 +17738,43 @@ export type FindSessionAnalyticsResponses = {
 };
 
 export type FindSessionAnalyticsResponse = FindSessionAnalyticsResponses[keyof FindSessionAnalyticsResponses];
+
+export type FindToolAnalyticsBreakdownData = {
+    body?: never;
+    path?: never;
+    query: {
+        limit?: number;
+        page?: number;
+        projectId?: string;
+        timeZone: string;
+        to: string;
+        from: string;
+    };
+    url: '/api/v1/analytics/tools/breakdown';
+};
+
+export type FindToolAnalyticsBreakdownErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindToolAnalyticsBreakdownError = FindToolAnalyticsBreakdownErrors[keyof FindToolAnalyticsBreakdownErrors];
+
+export type FindToolAnalyticsBreakdownResponses = {
+    200: ToolAnalyticsBreakdownResponseDto;
+};
+
+export type FindToolAnalyticsBreakdownResponse = FindToolAnalyticsBreakdownResponses[keyof FindToolAnalyticsBreakdownResponses];
 
 export type FindToolAnalyticsData = {
     body?: never;

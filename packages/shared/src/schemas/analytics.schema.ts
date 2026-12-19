@@ -79,6 +79,31 @@ export const analyticsToolsQuerySchema = z
 export type AnalyticsToolsQueryDto = z.infer<typeof analyticsToolsQuerySchema>;
 
 /**
+ * The fewest reported calls a tool needs before its failure rate is ranked on
+ * the Tools page: one failed call of two is noise.
+ */
+export const TOOL_FAILURE_RATE_MIN_CALLS = 5;
+
+/**
+ * `GET /analytics/tools/breakdown`: one page of every tool called over a
+ * range, most calls first.
+ */
+export const analyticsToolsBreakdownQuerySchema = paginationSchema
+  .extend({
+    from: calendarDateSchema,
+    /** Included. */
+    to: calendarDateSchema,
+    timeZone: timeZoneSchema,
+    projectId: z.string().uuid().optional(),
+  })
+  .refine((query) => query.from <= query.to, { path: ['to'] })
+  .refine((query) => planStatsDays(query.from, query.to) <= ANALYTICS_MAX_DAYS, {
+    path: ['from'],
+  });
+
+export type AnalyticsToolsBreakdownQueryDto = z.infer<typeof analyticsToolsBreakdownQuerySchema>;
+
+/**
  * `GET /analytics/limits`: the plan's windows over a range. A window is an
  * account's, never a project's, so it takes no project.
  */

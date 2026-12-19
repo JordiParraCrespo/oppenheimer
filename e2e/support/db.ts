@@ -539,3 +539,35 @@ export async function insertAttendedSessions(
   );
   return { projectIds: [even, odd] };
 }
+
+/**
+ * `count` tools called today by one cloud session's agent in a new project of
+ * the workspace, written straight to the meter Analytics reads: what a
+ * runner's usage reports leave behind, without a runner. Tool i is
+ * `e2e_tool_<i>` with `2 × (count - i)` calls, so the busiest is the first;
+ * from the fifth call on, one failed in every five.
+ */
+export async function insertToolCalls(
+  organizationId: string,
+  userId: string,
+  count: number,
+): Promise<void> {
+  await query(
+    `WITH project AS (
+       INSERT INTO "project" ("organizationId", "name", "slug")
+       VALUES ($1, 'Tools', 'tools-' || substr(md5(random()::text), 1, 8))
+       RETURNING "id"
+     ), made AS (
+       INSERT INTO "work_session" ("organizationId", "projectId", "createdByUserId", "name", "slug", "agent", "place")
+       SELECT $1, project."id", $2, 'Tool calls', 'tool-calls-' || substr(md5(random()::text), 1, 8),
+              'claude-code', 'cloud'
+         FROM project
+       RETURNING "id"
+     )
+     INSERT INTO "session_tool_usage" ("organizationId", "sessionId", "source", "hourStart", "tool", "calls", "errors")
+     SELECT $1, made."id", 'main', date_trunc('hour', now()), 'e2e_tool_' || lpad(n::text, 2, '0'),
+            ($3::int - n) * 2, (($3::int - n) * 2) / 5
+       FROM made, generate_series(0, $3::int - 1) AS n`,
+    [organizationId, userId, count],
+  );
+}

@@ -21789,9 +21789,124 @@
         ]
       }
     },
+    "/api/v1/analytics/tools/breakdown": {
+      "get": {
+        "description": "Every tool the agents in sessions and the bots called from `from` to `to` (included, at most 366 days) in `timeZone`, counted as `GET /analytics/tools` counts them: most calls first, then by name and source, so a tool sits on one page only. Each row has its calls, its failures and the calls whose agent reported them, and its calls in the range of the same length before. A bot’s tools are its own, under no MCP server; with `projectId` the bots are left out. Every tool is in `meta.total`; a page past the end answers the last page.",
+        "operationId": "findToolAnalyticsBreakdown",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 10,
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "projectId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "Europe/Madrid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-12-04",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-11-05",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolAnalyticsBreakdownResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Every tool called in a range, one page at a time",
+        "tags": [
+          "Analytics"
+        ]
+      }
+    },
     "/api/v1/analytics/tools": {
       "get": {
-        "description": "The tools the agents in sessions and the bots called from `from` to `to` (included, at most 366 days) in `timeZone`: calls and failures per tool, per MCP server and per day, split by source, each tool against the range of the same length before it. A bot’s tools are its own, under no MCP server. A bot has no project, so with `projectId` the bots are left out and `botsLeftOut` says so.",
+        "description": "The tools the agents in sessions and the bots called from `from` to `to` (included, at most 366 days) in `timeZone`: calls and failures per MCP server and per day, split by source, against the range of the same length before it, with the tools that grew most and the ones that failed most often. Every tool, one page at a time, is `GET /analytics/tools/breakdown`. A bot’s tools are its own, under no MCP server. A bot has no project, so with `projectId` the bots are left out and `botsLeftOut` says so.",
         "operationId": "findToolAnalytics",
         "parameters": [
           {
@@ -43809,6 +43924,69 @@
           "hosts"
         ]
       },
+      "ToolAnalyticsToolDto": {
+        "type": "object",
+        "properties": {
+          "calls": {
+            "type": "number"
+          },
+          "errors": {
+            "type": "number",
+            "nullable": true,
+            "description": "Calls whose result was an error; null when no agent behind them said."
+          },
+          "measuredCalls": {
+            "type": "number",
+            "description": "Calls whose agent said whether they failed: what a failure rate divides by."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "sessions",
+              "bots"
+            ],
+            "description": "An agent’s tool in a session, or a bot’s own."
+          },
+          "tool": {
+            "type": "string",
+            "description": "As called; an agent’s MCP tool keeps `mcp__server__tool`."
+          },
+          "server": {
+            "type": "string",
+            "nullable": true,
+            "description": "The MCP server of an agent’s MCP tool; null for an agent’s own tools and every bot’s."
+          },
+          "previousCalls": {
+            "type": "number",
+            "description": "Calls in the range before; 0 for a tool that appeared."
+          }
+        },
+        "required": [
+          "calls",
+          "measuredCalls",
+          "source",
+          "tool",
+          "previousCalls"
+        ]
+      },
+      "ToolAnalyticsBreakdownResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ToolAnalyticsToolDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AnalyticsBreakdownMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
       "ToolAnalyticsTotalsDto": {
         "type": "object",
         "properties": {
@@ -43908,7 +44086,7 @@
           "sessions"
         ]
       },
-      "ToolAnalyticsToolDto": {
+      "ToolAnalyticsFailingToolDto": {
         "type": "object",
         "properties": {
           "calls": {
@@ -43940,23 +44118,14 @@
             "nullable": true,
             "description": "The MCP server of an agent’s MCP tool; null for an agent’s own tools and every bot’s."
           },
-          "callsByDay": {
-            "description": "In the order of `days`.",
-            "type": "array",
-            "items": {
-              "type": "number"
-            }
-          },
-          "errorsByDay": {
-            "description": "Reported failures, in the order of `days`.",
-            "type": "array",
-            "items": {
-              "type": "number"
-            }
-          },
           "previousCalls": {
             "type": "number",
             "description": "Calls in the range before; 0 for a tool that appeared."
+          },
+          "rate": {
+            "type": "number",
+            "description": "Failures over the calls whose agent reported them, 0 to 1.",
+            "example": 0.25
           }
         },
         "required": [
@@ -43964,9 +44133,8 @@
           "measuredCalls",
           "source",
           "tool",
-          "callsByDay",
-          "errorsByDay",
-          "previousCalls"
+          "previousCalls",
+          "rate"
         ]
       },
       "ToolAnalyticsServerDto": {
@@ -44061,11 +44229,18 @@
               "type": "number"
             }
           },
-          "tools": {
-            "description": "Most calls first.",
+          "grown": {
+            "description": "At most 8 tools whose calls grew most against the range before, a tool that appeared by all its calls. Every tool is `GET /analytics/tools/breakdown`.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ToolAnalyticsToolDto"
+            }
+          },
+          "failing": {
+            "description": "At most 8 tools by the share of their reported calls that failed, of those with at least 5 reported calls and a failure.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ToolAnalyticsFailingToolDto"
             }
           },
           "servers": {
@@ -44088,7 +44263,8 @@
           "bySource",
           "callsByDay",
           "errorsByDay",
-          "tools",
+          "grown",
+          "failing",
           "servers"
         ]
       },

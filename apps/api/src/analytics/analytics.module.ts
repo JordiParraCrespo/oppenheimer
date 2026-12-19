@@ -9,6 +9,7 @@ import { TasksModule } from '../tasks/tasks.module';
 import { AnalyticsMapper } from './analytics.mapper';
 import { AnalyticsSourcesResolver } from './application/analytics-sources.resolver';
 import { SessionTabSourcesResolver } from './application/session-tab-sources.resolver';
+import { ToolSourcesResolver } from './application/tool-sources.resolver';
 import { FindAnalyticsHttpController } from './queries/find-analytics/find-analytics.http.controller';
 import { FindAnalyticsQueryHandler } from './queries/find-analytics/find-analytics.query-handler';
 import { FindAnalyticsBreakdownHttpController } from './queries/find-analytics-breakdown/find-analytics-breakdown.http.controller';
@@ -23,6 +24,9 @@ import { FindSessionAnalyticsBreakdownHttpController } from './queries/find-sess
 import { FindSessionAnalyticsBreakdownQueryHandler } from './queries/find-session-analytics-breakdown/find-session-analytics-breakdown.query-handler';
 import { FindToolAnalyticsHttpController } from './queries/find-tool-analytics/find-tool-analytics.http.controller';
 import { FindToolAnalyticsQueryHandler } from './queries/find-tool-analytics/find-tool-analytics.query-handler';
+import { FindToolAnalyticsBreakdownHttpController } from './queries/find-tool-analytics-breakdown/find-tool-analytics-breakdown.http.controller';
+import { FindToolAnalyticsBreakdownQueryHandler } from './queries/find-tool-analytics-breakdown/find-tool-analytics-breakdown.query-handler';
+import { ToolAnalyticsMapper } from './tool-analytics.mapper';
 
 /**
  * Analytics: a person's time on sessions, the agents' and the bots' tokens,
@@ -48,6 +52,7 @@ import { FindToolAnalyticsQueryHandler } from './queries/find-tool-analytics/fin
     FindAnalyticsHttpController,
     FindSessionAnalyticsBreakdownHttpController,
     FindSessionAnalyticsHttpController,
+    FindToolAnalyticsBreakdownHttpController,
     FindToolAnalyticsHttpController,
     FindLimitAnalyticsHttpController,
     FindBotAnalyticsHttpController,
@@ -60,9 +65,12 @@ import { FindToolAnalyticsQueryHandler } from './queries/find-tool-analytics/fin
     FindSessionAnalyticsBreakdownQueryHandler,
     SessionTabSourcesResolver,
     FindToolAnalyticsQueryHandler,
+    FindToolAnalyticsBreakdownQueryHandler,
+    ToolSourcesResolver,
     FindLimitAnalyticsQueryHandler,
     FindBotAnalyticsQueryHandler,
     AnalyticsMapper,
+    ToolAnalyticsMapper,
   ],
 })
 export class AnalyticsModule {}

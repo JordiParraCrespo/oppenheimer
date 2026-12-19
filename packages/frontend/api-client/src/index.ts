@@ -419,6 +419,8 @@ export type {
   TelegramAccountResponseDto,
   TelegramOwnerLinkResponseDto,
   ToggleFeatureFlagRequest,
+  ToolAnalyticsBreakdownResponseDto,
+  ToolAnalyticsFailingToolDto,
   ToolAnalyticsResponseDto,
   ToolAnalyticsServerDto,
   ToolAnalyticsToolDto,

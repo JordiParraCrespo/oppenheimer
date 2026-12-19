@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { getSession, signedUpContext } from '../../support/auth';
-import { insertAttendedSessions } from '../../support/db';
+import { insertAttendedSessions, insertToolCalls } from '../../support/db';
 
 interface Breakdown {
   data: {
@@ -19,7 +19,8 @@ const today = () => new Date().toISOString().slice(0, 10);
  * Analytics' breakdowns page on the API: every session that counted is in
  * the total and on exactly one page, past the 500 the overview and the
  * Sessions tab once cut their lists at, and the figures' reads no longer send
- * the lists at all. The Sessions tab's totals once counted only the 500 most
+ * the lists at all. AI's Tools page once sent every tool for the browser to
+ * rank and slice. The Sessions tab's totals once counted only the 500 most
  * recently active sessions.
  */
 test.describe('Analytics breakdown', () => {
@@ -113,6 +114,59 @@ test.describe('Analytics breakdown', () => {
       [projectIds[0], 303],
       [projectIds[1], 302],
     ]);
+  });
+
+  test("pages AI's every-tool table and ranks the lists on the API", async () => {
+    const { api, userId } = await signedUpContext('analytics-tools');
+    const { session } = (await (await getSession(api)).json()) as {
+      session: { activeOrganizationId: string };
+    };
+    await insertToolCalls(session.activeOrganizationId, userId, 25);
+    const range = { from: today(), to: today(), timeZone: 'UTC' };
+
+    const figures = await api.get('/api/v1/analytics/tools', { params: range });
+    expect(figures.status(), await figures.text()).toBe(200);
+    const body = (await figures.json()) as Record<string, unknown> & {
+      totals: { tools: number; newTools: number };
+      grown: { tool: string; previousCalls: number }[];
+      failing: { tool: string; rate: number }[];
+    };
+    expect(body).not.toHaveProperty('tools');
+    expect(body.totals).toMatchObject({ tools: 25, newTools: 25 });
+    expect(body.grown.map((row) => row.tool)).toEqual(
+      Array.from({ length: 8 }, (_, i) => `e2e_tool_${String(i).padStart(2, '0')}`),
+    );
+    expect(body.failing).toHaveLength(8);
+
+    const breakdown = async (params: Record<string, string | number>) => {
+      const answer = await api.get('/api/v1/analytics/tools/breakdown', {
+        params: { ...range, ...params },
+      });
+      expect(answer.status(), await answer.text()).toBe(200);
+      return (await answer.json()) as {
+        data: { source: string; tool: string; calls: number; previousCalls: number }[];
+        meta: { total: number; page: number; limit: number; totalPages: number };
+      };
+    };
+    const first = await breakdown({ page: 1, limit: 10 });
+    expect(first.meta).toEqual({ total: 25, page: 1, limit: 10, totalPages: 3 });
+    expect(first.data[0]).toEqual({
+      source: 'sessions',
+      tool: 'e2e_tool_00',
+      server: null,
+      calls: 50,
+      errors: 10,
+      measuredCalls: 50,
+      previousCalls: 0,
+    });
+
+    const third = await breakdown({ page: 3, limit: 10 });
+    expect(third.data.map((row) => row.tool)).toEqual(
+      ['20', '21', '22', '23', '24'].map((n) => `e2e_tool_${n}`),
+    );
+    const pastTheEnd = await breakdown({ page: 99, limit: 10 });
+    expect(pastTheEnd.meta.page).toBe(3);
+    expect(pastTheEnd.data.map((row) => row.tool)).toEqual(third.data.map((row) => row.tool));
   });
 
   test('refuses a limit past the API page maximum', async () => {

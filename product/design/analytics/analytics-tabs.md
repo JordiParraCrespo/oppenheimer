@@ -451,6 +451,19 @@ answers the last one. Both need `sessions:read` and `tasks:read`: the
 figures count the tasks holding the sessions, the table names them. The
 page is in the address, as on AI's Overview.
 
+Since 2026-12-19 AI's Tools page no longer receives every tool to rank and
+slice in the browser. `GET /v1/analytics/tools` sends the figures, the MCP
+servers and the two ranked lists, ranked over every tool in the range: the
+eight tools that grew most against the range before (a new tool by all its
+calls) and the eight with the highest failure rate among those with at least
+five reported calls and a failure, the rate over the reported calls only.
+The table of every tool reads
+`GET /v1/analytics/tools/breakdown?from&to&timeZone&projectId?&page&limit`,
+one page from the same report, most calls first, then by name and source, so
+a tool sits on one page only, with the total; a page past the end answers
+the last one. Both need `sessions:read` and `bots:read`. The page is in the
+address.
+
 As built (2026-12-07), slice 5: the bots keep the ledger in its five tables,
 each with a composite foreign key to the bot (deleted with it) and none to
 the turn, card or goal it records, so a cleared chat keeps it. `bot_usage`
