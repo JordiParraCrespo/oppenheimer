@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandBus, CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
+import { FIELD_BOUNDS } from '@oppenheimer/shared';
 import { CreateSessionCommand } from '../../../sessions/commands/create-session/create-session.command';
 import { StartCloudSessionCommand } from '../../../sessions/commands/start-cloud-session/start-cloud-session.command';
 import type { SessionCommandResult } from '../../../sessions/domain/session-command.types';
@@ -16,7 +17,9 @@ import { StartTaskSessionCommand } from './start-task-session.command';
  * cloud among them), `StartCloudSessionCommand` for one a vendor runs with no
  * host.
  * A person clicked Start, so the session's origin is `person`; that it came from
- * this task is the link's `started`.
+ * this task is the link's `started`. The session is named after the task's
+ * title unless the body names it, so the namer, which renames only a derived
+ * title, leaves it.
  *
  * There is no transaction across the two modules. The session's idempotency key is
  * derived from the task and the caller's key, so a retry after the session was
@@ -38,6 +41,7 @@ export class StartTaskSessionCommandHandler
       detail: `No task with id ${taskId}`,
     });
 
+    const name = sessionNameOf(task.title);
     const idempotencyKey = command.idempotencyKey
       ? `task:${task.id}:${command.idempotencyKey}`
       : null;
@@ -47,7 +51,7 @@ export class StartTaskSessionCommandHandler
             new StartCloudSessionCommand({
               scope,
               userId,
-              input: { ...input.cloud, projectId: task.projectId },
+              input: { ...input.cloud, name: input.cloud.name ?? name, projectId: task.projectId },
               idempotencyKey,
               origin: 'person',
             }),
@@ -56,7 +60,11 @@ export class StartTaskSessionCommandHandler
             new CreateSessionCommand({
               scope,
               userId,
-              input: { ...input.session, projectId: task.projectId },
+              input: {
+                ...input.session,
+                name: input.session.name ?? name,
+                projectId: task.projectId,
+              },
               idempotencyKey,
               origin: 'person',
             }),
@@ -77,4 +85,17 @@ export class StartTaskSessionCommandHandler
     );
     return result;
   }
+}
+
+/**
+ * The task's title as a session name: whole code points, as many as fit the
+ * name's bound, which Zod counts in UTF-16 units, so a rename of it still passes.
+ */
+function sessionNameOf(title: string): string {
+  let name = '';
+  for (const point of title.trim()) {
+    if (name.length + point.length > FIELD_BOUNDS.displayName.max) break;
+    name += point;
+  }
+  return name.trim();
 }
