@@ -39,20 +39,38 @@ describe('channelReplyOf', () => {
   it('says the turn waits on its approval card, with where to give it', () => {
     const turn = { id: 't1', botId: 'b1' };
     const origin = 'https://console.example/';
-    const notice = waitingCardNoticeOf(turn, { approval: { turnId: 't1' }, form: null }, origin);
+    const notice = waitingCardNoticeOf(
+      turn,
+      { approval: { turnId: 't1' }, form: null, questions: null },
+      origin,
+    );
     expect(notice).toBe(
       'Waiting for your approval in Oppenheimer: https://console.example/bots/b1',
     );
     expect(
-      waitingCardNoticeOf(turn, { approval: { turnId: 'another' }, form: null }, origin),
+      waitingCardNoticeOf(
+        turn,
+        { approval: { turnId: 'another' }, form: null, questions: null },
+        origin,
+      ),
     ).toBeNull();
-    expect(waitingCardNoticeOf(turn, { approval: null, form: null }, origin)).toBeNull();
-    // A form is answered in the console too (#1352).
-    expect(waitingCardNoticeOf(turn, { approval: null, form: { turnId: 't1' } }, origin)).toBe(
-      'Waiting for your answers in Oppenheimer: https://console.example/bots/b1',
-    );
     expect(
-      waitingCardNoticeOf(turn, { approval: null, form: { turnId: 'another' } }, origin),
+      waitingCardNoticeOf(turn, { approval: null, form: null, questions: null }, origin),
+    ).toBeNull();
+    // A form is answered in the console too (#1352).
+    expect(
+      waitingCardNoticeOf(
+        turn,
+        { approval: null, form: { turnId: 't1', questions: null } },
+        origin,
+      ),
+    ).toBe('Waiting for your answers in Oppenheimer: https://console.example/bots/b1');
+    expect(
+      waitingCardNoticeOf(
+        turn,
+        { approval: null, form: { turnId: 'another', questions: null } },
+        origin,
+      ),
     ).toBeNull();
     expect(channelReplyOf({ status: 'completed', error: null }, ['I will merge it.'], notice)).toBe(
       `I will merge it.\n\n${notice}`,

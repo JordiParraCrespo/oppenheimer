@@ -4,11 +4,13 @@ import {
   BOT_APPROVAL_REPOSITORY,
   BOT_FORM_REPOSITORY,
   BOT_MESSAGE_REPOSITORY,
+  BOT_QUESTION_REPOSITORY,
   BOT_TURN_REPOSITORY,
 } from '../bots-chat.di-tokens';
 import type { BotApprovalRepositoryPort } from '../database/bot-approval.repository.port';
 import type { BotFormRepositoryPort } from '../database/bot-form.repository.port';
 import type { BotMessageRepositoryPort } from '../database/bot-message.repository.port';
+import type { BotQuestionRepositoryPort } from '../database/bot-question.repository.port';
 import type { BotTurnRepositoryPort } from '../database/bot-turn.repository.port';
 import {
   channelReplyOf,
@@ -53,6 +55,7 @@ export class BotHeldReplyResolver {
     @Inject(BOT_MESSAGE_REPOSITORY) private readonly messages: BotMessageRepositoryPort,
     @Inject(BOT_APPROVAL_REPOSITORY) private readonly approvals: BotApprovalRepositoryPort,
     @Inject(BOT_FORM_REPOSITORY) private readonly forms: BotFormRepositoryPort,
+    @Inject(BOT_QUESTION_REPOSITORY) private readonly questions: BotQuestionRepositoryPort,
     private readonly config: ConfigService,
   ) {}
 
@@ -94,17 +97,19 @@ export class BotHeldReplyResolver {
     return { text: reply, replaces: replacesHeld(written) };
   }
 
-  /** The line that points the chat at the card its turn ended on, approval or form (`waitingCardNoticeOf`). */
+  /** The line that points the chat at the card its turn ended on, approval, form or questions (`waitingCardNoticeOf`). */
   private async notice(turn: BotTurnEntity): Promise<string | null> {
-    const [approval, form] = await Promise.all([
+    const [approval, form, questions] = await Promise.all([
       this.approvals.findPending(turn.organizationId, turn.botId),
       this.forms.findPending(turn.organizationId, turn.botId),
+      this.questions.findPending(turn.organizationId, turn.botId),
     ]);
     return waitingCardNoticeOf(
       turn,
       {
         approval: approval.isSome() ? approval.unwrap() : null,
         form: form.isSome() ? form.unwrap() : null,
+        questions: questions.isSome() ? questions.unwrap() : null,
       },
       this.consoleOrigin,
     );

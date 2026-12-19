@@ -22,6 +22,7 @@ import type {
 } from '../../../database/bot-conversation.repository.port';
 import type { BotFormRepositoryPort } from '../../../database/bot-form.repository.port';
 import type { BotMessageRepositoryPort } from '../../../database/bot-message.repository.port';
+import type { BotQuestionRepositoryPort } from '../../../database/bot-question.repository.port';
 import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
 import type { ChannelTurnLine } from '../../../domain/bot-channel-turn.policy';
 import { slackTurn } from '../../../domain/bot-slack-turn.policy';
@@ -170,6 +171,7 @@ function setup(
       messages as unknown as BotMessageRepositoryPort,
       approvals as unknown as BotApprovalRepositoryPort,
       forms as unknown as BotFormRepositoryPort,
+      { findPending: vi.fn(async () => None) } as unknown as BotQuestionRepositoryPort,
       config as unknown as ConfigService,
     ),
     voiceReplies,

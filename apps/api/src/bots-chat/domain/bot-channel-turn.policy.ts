@@ -223,12 +223,12 @@ export function contactReplyOf(turn: { status: string }, texts: readonly string[
 /** What a channel's chat is told when its turn ended on a Needs input card, before the card's address. */
 export const APPROVAL_WAITING_LINE = 'Waiting for your approval in Oppenheimer:';
 
-/** What a channel's chat is told when its turn ended on a form card, before the card's address. */
-export const FORM_WAITING_LINE = 'Waiting for your answers in Oppenheimer:';
+/** What a channel's chat is told when its turn ended on a form or questions, before the card's address. */
+export const ANSWERS_WAITING_LINE = 'Waiting for your answers in Oppenheimer:';
 
 /**
  * The line a channel turn owes when it ended on a card of its own: a Needs
- * input card (an approval, a page to share among them) or a form. A card is
+ * input card (an approval, a page to share among them), a form or questions. A card is
  * answered in the console, never from the chat, so the line points at the
  * bot there (`consoleOrigin`). The approval comes first, since a turn ends on
  * its first card. Null when the bot's waiting cards, if any, are another
@@ -236,14 +236,18 @@ export const FORM_WAITING_LINE = 'Waiting for your answers in Oppenheimer:';
  */
 export function waitingCardNoticeOf(
   turn: { id: string; botId: string },
-  waiting: { approval: { turnId: string } | null; form: { turnId: string } | null },
+  waiting: {
+    approval: { turnId: string } | null;
+    form: { turnId: string } | null;
+    questions: { turnId: string } | null;
+  },
   consoleOrigin: string,
 ): string | null {
   const line =
     waiting.approval?.turnId === turn.id
       ? APPROVAL_WAITING_LINE
-      : waiting.form?.turnId === turn.id
-        ? FORM_WAITING_LINE
+      : waiting.form?.turnId === turn.id || waiting.questions?.turnId === turn.id
+        ? ANSWERS_WAITING_LINE
         : null;
   if (!line) return null;
   return `${line} ${consoleOrigin.replace(/\/+$/, '')}/bots/${turn.botId}`;
