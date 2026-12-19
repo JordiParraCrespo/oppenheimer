@@ -2307,6 +2307,8 @@ The decisions it produced:
   SDK**, behind one port, chosen by the bot's provider: Anthropic, GLM,
   OpenAI. Their tooling (compaction, subagents, web tools, approvals) is
   why, over a loop of our own.
+  Replaced 2026-12-19, proposed, by our own loop ([`engine.md`](engine.md));
+  the Claude Agent SDK stays for Claude subscription sign-ins.
 - 2026-10-15: **a bot changes itself without asking**, by default: a
   change to SOUL.md or INSTRUCTIONS.md is a revision you can revert, and
   a change to its profile or memory is an activity line in the chat. It
