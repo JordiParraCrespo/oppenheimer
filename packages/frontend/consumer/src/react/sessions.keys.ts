@@ -9,6 +9,13 @@ export const sessionsKeys = {
   all: ['sessions'] as const,
   lists: () => [...sessionsKeys.all, 'list'] as const,
   list: () => [...sessionsKeys.lists()] as const,
+  /**
+   * The closed sessions, a page at a time, by search. Beside `lists()`, not
+   * under it: they are pages, not the live set's rows, and every write that
+   * patches `lists()` in place reads those as an array.
+   */
+  closedLists: () => [...sessionsKeys.all, 'closed'] as const,
+  closed: (q: string) => [...sessionsKeys.closedLists(), q] as const,
   details: () => [...sessionsKeys.all, 'detail'] as const,
   detail: (id: string | undefined) => [...sessionsKeys.details(), id] as const,
   /** Both reads of a session's start log, failed and not: what a retry drops. */

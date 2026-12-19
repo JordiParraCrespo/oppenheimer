@@ -330,6 +330,7 @@ export {
   type StopSessionShareVariables,
   useAcknowledgeSessionReport,
   useAnswerSessionDecision,
+  useClosedSessions,
   useCloseSession,
   useCloseSessionWindow,
   useCreateCloudChatKey,

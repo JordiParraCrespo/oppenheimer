@@ -591,6 +591,9 @@ export type MoveSessionDto = z.infer<typeof moveSessionSchema>;
 
 export const SESSION_SORTS = ['recent', 'oldest', 'name'] as const;
 
+/** The longest search the sessions list takes. */
+export const SESSIONS_QUERY_MAX = 200;
+
 export const sessionSortSchema = z.enum(SESSION_SORTS);
 
 export type SessionSortDto = z.infer<typeof sessionSortSchema>;
@@ -608,6 +611,10 @@ export type SessionSortDto = z.infer<typeof sessionSortSchema>;
  * `sort`. With it the list is walked by key instead of by page: no count, and a
  * session is never returned twice in one walk however the list moves under it.
  * Without it, the list pages by `page`.
+ *
+ * `q` narrows to the sessions whose name, project name or a checkout's
+ * `owner/repo` holds it, case-insensitive and literally: the sidebar's search,
+ * asked of the API for the closed sessions it does not hold.
  */
 export const listSessionsQuerySchema = paginationSchema.extend({
   projectId: z.string().uuid().optional(),
@@ -626,6 +633,12 @@ export const listSessionsQuerySchema = paginationSchema.extend({
     .enum(['true', 'false'])
     .optional()
     .transform((value) => (value === undefined ? undefined : value === 'true')),
+  // A NUL can come in a query string and Postgres refuses it in a text parameter.
+  q: z
+    .string()
+    .transform((value) => value.replaceAll('\u0000', ''))
+    .pipe(z.string().trim().max(SESSIONS_QUERY_MAX))
+    .optional(),
 });
 
 export type ListSessionsQueryDto = z.infer<typeof listSessionsQuerySchema>;

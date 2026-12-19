@@ -12662,7 +12662,11 @@ export type FindSessionsData = {
         sort?: 'recent' | 'oldest' | 'name';
         agent?: 'claude-code' | 'codex' | 'opencode' | 'grok' | 'pi' | 'omp' | 'antigravity' | 'zcode' | 'fx' | 'hermes' | 'muse' | 'qwen' | 'shell';
         /**
-         * `false` leaves resolved sessions out (the console’s list, which draws only the open ones), `true` keeps only them. Absent, both.
+         * Only the sessions whose name, project name or a checkout’s `owner/repo` holds it, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
+         */
+        q?: string;
+        /**
+         * `false` keeps the live set, every session not closed (the console’s sidebar reads it whole); `true` keeps only the closed ones, which the sidebar reads a page at a time by `cursor`. Absent, both.
          */
         resolved?: 'true' | 'false';
         /**

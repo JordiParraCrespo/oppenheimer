@@ -53,6 +53,7 @@ export { writingIsTimed } from './chat/session-chat-speed';
 export { latestTodos } from './chat/session-chat-tasks';
 export {
   type AttachTicket,
+  type ClosedSessionsPage,
   type CreateSessionCheckout,
   type CreateSessionInput,
   cloudProviderLabel,

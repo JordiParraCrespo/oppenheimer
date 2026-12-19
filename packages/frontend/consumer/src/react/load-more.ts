@@ -17,7 +17,7 @@ export interface LoadMore<T> {
 }
 
 interface PagedQuery<TPage> {
-  data: InfiniteData<TPage, number> | undefined;
+  data: InfiniteData<TPage, unknown> | undefined;
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
   isFetchNextPageError: boolean;

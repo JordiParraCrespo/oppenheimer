@@ -9,6 +9,7 @@ import { sessionEntity } from '../../testing';
 import { sessionsKeys } from '../sessions.keys';
 import {
   useAcknowledgeSessionReport,
+  useClosedSessions,
   useCloseSession,
   useCloseSessionWindow,
   useCreateSession,
@@ -42,6 +43,7 @@ function setup(
   service: {
     findById?: unknown;
     findAll?: unknown;
+    findClosedPage?: unknown;
     acknowledgeReport?: unknown;
     close?: unknown;
     startProgress?: unknown;
@@ -821,4 +823,89 @@ describe('useSessionAgentMissing', () => {
       timeout: 5_000,
     });
   }, 15_000);
+});
+
+describe('useClosedSessions', () => {
+  const closed = (id: string) => sessionEntity({ id, lifecycle: 'resolved' });
+
+  /**
+   * The Deleted section reads a page and then the next by its cursor: a
+   * second page read from the start again would draw the first page twice,
+   * and a heading counted from the rows read would claim a total it has not
+   * read.
+   */
+  it('reads the next page by cursor, keeps the first page’s count, and draws each row once', async () => {
+    const findClosedPage = vi
+      .fn()
+      .mockResolvedValueOnce({ items: [closed('a'), closed('b')], total: 3, nextCursor: 'c1' })
+      .mockResolvedValueOnce({ items: [closed('b'), closed('c')], total: null, nextCursor: null });
+    const { wrapper } = setup({ findClosedPage });
+    const { result } = renderHook(() => useClosedSessions(''), { wrapper });
+
+    await waitFor(() => expect(result.current.rows.map((row) => row.id)).toEqual(['a', 'b']));
+    expect(result.current.total).toBe(3);
+    expect(result.current.hasMore).toBe(true);
+
+    result.current.loadMore();
+    await waitFor(() => expect(result.current.rows.map((row) => row.id)).toEqual(['a', 'b', 'c']));
+    expect(findClosedPage).toHaveBeenLastCalledWith({ cursor: 'c1' });
+    expect(result.current.total).toBe(3);
+    expect(result.current.hasMore).toBe(false);
+  });
+
+  /** A next page that fails must not take the rows already drawn with it. */
+  it('keeps the rows read when the next page fails, and says so', async () => {
+    const findClosedPage = vi
+      .fn()
+      .mockResolvedValueOnce({ items: [closed('a')], total: 2, nextCursor: 'c1' })
+      .mockRejectedValueOnce(new Error('down'));
+    const { wrapper } = setup({ findClosedPage });
+    const { result } = renderHook(() => useClosedSessions(''), { wrapper });
+
+    await waitFor(() => expect(result.current.rows).toHaveLength(1));
+    result.current.loadMore();
+    await waitFor(() => expect(result.current.moreError?.message).toBe('down'));
+    expect(result.current.rows.map((row) => row.id)).toEqual(['a']);
+    expect(result.current.failed).toBeNull();
+  });
+
+  /**
+   * The search answers on the server: while the next search is on its way
+   * the previous answer stays, and a search that fails is a failure, never
+   * an empty list that reads as "nothing matches".
+   */
+  it('keeps the previous answer while a search is on its way, and fails a search as a failure', async () => {
+    let answer: (page: unknown) => void = () => {};
+    const findClosedPage = vi.fn((filter: { q?: string }) => {
+      if (!filter.q) return Promise.resolve({ items: [closed('a')], total: 1, nextCursor: null });
+      if (filter.q === 'fix') return new Promise((resolve) => (answer = resolve));
+      return Promise.reject(new Error('down'));
+    });
+    const { wrapper } = setup({ findClosedPage });
+    const { result, rerender } = renderHook(({ q }) => useClosedSessions(q), {
+      wrapper,
+      initialProps: { q: '' },
+    });
+    await waitFor(() => expect(result.current.rows).toHaveLength(1));
+
+    rerender({ q: 'fix' });
+    expect(result.current.searching).toBe(true);
+    expect(result.current.rows.map((row) => row.id)).toEqual(['a']);
+    answer({ items: [closed('f')], total: 1, nextCursor: null });
+    await waitFor(() => expect(result.current.rows.map((row) => row.id)).toEqual(['f']));
+    expect(findClosedPage).toHaveBeenCalledWith({ q: 'fix' });
+
+    rerender({ q: 'broken' });
+    await waitFor(() => expect(result.current.failed?.message).toBe('down'));
+    expect(result.current.rows).toEqual([]);
+    expect(result.current.read).toBe(false);
+  });
+
+  it('asks nothing while it is not enabled', async () => {
+    const findClosedPage = vi.fn();
+    const { wrapper } = setup({ findClosedPage });
+    renderHook(() => useClosedSessions('', { enabled: false }), { wrapper });
+    await pause(50);
+    expect(findClosedPage).not.toHaveBeenCalled();
+  });
 });

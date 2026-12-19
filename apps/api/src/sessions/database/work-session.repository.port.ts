@@ -55,6 +55,11 @@ export interface SessionFilters {
   agent?: string;
   /** `false` leaves resolved sessions out, `true` keeps only them; absent, both. */
   resolved?: boolean;
+  /**
+   * The session's name, its project's name or a checkout's `owner/repo` holds
+   * it, case-insensitive, its `%`, `_` and `\` taken literally.
+   */
+  q?: string;
   /** Last activity first by default. */
   sort?: SessionSortDto;
 }

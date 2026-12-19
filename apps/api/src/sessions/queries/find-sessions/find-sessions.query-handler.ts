@@ -33,6 +33,7 @@ export class FindSessionsQueryHandler implements IQueryHandler<FindSessionsQuery
       githubRepoId: query.githubRepoId,
       agent: query.agent,
       resolved: query.resolved,
+      q: query.q,
       sort,
       // A cursor issued for another sort, or not by this list at all, is a 400.
       cursor: query.cursor ? decodeSessionListCursor(query.cursor, sort) : undefined,

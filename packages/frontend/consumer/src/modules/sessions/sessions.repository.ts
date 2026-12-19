@@ -21,6 +21,7 @@ import { CONSUMER_CONFIG } from '../../config';
 import type { CloudChatPage } from './chat/cloud-chat-feed';
 import {
   type AttachTicket,
+  type ClosedSessionsPage,
   type CreateSessionInput,
   type OpenedSessionWindow,
   type OpenSessionWindowInput,
@@ -262,14 +263,16 @@ export function toCreateSessionRequest(input: CreateSessionInput): CreateSession
 @injectable()
 export class SessionsRepository {
   /**
-   * Every session in the workspace that is not resolved, whatever the
-   * endpoint's page size: the sidebar groups, searches and filters the whole
-   * list in the browser, so a page would be a list that silently ends.
+   * The live set: every session in the workspace that is not closed
+   * (resolved), whatever the endpoint's page size. It is bounded by what is
+   * running, and the sidebar groups, searches and filters it whole in the
+   * browser, so a page would be a list that silently ends.
    *
-   * Resolved sessions are left out on the API (`resolved=false`): they are
-   * tombstones no list draws, and they pile up with every session closed, so
-   * walking them made each read of the list several requests (five at 499
-   * sessions with 20 open), on every refetch the workspace stream asks for.
+   * Closed sessions are left out on the API (`resolved=false`): they pile up
+   * with every session closed, so walking them made each read of the list
+   * several requests (five at 499 sessions with 20 open), on every refetch
+   * the workspace stream asks for. They are read a page at a time instead
+   * ({@link findClosedPage}).
    *
    * The list is walked **by cursor**, at the largest page the API allows, until
    * `meta.nextCursor` is null: no page pays for an offset or a count, and a
@@ -296,6 +299,33 @@ export class SessionsRepository {
         if (!next || next === cursor) return sessions;
         cursor = next;
       }
+    });
+  }
+
+  /**
+   * One page of the closed sessions, last activity first, narrowed to `q`
+   * when it is set (name, project name or repository, as the API matches
+   * it). Without `cursor` it is the first page, which the API counts; with
+   * one, the page after the one that issued it, uncounted.
+   */
+  findClosedPage(filter: { q?: string; cursor?: string }): Promise<ClosedSessionsPage> {
+    return callApi(SessionsErrors.FETCH_LIST_FAILED, async (api) => {
+      const data = await api.body(
+        heyApiSdk.findSessions({
+          query: {
+            limit: CONSUMER_CONFIG.sessions.closedPageSize,
+            resolved: 'true',
+            ...(filter.q ? { q: filter.q } : {}),
+            ...(filter.cursor ? { cursor: filter.cursor } : {}),
+          },
+        }),
+        (body) => Array.isArray(body.data),
+      );
+      return {
+        items: data.data.map(toEntity),
+        total: typeof data.meta.total === 'number' ? data.meta.total : null,
+        nextCursor: data.meta.nextCursor ?? null,
+      };
     });
   }
 

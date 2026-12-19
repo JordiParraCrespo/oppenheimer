@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
+import { likeContains } from '@oppenheimer/backend-core';
 import { type KeysetOrder, keysetAfter, keysetPage, OutboxService } from '@oppenheimer/backend-ddd';
 import { SESSION_CHILD_MAX_RUNNING } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
@@ -363,6 +364,23 @@ export class WorkSessionRepository
       query.andWhere(`session.state ${filters.resolved ? '=' : '<>'} :resolvedState`, {
         resolvedState: 'resolved',
       });
+    }
+    if (filters.q) {
+      // What the console's search matches in the sessions it holds
+      // (`matchesQuery`): the name, the project's name, any checkout's
+      // repository. The project and the checkouts are read by the ids the
+      // scoped root query already admits, never on their own.
+      query.andWhere(
+        `(session.name ILIKE :pattern
+          OR EXISTS (SELECT 1 FROM "project" "named"
+                      WHERE "named"."id" = session."projectId"
+                        AND "named"."organizationId" = session."organizationId"
+                        AND "named"."name" ILIKE :pattern)
+          OR EXISTS (SELECT 1 FROM "session_checkout" "matched"
+                      WHERE "matched"."sessionId" = session.id
+                        AND "matched"."repositoryFullName" ILIKE :pattern))`,
+        { pattern: likeContains(filters.q) },
+      );
     }
     if (filters.githubRepoId !== undefined) {
       // A live checkout of the repository. The child table is read by the

@@ -3,7 +3,12 @@ import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
-import { codingAgentSchema, SESSION_SORTS, SESSION_STATES } from '@oppenheimer/shared';
+import {
+  codingAgentSchema,
+  SESSION_SORTS,
+  SESSION_STATES,
+  SESSIONS_QUERY_MAX,
+} from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -75,7 +80,13 @@ export class FindSessionsHttpController {
     required: false,
     enum: ['true', 'false'],
     description:
-      '`false` leaves resolved sessions out (the console’s list, which draws only the open ones), `true` keeps only them. Absent, both.',
+      '`false` keeps the live set, every session not closed (the console’s sidebar reads it whole); `true` keeps only the closed ones, which the sidebar reads a page at a time by `cursor`. Absent, both.',
+  })
+  @ApiQuery({
+    name: 'q',
+    required: false,
+    type: String,
+    description: `Only the sessions whose name, project name or a checkout’s \`owner/repo\` holds it, case-insensitive and literally (\`%\` and \`_\` match themselves). At most ${SESSIONS_QUERY_MAX} characters.`,
   })
   @ApiQuery({ name: 'agent', required: false, enum: codingAgentSchema.options })
   @ApiQuery({ name: 'sort', required: false, enum: SESSION_SORTS, description: 'Default `recent`' })

@@ -21,6 +21,8 @@ export class FindSessionsQuery extends QueryBase {
   readonly cursor?: string;
   /** `false` leaves resolved sessions out, `true` keeps only them. */
   readonly resolved?: boolean;
+  /** Name, project name or a checkout's `owner/repo` holds it, case-insensitive. */
+  readonly q?: string;
 
   constructor(props: {
     scope: AccessScope;
@@ -34,6 +36,7 @@ export class FindSessionsQuery extends QueryBase {
     sort?: SessionSortDto;
     cursor?: string;
     resolved?: boolean;
+    q?: string;
   }) {
     super();
     this.scope = props.scope;
@@ -47,5 +50,6 @@ export class FindSessionsQuery extends QueryBase {
     this.sort = props.sort;
     this.cursor = props.cursor;
     this.resolved = props.resolved;
+    this.q = props.q;
   }
 }
