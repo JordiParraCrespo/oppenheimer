@@ -14,7 +14,11 @@ import { ErrorAlert, formatCalendarDay, useLocale } from '@oppenheimer/frontend-
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { planProjectParam } from '../lib/project-links';
-import { projectNeedsInputRows, projectTaskGroups } from '../lib/project-list';
+import {
+  projectNeedsInputRows,
+  projectOverviewTasks,
+  projectTaskGroups,
+} from '../lib/project-list';
 
 /**
  * A project's page under Plan's Projects: its milestones with how far each
@@ -32,7 +36,7 @@ export function ProjectOverviewSection({ projectId }: { projectId: string }) {
   const read = useSuspenseProjectOverview(projectId);
   const { projects, milestones, sessions, error } = read;
   // The two walks hold only what the panels list; the groups sort them as they always did.
-  const tasks = [...read.blocked, ...read.doing];
+  const tasks = projectOverviewTasks(read.blocked, read.doing);
   const project = projects.find((row) => row.id === projectId);
 
   if (!project) {
