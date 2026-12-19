@@ -11,7 +11,7 @@ import {
   DEVICE_INPUT_KINDS,
   DEVICE_KEYS,
 } from './link.js';
-import { chatCommandSchema } from './messages.js';
+import { chatCommandSchema } from './chat-command.js';
 
 /**
  * The browser attach socket's control vocabulary — the second of the two

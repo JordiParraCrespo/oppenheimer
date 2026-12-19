@@ -24,6 +24,7 @@ import {
 import {
   COMPUTER_SCREEN_MAX_EDGE,
   COMPUTER_SCREENSHOT_MAX_BYTES,
+  eventIdempotencyKeySchema,
   HELLO_CAPABILITIES_MAX,
   HOST_EXEC_OUTPUT_MAX_BYTES,
   PROTOCOL_MAX_EVENT_PAYLOAD_BYTES,
@@ -37,6 +38,11 @@ import {
   SESSION_CHANGES_PATCH_MAX_BYTES,
 } from './session-changes.js';
 import { PROTOCOL_VERSION } from './version.js';
+
+// Named here rather than beside the schema in `messages.ts`: a registration is
+// a side effect, and one there kept that whole module (every message on the
+// link) in the console's first load, which needs only `attach.ts`.
+z.globalRegistry.add(eventIdempotencyKeySchema, { id: 'eventIdempotencyKey' });
 
 /**
  * Emit the link's JSON Schema from the Zod union.
