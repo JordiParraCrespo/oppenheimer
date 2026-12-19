@@ -207,7 +207,7 @@ Be woken when its task needs input or ends (default true).
 
 <!-- fragment: sessions-start-wait-seconds -->
 
-Cloud only: how long to wait for the session's link at its vendor before answering without it, in seconds. Default 60, at most 120.
+Cloud only: how long to wait for the session's link at its vendor before answering without it, in seconds. Default {{waitDefault}}, at most {{waitMax}}.
 
 <!-- fragment: sessions-start-cloud-only-agent -->
 

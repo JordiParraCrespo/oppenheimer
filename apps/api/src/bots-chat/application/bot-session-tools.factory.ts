@@ -68,6 +68,8 @@ import {
 
 /** How long `sessions_start` waits for a cloud session's id: the runner's own start limit. */
 const CLOUD_START_WAIT_MAX_SECONDS = 120;
+/** What `sessions_start` waits for a cloud session's id when the call names no wait. */
+const CLOUD_START_WAIT_DEFAULT_SECONDS = 60;
 
 /**
  * Sessions, the writes: start a coding agent on a host
@@ -221,8 +223,13 @@ export class BotSessionToolsFactory implements BotToolArea {
           .int()
           .min(0)
           .max(CLOUD_START_WAIT_MAX_SECONDS)
-          .default(60)
-          .describe(promptText('sessions/tools.sessions-start-wait-seconds')),
+          .default(CLOUD_START_WAIT_DEFAULT_SECONDS)
+          .describe(
+            promptText('sessions/tools.sessions-start-wait-seconds', {
+              waitDefault: String(CLOUD_START_WAIT_DEFAULT_SECONDS),
+              waitMax: String(CLOUD_START_WAIT_MAX_SECONDS),
+            }),
+          ),
       }),
       summarize: async (input, context) => {
         const start = sessionStartOf(input);

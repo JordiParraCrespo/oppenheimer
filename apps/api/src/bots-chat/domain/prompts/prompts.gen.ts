@@ -2159,6 +2159,7 @@ export interface PromptSlots {
   "sessions/tools.sessions-start-task-message": { maxBytes: string };
   "sessions/tools.sessions-start-task": { maxBytes: string };
   "sessions/tools.sessions-start-model": { modelChoicesByAgent: string };
+  "sessions/tools.sessions-start-wait-seconds": { waitDefault: string; waitMax: string };
   "sessions/tools.sessions-start-cloud-only-agent": { agent: string };
   "sessions/tools.sessions-start-host-only-agent": { agent: string };
   "sessions/tools.sessions-start-task-unreadable": { taskId: string; reason: string };
@@ -3589,7 +3590,7 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "sessions/tools.sessions-start-name": "A short name for the session. Optional.",
   "sessions/tools.sessions-start-task-id": "The plan task this session works on (from list_tasks or get_task). Once the session exists it is linked to the task, as the console's Link session does, and a task not yet started moves to In progress. Optional.",
   "sessions/tools.sessions-start-watch": "Be woken when its task needs input or ends (default true).",
-  "sessions/tools.sessions-start-wait-seconds": "Cloud only: how long to wait for the session's link at its vendor before answering without it, in seconds. Default 60, at most 120.",
+  "sessions/tools.sessions-start-wait-seconds": "Cloud only: how long to wait for the session's link at its vendor before answering without it, in seconds. Default {{waitDefault}}, at most {{waitMax}}.",
   "sessions/tools.sessions-start-cloud-only-agent": "{{agent}} runs only in the cloud: nothing was started. Call again without where: host, or with an agent a host runs.",
   "sessions/tools.sessions-start-host-only-agent": "{{agent}} runs only on a host: nothing was started. Call again with where: host, or with claude-code, codex or cursor for the cloud.",
   "sessions/tools.sessions-start-codex-environment-on-host": "codex_environment is only for a Codex cloud session: nothing was started. Leave it out on a host, or call again with where: cloud.",
