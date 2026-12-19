@@ -604,7 +604,7 @@ export async function insertClosedSessions(
   await query(
     `INSERT INTO "work_session"
        ("organizationId", "projectId", "createdByUserId", "name", "slug", "agent", "place", "state")
-     SELECT $1, $2, $3, seed.name, 'closed-' || seed.n || '-' || substr(md5(random()::text), 1, 8),
+     SELECT $1, $2, $3, seed.name, 'closed-session-' || substr(md5(random()::text || seed.n), 1, 6),
             'claude-code', 'cloud', seed.state
        FROM unnest($4::text[], $5::text[]) WITH ORDINALITY AS seed(name, state, n)`,
     [
