@@ -44,6 +44,8 @@ export type BotSkillChange = Partial<
   pinned?: boolean;
   /** Put away, or brought back. */
   archived?: boolean;
+  /** It was used at this time (a merge keeps the latest use of what it merged); never moves back. */
+  usedAt?: Date;
 };
 
 /**
@@ -133,18 +135,28 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
 
   /** Pinned: kept out of the curator. Pinning an archived skill brings it back. */
   pin(pinned: boolean): void {
+    if (pinned && this.props.archivedAt) this.used(new Date());
     this.props.pinned = pinned;
     if (pinned) this.props.archivedAt = null;
     this.setUpdatedAt(new Date());
   }
 
-  /** Put away, or brought back. A pinned skill is never put away. */
+  /**
+   * Put away, or brought back. A pinned skill is never put away. Bringing one
+   * back counts as a use, so the curator does not put it away again as unused.
+   */
   archive(archived: boolean, now: Date): void {
     if (archived && this.props.pinned) {
       throw new ArgumentInvalidException('A pinned skill cannot be archived; unpin it first');
     }
+    if (!archived && this.props.archivedAt) this.used(now);
     this.props.archivedAt = archived ? (this.props.archivedAt ?? now) : null;
     this.setUpdatedAt(now);
+  }
+
+  /** Used at `at`; a use never moves its last use back. */
+  used(at: Date): void {
+    if (!this.props.lastUsedAt || this.props.lastUsedAt < at) this.props.lastUsedAt = at;
   }
 
   /**
@@ -159,6 +171,7 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
     if (change.body !== undefined) this.props.body = change.body.trim();
     if (change.userInvocable !== undefined) this.props.userInvocable = change.userInvocable;
     if (change.modelInvocable !== undefined) this.props.modelInvocable = change.modelInvocable;
+    if (change.usedAt) this.used(change.usedAt);
     if (change.pinned === false) this.pin(false);
     if (change.archived !== undefined) this.archive(change.archived, new Date());
     if (change.pinned === true) this.pin(true);

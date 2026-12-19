@@ -723,6 +723,22 @@ describe('bots (integration)', () => {
       expect(used.updatedAt).toEqual(before.updatedAt);
     });
 
+    it('writes a bot’s change only while the skill is unpinned, when asked to check it', async () => {
+      const bot = await create('Ana');
+      const read = skill(bot.id, 'deploy');
+      read.edit({ body: 'Pull, then deploy.' }, { kind: 'bot' });
+      await skills.insert(read, 10);
+      const person = (await skills.findOneById(scope(), bot.id, read.id)).unwrap();
+      person.edit({ pinned: true }, userActor(userId));
+      expect(await skills.save(person)).toBe('saved');
+      read.edit({ body: 'Merged steps.' }, { kind: 'bot' });
+      const expected = { body: 'Pull, then deploy.', source: 'bot' as const, pinned: false };
+      expect(await skills.save(read, expected)).toBe('missing');
+      expect((await skills.findOneById(scope(), bot.id, read.id)).unwrap().body).toBe(
+        'Pull, then deploy.',
+      );
+    });
+
     it('refuses a skill both pinned and archived', async () => {
       const bot = await create('Ana');
       const both = skill(bot.id, 'triage');

@@ -11,12 +11,12 @@ export class UpdateBotSkillCommand extends CommandBase {
   /** Who changes it: a person in Settings (the default), or the bot through `save_skill`. */
   readonly author?: BotAuthor;
   /**
-   * The body and author the writer read: the change is made only if the
-   * skill still holds both, else `SKILL_NOT_FOUND` (the skill as read is
+   * The body and author (and pin, when given) the writer read: the change is
+   * made only if the skill still holds them, else `SKILL_NOT_FOUND` (the skill as read is
    * gone). For a writer nobody watches, so it never writes over a person's
    * edit made since.
    */
-  readonly expected?: { body: string; source: BotAuthor };
+  readonly expected?: { body: string; source: BotAuthor; pinned?: boolean };
 
   constructor(props: CommandProps<UpdateBotSkillCommand>) {
     super(props);

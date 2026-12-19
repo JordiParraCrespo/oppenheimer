@@ -10,13 +10,16 @@ import {
   BotSkillCurationResolver,
   type SkillCuration,
 } from '../../application/bot-skill-curation.resolver';
+import { mergedUsedAt } from '../../domain/bot-skill-curation.policy';
 import { isFinalRefusal } from '../../domain/bot-skill-review.policy';
 import { CurateBotSkillsCommand } from './curate-bot-skills.command';
 
 /**
  * A bot's skill curation: what `BotSkillCurationResolver` says, written as
  * the bot through the skill commands, each only over the skill as it was read
- * (`expected`), so a person's edit or pin since is never written over.
+ * (`expected`: its body, still the bot's, still unpinned), so a person's
+ * edit or pin since is never written over. The kept skill takes the latest
+ * use of what merged into it, so it is not archived as unused next.
  * Unused skills are archived; each merge writes the kept skill's new words,
  * then archives the ones merged into it, and archives nothing when the kept
  * skill could not be written. Nothing is deleted. A write refused is logged
@@ -45,7 +48,9 @@ export class CurateBotSkillsCommandHandler
     for (const merge of curation.merges) {
       const into = byName.get(merge.into);
       if (!into) continue;
-      const kept = { description: merge.description, body: merge.body };
+      const set = [into, ...merge.from.flatMap((name) => byName.get(name) ?? [])];
+      const usedAt = mergedUsedAt(set) ?? undefined;
+      const kept = { description: merge.description, body: merge.body, usedAt };
       if (!(await this.write(curation.owner, into, kept))) continue;
       for (const name of merge.from) {
         const from = byName.get(name);
@@ -69,7 +74,7 @@ export class CurateBotSkillsCommandHandler
           skillId: skill.id,
           change,
           author: 'bot',
-          expected: { body: skill.body, source: 'bot' },
+          expected: { body: skill.body, source: 'bot', pinned: false },
         }),
       );
       return true;

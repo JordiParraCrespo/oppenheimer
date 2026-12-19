@@ -20,7 +20,8 @@ export interface BotSkillRepositoryPort {
   save(
     skill: BotSkillEntity,
     /**
-     * Write only if the row still holds this body and author: what a writer
+     * Write only if the row still holds this body and author (and pin, when
+     * given): what a writer
      * that read it unattended (the skill review) decided on. Otherwise
      * nothing is written and the answer is `missing`.
      */

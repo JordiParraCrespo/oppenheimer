@@ -1,8 +1,9 @@
 /**
  * What a skill curation writes. What breaks this: a merged-away skill archived
  * while the skill that should keep its steps could not be written (its steps
- * lost from use), a write made over a skill the person changed or pinned
- * since it was read, or a refusal that stops the rest of the curation. Which
+ * lost from use), the kept skill keeping an old last use and so archived as
+ * unused next, a write made over a skill the person changed or pinned since
+ * it was read, or a refusal that stops the rest of the curation. Which
  * skills are candidates and which merges are allowed is the policy's spec.
  */
 import type { CommandBus } from '@nestjs/cqrs';
@@ -21,12 +22,14 @@ import { CurateBotSkillsCommandHandler } from '../curate-bot-skills.command-hand
 const owner = { userId: 'u1' } as unknown as AccessScope;
 const command = new CurateBotSkillsCommand({ organizationId: 'o1', botId: 'b1' });
 
-function skill(name: string): BotSkillEntity {
+function skill(name: string, lastUsedAt: Date | null = null): BotSkillEntity {
   return {
     id: `id-${name}`,
     botId: 'b1',
     name,
     body: `Steps for ${name}.`,
+    lastUsedAt,
+    createdAt: new Date('2026-09-01T00:00:00Z'),
   } as unknown as BotSkillEntity;
 }
 
@@ -48,8 +51,8 @@ function setup(curation: Omit<SkillCuration, 'owner'>, refuse: string[] = []) {
   return { handler, sent };
 }
 
-const web = skill('deploy-web');
-const api = skill('deploy-api');
+const web = skill('deploy-web', new Date('2026-11-20T00:00:00Z'));
+const api = skill('deploy-api', new Date('2026-12-18T00:00:00Z'));
 const stale = skill('stale');
 const merge = {
   into: 'deploy-web',
@@ -69,11 +72,18 @@ describe('CurateBotSkillsCommandHandler', () => {
     await handler.execute(command);
     expect(sent.map((each) => [each.skillId, each.change])).toEqual([
       ['id-stale', { archived: true }],
-      ['id-deploy-web', { description: 'Deploys.', body: 'Both.' }],
+      [
+        'id-deploy-web',
+        { description: 'Deploys.', body: 'Both.', usedAt: new Date('2026-12-18T00:00:00Z') },
+      ],
       ['id-deploy-api', { archived: true }],
     ]);
     expect(sent.every((each) => each.author === 'bot')).toBe(true);
-    expect(sent[1].expected).toEqual({ body: 'Steps for deploy-web.', source: 'bot' });
+    expect(sent[1].expected).toEqual({
+      body: 'Steps for deploy-web.',
+      source: 'bot',
+      pinned: false,
+    });
   });
 
   it('archives nothing merged into a skill it could not write, and goes on with the rest', async () => {

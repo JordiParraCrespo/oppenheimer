@@ -36,7 +36,14 @@ export class BotDreamTriggerPolicy {
     try {
       const bot = await this.bots.findForTurn(turn.organizationId, turn.botId);
       if (bot.isNone()) return false;
-      await this.curateSkills(turn, bot.unwrap().learnAutomatically, correlationId);
+      await this.curateSkills(turn, bot.unwrap().learnAutomatically, correlationId).catch(
+        (error: unknown) =>
+          this.logger.warn({
+            message: 'Could not decide whether a bot’s skills are due their curation',
+            turnId: turn.id,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+      );
       const weight = await this.dreams.weigh(turn.organizationId, turn.botId);
       if (!shouldDream({ ...weight, learns: bot.unwrap().learnAutomatically }, new Date())) {
         return false;

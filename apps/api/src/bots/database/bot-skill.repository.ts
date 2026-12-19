@@ -98,7 +98,7 @@ export class BotSkillRepository
 
   async save(
     skill: BotSkillEntity,
-    expected?: { body: string; source: BotAuthor },
+    expected?: { body: string; source: BotAuthor; pinned?: boolean },
   ): Promise<'saved' | 'taken' | 'missing'> {
     try {
       const query = this.repository
@@ -113,7 +113,12 @@ export class BotSkillRepository
           source: skill.source,
           pinned: skill.pinned,
           archivedAt: skill.archivedAt,
+          // A use the entity knows of (a restore, a merge) never moves the stored one back.
+          ...(skill.lastUsedAt && {
+            lastUsedAt: () => 'GREATEST("lastUsedAt", :lastUsedAt)',
+          }),
         })
+        .setParameter('lastUsedAt', skill.lastUsedAt)
         .where('id = :id AND "organizationId" = :organizationId AND "botId" = :botId', {
           id: skill.id,
           organizationId: skill.organizationId,
@@ -124,6 +129,9 @@ export class BotSkillRepository
           expectedBody: expected.body,
           expectedSource: expected.source,
         });
+        if (expected.pinned !== undefined) {
+          query.andWhere('pinned = :expectedPinned', { expectedPinned: expected.pinned });
+        }
       }
       const result = await query.execute();
       return result.affected === 1 ? 'saved' : 'missing';

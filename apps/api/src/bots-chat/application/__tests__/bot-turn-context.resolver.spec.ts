@@ -142,7 +142,10 @@ function setup(
     access,
     { findAllForTurn: async () => [] } as unknown as BotDocumentRepositoryPort,
     { findAllForTurn: async () => [] } as unknown as BotMemoryFactRepositoryPort,
-    { findAllForTurn: async () => skills } as unknown as BotSkillRepositoryPort,
+    {
+      findAllForTurn: async () => skills,
+      markUsed: async () => undefined,
+    } as unknown as BotSkillRepositoryPort,
     {
       find: async (organizationId: string, userId: string) => ({
         organizationId,

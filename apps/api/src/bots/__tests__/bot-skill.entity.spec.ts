@@ -96,4 +96,14 @@ describe('BotSkillEntity', () => {
     expect(own).toMatchObject({ source: 'bot', pinned: false });
     expect(own.archived).toBe(true);
   });
+
+  it('counts bringing a skill back as a use, so tidying does not put it away again', () => {
+    const now = new Date('2026-12-19T10:00:00Z');
+    const restored = skill();
+    restored.archive(true, new Date('2026-11-01T10:00:00Z'));
+    restored.archive(false, now);
+    expect(restored.lastUsedAt).toEqual(now);
+    restored.edit({ usedAt: new Date('2026-12-01T10:00:00Z') }, owner);
+    expect(restored.lastUsedAt).toEqual(now);
+  });
 });

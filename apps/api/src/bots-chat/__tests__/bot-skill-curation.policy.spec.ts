@@ -14,6 +14,7 @@ import {
   composeCurationRequest,
   curationCandidates,
   mergeable,
+  mergedUsedAt,
   readCuration,
   unusedSkills,
 } from '../domain/bot-skill-curation.policy';
@@ -65,6 +66,17 @@ describe('unusedSkills', () => {
       skill('never-used-old', { lastUsedAt: null, createdAt: daysAgo(window + 1) }),
     ];
     expect(unusedSkills(skills, now).map((each) => each.name)).toEqual(['stale', 'never-used-old']);
+  });
+});
+
+describe('mergedUsedAt', () => {
+  it('keeps the latest use of the skills merged, or a save for one never used', () => {
+    const merged = [
+      skill('old', { lastUsedAt: daysAgo(29) }),
+      skill('fresh', { lastUsedAt: daysAgo(1) }),
+      skill('new', { lastUsedAt: null, createdAt: daysAgo(3) }),
+    ];
+    expect(mergedUsedAt(merged)).toEqual(daysAgo(1));
   });
 });
 

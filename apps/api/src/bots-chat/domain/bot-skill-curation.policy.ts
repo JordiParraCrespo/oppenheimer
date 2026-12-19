@@ -82,6 +82,16 @@ export function unusedSkills<Skill extends CurationSkill>(
   );
 }
 
+/**
+ * When the skill a merge keeps was last used: the latest use of every skill
+ * merged into it (or its save, for one never used), so the merged skill is not
+ * archived as unused for the merge's own sake.
+ */
+export function mergedUsedAt(skills: readonly CurationSkill[]): Date | null {
+  const times = skills.map((skill) => (skill.lastUsedAt ?? skill.createdAt).getTime());
+  return times.length ? new Date(Math.max(...times)) : null;
+}
+
 /** The candidates sent whole, by name, while `BOT_SKILL_CURATE_SKILL_TOKENS` lasts. */
 export function mergeable(candidates: readonly CurationSkill[]): CurationSkill[] {
   const whole: CurationSkill[] = [];
