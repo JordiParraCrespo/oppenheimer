@@ -2,7 +2,7 @@
 
 <!-- fragment: namesake-refusal -->
 
-A project named "{{name}}" already exists: {{listed}}. Nothing was saved. Ask the person whether they mean that one; only if they want a second project with the same name, call again with allow_same_name true.
+A project named "{{name}}" already exists: {{listed}}. Ask the person whether they mean that one; only if they want a second project with the same name, call again with allow_same_name true.
 
 <!-- fragment: repository-installation-id -->
 
@@ -84,7 +84,7 @@ Nothing to change: pass at least one of name, repositories, default_host_id or d
 
 Archives a project: nothing new starts or lists in it, and its automations pause.
 
-Archives a project. Nothing new can be started or listed in it, its automations are paused, and its tasks and closed sessions stay where they are. It is refused while the project has sessions that are not closed: move them with move_session, or close them first. Projects are never deleted; archiving is what the console calls deleting. It asks the person first, every time, under every permission setting. restore_project brings it back with its name and slug, but its automations stay paused until the person resumes them.
+Archives a project. Nothing new can be started or listed in it, its automations are paused, and its tasks and closed sessions stay where they are. It is refused while the project has sessions that are not closed: move them with move_session, or close them first. Projects are never deleted; archiving is what the console calls deleting. Under Ask for approval and Auto it asks the person first, on every call; under Full access it runs at once, so confirm with the person in the chat first. restore_project brings it back with its name and slug, but its automations stay paused until the person resumes them.
 
 <!-- fragment: archive-project-project-id -->
 
