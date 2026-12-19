@@ -128,6 +128,8 @@ test('takes `%` in a search literally and finds an accented name whatever the ca
   expect((await chats({ q: 'JOSÉ álv' })).data.map((row) => row.chatName)).toEqual([
     'José Álvarez',
   ]);
+  // Breaks if a NUL in the query string reaches Postgres, which answers 500.
+  expect((await chats({ q: '100%\u0000' })).data.map((row) => row.chatName)).toEqual(['100% Real']);
   const none = await chats({ q: 'nobody-here' });
   expect(none.meta).toMatchObject({ total: 0, facets: { count: SEEN } });
 });

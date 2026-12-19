@@ -197,7 +197,12 @@ export const WHATSAPP_CHATS_QUERY_MAX = 200;
 export const findWhatsappChatRoutesSchema = paginationSchema.extend({
   tab: z.enum(WHATSAPP_CHAT_TABS).optional(),
   by: whatsappChatsBySchema.default('all'),
-  q: z.string().trim().max(WHATSAPP_CHATS_QUERY_MAX).optional(),
+  // A NUL can come in a query string and Postgres refuses it in a text parameter.
+  q: z
+    .string()
+    .transform((value) => value.replaceAll('\u0000', ''))
+    .pipe(z.string().trim().max(WHATSAPP_CHATS_QUERY_MAX))
+    .optional(),
   limit: z.coerce
     .number()
     .int()
