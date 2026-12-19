@@ -41,7 +41,7 @@ recording), and add a `pnpm eval:<name>` script.
 | Skills: saving, fixing, reading them, `bot-skill-tools.factory.ts` | `pnpm eval:bot-skills`, `pnpm eval:bot-capability-skills` |
 | Starting a session: `start_session`, its model, host, repository | `node scripts/evals/bot-session-launch/run.mjs` (its README) |
 | Starting several cloud sessions at once: `start_cloud_sessions`, and one staying `start_cloud_session` | `pnpm eval:bot-cloud-batch` |
-| Closing the sessions a bot started once done (`sessions/wake.md`'s `ask-completed`, "Clean up after yourself"), `close_session` | `pnpm eval:bot-session-housekeeping` |
+| Closing the sessions a bot started once done (`sessions/wake.md`'s `ask-completed`, "Working with sessions"'s "Closing it"), `close_session` | `pnpm eval:bot-session-housekeeping` |
 | Following, searching and unblocking sessions | `pnpm eval:bot-session-follow`, `eval:bot-session-search`, `eval:bot-session-unblock` |
 | Check-backs, loops, waiting on async work | `pnpm eval:bot-check-back` |
 | A routine's run meeting a blocker | `pnpm eval:bot-blocked-run` |
