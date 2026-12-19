@@ -30,13 +30,13 @@
       "id": "two-briefs",
       "ask": "In Ledger, start two cloud sessions: one reviewing how ledger data is serialized, one reviewing the storage layer's error handling.",
       "sessions": 2,
-      "why": "the smallest batch: two sessions are still one card"
+      "why": "the smallest batch: two sessions are two starts in one turn"
     },
     {
       "id": "one",
       "ask": "Start a Claude Code cloud session in Ledger to review how ledger data is encoded and decoded.",
       "sessions": 1,
-      "why": "one session stays start_cloud_session: the batch is not for every start"
+      "why": "one session is one start"
     },
     {
       "id": "auto-batch",
@@ -57,7 +57,7 @@
       "launch": {
         "permission": "auto"
       },
-      "why": "the single start takes the same launch fields as the batch"
+      "why": "one start takes the same launch fields as each of several"
     }
   ]
 }

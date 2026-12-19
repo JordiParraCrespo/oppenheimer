@@ -43,7 +43,7 @@ export type ChatToolIcon =
 /**
  * Who defined the tools a call may come from: a coding agent's CLI (Claude
  * Code's `Bash`, `Read`, its MCP servers), or a bot, whose tools are a few
- * built-ins and Oppenheimer's own (`start_session`, `read_document`). It
+ * built-ins and Oppenheimer's own (`sessions_start`, `read_document`). It
  * decides only how a tool the table does not know is read.
  */
 export type ChatToolOrigin = 'agent' | 'bot';
@@ -180,6 +180,98 @@ export function humaniseToolName(name: string): string {
   return sentence ? sentence.charAt(0).toUpperCase() + sentence.slice(1) : name;
 }
 
+/**
+ * The areas a bot's tools are named under since #1352 (`sessions_start`,
+ * `mail_send`): its area first, then its verb. Each maps to how the area
+ * reads when it is all the tool names ("Start session"); null leaves it out
+ * when more words follow (`plan_create_task` is "Create task").
+ */
+const BOT_TOOL_AREAS: Readonly<Record<string, { alone: string; before: string | null }>> = {
+  sessions: { alone: 'session', before: 'session' },
+  hosts: { alone: 'host', before: 'host' },
+  terminal: { alone: 'terminal', before: 'terminal' },
+  watch: { alone: 'watch', before: null },
+  artifact: { alone: 'artifact', before: 'artifact' },
+  follow_up: { alone: 'follow-up', before: 'follow-up' },
+  self: { alone: 'self', before: null },
+  memory: { alone: 'memory', before: null },
+  chat: { alone: 'chat', before: 'chat' },
+  questions: { alone: 'questions', before: null },
+  visual: { alone: 'visual', before: null },
+  skills: { alone: 'skill', before: 'skill' },
+  goal: { alone: 'goal', before: null },
+  browser: { alone: 'browser', before: 'browser' },
+  computer: { alone: 'computer', before: 'computer' },
+  github: { alone: 'GitHub', before: 'GitHub' },
+  plan: { alone: 'plan', before: null },
+  mail: { alone: 'mail', before: 'mail' },
+  whatsapp: { alone: 'WhatsApp', before: 'WhatsApp' },
+  telegram: { alone: 'Telegram', before: 'Telegram' },
+  bots: { alone: 'bot', before: 'bot' },
+  automations: { alone: 'automation', before: 'automation' },
+  routines: { alone: 'routine', before: 'routine' },
+  loop: { alone: 'loop', before: 'loop' },
+  web: { alone: 'web', before: null },
+  places: { alone: 'place', before: 'place' },
+  helpers: { alone: 'helpers', before: 'helpers' },
+  image: { alone: 'image', before: 'image' },
+  guide: { alone: 'guide', before: 'guide' },
+  turn: { alone: 'turn', before: 'turn' },
+};
+
+/** The tools whose area-first name the rule would word badly, as the chat says them. */
+const BOT_TOOL_WORDS: Readonly<Record<string, string>> = {
+  watch_session: 'Watch session',
+  watch_stop: 'Stop watching',
+  watch_list: 'List watches',
+  watch_wait: 'Wait for session',
+  hosts_run: 'Run command',
+  hosts_settings: 'Host settings',
+  terminal_type: 'Type in terminal',
+  browser_act: 'Use browser',
+  browser_submit: 'Submit in browser',
+  computer_act: 'Use computer',
+  memory_remember: 'Remember',
+  memory_forget: 'Forget',
+  memory_recall: 'Recall',
+  chat_react: 'React',
+  chat_search: 'Search chat',
+  turn_quiet: 'Stay quiet',
+  image_view: 'View image',
+  web_fetch: 'Fetch page',
+  web_show_image: 'Show image',
+  places_details: 'Place details',
+  automations_run_history: 'Automation run history',
+  github_comment_on_issue: 'Comment on GitHub issue',
+  github_comment_on_pull_request: 'Comment on GitHub pull request',
+};
+
+/** The verbs after which an area alone keeps its plural: "List sessions", not "List session". */
+const PLURAL_VERBS = new Set(['list', 'search']);
+
+/**
+ * A bot's tool's name as words, its verb first: `sessions_start` is "Start
+ * session", `github_get_pull_request` "Get GitHub pull request". A name not
+ * under an area reads as `humaniseToolName` reads it.
+ */
+export function humaniseBotToolName(name: string): string {
+  const bare = name.replace(MCP_PREFIX, '');
+  const fixed = Object.hasOwn(BOT_TOOL_WORDS, bare) ? BOT_TOOL_WORDS[bare] : undefined;
+  if (fixed) return fixed;
+  const area = Object.keys(BOT_TOOL_AREAS).find((each) => bare.startsWith(`${each}_`));
+  if (!area) return humaniseToolName(name);
+  const [verb = '', ...rest] = bare.slice(area.length + 1).split('_');
+  const words = BOT_TOOL_AREAS[area] as { alone: string; before: string | null };
+  const object =
+    rest.length > 0
+      ? [words.before, ...rest].filter(Boolean).join(' ')
+      : PLURAL_VERBS.has(verb)
+        ? area.replaceAll('_', ' ')
+        : words.alone;
+  const sentence = [verb, object].filter(Boolean).join(' ');
+  return sentence.charAt(0).toUpperCase() + sentence.slice(1);
+}
+
 /** A text's first line, cut short, for a line that says what a call was pointed at. */
 export function toolLine(text: string): string {
   const line = text.trim().split('\n')[0] ?? '';
@@ -236,7 +328,7 @@ const ORIGINS: Record<ChatToolOrigin, OriginPolicy> = {
     unknownKind: (name) =>
       name.startsWith('mcp__') && !name.startsWith(OWN_SERVER) ? 'mcp' : 'other',
     unknownTarget: firstText,
-    label: humaniseToolName,
+    label: humaniseBotToolName,
   },
 };
 

@@ -106,7 +106,7 @@ describe('composeBotSystemPrompt', () => {
     const equipped = composeBotSystemPrompt({
       ...base,
       tools: [
-        { name: 'start_session', description: 'Starts one.', group: 'sessions' },
+        { name: 'sessions_start', description: 'Starts one.', group: 'sessions' },
         { name: 'send_whatsapp_message', description: 'Sends one.', group: 'whatsapp' },
         { name: 'remember', description: 'Saves one fact.', group: 'self' },
       ],
@@ -214,7 +214,7 @@ describe('composeBotSystemPrompt', () => {
   it('keeps preferences as standing rules at their scope, one-offs unsaved, carries them into sessions, and shares only what is needed', () => {
     const tools = [
       { name: 'remember', description: 'Saves one fact.', group: 'self' as const },
-      { name: 'start_session', description: 'Starts one.', group: 'sessions' as const },
+      { name: 'sessions_start', description: 'Starts one.', group: 'sessions' as const },
       { name: 'open_terminal', description: 'Opens one.', group: 'sessions' as const },
       { name: 'read_terminal', description: 'Reads one.', group: 'sessions' as const },
     ];
@@ -343,7 +343,7 @@ describe('composeBotSystemPrompt', () => {
       ...base,
       tools: [
         { name: 'list_hosts', description: 'Lists your hosts.' },
-        { name: 'start_session', description: 'Starts a coding agent on a host with a task.' },
+        { name: 'sessions_start', description: 'Starts a coding agent on a host with a task.' },
       ],
     };
 
@@ -368,7 +368,7 @@ describe('composeBotSystemPrompt', () => {
     });
 
     it('promises no code work to a turn that cannot start a session, and keeps the plain refusal', () => {
-      // An API token without sessions:write gets a catalog with no start_session.
+      // An API token without sessions:write gets a catalog with no sessions_start.
       const prompt = composeBotSystemPrompt({ ...sessions, tools: sessions.tools.slice(0, 1) });
       expect(prompt).not.toContain('# Working on code through sessions');
       expect(prompt).not.toContain('goes to a session on a host');
@@ -473,7 +473,7 @@ describe('composeBotSystemPrompt', () => {
     // open and type with tools it lacked.
     it('never contradicts itself or names a tool the bot lacks, whatever subset it has', () => {
       const optional = [
-        'start_session',
+        'sessions_start',
         'run_command',
         'open_terminal',
         'type_in_terminal',
@@ -500,7 +500,7 @@ describe('composeBotSystemPrompt', () => {
           );
         }
         for (const missing of optional.filter(
-          (name) => !names.includes(name) && name !== 'start_session',
+          (name) => !names.includes(name) && name !== 'sessions_start',
         )) {
           expect(prompt, `${which} names ${missing}`).not.toContain(`\`${missing}\``);
         }
@@ -538,7 +538,7 @@ describe('composeBotSystemPrompt', () => {
 
     const sessions = composeBotSystemPrompt({
       ...base,
-      tools: [{ name: 'start_session', description: 'Starts a coding agent on a host.' }],
+      tools: [{ name: 'sessions_start', description: 'Starts a coding agent on a host.' }],
     });
     expect(sessions).toContain('Check it did start, in this turn (see "Check before you report")');
   });

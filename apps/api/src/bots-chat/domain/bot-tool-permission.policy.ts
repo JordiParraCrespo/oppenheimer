@@ -7,6 +7,7 @@ import type {
   BotToolGroup,
 } from '@oppenheimer/shared';
 import type { BotPermissionRuleEntity } from './bot-permission-rule.entity';
+import { currentToolName } from './bot-tool-names.policy';
 import type { BotToolPermissionEntity, BotToolSubject } from './bot-tool-permission.entity';
 
 /**
@@ -30,8 +31,10 @@ export function permissionsOf(
   const decisions = new Map<string, BotToolDecision>();
   const grants: { tool: string; subject: BotToolSubject }[] = [];
   for (const setting of settings) {
-    if (setting.subject) grants.push({ tool: setting.tool, subject: setting.subject });
-    else decisions.set(setting.tool, setting.decision);
+    // A setting stored under a tool's old name holds for the tool that does its work now.
+    const tool = currentToolName(setting.tool);
+    if (setting.subject) grants.push({ tool, subject: setting.subject });
+    else decisions.set(tool, setting.decision);
   }
   return {
     decisions,

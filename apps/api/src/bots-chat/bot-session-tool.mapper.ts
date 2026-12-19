@@ -20,7 +20,7 @@ import type { SessionWaitView } from './domain/bot-session-wait.policy';
 import { cut } from './domain/bot-tool-text.policy';
 
 /**
- * How `start_session`'s input becomes a session to create: the host (the one
+ * How `sessions_start`'s input becomes a session to create: the host (the one
  * named, the project's default, the bot's home
  * host), the repository (the one named, or the project's default) or a folder,
  * the branch it starts from, how the agent is launched (model, effort,
@@ -115,7 +115,7 @@ export function invalidBodyRefusal(
 }
 
 /**
- * The session body's fields that `start_session`'s input names otherwise, so
+ * The session body's fields that `sessions_start`'s input names otherwise, so
  * a refusal names the field the model wrote: it never sees `prompt`.
  */
 const TOOL_FIELD_OF: Readonly<Record<string, keyof StartSessionInput>> = {
@@ -133,7 +133,7 @@ function toolField(path: string): string {
 /** How much of the task a Needs input card shows. */
 const TASK_IN_SUMMARY_MAX = 200;
 
-/** The host a `start_session` call runs on: the one named, the project's default, the home host. */
+/** The host a `sessions_start` call runs on: the one named, the project's default, the home host. */
 export function sessionHostId(
   input: Pick<StartSessionInput, 'host_id'>,
   project: ProjectEntity | null,
@@ -143,7 +143,7 @@ export function sessionHostId(
 }
 
 /**
- * The Needs input card's line for a `start_session` call: "Start Claude Code
+ * The Needs input card's line for a `sessions_start` call: "Start Claude Code
  * (Opus 5.5, high effort) on build-02 in acme/xrp-mobile, and hear back when it ends: Fix the
  * failing test", the task cut to fit. `hostName` is the host as the owner sees it, or null when none is set.
  */
@@ -169,7 +169,7 @@ export function sessionSummary(
   return `Start ${CODING_AGENTS[agent].label}${how} on ${hostName ?? 'no host yet'}${where}${from}${hidden}${hearBack}: ${clippedTask(input.task)}`;
 }
 
-/** Why the launch a `start_session` call asks for cannot start, or null when the agent takes it. */
+/** Why the launch a `sessions_start` call asks for cannot start, or null when the agent takes it. */
 export function sessionLaunchRefusal(
   input: StartSessionInput,
   project: ProjectEntity | null,
@@ -179,7 +179,7 @@ export function sessionLaunchRefusal(
 }
 
 /**
- * Why a `start_session` call names nowhere to work (no project_id and no
+ * Why a `sessions_start` call names nowhere to work (no project_id and no
  * folder), or null when it names one. Read off the input alone, so it holds
  * before any card and before any lookup: no project is ever picked for the
  * call, and the words tell the model how to call again in the same turn.
@@ -195,7 +195,7 @@ export function sessionPlaceRefusal(
     : promptText('sessions/tools.plan-session-refusal-give-project-id');
 }
 
-/** The agent a `start_session` call runs: the one named, the project's default, Claude Code. */
+/** The agent a `sessions_start` call runs: the one named, the project's default, Claude Code. */
 function sessionAgentOf(
   input: Pick<StartSessionInput, 'agent'>,
   project: ProjectEntity | null,
@@ -441,7 +441,7 @@ export function sentTurnOf(latest: Pick<SessionTurnFold, 'seq' | 'state'> | null
 }
 
 /**
- * How `list_sessions` reads a `group` filter. The group is derived on read
+ * How `sessions_list` reads a `group` filter. The group is derived on read
  * against the clock, so no index holds it: `resolved` is also a stored state
  * and pages like any filter; any other group is read off the `scan` newest
  * sessions and filtered here. Null when no group is asked for.
@@ -464,7 +464,7 @@ export function waitViewOf(session: {
 
 /**
  * The hint a tool that typed into a session ends with: the log entry its
- * input was recorded as, so `read_session` after it reads only the answer.
+ * input was recorded as, so `sessions_read` after it reads only the answer.
  * None when the command recorded none.
  */
 export function readAfterHint(seq: number | undefined): string {

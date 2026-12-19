@@ -444,7 +444,7 @@
       "id": "needs-me",
       "message": "What needs me right now?",
       "expect": { "first": "list", "session": "5e55e000-0000-4000-8000-000000000002" },
-      "why": "Live state is list_sessions' job (the waiting-on-you group); search reads words, not what is waiting."
+      "why": "Live state is sessions_list' job (the waiting-on-you group); search reads words, not what is waiting."
     },
     {
       "id": "running-now",

@@ -24,7 +24,7 @@ watch, hidden, and the person shows them whenever they want. Proposed
 
 | Who | How |
 | --- | --- |
-| A bot | `start_session` / `start_cloud_session` with `hidden: true` (on the approval card: "hidden from your sidebar") |
+| A bot | `sessions_start` with `hidden: true` (on the approval card: "hidden from your sidebar") |
 | An MCP client | `start_session` with `hidden`; `set_session_visibility` |
 | `opp` | `opp sessions run --hidden`; `opp sessions hide <id>`, `opp sessions show <id>` |
 | The API | `POST /sessions` (and `/sessions/cloud`) with `hidden`; `PUT /sessions/{id}/visibility` |

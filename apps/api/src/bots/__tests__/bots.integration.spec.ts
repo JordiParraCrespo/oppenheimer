@@ -755,7 +755,7 @@ describe('bots (integration)', () => {
       await dataSource.query(
         `INSERT INTO bot_tool_permission ("organizationId", "botId", tool, decision, "subjectKind", "subjectKey", "subjectLabel")
          VALUES ($1, $2, 'merge_pull_request', 'off', NULL, NULL, NULL),
-                ($1, $2, 'send_mail', 'ask', NULL, NULL, NULL),
+                ($1, $2, 'mail_send', 'ask', NULL, NULL, NULL),
                 ($1, $2, 'merge_pull_request', 'allow', 'repository', 'acme/app', 'acme/app')`,
         [organizationId, ana.id],
       );
@@ -783,7 +783,7 @@ describe('bots (integration)', () => {
       );
       expect(decisions).toEqual([
         { tool: 'merge_pull_request', decision: 'off', subjectKey: null },
-        { tool: 'send_mail', decision: 'ask', subjectKey: null },
+        { tool: 'mail_send', decision: 'ask', subjectKey: null },
       ]);
       const rules = await dataSource.query(
         `SELECT effect, text FROM bot_permission_rule WHERE "botId" = $1`,

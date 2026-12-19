@@ -50,7 +50,7 @@ const recipients = z
   .default([])
   .describe(promptText('mail/tools-write.recipients'));
 
-/** What a message is, as create_draft, update_draft and send_mail take it. */
+/** What a message is, as create_draft, update_draft and mail_send take it. */
 const message = z.object({
   account,
   kind: z
@@ -120,7 +120,6 @@ export class BotMailWriteToolsFactory implements BotToolArea {
       this.updateDraft(),
       this.deleteDraft(),
       this.sendMail(),
-      this.sendDraft(),
       this.scheduleMail(),
       this.cancelScheduled(),
       this.listSent(),
@@ -217,14 +216,36 @@ export class BotMailWriteToolsFactory implements BotToolArea {
     });
   }
 
+  /**
+   * One send for a message written in the call or a draft already in Gmail:
+   * `draft_id` sends that draft as it stands, else the message fields are the
+   * message. Either way the card stores the plan, and a yes sends that.
+   */
   private sendMail(): BotToolDefinition {
     return this.sending({
-      name: 'send_mail',
-      description: promptText('mail/tools-write.send-mail', {
+      name: 'mail_send',
+      description: promptText('mail/tools-write.mail-send', {
         mailRecipientsMax: String(MAIL_RECIPIENTS_MAX),
       }),
-      input: message.extend({ plan }),
-      planOf: (input, context) => this.plan(input, context),
+      input: message.partial({ body: true }).extend({
+        draft_id: z
+          .string()
+          .trim()
+          .min(1)
+          .max(100)
+          .optional()
+          .describe(promptText('mail/tools-write.mail-send-draft-id')),
+        plan,
+      }),
+      planOf: (input, context) => {
+        if (input.draft_id) {
+          return this.draftPlan({ account: input.account, draft_id: input.draft_id }, context);
+        }
+        if (input.body === undefined) {
+          throw new BotToolRefusal(promptText('mail/tools-write.mail-send-needs-body'));
+        }
+        return this.plan({ ...input, body: input.body }, context);
+      },
     });
   }
 
@@ -298,24 +319,6 @@ export class BotMailWriteToolsFactory implements BotToolArea {
           id: input.id,
         });
       },
-    });
-  }
-
-  private sendDraft(): BotToolDefinition {
-    return this.sending({
-      name: 'send_draft',
-      description: promptText('mail/tools-write.send-draft'),
-      input: z.object({
-        account,
-        draft_id: z
-          .string()
-          .trim()
-          .min(1)
-          .max(100)
-          .describe(promptText('mail/tools-write.update-draft-draft-id')),
-        plan,
-      }),
-      planOf: (input, context) => this.draftPlan(input, context),
     });
   }
 

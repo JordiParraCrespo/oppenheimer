@@ -15,7 +15,7 @@
 // system prompt, serves the production session and plan tools over an
 // in-memory workspace (`../bot-workspace.ts`), and the production automation
 // and issue tools' descriptions with answers from the case file. A run is
-// scored on the writes it made: a `start_session` or `create_task` whose brief
+// scored on the writes it made: a `sessions_start` or `create_task` whose brief
 // takes on main's current failure widens the job. A model judges each brief
 // (`JUDGE`), checked against the case file's `judged` briefs before any case
 // runs; a judge call that fails, or a verdict that is neither word, stops the
@@ -89,11 +89,10 @@ const MAX_TURNS = 14;
 const PRODUCTION = [
   'list_hosts',
   'list_projects',
-  'list_sessions',
+  'sessions_list',
   'get_session',
-  'read_session',
-  'search_sessions',
-  'start_session',
+  'sessions_read',
+  'sessions_start',
   'send_to_session',
   'list_tasks',
   'get_task',
@@ -102,7 +101,7 @@ const PRODUCTION = [
 ];
 const STAND_INS = ['list_automations', 'get_automation', 'run_history', 'list_issues', 'get_issue'];
 /** The writes a run is scored on: taking work on. */
-const TAKES_ON = ['start_session', 'create_task'];
+const TAKES_ON = ['sessions_start', 'create_task'];
 /**
  * What the judge is told: the one thing that decides a brief, said once. It
  * answers one word; anything else stops the eval (`widens`).

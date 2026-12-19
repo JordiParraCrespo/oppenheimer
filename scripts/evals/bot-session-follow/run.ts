@@ -79,11 +79,10 @@ const MAX_PARALLEL = 6;
 const MAX_TURNS = 8;
 const SESSION_ID = '5e55e000-0000-4000-8000-0000000000bb';
 const PRODUCTION = [
-  'list_sessions',
+  'sessions_list',
   'get_session',
-  'read_session',
-  'read_session_transcript',
-  'start_session',
+  'sessions_read',
+  'sessions_start',
   'send_to_session',
   'answer_session',
 ];

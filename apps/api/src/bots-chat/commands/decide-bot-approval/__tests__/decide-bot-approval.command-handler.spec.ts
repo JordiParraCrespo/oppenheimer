@@ -66,7 +66,7 @@ function setup(
     organizationId: bot.organizationId,
     botId: bot.id,
     turnId: asked.id,
-    tool: 'start_session',
+    tool: 'sessions_start',
     input: { task: 'Fix the test', project_id: 'p-1' },
     summary: 'Start Claude Code on build-02 in acme/xrp: Fix the test',
     subject: { kind: 'project', key: 'p-1', label: 'XRP' },
@@ -146,7 +146,7 @@ describe('DecideBotApprovalCommandHandler', () => {
     });
     expect(continuation?.opening).toMatchObject({
       role: 'event',
-      event: { kind: 'approval', outcome: 'denied', tool: 'start_session' },
+      event: { kind: 'approval', outcome: 'denied', tool: 'sessions_start' },
       content:
         'Ana denied: Start Claude Code on build-02 in acme/xrp: Fix the test\nTheir note: Use the staging host',
     });
@@ -190,7 +190,7 @@ describe('DecideBotApprovalCommandHandler', () => {
     expect(maxGrants).toBe(100);
     expect(permission?.getProps()).toMatchObject({
       botId: approval.botId,
-      tool: 'start_session',
+      tool: 'sessions_start',
       decision: 'allow',
       subject: null,
       createdByUserId: scope.userId,
@@ -201,7 +201,7 @@ describe('DecideBotApprovalCommandHandler', () => {
     const { decide, effects } = setup();
     await decide('approve_for_subject');
     expect(effects().standing?.permission.getProps()).toMatchObject({
-      tool: 'start_session',
+      tool: 'sessions_start',
       decision: 'allow',
       subject: { kind: 'project', key: 'p-1', label: 'XRP' },
     });
@@ -255,7 +255,7 @@ describe('DecideBotApprovalCommandHandler', () => {
       type: 'approval_resolved',
       approvalId: approval.id,
       outcome: 'approved',
-      tool: 'start_session',
+      tool: 'sessions_start',
       summary: approval.summary,
     });
   });

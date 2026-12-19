@@ -25,7 +25,7 @@ function pending(
     organizationId: 'org-1',
     botId: 'bot-1',
     turnId: 'turn-1',
-    tool: 'start_session',
+    tool: 'sessions_start',
     input: { task: 'Fix it' },
     summary,
     ...extra,
@@ -239,7 +239,7 @@ describe('approvalResolved', () => {
       type: 'approval_resolved',
       approvalId: approval.id,
       outcome: 'approved',
-      tool: 'start_session',
+      tool: 'sessions_start',
       summary: 'Start Claude Code on build-02',
     });
     expect([of('approve_always'), of('deny'), of('stop'), of('expired')]).toEqual([
@@ -248,5 +248,12 @@ describe('approvalResolved', () => {
       'stopped',
       'expired',
     ]);
+  });
+  // What breaks this: "Always allow" on a card raised under a tool's old name
+  // (#1352) saving a setting no tool reads any more.
+  it('leaves an Always allow on a card raised under a tool’s old name on the tool that does its work now', () => {
+    const approval = pending('Start a cloud session', { tool: 'start_cloud_session' });
+    approval.approve('user-1', NOW, null, 'tool');
+    expect(approval.standing()).toMatchObject({ tool: 'sessions_start', decision: 'allow' });
   });
 });

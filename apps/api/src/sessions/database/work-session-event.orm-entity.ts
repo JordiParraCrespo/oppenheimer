@@ -22,7 +22,7 @@ import type { SessionEventSource } from '../domain/work-session-event.entity';
 @Index('IDX_work_session_event_pull_watched', ['occurredAt'], { where: `"kind" = 'pull.watched'` })
 @Unique('UQ_work_session_event_session_key', ['sessionId', 'idempotencyKey'])
 // GIN over work_session_event_search_vector("kind", "payload"), partial on the
-// kinds with words, for search_sessions (`AddSessionSearch`).
+// kinds with words, for sessions_list (`AddSessionSearch`).
 @Index('IDX_work_session_event_search', { synchronize: false })
 export class WorkSessionEventOrmEntity {
   @PrimaryGeneratedColumn('uuid')

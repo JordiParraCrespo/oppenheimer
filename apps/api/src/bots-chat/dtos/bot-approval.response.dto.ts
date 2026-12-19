@@ -17,7 +17,7 @@ export class BotApprovalResponseDto {
   @ApiProperty({ format: 'uuid', description: 'The turn whose tool call asked.' })
   turnId!: string;
 
-  @ApiProperty({ description: 'The tool, as the bot knows it (`start_session`).' })
+  @ApiProperty({ description: 'The tool, as the bot knows it (`sessions_start`).' })
   tool!: string;
 
   @ApiProperty({

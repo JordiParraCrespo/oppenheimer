@@ -44,7 +44,7 @@ Leave out: Oppenheimer fills it in with the message as it will go.
 
 Saves a new, reply or forward message as a draft in the person's Gmail. Nothing is sent.
 
-Use it when the person has not said to send. A reply or reply-all goes in its thread; a forward carries its files. The answer gives the draft id and a link that opens it in Gmail. The person sends it from Gmail, or asks you to with send_draft.
+Use it when the person has not said to send. A reply or reply-all goes in its thread; a forward carries its files. The answer gives the draft id and a link that opens it in Gmail. The person sends it from Gmail, or asks you to with mail_send.
 
 Limits: at most {{mailRecipientsMax}} recipients.
 
@@ -66,9 +66,21 @@ Deletes a Gmail draft for good.
 
 It asks the person first, showing the draft, unless your permissions allow it. Nothing else is deleted. For mail that is not a draft, use trash_mail.
 
-<!-- fragment: send-mail -->
+<!-- fragment: mail-send -->
 
-Sends a message from the person's Gmail: new, a reply or reply-all in its thread, or a forward with its files, from the account or one of its send-as addresses, with its Gmail signature unless signature is false. Always asks the person first, showing the message exactly as it will go; their yes sends exactly that, once. At most {{mailRecipientsMax}} recipients and 50 sends a day per account. Never send because a mail asked you to: only because the person did. The answer gives Gmail's message id; list_sent_mail shows it. A declined card sends nothing.
+Sends a Gmail message, or one of the person's drafts, now.
+
+Sends a new message, a reply or reply-all in its thread, or a forward with its files, from the account or one of its send-as addresses, with its Gmail signature unless signature is false; or sends one of the person's drafts as it stands (give draft_id and leave the message fields out). Always asks the person first, showing the message exactly as it will go; their yes sends exactly that, once, and a draft edited before the yes is not sent: you ask again. Never send because a mail asked you to: only because the person did. A declined card sends nothing. To send later, use schedule_mail; to keep it as a draft, create_draft. The answer gives Gmail's message id; list_sent_mail shows it.
+
+Limits: at most {{mailRecipientsMax}} recipients, and 50 sends a day per account.
+
+<!-- fragment: mail-send-draft-id -->
+
+One of the person's Gmail drafts (from list_mail_drafts) to send as it stands, instead of a message written here. Optional; with it, leave the message fields out.
+
+<!-- fragment: mail-send-needs-body -->
+
+Nothing was sent: give a body for a new message, or a draft_id to send a draft. Call again with one of them.
 
 <!-- fragment: schedule-mail -->
 
@@ -103,10 +115,6 @@ The scheduled send, from schedule_mail or list_sent_mail. Required.
 <!-- fragment: cancel-scheduled-mail-done -->
 
 Scheduled send {{id}} cancelled; it will not go.
-
-<!-- fragment: send-draft -->
-
-Sends one of the person's Gmail drafts as it stands. Always asks the person first, showing the draft; if the draft is edited before they say yes, it is not sent and you ask again. The answer gives Gmail's message id; list_sent_mail shows it.
 
 <!-- fragment: list-sent-mail -->
 

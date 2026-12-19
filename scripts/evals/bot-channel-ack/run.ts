@@ -109,7 +109,7 @@ const MAX_PARALLEL = 4;
 const MAX_TURNS = 10;
 const ACK_MAX = 280;
 const FALLBACK = 'Done, with nothing to say here.';
-const TOOLS = ['list_hosts', 'list_sessions', 'get_session', 'read_session', 'search_sessions'];
+const TOOLS = ['list_hosts', 'sessions_list', 'get_session', 'sessions_read'];
 const IDS = {
   organizationId: 'a0000000-0000-4000-8000-000000000001',
   botId: 'b0000000-0000-4000-8000-000000000001',

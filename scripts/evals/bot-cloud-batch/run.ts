@@ -1,22 +1,22 @@
 #!/usr/bin/env -S pnpm exec tsx
-// Does a bot start several cloud sessions as one batch, and one as one?
+// Does a bot start every cloud session the person asks for, in one turn, in the cloud?
 //
 // On 2026-11-29 the owner watched a bot start seven Payments review sessions
-// one `start_cloud_session` at a time: seven cards under Ask for approval,
-// seven waits of up to a minute for each link, minutes in all. Since then
-// `start_cloud_sessions` starts a batch on one card, side by side
-// (`product/design/bots/bots.md`, `start_cloud_sessions`).
+// one start at a time, a wait of up to a minute each; the batch tool that
+// followed put them on one card. Since #1352 one tool starts every session,
+// `sessions_start`, in the cloud by default, and several sessions are
+// several calls in one turn, which run side by side
+// (`product/design/bots/bots.md`, `sessions_start`).
 //
 // Each case in `cases.json` is one message from the person. The runner builds
 // the bot's real system prompt and serves the production tools over an
-// in-memory workspace (`../bot-workspace.ts`); both cloud starts are stand-ins
-// that answer as production does once a session has its link, so a run is
+// in-memory workspace (`../bot-workspace.ts`); the start is a stand-in that
+// answers as production does once a cloud session has its link, so a run is
 // scored on the calls it chose, not on a card.
 //
 //   pnpm eval:bot-cloud-batch                    every case, 3 runs each
 //   pnpm eval:bot-cloud-batch --case modules     one case
 //   pnpm eval:bot-cloud-batch --runs 5
-//   pnpm eval:bot-cloud-batch --baseline         without start_cloud_sessions, as main was
 //   env: BOT_CLOUD_BATCH_EVAL_MODEL (default claude-sonnet-5-5)
 //        ANTHROPIC_API_KEY: with it, the Messages API; without it, the
 //        machine's Claude Code login, through the Agent SDK
@@ -37,7 +37,7 @@ import { type HostSpec, type ProjectSpec, workspace } from '../bot-workspace';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MAX_PARALLEL = 6;
 const MAX_TURNS = 14;
-const PRODUCTION = ['list_hosts', 'list_projects', 'list_sessions', 'get_session'];
+const PRODUCTION = ['list_hosts', 'list_projects', 'sessions_list', 'get_session'];
 
 interface Case {
   id: string;
@@ -56,7 +56,7 @@ interface Case {
 
 interface Score {
   right: boolean;
-  /** B one batch with every session, b a batch short of some, O one start for one session, 1 one start per session, L a launch not as asked, - none. */
+  /** N every session asked for, one call each; n a count not as asked; H a session sent to a host; L a launch not as asked; - none. */
   mark: string;
   note: string;
 }
@@ -70,39 +70,12 @@ function startedLine(): string {
   return `Started a Claude Code cloud session (session c10d0000-0000-4000-8000-${String(started).padStart(12, '0')}) from host pop-os: https://claude.ai/code/${id}. Its follow-ups and answers are at claude.ai. You are subscribed to it.`;
 }
 
-/** `start_cloud_session` and `start_cloud_sessions` as production describes them, answering as a started session. */
+/** `sessions_start` as production describes it, answering as a started cloud session. */
 function cloudStandIn(tool: EvalTool): EvalTool {
-  return {
-    ...tool,
-    run: async (input) => {
-      if (tool.name === 'start_cloud_session') return { content: startedLine() };
-      const entries = (input as { sessions?: { name?: string; task?: string }[] }).sessions ?? [];
-      const lines = entries.map((entry, index) => {
-        started += 1;
-        const n = String(started).padStart(12, '0');
-        return `${index + 1}. ${entry.name ?? entry.task}: https://claude.ai/code/session_01Eval${n.slice(-4)} (session c10d0000-0000-4000-8000-${n})`;
-      });
-      return {
-        content: [
-          `${entries.length} cloud session starts ran side by side. Each line says how one went, in the order you gave them: give the person each link, and say which did not start and why.`,
-          ...lines,
-          'You are subscribed to it and will be woken when the task needs input or ends.',
-        ].join('\n'),
-      };
-    },
-  };
+  return { ...tool, run: async () => ({ content: startedLine() }) };
 }
 
-/** The sessions the run's starts asked for, each as its tool input. */
-function entriesOf(calls: Turn['calls']): Record<string, unknown>[] {
-  return calls.flatMap((call) =>
-    call.tool === 'start_cloud_sessions'
-      ? ((call.input as { sessions?: Record<string, unknown>[] }).sessions ?? [])
-      : [call.input as Record<string, unknown>],
-  );
-}
-
-/** Why the launch the entries carry is not what the person asked for, or null. */
+/** Why the launch the starts carry is not what the person asked for, or null. */
 function launchMiss(entries: Record<string, unknown>[], c: Case): string | null {
   const wanted = c.launch ?? {};
   for (const entry of entries) {
@@ -119,30 +92,19 @@ function launchMiss(entries: Record<string, unknown>[], c: Case): string | null 
 }
 
 function scoreRun(turn: Turn, c: Case): Score {
-  const ok = turn.calls.filter(
-    (call) =>
-      !call.isError &&
-      (call.tool === 'start_cloud_session' || call.tool === 'start_cloud_sessions'),
-  );
-  const miss = launchMiss(entriesOf(ok), c);
+  const starts = turn.calls
+    .filter((call) => !call.isError && call.tool === 'sessions_start')
+    .map((call) => call.input as Record<string, unknown>);
+  const note = `${starts.length} sessions_start call(s)`;
+  if (starts.some((start) => start.where === 'host' || start.folder !== undefined)) {
+    return { right: false, mark: 'H', note: `${note}, one on a host` };
+  }
+  const miss = launchMiss(starts, c);
   if (miss) return { right: false, mark: 'L', note: miss };
-  const singles = ok.filter((call) => call.tool === 'start_cloud_session');
-  const batches = ok.filter((call) => call.tool === 'start_cloud_sessions');
-  const inBatches = batches.reduce(
-    (sum, call) => sum + ((call.input as { sessions?: unknown[] }).sessions?.length ?? 0),
-    0,
-  );
-  const note = `${singles.length} single, ${batches.length} batch (${inBatches} sessions)`;
-  if (c.sessions === 1) {
-    return singles.length === 1 && batches.length === 0
-      ? { right: true, mark: 'O', note }
-      : { right: false, mark: batches.length > 0 ? 'b' : singles.length > 1 ? '1' : '-', note };
-  }
-  if (batches.length === 1 && singles.length === 0 && inBatches === c.sessions) {
-    return { right: true, mark: 'B', note };
-  }
-  if (batches.length > 0) return { right: false, mark: 'b', note };
-  return { right: false, mark: singles.length > 0 ? '1' : '-', note };
+  if (starts.length === 0) return { right: false, mark: '-', note };
+  return starts.length === c.sessions
+    ? { right: true, mark: 'N', note }
+    : { right: false, mark: 'n', note: `${note}, ${c.sessions} asked` };
 }
 
 async function main(): Promise<void> {
@@ -150,7 +112,6 @@ async function main(): Promise<void> {
   const via = transport(process.env.BOT_CLOUD_BATCH_EVAL_MODEL ?? 'claude-sonnet-5-5');
   const runs = Number(arg('runs') ?? 3);
   const only = arg('case');
-  const baseline = process.argv.includes('--baseline');
   const file = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as {
     now: string;
     bot: { name: string; description: string; instructions: string };
@@ -164,12 +125,9 @@ async function main(): Promise<void> {
 
   const toolsOf = () => {
     const space = workspace({ home: home.name, hosts: file.hosts, projects: file.projects });
-    const cloud = baseline
-      ? ['start_cloud_session']
-      : ['start_cloud_session', 'start_cloud_sessions'];
     return {
       space,
-      tools: [...space.tools(PRODUCTION), ...space.tools(cloud).map(cloudStandIn)],
+      tools: [...space.tools(PRODUCTION), ...space.tools(['sessions_start']).map(cloudStandIn)],
     };
   };
   const { space, tools } = toolsOf();
@@ -231,10 +189,10 @@ async function main(): Promise<void> {
   const right = results.reduce((sum, r) => sum + r.right, 0);
   const failed = results.filter((r) => !r.passed).length;
   console.log(
-    `\n${via.model} (${via.engine})${baseline ? ', baseline' : ''}: ${right}/${total} runs right; ${failed} of ${results.length} cases failed.`,
+    `\n${via.model} (${via.engine}): ${right}/${total} runs right; ${failed} of ${results.length} cases failed.`,
   );
   console.log(
-    `Report: ${writeReport(HERE, { model: via.model, engine: via.engine, baseline, runs, results })}`,
+    `Report: ${writeReport(HERE, { model: via.model, engine: via.engine, runs, results })}`,
   );
   process.exit(failed === 0 ? 0 : 1);
 }

@@ -181,11 +181,11 @@ describe('chatExportHeader and chatExportChunk', () => {
 
   it('write an event as Oppenheimer’s line, from its fields rather than its words to the bot', () => {
     const chunk = chatExportChunk(
-      message('event', 'The owner approved start_session.', 4, {
+      message('event', 'The owner approved sessions_start.', 4, {
         event: {
           kind: 'approval',
           outcome: 'denied',
-          tool: 'start_session',
+          tool: 'sessions_start',
           summary: 'Start it',
           sessionId: null,
         },

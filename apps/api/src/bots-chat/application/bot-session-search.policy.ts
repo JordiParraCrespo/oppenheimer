@@ -6,7 +6,7 @@ import { promptText } from '../domain/bot-prompt-text.policy';
 import { fenceUntrusted, formatToolTime } from '../domain/bot-tool-text.policy';
 
 /**
- * How `search_sessions` says what it found: each session
+ * How `sessions_list` says what it found: each session
  * that matched, best first, with what the console files it under and the
  * entries that matched, each a short window around the words, all fenced as
  * the sessions' data. Pure; the search is the sessions module's
@@ -16,7 +16,7 @@ import { fenceUntrusted, formatToolTime } from '../domain/bot-tool-text.policy';
 /** A name by id, as the owner can read it; absent when they cannot. */
 type Names = ReadonlyMap<string, string>;
 
-/** What each kind of matching entry was, in the words `read_session` uses. */
+/** What each kind of matching entry was, in the words `sessions_read` uses. */
 const HIT_LABELS: Readonly<Record<string, string>> = {
   [SESSION_NAME_HIT]: 'its name',
   'prompt.first': 'first task',

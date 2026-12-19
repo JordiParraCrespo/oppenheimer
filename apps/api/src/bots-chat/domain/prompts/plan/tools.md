@@ -18,7 +18,7 @@ There are no projects yet. A task with no project goes to Unassigned; make a pro
 
 Reads one project: its repositories, default host and agent, and the ids to update it.
 
-Reads one project: its name, its repositories with their base branches (the default marked), and the host and agent a new session is offered. Its installation_id and github_repo_id are the ones update_project takes back. For how its tasks stand, use plan_summary; for its sessions, use list_sessions with project_id.
+Reads one project: its name, its repositories with their base branches (the default marked), and the host and agent a new session is offered. Its installation_id and github_repo_id are the ones update_project takes back. For how its tasks stand, use plan_summary; for its sessions, use sessions_list with project_id.
 
 <!-- fragment: get-project-project-id -->
 

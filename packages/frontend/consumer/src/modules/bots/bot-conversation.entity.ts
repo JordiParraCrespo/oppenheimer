@@ -26,7 +26,7 @@ export interface BotToolStep {
   /** What it answered, cut short; `null` while it runs. */
   output: string | null;
   isError: boolean;
-  /** The session the call started (`start_session`), for the chat to open; `null` for any other. */
+  /** The session the call started (`sessions_start`), for the chat to open; `null` for any other. */
   sessionId: string | null;
   /** The subagents a `delegate` call ran, as they ended; `null` for any other call, and while it runs. */
   subagents: readonly BotSubagentRun[] | null;
@@ -363,7 +363,7 @@ export class BotApprovalEntity {
   constructor(
     public readonly id: string,
     public readonly turnId: string,
-    /** The tool, as the bot knows it (`start_session`). */
+    /** The tool, as the bot knows it (`sessions_start`). */
     public readonly tool: string,
     /** What will happen, in words. */
     public readonly summary: string,

@@ -32,13 +32,13 @@ Make or rename it even though another project has that name; only when the perso
 
 Makes a project, with its repositories and default host and agent.
 
-Makes a project: a name and, optionally, the repositories its sessions usually work on and the host and agent a new session is offered. It answers the new project's id; to start work in its repositories, pass that project_id to start_session. It refuses a name a project already has, archived ones included: ask the person which they mean before passing allow_same_name. When the person names a project loosely, call list_projects first; never guess between two.
+Makes a project: a name and, optionally, the repositories its sessions usually work on and the host and agent a new session is offered. It answers the new project's id; to start work in its repositories, pass that project_id to sessions_start. It refuses a name a project already has, archived ones included: ask the person which they mean before passing allow_same_name. When the person names a project loosely, call list_projects first; never guess between two.
 
 Limits: up to {{maxProjectRepositories}} repositories.
 
 <!-- fragment: create-project-next -->
 
-To start work in its repositories, pass project_id {{id}} to start_session, exactly as written here.
+To start work in its repositories, pass project_id {{id}} to sessions_start, exactly as written here.
 
 <!-- fragment: create-project-name -->
 
@@ -129,11 +129,11 @@ Restored project {{id}} "{{name}}"; work can be started in it again. The automat
 
 Moves a session to another project, or to Unassigned.
 
-Moves a session to another project, or to Unassigned when project_id is null. Only the project it is filed under changes: the session keeps its id, history, state, worktree and branch, and a running agent is not interrupted. The move is recorded in the session's log. A closed session cannot be moved, nor one moved into an archived project. When the person names the session or the project loosely, find them with list_sessions or list_projects, and ask if more than one fits.
+Moves a session to another project, or to Unassigned when project_id is null. Only the project it is filed under changes: the session keeps its id, history, state, worktree and branch, and a running agent is not interrupted. The move is recorded in the session's log. A closed session cannot be moved, nor one moved into an archived project. When the person names the session or the project loosely, find them with sessions_list or list_projects, and ask if more than one fits.
 
 <!-- fragment: move-session-session-id -->
 
-The session to move (from list_sessions). Required.
+The session to move (from sessions_list). Required.
 
 <!-- fragment: move-session-project-id -->
 

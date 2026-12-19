@@ -385,7 +385,7 @@ describe('BotWatchToolsFactory', () => {
     );
   });
 
-  it("says when start_session's watch could not be stored rather than throw", async () => {
+  it("says when sessions_start's watch could not be stored rather than throw", async () => {
     const { resolver, context, subscriptions, commands, stallChecks } = setup();
 
     subscriptions.subscribe.mockRejectedValueOnce(new Error('connection reset'));

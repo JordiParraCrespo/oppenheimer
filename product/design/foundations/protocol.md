@@ -377,7 +377,7 @@ runner does with it and point back.
   file itself never crosses: a preview is what the chat already showed.
 - `transcript.read` and `transcript.page` — a page of a session's
   conversation for a reader with no browser attached (2026-11-05: a bot's
-  `read_session_transcript`, `GET /v1/sessions/{id}/transcript`, `opp`,
+  `sessions_read`, `GET /v1/sessions/{id}/transcript`, `opp`,
   MCP; `design/sessions/agent-tools.md` §8). The control plane asks for the tail
   (no `conversation`) or the lines after `after` in the `conversation` a
   page named; the runner answers with the chat view's entries, the same

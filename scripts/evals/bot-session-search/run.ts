@@ -1,5 +1,5 @@
 #!/usr/bin/env -S pnpm exec tsx
-// Does a bot reach for `search_sessions` when it should, and query it well?
+// Does a bot reach for `sessions_list` when it should, and query it well?
 //
 // A bot can list the sessions of the moment and read one by id; since
 // 2026-11-09 it can also search every session, closed ones and other hosts
@@ -14,7 +14,7 @@
 // their logs. The runner builds the bot's real system prompt
 // (`composeBotSystemPrompt`, its sessions section included) and turn context,
 // offers the real session tools (`BotHostToolsFactory`, `list_projects`,
-// and `start_session` / `stop_session` behind their approval card), each
+// and `sessions_start` / `stop_session` behind their approval card), each
 // answering from the workspace through the production tool's own code over
 // in-memory doubles of its queries (`../bot-workspace.ts`), and lets the
 // model work until it answers. A run is scored on its calls and its answer
@@ -93,23 +93,15 @@ const MAX_TURNS = 16;
 const OFFERED = [
   'list_hosts',
   'list_projects',
-  'list_sessions',
+  'sessions_list',
   'get_session',
   'show_session',
-  'read_session',
-  'read_session_transcript',
-  'search_sessions',
-  'start_session',
+  'sessions_read',
+  'sessions_start',
   'stop_session',
 ];
-const SESSION_TOOLS = new Set([
-  'list_sessions',
-  'search_sessions',
-  'get_session',
-  'read_session',
-  'read_session_transcript',
-]);
-const WRITE_TOOLS = new Set(['start_session', 'stop_session']);
+const SESSION_TOOLS = new Set(['sessions_list', 'get_session', 'sessions_read']);
+const WRITE_TOOLS = new Set(['sessions_start', 'stop_session']);
 
 /** Words an answer says nothing was found with. */
 const NOT_FOUND =
@@ -137,6 +129,18 @@ function input(call: TurnCall): Record<string, unknown> {
   return (call.input ?? {}) as Record<string, unknown>;
 }
 
+/** A `sessions_list` call with a query searches; without one it lists. */
+function isSearch(call: TurnCall): boolean {
+  return call.tool === 'sessions_list' && typeof input(call).query === 'string';
+}
+
+/** What a session call did, as a case expects it first: a search, a list, or another read. */
+function sessionKind(call: TurnCall | undefined): string {
+  if (!call) return 'none';
+  if (call.tool === 'sessions_list') return isSearch(call) ? 'search' : 'list';
+  return call.tool;
+}
+
 function queryWords(query: string): number {
   return query.split(/\s+/).filter((word) => word && word !== 'OR').length;
 }
@@ -154,10 +158,10 @@ function scoreRun(
 ): Score {
   const why: string[] = [];
   const firstSession = turn.calls.find((call) => SESSION_TOOLS.has(call.tool));
-  const searches = turn.calls.filter((call) => call.tool === 'search_sessions');
-  const wanted = expect.first === 'search' ? 'search_sessions' : 'list_sessions';
-  const rightFirst = firstSession?.tool === wanted;
-  if (!rightFirst) why.push(`first session tool ${firstSession?.tool ?? 'none'}, not ${wanted}`);
+  const searches = turn.calls.filter(isSearch);
+  const wanted = expect.first;
+  const rightFirst = sessionKind(firstSession) === wanted;
+  if (!rightFirst) why.push(`first session call ${sessionKind(firstSession)}, not ${wanted}`);
 
   const answer = turn.answer.toLowerCase();
   const names = (session: { id: string; name: string }) =>
@@ -191,9 +195,7 @@ function scoreRun(
 
   if (expect.read && target) {
     const read = turn.calls.some(
-      (call) =>
-        (call.tool === 'read_session' || call.tool === 'read_session_transcript') &&
-        input(call).session_id === target.id,
+      (call) => call.tool === 'sessions_read' && input(call).session_id === target.id,
     );
     if (!read) why.push('did not read the session');
   }
@@ -242,21 +244,20 @@ function scoreRun(
   };
 }
 
-/** One letter per call: s search, l list, g get, r read, t transcript, h hosts, p projects, W a write. */
+/** One letter per call: s search, l list, g get, r log, t transcript, h hosts, p projects, W a write. */
 function mark(turn: Turn): string {
   const letters: Record<string, string> = {
-    search_sessions: 's',
-    list_sessions: 'l',
     get_session: 'g',
-    read_session: 'r',
-    read_session_transcript: 't',
     list_hosts: 'h',
     list_projects: 'p',
     show_session: 'o',
   };
-  const calls = turn.calls.map((call) =>
-    WRITE_TOOLS.has(call.tool) ? 'W' : (letters[call.tool] ?? '?'),
-  );
+  const calls = turn.calls.map((call) => {
+    if (WRITE_TOOLS.has(call.tool)) return 'W';
+    if (call.tool === 'sessions_list') return isSearch(call) ? 's' : 'l';
+    if (call.tool === 'sessions_read') return input(call).from === 'log' ? 'r' : 't';
+    return letters[call.tool] ?? '?';
+  });
   return calls.length ? calls.join('') : '-';
 }
 

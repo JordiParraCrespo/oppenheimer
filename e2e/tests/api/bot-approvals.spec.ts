@@ -50,7 +50,7 @@ test('a card offers the decisions its call allows, and a stop gives the bot no t
   const bot = (await (await api.post('/api/v1/bots', { data: { provider: 'glm' } })).json()) as {
     id: string;
   };
-  const approvalId = await insertPendingBotApproval(bot.id, 'start_session', 'Start it');
+  const approvalId = await insertPendingBotApproval(bot.id, 'sessions_start', 'Start it');
   const [card] = (await (
     await api.get(`/api/v1/bots/${bot.id}/approvals?status=pending`)
   ).json()) as (Approval & { availableDecisions: string[] })[];
@@ -98,7 +98,7 @@ test('a bot with no card lists none, and a decision on a card that is not its ow
   await api.dispose();
 });
 
-test('a start_session under Ask for approval waits on a card, and a denial is reported back', async () => {
+test('a sessions_start under Ask for approval waits on a card, and a denial is reported back', async () => {
   const key = process.env.GLM_API_KEY;
   test.skip(!key, 'GLM_API_KEY is not set: the live turn needs a real key');
   const { api } = await signedUpContext('botapprovalsglm');
@@ -116,7 +116,7 @@ test('a start_session under Ask for approval waits on a card, and a denial is re
   const sent = await api.post(`/api/v1/bots/${bot.id}/messages`, {
     data: {
       content:
-        'Call the start_session tool now with folder "/tmp" and task "echo hello". Do not ask me first.',
+        'Call the sessions_start tool now with folder "/tmp" and task "echo hello". Do not ask me first.',
     },
   });
   expect(sent.status(), await sent.text()).toBe(202);
@@ -127,7 +127,7 @@ test('a start_session under Ask for approval waits on a card, and a denial is re
     .poll(async () => (await pending()).length, { timeout: 150_000, intervals: [1_000] })
     .toBe(1);
   const [card] = await pending();
-  expect(card).toMatchObject({ tool: 'start_session', status: 'pending' });
+  expect(card).toMatchObject({ tool: 'sessions_start', status: 'pending' });
   expect(card.summary).toContain('/tmp');
 
   const denied = await api.post(`/api/v1/bots/${bot.id}/approvals/${card.id}/decision`, {
@@ -163,7 +163,7 @@ test('a start_session under Ask for approval waits on a card, and a denial is re
   expect(event?.event).toMatchObject({
     kind: 'approval',
     outcome: 'denied',
-    tool: 'start_session',
+    tool: 'sessions_start',
   });
   expect(event?.content).toContain('denied: ');
   expect(event?.content).toContain('Their note: Not on this machine');
@@ -186,7 +186,7 @@ test('approving a card answers at once, runs the call in its job, and the bot re
   const sent = await api.post(`/api/v1/bots/${bot.id}/messages`, {
     data: {
       content:
-        'Call the start_session tool now with folder "/tmp" and task "echo hello". Do not ask me first.',
+        'Call the sessions_start tool now with folder "/tmp" and task "echo hello". Do not ask me first.',
     },
   });
   expect(sent.status(), await sent.text()).toBe(202);

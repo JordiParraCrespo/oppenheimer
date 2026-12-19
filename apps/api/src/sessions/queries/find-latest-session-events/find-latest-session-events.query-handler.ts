@@ -9,7 +9,7 @@ import {
 } from './find-latest-session-events.query';
 
 /**
- * No controller: a bot's `read_session` is its reader. As for the paged log,
+ * No controller: a bot's `sessions_read` is its reader. As for the paged log,
  * the session is read first under the caller's scope, and that read is the
  * authorization.
  */

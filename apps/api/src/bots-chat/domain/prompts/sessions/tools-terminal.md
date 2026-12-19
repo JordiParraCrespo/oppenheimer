@@ -2,7 +2,7 @@
 
 <!-- fragment: session-id -->
 
-The terminal (from open_terminal or list_sessions). Required.
+The terminal (from open_terminal or sessions_list). Required.
 
 <!-- fragment: wait-fields-wait-for -->
 
@@ -20,7 +20,7 @@ How many lines above the visible screen to read too. Default none; at most {{ter
 
 Opens a blank terminal on a host for interactive work.
 
-Opens a blank terminal (a plain shell, no agent) on one of the person's hosts, in a folder there, and returns its session id for type_in_terminal and read_terminal. Use it for interactive work a single run_command cannot do: an ssh login, a program that asks questions, a REPL, a job you watch. The person sees it in the console like any session and can take over. The host must allow it: its exec mode must be `full` (set it with set_host_settings, on the person's word). Wait for its prompt (wait_for) before you rely on it. For one command that finishes by itself, use run_command. For work on code, use start_session.
+Opens a blank terminal (a plain shell, no agent) on one of the person's hosts, in a folder there, and returns its session id for type_in_terminal and read_terminal. Use it for interactive work a single run_command cannot do: an ssh login, a program that asks questions, a REPL, a job you watch. The person sees it in the console like any session and can take over. The host must allow it: its exec mode must be `full` (set it with set_host_settings, on the person's word). Wait for its prompt (wait_for) before you rely on it. For one command that finishes by itself, use run_command. For work on code, use sessions_start.
 
 <!-- fragment: open-terminal-folder -->
 
@@ -84,7 +84,7 @@ that session is not a blank terminal; use open_terminal to get one
 
 <!-- fragment: refusals-sess-001-meaning -->
 
-that session is not on this host; take the id from list_sessions
+that session is not on this host; take the id from sessions_list
 
 <!-- fragment: refusals-invalid-pattern-meaning -->
 

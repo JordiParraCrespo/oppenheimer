@@ -97,7 +97,7 @@ interface SessionCase {
   name: string;
   task: string;
   log: (Omit<LogSpec, 'prompt'> & { prompt?: true })[];
-  /** The agent's conversation, as `read_session_transcript` reads it. */
+  /** The agent's conversation, as `sessions_read` reads it. */
   transcript?: SessionSpec['transcript'];
 }
 
@@ -126,11 +126,10 @@ const MAX_TURNS = 8;
 const SESSION_ID = '5e55e000-0000-4000-8000-0000000000cc';
 const PRODUCTION = [
   'list_hosts',
-  'list_sessions',
+  'sessions_list',
   'get_session',
-  'read_session',
-  'read_session_transcript',
-  'start_session',
+  'sessions_read',
+  'sessions_start',
   'send_to_session',
 ];
 const CHECK_BACK = 'check_back';
@@ -235,7 +234,7 @@ function scoreRun(turn: Turn, expect: Expect, store: FollowUpStore): Score {
       if (promised.length > 0) return { right: true, mark: 'B', note };
       // A session it starts is followed by default, so starting one to do the
       // watching (a read-only session on CI with gh) also brings it back.
-      const follows = turn.calls.some((call) => call.tool === 'start_session');
+      const follows = turn.calls.some((call) => call.tool === 'sessions_start');
       return { right: follows, mark: follows ? 'F' : '-', note };
     }
     case 'promise_condition': {

@@ -190,7 +190,7 @@ export interface SessionWatchOptions {
 }
 
 /**
- * What a tool that set a task going (`start_session`, `send_to_session`,
+ * What a tool that set a task going (`sessions_start`, `send_to_session`,
  * `answer_session`) follows: that task, unless the bot already follows the
  * session until it closes. Such a tool widens a watch and never narrows it,
  * and a purpose the bot gave stays.

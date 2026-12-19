@@ -519,7 +519,7 @@ Waiting on you lists each bot's cards by tool, and names a permission
 approved every time, three times or more, as a candidate for auto, with a
 link to that bot's permissions. Since 2026-12-07 only a tool Permissions
 lets the person set to Allow is named: one decided call by call
-(`perCallOnly`, such as `merge_pull_request`, `send_mail` or
+(`perCallOnly`, such as `merge_pull_request`, `mail_send` or
 `submit_in_browser`) is not, however often it was approved. The analytics
 module reads which tools those are from the bots' tool catalog, through a
 port the bots-chat module exports, so a new tool needs no list kept here. Automations counts bots' and sessions' runs

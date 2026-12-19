@@ -17,6 +17,7 @@ import {
   carrySkillNudge,
   opensWithSkill,
 } from '../domain/bot-skill-learning.policy';
+import { currentToolCalls } from '../domain/bot-tool-names.policy';
 import { type BotPermissions, toolDecision } from '../domain/bot-tool-permission.policy';
 import { offeredWhereTurnRuns } from '../domain/bot-turn-runtime.policy';
 import { BotArtifactToolsFactory } from './bot-artifact-tools.factory';
@@ -272,6 +273,23 @@ export class BotToolboxFactory implements BotToolCatalog {
     signal: AbortSignal,
     standing: BotStanding,
   ): Promise<BotToolResult> {
+    // A card raised under a tool's old name runs as the tool that does its work now.
+    const calls = currentToolCalls(call);
+    const results: BotToolResult[] = [];
+    for (const each of calls) {
+      results.push(await this.runOneApproved(context, granted, held, each, signal, standing));
+    }
+    return joinedResults(results);
+  }
+
+  private async runOneApproved(
+    context: ApprovedCallContext,
+    granted: readonly Scope[] | null,
+    held: HeldScopes,
+    call: { tool: string; input: Record<string, unknown> },
+    signal: AbortSignal,
+    standing: BotStanding,
+  ): Promise<BotToolResult> {
     const definition = this.definitions(null).find((candidate) => candidate.name === call.tool);
     if (!definition)
       return {
@@ -339,6 +357,24 @@ export class BotToolboxFactory implements BotToolCatalog {
     const covered = expandScopes(granted);
     return all.filter((definition) => covered.has(definition.scope));
   }
+}
+
+/**
+ * What several calls carried out for one card answer together (an old batch
+ * of cloud starts): their words one after another, an error only when every
+ * one failed, and the first session any of them started. One call answers as
+ * it is.
+ */
+function joinedResults(results: readonly BotToolResult[]): BotToolResult {
+  const [first, ...rest] = results;
+  if (!first) return { content: '', isError: true };
+  if (rest.length === 0) return first;
+  const sessionId = results.find((result) => result.sessionId)?.sessionId;
+  return {
+    content: results.map((result) => result.content).join('\n'),
+    isError: results.every((result) => result.isError),
+    ...(sessionId ? { sessionId } : {}),
+  };
 }
 
 /**

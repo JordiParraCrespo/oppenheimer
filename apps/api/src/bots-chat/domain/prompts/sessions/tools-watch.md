@@ -6,7 +6,7 @@ You are subscribed to it. You will be woken if it has not got going after a few 
 
 <!-- fragment: not-followed -->
 
-You are not watching it: nothing will wake you for it. Read how it goes with get_session or read_session, or follow it with watch_session if you need to know when it ends.
+You are not watching it: nothing will wake you for it. Read how it goes with get_session or sessions_read, or follow it with watch_session if you need to know when it ends.
 
 <!-- fragment: follow -->
 
@@ -28,13 +28,13 @@ Only a session has a terminal to watch. Watch a session on a host with a pattern
 
 Follows a session so you are woken when its task needs input or ends.
 
-Subscribes you to a session: you are woken with a turn of your own when its task needs input, finishes, fails or is stopped, so you need not check on it or be asked. Sessions you start with start_session, prompt with send_to_session or unblock with answer_session are followed already; use this for any other. While the task you follow runs you are also woken for looks at how it is going (see the answer for when), and check_in_minutes adds one look at a time you choose. until decides which tasks count; pattern adds a watch on the terminal of a session on a host. Use list_watches to see what you follow and unwatch_session to stop.
+Subscribes you to a session: you are woken with a turn of your own when its task needs input, finishes, fails or is stopped, so you need not check on it or be asked. Sessions you start with sessions_start, prompt with send_to_session or unblock with answer_session are followed already; use this for any other. While the task you follow runs you are also woken for looks at how it is going (see the answer for when), and check_in_minutes adds one look at a time you choose. until decides which tasks count; pattern adds a watch on the terminal of a session on a host. Use list_watches to see what you follow and unwatch_session to stop.
 
 Limits: at most {{subscriptionWakeLimit}} wakes per watch, matches included, and {{subscriptionsPerBot}} watched sessions and pull requests in all.
 
 <!-- fragment: watch-session-session-id -->
 
-The session to follow (from list_sessions). Required.
+The session to follow (from sessions_list). Required.
 
 <!-- fragment: watch-session-until -->
 
@@ -118,7 +118,7 @@ Limits: at most {{sessionWaitMaxSeconds}} seconds a wait and {{sessionWaitsPerTu
 
 <!-- fragment: wait-for-session-session-id -->
 
-The session to wait on (from list_sessions). Required.
+The session to wait on (from sessions_list). Required.
 
 <!-- fragment: wait-for-session-seconds -->
 

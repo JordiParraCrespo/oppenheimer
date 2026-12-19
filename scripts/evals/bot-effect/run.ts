@@ -114,8 +114,8 @@ const PLAY_EFFECTS: EvalTool = {
 
 /** The bot's other tools, as stubs, so it answers as a bot that can do its job. */
 const STUBS: EvalTool[] = [
-  ['list_sessions', 'Lists the coding sessions on your hosts.'],
-  ['read_session', "Reads a session's recent terminal output."],
+  ['sessions_list', 'Lists the coding sessions on your hosts.'],
+  ['sessions_read', "Reads a session's recent terminal output."],
   ['check_back', 'Brings you back to this chat at a later time.'],
 ].map(([name, description]) => ({
   name,

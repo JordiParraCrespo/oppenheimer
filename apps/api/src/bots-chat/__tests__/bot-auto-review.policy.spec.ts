@@ -81,7 +81,7 @@ describe('composeAutoReview', () => {
 
   it('says so when no words of the owner’s are in the turn', () => {
     const message = composeAutoReview(
-      { tool: 'start_session', summary: 'Start', input: {} },
+      { tool: 'sessions_start', summary: 'Start', input: {} },
       { instructions: '', ownerMessages: [] },
     );
     expect(message).toContain("nobody of the owner's asked for anything");

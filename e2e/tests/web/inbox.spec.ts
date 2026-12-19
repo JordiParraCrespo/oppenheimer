@@ -27,14 +27,16 @@ test('the Inbox: clear, an approval comes in, and Done', async ({ page }) => {
   ).json()) as { id: string };
   const approvalId = await insertPendingBotApproval(
     bot.id,
-    'start_session',
+    'sessions_start',
     'Start a session on acme/app to fix the flaky login test.',
   );
   await page.reload();
 
-  const row = page.getByRole('link', { name: /Approve Ops · start_session/ });
+  const row = page.getByRole('link', { name: /Approve Ops · sessions_start/ });
   await expect(row).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Ops wants to run start_session' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Ops wants to run sessions_start' }),
+  ).toBeVisible();
   const message = page.locator('[data-slot="inbox-message"]');
   await expect(
     message.getByText('Start a session on acme/app to fix the flaky login test.'),
@@ -102,7 +104,7 @@ test('the Inbox: select rows and mark them done at once', async ({ page }) => {
     const bot = (await (
       await owner.api.post('/api/v1/bots', { data: { name, provider: 'glm' } })
     ).json()) as { id: string };
-    ids.push(await insertPendingBotApproval(bot.id, 'start_session', `${name} wants a session.`));
+    ids.push(await insertPendingBotApproval(bot.id, 'sessions_start', `${name} wants a session.`));
   }
   await page.goto('/inbox');
   const rows = page.locator('[data-slot="inbox-row"]');

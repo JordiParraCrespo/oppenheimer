@@ -69,7 +69,7 @@ function InboxListDemo() {
         />
         <InboxItem
           sender="Ops"
-          title="Approve Ops · start_session"
+          title="Approve Ops · sessions_start"
           preview="Start a session on acme/app to fix the flaky login test."
           meta="14m"
           unread
@@ -306,7 +306,7 @@ export function InboxSpec() {
       desc="One place for what needs you, a page of its own laid out as a mail client (Inbox.dc.html). The list column opens on InboxListHead (the name, the unread count, the filter); InboxItem is a mail row: an unread dot, who it is from with a mono age or Low, the subject and a line of its body, unread rows in semibold, the one in the reading pane on the selected wash, a done row (Show done) struck through at half strength, and the ellipsis over the age on hover. InboxItemSkeleton holds a row's place while the Inbox loads; InboxSnoozedRow lists a snoozed item with when it comes back and Bring back. A row's select is its Checkbox, in the unread dot's place on hover and on every row once the list is selecting; a selected row takes the selected wash, and InboxSelectionHead takes the head's place with select all, the count and the bulk actions. The deck opens on InboxToolbar (only the item's place and a hairline of how much of the visit is cleared), then InboxDeck: the item in hand as a card on the stack of what is left, which on touch follows a sideways drag and stamps Done or Next, and whose answers wear the number that presses them where there is a keyboard. On the card, InboxMessage: the question as a heading, the sender on a round glyph with where it comes from and how long ago, then InboxMessageBody, InboxMessageFacts and InboxMessageActions, the answers as full-width rows, the main one first. Under the card, InboxDock: Previous, Done and Next, each with its key, and a note over them where Done leaves an agent waiting on an answer. A session waiting on a decision answers on the card: a permission's options as InboxMessageChoices in the agent's order (the command in an ApprovalCommand above); a questionnaire one question at a time, InboxQuestionSteps over an InboxQuestion with its InboxQuestionOptions rows and a field for an answer of its own, then InboxAnswerSummary and Send. InboxClear says nothing needs you."
 
       code={`<InboxList><InboxItem sender="pau-g" title="Merge #121" preview="It can merge now." meta="6m" unread action={menu} /></InboxList>
-<InboxMessage icon={<Bot />} sender="Ops" meta="Bot approval" title="Approve start_session?" age="14m ago"><InboxMessageBody>…</InboxMessageBody><InboxMessageActions><Button>Approve</Button><Button variant="secondary">Deny</Button></InboxMessageActions></InboxMessage>
+<InboxMessage icon={<Bot />} sender="Ops" meta="Bot approval" title="Approve sessions_start?" age="14m ago"><InboxMessageBody>…</InboxMessageBody><InboxMessageActions><Button>Approve</Button><Button variant="secondary">Deny</Button></InboxMessageActions></InboxMessage>
 <InboxDock previous={{ label: 'Previous', onClick }} done={{ label: 'Done', keyHint: 'E', onClick }} next={{ label: 'Next', onClick }} />`}
     >
       <ThemePair>

@@ -37,8 +37,8 @@ const tool = (name: string, scope: Scope, run = async () => 'ok') =>
 
 const area: BotToolArea = {
   definitions: () => [
-    tool('list_sessions', 'sessions:read'),
-    tool('start_session', 'sessions:write', startSession),
+    tool('sessions_list', 'sessions:read'),
+    tool('sessions_start', 'sessions:write', startSession),
     tool('create_task', 'tasks:write'),
   ],
 };
@@ -107,12 +107,12 @@ describe('BotToolboxFactory', () => {
   });
 
   it('offers a browser session every tool', () => {
-    expect(names(null)).toEqual(['list_sessions', 'start_session', 'create_task']);
+    expect(names(null)).toEqual(['sessions_list', 'sessions_start', 'create_task']);
   });
 
   it('offers a token only the tools its scopes cover, a write scope covering its read', () => {
-    expect(names(['sessions:write'])).toEqual(['list_sessions', 'start_session']);
-    expect(names(['sessions:read'])).toEqual(['list_sessions']);
+    expect(names(['sessions:write'])).toEqual(['sessions_list', 'sessions_start']);
+    expect(names(['sessions:read'])).toEqual(['sessions_list']);
   });
 
   it('offers a token scoped to the bot alone none of the workspace’s tools', () => {
@@ -125,7 +125,7 @@ describe('BotToolboxFactory', () => {
   it('names as allowable every listed tool but those decided call by call', () => {
     const merging = toolboxOf({
       definitions: () => [
-        tool('start_session', 'sessions:write'),
+        tool('sessions_start', 'sessions:write'),
         defineBotTool({
           name: 'merge_pull_request',
           scope: 'sessions:write',
@@ -137,7 +137,7 @@ describe('BotToolboxFactory', () => {
         }),
       ],
     });
-    expect([...merging.allowable()]).toEqual(['start_session']);
+    expect([...merging.allowable()]).toEqual(['sessions_start']);
   });
 
   it('offers a tool that needs someone to answer only on a turn a person is waiting on', () => {
@@ -203,7 +203,7 @@ describe('BotToolboxFactory', () => {
 
   it('runs an approved call only under the scopes of the turn that asked', async () => {
     const signal = new AbortController().signal;
-    const call = { tool: 'start_session', input: {} };
+    const call = { tool: 'sessions_start', input: {} };
     const ran = await toolbox.runApproved(
       { ...context, permission: 'auto' },
       ['sessions:write'],
@@ -225,17 +225,54 @@ describe('BotToolboxFactory', () => {
     expect(refused.content).toContain('Not run');
   });
 
+  // What breaks this: a card raised before the tools were renamed (#1352)
+  // answering "there is no longer a tool" once its yes comes, or a batch of
+  // cloud starts carried out as one call its new tool cannot read.
+  it('runs a card raised under a tool’s old name as the tool that does its work now, one call per session of a batch', async () => {
+    const started: unknown[] = [];
+    const renamed = toolboxOf({
+      definitions: () => [
+        defineBotTool({
+          name: 'sessions_start',
+          scope: 'sessions:write',
+          description: 'sessions_start.',
+          input: z.object({ task: z.string(), where: z.enum(['cloud', 'host']) }),
+          asks: true,
+          summarize: () => 'start',
+          run: async (input) => {
+            started.push(input);
+            return `started ${input.task} (${input.where})`;
+          },
+        }),
+      ],
+    });
+    const result = await renamed.runApproved(
+      { ...context, permission: 'auto', approvalId: 'approval-1' },
+      null,
+      EVERYTHING,
+      { tool: 'start_cloud_sessions', input: { sessions: [{ task: 'a' }, { task: 'b' }] } },
+      new AbortController().signal,
+      STANDING,
+    );
+
+    expect(started).toEqual([
+      { task: 'a', where: 'cloud' },
+      { task: 'b', where: 'cloud' },
+    ]);
+    expect(result).toEqual({ content: 'started a (cloud)\nstarted b (cloud)', isError: false });
+  });
+
   it('keeps offering a tool the owner’s roles do not cover, and refuses its call before any card, saying which permission they need', async () => {
     const asking = { ...context, permission: 'auto' as const, approvals: { request: vi.fn() } };
     const readOnly = holding('sessions:read', 'tasks:write');
 
     const bound = toolbox.tools(asking, null, readOnly);
-    const start = bound.find((candidate) => candidate.name === 'start_session');
+    const start = bound.find((candidate) => candidate.name === 'sessions_start');
     const result = await start?.run({}, { signal: new AbortController().signal });
 
     expect(bound.map((candidate) => candidate.name)).toEqual([
-      'list_sessions',
-      'start_session',
+      'sessions_list',
+      'sessions_start',
       'create_task',
     ]);
     expect(result?.isError).toBe(true);
@@ -269,7 +306,7 @@ describe('BotToolboxFactory', () => {
       { ...context, permission: 'auto', approvalId: 'approval-1' },
       null,
       holding('sessions:read'),
-      { tool: 'start_session', input: {} },
+      { tool: 'sessions_start', input: {} },
       new AbortController().signal,
       STANDING,
     );
@@ -283,16 +320,16 @@ describe('BotToolboxFactory', () => {
   // memories that drift), or a turn in the API losing them.
   it('leaves out the tools a home replaces on a turn that runs on the home host, and only there', () => {
     const home = toolboxOf({
-      definitions: () => [tool('remember', 'bots:write'), tool('start_session', 'sessions:write')],
+      definitions: () => [tool('remember', 'bots:write'), tool('sessions_start', 'sessions:write')],
     });
     const names = (onHost: boolean) => ({
       listed: home.catalog(null, { ...STANDING, onHost }).map((listed) => listed.name),
       bound: home.tools({ ...context, onHost }, null, EVERYTHING).map((bound) => bound.name),
     });
-    expect(names(true)).toEqual({ listed: ['start_session'], bound: ['start_session'] });
+    expect(names(true)).toEqual({ listed: ['sessions_start'], bound: ['sessions_start'] });
     expect(names(false)).toEqual({
-      listed: ['remember', 'start_session'],
-      bound: ['remember', 'start_session'],
+      listed: ['remember', 'sessions_start'],
+      bound: ['remember', 'sessions_start'],
     });
   });
 

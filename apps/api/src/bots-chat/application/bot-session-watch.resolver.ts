@@ -26,7 +26,7 @@ import {
 import type { BotStallChecksPort } from '../infrastructure/bot-stall-checks.port';
 import { type BotToolCallContext, BotToolRefusal } from './bot-tool.factory';
 
-/** What `start_session`, `send_to_session` and `answer_session` answer once the task they set going is followed. */
+/** What `sessions_start`, `send_to_session` and `answer_session` answer once the task they set going is followed. */
 const HANDED_OFF = promptText('sessions/tools-watch.handed-off');
 
 /** What a tool that set a task going answers when the bot said `watch: false`. */
@@ -39,7 +39,7 @@ export interface SessionWatch {
 }
 
 /**
- * A bot starts following a session, from `start_session` or `watch_session`:
+ * A bot starts following a session, from `sessions_start` or `watch_session`:
  * the session read as the owner, so a bot follows only what its owner may read,
  * and the subscription stored with the turn that made it, its scopes and its
  * zone. A task the bot hands off also gets its silent stall check.
@@ -59,7 +59,7 @@ export class BotSessionWatchResolver {
 
   /**
    * Follows the task a bot just set going, for the answer of the tool that
-   * did it: a session it started, from its first task (`start_session`), the
+   * did it: a session it started, from its first task (`sessions_start`), the
    * task its follow-up prompt opened, by number (`send_to_session`), or the
    * live task it unblocked (`answer_session`, `now`: the input it answered
    * counts as known, so only what follows wakes it), unless the bot said

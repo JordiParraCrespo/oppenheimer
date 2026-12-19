@@ -8,7 +8,9 @@ import {
   startCloudSessionSchema,
 } from '@oppenheimer/shared';
 import {
+  CODING_AGENT_IDS,
   CODING_AGENTS,
+  type CodingAgentId,
   HOST_CLOUD_AGENT_IDS,
   type HostCloudAgentId,
   type SessionEffort,
@@ -21,13 +23,15 @@ import {
   invalidBodyRefusal,
   pickRepository,
   repositoryOf,
+  type StartSessionInput,
   sessionHostId,
+  sessionPlaceRefusal,
 } from '../bot-session-tool.mapper';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import { launchPhrase, planBotSessionLaunch } from '../domain/bot-session-launch.policy';
 
 /**
- * `start_cloud_session`, decided in one place: which cloud a call names,
+ * `sessions_start` in the cloud, decided in one place: which cloud a call names,
  * whether its fields fit that cloud, the body of the command that starts it,
  * and how the bot is told what came of it. Pure, so the tool only dispatches; a
  * new cloud is a row in `CLOUD_RULES`.
@@ -61,7 +65,7 @@ export const CLOUD_SESSION_PERMISSIONS = [
 const CLOUD_FIELDS = ['host_id', 'codex_environment', 'model', 'effort', 'permission'] as const;
 type CloudField = (typeof CLOUD_FIELDS)[number];
 
-/** What `start_cloud_session` takes. */
+/** What `sessions_start` takes for a cloud session. */
 export interface StartCloudSessionInput {
   task: string;
   project_id: string;
@@ -211,9 +215,9 @@ export function planCloudSession(
 /**
  * The launch a host's cloud session starts with: only what the call chose, so
  * a call that chose nothing starts at the cloud's own defaults, as a cloud
- * start always has (unlike `start_session`, nothing defaults to `auto`). The
+ * start always has (unlike `sessions_start`, nothing defaults to `auto`). The
  * model and the effort are checked against the agent's catalog, as
- * `start_session` checks them.
+ * `sessions_start` checks them.
  */
 function cloudLaunchOf(
   agent: BotHostCloudAgent,
@@ -343,222 +347,14 @@ function fromHost(host: string | null): string {
   return host === null ? '' : ` from ${host}`;
 }
 
-/** The most sessions one `start_cloud_sessions` call starts: one card the owner can still read. */
-export const CLOUD_SESSIONS_MAX = 10;
-
 /**
- * The longest a batch waits for its sessions' links, in seconds. An approved
- * call runs under a minute's limit (`BotApprovedCallResolver`), and every
- * start of a batch waits at once, so the wait stays under it with room to
- * answer.
- */
-export const CLOUD_SESSIONS_WAIT_MAX_SECONDS = 45;
-
-/** How much of a session's name or task one line of the batch's card keeps. */
-const BATCH_ITEM_LABEL_MAX = 48;
-
-/** One session of a `start_cloud_sessions` call, as its card and its answer read it. */
-export interface CloudSessionsItem {
-  input: StartCloudSessionInput;
-  project: ProjectEntity | null;
-  hostName: string | null;
-}
-
-/**
- * A session's short name in a batch: the name the call gave it, else its
- * task, cut on code points so an emoji is never split.
- */
-export function cloudSessionsItemLabel(input: StartCloudSessionInput): string {
-  const text = (input.name ?? input.task).replace(/\s+/g, ' ').trim();
-  const points = Array.from(text);
-  return points.length > BATCH_ITEM_LABEL_MAX
-    ? `${points.slice(0, BATCH_ITEM_LABEL_MAX - 1).join('')}…`
-    : text;
-}
-
-/**
- * How finely a batch's card names where its sessions run: each host,
- * repository and model, then each host with a count of repositories, then
- * only the cloud and the key with counts of hosts, repositories and models
- * (at most one group per cloud and key, so it always fits). The cloud and the vendor key are
- * named at every level, so a card never hides which entries spend the
- * owner's key.
- */
-const PLACE_DETAIL = ['repository', 'host', 'cloud'] as const;
-
-/**
- * Where a batch's sessions run, as one phrase per place with the entries it
- * holds, at a level of `PLACE_DETAIL`.
- */
-function batchPlaces(
-  places: readonly CloudSessionPlace[],
-  detail: (typeof PLACE_DETAIL)[number],
-): { label: string; rest: string; numbers: number[] }[] {
-  const groups = new Map<string, { place: CloudSessionPlace; members: number[] }>();
-  places.forEach((place, index) => {
-    const key = [
-      place.label,
-      String(place.onKey),
-      detail === 'cloud' ? '' : (place.model ?? ''),
-      detail === 'cloud' ? '' : (place.host ?? ''),
-      detail === 'repository' ? place.repository : '',
-    ].join('\u0000');
-    const group = groups.get(key) ?? { place, members: [] };
-    group.members.push(index);
-    groups.set(key, group);
-  });
-  const counted = (values: readonly string[], one: (value: string) => string, many: string) => {
-    const distinct = [...new Set(values)];
-    return distinct.length === 1
-      ? one(distinct[0] as string)
-      : ` ${many.replace('#', String(distinct.length))}`;
-  };
-  return [...groups.values()].map(({ place, members }) => {
-    const of = members.map((index) => places[index] as CloudSessionPlace);
-    const hosts = of.map((each) => each.host).filter((host): host is string => host !== null);
-    const where =
-      (hosts.length === 0 ? '' : counted(hosts, (host) => ` from ${host}`, 'from # hosts')) +
-      counted(
-        of.map((each) => each.repository),
-        (repository) => ` in ${repository}`,
-        'in # repositories',
-      );
-    const models = of.map((each) => each.model).filter((model): model is string => model !== null);
-    return {
-      label: place.label,
-      rest: `${where}${keyPhrase(place, models)}`,
-      numbers: members.map((i) => i + 1),
-    };
-  });
-}
-
-/**
- * The Needs input card's line for a batch, within `max` characters (the
- * card's stored limit): where the sessions run first, as finely as fits
- * (`PLACE_DETAIL`), so a host or a vendor key is never cut off ("Start 3
- * Claude Code cloud sessions from build-02 in acme/app", or each place with
- * the entries it holds), then as many of the sessions' names as fit, the rest
- * counted. The whole call, every task in full, is folded under the card.
- */
-export function cloudSessionsSummary(items: readonly CloudSessionsItem[], max: number): string {
-  const places = items.map(({ input, project, hostName }) =>
-    cloudSessionPlace(input, project, hostName),
-  );
-  const headAt = (detail: (typeof PLACE_DETAIL)[number]) => {
-    const groups = batchPlaces(places, detail);
-    const [only] = groups;
-    if (groups.length === 1 && only) {
-      return `Start ${items.length} ${only.label} cloud sessions${only.rest}`;
-    }
-    return `Start ${items.length} cloud sessions: ${groups
-      .map(({ label, rest, numbers }) => `${label}${rest} (${numbers.join(', ')})`)
-      .join('; ')}`;
-  };
-  // Room after the places for at least "…: N more", so the count is never cut either.
-  const roomForCount = `: ${items.length} more`.length;
-  const heads = PLACE_DETAIL.map(headAt);
-  const head =
-    heads.find((each) => Array.from(each).length + roomForCount <= max) ??
-    (heads[heads.length - 1] as string);
-  const names = items.map(({ input }, index) => `${index + 1}. ${cloudSessionsItemLabel(input)}`);
-  let line = `${head}:`;
-  for (const [index, name] of names.entries()) {
-    const left = names.length - index - 1;
-    const rest = left > 0 ? `; and ${left} more` : '';
-    const next = `${line}${index === 0 ? ' ' : '; '}${name}`;
-    if (Array.from(`${next}${rest}`).length > max) {
-      return `${line}${index === 0 ? ' ' : '; and '}${names.length - index} more`;
-    }
-    line = next;
-  }
-  return line;
-}
-
-/** How much of a failed start's reason one line of a batch's answer keeps. */
-const BATCH_REASON_MAX = 100;
-
-/** How much of a session's name one line of a batch's answer keeps. */
-const BATCH_ANSWER_LABEL_MAX = 40;
-
-/**
- * One session of a batch as its answer says it, in one short line: its link
- * and id, or where it stands without one. Short because an approved call's
- * whole answer is stored in `BOT_APPROVAL_RESULT_MAX` characters, and ten of
- * the single start's answers would not fit: what is cut there never reaches
- * the bot. `session` is the read after the wait: null for an offline host,
- * undefined when the wait was cut short.
- */
-export function cloudBatchLine(
-  number: number,
-  input: StartCloudSessionInput,
-  sessionId: string,
-  session: WorkSessionEntity | null | undefined,
-): string {
-  const label = `${number}. ${clipPoints(cloudSessionsItemLabel(input), BATCH_ANSWER_LABEL_MAX)}`;
-  const link = session ? cloudLinkOf(session) : null;
-  if (session === null) {
-    return `${label}: ${promptText('sessions/tools.start-cloud-sessions-line-offline', { sessionId })}`;
-  }
-  if (link) {
-    return `${label}: ${promptText('sessions/tools.start-cloud-sessions-line-started', { link, sessionId })}`;
-  }
-  if (session && (session.state === 'failed' || session.isResolved)) {
-    return `${label}: ${promptText('sessions/tools.start-cloud-sessions-line-failed', { sessionId, state: session.state })}`;
-  }
-  return `${label}: ${promptText('sessions/tools.start-cloud-sessions-line-starting', { sessionId })}`;
-}
-
-/** A batch's line for an entry whose start was refused or threw, its reason kept short. */
-export function cloudBatchFailedLine(
-  number: number,
-  input: StartCloudSessionInput,
-  reason: string,
-): string {
-  const label = `${number}. ${clipPoints(cloudSessionsItemLabel(input), BATCH_ANSWER_LABEL_MAX)}`;
-  return `${label}: ${promptText('sessions/tools.start-cloud-sessions-failed', {
-    reason: clipPoints(reason, BATCH_REASON_MAX),
-  })}`;
-}
-
-/** A batch's line for an entry the call never began, being stopped first. */
-export function cloudBatchNotReachedLine(number: number, input: StartCloudSessionInput): string {
-  const label = `${number}. ${clipPoints(cloudSessionsItemLabel(input), BATCH_ANSWER_LABEL_MAX)}`;
-  return `${label}: ${promptText('sessions/tools.start-cloud-sessions-not-reached')}`;
-}
-
-/**
- * A batch's whole answer: the header, a line per entry, and what the watches
- * said, once when every watch said the same (the usual case), else beside
- * nothing and listed per session number.
- */
-export function cloudBatchAnswer(
-  lines: readonly string[],
-  watched: readonly (string | null)[],
-): string {
-  const header = promptText('sessions/tools.start-cloud-sessions-header', {
-    count: String(lines.length),
-  });
-  const said = [...new Set(watched.filter((each): each is string => each !== null))];
-  const watches =
-    said.length <= 1
-      ? said
-      : watched.flatMap((each, index) => (each === null ? [] : [`${index + 1}: ${each}`]));
-  return [header, ...lines, ...watches].join('\n');
-}
-
-function clipPoints(text: string, max: number): string {
-  const points = Array.from(text);
-  return points.length > max ? `${points.slice(0, max - 1).join('')}…` : text;
-}
-
-/**
- * What the bot is told of a batch's session that was created but whose link
+ * What the bot is told of a session that was created but whose link
  * was not read: the call ended (its time limit, a stop) while it waited, or
  * the read failed. It exists, so it is never reported as not started.
  */
 export function cloudCreatedAnswer(plan: CloudSessionPlan, sessionId: string): string {
   const rule = CLOUD_RULES[plan.agent];
-  return promptText('sessions/tools.start-cloud-sessions-created', {
+  return promptText('sessions/tools.cloud-created', {
     sessionId,
     label: rule.label,
     site: rule.site,
@@ -645,4 +441,89 @@ export function describeCloudSession(session: WorkSessionEntity): string | null 
 function cliOf(agent: BotHostCloudAgent): string {
   const rule = CLOUD_RULES[agent];
   return rule.start === 'host' ? rule.cli : agent;
+}
+
+/** Where `sessions_start` runs a session: in a vendor's cloud, or on one of the owner's hosts. */
+export const SESSION_START_PLACES = ['cloud', 'host'] as const;
+export type SessionStartPlace = (typeof SESSION_START_PLACES)[number];
+
+/** Every agent `sessions_start` takes: a host's agents, and each cloud's. */
+export const SESSION_START_AGENTS = [
+  ...new Set<CodingAgentId | CloudSessionAgent>([...CODING_AGENT_IDS, ...CLOUD_SESSION_AGENTS]),
+] as [CodingAgentId | CloudSessionAgent, ...(CodingAgentId | CloudSessionAgent)[]];
+
+/** What `sessions_start` takes, both places' fields together. */
+export interface SessionStartInput
+  extends Omit<StartSessionInput, 'agent'>,
+    Omit<Partial<StartCloudSessionInput>, 'agent' | 'permission'> {
+  task: string;
+  where?: SessionStartPlace;
+  agent?: CodingAgentId | CloudSessionAgent;
+  permission?: SessionPermission;
+}
+
+/**
+ * Where a `sessions_start` call runs, and its input as that place takes it,
+ * or why it cannot run anywhere it named. A cloud session is the default:
+ * the call runs on a host when it says so, or names what only a host runs (a
+ * folder, an agent no cloud runs, full access).
+ */
+export function sessionStartOf(
+  input: SessionStartInput,
+):
+  | { where: 'host'; input: StartSessionInput }
+  | { where: 'cloud'; input: StartCloudSessionInput }
+  | { refusal: string } {
+  const where = input.where ?? defaultPlaceOf(input);
+  const { where: _where, codex_environment, folder, agent, permission, ...shared } = input;
+  if (where === 'host') {
+    if (agent !== undefined && !isHostAgent(agent)) {
+      return { refusal: promptText('sessions/tools.sessions-start-cloud-only-agent', { agent }) };
+    }
+    if (codex_environment !== undefined) {
+      return { refusal: promptText('sessions/tools.sessions-start-codex-environment-on-host') };
+    }
+    return { where, input: { ...shared, folder, agent, permission } };
+  }
+  if (folder !== undefined) {
+    return { refusal: promptText('sessions/tools.sessions-start-folder-in-cloud') };
+  }
+  if (agent !== undefined && !isCloudAgent(agent)) {
+    return { refusal: promptText('sessions/tools.sessions-start-host-only-agent', { agent }) };
+  }
+  if (permission !== undefined && !isCloudPermission(permission)) {
+    return { refusal: promptText('sessions/tools.sessions-start-full-in-cloud') };
+  }
+  if (!shared.project_id) {
+    return {
+      refusal:
+        sessionPlaceRefusal(shared) ??
+        promptText('sessions/tools.plan-session-refusal-give-project-id'),
+    };
+  }
+  return {
+    where,
+    input: { ...shared, project_id: shared.project_id, codex_environment, agent, permission },
+  };
+}
+
+function defaultPlaceOf(input: SessionStartInput): SessionStartPlace {
+  if (input.folder !== undefined) return 'host';
+  if (input.agent !== undefined && !isCloudAgent(input.agent)) return 'host';
+  if (input.permission !== undefined && !isCloudPermission(input.permission)) return 'host';
+  return 'cloud';
+}
+
+function isCloudAgent(agent: string): agent is CloudSessionAgent {
+  return (CLOUD_SESSION_AGENTS as readonly string[]).includes(agent);
+}
+
+function isHostAgent(agent: string): agent is CodingAgentId {
+  return (CODING_AGENT_IDS as readonly string[]).includes(agent);
+}
+
+function isCloudPermission(
+  permission: SessionPermission,
+): permission is (typeof CLOUD_SESSION_PERMISSIONS)[number] {
+  return (CLOUD_SESSION_PERMISSIONS as readonly string[]).includes(permission);
 }

@@ -113,7 +113,7 @@ export class BotToolStepResponseDto {
     type: String,
     format: 'uuid',
     nullable: true,
-    description: 'The session the call started (`start_session`); null for any other call.',
+    description: 'The session the call started (`sessions_start`); null for any other call.',
   })
   sessionId!: string | null;
 

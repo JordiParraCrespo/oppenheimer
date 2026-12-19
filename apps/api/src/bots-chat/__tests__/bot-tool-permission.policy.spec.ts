@@ -124,6 +124,20 @@ describe('permissionsOf', () => {
     ]);
   });
 
+  // What breaks this: a setting saved under a tool's old name (#1352) that
+  // stops holding, so a tool the owner turned Off is offered again.
+  it('holds a setting or grant saved under a tool’s old name for the tool that does its work now', () => {
+    const permissions = permissionsOf(
+      [
+        BotToolPermissionEntity.decide({ ...base, tool: 'start_cloud_session', decision: 'off' }),
+        BotToolPermissionEntity.grant({ ...base, tool: 'send_draft', subject: repo('acme/docs') }),
+      ],
+      [],
+    );
+    expect([...permissions.decisions]).toEqual([['sessions_start', 'off']]);
+    expect(permissions.grants).toEqual([{ tool: 'mail_send', subject: repo('acme/docs') }]);
+  });
+
   it('refuses a grant that is not an allow, and a rule with no words', () => {
     expect(() =>
       BotToolPermissionEntity.create({

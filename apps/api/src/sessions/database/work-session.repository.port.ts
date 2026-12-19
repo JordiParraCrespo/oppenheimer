@@ -90,7 +90,7 @@ export interface HostSessionRow {
   images?: SessionLaunchFile[];
 }
 
-/** What a search across the caller's sessions looks for (`search_sessions`). */
+/** What a search across the caller's sessions looks for (`sessions_list`). */
 export interface SessionSearchCriteria {
   /** Web-search syntax: `"exact phrase"`, `-excluded`, `OR`. */
   query: string;
