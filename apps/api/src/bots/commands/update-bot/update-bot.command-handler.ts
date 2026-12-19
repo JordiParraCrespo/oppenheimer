@@ -51,6 +51,7 @@ export class UpdateBotCommandHandler implements ICommandHandler<UpdateBotCommand
         permission: input.permission,
         learnAutomatically: input.learnAutomatically,
         urgentNoticesTo: input.urgentNoticesTo,
+        runtime: input.runtime,
         sections: input.sections,
       });
     } catch (error) {

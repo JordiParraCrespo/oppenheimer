@@ -19,7 +19,9 @@ import type { HostAssertionPort } from '../../hosts/application/host-assertion.p
 import { HOST_ASSERTION } from '../../hosts/hosts.di-tokens';
 import type { LinkRegistryPort } from '../../links/application/link-registry.port';
 import type { LinkRepliesPort } from '../../links/application/link-replies.port';
-import { LINK_REGISTRY, LINK_REPLIES } from '../../links/links.di-tokens';
+import type { LinkStreamsPort } from '../../links/application/link-streams.port';
+import { LINK_REGISTRY, LINK_REPLIES, LINK_STREAMS } from '../../links/links.di-tokens';
+import { BotHomeLinkProcessor } from './bot-home-link.processor';
 import { clientAddressOf } from './client-address.util';
 import { CredentialsProcessor } from './credentials.processor';
 import { decodeFrame } from './frame.util';
@@ -123,6 +125,9 @@ export class RunnerLinkGateway {
     private readonly replies: LinkRepliesPort,
     private readonly whatsapp: WhatsappLinkProcessor,
     private readonly telegram: TelegramLinkProcessor,
+    @Inject(LINK_STREAMS)
+    private readonly streams: LinkStreamsPort,
+    private readonly homes: BotHomeLinkProcessor,
   ) {}
 
   async handleUpgrade(request: IncomingMessage, socket: Duplex, head: Buffer): Promise<void> {
@@ -439,6 +444,9 @@ export class RunnerLinkGateway {
       case 'transcript.page':
       case 'host.exec.result':
       case 'host.settings':
+      case 'bot.home.written':
+      case 'bot.computer.view':
+      case 'bot.computer.file':
       case 'terminal.screen':
       case 'computer.screen':
       case 'browser.page':
@@ -451,9 +459,34 @@ export class RunnerLinkGateway {
           });
         }
         return;
+      case 'bot.turn.output':
+      case 'bot.turn.ended':
+        // A bot turn's frames are its stream's; a late one has nobody to read it.
+        if (!this.streams.deliver(link.hostId, message)) {
+          this.logger.warn({
+            message: 'a bot turn frame arrived that nobody is reading',
+            hostId: link.hostId,
+          });
+        }
+        return;
+      case 'bot.tool.list':
+      case 'bot.tool.call':
+        // Asked by the turn's run: its stream serves it. A turn this process
+        // no longer runs answers it ended, so the host's call does not hang.
+        if (!this.streams.deliver(link.hostId, message)) {
+          link.send({
+            type: 'bot.tool.result',
+            commandId: message.commandId,
+            requestId: message.requestId,
+            text: 'This turn is no longer running in Oppenheimer, so its tools cannot be called.',
+            isError: true,
+          });
+        }
+        return;
       case 'command.failed': {
         // A refusal of a request someone is waiting on is that waiter's, first.
         if (this.replies.settle(link.hostId, message)) return;
+        if (this.streams.deliver(link.hostId, message)) return;
         // An attach's refusal is its browser's; any other is the session's.
         const sink = link.attachmentByCommand(message.commandId);
         if (sink) {
@@ -514,6 +547,10 @@ export class RunnerLinkGateway {
         return this.telegram.onState(link, message);
       case 'telegram.messages':
         return this.telegram.onMessages(link, message);
+      case 'bot.home.backup':
+        return this.homes.onBackup(link, message);
+      case 'bot.job.ended':
+        return this.homes.onJobEnded(link, message);
       case 'hello':
         // A second hello on an open link is a runner bug, not a reconnect.
         link.close(RUNNER_LINK_CLOSE_CODES.HELLO_EXPECTED, 'hello already received');

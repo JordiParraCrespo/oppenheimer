@@ -75,6 +75,30 @@ const ChatCommandsMax = 200
 // keeps: the last ones.
 const ExecOutputMaxBytes = 32768
 
+// BotTurnOutputMaxLines is the most lines one `bot.turn.output` carries.
+const BotTurnOutputMaxLines = 256
+
+// BotTurnOutputLineMaxChars is the longest line `bot.turn.output` carries:
+// one stream-json event; the runner drops a longer one whole.
+const BotTurnOutputLineMaxChars = 160000
+
+// BotToolJSONMaxChars is the most UTF-16 units of JSON a `bot.tool.call` carries as its arguments.
+const BotToolJSONMaxChars = 64000
+
+// BotHomeBundleMaxBytes is the largest bundle of a home the runner uploads
+// for moving it, and the largest it restores.
+const BotHomeBundleMaxBytes = 7340032
+
+// BotComputerEntriesMax is the most entries `bot.computer.view` lists.
+const BotComputerEntriesMax = 2000
+
+// BotComputerJobsMax is the most jobs `bot.computer.view` lists, newest first.
+const BotComputerJobsMax = 50
+
+// BotComputerFileMaxChars is the most UTF-16 units of text `bot.computer.file` carries:
+// the start of a file, the end of a job's log.
+const BotComputerFileMaxChars = 64000
+
 // TerminalScreenMaxBytes is how much of a captured screen `terminal.screen`
 // carries: the last bytes.
 const TerminalScreenMaxBytes = 32768
@@ -135,6 +159,14 @@ const (
 	CapabilitySharedPreview            = "shared.preview"
 	CapabilityTranscriptRead           = "transcript.read"
 	CapabilityHostExec                 = "host.exec"
+	CapabilityBotTurn                  = "bot.turn"
+	CapabilityBotHome                  = "bot.home"
+	CapabilityBotHomeWrite             = "bot.home.write"
+	CapabilityBotComputer              = "bot.computer"
+	CapabilityBotTools                 = "bot.tools"
+	CapabilityBotGuests                = "bot.guests"
+	CapabilityBotSubscription          = "bot.subscription"
+	CapabilityBotJob                   = "bot.job"
 	CapabilityTerminalDrive            = "terminal.drive"
 	CapabilityComputerUse              = "computer.use"
 	CapabilityBrowserUse               = "browser.use"
@@ -220,6 +252,22 @@ const (
 	TypeDesktopClose            = "desktop.close"
 	TypeCloudReply              = "cloud.reply"
 	TypeCloudReplied            = "cloud.replied"
+	TypeBotTurn                 = "bot.turn"
+	TypeBotTurnOutput           = "bot.turn.output"
+	TypeBotTurnEnded            = "bot.turn.ended"
+	TypeBotTurnStop             = "bot.turn.stop"
+	TypeBotHomeBackup           = "bot.home.backup"
+	TypeBotJobEnded             = "bot.job.ended"
+	TypeBotHomeWrite            = "bot.home.write"
+	TypeBotHomeWritten          = "bot.home.written"
+	TypeBotComputerLook         = "bot.computer.look"
+	TypeBotComputerView         = "bot.computer.view"
+	TypeBotComputerRead         = "bot.computer.read"
+	TypeBotComputerFile         = "bot.computer.file"
+	TypeBotToolList             = "bot.tool.list"
+	TypeBotToolListed           = "bot.tool.listed"
+	TypeBotToolCall             = "bot.tool.call"
+	TypeBotToolResult           = "bot.tool.result"
 	TypeWhatsappLink            = "whatsapp.link"
 	TypeWhatsappUnlink          = "whatsapp.unlink"
 	TypeWhatsappState           = "whatsapp.state"
@@ -321,6 +369,22 @@ var MessageTypes = []string{
 	TypeDesktopClose,
 	TypeCloudReply,
 	TypeCloudReplied,
+	TypeBotTurn,
+	TypeBotTurnOutput,
+	TypeBotTurnEnded,
+	TypeBotTurnStop,
+	TypeBotHomeBackup,
+	TypeBotJobEnded,
+	TypeBotHomeWrite,
+	TypeBotHomeWritten,
+	TypeBotComputerLook,
+	TypeBotComputerView,
+	TypeBotComputerRead,
+	TypeBotComputerFile,
+	TypeBotToolList,
+	TypeBotToolListed,
+	TypeBotToolCall,
+	TypeBotToolResult,
 	TypeWhatsappLink,
 	TypeWhatsappUnlink,
 	TypeWhatsappState,
@@ -495,6 +559,38 @@ func NewMessage(messageType string) (any, bool) {
 		return new(CloudReply), true
 	case TypeCloudReplied:
 		return new(CloudReplied), true
+	case TypeBotTurn:
+		return new(BotTurn), true
+	case TypeBotTurnOutput:
+		return new(BotTurnOutput), true
+	case TypeBotTurnEnded:
+		return new(BotTurnEnded), true
+	case TypeBotTurnStop:
+		return new(BotTurnStop), true
+	case TypeBotHomeBackup:
+		return new(BotHomeBackup), true
+	case TypeBotJobEnded:
+		return new(BotJobEnded), true
+	case TypeBotHomeWrite:
+		return new(BotHomeWrite), true
+	case TypeBotHomeWritten:
+		return new(BotHomeWritten), true
+	case TypeBotComputerLook:
+		return new(BotComputerLook), true
+	case TypeBotComputerView:
+		return new(BotComputerView), true
+	case TypeBotComputerRead:
+		return new(BotComputerRead), true
+	case TypeBotComputerFile:
+		return new(BotComputerFile), true
+	case TypeBotToolList:
+		return new(BotToolList), true
+	case TypeBotToolListed:
+		return new(BotToolListed), true
+	case TypeBotToolCall:
+		return new(BotToolCall), true
+	case TypeBotToolResult:
+		return new(BotToolResult), true
 	case TypeWhatsappLink:
 		return new(WhatsappLink), true
 	case TypeWhatsappUnlink:
@@ -1357,6 +1453,243 @@ type CloudReply struct {
 type CloudReplied struct {
 	Type      string `json:"type"`
 	CommandID string `json:"commandId"`
+}
+
+// BotTurn is the `bot.turn` message.
+type BotTurn struct {
+	Type         string             `json:"type"`
+	CommandID    string             `json:"commandId"`
+	Home         string             `json:"home"`
+	Conversation string             `json:"conversation,omitempty"`
+	Message      string             `json:"message"`
+	SystemPrompt string             `json:"systemPrompt,omitempty"`
+	Model        string             `json:"model"`
+	Effort       string             `json:"effort,omitempty"`
+	Credential   *BotTurnCredential `json:"credential,omitempty"`
+	MaxSeconds   int                `json:"maxSeconds"`
+	TurnID       string             `json:"turnId,omitempty"`
+	Bot          *BotTurnBot        `json:"bot,omitempty"`
+	Manual       string             `json:"manual,omitempty"`
+	UserFile     string             `json:"userFile,omitempty"`
+	Seed         *BotTurnSeed       `json:"seed,omitempty"`
+	Tools        bool               `json:"tools,omitempty"`
+	Guest        bool               `json:"guest,omitempty"`
+}
+
+// BotTurnCredential is BotTurn.Credential.
+type BotTurnCredential struct {
+	ApiKey       string `json:"apiKey"`
+	BaseURL      string `json:"baseUrl,omitempty"`
+	Bearer       bool   `json:"bearer,omitempty"`
+	Subscription bool   `json:"subscription,omitempty"`
+}
+
+// BotTurnBot is BotTurn.Bot.
+type BotTurnBot struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	WorkspaceID string `json:"workspaceId"`
+}
+
+// BotTurnSeed is BotTurn.Seed.
+type BotTurnSeed struct {
+	Soul         string `json:"soul,omitempty"`
+	Instructions string `json:"instructions,omitempty"`
+	Memory       string `json:"memory,omitempty"`
+}
+
+// BotTurnOutput is the `bot.turn.output` message.
+type BotTurnOutput struct {
+	Type      string   `json:"type"`
+	CommandID string   `json:"commandId"`
+	Seq       int      `json:"seq"`
+	Lines     []string `json:"lines"`
+}
+
+// BotTurnEnded is the `bot.turn.ended` message.
+type BotTurnEnded struct {
+	Type       string `json:"type"`
+	CommandID  string `json:"commandId"`
+	ExitCode   *int   `json:"exitCode"`
+	Stopped    bool   `json:"stopped"`
+	TimedOut   bool   `json:"timedOut"`
+	Outputs    int    `json:"outputs"`
+	Stderr     string `json:"stderr"`
+	DurationMs int64  `json:"durationMs"`
+}
+
+// BotTurnStop is the `bot.turn.stop` message.
+type BotTurnStop struct {
+	Type      string `json:"type"`
+	CommandID string `json:"commandId"`
+}
+
+// BotHomeBackup is the `bot.home.backup` message.
+type BotHomeBackup struct {
+	Type      string                 `json:"type"`
+	Bot       string                 `json:"bot"`
+	Commit    string                 `json:"commit"`
+	Step      string                 `json:"step"`
+	Documents BotHomeBackupDocuments `json:"documents"`
+	Entries   []BotHomeBackupEntries `json:"entries"`
+}
+
+// BotHomeBackupDocuments is BotHomeBackup.Documents.
+type BotHomeBackupDocuments struct {
+	Soul         *string `json:"soul"`
+	Instructions *string `json:"instructions"`
+	Memory       *string `json:"memory"`
+}
+
+// BotHomeBackupEntries is BotHomeBackup.Entries.
+type BotHomeBackupEntries struct {
+	Path  string `json:"path"`
+	Bytes int64  `json:"bytes"`
+}
+
+// BotJobEnded is the `bot.job.ended` message.
+type BotJobEnded struct {
+	Type string         `json:"type"`
+	Bot  string         `json:"bot"`
+	Turn *string        `json:"turn"`
+	Job  BotJobEndedJob `json:"job"`
+}
+
+// BotJobEndedJob is BotJobEnded.Job.
+type BotJobEndedJob struct {
+	ID         string   `json:"id"`
+	Name       string   `json:"name"`
+	Command    string   `json:"command"`
+	State      string   `json:"state"`
+	ExitCode   *int     `json:"exitCode"`
+	DurationMs int64    `json:"durationMs"`
+	Reason     string   `json:"reason"`
+	Published  []string `json:"published"`
+	LogTail    string   `json:"logTail"`
+}
+
+// BotHomeWrite is the `bot.home.write` message.
+type BotHomeWrite struct {
+	Type      string `json:"type"`
+	CommandID string `json:"commandId"`
+	Home      string `json:"home"`
+	Bot       string `json:"bot"`
+	File      string `json:"file"`
+	Content   string `json:"content"`
+	Base      string `json:"base"`
+	Step      string `json:"step"`
+}
+
+// BotHomeWritten is the `bot.home.written` message.
+type BotHomeWritten struct {
+	Type      string `json:"type"`
+	CommandID string `json:"commandId"`
+	Commit    string `json:"commit"`
+}
+
+// BotComputerLook is the `bot.computer.look` message.
+type BotComputerLook struct {
+	Type      string `json:"type"`
+	CommandID string `json:"commandId"`
+	Home      string `json:"home"`
+}
+
+// BotComputerView is the `bot.computer.view` message.
+type BotComputerView struct {
+	Type      string             `json:"type"`
+	CommandID string             `json:"commandId"`
+	LaidOut   bool               `json:"laidOut"`
+	Entries   []BotComputerEntry `json:"entries"`
+	Truncated bool               `json:"truncated"`
+	Jobs      []BotComputerJob   `json:"jobs"`
+}
+
+// BotComputerEntry is BotComputerView.Entries.
+type BotComputerEntry struct {
+	Path       string    `json:"path"`
+	Bytes      int64     `json:"bytes"`
+	ModifiedAt time.Time `json:"modifiedAt"`
+}
+
+// BotComputerJob is BotComputerView.Jobs.
+type BotComputerJob struct {
+	ID        string     `json:"id"`
+	Name      string     `json:"name"`
+	Command   string     `json:"command"`
+	State     string     `json:"state"`
+	StartedAt time.Time  `json:"startedAt"`
+	EndedAt   *time.Time `json:"endedAt"`
+	ExitCode  *int       `json:"exitCode"`
+	Reason    string     `json:"reason"`
+}
+
+// BotComputerRead is the `bot.computer.read` message.
+type BotComputerRead struct {
+	Type      string `json:"type"`
+	CommandID string `json:"commandId"`
+	Home      string `json:"home"`
+	Path      string `json:"path,omitempty"`
+	Job       string `json:"job,omitempty"`
+}
+
+// BotComputerFile is the `bot.computer.file` message.
+type BotComputerFile struct {
+	Type      string `json:"type"`
+	CommandID string `json:"commandId"`
+	Text      string `json:"text"`
+	Bytes     int64  `json:"bytes"`
+	Truncated bool   `json:"truncated"`
+	Binary    bool   `json:"binary"`
+}
+
+// BotToolList is the `bot.tool.list` message.
+type BotToolList struct {
+	Type      string `json:"type"`
+	CommandID string `json:"commandId"`
+	RequestID string `json:"requestId"`
+}
+
+// BotToolListed is the `bot.tool.listed` message.
+type BotToolListed struct {
+	Type      string               `json:"type"`
+	CommandID string               `json:"commandId"`
+	RequestID string               `json:"requestId"`
+	Tools     []BotToolListedTools `json:"tools"`
+}
+
+// BotToolListedTools is BotToolListed.Tools.
+type BotToolListedTools struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	InputSchema string `json:"inputSchema"`
+	ReadOnly    bool   `json:"readOnly,omitempty"`
+	AlwaysLoad  bool   `json:"alwaysLoad,omitempty"`
+}
+
+// BotToolCall is the `bot.tool.call` message.
+type BotToolCall struct {
+	Type      string `json:"type"`
+	CommandID string `json:"commandId"`
+	RequestID string `json:"requestId"`
+	Name      string `json:"name"`
+	Arguments string `json:"arguments"`
+	ToolUseID string `json:"toolUseId,omitempty"`
+}
+
+// BotToolResult is the `bot.tool.result` message.
+type BotToolResult struct {
+	Type      string                `json:"type"`
+	CommandID string                `json:"commandId"`
+	RequestID string                `json:"requestId"`
+	Text      string                `json:"text"`
+	Images    []BotToolResultImages `json:"images,omitempty"`
+	IsError   bool                  `json:"isError"`
+}
+
+// BotToolResultImages is BotToolResult.Images.
+type BotToolResultImages struct {
+	Data     string `json:"data"`
+	MimeType string `json:"mimeType"`
 }
 
 // WhatsappLink is the `whatsapp.link` message.

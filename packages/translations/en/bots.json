@@ -347,6 +347,14 @@
         "ended": "Loop “{{prompt}}” ended: the bot did not say when to run next"
       },
       "checkBack": "Checked back on: {{about}}",
+      "job": {
+        "succeeded": "Job {{name}} finished in {{duration}}",
+        "failed": "Job {{name}} failed (exit {{code}}) after {{duration}}",
+        "failedNoCode": "Job {{name}} failed after {{duration}}",
+        "cancelled": "Job {{name}} was cancelled after {{duration}}",
+        "timed_out": "Job {{name}} was stopped after 24 hours",
+        "lost": "Job {{name}} was lost when its host restarted"
+      },
       "compaction": "Summarized earlier work to keep its context small · {{before}} → {{after}} tokens",
       "dream": {
         "dreamed": "Tidied its memory · {{before}} facts → {{after}}",
@@ -480,6 +488,10 @@
       "sessionsNeedInput_other": "{{count}} sessions need input",
       "checkBacks_one": "{{count}} check-back",
       "checkBacks_other": "{{count}} check-backs",
+      "jobsDone_one": "{{count}} job finished",
+      "jobsDone_other": "{{count}} jobs finished",
+      "jobsFailed_one": "{{count}} job failed",
+      "jobsFailed_other": "{{count}} jobs failed",
       "routineRuns_one": "{{count}} routine run",
       "routineRuns_other": "{{count}} routine runs",
       "other_one": "{{count}} other update",
@@ -522,7 +534,8 @@
       "permissions": "Permissions",
       "routines": "Routines",
       "homeHost": "Home host",
-      "gateways": "Gateways"
+      "gateways": "Gateways",
+      "computer": "Computer"
     },
     "profile": {
       "title": "Profile",
@@ -832,6 +845,20 @@
         "loadFailed": "Could not read how this routine's Gmail account is doing."
       }
     },
+    "runtime": {
+      "title": "Where it works",
+      "oppenheimer": "In Oppenheimer",
+      "oppenheimerHint": "Its turns run in Oppenheimer, with Oppenheimer’s tools.",
+      "host": "In its home on its home host",
+      "hostHint": "Its turns run as Claude Code in its own folder there, with that host’s shell and files, and Oppenheimer’s tools.",
+      "needsHost": "Pick a home host first.",
+      "needsProvider": "Only Anthropic and GLM bots can work on their host.",
+      "discard": "Cancel",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "failed": "Could not change where the bot works."
+    },
     "homeHost": {
       "title": "Home host",
       "machines": "Machines",
@@ -1027,6 +1054,47 @@
       "newCode": "New code",
       "copy": "Copy",
       "copied": "Copied"
+    },
+    "computer": {
+      "title": "Computer",
+      "failed": "Couldn’t read the bot’s computer. Check that its host is online and try again.",
+      "refresh": "Refresh",
+      "refreshing": "Refreshing…",
+      "notOnHost": "This bot has no computer",
+      "notOnHostBody": "Its turns run in Oppenheimer, so it keeps no files on a machine. Make it work in its home under Home host to give it one.",
+      "openHomeHost": "Open Home host",
+      "notLaidOut": "No home yet",
+      "notLaidOutBody": "Its home is made on its first turn on its host. Send it a message to start one.",
+      "openChat": "Open the chat",
+      "hostOffline": "The host is offline",
+      "hostOfflineBody": "Start the runner on the bot’s home host, then refresh.",
+      "notSupported": "The runner can’t show this yet",
+      "notSupportedBody": "Update the runner on the bot’s home host, then refresh.",
+      "jobs": "Jobs",
+      "files": "Files",
+      "noJobs": "No jobs yet.",
+      "jobState": {
+        "running": "Running",
+        "succeeded": "Done",
+        "failed": "Failed",
+        "cancelled": "Stopped",
+        "timed_out": "Timed out",
+        "lost": "Lost"
+      },
+      "jobFailedWith": "Failed, exit {{code}}",
+      "jobStarted": "Started {{age}} ago",
+      "jobStartedNow": "Started just now",
+      "openLog": "Open log",
+      "homeFolder": "Home",
+      "truncated": "Showing the first 2,000 files and folders.",
+      "fileOf": "Reading the file on the bot’s host…",
+      "logOf": "Reading the log on the bot’s host…",
+      "fileCut": "showing its first 64 KB",
+      "logCut": "showing its last 64 KB",
+      "fileFailed": "Couldn’t read the file.",
+      "binary": "This file isn’t text, so it can’t be shown here.",
+      "emptyFile": "The file is empty.",
+      "emptyLog": "The job hasn’t written anything yet."
     }
   },
   "delete": {

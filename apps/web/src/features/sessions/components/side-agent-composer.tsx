@@ -1,6 +1,6 @@
 import { ChatComposer } from '@oppenheimer/design-system-web';
-import { ComposerEmojiBox, ComposerEmojiButton } from '@oppenheimer/frontend-web';
-import { type ReactNode, useState } from 'react';
+import { ComposerEmojiBox, ComposerEmojiButton, useComposerDraft } from '@oppenheimer/frontend-web';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -27,7 +27,7 @@ export function SideAgentComposer({
   engine: ReactNode;
 }) {
   const { t } = useTranslation();
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useComposerDraft();
 
   return (
     <ComposerEmojiBox draft={draft} setDraft={setDraft}>

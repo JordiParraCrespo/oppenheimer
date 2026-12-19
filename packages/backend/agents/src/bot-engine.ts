@@ -165,6 +165,44 @@ export interface BotTurnRequest {
   scratchDir?: string;
   /** Absent: nothing the person sends meanwhile reaches this turn. */
   steering?: BotSteering;
+  /**
+   * Present: the turn runs on the bot's home host, as Claude Code in the
+   * bot's own folder there (`ClaudeHostBotEngine`), instead of here. Its
+   * `tools` are not offered there yet.
+   */
+  host?: BotHostTurn;
+}
+
+/** Where and in which conversation a turn on the bot's home host runs. */
+export interface BotHostTurn {
+  /** Null when the bot runs on its host but has none: the turn fails saying so. */
+  hostId: string | null;
+  /** The bot's own folder's name on the host. */
+  home: string;
+  /** The Claude Code conversation the chat continues; absent on its first turn there. */
+  conversation?: string;
+  /** Keeps the conversation the run reports, so the next turn continues it. */
+  remember(conversation: string): Promise<void>;
+  /** The bot's home, when the turn runs in one: the manual takes the system prompt's place. */
+  files?: BotHomeTurnFiles;
+  /**
+   * The turn answers someone other than the owner: the host runs it outside
+   * the home, with no tools of Claude Code's and none of the host's settings.
+   */
+  guest?: boolean;
+}
+
+/** What a turn brings for the bot's home on its host: the files the runner writes there. */
+export interface BotHomeTurnFiles {
+  bot: { id: string; name: string; workspaceId: string };
+  /** `AGENTS.md`, rendered for this turn. */
+  manual: string;
+  /** `USER.md`. */
+  userFile: string;
+  /** What a new home starts with; a home that has the file keeps its own. */
+  seed: { soul?: string; instructions?: string; memory?: string };
+  /** The turn, named in the home's commit. */
+  turnId: string;
 }
 
 /** One of a subscription's usage windows: the share used, 0–100, and when it resets. */
@@ -193,6 +231,9 @@ export interface BotTurnContext {
   tokens: number;
   window: number | null;
 }
+
+/** How often an engine says `working` while the model streams what the chat does not show. */
+export const BOT_ENGINE_WORKING_EVERY_MS = 10_000;
 
 export type BotEngineEvent =
   | { type: 'text.delta'; text: string }
@@ -226,6 +267,12 @@ export type BotEngineEvent =
    * call would have been sent, before and after.
    */
   | { type: 'compacted'; tokensBefore: number; tokensAfter: number }
+  /**
+   * The model is producing what the chat does not show yet (its reasoning,
+   * the input of a tool call it is writing): the turn is alive. Sent at most
+   * once every `BOT_ENGINE_WORKING_EVERY_MS`, and never counted as said.
+   */
+  | { type: 'working' }
   | {
       type: 'usage';
       /** Summed over every call the turn made, cached or not. */

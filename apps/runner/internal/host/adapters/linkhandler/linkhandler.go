@@ -6,6 +6,8 @@
 package linkhandler
 
 import (
+	"sync"
+
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 )
@@ -67,6 +69,12 @@ type Handler struct {
 	execs link.Replays[link.HostExecResult]
 	shots link.Replays[link.ComputerScreen]
 	pages link.Replays[link.BrowserPage]
+	// turns are the bots' turns running here.
+	turns botTurns
+	// jobsWatched starts the jobs' watcher with the first link.
+	jobsWatched sync.Once
+	// tools carries the turns' tool calls; nil runs turns without them.
+	tools *ToolBridge
 }
 
 var _ link.Route = (*Handler)(nil)
@@ -75,10 +83,22 @@ func New(host *app.Service, port link.Port, prefs Preferences) *Handler {
 	return &Handler{host: host, port: port, prefs: prefs}
 }
 
+// WithTools hands the bots' turns their Oppenheimer tools through bridge,
+// which the daemon's socket asks on `runner mcp`'s behalf.
+func (h *Handler) WithTools(bridge *ToolBridge) *Handler {
+	if bridge == nil {
+		return h
+	}
+	bridge.attach(h.port)
+	h.tools = bridge
+	return h
+}
+
 func (h *Handler) Types() []string {
 	return []string{
 		link.TypeHostExec, link.TypeComputerAct, link.TypeBrowserAct, link.TypeHostSettingsSet,
-		link.TypeFsList, link.TypeFsFind,
+		link.TypeFsList, link.TypeFsFind, link.TypeBotTurn, link.TypeBotTurnStop, link.TypeBotHomeWrite,
+		link.TypeBotToolListed, link.TypeBotToolResult, link.TypeBotComputerLook, link.TypeBotComputerRead,
 	}
 }
 
@@ -86,7 +106,15 @@ func (h *Handler) Types() []string {
 // list, which every runner sends.
 func (h *Handler) Capabilities() []string { return nil }
 
-func (h *Handler) LinkUp() {}
+// LinkUp ends the bots' turns of the link before: the control plane failed
+// them when it went, and could not stop them on this one. The first link
+// starts the watcher of the bots' jobs, which reports each end once a link
+// takes it.
+func (h *Handler) LinkUp() {
+	h.turns.stopAll()
+	h.jobsWatched.Do(func() { go h.watchJobs(h.port.Life()) })
+	go h.retellJobs()
+}
 
 // Handle runs each command on the daemon's context, not the link's: a run
 // outlives the link it was asked on and answers on the next.
@@ -116,6 +144,42 @@ func (h *Handler) Handle(msg link.Message) {
 		var m link.FsList
 		if msg.Decode(&m) == nil {
 			h.port.Run(laneFsList, func() { h.listFolders(m) })
+		}
+	case link.TypeBotTurn:
+		var m link.BotTurn
+		if msg.Decode(&m) == nil {
+			onLink := h.turns.linkNow()
+			h.port.Run(laneBotTurn+m.CommandID, func() { h.botTurn(m, onLink) })
+		}
+	case link.TypeBotComputerLook:
+		var m link.BotComputerLook
+		if msg.Decode(&m) == nil {
+			h.port.Run(laneBotComputer, func() { h.botComputerLook(m) })
+		}
+	case link.TypeBotComputerRead:
+		var m link.BotComputerRead
+		if msg.Decode(&m) == nil {
+			h.port.Run(laneBotComputer, func() { h.botComputerRead(m) })
+		}
+	case link.TypeBotHomeWrite:
+		var m link.BotHomeWrite
+		if msg.Decode(&m) == nil {
+			h.port.Run(laneBotTurn+m.CommandID, func() { h.botHomeWrite(m) })
+		}
+	case link.TypeBotTurnStop:
+		var m link.BotTurnStop
+		if msg.Decode(&m) == nil {
+			h.turns.stop(m.CommandID)
+		}
+	case link.TypeBotToolListed:
+		var m link.BotToolListed
+		if msg.Decode(&m) == nil && h.tools != nil {
+			h.tools.answered(m.RequestID, toolAnswer{listed: &m})
+		}
+	case link.TypeBotToolResult:
+		var m link.BotToolResult
+		if msg.Decode(&m) == nil && h.tools != nil {
+			h.tools.answered(m.RequestID, toolAnswer{result: &m})
 		}
 	case link.TypeFsFind:
 		var m link.FsFind

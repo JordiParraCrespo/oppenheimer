@@ -46,7 +46,7 @@ The session still opens. In place of the agent, the session shows that it is not
 
 ## Which models can bots use?
 
-Claude through Anthropic, GPT through OpenAI or a ChatGPT subscription, Grok through xAI, Gemini through the Gemini API, GLM through z.ai, and DeepSeek through DeepSeek's API. Add keys in Settings → Model providers.
+Claude through Anthropic or a Claude subscription, GPT through OpenAI or a ChatGPT subscription, Grok through xAI, Gemini through the Gemini API, GLM through z.ai, and DeepSeek through DeepSeek's API. Add keys in Settings → Model providers.
 
 ## Does Oppenheimer store my GitHub token or my agents' logins?
 

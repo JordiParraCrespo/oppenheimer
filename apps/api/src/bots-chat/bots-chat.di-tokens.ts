@@ -46,3 +46,12 @@ export const BOT_PERMISSION_RULE_REPOSITORY = Symbol('BOT_PERMISSION_RULE_REPOSI
 export const BOT_MEMORY_DREAM_REPOSITORY = Symbol('BOT_MEMORY_DREAM_REPOSITORY');
 /** The readers of a turn's pending opening media, one per kind (`BotOpeningMediaReaderPort`). */
 export const BOT_OPENING_MEDIA_READERS = Symbol('BOT_OPENING_MEDIA_READERS');
+
+/**
+ * The way to a bot's home host (`HostTurnTransport`): runs a turn there as
+ * Claude Code over the runner link. Bound by `LinksModule`.
+ */
+export const BOT_HOST_TURNS = Symbol('BOT_HOST_TURNS');
+
+/** The Claude Code conversation each chat continues on each host (`BotHostConversationRepositoryPort`). */
+export const BOT_HOST_CONVERSATION_REPOSITORY = Symbol('BOT_HOST_CONVERSATION_REPOSITORY');

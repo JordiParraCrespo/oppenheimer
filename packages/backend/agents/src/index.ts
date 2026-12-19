@@ -11,6 +11,8 @@ export {
   type BotEngineTool,
   type BotEngineToolCall,
   type BotEngineToolResult,
+  type BotHomeTurnFiles,
+  type BotHostTurn,
   type BotPlanLimits,
   type BotPlanWindow,
   type BotProvider,
@@ -24,6 +26,14 @@ export {
   isCompletionRequest,
 } from './bot-engine';
 export { createBotEngine, engineCapabilities } from './bot-engine.factory';
+export {
+  ClaudeHostBotEngine,
+  type HostTurnChunk,
+  type HostTurnStart,
+  type HostTurnTools,
+  HostTurnTransport,
+} from './claude/claude-host-bot-engine';
+export type { ToolAnswer } from './claude/claude-tool-call';
 export { type EngineLlmBinding, engineLlm } from './engine-llm';
 export { FakeBotEngine, type FakeScriptEvent, type FakeToolCall } from './fake-bot-engine';
 export { LOOP_GUARD_DATA_KEY } from './tool-loop-guard';

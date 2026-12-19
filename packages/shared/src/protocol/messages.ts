@@ -6,6 +6,24 @@ import {
   SESSION_PERMISSIONS,
 } from '../agents/catalog.js';
 import { FIELD_BOUNDS } from '../schemas/primitives.js';
+import {
+  botComputerFileSchema,
+  botComputerLookSchema,
+  botComputerReadSchema,
+  botComputerViewSchema,
+  botHomeBackupSchema,
+  botHomeWriteSchema,
+  botHomeWrittenSchema,
+  botJobEndedSchema,
+  botToolCallSchema,
+  botToolListedSchema,
+  botToolListSchema,
+  botToolResultSchema,
+  botTurnEndedSchema,
+  botTurnOutputSchema,
+  botTurnSchema,
+  botTurnStopSchema,
+} from './bot-turn.js';
 import { cloudRepliedSchema, cloudReplySchema } from './cloud-reply.js';
 import {
   desktopCloseSchema,
@@ -290,6 +308,53 @@ export const RUNNER_CAPABILITIES = [
    * for a bot, when this host's own exec policy lets it.
    */
   'host.exec',
+  /**
+   * Answers `bot.turn` with `bot.turn.output` and `bot.turn.ended`, and takes
+   * `bot.turn.stop`: a bot's turn run as headless Claude Code in its own
+   * folder on this host, when this host's exec policy is `full`
+   * (`bot-turn.ts`).
+   */
+  'bot.turn',
+  /**
+   * Keeps a bot's home for its `bot.turn`: takes the turn's `bot`, `manual`,
+   * `userFile` and `seed`, prepares the folder and writes the manual into it.
+   * A runner naming `bot.turn` without this ignores them, so the relay sends a
+   * home turn only to a runner naming both.
+   */
+  'bot.home',
+  /**
+   * Takes `bot.home.write` (a document from Settings into the home, between
+   * turns) and sends `bot.home.backup` after every commit of a home.
+   */
+  'bot.home.write',
+  /**
+   * Answers `bot.computer.look` and `bot.computer.read`: what the Computer
+   * tab shows of a bot's home, its files and its jobs.
+   */
+  'bot.computer',
+  /**
+   * Hands a bot's turn its Oppenheimer tools (`bot.turn`'s `tools`): asks
+   * for them with `bot.tool.list` and calls them with `bot.tool.call` on
+   * the turn's `commandId`.
+   */
+  'bot.tools',
+  /**
+   * Runs `bot.turn`'s `guest` turns (a contact's, a group's) outside the
+   * home, with no tools, MCP server or settings. A runner without it would
+   * run one in the home with a shell, so the relay sends none to it.
+   */
+  'bot.guests',
+  /**
+   * Runs `bot.turn` on a Claude subscription's token (`credential.subscription`),
+   * as `CLAUDE_CODE_OAUTH_TOKEN`. A runner without it would send the token as
+   * an API key, which Anthropic refuses, so the relay sends none to it.
+   */
+  'bot.subscription',
+  /**
+   * Runs a bot's jobs on its host (`opp job`) and sends `bot.job.ended` when
+   * one ends.
+   */
+  'bot.job',
   /**
    * Answers `terminal.drive` with `terminal.screen`: a bot types into a
    * blank-terminal session's window and reads its screen back, when this
@@ -2132,6 +2197,22 @@ export const protocolMessageSchema = z.discriminatedUnion('type', [
   desktopCloseSchema,
   cloudReplySchema,
   cloudRepliedSchema,
+  botTurnSchema,
+  botTurnOutputSchema,
+  botTurnEndedSchema,
+  botTurnStopSchema,
+  botHomeBackupSchema,
+  botJobEndedSchema,
+  botHomeWriteSchema,
+  botHomeWrittenSchema,
+  botComputerLookSchema,
+  botComputerViewSchema,
+  botComputerReadSchema,
+  botComputerFileSchema,
+  botToolListSchema,
+  botToolListedSchema,
+  botToolCallSchema,
+  botToolResultSchema,
   whatsappLinkSchema,
   whatsappUnlinkSchema,
   whatsappStateSchema,

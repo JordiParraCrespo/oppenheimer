@@ -20,6 +20,8 @@ import (
 	hostdesktop "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/desktop"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/execpolicy"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/folders"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/jobproc"
+	hostlink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/linkhandler"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/policyfile"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/system"
 	hostapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
@@ -140,6 +142,9 @@ type App struct {
 	// daemon's link; nil is a host that offers none (RUNNER_TELEGRAM=off), or
 	// a subcommand that holds no link.
 	Telegram *tgapp.Service
+	// BotTools carries a bot turn's calls to Oppenheimer's tools, from
+	// `runner mcp` on the socket to the control plane on the link.
+	BotTools *hostlink.ToolBridge
 
 	// downloads keeps the runner's own update check and a round of agent
 	// updates from running at once: two downloads on one link, and a
@@ -183,6 +188,17 @@ func New(version string) (*App, error) {
 	if err := os.Setenv("PATH", runnerPATH(WithInstallBins(os.Getenv("PATH"), paths.UserHome), paths)); err != nil {
 		return nil, err
 	}
+	// The vault reaches the control plane with the primary identity's
+	// assertion: a bot's home belongs to the account that paired first.
+	vault := homeVault{
+		origin: func() (string, error) {
+			identity, err := pairingSvc.Identity()
+			return identity.ControlPlaneURL, err
+		},
+		bootToken: func(ctx context.Context) (string, error) { return pairingSvc.BootToken(ctx) },
+		version:   version,
+		client:    &http.Client{},
+	}
 	hostSvc := hostapp.New(hostapp.Options{
 		Prober:        system.New(),
 		Updater:       lockedUpdater{paths: paths, next: system.Updater{}},
@@ -196,6 +212,16 @@ func New(version string) (*App, error) {
 		BrowserPolicies:       policyfile.Browser{Path: paths.BrowserPolicy()},
 		RemoteControlPolicies: policyfile.RemoteControl{Path: paths.RemoteControlPolicy()},
 		ClaudeHelp:            system.ClaudeHelp,
+		BotTurns:              system.BotTurns{},
+		BotHomes:              system.BotHomeGit{},
+		BotHomeVault:          vault,
+		BotState:              filepath.Join(paths.Home, "bots"),
+		BotJobs:               jobproc.Processes{},
+		RunnerPath:            runnerExecutable(),
+		Socket:                paths.Socket(),
+		AgentPath: func(ctx context.Context, command string) (string, error) {
+			return agentPath(ctx, command), nil
+		},
 		Browsers: chrome.New(chrome.Options{
 			Dir: paths.Browsers(), Display: os.Getenv("DISPLAY"), Wayland: os.Getenv("WAYLAND_DISPLAY"),
 		}),
@@ -212,6 +238,7 @@ func New(version string) (*App, error) {
 		Paths: paths, Version: version,
 		Host: hostSvc, Identities: identities, Pairing: pairingSvc, Service: serviceSvc,
 		StatePath: filepath.Join(paths.State(), updstate.FileName),
+		BotTools:  hostlink.NewToolBridge(),
 	}
 	if manager != nil {
 		app.UnitPath = manager.Path()

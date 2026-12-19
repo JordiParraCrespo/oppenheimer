@@ -48,11 +48,14 @@ function RadioGroupItem({
   value,
   label,
   description,
+  disabled,
   className,
 }: {
   value: string;
   label: React.ReactNode;
   description?: React.ReactNode;
+  /** Shown but not pickable; say why in `description`. */
+  disabled?: boolean;
   className?: string;
 }) {
   return (
@@ -61,11 +64,13 @@ function RadioGroupItem({
       data-slot="radio-group-item"
       className={cn(
         'flex cursor-pointer items-start gap-3 rounded-sm px-2.5 py-[7px] transition-colors duration-instant ease-standard hover:bg-hover-surface has-data-checked:bg-selected-surface',
+        'has-data-disabled:cursor-default has-data-disabled:opacity-45 has-data-disabled:hover:bg-transparent',
         className,
       )}
     >
       <RadioPrimitive.Root
         value={value}
+        disabled={disabled}
         className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-pill border-[1.5px] border-border-strong outline-none focus-visible:ring-3 focus-visible:ring-ring data-checked:border-primary"
       >
         <RadioPrimitive.Indicator className="size-1.5 rounded-pill bg-primary" />

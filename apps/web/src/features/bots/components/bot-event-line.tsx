@@ -8,6 +8,7 @@ import { DreamEventLine } from '@/features/bots/components/dream-event-line';
 import { FormEventLine } from '@/features/bots/components/form-event-line';
 import { GithubAskEventLine } from '@/features/bots/components/github-ask-event-line';
 import { GoalEventLine } from '@/features/bots/components/goal-event-line';
+import { JobEventLine } from '@/features/bots/components/job-event-line';
 import { LoopEventLine } from '@/features/bots/components/loop-event-line';
 import { PeerEventCard } from '@/features/bots/components/peer-event-card';
 import { PullRequestEventLine } from '@/features/bots/components/pull-request-event-line';
@@ -49,6 +50,7 @@ const EVENT_LINES: {
   loop: ({ event }) => <LoopEventLine event={event} />,
   check_back: ({ event }) => <CheckBackEventLine event={event} />,
   dream: ({ event }) => <DreamEventLine event={event} />,
+  job: ({ event }) => <JobEventLine event={event} />,
 };
 
 /**
@@ -57,7 +59,7 @@ const EVENT_LINES: {
  * message or answer, a followed session, pull request or project's task that woke it, your ask of it on
  * GitHub, the bot's own goal
  * going on or ending, a run of its loop or how the loop ended, a look it asked
- * for with `check_back`, a dream of its memory.
+ * for with `check_back`, a dream of its memory, a job of its that ended.
  * Read from the event's
  * own fields, never its words, which are the bot's. Never a bubble from you:
  * you did not write it. An event this client cannot read is its first line.

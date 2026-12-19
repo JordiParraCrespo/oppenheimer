@@ -9,6 +9,7 @@ import {
 import {
   AlarmClock,
   Brain,
+  CircleAlert,
   CircleCheck,
   Eye,
   GitMerge,
@@ -16,6 +17,7 @@ import {
   Hand,
   Hourglass,
   LoaderCircle,
+  Terminal,
 } from '@oppenheimer/design-system-web/icons';
 import {
   useBotConversation,
@@ -38,22 +40,26 @@ const MINUTE = 60_000;
 /** The summary's counts in the order the rows say them, those with none left out. */
 const SUMMARY_KEYS = {
   sessionsNeedInput: 'bots.chat.panel.sessionsNeedInput',
+  jobsFailed: 'bots.chat.panel.jobsFailed',
   merged: 'bots.chat.panel.merged',
   sessionsDone: 'bots.chat.panel.sessionsDone',
   pullRequests: 'bots.chat.panel.pullRequests',
   checkBacks: 'bots.chat.panel.checkBacks',
   routineRuns: 'bots.chat.panel.routineRuns',
+  jobsDone: 'bots.chat.panel.jobsDone',
   other: 'bots.chat.panel.other',
 } as const satisfies Record<keyof WakeSummary, string>;
 const SUMMARY_ORDER = Object.keys(SUMMARY_KEYS) as (keyof WakeSummary)[];
 
 const SUMMARY_ICONS = {
   sessionsNeedInput: <Hand />,
+  jobsFailed: <CircleAlert />,
   merged: <GitMerge />,
   sessionsDone: <CircleCheck />,
   pullRequests: <GitPullRequest />,
   checkBacks: <Eye />,
   routineRuns: <AlarmClock />,
+  jobsDone: <Terminal />,
   other: <Brain />,
 } as const satisfies Record<keyof WakeSummary, React.ReactNode>;
 

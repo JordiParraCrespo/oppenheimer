@@ -2694,6 +2694,10 @@ export type BotResponseDto = {
      */
     learnAutomatically: boolean;
     /**
+     * Where its owner turns run: `oppenheimer`, in the API, or `host`, as Claude Code in its own folder on its home host.
+     */
+    runtime: 'oppenheimer' | 'host';
+    /**
      * Where its urgent notices also go, in the owner’s own chat there (only where this bot answers them); null for the Inbox alone.
      */
     urgentNoticesTo: 'telegram' | 'whatsapp' | 'slack';
@@ -2745,6 +2749,7 @@ export type UpdateBotRequest = {
     permission?: 'ask' | 'auto' | 'full';
     learnAutomatically?: boolean;
     urgentNoticesTo?: 'telegram' | 'whatsapp' | 'slack' | null;
+    runtime?: 'oppenheimer' | 'host';
     sections?: Array<'sessions' | 'automations' | 'plan' | 'pulls'>;
 };
 
@@ -2879,6 +2884,74 @@ export type BotSkillResponseDto = {
     source: 'user' | 'bot';
     createdAt: string;
     updatedAt: string;
+};
+
+export type BotComputerEntryDto = {
+    /**
+     * Relative to the home, `/`-separated; a folder’s ends in `/`.
+     */
+    path: string;
+    /**
+     * A file’s size; 0 for a folder.
+     */
+    bytes: number;
+    modifiedAt: string;
+};
+
+export type BotComputerJobDto = {
+    id: string;
+    /**
+     * What the bot called it.
+     */
+    name: string;
+    /**
+     * The command line it runs, as the bot gave it.
+     */
+    command: string;
+    state: 'running' | 'succeeded' | 'failed' | 'cancelled' | 'timed_out' | 'lost';
+    startedAt: string;
+    endedAt: string | null;
+    exitCode: number | null;
+    /**
+     * Why it ended the way it did, when the host said; else empty.
+     */
+    reason: string;
+};
+
+export type BotComputerResponseDto = {
+    /**
+     * `not_on_host`: the bot’s turns do not run on a host. `not_laid_out`: its home is made on its first turn there. `host_offline`, `not_supported` (a runner from before this read): the host could not be asked. Only `listed` carries entries and jobs.
+     */
+    state: 'listed' | 'not_on_host' | 'not_laid_out' | 'host_offline' | 'not_supported';
+    /**
+     * The home host.
+     */
+    hostId: string | null;
+    entries: Array<BotComputerEntryDto>;
+    /**
+     * More entries than the list carries were left out.
+     */
+    truncated: boolean;
+    /**
+     * Newest first.
+     */
+    jobs: Array<BotComputerJobDto>;
+};
+
+export type BotComputerFileResponseDto = {
+    /**
+     * Empty for a file that is not text.
+     */
+    text: string;
+    /**
+     * The whole file’s size.
+     */
+    bytes: number;
+    /**
+     * The text is a part: the start of a file, the end of a log.
+     */
+    truncated: boolean;
+    binary: boolean;
 };
 
 export type CreateBotSkillRequest = {
@@ -5472,6 +5545,35 @@ export type BotCheckBackEventResponseDto = {
     ended?: 'expired';
 };
 
+export type BotJobEventResponseDto = {
+    kind: 'job';
+    /**
+     * The job's id on its host.
+     */
+    jobId: string;
+    /**
+     * The job's name, as the bot gave it.
+     */
+    name: string;
+    /**
+     * Its command as one line.
+     */
+    command: string;
+    state: 'succeeded' | 'failed' | 'cancelled' | 'timed_out' | 'lost';
+    /**
+     * Null when it never exited on its own (lost, ended for its time, cancelled).
+     */
+    exitCode: number | null;
+    /**
+     * How long it ran, in milliseconds.
+     */
+    durationMs: number;
+    /**
+     * The paths it moved into place in the bot's home.
+     */
+    published: Array<string>;
+};
+
 export type BotDreamEventResponseDto = {
     kind: 'dream';
     /**
@@ -5617,7 +5719,7 @@ export type BotMessageResponseDto = {
     /**
      * What an event says happened, by `kind`; null on every other role.
      */
-    event: BotApprovalEventResponseDto | BotQuestionEventResponseDto | BotFormEventResponseDto | BotRoutineEventResponseDto | BotPeerMessageEventResponseDto | BotPeerReplyEventResponseDto | BotSessionEventResponseDto | BotPullRequestEventResponseDto | BotGithubAskEventResponseDto | BotTaskEventResponseDto | BotGoalEventResponseDto | BotLoopEventResponseDto | BotCheckBackEventResponseDto | BotDreamEventResponseDto | BotCompactionEventResponseDto | null;
+    event: BotApprovalEventResponseDto | BotQuestionEventResponseDto | BotFormEventResponseDto | BotRoutineEventResponseDto | BotPeerMessageEventResponseDto | BotPeerReplyEventResponseDto | BotSessionEventResponseDto | BotPullRequestEventResponseDto | BotGithubAskEventResponseDto | BotTaskEventResponseDto | BotGoalEventResponseDto | BotLoopEventResponseDto | BotCheckBackEventResponseDto | BotJobEventResponseDto | BotDreamEventResponseDto | BotCompactionEventResponseDto | null;
     /**
      * The images a message of yours carries, in the order attached; read each from `GET /bots/:id/attachments/:attachmentId/content`. Empty on every other role.
      */
@@ -14649,6 +14751,72 @@ export type CloseSessionWindowResponses = {
 
 export type CloseSessionWindowResponse = CloseSessionWindowResponses[keyof CloseSessionWindowResponses];
 
+export type FindBotHomeData = {
+    body?: never;
+    path: {
+        botId: string;
+    };
+    query?: never;
+    url: '/api/v1/hosts/self/bots/{botId}/home';
+};
+
+export type FindBotHomeErrors = {
+    /**
+     * HOSTS_005 — No valid host assertion was presented
+     */
+    401: ProblemDetailsDto;
+    /**
+     * BOTS_001 — No such bot works on this host
+     */
+    404: ProblemDetailsDto;
+};
+
+export type FindBotHomeError = FindBotHomeErrors[keyof FindBotHomeErrors];
+
+export type FindBotHomeResponses = {
+    /**
+     * The git bundle of the home
+     */
+    200: unknown;
+    /**
+     * No home was kept for the bot
+     */
+    204: void;
+};
+
+export type FindBotHomeResponse = FindBotHomeResponses[keyof FindBotHomeResponses];
+
+export type KeepBotHomeData = {
+    body?: never;
+    path: {
+        botId: string;
+    };
+    query?: never;
+    url: '/api/v1/hosts/self/bots/{botId}/home';
+};
+
+export type KeepBotHomeErrors = {
+    /**
+     * HOSTS_005 — No valid host assertion was presented
+     */
+    401: ProblemDetailsDto;
+    /**
+     * BOTS_001 — No such bot works on this host
+     */
+    404: ProblemDetailsDto;
+};
+
+export type KeepBotHomeError = KeepBotHomeErrors[keyof KeepBotHomeErrors];
+
+export type KeepBotHomeResponses = {
+    /**
+     * The bundle is kept
+     */
+    204: void;
+};
+
+export type KeepBotHomeResponse = KeepBotHomeResponses[keyof KeepBotHomeResponses];
+
 export type FindBotsData = {
     body?: never;
     path?: never;
@@ -14951,6 +15119,8 @@ export type UpdateBotDocumentErrors = {
     404: ProblemDetailsDto;
     /**
      * BOTS_006 — The document was changed since it was loaded
+     *
+     * BOTS_054 — The bot works on its host, and its host could not take the change
      */
     409: ProblemDetailsDto;
 };
@@ -15334,6 +15504,130 @@ export type CreateBotSkillResponses = {
 };
 
 export type CreateBotSkillResponse = CreateBotSkillResponses[keyof CreateBotSkillResponses];
+
+export type FindBotComputerData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/computer';
+};
+
+export type FindBotComputerErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 — Host not found
+     *
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_056 — The host did not answer
+     */
+    503: ProblemDetailsDto;
+};
+
+export type FindBotComputerError = FindBotComputerErrors[keyof FindBotComputerErrors];
+
+export type FindBotComputerResponses = {
+    200: BotComputerResponseDto;
+};
+
+export type FindBotComputerResponse = FindBotComputerResponses[keyof FindBotComputerResponses];
+
+export type FindBotComputerFileData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query: {
+        /**
+         * Relative to the home, `/`-separated
+         */
+        path: unknown;
+    };
+    url: '/api/v1/bots/{id}/computer/file';
+};
+
+export type FindBotComputerFileErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_055 — No such file
+     *
+     * HOSTS_001 — Host not found
+     *
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_056 — The host could not be read
+     */
+    503: ProblemDetailsDto;
+};
+
+export type FindBotComputerFileError = FindBotComputerFileErrors[keyof FindBotComputerFileErrors];
+
+export type FindBotComputerFileResponses = {
+    200: BotComputerFileResponseDto;
+};
+
+export type FindBotComputerFileResponse = FindBotComputerFileResponses[keyof FindBotComputerFileResponses];
+
+export type FindBotJobLogData = {
+    body?: never;
+    path: {
+        id: string;
+        jobId: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/computer/jobs/{jobId}/log';
+};
+
+export type FindBotJobLogErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_055 — No such job
+     *
+     * HOSTS_001 — Host not found
+     *
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_056 — The host could not be read
+     */
+    503: ProblemDetailsDto;
+};
+
+export type FindBotJobLogError = FindBotJobLogErrors[keyof FindBotJobLogErrors];
+
+export type FindBotJobLogResponses = {
+    200: BotComputerFileResponseDto;
+};
+
+export type FindBotJobLogResponse = FindBotJobLogResponses[keyof FindBotJobLogResponses];
 
 export type DeleteBotSkillData = {
     body?: never;

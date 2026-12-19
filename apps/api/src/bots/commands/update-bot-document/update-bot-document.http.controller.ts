@@ -54,6 +54,11 @@ export class UpdateBotDocumentHttpController {
   @ApiProblemResponse({ status: 404, description: 'Bot document not found', code: 'BOTS_005' })
   @ApiProblemResponse({
     status: 409,
+    description: 'The bot works on its host, and its host could not take the change',
+    code: 'BOTS_054',
+  })
+  @ApiProblemResponse({
+    status: 409,
     description: 'The document was changed since it was loaded',
     code: 'BOTS_006',
   })

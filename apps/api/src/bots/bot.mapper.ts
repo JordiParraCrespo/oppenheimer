@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import type { Mapper } from '@oppenheimer/backend-ddd';
 import {
+  BOT_RUNTIMES,
   BOT_URGENT_CHANNELS,
   type BotAvatarColor,
   type BotFace,
   type BotPermission,
   type BotProvider,
+  type BotRuntime,
   type BotSection,
   type BotUrgentChannel,
 } from '@oppenheimer/shared';
@@ -36,6 +38,7 @@ export class BotMapper implements Mapper<BotEntity, BotOrmEntity, BotResponseDto
     record.effort = entity.effort;
     record.permission = entity.permission;
     record.learnAutomatically = entity.learnAutomatically;
+    record.runtime = entity.runtime;
     record.urgentNoticesTo = entity.urgentNoticesTo;
     record.sections = [...entity.sections];
     return record;
@@ -63,6 +66,7 @@ export class BotMapper implements Mapper<BotEntity, BotOrmEntity, BotResponseDto
         effort: (record.effort ?? null) as SessionEffort | null,
         permission: record.permission as BotPermission,
         learnAutomatically: record.learnAutomatically,
+        runtime: runtimeOf(record.runtime),
         urgentNoticesTo: urgentChannelOf(record.urgentNoticesTo),
         sections: (record.sections ?? []) as BotSection[],
         lastMessageAt: record.lastMessageAt ?? null,
@@ -89,6 +93,7 @@ export class BotMapper implements Mapper<BotEntity, BotOrmEntity, BotResponseDto
     dto.permission = entity.permission;
     dto.createdByBotId = entity.createdByBotId;
     dto.learnAutomatically = entity.learnAutomatically;
+    dto.runtime = entity.runtime;
     dto.urgentNoticesTo = entity.urgentNoticesTo;
     dto.sections = [...entity.sections];
     dto.createdAt = entity.createdAt.toISOString();
@@ -103,4 +108,9 @@ export class BotMapper implements Mapper<BotEntity, BotOrmEntity, BotResponseDto
 /** A stored channel the catalog still has; one it dropped reads as the Inbox alone. */
 function urgentChannelOf(stored: string | null): BotUrgentChannel | null {
   return BOT_URGENT_CHANNELS.find((channel) => channel === stored) ?? null;
+}
+
+/** A stored runtime, or `oppenheimer` for one this build does not know. */
+function runtimeOf(stored: string): BotRuntime {
+  return BOT_RUNTIMES.find((runtime) => runtime === stored) ?? 'oppenheimer';
 }

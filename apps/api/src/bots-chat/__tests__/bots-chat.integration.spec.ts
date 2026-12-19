@@ -1804,6 +1804,8 @@ describe('bots chat (integration)', () => {
       { maxChars: async () => null } as unknown as BotVoiceReplyResolver,
       // No turn here is on a channel, so none has an answer held before it.
       { before: async () => null } as unknown as BotHeldReplyResolver,
+      // No bot here runs on its host.
+      { find: async () => null, remember: async () => {} },
     );
   }
 

@@ -27,6 +27,10 @@ export const botsKeys = {
   skills: (id: string) => [...botsKeys.detail(id), 'skills'] as const,
   skillList: (id: string) => [...botsKeys.skills(id), 'list'] as const,
   permissions: (id: string) => [...botsKeys.detail(id), 'permissions'] as const,
+  // Settings → Computer: read off the home host each time, never announced.
+  computer: (id: string) => [...botsKeys.detail(id), 'computer'] as const,
+  computerFile: (id: string, kind: 'file' | 'job', ref: string) =>
+    [...botsKeys.computer(id), kind, ref] as const,
   goal: (id: string) => [...botsKeys.detail(id), 'goal'] as const,
   usage: (id: string) => [...botsKeys.detail(id), 'usage'] as const,
   loop: (id: string) => [...botsKeys.detail(id), 'loop'] as const,

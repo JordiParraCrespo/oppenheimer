@@ -33,6 +33,7 @@ import {
   BOT_FORM_OUTCOMES,
   BOT_GITHUB_ASK_VIAS,
   BOT_GOAL_ACTIVITIES,
+  BOT_JOB_EVENT_STATES,
   BOT_LOOP_ACTIVITIES,
   BOT_PLAN_WATCH_SCOPES,
   BOT_QUESTION_OUTCOMES,
@@ -56,6 +57,10 @@ import {
   type BotUsage,
   PULL_REQUEST_WAKE_EVENTS,
 } from '@oppenheimer/shared/schemas/bot';
+import type {
+  BotComputerFileResponse,
+  BotComputerResponse,
+} from '@oppenheimer/shared/schemas/bot-computer';
 import {
   type BotMailDraft,
   botMailDraftSchema,
@@ -94,6 +99,7 @@ import {
   type UpdateBotInput,
   type UpdateBotSkillInput,
 } from './bot.entity';
+import type { BotComputerTarget } from './bot-computer';
 import {
   BotApprovalEntity,
   BotConversationEntity,
@@ -140,6 +146,7 @@ function toBot(dto: BotResponseDto): BotEntity {
     dto.avatarFace,
     dto.unread,
     dto.urgentNoticesTo ?? null,
+    dto.runtime,
   );
 }
 
@@ -451,6 +458,21 @@ function toEvent(dto: NonNullable<BotMessageResponseDto['event']>): BotMessageEv
     }
     case 'compaction':
       return { kind: 'compaction', tokensBefore: dto.tokensBefore, tokensAfter: dto.tokensAfter };
+    case 'job': {
+      const state = BOT_JOB_EVENT_STATES.find((candidate) => candidate === dto.state);
+      return state
+        ? {
+            kind: 'job',
+            jobId: dto.jobId,
+            name: dto.name,
+            command: dto.command,
+            state,
+            exitCode: dto.exitCode ?? null,
+            durationMs: dto.durationMs,
+            published: dto.published,
+          }
+        : null;
+    }
     case 'check_back':
       return {
         kind: 'check_back',
@@ -1252,6 +1274,24 @@ export class BotsRepository {
     return callApi(BotsErrors.UNDO_DREAM_FAILED, async (api) => {
       await api.result(heyApiSdk.undoBotMemoryDream({ path: { id } }));
     });
+  }
+
+  /** What the bot keeps in its home and its jobs, asked of its home host now. */
+  findComputer(id: string): Promise<BotComputerResponse> {
+    return callApi(BotsErrors.FETCH_COMPUTER_FAILED, (api) =>
+      api.body(heyApiSdk.findBotComputer({ path: { id } })),
+    );
+  }
+
+  /** One file of the bot's home, from its start, or one job's log, from its end. */
+  findComputerFile(id: string, target: BotComputerTarget): Promise<BotComputerFileResponse> {
+    return callApi(BotsErrors.FETCH_COMPUTER_FILE_FAILED, (api) =>
+      api.body(
+        target.kind === 'file'
+          ? heyApiSdk.findBotComputerFile({ path: { id }, query: { path: target.path } })
+          : heyApiSdk.findBotJobLog({ path: { id, jobId: target.jobId } }),
+      ),
+    );
   }
 
   findSkills(id: string): Promise<BotSkillEntity[]> {

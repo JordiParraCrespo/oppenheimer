@@ -4,7 +4,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { BotTurnRequest } from '../bot-engine';
 import { BOT_COMPACTION_MAX_TOKENS, BOT_COMPACTION_PERCENT } from '../bot-engine';
 import { type MessagePart, messageParts } from '../turn';
-import { qualifiedToolName, TOOL_NAMES_NOTE, TOOL_SERVER_NAME } from './claude-tool-server';
+import { qualifiedToolName, TOOL_NAMES_NOTE, TOOL_SERVER_NAME } from './claude-tool-call';
 
 /** z.ai's Anthropic-compatible endpoint, the default for provider `glm`. */
 export const GLM_BASE_URL = 'https://api.z.ai/api/anthropic';
@@ -233,10 +233,22 @@ export function claudeEnv(
     // window and compacts within it; the catalog's is the real one.
     if (request.contextWindow) env.CLAUDE_CODE_MAX_CONTEXT_TOKENS = String(request.contextWindow);
   } else {
-    env.ANTHROPIC_API_KEY = request.apiKey;
+    if (claudeSubscriptionToken(request.apiKey)) env.CLAUDE_CODE_OAUTH_TOKEN = request.apiKey;
+    else env.ANTHROPIC_API_KEY = request.apiKey;
     if (request.baseUrl) env.ANTHROPIC_BASE_URL = request.baseUrl;
   }
   return env;
+}
+
+/**
+ * Whether an Anthropic key is a Claude subscription's token, the one
+ * `claude setup-token` prints, rather than an API key. Claude Code takes it
+ * as `CLAUDE_CODE_OAUTH_TOKEN` and bills the subscription; sent as an API key
+ * it is refused. Anthropic's API keys start `sk-ant-api`, its tokens
+ * `sk-ant-oat`.
+ */
+export function claudeSubscriptionToken(key: string): boolean {
+  return key.startsWith('sk-ant-oat');
 }
 
 /**

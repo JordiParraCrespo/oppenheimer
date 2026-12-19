@@ -357,7 +357,8 @@ func (d Delegation) call(ctx context.Context, method, path string, body, out any
 		return hostdomain.ErrRunnerDown.WithDetail("start it with `runner run` (or its service): %v", err).WithCause(err)
 	}
 	defer resp.Body.Close() //nolint:errcheck // read-only body
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	// A bot tool's answer can carry pictures, so the cap leaves room for them.
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	if err != nil {
 		return err
 	}

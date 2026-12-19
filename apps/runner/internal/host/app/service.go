@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
@@ -47,6 +48,27 @@ type Options struct {
 	// version takes `--remote-control` before the switch is turned on.
 	ClaudeHelp func(context.Context) (string, error)
 	Browsers   Browsers
+	// BotTurns runs bots' turns as Claude Code (`bot.turn`), found by
+	// AgentPath. Either nil refuses BotTurn.
+	BotTurns  BotTurnRunner
+	AgentPath func(ctx context.Context, command string) (string, error)
+	// BotHomes keeps bots' homes under git; BotState is the runner's side of
+	// each home (`~/.oppenheimer/bots`), where its git directory lives. A nil
+	// BotHomes lays homes out without history.
+	BotHomes BotHomeRepo
+	BotState string
+	// BotHomeVault keeps each home's bundle off the host after every
+	// commit, and gives one back to a host laying out a home it has not
+	// got: a home moves with its history. Nil keeps homes here only.
+	BotHomeVault BotHomeVault
+	// BotJobs runs bots' jobs; nil refuses them. RunnerPath is this binary,
+	// which a turn and a job call as `opp`.
+	BotJobs    BotJobProcesses
+	RunnerPath string
+	// Socket is the runner's local socket, handed to turns and jobs.
+	Socket string
+	// Now is the clock; nil is time.Now.
+	Now func() time.Time
 }
 
 // Service collects the host inventory.
@@ -72,6 +94,26 @@ type Service struct {
 	remoteControlPolicy RemoteControlPolicies
 	claudeHelp          func(context.Context) (string, error)
 	browsers            Browsers
+	botTurns            BotTurnRunner
+	agentPath           func(ctx context.Context, command string) (string, error)
+	// turning names the bots with a turn running here: one at a time each.
+	turning   map[string]bool
+	turningMu sync.Mutex
+	homeRepo  BotHomeRepo
+	botState  string
+	vault     BotHomeVault
+	// vaultMu sends one home's bundle at a time, so a later commit's never
+	// lands before an earlier one's.
+	vaultMu sync.Mutex
+	// homeNames are the bots' names by home, for `bots/README.md`.
+	homeNames map[string]string
+	jobs      BotJobProcesses
+	runner    string
+	socket    string
+	now       func() time.Time
+	// jobsMu keeps two starts from both passing the cap, and a watcher's
+	// write from crossing a cancel's.
+	jobsMu sync.Mutex
 }
 
 // New builds the service.
@@ -84,7 +126,17 @@ func New(opts Options) *Service {
 		computers: opts.ComputerPolicies, desktop: opts.Desktop,
 		desktopTurn:   make(chan struct{}, 1),
 		browserPolicy: opts.BrowserPolicies, remoteControlPolicy: opts.RemoteControlPolicies, claudeHelp: opts.ClaudeHelp, browsers: opts.Browsers,
+		botTurns: opts.BotTurns, agentPath: opts.AgentPath, turning: map[string]bool{},
+		homeRepo: opts.BotHomes, botState: opts.BotState, vault: opts.BotHomeVault,
+		jobs: opts.BotJobs, runner: opts.RunnerPath, socket: opts.Socket, now: now(opts.Now),
 	}
+}
+
+func now(clock func() time.Time) func() time.Time {
+	if clock == nil {
+		return time.Now
+	}
+	return clock
 }
 
 // Collect inspects the machine. It answers with whatever it could learn even

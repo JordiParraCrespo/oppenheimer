@@ -70,7 +70,7 @@ func (h *linkHandler) interacted(sessionID string) {
 // startHost routes the host's own commands (programs, the screen, a
 // browser, the switches, the folder picker) to the host service.
 func (h *linkHandler) startHost() {
-	h.route(hostlink.New(h.app.Host, linkPort{h}, linkPreferences{h}))
+	h.route(hostlink.New(h.app.Host, linkPort{h}, linkPreferences{h}).WithTools(h.app.BotTools))
 }
 
 // startSessionReads routes the session commands that read or ask and answer

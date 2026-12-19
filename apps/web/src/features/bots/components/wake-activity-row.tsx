@@ -11,12 +11,14 @@ import {
   ListTodo,
   Repeat,
   Target,
+  Terminal,
 } from '@oppenheimer/design-system-web/icons';
 import type { BotMessageEvent } from '@oppenheimer/shared/schemas/bot';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { OpenSessionButton } from '@/features/bots/components/open-session-button';
 import { WakeTitle } from '@/features/bots/components/wake-title';
+import { isJobFailure } from '@/features/bots/lib/job-event';
 import type { WakeActivity, WakeOutcome } from '@/features/bots/lib/wake-activity';
 
 /** How each outcome reads as a dot: waiting amber, working live, told checked, quiet grey. */
@@ -51,6 +53,8 @@ function iconOf(event: BotMessageEvent): ReactNode {
       return <Repeat />;
     case 'goal':
       return <Target />;
+    case 'job':
+      return event.state === 'succeeded' ? <Terminal /> : <CircleAlert />;
     default:
       return null;
   }
@@ -59,7 +63,8 @@ function iconOf(event: BotMessageEvent): ReactNode {
 function isFailure(event: BotMessageEvent): boolean {
   return (
     (event.kind === 'session' && event.state === 'failed') ||
-    (event.kind === 'pull_request' && event.event === 'check_failed')
+    (event.kind === 'pull_request' && event.event === 'check_failed') ||
+    (event.kind === 'job' && isJobFailure(event))
   );
 }
 

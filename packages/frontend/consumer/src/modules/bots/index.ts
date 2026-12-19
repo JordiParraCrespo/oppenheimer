@@ -22,6 +22,11 @@ export {
   type UpdateBotSkillInput,
 } from './bot.entity';
 export {
+  type BotComputerFolder,
+  type BotComputerTarget,
+  botComputerFolders,
+} from './bot-computer';
+export {
   type BotApprovalDetails,
   BotConversationEntity,
   type BotFormCardEntity,

@@ -228,6 +228,7 @@ const WAKE_EVENT_KINDS = [
   'pull_request',
   'check_back',
   'dream',
+  'job',
 ] as const satisfies readonly BotMessageEvent['kind'][];
 
 /**

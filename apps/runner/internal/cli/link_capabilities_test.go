@@ -44,7 +44,7 @@ func TestTheHelloWithEveryFeatureOnFitsTheControlPlanesCap(t *testing.T) {
 		link.CapabilityAttachmentChat, link.CapabilityAttachmentChatOlder, link.CapabilityAttachmentHistory,
 		link.CapabilitySessionCloud, link.CapabilitySessionCloudCodexThreads, link.CapabilitySessionCloudReply,
 		link.CapabilitySessionWatch, link.CapabilitySessionTeleport, link.CapabilitySessionCloudAntigravity,
-		link.CapabilitySharedPreview, link.CapabilityTranscriptRead, link.CapabilityHostExec, link.CapabilityTerminalDrive,
+		link.CapabilitySharedPreview, link.CapabilityTranscriptRead, link.CapabilityHostExec, link.CapabilityBotTurn, link.CapabilityBotHome, link.CapabilityBotHomeWrite, link.CapabilityBotComputer, link.CapabilityBotJob, link.CapabilityBotTools, link.CapabilityBotGuests, link.CapabilityBotSubscription, link.CapabilityTerminalDrive,
 		link.CapabilityComputerUse, link.CapabilityBrowserUse, link.CapabilityBrowserVerified,
 		link.CapabilityHostSettings, link.CapabilityHostRemoteControl, link.CapabilityHostPreferences,
 		link.CapabilitySessionWindowsList, link.CapabilitySessionWindowAgent, link.CapabilitySessionChangesRead,

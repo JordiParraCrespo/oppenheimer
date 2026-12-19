@@ -910,6 +910,9 @@ See `product/design/bots/bots.md`.
 | `BOTS_051` <a id="bots_051" />       | Follow-up not found | 404  |
 | `BOTS_052` <a id="bots_052" />       | Google Places is busy; try again shortly | 429  |
 | `BOTS_053` <a id="bots_053" />       | The weather service is busy; try again shortly | 429  |
+| `BOTS_054` <a id="bots_054" />       | The bot’s host could not take the change   | 409  |
+| `BOTS_055` <a id="bots_055" />       | No such file in the bot’s home | 404  |
+| `BOTS_056` <a id="bots_056" />       | The bot’s host could not be read | 503  |
 
 `BOTS_001`, `BOTS_003` and `BOTS_008` are also returned for a bot, group or fact in
 another workspace.
@@ -1046,6 +1049,16 @@ them waiting), with `Retry-After`. The bot reads it as a wait, not
 as a forecast.
 
 A home host the caller may not use answers `HOSTS_001`, as a session's does.
+
+`BOTS_055` and `BOTS_056` are the Computer tab's reads of a bot's home
+(`GET /bots/:id/computer/file` and `…/computer/jobs/:jobId/log`). `BOTS_055`
+is a path the home does not hold as a file (gone since it was listed, a
+folder, or one that leaves the home, a link pointing out included), a job it
+has no log of, or a bot whose turns do not run on a host. `BOTS_056` is a
+host that could not be read: offline, a runner from before the tab, or no
+answer in time; its `reason` extension says which. Listing the home
+(`GET /bots/:id/computer`) answers an offline or older host as a `state`
+instead, and `BOTS_056` only when the host did not answer in time.
 
 ## Voice
 
@@ -1499,6 +1512,19 @@ for a 404 or 428, 6 for a 502, 503 or 504, 7 for `PAIR_009`, and 1 for anything 
 | `EXEC_007` <a id="exec_007" />         | The session is not a blank terminal          | 409  |
 | `EXEC_008` <a id="exec_008" />         | Not a program name or an absolute path       | 400  |
 | `EXEC_009` <a id="exec_009" />         | The host's allowlist is full                 | 413  |
+| `BOTTURN_001` <a id="botturn_001" />   | This host does not run bots' turns           | 403  |
+| `BOTTURN_002` <a id="botturn_002" />   | Claude Code is not installed on this host    | 424  |
+| `BOTTURN_003` <a id="botturn_003" />   | The bot's folder is not usable               | 400  |
+| `BOTTURN_004` <a id="botturn_004" />   | The bot's turn could not be started          | 424  |
+| `BOTTURN_005` <a id="botturn_005" />   | The bot already has a turn running on this host | 409 |
+| `BOTTURN_006` <a id="botturn_006" />   | The bot has no home on this host yet         | 404  |
+| `BOTTURN_007` <a id="botturn_007" />   | The document changed on the host             | 409  |
+| `BOTTURN_008` <a id="botturn_008" />   | The bot has as many jobs running as it may   | 409  |
+| `BOTTURN_009` <a id="botturn_009" />   | No such job                                  | 404  |
+| `BOTTURN_010` <a id="botturn_010" />   | The job cannot be started as asked           | 400  |
+| `BOTTURN_011` <a id="botturn_011" />   | No turn of this bot is running with Oppenheimer's tools | 404  |
+| `BOTTURN_012` <a id="botturn_012" />   | Oppenheimer did not answer the tool call     | 504  |
+| `BOTTURN_013` <a id="botturn_013" />   | No such file in the bot's home             | 404  |
 | `COMPUTER_001` <a id="computer_001" /> | Using this host's screen is off              | 403  |
 | `COMPUTER_002` <a id="computer_002" /> | This host has no screen the runner can use   | 424  |
 | `COMPUTER_003` <a id="computer_003" /> | The action does not fit the screen           | 400  |

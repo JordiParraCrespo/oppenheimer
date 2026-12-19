@@ -186,6 +186,31 @@ export class BotTurnMapper implements Mapper<BotTurnEntity, BotTurnOrmEntity, Bo
     };
   }
 
+  /**
+   * What a job's wake acts with: the conversation, scopes and zone of the
+   * turn that started the job.
+   */
+  toJobWakeTurnProps(
+    startedBy: Pick<
+      BotTurnEntity,
+      'organizationId' | 'conversationId' | 'credentialScopes' | 'timeZone'
+    >,
+    bot: Pick<BotEntity, 'id' | 'provider' | 'model' | 'effort'>,
+    ownerUserId: string,
+  ): Omit<Parameters<typeof BotTurnEntity.queue>[0], 'origin' | 'sourceKey' | 'lane'> {
+    return {
+      organizationId: startedBy.organizationId,
+      conversationId: startedBy.conversationId,
+      botId: bot.id,
+      requestedByUserId: ownerUserId,
+      provider: bot.provider,
+      model: bot.model ?? botDefaultModel(bot.provider).id,
+      effort: bot.effort,
+      timeZone: startedBy.timeZone,
+      credentialScopes: startedBy.credentialScopes,
+    };
+  }
+
   /** What a follow-up's look acts with: the scopes and zone of the turn that promised it. */
   static toFollowUpTurnReach(
     followUp: Pick<BotFollowUpEntity, 'organizationId' | 'credentialScopes' | 'timeZone'>,

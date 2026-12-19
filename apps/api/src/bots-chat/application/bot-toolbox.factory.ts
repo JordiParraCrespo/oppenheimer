@@ -18,6 +18,7 @@ import {
   opensWithSkill,
 } from '../domain/bot-skill-learning.policy';
 import { type BotPermissions, toolDecision } from '../domain/bot-tool-permission.policy';
+import { offeredWhereTurnRuns } from '../domain/bot-turn-runtime.policy';
 import { BotArtifactToolsFactory } from './bot-artifact-tools.factory';
 import { BotAutomationToolsFactory } from './bot-automation-tools.factory';
 import { BotPeerToolsFactory } from './bot-bots-tools.factory';
@@ -327,7 +328,8 @@ export class BotToolboxFactory implements BotToolCatalog {
         toolDecision(standing.permissions, definition.traits, standing.preset) !== 'off' &&
         !(origin && definition.notOn.includes(origin)) &&
         ownersOwnTurn(definition, { ...standing, credentialScopes: granted }) &&
-        !(origin && definition.attendedOnly && !isAttended(origin)),
+        !(origin && definition.attendedOnly && !isAttended(origin)) &&
+        offeredWhereTurnRuns(definition.name, standing.onHost === true),
     );
   }
 
@@ -383,6 +385,8 @@ export interface BotStanding {
   origin?: BotTurnOrigin;
   /** Whose words the turn answers; `ownerOnlyOn` tools are offered only in the owner's. */
   lane?: BotTurnLane;
+  /** The turn runs on the bot's home host (`offeredWhereTurnRuns`). */
+  onHost?: boolean;
 }
 
 function standingOf(context: BotToolContext): BotStanding {
@@ -391,6 +395,7 @@ function standingOf(context: BotToolContext): BotStanding {
     permissions: context.permissions,
     origin: context.origin,
     lane: context.lane,
+    onHost: context.onHost,
   };
 }
 

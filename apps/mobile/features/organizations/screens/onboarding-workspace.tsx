@@ -32,7 +32,9 @@ export function OnboardingWorkspaceScreen({ webHost }: { webHost: string }) {
   const router = useRouter();
   const resolveError = useErrorMessage();
   const { data: profile } = useProfile();
-  const logout = useLogout({ onSuccess: () => router.replace('/(auth)/welcome') });
+  // Signs this account out alone: the phone moves to another account still
+  // signed in, or to nobody, and the index sends the app on to it.
+  const logout = useLogout({ onSuccess: () => router.replace('/') });
   // `isSuccess`, not merely `data`: submitting before this settles would take
   // the create branch over a workspace sign-up had already provisioned.
   const { data: organizations, isSuccess: workspacesRead } = useOrganizations();

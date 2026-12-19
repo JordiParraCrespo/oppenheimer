@@ -391,6 +391,177 @@
     "type": "cloud.replied",
     "commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e"
   },
+  "bot.turn": {
+    "type": "bot.turn",
+    "commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+    "home": "0191d8f2-6a1b-7c3e-9f00-1a2b3c4d5e6f",
+    "conversation": "7d1f6c2e-3b4a-4c5d-8e9f-0a1b2c3d4e5f",
+    "message": "Run the weekly invoice report",
+    "systemPrompt": "You are Ledger.",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "credential": {
+      "apiKey": "sk-ant-sample",
+      "baseUrl": "https://api.z.ai/api/anthropic",
+      "bearer": true
+    },
+    "maxSeconds": 3600,
+    "tools": true
+  },
+  "bot.turn.output": {
+    "type": "bot.turn.output",
+    "commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+    "seq": 0,
+    "lines": [
+      "{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"7d1f6c2e-3b4a-4c5d-8e9f-0a1b2c3d4e5f\"}"
+    ]
+  },
+  "bot.turn.ended": {
+    "type": "bot.turn.ended",
+    "commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+    "exitCode": 0,
+    "stopped": false,
+    "timedOut": false,
+    "outputs": 1,
+    "stderr": "",
+    "durationMs": 15234
+  },
+  "bot.turn.stop": {
+    "type": "bot.turn.stop",
+    "commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e"
+  },
+  "bot.tool.list": {
+    "type": "bot.tool.list",
+    "commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+    "requestId": "5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f"
+  },
+  "bot.tool.listed": {
+    "type": "bot.tool.listed",
+    "commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+    "requestId": "5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+    "tools": [
+      {
+        "name": "react",
+        "description": "React to the person's message with an emoji.",
+        "inputSchema": "{\"type\":\"object\",\"properties\":{\"emoji\":{\"type\":\"string\"}}}",
+        "alwaysLoad": true
+      }
+    ]
+  },
+  "bot.tool.call": {
+    "type": "bot.tool.call",
+    "commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+    "requestId": "6d7e8f9a-0b1c-4d2e-8f3a-4b5c6d7e8f9a",
+    "name": "react",
+    "arguments": "{\"emoji\":\"👍\"}",
+    "toolUseId": "toolu_01AbCdEf"
+  },
+  "bot.tool.result": {
+    "type": "bot.tool.result",
+    "commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+    "requestId": "6d7e8f9a-0b1c-4d2e-8f3a-4b5c6d7e8f9a",
+    "text": "Reacted 👍.",
+    "isError": false
+  },
+  "bot.job.ended": {
+    "type": "bot.job.ended",
+    "bot": "0191d8f2-6a1b-7c3e-9f00-1a2b3c4d5e6f",
+    "turn": "7d1f6c2e-3b4a-4c5d-8e9f-0a1b2c3d4e5f",
+    "job": {
+      "id": "j0a1b2c3d4e5f",
+      "name": "export",
+      "command": "bin/export --week 50",
+      "state": "succeeded",
+      "exitCode": 0,
+      "durationMs": 312000,
+      "reason": "",
+      "published": [
+        "files/reports/2026-W50.csv"
+      ],
+      "logTail": "exported 412 rows"
+    }
+  },
+  "bot.home.backup": {
+    "type": "bot.home.backup",
+    "bot": "0191d8f2-6a1b-7c3e-9f00-1a2b3c4d5e6f",
+    "commit": "3f2a9c1",
+    "step": "turn 7d1f6c2e-3b4a-4c5d-8e9f-0a1b2c3d4e5f",
+    "documents": {
+      "soul": "I keep the books.",
+      "instructions": "",
+      "memory": "- likes CSV"
+    },
+    "entries": [
+      {
+        "path": "bin/invoice-report",
+        "bytes": 214
+      }
+    ]
+  },
+  "bot.home.write": {
+    "type": "bot.home.write",
+    "commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+    "home": "0191d8f2-6a1b-7c3e-9f00-1a2b3c4d5e6f",
+    "bot": "0191d8f2-6a1b-7c3e-9f00-1a2b3c4d5e6f",
+    "file": "INSTRUCTIONS.md",
+    "content": "Send the report on Mondays.",
+    "base": "Send the report.",
+    "step": "7d1f6c2e-3b4a-4c5d-8e9f-0a1b2c3d4e5f"
+  },
+  "bot.home.written": {
+    "type": "bot.home.written",
+    "commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+    "commit": "3f2a9c1"
+  },
+  "bot.computer.look": {
+    "type": "bot.computer.look",
+    "commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+    "home": "0191d8f2-6a1b-7c3e-9f00-1a2b3c4d5e6f"
+  },
+  "bot.computer.view": {
+    "type": "bot.computer.view",
+    "commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+    "laidOut": true,
+    "entries": [
+      {
+        "path": "bin/",
+        "bytes": 0,
+        "modifiedAt": "2026-12-18T09:00:00Z"
+      },
+      {
+        "path": "bin/invoice-report",
+        "bytes": 214,
+        "modifiedAt": "2026-12-18T09:00:00Z"
+      }
+    ],
+    "truncated": false,
+    "jobs": [
+      {
+        "id": "j0123456789ab",
+        "name": "export",
+        "command": "bin/invoice-report 2026-W50",
+        "state": "succeeded",
+        "startedAt": "2026-12-18T09:00:00Z",
+        "endedAt": "2026-12-18T09:01:00Z",
+        "exitCode": 0,
+        "reason": ""
+      }
+    ]
+  },
+  "bot.computer.read": {
+    "type": "bot.computer.read",
+    "commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+    "home": "0191d8f2-6a1b-7c3e-9f00-1a2b3c4d5e6f",
+    "path": "bin/invoice-report"
+  },
+  "bot.computer.file": {
+    "type": "bot.computer.file",
+    "commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+    "text": "#!/bin/sh\n",
+    "bytes": 214,
+    "truncated": false,
+    "binary": false
+  },
   "whatsapp.link": {
     "type": "whatsapp.link",
     "commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e"

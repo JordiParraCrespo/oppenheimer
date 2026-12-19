@@ -36,7 +36,7 @@ the OS's application-support directory, its worktrees under
         ├── repos.noindex/                       stores: a cache of GitHub, safe to rebuild
         │   ├── <owner>--<repo>.git/             bare, found by GitHub id (oppenheimer.repo-id)
         │   └── .spares/<owner>--<repo>/         the pre-built worktree that makes a create instant
-        ├── agents/<agent-id>/                   reserved (bots moved into Oppenheimer: ../bots/bots.md)
+        ├── bots/<bot-id>/                       a bot's home, proposed 2026-12-12 (../bots/bot-homes.md)
         └── sessions.noindex/<slug>/             a worktree session
             ├── .oppenheimer/meta.json           {"kind":"session", "id": …, "origin": …}
             └── <repo>/                          a checkout: the agent's working directory

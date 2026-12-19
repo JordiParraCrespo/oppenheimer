@@ -7,6 +7,7 @@ import {
   BOT_FORM_OUTCOMES,
   BOT_GITHUB_ASK_VIAS,
   BOT_GOAL_ACTIVITIES,
+  BOT_JOB_EVENT_STATES,
   BOT_LOOP_ACTIVITIES,
   BOT_MESSAGE_ROLES,
   BOT_PLAN_WATCH_SCOPES,
@@ -22,6 +23,7 @@ import {
   type BotFormOutcome,
   type BotGithubAskVia,
   type BotGoalActivity,
+  type BotJobState,
   type BotLoopActivity,
   type BotMessageRole,
   type BotPlanWatchScope,
@@ -587,6 +589,41 @@ export class BotCheckBackEventResponseDto {
   ended?: 'expired';
 }
 
+/** A job the bot started on its host ended, opening the turn it wakes the bot with. */
+export class BotJobEventResponseDto {
+  @ApiProperty({ enum: ['job'] })
+  kind!: 'job';
+
+  @ApiProperty({ description: "The job's id on its host." })
+  jobId!: string;
+
+  @ApiProperty({ description: "The job's name, as the bot gave it." })
+  name!: string;
+
+  @ApiProperty({ description: 'Its command as one line.' })
+  command!: string;
+
+  @ApiProperty({ enum: BOT_JOB_EVENT_STATES })
+  state!: BotJobState;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Null when it never exited on its own (lost, ended for its time, cancelled).',
+  })
+  exitCode!: number | null;
+
+  @ApiProperty({ description: 'How long it ran, in milliseconds.' })
+  durationMs!: number;
+
+  @ApiProperty({
+    type: String,
+    isArray: true,
+    description: "The paths it moved into place in the bot's home.",
+  })
+  published!: string[];
+}
+
 /** A turn folded what it had read into a summary. */
 export class BotCompactionEventResponseDto {
   @ApiProperty({ enum: ['compaction'] })
@@ -636,6 +673,7 @@ export type BotMessageEventResponseDto =
   | BotGoalEventResponseDto
   | BotLoopEventResponseDto
   | BotCheckBackEventResponseDto
+  | BotJobEventResponseDto
   | BotDreamEventResponseDto
   | BotCompactionEventResponseDto;
 
@@ -654,6 +692,7 @@ export type BotMessageEventResponseDto =
   BotGoalEventResponseDto,
   BotLoopEventResponseDto,
   BotCheckBackEventResponseDto,
+  BotJobEventResponseDto,
   BotDreamEventResponseDto,
   BotCompactionEventResponseDto,
 )
@@ -694,6 +733,7 @@ export class BotMessageResponseDto {
       { $ref: getSchemaPath(BotGoalEventResponseDto) },
       { $ref: getSchemaPath(BotLoopEventResponseDto) },
       { $ref: getSchemaPath(BotCheckBackEventResponseDto) },
+      { $ref: getSchemaPath(BotJobEventResponseDto) },
       { $ref: getSchemaPath(BotDreamEventResponseDto) },
       { $ref: getSchemaPath(BotCompactionEventResponseDto) },
     ],

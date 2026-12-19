@@ -67,6 +67,18 @@ screen until the person closes it. A control that buys, books or sends is
 pressed only by a submit, approved on its own card, while the page still
 shows what was approved, and reported done only when the confirmation shows.
 
+A bot set to work on its host has a home folder here, and its turns run
+there (`product/design/bots/bot-homes.md`). Inside a turn, `opp`, a shim for
+`runner bot`, starts jobs that outlive the turn: `opp job start --name <name>
+[--publish files/<path>] -- <command>`, then `status`, `logs`, `cancel` and
+`list`. The runner runs each job in its own process group, publishes what it
+made on success, commits it to the home's history and tells the control
+plane, which wakes the bot. At most 4 run at once, each for at most 24 hours.
+A turn also has Oppenheimer's tools: the runner registers
+`runner mcp --bot <home>` with its Claude Code, and carries each list and
+call to the control plane on the turn's own command (`bot.tool.list`,
+`bot.tool.call`), where the tool runs. Nothing is called once the turn ends.
+
 The account's "Show sessions in the Claude app" (Settings, Agents, in the
 console) makes this host's Claude Code sessions reachable from the Claude app
 and claude.ai/code too, through Claude Code's own Remote Control, under the

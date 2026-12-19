@@ -1,11 +1,12 @@
 import { Module, type Provider } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { createBotEngine } from '@oppenheimer/backend-agents';
+import { createBotEngine, type HostTurnTransport } from '@oppenheimer/backend-agents';
 import { createMetricsProvider } from '@oppenheimer/backend-core';
 import { AutomationsModule } from '../automations/automations.module';
 import { BotsModule } from '../bots/bots.module';
 import { InboundEventsModule } from '../inbound-events/inbound-events.module';
+import { LinksModule } from '../links/links.module';
 import { OrganizationsModule } from '../organizations/organizations.module';
 import { ProfileModule } from '../profile/profile.module';
 import { QueueModule } from '../queue/queue.module';
@@ -147,6 +148,8 @@ import {
   BOT_FOLLOW_UP_REPOSITORY,
   BOT_FORM_REPOSITORY,
   BOT_GOAL_REPOSITORY,
+  BOT_HOST_CONVERSATION_REPOSITORY,
+  BOT_HOST_TURNS,
   BOT_LEDGER_READER,
   BOT_LOOP_REPOSITORY,
   BOT_MEMORY_DREAM_REPOSITORY,
@@ -227,6 +230,7 @@ import { WakeOnAgentNoticeCommandHandler } from './commands/wake-on-agent-notice
 import { WakeOnCheckBackCommandHandler } from './commands/wake-on-check-back/wake-on-check-back.command-handler';
 import { WakeOnFollowUpCommandHandler } from './commands/wake-on-follow-up/wake-on-follow-up.command-handler';
 import { WakeOnGithubAskCommandHandler } from './commands/wake-on-github-ask/wake-on-github-ask.command-handler';
+import { WakeOnJobEndCommandHandler } from './commands/wake-on-job-end/wake-on-job-end.command-handler';
 import { WakeOnPullRequestCommandHandler } from './commands/wake-on-pull-request/wake-on-pull-request.command-handler';
 import { WakeOnSlackCommandHandler } from './commands/wake-on-slack/wake-on-slack.command-handler';
 import { WakeOnTaskActivityCommandHandler } from './commands/wake-on-task-activity/wake-on-task-activity.command-handler';
@@ -251,6 +255,8 @@ import { BotFormRepository } from './database/bot-form.repository';
 import { BotGoalOrmEntity } from './database/bot-goal.orm-entity';
 import { BotGoalRepository } from './database/bot-goal.repository';
 import { BotGoalEndOrmEntity } from './database/bot-goal-end.orm-entity';
+import { BotHostConversationOrmEntity } from './database/bot-host-conversation.orm-entity';
+import { BotHostConversationRepository } from './database/bot-host-conversation.repository';
 import { BotLedgerRepository } from './database/bot-ledger.repository';
 import { BotLoopOrmEntity } from './database/bot-loop.orm-entity';
 import { BotLoopRepository } from './database/bot-loop.repository';
@@ -410,6 +416,7 @@ const commandHandlers: Provider[] = [
   WakeSubscribedBotCommandHandler,
   CheckStalledSessionCommandHandler,
   WakeOnCheckBackCommandHandler,
+  WakeOnJobEndCommandHandler,
   WakeOnFollowUpCommandHandler,
   WakeOnAgentNoticeCommandHandler,
   WakeOnTerminalMatchCommandHandler,
@@ -481,6 +488,7 @@ const queryHandlers: Provider[] = [
       BotTurnOrmEntity,
       BotMessageOrmEntity,
       BotConversationOrmEntity,
+      BotHostConversationOrmEntity,
       BotApprovalOrmEntity,
       BotQuestionOrmEntity,
       BotFormOrmEntity,
@@ -514,6 +522,8 @@ const queryHandlers: Provider[] = [
     OrganizationsModule,
     // An ask on GitHub reads what was written from the stored event (`INBOUND_EVENT_LOOKUP`).
     InboundEventsModule,
+    // `BOT_HOST_TURNS`: the runner link a host bot's turn runs over.
+    LinksModule,
   ],
   controllers: [...httpControllers],
   providers: [
@@ -683,6 +693,7 @@ const queryHandlers: Provider[] = [
     { provide: BOT_FORM_REPOSITORY, useClass: BotFormRepository },
     { provide: BOT_NOTICE_REPOSITORY, useClass: BotNoticeRepository },
     { provide: BOT_CONVERSATION_REPOSITORY, useClass: BotConversationRepository },
+    { provide: BOT_HOST_CONVERSATION_REPOSITORY, useClass: BotHostConversationRepository },
     { provide: BOT_CONVERSATION_SUMMARY_REPOSITORY, useClass: BotConversationSummaryRepository },
     { provide: BOT_MEMORY_DREAM_REPOSITORY, useClass: BotMemoryDreamRepository },
     { provide: BOT_STREAM, useClass: RedisBotStreamAdapter },
@@ -702,7 +713,12 @@ const queryHandlers: Provider[] = [
     // The engines load their SDKs on a turn's first use, so binding them starts nothing.
     // Every run goes through the meter (`bot_engine_*` metrics), the inner
     // engine being the one the deployment's providers build.
-    { provide: INNER_BOT_ENGINE, useFactory: () => createBotEngine() },
+    // A turn that names its home host runs there, over the runner link.
+    {
+      provide: INNER_BOT_ENGINE,
+      useFactory: (hosts: HostTurnTransport) => createBotEngine(hosts),
+      inject: [BOT_HOST_TURNS],
+    },
     ...createMetricsProvider(BotEngineMetrics),
     { provide: BOT_ENGINE, useClass: MeteredBotEngine },
   ],

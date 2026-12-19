@@ -16,6 +16,7 @@ import type {
   BotMemoryTier,
   BotPermission,
   BotProvider,
+  BotRuntime,
   BotSection,
   BotUrgentChannel,
 } from '@oppenheimer/shared/schemas/bot';
@@ -70,6 +71,8 @@ export class BotEntity {
     public readonly unread: boolean = false,
     /** Where its urgent notices also go, in its owner's own chat there; `null` for the Inbox alone. */
     public readonly urgentNoticesTo: BotUrgentChannel | null = null,
+    /** Where its owner's turns run: in Oppenheimer, or as Claude Code in its home on its home host. */
+    public readonly runtime: BotRuntime = 'oppenheimer',
   ) {}
 
   /**
@@ -266,6 +269,7 @@ export interface UpdateBotInput {
   learnAutomatically?: boolean;
   /** `null` keeps urgent notices in the Inbox alone. */
   urgentNoticesTo?: BotUrgentChannel | null;
+  runtime?: BotRuntime;
   /** The whole set; `[]` shows it in Employees only. */
   sections?: BotSection[];
 }

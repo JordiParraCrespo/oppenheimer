@@ -83,6 +83,74 @@ type Executor interface {
 	Run(ctx context.Context, req domain.ExecRequest) (domain.ExecResult, error)
 }
 
+// BotTurnRunner runs a bot's turn: proc's program with its args, env and
+// stdin, in its folder, each line it prints on stdout handed to line as it
+// comes, in order. Its whole process group is killed when ctx ends (a Stop,
+// the runner shutting down) or at proc.Timeout. A run that could not be
+// started is an error; one that ran, however it ended, is its end.
+type BotTurnRunner interface {
+	Run(ctx context.Context, proc domain.BotTurnProcess, line func(string)) (domain.BotTurnEnd, error)
+}
+
+// BotHomeRepo keeps a bot's home under git whose directory is the runner's,
+// outside the home, so the bot never sees a `.git`.
+type BotHomeRepo interface {
+	// Init makes the repository when it is missing and writes its exclude
+	// file; an existing one keeps its history.
+	Init(ctx context.Context, gitDir, workTree, exclude string) error
+	// Commit records everything that changed since the last commit, and
+	// answers the new commit's hash, or "" when there was nothing to record.
+	Commit(ctx context.Context, gitDir, workTree, message string) (string, error)
+	// Bundle writes the whole history to path as one file.
+	Bundle(ctx context.Context, gitDir, workTree, path string) error
+	// Restore makes a missing repository from a bundle and checks its last
+	// commit out into the work tree, deleting what previous (the repository
+	// the home had here, or "") tracked and the bundle's commit does not.
+	Restore(ctx context.Context, gitDir, workTree, bundle, exclude, previous string) error
+	// Contains answers whether the bundle's history is all in the home's
+	// own: the home is the bundle's, or newer.
+	Contains(ctx context.Context, gitDir, workTree, bundle string) (bool, error)
+}
+
+// BotHomeVault is where a home's bundle is kept off the host, for moving the
+// home: the control plane, which keeps one per bot and hears only the bot's
+// home host.
+type BotHomeVault interface {
+	// Put keeps the bundle at path as the home's latest.
+	Put(ctx context.Context, home, path string) error
+	// Get writes the home's kept bundle to path, unless what is kept is the
+	// bundle whose digest is known (the one this host last sent or
+	// restored), or nothing is kept.
+	Get(ctx context.Context, home, path, known string) (BotHomeKept, error)
+}
+
+// BotHomeKept is what the vault answered for a home.
+type BotHomeKept int
+
+const (
+	// BotHomeNotKept: nothing is kept for the home.
+	BotHomeNotKept BotHomeKept = iota
+	// BotHomeKeptUnchanged: what is kept is the bundle this host knows.
+	BotHomeKeptUnchanged
+	// BotHomeKeptFetched: another bundle is kept, and was written to path.
+	BotHomeKeptFetched
+)
+
+// BotJobProcesses runs bots' jobs: each detached in a process group of its
+// own, so it outlives the runner and is ended whole.
+type BotJobProcesses interface {
+	// Start runs argv in dir with env, its output appended to logPath, and
+	// the exit code written to exitPath when it ends; it answers the group's
+	// leader without waiting.
+	Start(argv []string, dir string, env []string, logPath, exitPath string) (pid int, err error)
+	// Alive says whether any process of the job's group is still there.
+	Alive(pid int) bool
+	// End signals the whole group: politely, or for good when force is set.
+	End(pid int, force bool) error
+	// Boot names this boot of the host, "" when it cannot be read.
+	Boot() string
+}
+
 // ComputerPolicies is where the host keeps whether bots may use its screen:
 // a file only the person on the host writes (`runner computer`). Load
 // answers the default, off, when nothing was ever saved.

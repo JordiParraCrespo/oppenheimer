@@ -564,6 +564,27 @@ export const BOT_URGENT_CHANNELS = ['telegram', 'whatsapp', 'slack'] as const;
 export type BotUrgentChannel = (typeof BOT_URGENT_CHANNELS)[number];
 
 /**
+ * Where a bot's owner turns run (`product/design/bots/bot-homes.md`):
+ * `oppenheimer`, the engine in the API, or `host`, one headless Claude Code
+ * run in the bot's home folder on its home host. A contact's turn runs in
+ * the API whichever it is.
+ */
+export const BOT_RUNTIMES = ['oppenheimer', 'host'] as const;
+export type BotRuntime = (typeof BOT_RUNTIMES)[number];
+
+/**
+ * The providers whose bots can run on their host: Claude Code speaks
+ * Anthropic's API, and GLM's. A bot on another provider saved to `host` runs
+ * its turns in Oppenheimer.
+ */
+export const BOT_HOST_PROVIDERS = ['anthropic', 'glm'] as const;
+
+/** Whether a bot on `provider` can run its turns on its host. */
+export function botProviderRunsOnHost(provider: string): boolean {
+  return (BOT_HOST_PROVIDERS as readonly string[]).includes(provider);
+}
+
+/**
  * `PATCH /bots/:id`. A field left out is unchanged; `null` clears what can be
  * cleared. A `position` places the bot at that index inside its group (the new
  * one when `groupId` moves it), and the others close up around it; a move with
@@ -588,6 +609,8 @@ export const updateBotSchema = z.object({
   learnAutomatically: z.boolean().optional(),
   /** Where its urgent notices also go, beside the Inbox; `null` for the Inbox alone. */
   urgentNoticesTo: z.enum(BOT_URGENT_CHANNELS).nullable().optional(),
+  /** Where its owner turns run; `host` needs a home host on the Anthropic or GLM provider. */
+  runtime: z.enum(BOT_RUNTIMES).optional(),
   /** The whole set of sections it shows in; `[]` shows it in Employees only. */
   sections: botSectionsSchema.optional(),
 });
@@ -1150,6 +1173,35 @@ export const BOT_FOLLOW_UP_STATE_MAX = 300;
 /** The longest evidence a check that found the condition met records. */
 export const BOT_FOLLOW_UP_EVIDENCE_MAX = 500;
 
+/** Where a bot's job on its host ended up (`opp job start`). */
+export const BOT_JOB_EVENT_STATES = [
+  'succeeded',
+  'failed',
+  'cancelled',
+  'timed_out',
+  'lost',
+] as const;
+export type BotJobState = (typeof BOT_JOB_EVENT_STATES)[number];
+
+/**
+ * A job the bot started on its host ended: the line that opens the turn it
+ * wakes the bot with, in the conversation of the turn that started it.
+ */
+export interface BotJobEvent {
+  kind: 'job';
+  /** The job's id on its host (`j` and 12 hex digits). */
+  jobId: string;
+  name: string;
+  /** Its command as one line. */
+  command: string;
+  state: BotJobState;
+  /** Null when it never exited on its own (lost, ended for its time, cancelled). */
+  exitCode: number | null;
+  durationMs: number;
+  /** The paths it moved into place in the bot's home. */
+  published: string[];
+}
+
 /**
  * A bot checking back on something it delegated or waits on, from its own
  * `check_back` call: one line opening the
@@ -1474,6 +1526,7 @@ export type BotMessageEvent =
   | BotGoalEvent
   | BotLoopEvent
   | BotCheckBackEvent
+  | BotJobEvent
   | BotDreamEvent
   | BotCompactionEvent;
 
@@ -1492,6 +1545,7 @@ export const BOT_MESSAGE_EVENT_KINDS = [
   'goal',
   'loop',
   'check_back',
+  'job',
   'dream',
   'compaction',
 ] as const;

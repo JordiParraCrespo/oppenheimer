@@ -141,6 +141,8 @@ describe('ClaudeBotEngine', () => {
     expect(events).toEqual([
       { type: 'text.delta', text: 'Hel' },
       { type: 'text.delta', text: 'lo' },
+      // A subagent's words are not the bot's: the chat shows nothing, the turn is alive.
+      { type: 'working' },
       { type: 'text.done', text: 'Hello' },
       {
         type: 'usage',

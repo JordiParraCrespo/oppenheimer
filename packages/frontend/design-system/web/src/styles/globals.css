@@ -459,7 +459,7 @@
     --control-pad-md: 16px;
     --control-pad-lg: 22px;
 
-    --sidebar-w: 264px;
+    --sidebar-w: 300px;
     --sidebar-w-collapsed: 60px;
     --topbar-h: 56px;
     /* The terminal's status bar, and the clearance what floats over the grid

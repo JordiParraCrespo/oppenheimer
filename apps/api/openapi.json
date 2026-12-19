@@ -14373,6 +14373,110 @@
         ]
       }
     },
+    "/api/v1/hosts/self/bots/{botId}/home": {
+      "put": {
+        "description": "Called by the runner after a commit in a bot’s home. Replaces the bundle kept before it. Only the bot’s home host may send it.",
+        "operationId": "keepBotHome",
+        "parameters": [
+          {
+            "name": "botId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The bundle is kept"
+          },
+          "401": {
+            "description": "HOSTS_005 — No valid host assertion was presented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOTS_001 — No such bot works on this host",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Keep a bot’s home off its host",
+        "tags": [
+          "Bots"
+        ]
+      },
+      "get": {
+        "description": "Called by the runner before a bot’s first turn on a host that has no history for its home. Only the bot’s home host may fetch it.",
+        "operationId": "findBotHome",
+        "parameters": [
+          {
+            "name": "botId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The git bundle of the home"
+          },
+          "204": {
+            "description": "No home was kept for the bot"
+          },
+          "304": {
+            "description": "The kept home is the one the host has"
+          },
+          "401": {
+            "description": "HOSTS_005 — No valid host assertion was presented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOTS_001 — No such bot works on this host",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Fetch a bot’s home kept off its host",
+        "tags": [
+          "Bots"
+        ]
+      }
+    },
     "/api/v1/bots": {
       "get": {
         "description": "Every bot, ungrouped first, then by group and position: the Employees sidebar.",
@@ -15004,7 +15108,7 @@
             }
           },
           "409": {
-            "description": "BOTS_006 — The document was changed since it was loaded",
+            "description": "BOTS_006 — The document was changed since it was loaded\n\nBOTS_054 — The bot works on its host, and its host could not take the change",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15840,6 +15944,252 @@
           }
         ],
         "summary": "Give a bot a skill",
+        "tags": [
+          "Bots"
+        ]
+      }
+    },
+    "/api/v1/bots/{id}/computer": {
+      "get": {
+        "description": "What the bot keeps in its home on its host (its files and folders, but its `.noindex` folders (scratch, installed environments), hidden ones and `node_modules`, `venv` and `__pycache__`; a pipe or a socket, a name that is not UTF-8 and a path past 1,023 bytes are left out too; at most 2000, depth first) and the jobs it started there (at most 50, newest first), asked of the host now. Nothing is cached. A host that cannot be asked is a `state`, not an error.",
+        "operationId": "findBotComputer",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotComputerResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "HOSTS_001 — Host not found\n\nBOTS_001 — Bot not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "BOTS_056 — The host did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read a bot's computer",
+        "tags": [
+          "Bots"
+        ]
+      }
+    },
+    "/api/v1/bots/{id}/computer/file": {
+      "get": {
+        "description": "Its first 64000 characters, read off the bot’s host now; a file that is not text comes back as `binary` with no text. A path that leaves the home, a folder and a link pointing out answer `BOTS_055`.",
+        "operationId": "findBotComputerFile",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "required": true,
+            "in": "query",
+            "description": "Relative to the home, `/`-separated",
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotComputerFileResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOTS_055 — No such file\n\nHOSTS_001 — Host not found\n\nBOTS_001 — Bot not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "BOTS_056 — The host could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read a file of a bot’s home",
+        "tags": [
+          "Bots"
+        ]
+      }
+    },
+    "/api/v1/bots/{id}/computer/jobs/{jobId}/log": {
+      "get": {
+        "description": "Its last 64000 characters, read off the bot’s host now.",
+        "operationId": "findBotJobLog",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotComputerFileResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOTS_055 — No such job\n\nHOSTS_001 — Host not found\n\nBOTS_001 — Bot not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "BOTS_056 — The host could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read a bot job’s log",
         "tags": [
           "Bots"
         ]
@@ -38588,6 +38938,14 @@
             "type": "boolean",
             "description": "Whether what it decides to remember is saved without asking."
           },
+          "runtime": {
+            "type": "string",
+            "enum": [
+              "oppenheimer",
+              "host"
+            ],
+            "description": "Where its owner turns run: `oppenheimer`, in the API, or `host`, as Claude Code in its own folder on its home host."
+          },
           "urgentNoticesTo": {
             "type": "string",
             "enum": [
@@ -38649,6 +39007,7 @@
           "permission",
           "createdByBotId",
           "learnAutomatically",
+          "runtime",
           "urgentNoticesTo",
           "sections",
           "createdAt",
@@ -38854,6 +39213,13 @@
               null
             ],
             "nullable": true
+          },
+          "runtime": {
+            "type": "string",
+            "enum": [
+              "oppenheimer",
+              "host"
+            ]
           },
           "sections": {
             "type": "array",
@@ -39221,6 +39587,155 @@
           "source",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "BotComputerEntryDto": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Relative to the home, `/`-separated; a folder’s ends in `/`."
+          },
+          "bytes": {
+            "type": "number",
+            "description": "A file’s size; 0 for a folder."
+          },
+          "modifiedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "path",
+          "bytes",
+          "modifiedAt"
+        ]
+      },
+      "BotComputerJobDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "j0123456789ab"
+          },
+          "name": {
+            "type": "string",
+            "description": "What the bot called it."
+          },
+          "command": {
+            "type": "string",
+            "description": "The command line it runs, as the bot gave it."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled",
+              "timed_out",
+              "lost"
+            ]
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "exitCode": {
+            "type": "number",
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why it ended the way it did, when the host said; else empty."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "command",
+          "state",
+          "startedAt",
+          "endedAt",
+          "exitCode",
+          "reason"
+        ]
+      },
+      "BotComputerResponseDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "listed",
+              "not_on_host",
+              "not_laid_out",
+              "host_offline",
+              "not_supported"
+            ],
+            "description": "`not_on_host`: the bot’s turns do not run on a host. `not_laid_out`: its home is made on its first turn there. `host_offline`, `not_supported` (a runner from before this read): the host could not be asked. Only `listed` carries entries and jobs."
+          },
+          "hostId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The home host."
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotComputerEntryDto"
+            }
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "More entries than the list carries were left out."
+          },
+          "jobs": {
+            "description": "Newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotComputerJobDto"
+            }
+          }
+        },
+        "required": [
+          "state",
+          "hostId",
+          "entries",
+          "truncated",
+          "jobs"
+        ]
+      },
+      "BotComputerFileResponseDto": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Empty for a file that is not text."
+          },
+          "bytes": {
+            "type": "number",
+            "description": "The whole file’s size."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "The text is a part: the start of a file, the end of a log."
+          },
+          "binary": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "text",
+          "bytes",
+          "truncated",
+          "binary"
         ]
       },
       "CreateBotSkillRequest": {
@@ -46197,6 +46712,65 @@
           "about"
         ]
       },
+      "BotJobEventResponseDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "job"
+            ]
+          },
+          "jobId": {
+            "type": "string",
+            "description": "The job's id on its host."
+          },
+          "name": {
+            "type": "string",
+            "description": "The job's name, as the bot gave it."
+          },
+          "command": {
+            "type": "string",
+            "description": "Its command as one line."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "succeeded",
+              "failed",
+              "cancelled",
+              "timed_out",
+              "lost"
+            ]
+          },
+          "exitCode": {
+            "type": "number",
+            "nullable": true,
+            "description": "Null when it never exited on its own (lost, ended for its time, cancelled)."
+          },
+          "durationMs": {
+            "type": "number",
+            "description": "How long it ran, in milliseconds."
+          },
+          "published": {
+            "description": "The paths it moved into place in the bot's home.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "jobId",
+          "name",
+          "command",
+          "state",
+          "exitCode",
+          "durationMs",
+          "published"
+        ]
+      },
       "BotDreamEventResponseDto": {
         "type": "object",
         "properties": {
@@ -46516,6 +47090,9 @@
               },
               {
                 "$ref": "#/components/schemas/BotCheckBackEventResponseDto"
+              },
+              {
+                "$ref": "#/components/schemas/BotJobEventResponseDto"
               },
               {
                 "$ref": "#/components/schemas/BotDreamEventResponseDto"
