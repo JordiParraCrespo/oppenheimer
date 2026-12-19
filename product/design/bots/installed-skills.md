@@ -15,9 +15,11 @@ not the code. Where we differ from it is said where it comes up.
 
 ## 1. What changes for the person
 
-- Settings → Skills gets **Install**, beside New skill. It takes a GitHub
+- Settings → Skills gets **Install**, beside New skill. It searches the
+  catalogue (the hubs and the trusted repositories, §2) or takes a GitHub
   address or an upload, shows what the skill is and what the scan found, and
-  installs it into this bot.
+  installs it into this bot. Installing is per bot (the owner's answer to
+  question 2).
 - An installed skill is **a skill like the others**: the same row, the same
   `/<name>`, the same 50-skill cap, listed by name and description each turn.
   It counts as **written by the person** (`source = 'user'`), so the bot
@@ -36,12 +38,53 @@ not the code. Where we differ from it is said where it comes up.
 - A skill's **bundled scripts never run in the bot**. They are kept and shown;
   the person runs them in a session (§6).
 
-## 2. Sources
+## 2. Where skills come from
 
-| Source | The person gives | Pinned to |
+The **catalogue** is where the person looks for a skill; the **source** is
+where its files are read from, and what its origin records. The two are
+apart: a hub can list a skill whose files live in a GitHub repository, and
+then the repository is the source, the one trust is judged by (§4.1) and
+updates come from.
+
+### 2.1 The catalogue
+
+Install opens on one search over every catalogue that answers, each result
+naming where it was found:
+
+| Catalogue | Searched with | A result is read from | In |
+| --- | --- | --- | --- |
+| The trusted repositories (§4.1) | Their skill folders, listed once a day through GitHub's tree API (one call a repository) and matched by name and description | The GitHub folder | Yes |
+| ClawHub (`clawhub.ai`, OpenClaw's registry) | `GET /api/v1/search?q=`, public, no key | ClawHub's own bundle, `GET /api/v1/download?ownerHandle=&slug=&version=`, a zip with its `sha256` | Yes |
+| skills.sh | `GET /api/search?q=`, the anonymous search its own open-source CLI calls | The GitHub folder it names (`owner/repo` and the skill's folder), read from GitHub at a commit | Yes, to find; never to read files |
+| Smithery | — | — | No: its skills API's documentation has been gone since Arcade bought it (August 2026), and its API host did not answer; nothing to build on |
+| Tessl | — | — | No: its terms forbid collecting anything "via automated means", with no exception for its API (clause 5(i)), so neither its skills nor its security rating can be read without Tessl's permission |
+| A GitHub address, or an upload | Typed or dropped by the person | The folder, or the file | Yes |
+
+- **ClawHub** answers reads at 3,000 a minute per address and downloads at
+  1,200; the API keeps one `UpstreamLimiter` for it well under that, and its
+  `429` is a code of ours (`integrations.md`). A skill is named by its owner
+  and slug together (a slug alone can be ambiguous). Its versions and the
+  bundle's hash come from the same API, so updates work for it (§7).
+- **skills.sh** documents an API that needs a Vercel deployment token, which
+  Oppenheimer does not have; the search its CLI uses is anonymous, and its
+  terms encourage reasonable use, rate-limited per address. It is used only
+  to find: its file snapshots are not tied to a commit, so the files always
+  come from GitHub, at a commit we resolve. If that search changes or stops
+  answering, skills.sh drops out of the results and says so; nothing else
+  depends on it.
+- **Results are a page, not a mirror.** The API asks each catalogue when
+  the person searches, keeps the trusted repositories' listing for a day,
+  and stores nothing else.
+- **Tessl's rating** (the owner asked to show it beside ours) waits on
+  Tessl's permission. If it comes, `scores.securityLevel` (`NONE` to
+  `CRITICAL`, from Snyk) is shown beside the scan, never instead of it.
+
+### 2.2 Sources
+
+| Source | Reached from | Pinned to |
 | --- | --- | --- |
-| GitHub | A folder's address, `https://github.com/<owner>/<repo>/tree/<ref>/<path>`, or a repository whose root holds `SKILL.md` | The commit the ref pointed at when it was read |
-| A hub | A skills.sh page (`https://skills.sh/<owner>/<repo>/<skill>`), which names a GitHub folder | The same: the hub only resolves to a GitHub folder |
+| GitHub | A trusted repository's folder, a skills.sh result, or an address the person types: `https://github.com/<owner>/<repo>/tree/<ref>/<path>`, or a repository whose root holds `SKILL.md` | The commit the ref pointed at when it was read |
+| ClawHub | A ClawHub result | Its owner, slug and version, and the bundle's `sha256` |
 | Upload | A `.zip` of the folder, or a lone `SKILL.md` | `sha256:` of the files, in path order |
 
 - **GitHub is read the way the rest of the API reads it.** The ref is
@@ -51,10 +94,9 @@ not the code. Where we differ from it is said where it comes up.
   as one archive. Two calls an install, two a check (`integrations.md`: the
   anonymous budget is 60 calls an hour per API address, so the check is the
   person's button, not a schedule).
-- **A hub is a way to find, not a source.** skills.sh lists GitHub folders,
-  so its address is turned into the folder's and everything after is
-  GitHub's. ClawHub and other registries that host their own bundles are not
-  in the first slices (§11).
+- **The origin says where it was found too**: a skill installed from a
+  skills.sh result records GitHub as its source and skills.sh as where it
+  was found, so the console can say both and trust follows the repository.
 - **An upload has no update.** Its provenance is the file's name, its hash
   and the date; Check for updates is not offered, and installing a newer
   upload over it is the way to change it.
@@ -83,9 +125,12 @@ reads are smaller):
   path); a zip entry with either refuses the package;
 - a body over 10,000 characters refuses the package with the count. Many
   published skills are longer (some of Anthropic's run past 15,000): the
-  person can move a part into a reference and upload it, or wait for §11's
-  longer bodies. Raising the cap is a change to what `use_skill` returns and
-  to every turn's cost, so it is a decision of its own.
+  person can move a part into a reference and upload it, or wait for a
+  higher cap (§11). Only a skill's name and description are in every turn; the
+  body is read when `use_skill` runs, so a longer body costs each use, not
+  each turn. Raising the cap changes what `use_skill` returns (today one
+  answer of at most 12,000 characters), so it is a decision of its own, and
+  the owner may want it higher for Anthropic's longer skills.
 
 A refusal is not a finding: nothing is installed, and the form says which
 limit and how far over.
@@ -94,18 +139,39 @@ limit and how far over.
 
 ### 4.1 Trust levels
 
+Trust is separate from the catalogue (§2): the catalogue is where the
+person looks, trust is how the scan's findings are handled. **Every source
+is scanned**, trusted or not.
+
 | Level | Which | Scanned |
 | --- | --- | --- |
 | `builtin` | Oppenheimer's own (`BOT_BUILT_IN_SKILLS`) | No: they are ours and are not installed |
-| `trusted` | A GitHub folder in `anthropics/skills` or `openai/skills` | Yes, findings shown |
-| `community` | Every other repository, every hub entry outside those, every upload | Yes |
+| `trusted` | A GitHub folder in a repository on the list below, or under a source the workspace added | Yes, findings shown |
+| `community` | Everything else: every other repository, everything published on a hub, every upload | Yes |
 
-A repository matches by its exact `owner/name`, case-insensitive, never by
-prefix (`anthropics/skills-fork` is `community`). The list is a constant in
-`@oppenheimer/shared` (`BOT_SKILL_TRUSTED_SOURCES`), so the console draws the
-level the API will apply. Hermes trusts ten repositories (Hugging Face,
-NVIDIA, Notion and others); we start with the two the issue names, and the
-owner's question 1 (§10) decides more.
+The list (the owner's answer to question 1):
+
+| Why | Repositories |
+| --- | --- |
+| Vendors' own skills (Hermes Agent's list) | `anthropics/skills`, `openai/skills`, `huggingface/skills`, `NVIDIA/skills`, `wandb/skills`, `qdrant/skills`, `pinecone-io/skills`, `makenotion/skills`, `Airtable/skills`, `Shopify/Shopify-AI-Toolkit` |
+| Agent projects' bundled skills | `openclaw/openclaw`, `NousResearch/hermes-agent` |
+| Named by the owner | `garrytan/gstack` |
+| The workspace's own | Each source added in Settings → Skills → Trusted sources: a GitHub account or organization (every repository under it) or one repository |
+
+- **A repository matches by its exact `owner/name`**, case-insensitive,
+  never by prefix or by a fork's name: `anthropics/skills-fork` and a fork of
+  `garrytan/gstack` under another owner are `community`. A GitHub fork is
+  another repository, so "the original only" is the exact match itself.
+- **The list is data**, one array of rows (`BOT_SKILL_TRUSTED_SOURCES` in
+  `@oppenheimer/shared`, each `{ repository, why }`), so adding a source is a
+  row and the console draws the level the API applies. The workspace's own
+  sources are rows of `bot_skill_trusted_source` (§5.4), read beside it.
+- **Not trusted by default:** anything published on a hub (whatever the hub
+  says of it; Tessl's rating is shown, not obeyed), Grok community
+  repositories (xAI has no official skills repository yet) and Muse (no
+  official source yet). A hub's skill that is really a folder of a trusted
+  repository is trusted as that folder, since its recorded origin is the
+  repository (§2).
 
 ### 4.2 What the scan looks for
 
@@ -153,7 +219,7 @@ install whose scan has findings that need it without one.
 Hermes hard-blocks a dangerous verdict, even with `--force`, for every source
 but its own. The issue lets the person decide, and so does
 `.agents/answers.md` (2026-11-24: "the person's word is enough"), so we do
-not. This is question 4 (§10).
+not; the owner confirmed it (question 4, §10).
 
 ## 5. Tables
 
@@ -183,12 +249,15 @@ writer (an install or an update, never the skill form or the bot's
 CREATE TABLE "bot_skill_origin" (
   "skillId"          uuid         NOT NULL,
   "organizationId"   uuid         NOT NULL,
-  "kind"             varchar(8)   NOT NULL,           -- 'github' | 'upload'
-  "sourceUrl"        varchar(2048),                   -- the folder's address, as given (a hub's included)
+  "kind"             varchar(8)   NOT NULL,           -- 'github' | 'clawhub' | 'upload'
+  "foundVia"         varchar(16),                     -- 'skills.sh' when a GitHub source was found there
+  "sourceUrl"        varchar(2048),                   -- the folder's or the package's address
   "repository"       varchar(200),                    -- 'owner/name', lowercased, for github
   "path"             varchar(1024),                   -- the folder inside it, '' for the root
   "ref"              varchar(255),                    -- the ref as given (branch, tag), null for a sha
-  "revision"         varchar(80)  NOT NULL,           -- the commit sha, or 'sha256:<hex>' for an upload
+  "package"          varchar(200),                    -- 'owner/slug' on ClawHub
+  "version"          varchar(64),                     -- ClawHub's version
+  "revision"         varchar(80)  NOT NULL,           -- the commit sha; ClawHub's or an upload's 'sha256:<hex>'
   "contentHash"      varchar(80)  NOT NULL,           -- 'sha256:<hex>' of the body and files as installed
   "fileName"         varchar(255),                    -- the upload's name
   "trust"            varchar(12)  NOT NULL,           -- 'trusted' | 'community'
@@ -203,16 +272,23 @@ CREATE TABLE "bot_skill_origin" (
   CONSTRAINT "PK_bot_skill_origin" PRIMARY KEY ("organizationId", "skillId"),
   CONSTRAINT "FK_bot_skill_origin_skill" FOREIGN KEY ("organizationId", "skillId")
     REFERENCES "bot_skill"("organizationId", "id") ON DELETE CASCADE,
-  CONSTRAINT "CHK_bot_skill_origin_kind"    CHECK ("kind" IN ('github', 'upload')),
+  CONSTRAINT "CHK_bot_skill_origin_kind"    CHECK ("kind" IN ('github', 'clawhub', 'upload')),
+  CONSTRAINT "CHK_bot_skill_origin_found_via" CHECK ("foundVia" IS NULL OR ("kind" = 'github' AND "foundVia" = 'skills.sh')),
   CONSTRAINT "CHK_bot_skill_origin_trust"   CHECK ("trust" IN ('trusted', 'community')),
   CONSTRAINT "CHK_bot_skill_origin_verdict" CHECK ("verdict" IN ('safe', 'caution', 'dangerous')),
   CONSTRAINT "CHK_bot_skill_origin_source"  CHECK (
     ("kind" = 'github'
-      AND num_nulls("sourceUrl", "repository", "path") = 0 AND "fileName" IS NULL)
+      AND num_nulls("sourceUrl", "repository", "path") = 0
+      AND num_nonnulls("package", "version", "fileName") = 0)
+    OR ("kind" = 'clawhub'
+      AND num_nulls("sourceUrl", "package", "version") = 0
+      AND num_nonnulls("repository", "path", "ref", "fileName") = 0)
     OR ("kind" = 'upload'
       AND "fileName" IS NOT NULL
-      AND num_nonnulls("sourceUrl", "repository", "path", "ref", "checkedAt", "latestRevision") = 0)),
-  CONSTRAINT "CHK_bot_skill_origin_upload_trust" CHECK ("kind" = 'github' OR "trust" = 'community')
+      AND num_nonnulls("sourceUrl", "repository", "path", "ref", "package", "version",
+                       "checkedAt", "latestRevision") = 0)),
+  -- Only a GitHub repository can be trusted: a hub's package and an upload are community (§4.1).
+  CONSTRAINT "CHK_bot_skill_origin_trust_source" CHECK ("kind" = 'github' OR "trust" = 'community')
 );
 ```
 
@@ -269,12 +345,52 @@ CREATE TABLE "bot_skill_file" (
   Settings or by the bot has none; `bot_skill` is unchanged.
 - The 50-file and 1 MB limits are the command's, counted before the write.
 
-### 5.4 Not stored
+### 5.4 `bot_skill_trusted_source`: the sources a workspace trusts
 
-The package's archive (the files are the package), an audit log of
+The owner's answer to question 1 lets the person add their own trusted
+sources in Settings: their GitHub account or organization, or a team's
+repository. They are the workspace's, not one bot's, since trust is about
+where a skill comes from, whichever bot it goes to.
+
+| # | Query | Filter / sort | Frequency |
+| --- | --- | --- | --- |
+| Q7 | The workspace's trusted sources, to list them and to decide a source's trust | `organizationId`; by `kind`, `name` | each preview, install, check, and the list's view |
+| Q8 | Is this source already trusted (add is idempotent) | `organizationId`, `kind`, `name` | each add |
+
+```sql
+CREATE TABLE "bot_skill_trusted_source" (
+  "id"             uuid         NOT NULL DEFAULT gen_random_uuid(),
+  "organizationId" uuid         NOT NULL,
+  "kind"           varchar(12)  NOT NULL,           -- 'owner' | 'repository'
+  "name"           varchar(200) NOT NULL,           -- 'acme' or 'acme/tools', lowercased
+  "addedById"      text         NOT NULL,
+  "createdAt"      timestamptz  NOT NULL DEFAULT now(),
+  CONSTRAINT "PK_bot_skill_trusted_source" PRIMARY KEY ("id"),
+  CONSTRAINT "FK_bot_skill_trusted_source_organization" FOREIGN KEY ("organizationId")
+    REFERENCES "organization"("id") ON DELETE CASCADE,
+  CONSTRAINT "CHK_bot_skill_trusted_source_kind" CHECK ("kind" IN ('owner', 'repository')),
+  CONSTRAINT "CHK_bot_skill_trusted_source_name" CHECK (
+    ("kind" = 'owner' AND "name" ~ '^[a-z0-9][a-z0-9-]{0,38}$')
+    OR ("kind" = 'repository' AND "name" ~ '^[a-z0-9][a-z0-9-]{0,38}/[a-z0-9._-]{1,100}$'))
+);
+-- Q7, Q8, and the foreign key's index
+CREATE UNIQUE INDEX "UQ_bot_skill_trusted_source" ON "bot_skill_trusted_source" ("organizationId", "kind", "name");
+```
+
+- At most **50 sources** a workspace, counted under a lock on the
+  organization's row as the add inserts (`nestjs-architecture.md`, "A limit
+  … is part of the write").
+- **Removing a source changes no installed skill**: an origin keeps the
+  trust it was installed with, and the next update is judged by the trust
+  the source has then.
+- Matching follows the list's rule: an `owner` row trusts every repository
+  whose owner is exactly that name; a `repository` row, that repository.
+
+### 5.5 Not stored
+
+The package's archive (the files are the package), and an audit log of
 installs (each install, update and acceptance is a row's fields and an
-`app` log line; a log of its own comes when there is a screen for it), and
-a list of trusted sources per workspace (§10, question 1).
+`app` log line; a log of its own comes when there is a screen for it).
 
 ## 6. Bundled files and scripts
 
@@ -292,27 +408,22 @@ a list of trusted sources per workspace (§10, question 1).
   `.agents/skills/<name>/` for Codex, the agent catalog's `skillsDir`), so
   the session's agent finds it as its own. The session's permission level is
   what the person picks, as always.
-- **A `host` bot is not a bot without a shell.** The issue says "Bots have
-  no shell", which holds for an `oppenheimer` bot (`run_command` runs one
-  program the host's exec policy allows, and only that), but a `host` bot's
-  turn on the person's own messages is Claude Code or Codex in its home with
-  a shell (`bot-homes.md` §4.1). There, an installed skill is laid into
-  `.oppenheimer/installed-skills/<name>/` (a new row in `bot-homes.md`'s
-  table: written by the runner from the API at each prepare, not in git, not
-  in the backup) and linked into the agent's skills folder like the
-  built-ins, with `SKILL.md` and every file outside `scripts/`. Scripts
-  stay in the API until the person uses the skill in a session, and the
-  folder is rewritten before each turn, so an edit the bot makes there does
-  not last: the installed skill changes only through the API, by the person
-  or at their ask. A `host` turn has no `use_skill` (the home's files are its
-  skills), so it reads the laid-out files as files. This keeps the issue's
-  rule on both kinds; whether a `host` bot should run the scripts in its
-  home is question 5.
+- **Every bot reads an installed skill the same way**, through
+  `use_skill`, a `host` bot included. The owner decided (issue #1351, the
+  Home section) that a bot's memory, skills, persona and job live in
+  Oppenheimer's database and that a home on a host is a work folder for
+  projects, scripts and outputs, and #1342 moves the bot's loop into the API
+  with the host only running commands. So nothing of an installed skill is
+  laid into a home's `skills/<name>/`, and its scripts reach a host only
+  through Use in a session. (`bot-homes.md` today describes a `host` turn as
+  Claude Code in its home, with skills as files there; that is the shape
+  #1342 replaces, not the target.)
 
 ## 7. Updates
 
-- **Check for updates** (GitHub only) resolves the ref again. The same
-  commit: "Up to date", and `checkedAt` moves. A new commit: the folder is
+- **Check for updates** (GitHub and ClawHub) resolves the ref again, or asks
+  ClawHub for the package's latest version. The same commit or version: "Up
+  to date", and `checkedAt` moves. A new one: the folder or bundle is
   downloaded and scanned, and the dialog shows the new commit, what changed
   (the body's and each file's line counts added and removed, and files added
   or removed) and the new findings, then **Update**, under the same policy
@@ -323,7 +434,8 @@ a list of trusted sources per workspace (§10, question 1).
   changes" above Update.
 - **A ref that is a commit sha** has nothing to update to: the dialog says
   the skill is pinned to a commit and offers Install from its branch instead.
-- Each check is two GitHub calls, and only the person's button makes one.
+- Each check is two GitHub calls (or one ClawHub call), and only the
+  person's button makes one.
   A weekly background check is §11.
 
 ## 8. API
@@ -333,7 +445,11 @@ Each route is under the bot's skills, scoped `bots:write` (the reads
 
 | Route | Does |
 | --- | --- |
-| `POST /bots/:id/skills/install/preview` | Reads a source (a GitHub or hub address, or a multipart upload), checks the limits, scans, and returns the package (name, description, body, files with sizes), the trust, the verdict, the findings, and the revision it read. Writes nothing |
+| `GET /bots/:id/skills/catalogue?q=` | §2.1's search: asks each catalogue in parallel, each with its own limiter and a few seconds' timeout, and answers the results with where each was found and the catalogues that did not answer. Writes nothing |
+| `GET /skill-sources/trusted` | The built-in list and the workspace's own sources, with who added each |
+| `POST /skill-sources/trusted` | Adds an owner or a repository (`bots:write`, the workspace's owner) |
+| `DELETE /skill-sources/trusted/:id` | Removes one; installed skills keep their trust |
+| `POST /bots/:id/skills/install/preview` | Reads a source (a GitHub folder, a ClawHub package, or a multipart upload), checks the limits, scans, and returns the package (name, description, body, files with sizes), the trust, the verdict, the findings, and the revision it read. Writes nothing |
 | `POST /bots/:id/skills/install` | The same source plus the revision the preview showed, the name and description as edited, the switches and `acceptFindings`. Reads the source again at that revision (an upload is sent again and must hash the same), scans again, refuses (`BOT_SKILL_FINDINGS_NOT_ACCEPTED`) when the policy needs `acceptFindings` and it is absent, then writes the skill, its origin and its files in one transaction under the bot's lock, inside the 50-skill cap |
 | `POST /bots/:id/skills/:skillId/check-update` | §7's check. Writes `checkedAt` and `latestRevision`, returns the result with the new scan |
 | `POST /bots/:id/skills/:skillId/update` | Applies the revision the check showed, under the same policy |
@@ -358,15 +474,24 @@ Written with `/interface-design`.
 
 The **install dialog** has two steps in one dialog:
 
-1. **Source.** A segmented control, "GitHub" and "Upload". GitHub is one
-   field, "Folder address", with the placeholder
+1. **Source.** A segmented control, "Search", "GitHub" and "Upload".
+   Search is one field, "Search skills", over §2.1's catalogue: each result
+   a row with its name, description, where it was found ("Trusted ·
+   anthropics/skills", "ClawHub · steipete", "skills.sh · vercel-labs/…")
+   and its install count when the catalogue gives one; picking one reads it.
+   Before anything is typed it lists the trusted repositories' skills. A
+   catalogue that did not answer is named under the results ("ClawHub
+   didn't answer: search again, or paste the skill's address"); no result
+   says the query and offers the GitHub tab. GitHub is one field, "Folder
+   address", with the placeholder
    `https://github.com/anthropics/skills/tree/main/skills/pdf`, and
    **Read skill**. Upload is a drop zone, "Drop a skill folder as .zip, or a
    SKILL.md", with a file picker.
 2. **Review.** Shown once read: the name and description, editable as in
    the skill form; a source line, "anthropics/skills · skills/pdf ·
    `a1b2c3d`" with **Trusted source** or **Community source** as a plain
-   label; the body, read-only in the editor's preview; the files, each a
+   label (and "Found on skills.sh" when it was); the body, read-only in the
+   editor's preview; the files, each a
    row with its path and size, opening its text; the scan.
 
 What the scan shows, by verdict and trust:
@@ -394,37 +519,38 @@ address with a token in it", "Runs a downloaded script (`curl … | sh`)".
 description, in the muted line the row already has: "From anthropics/skills".
 Its dialog adds a **Source** section: the address (a link), the commit or
 the upload's hash and name, Installed and Last checked dates, the findings
-it was installed with, **Check for updates** (GitHub only) and **Use in a
+it was installed with, **Check for updates** (not for an upload) and **Use in a
 session**. Check for updates answers in place: "Up to date (checked just
 now)", or the new commit with what changed and its findings and **Update**,
 or the failure and what to do.
 
-Light and dark screenshots of the list, each review state and the Source
-section go on the console slice's pull request.
+**Trusted sources** is a section under the list, for the workspace (it
+says so: "Trusted by every bot in this workspace"): the built-in
+repositories, collapsed to a count with Show, then the workspace's own, each
+with Remove, and **Add a source** taking a GitHub account, organization or
+repository address. Removing asks first and says installed skills keep the
+trust they were installed with.
 
-## 10. Questions for the owner
+Light and dark screenshots of the list, each review state, the search's
+states and the Source section go on the console slice's pull request.
 
-Each has the pick these slices build on; a different answer changes one
-place.
+## 10. The owner's answers
 
-1. **Which sources start trusted?** Pick: `anthropics/skills` and
-   `openai/skills` only, a constant. Hermes trusts eight more vendors'
-   repositories; adding them, or a per-workspace list in Settings, is one
-   line or a small slice.
-2. **Install per bot or per workspace?** Pick: per bot. A skill is a
-   `bot_skill` row today, the cap and the prompt are per bot, and Settings →
-   Skills is a bot's page. Installing into several bots is the same install
-   repeated from each; a workspace library (Grok Bot's, `bots.md` "Not
-   built") is its own design.
-3. **May a bot suggest an install?** Pick: yes, later (§11): a
-   `suggest_skill` tool that raises a card with the same review step, which
-   the person installs from; the bot never installs. Not in these slices.
-4. **May the person install a skill the scan calls dangerous?** Pick: yes,
-   with Install anyway, as the issue says. Hermes refuses it outright for
-   every outside source.
-5. **Do a `host` bot's installed skills bring their scripts into its home?**
-   Pick: no, as the issue says scripts run only in a session (§6). The
-   bot's own skills there keep their scripts.
+Asked on the pull request that proposed this note; each answer is built in.
+
+1. **Which sources start trusted?** The ten vendor repositories Hermes
+   trusts, the agent projects' own (`openclaw/openclaw`,
+   `NousResearch/hermes-agent`), `garrytan/gstack` (the original only), and
+   any source the person adds in Settings; everything on a hub, Grok
+   community repositories and Muse are not (§4.1). The owner also separated
+   the catalogue, where the person looks, from trust (§2).
+2. **Install per bot or per workspace?** Per bot.
+3. **May a bot suggest an install?** Yes, as a card the person confirms,
+   in a later slice (§11).
+4. **May the person install a skill the scan calls dangerous?** Yes, with
+   Install anyway.
+5. **A `host` bot's home** was already decided: a home holds no skill files,
+   and every bot reads installed skills through `use_skill` (§6).
 
 ## 11. Slices
 
@@ -432,17 +558,23 @@ Each its own pull request, stacked.
 
 1. **The design.** This note.
 2. **The scan.** `bot-skill-scan.policy.ts` and the package reader: limits,
-   front matter, rules, verdict, policy, each with specs. No route, no table.
-3. **Install from GitHub and upload.** The two tables, preview and install,
-   the skill's `origin` and `files` in its response, `use_skill`'s `file`
-   (with its eval case), the error codes, the API client.
-4. **The console's install dialog and Source section**, with screenshots.
-5. **Updates.** Check for updates and Update, the edited-since warning.
-6. **Use in a session** (the skill's files carried on `session.create` to
-   the runner, which writes them into the worktree), and a `host` bot's home
-   laying out the skill without `scripts/` in `.oppenheimer/installed-skills/`.
+   front matter, rules, verdict, policy, the trusted list as data, each with
+   specs. No route, no table.
+3. **Install from GitHub and upload.** The origin and file tables, preview
+   and install, the skill's `origin` and `files` in its response,
+   `use_skill`'s `file` (with its eval case), authorship held while a skill
+   has an origin, the error codes, the API client.
+4. **The console's install dialog and Source section** (the GitHub and
+   Upload tabs), with screenshots.
+5. **Trusted sources.** `bot_skill_trusted_source`, its routes and the
+   section in Settings.
+6. **The catalogue.** The search route over the trusted repositories,
+   ClawHub and skills.sh, ClawHub as a source, and the Search tab.
+7. **Updates.** Check for updates and Update, the edited-since warning.
+8. **Use in a session** (the skill's files carried on `session.create` to
+   the runner, which writes them into the worktree).
 
-Not in these slices: ClawHub and other registries that host bundles; a
-weekly background update check; the bot's `suggest_skill`; bodies over
-10,000 characters; a per-workspace list of trusted sources; a model review
-of a skill on top of the patterns.
+Not in these slices: the bot's `suggest_skill` card (yes, later: question
+3); a weekly background update check; bodies over 10,000 characters;
+Smithery and Tessl (§2.1); a model review of a skill on top of the
+patterns.
