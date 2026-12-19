@@ -6,6 +6,8 @@ Lists the workspace's projects, with their ids and repository counts.
 
 Lists the workspace's projects with their ids, how many repositories each holds, and the host and agent a new session is offered there. Archived projects are left out unless include_archived is true. A task or session with no project goes under Unassigned, the project for work with no project. Use get_project for one project's repositories.
 
+Limits: none.
+
 <!-- fragment: list-projects-include-archived -->
 
 Also list archived projects, marked archived. Default false.
@@ -19,6 +21,8 @@ There are no projects yet. A task with no project goes to Unassigned; make a pro
 Reads one project: its repositories, default host and agent, and the ids to update it.
 
 Reads one project: its name, its repositories with their base branches (the default marked), and the host and agent a new session is offered. Its installation_id and github_repo_id are the ones update_project takes back. For how its tasks stand, use plan_summary; for its sessions, use list_sessions with project_id.
+
+Limits: none.
 
 <!-- fragment: get-project-project-id -->
 
@@ -42,7 +46,7 @@ Only tasks under this milestone (plan_summary or a task's milestone shows its id
 
 <!-- fragment: list-tasks-status -->
 
-Only tasks in this column: todo (Not started), doing (In progress), review (In review) or done. Default: every column.
+Only tasks in this column: {{columns}}. Default: every column.
 
 <!-- fragment: list-tasks-due-from -->
 
@@ -54,7 +58,7 @@ Only tasks due on or before this day, YYYY-MM-DD. Default: no upper bound.
 
 <!-- fragment: list-tasks-limit -->
 
-How many tasks to show, 1 to {{tasksLimitMax}}. Default 25.
+How many tasks to show, 1 to {{tasksLimitMax}}. Default {{tasksLimitDefault}}.
 
 <!-- fragment: list-tasks-hint -->
 
@@ -66,6 +70,8 @@ Reads one task: its column, version, notes and the sessions working on it.
 
 Reads one task: its title, column, version, project, milestone, due date, priority, blocked reason, notes, and the sessions working on it. Read it again before update_task or move_task when the version you hold may be old.
 
+Limits: none.
+
 <!-- fragment: task-id -->
 
 A task id from list_tasks. Required.
@@ -75,6 +81,8 @@ A task id from list_tasks. Required.
 Says where each project and milestone stands, and what needs the person.
 
 Says where each project stands: tasks done of total, what is in progress, what needs the person (blocked, or past its due date in the person's time zone), the next task due, and each milestone's progress and target date. Pass project_id for one project. Projects with no task and no milestone are left out. For the tasks themselves, use list_tasks.
+
+Limits: none.
 
 <!-- fragment: plan-summary-project-id -->
 
@@ -110,7 +118,7 @@ Details, in Markdown, up to {{taskNotesMax}} characters. Default none.
 
 <!-- fragment: create-task-status -->
 
-The column to add it to: todo (Not started), doing (In progress), review (In review) or done. Default todo.
+The column to add it to: {{columns}}. Default {{defaultColumn}}.
 
 <!-- fragment: create-task-project-id -->
 
@@ -183,6 +191,8 @@ Moves a task to another column, or to a place in its column.
 
 Moves a task to a column: todo, doing, review or done. It goes first in that column, or directly after another task there. Moving to done completes it and clears a blocked reason; moving out of done reopens it. Needs expected_version, the version you read. For anything but the column or the order, use update_task.
 
+Limits: none.
+
 <!-- fragment: move-task-after-task-id -->
 
 Place it directly after this task of the target column. Default null: first in the column.
@@ -193,7 +203,7 @@ Moved task {{id}} "{{title}}" to {{status}} ({{place}}), now at v{{version}}.
 
 <!-- fragment: status -->
 
-The column: todo (Not started), doing (In progress), review (In review) or done. Required.
+The column: {{columns}}. Required.
 
 <!-- fragment: priority -->
 
