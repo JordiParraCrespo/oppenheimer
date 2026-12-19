@@ -53,3 +53,5 @@ Limits: {{noticeTextMax}} characters a line; {{noticesPerTurn}} notices a turn.
 Ends a turn nobody waits on quietly, when nothing needs the person.
 
 Ends a turn nobody is waiting on (a routine such as your heartbeat, a wake, a goal) quietly: the chat shows only the line you give in `checked`, and nothing goes to the Inbox. Use it when you checked and nothing needs you or the person. When you did something, or found something they should know, do not use it: say that briefly in the chat, or use notify. Write nothing after it: what you write after it is not kept.
+
+Limits: `checked` is at most {{checkedMax}} characters.

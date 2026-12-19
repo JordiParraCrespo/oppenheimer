@@ -26,7 +26,7 @@ Plays several effects in turn, only when the person asks for several or all.
 
 Plays several effects over the person's chat, one after another, each once, in the order given: only when the person explicitly asks for several effects, a show, or all of them ("play all the animations", "show me every effect"), never unasked. One call plays the whole sequence, so do not wait for the person to say "next". It changes nothing, and it does not replace your reply.
 
-Limits: one sequence a turn.
+Limits: {{sequencesPerTurn}} sequence a turn.
 
 <!-- fragment: play-effects-effects -->
 

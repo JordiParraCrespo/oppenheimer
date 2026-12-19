@@ -62,6 +62,8 @@ Records what this check of a follow-up found; only on its check turn.
 
 Reports the result of this check, once: done (the condition holds, with evidence you saw), changed, unchanged, or unverified (you could not read the state; never record that as a "no"). done ends the follow-up and the person hears it; unchanged and unverified go quietly and the checks go on. The next check is set already, and the answer says whether the person hears this one and what to write.
 
+Limits: once per check turn; state at most {{stateMax}} characters, evidence at most {{evidenceMax}}.
+
 <!-- fragment: report-check-outcome -->
 
 What this check found: done, changed, unchanged or unverified. Required.
@@ -112,6 +114,8 @@ Lists your follow-ups with their status, last verified state and next check.
 
 Lists the follow-ups you promised with check_back: the active ones first, then the latest that ended, each with its status (active, completed, cancelled, expired), what it checks, the last state a check verified, and when the next check is due. Read it before you say whether something is done or what you are watching ("any news?"), and answer from what was verified, not from memory. It covers the follow-ups kept since your chat was last cleared.
 
+Limits: the {{listLimit}} newest follow-ups.
+
 <!-- fragment: list-follow-ups-none -->
 
 You have promised no follow-ups since your chat was last cleared. Say so.
@@ -121,6 +125,8 @@ You have promised no follow-ups since your chat was last cleared. Say so.
 Stops one of your follow-ups; no check runs after it.
 
 Stops a follow-up you promised, when the person asks you to stop checking on it: no check runs after it, and a check already queued is cancelled. Name it by the id list_follow_ups gives. One that already ended is left as it is.
+
+Limits: one follow-up a call.
 
 <!-- fragment: cancel-follow-up-id -->
 
