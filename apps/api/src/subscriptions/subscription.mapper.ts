@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { storableText } from '@oppenheimer/backend-core';
 import type { Mapper } from '@oppenheimer/backend-ddd';
 import type { SubscriptionCycle } from '@oppenheimer/shared';
 import { SubscriptionOrmEntity } from './database/subscription.orm-entity';
@@ -13,7 +14,8 @@ export class SubscriptionMapper
     const record = new SubscriptionOrmEntity();
     record.id = entity.id;
     record.organizationId = entity.organizationId;
-    record.name = entity.name;
+    // Postgres refuses a NUL in text.
+    record.name = storableText(entity.name);
     record.priceCents = entity.priceCents;
     record.currency = entity.currency;
     record.cycle = entity.cycle;

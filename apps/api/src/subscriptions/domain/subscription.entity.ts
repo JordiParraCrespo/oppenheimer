@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { storableText } from '@oppenheimer/backend-core';
 import {
   AggregateRoot,
   ArgumentInvalidException,
@@ -129,11 +128,11 @@ export class SubscriptionEntity extends AggregateRoot<SubscriptionProps> {
     );
   }
 
-  /** NUL is stripped, since Postgres refuses it in text; the currency is upper case. */
+  /** The name trimmed and the currency upper case. */
   private static normalised<T extends Pick<SubscriptionProps, 'name' | 'currency'>>(props: T): T {
     return {
       ...props,
-      name: storableText(props.name).trim(),
+      name: props.name.trim(),
       currency: props.currency.trim().toUpperCase(),
     };
   }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SubscriptionEntity } from '../domain/subscription.entity';
+import { SubscriptionMapper } from '../subscription.mapper';
 
 const props = {
   organizationId: 'org',
@@ -13,9 +14,9 @@ const props = {
 };
 
 describe('SubscriptionEntity', () => {
-  it('strips a NUL from the name, which Postgres would refuse with a 500', () => {
-    const subscription = SubscriptionEntity.createNew({ ...props, name: 'Claude\u0000 Max ' });
-    expect(subscription.name).toBe('Claude Max');
+  it('stores a name without the NUL Postgres would refuse with a 500', () => {
+    const subscription = SubscriptionEntity.createNew({ ...props, name: 'Claude\u0000Max ' });
+    expect(new SubscriptionMapper().toPersistence(subscription).name).toBe('ClaudeMax');
     expect(subscription.currency).toBe('USD');
   });
 
