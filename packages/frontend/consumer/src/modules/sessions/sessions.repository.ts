@@ -11,6 +11,7 @@ import {
 import { AppError, callApi } from '@oppenheimer/frontend-core';
 import { PAGINATION } from '@oppenheimer/shared/constants';
 import { SESSION_FILE_MAX_BYTES } from '@oppenheimer/shared/protocol';
+import { SESSIONS_QUERY_MAX } from '@oppenheimer/shared/schemas/session';
 import type {
   AnswerSessionDecisionDto,
   SessionDecision,
@@ -315,7 +316,7 @@ export class SessionsRepository {
           query: {
             limit: CONSUMER_CONFIG.sessions.closedPageSize,
             resolved: 'true',
-            ...(filter.q ? { q: filter.q } : {}),
+            ...(filter.q ? { q: searchableQuery(filter.q) } : {}),
             ...(filter.cursor ? { cursor: filter.cursor } : {}),
           },
         }),
@@ -753,4 +754,18 @@ function toWindow(window: SessionTerminalWindowDto): SessionWindow {
         }
       : {}),
   };
+}
+
+/**
+ * A search the API takes: trimmed, and cut to its `SESSIONS_QUERY_MAX` UTF-16
+ * units on a code point, so a long paste is still a search rather than a 400
+ * that Try again can never get past, and no emoji is split in half.
+ */
+function searchableQuery(text: string): string {
+  let kept = '';
+  for (const point of text.trim()) {
+    if (kept.length + point.length > SESSIONS_QUERY_MAX) break;
+    kept += point;
+  }
+  return kept;
 }
