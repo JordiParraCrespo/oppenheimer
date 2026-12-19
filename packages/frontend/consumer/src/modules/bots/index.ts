@@ -19,6 +19,8 @@ export {
   type CreateBotSkillInput,
   documentConflictRevision,
   type IssuedBotRoutineWebhook,
+  type PersonAbout,
+  type PersonFactPage,
   type SaveBotDocumentInput,
   type UpdateBotFactInput,
   type UpdateBotInput,

@@ -1,6 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
+import {
+  type KeysetCursor,
+  type KeysetOrder,
+  type KeysetPage,
+  keysetAfter,
+  keysetPage,
+} from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import { LessThanOrEqual, Repository } from 'typeorm';
 import type { MailSendEntity } from '../domain/mail-send.entity';
@@ -8,6 +15,15 @@ import { MailResource } from '../mail.resource';
 import { MailSendMapper } from '../mail-send.mapper';
 import { MailSendOrmEntity } from './mail-send.orm-entity';
 import type { MailSendClaimOutcome, MailSendRepositoryPort } from './mail-send.repository.port';
+
+/** The caller's waiting sends, soonest first: `IDX_mail_send_due`'s column, then the id. */
+const SCHEDULED_ORDER: KeysetOrder = {
+  key: '"send"."scheduledFor"',
+  keyType: 'timestamptz',
+  id: '"send"."id"',
+  idType: 'uuid',
+  direction: 'ASC',
+};
 
 @Injectable()
 export class MailSendRepository
@@ -126,15 +142,30 @@ export class MailSendRepository
     return result.affected === 1;
   }
 
-  async findScheduledOwn(scope: AccessScope, limit: number): Promise<MailSendEntity[]> {
-    const records = await this.scopedQuery(scope)
+  async findScheduledOwn(
+    scope: AccessScope,
+    limit: number,
+    after?: KeysetCursor,
+  ): Promise<KeysetPage<MailSendEntity>> {
+    const query = this.scopedQuery(scope)
       .andWhere('send.userId = :userId', { userId: scope.userId })
       .andWhere(`send.status = 'scheduled'`)
-      .orderBy('send.scheduledFor', 'ASC')
-      .addOrderBy('send.id', 'ASC')
-      .take(limit)
-      .getMany();
-    return records.map((record) => this.mapper.toDomain(record));
+      .addSelect(`(${SCHEDULED_ORDER.key})::text`, 'sortKey')
+      .orderBy(SCHEDULED_ORDER.key, 'ASC')
+      .addOrderBy(SCHEDULED_ORDER.id, 'ASC')
+      // One more than asked for, so "is there another page" needs no count.
+      .limit(limit + 1);
+    if (after) {
+      const predicate = keysetAfter(SCHEDULED_ORDER, after);
+      query.andWhere(predicate.sql, predicate.params);
+    }
+    const { entities, raw } = await query.getRawAndEntities<{ sortKey: string }>();
+    const page = keysetPage(
+      entities.map((record, index) => ({ record, sortKey: String(raw[index]?.sortKey) })),
+      limit,
+      (row) => ({ key: row.sortKey, id: row.record.id }),
+    );
+    return { items: page.items.map((row) => this.mapper.toDomain(row.record)), next: page.next };
   }
 
   async findRecentOwn(scope: AccessScope, limit: number): Promise<MailSendEntity[]> {

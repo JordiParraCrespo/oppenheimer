@@ -20,7 +20,8 @@ import {
   type ChatgptLoginResponseDto,
   heyApiSdk,
   type ModelProviderCredentialResponseDto,
-  type PersonMemoryResponseDto,
+  type PersonAboutResponseDto,
+  type PersonFactPageResponseDto,
   type RoutineWebhookResponseDto,
   type WorkspaceBotApprovalResponseDto,
   type WorkspaceBotNoticeResponseDto,
@@ -95,7 +96,8 @@ import {
   type IssuedBotRoutineWebhook,
   ModelProviderEntity,
   ModelProviderKeyEntity,
-  PersonMemoryEntity,
+  type PersonAbout,
+  type PersonFactPage,
   type SaveBotDocumentInput,
   type UpdateBotFactInput,
   type UpdateBotInput,
@@ -250,12 +252,16 @@ function toFact(dto: BotMemoryFactResponseDto): BotMemoryFactEntity {
   );
 }
 
-function toPersonMemory(dto: PersonMemoryResponseDto): PersonMemoryEntity {
-  return new PersonMemoryEntity(
-    dto.about.about,
-    dto.about.updatedAt ? new Date(dto.about.updatedAt) : null,
-    dto.facts.map(toFact),
-  );
+function toPersonAbout(dto: PersonAboutResponseDto): PersonAbout {
+  return { about: dto.about, updatedAt: dto.updatedAt ? new Date(dto.updatedAt) : null };
+}
+
+function toPersonFactPage(dto: PersonFactPageResponseDto): PersonFactPage {
+  return {
+    facts: dto.data.map(toFact),
+    nextCursor: dto.meta.nextCursor,
+    total: dto.meta.total,
+  };
 }
 
 function toSkill(dto: BotSkillResponseDto): BotSkillEntity {
@@ -1249,19 +1255,30 @@ export class BotsRepository {
     });
   }
 
-  /** Settings → Memory: what the reader wrote about themselves, and what their bots learned. */
-  findPersonMemory(): Promise<PersonMemoryEntity> {
+  /** Settings → Memory, About you: what the reader wrote about themselves. */
+  findPersonAbout(): Promise<PersonAbout> {
     return callApi(BotsErrors.FETCH_PERSON_MEMORY_FAILED, async (api) =>
-      toPersonMemory(await api.body(heyApiSdk.findPersonMemory())),
+      toPersonAbout(await api.body(heyApiSdk.findPersonAbout())),
+    );
+  }
+
+  /**
+   * Settings → Memory, What your bots learned: one page of the facts about
+   * the reader, newest first: the first, or the one after `cursor`.
+   */
+  findPersonFacts(cursor?: string): Promise<PersonFactPage> {
+    return callApi(BotsErrors.FETCH_PERSON_MEMORY_FAILED, async (api) =>
+      toPersonFactPage(
+        await api.body(heyApiSdk.findPersonFacts({ query: cursor ? { cursor } : {} })),
+      ),
     );
   }
 
   /** Writes what the reader says about themselves; their bots read it every turn. */
-  saveAbout(about: string): Promise<{ about: string; updatedAt: Date | null }> {
-    return callApi(BotsErrors.SAVE_PERSON_ABOUT_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.updatePersonAbout({ body: { about } }));
-      return { about: data.about, updatedAt: data.updatedAt ? new Date(data.updatedAt) : null };
-    });
+  saveAbout(about: string): Promise<PersonAbout> {
+    return callApi(BotsErrors.SAVE_PERSON_ABOUT_FAILED, async (api) =>
+      toPersonAbout(await api.body(heyApiSdk.updatePersonAbout({ body: { about } }))),
+    );
   }
 
   clearMemory(id: string): Promise<void> {

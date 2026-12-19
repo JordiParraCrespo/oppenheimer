@@ -9,9 +9,10 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { PersonMemoryResponseDto } from '../../dtos/person-memory.response.dto';
+import type { PersonAbout } from '../../domain/bot.types';
+import { PersonAboutResponseDto } from '../../dtos/person-memory.response.dto';
 import { PersonMemoryMapper } from '../../person-memory.mapper';
-import { FindPersonMemoryQuery, type PersonMemory } from './find-person-memory.query';
+import { FindPersonAboutQuery } from './find-person-about.query';
 
 @ApiTags('Bots')
 @ApiBearerAuth()
@@ -19,26 +20,26 @@ import { FindPersonMemoryQuery, type PersonMemory } from './find-person-memory.q
 @UseGuards(ApiAuthGuard, PoliciesGuard)
 @UseInterceptors(AccessScopeInterceptor)
 @Controller('bot-memory')
-export class FindPersonMemoryHttpController {
+export class FindPersonAboutHttpController {
   constructor(
     private readonly queryBus: QueryBus,
     private readonly mapper: PersonMemoryMapper,
   ) {}
 
-  @Get('person')
+  @Get('person/about')
   @Version('1')
   @CheckPolicies({ action: 'read', subject: 'Bot' })
   @RequireScopes('bots:read')
   @ApiOperation({
-    summary: 'Read what your bots know about you',
+    summary: 'Read what you wrote for your bots about yourself',
     description:
-      'What you wrote about yourself, and every fact about you that a bot of yours keeps, newest first.',
+      'In the system prompt of every bot you made in the workspace; your bots never change it. The facts your bots learned about you are `GET /v1/bot-memory/person/facts`.',
   })
-  @ApiResponse({ status: 200, type: PersonMemoryResponseDto })
-  async find(@CurrentAccessScope() scope: AccessScope): Promise<PersonMemoryResponseDto> {
-    const memory = await this.queryBus.execute<FindPersonMemoryQuery, PersonMemory>(
-      new FindPersonMemoryQuery({ scope }),
+  @ApiResponse({ status: 200, type: PersonAboutResponseDto })
+  async find(@CurrentAccessScope() scope: AccessScope): Promise<PersonAboutResponseDto> {
+    const about = await this.queryBus.execute<FindPersonAboutQuery, PersonAbout>(
+      new FindPersonAboutQuery({ scope }),
     );
-    return this.mapper.toMemoryResponse(memory);
+    return this.mapper.toResponse(about);
   }
 }

@@ -25,6 +25,8 @@ export const botsKeys = {
   // What every bot of the reader's knows about them (Settings → Memory):
   // apart from any one bot's, so a write to a fact about them refreshes both.
   personMemory: () => [...botsKeys.all, 'person-memory'] as const,
+  personAbout: () => [...botsKeys.personMemory(), 'about'] as const,
+  personFacts: () => [...botsKeys.personMemory(), 'facts'] as const,
   skills: (id: string) => [...botsKeys.detail(id), 'skills'] as const,
   skillList: (id: string) => [...botsKeys.skills(id), 'list'] as const,
   permissions: (id: string) => [...botsKeys.detail(id), 'permissions'] as const,

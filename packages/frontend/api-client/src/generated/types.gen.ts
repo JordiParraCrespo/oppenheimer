@@ -2845,15 +2845,24 @@ export type PersonAboutResponseDto = {
     updatedAt: string | null;
 };
 
-export type PersonMemoryResponseDto = {
+export type PersonFactPageMetaDto = {
     /**
-     * In every one of the person's bots' system prompt; the bots never change it.
+     * Facts per page, as asked for.
      */
-    about: PersonAboutResponseDto;
+    limit: number;
     /**
-     * Every fact about the person (`scope: person`) that any of their bots keeps, newest first. Each is changed on the bot that keeps it (`botId`).
+     * Send it back as `cursor` for the older facts after this page. Null on the last page.
      */
-    facts: Array<BotMemoryFactResponseDto>;
+    nextCursor: string | null;
+    /**
+     * How many facts about you your bots keep in all, on every page alike.
+     */
+    total: number;
+};
+
+export type PersonFactPageResponseDto = {
+    data: Array<BotMemoryFactResponseDto>;
+    meta: PersonFactPageMetaDto;
 };
 
 export type UpdatePersonAboutRequest = {
@@ -6788,6 +6797,22 @@ export type ScheduledMailResponseDto = {
      * The bot that scheduled it; null once that bot is deleted.
      */
     botId: string | null;
+};
+
+export type ScheduledMailPageMetaDto = {
+    /**
+     * Sends per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor` for the later sends after this page. Null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+export type ScheduledMailPageResponseDto = {
+    data: Array<ScheduledMailResponseDto>;
+    meta: ScheduledMailPageMetaDto;
 };
 
 export type WhatsappAccountResponseDto = {
@@ -15048,14 +15073,14 @@ export type CreateBotMemoryFactResponses = {
 
 export type CreateBotMemoryFactResponse = CreateBotMemoryFactResponses[keyof CreateBotMemoryFactResponses];
 
-export type FindPersonMemoryData = {
+export type FindPersonAboutData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/v1/bot-memory/person';
+    url: '/api/v1/bot-memory/person/about';
 };
 
-export type FindPersonMemoryErrors = {
+export type FindPersonAboutErrors = {
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -15066,13 +15091,13 @@ export type FindPersonMemoryErrors = {
     403: ProblemDetailsDto;
 };
 
-export type FindPersonMemoryError = FindPersonMemoryErrors[keyof FindPersonMemoryErrors];
+export type FindPersonAboutError = FindPersonAboutErrors[keyof FindPersonAboutErrors];
 
-export type FindPersonMemoryResponses = {
-    200: PersonMemoryResponseDto;
+export type FindPersonAboutResponses = {
+    200: PersonAboutResponseDto;
 };
 
-export type FindPersonMemoryResponse = FindPersonMemoryResponses[keyof FindPersonMemoryResponses];
+export type FindPersonAboutResponse = FindPersonAboutResponses[keyof FindPersonAboutResponses];
 
 export type UpdatePersonAboutData = {
     body: UpdatePersonAboutRequest;
@@ -15099,6 +15124,35 @@ export type UpdatePersonAboutResponses = {
 };
 
 export type UpdatePersonAboutResponse = UpdatePersonAboutResponses[keyof UpdatePersonAboutResponses];
+
+export type FindPersonFactsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/bot-memory/person/facts';
+};
+
+export type FindPersonFactsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindPersonFactsError = FindPersonFactsErrors[keyof FindPersonFactsErrors];
+
+export type FindPersonFactsResponses = {
+    200: PersonFactPageResponseDto;
+};
+
+export type FindPersonFactsResponse = FindPersonFactsResponses[keyof FindPersonFactsResponses];
 
 export type DeleteBotMemoryFactData = {
     body?: never;
@@ -20161,7 +20215,10 @@ export type UpdateGmailConnectionResponse = UpdateGmailConnectionResponses[keyof
 export type FindScheduledMailData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        cursor?: string;
+        limit?: number;
+    };
     url: '/api/v1/mail/scheduled';
 };
 
@@ -20179,7 +20236,7 @@ export type FindScheduledMailErrors = {
 export type FindScheduledMailError = FindScheduledMailErrors[keyof FindScheduledMailErrors];
 
 export type FindScheduledMailResponses = {
-    200: Array<ScheduledMailResponseDto>;
+    200: ScheduledMailPageResponseDto;
 };
 
 export type FindScheduledMailResponse = FindScheduledMailResponses[keyof FindScheduledMailResponses];

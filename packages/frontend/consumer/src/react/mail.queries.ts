@@ -1,7 +1,12 @@
 'use client';
 
-import { useQuery, useSuspenseQuery } from '@oppenheimer/frontend-core/react';
-import type { GmailConnectionEntity, ScheduledMailEntity } from '../modules/mail';
+import {
+  useQuery,
+  useSuspenseInfiniteQuery,
+  useSuspenseQuery,
+} from '@oppenheimer/frontend-core/react';
+import type { InfiniteData } from '@tanstack/react-query';
+import type { GmailConnectionEntity, ScheduledMailPage } from '../modules/mail';
 import { useConsumerApp } from './context';
 import { usePollWhile } from './live-poll';
 import { mailKeys } from './mail.keys';
@@ -70,21 +75,51 @@ export const useDisconnectGmail = mutation<void, string>({
   update: (queryClient) => queryClient.invalidateQueries({ queryKey: mailKeys.connections() }),
 });
 
-/** The mail the reader's bots scheduled, still waiting, soonest first, under a Suspense `QueryState`. */
+/**
+ * The mail the reader's bots scheduled, still waiting, soonest first, under a
+ * Suspense `QueryState`: the first page, then each later one `loadMore`
+ * reads. A page that fails keeps the rows already read and is `moreError`;
+ * `error` is a refetch that failed over rows already drawn.
+ */
 export function useSuspenseScheduledMail() {
   const app = useConsumerApp();
-  return useSuspenseQuery<ScheduledMailEntity[], Error>({
+  const query = useSuspenseInfiniteQuery<
+    ScheduledMailPage,
+    Error,
+    ReturnType<typeof mailKeys.scheduled>,
+    string | null
+  >({
     queryKey: mailKeys.scheduled(),
-    queryFn: () => app.mail.findScheduled(),
+    queryFn: ({ pageParam }) => app.mail.findScheduled(pageParam ?? undefined),
+    initialPageParam: null,
+    getNextPageParam: (page) => page.nextCursor,
   });
+  return {
+    sends: query.data.pages.flatMap((page) => page.sends),
+    hasMore: query.hasNextPage,
+    loadMore: () => {
+      if (!query.isFetchingNextPage) void query.fetchNextPage();
+    },
+    loadingMore: query.isFetchingNextPage,
+    moreError: query.isFetchNextPageError ? query.error : null,
+    error: query.isRefetchError ? query.error : null,
+  };
 }
 
-/** Cancels one scheduled send; it leaves the list, and the list is read again. */
+/** Cancels one scheduled send; it leaves whichever page held it, and the list is read again. */
 export const useCancelScheduledMail = mutation<void, string>({
   run: (app, id) => app.mail.cancelScheduled(id),
   update: (queryClient, _result, id) => {
-    queryClient.setQueryData<ScheduledMailEntity[]>(mailKeys.scheduled(), (rows) =>
-      rows?.filter((row) => row.id !== id),
+    queryClient.setQueryData<InfiniteData<ScheduledMailPage, string | null>>(
+      mailKeys.scheduled(),
+      (data) =>
+        data && {
+          ...data,
+          pages: data.pages.map((page) => ({
+            ...page,
+            sends: page.sends.filter((send) => send.id !== id),
+          })),
+        },
     );
     return queryClient.invalidateQueries({ queryKey: mailKeys.scheduled() });
   },

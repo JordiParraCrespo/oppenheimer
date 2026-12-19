@@ -1,4 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { KeysetCursor, KeysetPage } from '@oppenheimer/backend-ddd';
 import type { Option } from 'oxide.ts';
 import type { BotMemoryFactEntity } from '../domain/bot-memory-fact.entity';
 
@@ -9,10 +10,18 @@ export interface BotMemoryFactRepositoryPort {
    */
   findAll(scope: AccessScope, botId: string): Promise<BotMemoryFactEntity[]>;
   /**
-   * Every `person` fact the caller's own bots keep about them, newest first:
-   * Settings → Memory, where each is changed on the bot that keeps it.
+   * One page of the `person` facts the caller's own bots keep about them,
+   * newest first on `(createdAt, id)` across the bots, at most `limit`, after
+   * `after` when it is given: Settings → Memory, where each is changed on the
+   * bot that keeps it.
    */
-  findAboutPerson(scope: AccessScope): Promise<BotMemoryFactEntity[]>;
+  findAboutPerson(
+    scope: AccessScope,
+    limit: number,
+    after?: KeysetCursor,
+  ): Promise<KeysetPage<BotMemoryFactEntity>>;
+  /** How many `person` facts the caller's own bots keep about them. */
+  countAboutPerson(scope: AccessScope): Promise<number>;
   /** The same, for a turn the worker runs in the bot's workspace. */
   findAllForTurn(organizationId: string, botId: string): Promise<BotMemoryFactEntity[]>;
   /** One of the bot's own facts; a fact shared by another bot is that bot's to change. */
