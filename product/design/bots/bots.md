@@ -1092,6 +1092,9 @@ one row of `bot_skill`, the bot's own, at most 50 a bot.
   - *What the person sees.* Each save, fix or delete is a line in the
     chat's activity like any other call ("Save skill", "Patch skill" and
     the name), and the skill shows in Settings → Skills as the bot's.
+- **Installing a skill written elsewhere** (a `SKILL.md` folder from
+  GitHub, a hub or an upload), scanned before install and traced to its
+  source, is proposed in `installed-skills.md` (2026-12-19).
 - **Not built.** Grok Bot's library shared by all of a person's bots, a
   registry like OpenClaw's ClawHub, and skills that dispatch straight to a
   tool; Hermes Agent's review pass after a turn, with a model call of its
