@@ -14,6 +14,9 @@ import { promptText } from '../domain/bot-prompt-text.policy';
 import { BotGoalResolver } from './bot-goal.resolver';
 import { type BotToolArea, type BotToolDefinition, defineBotTool } from './bot-tool.factory';
 
+/** The longest reason end_goal takes. */
+const END_GOAL_REASON_MAX = 1_000;
+
 /**
  * A goal the bot keeps working toward (from Codex's and Grok Bot's goals): a
  * continuation turn at a time, with no limit, until it says the goal is met and
@@ -23,9 +26,6 @@ import { type BotToolArea, type BotToolDefinition, defineBotTool } from './bot-t
  * what goes wrong, an optional budget bounds the spend, and the owner stops it
  * from there. A continuation cannot set a goal, so a goal never renews itself.
  */
-/** The longest reason end_goal takes. */
-const END_GOAL_REASON_MAX = 1_000;
-
 @Injectable()
 export class BotGoalToolsFactory implements BotToolArea {
   /** Where Settings → Permissions lists these tools. */
