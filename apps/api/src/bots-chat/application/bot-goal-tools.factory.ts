@@ -23,6 +23,9 @@ import { type BotToolArea, type BotToolDefinition, defineBotTool } from './bot-t
  * what goes wrong, an optional budget bounds the spend, and the owner stops it
  * from there. A continuation cannot set a goal, so a goal never renews itself.
  */
+/** The longest reason end_goal takes. */
+const END_GOAL_REASON_MAX = 1_000;
+
 @Injectable()
 export class BotGoalToolsFactory implements BotToolArea {
   /** Where Settings → Permissions lists these tools. */
@@ -80,10 +83,14 @@ export class BotGoalToolsFactory implements BotToolArea {
     return defineBotTool({
       name: 'end_goal',
       scope: 'bots:write',
-      description: promptText('goals/tools.end-goal'),
+      description: promptText('goals/tools.end-goal', { reasonMax: String(END_GOAL_REASON_MAX) }),
       input: z.object({
         outcome: z.enum(['met', 'blocked']).describe(promptText('goals/tools.end-goal-outcome')),
-        reason: z.string().min(1).max(1_000).describe(promptText('goals/tools.end-goal-reason')),
+        reason: z
+          .string()
+          .min(1)
+          .max(END_GOAL_REASON_MAX)
+          .describe(promptText('goals/tools.end-goal-reason')),
       }),
       run: async (input, context) => {
         const goal = await this.goals.findForBot(context.organizationId, context.botId);
