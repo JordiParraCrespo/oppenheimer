@@ -52,6 +52,7 @@ export type SkillPackageRefusal =
   | { reason: 'too-large'; size: number; max: number }
   | { reason: 'symlink'; path: string }
   | { reason: 'unsafe-path'; path: string }
+  | { reason: 'duplicate-path'; path: string }
   | { reason: 'binary'; path: string }
   | { reason: 'front-matter' }
   | { reason: 'no-name' }
@@ -77,12 +78,19 @@ export function readSkillPackage(
   entries: readonly SkillPackageEntry[],
   fallbackName = '',
 ): SkillPackageResult {
-  if (entries.length === 0) return refuse({ reason: 'empty' });
-  for (const entry of entries) {
+  const files = entries.filter((entry) => !isDirectory(entry));
+  if (files.length === 0) return refuse({ reason: 'empty' });
+  for (const entry of files) {
     if (entry.symlink) return refuse({ reason: 'symlink', path: entry.path });
     if (!safePath(entry.path)) return refuse({ reason: 'unsafe-path', path: entry.path });
   }
-  const rooted = rootAtSkillFile(entries.map((entry) => ({ ...entry, path: clean(entry.path) })));
+  const cleaned = files.map((entry) => ({ ...entry, path: clean(entry.path) }));
+  const seen = new Set<string>();
+  for (const entry of cleaned) {
+    if (seen.has(entry.path)) return refuse({ reason: 'duplicate-path', path: entry.path });
+    seen.add(entry.path);
+  }
+  const rooted = rootAtSkillFile(cleaned);
   if (!rooted) return refuse({ reason: 'no-skill-file' });
   if (rooted.length > BOT_SKILL_PACKAGE_FILES_MAX) {
     return refuse({
@@ -136,8 +144,8 @@ export function readSkillPackage(
       name,
       description,
       body,
-      userInvocable: meta['user-invocable'] !== false,
-      modelInvocable: meta['disable-model-invocation'] !== true,
+      userInvocable: !isFalse(meta['user-invocable']),
+      modelInvocable: !isTrue(meta['disable-model-invocation']),
       skillFile,
       files: texts
         .filter((file) => file.path !== SKILL_FILE)
@@ -162,6 +170,20 @@ function hashOf(files: readonly { path: string; bytes: Uint8Array }[]): string {
     hash.update(file.bytes);
   }
   return `sha256:${hash.digest('hex')}`;
+}
+
+/** An archive's folder entry: a path ending in a slash, with nothing in it. */
+function isDirectory(entry: SkillPackageEntry): boolean {
+  return /[/\\]$/.test(entry.path) && entry.bytes.byteLength === 0;
+}
+
+/** YAML's `true`, or the word written as a string (`"true"`), as front matter is often quoted. */
+function isTrue(value: unknown): boolean {
+  return value === true || (typeof value === 'string' && value.trim().toLowerCase() === 'true');
+}
+
+function isFalse(value: unknown): boolean {
+  return value === false || (typeof value === 'string' && value.trim().toLowerCase() === 'false');
 }
 
 function refuse(refusal: SkillPackageRefusal): SkillPackageResult {

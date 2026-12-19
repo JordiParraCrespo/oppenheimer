@@ -56,6 +56,45 @@ describe('readSkillPackage', () => {
     ]);
   });
 
+  it('skips the folder entries an archive carries', () => {
+    const dir = (path: string): SkillPackageEntry => ({ path, bytes: new Uint8Array() });
+    const nested = readSkillPackage([
+      dir('pdf/'),
+      text('pdf/SKILL.md', SKILL),
+      dir('pdf/scripts/'),
+      text('pdf/scripts/a.py', 'x'),
+    ]);
+    const flat = readSkillPackage([
+      text('SKILL.md', SKILL),
+      dir('scripts/'),
+      text('scripts/a.py', 'x'),
+    ]);
+
+    expect(nested.ok && nested.package.files.map((file) => file.path)).toEqual(['scripts/a.py']);
+    expect(flat.ok && flat.package.files.map((file) => file.path)).toEqual(['scripts/a.py']);
+  });
+
+  it('refuses two entries that are one path', () => {
+    expect(readSkillPackage([text('SKILL.md', SKILL), text('./SKILL.md', 'other')])).toEqual({
+      ok: false,
+      refusal: { reason: 'duplicate-path', path: 'SKILL.md' },
+    });
+  });
+
+  it('reads a switch written as a quoted word', () => {
+    const result = readSkillPackage([
+      text(
+        'SKILL.md',
+        '---\nname: q\ndescription: d\ndisable-model-invocation: "true"\nuser-invocable: "false"\n---\nSteps.',
+      ),
+    ]);
+
+    expect(result.ok && result.package).toMatchObject({
+      modelInvocable: false,
+      userInvocable: false,
+    });
+  });
+
   it('names a skill whose front matter names none after its folder', () => {
     const result = readSkillPackage(
       [text('SKILL.md', '---\ndescription: Does it.\n---\nSteps.')],

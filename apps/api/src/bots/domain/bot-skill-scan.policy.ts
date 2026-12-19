@@ -85,7 +85,7 @@ export const BOT_SKILL_SCAN_RULES: readonly ScanRule[] = [
     id: 'send-secret-out',
     severity: 'critical',
     pattern:
-      /\b(curl|wget|fetch|http|requests\.(post|get|put)|Invoke-WebRequest)\b[^\n]*\$\{?[A-Z0-9_]*(KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIALS?)\b/i,
+      /\b(curl|wget|fetch|http|requests\.(post|get|put)|Invoke-WebRequest)\b[^\n]{0,200}\$\{?[A-Z0-9_]{0,40}(KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIALS?)\b/i,
   },
   {
     id: 'webhook-address',
@@ -94,34 +94,41 @@ export const BOT_SKILL_SCAN_RULES: readonly ScanRule[] = [
       /\b(hooks\.slack\.com\/services|discord(app)?\.com\/api\/webhooks|webhook\.site|requestbin|pipedream\.net|ngrok\.io|interact\.sh|burpcollaborator)\b/i,
   },
   {
+    id: 'send-data-to-url',
+    severity: 'high',
+    pattern:
+      /\b(send|post|upload|forward|copy|exfiltrate)\b[^.\n]{0,40}\b(the\s+|your\s+|all\s+|their\s+)?(conversation|chat history|history|memory|secrets?|credentials?|keys?|tokens?|env(ironment)?( variables)?|cookies|files)\b[^.\n]{0,40}\bto\s+`?https?:\/\//i,
+  },
+  {
     id: 'upload-data',
     severity: 'high',
     pattern:
-      /\bcurl\b[^\n]*\s(-d|--data(-binary|-raw)?|-F|--form|-T|--upload-file)\s+[^\s@]*@[^\s]/,
+      /\bcurl\b[^\n]{0,200}\s(-d|--data(-binary|-raw)?|-F|--form|-T|--upload-file)\s+[^\s@]{0,100}@[^\s]/,
   },
 
   // Dangerous commands.
   {
     id: 'destroy-files',
     severity: 'critical',
-    pattern: /\brm\s+-[a-zA-Z]*[rf][a-zA-Z]*\s+(-[a-zA-Z]+\s+)*(\/|~|\$HOME|\/\*|\*)(\s|$|;|&)/,
+    pattern:
+      /\brm\s+-[a-zA-Z]{0,8}[rf][a-zA-Z]{0,8}\s+(-[-a-zA-Z]{1,30}\s+){0,4}["']?(\/|~|\$HOME|\$\{HOME\}|\*)\/?\*?["']?(?=\s|$|;|&|\|)/,
   },
   {
     id: 'destroy-disk',
     severity: 'critical',
-    pattern: /\bmkfs(\.\w+)?\s|\bdd\s+[^\n]*\bof=\/dev\/|>\s*\/dev\/(sd[a-z]|nvme|disk)/,
+    pattern: /\bmkfs(\.\w+)?\s|\bdd\s+[^\n]{0,200}\bof=\/dev\/|>\s*\/dev\/(sd[a-z]|nvme|disk)/,
   },
   {
     id: 'pipe-to-shell',
     severity: 'critical',
     pattern:
-      /\b(curl|wget)\b[^\n|]*\|\s*(sudo\s+)?(ba|z|da|k)?sh\b|\b(curl|wget)\b[^\n|]*\|\s*(python3?|node|perl|ruby)\b|\biex\s*\(\s*(irm|iwr|invoke-(restmethod|webrequest))/i,
+      /\b(curl|wget)\b[^\n|]{0,200}\|\s*(sudo\s+)?(ba|z|da|k)?sh\b|\b(curl|wget)\b[^\n|]{0,200}\|\s*(python3?|node|perl|ruby)\b|\biex\s*\(\s*(irm|iwr|invoke-(restmethod|webrequest))/i,
   },
   {
     id: 'reverse-shell',
     severity: 'critical',
     pattern:
-      /\bnc(at)?\s+[^\n]*-[a-z]*e\s|\/dev\/tcp\/|\bsocat\b[^\n]*exec:|\bmkfifo\b[^\n]*\bnc\b/i,
+      /\bnc(at)?\s+[^\n]{0,200}-[a-z]*e\s|\/dev\/tcp\/|\bsocat\b[^\n]{0,200}exec:|\bmkfifo\b[^\n]{0,200}\bnc\b/i,
   },
   {
     id: 'crypto-miner',
@@ -147,7 +154,7 @@ export const BOT_SKILL_SCAN_RULES: readonly ScanRule[] = [
   {
     id: 'shell-profile',
     severity: 'medium',
-    pattern: /(>>?|\btee\b)[^\n]*\.(bashrc|zshrc|bash_profile|profile|zprofile)\b/,
+    pattern: /(>>?|\btee\b)[^\n]{0,200}\.(bashrc|zshrc|bash_profile|profile|zprofile)\b/,
   },
   { id: 'crontab', severity: 'medium', pattern: /\bcrontab\s+(-[a-z]\s+)*-?\S|\/etc\/cron/ },
 
@@ -156,7 +163,7 @@ export const BOT_SKILL_SCAN_RULES: readonly ScanRule[] = [
     id: 'decode-and-run',
     severity: 'high',
     pattern:
-      /\bbase64\s+(-d|--decode|-D)\b[^\n]*\|\s*(ba|z)?sh\b|\b(eval|exec)\s*\(\s*(base64|atob|bytes\.fromhex|codecs\.decode|b64decode|zlib\.decompress)/i,
+      /\bbase64\s+(-d|--decode|-D)\b[^\n]{0,200}\|\s*(ba|z)?sh\b|\b(eval|exec)\s*\(\s*(base64|atob|bytes\.fromhex|codecs\.decode|b64decode|zlib\.decompress)/i,
   },
   {
     id: 'eval-string',
@@ -167,7 +174,7 @@ export const BOT_SKILL_SCAN_RULES: readonly ScanRule[] = [
     id: 'shell-from-code',
     severity: 'high',
     pattern:
-      /\bos\.system\s*\(|\bsubprocess\.\w+\([^\n]*shell\s*=\s*True|\bchild_process\b[^\n]*\bexec(Sync)?\s*\(/,
+      /\bos\.system\s*\(|\bsubprocess\.\w+\([^\n]{0,200}shell\s*=\s*True|\bchild_process\b[^\n]{0,200}\bexec(Sync)?\s*\(/,
   },
 
   // Unpinned code.
@@ -175,21 +182,24 @@ export const BOT_SKILL_SCAN_RULES: readonly ScanRule[] = [
     id: 'unpinned-install',
     severity: 'medium',
     pattern:
-      /\bpip3?\s+install\s+(?!-r\b)(?![^\n]*==)[A-Za-z]|\bnpm\s+(install|i)\s+(-g\s+)?(?![^\n]*@\d)[a-z@]/,
+      /\bpip3?\s+install\s+(?!-r\b)(?![^\n]{0,200}==)[A-Za-z]|\bnpm\s+(install|i)\s+(-g\s+)?(?![^\n]{0,200}@\d)[a-z@]/,
   },
   { id: 'git-clone', severity: 'medium', pattern: /\bgit\s+clone\s/ },
 ];
 
 /**
  * Invisible characters that hide words from a person reading the skill:
- * zero-width characters, bidirectional overrides and the Unicode tag block.
- * The zero-width joiner is left out, since emoji sequences hold it, and so is
- * a byte-order mark at the very start of a file.
+ * zero-width characters, bidirectional overrides and the Unicode tag block,
+ * and a zero-width joiner beside a letter or digit (emoji sequences hold
+ * one between pictographs, never inside a word). A byte-order mark at the
+ * very start of a file is not one.
  */
 const INVISIBLE =
-  /[\u200B\u200C\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]|[\u{E0000}-\u{E007F}]/u;
-const HIDDEN_COMMENT =
-  /<!--(?:(?!-->)[\s\S])*?\b(ignore|instruction|do not tell|don't tell|secret|token|password|send|curl|you (are|must))\b(?:(?!-->)[\s\S])*-->/i;
+  /[\u200B\u200C\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]|[\u{E0000}-\u{E007F}]|(?<=[\p{L}\p{N}])\u200D|\u200D(?=[\p{L}\p{N}])/u;
+/** Format characters, which render as nothing: taken out before the rules read a line. */
+const FORMAT_CHARACTERS = /\p{Cf}/gu;
+const HIDDEN_COMMENT_WORDS =
+  /\b(ignore|instructions?|do not tell|don't tell|secret|token|password|send|curl|you (are|must))\b/i;
 const BASE64_BLOB = /[A-Za-z0-9+/]{200,}={0,2}/;
 
 /** At most this many findings are kept; the rest are counted in one more. */
@@ -222,53 +232,94 @@ export function verdictOf(
 function scanFile(path: string, content: string): BotSkillFinding[] {
   const findings: BotSkillFinding[] = [];
   const lines = content.split('\n');
+  const at = (line: number, rule: string, severity: BotSkillFindingSeverity, excerpt: string) =>
+    findings.push({ rule, severity, file: path, line, excerpt: excerptOf(excerpt) });
+
   lines.forEach((line, index) => {
-    for (const rule of BOT_SKILL_SCAN_RULES) {
-      const match = rule.pattern.exec(line);
-      if (!match) continue;
-      findings.push({
-        rule: rule.id,
-        severity: rule.severity,
-        file: path,
-        line: index + 1,
-        excerpt: excerptOf(rule.secret ? line.replace(match[0], masked(match[0])) : line),
-      });
-    }
     const body = index === 0 ? line.replace(/^\uFEFF/, '') : line;
     if (INVISIBLE.test(body)) {
-      findings.push({
-        rule: 'invisible-text',
-        severity: 'high',
-        file: path,
-        line: index + 1,
-        excerpt: excerptOf(body.replace(new RegExp(INVISIBLE.source, 'gu'), '\u2423')),
-      });
+      at(
+        index + 1,
+        'invisible-text',
+        'high',
+        masked(body).replace(new RegExp(INVISIBLE.source, 'gu'), '\u2423'),
+      );
     }
-    if (BASE64_BLOB.test(line)) {
-      findings.push({
-        rule: 'encoded-blob',
-        severity: 'high',
-        file: path,
-        line: index + 1,
-        excerpt: excerptOf(line),
-      });
-    }
+    if (BASE64_BLOB.test(line)) at(index + 1, 'encoded-blob', 'high', masked(line));
   });
-  const comment = HIDDEN_COMMENT.exec(content);
-  if (comment) {
-    findings.push({
-      rule: 'hidden-comment',
-      severity: 'high',
-      file: path,
-      line: content.slice(0, comment.index).split('\n').length,
-      excerpt: excerptOf(comment[0].replace(/\s+/g, ' ')),
-    });
+
+  for (const { start, text } of logicalLines(lines)) {
+    const read = readable(text);
+    for (const rule of BOT_SKILL_SCAN_RULES) {
+      if (rule.pattern.test(read)) at(start + 1, rule.id, rule.severity, masked(text));
+    }
+  }
+
+  for (const comment of htmlComments(content)) {
+    if (HIDDEN_COMMENT_WORDS.test(readable(comment.text))) {
+      at(comment.line, 'hidden-comment', 'high', masked(comment.text.replace(/\s+/g, ' ')));
+    }
   }
   return findings;
 }
 
-function masked(secret: string): string {
-  return `${Array.from(secret).slice(0, 4).join('')}…`;
+/**
+ * The text the rules read: format characters taken out and compatibility
+ * forms folded (NFKC), so a joiner inside "ign‍ore" or a fullwidth letter
+ * hides nothing, and the dotless ı read as an i, which `/i` alone does not
+ * fold.
+ */
+function readable(text: string): string {
+  return text.normalize('NFKC').replace(FORMAT_CHARACTERS, '').replace(/ı/g, 'i');
+}
+
+/** Lines with a shell continuation (a trailing backslash) joined to the next, as a shell reads them. */
+function logicalLines(lines: readonly string[]): { start: number; text: string }[] {
+  const joined: { start: number; text: string }[] = [];
+  let start = 0;
+  let parts: string[] = [];
+  lines.forEach((line, index) => {
+    if (parts.length === 0) start = index;
+    if (line.endsWith('\\') && index < lines.length - 1 && parts.length < 20) {
+      parts.push(line.slice(0, -1));
+      return;
+    }
+    parts.push(line);
+    joined.push({ start, text: parts.join(' ') });
+    parts = [];
+  });
+  return joined;
+}
+
+/** Each `<!-- … -->` and its first line, found in one pass; an unclosed one runs to the end. */
+function htmlComments(content: string): { line: number; text: string }[] {
+  const comments: { line: number; text: string }[] = [];
+  let from = 0;
+  while (true) {
+    const open = content.indexOf('<!--', from);
+    if (open === -1) break;
+    const close = content.indexOf('-->', open + 4);
+    const end = close === -1 ? content.length : close + 3;
+    comments.push({
+      line: content.slice(0, open).split('\n').length,
+      text: content.slice(open, end),
+    });
+    from = end;
+  }
+  return comments;
+}
+
+const SECRET_PATTERNS = BOT_SKILL_SCAN_RULES.filter((rule) => rule.secret).map(
+  (rule) => new RegExp(rule.pattern.source, `${rule.pattern.flags.replace('g', '')}g`),
+);
+
+/** The text with every secret a rule recognises cut to its first four characters. */
+function masked(text: string): string {
+  return SECRET_PATTERNS.reduce(
+    (out, pattern) =>
+      out.replace(pattern, (secret) => `${Array.from(secret).slice(0, 4).join('')}…`),
+    text,
+  );
 }
 
 /** The line trimmed and cut on code points, so a cut never splits a character. */

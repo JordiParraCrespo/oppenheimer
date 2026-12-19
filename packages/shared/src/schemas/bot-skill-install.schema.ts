@@ -84,8 +84,9 @@ export function botSkillTrustOf(
   repository: string | null,
   workspaceSources: readonly BotSkillWorkspaceTrustedSource[] = [],
 ): BotSkillTrust {
-  const name = repository?.trim().toLowerCase();
-  if (!name || !/^[^/\s]+\/[^/\s]+$/.test(name)) return 'community';
+  const typed = repository?.trim() ?? '';
+  if (!/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(typed)) return 'community';
+  const name = typed.toLowerCase();
   const owner = name.slice(0, name.indexOf('/'));
   const trusted =
     BOT_SKILL_TRUSTED_SOURCES.some((source) => source.repository.toLowerCase() === name) ||
