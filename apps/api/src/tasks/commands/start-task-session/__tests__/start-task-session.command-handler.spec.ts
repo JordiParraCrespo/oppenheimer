@@ -94,11 +94,17 @@ describe('StartTaskSessionCommandHandler: the session is named after the task', 
     expect(sent().input.name).toBe('Face ID spike');
   });
 
-  it("cuts a title past a session name's bound on code points", async () => {
+  it("cuts a title to a session name's bound in UTF-16 units, never inside an emoji", async () => {
     const max = FIELD_BOUNDS.displayName.max;
     const { start, sent } = setup(`${'a'.repeat(max - 1)}😀😀`);
     await start(session() as unknown as StartTaskSessionCommand['input']);
-    expect(sent().input.name).toBe(`${'a'.repeat(max - 1)}😀`);
-    expect(Array.from(sent().input.name ?? '')).toHaveLength(max);
+    expect(sent().input.name).toBe('a'.repeat(max - 1));
+  });
+
+  it('cuts a title of emoji to whole emoji within the bound', async () => {
+    const max = FIELD_BOUNDS.displayName.max;
+    const { start, sent } = setup('😀'.repeat(max));
+    await start(session() as unknown as StartTaskSessionCommand['input']);
+    expect(sent().input.name).toBe('😀'.repeat(max / 2));
   });
 });

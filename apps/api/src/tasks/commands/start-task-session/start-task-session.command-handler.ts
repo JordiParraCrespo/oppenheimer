@@ -87,7 +87,15 @@ export class StartTaskSessionCommandHandler
   }
 }
 
-/** The task's title as a session name: cut on code points to what a name may hold. */
+/**
+ * The task's title as a session name: whole code points, as many as fit the
+ * name's bound, which Zod counts in UTF-16 units, so a rename of it still passes.
+ */
 function sessionNameOf(title: string): string {
-  return Array.from(title.trim()).slice(0, FIELD_BOUNDS.displayName.max).join('').trim();
+  let name = '';
+  for (const point of title.trim()) {
+    if (name.length + point.length > FIELD_BOUNDS.displayName.max) break;
+    name += point;
+  }
+  return name.trim();
 }
