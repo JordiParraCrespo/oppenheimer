@@ -15,6 +15,8 @@ const sdk = vi.hoisted(() => ({
   findBotDocumentRevisions: vi.fn(),
   findBotFollowUps: vi.fn(),
   findBotApprovals: vi.fn(),
+  findPersonAbout: vi.fn(),
+  findPersonFacts: vi.fn(),
   findBotConversation: vi.fn(),
   exportBotConversation: vi.fn(),
   findPendingBotQuestion: vi.fn(),
@@ -219,6 +221,47 @@ describe('BotsRepository', () => {
       path: { id: 'bot-1' },
       query: { status: 'pending', limit: 1 },
     });
+  });
+
+  // What breaks this: Settings → Memory read as one unbounded list, the
+  // page's cursor or total dropped (the heading counts one page, the rest
+  // unreachable), or the next page asked for without its cursor.
+  it('maps a page of the facts about the person with its cursor and total, and asks after a cursor', async () => {
+    sdk.findPersonFacts.mockResolvedValue(
+      ok({
+        meta: { limit: 50, nextCursor: 'older', total: 51 },
+        data: [
+          {
+            id: 'f1',
+            content: 'Prefers squash merges.',
+            source: 'bot',
+            tier: 'profile',
+            scope: 'person',
+            botId: 'bot-2',
+            createdAt: '2026-10-14T11:00:00.000Z',
+            updatedAt: '2026-10-14T11:00:00.000Z',
+          },
+        ],
+      }),
+    );
+
+    const page = await repository.findPersonFacts();
+
+    expect(page.total).toBe(51);
+    expect(page.nextCursor).toBe('older');
+    expect(page.facts.map((fact) => [fact.id, fact.botId, fact.createdAt])).toEqual([
+      ['f1', 'bot-2', new Date('2026-10-14T11:00:00.000Z')],
+    ]);
+    expect(sdk.findPersonFacts).toHaveBeenLastCalledWith({ query: {} });
+
+    await repository.findPersonFacts('older');
+    expect(sdk.findPersonFacts).toHaveBeenLastCalledWith({ query: { cursor: 'older' } });
+  });
+
+  it('reads what the person wrote about themselves, never saved as a null time', async () => {
+    sdk.findPersonAbout.mockResolvedValue(ok({ about: '', updatedAt: null }));
+
+    expect(await repository.findPersonAbout()).toEqual({ about: '', updatedAt: null });
   });
 
   it('maps a conversation, and finds the turn Stop applies to', async () => {

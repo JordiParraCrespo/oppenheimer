@@ -83,3 +83,43 @@ export function keysetPage<T>(
   const last = items[items.length - 1];
   return { items, next: rows.length > limit && last ? cursorOf(last) : null };
 }
+
+/** A `timestamptz` as Postgres prints it (`2026-11-01 10:00:00.123456+00`, an offset to the minute at most). */
+const PRINTED_TIMESTAMPTZ =
+  /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})(?:\.\d{1,6})?[+-](\d{2})(?::(\d{2}))?$/;
+
+/** What a uuid key reads as before Postgres casts it. */
+const UUID_TEXT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Whether a cursor's key is a `timestamptz` as Postgres printed it and a real
+ * instant, so `CAST(... AS timestamptz)` cannot fail: a cursor forged with
+ * the 31st of February or hour 25 is refused here, as a 400, instead of
+ * reaching Postgres and coming back a 500.
+ */
+export function isPrintedTimestamptz(text: string): boolean {
+  const parts = PRINTED_TIMESTAMPTZ.exec(text);
+  if (!parts) return false;
+  const [year, month, day, hour, minute, second, offsetHours, offsetMinutes] = parts
+    .slice(1)
+    .map((part) => Number(part ?? '0'));
+  const date = new Date(0);
+  // `Date.UTC` reads years below 100 as 19xx; setting the full year does not.
+  date.setUTCFullYear(year, month - 1, day);
+  return (
+    year >= 1 &&
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() + 1 === month &&
+    date.getUTCDate() === day &&
+    hour < 24 &&
+    minute < 60 &&
+    second < 60 &&
+    offsetHours < 16 &&
+    offsetMinutes < 60
+  );
+}
+
+/** Whether a cursor's id is a uuid, so `CAST(... AS uuid)` cannot fail. */
+export function isUuidText(text: string): boolean {
+  return UUID_TEXT.test(text);
+}

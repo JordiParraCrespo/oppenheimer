@@ -15534,10 +15534,10 @@
         ]
       }
     },
-    "/api/v1/bot-memory/person": {
+    "/api/v1/bot-memory/person/about": {
       "get": {
-        "description": "What you wrote about yourself, and every fact about you that a bot of yours keeps, newest first.",
-        "operationId": "findPersonMemory",
+        "description": "In the system prompt of every bot you made in the workspace; your bots never change it. The facts your bots learned about you are `GET /v1/bot-memory/person/facts`.",
+        "operationId": "findPersonAbout",
         "parameters": [],
         "responses": {
           "200": {
@@ -15545,7 +15545,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PersonMemoryResponseDto"
+                  "$ref": "#/components/schemas/PersonAboutResponseDto"
                 }
               }
             }
@@ -15576,13 +15576,11 @@
             "bearer": []
           }
         ],
-        "summary": "Read what your bots know about you",
+        "summary": "Read what you wrote for your bots about yourself",
         "tags": [
           "Bots"
         ]
-      }
-    },
-    "/api/v1/bot-memory/person/about": {
+      },
       "put": {
         "description": "In the system prompt of every bot you made in the workspace. Your bots read it and never change it; an empty text clears it.",
         "operationId": "updatePersonAbout",
@@ -15635,6 +15633,72 @@
           }
         ],
         "summary": "Write what your bots know about you",
+        "tags": [
+          "Bots"
+        ]
+      }
+    },
+    "/api/v1/bot-memory/person/facts": {
+      "get": {
+        "description": "One page of the facts about you (`scope: person`) that any bot of yours keeps, newest first; each is changed on the bot that keeps it (`botId`). A page holds `limit` facts (50 unless asked, 100 at most); send `meta.nextCursor` back as `cursor` for the older ones, until it is null. The walk goes by key, so a fact saved or forgotten between two pages is never read twice.",
+        "operationId": "findPersonFacts",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 50,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonFactPageResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read what your bots learned about you",
         "tags": [
           "Bots"
         ]
@@ -26798,19 +26862,34 @@
     },
     "/api/v1/mail/scheduled": {
       "get": {
-        "description": "Messages the caller’s bots will send from their Gmail at a time, still waiting, soonest first: from which account, to whom, the subject and when.",
+        "description": "One page of the messages the caller’s bots will send from their Gmail at a time, still waiting, soonest first: from which account, to whom, the subject and when. A page holds `limit` sends (50 unless asked, 100 at most); send `meta.nextCursor` back as `cursor` for the later ones, until it is null. The walk goes by key, so a send scheduled or cancelled between two pages is never read twice.",
         "operationId": "findScheduledMail",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 50,
+              "type": "number"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ScheduledMailResponseDto"
-                  }
+                  "$ref": "#/components/schemas/ScheduledMailPageResponseDto"
                 }
               }
             }
@@ -39038,28 +39117,47 @@
           "updatedAt"
         ]
       },
-      "PersonMemoryResponseDto": {
+      "PersonFactPageMetaDto": {
         "type": "object",
         "properties": {
-          "about": {
-            "description": "In every one of the person's bots' system prompt; the bots never change it.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/PersonAboutResponseDto"
-              }
-            ]
+          "limit": {
+            "type": "number",
+            "description": "Facts per page, as asked for.",
+            "example": 50
           },
-          "facts": {
-            "description": "Every fact about the person (`scope: person`) that any of their bots keeps, newest first. Each is changed on the bot that keeps it (`botId`).",
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Send it back as `cursor` for the older facts after this page. Null on the last page."
+          },
+          "total": {
+            "type": "integer",
+            "description": "How many facts about you your bots keep in all, on every page alike.",
+            "example": 12
+          }
+        },
+        "required": [
+          "limit",
+          "nextCursor",
+          "total"
+        ]
+      },
+      "PersonFactPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BotMemoryFactResponseDto"
             }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PersonFactPageMetaDto"
           }
         },
         "required": [
-          "about",
-          "facts"
+          "data",
+          "meta"
         ]
       },
       "UpdatePersonAboutRequest": {
@@ -49248,6 +49346,43 @@
           "subject",
           "scheduledFor",
           "botId"
+        ]
+      },
+      "ScheduledMailPageMetaDto": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "number",
+            "description": "Sends per page, as asked for.",
+            "example": 50
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Send it back as `cursor` for the later sends after this page. Null on the last page."
+          }
+        },
+        "required": [
+          "limit",
+          "nextCursor"
+        ]
+      },
+      "ScheduledMailPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduledMailResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ScheduledMailPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "WhatsappAccountResponseDto": {

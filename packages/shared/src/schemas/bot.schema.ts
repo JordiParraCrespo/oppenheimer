@@ -2244,6 +2244,29 @@ export const updatePersonAboutSchema = z.object({
 });
 export type UpdatePersonAboutDto = z.infer<typeof updatePersonAboutSchema>;
 
+/** The most facts one page of `GET /bot-memory/person/facts` holds. */
+export const PERSON_FACTS_PAGE_MAX = 100;
+/** How many facts a page holds unless `limit` says otherwise. */
+export const PERSON_FACTS_PAGE_DEFAULT = 50;
+
+/**
+ * `GET /bot-memory/person/facts?limit=&cursor=`: one page of the facts about
+ * the caller that any bot of theirs keeps, newest first. `cursor` is the
+ * previous page's `meta.nextCursor`, opaque; the walk goes by
+ * `(createdAt, id)`, so a fact saved or forgotten between two pages is
+ * neither skipped nor read twice.
+ */
+export const findPersonFactsSchema = z.object({
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(PERSON_FACTS_PAGE_MAX)
+    .default(PERSON_FACTS_PAGE_DEFAULT),
+  cursor: z.string().min(1).max(512).optional(),
+});
+export type FindPersonFactsDto = z.infer<typeof findPersonFactsSchema>;
+
 /** The most UTF-16 code units a reaction holds: the longest family or flag sequence, with room. */
 export const BOT_REACTION_MAX = 32;
 

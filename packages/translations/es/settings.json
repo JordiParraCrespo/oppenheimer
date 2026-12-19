@@ -119,6 +119,9 @@
     "learnedHint": "Datos sobre ti que un bot guardó en un chat. Cada uno se queda con el bot que lo aprendió: cámbialo u olvídalo aquí y todos los bots leen el cambio.",
     "learnedEmpty": "Tus bots aún no han aprendido nada sobre ti.",
     "loadFailed": "No se pudo cargar lo que tus bots saben de ti.",
+    "loadOlder": "Cargar datos anteriores",
+    "loadingOlder": "Cargando…",
+    "olderFailed": "No se pudieron cargar los datos anteriores.",
     "aBot": "un bot"
   },
   "deleteAccount": {
@@ -342,7 +345,10 @@
     "cancelScheduled": "Cancelar",
     "cancelScheduledLabel": "Cancelar «{{subject}}»",
     "cancellingScheduled": "Cancelando…",
-    "cancelScheduledFailed": "No se pudo cancelar. Puede que ya se haya enviado."
+    "cancelScheduledFailed": "No se pudo cancelar. Puede que ya se haya enviado.",
+    "loadLater": "Cargar envíos posteriores",
+    "loadingLater": "Cargando…",
+    "laterFailed": "No se pudieron cargar los envíos posteriores."
   },
   "whatsapp": {
     "title": "WhatsApp",

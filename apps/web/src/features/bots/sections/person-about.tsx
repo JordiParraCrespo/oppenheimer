@@ -1,5 +1,5 @@
 import { Button, Kbd, Textarea } from '@oppenheimer/design-system-web';
-import { useSavePersonAbout, useSuspensePersonMemory } from '@oppenheimer/frontend-consumer/react';
+import { useSavePersonAbout, useSuspensePersonAbout } from '@oppenheimer/frontend-consumer/react';
 import { useUnsavedInput } from '@oppenheimer/frontend-core/react';
 import { ErrorAlert, formatMediumDate, useLocale } from '@oppenheimer/frontend-web';
 import { PERSON_ABOUT_MAX } from '@oppenheimer/shared/schemas/bot';
@@ -18,7 +18,7 @@ const SAVE_SHORTCUT =
 export function PersonAbout() {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { data: memory, error } = useSuspensePersonMemory();
+  const { data: memory, error } = useSuspensePersonAbout();
   const [draft, setDraft] = useState(memory.about);
   const save = useSavePersonAbout();
   const dirty = draft.trim() !== memory.about;
@@ -57,9 +57,9 @@ export function PersonAbout() {
         <span aria-live="polite" className="flex flex-1 items-center gap-2 text-sm text-fg-subtle">
           {dirty
             ? t('settings.memory.unsaved')
-            : memory.aboutUpdatedAt
+            : memory.updatedAt
               ? t('settings.memory.saved', {
-                  date: formatMediumDate(memory.aboutUpdatedAt, locale),
+                  date: formatMediumDate(memory.updatedAt, locale),
                 })
               : t('settings.memory.neverSaved')}
           {dirty ? <Kbd className="max-sm:hidden">{SAVE_SHORTCUT}</Kbd> : null}
