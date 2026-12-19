@@ -967,6 +967,16 @@ changed from "As built: the Inbox in Plan":
   a phone nothing changes: the list is the page, its head the top edge with
   the menu toggle (the route's `bar: 'own-on-phone'`, so the shell draws no
   bar there), and it gives way to the deck when an item is opened.
+  *Changed 2026-12-19:* the owner found the Inbox's heads the ugliest of
+  any page. From 768px the list is headed as every sidebar list is (the
+  small muted "Inbox" over the search, the unread count beside it and
+  Select, Refresh and the filter as quiet glyphs, as Sessions' head has
+  them), with no rules across the sidebar, and its rows are inset and
+  rounded as the sidebar's rows are. The deck's toolbar under the page bar
+  is gone: its place ("1 of 5") and the progress hairline sit in the page
+  bar, beside the sidebar toggle, so the pane has one bar like every page
+  (the route's `bar: 'own'`). On a phone the list's head and the deck's
+  toolbar stay as they were; `own-on-phone` is gone from the shell.
 - **The reading pane is a deck.** The item in hand is a card, with up to two
   cards peeking under it for what is left. Its answers (a session's choices,
   else the answer row's right side: Approve, Merge, Send answers) wear the
@@ -981,7 +991,8 @@ changed from "As built: the Inbox in Plan":
 - **Next is the next.** Once a card is answered or put away the deck goes on
   to the item that followed it, not back to the top, so working down from
   the middle keeps one's place.
-- **Progress.** A hairline of primary along the toolbar's bottom edge fills
+- **Progress.** A hairline of primary along the page bar's bottom edge (the
+  toolbar's on a phone) fills
   as the visit is cleared (done, answered, snoozed or deleted, each item
   once), and the clear deck says how many were cleared on this visit.
 
