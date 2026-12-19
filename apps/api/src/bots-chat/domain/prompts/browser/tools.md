@@ -6,7 +6,7 @@ Works a website in your own browser on a host, and reads the page back.
 
 Does one step in a browser of your own on one of the person's hosts and answers with the page: its title, its address, its page state (such as p12) and what you can act on (links, buttons, fields), each with a ref such as e7. Start with action "open" and a url, and read each answer before the next step. Act only on refs from the latest answer, and give its page state as `snapshot` with each ref: a ref from an older answer, or on a control that changed since, is refused. "read" also returns the page's text; "screenshot" shows how it looks.
 
-Use it for a site that needs a real browser: one that runs scripts, a form to fill, a dev server on that host. For a public page you only need to read, use web_fetch: it is cheaper. An app, or any screen that is not a web page, is use_computer's.
+Use it for a site that needs a real browser: one that runs scripts, a form to fill, a dev server on that host. For a public page you only need to read, fetching it is cheaper.
 
 A control marked as submitting (buy, pay, book, send, a form's submit) cannot be clicked or sent with Enter here: use submit_in_browser, which the person approves for that one submit. When a site asks you to sign in, use action "handoff": the person signs in themselves in a window on the host. The browser is yours alone, with its own profile, and holds none of the person's logins.
 
@@ -227,7 +227,7 @@ Text that only the confirmation or receipt shows, not the page you are on now, s
 
 <!-- fragment: submit-needs-card -->
 
-A submit runs only from the person's yes on its card, and none came with this call: nothing was submitted. Wait for their answer on the card; do not call again for the same submit.
+A submit runs only from the person's yes on its card, and none came with this call: nothing was submitted. Tell the person it was not submitted; do not try another way to submit it.
 
 <!-- fragment: card-submit -->
 <!-- The approval card's line for a submit: what the person approves, word for word. -->

@@ -6,7 +6,7 @@ Works a host's screen with mouse and keyboard, and returns the screen after each
 
 Does one step on the screen of one of the person's hosts (look, click, type, press keys, scroll, drag) and answers with a picture of the screen after it. Use it for work that only has a graphical interface: an app, a simulator, a desktop program. Start with action "screenshot", look at each picture before the next step, and point only at what the latest image shows, in its pixels from its top left.
 
-A web page goes to use_browser, which reads it exactly and does not touch the person's screen. When another tool does the job (GitHub, mail, a command, a session), use it: it is faster, and its result is text you can check.
+When another tool does the job (GitHub, mail, a command, a session), use it: it is faster, and its result is text you can check.
 
 On a Mac this is the person's own screen and pointer, so they see what you do: touch only what the task needs and close nothing you did not open. Before anything that sends, buys, deletes or publishes, stop and ask the person in the chat: being let to use the screen is not their yes to that step. Never type or read out a password, a code or a card number; when a login or a permission dialog appears, let the person do that step.
 
