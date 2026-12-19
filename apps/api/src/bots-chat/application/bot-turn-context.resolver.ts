@@ -178,7 +178,11 @@ export class BotTurnContextResolver {
       ...access,
       model: turn.model,
       effort: ENGINE_EFFORTS.includes(turn.effort ?? '') ? (turn.effort as BotEffort) : null,
-      engine: this.flags.valueOf('bot_engine', { organizationId: turn.organizationId }),
+      // A turn on a host runs as Claude Code there, whatever the workspace's loop.
+      engine:
+        place === 'api'
+          ? this.flags.valueOf('bot_engine', { organizationId: turn.organizationId })
+          : ('sdk' as const),
     };
     // An owner who can no longer act leaves the bot nothing to act through.
     let tools: BotTurnContext['tools'] = [];

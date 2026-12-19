@@ -77,8 +77,8 @@ src/
   throws on a rate limit) and `LlmService` (what `engineLlm` returns). And
   `@oppenheimer/backend-engine`, Oppenheimer's own loop, which
   `OwnBotEngine` runs a turn on when the request says `engine: 'own'`
-  (`runsOnOwnLoop`: never a Claude subscription's token, never a host
-  turn). Nothing else from the workspace.
+  (`runsOnOwnLoop`: never a Claude subscription's token, never a ChatGPT
+  sign-in, never a host turn). Nothing else from the workspace.
 - Ships **CommonJS**.
 
 ## Commands

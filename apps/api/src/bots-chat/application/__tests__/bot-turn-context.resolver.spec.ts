@@ -374,6 +374,19 @@ describe('BotTurnContextResolver', () => {
     expect(own.systemPrompt).not.toContain('Search the web');
   });
 
+  // What breaks this: a host turn in a workspace on `own` sent as an own-loop
+  // turn, so its prompt is written for a loop with no web search though it
+  // runs as Claude Code on its host.
+  it('sends a host turn as an SDK turn whatever bot_engine names', async () => {
+    const home = await setup(async () => [], {
+      runtime: 'host',
+      offered: ['archive_mail'],
+      engine: 'own',
+    }).resolve();
+    expect(home.host).toBeDefined();
+    expect(home.engine).toBe('sdk');
+  });
+
   it('runs a contact’s turn with no tools, no skills and nothing the owner wrote about themselves', async () => {
     const findHistory = vi.fn(async () => []);
     const { resolver } = setup(async () => [], {

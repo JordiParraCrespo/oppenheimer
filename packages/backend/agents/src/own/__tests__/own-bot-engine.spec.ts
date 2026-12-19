@@ -279,10 +279,13 @@ describe('createBotEngine', () => {
 
 describe('runsOnOwnLoop', () => {
   it.each([
-    [{ engine: 'own', apiKey: KEY }, true],
-    [{ engine: 'sdk', apiKey: KEY }, false],
-    [{ apiKey: KEY }, false],
-    [{ engine: 'own', apiKey: 'sk-ant-oat01-abc' }, false],
+    [{ engine: 'own', provider: 'glm', apiKey: KEY }, true],
+    [{ engine: 'sdk', provider: 'glm', apiKey: KEY }, false],
+    [{ provider: 'glm', apiKey: KEY }, false],
+    [{ engine: 'own', provider: 'anthropic', apiKey: 'sk-ant-oat01-abc' }, false],
+    // A ChatGPT sign-in is a subscription too: it stays on the SDK, which
+    // reports the plan's windows.
+    [{ engine: 'own', provider: 'chatgpt', apiKey: KEY }, false],
   ] as const)('%o → %s', (req, expected) => {
     expect(runsOnOwnLoop(req)).toBe(expected);
   });

@@ -55,10 +55,18 @@ const SUBSCRIPTION_TOKEN = /^sk-ant-oat/;
 
 /**
  * Whether a turn runs on Oppenheimer's own loop: asked for, and not on a
- * Claude subscription's token, which stays on the Claude Agent SDK.
+ * subscription sign-in. A Claude subscription's token stays on the Claude
+ * Agent SDK, a ChatGPT sign-in on the OpenAI one, which reports the plan's
+ * usage windows.
  */
-export function runsOnOwnLoop(request: Pick<BotTurnRequest, 'engine' | 'apiKey'>): boolean {
-  return request.engine === 'own' && !SUBSCRIPTION_TOKEN.test(request.apiKey);
+export function runsOnOwnLoop(
+  request: Pick<BotTurnRequest, 'engine' | 'provider' | 'apiKey'>,
+): boolean {
+  return (
+    request.engine === 'own' &&
+    request.provider !== 'chatgpt' &&
+    !SUBSCRIPTION_TOKEN.test(request.apiKey)
+  );
 }
 
 /**

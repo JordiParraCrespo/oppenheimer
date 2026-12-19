@@ -322,6 +322,10 @@ It is being built on today's engine and moves with the rest.
 - **A Claude subscription sign-in** (an `sk-ant-oat` token from `claude
   setup-token`, 2026-12-18) is meant for Claude Code, so those bots keep the
   Claude Agent SDK engine (the owner, 2026-12-19).
+- **A ChatGPT sign-in** (the `chatgpt` provider) is a subscription too, and
+  stays on the OpenAI Agents SDK engine for the same reason, which also
+  reports the plan's five-hour and weekly windows that this engine does not
+  read yet (2026-12-19, from the review of layer 3).
 - **The `host` runtime moves to this engine.** With the loop in the API and
   the host only running commands (decisions 2 and 4), a bot on the `host`
   runtime becomes a bot of this engine whose file and shell tools go to its
@@ -347,10 +351,13 @@ the owner accepts it.
 3. **The turn** (§3) behind the existing `BotEngine` port, with a fake
    provider in its tests. **Built 2026-12-19**: the switch is a variant
    flag, `bot_engine` (`sdk` by default, `own`), targeted by workspace; a
-   turn on a Claude subscription's token or on the bot's host stays where
-   it runs whatever the flag says. On `own` a bot has no engine tools yet
-   (web search, a to-do list), and its prompt says so; a turn does not
-   compact and a refused call is not retried, until the layers below.
+   turn on a Claude subscription's token, on a ChatGPT sign-in or on the
+   bot's host stays where it runs whatever the flag says. On `own` a bot has
+   no engine tools yet (web search, a to-do list), and its prompt says so; a
+   turn does not compact and a refused call is not retried, until the
+   layers below. Until the `FailoverPolicy` lands, a workspace on `own`
+   loses the SDKs' retries of a passing 429, 529 or network failure, so
+   `own` stays off real workspaces until then.
 4. Then, each its own layer: the append-only session log (§7, with
    `/design-database`), the conversation inbox (§4), background compaction
    (§5), the `FailoverPolicy` (§6), host tools through the runner (§4),
@@ -369,7 +376,7 @@ findable:
   written from the design; none of OpenClaw's is adapted. OpenClaw and
   Hermes Agent are read for ideas only.
 - **Claude subscription sign-ins**: those bots keep the Claude Agent SDK
-  engine (§8).
+  engine (§8). ChatGPT sign-ins likewise keep the OpenAI one.
 
 Still open:
 
