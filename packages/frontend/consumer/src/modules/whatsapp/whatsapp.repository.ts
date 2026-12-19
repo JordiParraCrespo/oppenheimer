@@ -3,6 +3,7 @@ import {
   type WhatsappAccountResponseDto,
   type WhatsappChatGrantResponseDto,
   type WhatsappChatRouteResponseDto,
+  type WhatsappChatRoutesResponseDto,
 } from '@oppenheimer/api-client';
 import { callApi } from '@oppenheimer/frontend-core';
 import { WHATSAPP_ROUTE_CHATS_MAX } from '@oppenheimer/shared/schemas/whatsapp';
@@ -11,6 +12,7 @@ import { WhatsappErrors } from './whatsapp.errors';
 import { WhatsappAccountEntity } from './whatsapp-account.entity';
 import { WhatsappChatGrantEntity } from './whatsapp-chat-grant.entity';
 import { type WhatsappChatAnswer, WhatsappChatRouteEntity } from './whatsapp-chat-route.entity';
+import type { WhatsappChatsPage, WhatsappChatsQuery } from './whatsapp-chats-page';
 
 function toAccount(data: WhatsappAccountResponseDto): WhatsappAccountEntity {
   return new WhatsappAccountEntity(
@@ -59,7 +61,31 @@ function toChatRoute(
     data.lastAt ? new Date(data.lastAt) : null,
     data.grant ? toGrant(data.grant) : null,
     data.health,
+    data.isOwner,
   );
+}
+
+function toChatsPage(accountId: string, data: WhatsappChatRoutesResponseDto): WhatsappChatsPage {
+  const { facets } = data.meta;
+  return {
+    rows: data.data.map((row) => toChatRoute(accountId, row)),
+    total: data.meta.total,
+    page: data.meta.page,
+    limit: data.meta.limit,
+    pages: Math.max(1, data.meta.totalPages),
+    facets: {
+      tabCounts: { ...facets.tabCounts },
+      byCounts: {
+        all: facets.byCounts.all,
+        answered: facets.byCounts.answered,
+        none: facets.byCounts.none,
+        default: facets.byCounts.default,
+        bots: new Map(facets.byCounts.bots.map((bot) => [bot.botId, bot.count])),
+      },
+      count: facets.count,
+      answeredCount: facets.answeredCount,
+    },
+  };
 }
 
 /**
@@ -134,19 +160,36 @@ export class WhatsappRepository {
     });
   }
 
-  /** Every chat a number has seen, newest first, then any it allows with no message kept. */
-  findChats(accountId: string): Promise<WhatsappChatRouteEntity[]> {
+  /**
+   * One page of a number's chats, narrowed as asked: the reader's own first
+   * among the people, then the chats it saw, newest first, then those its
+   * device reports, then any it allows with neither. The API filters, counts
+   * and pages; a page past the end answers the last one.
+   */
+  findChats(accountId: string, query: WhatsappChatsQuery): Promise<WhatsappChatsPage> {
     return callApi(WhatsappErrors.FETCH_CHATS_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findWhatsappChatRoutes({ path: { id: accountId } }));
-      return data.map((row) => toChatRoute(accountId, row));
+      const data = await api.body(
+        heyApiSdk.findWhatsappChatRoutes({
+          path: { id: accountId },
+          query: {
+            ...(query.tab ? { tab: query.tab } : {}),
+            ...(query.by === 'all' ? {} : { by: query.by }),
+            ...(query.q.trim() ? { q: query.q.trim() } : {}),
+            page: query.page,
+            limit: query.limit,
+          },
+        }),
+      );
+      return toChatsPage(accountId, data);
     });
   }
 
   /**
    * Who answers `chatIds` from now on: no one, the number's default, or one
    * of the reader's bots. The API takes `WHATSAPP_ROUTE_CHATS_MAX`
-   * chats a call, so a longer selection goes in turns of that many, and the
-   * last answer, every chat of the number, is the one returned.
+   * chats a call, so a longer selection goes in turns of that many; each
+   * turn answers the chats it named as they are now, and every turn's are
+   * returned, turn by turn.
    */
   routeChats(
     accountId: string,
@@ -154,9 +197,9 @@ export class WhatsappRepository {
     answer: WhatsappChatAnswer,
   ): Promise<WhatsappChatRouteEntity[]> {
     return callApi(WhatsappErrors.ROUTE_FAILED, async (api) => {
-      let data: WhatsappChatRouteResponseDto[] = [];
+      const data: WhatsappChatRouteResponseDto[] = [];
       for (let at = 0; at < chatIds.length; at += WHATSAPP_ROUTE_CHATS_MAX) {
-        data = await api.body(
+        const turn = await api.body(
           heyApiSdk.routeWhatsappChats({
             path: { id: accountId },
             body: {
@@ -166,6 +209,7 @@ export class WhatsappRepository {
             },
           }),
         );
+        data.push(...turn);
       }
       return data.map((row) => toChatRoute(accountId, row));
     });

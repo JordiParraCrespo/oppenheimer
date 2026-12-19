@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { paginationSchema } from './pagination.schema.js';
 
 /**
  * WhatsApp: a number the person owns, joined as a linked device by a runner on
@@ -125,9 +126,6 @@ export type ConfirmWhatsappOwnerDto = z.infer<typeof confirmWhatsappOwnerSchema>
  */
 export const WHATSAPP_CHAT_GRANTS_MAX = 1_000;
 
-/** The most chats a number's chats list holds: the ones it saw most recently. */
-export const WHATSAPP_CHAT_ROUTES_MAX = 1_000;
-
 /**
  * The most chats a number's device may report it can be reached in
  * (`whatsapp.chats`): its groups and its saved contacts. Past it, a chat
@@ -169,6 +167,47 @@ export const routeWhatsappChatsSchema = z
   });
 
 export type RouteWhatsappChatsDto = z.infer<typeof routeWhatsappChatsSchema>;
+
+/** A number's chats are listed as groups or as people, one at a time. */
+export const WHATSAPP_CHAT_TABS = ['group', 'person'] as const;
+export type WhatsappChatTab = (typeof WHATSAPP_CHAT_TABS)[number];
+
+/**
+ * Who answers, as a number's chats are filtered by it: anyone or no one
+ * (`all`), those answered at all (`answered`: by a bot of their own, or by the
+ * default while the number has one), no one (`none`), the number's default
+ * (`default`), or one bot, by its id.
+ */
+export const WHATSAPP_CHATS_BY = ['all', 'answered', 'none', 'default'] as const;
+export const whatsappChatsBySchema = z.union([z.enum(WHATSAPP_CHATS_BY), z.string().uuid()]);
+export type WhatsappChatsBy = z.infer<typeof whatsappChatsBySchema>;
+
+/** A page of a number's chats, as Settings shows it. */
+export const WHATSAPP_CHATS_PAGE_SIZE = 25;
+/** The most chats one page answers. */
+export const WHATSAPP_CHATS_MAX_LIMIT = 100;
+/** The longest search a number's chats take. */
+export const WHATSAPP_CHATS_QUERY_MAX = 200;
+
+/**
+ * `GET /whatsapp/accounts/:id/chats`: one page of a number's chats, of one
+ * kind (`tab`; both when absent), answered by `by`, holding every word of
+ * `q` (case-insensitive), with the counts each narrowing would leave.
+ */
+export const findWhatsappChatRoutesSchema = paginationSchema.extend({
+  tab: z.enum(WHATSAPP_CHAT_TABS).optional(),
+  by: whatsappChatsBySchema.default('all'),
+  q: z.string().trim().max(WHATSAPP_CHATS_QUERY_MAX).optional(),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(WHATSAPP_CHATS_MAX_LIMIT)
+    .default(WHATSAPP_CHATS_PAGE_SIZE),
+});
+
+export type FindWhatsappChatRoutesDto = z.infer<typeof findWhatsappChatRoutesSchema>;
+export type FindWhatsappChatRoutesInput = z.input<typeof findWhatsappChatRoutesSchema>;
 
 /** What a chat is on WhatsApp: a person's direct chat, or a group. */
 export const WHATSAPP_CHAT_KINDS = ['direct', 'group'] as const;

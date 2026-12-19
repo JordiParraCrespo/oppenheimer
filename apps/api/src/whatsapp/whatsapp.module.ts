@@ -44,6 +44,7 @@ import { WhatsappAccountOrmEntity } from './database/whatsapp-account.orm-entity
 import { WhatsappAccountRepository } from './database/whatsapp-account.repository';
 import { WhatsappChatGrantOrmEntity } from './database/whatsapp-chat-grant.orm-entity';
 import { WhatsappChatGrantRepository } from './database/whatsapp-chat-grant.repository';
+import { WhatsappChatRouteRepository } from './database/whatsapp-chat-route.repository';
 import { WhatsappKnownChatOrmEntity } from './database/whatsapp-known-chat.orm-entity';
 import { WhatsappKnownChatRepository } from './database/whatsapp-known-chat.repository';
 import { WhatsappMessageOrmEntity } from './database/whatsapp-message.orm-entity';
@@ -57,11 +58,13 @@ import { FindWhatsappChatRoutesHttpController } from './queries/find-whatsapp-ch
 import { FindWhatsappChatRoutesQueryHandler } from './queries/find-whatsapp-chat-routes/find-whatsapp-chat-routes.query-handler';
 import { FindWhatsappChatsQueryHandler } from './queries/find-whatsapp-chats/find-whatsapp-chats.query-handler';
 import { ReadWhatsappChatQueryHandler } from './queries/read-whatsapp-chat/read-whatsapp-chat.query-handler';
+import { ReadWhatsappChatRoutesQueryHandler } from './queries/read-whatsapp-chat-routes/read-whatsapp-chat-routes.query-handler';
 import { SearchWhatsappMessagesQueryHandler } from './queries/search-whatsapp-messages/search-whatsapp-messages.query-handler';
 import {
   VOICE_NOTE_DECODER,
   WHATSAPP_ACCOUNT_REPOSITORY,
   WHATSAPP_CHAT_GRANT_REPOSITORY,
+  WHATSAPP_CHAT_ROUTE_REPOSITORY,
   WHATSAPP_KNOWN_CHAT_REPOSITORY,
   WHATSAPP_MESSAGE_REPOSITORY,
 } from './whatsapp.di-tokens';
@@ -132,6 +135,7 @@ const queryHandlers: Provider[] = [
   SearchWhatsappMessagesQueryHandler,
   FindWhatsappChatGrantsQueryHandler,
   FindWhatsappChatRoutesQueryHandler,
+  ReadWhatsappChatRoutesQueryHandler,
 ];
 
 /**
@@ -172,6 +176,7 @@ const queryHandlers: Provider[] = [
     { provide: VOICE_NOTE_DECODER, useClass: OggOpusVoiceNoteDecoderAdapter },
     { provide: WHATSAPP_CHAT_GRANT_REPOSITORY, useClass: WhatsappChatGrantRepository },
     { provide: WHATSAPP_KNOWN_CHAT_REPOSITORY, useClass: WhatsappKnownChatRepository },
+    { provide: WHATSAPP_CHAT_ROUTE_REPOSITORY, useClass: WhatsappChatRouteRepository },
   ],
 })
 export class WhatsappModule {}

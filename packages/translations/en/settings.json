@@ -475,6 +475,7 @@
       "emptyTitle": "This number hasn’t seen any chat yet",
       "emptyDescription": "Groups and people appear here once the number connects and reads its groups and contacts, or once someone writes to it.",
       "noMatch": "No chat matches",
+      "clearFilters": "Clear search and filter",
       "range_one": "{{from}}–{{to}} of {{count}}",
       "range_other": "{{from}}–{{to}} of {{count}}",
       "previous": "Previous",

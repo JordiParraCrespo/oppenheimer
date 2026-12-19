@@ -425,6 +425,7 @@ export {
   useLinkWhatsapp,
   useRequestWhatsappOwner,
   useRouteWhatsappChats,
+  useSuspenseWhatsappBotChats,
   useSuspenseWhatsappChats,
   useSuspenseWhatsappSettings,
   useTrustWhatsappOwner,

@@ -4162,9 +4162,9 @@ export const allowWhatsappChat = <ThrowOnError extends boolean = false>(options:
 });
 
 /**
- * List a WhatsApp number’s chats and who answers each
+ * List a WhatsApp number’s chats and who answers each, one page at a time
  *
- * Every group and person the number has seen (the most recently active first, up to 1,000), then any it allows with no message kept, each with its grant: answered by a bot, by the number’s default, or by no one (`grant: null`). The owner’s own chat and the number’s chat with itself are not listed.
+ * Every chat of the number: the owner’s own first (once confirmed, always answered by the default bot), then every group and person it has seen (the most recently active first), then those its device reports with no message kept (groups, then people, by name), then any it allows that is neither (the oldest grant first), the chat’s id breaking ties so a chat is on one page only. Each comes with its grant: answered by a bot, by the number’s default, or by no one (`grant: null`). `tab` keeps groups or people (both when absent), `by` who answers, `q` the chats holding every word (in the name, a person’s number or the id, case aside). `meta.total` counts the narrowed chats, a page past the end answers the last page, and `meta.facets` says what each tab (with the words) and each `by` (with the words and the tab) would leave, and how many chats the number has and answers in all. The number’s chat with itself is not listed.
  */
 export const findWhatsappChatRoutes = <ThrowOnError extends boolean = false>(options: Options<FindWhatsappChatRoutesData, ThrowOnError>): RequestResult<FindWhatsappChatRoutesResponses, FindWhatsappChatRoutesErrors, ThrowOnError> => (options.client ?? client).get<FindWhatsappChatRoutesResponses, FindWhatsappChatRoutesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -4175,7 +4175,7 @@ export const findWhatsappChatRoutes = <ThrowOnError extends boolean = false>(opt
 /**
  * Choose who answers a set of a WhatsApp number’s chats
  *
- * Up to 200 chats the number lists at once: `none` stops answering them (their messages are only kept), `default` has the number’s default bot answer them, `bot` one of the caller’s bots (`botId`). A chat not allowed yet is allowed. Answers the number’s chats as they are now.
+ * Up to 200 chats the number lists at once: `none` stops answering them (their messages are only kept), `default` has the number’s default bot answer them, `bot` one of the caller’s bots (`botId`). A chat not allowed yet is allowed. Answers the chats named as they are now, in the order the number lists them.
  */
 export const routeWhatsappChats = <ThrowOnError extends boolean = false>(options: Options<RouteWhatsappChatsData, ThrowOnError>): RequestResult<RouteWhatsappChatsResponses, RouteWhatsappChatsErrors, ThrowOnError> => (options.client ?? client).post<RouteWhatsappChatsResponses, RouteWhatsappChatsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
