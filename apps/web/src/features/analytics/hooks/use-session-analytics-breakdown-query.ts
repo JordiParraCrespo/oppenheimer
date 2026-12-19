@@ -1,7 +1,7 @@
 import type { SessionAnalyticsBreakdownQuery } from '@oppenheimer/frontend-consumer';
+import { useSearchPage } from '@oppenheimer/frontend-web';
 import { useMemo } from 'react';
 import { ANALYTICS_PAGE_SIZE } from '../lib/analytics-page';
-import { useAnalyticsPage } from './use-analytics-page';
 import { useSessionsGroup } from './use-analytics-view';
 import { useSessionAnalyticsQuery } from './use-session-analytics-query';
 
@@ -12,7 +12,7 @@ import { useSessionAnalyticsQuery } from './use-session-analytics-query';
 export function useSessionAnalyticsBreakdownQuery(): SessionAnalyticsBreakdownQuery {
   const range = useSessionAnalyticsQuery();
   const { group } = useSessionsGroup();
-  const { page } = useAnalyticsPage();
+  const { page } = useSearchPage();
   return useMemo(
     () => ({ ...range, group, page, limit: ANALYTICS_PAGE_SIZE }),
     [range, group, page],

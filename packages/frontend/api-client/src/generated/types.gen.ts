@@ -4095,27 +4095,6 @@ export type WorkStageWeekDto = {
     moves: number;
 };
 
-export type WorkMilestoneDto = {
-    milestoneId: string;
-    name: string;
-    projectId: string;
-    done: number;
-    total: number;
-    targetDate?: string | null;
-    /**
-     * When it reaches 100% at the last four weeks’ pace; null with no pace.
-     */
-    projectedDate?: string | null;
-    /**
-     * Projected past its target, or its target passed with work left.
-     */
-    late: boolean;
-    /**
-     * Tasks completed per week over the last four weeks.
-     */
-    pacePerWeek: number;
-};
-
 export type WorkTodoDayDto = {
     day: string;
     /**
@@ -4176,10 +4155,6 @@ export type WorkAnalyticsResponseDto = {
      * The Mondays of the weeks the range touches.
      */
     weeks: Array<string>;
-    /**
-     * More tasks qualified than one read follows; the figures are of the first ones only.
-     */
-    truncated: boolean;
     tiles: WorkTilesDto;
     /**
      * Per day, in the order of `days`.
@@ -4192,10 +4167,9 @@ export type WorkAnalyticsResponseDto = {
      */
     stages: Array<WorkStageWeekDto>;
     /**
-     * Open milestones, late ones first.
+     * Milestones with tasks not all done, whatever the range; `GET /plan/analytics/milestones` lists them a page at a time.
      */
-    milestones: Array<WorkMilestoneDto>;
-    milestonesTruncated: boolean;
+    openMilestones: number;
     /**
      * The first day TODO days were logged in the workspace; null for none yet.
      */
@@ -4203,6 +4177,48 @@ export type WorkAnalyticsResponseDto = {
     todo: Array<WorkTodoDayDto>;
     projects: Array<WorkRowDto>;
     milestoneRows: Array<WorkRowDto>;
+};
+
+export type WorkMilestoneDto = {
+    milestoneId: string;
+    name: string;
+    projectId: string;
+    done: number;
+    total: number;
+    targetDate?: string | null;
+    /**
+     * When it reaches 100% at the last four weeks’ pace; null with no pace.
+     */
+    projectedDate?: string | null;
+    /**
+     * Projected past its target, or its target passed with work left.
+     */
+    late: boolean;
+    /**
+     * Tasks completed per week over the last four weeks.
+     */
+    pacePerWeek: number;
+};
+
+export type WorkMilestonesMetaDto = {
+    /**
+     * Open milestones in all, across every page.
+     */
+    total: number;
+    /**
+     * 1-based page answered; the last one when the one asked for is past the end.
+     */
+    page: number;
+    /**
+     * Milestones per page.
+     */
+    limit: number;
+    totalPages: number;
+};
+
+export type WorkMilestonesResponseDto = {
+    data: Array<WorkMilestoneDto>;
+    meta: WorkMilestonesMetaDto;
 };
 
 export type TaskColumnPageMetaDto = {
@@ -17651,6 +17667,46 @@ export type FindWorkAnalyticsResponses = {
 };
 
 export type FindWorkAnalyticsResponse = FindWorkAnalyticsResponses[keyof FindWorkAnalyticsResponses];
+
+export type FindWorkMilestonesData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * At most 50.
+         */
+        limit?: number;
+        page?: number;
+        projectId?: string;
+        timeZone: string;
+        to: string;
+        from: string;
+    };
+    url: '/api/v1/plan/analytics/milestones';
+};
+
+export type FindWorkMilestonesErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindWorkMilestonesError = FindWorkMilestonesErrors[keyof FindWorkMilestonesErrors];
+
+export type FindWorkMilestonesResponses = {
+    200: WorkMilestonesResponseDto;
+};
+
+export type FindWorkMilestonesResponse = FindWorkMilestonesResponses[keyof FindWorkMilestonesResponses];
 
 export type FindTaskColumnData = {
     body?: never;

@@ -1,10 +1,4 @@
-import {
-  TASK_STATUSES,
-  type TaskStatus,
-  WORK_ANALYTICS_MAX_MILESTONES,
-  WORK_STAGES,
-  type WorkStage,
-} from '@oppenheimer/shared';
+import { TASK_STATUSES, type TaskStatus, WORK_STAGES, type WorkStage } from '@oppenheimer/shared';
 import { costOf } from '@oppenheimer/shared/pricing';
 
 /**
@@ -17,7 +11,7 @@ import { costOf } from '@oppenheimer/shared/pricing';
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 /** How far back a milestone's pace is read: the last four weeks. */
-const PACE_DAYS = 28;
+export const PACE_DAYS = 28;
 
 /** One `plan_event` row of a task, with the day it happened on in the reader's zone. */
 export interface WorkEvent {
@@ -52,6 +46,9 @@ export interface WorkMilestone {
   done: number;
   total: number;
 }
+
+/** A milestone the report names: its rows are titled by it and filed under its project. */
+export type WorkMilestoneName = Pick<WorkMilestone, 'id' | 'name' | 'projectId'>;
 
 /** One session's measures over the range: the reader's time on it and its tokens priced. */
 export interface WorkSessionMeasure {
@@ -97,18 +94,6 @@ export interface WorkStint {
   leftDay: string;
   /** Where the task was filed when it left. */
   projectId: string;
-}
-
-/** Rows by a key, each group in the order the rows came in. */
-export function groupBy<T>(rows: readonly T[], keyOf: (row: T) => string): Map<string, T[]> {
-  const out = new Map<string, T[]>();
-  for (const row of rows) {
-    const key = keyOf(row);
-    const list = out.get(key);
-    if (list) list.push(row);
-    else out.set(key, [row]);
-  }
-  return out;
 }
 
 /** The value at `q` (0 to 1) of `values`, between the two nearest when it falls between them. */
@@ -341,7 +326,8 @@ export interface MilestoneProjection {
 /**
  * When a milestone finishes at the pace of the last four weeks, against its
  * target. With no pace it has no projection, and is late once its target has
- * passed with work left.
+ * passed with work left. The days left are counted in whole numbers, as the
+ * milestones' page orders them in SQL, so the order and the flag agree.
  */
 export function projectMilestone(
   milestone: Pick<WorkMilestone, 'done' | 'total' | 'targetDate'>,
@@ -359,7 +345,7 @@ export function projectMilestone(
       pacePerWeek,
     };
   }
-  const projectedDate = addDays(today, Math.ceil(remaining / pacePerDay));
+  const projectedDate = addDays(today, Math.ceil((remaining * PACE_DAYS) / completedLastFourWeeks));
   return {
     projectedDate,
     late: milestone.targetDate !== null && projectedDate > milestone.targetDate,
@@ -529,9 +515,8 @@ export interface WorkSources {
   tasks: ReadonlyMap<string, WorkTask>;
   /** Milestone retargets in the range: where each was filed. */
   retargets: readonly { projectId: string; milestoneId: string }[];
-  milestones: readonly WorkMilestone[];
-  /** Tasks completed per milestone over the last four weeks. */
-  pace: ReadonlyMap<string, number>;
+  /** The milestones the events, retargets and session links name; a deleted one is absent. */
+  milestones: readonly WorkMilestoneName[];
   sessions: ReadonlyMap<string, WorkSessionMeasure>;
   /**
    * The tasks of each session measured, whether or not the task had Plan
@@ -541,8 +526,6 @@ export interface WorkSources {
   measuredFrom: string | null;
   blockedNow: number;
 }
-
-export interface WorkMilestoneRow extends WorkMilestone, MilestoneProjection {}
 
 export interface WorkReport {
   completed: number;
@@ -561,8 +544,6 @@ export interface WorkReport {
   completedByPersonByDay: number[];
   completedByAgentByDay: number[];
   stages: WorkStageWeek[];
-  milestones: WorkMilestoneRow[];
-  milestonesTruncated: boolean;
   todo: WorkTodoDay[];
   projects: WorkRow[];
   milestoneRows: WorkRow[];
@@ -640,6 +621,7 @@ export function workReport(sources: WorkSources): WorkReport {
     set.add(sessionId);
     sessionsOfMilestone.set(milestoneId, set);
   }
+  const milestoneProjects = new Map(sources.milestones.map((m) => [m.id, m.projectId]));
   const milestoneRows = rows(
     (item) => item.milestoneId,
     completions,
@@ -650,23 +632,11 @@ export function workReport(sources: WorkSources): WorkReport {
       costOfSessions(
         [...(sessionsOfMilestone.get(milestoneId) ?? [])].map((id) => sources.sessions.get(id)),
       ),
-    [...sessionsOfMilestone.keys()].filter((id) =>
-      sources.milestones.some((m) => m.id === id && inProject(m.projectId)),
-    ),
+    [...sessionsOfMilestone.keys()].filter((id) => {
+      const projectId = milestoneProjects.get(id);
+      return projectId !== undefined && inProject(projectId);
+    }),
   );
-
-  const open = sources.milestones
-    .filter((milestone) => inProject(milestone.projectId) && milestone.done < milestone.total)
-    .map((milestone) => ({
-      ...milestone,
-      ...projectMilestone(milestone, sources.pace.get(milestone.id) ?? 0, sources.to),
-    }))
-    .sort(
-      (a, b) =>
-        Number(b.late) - Number(a.late) ||
-        (a.targetDate ?? '9999-12-31').localeCompare(b.targetDate ?? '9999-12-31') ||
-        a.name.localeCompare(b.name),
-    );
 
   return {
     completed: completions.length,
@@ -684,8 +654,6 @@ export function workReport(sources: WorkSources): WorkReport {
     completedByPersonByDay,
     completedByAgentByDay,
     stages: stageWeeks(stints, sources.weeks),
-    milestones: open.slice(0, WORK_ANALYTICS_MAX_MILESTONES),
-    milestonesTruncated: open.length > WORK_ANALYTICS_MAX_MILESTONES,
     todo: todoDays(
       sources.events,
       sources.tasks,
@@ -757,4 +725,35 @@ function rows(
       };
     })
     .sort((a, b) => b.completed - a.completed || b.attendedSeconds - a.attendedSeconds);
+}
+
+/** Every milestone the report can name: those the log, the retargets and the session links carry. */
+export function milestonesNamed(
+  events: Iterable<readonly Pick<WorkEvent, 'milestoneId'>[]>,
+  retargets: readonly { milestoneId: string }[],
+  links: readonly Pick<WorkSessionLink, 'milestoneId'>[],
+): string[] {
+  const ids = new Set<string>();
+  for (const log of events)
+    for (const event of log) if (event.milestoneId) ids.add(event.milestoneId);
+  for (const row of retargets) ids.add(row.milestoneId);
+  for (const link of links) if (link.milestoneId) ids.add(link.milestoneId);
+  return [...ids];
+}
+
+/** An open milestone of the panel's page, with when it finishes at its pace. */
+export interface WorkOpenMilestone extends WorkMilestone, MilestoneProjection {}
+
+/**
+ * A page of open milestones, each projected from the tasks completed on it in
+ * the four weeks to `today`, in the order the page came in.
+ */
+export function openMilestonesOf(
+  rows: readonly (WorkMilestone & { completedLastFourWeeks: number })[],
+  today: string,
+): WorkOpenMilestone[] {
+  return rows.map(({ completedLastFourWeeks, ...milestone }) => ({
+    ...milestone,
+    ...projectMilestone(milestone, completedLastFourWeeks, today),
+  }));
 }

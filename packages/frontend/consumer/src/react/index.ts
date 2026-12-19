@@ -397,6 +397,7 @@ export {
   useSuspenseStartSession,
   useSuspenseTaskBoard,
   useSuspenseWorkAnalytics,
+  useSuspenseWorkMilestones,
   useTaskCounts,
   useTasks,
   useTriageTask,

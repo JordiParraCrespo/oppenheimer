@@ -1,33 +1,30 @@
 import {
   BarChart,
   type BarDatum,
-  BarList,
   ChartLegend,
   type ChartSeries,
   Panel,
   PanelGrid,
 } from '@oppenheimer/design-system-web';
-import type { WorkAnalytics, WorkMilestone } from '@oppenheimer/frontend-consumer';
+import type { WorkAnalytics } from '@oppenheimer/frontend-consumer';
 import { calendarAxis, formatCalendarDay } from '@oppenheimer/frontend-web';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { measuredTodo, shareOf } from '../lib/work-analytics';
+import { measuredTodo } from '../lib/work-analytics';
 
 /**
- * The open milestones, late ones first, each done against total with the
- * day it finishes at the last four weeks' pace against its target; and the
- * To do list, planned against done each day, drawn only from the day TODO
- * days were first logged.
+ * The open milestones' panel beside the To do list, planned against done
+ * each day, drawn only from the day TODO days were first logged.
  */
 export function WorkPlanPanels({
   data,
   locale,
-  milestoneLink,
+  milestones,
 }: {
   data: WorkAnalytics;
   locale: string;
-  /** Plan filtered to the milestone, around its label. */
-  milestoneLink: (milestone: WorkMilestone, label: ReactNode) => ReactNode;
+  /** The open milestones' panel, a read of its own. */
+  milestones: ReactNode;
 }) {
   const { t } = useTranslation();
   const day = (iso: string) => formatCalendarDay(iso, locale);
@@ -47,45 +44,9 @@ export function WorkPlanPanels({
     values: { planned: row.planned ?? 0, done: row.done ?? 0 },
   }));
 
-  const outlook = (milestone: WorkMilestone) => {
-    const target = milestone.targetDate
-      ? t('analytics.work.milestones.target', { date: day(milestone.targetDate) })
-      : t('analytics.work.milestones.noTarget');
-    const projected = milestone.projectedDate
-      ? t('analytics.work.milestones.projected', { date: day(milestone.projectedDate) })
-      : t('analytics.work.milestones.noPace');
-    const late = milestone.late ? `${t('analytics.work.milestones.late')} · ` : '';
-    return `${late}${projected} · ${target}`;
-  };
-
   return (
     <PanelGrid>
-      <Panel
-        title={t('analytics.work.milestones.title')}
-        meta={t('analytics.work.milestones.meta')}
-      >
-        {data.milestones.length ? (
-          <BarList
-            rows={data.milestones.map((milestone) => ({
-              key: milestone.milestoneId,
-              label: milestoneLink(milestone, milestone.name),
-              value: t('analytics.work.milestones.progress', {
-                done: milestone.done,
-                total: milestone.total,
-              }),
-              share: shareOf(milestone.done, milestone.total),
-              detail: outlook(milestone),
-            }))}
-          />
-        ) : (
-          <p className="m-0 text-sm text-fg-muted">{t('analytics.work.milestones.none')}</p>
-        )}
-        {data.milestonesTruncated ? (
-          <p className="m-0 text-xs text-fg-muted">
-            {t('analytics.work.milestones.truncated', { count: data.milestones.length })}
-          </p>
-        ) : null}
-      </Panel>
+      {milestones}
       <Panel
         title={t('analytics.work.todo.title')}
         meta={
