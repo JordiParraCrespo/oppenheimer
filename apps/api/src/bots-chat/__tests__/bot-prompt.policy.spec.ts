@@ -89,7 +89,9 @@ describe('composeBotSystemPrompt', () => {
       ...base,
       tools: [{ name: 'remember', description: 'Saves one fact.' }],
     });
-    expect(remembers).toMatch(/# What you remember[\s\S]*In the turn you learn it, without asking/);
+    expect(remembers).toMatch(
+      /# What you remember[\s\S]*Save it in the turn you learn it, without asking/,
+    );
     expect(composeBotSystemPrompt(base)).not.toContain('# What you remember');
     // 2026-11-10: what it learns about the person goes in the memory all
     // their bots read.
