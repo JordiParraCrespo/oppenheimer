@@ -102,4 +102,28 @@ describe('the Inbox and its marks', () => {
     expect(counts.filter((count) => count !== undefined && count > 2)).toEqual([]);
     expect([...lookupMarks.mock.calls[1][0]]).toEqual(['approval:ap-2', 'approval:ap-3']);
   });
+
+  it('keeps the items an earlier gap answered while the next gap loads', async () => {
+    let pending = [approval('ap-1')];
+    const { result, counts, lookupMarks, queryClient } = setup(() => pending, new Set());
+    await waitFor(() => expect(result.current).toBe(1));
+
+    pending = [approval('ap-1'), approval('ap-2')];
+    await act(() => queryClient.refetchQueries({ queryKey: botsKeys.pendingApprovals() }));
+    await waitFor(() => expect(result.current).toBe(2));
+
+    let answer: (marks: InboxMarkEntity[]) => void = () => {};
+    lookupMarks.mockImplementationOnce(
+      () => new Promise<InboxMarkEntity[]>((resolve) => (answer = resolve)),
+    );
+    const settled = counts.length;
+    pending = [approval('ap-1'), approval('ap-2'), approval('ap-3')];
+    await act(() => queryClient.refetchQueries({ queryKey: botsKeys.pendingApprovals() }));
+    await waitFor(() => expect(lookupMarks).toHaveBeenCalledTimes(3));
+    expect(counts.slice(settled).filter((count) => count !== undefined && count < 2)).toEqual([]);
+
+    await act(async () => answer([]));
+    await waitFor(() => expect(result.current).toBe(3));
+    expect(counts.slice(settled).filter((count) => count !== undefined && count < 2)).toEqual([]);
+  });
 });

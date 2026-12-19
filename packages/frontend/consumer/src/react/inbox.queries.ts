@@ -9,6 +9,7 @@ import {
   withCacheOnSuccess,
 } from '@oppenheimer/frontend-core/react';
 import {
+  keepPreviousData,
   type QueryKey,
   skipToken,
   type UseMutationOptions,
@@ -259,6 +260,8 @@ function useInboxMarksQuery(sources: SourceQueries, pulls: PullQueries) {
  * about (a session that started waiting, an approval just raised), asked by
  * those keys. Until it answers, those items are held back; once the lookup
  * reads again and asks them itself, there is no gap and this reads nothing.
+ * While the next gap loads, the last answer stays: the keys it asked are still
+ * known, so an item already on screen does not drop out for a round trip.
  */
 function useMarkGap(sources: InboxSources | null, lookup: InboxMarkLookup | undefined) {
   const app = useConsumerApp();
@@ -273,6 +276,7 @@ function useMarkGap(sources: InboxSources | null, lookup: InboxMarkLookup | unde
       missing.length > 0
         ? async () => ({ keys: missing, marks: await app.inbox.lookupMarks(missing) })
         : skipToken,
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -496,7 +500,10 @@ async function writeMarks(
   keys: Iterable<string>,
   next: readonly InboxMarkEntity[],
 ): Promise<MarksContext> {
-  const cancelled = queryClient.cancelQueries({ queryKey: inboxKeys.marks() });
+  // Only the lookup: a key written counts as the lookup's, so a gap answering
+  // late cannot put an old mark back, and cancelling its first fetch would
+  // hold its items back until the next lookup.
+  const cancelled = queryClient.cancelQueries({ queryKey: inboxKeys.markLookup() });
   const previous = queryClient.getQueriesData<InboxMarkLookup>({ queryKey: inboxKeys.marks() });
   setMarks(queryClient, keys, next);
   await cancelled;
