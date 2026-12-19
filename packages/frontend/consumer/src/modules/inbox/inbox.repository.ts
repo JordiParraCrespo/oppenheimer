@@ -3,7 +3,7 @@ import {
   type InboxMarkResponseDto,
   type InboxReportResponseDto,
 } from '@oppenheimer/api-client';
-import { AppError, callApi } from '@oppenheimer/frontend-core';
+import { callApi, type WalkedPage, walkPages } from '@oppenheimer/frontend-core';
 import { INBOX_MARKS_LOOKUP_MAX, INBOX_REPORTS_PAGE_MAX } from '@oppenheimer/shared/schemas/inbox';
 import { injectable } from 'inversify';
 import { InboxErrors } from './inbox.errors';
@@ -108,28 +108,16 @@ export class InboxRepository {
    * does.
    */
   async findOpenReports(): Promise<InboxReportWalk> {
-    const reports: InboxReportEntity[] = [];
-    let cursor: string | undefined;
-    for (let page = 1; page <= REPORT_WALK_PAGES_MAX; page++) {
-      let next: string | null;
-      try {
-        next = await this.readReportPage(reports, cursor);
-      } catch (error) {
-        if (page === 1) throw error;
-        return {
-          reports,
-          stoppedShort: new AppError(InboxErrors.REPORTS_STOPPED_SHORT, { cause: error }),
-        };
-      }
-      // A cursor the walk already sent would loop for ever; stop instead.
-      if (!next || next === cursor) return { reports, stoppedShort: null };
-      cursor = next;
-    }
-    return { reports, stoppedShort: new AppError(InboxErrors.REPORTS_STOPPED_SHORT) };
+    const { items, stoppedShort } = await walkPages({
+      readPage: (cursor?: string) => this.readReportPage(cursor),
+      maxPages: REPORT_WALK_PAGES_MAX,
+      stoppedShort: InboxErrors.REPORTS_STOPPED_SHORT,
+    });
+    return { reports: items, stoppedShort };
   }
 
-  /** One page of the open reports into `into`; the cursor for the next, null after the last. */
-  private readReportPage(into: InboxReportEntity[], cursor?: string): Promise<string | null> {
+  /** One page of the open reports, with the cursor for the next (null after the last). */
+  private readReportPage(cursor?: string): Promise<WalkedPage<InboxReportEntity, string>> {
     return callApi(InboxErrors.FETCH_REPORTS_FAILED, async (api) => {
       const { data, meta } = await api.body(
         heyApiSdk.findInboxReports({
@@ -137,8 +125,7 @@ export class InboxRepository {
         }),
         (body) => Array.isArray(body.data),
       );
-      into.push(...data.map(toReport));
-      return meta.nextCursor ?? null;
+      return { items: data.map(toReport), next: meta.nextCursor || null };
     });
   }
 

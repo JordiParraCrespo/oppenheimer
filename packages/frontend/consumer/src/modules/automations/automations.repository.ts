@@ -6,7 +6,7 @@ import {
   heyApiSdk,
   type UpdateAutomationRequest,
 } from '@oppenheimer/api-client';
-import { AppError, callApi } from '@oppenheimer/frontend-core';
+import { callApi, walkPages } from '@oppenheimer/frontend-core';
 import { isCodingAgentId } from '@oppenheimer/shared/agents';
 import type { TriggerFilter } from '@oppenheimer/shared/automations';
 import { CLOUD_AGENT_IDS } from '@oppenheimer/shared/schemas/cloud-agent';
@@ -332,28 +332,18 @@ export class AutomationsRepository {
    * stopped short, as reaching the bound does. A run that a newer one pushed
    * onto the next page mid-walk is read once.
    */
-  async findEveryRun(filter: Omit<RunsFilter, 'page' | 'limit'>): Promise<RunWalk> {
-    const items = new Map<string, AutomationRunEntity>();
-    for (let page = 1; page <= RUN_WALK_PAGES_MAX; page++) {
-      let answer: RunPage;
-      try {
-        answer = await this.findRuns({ ...filter, page, limit: RUN_WALK_PAGE_SIZE });
-      } catch (error) {
-        if (page === 1) throw error;
-        return {
-          items: [...items.values()],
-          stoppedShort: new AppError(AutomationsErrors.RUNS_STOPPED_SHORT, { cause: error }),
-        };
-      }
-      for (const run of answer.items) if (!items.has(run.id)) items.set(run.id, run);
-      if (answer.items.length === 0 || page * RUN_WALK_PAGE_SIZE >= answer.total) {
-        return { items: [...items.values()], stoppedShort: null };
-      }
-    }
-    return {
-      items: [...items.values()],
-      stoppedShort: new AppError(AutomationsErrors.RUNS_STOPPED_SHORT),
-    };
+  findEveryRun(filter: Omit<RunsFilter, 'page' | 'limit'>): Promise<RunWalk> {
+    return walkPages({
+      readPage: async (cursor?: number) => {
+        const page = cursor ?? 1;
+        const answer = await this.findRuns({ ...filter, page, limit: RUN_WALK_PAGE_SIZE });
+        const last = answer.items.length === 0 || page * RUN_WALK_PAGE_SIZE >= answer.total;
+        return { items: answer.items, next: last ? null : page + 1 };
+      },
+      maxPages: RUN_WALK_PAGES_MAX,
+      stoppedShort: AutomationsErrors.RUNS_STOPPED_SHORT,
+      keyOf: (run) => run.id,
+    });
   }
 
   history(filter: RunHistoryFilter): Promise<RunHistory> {
