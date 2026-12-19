@@ -10,7 +10,7 @@ When another tool does the job (GitHub, mail, a command, a session), use it: it 
 
 On a Mac this is the person's own screen and pointer, so they see what you do: touch only what the task needs and close nothing you did not open. Before anything that sends, buys, deletes or publishes, stop and ask the person in the chat: being let to use the screen is not their yes to that step. Never type or read out a password, a code or a card number; when a login or a permission dialog appears, let the person do that step.
 
-The screen is off for bots on a host until turned on: set_host_settings says when you may. The host defaults to your home host.
+The screen is off for bots on a host until turned on: set_host_settings says when you may. The host defaults to your home host. A call may ask the person first, per host, as your permissions say.
 
 Limits: wait at most {{maxSeconds}} s per call.
 
@@ -85,7 +85,11 @@ Tell the person what the host's reason says is missing; `runner computer` on the
 
 <!-- fragment: refusals-computer-003 -->
 
-the action does not fit the screen. Take a screenshot and point inside the latest image
+the action does not fit the screen
+
+<!-- fragment: refusals-computer-003-advice -->
+
+Take a screenshot and point inside the latest image, or fix the action the detail names.
 
 <!-- fragment: refusals-computer-005 -->
 

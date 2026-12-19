@@ -31,7 +31,10 @@ const REFUSALS: Readonly<Record<string, { meaning: string; advice?: string }>> =
     meaning: promptText('computer/tools.refusals-computer-002'),
     advice: promptText('computer/tools.refusals-computer-002-advice'),
   },
-  COMPUTER_003: { meaning: promptText('computer/tools.refusals-computer-003') },
+  COMPUTER_003: {
+    meaning: promptText('computer/tools.refusals-computer-003'),
+    advice: promptText('computer/tools.refusals-computer-003-advice'),
+  },
   COMPUTER_005: {
     meaning: promptText('computer/tools.refusals-computer-005'),
     advice: promptText('computer/tools.refusals-computer-005-advice'),
