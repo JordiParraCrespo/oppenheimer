@@ -32,6 +32,7 @@ import { useAnalyticsQuery } from '../hooks/use-analytics-query';
 import { useAnalyticsRange } from '../hooks/use-analytics-view';
 import { SUBSCRIPTION_FIGURES as FIGURES } from '../lib/kpi-figures';
 import {
+  dayStyle,
   formatMoney,
   formatMoneys,
   type SubscriptionRow,
@@ -58,7 +59,7 @@ export function AiSubscriptions() {
   const { data: analytics } = useSuspenseAnalytics(query);
   const [open, setOpen] = useState<Open>(null);
   const view = subscriptionsView(subscriptions, query, today);
-  const day = (value: string) => formatCalendarDay(value, locale);
+  const day = (value: string) => formatCalendarDay(value, locale, dayStyle(value, today));
   const none = t('analytics.table.none');
   const apiCost = analytics.totals.costUsd;
   const measured = apiCost !== null && apiCost > 0 && view.usdForDays > 0;

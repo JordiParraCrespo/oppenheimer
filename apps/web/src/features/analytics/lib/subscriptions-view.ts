@@ -154,3 +154,8 @@ export function editsOf(
   }
   return edits;
 }
+
+/** A renewal can be a year away: "Dec 17" alone would read as last week, so another year's day shows its year. */
+export function dayStyle(day: string, today: string): 'short' | 'shortWithYear' {
+  return day.slice(0, 4) === today.slice(0, 4) ? 'short' : 'shortWithYear';
+}

@@ -1,6 +1,6 @@
 import type { SubscriptionEntity } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
-import { centsOf, editsOf, subscriptionsView } from '../lib/subscriptions-view';
+import { centsOf, dayStyle, editsOf, subscriptionsView } from '../lib/subscriptions-view';
 
 const plan = (over: Partial<SubscriptionEntity>): SubscriptionEntity => ({
   id: 'a',
@@ -54,5 +54,10 @@ describe('centsOf', () => {
   it('reads a comma as the decimal point and refuses three decimals', () => {
     expect(centsOf('19,99')).toBe(1_999);
     expect(Number.isNaN(centsOf('1.999'))).toBe(true);
+  });
+
+  it('shows the year on a renewal next year, so a yearly plan just charged does not read as last week', () => {
+    expect(dayStyle('2027-12-17', '2026-12-19')).toBe('shortWithYear');
+    expect(dayStyle('2026-12-25', '2026-12-19')).toBe('short');
   });
 });

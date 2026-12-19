@@ -3,6 +3,7 @@
 "@oppenheimer/api": minor
 "@oppenheimer/api-client": minor
 "@oppenheimer/frontend-consumer": minor
+"@oppenheimer/frontend-web": minor
 "@oppenheimer/translations": minor
 "@oppenheimer/web": minor
 ---
