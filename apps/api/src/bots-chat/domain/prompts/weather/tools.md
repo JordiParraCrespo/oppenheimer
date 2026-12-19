@@ -1,20 +1,26 @@
-<!-- What `weather_forecast` tells a model: its description, its answers and its refusals, from `bot-weather-tools.factory.ts`. Every value keeps the interval it is for; nothing unread or uncovered is ever said as zero or as "no warnings". -->
+<!-- What `weather_forecast` tells a model: its description (the first line is the tool's one-line summary), its fields, its answers and its refusals, from `bot-weather-tools.factory.ts`. Every value keeps the interval it is for; nothing unread or uncovered is ever said as zero or as "no warnings". -->
 
 <!-- fragment: weather-forecast -->
 
-Reads the forecast for a place anywhere and a time window, and the official weather warnings that bear on it, separately. Ask for the place where the person will be at that time (they may be travelling), never their home by default: from what they said, or what you remember of their plans, and ask when neither tells you. In Spain it is AEMET, the official service: one municipality, its hourly forecast for about the next two days (temperature, precipitation, strongest gust, and the chance of precipitation per period) and its Meteoalerta warnings for the province. Elsewhere it is MET Norway's model forecast for the place's coordinates (temperature and precipitation by the hour, the chance of precipitation only where MET has it, no gusts), and no official warnings source is connected there yet. Give the window on the place's own clock (2026-11-30T10:00, no offset) unless the person gave an offset; the answer names the place's time zone and writes every time on it. Each value says the interval it is for: keep it when you answer, and never split a period's probability into hours. Never pick one of several places that share a name: ask the person. A value marked unavailable was not given: it is not zero. A window outside the forecast's coverage, a forecast too old to use, or warnings that could not be read are said as such: never answer them as a forecast or as "no warnings". At most {{callsPerTurn}} calls per turn.
+Forecast and official warnings for a place and time window, kept apart.
+
+Reads the forecast for one place and one time window, and the official weather warnings that bear on it, as two separate blocks. Ask for the place where the person will be at that time (they may be travelling), never their home by default: take it from what they said, or what you remember of their plans, and ask when neither tells you. Give the window on the place's own clock (2026-11-30T10:00, no offset) unless the person gave an offset; the answer names the place's time zone and writes every time on it. Each value says the interval it is for: keep it when you answer, and never split a period's chance of precipitation into hours. A value marked unavailable was not given: it is not zero. A window outside the forecast's coverage, a forecast too old to use, or warnings that could not be read are said as such: never answer them as a forecast or as "no warnings". It only reads.
+
+Coverage: in Spain it is AEMET, the official service: one municipality, its hourly forecast for about the next two days (temperature, precipitation, strongest gust, and the chance of precipitation per period) and its Meteoalerta warnings for the province. Elsewhere it is MET Norway's model forecast for the place's coordinates (temperature and precipitation by the hour, the chance of precipitation only where MET has it, no gusts), and no official warnings source is connected there yet.
+
+Limits: {{callsPerTurn}} forecasts a turn; the window is at most {{windowMaxHours}} hours.
 
 <!-- fragment: weather-forecast-location -->
 
-The place as the person named it: a town or city anywhere, in English, Spanish or its own language ("Londres", "London"), or a Spanish municipality's five-digit INE code. A Spanish town that shares its name with a place abroad at least as large (Guadalajara, Valencia) comes back as both, to ask between. Add a province, region or country only when the person gave or chose it, or plainly means it (the trip they told you about): a name several places share comes back as the list to ask them from, and guessing one forecasts the wrong town.
+The place as the person named it: a town or city anywhere, in English, Spanish or its own language ("Londres", "London"), or a Spanish municipality's five-digit municipal (INE) code. A Spanish town that shares its name with a place abroad at least as large (Guadalajara, Valencia) comes back as both, to ask between. Add a province, region or country only when the person gave or chose it, or plainly means it (the trip they told you about): a name several places share comes back as the list to ask them from, and guessing one forecasts the wrong town. Required.
 
 <!-- fragment: weather-forecast-start -->
 
-The window's start, as YYYY-MM-DDTHH:mm on the place's clock (no offset), or an ISO time with an offset.
+The window's start, as YYYY-MM-DDTHH:mm on the place's clock (no offset), or an ISO time with an offset. Required.
 
 <!-- fragment: weather-forecast-end -->
 
-The window's end, the same way; after the start, at most {{windowMaxHours}} hours later.
+The window's end, the same way; after the start, at most {{windowMaxHours}} hours later. Required.
 
 <!-- fragment: refused-turn-has -->
 
@@ -26,7 +32,7 @@ Refused: "{{value}}" is not a time. Write it as YYYY-MM-DDTHH:mm on the place's 
 
 <!-- fragment: refused-window-order -->
 
-Refused: the window ends before it starts.
+Refused: the window ends before it starts. Call again with the start first, then the end.
 
 <!-- fragment: refused-window-wide -->
 
@@ -34,7 +40,7 @@ Refused: the window is longer than {{windowMaxHours}} hours. Ask for the hours t
 
 <!-- fragment: refused-window-past -->
 
-Refused: the window ended at {{end}}, before now. A forecast says nothing about the past.
+Refused: the window ended at {{end}}, before now. A forecast says nothing about the past: ask for a window from now on.
 
 <!-- fragment: place-unknown -->
 
@@ -74,7 +80,7 @@ No forecast: the latest forecast was issued at {{issuedAt}}, more than {{staleHo
 
 <!-- fragment: forecast-outside -->
 
-No forecast for this window: the hourly forecast covers {{coverage}}, and the window is outside it. Say so; do not give a forecast for it.
+No forecast for this window: the hourly forecast covers {{coverage}}, and the window is outside it. Say so; do not give a forecast for it. Ask for a window inside that range, or say the forecast does not reach that far yet.
 
 <!-- fragment: forecast-outside-none -->
 
@@ -150,7 +156,7 @@ No warnings listed for the province, but AEMET's feed did not say how far ahead 
 
 <!-- fragment: warnings-unread -->
 
-These warnings are listed but could not be read, so their times are unknown: {{titles}}. Do not say there are no warnings.
+These warnings are listed but could not be read, so their times are unknown: {{titles}}. Say they could not be read; do not say there are no warnings.
 
 <!-- fragment: warnings-reach -->
 
