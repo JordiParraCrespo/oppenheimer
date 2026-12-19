@@ -53,7 +53,11 @@ const address = {
     .int()
     .positive()
     .describe(promptText('github/tools-pull-request.address-github-repo-id')),
-  number: z.number().int().positive().describe('The pull request number.'),
+  number: z
+    .number()
+    .int()
+    .positive()
+    .describe(promptText('github/tools-pull-request.address-number')),
 };
 
 const lineComment = z.object({
@@ -62,12 +66,21 @@ const lineComment = z.object({
     .min(1)
     .max(4096)
     .describe(promptText('github/tools-pull-request.line-comment-path')),
-  line: z.number().int().positive().describe('The line in the diff.'),
+  line: z
+    .number()
+    .int()
+    .positive()
+    .describe(promptText('github/tools-pull-request.line-comment-line')),
   side: z
     .enum(['LEFT', 'RIGHT'])
     .default('RIGHT')
     .describe(promptText('github/tools-pull-request.line-comment-side')),
-  body: z.string().trim().min(1).max(REVIEW_COMMENT_MAX),
+  body: z
+    .string()
+    .trim()
+    .min(1)
+    .max(REVIEW_COMMENT_MAX)
+    .describe(promptText('github/tools-pull-request.line-comment-body')),
 });
 
 type Address = { installation_id: string; github_repo_id: number; number: number };
@@ -101,7 +114,9 @@ const ciFinding = z.object({
     .min(1)
     .max(CI_FINDING_NEXT_MAX)
     .describe(promptText('github/tools-pull-request.ci-finding-next')),
-  confidence: z.enum(CI_FINDING_CONFIDENCE),
+  confidence: z
+    .enum(CI_FINDING_CONFIDENCE)
+    .describe(promptText('github/tools-pull-request.ci-finding-confidence')),
   evidence: z
     .array(z.string().trim().min(1).max(CI_FINDING_EVIDENCE_ITEM_MAX))
     .min(1)
@@ -162,7 +177,15 @@ export class BotPullRequestToolsFactory implements BotToolArea {
       }),
       input: z.strictObject({
         ...address,
-        findings: z.array(ciFinding).min(1).max(CI_FINDINGS_PER_RECORD_MAX),
+        findings: z
+          .array(ciFinding)
+          .min(1)
+          .max(CI_FINDINGS_PER_RECORD_MAX)
+          .describe(
+            promptText('github/tools-pull-request.record-ci-findings-findings', {
+              max: String(CI_FINDINGS_PER_RECORD_MAX),
+            }),
+          ),
       }),
       run: async (input, context) => {
         const headSha = await this.commandBus.execute<RecordCiFindingsCommand, string>(
@@ -202,7 +225,7 @@ export class BotPullRequestToolsFactory implements BotToolArea {
             .trim()
             .min(1)
             .max(REVIEW_COMMENT_MAX)
-            .describe('The comment (Markdown).'),
+            .describe(promptText('github/tools-pull-request.comment-on-pull-request-body')),
           path: z
             .string()
             .min(1)
@@ -279,8 +302,17 @@ export class BotPullRequestToolsFactory implements BotToolArea {
           verdict: z
             .enum(['approve', 'request_changes', 'comment'])
             .describe(promptText('github/tools-pull-request.review-pull-request-verdict')),
-          body: z.string().trim().max(REVIEW_COMMENT_MAX).optional().describe('The summary.'),
-          comments: z.array(lineComment).max(50).default([]),
+          body: z
+            .string()
+            .trim()
+            .max(REVIEW_COMMENT_MAX)
+            .optional()
+            .describe(promptText('github/tools-pull-request.review-pull-request-body')),
+          comments: z
+            .array(lineComment)
+            .max(50)
+            .default([])
+            .describe(promptText('github/tools-pull-request.review-pull-request-comments')),
         })
         .refine(
           (value) =>

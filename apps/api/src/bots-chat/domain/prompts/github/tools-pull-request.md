@@ -2,19 +2,31 @@
 
 <!-- fragment: address-installation-id -->
 
-The installation id from list_pull_requests.
+The installation id, from list_pull_requests.
 
 <!-- fragment: address-github-repo-id -->
 
-The repository id from list_pull_requests or list_repositories.
+The repository id, from list_pull_requests or list_repositories.
+
+<!-- fragment: address-number -->
+
+The pull request's number.
 
 <!-- fragment: line-comment-path -->
 
 The file, as get_pull_request lists it.
 
+<!-- fragment: line-comment-line -->
+
+The line in the diff.
+
 <!-- fragment: line-comment-side -->
 
-RIGHT (default) is the new file, LEFT the old.
+RIGHT for the new file, LEFT for the old one. Default RIGHT.
+
+<!-- fragment: line-comment-body -->
+
+The comment, in Markdown.
 
 <!-- fragment: ci-finding-check -->
 
@@ -30,7 +42,7 @@ Why it failed, in a sentence or two: the error, where, and what made it.
 
 <!-- fragment: ci-finding-flake -->
 
-"flake": it passes on a re-run of the same commit. "real": it fails the same way each time. "unsure": not re-run or not known.
+"flake": it passes on a re-run of the same commit. "real": it fails the same way each time. "unsure": not re-run, or not known.
 
 <!-- fragment: ci-finding-action -->
 
@@ -40,13 +52,25 @@ Why it failed, in a sentence or two: the error, where, and what made it.
 
 The action in words: what exactly to change, re-run or ask.
 
+<!-- fragment: ci-finding-confidence -->
+
+How sure you are of this finding: high, medium or low.
+
 <!-- fragment: ci-finding-evidence -->
 
-What it rests on: a line of the log, a file and line, a run you compared.
+What it rests on, one item each: a line of the log, a file and line, a run you compared.
 
 <!-- fragment: record-ci-findings -->
 
-Records what the failing checks on a pull request came to, one finding per check you looked into: why it failed, whether this change caused it, whether it is a flake, what to do, how sure you are, and the evidence. It is kept on the pull request's head and shown with its checks, so the person reads a verdict rather than a chat; a second record of a check on the same commit replaces the first. Read the failing checks with get_pull_request first, and look at a check's log before you judge it. At most {{ciFindingsPerRecordMax}} checks per call. It writes nothing to GitHub.
+Records your verdict on each failing check of a pull request, with its evidence.
+
+Records what the failing checks on a pull request came to, one finding per check you looked into: why it failed, whether this change caused it, whether it is a flake, what to do, how sure you are, and the evidence. The person sees the findings with the checks on the pull request's head, so they read a verdict rather than a chat; a push leaves them on the commit before, and a second record of a check on the same commit replaces the first. Read the failing checks with get_pull_request first, and read a check's log before you judge it. It writes nothing to GitHub: to say something there, use comment_on_pull_request.
+
+Limits: at most {{ciFindingsPerRecordMax}} checks per call.
+
+<!-- fragment: record-ci-findings-findings -->
+
+One finding per failing check you looked into, at most {{max}}.
 
 <!-- fragment: record-ci-findings-done -->
 
@@ -54,23 +78,29 @@ Recorded {{findingsCount}} finding{{suffix}} on #{{number}} at {{headSha}}: {{ch
 
 <!-- fragment: comment-on-pull-request -->
 
-Posts a comment on a pull request in the person's name: on its conversation, or on one line of its diff when path and line are given. Use review_pull_request to approve or ask for changes instead.
+Posts a comment on a pull request's conversation, or on one line of its diff.
+
+Posts the comment in the person's name, with their own GitHub account: on the conversation, or on one line of the diff when path and line are given. To approve or ask for changes, use review_pull_request instead. It asks the person first unless their permissions let it run.
+
+<!-- fragment: comment-on-pull-request-body -->
+
+The comment, in Markdown.
 
 <!-- fragment: comment-on-pull-request-path -->
 
-Only for a line comment: the file, as get_pull_request lists it.
+Only for a line comment: the file, as get_pull_request lists it. Default: none, a comment on the conversation.
 
 <!-- fragment: comment-on-pull-request-line -->
 
-With path: the line in the diff.
+Only with path: the line in the diff.
 
 <!-- fragment: comment-on-pull-request-side -->
 
-With path: RIGHT is the new file.
+Only with path: RIGHT for the new file, LEFT for the old one. Default RIGHT.
 
 <!-- fragment: comment-on-pull-request-message -->
 
-A line comment needs both path and line; leave both out to comment on the conversation.
+A line comment needs both path and line. Give both, or leave both out to comment on the conversation.
 
 <!-- fragment: comment-on-line-done -->
 
@@ -82,15 +112,27 @@ Commented on pull request #{{number}}: {{htmlUrl}}
 
 <!-- fragment: review-pull-request -->
 
-Submits a review in the person's name: approve, request changes, or comment, with an optional summary and up to 50 line comments. Approving does not merge; use merge_pull_request for that. Requesting changes or commenting needs a body or a line comment.
+Submits a review in the person's name: approve, request changes, or comment.
+
+Submits the review with the person's own GitHub account, with an optional summary and line comments. Approving does not merge: to merge, use merge_pull_request. Requesting changes or commenting needs a summary or a line comment. It asks the person first unless their permissions let it run.
+
+Limits: up to 50 line comments per review.
 
 <!-- fragment: review-pull-request-verdict -->
 
-approve, request_changes, or comment (neither).
+approve, request_changes, or comment (a review that neither approves nor asks for changes).
+
+<!-- fragment: review-pull-request-body -->
+
+The summary, in Markdown. Optional when you approve.
+
+<!-- fragment: review-pull-request-comments -->
+
+Line comments, each with path, line, side and body, up to 50. Default: none.
 
 <!-- fragment: review-pull-request-message -->
 
-Requesting changes or commenting needs a body or a line comment.
+Requesting changes or commenting needs a summary or a line comment. Add body or comments, then call again.
 
 <!-- fragment: review-submitted -->
 
@@ -98,39 +140,43 @@ Submitted the review ({{verdict}}) on pull request #{{number}}.
 
 <!-- fragment: merge-pull-request -->
 
-Merges an open pull request in the person's name, squash by default, at the head commit get_pull_request showed: if anything was pushed since, nothing merges and you should read it again. GitHub's branch rules decide; when they hold it (checks, a required review, a conflict), the answer says so and nothing is forced. Only an answer that says it merged is a merge; get_pull_request confirms its state.
+Merges an open pull request in the person's name, if GitHub's rules allow it.
+
+Merges with the person's own GitHub account, squash by default. It asks the person first unless their permissions let it run. Every merge is its own decision: no yes stands for a later merge. The merge is pinned to one head commit: head_sha when you give it, else the head when the call is made, which is the head a card shows, so a yes merges what the card showed and nothing pushed after it. GitHub's branch rules decide too: when they hold it (checks, a required review, a conflict), the answer says so and nothing is forced. Only an answer that says it merged is a merge; get_pull_request confirms the state.
 
 <!-- fragment: merge-pull-request-method -->
 
-How to merge; squash unless the repository or the person wants another.
+squash, merge or rebase. Default squash, unless the repository or the person wants another.
 
 <!-- fragment: merge-pull-request-head-sha -->
 
-The full head commit get_pull_request showed; the merge is refused if the head has moved since. The current head when omitted.
+The full head commit get_pull_request showed; the merge is refused if the head has moved since. Default: the head when you call.
 
 <!-- fragment: merge-nothing-to-merge -->
 
-Pull request #{{number}} is {{state}}; there is nothing to merge.
+Pull request #{{number}} is {{state}}, so there is nothing to merge. Tell the person; get_pull_request shows how it ended.
 
 <!-- fragment: merge-new-commits -->
 
-New commits were pushed to #{{number}} since you read it (head is now {{headSha}}). Read it again with get_pull_request before merging.
+New commits were pushed to #{{number}} since you read it (its head is now {{headSha}}), so nothing merged. Read it again with get_pull_request, then merge that head if it still should be.
 
 <!-- fragment: start-review-session -->
 
-Starts a review session for a pull request: a worktree of its head branch on a host, with Claude Code reviewing it. It returns at once with the session's id; if the host is offline the answer says it is queued. You are subscribed to it unless watch is false, so end your turn rather than check on it. The host defaults to your home host (not the project's default: a pull request names no project). A pull request from a fork cannot be reviewed this way.
+Starts a review session for one pull request on a host, and returns at once.
+
+Starts a session on a worktree of the pull request's head branch, with Claude Code reviewing it, and returns at once with the session's id. When the host is offline the session is queued and starts when the host is back. You are woken when the review needs input, ends or fails, unless watch is false, so end your turn rather than check on it. The host defaults to your home host, not a project's: a pull request names no project. A pull request from a fork cannot be reviewed this way. It asks the person first unless their permissions let it run.
 
 <!-- fragment: start-review-session-host-id -->
 
-The host to run on (from list_hosts).
+The host to run on (from list_hosts). Default: your home host.
 
 <!-- fragment: start-review-session-watch -->
 
-Be woken when the review needs input, ends or fails (default true).
+Be woken when the review needs input, ends or fails. Default true.
 
 <!-- fragment: start-review-session-normalize -->
 
-You have no home host; ask the person which host (list_hosts) to review on.
+You have no home host, so the review has nowhere to run. Ask the person which host to use (list_hosts lists them), then call again with its host_id.
 
 <!-- fragment: review-session-host-offline -->
 
