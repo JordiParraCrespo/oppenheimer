@@ -34,14 +34,13 @@ describe('storedRailOrder', () => {
   });
 
   it('restores the order a drop remembered', () => {
-    rememberRailOrder(['plan', 'sessions', 'inbox', 'automations', 'bots', 'pulls']);
+    rememberRailOrder(['plan', 'sessions', 'inbox', 'automations', 'bots', 'analytics']);
     expect(storedRailOrder()).toEqual([
       'plan',
       'sessions',
       'inbox',
       'automations',
       'bots',
-      'pulls',
       'analytics',
     ]);
   });
@@ -54,7 +53,6 @@ describe('storedRailOrder', () => {
       'plan',
       'bots',
       'sessions',
-      'pulls',
       'analytics',
     ]);
   });
@@ -71,13 +69,13 @@ describe('railLanding', () => {
   });
 
   it('opens on the Inbox for an order stored while it was in Plan', () => {
-    store(JSON.stringify(['pulls', 'bots', 'sessions', 'automations', 'plan']));
+    store(JSON.stringify(['analytics', 'bots', 'sessions', 'automations', 'plan']));
     expect(railLanding()).toBe('/inbox');
   });
 
   it('opens on the item the reader dragged to the top', () => {
-    rememberRailOrder(['pulls', 'inbox', 'bots', 'sessions', 'automations', 'plan']);
-    expect(railLanding()).toBe('/pulls');
+    rememberRailOrder(['analytics', 'inbox', 'bots', 'sessions', 'automations', 'plan']);
+    expect(railLanding()).toBe('/analytics');
   });
 });
 
@@ -94,7 +92,6 @@ describe('useRailOrder', () => {
       'bots',
       'plan',
       'sessions',
-      'pulls',
       'automations',
       'analytics',
     ]);
@@ -103,7 +100,6 @@ describe('useRailOrder', () => {
       'bots',
       'plan',
       'sessions',
-      'pulls',
       'automations',
       'analytics',
     ]);
@@ -126,6 +122,6 @@ describe("the phone's tab bar and menu", () => {
   it('puts every other rail item in the menu, so none is unreachable on a phone', () => {
     const shown = [...PHONE_TABS, ...PHONE_MENU].map((entry) => entry.id).sort();
     expect(shown).toEqual(RAIL_ROUTES.map((item) => item.id).sort());
-    expect(PHONE_MENU.map((entry) => entry.id)).toEqual(['pulls', 'automations', 'analytics']);
+    expect(PHONE_MENU.map((entry) => entry.id)).toEqual(['automations', 'analytics']);
   });
 });

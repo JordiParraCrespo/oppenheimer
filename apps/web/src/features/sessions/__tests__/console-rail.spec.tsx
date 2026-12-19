@@ -67,17 +67,16 @@ const description = (element: HTMLElement) =>
 
 describe('ConsoleRail', () => {
   it('draws the lists in the order the reader left them, under the mark that leads home', () => {
-    accountStorage.setItem('oppenheimer.rail.order', JSON.stringify(['plan', 'pulls']));
+    accountStorage.setItem('oppenheimer.rail.order', JSON.stringify(['plan', 'analytics']));
     render(<ConsoleRail />);
     expect(screen.getAllByRole('link').map((link) => link.getAttribute('aria-label'))).toEqual([
       'nav.home',
       'nav.inbox',
       'nav.plan',
-      'nav.pullRequests',
+      'nav.analytics',
       'nav.employees',
       'nav.sessions',
       'nav.automations',
-      'nav.analytics',
     ]);
     expect(screen.getByRole('link', { name: 'nav.home' }).getAttribute('href')).toBe('/');
   });

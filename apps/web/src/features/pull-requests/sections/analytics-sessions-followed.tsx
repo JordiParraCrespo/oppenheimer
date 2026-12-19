@@ -3,7 +3,6 @@ import type { PullRequestAnalytics } from '@oppenheimer/frontend-consumer';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { percentOf } from '../lib/analytics-view';
-import { pullRequestLink } from '../lib/pull-request-search';
 import { formatHours } from '../lib/view';
 
 /**
@@ -103,7 +102,8 @@ export function AnalyticsSessionsFollowed({
                   className="flex min-w-0 items-baseline gap-3 border-t border-border-subtle py-2.5 text-[13.5px]"
                 >
                   <Link
-                    {...pullRequestLink(review, 'chat')}
+                    to="/sessions/$sessionId"
+                    params={{ sessionId: review.sessionId }}
                     className="min-w-0 flex-1 truncate text-fg hover:underline"
                   >
                     #{review.number} {review.title}

@@ -49,7 +49,7 @@ import {
 )
 @Check(
   'CHK_bot_sections',
-  `"sections" <@ ARRAY['sessions', 'automations', 'plan', 'pulls']::character varying(16)[]`,
+  `"sections" <@ ARRAY['sessions', 'automations', 'plan']::character varying(16)[]`,
 )
 export class BotOrmEntity {
   @PrimaryGeneratedColumn('uuid')

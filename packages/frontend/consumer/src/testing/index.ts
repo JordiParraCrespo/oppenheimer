@@ -13,10 +13,6 @@ import {
 } from '../modules/automations/automation.entity';
 import { ProjectEntity } from '../modules/projects/project.entity';
 import {
-  PullRequestEntity,
-  type PullRequestEntityProps,
-} from '../modules/pull-requests/pull-request.entity';
-import {
   SessionCheckoutEntity,
   SessionEntity,
   type SessionEntityProps,
@@ -87,39 +83,6 @@ export function sessionEntity(overrides: Partial<SessionEntityProps> = {}): Sess
     createdAt: CREATED,
     place: 'worktree',
     folderPath: null,
-    ...overrides,
-  });
-}
-
-/** An open pull request by a person, small, checks passing. */
-export function pullRequestEntity(
-  overrides: Partial<PullRequestEntityProps> = {},
-): PullRequestEntity {
-  const number = overrides.number ?? 1;
-  return new PullRequestEntity({
-    installationId: 'installation-1',
-    githubRepoId: 1,
-    repository: 'acme/app',
-    number,
-    title: `PR ${number}`,
-    author: 'octo',
-    authorKind: 'person',
-    headRef: 'feature',
-    scope: 'mine',
-    lane: 'quick',
-    laneReason: { code: 'small_change', lines: 10, files: 1 },
-    additions: 5,
-    deletions: 5,
-    checks: 'passing',
-    mergeable: true,
-    blocker: null,
-    waitingSeconds: 0,
-    draft: false,
-    htmlUrl: `https://github.com/acme/app/pull/${number}`,
-    checksRefusal: null,
-    unread: [],
-    headSha: 'abc123',
-    openedAt: CREATED,
     ...overrides,
   });
 }

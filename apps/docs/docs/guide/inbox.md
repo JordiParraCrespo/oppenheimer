@@ -32,8 +32,8 @@ Items are not stored, with one exception: an item is there while its source says
 | --- | --- | --- | --- |
 | A session waiting on you | Sessions | its agent is waiting on a permission or an answer (it shows within seconds), it failed to start, or it has been starting for over a minute | An agent's permission prompt or multiple-choice questions are answered right in the Inbox; your answer is typed into its terminal. **Open session**; **Done** puts the card away and leaves the agent waiting |
 | A bot approval | Bots | a bot stopped on a tool set to ask | **Approve**, **Deny**, or **Open chat**; **Done** puts the card away and leaves the bot waiting |
-| A review request (when shown) | Pull requests | someone asked for your review | **Open**, **View on GitHub** |
-| A pull request ready to merge (when shown) | Pull requests | your pull request has nothing holding it | **Merge**, **Open**, **View on GitHub** |
+| A review request (when shown) | Pull requests | someone asked for your review | **View on GitHub** |
+| A pull request ready to merge (when shown) | Pull requests | your pull request has nothing holding it | **Merge**, **View on GitHub** |
 | A failed automation run | Automations | a run failed in the last 24 hours | **Run again**, **Open run** |
 | A session left unattended | Sessions | it is still open and has had no conversation activity for the minutes the sidebar's **Idle reminder** shows, ten unless your server is set otherwise (whether or not you opened it), whatever it is doing: at its prompt, waiting on you, stopped, failed or never started. Every open session should be moving or closed | **Reply here** opens the session on the card, live as on its own page (its chat and its terminal); talk to it there and it leaves the Inbox. **Open session** goes to its page; **Done** puts it away until the next activity. Turn it off for every session with **Idle reminder** (it shows the minutes, 10 unless your server is set otherwise) in the sessions sidebar's filter menu, or for one session with **Mute notifications** in its row's menu. A session whose agent is working, one being deleted and a closed one are never listed. Marking a session's "waiting on you" item **Done** does not put this one away |
 | A session's notice | an agent in a session | the agent ran `runner sessions notify "…"` | **Open session**; **Done** once read |
@@ -41,7 +41,7 @@ Items are not stored, with one exception: an item is there while its source says
 | A report | any agent with a token | it posted a problem, with up to four pictures | Write an answer and **Send answer**; the agent reads it. **Done** hides it without answering |
 | A task an agent made | a bot, or an agent with a token (MCP, CLI) | it added a task to your board, and you have not taken it up | **Put on today**, **Start session**; **Done** keeps it on the board as it is |
 
-Pull requests are off by default: agents open theirs under your GitHub account, so every one would wait here as yours to merge. Turn on **Show pull requests** in the filter menu to list review requests and ready merges; the choice is kept in this browser. The **Pull requests** page lists them either way.
+Pull requests are off by default: agents open theirs under your GitHub account, so every one would wait here as yours to merge. Turn on **Show pull requests** in the filter menu to list review requests and ready merges; the choice is kept in this browser.
 
 A task an agent made leaves the Inbox once you take it up: you give it a TODO day (here or in its dialog), start or link a session on it, or mark it **Done** (or **Delete** it), which keeps it on the board as it is. Only you take a task up: a session or a TODO day an agent gives it leaves it waiting. A task you make in the console never lands here. Tasks made through the CLI or an API token count as an agent's, even when you typed the command.
 

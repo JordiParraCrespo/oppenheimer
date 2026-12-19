@@ -141,8 +141,7 @@ function DictationButton({
  * Dictation, as a field's host takes it: the mic, the recorder while it is
  * recording or transcribing, and what went wrong last. The kit fills it
  * (`dictationSlots`); every host — `DictationFrame`, `Composer`,
- * `ChatComposer`, `DiffCommentDraft`, `ReviewDecision` — places the three
- * and knows nothing else about dictation.
+ * `ChatComposer` — places the three and knows nothing else about dictation.
  */
 interface DictationSlot {
   /** The `DictationButton`; absent, the host draws no mic. */

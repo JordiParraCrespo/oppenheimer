@@ -2,7 +2,6 @@ import {
   AlarmClock,
   Bot,
   ChartColumn,
-  GitPullRequest,
   Inbox,
   Layers,
   Terminal,
@@ -29,12 +28,6 @@ const LOOK = {
     labelKey: 'nav.sessions',
     shortLabelKey: 'nav.sessions',
     Icon: Terminal,
-  },
-  pulls: {
-    lists: ['pulls'],
-    labelKey: 'nav.pullRequests',
-    shortLabelKey: 'nav.pullRequestsShort',
-    Icon: GitPullRequest,
   },
   automations: {
     lists: ['automations'],

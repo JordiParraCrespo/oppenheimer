@@ -2,7 +2,7 @@ import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
 import { Check, Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 
 /**
- * The model a workspace's titles and briefs run on
+ * The model a workspace's session titles run on
  * (`1795955169667-AddUtilityModelSettings`): one row per workspace, both
  * choices nullable, null being automatic.
  */
