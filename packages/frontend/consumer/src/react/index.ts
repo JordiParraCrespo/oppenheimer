@@ -374,6 +374,7 @@ export {
   useSuspenseBotSlack,
 } from './slack.queries';
 export {
+  type BoardColumnRead,
   HOST_HOME,
   type HostHomeSessionInput,
   type LinkTaskSessionVariables,
@@ -390,11 +391,13 @@ export {
   useMoveTask,
   useMoveTasks,
   useStartTaskSession,
+  useSuspenseBoardColumns,
   useSuspensePlan,
   useSuspensePlanStats,
   useSuspenseStartSession,
   useSuspenseTaskBoard,
   useSuspenseWorkAnalytics,
+  useTaskCounts,
   useTasks,
   useTriageTask,
   useUnlinkTaskSession,

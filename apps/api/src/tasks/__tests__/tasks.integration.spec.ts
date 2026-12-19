@@ -27,7 +27,7 @@ import { TaskMapper } from '../task.mapper';
 /**
  * Plan's board against a real Postgres:
  * the order a column keeps under concurrent moves, the one milestone key and what it carries,
- * and the attach rule's lock. The schema is the migrations', so a wrong key fails here.
+ * the attach rule's lock, and a column read a page at a time. The schema is the migrations', so a wrong key fails here.
  */
 describe('tasks: the board (integration)', () => {
   let dataSource: DataSource;
@@ -205,6 +205,133 @@ describe('tasks: the board (integration)', () => {
     expect(await tasks.move(a, { status: 'todo', after: { kind: 'task', taskId: b.id } })).toBe(
       'stale-position',
     );
+  });
+
+  it('walks a column a page at a time in board order, with its total, past a card moved between two pages', async () => {
+    const cards = [];
+    for (const title of ['a', 'b', 'c', 'd', 'e']) cards.push(await add(title));
+    await add('done one', 'done');
+
+    const first = await tasks.findColumnPage(scope(), 'todo', {}, 2);
+    expect(first.items.map((t) => t.title)).toEqual(['a', 'b']);
+    expect(first.total).toBe(5);
+    expect(first.nextRank).toBe(first.items[1]?.rank);
+
+    // A card from the unread part moves to the top: the page already read stands for it.
+    await tasks.move(await reload(cards[3]?.id ?? ''), {
+      status: 'todo',
+      after: { kind: 'first' },
+    });
+    const second = await tasks.findColumnPage(scope(), 'todo', {}, 2, first.nextRank ?? undefined);
+    expect(second.items.map((t) => t.title)).toEqual(['c', 'e']);
+    expect(second.nextRank).toBeNull();
+    expect(second.total).toBe(5);
+  });
+
+  it('narrows a column to some projects or a milestone, total included, and shows another workspace nothing', async () => {
+    const milestone = MilestoneEntity.createNew({
+      organizationId,
+      projectId,
+      name: 'Launch',
+      startDate: null,
+      targetDate: null,
+      createdByUserId: userId,
+      actor: userActor(userId),
+    });
+    await milestones.insert(milestone);
+    await add('mobile');
+    await add('launch', 'todo', milestone.id);
+    const elsewhere = TaskEntity.createNew({
+      organizationId,
+      projectId: otherProjectId,
+      milestoneId: null,
+      status: 'todo',
+      title: 'atlas',
+      createdByUserId: userId,
+      actor: userActor(userId),
+      origin: 'person',
+    });
+    await tasks.insert(elsewhere, { status: 'todo', after: { kind: 'last' } });
+
+    const titles = async (filter: Parameters<TaskRepository['findColumnPage']>[2]) => {
+      const page = await tasks.findColumnPage(scope(), 'todo', filter, 50);
+      return { titles: page.items.map((t) => t.title), total: page.total };
+    };
+    expect(await titles({ projectIds: [otherProjectId] })).toEqual({ titles: ['atlas'], total: 1 });
+    expect(await titles({ projectIds: [projectId, otherProjectId] })).toEqual({
+      titles: ['mobile', 'launch', 'atlas'],
+      total: 3,
+    });
+    expect(await titles({ milestoneId: milestone.id })).toEqual({ titles: ['launch'], total: 1 });
+    const foreign = { ...scope(), organizationId: randomUUID() };
+    expect(await tasks.findColumnPage(foreign, 'todo', {}, 50)).toEqual({
+      items: [],
+      total: 0,
+      nextRank: null,
+    });
+  });
+
+  it('counts the board under its filter, overdue turning at the reader’s midnight, and adds up with the columns', async () => {
+    const due = async (
+      title: string,
+      status: TaskEntity['status'],
+      date: string | null,
+      time?: string,
+    ) => {
+      const task = await reload((await add(title, status)).id);
+      task.edit({ dueDate: date, ...(time ? { dueTime: time } : {}) });
+      expect(await tasks.saveFields(task)).toBe('saved');
+    };
+    await due('due yesterday', 'todo', '2026-12-18');
+    await due('due today, early', 'todo', '2026-12-19', '00:30');
+    await due('late, in progress', 'doing', '2026-12-01');
+    await due('late, but done', 'done', '2026-12-01');
+    await due('no date', 'review', null);
+    const elsewhere = TaskEntity.createNew({
+      organizationId,
+      projectId: otherProjectId,
+      milestoneId: null,
+      status: 'todo',
+      title: 'late elsewhere',
+      createdByUserId: userId,
+      actor: userActor(userId),
+      origin: 'person',
+    });
+    await tasks.insert(elsewhere, { status: 'todo', after: { kind: 'last' } });
+    const late = await reload(elsewhere.id);
+    late.edit({ dueDate: '2026-12-02' });
+    await tasks.saveFields(late);
+
+    const mine = { projectIds: [projectId] };
+    expect(await tasks.findCounts(scope(), {}, '2026-12-19')).toEqual({
+      open: 5,
+      doing: 1,
+      done: 1,
+      overdue: 3,
+    });
+    // Due today is not overdue, whatever its time; it is the next day.
+    expect(await tasks.findCounts(scope(), mine, '2026-12-19')).toEqual({
+      open: 4,
+      doing: 1,
+      done: 1,
+      overdue: 2,
+    });
+    expect((await tasks.findCounts(scope(), mine, '2026-12-18')).overdue).toBe(1);
+    expect((await tasks.findCounts(scope(), mine, '2026-12-20')).overdue).toBe(3);
+
+    const counts = await tasks.findCounts(scope(), mine, '2026-12-19');
+    let columns = 0;
+    for (const status of ['todo', 'doing', 'review', 'done'] as const) {
+      columns += (await tasks.findColumnPage(scope(), status, mine, 1)).total;
+    }
+    expect(columns).toBe(counts.open + counts.done);
+    const foreign = { ...scope(), organizationId: randomUUID() };
+    expect(await tasks.findCounts(foreign, {}, '2026-12-19')).toEqual({
+      open: 0,
+      doing: 0,
+      done: 0,
+      overdue: 0,
+    });
   });
 
   it('keeps a task’s milestone in its project, nulls only the milestone when the milestone goes, and moves tasks with their milestone', async () => {

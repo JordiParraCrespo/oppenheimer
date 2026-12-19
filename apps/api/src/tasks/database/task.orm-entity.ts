@@ -27,7 +27,7 @@ import {
 @Entity('task')
 @Unique('UQ_task_rank', ['organizationId', 'status', 'rank'])
 @Unique('UQ_task_organization_id', ['organizationId', 'id'])
-@Index('IDX_task_project', ['organizationId', 'projectId'])
+@Index('IDX_task_project_column', ['organizationId', 'projectId', 'status', 'rank'])
 @Index('IDX_task_milestone', ['organizationId', 'milestoneId', 'projectId'], {
   where: '"milestoneId" IS NOT NULL',
 })

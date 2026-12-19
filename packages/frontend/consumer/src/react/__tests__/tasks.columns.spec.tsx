@@ -1,0 +1,270 @@
+import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
+import type { TaskStatus } from '@oppenheimer/shared/schemas/task';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { type ReactNode, Suspense } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { TOKENS } from '../../di/tokens';
+import type { BoardFilter, TaskColumnPage } from '../../modules/tasks/board';
+import { TaskEntity } from '../../modules/tasks/task.entity';
+import type { TasksRepository } from '../../modules/tasks/tasks.repository';
+import { tasksKeys } from '../tasks.keys';
+import {
+  useMoveTask,
+  useMoveTasks,
+  useSuspenseBoardColumns,
+  useTaskCounts,
+} from '../tasks.queries';
+import { fakeKernel } from './fake-kernel';
+
+/**
+ * The board read a column at a time. What matters: each column asks for its
+ * own first page by status and narrowed as the board is, its head is the API's
+ * count and not the cards read, Show more reads the page after the cursor under
+ * the cards already there, a page that fails keeps them and says so, and a card
+ * moved between columns leaves one column's pages and enters the other's with
+ * both counts moving, all of it put back when the move is refused. Move to
+ * asks for the end of a column it has read only part of, and the header's
+ * counts are the API's, read again when a write settles.
+ */
+
+const at = new Date('2026-10-01T00:00:00Z');
+
+function task(id: string, status: TaskStatus = 'todo', rank = id): TaskEntity {
+  return new TaskEntity(
+    id,
+    'p-1',
+    null,
+    status,
+    rank,
+    id,
+    '',
+    null,
+    null,
+    status === 'done' ? at : null,
+    [],
+    at,
+    at,
+  );
+}
+
+function page(tasks: TaskEntity[], total: number, nextCursor: string | null = null) {
+  return { tasks, total, nextCursor } satisfies TaskColumnPage;
+}
+
+type ColumnFake = (
+  status: TaskStatus,
+  filter: BoardFilter,
+  cursor?: string,
+) => Promise<TaskColumnPage>;
+
+function setup(
+  findColumn: ColumnFake,
+  tasks: Partial<Pick<TasksRepository, 'findMilestones' | 'move' | 'findCounts'>> = {},
+) {
+  const app = fakeKernel({
+    [TOKENS.TasksRepository]: {
+      findColumn: vi.fn(findColumn),
+      findMilestones: vi.fn().mockResolvedValue([]),
+      ...tasks,
+    },
+    [TOKENS.ProjectsRepository]: { findAll: vi.fn().mockResolvedValue([]) },
+    [TOKENS.SessionsService]: { findAll: vi.fn().mockResolvedValue([]) },
+    [TOKENS.HostsRepository]: { findAll: vi.fn().mockResolvedValue([]) },
+  });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  function wrapper({ children }: { children: ReactNode }) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <OppenheimerProvider app={app}>
+          <Suspense>{children}</Suspense>
+        </OppenheimerProvider>
+      </QueryClientProvider>
+    );
+  }
+  return { wrapper, queryClient };
+}
+
+const ids = (rows: readonly TaskEntity[]) => rows.map((row) => row.id);
+
+describe('useSuspenseBoardColumns', () => {
+  it('asks each column for its own first page, narrowed as the board is, and heads it with the API’s count', async () => {
+    const findColumn = vi.fn<ColumnFake>(async (status) =>
+      status === 'todo' ? page([task('a'), task('b')], 120, 'after-b') : page([], 0),
+    );
+    const { wrapper } = setup(findColumn);
+    const filter = { projectIds: ['p-1'] };
+    const { result } = renderHook(() => useSuspenseBoardColumns(filter), { wrapper });
+
+    await waitFor(() => expect(result.current).not.toBeNull());
+    expect(findColumn.mock.calls.map(([status, asked, cursor]) => [status, asked, cursor])).toEqual(
+      (['todo', 'doing', 'review', 'done'] as const).map((status) => [status, filter, undefined]),
+    );
+    expect(ids(result.current.columns.todo.tasks)).toEqual(['a', 'b']);
+    expect(result.current.columns.todo.total).toBe(120);
+    expect(result.current.columns.todo.hasMore).toBe(true);
+    expect(result.current.columns.done.hasMore).toBe(false);
+  });
+
+  it('reads the page after the cursor under the cards already there, and keeps them when it fails', async () => {
+    let failNext = true;
+    const findColumn = vi.fn<ColumnFake>(async (status, _filter, cursor) => {
+      if (status !== 'todo') return page([], 0);
+      if (!cursor) return page([task('a'), task('b')], 3, 'after-b');
+      if (failNext) throw new Error('down');
+      return page([task('c')], 3);
+    });
+    const { wrapper } = setup(findColumn);
+    const { result } = renderHook(() => useSuspenseBoardColumns({}), { wrapper });
+    await waitFor(() => expect(result.current).not.toBeNull());
+
+    act(() => result.current.columns.todo.showMore());
+    await waitFor(() => expect(result.current.columns.todo.moreError).not.toBeNull());
+    expect(ids(result.current.columns.todo.tasks)).toEqual(['a', 'b']);
+    expect(result.current.error).toBeNull();
+
+    failNext = false;
+    act(() => result.current.columns.todo.showMore());
+    await waitFor(() => expect(ids(result.current.columns.todo.tasks)).toEqual(['a', 'b', 'c']));
+    expect(findColumn).toHaveBeenLastCalledWith('todo', {}, 'after-b');
+    expect(result.current.columns.todo.moreError).toBeNull();
+    expect(result.current.columns.todo.hasMore).toBe(false);
+  });
+});
+
+describe('a move between paged columns', () => {
+  function board(findColumn: ColumnFake, move: TasksRepository['move']) {
+    const { wrapper, queryClient } = setup(findColumn, { move: vi.fn(move) });
+    const rendered = renderHook(
+      () => ({ board: useSuspenseBoardColumns({}), move: useMoveTask() }),
+      { wrapper },
+    );
+    return { ...rendered, queryClient };
+  }
+
+  const firstPages: ColumnFake = async (status) => {
+    if (status === 'todo') return page([task('a'), task('b')], 40, 'after-b');
+    if (status === 'done') return page([task('z', 'done', 'k')], 300, 'after-z');
+    return page([], 0);
+  };
+
+  it('leaves one column’s pages and enters the other’s at the top, both counts moving, and the server’s answer settles it', async () => {
+    let answer!: (task: TaskEntity) => void;
+    let moved = false;
+    // The server's columns: what the read after the move answers once the move landed.
+    const server: ColumnFake = async (status, filter, cursor) => {
+      if (!moved) return firstPages(status, filter, cursor);
+      if (status === 'todo') return page([task('b')], 39, 'after-b');
+      if (status === 'done')
+        return page([task('a', 'done', 'b'), task('z', 'done', 'k')], 301, 'after-z');
+      return page([], 0);
+    };
+    const { result, queryClient } = board(
+      server,
+      () =>
+        new Promise<TaskEntity>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    await waitFor(() => expect(result.current).not.toBeNull());
+
+    act(() => result.current.move.mutate({ id: 'a', status: 'done', afterTaskId: null }));
+
+    await waitFor(() => expect(ids(result.current.board.columns.todo.tasks)).toEqual(['b']));
+    expect(result.current.board.columns.todo.total).toBe(39);
+    expect(ids(result.current.board.columns.done.tasks)).toEqual(['a', 'z']);
+    expect(result.current.board.columns.done.total).toBe(301);
+
+    const refetch = vi.spyOn(queryClient, 'invalidateQueries');
+    moved = true;
+    await act(async () => answer(task('a', 'done', 'b')));
+
+    await waitFor(() => expect(result.current.move.isSuccess).toBe(true));
+    expect(ids(result.current.board.columns.done.tasks)).toEqual(['a', 'z']);
+    expect(result.current.board.columns.done.total).toBe(301);
+    expect(result.current.board.columns.todo.total).toBe(39);
+    // Read again once settled, for the counts and the order as the server keeps them.
+    expect(refetch).toHaveBeenCalledWith({ queryKey: tasksKeys.columns() });
+    expect(refetch).toHaveBeenCalledWith({ queryKey: tasksKeys.counts() });
+  });
+
+  it('puts the card and both counts back when the move is refused', async () => {
+    let refuse!: (error: Error) => void;
+    const { result } = board(
+      firstPages,
+      () =>
+        new Promise<TaskEntity>((_resolve, reject) => {
+          refuse = reject;
+        }),
+    );
+    await waitFor(() => expect(result.current).not.toBeNull());
+
+    act(() => result.current.move.mutate({ id: 'a', status: 'done', afterTaskId: null }));
+    await waitFor(() => expect(result.current.board.columns.done.total).toBe(301));
+    await act(async () => refuse(new Error('refused')));
+
+    await waitFor(() => expect(result.current.move.isError).toBe(true));
+    expect(ids(result.current.board.columns.todo.tasks)).toEqual(['a', 'b']);
+    expect(result.current.board.columns.todo.total).toBe(40);
+    expect(ids(result.current.board.columns.done.tasks)).toEqual(['z']);
+    expect(result.current.board.columns.done.total).toBe(300);
+  });
+
+  it('lands a card dropped under another in the column it was dropped in, after that card', async () => {
+    const { result } = board(firstPages, () => new Promise<TaskEntity>(() => {}));
+    await waitFor(() => expect(result.current).not.toBeNull());
+
+    act(() => result.current.move.mutate({ id: 'b', status: 'done', afterTaskId: 'z' }));
+
+    await waitFor(() => expect(ids(result.current.board.columns.done.tasks)).toEqual(['z', 'b']));
+    expect(ids(result.current.board.columns.todo.tasks)).toEqual(['a']);
+  });
+
+  it('puts Move to’s cards after the last card loaded, asking the server for the end of the column', async () => {
+    const move = vi.fn(() => new Promise<TaskEntity>(() => {}));
+    const { wrapper } = setup(firstPages, { move });
+    const { result } = renderHook(
+      () => ({ board: useSuspenseBoardColumns({}), moves: useMoveTasks() }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current).not.toBeNull());
+
+    act(() =>
+      result.current.moves.run([
+        { id: 'a', status: 'done', position: 'end' },
+        { id: 'b', status: 'done', position: 'end' },
+      ]),
+    );
+
+    // Done has 300 cards and the board read one page: the two go under it, in order.
+    await waitFor(() =>
+      expect(ids(result.current.board.columns.done.tasks)).toEqual(['z', 'a', 'b']),
+    );
+    expect(result.current.board.columns.done.total).toBe(302);
+    expect(move).toHaveBeenCalledWith('a', { status: 'done', position: 'end' });
+  });
+});
+
+describe('useTaskCounts', () => {
+  it('asks the API for the board’s counts under its filter and the reader’s day, and asks again once a move settles', async () => {
+    const counts = { open: 41, doing: 0, done: 300, overdue: 2 };
+    const findCounts = vi.fn(async () => counts);
+    const { wrapper } = setup(async () => page([], 0), {
+      findCounts,
+      move: vi.fn(async () => task('a', 'done')),
+    });
+    const filter = { projectIds: ['p-1'] };
+    const { result } = renderHook(
+      () => ({ counts: useTaskCounts(filter, '2026-12-19'), move: useMoveTask() }),
+      { wrapper },
+    );
+
+    await waitFor(() => expect(result.current.counts.data).toEqual(counts));
+    expect(findCounts).toHaveBeenCalledWith(filter, '2026-12-19');
+
+    await act(async () => {
+      await result.current.move.mutateAsync({ id: 'a', status: 'done', afterTaskId: null });
+    });
+    await waitFor(() => expect(findCounts).toHaveBeenCalledTimes(2));
+  });
+});

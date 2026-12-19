@@ -1,7 +1,6 @@
 import { Button, IconButton, PageHeader, PageHeaderRow } from '@oppenheimer/design-system-web';
 import { ChevronLeft, ChevronRight, Plus } from '@oppenheimer/design-system-web/icons';
-import { boardCounts } from '@oppenheimer/frontend-consumer';
-import { useTasks } from '@oppenheimer/frontend-consumer/react';
+import { useTaskCounts } from '@oppenheimer/frontend-consumer/react';
 import { useTranslation } from 'react-i18next';
 import { PlanCounts } from '../components/plan-counts';
 import { useScopeProject } from '../hooks/use-scope-project';
@@ -26,9 +25,7 @@ export function MilestonesHeader({
   const { t } = useTranslation();
   const today = useToday();
   const { projectIds } = useScopeProject();
-  const { data: counts, isPending } = useTasks({
-    select: (rows) => boardCounts(rows, { projectIds }, today),
-  });
+  const { data: counts, isPending } = useTaskCounts({ projectIds }, today);
 
   return (
     <PageHeader>

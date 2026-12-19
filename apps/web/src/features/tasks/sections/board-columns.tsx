@@ -1,4 +1,5 @@
 import {
+  Button,
   DragProvider,
   IconButton,
   SortableItem,
@@ -6,25 +7,17 @@ import {
   TaskCard,
   TaskColumn,
   TaskColumnAdd,
-  TaskColumnMore,
   TaskMarquee,
   TaskSelectionBar,
   TaskSessionChip,
 } from '@oppenheimer/design-system-web';
 import { Trash2, X } from '@oppenheimer/design-system-web/icons';
 import type { TaskEntity } from '@oppenheimer/frontend-consumer';
-import {
-  boardColumnsOf,
-  cardView,
-  doneCutoffOf,
-  dueDayLabel,
-  filingOf,
-  sessionLineOf,
-} from '@oppenheimer/frontend-consumer';
+import { cardView, dueDayLabel, filingOf, sessionLineOf } from '@oppenheimer/frontend-consumer';
 import {
   useCreateTask,
   useMoveTask,
-  useSuspenseTaskBoard,
+  useSuspenseBoardColumns,
 } from '@oppenheimer/frontend-consumer/react';
 import {
   ErrorAlert,
@@ -35,7 +28,7 @@ import {
 } from '@oppenheimer/frontend-web';
 import { TASK_STATUSES, type TaskStatus } from '@oppenheimer/shared/schemas/task';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useDeferredValue, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ColumnComposer } from '../components/column-composer';
 import { MoveTasksMenu } from '../components/move-tasks-menu';
@@ -56,10 +49,12 @@ const board = getRouteApi('/_authenticated/plan/');
  * dragged within and across columns on the drag layer, ticked to Done and
  * back, added at a column's foot. A drop moves the card at once and the
  * server's answer settles it; a refused move puts it back and says why
- * above the columns. Done shows the past week's tasks and folds the older
- * ones under "Show older" (`?older=1` opens it), so the column does not
- * grow without end. It reads under Suspense, in the screen's `QueryState`;
- * a refetch that fails keeps the columns and says so above them.
+ * above the columns. Each column reads its own first page, narrowed as the
+ * board is, and its head counts every card the column holds, as the API
+ * counts them; Show more at its foot reads the next page under the cards
+ * already there, and a page that fails says so at the foot with Try again,
+ * the cards read so far still drawn. It reads under Suspense, in the screen's
+ * `QueryState`; a refetch that fails keeps the columns and says so above them.
  *
  * Cards can be picked to act on together (`useCardSelection`): ⌘/Ctrl-click
  * toggles one, Shift-click takes the run from the last one toggled, and while
@@ -75,11 +70,11 @@ export function BoardColumns() {
   const locale = useLocale();
   const dragLabels = useDragLabels();
   const today = useToday();
-  const filter = useBoardFilter();
+  // The columns on screen stay while a new filter's first pages load.
+  const filter = useDeferredValue(useBoardFilter());
   const navigate = board.useNavigate();
-  const { older: showOlder } = board.useSearch();
   const go = useNavigate();
-  const read = useSuspenseTaskBoard();
+  const read = useSuspenseBoardColumns(filter);
   const projectNames = new Map(
     read.projects.map((row) => [row.id, row.isUnassigned ? null : row.name]),
   );
@@ -91,12 +86,11 @@ export function BoardColumns() {
   const bulk = useBulkMove(move);
   const create = useCreateTask({ onSuccess: () => notifySuccess('taskAdded') });
   const [composing, setComposing] = useState<TaskStatus | null>(null);
-  const rows = read.tasks;
-  const byId = new Map(rows.map((row) => [row.id, row]));
-  const { columns, folded } = boardColumnsOf(rows, filter, {
-    cutoff: doneCutoffOf(today),
-    showOlder: Boolean(showOlder),
-  });
+  const columns = {} as Record<TaskStatus, TaskEntity[]>;
+  for (const status of TASK_STATUSES) columns[status] = read.columns[status].tasks;
+  const byId = new Map(
+    TASK_STATUSES.flatMap((status) => columns[status]).map((row) => [row.id, row]),
+  );
   const order = TASK_STATUSES.flatMap((status) => columns[status].map((row) => row.id));
   const selection = useCardSelection(order);
   const drag = useBoardDrag(
@@ -111,8 +105,6 @@ export function BoardColumns() {
     onPick: selection.keep,
     onClear: selection.clear,
   });
-  const toggleOlder = () =>
-    navigate({ search: (previous) => ({ ...previous, older: showOlder ? undefined : true }) });
 
   const words = {
     today: t('tasks.dates.today'),
@@ -225,6 +217,7 @@ export function BoardColumns() {
         <TaskBoard data-bleed>
           {TASK_STATUSES.map((status) => {
             const ids = drag.groups[status] ?? [];
+            const column = read.columns[status];
             const label = t(`tasks.columns.${status}`);
             return (
               <TaskColumn
@@ -232,7 +225,7 @@ export function BoardColumns() {
                 id={status}
                 status={status}
                 label={label}
-                count={ids.length}
+                count={column.total}
                 items={ids}
                 onAdd={() => setComposing(status)}
                 addLabel={t('tasks.board.addTo', { column: label })}
@@ -261,12 +254,26 @@ export function BoardColumns() {
                       <TaskColumnAdd onClick={() => setComposing(status)}>
                         {t('tasks.board.addTask')}
                       </TaskColumnAdd>
-                      {folded[status] ? (
-                        <TaskColumnMore expanded={Boolean(showOlder)} onClick={toggleOlder}>
-                          {showOlder
-                            ? t('tasks.board.hideOlder')
-                            : t('tasks.board.showOlder', { count: folded[status] })}
-                        </TaskColumnMore>
+                      {column.moreError ? (
+                        <ErrorAlert
+                          error={column.moreError}
+                          fallback={t('tasks.board.moreFailed')}
+                          action={
+                            <Button size="sm" variant="outline" onClick={column.showMore}>
+                              {t('common.retry')}
+                            </Button>
+                          }
+                        />
+                      ) : column.hasMore ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          pending={column.loadingMore}
+                          pendingLabel={t('tasks.board.showingMore')}
+                          onClick={column.showMore}
+                        >
+                          {t('tasks.board.showMore')}
+                        </Button>
                       ) : null}
                     </>
                   )
@@ -293,9 +300,7 @@ export function BoardColumns() {
         >
           <MoveTasksMenu
             disabled={bulk.moving}
-            onPick={(status) =>
-              bulk.run(movesToColumn(selection.picked, status, drag.groups[status] ?? []))
-            }
+            onPick={(status) => bulk.run(movesToColumn(selection.picked, status))}
           />
           <IconButton
             size="sm"

@@ -16,7 +16,7 @@ import {
   useArtifacts,
   useMilestones,
   useProjects,
-  useTasks,
+  useTaskCounts,
 } from '@oppenheimer/frontend-consumer/react';
 import { useFeatureFlag } from '@oppenheimer/frontend-core/react';
 import { useDragLabels } from '@oppenheimer/frontend-web';
@@ -84,8 +84,8 @@ const VIEWS = {
  */
 export function PlanNav() {
   const { t } = useTranslation();
-  const { data: open } = useTasks({ select: (rows) => rows.filter((row) => !row.isDone).length });
   const today = useToday();
+  const { data: open } = useTaskCounts({}, today, { select: (counts) => counts.open });
   const dueNow = useTodoCounts(today, { today, overdue: true })?.left;
   const { data: milestones } = useMilestones({ select: (rows) => rows.length });
   const todayEvents = useTodayEventCount();

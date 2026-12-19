@@ -78,6 +78,39 @@ this note says what the real thing does instead.
   one click away. It is Linear's "completed issues: past week" display
   option, not its auto-archive: archiving (out of search, restorable) is
   a later step once Done's history needs leaving the board entirely.
+- **Each column is read a page at a time** (decided 2026-12-19, at the
+  owner's word: "Show more per column: each column asks for its own first
+  page by status, Show more loads the next, and the column head shows the
+  API's count"). The board no longer reads every task: each column asks
+  `GET /v1/plan/columns/{status}` for its first 50 cards in board order
+  (rank), narrowed by the board's project and milestone filter, with the
+  column's total; the head shows that total, and **Show more** at the
+  column's foot reads the next 50 by a keyset cursor (the last rank
+  read). A page that fails keeps the cards already shown and says so
+  beside the column, with Try again. A card dragged or ticked across
+  columns leaves one column's pages and enters the other's at once, both
+  counts moving, and goes back if the API refuses; the columns are read
+  again once the move settles, and on every task change the workspace
+  event feed reports. On the web board this replaces Done's **Show *n*
+  older** fold above: Done is paged like the others, newest-ranked first
+  as dragged. The phone app's board still reads the whole list and
+  folds Done by the week.
+  The header's counts (open, in progress, done, overdue) are the API's
+  too, `GET /v1/plan/counts`, under the same filter and against the
+  reader's day (`today`), so overdue turns at the reader's midnight and a
+  task due today is not overdue; the Milestones header, Plan's nav and the
+  console rail read their open count there. **Move to** sends each card
+  to the end of its column (`position: 'end'` on the move), so cards land
+  after the column's last card, read or not.
+  Still reading the whole list (`GET /v1/tasks`), left for later: the
+  filter menus' per-project and per-milestone counts, the TODO view's
+  counts (Plan's nav reads them, so Plan's sidebar still reads the whole
+  list), the TODO list, the project overview, the task dialog's and the
+  TODO picker's task lists, the milestones timeline, Start session's task
+  list, the Calendar's task items and counts, the Inbox's agent-made
+  tasks, the phone app's board and task screen, and the API's own plan
+  summary. Each needs a count or a narrowed read of its own before the
+  whole list can go.
 
 ## 3. The dialogs
 
