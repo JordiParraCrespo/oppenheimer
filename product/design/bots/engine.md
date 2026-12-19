@@ -9,8 +9,10 @@ a layer is built, [`bots.md`](bots.md) §2 describes the engines that run.
 It replaces one earlier call: 2026-10-15 in `bots.md` ("Decided"), **the
 engines are the Claude Agent SDK and the OpenAI Agents SDK**, chosen for
 their tooling over a loop of our own. The Claude Agent SDK engine stays for
-one case (§8). The `host` runtime of [`bot-homes.md`](bot-homes.md), Claude
-Code run in the bot's home, is not touched by this note.
+one case (§8). It also changes [`bot-homes.md`](bot-homes.md): a bot on the
+`host` runtime becomes a bot of this engine whose file and shell tools run
+on its home host, and Claude Code run in the home goes away once its
+provider has moved (§8).
 
 Where this note goes past the issue (the package, which provider sits on
 which adapter, the event and reason names, the order of work), the passage
@@ -41,15 +43,35 @@ The loop lives inside two SDKs today, and their limits shape the product:
    host.
 3. **The loop runs in the API first**, in a package with no server-only
    dependency (§1), so it can later run on a host as a Node process.
-4. **One bot, one computer.** Each bot works on its home host
-   (`homeHostId`). The model never sees or picks a host; the API routes
-   every file and shell call there.
+4. **One bot, one computer.** The bot's own file and shell tools run on
+   its home host (`homeHostId`); the model never names a host for them, and
+   the API routes every such call there. Sessions are another matter: they
+   start where the work belongs (cloud first for repositories), as the
+   prompt describes, so the model sees where work can run and
+   `start_session` takes a host (2026-12-19, #1351 topic 2.3).
 5. **Make life simple for the model:** few tools, few inputs, errors that
    say what to do next, and anything the program can decide (host, key,
    folder) decided by the program.
 6. **No code is copied from Claude Code.** We learn from its design and
    write our own. OpenClaw and Hermes Agent are MIT; whether to adapt
-   OpenClaw code, with its notice, is decided per piece (§10).
+   OpenClaw code, with its notice, was to be decided per piece; the owner
+   decided on 2026-12-19: none is adapted, the loop is our own code written
+   from the design (§10).
+
+Decided after the issue, on 2026-12-19, while the bots' system prompt was
+rewritten (#1351) and its tools described (#1352):
+
+7. **Notes from Oppenheimer are messages of their own** (§3.1).
+8. **Code Mode first, provider tool search as the fallback**, chosen per
+   model (§3.2).
+9. **Approvals follow the bot's permission preset and nothing else**: under
+   Full access no tool raises a card; a tool the person set to Ask by hand
+   keeps asking (#1352, the owner: "If I choose YOLO we go YOLO").
+10. **Watching a session spends no tokens while nothing moves** (§4.1).
+11. **Skills are kept up in the background** (§4.2).
+12. **Memory, skills, persona and job live in Oppenheimer's database**; a
+    bot's home on its host is a work folder for projects, scripts and
+    outputs (#1351, "Home", locked).
 
 ## 1. Where the code lives
 
@@ -136,10 +158,63 @@ hidden by spending another provider's budget.
   `BotEngine` port changes.
 - **Invariants**: every tool call gets exactly one result; every turn ends
   with exactly one final event; Stop always ends the turn.
-- **Hooks**: before each model call (compaction, §5), before each tool
-  (permission and approval), after each tool batch (steering, §4).
+- **Hooks**: before each model call (compaction, §5, and the notes of
+  §3.1), before each tool (permission: the bot's preset decides whether it
+  asks, nothing else, decision 9), after each tool batch (steering, §4).
 - **Guards kept**: the loop guard (`tool-loop-guard.ts`), `adrift` at 50
   calls without a word, `stalled` after 5 minutes of a silent model.
+
+### 3.1 Notes from Oppenheimer
+
+What the bot should know right now (the time, its computers and where work
+can run, where the person writes from, who writes, how full the context
+is, a held answer) reaches the model as **notes from Oppenheimer**, never
+glued into the person's message as today's turn context is:
+
+- **A message of its own**, clearly labelled as Oppenheimer's, after the
+  cached prefix.
+- **Split into parts**, each sent **only when it changes**: the engine
+  remembers what it last sent of each part and compares; the time line goes
+  every turn.
+- **Kept in the session log** (§7) like any other entry and replayed with
+  it; the newest note of a part supersedes the older ones, and compaction
+  keeps only the latest of each.
+
+So the cache stays warm, most turns cost one line instead of the whole
+note, the bot sees what changed and when, and the note cannot be mistaken
+for the person's words. The prompt describes notes in general rather than
+listing their parts, so a new part needs no prompt change.
+
+### 3.2 The tool surface: Code Mode first
+
+Two surfaces, **chosen per model before the turn**, never switched mid-run;
+a per-bot or per-model override can force either:
+
+| Surface | The model sees | For |
+|---|---|---|
+| **Code Mode** | `exec` (run a JavaScript cell), `wait` (resume a suspended cell), the direct-only tools, and a compact index of every other tool | Models the catalog marks as preferring it, chosen by evals |
+| **Tool search** | The always-loaded tools, a directory of areas and tool names, and a search tool; an area loads whole | Every other tool-capable model |
+
+- **Our own code, from the design** (OpenClaw's Code Mode), none copied.
+- **QuickJS (WASM) always**, never `node:vm`: model-written code is treated
+  as hostile, and QuickJS gives a serializable snapshot.
+- **A suspended cell is persisted** with the turn and resumes on any worker
+  or after a restart.
+- **One bridge, the same rules**: every call from a cell goes through the
+  same tool executor as a direct call (scopes, the preset, the loop guard,
+  limits, audit).
+- **An approval ends the turn** with its card; the person's answer starts
+  a turn that resumes the cell through `wait`, and a denial is an error
+  inside the cell.
+- **Direct-only tools** stay outside the cell: everything that talks to the
+  person or draws in the chat (questions, forms, visuals, images,
+  reactions, effects, notices) and what cannot cross a JSON bridge.
+- **Full scope**: reads and actions both go through the cell from the
+  start.
+- **Tool search** uses the provider's own where it exists (Anthropic's
+  `tool_search` with `defer_loading`, OpenAI's with namespaces) behind our
+  port, and our own search tool elsewhere. If Code Mode is chosen and its
+  executor cannot load, the turn fails rather than exposing every tool.
 
 ## 4. Tools, the inbox, steering and stopping
 
@@ -167,6 +242,38 @@ hidden by spending another provider's budget.
   final answer becomes the next turn.
 - **Kept**: only the sender, in the same conversation, may steer
   (`bot-steer.policy.ts`).
+
+### 4.1 Watching sessions without burning tokens
+
+A bot that follows a session is woken by its events first (it needs input,
+ends, fails, stalls). Its regular looks change:
+
+- **No look without change**: before a look wakes the bot, the engine
+  compares the session's activity with what the bot last saw; nothing new
+  means no turn and no tokens.
+- **Looks back off**: 10, 20, 40, then at most every 60 minutes; new
+  activity resets to 10.
+- **A ceiling**: after a day of following with no progress the bot tells
+  the person once and the regular looks stop; events still wake it.
+- **Cloud sessions are watch-only**: the bot starts them, reads their state
+  and gives the link, and never writes to them.
+
+The numbers are a starting point to tune. Today's policy
+(`bot-subscription.policy.ts`) moves to this before the engine does.
+
+### 4.2 Skill upkeep
+
+- **A background review** after a turn with real work rereads the
+  conversation, off the main chat and its cache, and saves or fixes a
+  skill: fix the skill just used, else extend an existing one, and only
+  then create one. A skill the person wrote changes only when they asked.
+- **Corrections are signals**: when the person corrects how something was
+  done, the skill that was followed is fixed, not only memory.
+- **A curator**, beside the memory dream, merges duplicate skills and
+  archives unused ones while the bot is idle; it never deletes, and a
+  pinned skill is left alone.
+
+It is being built on today's engine and moves with the rest.
 
 ## 5. Compaction
 
@@ -210,14 +317,20 @@ hidden by spending another provider's budget.
   one.
 - It replaces the 24,000-token text history.
 
-## 8. What stays on the SDKs
+## 8. What stays on the SDKs, and the `host` runtime
 
-- **A Claude subscription sign-in** (listed open in the issue, §10) (an `sk-ant-oat` token from `claude
+- **A Claude subscription sign-in** (an `sk-ant-oat` token from `claude
   setup-token`, 2026-12-18) is meant for Claude Code, so those bots keep the
-  Claude Agent SDK engine.
-- **The `host` runtime** of `bot-homes.md` runs Claude Code in the home and
-  is outside this note. Running our loop on a host as a Node process
-  (decision 3) is a later note's.
+  Claude Agent SDK engine (the owner, 2026-12-19).
+- **The `host` runtime moves to this engine.** With the loop in the API and
+  the host only running commands (decisions 2 and 4), a bot on the `host`
+  runtime becomes a bot of this engine whose file and shell tools go to its
+  home host through the runner. Its memory, skills, persona and job move to
+  Oppenheimer's database (decision 12; existing homes are migrated) and its
+  home stays a work folder: `projects/`, `bin/`, `state/`, `files/`,
+  `scratch/`. Claude Code run in the home goes away once its provider has
+  moved; [`bot-homes.md`](bot-homes.md) records the change. Running the
+  loop itself on a host as a Node process (decision 3) is a later note's.
 - Each provider moves to the new engine on its own, behind a switch (§9),
   and its SDK path is deleted once it passes the bot evals on the new one.
 
@@ -236,18 +349,27 @@ the owner accepts it.
    move one provider at a time.
 4. Then, each its own layer: the append-only session log (§7, with
    `/design-database`), the conversation inbox (§4), background compaction
-   (§5), the `FailoverPolicy` (§6), host tools through the runner (§4), and
-   the WebSocket transport.
+   (§5), the `FailoverPolicy` (§6), host tools through the runner (§4),
+   notes from Oppenheimer (§3.1), **Code Mode with tool search as its
+   fallback** (§3.2: the executor, the persisted cell, the bridge, then the
+   index; evals first), and the WebSocket transport. Session watching
+   (§4.1) and skill upkeep (§4.2) land on today's engine first and move with
+   it.
 
 ## 10. Open questions
 
-- **Adapt OpenClaw's loop code (MIT, with its notice) or write from
-  scratch?** Default until the owner answers: write from scratch, reading
-  OpenClaw (`packages/ai/src/{transports,providers}` is the reference shape)
-  and Hermes Agent for ideas only.
-- **Claude subscription sign-ins**: the issue notes the `sk-ant-oat`
-  token is meant for Claude Code. Default, from the brief this work started
-  with: those bots keep the Claude Agent SDK engine (§8).
+Answered by the owner on 2026-12-19, and kept here so the questions stay
+findable:
+
+- **Adapt OpenClaw's loop code or write from scratch?** Our own code,
+  written from the design; none of OpenClaw's is adapted. OpenClaw and
+  Hermes Agent are read for ideas only.
+- **Claude subscription sign-ins**: those bots keep the Claude Agent SDK
+  engine (§8).
+
+Still open:
+
+- **Which models start on Code Mode**: decided by evals, not guessed.
 - **Measure first**: Claude Code's start time per turn and the prompt cache
   hit rate, so the new engine is compared against numbers rather than a
   feeling.
