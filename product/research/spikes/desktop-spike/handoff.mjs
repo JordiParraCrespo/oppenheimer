@@ -5,18 +5,18 @@
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { _electron as electron } from 'playwright-core';
+import { appDir, electron, executablePath } from './desktop.mjs';
 
 const here = new URL('.', import.meta.url).pathname;
 const account = JSON.parse(readFileSync(`${here}../account.json`, 'utf8'));
 const [sessionId, leg] = process.argv.slice(2);
 const abroad = leg === 'abroad';
-const args = [`${here}src/main.cjs`, '--no-sandbox'];
+const args = [appDir, '--no-sandbox'];
 if (abroad) args.push(`--user-data-dir=${mkdtempSync(join(tmpdir(), 'abroad-'))}`);
 const env = { ...process.env };
 if (abroad) env.OPPENHEIMER_NO_BRIDGE = '1';
 const app = await electron.launch({
-  executablePath: `${here}node_modules/electron/dist/electron`,
+  executablePath,
   args,
   env,
   timeout: 120000,

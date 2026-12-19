@@ -8,12 +8,18 @@ ipcRenderer.on('local:data', (_e, handle, data) => {
   for (const l of dataListeners.get(handle) ?? []) l(chunk);
 });
 ipcRenderer.on('local:close', (_e, handle) => {
-  for (const l of closeListeners.get(handle) ?? []) l();
+  const listeners = closeListeners.get(handle);
+  dataListeners.delete(handle);
+  closeListeners.delete(handle);
+  for (const listener of listeners ?? []) listener();
 });
 function on(map, handle, listener) {
   if (!map.has(handle)) map.set(handle, new Set());
   map.get(handle).add(listener);
-  return () => map.get(handle)?.delete(listener);
+  return () => {
+    const listeners = map.get(handle);
+    if (listeners?.delete(listener) && !listeners.size) map.delete(handle);
+  };
 }
 
 contextBridge.exposeInMainWorld('oppenheimerDesktop', {
