@@ -35,7 +35,7 @@ export class FindTasksHttpController {
   @ApiOperation({
     summary: 'One page of the tasks',
     description:
-      'In board order: by status, each column by `rank` compared byte by byte. Every filter narrows. `meta.total` is how many match in all; send `meta.nextCursor` back as `cursor`, with the same filters, for the next page, until it is null. The walk goes by column and rank, so a task added or removed between two pages is neither skipped nor read twice.',
+      'In board order: by status, each column by `rank` compared byte by byte. Every filter narrows. `meta.total` is how many match in all; send `meta.nextCursor` back as `cursor`, with the same filters, for the next page, until it is null. The walk goes by column and rank, so a task added or removed between two pages is neither skipped nor read twice. A task moved between two pages is another matter: moved to an earlier column or rank, behind the cursor, that walk skips it (read it again after the change, as the console does on `task.changed`); moved later, it can be read twice, so a walk keeps a task once by its `id`.',
   })
   @ApiTaskListQueries()
   @ApiResponse({ status: 200, type: TaskListPageResponseDto })
