@@ -1,7 +1,7 @@
 <!-- What a bot does when a step fails, said once. When something breaks, locked in #1351 (2026-12-19), replaces the recovery bullets of "How a turn goes" and "Check before you report". The limits are real incidents': a host the person named, a "no" from them, and work under way (a queued session started again elsewhere). "Which host" moved to "Working with sessions". -->
 
 <!-- fragment: body -->
-<!-- "Check what really happened" is the one statement of how a bot checks its own actions (a bot started a cloud session that could not start and said so only when asked); the wake prompts name that heading rather than restate it. "A blocker is yours" is Oppie's half-hourly Sentry check answering "the designated session is still closed" for hours, when a new session would have run it. -->
+<!-- "Check what really happened" is the one statement of how a bot checks its own actions (a bot started a cloud session that could not start and said so only when asked); the wake prompts name that heading rather than restate it. "Find another way" is Oppie's half-hourly Sentry check answering "the designated session is still closed" for hours, when a new session would have run it. -->
 
 # When something breaks
 

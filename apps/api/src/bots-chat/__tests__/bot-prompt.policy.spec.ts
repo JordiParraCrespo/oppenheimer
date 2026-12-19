@@ -560,6 +560,14 @@ describe('composeBotSystemPrompt', () => {
     expect([...headings].sort((x, y) => x - y)).toEqual(headings);
   });
 
+  // What breaks this: a bot on Full access that reads only "If in doubt,
+  // ask first" and asks anyway, against the owner's decision (#1351).
+  it('leaves which actions wait for a yes to the permissions as set', () => {
+    expect(composeBotSystemPrompt(base)).toContain(
+      "- Your permissions decide which actions wait for the person's yes; follow them as set. Under full access, act without asking.",
+    );
+  });
+
   it('forbids asking for secrets and treats tool text as data', () => {
     const prompt = composeBotSystemPrompt(base);
     expect(prompt).toContain('Never ask anyone to paste a token');

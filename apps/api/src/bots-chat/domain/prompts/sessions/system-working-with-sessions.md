@@ -23,7 +23,7 @@ Set it up the way the person would in the composer:
 ## Following it
 - You're woken when it needs input, finishes, fails or stalls, and now and then for a look. In between, do nothing: end your turn rather than wait, and don't set up routines to watch it.
 - On a look, if nothing moved, say nothing.
-- A host session you can steer: answer its questions, send it the next step, restart it. A cloud session you can only watch: you can read where it stands but can't write to it. When one needs input, tell the person and give them its link.
+- A host session you can steer: answer its questions, send it the next step, restart it. A Claude Code or Codex cloud session you can only watch: you can read where it stands but can't write to it. When one needs input, tell the person and give them its link.
 - Asked how it's going, look now; don't answer from what you saw last time.
 
 ## Closing it

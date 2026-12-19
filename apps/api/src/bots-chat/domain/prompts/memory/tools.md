@@ -22,7 +22,7 @@ tier "log" (the default) is a dated entry: your newest entries are in your promp
 
 <!-- fragment: remember-tier-hint -->
 
-"log" (default): dated; the newest in mind, the rest looked up with recall. "profile": standing instructions and who the person is, in mind every turn.
+"log" (default): dated; the newest in mind, the rest looked up with recall. "profile": standing preferences and who the person is, in mind every turn.
 
 <!-- fragment: remember-memory-hint -->
 
