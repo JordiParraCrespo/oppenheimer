@@ -46,10 +46,21 @@ function repositoryWith() {
       log.push(sql.includes('user_role_version') ? 'bump:users' : sql);
     }),
   };
+  // `writeWithEvents` is the real one's shape: with no event to stage it runs
+  // the write on the plain manager, outside any transaction.
   const outbox = {
     writeWithEvents: vi.fn(async (_entities: unknown, work: (m: typeof manager) => unknown) =>
       work(manager),
     ),
+    transaction: vi.fn(async (work: (m: typeof manager) => unknown) => {
+      log.push('begin');
+      const result = await work(manager);
+      log.push('commit');
+      return result;
+    }),
+    stageEvents: vi.fn(async (_manager: unknown, events: readonly unknown[]) => {
+      if (events.length > 0) log.push(`stage:${events.length}`);
+    }),
   };
   const find = vi.fn().mockResolvedValue([]);
   const repository = new RoleRepository({ find } as never, new RoleMapper(), outbox as never);
@@ -69,8 +80,9 @@ describe('RoleRepository: version bumps', () => {
 
       await write(repository, roleIn(null));
 
-      expect(outbox.writeWithEvents).toHaveBeenCalledTimes(1);
-      expect(log).toEqual([statement, CATALOG_BUMP]);
+      expect(outbox.transaction).toHaveBeenCalledTimes(1);
+      expect(outbox.writeWithEvents).not.toHaveBeenCalled();
+      expect(log).toEqual(['begin', statement, CATALOG_BUMP, 'commit']);
     });
 
     it('of an organization’s role bumps that organization and its holders elsewhere', async () => {
@@ -78,7 +90,7 @@ describe('RoleRepository: version bumps', () => {
 
       await write(repository, roleIn('org-1'));
 
-      expect(log).toEqual([statement, ORG_BUMP, 'bump:users']);
+      expect(log).toEqual(['begin', statement, ORG_BUMP, 'bump:users', 'commit']);
       expect(manager.query).toHaveBeenCalledWith(ORG_BUMP, ['org-1']);
       expect(manager.query).toHaveBeenCalledWith(expect.stringContaining('"user_role_version"'), [
         'role-1',
@@ -93,7 +105,7 @@ describe('RoleRepository: version bumps', () => {
 
       await repository.delete(roleIn(null));
 
-      expect(log).toEqual([CATALOG_BUMP, 'delete']);
+      expect(log).toEqual(['begin', CATALOG_BUMP, 'delete', 'commit']);
     });
 
     it('of an organization’s role bumps its holders while their assignments still exist', async () => {
@@ -101,7 +113,7 @@ describe('RoleRepository: version bumps', () => {
 
       await repository.delete(roleIn('org-1'));
 
-      expect(log).toEqual([ORG_BUMP, 'bump:users', 'delete']);
+      expect(log).toEqual(['begin', ORG_BUMP, 'bump:users', 'delete', 'commit']);
     });
   });
 });

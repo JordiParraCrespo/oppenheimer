@@ -3,7 +3,14 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { likeContains } from '@oppenheimer/backend-core';
 import { type AggregateID, OutboxService, Paginated } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
-import { type FindOptionsWhere, ILike, In, IsNull, type Repository } from 'typeorm';
+import {
+  type EntityManager,
+  type FindOptionsWhere,
+  ILike,
+  In,
+  IsNull,
+  type Repository,
+} from 'typeorm';
 import type { RoleEntity } from '../domain/role.entity';
 import { RoleMapper } from '../roles.mapper';
 import { bumpForRole } from './authz-version.repository';
@@ -28,7 +35,7 @@ export class RoleRepository implements RoleRepositoryPort {
   async insert(entity: RoleEntity | RoleEntity[]): Promise<void> {
     const entities = Array.isArray(entity) ? entity : [entity];
     const records = entities.map((e) => this.mapper.toPersistence(e));
-    await this.outbox.writeWithEvents(entities, async (manager) => {
+    await this.writeWithBump(entities, async (manager) => {
       const repository = manager.getRepository(RoleOrmEntity);
       // Cast around TypeORM's `QueryDeepPartialEntity` recursion, which can't
       // represent the free-form `permissions` jsonb (Record<string, unknown>).
@@ -39,7 +46,7 @@ export class RoleRepository implements RoleRepositoryPort {
   }
 
   async save(entity: RoleEntity): Promise<RoleEntity> {
-    const record = await this.outbox.writeWithEvents([entity], async (manager) => {
+    const record = await this.writeWithBump([entity], async (manager) => {
       const saved = await manager
         .getRepository(RoleOrmEntity)
         .save(this.mapper.toPersistence(entity));
@@ -96,7 +103,7 @@ export class RoleRepository implements RoleRepositoryPort {
   }
 
   async delete(entity: RoleEntity): Promise<boolean> {
-    const result = await this.outbox.writeWithEvents([entity], async (manager) => {
+    const result = await this.writeWithBump([entity], async (manager) => {
       // Before the delete: the bump finds the role's holders through the
       // `user_role` rows the delete cascades away.
       await bumpForRole(manager, versioned(entity));
@@ -105,6 +112,28 @@ export class RoleRepository implements RoleRepositoryPort {
       });
     });
     return result.affected ? result.affected > 0 : false;
+  }
+
+  /**
+   * The write, its bump and the events it owes, in one transaction. Not
+   * `writeWithEvents`: with no event to stage that runs the callback outside
+   * a transaction, and a role edit raises none, so a bump that failed would
+   * leave the edited role behind the version its old rules are cached under.
+   */
+  private async writeWithBump<T>(
+    entities: RoleEntity[],
+    write: (manager: EntityManager) => Promise<T>,
+  ): Promise<T> {
+    const result = await this.outbox.transaction(async (manager) => {
+      const value = await write(manager);
+      await this.outbox.stageEvents(
+        manager,
+        entities.flatMap((entity) => entity.domainEvents),
+      );
+      return value;
+    });
+    for (const entity of entities) entity.clearEvents();
+    return result;
   }
 }
 
