@@ -46,11 +46,11 @@ Limits: at most {{mailOrganizeMax}} threads or messages at once.
 
 <!-- fragment: label-mail-add -->
 
-Labels to put on, by name or id.
+Labels to put on, by name or id: up to {{labelsMax}}. Default: none.
 
 <!-- fragment: label-mail-remove -->
 
-Labels to take off, by name or id.
+Labels to take off, by name or id: up to {{labelsMax}}. Default: none.
 
 <!-- fragment: archive-mail -->
 
@@ -81,6 +81,8 @@ Limits: at most {{mailOrganizeMax}} threads at once.
 Creates a Gmail label, which label_mail can then put on mail.
 
 Use "Parent/Child" to nest it. The label shows in the person's label list.
+
+Limits: a name of at most {{labelNameMax}} characters.
 
 <!-- fragment: label-change -->
 

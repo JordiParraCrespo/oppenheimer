@@ -26,6 +26,8 @@ Lists the person's connected Gmail accounts, with the account ids the other mail
 
 Returns each account's name, address and account id, and whether it needs reconnecting. Every other mail tool takes one of these. An empty answer means no Gmail account is connected: the person connects one in Settings → Mail.
 
+Limits: none.
+
 <!-- fragment: search-mail -->
 
 Searches the person's Gmail with Gmail's own search syntax, newest first.
@@ -63,6 +65,8 @@ A thread id from search_mail. Required.
 Lists a Gmail account's labels, with unread counts for the inbox and the person's labels.
 
 Returns Gmail's own labels (INBOX, SENT, STARRED, IMPORTANT, CATEGORY_*) and the person's own, by name. Use a label's name in search_mail as label:name, or in label_mail. To make a new label, use create_label.
+
+Limits: none.
 
 <!-- fragment: list-mail-drafts -->
 

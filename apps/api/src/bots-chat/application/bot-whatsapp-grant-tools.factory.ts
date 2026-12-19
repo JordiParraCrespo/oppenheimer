@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { WHATSAPP_CHAT_GRANTS_MAX } from '@oppenheimer/shared';
 import { z } from 'zod/v4';
 import type { BotEntity } from '../../bots/domain/bot.entity';
 import { FindBotsQuery } from '../../bots/queries/find-bots/find-bots.query';
@@ -87,7 +88,9 @@ export class BotWhatsappGrantToolsFactory implements BotToolArea {
       name: 'allow_whatsapp_chat',
       scope: 'whatsapp:write',
       ownerOnlyOn: OWNER_CHAT_ORIGINS,
-      description: promptText('whatsapp/tools-grants.allow-whatsapp-chat'),
+      description: promptText('whatsapp/tools-grants.allow-whatsapp-chat', {
+        chatGrantsMax: String(WHATSAPP_CHAT_GRANTS_MAX),
+      }),
       input: z.object({
         account: account.optional(),
         chat: chat.describe(promptText('whatsapp/tools-grants.allow-whatsapp-chat-chat')),

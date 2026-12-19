@@ -14,11 +14,13 @@ Lists the person's WhatsApp numbers linked to Oppenheimer, with their account id
 
 Returns each number's name, number and account id, and whether it is connected. Every other WhatsApp tool takes one of these.
 
+Limits: none.
+
 <!-- fragment: list-whatsapp-chats -->
 
 Lists a linked WhatsApp number's chats, most recently active first.
 
-Returns each chat's id and name, whether it is a group, how many messages are kept, and its last message. Only what arrived since the number was linked is kept, for 90 days; there is no older history. Read a chat with read_whatsapp_chat, or find one with search_whatsapp.
+Returns each chat's id and name, whether it is a group, how many messages are kept, and its last message. Only what arrived since the number was linked is kept, for {{retentionDays}} days; there is no older history. Read a chat with read_whatsapp_chat, or find one with search_whatsapp.
 
 Limits: at most {{whatsappChatsLimitMax}} chats.
 
