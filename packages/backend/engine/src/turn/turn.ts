@@ -147,8 +147,7 @@ async function* callModel(
     else if (event.type === 'thinking.delta') yield { type: 'thinking.delta', text: event.text };
     else if (event.type === 'tool_call.start' || event.type === 'tool_call.delta') {
       yield { type: 'writing' };
-    }
-    else if (event.type === 'done') done = event;
+    } else if (event.type === 'done') done = event;
   }
   const message: AssistantMessage = done?.message ?? { role: 'assistant', content: [] };
   if (message.content.length > 0) state.added.push(message);
