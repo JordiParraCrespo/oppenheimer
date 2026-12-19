@@ -30,13 +30,7 @@ import {
 } from './bot-tool.factory';
 
 const coordinate = (what: string) =>
-  z
-    .number()
-    .int()
-    .min(0)
-    .max(COMPUTER_SCREEN_MAX_EDGE)
-    .optional()
-    .describe(promptText('computer/tools.use-computer-coordinate', { what }));
+  z.number().int().min(0).max(COMPUTER_SCREEN_MAX_EDGE).optional().describe(what);
 
 const scroll = (what: string) =>
   z.number().int().min(-COMPUTER_SCROLL_MAX).max(COMPUTER_SCROLL_MAX).optional().describe(what);
@@ -68,13 +62,15 @@ export class BotComputerToolsFactory implements BotToolArea {
       name: 'use_computer',
       scope: 'sessions:write',
       asks: true,
-      description: promptText('computer/tools.use-computer'),
+      description: promptText('computer/tools.use-computer', {
+        maxSeconds: String(COMPUTER_WAIT_MAX_SECONDS),
+      }),
       input: z.object({
         action: z.enum(COMPUTER_ACTIONS).describe(promptText('computer/tools.use-computer-action')),
-        x: coordinate('Where to act, across'),
-        y: coordinate('Where to act, down'),
-        to_x: coordinate('Where a drag ends, across'),
-        to_y: coordinate('Where a drag ends, down'),
+        x: coordinate(promptText('computer/tools.use-computer-x')),
+        y: coordinate(promptText('computer/tools.use-computer-y')),
+        to_x: coordinate(promptText('computer/tools.use-computer-to-x')),
+        to_y: coordinate(promptText('computer/tools.use-computer-to-y')),
         scroll_y: scroll(promptText('computer/tools.use-computer-scroll-y')),
         scroll_x: scroll(promptText('computer/tools.use-computer-scroll-x')),
         text: z
