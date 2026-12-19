@@ -100,7 +100,12 @@ describe('DeletedSessions', () => {
     );
     render(<DeletedSessions query="  fix " />);
 
-    await waitFor(() => expect(closed).toHaveBeenLastCalledWith({ term: 'fix', unassigned: false }, { enabled: true }));
+    await waitFor(() =>
+      expect(closed).toHaveBeenLastCalledWith(
+        { term: 'fix', unassigned: false },
+        { enabled: true },
+      ),
+    );
     expect(screen.getByText('sessions.sidebar.deleted.searchFailed')).toBeTruthy();
     expect(screen.queryByText(/sessions.sidebar.deleted.noMatches/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
