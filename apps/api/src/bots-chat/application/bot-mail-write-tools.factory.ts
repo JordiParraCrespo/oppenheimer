@@ -131,7 +131,9 @@ export class BotMailWriteToolsFactory implements BotToolArea {
     return defineBotTool({
       name: 'create_draft',
       scope: 'mail:write',
-      description: promptText('mail/tools-write.create-draft'),
+      description: promptText('mail/tools-write.create-draft', {
+        mailRecipientsMax: String(MAIL_RECIPIENTS_MAX),
+      }),
       input: message,
       run: async (input, context) => {
         const planned = await this.plan(input, context);
@@ -151,7 +153,9 @@ export class BotMailWriteToolsFactory implements BotToolArea {
     return defineBotTool({
       name: 'update_draft',
       scope: 'mail:write',
-      description: promptText('mail/tools-write.update-draft'),
+      description: promptText('mail/tools-write.update-draft', {
+        mailRecipientsMax: String(MAIL_RECIPIENTS_MAX),
+      }),
       input: message.extend({
         draft_id: z
           .string()
@@ -232,6 +236,7 @@ export class BotMailWriteToolsFactory implements BotToolArea {
       scope: 'mail:write',
       description: promptText('mail/tools-write.schedule-mail', {
         mailScheduleMaxDays: String(MAIL_SCHEDULE_MAX_DAYS),
+        mailRecipientsMax: String(MAIL_RECIPIENTS_MAX),
       }),
       input: message.partial({ body: true }).extend({
         send_at: z
@@ -344,7 +349,15 @@ export class BotMailWriteToolsFactory implements BotToolArea {
       readOnly: true,
       scope: 'mail:read',
       description: promptText('mail/tools-write.list-sent-mail'),
-      input: z.object({ limit: z.number().int().min(1).max(50).default(20) }),
+      input: z.object({
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(50)
+          .default(20)
+          .describe(promptText('mail/tools-write.list-sent-mail-limit')),
+      }),
       run: async (input, context) => {
         const sends = await this.queryBus.execute<FindSentMailQuery, MailSendEntity[]>(
           new FindSentMailQuery({ scope: context.owner, limit: input.limit }),

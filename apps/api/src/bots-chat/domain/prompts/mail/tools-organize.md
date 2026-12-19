@@ -2,15 +2,15 @@
 
 <!-- fragment: account -->
 
-Which Gmail account: its account id, its address, or its name, as list_gmail_accounts gives them.
+Which Gmail account: its account id, its address, or its name, as list_gmail_accounts gives them. Required.
 
 <!-- fragment: ids -->
 
-{{what}} ids, as search_mail and read_mail_thread give them; at most {{mailOrganizeMax}}.
+{{what}} ids, as search_mail and read_mail_thread give them; at most {{mailOrganizeMax}}. Give thread_ids, message_ids or both: at least one id in all.
 
 <!-- fragment: label-names -->
 
-Labels by name or id, as list_mail_labels gives them.
+Labels by name or id, as list_mail_labels gives them. Default none.
 
 <!-- fragment: resolved-names -->
 
@@ -18,23 +18,31 @@ Leave out: Oppenheimer fills it in.
 
 <!-- fragment: mark-mail -->
 
-Marks threads or messages of the person's Gmail read or unread, starred or not, important or not. Give only the marks to change. Searching and reading never mark anything; only this does. At most {{mailOrganizeMax}} at once.
+Marks Gmail threads or messages read or unread, starred or not, important or not.
+
+Give only the marks to change. Searching and reading mark nothing; only this tool does.
+
+Limits: at most {{mailOrganizeMax}} threads or messages at once.
 
 <!-- fragment: mark-mail-read -->
 
-true marks read, false unread.
+true marks read, false unread. Default: left as it is.
 
 <!-- fragment: mark-mail-starred -->
 
-true stars, false takes the star off.
+true stars, false takes the star off. Default: left as it is.
 
 <!-- fragment: mark-mail-important -->
 
-true marks important, false not important.
+true marks important, false not important. Default: left as it is.
 
 <!-- fragment: label-mail -->
 
-Puts labels on threads or messages of the person's Gmail, or takes them off. Name each label as list_mail_labels gives it; create_label makes a new one. To trash mail, use trash_mail. At most {{mailOrganizeMax}} threads or messages at once.
+Adds or removes Gmail labels on threads or messages.
+
+Name each label as list_mail_labels gives it; create_label makes a new one. To take mail out of the inbox, use archive_mail rather than removing INBOX. To trash mail, use trash_mail.
+
+Limits: at most {{mailOrganizeMax}} threads or messages at once.
 
 <!-- fragment: label-mail-add -->
 
@@ -46,19 +54,33 @@ Labels to take off, by name or id.
 
 <!-- fragment: archive-mail -->
 
-Takes threads out of the person's Gmail inbox; they stay in All Mail with their labels, and come back on a reply. At most {{mailOrganizeMax}} threads at once.
+Takes Gmail threads out of the inbox, keeping them in All Mail.
+
+They keep their labels and come back to the inbox on a reply. To trash mail, use trash_mail; for trashed mail, untrash_mail.
+
+Limits: at most {{mailOrganizeMax}} threads at once.
 
 <!-- fragment: trash-mail -->
 
-Moves threads of the person's Gmail to Trash, which Gmail empties after 30 days; untrash_mail brings them back until then. Asks the person first, unless they have allowed it for you. Nothing is ever deleted for good. At most {{mailOrganizeMax}} threads at once.
+Moves Gmail threads to Trash, where Gmail keeps them for 30 days.
+
+It asks the person first unless your permissions allow it. Nothing is deleted for good: untrash_mail brings them back until Gmail empties Trash.
+
+Limits: at most {{mailOrganizeMax}} threads at once.
 
 <!-- fragment: untrash-mail -->
 
-Brings threads of the person's Gmail back out of Trash, where they were before. At most {{mailOrganizeMax}} threads at once.
+Brings Gmail threads back from Trash to where they were.
+
+It works until Gmail empties Trash, 30 days after trash_mail.
+
+Limits: at most {{mailOrganizeMax}} threads at once.
 
 <!-- fragment: create-label -->
 
-Creates a label in the person's Gmail, shown in its label list. Use "Parent/Child" to nest it. label_mail then puts it on mail.
+Creates a Gmail label, which label_mail can then put on mail.
+
+Use "Parent/Child" to nest it. The label shows in the person's label list.
 
 <!-- fragment: label-change -->
 
@@ -66,7 +88,7 @@ No label {{missing}} in this account. list_mail_labels gives them; create_label 
 
 <!-- fragment: assert-changes -->
 
-Say what to change: which marks, or which labels to put on or take off.
+Nothing to change. Call again with the marks to set, or the labels to put on or take off.
 
 <!-- fragment: assert-not-reserved -->
 
@@ -74,8 +96,12 @@ Trash, Spam, Drafts and Sent are not labels a bot puts on mail. Use trash_mail t
 
 <!-- fragment: assert-targets-name-threads-messages -->
 
-Name the threads or messages to change.
+Name the threads or messages to change: call again with their ids from search_mail.
 
 <!-- fragment: assert-targets-once-one-call -->
 
 {{count}} at once; one call changes at most {{mailOrganizeMax}}. Split them over several calls.
+
+<!-- fragment: create-label-name -->
+
+The label's name; "Parent/Child" nests it. Required.

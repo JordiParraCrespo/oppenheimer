@@ -38,6 +38,19 @@ import {
 export const TELEGRAM_CHATS_LIMIT_MAX = 50;
 /** Messages one read shows at most. */
 export const TELEGRAM_READ_LIMIT_MAX = 100;
+/** Matches one search shows at most. */
+export const TELEGRAM_SEARCH_LIMIT_MAX = 50;
+
+/** How many one call answers, from 1 to `max`, `fallback` when left out. */
+function telegramLimit(max: number, fallback: number) {
+  return z
+    .number()
+    .int()
+    .min(1)
+    .max(max)
+    .default(fallback)
+    .describe(promptText('telegram/tools.limit', { max: String(max), fallback: String(fallback) }));
+}
 
 const account = z.string().trim().min(1).max(100).describe(promptText('telegram/tools.account'));
 
@@ -102,7 +115,7 @@ export class BotTelegramToolsFactory implements BotToolArea {
       }),
       input: z.object({
         account: account.optional(),
-        limit: z.number().int().min(1).max(TELEGRAM_CHATS_LIMIT_MAX).default(20),
+        limit: telegramLimit(TELEGRAM_CHATS_LIMIT_MAX, 20),
       }),
       run: async (input, context) => {
         const chosen = await this.one(context.owner, input.account);
@@ -135,7 +148,7 @@ export class BotTelegramToolsFactory implements BotToolArea {
       input: z.object({
         account: account.optional(),
         chat,
-        limit: z.number().int().min(1).max(TELEGRAM_READ_LIMIT_MAX).default(30),
+        limit: telegramLimit(TELEGRAM_READ_LIMIT_MAX, 30),
         before: z.iso
           .datetime({ offset: true })
           .optional()
@@ -156,7 +169,7 @@ export class BotTelegramToolsFactory implements BotToolArea {
           describeTelegramMessage(message, context.timeZone),
         );
         return [
-          promptText('telegram/tools.read-telegram-chat-chat-chat-id', {
+          promptText('telegram/tools.read-telegram-chat-header', {
             describeTelegramTarget: describeTelegramTarget(read.chat),
             chatId: read.chat.chatId,
             accountLabel: read.accountLabel,
@@ -174,11 +187,18 @@ export class BotTelegramToolsFactory implements BotToolArea {
       name: 'search_telegram',
       readOnly: true,
       scope: 'telegram:read',
-      description: promptText('telegram/tools.search-telegram'),
+      description: promptText('telegram/tools.search-telegram', {
+        telegramSearchLimitMax: String(TELEGRAM_SEARCH_LIMIT_MAX),
+      }),
       input: z.object({
         account: account.optional(),
-        query: z.string().trim().min(2).max(200),
-        limit: z.number().int().min(1).max(50).default(20),
+        query: z
+          .string()
+          .trim()
+          .min(2)
+          .max(200)
+          .describe(promptText('telegram/tools.search-telegram-query')),
+        limit: telegramLimit(TELEGRAM_SEARCH_LIMIT_MAX, 20),
       }),
       run: async (input, context) => {
         const chosen = await this.one(context.owner, input.account);
@@ -216,7 +236,12 @@ export class BotTelegramToolsFactory implements BotToolArea {
       input: z.object({
         account: account.optional(),
         chat,
-        text: z.string().trim().min(1).max(TELEGRAM_TEXT_MAX_CHARS),
+        text: z
+          .string()
+          .trim()
+          .min(1)
+          .max(TELEGRAM_TEXT_MAX_CHARS)
+          .describe(promptText('telegram/tools.send-telegram-message-text')),
         reply_to: z
           .string()
           .regex(/^\d{1,20}$/)
