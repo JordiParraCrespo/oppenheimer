@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { PaginatedResponseDto } from '@oppenheimer/backend-core';
 import {
   INBOX_REPORT_IMAGE_MIME_TYPES,
   INBOX_REPORT_STATUSES,
@@ -62,3 +63,22 @@ export class InboxReportResponseDto {
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: string;
 }
+
+/** Where a page of reports is in the walk. */
+export class InboxReportPageMetaDto {
+  @ApiProperty({ description: 'Reports per page, as asked for.', example: 100 })
+  limit!: number;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Send it back as `cursor`, with the same `status`, for the page after this one. Null on the last page.',
+  })
+  nextCursor!: string | null;
+}
+
+export class InboxReportPageResponseDto extends PaginatedResponseDto(
+  InboxReportResponseDto,
+  InboxReportPageMetaDto,
+) {}

@@ -7428,6 +7428,10 @@ export type InboxMarkResponseDto = {
     updatedAt: string;
 };
 
+export type LookupInboxMarksRequest = {
+    itemKeys: Array<string>;
+};
+
 export type PutInboxMarkRequest = {
     mark: 'done' | 'low' | 'snoozed' | 'deleted';
     until?: string;
@@ -7475,6 +7479,22 @@ export type InboxReportResponseDto = {
     answer: string | null;
     answeredAt: string | null;
     createdAt: string;
+};
+
+export type InboxReportPageMetaDto = {
+    /**
+     * Reports per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor`, with the same `status`, for the page after this one. Null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+export type InboxReportPageResponseDto = {
+    data: Array<InboxReportResponseDto>;
+    meta: InboxReportPageMetaDto;
 };
 
 export type AnswerInboxReportRequest = {
@@ -21331,6 +21351,36 @@ export type FindInboxMarksResponses = {
 
 export type FindInboxMarksResponse = FindInboxMarksResponses[keyof FindInboxMarksResponses];
 
+export type LookupInboxMarksData = {
+    body: LookupInboxMarksRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/inbox/marks/lookup';
+};
+
+export type LookupInboxMarksErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * FLAG_003 — The "inbox" feature is switched off for the caller
+     */
+    403: ProblemDetailsDto;
+};
+
+export type LookupInboxMarksError = LookupInboxMarksErrors[keyof LookupInboxMarksErrors];
+
+export type LookupInboxMarksResponses = {
+    200: Array<InboxMarkResponseDto>;
+};
+
+export type LookupInboxMarksResponse = LookupInboxMarksResponses[keyof LookupInboxMarksResponses];
+
 export type DeleteInboxMarkData = {
     body?: never;
     path: {
@@ -21452,6 +21502,8 @@ export type FindInboxReportsData = {
     body?: never;
     path?: never;
     query?: {
+        cursor?: string;
+        limit?: number;
         status?: 'open' | 'answered';
     };
     url: '/api/v1/inbox/reports';
@@ -21475,7 +21527,7 @@ export type FindInboxReportsErrors = {
 export type FindInboxReportsError = FindInboxReportsErrors[keyof FindInboxReportsErrors];
 
 export type FindInboxReportsResponses = {
-    200: Array<InboxReportResponseDto>;
+    200: InboxReportPageResponseDto;
 };
 
 export type FindInboxReportsResponse = FindInboxReportsResponses[keyof FindInboxReportsResponses];

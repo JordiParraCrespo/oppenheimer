@@ -2131,7 +2131,7 @@ describe('bots chat (integration)', () => {
     const foreign = await asked(await create('Theirs', { organization: elsewhere }));
     expect(await approvals.insertPending(foreign)).toBe('inserted');
 
-    const pendingIds = async (limit = 100) =>
+    const pendingIds = async (limit: number | null = null) =>
       (await approvals.findInWorkspace(scope(), 'pending', limit)).map((card) => card.id);
     expect(await pendingIds()).toEqual([second.id, first.id]);
     expect(await pendingIds(1)).toEqual([second.id]);

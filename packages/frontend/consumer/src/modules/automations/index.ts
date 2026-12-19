@@ -17,6 +17,7 @@ export {
   type RunStatusCounts,
   type RunsFilter,
   type RunTurn,
+  type RunWalk,
   type ScheduleTrigger,
   type TriggerInput,
   type TriggerPreview,

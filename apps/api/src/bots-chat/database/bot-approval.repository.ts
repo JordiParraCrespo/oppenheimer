@@ -121,15 +121,15 @@ export class BotApprovalRepository
   async findInWorkspace(
     scope: AccessScope,
     status: BotApprovalStatus,
-    limit: number,
+    limit: number | null,
   ): Promise<BotApprovalEntity[]> {
     // IDX_bot_approval_org_status, read backwards.
-    const records = await this.scopedQuery(scope)
+    const query = this.scopedQuery(scope)
       .andWhere('approval.status = :status', { status })
       .orderBy('approval.createdAt', 'DESC')
-      .addOrderBy('approval.id', 'DESC')
-      .take(limit)
-      .getMany();
+      .addOrderBy('approval.id', 'DESC');
+    if (limit !== null) query.take(limit);
+    const records = await query.getMany();
     return records.map((record) => this.mapper.toDomain(record));
   }
 

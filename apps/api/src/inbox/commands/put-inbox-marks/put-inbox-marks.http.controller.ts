@@ -12,7 +12,7 @@ import { RequireFlag } from '../../../feature-flags/decorators/require-flag.deco
 import type { InboxMarkEntity } from '../../domain/inbox-mark.entity';
 import { InboxMarkResponseDto } from '../../dtos/inbox-mark.response.dto';
 import { InboxMarkMapper } from '../../inbox-mark.mapper';
-import { FindInboxMarksQuery } from '../../queries/find-inbox-marks/find-inbox-marks.query';
+import { LookupInboxMarksQuery } from '../../queries/lookup-inbox-marks/lookup-inbox-marks.query';
 import { PutInboxMarksCommand } from './put-inbox-marks.command';
 import { PutInboxMarksRequest } from './put-inbox-marks.request.dto';
 
@@ -37,7 +37,7 @@ export class PutInboxMarksHttpController {
   @ApiOperation({
     summary: 'Mark several Inbox items at once',
     description:
-      'A bulk action on a selection: the same mark on every occurrence, replacing whatever the caller had on each, or `mark: null` to clear each one’s mark. Every key and the snooze’s end are checked before anything is written, and the marks are written in one transaction. Answers the caller’s marks in force afterwards, as `GET /inbox/marks` does.',
+      'A bulk action on a selection: the same mark on every occurrence, replacing whatever the caller had on each, or `mark: null` to clear each one’s mark. Every key and the snooze’s end are checked before anything is written, and the marks are written in one transaction. Answers the caller’s marks in force on the selection afterwards, as `POST /inbox/marks/lookup` would for its keys: none for a selection cleared.',
   })
   @ApiResponse({ status: 200, type: [InboxMarkResponseDto] })
   @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
@@ -58,8 +58,8 @@ export class PutInboxMarksHttpController {
         until: body.until ? new Date(body.until) : null,
       }),
     );
-    const marks = await this.queryBus.execute<FindInboxMarksQuery, InboxMarkEntity[]>(
-      new FindInboxMarksQuery(organizationId, userId),
+    const marks = await this.queryBus.execute<LookupInboxMarksQuery, InboxMarkEntity[]>(
+      new LookupInboxMarksQuery(organizationId, userId, body.itemKeys),
     );
     return marks.map((mark) => this.mapper.toResponse(mark));
   }

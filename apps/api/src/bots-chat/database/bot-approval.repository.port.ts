@@ -50,12 +50,14 @@ export interface BotApprovalRepositoryPort {
 
   /**
    * The caller's workspace's approvals in one status, across its bots, newest
-   * first, at most `limit` (the Inbox's pending approvals).
+   * first, at most `limit`; every one when `limit` is null, which only a
+   * status bounded by the bots may ask (`pending`: one per bot at most,
+   * `UQ_bot_approval_pending`).
    */
   findInWorkspace(
     scope: AccessScope,
     status: BotApprovalStatus,
-    limit: number,
+    limit: number | null,
   ): Promise<BotApprovalEntity[]>;
 
   /**

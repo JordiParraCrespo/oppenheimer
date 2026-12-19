@@ -6,7 +6,7 @@ import {
   heyApiSdk,
   type UpdateAutomationRequest,
 } from '@oppenheimer/api-client';
-import { callApi } from '@oppenheimer/frontend-core';
+import { callApi, walkPages } from '@oppenheimer/frontend-core';
 import { isCodingAgentId } from '@oppenheimer/shared/agents';
 import type { TriggerFilter } from '@oppenheimer/shared/automations';
 import { CLOUD_AGENT_IDS } from '@oppenheimer/shared/schemas/cloud-agent';
@@ -21,11 +21,17 @@ import {
   type RunHistoryFilter,
   type RunPage,
   type RunsFilter,
+  type RunWalk,
   type TriggerInput,
   type TriggerPreview,
   type UpdateAutomationInput,
 } from './automation.entity';
 import { AutomationsErrors } from './automations.errors';
+
+/** The largest page `GET /automation-runs` answers. */
+const RUN_WALK_PAGE_SIZE = 100;
+/** How far `findEveryRun` walks: a thousand runs, far past a day of failures. */
+const RUN_WALK_PAGES_MAX = 10;
 
 function date(value: string | null | undefined): Date | null {
   return value ? new Date(value) : null;
@@ -316,6 +322,27 @@ export class AutomationsRepository {
         }),
       );
       return { ...data, items: data.items.map(toRunEntity) };
+    });
+  }
+
+  /**
+   * Every run `filter` matches, page by page at the largest page the API
+   * allows, up to {@link RUN_WALK_PAGES_MAX} pages. The first page failing is
+   * the read failing; a later one keeps the runs read until then and says it
+   * stopped short, as reaching the bound does. A run that a newer one pushed
+   * onto the next page mid-walk is read once.
+   */
+  findEveryRun(filter: Omit<RunsFilter, 'page' | 'limit'>): Promise<RunWalk> {
+    return walkPages({
+      readPage: async (cursor?: number) => {
+        const page = cursor ?? 1;
+        const answer = await this.findRuns({ ...filter, page, limit: RUN_WALK_PAGE_SIZE });
+        const last = answer.items.length === 0 || page * RUN_WALK_PAGE_SIZE >= answer.total;
+        return { items: answer.items, next: last ? null : page + 1 };
+      },
+      maxPages: RUN_WALK_PAGES_MAX,
+      stoppedShort: AutomationsErrors.RUNS_STOPPED_SHORT,
+      keyOf: (run) => run.id,
     });
   }
 
