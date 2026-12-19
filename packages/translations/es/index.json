@@ -2950,7 +2950,7 @@
         "preset": {
           "ask": "Las herramientas que dejas en su valor por defecto siguen Pedir aprobación: todo lo que sale de Oppenheimer pregunta antes.",
           "auto": "Las herramientas que dejas en su valor por defecto siguen Auto: todo lo que sale de Oppenheimer pasa antes por un revisor, que deja ejecutarse lo que pediste y te deja el resto a ti. Una herramienta que pones en Preguntar siempre pregunta.",
-          "full": "Las herramientas que dejas en su valor por defecto siguen Acceso total: se ejecutan sin preguntar, también las que siempre preguntan. Enviar correo, y lo que pones en Preguntar o pide una regla, siguen esperando tu sí."
+          "full": "Las herramientas que dejas en su valor por defecto siguen Acceso total: se ejecutan sin preguntar, también enviar correo y las que siempre preguntan. Solo lo que pones en Preguntar o pide una regla sigue esperando tu sí."
         },
         "decisions": {
           "allow": "Permitir",

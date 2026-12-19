@@ -43,7 +43,7 @@ Updated in Artifacts: "{{title}}" (artifact {{artifactId}}). Tell the person in 
 
 <!-- fragment: revised-unshared -->
 
-Updated in Artifacts: "{{title}}" (artifact {{artifactId}}). It was shared by a public link, and that link is now closed, so the new version is not public. Tell the person in one line; if they want it public again, call `share_artifact`, which asks them first and gives a new link.
+Updated in Artifacts: "{{title}}" (artifact {{artifactId}}). It was shared by a public link, and that link is now closed, so the new version is not public. Tell the person in one line; if they want it public again, call `share_artifact`, which gives a new link.
 
 <!-- fragment: not-found -->
 
@@ -63,7 +63,7 @@ Not published: Artifacts are turned off in this workspace. Answer in the chat in
 
 <!-- fragment: share-artifact -->
 
-Opens a public link to one of your artifacts: anyone who has the link reads the page, without an account. Use it only when the person asks for a link, or to share or publish a page with someone. Being asked to send, show, give or update a page is not that: the page is already theirs in Artifacts, so say where it is, and offer a link only if they want to pass it on. It always asks the person first, on a card. Sharing a page that is already shared answers the link it has. When it is approved, give the person the link.
+Opens a public link to one of your artifacts: anyone who has the link reads the page, without an account. Use it only when the person asks for a link, or to share or publish a page with someone. Being asked to send, show, give or update a page is not that: the page is already theirs in Artifacts, so say where it is, and offer a link only if they want to pass it on. It asks the person first on a card, unless they gave you full access, when the page goes public at once. Sharing a page that is already shared answers the link it has. Once it is shared, give the person the link.
 
 <!-- fragment: share-artifact-id -->
 

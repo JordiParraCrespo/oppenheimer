@@ -97,7 +97,7 @@ that control submits something consequential, and only submit_in_browser does th
 
 <!-- fragment: refusals-browser-006-advice -->
 
-If the person wants it submitted, call submit_in_browser with that ref, its label, the details they must see and the confirmation to expect; they approve it on a card.
+If the person wants it submitted, call submit_in_browser with that ref, its label, the details they must see and the confirmation to expect; they approve it on a card, unless they gave you full access.
 
 <!-- fragment: refusals-browser-007 -->
 
@@ -179,7 +179,7 @@ The action may already have happened: read the page before you do it again.
 
 <!-- fragment: submit-in-browser -->
 
-Submits something consequential in your browser on a host (places an order, books, pays, sends, posts, deletes) by pressing the control `ref` of page state `snapshot`, once, after the person approves this exact submit on a card. Read the page first. Name the control's `label` as the page shows it, the `details` the person must see before approving and the page must still show when it is pressed (the total with its currency, the dates, the item and quantity, the recipient), and `confirm`: text only the confirmation or receipt will show, such as "Order confirmed". If anything changed by then (another total, another date, another page state), nothing is submitted: read the page again, tell the person, and ask again. It reports success only when the confirmation shows. Never call it twice for the same thing, whatever the answer was.
+Submits something consequential in your browser on a host (places an order, books, pays, sends, posts, deletes) by pressing the control `ref` of page state `snapshot`, once: after the person approves this exact submit on a card or, when they gave you full access, at once, so call it only for what they asked you to submit. Read the page first. Name the control's `label` as the page shows it, the `details` the person must see before approving and the page must still show when it is pressed (the total with its currency, the dates, the item and quantity, the recipient), and `confirm`: text only the confirmation or receipt will show, such as "Order confirmed". If anything changed by then (another total, another date, another page state), nothing is submitted: read the page again, tell the person, and ask again. It reports success only when the confirmation shows. Never call it twice for the same thing, whatever the answer was.
 
 <!-- fragment: submit-in-browser-ref -->
 
