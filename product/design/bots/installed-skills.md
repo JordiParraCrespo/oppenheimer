@@ -167,7 +167,7 @@ The list (the owner's answer to question 1):
   row and the console draws the level the API applies. The workspace's own
   sources are rows of `bot_skill_trusted_source` (§5.4), read beside it.
 - **Not trusted by default:** anything published on a hub (whatever the hub
-  says of it; Tessl's rating is shown, not obeyed), Grok community
+  says of it; Tessl's rating would be shown, never obeyed), Grok community
   repositories (xAI has no official skills repository yet) and Muse (no
   official source yet). A hub's skill that is really a folder of a trusted
   repository is trusted as that folder, since its recorded origin is the
@@ -440,8 +440,10 @@ installs (each install, update and acceptance is a row's fields and an
 
 ## 8. API
 
-Each route is under the bot's skills, scoped `bots:write` (the reads
-`bots:read`), with Swagger, `@RequireScopes` and an error code row each.
+Each route is under the bot's skills, except the trusted sources, which
+are the workspace's (`/skill-sources/trusted`); each is scoped `bots:write`
+(the reads `bots:read`), with Swagger, `@RequireScopes` and an error code
+row each.
 
 | Route | Does |
 | --- | --- |
@@ -460,7 +462,10 @@ installed) and `files` (path and size). Errors, each with a row in
 `apps/docs/docs/errors.md`: the source cannot be read (not found, private
 and the GitHub App does not cover it, rate-limited), not a skill (no
 `SKILL.md`), over a limit (which), the name is taken, findings not accepted,
-the revision moved between preview and install.
+the revision moved between preview and install, a catalogue rate-limited
+(its own `429` code, with the catalogue named) or not answering (the search
+still answers, naming it), a trusted source that is not a GitHub account or
+repository address, and the workspace's 50 trusted sources reached.
 
 ## 9. The console: Settings → Skills
 
@@ -500,7 +505,8 @@ What the scan shows, by verdict and trust:
 | --- | --- | --- |
 | Reading | The dialog's spinner on Read skill, the field kept | — |
 | Installing | The button's spinner, the review kept and read-only | Disabled while it runs |
-| Source moved | The API refused because the folder's commit changed since it was read: "This folder changed since you read it. Read it again to review the new version", with Read again | — |
+| Searching | The results' skeleton under the field, the query kept; a newer query replaces an older one's answer, never the other way | — |
+| Source moved | The API refused because the folder's commit, or the ClawHub package's version, changed since it was read: "This skill changed since you read it. Read it again to review the new version", with Read again | — |
 | Read failed | The reason in place of the review, and what to do ("The repository is private and Oppenheimer's GitHub App can't see it: add it to the app's repositories, or upload the folder") | — |
 | Over a limit | Which limit and how far ("SKILL.md is 14,302 characters; skills hold 10,000. Move part of it into a reference file and upload the folder") | — |
 | Name taken | The name field's error, "This bot already has a skill named pdf: rename this one" | Disabled until renamed |
@@ -530,6 +536,16 @@ repositories, collapsed to a count with Show, then the workspace's own, each
 with Remove, and **Add a source** taking a GitHub account, organization or
 repository address. Removing asks first and says installed skills keep the
 trust they were installed with.
+
+| State | Shows |
+| --- | --- |
+| None of the workspace's own | Only the built-in count, and Add a source |
+| Loading, or failed to load | The section's skeleton; on failure "Couldn't load your trusted sources" with Try again, the built-in list still shown |
+| Not an address | The field's error: "Enter a GitHub account, organization or repository, like github.com/acme or acme/tools" |
+| Already trusted | The field's error: "acme/tools is already trusted", naming the built-in list or the workspace's row that holds it |
+| At 50 | Add a source disabled, with "Your workspace trusts 50 sources, the most it can keep: remove one to add another" beside it |
+| Adding or removing | The button's spinner; the row stays until the API answers |
+| Add or remove failed | The API's reason under the field or on the row, the typed address kept |
 
 Light and dark screenshots of the list, each review state, the search's
 states and the Source section go on the console slice's pull request.
