@@ -24,6 +24,15 @@ It reverses two earlier calls:
 §5 and §6 say what those calls protected, what this keeps and what it gives
 up on purpose.
 
+**Changed 2026-12-19, proposed** ([`engine.md`](engine.md) §8, decision
+12): a bot's memory, skills, persona and job move to Oppenheimer's
+database, and its home on the host is a work folder for projects, scripts
+and outputs (`projects/`, `bin/`, `state/`, `files/`, `scratch/`). With the
+bots' own loop in the API, a `host` bot's file and shell tools run on its
+home host through the runner, and Claude Code run in the home goes away
+once its provider has moved to that engine. The sections below describe the
+home as built; existing homes are migrated when this lands.
+
 ## 0. The promise
 
 **A bot can build a useful program today, check it, and run it again

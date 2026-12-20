@@ -109,7 +109,11 @@ of running into the limit again.
   provider again before then. Its README says what it does. The two model
   stacks share one such type, `LlmRateLimitError` (`backend-llm`, which
   `backend-agents` also throws), so a caller handles a model's rate limit
-  once whichever stack refused.
+  once whichever stack refused. `backend-engine`, the bots' own loop,
+  reports one as a `ModelError` of kind `rate_limited` with `resetAt`, one
+  of its six kinds, since its `FailoverPolicy` decides on all of them. What
+  plugs it in behind the `BotEngine` port throws that as
+  `LlmRateLimitError`, so callers still handle one type.
 - **A background job** (BullMQ) does not retry a rate limit on its own
   schedule. When the limit covers the whole provider, the worker holds the
   queue with `queue.rateLimit(ms)` and throws `Worker.RateLimitError()`, which

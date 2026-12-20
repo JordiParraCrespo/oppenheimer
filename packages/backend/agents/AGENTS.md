@@ -21,6 +21,7 @@ src/
 ├── turn.ts                # guardTurn (the stream contract), runTool, key scrubbing
 ├── claude/                # Claude Agent SDK: options + env, MCP tool server, message translation
 ├── openai/                # OpenAI Agents SDK: agent and run, stream translation
+├── own/                   # OwnBotEngine: Oppenheimer's own loop (@oppenheimer/backend-engine) behind the port
 ├── __tests__/             # fake, routing, the live GLM spec
 └── index.ts
 ```
@@ -71,10 +72,13 @@ src/
 - **Model pinning has one owner.** `pinAllModels` sets every variable
   Claude Code picks a model through (`MODEL_VARIABLES`, read from the
   binary the SDK ships); recheck that list when the SDK is upgraded.
-- **One workspace dependency, `@oppenheimer/backend-llm`**, for the
+- **Two workspace dependencies.** `@oppenheimer/backend-llm`, for the
   contract both model stacks share: `LlmRateLimitError` (what `complete`
-  throws on a rate limit) and `LlmService` (what `engineLlm` returns).
-  Nothing else from the workspace.
+  throws on a rate limit) and `LlmService` (what `engineLlm` returns). And
+  `@oppenheimer/backend-engine`, Oppenheimer's own loop, which
+  `OwnBotEngine` runs a turn on when the request says `engine: 'own'`
+  (`runsOnOwnLoop`: never a Claude subscription's token, never a ChatGPT
+  sign-in, never a host turn). Nothing else from the workspace.
 - Ships **CommonJS**.
 
 ## Commands

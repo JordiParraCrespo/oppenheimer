@@ -3,6 +3,7 @@ import {
   type BotEffort,
   type BotTurnRequest,
   engineCapabilities,
+  runsOnOwnLoop,
 } from '@oppenheimer/backend-agents';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
@@ -24,6 +25,8 @@ import type { BotDocumentRepositoryPort } from '../../bots/database/bot-document
 import type { BotMemoryFactRepositoryPort } from '../../bots/database/bot-memory-fact.repository.port';
 import type { BotSkillRepositoryPort } from '../../bots/database/bot-skill.repository.port';
 import type { PersonMemoryRepositoryPort } from '../../bots/database/person-memory.repository.port';
+import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-evaluator.port';
+import { FLAG_EVALUATOR } from '../../feature-flags/feature-flags.di-tokens';
 import {
   BOT_CONVERSATION_SUMMARY_REPOSITORY,
   BOT_HOST_CONVERSATION_REPOSITORY,
@@ -122,6 +125,7 @@ export class BotTurnContextResolver {
     private readonly held: BotHeldReplyResolver,
     @Inject(BOT_HOST_CONVERSATION_REPOSITORY)
     private readonly hostConversations: BotHostConversationRepositoryPort,
+    @Inject(FLAG_EVALUATOR) private readonly flags: FlagEvaluatorPort,
   ) {}
 
   private readonly logger = new Logger(BotTurnContextResolver.name);
@@ -174,6 +178,11 @@ export class BotTurnContextResolver {
       ...access,
       model: turn.model,
       effort: ENGINE_EFFORTS.includes(turn.effort ?? '') ? (turn.effort as BotEffort) : null,
+      // A turn on a host runs as Claude Code there, whatever the workspace's loop.
+      engine:
+        place === 'api'
+          ? this.flags.valueOf('bot_engine', { organizationId: turn.organizationId })
+          : ('sdk' as const),
     };
     // An owner who can no longer act leaves the bot nothing to act through.
     let tools: BotTurnContext['tools'] = [];
@@ -251,7 +260,9 @@ export class BotTurnContextResolver {
         facts: reach.ownerMemory ? inMind.own : [],
         personFacts: reach.ownerMemory ? inMind.person : [],
         personAbout: reach.ownerMemory ? about : undefined,
-        engineCapabilities: reach.tools ? engineCapabilities(turn.provider) : [],
+        engineCapabilities: reach.tools
+          ? engineCapabilities(turn.provider, runsOnOwnLoop(model) ? 'own' : 'sdk')
+          : [],
         tools:
           owner && reach.tools
             ? this.toolbox.catalog(turn.credentialScopes, {

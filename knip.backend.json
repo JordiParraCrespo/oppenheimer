@@ -13,7 +13,8 @@
     "apps/api/**",
     "packages/backend/authz/**",
     "packages/backend/llm/**",
-    "packages/backend/agents/**"
+    "packages/backend/agents/**",
+    "packages/backend/engine/**"
   ],
   "workspaces": {
     "apps/api": {
@@ -31,6 +32,7 @@
     "packages/backend/cache": { "project": ["src/**/*.ts"], "includeEntryExports": true },
     "packages/backend/core": { "project": ["src/**/*.ts"], "includeEntryExports": true },
     "packages/backend/ddd": { "project": ["src/**/*.ts"], "includeEntryExports": true },
+    "packages/backend/engine": { "project": ["src/**/*.ts"] },
     "packages/backend/email": { "project": ["src/**/*.{ts,tsx}"], "includeEntryExports": true },
     "packages/backend/i18n": { "project": ["src/**/*.ts"], "includeEntryExports": true },
     "packages/backend/llm": { "project": ["src/**/*.ts"] },

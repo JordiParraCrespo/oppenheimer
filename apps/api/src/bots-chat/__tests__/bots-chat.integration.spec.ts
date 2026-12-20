@@ -32,6 +32,7 @@ import { BotSkillEntity } from '../../bots/domain/bot-skill.entity';
 import { ModelProviderCredentialEntity } from '../../bots/domain/model-provider-credential.entity';
 import type { ProviderKeySealerPort } from '../../bots/infrastructure/provider-key-sealer.port';
 import { ModelProviderCredentialMapper } from '../../bots/model-provider-credential.mapper';
+import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-evaluator.port';
 import type { BotApprovalRequestFactory } from '../application/bot-approval-request.factory';
 import { BotApprovalStartedPolicy } from '../application/bot-approval-started.policy';
 import type { BotAutoReviewerFactory } from '../application/bot-auto-reviewer.factory';
@@ -1807,6 +1808,8 @@ describe('bots chat (integration)', () => {
       { before: async () => null } as unknown as BotHeldReplyResolver,
       // No bot here runs on its host.
       { find: async () => null, remember: async () => {} },
+      // Every turn here runs on the agent SDK, `bot_engine`'s default.
+      { valueOf: () => 'sdk' } as unknown as FlagEvaluatorPort,
     );
   }
 
