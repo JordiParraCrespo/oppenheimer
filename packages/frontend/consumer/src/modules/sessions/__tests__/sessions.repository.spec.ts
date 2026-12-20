@@ -95,31 +95,6 @@ describe('SessionsRepository.findAll', () => {
  * it again when the host reconnects. Refusing it here was right while nothing
  * re-sent it; now it would tell the reader a delete failed that is on its way.
  */
-describe('SessionsRepository.findClosedPage', () => {
-  beforeEach(() => vi.clearAllMocks());
-
-  /** The `q` the repository sent for a search of `text`. */
-  async function sent(text: string): Promise<string | undefined> {
-    vi.mocked(heyApiSdk.findSessions).mockResolvedValueOnce(page([], null));
-    await new SessionsRepository().findClosedPage({ q: text });
-    const [options] = vi.mocked(heyApiSdk.findSessions).mock.calls.at(-1) ?? [];
-    return (options as { query: { q?: string } }).query.q;
-  }
-
-  // A search past the API's 200 units was a 400 the Deleted section's Try
-  // again could never get past.
-  it('cuts a pasted search to the 200 units the API takes, on a code point', async () => {
-    const q = await sent(`  ${'😀'.repeat(150)}  `);
-    expect(q).toBe('😀'.repeat(100));
-    expect(q?.length).toBe(200);
-    expect(await sent(`a${'😀'.repeat(100)}`)).toBe(`a${'😀'.repeat(99)}`);
-  });
-
-  it('sends a search under the limit as typed, trimmed', async () => {
-    expect(await sent(' 100% CPU ')).toBe('100% CPU');
-  });
-});
-
 describe('SessionsRepository.close', () => {
   beforeEach(() => vi.clearAllMocks());
 

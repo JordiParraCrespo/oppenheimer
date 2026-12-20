@@ -1334,7 +1334,7 @@
       "sessions": "Sesiones",
       "search": "Buscar sesiones",
       "clearSearch": "Borrar búsqueda",
-      "noMatches": "Ninguna sesión abierta coincide con “{{query}}”.",
+      "noMatches": "Ninguna sesión coincide con “{{query}}”.",
       "empty": "Todavía no hay proyectos. El primero que crees aparecerá aquí con sus sesiones.",
       "emptyProject": "Todavía no hay sesiones.",
       "startOne": "Empieza una",
@@ -1380,17 +1380,7 @@
       "allHidden": "Todos los proyectos están ocultos. Vuelve a mostrarlos desde el menú de filtros.",
       "noSessions": "Todavía no hay sesiones. Empieza una con Nueva sesión, arriba.",
       "noPinned": "No hay sesiones fijadas. Fija una desde su menú, o desactiva Solo fijadas en el menú de filtros.",
-      "noSessionsPhone": "Aún no hay sesiones. Empieza una desde la consola en tu ordenador; aparecerá aquí.",
-      "deleted": {
-        "title": "Eliminadas",
-        "empty": "No hay sesiones eliminadas.",
-        "noMatches": "Ninguna sesión eliminada coincide con “{{query}}”.",
-        "loadFailed": "No se han podido cargar tus sesiones eliminadas.",
-        "searchFailed": "No se han podido buscar tus sesiones eliminadas.",
-        "loadMore": "Cargar más sesiones eliminadas",
-        "loadingMore": "Cargando sesiones eliminadas…",
-        "moreFailed": "No se han podido cargar más sesiones eliminadas."
-      }
+      "noSessionsPhone": "Aún no hay sesiones. Empieza una desde la consola en tu ordenador; aparecerá aquí."
     },
     "deleteSession": {
       "title": "¿Eliminar «{{name}}»?",

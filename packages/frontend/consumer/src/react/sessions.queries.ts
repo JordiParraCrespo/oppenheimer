@@ -210,8 +210,6 @@ export function useSessionListQuery() {
         if (!row || row.closeRefusal) unwatchClose(queryClient, id);
         if (!row) {
           void queryClient.invalidateQueries({ queryKey: sessionsKeys.detail(id) });
-          // Resolved: it is one of the closed sessions now.
-          void queryClient.invalidateQueries({ queryKey: sessionsKeys.closedLists() });
         }
       }
       return sessions.filter((session) => !closing.has(session.id));
