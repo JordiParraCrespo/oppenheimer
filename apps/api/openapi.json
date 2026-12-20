@@ -18998,14 +18998,14 @@
     },
     "/api/v1/automation-runs": {
       "get": {
-        "description": "The Runs tab, and one automation’s runs: newest first, a page of ten by default, with the total and the count per status tab under the same facets. Runs that never became a session (skipped, expired) are left out unless their status is asked for.",
+        "description": "The Runs tab, and one automation’s runs: newest first, a page of ten by default. `meta` is where the page sits among the runs the filters keep; `counts` is each status tab’s count under the same facets. Runs that never became a session (skipped, expired) are left out unless their status is asked for.",
         "operationId": "findAutomationRuns",
         "parameters": [
           {
             "name": "limit",
             "required": false,
             "in": "query",
-            "description": "Default 10",
+            "description": "Default 10, at most 100",
             "schema": {
               "type": "number"
             }
@@ -19014,7 +19014,7 @@
             "name": "page",
             "required": false,
             "in": "query",
-            "description": "From 1",
+            "description": "From 1, at most 1000000",
             "schema": {
               "type": "number"
             }
@@ -20051,34 +20051,14 @@
     },
     "/api/v1/tasks": {
       "get": {
-        "description": "In board order: grouped by status, each column by `rank` compared byte by byte. Every filter narrows: a project, a milestone, the tasks a session is on, or a range of due dates (the calendar’s layer).",
+        "description": "In board order: by status, each column by `rank` compared byte by byte. Every filter narrows. `meta.total` is how many match in all; send `meta.nextCursor` back as `cursor`, with the same filters, for the next page, until it is null. The walk goes by column and rank, so a task added or removed between two pages is neither skipped nor read twice. A task moved between two pages is another matter: moved to an earlier column or rank, behind the cursor, that walk skips it (read it again after the change, as the console does on `task.changed`); moved later, it can be read twice, so a walk keeps a task once by its `id`.",
         "operationId": "findTasks",
         "parameters": [
           {
-            "name": "dueTo",
+            "name": "projectId",
             "required": false,
             "in": "query",
-            "description": "Due on or before this day.",
-            "schema": {
-              "format": "date",
-              "type": "string"
-            }
-          },
-          {
-            "name": "dueFrom",
-            "required": false,
-            "in": "query",
-            "description": "Due on or after this day.",
-            "schema": {
-              "format": "date",
-              "type": "string"
-            }
-          },
-          {
-            "name": "sessionId",
-            "required": false,
-            "in": "query",
-            "description": "Only the tasks this session is on.",
+            "description": "Only this project’s tasks.",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -20095,12 +20075,128 @@
             }
           },
           {
-            "name": "projectId",
+            "name": "sessionId",
             "required": false,
             "in": "query",
-            "description": "Only this project’s tasks.",
+            "description": "Only the tasks this session is on.",
             "schema": {
               "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dueFrom",
+            "required": false,
+            "in": "query",
+            "description": "Due on or after this day.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dueTo",
+            "required": false,
+            "in": "query",
+            "description": "Due on or before this day.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Only these columns: `todo`, `doing`, `review`, `done`, separated by commas.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "blocked",
+            "required": false,
+            "in": "query",
+            "description": "`true` for the tasks waiting on a person (a blocked reason set), `false` for the rest.",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "blockedOrDoing",
+            "required": false,
+            "in": "query",
+            "description": "`true` for the tasks waiting on a person or in progress, a project page’s; `false` for the rest.",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "awaitingTriage",
+            "required": false,
+            "in": "query",
+            "description": "`true` for the tasks an agent made that their person has not taken up and that are not done: the Inbox’s.",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "todoDay",
+            "required": false,
+            "in": "query",
+            "description": "The tasks To do may list on this day: on it or due on it, put on an earlier day and still open (or ticked done that day), due before it and overdue (or ticked done that day); never one taken off To do. Needs `today` and `timeZone`.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "today",
+            "required": false,
+            "in": "query",
+            "description": "The reader’s day, with `todoDay`: what is open from an earlier day comes along only from today on.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
+            "required": false,
+            "in": "query",
+            "description": "The reader’s zone as an IANA name (an offset such as `+05:30` is refused), with `todoDay`: what “ticked done that day” is read in.",
+            "schema": {
+              "example": "Europe/Madrid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Tasks per page: 50 unless asked, at most 200.",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `meta.nextCursor`.",
+            "schema": {
               "type": "string"
             }
           }
@@ -20111,10 +20207,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TaskResponseDto"
-                  }
+                  "$ref": "#/components/schemas/TaskListPageResponseDto"
                 }
               }
             }
@@ -20145,7 +20238,7 @@
             "bearer": []
           }
         ],
-        "summary": "List the board’s tasks",
+        "summary": "One page of the tasks",
         "tags": [
           "Tasks"
         ]
@@ -21851,6 +21944,54 @@
           }
         ],
         "summary": "The board’s counts",
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/v1/plan/breakdown": {
+      "get": {
+        "description": "How many tasks the workspace holds, and per project and per milestone how many there are and how many are done: what Plan’s filters and the milestones timeline count, without reading a task. A project or milestone with no task has no row.",
+        "operationId": "findTaskBreakdown",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskBreakdownResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The tasks counted by project and by milestone",
         "tags": [
           "Tasks"
         ]
@@ -28991,9 +29132,50 @@
     },
     "/api/v1/pulls": {
       "get": {
-        "description": "Open pull requests read live through the workspace’s installations: all of them (`all`), or yours and your sessions’ (`mine`) and review requests (`requested`) from every repository, the rest (`watching`) only from the repositories the caller watches; longest wait first, each with its lane and what holds it.",
+        "description": "One page of the open pull requests of the repositories the caller watches, from the stored copy GitHub’s webhooks and a reconciling sync keep current: all of them (`all`), yours and your sessions’ (`mine`), review requests (`requested`) or the rest (`watching`); deepest lane first, then longest wait, each with its lane and what holds it. `syncing` says a watched repository has not been read whole yet, `syncedAt` how fresh the copy is.",
         "operationId": "findPullRequests",
         "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Default 25, at most 100",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "From 1",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Text in the title, branch, `owner/repo` or author, or the number; at most 200 characters",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lane",
+            "required": false,
+            "in": "query",
+            "description": "Only this lane; the counts stay the scope’s",
+            "schema": {
+              "enum": [
+                "deep",
+                "medium",
+                "quick"
+              ],
+              "type": "string"
+            }
+          },
           {
             "name": "scope",
             "required": false,
@@ -42310,20 +42492,14 @@
       "AutomationRunPageResponseDto": {
         "type": "object",
         "properties": {
-          "items": {
+          "data": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AutomationRunResponseDto"
             }
           },
-          "total": {
-            "type": "number"
-          },
-          "page": {
-            "type": "number"
-          },
-          "limit": {
-            "type": "number"
+          "meta": {
+            "$ref": "#/components/schemas/AutomationListMetaDto"
           },
           "counts": {
             "description": "Per status tab, under the same facets but not the status filter.",
@@ -42335,10 +42511,8 @@
           }
         },
         "required": [
-          "items",
-          "total",
-          "page",
-          "limit",
+          "data",
+          "meta",
           "counts"
         ]
       },
@@ -42788,6 +42962,48 @@
           "sessions",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "TaskListPageMetaDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "description": "How many tasks match the filters in all."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Tasks per page, as asked for.",
+            "example": 50
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Send it back as `cursor`, with the same filters, for the page after this one. Null on the last page."
+          }
+        },
+        "required": [
+          "total",
+          "limit",
+          "nextCursor"
+        ]
+      },
+      "TaskListPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/TaskListPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "CreateTaskRequest": {
@@ -44038,6 +44254,74 @@
           "doing",
           "done",
           "overdue"
+        ]
+      },
+      "ProjectTaskTallyDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          },
+          "done": {
+            "type": "integer"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "total",
+          "done",
+          "projectId"
+        ]
+      },
+      "MilestoneTaskTallyDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          },
+          "done": {
+            "type": "integer"
+          },
+          "milestoneId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "total",
+          "done",
+          "milestoneId"
+        ]
+      },
+      "TaskBreakdownResponseDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "description": "Every task of the workspace."
+          },
+          "projects": {
+            "description": "One row per project that holds a task.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectTaskTallyDto"
+            }
+          },
+          "milestones": {
+            "description": "One row per milestone that holds a task.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MilestoneTaskTallyDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "projects",
+          "milestones"
         ]
       },
       "AnalyticsBreakdownRowDto": {
@@ -50768,6 +51052,33 @@
           "htmlUrl"
         ]
       },
+      "PullRequestQueuePageMetaDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "Pull requests the scope, lane and search keep, across every page."
+          },
+          "page": {
+            "type": "number",
+            "example": 1
+          },
+          "limit": {
+            "type": "number",
+            "example": 25
+          },
+          "totalPages": {
+            "type": "number",
+            "example": 2
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "limit",
+          "totalPages"
+        ]
+      },
       "PullRequestScopeCountsDto": {
         "type": "object",
         "properties": {
@@ -50844,18 +51155,25 @@
       "PullRequestQueueResponseDto": {
         "type": "object",
         "properties": {
-          "items": {
-            "description": "Longest wait first.",
+          "data": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PullRequestRowDto"
             }
           },
+          "meta": {
+            "$ref": "#/components/schemas/PullRequestQueuePageMetaDto"
+          },
           "scopes": {
-            "$ref": "#/components/schemas/PullRequestScopeCountsDto"
+            "description": "Every scope under the search, whatever the page asks for.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PullRequestScopeCountsDto"
+              }
+            ]
           },
           "lanes": {
-            "description": "Within the scope asked for.",
+            "description": "Within the scope asked for, under the search, whatever lane the page narrows to.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/PullRequestLaneCountsDto"
@@ -50879,25 +51197,33 @@
             "description": "The caller’s GitHub login; null until they connect GitHub, and nothing is done in their name."
           },
           "unreadable": {
-            "description": "Watched repositories this read could not fully answer.",
+            "description": "What GitHub did not give on the reads behind the stored pull requests.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/UnreadableRepositoryDto"
             }
           },
-          "filling": {
+          "syncing": {
             "type": "boolean",
-            "description": "Some rows still have parts nobody has read: the next read fills more. Ask again while this is true."
+            "description": "A watched repository has not been read from GitHub whole yet, so its pull requests may be missing: not an empty queue. Ask again while this is true."
+          },
+          "syncedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the least recently read of the watched repositories was last read from GitHub whole; null while one is syncing or none is watched."
           }
         },
         "required": [
-          "items",
+          "data",
+          "meta",
           "scopes",
           "lanes",
           "readyToMerge",
           "withConflicts",
           "unreadable",
-          "filling"
+          "syncing",
+          "syncedAt"
         ]
       },
       "AnalyticsFigureDto": {

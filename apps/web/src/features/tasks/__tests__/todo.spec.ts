@@ -5,6 +5,7 @@ import {
   type AddFilter,
   addableCounts,
   addableTasks,
+  atLeast,
   heldByDeadline,
   picksInView,
   todoCounts,
@@ -422,5 +423,15 @@ describe("TODO's Move", () => {
     expect(
       heldByDeadline(task('t', { dueDate: '2026-11-02' }), DAY, { today: DAY, overdue: false }),
     ).toBe(false);
+  });
+});
+
+// To do's counts come from a read of the day that can stop short (a page
+// failed, or it reached its bound): what breaks this is a count drawn as if
+// it were all of them.
+describe('a count from a read that stopped short', () => {
+  it('reads as at least that many', () => {
+    expect(atLeast(12, true)).toBe('12+');
+    expect(atLeast(12, false)).toBe('12');
   });
 });

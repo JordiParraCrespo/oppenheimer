@@ -9,6 +9,7 @@ import { FindProjectsQuery } from '../../projects/queries/find-projects/find-pro
 import { CreateTaskCommand } from '../../tasks/commands/create-task/create-task.command';
 import { MoveTaskCommand } from '../../tasks/commands/move-task/move-task.command';
 import { UpdateTaskCommand } from '../../tasks/commands/update-task/update-task.command';
+import type { TaskListPage } from '../../tasks/database/task.repository.port';
 import type { TaskEntity } from '../../tasks/domain/task.entity';
 import { FindPlanSummaryQuery } from '../../tasks/queries/find-plan-summary/find-plan-summary.query';
 import { FindTaskQuery } from '../../tasks/queries/find-task/find-task.query';
@@ -138,24 +139,24 @@ export class BotPlanToolsFactory implements BotToolArea {
           message: 'due_to is before due_from',
         }),
       run: async (input, context) => {
-        const tasks = await this.queryBus.execute<FindTasksQuery, TaskEntity[]>(
+        // The first page, at the limit asked: the database filters and counts.
+        const page = await this.queryBus.execute<FindTasksQuery, TaskListPage>(
           new FindTasksQuery({
             scope: context.owner,
             filter: {
               projectId: input.project_id,
               milestoneId: input.milestone_id,
+              statuses: input.status ? [input.status] : undefined,
               dueFrom: input.due_from,
               dueTo: input.due_to,
             },
+            limit: input.limit,
           }),
         );
-        const matching = input.status
-          ? tasks.filter((task) => task.status === input.status)
-          : tasks;
-        const shown = matching.slice(0, input.limit);
+        const shown = page.items;
         return formatToolList('Tasks', shown.map(describeTask), 'No tasks match.', {
           shown: shown.length,
-          total: matching.length,
+          total: page.total,
           hint: promptText('plan/tools.list-tasks-hint'),
         });
       },

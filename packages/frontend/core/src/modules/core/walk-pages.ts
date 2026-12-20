@@ -1,15 +1,12 @@
+import { type WalkedPage, walkPages as walk } from '@oppenheimer/shared/paging';
 import { AppError, type ErrorDefinition } from './errors';
+
+export type { WalkedPage };
 
 /** What a walk read, and why it ended before the last page (`null` when it did not). */
 export interface PageWalk<T> {
   items: T[];
   stoppedShort: Error | null;
-}
-
-/** One page: its items, and the cursor of the next page (`null` after the last). */
-export interface WalkedPage<T, C> {
-  items: readonly T[];
-  next: C | null;
 }
 
 export interface WalkPagesOptions<T, C> {
@@ -24,39 +21,18 @@ export interface WalkPagesOptions<T, C> {
 }
 
 /**
- * Reads a paged list page by page, up to `maxPages`. The first page failing
- * is the read failing: it throws. A later page failing keeps what was read
- * and returns it with `stoppedShort` (the failure as its cause), as reaching
- * the bound does. A cursor the walk already sent would loop for ever, so it
- * ends the walk as the last page does.
+ * The shared walk (`@oppenheimer/shared/paging`), its stop said as the
+ * console says a failure: an {@link AppError} on `options.stoppedShort`, with
+ * the failed page's error as its cause when a page failed.
  */
 export async function walkPages<T, C>(options: WalkPagesOptions<T, C>): Promise<PageWalk<T>> {
-  const { readPage, maxPages, keyOf } = options;
-  const items: T[] = [];
-  const seen = new Set<string>();
-  const sent = new Set<C>();
-  const walk = (stoppedShort: Error | null): PageWalk<T> => ({ items, stoppedShort });
-
-  let cursor: C | undefined;
-  for (let page = 1; page <= maxPages; page++) {
-    let answer: WalkedPage<T, C>;
-    try {
-      answer = await readPage(cursor);
-    } catch (error) {
-      if (page === 1) throw error;
-      return walk(new AppError(options.stoppedShort, { cause: error }));
-    }
-    for (const item of answer.items) {
-      if (keyOf) {
-        const key = keyOf(item);
-        if (seen.has(key)) continue;
-        seen.add(key);
-      }
-      items.push(item);
-    }
-    if (cursor !== undefined) sent.add(cursor);
-    if (answer.next === null || sent.has(answer.next)) return walk(null);
-    cursor = answer.next;
-  }
-  return walk(new AppError(options.stoppedShort));
+  const { items, stoppedShort } = await walk(options);
+  if (!stoppedShort) return { items, stoppedShort: null };
+  return {
+    items,
+    stoppedShort: new AppError(
+      options.stoppedShort,
+      stoppedShort.reason === 'failed' ? { cause: stoppedShort.cause } : {},
+    ),
+  };
 }

@@ -10,8 +10,8 @@ import type { CalendarMove } from '../lib/calendar-view';
 
 /**
  * What Month, Day and Week share: the items of the layers that are on, the
- * reads' and the moves' failures above them (the runs' too when the scheduled
- * automations could not all be read), one drag surface whose lifted
+ * reads' and the moves' failures above them (the tasks' and the runs' too
+ * when not all of them could be read), one drag surface whose lifted
  * copy is the entry, and what a click opens. A view hands in its drop
  * policy (`monthMove`, `agendaMove`: a target's id to a write, or none) and
  * draws its calendar from the entries and the open handler it is given.
@@ -25,8 +25,15 @@ export function CalendarSurface({
 }) {
   const { t } = useTranslation();
   const dragLabels = useDragLabels();
-  const { items, eventsError, googleError, automationsError, automationsShort } =
-    useCalendarItems();
+  const {
+    items,
+    eventsError,
+    googleError,
+    tasksError,
+    tasksShort,
+    automationsError,
+    automationsShort,
+  } = useCalendarItems();
   const openItem = useOpenItem();
   const moveEvent = useUpdateCalendarEvent();
   const moveTask = useUpdateTask();
@@ -36,6 +43,7 @@ export function CalendarSurface({
     <div className="flex flex-col gap-3">
       <ErrorAlert error={eventsError} fallback={t('calendar.grid.eventsFailed')} />
       <ErrorAlert error={googleError} fallback={t('calendar.grid.googleFailed')} />
+      <ErrorAlert error={tasksError ?? tasksShort} fallback={t('calendar.grid.tasksFailed')} />
       <ErrorAlert
         error={automationsError ?? automationsShort}
         fallback={t('calendar.grid.runsFailed')}

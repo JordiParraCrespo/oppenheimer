@@ -4,7 +4,7 @@ import {
   SearchableFacetSelect,
   Skeleton,
 } from '@oppenheimer/design-system-web';
-import { useMilestones, useProjects, useTasks } from '@oppenheimer/frontend-consumer/react';
+import { useMilestones, useProjects, useTaskBreakdown } from '@oppenheimer/frontend-consumer/react';
 import { ProjectFacet, projectParamOf, UNASSIGNED_SLUG } from '@oppenheimer/frontend-web';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -40,7 +40,7 @@ export function PlanFilters({ view }: { view: PlanFilterView }) {
     },
   });
   const { data: projects } = useProjects();
-  const { data: counts } = useTasks({ select: planCounts });
+  const { data: counts } = useTaskBreakdown({ select: planCounts });
   const { data: milestones } = useMilestones({
     select: (rows) => rows.filter((row) => !projectIds || projectIds.includes(row.projectId)),
   });

@@ -4,7 +4,7 @@ import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-aut
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import type { TaskStatus } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
-import { type EntityManager, In, Repository } from 'typeorm';
+import { type EntityManager, In, Repository, type SelectQueryBuilder } from 'typeorm';
 import type { TaskEntity, TaskSessionLink } from '../domain/task.entity';
 import { rankBetween } from '../domain/task-rank.policy';
 import { PlanEventMapper } from '../plan-event.mapper';
@@ -14,15 +14,19 @@ import { PlanEventOrmEntity } from './plan-event.orm-entity';
 import { TaskOrmEntity } from './task.orm-entity';
 import type {
   TaskAttachOutcome,
+  TaskBreakdown,
   TaskColumnFilter,
   TaskColumnPage,
   TaskCounts,
   TaskInsertOutcome,
   TaskListFilter,
+  TaskListKey,
+  TaskListPage,
   TaskMoveOutcome,
   TaskPlacement,
   TaskRepositoryPort,
   TaskWriteOutcome,
+  TodoDayFilter,
 } from './task.repository.port';
 import { TaskSessionOrmEntity } from './task-session.orm-entity';
 
@@ -59,11 +63,76 @@ export class TaskRepository
   }
 
   async findAll(scope: AccessScope, filter: TaskListFilter): Promise<TaskEntity[]> {
-    const query = this.scopedQuery(scope).orderBy('task.status').addOrderBy('task.rank');
+    const records = await this.listQuery(scope, filter)
+      .orderBy('task.status', 'ASC')
+      .addOrderBy('task.rank', 'ASC')
+      .getMany();
+    const links = await this.linksOf(records.map((record) => record.id));
+    return records.map((record) => this.mapper.toDomain(record, links.get(record.id)));
+  }
+
+  async findPage(
+    scope: AccessScope,
+    filter: TaskListFilter,
+    limit: number,
+    after?: TaskListKey,
+  ): Promise<TaskListPage> {
+    // UQ_task_rank ("organizationId", status, rank) is the whole list in board
+    // order, and (status, rank) is unique in an organization, so it is the
+    // whole keyset. A narrow filter starts from its own index instead:
+    // IDX_task_due for a window or a day's due dates, IDX_task_focus for a
+    // day's TODO dates, IDX_task_awaiting_triage for the Inbox's.
+    const page = this.listQuery(scope, filter)
+      .orderBy('task.status', 'ASC')
+      .addOrderBy('task.rank', 'ASC')
+      .limit(limit + 1);
+    if (after) {
+      page.andWhere('(task.status, task.rank) > (:afterStatus, :afterRank)', {
+        afterStatus: after.status,
+        afterRank: after.rank,
+      });
+    }
+    const [records, total] = await Promise.all([
+      page.getMany(),
+      this.listQuery(scope, filter).getCount(),
+    ]);
+    const items = records.slice(0, limit);
+    const links = await this.linksOf(items.map((record) => record.id));
+    const last = items[items.length - 1];
+    return {
+      items: items.map((record) => this.mapper.toDomain(record, links.get(record.id))),
+      total,
+      next: records.length > limit && last ? { status: last.status, rank: last.rank } : null,
+    };
+  }
+
+  /** The caller's tasks under every filter of the list; each one narrows. */
+  private listQuery(scope: AccessScope, filter: TaskListFilter) {
+    const query = this.scopedQuery(scope);
     if (filter.projectId) query.andWhere('task.projectId = :projectId', filter);
     if (filter.milestoneId) query.andWhere('task.milestoneId = :milestoneId', filter);
     if (filter.dueFrom) query.andWhere('task.dueDate >= :dueFrom', filter);
     if (filter.dueTo) query.andWhere('task.dueDate <= :dueTo', filter);
+    if (filter.statuses) {
+      query.andWhere('task.status IN (:...statuses)', { statuses: filter.statuses });
+    }
+    if (filter.blocked !== undefined) {
+      query.andWhere(
+        filter.blocked ? 'task.blockedReason IS NOT NULL' : 'task.blockedReason IS NULL',
+      );
+    }
+    if (filter.blockedOrDoing !== undefined) {
+      const either = `(task.blockedReason IS NOT NULL OR task.status = 'doing')`;
+      query.andWhere(filter.blockedOrDoing ? either : `NOT ${either}`);
+    }
+    if (filter.awaitingTriage !== undefined) {
+      // CHK_task_triage: only an agent's task is ever untriaged.
+      query.andWhere(
+        filter.awaitingTriage
+          ? `task.triagedAt IS NULL AND task.status <> 'done'`
+          : `NOT (task.triagedAt IS NULL AND task.status <> 'done')`,
+      );
+    }
     if (filter.sessionId) {
       query.andWhere(
         `task.id IN (SELECT link."taskId" FROM task_session link
@@ -72,9 +141,65 @@ export class TaskRepository
         filter,
       );
     }
-    const records = await query.getMany();
-    const links = await this.linksOf(records.map((record) => record.id));
-    return records.map((record) => this.mapper.toDomain(record, links.get(record.id)));
+    if (filter.todo) this.onTodoDay(query, filter.todo);
+    return query;
+  }
+
+  /**
+   * `todoReasonsOf` (`@oppenheimer/shared/plan`) in SQL: a task it gives any
+   * reason, and no other; the integration spec holds the two to the same
+   * answer. Every branch starts from a due or a TODO date, so the day reads
+   * through IDX_task_due and IDX_task_focus, never the whole board. On a day
+   * before today nothing open comes along, so those branches are left out
+   * rather than compared in the database.
+   */
+  private onTodoDay(query: SelectQueryBuilder<TaskOrmEntity>, todo: TodoDayFilter) {
+    const upcoming = todo.day >= todo.today;
+    // Ticked done on the day, in the reader's zone.
+    const doneThatDay = `(task.status = 'done'
+      AND task.completedAt >= (CAST(:todoDay AS date)::timestamp AT TIME ZONE :todoZone)
+      AND task.completedAt < ((CAST(:todoDay AS date) + 1)::timestamp AT TIME ZONE :todoZone))`;
+    const carried = upcoming ? `(task.status <> 'done' OR ${doneThatDay})` : doneThatDay;
+    const overdue = upcoming
+      ? `((task.status <> 'done' AND task.dueDate < CAST(:todoToday AS date)) OR ${doneThatDay})`
+      : doneThatDay;
+    query.andWhere(
+      `NOT task.offTodo AND (
+        task.dueDate = CAST(:todoDay AS date)
+        OR task.focusDate = CAST(:todoDay AS date)
+        OR (task.focusDate < CAST(:todoDay AS date) AND ${carried})
+        OR (task.dueDate < CAST(:todoDay AS date) AND ${overdue}))`,
+      { todoDay: todo.day, todoToday: todo.today, todoZone: todo.timeZone },
+    );
+  }
+
+  async findBreakdown(scope: AccessScope): Promise<TaskBreakdown> {
+    // One pass over the caller's tasks, grouped twice: per project (every
+    // task has one) and per milestone (those that have one).
+    const rows = await this.scopedQuery(scope)
+      .select('task.projectId', 'projectId')
+      .addSelect('task.milestoneId', 'milestoneId')
+      .addSelect('count(*)::int', 'total')
+      .addSelect(`count(*) FILTER (WHERE task.status = 'done')::int`, 'done')
+      .groupBy('GROUPING SETS ((task.projectId), (task.milestoneId))')
+      .getRawMany<{
+        projectId: string | null;
+        milestoneId: string | null;
+        total: number;
+        done: number;
+      }>();
+    const projects: TaskBreakdown['projects'] = [];
+    const milestones: TaskBreakdown['milestones'] = [];
+    for (const row of rows) {
+      const tally = { total: row.total, done: row.done };
+      if (row.projectId) projects.push({ projectId: row.projectId, ...tally });
+      else if (row.milestoneId) milestones.push({ milestoneId: row.milestoneId, ...tally });
+    }
+    return {
+      total: projects.reduce((sum, row) => sum + row.total, 0),
+      projects,
+      milestones,
+    };
   }
 
   async findColumnPage(

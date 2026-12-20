@@ -9,6 +9,7 @@ import {
 import { callApi, walkPages } from '@oppenheimer/frontend-core';
 import { isCodingAgentId } from '@oppenheimer/shared/agents';
 import type { TriggerFilter } from '@oppenheimer/shared/automations';
+import { nextNumberedPage } from '@oppenheimer/shared/paging';
 import { AUTOMATIONS_MAX_LIMIT } from '@oppenheimer/shared/schemas/automation';
 import { CLOUD_AGENT_IDS } from '@oppenheimer/shared/schemas/cloud-agent';
 import { injectable } from 'inversify';
@@ -286,7 +287,7 @@ export class AutomationsRepository {
           page,
           limit: AUTOMATIONS_MAX_LIMIT,
         });
-        return { items: answer.items, next: page < answer.pages ? page + 1 : null };
+        return { items: answer.items, next: nextNumberedPage(page, answer) };
       },
       maxPages: SCHEDULE_WALK_PAGES_MAX,
       stoppedShort: AutomationsErrors.SCHEDULES_STOPPED_SHORT,
@@ -377,7 +378,14 @@ export class AutomationsRepository {
           },
         }),
       );
-      return { ...data, items: data.items.map(toRunEntity) };
+      return {
+        items: data.data.map(toRunEntity),
+        total: data.meta.total,
+        page: data.meta.page,
+        limit: data.meta.limit,
+        pages: data.meta.totalPages,
+        counts: data.counts,
+      };
     });
   }
 
@@ -393,8 +401,7 @@ export class AutomationsRepository {
       readPage: async (cursor?: number) => {
         const page = cursor ?? 1;
         const answer = await this.findRuns({ ...filter, page, limit: RUN_WALK_PAGE_SIZE });
-        const last = answer.items.length === 0 || page * RUN_WALK_PAGE_SIZE >= answer.total;
-        return { items: answer.items, next: last ? null : page + 1 };
+        return { items: answer.items, next: nextNumberedPage(page, answer) };
       },
       maxPages: RUN_WALK_PAGES_MAX,
       stoppedShort: AutomationsErrors.RUNS_STOPPED_SHORT,

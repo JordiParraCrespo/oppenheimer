@@ -163,11 +163,28 @@ export interface MilestoneInput {
   targetDate?: string | null;
 }
 
-/** Narrows the board: one filter or none. */
+/**
+ * What a read of the task list narrows it to, as `GET /tasks` takes it:
+ * every field set narrows, none is every task (read a page at a time).
+ */
 export interface TaskFilter {
   projectId?: string;
   milestoneId?: string;
   sessionId?: string;
   dueFrom?: string;
   dueTo?: string;
+  /** Only these columns. */
+  statuses?: readonly TaskStatus[];
+  /** Waiting on a person, or not. */
+  blocked?: boolean;
+  /** Waiting on a person or in progress, a project page's; or neither. */
+  blockedOrDoing?: boolean;
+  /** An agent's tasks their person has not taken up, not done: the Inbox's. */
+  awaitingTriage?: boolean;
+  /**
+   * What To do may list on `day`: the reader's `today` and zone say what is
+   * carried, overdue and ticked done that day. The console decides the
+   * list from what this answers (`todoEntries` in the web app).
+   */
+  todo?: { day: string; today: string; timeZone: string };
 }

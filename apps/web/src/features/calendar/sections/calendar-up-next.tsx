@@ -27,6 +27,7 @@ export function CalendarUpNextSection() {
     eventsError,
     googleError,
     tasksError,
+    tasksShort,
     automationsError,
     automationsShort,
   } = useCalendarItems({
@@ -74,11 +75,12 @@ export function CalendarUpNextSection() {
       }}
     />
   );
-  // Some scheduled automations could not be read: what is listed is not all,
-  // so "nothing" or a short list says so above it.
-  if (!automationsShort) return upcoming;
+  // Some tasks or scheduled automations could not be read: what is listed is
+  // not all, so "nothing" or a short list says so above it.
+  if (!tasksShort && !automationsShort) return upcoming;
   return (
     <div className="flex flex-col gap-2">
+      <ErrorAlert error={tasksShort} fallback={t('calendar.grid.tasksFailed')} />
       <ErrorAlert error={automationsShort} fallback={t('calendar.grid.runsFailed')} />
       {upcoming}
     </div>

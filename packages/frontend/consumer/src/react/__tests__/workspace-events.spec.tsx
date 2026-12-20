@@ -316,14 +316,14 @@ describe('useWorkspaceEvents', () => {
 
   it('keeps the poll on a read the stream refreshes only part of its feature', async () => {
     const { status, wrapper } = setup();
-    // `task.changed` refreshes the task list and the milestones, nothing else of tasks.
-    const other = [...tasksKeys.all, 'detail', 't-1'];
+    // `task.changed` refreshes the task reads and the milestones, nothing else of tasks.
+    const other = [...tasksKeys.all, 'placed', 't-1'];
     const { result } = renderHook(
       () => {
         useWorkspaceEvents('org-1');
         return {
           other: usePollWhile('sessionStarting', other, true),
-          list: usePollWhile('sessionStarting', tasksKeys.list(), true),
+          list: usePollWhile('sessionStarting', tasksKeys.walk({ awaitingTriage: true }), true),
         };
       },
       { wrapper },
