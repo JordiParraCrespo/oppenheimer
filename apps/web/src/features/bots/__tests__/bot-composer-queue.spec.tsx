@@ -35,7 +35,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
-  useBots: () => ({ data: undefined }),
+  useBotOptions: () => ({ data: undefined }),
   useBotActiveTurn: () => ({ id: 'run', status: 'running' }),
   useBotGoal: () => ({ data: null }),
   useBotLoop: () => ({ data: null }),

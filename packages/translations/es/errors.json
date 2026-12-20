@@ -403,7 +403,9 @@
     "BOTS_055": "El archivo ya no está en la casa del bot.",
     "BOTS_056": "No se pudo leer el host del bot. Comprueba que está en línea y vuelve a intentarlo.",
     "PROJECTS_CLIENT_005": "No se han podido cargar algunos proyectos. Se muestran los que sí.",
-    "PROJECTS_CLIENT_006": "No se ha podido cargar ese proyecto."
+    "PROJECTS_CLIENT_006": "No se ha podido cargar ese proyecto.",
+    "BOTS_CLIENT_067": "No se han podido cargar algunos bots. Se muestran los que sí.",
+    "BOTS_CLIENT_068": "No se han podido cargar algunos grupos de bots. Se muestran los que sí."
   },
   "notFound": {
     "title": "Esta página no existe",

@@ -12,7 +12,9 @@ import type { AccessScope, ScopeResolverPort } from '@oppenheimer/backend-authz'
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { botPageOf } from '../../bots/__tests__/bot-page.spec-support';
 import type { BotEntity } from '../../bots/domain/bot.entity';
+import type { FindBotsQuery } from '../../bots/queries/find-bots/find-bots.query';
 import type { HostAccessPort } from '../../hosts/application/host-access.port';
 import { WhatsappAnswerResolver } from '../application/whatsapp-answer.resolver';
 import { WhatsappAnsweringBotResolver } from '../application/whatsapp-answering-bot.resolver';
@@ -150,7 +152,9 @@ function answersOf(
   device: WhatsappDevicePort = fakeDevice(),
   allowed: WhatsappChatGrantEntity[] = [],
 ) {
-  const queryBus = { execute: vi.fn(async () => owned) } as unknown as QueryBus;
+  const queryBus = {
+    execute: vi.fn(async (query: FindBotsQuery) => botPageOf(owned, query)),
+  } as unknown as QueryBus;
   const scopes = { resolve: vi.fn(async () => scopeOf()) } as unknown as ScopeResolverPort;
   return new WhatsappAnswerResolver(
     queryBus,

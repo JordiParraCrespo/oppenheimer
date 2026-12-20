@@ -8,6 +8,13 @@ export type BotGroupWriteOutcome = 'saved' | 'name-taken' | 'missing';
 export interface BotGroupRepositoryPort {
   /** The workspace's groups in sidebar order. */
   findAll(scope: AccessScope): Promise<BotGroupEntity[]>;
+  /** One page of the groups whose name holds `q`, in sidebar order, `offset` rows in. */
+  findPage(
+    scope: AccessScope,
+    filter: { q?: string },
+    offset: number,
+    limit: number,
+  ): Promise<{ items: BotGroupEntity[]; total: number }>;
   findOneById(scope: AccessScope, id: string): Promise<Option<BotGroupEntity>>;
   /** The group, last in the sidebar. */
   insert(group: BotGroupEntity): Promise<BotGroupWriteOutcome>;

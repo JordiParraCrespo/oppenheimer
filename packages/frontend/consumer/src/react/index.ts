@@ -146,8 +146,12 @@ export {
   useBotComputerFile,
   useBotDocuments,
   useBotGroups,
+  useBotOptions,
+  useBotPicker,
   useBots,
   useBotsSnapshot,
+  /** @public The phone's Employees list. */
+  useBotsStoppedShort,
   useClearBotMemory,
   useCreateBot,
   useCreateBotGroup,

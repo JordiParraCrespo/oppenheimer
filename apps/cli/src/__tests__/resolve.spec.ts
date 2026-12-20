@@ -3,9 +3,11 @@ import type { Project } from '../lib/api-types';
 import { ApiClient } from '../lib/client';
 import { type CliError, ExitCode } from '../lib/errors';
 import {
+  everyBot,
   everyProject,
   findRepositoryInProjects,
   pickByNameOrId,
+  resolveBot,
   resolveProject,
   resolveRepository,
 } from '../lib/resolve';
@@ -177,5 +179,44 @@ describe('the projects, read a page at a time', () => {
 
     expect(fetchImpl).toHaveBeenCalledTimes(100);
     expect(walk.projects.length).toBeLessThan(walk.total);
+  });
+});
+
+describe('the bots, read a page at a time', () => {
+  const pageOf = (
+    bots: { id: string; name: string }[],
+    page: number,
+    totalPages: number,
+    total: number,
+  ) =>
+    new Response(JSON.stringify({ data: bots, meta: { total, page, limit: 100, totalPages } }), {
+      status: 200,
+    });
+
+  it('finds a bot by name by searching for it on the API, past the first page', async () => {
+    const fetchImpl = vi.fn(async (url: string) => {
+      const page = Number(new URL(url).searchParams.get('page'));
+      return page === 2
+        ? pageOf([{ id: 'b-2', name: 'Juno' }], 2, 2, 2)
+        : pageOf([{ id: 'b-1', name: 'Juno old' }], 1, 2, 2);
+    });
+    const client = new ApiClient({ apiUrl: 'https://api.example.com', token: 't', fetchImpl });
+
+    await expect(resolveBot(client, 'juno')).resolves.toMatchObject({ id: 'b-2' });
+    expect(new URL(fetchImpl.mock.calls[0][0]).searchParams.get('q')).toBe('juno');
+  });
+
+  it('stops at its bound and says how many the API holds, so a list can warn', async () => {
+    let served = 0;
+    const fetchImpl = vi.fn(async () => {
+      served += 1;
+      return pageOf([{ id: `b-${served}`, name: `B${served}` }], served, 100_000, 100_000);
+    });
+    const client = new ApiClient({ apiUrl: 'https://api.example.com', token: 't', fetchImpl });
+
+    const walk = await everyBot(client);
+
+    expect(fetchImpl).toHaveBeenCalledTimes(100);
+    expect(walk.bots.length).toBeLessThan(walk.total);
   });
 });

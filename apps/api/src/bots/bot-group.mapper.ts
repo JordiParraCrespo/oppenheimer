@@ -3,6 +3,7 @@ import type { Mapper } from '@oppenheimer/backend-ddd';
 import { BotGroupOrmEntity } from './database/bot-group.orm-entity';
 import { BotGroupEntity } from './domain/bot-group.entity';
 import { BotGroupResponseDto } from './dtos/bot-group.response.dto';
+import { BotGroupPageResponseDto, botListMetaOf } from './dtos/bot-page.response.dto';
 
 @Injectable()
 export class BotGroupMapper
@@ -28,6 +29,18 @@ export class BotGroupMapper
         position: record.position,
       },
     });
+  }
+
+  /** Page `page` of the list, `limit` rows each. */
+  toPageResponse(
+    found: { items: readonly BotGroupEntity[]; total: number },
+    page: number,
+    limit: number,
+  ): BotGroupPageResponseDto {
+    const dto = new BotGroupPageResponseDto();
+    dto.data = found.items.map((row) => this.toResponse(row));
+    dto.meta = botListMetaOf(found.total, page, limit);
+    return dto;
   }
 
   toResponse(entity: BotGroupEntity): BotGroupResponseDto {

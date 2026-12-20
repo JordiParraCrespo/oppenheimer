@@ -14542,19 +14542,44 @@
     },
     "/api/v1/bots": {
       "get": {
-        "description": "Every bot, ungrouped first, then by group and position: the Employees sidebar.",
+        "description": "In the Employees order: the groups by position, then Ungrouped; by position in each. Paged by number, as a reorder can move a bot between pages: a reader that walks them skips a bot it already has.",
         "operationId": "findBots",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Bots per page: 50 unless asked, at most 100.",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "1-based; 1 unless asked.",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Only the bots whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/BotResponseDto"
-                  }
+                  "$ref": "#/components/schemas/BotPageResponseDto"
                 }
               }
             }
@@ -14585,7 +14610,7 @@
             "bearer": []
           }
         ],
-        "summary": "List the workspace’s bots",
+        "summary": "One page of the workspace’s bots",
         "tags": [
           "Bots"
         ]
@@ -16490,17 +16515,42 @@
       "get": {
         "description": "In sidebar order.",
         "operationId": "findBotGroups",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Groups per page: 50 unless asked, at most 100.",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "1-based; 1 unless asked.",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Only the groups whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/BotGroupResponseDto"
-                  }
+                  "$ref": "#/components/schemas/BotGroupPageResponseDto"
                 }
               }
             }
@@ -16531,7 +16581,7 @@
             "bearer": []
           }
         ],
-        "summary": "List the sidebar’s bot groups",
+        "summary": "One page of the sidebar’s bot groups",
         "tags": [
           "Bots"
         ]
@@ -39266,6 +39316,52 @@
           "unread"
         ]
       },
+      "BotListMetaDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "description": "Rows `q` keeps, across every page."
+          },
+          "page": {
+            "type": "integer",
+            "example": 1
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Rows per page, as asked for.",
+            "example": 50
+          },
+          "totalPages": {
+            "type": "integer",
+            "description": "Pages `q` fills at this `limit`."
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "limit",
+          "totalPages"
+        ]
+      },
+      "BotPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/BotListMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
       "CreateBotRequest": {
         "type": "object",
         "properties": {
@@ -40130,6 +40226,24 @@
           "position",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "BotGroupPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotGroupResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/BotListMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "CreateBotGroupRequest": {

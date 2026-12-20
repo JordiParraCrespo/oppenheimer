@@ -101,4 +101,9 @@ export const BotsErrors = {
   FETCH_FOLLOW_UPS_FAILED: { code: 'BOTS_CLIENT_064', message: 'Failed to load the follow-ups' },
   FETCH_COMPUTER_FAILED: { code: 'BOTS_CLIENT_065', message: 'Failed to read the bot’s computer' },
   FETCH_COMPUTER_FILE_FAILED: { code: 'BOTS_CLIENT_066', message: 'Failed to read the file' },
+  LIST_STOPPED_SHORT: { code: 'BOTS_CLIENT_067', message: 'Not every bot could be loaded' },
+  GROUPS_STOPPED_SHORT: {
+    code: 'BOTS_CLIENT_068',
+    message: 'Not every bot group could be loaded',
+  },
 } as const satisfies Record<string, ErrorDefinition>;

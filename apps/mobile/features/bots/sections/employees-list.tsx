@@ -6,7 +6,8 @@ import { Bot } from '@oppenheimer/design-system-mobile/icons';
 import { SearchField } from '@oppenheimer/design-system-mobile/search-field';
 import { Text } from '@oppenheimer/design-system-mobile/text';
 import { botGroupSections } from '@oppenheimer/frontend-consumer';
-import { useBotGroups, useBots } from '@oppenheimer/frontend-consumer/react';
+import { useBotGroups, useBots, useBotsStoppedShort } from '@oppenheimer/frontend-consumer/react';
+import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import { formatAge, ListGroup } from '@oppenheimer/frontend-mobile';
 import { Link } from 'expo-router';
 import { useState } from 'react';
@@ -30,6 +31,9 @@ export function EmployeesList() {
   const { t } = useTranslation();
   const bots = useBots();
   const groups = useBotGroups();
+  // More bots or groups than the walk reads, or a page of it failed: the list is not all.
+  const stoppedShort = useBotsStoppedShort();
+  const resolveError = useErrorMessage();
   const [typed, setTyped] = useState('');
   const query = useDebouncedValue(typed, SEARCH_SETTLE_MS);
   const now = useNow(AGE_TICK_MS);
@@ -82,6 +86,11 @@ export function EmployeesList() {
   return (
     <View className="gap-1 pb-6">
       {search}
+      {stoppedShort ? (
+        <Text variant="caption" tone="destructive" className="px-5 pt-2">
+          {resolveError(stoppedShort).message}
+        </Text>
+      ) : null}
       {sections.map((section) => (
         <ListGroup
           key={section.id ?? 'ungrouped'}

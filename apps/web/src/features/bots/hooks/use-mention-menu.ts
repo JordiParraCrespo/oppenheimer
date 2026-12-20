@@ -1,17 +1,23 @@
+import { useDebouncedValue } from '@oppenheimer/design-system-web';
 import type { BotEntity } from '@oppenheimer/frontend-consumer';
-import { useBots } from '@oppenheimer/frontend-consumer/react';
+import { useBotOptions } from '@oppenheimer/frontend-consumer/react';
+import { CORE_CONFIG } from '@oppenheimer/frontend-core/config';
 import { useCommandMenu } from '@oppenheimer/frontend-web';
 import { mentionedDraft, mentionQuery, mentionRows } from '@/features/bots/lib/mention-menu';
 
 /**
  * The composer's `@` menu: while the draft ends in an `@` being typed, the
- * workspace's other bots that match it, read only while one is. The keyboard
+ * workspace's other bots whose name holds it, asked of the API once typing
+ * settles and only while one is (the answer on screen stays meanwhile). The keyboard
  * is the kit's `useCommandMenu`; a pick writes `@<name> `, with the bot's id
  * when another shares its name (`mentionedDraft`).
  */
 export function useMentionMenu(botId: string, draft: string, setDraft: (next: string) => void) {
   const query = mentionQuery(draft);
-  const { data: bots } = useBots({ enabled: query !== null });
+  // The menu opens on the `@` at once, on the first bots; the name typed after it is asked once settled.
+  const settled = useDebouncedValue(query ?? '', CORE_CONFIG.input.searchDebounceMs);
+  const { data: page } = useBotOptions(query === null ? '' : settled, { enabled: query !== null });
+  const bots = page?.items;
   return useCommandMenu<BotEntity, { bots: BotEntity[] }>({
     draft,
     query,

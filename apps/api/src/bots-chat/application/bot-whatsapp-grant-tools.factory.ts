@@ -3,7 +3,9 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { z } from 'zod/v4';
+import type { BotListPage } from '../../bots/database/bot.repository.port';
 import type { BotEntity } from '../../bots/domain/bot.entity';
+import { BOTS_READ_MAX } from '../../bots/domain/bot-list.policy';
 import { FindBotsQuery } from '../../bots/queries/find-bots/find-bots.query';
 import { AllowWhatsappChatCommand } from '../../whatsapp/commands/allow-whatsapp-chat/allow-whatsapp-chat.command';
 import { RevokeWhatsappChatCommand } from '../../whatsapp/commands/revoke-whatsapp-chat/revoke-whatsapp-chat.command';
@@ -162,10 +164,14 @@ export class BotWhatsappGrantToolsFactory implements BotToolArea {
 
   /** The bots the person made in this workspace: only those answer on their numbers. */
   private async ownBots(owner: AccessScope): Promise<BotEntity[]> {
-    const bots = await this.queryBus.execute<FindBotsQuery, BotEntity[]>(
-      new FindBotsQuery({ scope: owner }),
+    const bots = await this.queryBus.execute<FindBotsQuery, BotListPage>(
+      new FindBotsQuery({
+        scope: owner,
+        filter: { createdByUserId: owner.userId },
+        limit: BOTS_READ_MAX,
+      }),
     );
-    return bots.filter((bot) => bot.createdByUserId === owner.userId);
+    return bots.items;
   }
 
   private async botNames(owner: AccessScope): Promise<ReadonlyMap<string, string>> {

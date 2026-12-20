@@ -1,6 +1,7 @@
 import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { botPageOf } from '../../../bots/__tests__/bot-page.spec-support';
 import type { BotEntity } from '../../../bots/domain/bot.entity';
 import { FindBotsQuery } from '../../../bots/queries/find-bots/find-bots.query';
 import { SynthesizeSpeechCommand } from '../../../voice/commands/synthesize-speech/synthesize-speech.command';
@@ -118,7 +119,7 @@ function setup({ speaks = true }: { speaks?: boolean } = {}) {
       };
     }
     if (asked instanceof FindWhatsappChatGrantsQuery) return [FAMILY];
-    if (asked instanceof FindBotsQuery) return OWN_BOTS;
+    if (asked instanceof FindBotsQuery) return botPageOf(OWN_BOTS, asked);
     throw new Error('unexpected query');
   });
   const command = vi.fn(async (sent: unknown): Promise<unknown> => {

@@ -194,6 +194,12 @@
       "more_other": "{{count}} more: type to narrow",
       "unread": "Milestone not loaded"
     },
+    "botPicker": {
+      "loading": "Loading bots…",
+      "failed": "Could not load your bots.",
+      "more_one": "{{count}} more: type to narrow",
+      "more_other": "{{count}} more: type to narrow"
+    },
     "visual": {
       "chart": "Chart",
       "table": "Table",
@@ -750,7 +756,9 @@
       "BOTS_055": "The file is no longer in the bot’s home.",
       "BOTS_056": "The bot’s host could not be read. Check that it is online and try again.",
       "PROJECTS_CLIENT_005": "Some projects could not be loaded. The ones shown are those that were.",
-      "PROJECTS_CLIENT_006": "Could not load that project."
+      "PROJECTS_CLIENT_006": "Could not load that project.",
+      "BOTS_CLIENT_067": "Some bots could not be loaded. The ones shown are those that were.",
+      "BOTS_CLIENT_068": "Some bot groups could not be loaded. The ones shown are those that were."
     },
     "notFound": {
       "title": "That page does not exist",

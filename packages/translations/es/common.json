@@ -198,6 +198,13 @@
     "more_other": "{{count}} más: escribe para acotar",
     "unread": "Hito no cargado"
   },
+  "botPicker": {
+    "loading": "Cargando bots…",
+    "failed": "No se han podido cargar tus bots.",
+    "more_one": "{{count}} más: escribe para acotar",
+    "more_many": "{{count}} más: escribe para acotar",
+    "more_other": "{{count}} más: escribe para acotar"
+  },
   "visual": {
     "chart": "Gráfico",
     "table": "Tabla",

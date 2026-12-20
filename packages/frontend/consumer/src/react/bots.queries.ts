@@ -1,5 +1,6 @@
 'use client';
 
+import { CORE_CONFIG } from '@oppenheimer/frontend-core/config';
 import {
   shareEntities,
   useQuery,
@@ -15,16 +16,20 @@ import type {
 } from '@oppenheimer/shared/schemas/bot-computer';
 import {
   type InfiniteData,
+  keepPreviousData,
   type QueryClient,
   type UseMutationOptions,
   type UseQueryOptions,
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
 import {
   type BotDocumentEntity,
   BotEntity,
   type BotGroupEntity,
+  type BotListPage,
+  type BotListWalk,
   type BotMemoryFactEntity,
   type BotRevisionPage,
   type PersonAbout,
@@ -40,7 +45,11 @@ import { useHostListQuery, useHostPresencePoll } from './hosts.queries';
 import { mutation } from './mutation';
 import { seedDetails } from './seed-details';
 
-/** The bots read: the key, and a fetch that fills each bot's detail. */
+/**
+ * The bots read: the key, and a walk of every bot (up to a thousand) that
+ * fills each bot's detail. The sidebars and the readers that name a bot by
+ * its id spread it and read `items` off its answer.
+ */
 export function useBotListQuery() {
   const app = useConsumerApp();
   const queryClient = useQueryClient();
@@ -48,23 +57,50 @@ export function useBotListQuery() {
     queryKey: botsKeys.list(),
     queryFn: async () => {
       const askedAt = Date.now();
-      const bots = await app.bots.findAll();
-      seedDetails(queryClient, bots, botsKeys.detail, askedAt);
-      return bots;
+      const walk = await app.bots.findEvery();
+      seedDetails(queryClient, walk.items, botsKeys.detail, askedAt);
+      return walk;
     },
   };
 }
 
 function useBotGroupListQuery() {
   const app = useConsumerApp();
-  return { queryKey: botsKeys.groupList(), queryFn: () => app.bots.findGroups() };
+  return { queryKey: botsKeys.groupList(), queryFn: () => app.bots.findEveryGroup() };
 }
 
-/** The workspace's bots in the Employees order: by group, then Ungrouped, each by position. */
+/**
+ * The workspace's bots in the Employees order: by group, then Ungrouped, each
+ * by position, walked a page at a time up to a thousand. A walk that ended
+ * before the last page keeps what it read; the lists of every bot say so
+ * through {@link useBotsStoppedShort}. A picker searches the API instead
+ * ({@link useBotOptions}).
+ */
 export function useBots<TData = BotEntity[]>(
-  options?: Omit<UseQueryOptions<BotEntity[], Error, TData>, 'queryKey' | 'queryFn'>,
+  options: { select?: (rows: BotEntity[]) => TData; enabled?: boolean } = {},
 ) {
-  return useQuery<BotEntity[], Error, TData>({ ...useBotListQuery(), ...options });
+  const { select, enabled } = options;
+  return useQuery<BotListWalk<BotEntity>, Error, TData>({
+    ...useBotListQuery(),
+    select: (walk) => (select ? select(walk.items) : (walk.items as TData)),
+    ...(enabled === undefined ? {} : { enabled }),
+  });
+}
+
+/**
+ * Why the walk of the bots, or of their groups, ended before the last page,
+ * or `null`: a later page failed, or the workspace has more than it reads.
+ */
+export function useBotsStoppedShort(): Error | null {
+  const bots = useQuery<BotListWalk<BotEntity>, Error, Error | null>({
+    ...useBotListQuery(),
+    select: (walk) => walk.stoppedShort,
+  });
+  const groups = useQuery<BotListWalk<BotGroupEntity>, Error, Error | null>({
+    ...useBotGroupListQuery(),
+    select: (walk) => walk.stoppedShort,
+  });
+  return bots.data ?? groups.data ?? null;
 }
 
 /**
@@ -73,26 +109,92 @@ export function useBots<TData = BotEntity[]>(
  */
 export function useBotsSnapshot(): () => BotEntity[] | undefined {
   const queryClient = useQueryClient();
-  return () => queryClient.getQueryData<BotEntity[]>(botsKeys.list());
+  return () => queryClient.getQueryData<BotListWalk<BotEntity>>(botsKeys.list())?.items;
 }
 
 /** The sidebar's groups, in their order: a picker that waits on nothing. */
 export function useBotGroups<TData = BotGroupEntity[]>(
-  options?: Omit<UseQueryOptions<BotGroupEntity[], Error, TData>, 'queryKey' | 'queryFn'>,
+  options: { select?: (rows: BotGroupEntity[]) => TData; enabled?: boolean } = {},
 ) {
-  return useQuery<BotGroupEntity[], Error, TData>({ ...useBotGroupListQuery(), ...options });
+  const { select, enabled } = options;
+  return useQuery<BotListWalk<BotGroupEntity>, Error, TData>({
+    ...useBotGroupListQuery(),
+    select: (walk) => (select ? select(walk.items) : (walk.items as TData)),
+    ...(enabled === undefined ? {} : { enabled }),
+  });
+}
+
+/** A picker's first matches: past them, the reader types more. */
+const BOT_OPTIONS_LIMIT = 20;
+
+/**
+ * A picker's bots for `term` (settled): the first {@link BOT_OPTIONS_LIMIT}
+ * whose name holds it, in the Employees order, and how many match in all. The
+ * answer on screen stays while the next one is on its way; nothing is asked
+ * while `enabled` is false.
+ */
+export function useBotOptions(term: string, options: { enabled?: boolean } = {}) {
+  const app = useConsumerApp();
+  const queryClient = useQueryClient();
+  return useQuery<BotListPage<BotEntity>, Error>({
+    queryKey: botsKeys.options(term),
+    queryFn: async () => {
+      const askedAt = Date.now();
+      const page = await app.bots.findPage({
+        ...(term ? { q: term } : {}),
+        limit: BOT_OPTIONS_LIMIT,
+      });
+      seedDetails(queryClient, page.items, botsKeys.detail, askedAt);
+      return page;
+    },
+    placeholderData: keepPreviousData,
+    ...(options.enabled === undefined ? {} : { enabled: options.enabled }),
+  });
+}
+
+/**
+ * A bot picker's search, as the reader types: `search` takes each change of
+ * the typed text, and once typing settles the API is asked for the first
+ * matches. `more` is how many match past the ones offered; `failed` is a read
+ * that failed, never drawn as no bots, and `retry` asks again.
+ */
+export function useBotPicker() {
+  const [query, setQuery] = useState('');
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const options = useBotOptions(query.trim());
+  const bots = options.data?.items ?? [];
+  return {
+    search: (text: string) => {
+      clearTimeout(timer.current);
+      // An emptied field is the first page at once.
+      if (!text.trim()) return setQuery('');
+      timer.current = setTimeout(() => setQuery(text), CORE_CONFIG.input.searchDebounceMs);
+    },
+    bots,
+    more: Math.max(0, (options.data?.total ?? 0) - bots.length),
+    loading: options.isPending,
+    failed: options.isError ? options.error : null,
+    retry: () => void options.refetch(),
+  };
 }
 
 /**
  * The Employees sidebar's two reads under a Suspense `QueryState`: the
- * groups and the bots in them, fetched side by side. `error` is the first
- * refetch that failed over data already drawn.
+ * groups and the bots in them, fetched side by side. `stoppedShort` says a
+ * walk ended before its last page, so the sidebar is not all of them;
+ * `error` is the first refetch that failed over data already drawn.
  */
 export function useSuspenseBotsAndGroups() {
   const [bots, groups] = useSuspenseQueries({
     queries: [useBotListQuery(), useBotGroupListQuery()],
   });
-  return { bots: bots.data, groups: groups.data, error: bots.error ?? groups.error };
+  return {
+    bots: bots.data.items,
+    groups: groups.data.items,
+    stoppedShort: bots.data.stoppedShort ?? groups.data.stoppedShort,
+    error: bots.error ?? groups.error,
+  };
 }
 
 /**
@@ -102,9 +204,9 @@ export function useSuspenseBotsAndGroups() {
  * over data already drawn.
  */
 export function useSuspenseSectionBots(section: BotSection) {
-  return useSuspenseQuery<BotEntity[], Error, BotEntity[]>({
+  return useSuspenseQuery<BotListWalk<BotEntity>, Error, BotEntity[]>({
     ...useBotListQuery(),
-    select: (bots) => bots.filter((bot) => bot.sections.includes(section)),
+    select: (walk) => walk.items.filter((bot) => bot.sections.includes(section)),
   });
 }
 
@@ -320,8 +422,13 @@ function without<TRow extends { id: string }>(id: string) {
 async function settleBot(queryClient: QueryClient, saved: BotEntity, reorders: boolean) {
   await queryClient.cancelQueries({ queryKey: botsKeys.detail(saved.id), exact: true });
   queryClient.setQueryData(botsKeys.detail(saved.id), saved);
-  queryClient.setQueryData<BotEntity[]>(botsKeys.list(), (rows) =>
-    rows?.map((row) => (row.id === saved.id ? shareEntities(row, saved) : row)),
+  queryClient.setQueryData<BotListWalk<BotEntity>>(
+    botsKeys.list(),
+    (walk) =>
+      walk && {
+        ...walk,
+        items: walk.items.map((row) => (row.id === saved.id ? shareEntities(row, saved) : row)),
+      },
   );
   if (reorders) await queryClient.invalidateQueries({ queryKey: botsKeys.lists() });
 }
@@ -332,9 +439,9 @@ async function settleBot(queryClient: QueryClient, saved: BotEntity, reorders: b
  */
 function dropBot(queryClient: QueryClient, id: string) {
   queryClient.removeQueries({ queryKey: botsKeys.detail(id) });
-  queryClient.setQueryData<BotEntity[]>(
+  queryClient.setQueryData<BotListWalk<BotEntity>>(
     botsKeys.list(),
-    (rows) => rows && without<BotEntity>(id)(rows),
+    (walk) => walk && { ...walk, items: without<BotEntity>(id)(walk.items) },
   );
 }
 
@@ -343,7 +450,10 @@ function settleGroups(
   queryClient: QueryClient,
   update: (rows: BotGroupEntity[]) => BotGroupEntity[],
 ) {
-  queryClient.setQueryData<BotGroupEntity[]>(botsKeys.groupList(), (rows) => rows && update(rows));
+  queryClient.setQueryData<BotListWalk<BotGroupEntity>>(
+    botsKeys.groupList(),
+    (walk) => walk && { ...walk, items: update(walk.items) },
+  );
 }
 
 /** A document the server answered with, written into the pair, and its history read again. */

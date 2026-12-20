@@ -2141,9 +2141,9 @@ export const keepBotHome = <ThrowOnError extends boolean = false>(options: Optio
 });
 
 /**
- * List the workspace’s bots
+ * One page of the workspace’s bots
  *
- * Every bot, ungrouped first, then by group and position: the Employees sidebar.
+ * In the Employees order: the groups by position, then Ungrouped; by position in each. Paged by number, as a reorder can move a bot between pages: a reader that walks them skips a bot it already has.
  */
 export const findBots = <ThrowOnError extends boolean = false>(options?: Options<FindBotsData, ThrowOnError>): RequestResult<FindBotsResponses, FindBotsErrors, ThrowOnError> => (options?.client ?? client).get<FindBotsResponses, FindBotsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -2447,7 +2447,7 @@ export const updateBotSkill = <ThrowOnError extends boolean = false>(options: Op
 });
 
 /**
- * List the sidebar’s bot groups
+ * One page of the sidebar’s bot groups
  *
  * In sidebar order.
  */

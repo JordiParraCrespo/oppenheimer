@@ -1,7 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { BotListPage } from '../../bots/database/bot.repository.port';
 import type { BotEntity } from '../../bots/domain/bot.entity';
+import { BOTS_READ_MAX } from '../../bots/domain/bot-list.policy';
 import { FindBotsQuery } from '../../bots/queries/find-bots/find-bots.query';
 import type { GithubInstallationEntity } from '../../github/domain/github-installation.entity';
 import type { GithubRepository } from '../../github/infrastructure/github-app.port';
@@ -46,10 +48,14 @@ export class BotGithubAskResolver {
 
   /** The bots the owner made: only those answer them. */
   async ownBots(owner: GithubAskOwner): Promise<BotEntity[]> {
-    const bots = await this.queryBus.execute<FindBotsQuery, BotEntity[]>(
-      new FindBotsQuery({ scope: owner.scope }),
+    const bots = await this.queryBus.execute<FindBotsQuery, BotListPage>(
+      new FindBotsQuery({
+        scope: owner.scope,
+        filter: { createdByUserId: owner.userId },
+        limit: BOTS_READ_MAX,
+      }),
     );
-    return bots.filter((bot) => bot.createdByUserId === owner.userId);
+    return bots.items;
   }
 
   /** The id of the usable installation that covers the repository, or null for none. */

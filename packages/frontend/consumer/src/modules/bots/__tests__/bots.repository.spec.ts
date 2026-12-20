@@ -57,6 +57,11 @@ function botDto(overrides: Record<string, unknown> = {}) {
   };
 }
 
+/** One page of `GET /bots` (or `GET /bot-groups`), `page` of `totalPages`. */
+function pageOf(data: unknown[], page = 1, totalPages = 1, total = data.length) {
+  return { data, meta: { total, page, limit: 100, totalPages } };
+}
+
 describe('BotsRepository', () => {
   let repository: InstanceType<typeof BotsRepository>;
 
@@ -66,9 +71,11 @@ describe('BotsRepository', () => {
   });
 
   it('maps a bot, parsing its dates and keeping an unchosen host as null', async () => {
-    sdk.findBots.mockResolvedValue(ok([botDto()]));
+    sdk.findBots.mockResolvedValue(ok(pageOf([botDto()])));
 
-    const [bot] = await repository.findAll();
+    const {
+      items: [bot],
+    } = await repository.findEvery();
 
     expect(bot?.name).toBe('New Bot');
     expect(bot?.avatarColor).toBe('tangerine');
@@ -80,10 +87,41 @@ describe('BotsRepository', () => {
   it('treats an absent body as a failed read, not an empty sidebar', async () => {
     sdk.findBots.mockResolvedValue(ok(undefined));
 
-    const error = await repository.findAll().catch((thrown: unknown) => thrown);
+    const error = await repository.findEvery().catch((thrown: unknown) => thrown);
 
     expect(error).toBeInstanceOf(AppError);
     expect((error as AppError).code).toBe(BotsErrors.FETCH_LIST_FAILED.code);
+  });
+
+  it('walks the bots page after page, each once, and sends a search as typed, wildcards and all', async () => {
+    sdk.findBots
+      .mockResolvedValueOnce(ok(pageOf([botDto({ id: 'b-1' }), botDto({ id: 'b-2' })], 1, 2, 3)))
+      // A reorder between the reads pushed b-2 onto the next page: it is listed once.
+      .mockResolvedValueOnce(ok(pageOf([botDto({ id: 'b-2' }), botDto({ id: 'b-3' })], 2, 2, 3)));
+
+    const walk = await repository.findEvery();
+
+    expect(walk.items.map((bot) => bot.id)).toEqual(['b-1', 'b-2', 'b-3']);
+    expect(walk.stoppedShort).toBeNull();
+    expect(sdk.findBots.mock.calls.map(([options]) => options.query)).toEqual([
+      { limit: 100 },
+      { page: 2, limit: 100 },
+    ]);
+
+    sdk.findBots.mockResolvedValueOnce(ok(pageOf([])));
+    await repository.findPage({ q: '  50%_😀 ', limit: 20 });
+    expect(sdk.findBots.mock.calls.at(-1)?.[0].query).toEqual({ q: '50%_😀', limit: 20 });
+  });
+
+  it('keeps the bots read when a later page fails, and says it stopped short', async () => {
+    sdk.findBots
+      .mockResolvedValueOnce(ok(pageOf([botDto({ id: 'b-1' })], 1, 3, 250)))
+      .mockResolvedValueOnce(refused(503, { title: 'down' }));
+
+    const walk = await repository.findEvery();
+
+    expect(walk.items.map((bot) => bot.id)).toEqual(['b-1']);
+    expect((walk.stoppedShort as AppError).code).toBe(BotsErrors.LIST_STOPPED_SHORT.code);
   });
 
   it('creates a blank bot by sending no fields, so the API names and colours it', async () => {

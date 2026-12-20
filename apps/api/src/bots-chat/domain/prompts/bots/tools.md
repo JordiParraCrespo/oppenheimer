@@ -98,7 +98,19 @@ The workspace has no bot {{unknown}}. Use list_bots for their ids.
 
 <!-- fragment: list-bots -->
 
-Lists the workspace's bots (you included, marked) with what each is for, its sidebar group, its provider and model, and its home host. Use get_bot for one bot's details.
+Lists the workspace's bots (you included, marked) in the sidebar's order with what each is for, its sidebar group, its provider and model, and its home host: the first {{botsLimitMax}} at most, and how many there are in all. Use query to find a bot by name, and get_bot for one bot's details.
+
+<!-- fragment: list-bots-query -->
+
+Only the bots whose name holds this text, case-insensitive.
+
+<!-- fragment: list-bots-hint -->
+
+Narrow with query, or raise limit.
+
+<!-- fragment: list-bots-no-match -->
+
+No bot matches.
 
 <!-- fragment: get-bot -->
 

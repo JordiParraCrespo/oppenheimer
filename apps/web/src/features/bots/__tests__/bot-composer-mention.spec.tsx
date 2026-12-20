@@ -47,9 +47,9 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
-  useBots: (options: { enabled: boolean }) => {
+  useBotOptions: (_term: string, options: { enabled: boolean }) => {
     state.read(options.enabled);
-    return { data: options.enabled ? state.bots : undefined };
+    return { data: options.enabled ? { items: state.bots, total: state.bots.length } : undefined };
   },
   useBotActiveTurn: () => null,
   useBotGoal: () => ({ data: null }),

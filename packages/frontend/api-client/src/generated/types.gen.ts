@@ -2741,6 +2741,27 @@ export type BotResponseDto = {
     unread: boolean;
 };
 
+export type BotListMetaDto = {
+    /**
+     * Rows `q` keeps, across every page.
+     */
+    total: number;
+    page: number;
+    /**
+     * Rows per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Pages `q` fills at this `limit`.
+     */
+    totalPages: number;
+};
+
+export type BotPageResponseDto = {
+    data: Array<BotResponseDto>;
+    meta: BotListMetaDto;
+};
+
 export type CreateBotRequest = {
     name?: string;
     description?: string;
@@ -3024,6 +3045,11 @@ export type BotGroupResponseDto = {
     position: number;
     createdAt: string;
     updatedAt: string;
+};
+
+export type BotGroupPageResponseDto = {
+    data: Array<BotGroupResponseDto>;
+    meta: BotListMetaDto;
 };
 
 export type CreateBotGroupRequest = {
@@ -14838,7 +14864,20 @@ export type KeepBotHomeResponse = KeepBotHomeResponses[keyof KeepBotHomeResponse
 export type FindBotsData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Bots per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * 1-based; 1 unless asked.
+         */
+        page?: number;
+        /**
+         * Only the bots whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
+         */
+        q?: string;
+    };
     url: '/api/v1/bots';
 };
 
@@ -14856,7 +14895,7 @@ export type FindBotsErrors = {
 export type FindBotsError = FindBotsErrors[keyof FindBotsErrors];
 
 export type FindBotsResponses = {
-    200: Array<BotResponseDto>;
+    200: BotPageResponseDto;
 };
 
 export type FindBotsResponse = FindBotsResponses[keyof FindBotsResponses];
@@ -15747,7 +15786,20 @@ export type UpdateBotSkillResponse = UpdateBotSkillResponses[keyof UpdateBotSkil
 export type FindBotGroupsData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Groups per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * 1-based; 1 unless asked.
+         */
+        page?: number;
+        /**
+         * Only the groups whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
+         */
+        q?: string;
+    };
     url: '/api/v1/bot-groups';
 };
 
@@ -15765,7 +15817,7 @@ export type FindBotGroupsErrors = {
 export type FindBotGroupsError = FindBotGroupsErrors[keyof FindBotGroupsErrors];
 
 export type FindBotGroupsResponses = {
-    200: Array<BotGroupResponseDto>;
+    200: BotGroupPageResponseDto;
 };
 
 export type FindBotGroupsResponse = FindBotGroupsResponses[keyof FindBotGroupsResponses];

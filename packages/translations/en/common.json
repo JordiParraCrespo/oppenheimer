@@ -193,6 +193,12 @@
     "more_other": "{{count}} more: type to narrow",
     "unread": "Milestone not loaded"
   },
+  "botPicker": {
+    "loading": "Loading bots…",
+    "failed": "Could not load your bots.",
+    "more_one": "{{count}} more: type to narrow",
+    "more_other": "{{count}} more: type to narrow"
+  },
   "visual": {
     "chart": "Chart",
     "table": "Table",

@@ -1,5 +1,13 @@
 import { type LaunchCheckout, pickProjectCheckout } from '@oppenheimer/shared/sessions';
-import type { Bot, Host, Installation, Project, ProjectPage, Repository } from './api-types';
+import type {
+  Bot,
+  BotPage,
+  Host,
+  Installation,
+  Project,
+  ProjectPage,
+  Repository,
+} from './api-types';
 import type { ApiClient } from './client';
 import { CliError, ExitCode } from './errors';
 
@@ -91,8 +99,8 @@ export async function resolveHost(client: ApiClient, needle: string): Promise<Ho
   return pickByNameOrId(hosts, needle, 'host', 'opp hosts list');
 }
 
-/** The largest page `GET /projects` answers. */
-const PROJECT_PAGE_SIZE = 100;
+/** The largest page `GET /projects` and `GET /bots` answer. */
+const PAGE_SIZE = 100;
 /** How far a walk of the projects goes: ten thousand, far past any workspace's. */
 const PROJECT_PAGES_MAX = 100;
 
@@ -120,7 +128,7 @@ export async function everyProject(
       query: {
         ...(query.q ? { q: query.q } : {}),
         ...(query.includeArchived ? { includeArchived: 'true' } : {}),
-        limit: PROJECT_PAGE_SIZE,
+        limit: PAGE_SIZE,
         ...(cursor ? { cursor } : {}),
       },
     });
@@ -155,9 +163,55 @@ export async function resolveProject(client: ApiClient, needle: string): Promise
   return pickByNameOrId(projects, wanted, 'project', 'opp projects list');
 }
 
+/** How far a walk of the bots goes: ten thousand, far past any workspace's. */
+const BOT_PAGES_MAX = 100;
+
+/**
+ * Every bot whose name holds `q` (every bot without it), in the Employees
+ * order, page after page up to {@link BOT_PAGES_MAX}: `total` above
+ * `bots.length` says the walk stopped short, which a caller that lists says
+ * out loud. A reorder between two pages can push a bot onto the next: it is
+ * listed once.
+ */
+export async function everyBot(
+  client: ApiClient,
+  q?: string,
+): Promise<{ bots: Bot[]; total: number }> {
+  const bots: Bot[] = [];
+  const seen = new Set<string>();
+  let total = 0;
+  for (let page = 1; page <= BOT_PAGES_MAX; page += 1) {
+    const answer = await client.get<BotPage>('/bots', {
+      query: { ...(q ? { q } : {}), page, limit: PAGE_SIZE },
+    });
+    total = answer.meta.total;
+    for (const bot of answer.data) {
+      if (!seen.has(bot.id)) {
+        seen.add(bot.id);
+        bots.push(bot);
+      }
+    }
+    if (page >= answer.meta.totalPages) break;
+  }
+  return { bots, total };
+}
+
+/**
+ * The bot an id or a name names: the API is searched for the name (`q`
+ * matches inside names, so the exact one is among the answers), then it is
+ * matched whole, so the workspace's size never hides it.
+ */
 export async function resolveBot(client: ApiClient, needle: string): Promise<Bot> {
-  const bots = await client.get<Bot[]>('/bots');
-  return pickByNameOrId(bots, needle, 'bot', 'opp bots list');
+  const wanted = needle.trim();
+  if (UUID.test(wanted)) {
+    try {
+      return await client.get<Bot>(`/bots/${wanted}`);
+    } catch (error) {
+      if (!(error instanceof CliError) || error.exitCode !== ExitCode.NOT_FOUND) throw error;
+    }
+  }
+  const { bots } = await everyBot(client, wanted);
+  return pickByNameOrId(bots, wanted, 'bot', 'opp bots list');
 }
 
 /**

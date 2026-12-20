@@ -2,7 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { SCOPE_RESOLVER, type ScopeResolverPort } from '@oppenheimer/backend-authz';
 import { isLateChannelMessage } from '@oppenheimer/shared';
+import type { BotListPage } from '../../bots/database/bot.repository.port';
 import type { BotEntity } from '../../bots/domain/bot.entity';
+import { BOTS_READ_MAX } from '../../bots/domain/bot-list.policy';
 import { FindBotsQuery } from '../../bots/queries/find-bots/find-bots.query';
 import type { WhatsappAccountRepositoryPort } from '../database/whatsapp-account.repository.port';
 import type { WhatsappChatGrantRepositoryPort } from '../database/whatsapp-chat-grant.repository.port';
@@ -337,10 +339,14 @@ export class WhatsappAnswerResolver {
       isPlatformAdmin: false,
       hasFullAccess: false,
     });
-    const bots = await this.queryBus.execute<FindBotsQuery, BotEntity[]>(
-      new FindBotsQuery({ scope }),
+    const bots = await this.queryBus.execute<FindBotsQuery, BotListPage>(
+      new FindBotsQuery({
+        scope,
+        filter: { createdByUserId: account.userId },
+        limit: BOTS_READ_MAX,
+      }),
     );
-    return bots.filter((bot) => bot.createdByUserId === account.userId);
+    return bots.items;
   }
 }
 
