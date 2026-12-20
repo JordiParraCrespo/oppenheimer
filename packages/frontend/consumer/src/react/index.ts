@@ -1,9 +1,12 @@
 export {
   useSuspenseAnalytics,
+  useSuspenseAnalyticsBreakdown,
   useSuspenseBotAnalytics,
   useSuspenseLimitAnalytics,
   useSuspenseSessionAnalytics,
+  useSuspenseSessionAnalyticsBreakdown,
   useSuspenseToolAnalytics,
+  useSuspenseToolAnalyticsBreakdown,
 } from './analytics.queries';
 export {
   useArtifacts,
