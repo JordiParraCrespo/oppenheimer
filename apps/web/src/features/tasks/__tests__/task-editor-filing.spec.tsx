@@ -49,9 +49,14 @@ const state = vi.hoisted(() => ({
   /** The read of Unassigned by its address name failed. */
   unassignedFailed: false,
   refetchUnassigned: vi.fn(),
+  /** The task the dialog edits, or none for a new one. */
+  task: undefined as unknown,
 }));
 
 const writer = () => ({ mutate: state.create, isPending: false, error: null });
+
+vi.mock('../sections/task-worked-by-row', () => ({ TaskWorkedByRow: () => null }));
+vi.mock('../sections/task-sessions-row', () => ({ TaskSessionsRow: () => null }));
 
 vi.mock('@oppenheimer/frontend-consumer/react', async () => {
   const { useState } = await import('react');
@@ -61,7 +66,7 @@ vi.mock('@oppenheimer/frontend-consumer/react', async () => {
     useDeleteTask: () => writer(),
     useVoiceDictation: () => ({ available: false, transcribe: async () => null }),
     useSuspenseTaskDialog: () => ({
-      task: undefined,
+      task: state.task,
       projects: [
         ...(state.walkHasUnassigned
           ? [{ id: P_NONE, name: 'Unassigned', isUnassigned: true }]
@@ -82,7 +87,11 @@ vi.mock('@oppenheimer/frontend-consumer/react', async () => {
           }
         : {
             data:
-              id === P_FAR ? { id: P_FAR, name: 'Far project', isUnassigned: false } : undefined,
+              id === P_FAR
+                ? { id: P_FAR, name: 'Far project', isUnassigned: false }
+                : id === P_NONE
+                  ? { id: P_NONE, name: 'Unassigned', isUnassigned: true }
+                  : undefined,
           },
     useProjectsBySlugs: (slugs: string[]) =>
       state.unassignedFailed && slugs.includes('unassigned')
@@ -157,6 +166,7 @@ afterEach(() => {
   state.walkHasUnassigned = true;
   state.unassignedPending = false;
   state.milestoneScopes = [];
+  state.task = undefined;
 });
 
 function open() {
@@ -295,5 +305,53 @@ describe('TaskEditor: the Project field', () => {
       target: { value: '' },
     });
     await waitFor(() => expect(field.textContent).toContain('Far found'));
+  });
+});
+
+/**
+ * An existing task can be filed under a milestone or a project past the walk.
+ * Regressions drew its Milestone field as None when the milestone's own read
+ * failed, with no retry, and its Project field as Choose project when it was
+ * Unassigned past the walk: either way the form still held, and saved, the id.
+ */
+describe('TaskEditor: editing a task filed past the walk', () => {
+  const T = '00000000-0000-4000-8000-000000000008';
+  function edit(fields: { projectId: string; milestoneId: string | null }) {
+    state.task = {
+      id: T,
+      title: 'Ship it',
+      notes: '',
+      status: 'todo',
+      dueDate: null,
+      dueTime: null,
+      focusDate: null,
+      priority: null,
+      isDone: false,
+      offTodo: false,
+      ...fields,
+    };
+    render(<TaskEditor taskId={T} onClose={vi.fn()} onStartSession={vi.fn()} />);
+  }
+
+  it('says when its milestone cannot be read, rather than None', () => {
+    state.farFailed = true;
+    edit({ projectId: P_FAR, milestoneId: M_FAR });
+    expect(screen.queryByLabelText('tasks.dialog.titleLabel')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
+    expect(state.refetchMilestone).toHaveBeenCalled();
+  });
+
+  it('waits for its milestone before drawing the form', () => {
+    state.farPending = true;
+    edit({ projectId: P_FAR, milestoneId: M_FAR });
+    expect(screen.queryByLabelText('tasks.dialog.titleLabel')).toBeNull();
+  });
+
+  it('names Unassigned when the walk stopped before it', () => {
+    state.walkHasUnassigned = false;
+    edit({ projectId: P_NONE, milestoneId: null });
+    expect(screen.getByRole('button', { name: 'tasks.dialog.project' }).textContent).toContain(
+      'tasks.sidebar.unassigned',
+    );
   });
 });

@@ -106,10 +106,11 @@ export function TaskEditor({
       </>
     );
 
-  // A new task files under the filter's milestone's project, so the form waits for it: values that
-  // changed once it answered would reset what was typed.
-  if (!task && wanted !== undefined && !walked && filedUnder.isPending)
-    return <TaskEditorSkeleton existing={false} />;
+  // A new task files under the filter's milestone's project, and a task filed under a milestone
+  // past the walk names it only once it is read, so the form waits for it: values that changed
+  // once it answered would reset what was typed.
+  if (wanted !== undefined && !walked && filedUnder.isPending)
+    return <TaskEditorSkeleton existing={Boolean(task)} />;
   // The same for Unassigned, when the walk stopped before it.
   if (needsUnassigned && !readUnassigned && unassignedRead.isFetching)
     return <TaskEditorSkeleton existing={false} />;
@@ -117,7 +118,7 @@ export function TaskEditor({
   if (needsFiledIn && filedInRead.isPending) return <TaskEditorSkeleton existing={Boolean(task)} />;
   // Any of these reads failing would draw the form filed elsewhere, so the dialog says so instead.
   const filingRead =
-    !task && wanted !== undefined && !walked && filedUnder.isError
+    wanted !== undefined && !walked && filedUnder.isError && !filedUnder.data
       ? filedUnder
       : needsUnassigned && !readUnassigned && unassignedRead.isError
         ? unassignedRead
@@ -137,7 +138,9 @@ export function TaskEditor({
       />
     );
 
-  const unassigned = walkedUnassigned ?? readUnassigned;
+  // Unassigned may also be the project the form starts on, read by id past the walk.
+  const unassigned =
+    walkedUnassigned ?? readUnassigned ?? (filedIn?.isUnassigned ? filedIn : undefined);
   const choices = [
     ...(unassigned ? [{ id: unassigned.id, name: t('tasks.sidebar.unassigned') }] : []),
     ...projects.filter((row) => !row.isUnassigned),
