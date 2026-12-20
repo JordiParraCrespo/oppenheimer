@@ -75,7 +75,7 @@ export function PlanFilters({ view }: { view: PlanFilterView }) {
         total={counts?.all}
         counts={counts?.byProject}
         search={{
-          projects: picker.projects,
+          projects: picker.items,
           query: picker.query,
           onQueryChange: picker.search,
           loading: picker.loading,
@@ -92,7 +92,7 @@ export function PlanFilters({ view }: { view: PlanFilterView }) {
         }}
         onValuesChange={(next) => {
           const picked = new Set(
-            [...(projects ?? []), ...picker.projects]
+            [...(projects ?? []), ...picker.items]
               .filter((row) => next.includes(row.isUnassigned ? UNASSIGNED_SLUG : row.slug))
               .map((row) => row.id),
           );
@@ -142,7 +142,7 @@ export function PlanFilters({ view }: { view: PlanFilterView }) {
           options={[
             { value: ALL, label: t('tasks.filters.allMilestones') },
             // The pick stays named while the page answered does not hold it.
-            ...(milestoneId && !milestonePicker.milestones.some((row) => row.id === milestoneId)
+            ...(milestoneId && !milestonePicker.items.some((row) => row.id === milestoneId)
               ? [
                   {
                     value: milestoneId,
@@ -151,7 +151,7 @@ export function PlanFilters({ view }: { view: PlanFilterView }) {
                   },
                 ]
               : []),
-            ...milestonePicker.milestones.map((row) => ({
+            ...milestonePicker.items.map((row) => ({
               value: row.id,
               label: row.name,
               count: counts ? (counts.byMilestone[row.id] ?? 0) : undefined,

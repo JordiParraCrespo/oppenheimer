@@ -1,7 +1,6 @@
 'use client';
 
 import { AppError } from '@oppenheimer/frontend-core';
-import { CORE_CONFIG } from '@oppenheimer/frontend-core/config';
 import { useQuery, useSuspenseQueries, useSuspenseQuery } from '@oppenheimer/frontend-core/react';
 import {
   type InfiniteData,
@@ -10,7 +9,6 @@ import {
   useQueryClient,
   useSuspenseInfiniteQuery,
 } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
 import type {
   CreateProjectInput,
   ProjectEntity,
@@ -23,11 +21,14 @@ import { useConsumerApp } from './context';
 import { useHostListQuery } from './hosts.queries';
 import { loadMoreOf } from './load-more';
 import { mutation } from './mutation';
+import {
+  PICKER_OPTIONS_LIMIT,
+  type PickerRead,
+  pickerReadOf,
+  useSettledSearch,
+} from './picker-search';
 import { type ProjectSearch, projectsKeys } from './projects.keys';
 import { seedDetails } from './seed-details';
-
-/** A picker's first matches: past them, the reader types more. */
-const OPTIONS_LIMIT = 20;
 
 /** The projects screen's page: two screens of cards, so Load more is for a long workspace. */
 const FEED_PAGE_SIZE = 50;
@@ -172,7 +173,7 @@ export function useProjectGoneSnapshot(): (id: string) => boolean {
 
 /**
  * A picker's projects for what the reader typed (`search`, settled): the
- * first {@link OPTIONS_LIMIT} matches, newest first, and how many match in
+ * first {@link PICKER_OPTIONS_LIMIT} matches, newest first, and how many match in
  * all. The answer on screen stays while the next search is on its way.
  */
 export function useProjectOptions(search: ProjectSearch = EVERY) {
@@ -184,7 +185,7 @@ export function useProjectOptions(search: ProjectSearch = EVERY) {
       const askedAt = Date.now();
       const page = await app.projects.findPage({
         ...(search.term ? { q: search.term, unassigned: search.unassigned } : {}),
-        limit: OPTIONS_LIMIT,
+        limit: PICKER_OPTIONS_LIMIT,
       });
       seedDetails(queryClient, page.items, projectsKeys.detail, askedAt);
       return page;
@@ -197,32 +198,12 @@ export function useProjectOptions(search: ProjectSearch = EVERY) {
  * A project picker's search, as the reader types: `search` takes each change
  * of the typed text, and once typing settles the API is asked for the first
  * matches. `unassignedLabel` is the reader's name for the Unassigned project,
- * which the API does not know, so a search for it still finds it. `more` is
- * how many match past the ones offered; `failed` is a read that failed, never
- * drawn as no projects, and `retry` asks again. The answer on screen stays
- * while the next one is on its way.
+ * which the API does not know, so a search for it still finds it. The answer
+ * on screen stays while the next one is on its way (`PickerRead`).
  */
-export function useProjectPicker(unassignedLabel: string) {
-  const [query, setQuery] = useState('');
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const options = useProjectOptions(sessionSearchOf(query, unassignedLabel));
-  const projects = options.data?.items ?? [];
-  return {
-    search: (text: string) => {
-      clearTimeout(timer.current);
-      // An emptied field (the popup closing) is every project at once.
-      if (!text.trim()) return setQuery('');
-      timer.current = setTimeout(() => setQuery(text), CORE_CONFIG.input.searchDebounceMs);
-    },
-    /** The settled search the projects answer; empty for every project. */
-    query: query.trim(),
-    projects,
-    more: Math.max(0, (options.data?.total ?? 0) - projects.length),
-    loading: options.isPending,
-    failed: options.isError ? options.error : null,
-    retry: () => void options.refetch(),
-  };
+export function useProjectPicker(unassignedLabel: string): PickerRead<ProjectEntity> {
+  const settled = useSettledSearch();
+  return pickerReadOf(settled, useProjectOptions(sessionSearchOf(settled.term, unassignedLabel)));
 }
 
 /**

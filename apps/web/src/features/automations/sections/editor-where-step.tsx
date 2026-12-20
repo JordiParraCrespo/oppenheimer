@@ -62,7 +62,7 @@ export function EditorWhereStep({
   const picker = useProjectPicker(t('projects.unassigned'));
   const { data: project } = useProject(draft.projectId ?? undefined);
   // The picked project, read by its id, then the API's answer to what is typed.
-  const projects = [...(project ? [project] : []), ...picker.projects].filter(
+  const projects = [...(project ? [project] : []), ...picker.items].filter(
     (row, index, all) =>
       !row.isUnassigned && all.findIndex((other) => other.id === row.id) === index,
   );

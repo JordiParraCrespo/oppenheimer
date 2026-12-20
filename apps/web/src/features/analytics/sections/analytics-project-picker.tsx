@@ -23,7 +23,7 @@ export function AnalyticsProjectPicker() {
   const { picker, picked, pickedFailed, projectId, setProject } = useAnalyticsProjectChoice();
   const labelOf = (row: ProjectEntity) =>
     row.isUnassigned ? t('analytics.project.none') : row.name;
-  const listed = [...(picked ? [picked] : []), ...picker.projects].filter(
+  const listed = [...(picked ? [picked] : []), ...picker.items].filter(
     (row, index, all) => all.findIndex((other) => other.id === row.id) === index,
   );
   const options: SearchListOption[] = [

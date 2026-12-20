@@ -40,7 +40,7 @@ export function RunsFacets() {
   const more = (options.data?.total ?? 0) - automations.length;
   const picked = useAutomation(state.automation ?? undefined);
   const projectPicker = useProjectPicker(t('projects.unassigned'));
-  const projects = projectPicker.projects.filter((project) => !project.isUnassigned);
+  const projects = projectPicker.items.filter((project) => !project.isUnassigned);
   const pickedProject = useProject(state.project ?? undefined);
   const automationName = state.automation
     ? (picked.data?.name ?? (picked.isError ? t('automations.runs.automationUnread') : undefined))

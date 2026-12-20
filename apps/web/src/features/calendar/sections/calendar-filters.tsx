@@ -60,7 +60,7 @@ export function CalendarFilters() {
         <ProjectFacet
           projects={projects}
           search={{
-            projects: picker.projects,
+            projects: picker.items,
             query: picker.query,
             onQueryChange: picker.search,
             loading: picker.loading,

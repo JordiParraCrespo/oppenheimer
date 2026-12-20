@@ -12,7 +12,7 @@ export function useProjectFieldSearch(): ProjectFieldSearch {
   const unassigned = t('tasks.sidebar.unassigned');
   const picker = useProjectPicker(unassigned);
   return {
-    projects: picker.projects.map((row) => ({
+    projects: picker.items.map((row) => ({
       id: row.id,
       name: row.isUnassigned ? unassigned : row.name,
     })),

@@ -1,6 +1,5 @@
 'use client';
 
-import { CORE_CONFIG } from '@oppenheimer/frontend-core/config';
 import { useQueries, useQuery } from '@oppenheimer/frontend-core/react';
 import {
   keepPreviousData,
@@ -9,7 +8,7 @@ import {
   type UseQueryResult,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import type {
   BranchEntity,
   InstallationCallback,
@@ -22,6 +21,7 @@ import type { RepositoryRef } from '../modules/installations/repository-key';
 import { useConsumerApp } from './context';
 import { installationsKeys } from './installations.keys';
 import { mutation } from './mutation';
+import { useSettledSearch } from './picker-search';
 
 /**
  * The GitHub App installations this workspace has connected.
@@ -81,26 +81,6 @@ export const useConnectInstallation = mutation<InstallationEntity, ConnectInstal
 /** A picker's page: the repositories from each installation, the branches of each repository. */
 const REPOSITORY_OPTIONS_LIMIT = 50;
 const BRANCH_OPTIONS_LIMIT = 100;
-
-/**
- * The typed text of a picker's search, settled: `search` takes each change,
- * and `term` follows once typing stops, so the API is asked once a pause rather
- * than once a keystroke. An emptied field is the first page at once.
- */
-function useSettledSearch() {
-  const [term, setTerm] = useState('');
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  return {
-    term,
-    search: (text: string) => {
-      clearTimeout(timer.current);
-      const next = text.trim();
-      if (!next) return setTerm('');
-      timer.current = setTimeout(() => setTerm(next), CORE_CONFIG.input.searchDebounceMs);
-    },
-  };
-}
 
 /**
  * The first page of the repositories one installation can reach, with how

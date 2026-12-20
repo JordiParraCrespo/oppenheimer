@@ -126,7 +126,7 @@ const { SETTLED_PICKER, UNREAD_PROJECT } = vi.hoisted(() => ({
   SETTLED_PICKER: {
     search: () => undefined,
     query: '',
-    projects: [],
+    items: [],
     more: 0,
     loading: false,
     failed: null,
@@ -180,7 +180,7 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   // The chip's search answers once, with nothing typed: the same object each render.
   useProjectPicker: () => {
     const picked = useSyncExternalStore(reads.subscribe, () => reads.get().picked);
-    return picked.length ? { ...SETTLED_PICKER, projects: picked } : SETTLED_PICKER;
+    return picked.length ? { ...SETTLED_PICKER, items: picked } : SETTLED_PICKER;
   },
   useProject: () => UNREAD_PROJECT,
   // Applies `select` inside the subscription, as a query observer does, so a

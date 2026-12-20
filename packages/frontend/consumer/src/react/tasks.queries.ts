@@ -1,5 +1,4 @@
 import { tabAccountId, viewerTimeZone } from '@oppenheimer/frontend-core';
-import { CORE_CONFIG } from '@oppenheimer/frontend-core/config';
 
 ('use client');
 
@@ -26,7 +25,6 @@ import {
   usePrefetchInfiniteQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
 import type { BoardCounts, BoardFilter, TaskColumnPage } from '../modules/tasks/board';
 import type { PlanStats, PlanStatsQuery } from '../modules/tasks/plan-stats';
 import {
@@ -51,6 +49,12 @@ import { useConsumerApp } from './context';
 import { useHostListQuery, useHostPresencePoll } from './hosts.queries';
 import { usePollWhile } from './live-poll';
 import { mutation } from './mutation';
+import {
+  PICKER_OPTIONS_LIMIT,
+  type PickerRead,
+  pickerReadOf,
+  useSettledSearch,
+} from './picker-search';
 import { useProjectListQuery, useProjectOrGoneQuery } from './projects.queries';
 import { seedDetails } from './seed-details';
 import { sessionsKeys } from './sessions.keys';
@@ -213,12 +217,9 @@ export function useMilestonesStoppedShort(): Error | null {
   return data ?? null;
 }
 
-/** A picker's first matches: past them, the reader types more. */
-const MILESTONE_OPTIONS_LIMIT = 20;
-
 /**
  * A picker's milestones for `search` (settled): the first
- * {@link MILESTONE_OPTIONS_LIMIT} matches, oldest first, and how many match in
+ * {@link PICKER_OPTIONS_LIMIT} matches, oldest first, and how many match in
  * all. The answer on screen stays while the next search is on its way.
  */
 export function useMilestoneOptions(search: MilestoneSearch = { term: '' }) {
@@ -231,7 +232,7 @@ export function useMilestoneOptions(search: MilestoneSearch = { term: '' }) {
       const page = await app.tasks.findMilestonePage({
         ...(search.projectIds ? { projectIds: search.projectIds } : {}),
         ...(search.term ? { q: search.term } : {}),
-        limit: MILESTONE_OPTIONS_LIMIT,
+        limit: PICKER_OPTIONS_LIMIT,
       });
       seedDetails(queryClient, page.items, tasksKeys.milestoneDetail, askedAt);
       return page;
@@ -243,34 +244,15 @@ export function useMilestoneOptions(search: MilestoneSearch = { term: '' }) {
 /**
  * A milestone picker's search, as the reader types, within `projectIds`
  * (absent is every project): `search` takes each change of the typed text,
- * and once typing settles the API is asked for the first matches. `more` is
- * how many match past the ones offered; `failed` is a read that failed, never
- * drawn as no milestones, and `retry` asks again.
+ * and once typing settles the API is asked for the first matches
+ * (`PickerRead`).
  */
-export function useMilestonePicker(projectIds?: readonly string[]) {
-  const [query, setQuery] = useState('');
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const options = useMilestoneOptions({
-    ...(projectIds ? { projectIds } : {}),
-    term: query.trim(),
-  });
-  const milestones = options.data?.items ?? [];
-  return {
-    search: (text: string) => {
-      clearTimeout(timer.current);
-      // An emptied field (the popup closing) is the first page at once.
-      if (!text.trim()) return setQuery('');
-      timer.current = setTimeout(() => setQuery(text), CORE_CONFIG.input.searchDebounceMs);
-    },
-    /** The settled search the milestones answer; empty for the first page. */
-    query: query.trim(),
-    milestones,
-    more: Math.max(0, (options.data?.total ?? 0) - milestones.length),
-    loading: options.isPending,
-    failed: options.isError ? options.error : null,
-    retry: () => void options.refetch(),
-  };
+export function useMilestonePicker(projectIds?: readonly string[]): PickerRead<MilestoneEntity> {
+  const settled = useSettledSearch();
+  return pickerReadOf(
+    settled,
+    useMilestoneOptions({ ...(projectIds ? { projectIds } : {}), term: settled.term }),
+  );
 }
 
 /**

@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 export function SideBotPicker({ onPick }: { onPick: (botId: string) => void }) {
   const { t } = useTranslation();
   const picker = useBotPicker();
-  const options = picker.bots.map((bot) => ({
+  const options = picker.items.map((bot) => ({
     value: bot.id,
     label: bot.name,
     description: bot.description || undefined,

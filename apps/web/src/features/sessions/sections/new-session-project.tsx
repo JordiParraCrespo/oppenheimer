@@ -83,7 +83,7 @@ export function NewSessionProject() {
   const offered = [
     ...(picked.data ? [picked.data] : []),
     ...(unassigned && !picker.query ? [unassigned] : []),
-    ...picker.projects,
+    ...picker.items,
   ].filter((project, index, all) => all.findIndex((row) => row.id === project.id) === index);
   const failure = projects.error ?? picker.failed;
 

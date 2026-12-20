@@ -1,6 +1,5 @@
 'use client';
 
-import { CORE_CONFIG } from '@oppenheimer/frontend-core/config';
 import {
   shareEntities,
   useQuery,
@@ -23,7 +22,6 @@ import {
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
 import {
   type BotDocumentEntity,
   BotEntity,
@@ -43,6 +41,12 @@ import { botsKeys } from './bots.keys';
 import { useConsumerApp } from './context';
 import { useHostListQuery, useHostPresencePoll } from './hosts.queries';
 import { mutation } from './mutation';
+import {
+  PICKER_OPTIONS_LIMIT,
+  type PickerRead,
+  pickerReadOf,
+  useSettledSearch,
+} from './picker-search';
 import { seedDetails } from './seed-details';
 
 /**
@@ -124,11 +128,8 @@ export function useBotGroups<TData = BotGroupEntity[]>(
   });
 }
 
-/** A picker's first matches: past them, the reader types more. */
-const BOT_OPTIONS_LIMIT = 20;
-
 /**
- * A picker's bots for `term` (settled): the first {@link BOT_OPTIONS_LIMIT}
+ * A picker's bots for `term` (settled): the first {@link PICKER_OPTIONS_LIMIT}
  * whose name holds it, in the Employees order, and how many match in all. The
  * answer on screen stays while the next one is on its way; nothing is asked
  * while `enabled` is false.
@@ -142,7 +143,7 @@ export function useBotOptions(term: string, options: { enabled?: boolean } = {})
       const askedAt = Date.now();
       const page = await app.bots.findPage({
         ...(term ? { q: term } : {}),
-        limit: BOT_OPTIONS_LIMIT,
+        limit: PICKER_OPTIONS_LIMIT,
       });
       seedDetails(queryClient, page.items, botsKeys.detail, askedAt);
       return page;
@@ -155,28 +156,11 @@ export function useBotOptions(term: string, options: { enabled?: boolean } = {})
 /**
  * A bot picker's search, as the reader types: `search` takes each change of
  * the typed text, and once typing settles the API is asked for the first
- * matches. `more` is how many match past the ones offered; `failed` is a read
- * that failed, never drawn as no bots, and `retry` asks again.
+ * matches (`PickerRead`).
  */
-export function useBotPicker() {
-  const [query, setQuery] = useState('');
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const options = useBotOptions(query.trim());
-  const bots = options.data?.items ?? [];
-  return {
-    search: (text: string) => {
-      clearTimeout(timer.current);
-      // An emptied field is the first page at once.
-      if (!text.trim()) return setQuery('');
-      timer.current = setTimeout(() => setQuery(text), CORE_CONFIG.input.searchDebounceMs);
-    },
-    bots,
-    more: Math.max(0, (options.data?.total ?? 0) - bots.length),
-    loading: options.isPending,
-    failed: options.isError ? options.error : null,
-    retry: () => void options.refetch(),
-  };
+export function useBotPicker(): PickerRead<BotEntity> {
+  const settled = useSettledSearch();
+  return pickerReadOf(settled, useBotOptions(settled.term));
 }
 
 /**

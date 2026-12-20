@@ -37,7 +37,7 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   }),
   useProjectPicker: () => ({
     search: reads.searchProjects,
-    projects: reads.projectsFailed ? [] : [{ id: 'p-1', name: 'Website', isUnassigned: false }],
+    items: reads.projectsFailed ? [] : [{ id: 'p-1', name: 'Website', isUnassigned: false }],
     more: reads.projectsFailed ? 0 : 41,
     loading: false,
     failed: reads.projectsFailed ? new Error('down') : null,
