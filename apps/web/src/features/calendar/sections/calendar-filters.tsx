@@ -34,9 +34,12 @@ export function CalendarFilters() {
   const { t } = useTranslation();
   const { slugs, statuses, origin } = useCalendarScope();
   const off = calendar.useSearch({ select: (search) => search.off });
-  const { data: walk, error: projectsError } = useProjects();
+  const { data: walk } = useProjects();
   // The picks by slug, so one past the walk is still named once the search clears.
-  const { data: picked } = useProjectsBySlugs(slugs);
+  const pickedRead = useProjectsBySlugs(slugs);
+  const picked = pickedRead.data;
+  // The calendar narrows by these ids, so a failed read is said, never drawn as nothing.
+  const pickedFailed = slugs.length > 0 && pickedRead.isError && picked === undefined;
   const projects = walk || picked ? [...(picked ?? []), ...(walk ?? [])] : undefined;
   const picker = useProjectPicker(t('common.projectFilter.none'));
   const navigate = calendar.useNavigate();
@@ -125,9 +128,15 @@ export function CalendarFilters() {
           </Button>
         ) : null}
       </div>
-      {slugs.length ? (
-        <ErrorAlert error={projectsError} fallback={t('calendar.filters.projectsFailed')} />
-      ) : null}
+      <ErrorAlert
+        error={pickedFailed ? pickedRead.error : null}
+        fallback={t('calendar.filters.projectsFailed')}
+        action={
+          <Button variant="ghost" size="sm" onClick={() => void pickedRead.refetch()}>
+            {t('common.retry')}
+          </Button>
+        }
+      />
     </div>
   );
 }

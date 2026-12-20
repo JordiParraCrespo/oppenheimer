@@ -3916,6 +3916,7 @@
       "loadFailed": "Couldn’t load the task, its project or the hosts."
     },
     "filters": {
+      "projectsFailed": "Couldn’t load the projects this view is narrowed to, so it shows no tasks.",
       "milestone": "Milestone",
       "anyMilestone": "Any milestone",
       "project": "Project",
