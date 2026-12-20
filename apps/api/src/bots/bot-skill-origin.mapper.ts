@@ -9,10 +9,17 @@ import { BotSkillOriginResponseDto } from './dtos/bot-skill-origin.response.dto'
 const TRUSTS: readonly BotSkillTrust[] = ['trusted', 'community'];
 const VERDICTS: readonly BotSkillScanVerdict[] = ['safe', 'caution', 'dangerous'];
 
+/** A locator's kind-specific columns, every one present and null where its kind has none. */
+type LocatorColumns = Pick<
+  BotSkillOriginOrmEntity,
+  'foundVia' | 'sourceUrl' | 'repository' | 'path' | 'ref' | 'package' | 'version' | 'fileName'
+>;
+
 /**
  * The one reader of `bot_skill_origin`'s kind-specific columns: they become
  * a typed locator here, and nothing past this mapper sees a null or the kind
- * string. The table's CHECK holds the same shapes in the database.
+ * string. `columnsOf` and `locatorOf` are each other's inverse and the only
+ * place a kind's shape is spelled; the table's CHECK holds the same shapes.
  */
 @Injectable()
 export class BotSkillOriginMapper {
@@ -21,33 +28,11 @@ export class BotSkillOriginMapper {
     skillId: string,
     origin: InstalledSkillOrigin,
   ): BotSkillOriginOrmEntity {
-    const record = new BotSkillOriginOrmEntity();
+    const record = Object.assign(new BotSkillOriginOrmEntity(), columnsOf(origin.locator));
     record.organizationId = organizationId;
     record.skillId = skillId;
-    record.foundVia = null;
-    record.sourceUrl = null;
-    record.repository = null;
-    record.path = null;
-    record.ref = null;
-    record.package = null;
-    record.version = null;
-    record.fileName = null;
-    const { locator } = origin;
-    record.kind = locator.kind;
-    record.revision = locator.revision;
-    if (locator.kind === 'github') {
-      record.repository = locator.repository;
-      record.path = locator.path;
-      record.ref = locator.ref;
-      record.sourceUrl = locator.sourceUrl;
-      record.foundVia = locator.foundVia;
-    } else if (locator.kind === 'clawhub') {
-      record.package = locator.package;
-      record.version = locator.version;
-      record.sourceUrl = locator.sourceUrl;
-    } else {
-      record.fileName = locator.fileName;
-    }
+    record.kind = origin.locator.kind;
+    record.revision = origin.locator.revision;
     record.contentHash = origin.contentHash;
     record.trust = origin.trust;
     record.verdict = origin.verdict;
@@ -76,18 +61,9 @@ export class BotSkillOriginMapper {
   }
 
   toResponse(origin: InstalledSkillOrigin): BotSkillOriginResponseDto {
-    const dto = new BotSkillOriginResponseDto();
-    const { locator } = origin;
-    dto.kind = locator.kind;
-    dto.revision = locator.revision;
-    dto.repository = locator.kind === 'github' ? locator.repository : null;
-    dto.path = locator.kind === 'github' ? locator.path : null;
-    dto.ref = locator.kind === 'github' ? locator.ref : null;
-    dto.foundVia = locator.kind === 'github' ? locator.foundVia : null;
-    dto.package = locator.kind === 'clawhub' ? locator.package : null;
-    dto.version = locator.kind === 'clawhub' ? locator.version : null;
-    dto.sourceUrl = locator.kind === 'upload' ? null : locator.sourceUrl;
-    dto.fileName = locator.kind === 'upload' ? locator.fileName : null;
+    const dto = Object.assign(new BotSkillOriginResponseDto(), columnsOf(origin.locator));
+    dto.kind = origin.locator.kind;
+    dto.revision = origin.locator.revision;
     dto.trust = origin.trust;
     dto.verdict = origin.verdict;
     dto.findings = origin.findings;
@@ -100,6 +76,7 @@ export class BotSkillOriginMapper {
   toPreviewResponse(read: ReadSkill): BotSkillInstallPreviewResponseDto {
     const dto = new BotSkillInstallPreviewResponseDto();
     const { package: pkg, locator } = read;
+    const columns = columnsOf(locator);
     dto.name = pkg.name;
     dto.description = pkg.description;
     dto.body = pkg.body;
@@ -108,8 +85,8 @@ export class BotSkillOriginMapper {
     dto.files = pkg.files.map((file) => ({ path: file.path, size: file.size }));
     dto.kind = locator.kind;
     dto.revision = locator.revision;
-    dto.repository = locator.kind === 'github' ? locator.repository : null;
-    dto.path = locator.kind === 'github' ? locator.path : null;
+    dto.repository = columns.repository;
+    dto.path = columns.path;
     dto.trust = read.trust;
     dto.verdict = read.verdict;
     dto.findings = read.findings;
@@ -118,7 +95,41 @@ export class BotSkillOriginMapper {
   }
 }
 
-/** A row the CHECK let through as one of three shapes; an upload when nothing else fits. */
+/** The columns a locator fills, the rest null: what the CHECK allows for its kind. */
+function columnsOf(locator: SkillOriginLocator): LocatorColumns {
+  const none: LocatorColumns = {
+    foundVia: null,
+    sourceUrl: null,
+    repository: null,
+    path: null,
+    ref: null,
+    package: null,
+    version: null,
+    fileName: null,
+  };
+  switch (locator.kind) {
+    case 'github':
+      return {
+        ...none,
+        repository: locator.repository,
+        path: locator.path,
+        ref: locator.ref,
+        sourceUrl: locator.sourceUrl,
+        foundVia: locator.foundVia,
+      };
+    case 'clawhub':
+      return {
+        ...none,
+        package: locator.package,
+        version: locator.version,
+        sourceUrl: locator.sourceUrl,
+      };
+    case 'upload':
+      return { ...none, fileName: locator.fileName };
+  }
+}
+
+/** `columnsOf`'s inverse, for a row the CHECK let through; an upload when nothing else fits. */
 function locatorOf(record: BotSkillOriginOrmEntity): SkillOriginLocator {
   if (record.kind === 'github' && record.repository !== null && record.sourceUrl !== null) {
     return {

@@ -160,6 +160,7 @@ import { FindBotSkillsHttpController } from './queries/find-bot-skills/find-bot-
 import { FindBotSkillsQueryHandler } from './queries/find-bot-skills/find-bot-skills.query-handler';
 import { FindBotsHttpController } from './queries/find-bots/find-bots.http.controller';
 import { FindBotsQueryHandler } from './queries/find-bots/find-bots.query-handler';
+import { FindInstalledBotSkillQueryHandler } from './queries/find-installed-bot-skill/find-installed-bot-skill.query-handler';
 import { FindModelProviderCredentialsHttpController } from './queries/find-model-provider-credentials/find-model-provider-credentials.http.controller';
 import { FindModelProviderCredentialsQueryHandler } from './queries/find-model-provider-credentials/find-model-provider-credentials.query-handler';
 import { FindPersonAboutHttpController } from './queries/find-person-about/find-person-about.http.controller';
@@ -269,6 +270,7 @@ const queryHandlers: Provider[] = [
   FindPersonFactsQueryHandler,
   FindBotSkillsQueryHandler,
   FindBotSkillOriginsQueryHandler,
+  FindInstalledBotSkillQueryHandler,
   FindBotSkillFileQueryHandler,
   PreviewBotSkillInstallQueryHandler,
   InstallBotSkillCommandHandler,
