@@ -31,13 +31,10 @@ export interface TaskListFilter {
 }
 
 /**
- * What To do may list on `day`, as the console decides it: a task on it or
- * due on it; one put on an earlier day, still open (on today or a later
- * day) or ticked done that day; one due before it, open and overdue (on
- * today or a later day) or ticked done that day. A task taken off To do is
- * on no day. `today` is the reader's day and `timeZone` their zone, what
- * "ticked done that day" is read in. The console orders and narrows what
- * this answers; it never lists a task this leaves out.
+ * The tasks on To do's `day`: those `todoReasonsOf` in `@oppenheimer/shared/plan`
+ * gives a reason, which is the one rule; the repository reads it in SQL and
+ * `tasks.integration.spec.ts` holds the two to the same answer case by case.
+ * `today` is the reader's day and `timeZone` their zone.
  */
 export interface TodoDayFilter {
   day: string;
