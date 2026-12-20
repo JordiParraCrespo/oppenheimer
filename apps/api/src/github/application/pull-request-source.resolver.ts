@@ -113,8 +113,10 @@ export class PullRequestSourceResolver {
    * `cursor` (null to start). Not cached: the walk is the stored queue's own
    * read and each stretch is read once. GraphQL failing for anything but a
    * rate limit falls back to REST from its first page, which only reads more;
-   * a REST walk resumes a page early, so a pull request closed meanwhile,
-   * which moves the rest one place up, cannot make one slip past it.
+   * a REST walk resumes a page early, so up to a hundred pull requests
+   * closed meanwhile, which move the rest up, cannot make one slip past it.
+   * More can, so a walk that resumed from a page sweeps nothing
+   * (`walkStepOf`).
    */
   walkOpen(
     scope: AccessScope,

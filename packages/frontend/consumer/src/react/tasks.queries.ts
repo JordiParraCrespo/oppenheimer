@@ -277,29 +277,27 @@ export function useSuspenseAddToDay(day: string, today: string) {
 
 /**
  * A project's page under a Suspense `QueryState`: its tasks that wait on a
- * person and those in progress that do not, asked of the API, and the
- * projects, milestones and sessions the page names, fetched side by side.
- * `stoppedShort` says a walk ended before its last page; `error` is the
+ * person or are in progress, in one walk asked of the API, and the projects,
+ * milestones and sessions the page names, fetched side by side.
+ * `stoppedShort` says the walk ended before its last page; `error` is the
  * first refetch that failed over data already drawn.
  */
 export function useSuspenseProjectOverview(projectId: string) {
-  const [blocked, doing, projects, milestones, sessions] = useSuspenseQueries({
+  const [tasks, projects, milestones, sessions] = useSuspenseQueries({
     queries: [
-      useTaskWalkQuery({ projectId, blocked: true }),
-      useTaskWalkQuery({ projectId, statuses: ['doing'], blocked: false }),
+      useTaskWalkQuery({ projectId, blockedOrDoing: true }),
       useProjectListQuery(),
       useMilestoneListQuery(),
       { ...useSessionListQuery(), ...useSessionListPoll() },
     ],
   });
   return {
-    blocked: blocked.data.tasks,
-    doing: doing.data.tasks,
-    stoppedShort: blocked.data.stoppedShort ?? doing.data.stoppedShort,
+    tasks: tasks.data.tasks,
+    stoppedShort: tasks.data.stoppedShort,
     projects: projects.data,
     milestones: milestones.data,
     sessions: sessions.data,
-    error: blocked.error ?? doing.error ?? projects.error ?? milestones.error ?? sessions.error,
+    error: tasks.error ?? projects.error ?? milestones.error ?? sessions.error,
   };
 }
 

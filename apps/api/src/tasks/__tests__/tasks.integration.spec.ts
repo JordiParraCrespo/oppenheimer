@@ -5,6 +5,7 @@ import {
   OutboxMessageSchema,
   OutboxService,
 } from '@oppenheimer/backend-ddd';
+import { type TodoDayTask, todoReasonsOf } from '@oppenheimer/shared/plan';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { MilestoneOrmEntity } from '../database/milestone.orm-entity';
@@ -369,7 +370,7 @@ describe('tasks: the board (integration)', () => {
     expect(second.total).toBe(5);
   });
 
-  it('narrows the list to some columns, to blocked or not, and to the agent tasks waiting for their person', async () => {
+  it('narrows the list to some columns, to blocked or not, to blocked or in progress, and to the agent tasks waiting for their person', async () => {
     await add('open');
     const blocked = await reload((await add('blocked', 'doing')).id);
     blocked.block('Needs the copy');
@@ -390,6 +391,15 @@ describe('tasks: the board (integration)', () => {
     expect((await tasks.findPage(scope(), { awaitingTriage: true }, 1)).total).toBe(1);
     // The rest: triaged, a person's, or done while still untriaged.
     expect(await titles({ awaitingTriage: false })).toEqual(['blocked', 'finished', 'open']);
+
+    // A project's page: blocked in any column or in progress, each once, in one read.
+    await add('working', 'doing');
+    const stuck = await reload((await add('stuck')).id);
+    stuck.block('Waiting on legal');
+    expect(await tasks.saveFields(stuck)).toBe('saved');
+    expect(await titles({ blockedOrDoing: true })).toEqual(['blocked', 'working', 'stuck']);
+    expect(await titles({ blockedOrDoing: false })).toEqual(['finished', 'open', 'waiting']);
+    expect(await titles({ blockedOrDoing: true, projectId: otherProjectId })).toEqual([]);
   });
 
   it('narrows the list to a window of due dates, both ends kept, the undated left out', async () => {
@@ -419,49 +429,155 @@ describe('tasks: the board (integration)', () => {
     ).toBe(3);
   });
 
-  it('reads the tasks To do may list on a day, from their due and TODO dates, done read in the reader’s zone', async () => {
-    const dated = async (title: string, set: string, status: TaskEntity['status'] = 'todo') => {
-      const task = await add(title, status);
-      await dataSource.query(`UPDATE task SET ${set} WHERE id = $1`, [task.id]);
-      return task;
-    };
-    await dated('due on the day', `"dueDate" = '2026-12-19'`);
-    await dated('on the day', `"focusDate" = '2026-12-19'`);
-    await dated('carried', `"focusDate" = '2026-12-10'`);
-    await dated('overdue', `"dueDate" = '2026-12-01'`);
-    await dated('later', `"dueDate" = '2026-12-25', "focusDate" = '2026-12-24'`);
-    await dated('no dates', `title = 'no dates'`);
-    await dated('taken off', `"focusDate" = '2026-12-19', "offTodo" = true`);
-    // Ticked done at 23:30 on the 19th in Madrid: the 19th there, the 19th in UTC too.
-    await dated(
-      'carried, done that evening',
-      `"focusDate" = '2026-12-10', "completedAt" = '2026-12-19T22:30:00Z'`,
-      'done',
-    );
-    // Ticked done at 00:30 on the 20th in Madrid: the 19th in UTC, but not the reader's 19th.
-    await dated(
-      'carried, done after midnight',
-      `"focusDate" = '2026-12-10', "completedAt" = '2026-12-19T23:30:00Z'`,
-      'done',
-    );
-    await dated(
-      'carried, done long ago',
-      `"focusDate" = '2026-12-10', "completedAt" = '2026-12-11T10:00:00Z'`,
-      'done',
-    );
+  it('reads a To do day exactly as the shared model decides it, case by case, in each reader’s zone', async () => {
+    // One row per rule `todoReasonsOf` draws; each view below is held to it.
+    const cases: (Omit<TodoDayTask, 'completedAt'> & {
+      title: string;
+      completedAt: string | null;
+    })[] = [
+      {
+        title: 'due on the 19th',
+        status: 'todo',
+        dueDate: '2026-12-19',
+        focusDate: null,
+        completedAt: null,
+        offTodo: false,
+      },
+      {
+        title: 'on the 19th',
+        status: 'doing',
+        dueDate: null,
+        focusDate: '2026-12-19',
+        completedAt: null,
+        offTodo: false,
+      },
+      {
+        title: 'on the 19th, done long before',
+        status: 'done',
+        dueDate: null,
+        focusDate: '2026-12-19',
+        completedAt: '2026-12-01T10:00:00Z',
+        offTodo: false,
+      },
+      {
+        title: 'carried',
+        status: 'todo',
+        dueDate: null,
+        focusDate: '2026-12-10',
+        completedAt: null,
+        offTodo: false,
+      },
+      {
+        title: 'carried and overdue',
+        status: 'todo',
+        dueDate: '2026-12-01',
+        focusDate: '2026-12-10',
+        completedAt: null,
+        offTodo: false,
+      },
+      {
+        title: 'overdue',
+        status: 'review',
+        dueDate: '2026-12-01',
+        focusDate: null,
+        completedAt: null,
+        offTodo: false,
+      },
+      {
+        title: 'carried, done at 23:30 UTC',
+        status: 'done',
+        dueDate: null,
+        focusDate: '2026-12-10',
+        completedAt: '2026-12-19T23:30:00Z',
+        offTodo: false,
+      },
+      {
+        title: 'carried, done long ago',
+        status: 'done',
+        dueDate: null,
+        focusDate: '2026-12-10',
+        completedAt: '2026-12-11T10:00:00Z',
+        offTodo: false,
+      },
+      {
+        title: 'overdue, done at 04:30 UTC',
+        status: 'done',
+        dueDate: '2026-12-01',
+        focusDate: null,
+        completedAt: '2026-12-20T04:30:00Z',
+        offTodo: false,
+      },
+      {
+        title: 'due the 18th, done at 16:00 UTC',
+        status: 'done',
+        dueDate: '2026-12-18',
+        focusDate: null,
+        completedAt: '2026-12-18T16:00:00Z',
+        offTodo: false,
+      },
+      {
+        title: 'later',
+        status: 'todo',
+        dueDate: '2026-12-25',
+        focusDate: '2026-12-24',
+        completedAt: null,
+        offTodo: false,
+      },
+      {
+        title: 'taken off',
+        status: 'todo',
+        dueDate: null,
+        focusDate: '2026-12-19',
+        completedAt: null,
+        offTodo: true,
+      },
+      {
+        title: 'taken off, overdue',
+        status: 'todo',
+        dueDate: '2026-12-01',
+        focusDate: null,
+        completedAt: null,
+        offTodo: true,
+      },
+      {
+        title: 'no dates',
+        status: 'todo',
+        dueDate: null,
+        focusDate: null,
+        completedAt: null,
+        offTodo: false,
+      },
+    ];
+    for (const row of cases) {
+      const task = await add(row.title, row.status);
+      await dataSource.query(
+        `UPDATE task SET "dueDate" = $2, "focusDate" = $3, "completedAt" = $4, "offTodo" = $5 WHERE id = $1`,
+        [task.id, row.dueDate, row.focusDate, row.completedAt, row.offTodo],
+      );
+    }
 
-    const day = async (todoDay: string) =>
-      (await listed({ todo: { day: todoDay, today: '2026-12-19', timeZone: 'Europe/Madrid' } }))
-        .map((t) => t.title)
-        .sort();
-    expect(await day('2026-12-19')).toEqual(
-      ['carried', 'carried, done that evening', 'due on the day', 'on the day', 'overdue'].sort(),
+    const listedSomewhere = new Set<string>();
+    for (const today of ['2026-12-19', '2026-12-20']) {
+      for (const timeZone of ['Europe/Madrid', 'America/New_York', 'Asia/Tokyo']) {
+        for (const day of ['2026-12-11', '2026-12-18', '2026-12-19', '2026-12-20', '2026-12-24']) {
+          const on = { day, today, timeZone };
+          const sql = (await listed({ todo: on })).map((t) => t.title).sort();
+          const model = cases
+            .filter((row) => todoReasonsOf(row, on).length > 0)
+            .map((row) => row.title)
+            .sort();
+          expect(sql, `${day} seen on ${today} in ${timeZone}`).toEqual(model);
+          for (const title of sql) listedSomewhere.add(title);
+        }
+      }
+    }
+    // The table reaches every rule: all but the tasks on no day are listed in some view.
+    expect([...listedSomewhere].sort()).toEqual(
+      cases
+        .map((row) => row.title)
+        .filter((title) => !title.startsWith('taken off') && title !== 'no dates')
+        .sort(),
     );
-    // A past day lists its own and what was finished on it, nothing that is still open from before.
-    expect(await day('2026-12-11')).toEqual(['carried, done long ago']);
-    // A later day: what is still open comes along and the day's own joins it; due
-    // today is not overdue until today has passed it.
-    expect(await day('2026-12-24')).toEqual(['carried', 'later', 'on the day', 'overdue'].sort());
   });
 
   it('counts the tasks per project and per milestone, with how many are done', async () => {

@@ -17396,6 +17396,10 @@ export type FindTasksData = {
          */
         blocked?: 'true' | 'false';
         /**
+         * `true` for the tasks waiting on a person or in progress, a project page’s; `false` for the rest.
+         */
+        blockedOrDoing?: 'true' | 'false';
+        /**
          * `true` for the tasks an agent made that their person has not taken up and that are not done: the Inbox’s.
          */
         awaitingTriage?: 'true' | 'false';

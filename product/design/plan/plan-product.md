@@ -126,8 +126,8 @@ this note says what the real thing does instead.
   `awaitingTriage` (not triaged and not done) and a To do day
   (`todoDay`, `today`, `timeZone`, all three or none: the tasks the day
   may list, its own, those carried from an earlier focus day, the
-  overdue ones, and those done that day in the reader's zone; the
-  console still decides the list from them). `GET /v1/plan/breakdown`
+  overdue ones, and those done that day in the reader's zone; see the
+  update below for who decides it). `GET /v1/plan/breakdown`
   counts the tasks in all and per project and per milestone, with how
   many are done. Each reader asks for what it draws: the filter menus'
   counts and the milestones timeline's progress read the breakdown; To
@@ -145,6 +145,21 @@ this note says what the real thing does instead.
   total; the MCP server's `list_tasks` and the bots' tool take a page.
   The API's own plan summary still reads the workspace's tasks whole on
   the server, left for later.
+
+  Update 2026-12-20: three of these have one owner each. The walk is
+  one function, `walkPages` in `@oppenheimer/shared/paging` (the bound,
+  each task once by its id, the first page failing as the read failing
+  and a later one keeping what was read and saying it stopped short),
+  which the console's reads and `opp tasks list` both call with the one
+  bound, `TASK_WALK_PAGES_MAX`. Which tasks are on a To do day is one
+  rule, `todoReasonsOf` in `@oppenheimer/shared/plan`: the console
+  orders and narrows the day by it, and the API's `todoDay` read answers
+  exactly the tasks it gives a reason, held to it case by case against
+  Postgres; the console no longer decides membership on its own. A
+  project's page reads its tasks in one walk, `blockedOrDoing=true`
+  (waiting on a person or in progress), and splits them into Needs
+  input and In progress, a task blocked while in progress under Needs
+  input only, where it walked twice and merged the two.
 
 ## 3. The dialogs
 

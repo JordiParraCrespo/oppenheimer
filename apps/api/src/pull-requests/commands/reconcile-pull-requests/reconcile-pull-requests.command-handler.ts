@@ -70,7 +70,7 @@ export class ReconcilePullRequestsCommandHandler
     if (refusal) return this.refused(organizationId, githubRepoId, refusal, walk);
 
     const writtenAt = new Date();
-    const step = walkStepOf({ startedAt, cursor: read.next, pending: read.pending });
+    const step = walkStepOf({ startedAt, resumedFrom: walk.cursor, ...read });
     await this.pulls.reconcile({
       organizationId,
       githubRepoId,
