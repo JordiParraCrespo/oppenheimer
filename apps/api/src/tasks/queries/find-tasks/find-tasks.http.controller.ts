@@ -43,10 +43,10 @@ export class FindTasksHttpController {
     @CurrentAccessScope() scope: AccessScope,
     @Query() query: FindTasksRequest,
   ): Promise<TaskListPageResponseDto> {
-    const { limit, cursor, status, todoDay, today, timeZone, ...narrowed } = query;
-    const todo = todoDay && today && timeZone ? { day: todoDay, today, timeZone } : undefined;
+    const { limit, cursor, ...narrowing } = query;
+    const filter = this.mapper.toListFilter(narrowing);
     const page = await this.queryBus.execute<FindTasksQuery, TaskListPage>(
-      new FindTasksQuery({ scope, filter: { ...narrowed, statuses: status, todo }, limit, cursor }),
+      new FindTasksQuery({ scope, filter, limit, cursor }),
     );
     return this.mapper.toListPageResponse(page, limit);
   }
