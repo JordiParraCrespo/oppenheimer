@@ -64,7 +64,9 @@ export function CalendarHeader() {
                 {t('calendar.header.tasksDue')}
               </PageHeaderStat>
               <PageHeaderSep />
-              <PageHeaderStat value={counts.runs}>{t('calendar.header.runs')}</PageHeaderStat>
+              <PageHeaderStat value={counts.runsShort ? `${counts.runs}+` : counts.runs}>
+                {t('calendar.header.runs')}
+              </PageHeaderStat>
             </PageHeaderMeta>
           ) : null
         }
