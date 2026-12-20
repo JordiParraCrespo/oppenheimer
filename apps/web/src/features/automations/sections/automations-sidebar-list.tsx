@@ -1,4 +1,5 @@
 import {
+  Button,
   EmptyState,
   RoutineItem,
   SidebarEmptyRow,
@@ -36,7 +37,8 @@ import { AutomationGroup } from './automation-group';
  * Only a project with an automation has a group; the workspace's Unassigned
  * project never does, since an automation is always set up for a named one.
  * A refetch that fails keeps the groups and says so above them; a page that
- * fails says so under them, with Try again.
+ * fails says so under them, with Try again; a project past the walk that
+ * cannot be read says so with Retry, since its automations have no group.
  */
 export function AutomationsSidebarList() {
   const { t } = useTranslation();
@@ -47,12 +49,13 @@ export function AutomationsSidebarList() {
   // More projects than the walk reads, or a page of it failed: the projects of the automations
   // listed are read by id past it, so none of them loses its group.
   const projectsShort = useProjectsStoppedShort();
-  const { data: far = [] } = useProjectsByIds(
+  const farRead = useProjectsByIds(
     missingProjectIds(
       feed.rows.map((automation) => automation.projectId),
       walked,
     ),
   );
+  const far = farRead.data ?? [];
   const named = [...walked, ...far].filter((row) => !row.isUnassigned);
   const owned = new Map<string, AutomationEntity[]>();
   for (const automation of feed.rows) {
@@ -91,6 +94,18 @@ export function AutomationsSidebarList() {
       <ErrorAlert
         error={projectsShort}
         fallback={t('common.projectPicker.failed')}
+        className="mx-3 mb-2"
+      />
+
+      {/* The automations of a project past the walk have no group until it is read. */}
+      <ErrorAlert
+        error={farRead.isError && farRead.data === undefined ? farRead.error : null}
+        fallback={t('common.projectPicker.failed')}
+        action={
+          <Button variant="ghost" size="sm" onClick={() => void farRead.refetch()}>
+            {t('common.retry')}
+          </Button>
+        }
         className="mx-3 mb-2"
       />
 

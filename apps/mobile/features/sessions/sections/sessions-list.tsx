@@ -59,7 +59,7 @@ export function SessionsList() {
   const projects = useProjects();
   // A session filed under a project past the walk keeps its group: that project is read by id,
   // once the walk has answered.
-  const { data: far = [] } = useProjectsByIds(
+  const farRead = useProjectsByIds(
     projects.data && sessions.data
       ? missingProjectIds(
           sessions.data.map((session) => session.projectId),
@@ -120,7 +120,9 @@ export function SessionsList() {
   }
 
   const all = sessions.data;
-  const groupedBy = [...projects.data, ...far];
+  const groupedBy = [...projects.data, ...(farRead.data ?? [])];
+  // The sessions of a project past the walk have no group until it is read.
+  const farFailed = farRead.isError && farRead.data === undefined;
   const counts = filterCounts(all);
   const searched = sessionSearchOf(query, t('projects.unassigned'));
   const projectOf = (id: string) => groupedBy.find((project) => project.id === id);
@@ -171,6 +173,16 @@ export function SessionsList() {
         <Text variant="caption" tone="destructive" className="px-5 pt-2">
           {resolveError(projectsShort).message}
         </Text>
+      ) : null}
+      {farFailed ? (
+        <View className="items-start gap-2 px-5 pt-2">
+          <Text variant="caption" tone="destructive">
+            {resolveError(farRead.error, t('sessions.sidebar.loadFailed')).message}
+          </Text>
+          <Button variant="outline" size="sm" onPress={() => void farRead.refetch()}>
+            <Text>{t('common.retry')}</Text>
+          </Button>
+        </View>
       ) : null}
       <View className="pt-3">
         <FilterChips

@@ -69,6 +69,20 @@ const PROJECTS = [
 
 const loadMore = vi.hoisted(() => vi.fn());
 
+/**
+ * The projects read by id past the walk. Every automation's project is in the
+ * walk, so nothing is read by id, and the answer is one object.
+ */
+const far = vi.hoisted(() => {
+  const none = {
+    data: [] as unknown[] | undefined,
+    isError: false,
+    error: null as Error | null,
+    refetch: (() => {}) as () => unknown,
+  };
+  return { none, read: none, refetch: vi.fn() };
+});
+
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   // The API's search: a name that holds the settled text.
   useSuspenseAutomationFeed: (q: string) => {
@@ -90,10 +104,7 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useProjectsStoppedShort: () => null,
   useSuspenseProjects: () => ({ data: PROJECTS }),
   // Every automation's project is in the walk: nothing is read by id, and the answer is one object.
-  useProjectsByIds: (() => {
-    const none = { data: [] };
-    return () => none;
-  })(),
+  useProjectsByIds: () => far.read,
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -148,7 +159,10 @@ beforeEach(() => {
   rendered();
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  far.read = far.none;
+});
 
 describe('AutomationsSidebar', () => {
   it('lists only the projects that have an automation', () => {
@@ -218,5 +232,25 @@ describe('AutomationsSidebar', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('says when a project past the walk cannot be read, and asks again on Retry', () => {
+    // A regression dropped the far project's automations with nothing said.
+    cleanup();
+    far.read = {
+      data: undefined,
+      isError: true,
+      error: new Error('network down'),
+      refetch: far.refetch,
+    } as typeof far.none;
+    world.set({ automations: [...ROWS, { ...automation('echo'), projectId: 'project-far' }] });
+    render(
+      <ConsoleDialogProvider>
+        <AutomationsSidebar />
+      </ConsoleDialogProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
+    expect(far.refetch).toHaveBeenCalled();
   });
 });
