@@ -1,18 +1,17 @@
-import { Button, Callout, EmptyState, PageHeaderMeta } from '@oppenheimer/design-system-web';
+import { Button, EmptyState, PageHeaderMeta } from '@oppenheimer/design-system-web';
 import { CircleCheck } from '@oppenheimer/design-system-web/icons';
 import { useSuspenseWorkAnalytics } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, formatCalendarDay, useLocale } from '@oppenheimer/frontend-web';
-import { WORK_ANALYTICS_MAX_TASKS } from '@oppenheimer/shared/schemas/work-analytics';
 import { Link } from '@tanstack/react-router';
 import { useDeferredValue } from 'react';
 import { useTranslation } from 'react-i18next';
 import { WorkCharts } from '../components/work-charts';
 import { WorkPlanPanels } from '../components/work-plan-panels';
 import { WorkTiles } from '../components/work-tiles';
-import { usePlanLinks } from '../hooks/use-plan-links';
 import { useWorkAnalyticsQuery } from '../hooks/use-work-analytics-query';
 import { isWorkEmpty } from '../lib/work-analytics';
 import { WorkBreakdown } from './work-breakdown';
+import { WorkMilestones } from './work-milestones';
 
 /**
  * Analytics' Work tab over the range: the headline tiles, throughput and
@@ -28,7 +27,6 @@ export function WorkAnalyticsOverview() {
   const locale = useLocale();
   const query = useDeferredValue(useWorkAnalyticsQuery());
   const { data, error } = useSuspenseWorkAnalytics(query);
-  const links = usePlanLinks();
   const from = formatCalendarDay(data.from, locale);
   const meta =
     data.days.length === 1
@@ -41,9 +39,6 @@ export function WorkAnalyticsOverview() {
         <span className="figures">{meta}</span>
       </PageHeaderMeta>
       <ErrorAlert error={error} fallback={t('analytics.work.loadFailed')} />
-      {data.truncated ? (
-        <Callout>{t('analytics.work.capped', { count: WORK_ANALYTICS_MAX_TASKS })}</Callout>
-      ) : null}
       {isWorkEmpty(data) ? (
         <EmptyState>
           <EmptyState.Header>
@@ -90,15 +85,7 @@ export function WorkAnalyticsOverview() {
           <WorkPlanPanels
             data={data}
             locale={locale}
-            milestoneLink={(milestone, label) => (
-              <Link
-                to="/plan"
-                search={links.searchOf(milestone.projectId, milestone.milestoneId)}
-                className="hover:underline"
-              >
-                {label}
-              </Link>
-            )}
+            milestones={<WorkMilestones locale={locale} />}
           />
           <WorkBreakdown data={data} locale={locale} />
         </>

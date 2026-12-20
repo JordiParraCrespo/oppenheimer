@@ -140,15 +140,23 @@ export type UpdateTaskDto = z.infer<typeof updateTaskSchema>;
 
 /**
  * `POST /tasks/{id}/move`: into a column, directly after another task of that
- * column, or first when `afterTaskId` is null. The board may be filtered, so
- * "after the card above where it was dropped" is the only position a client can
- * name; the server places it between that task and whatever follows it.
+ * column, first when `afterTaskId` is null, or last with `position: 'end'`
+ * (and no `afterTaskId`). The board may be filtered and reads a column a page
+ * at a time, so "after the card above where it was dropped" is the position a
+ * drag names, and the end of the column is the one a client that has not read
+ * the whole column can name (Move to); the server places it between that task
+ * and whatever follows it, or after the column's last task.
  */
-export const moveTaskSchema = z.object({
-  status: taskStatusSchema,
-  afterTaskId: z.string().uuid().nullable(),
-  expectedVersion: expectedVersionSchema.optional(),
-});
+export const moveTaskSchema = z
+  .object({
+    status: taskStatusSchema,
+    afterTaskId: z.string().uuid().nullable().optional(),
+    position: z.literal('end').optional(),
+    expectedVersion: expectedVersionSchema.optional(),
+  })
+  .refine((move) => (move.position === 'end') !== (move.afterTaskId !== undefined), {
+    path: ['position'],
+  });
 
 export type MoveTaskDto = z.infer<typeof moveTaskSchema>;
 
@@ -200,6 +208,43 @@ export const listTasksQuerySchema = z.object({
 });
 
 export type ListTasksQueryDto = z.infer<typeof listTasksQuerySchema>;
+
+/** The most cards one page of a board column holds, and how many a page holds unless asked. */
+export const TASK_COLUMN_PAGE_MAX = 100;
+export const TASK_COLUMN_PAGE_DEFAULT = 50;
+/** The most projects one column read narrows to: the board's Project facet, picked one by one. */
+export const TASK_COLUMN_PROJECTS_MAX = 50;
+
+/**
+ * `GET /plan/columns/{status}`: one page of a board column, narrowed as the
+ * board is. `projectIds` is a comma-separated list (absent is every project);
+ * `cursor` is the previous page's `meta.nextCursor`.
+ */
+export const findTaskColumnQuerySchema = z.object({
+  projectIds: z
+    .preprocess(
+      (value) => (typeof value === 'string' ? value.split(',').filter(Boolean) : value),
+      z.array(z.string().uuid()).min(1).max(TASK_COLUMN_PROJECTS_MAX),
+    )
+    .optional(),
+  milestoneId: z.string().uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(TASK_COLUMN_PAGE_MAX).default(TASK_COLUMN_PAGE_DEFAULT),
+  cursor: z.string().min(1).max(512).optional(),
+});
+
+export type FindTaskColumnQueryDto = z.infer<typeof findTaskColumnQuerySchema>;
+
+/**
+ * `GET /plan/counts`: the board's header counts under the board's filter.
+ * `today` is the reader's day (`YYYY-MM-DD`): a task is overdue when it is
+ * open and due before it, the rule `TaskEntity.isOverdue` applies in the
+ * console, so the server never guesses the reader's time zone.
+ */
+export const findTaskCountsQuerySchema = findTaskColumnQuerySchema
+  .pick({ projectIds: true, milestoneId: true })
+  .extend({ today: calendarDateSchema });
+
+export type FindTaskCountsQueryDto = z.infer<typeof findTaskCountsQuerySchema>;
 
 /**
  * A milestone runs from `startDate` to `targetDate`, its end. Either may be

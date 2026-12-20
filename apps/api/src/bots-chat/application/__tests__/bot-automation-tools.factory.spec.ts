@@ -115,13 +115,20 @@ describe('BotAutomationToolsFactory', () => {
     const { queryBus, call } = setup(() => ({
       automations: [automation],
       digests: new Map([[AUTOMATION, { running: false, runCount: 4, lastRuns: [run()] }]]),
+      total: 1,
     }));
 
     const result = await call('list_automations', { project_id: PROJECT });
 
     const query = queryBus.execute.mock.calls[0][0] as FindAutomationsQuery;
     expect(query).toBeInstanceOf(FindAutomationsQuery);
-    expect(query).toMatchObject({ scope: owner, projectId: PROJECT });
+    // One page the size the tool asked for: the list is no longer read whole to be cut here.
+    expect(query).toMatchObject({
+      scope: owner,
+      filter: { projectId: PROJECT, status: 'all' },
+      page: 1,
+      limit: 25,
+    });
     expect(result.content).toContain(`${AUTOMATION} "Nightly tests" [active; project ${PROJECT}`);
     expect(result.content).toContain(
       'schedule daily at 02:30 Europe/Madrid, next 16 Oct 2026, 02:30',
@@ -131,7 +138,7 @@ describe('BotAutomationToolsFactory', () => {
   });
 
   it('says in words that there are no automations, rather than an empty list', async () => {
-    const { call } = setup(() => ({ automations: [], digests: new Map() }));
+    const { call } = setup(() => ({ automations: [], digests: new Map(), total: 0 }));
     expect((await call('list_automations', {})).content).toContain(
       'The workspace has no automations',
     );

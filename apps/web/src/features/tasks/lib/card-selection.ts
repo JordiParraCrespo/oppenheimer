@@ -108,8 +108,15 @@ export function marqueePick(
   return [...new Set([...kept, ...touched])];
 }
 
-/** One card's move, as the API places it: the column and the card it sits under. */
-export type CardMove = { id: string; status: TaskStatus; afterTaskId: string | null };
+/** A card dropped on the board: the column and the card it sits under (`null` at the top). */
+type CardDrop = { id: string; status: TaskStatus; afterTaskId: string | null };
+
+/**
+ * One card's move, as the API places it: under a card of the column, or, for
+ * Move to, at the end of the column, which the board can name without having
+ * read the column's last page.
+ */
+export type CardMove = CardDrop | { id: string; status: TaskStatus; position: 'end' };
 
 /**
  * The moves that put `ids` in `status`, in that order, one under the other,
@@ -120,7 +127,7 @@ function chainedMoves(
   ids: readonly string[],
   status: TaskStatus,
   afterTaskId: string | null,
-): CardMove[] {
+): CardDrop[] {
   return ids.map((id, index) => ({
     id,
     status,
@@ -133,18 +140,18 @@ function chainedMoves(
  * card lands where it was dropped, the others follow under it in board order.
  * A card that is not picked, or picked alone, moves by itself.
  */
-export function droppedMoves(drop: CardMove, picked: readonly string[]): CardMove[] {
+export function droppedMoves(drop: CardDrop, picked: readonly string[]): CardMove[] {
   if (!picked.includes(drop.id) || picked.length < 2) return [drop];
   const rest = picked.filter((id) => id !== drop.id);
   return chainedMoves([drop.id, ...rest], drop.status, drop.afterTaskId);
 }
 
-/** Where the menu's Move to puts the picked cards: at the foot of `status`, in board order. */
-export function movesToColumn(
-  picked: readonly string[],
-  status: TaskStatus,
-  column: readonly string[],
-): CardMove[] {
-  const foot = column.filter((id) => !picked.includes(id)).at(-1) ?? null;
-  return chainedMoves(picked, status, foot);
+/**
+ * Where the menu's Move to puts the picked cards: at the end of `status`, in
+ * board order. Each goes after the column's last card as the server has it
+ * then, which is the one moved before it, so the board needs no page it has
+ * not read.
+ */
+export function movesToColumn(picked: readonly string[], status: TaskStatus): CardMove[] {
+  return picked.map((id) => ({ id, status, position: 'end' }));
 }

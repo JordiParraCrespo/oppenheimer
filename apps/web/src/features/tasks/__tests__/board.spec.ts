@@ -179,7 +179,6 @@ describe('boardSearchSchema', () => {
       milestone: undefined,
       task: 'new',
       start: undefined,
-      older: undefined,
     });
   });
 });

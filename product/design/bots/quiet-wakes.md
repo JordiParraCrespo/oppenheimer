@@ -220,8 +220,9 @@ with no change to the API:
   edge, the same column, below that. Its button sits beside the wrench, and
   whether it shows is kept per device. Its sections: **Now** (a wake running,
   or how many wait), **Activity · last day** (one row per kind of thing, up
-  to three), **Watching** (the bot's active follow-ups, from
-  `GET /v1/bots/:id/follow-ups`, with when each is next checked) and
+  to three), **Watching** (the bot's three newest active follow-ups, from
+  `GET /v1/bots/:id/follow-ups?status=active&limit=3`, with when each is
+  next checked, and "*n* more" from the page's total) and
   **Routines** (the next two runs). Recap is not drawn yet: nothing stores
   the bot's latest recap apart from its words.
 - **The feed** (`BotActivityFeed`) replaces the card in a pane at the chat's

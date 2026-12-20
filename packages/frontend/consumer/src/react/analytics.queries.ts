@@ -5,12 +5,21 @@ import type {
   LimitAnalytics,
   LimitAnalyticsQuery,
   ToolAnalytics,
+  ToolAnalyticsBreakdown,
+  ToolAnalyticsBreakdownQuery,
   ToolAnalyticsQuery,
 } from '../modules/analytics/ai-pages';
-import type { Analytics, AnalyticsQuery } from '../modules/analytics/analytics';
+import type {
+  Analytics,
+  AnalyticsBreakdown,
+  AnalyticsBreakdownQuery,
+  AnalyticsQuery,
+} from '../modules/analytics/analytics';
 import type { BotAnalytics, BotAnalyticsQuery } from '../modules/analytics/bot-analytics';
 import type {
   SessionAnalytics,
+  SessionAnalyticsBreakdown,
+  SessionAnalyticsBreakdownQuery,
   SessionAnalyticsQuery,
 } from '../modules/analytics/session-analytics';
 import { analyticsKeys } from './analytics.keys';
@@ -34,6 +43,21 @@ export function useSuspenseAnalytics(query: AnalyticsQuery) {
 }
 
 /**
+ * One page of the breakdown under a Suspense `QueryState`. Each grouping and
+ * page is its own read, polled with the rest of Analytics, since an agent
+ * still working keeps adding to today.
+ */
+export function useSuspenseAnalyticsBreakdown(query: AnalyticsBreakdownQuery) {
+  const app = useConsumerApp();
+  const queryKey = analyticsKeys.breakdownOf(query);
+  return useSuspenseQuery<AnalyticsBreakdown>({
+    queryKey,
+    queryFn: () => app.analytics.breakdown(query),
+    ...usePollWhile('analytics', queryKey, true),
+  });
+}
+
+/**
  * The Sessions tab over a range under a Suspense `QueryState`: one project's
  * when the query names one. Each range, day, zone and project is its own
  * read; read again every minute while on screen, since an agent still
@@ -45,6 +69,21 @@ export function useSuspenseSessionAnalytics(query: SessionAnalyticsQuery) {
   return useSuspenseQuery<SessionAnalytics>({
     queryKey,
     queryFn: () => app.analytics.sessions(query),
+    ...usePollWhile('analytics', queryKey, true),
+  });
+}
+
+/**
+ * One page of the Sessions tab's table under a Suspense `QueryState`. Each
+ * grouping and page is its own read, polled with the rest of Analytics, since
+ * an agent still working keeps adding to today.
+ */
+export function useSuspenseSessionAnalyticsBreakdown(query: SessionAnalyticsBreakdownQuery) {
+  const app = useConsumerApp();
+  const queryKey = analyticsKeys.sessionsBreakdownOf(query);
+  return useSuspenseQuery<SessionAnalyticsBreakdown>({
+    queryKey,
+    queryFn: () => app.analytics.sessionsBreakdown(query),
     ...usePollWhile('analytics', queryKey, true),
   });
 }
@@ -74,6 +113,21 @@ export function useSuspenseToolAnalytics(query: ToolAnalyticsQuery) {
   return useSuspenseQuery<ToolAnalytics>({
     queryKey,
     queryFn: () => app.analytics.tools(query),
+    ...usePollWhile('analytics', queryKey, true),
+  });
+}
+
+/**
+ * One page of the Tools page's table under a Suspense `QueryState`. Each page
+ * is its own read, polled with the rest of Analytics, since an agent still
+ * working keeps adding to today.
+ */
+export function useSuspenseToolAnalyticsBreakdown(query: ToolAnalyticsBreakdownQuery) {
+  const app = useConsumerApp();
+  const queryKey = analyticsKeys.toolsBreakdownOf(query);
+  return useSuspenseQuery<ToolAnalyticsBreakdown>({
+    queryKey,
+    queryFn: () => app.analytics.toolsBreakdown(query),
     ...usePollWhile('analytics', queryKey, true),
   });
 }

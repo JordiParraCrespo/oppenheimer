@@ -1,11 +1,20 @@
 'use client';
 
 import { useQuery, useSuspenseQuery, withCacheOnSuccess } from '@oppenheimer/frontend-core/react';
-import { type UseMutationOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  type InfiniteData,
+  type UseMutationOptions,
+  useMutation,
+  useQueryClient,
+  useSuspenseInfiniteQuery,
+} from '@tanstack/react-query';
+import type { ListPageOf } from '../modules/automations/automation.entity';
 import type { BotRoutineEntity, IssuedBotRoutineWebhook } from '../modules/bots/bot.entity';
+import type { RoutinePage, RoutinesFilter } from '../modules/bots/bots.repository';
 import { botsKeys } from './bots.keys';
 import { useConsumerApp } from './context';
 import { usePollWhile } from './live-poll';
+import { loadMoreOf, nextPageOf } from './load-more';
 
 /**
  * A bot's routines: the Routines tab's list and what it does to one. The list
@@ -14,43 +23,73 @@ import { usePollWhile } from './live-poll';
  * routine's next run from now.
  */
 
-/** A bot's routines, oldest first, under a Suspense `QueryState`, polling while one runs. */
+/** The Routines tab's page: a bot rarely has more, and Load more reads the rest. */
+const ROUTINE_PAGE_SIZE = 25;
+
+/** How many routines the chat panel says run next. */
+const NEXT_ROUTINES = 2;
+
+/**
+ * A bot's routines, oldest first, a page at a time under a Suspense
+ * `QueryState`, polling while one on screen runs: `rows` are the ones read,
+ * `total` how many it has in all (`LoadMore`).
+ */
 export function useSuspenseBotRoutines(id: string) {
   const app = useConsumerApp();
-  return useSuspenseQuery<BotRoutineEntity[], Error>({
-    queryKey: botsKeys.routineList(id),
-    queryFn: () => app.bots.findRoutines(id),
-    ...usePollWhile<BotRoutineEntity[]>(
+  const queryKey = botsKeys.routineList(id);
+  const query = useSuspenseInfiniteQuery<
+    ListPageOf<BotRoutineEntity>,
+    Error,
+    InfiniteData<ListPageOf<BotRoutineEntity>, number>,
+    ReturnType<typeof botsKeys.routineList>,
+    number
+  >({
+    queryKey,
+    queryFn: ({ pageParam }) =>
+      app.bots.findRoutines(id, { page: pageParam, limit: ROUTINE_PAGE_SIZE }),
+    initialPageParam: 1,
+    getNextPageParam: nextPageOf,
+    ...usePollWhile<InfiniteData<ListPageOf<BotRoutineEntity>, number>>(
       'liveRun',
-      botsKeys.routineList(id),
-      (rows) => rows?.some((routine) => routine.isRunning) ?? false,
+      queryKey,
+      (data) =>
+        data?.pages.some((page) => page.items.some((routine) => routine.isRunning)) ?? false,
     ),
+  });
+  return loadMoreOf(query, (routine: BotRoutineEntity) => routine.id);
+}
+
+/**
+ * The routines a bot runs next, for a reader that draws nothing while they
+ * load (the chat's panel): the soonest runs first, then the paused ones, the
+ * first {@link NEXT_ROUTINES} of them, ordered by the API; `total` is how
+ * many have a run coming or are paused.
+ */
+export function useBotNextRoutines(id: string) {
+  const app = useConsumerApp();
+  return useQuery<ListPageOf<BotRoutineEntity>, Error>({
+    queryKey: botsKeys.routineNext(id),
+    queryFn: () => app.bots.findRoutines(id, { order: 'next', limit: NEXT_ROUTINES }),
   });
 }
 
 /**
- * A bot's routines for a reader that draws nothing while they load (the
- * activity panel's next run), on the Routines tab's key, so either read
- * fills the other.
+ * One page of every bot's routines in the workspace (`/automations`) under
+ * the tab's filters, with each status pill's count and the facets, under a
+ * Suspense `QueryState`, polling while one on the page runs. The tab reads
+ * its filter through `useDeferredValue`, so the page on screen stays until
+ * the next one answers.
  */
-export function useBotRoutines(id: string) {
+export function useSuspenseAllBotRoutines(filter: RoutinesFilter) {
   const app = useConsumerApp();
-  return useQuery<BotRoutineEntity[], Error>({
-    queryKey: botsKeys.routineList(id),
-    queryFn: () => app.bots.findRoutines(id),
-  });
-}
-
-/** Every bot's routines in the workspace (`/automations`), polling while one runs. */
-export function useSuspenseAllBotRoutines() {
-  const app = useConsumerApp();
-  return useSuspenseQuery<BotRoutineEntity[], Error>({
-    queryKey: botsKeys.allRoutines(),
-    queryFn: () => app.bots.findAllRoutines(),
-    ...usePollWhile<BotRoutineEntity[]>(
+  const queryKey = botsKeys.allRoutinePage(filter);
+  return useSuspenseQuery<RoutinePage, Error>({
+    queryKey,
+    queryFn: () => app.bots.findAllRoutines(filter),
+    ...usePollWhile<RoutinePage>(
       'liveRun',
-      botsKeys.allRoutines(),
-      (rows) => rows?.some((routine) => routine.isRunning) ?? false,
+      queryKey,
+      (page) => page?.items.some((routine) => routine.isRunning) ?? false,
     ),
   });
 }

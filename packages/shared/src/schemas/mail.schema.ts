@@ -54,6 +54,28 @@ export const updateGmailConnectionSchema = z.object({
 
 export type UpdateGmailConnectionDto = z.infer<typeof updateGmailConnectionSchema>;
 
+/** The most sends one page of `GET /mail/scheduled` holds. */
+export const SCHEDULED_MAIL_PAGE_MAX = 100;
+/** How many sends a page holds unless `limit` says otherwise. */
+export const SCHEDULED_MAIL_PAGE_DEFAULT = 50;
+
+/**
+ * `GET /mail/scheduled?limit=&cursor=`: one page of the caller's scheduled
+ * sends still waiting, soonest first. `cursor` is the previous page's
+ * `meta.nextCursor`, opaque; the walk goes by `(scheduledFor, id)`, so a send
+ * scheduled or cancelled between two pages is neither skipped nor read twice.
+ */
+export const findScheduledMailSchema = z.object({
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(SCHEDULED_MAIL_PAGE_MAX)
+    .default(SCHEDULED_MAIL_PAGE_DEFAULT),
+  cursor: z.string().min(1).max(512).optional(),
+});
+export type FindScheduledMailDto = z.infer<typeof findScheduledMailSchema>;
+
 /** One of the caller's Gmail accounts, as Settings lists it. Never the token. */
 export const gmailConnectionSchema = z.object({
   id: z.string().uuid(),

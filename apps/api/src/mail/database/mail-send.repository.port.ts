@@ -1,4 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { KeysetCursor, KeysetPage } from '@oppenheimer/backend-ddd';
 import type { Option } from 'oxide.ts';
 import type { MailSendEntity } from '../domain/mail-send.entity';
 
@@ -37,8 +38,15 @@ export interface MailSendRepositoryPort {
   claimDueUnderCap(send: MailSendEntity, since: Date, cap: number): Promise<MailSendClaimOutcome>;
   /** Stops one of the caller's scheduled sends, only while it still waits: whether it did. */
   cancelOwn(scope: AccessScope, id: string): Promise<boolean>;
-  /** The caller's scheduled sends still waiting, soonest first, at most `limit`. */
-  findScheduledOwn(scope: AccessScope, limit: number): Promise<MailSendEntity[]>;
+  /**
+   * One page of the caller's scheduled sends still waiting, soonest first on
+   * `(scheduledFor, id)`, at most `limit`, after `after` when it is given.
+   */
+  findScheduledOwn(
+    scope: AccessScope,
+    limit: number,
+    after?: KeysetCursor,
+  ): Promise<KeysetPage<MailSendEntity>>;
   /** The caller's own sends, newest first, at most `limit`. */
   findRecentOwn(scope: AccessScope, limit: number): Promise<MailSendEntity[]>;
 }

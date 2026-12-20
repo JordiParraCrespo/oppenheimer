@@ -116,6 +116,9 @@
     "learnedHint": "Facts about you a bot saved in a chat. Each stays with the bot that learned it: change or forget it here, and every bot reads the change.",
     "learnedEmpty": "Your bots haven’t learned anything about you yet.",
     "loadFailed": "Couldn’t load what your bots know about you.",
+    "loadOlder": "Load older facts",
+    "loadingOlder": "Loading…",
+    "olderFailed": "Couldn’t load the older facts.",
     "aBot": "a bot"
   },
   "deleteAccount": {
@@ -336,7 +339,10 @@
     "cancelScheduled": "Cancel",
     "cancelScheduledLabel": "Cancel “{{subject}}”",
     "cancellingScheduled": "Cancelling…",
-    "cancelScheduledFailed": "Couldn’t cancel it. It may have been sent already."
+    "cancelScheduledFailed": "Couldn’t cancel it. It may have been sent already.",
+    "loadLater": "Load later sends",
+    "loadingLater": "Loading…",
+    "laterFailed": "Couldn’t load the later sends."
   },
   "whatsapp": {
     "title": "WhatsApp",
@@ -469,6 +475,7 @@
       "emptyTitle": "This number hasn’t seen any chat yet",
       "emptyDescription": "Groups and people appear here once the number connects and reads its groups and contacts, or once someone writes to it.",
       "noMatch": "No chat matches",
+      "clearFilters": "Clear search and filter",
       "range_one": "{{from}}–{{to}} of {{count}}",
       "range_other": "{{from}}–{{to}} of {{count}}",
       "previous": "Previous",

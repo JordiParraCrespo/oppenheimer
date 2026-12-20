@@ -10,7 +10,8 @@ import { PersonFacts } from '@/features/bots/sections/person-facts';
  * `/settings/memory`: what every bot of the person's knows about them. First
  * what they wrote themselves, which the bots read and never change, then the
  * facts about them the bots learned, each changed on the bot that keeps it.
- * Both read one query, under one boundary.
+ * Each reads its own query (what they wrote, and the first page of facts),
+ * under one boundary.
  */
 export function PersonMemoryScreen() {
   const { t } = useTranslation();

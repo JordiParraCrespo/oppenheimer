@@ -1,10 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import type { Mapper } from '@oppenheimer/backend-ddd';
+import type { TaskStatus } from '@oppenheimer/shared';
 import type { PlanSummaryTask } from '@oppenheimer/shared/plan';
 import { TaskOrmEntity } from './database/task.orm-entity';
+import type { TaskColumnPage } from './database/task.repository.port';
 import { TaskSessionOrmEntity } from './database/task-session.orm-entity';
 import { TaskEntity, type TaskSessionLink } from './domain/task.entity';
-import { TaskResponseDto, TaskSessionLinkResponseDto } from './dtos/task.response.dto';
+import { encodeTaskColumnCursor } from './domain/task-column-cursor.policy';
+import {
+  type TaskColumnPageResponseDto,
+  TaskResponseDto,
+  TaskSessionLinkResponseDto,
+} from './dtos/task.response.dto';
 
 @Injectable()
 export class TaskMapper implements Mapper<TaskEntity, TaskOrmEntity, TaskResponseDto> {
@@ -113,6 +120,22 @@ export class TaskMapper implements Mapper<TaskEntity, TaskOrmEntity, TaskRespons
     dto.createdAt = entity.createdAt.toISOString();
     dto.updatedAt = entity.updatedAt.toISOString();
     return dto;
+  }
+
+  /** One page of a column, with the cursor for the next issued for that column. */
+  toColumnPageResponse(
+    page: TaskColumnPage,
+    status: TaskStatus,
+    limit: number,
+  ): TaskColumnPageResponseDto {
+    return {
+      data: page.items.map((task) => this.toResponse(task)),
+      meta: {
+        total: page.total,
+        limit,
+        nextCursor: page.nextRank ? encodeTaskColumnCursor(status, page.nextRank) : null,
+      },
+    };
   }
 
   /** What `summarizePlan` reads of a task. */

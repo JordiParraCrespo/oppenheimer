@@ -6,26 +6,39 @@ import {
   heyApiSdk,
   type UpdateAutomationRequest,
 } from '@oppenheimer/api-client';
-import { callApi } from '@oppenheimer/frontend-core';
+import { callApi, walkPages } from '@oppenheimer/frontend-core';
 import { isCodingAgentId } from '@oppenheimer/shared/agents';
 import type { TriggerFilter } from '@oppenheimer/shared/automations';
+import { AUTOMATIONS_MAX_LIMIT } from '@oppenheimer/shared/schemas/automation';
 import { CLOUD_AGENT_IDS } from '@oppenheimer/shared/schemas/cloud-agent';
 import { injectable } from 'inversify';
 import {
   type AutomationAgentId,
   AutomationEntity,
   type AutomationInput,
+  type AutomationListFilter,
+  type AutomationPage,
   AutomationRunEntity,
   type AutomationTrigger,
+  type AutomationWalk,
   type RunHistory,
   type RunHistoryFilter,
   type RunPage,
   type RunsFilter,
+  type RunWalk,
   type TriggerInput,
   type TriggerPreview,
   type UpdateAutomationInput,
 } from './automation.entity';
 import { AutomationsErrors } from './automations.errors';
+
+/** How far `findEveryScheduled` walks: a thousand scheduled automations. */
+const SCHEDULE_WALK_PAGES_MAX = 10;
+
+/** The largest page `GET /automation-runs` answers. */
+const RUN_WALK_PAGE_SIZE = 100;
+/** How far `findEveryRun` walks: a thousand runs, far past a day of failures. */
+const RUN_WALK_PAGES_MAX = 10;
 
 function date(value: string | null | undefined): Date | null {
   return value ? new Date(value) : null;
@@ -223,12 +236,61 @@ function toUpdateRequest(input: UpdateAutomationInput): UpdateAutomationRequest 
   return { ...rest, ...(triggers ? { triggers: triggers.map(toTriggerRequest) } : {}) };
 }
 
+/** The automations list's filters, with the one project it may be narrowed to. */
+export interface AutomationsFilter extends AutomationListFilter {
+  projectId?: string;
+}
+
 @injectable()
 export class AutomationsRepository {
-  findAll(): Promise<AutomationEntity[]> {
+  /** One page of the session automations, oldest first, as `filter` narrows them. */
+  findPage(filter: AutomationsFilter = {}): Promise<AutomationPage> {
     return callApi(AutomationsErrors.FETCH_LIST_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findAutomations());
-      return data.map(toEntity);
+      const data = await api.body(
+        heyApiSdk.findAutomations({
+          query: {
+            ...(filter.projectId ? { projectId: filter.projectId } : {}),
+            ...(filter.status && filter.status !== 'all' ? { status: filter.status } : {}),
+            ...(filter.trigger ? { trigger: filter.trigger } : {}),
+            ...(filter.q ? { q: filter.q } : {}),
+            ...(filter.page ? { page: filter.page } : {}),
+            ...(filter.limit ? { limit: filter.limit } : {}),
+          },
+        }),
+      );
+      return {
+        items: data.data.map(toEntity),
+        total: data.meta.total,
+        page: data.meta.page,
+        limit: data.meta.limit,
+        pages: data.meta.totalPages,
+        counts: data.counts,
+        facets: data.facets,
+      };
+    });
+  }
+
+  /**
+   * Every automation that runs on a schedule and is not paused, page by page
+   * at the largest page the API allows, up to {@link SCHEDULE_WALK_PAGES_MAX}
+   * pages: the calendar draws each one's runs. The first page failing is the
+   * read failing; a later one keeps what was read and says it stopped short.
+   */
+  findEveryScheduled(): Promise<AutomationWalk> {
+    return walkPages({
+      readPage: async (cursor?: number) => {
+        const page = cursor ?? 1;
+        const answer = await this.findPage({
+          status: 'active',
+          trigger: 'schedule',
+          page,
+          limit: AUTOMATIONS_MAX_LIMIT,
+        });
+        return { items: answer.items, next: page < answer.pages ? page + 1 : null };
+      },
+      maxPages: SCHEDULE_WALK_PAGES_MAX,
+      stoppedShort: AutomationsErrors.SCHEDULES_STOPPED_SHORT,
+      keyOf: (automation) => automation.id,
     });
   }
 
@@ -316,6 +378,27 @@ export class AutomationsRepository {
         }),
       );
       return { ...data, items: data.items.map(toRunEntity) };
+    });
+  }
+
+  /**
+   * Every run `filter` matches, page by page at the largest page the API
+   * allows, up to {@link RUN_WALK_PAGES_MAX} pages. The first page failing is
+   * the read failing; a later one keeps the runs read until then and says it
+   * stopped short, as reaching the bound does. A run that a newer one pushed
+   * onto the next page mid-walk is read once.
+   */
+  findEveryRun(filter: Omit<RunsFilter, 'page' | 'limit'>): Promise<RunWalk> {
+    return walkPages({
+      readPage: async (cursor?: number) => {
+        const page = cursor ?? 1;
+        const answer = await this.findRuns({ ...filter, page, limit: RUN_WALK_PAGE_SIZE });
+        const last = answer.items.length === 0 || page * RUN_WALK_PAGE_SIZE >= answer.total;
+        return { items: answer.items, next: last ? null : page + 1 };
+      },
+      maxPages: RUN_WALK_PAGES_MAX,
+      stoppedShort: AutomationsErrors.RUNS_STOPPED_SHORT,
+      keyOf: (run) => run.id,
     });
   }
 

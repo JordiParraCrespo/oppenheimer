@@ -19,7 +19,8 @@ import {
   TaskCard,
   TaskColumn,
   TaskColumnAdd,
-  TaskColumnMore,
+  TaskColumnDivider,
+  TaskColumnLoadMore,
   TaskComposer,
   TaskPriorityIcon,
   type TaskPriority,
@@ -77,7 +78,8 @@ export function TaskBoardDemo() {
   const [milestone, setMilestone] = React.useState<string | null>(null);
   const [composing, setComposing] = React.useState<TaskStatus | null>(null);
   const [draft, setDraft] = React.useState('');
-  const [olderShown, setOlderShown] = React.useState(false);
+  // Done holds more than its first page: Load more stands for the read of the next one.
+  const [loadingMore, setLoadingMore] = React.useState(false);
 
   const visible = (ids: readonly string[]) => (milestone ? ids.filter((id) => tasks[id]?.milestone === milestone) : ids);
   const shown: SortableGroups = Object.fromEntries(Object.entries(groups).map(([k, ids]) => [k, visible(ids)]));
@@ -190,35 +192,44 @@ export function TaskBoardDemo() {
               onAdd={() => setComposing(column.id)}
               addLabel={`Add task to ${column.label}`}
               foot={
-                composing === column.id ? (
-                  <TaskComposer
-                    value={draft}
-                    onValueChange={setDraft}
-                    label="Task title"
-                    placeholder="What needs doing?"
-                    hint={milestone ? `In ${milestone}` : 'In all projects'}
-                    onCancel={() => {
-                      setComposing(null);
-                      setDraft('');
-                    }}
-                    onSubmit={(title) => {
-                      const id = `n${Date.now()}`;
-                      setTasks((current) => ({ ...current, [id]: { id, title, milestone: milestone ?? undefined } }));
-                      setGroups((current) => ({ ...current, [column.id]: [...(current[column.id] ?? []), id] }));
-                      setDraft('');
-                    }}
-                  />
-                ) : (
-                  <>
+                <>
+                  {column.id === 'done' ? (
+                    <>
+                      <TaskColumnLoadMore
+                        pending={loadingMore}
+                        pendingLabel="Loading…"
+                        onClick={() => {
+                          setLoadingMore(true);
+                          window.setTimeout(() => setLoadingMore(false), 1200);
+                        }}
+                      >
+                        Load more
+                      </TaskColumnLoadMore>
+                      <TaskColumnDivider />
+                    </>
+                  ) : null}
+                  {composing === column.id ? (
+                    <TaskComposer
+                      value={draft}
+                      onValueChange={setDraft}
+                      label="Task title"
+                      placeholder="What needs doing?"
+                      hint={milestone ? `In ${milestone}` : 'In all projects'}
+                      onCancel={() => {
+                        setComposing(null);
+                        setDraft('');
+                      }}
+                      onSubmit={(title) => {
+                        const id = `n${Date.now()}`;
+                        setTasks((current) => ({ ...current, [id]: { id, title, milestone: milestone ?? undefined } }));
+                        setGroups((current) => ({ ...current, [column.id]: [...(current[column.id] ?? []), id] }));
+                        setDraft('');
+                      }}
+                    />
+                  ) : (
                     <TaskColumnAdd onClick={() => setComposing(column.id)}>Add task</TaskColumnAdd>
-                    {/* Done folds the tasks finished more than a week ago away. */}
-                    {column.id === 'done' ? (
-                      <TaskColumnMore expanded={olderShown} onClick={() => setOlderShown((open) => !open)}>
-                        {olderShown ? 'Hide older' : 'Show 52 older'}
-                      </TaskColumnMore>
-                    ) : null}
-                  </>
-                )
+                  )}
+                </>
               }
             >
               {(shown[column.id] ?? []).map((id) => {

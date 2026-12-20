@@ -22,6 +22,32 @@ export interface TaskListFilter {
   dueTo?: string;
 }
 
+/** What a board column is narrowed to, as the board narrows it: every filter narrows. */
+export interface TaskColumnFilter {
+  /** Absent is every project. */
+  projectIds?: readonly string[];
+  milestoneId?: string;
+}
+
+/**
+ * One page of a board column, in board order, and how many cards the whole
+ * column holds under the same filter. `nextRank` is the rank to read after for
+ * the next page; null on the last.
+ */
+export interface TaskColumnPage {
+  items: TaskEntity[];
+  total: number;
+  nextRank: string | null;
+}
+
+/** The board header's counts under a filter; see `findCounts`. */
+export interface TaskCounts {
+  open: number;
+  doing: number;
+  done: number;
+  overdue: number;
+}
+
 /** `stale-position` when the task to land after is not in that column any more. */
 export type TaskPlaceOutcome = 'placed' | 'stale-position';
 
@@ -48,6 +74,24 @@ export type TaskAttachOutcome = 'attached' | 'session-not-found';
 export interface TaskRepositoryPort {
   /** Every task matching the filter, in board order (status, then rank), with its links. */
   findAll(scope: AccessScope, filter: TaskListFilter): Promise<TaskEntity[]>;
+  /**
+   * One page of a column: the tasks in `status` matching the filter whose rank
+   * sorts after `afterRank` (from the top when absent), at most `limit`, with
+   * the column's total and links.
+   */
+  findColumnPage(
+    scope: AccessScope,
+    status: TaskStatus,
+    filter: TaskColumnFilter,
+    limit: number,
+    afterRank?: string,
+  ): Promise<TaskColumnPage>;
+  /**
+   * The board's counts under the filter, in one statement: open (not done), in
+   * progress, done, and overdue (open and due before `today`, the reader's day,
+   * as `TaskEntity.isOverdue` says in the console).
+   */
+  findCounts(scope: AccessScope, filter: TaskColumnFilter, today: string): Promise<TaskCounts>;
   /** `None` for a missing task and one outside the caller's scope alike. */
   findOneById(scope: AccessScope, id: string): Promise<Option<TaskEntity>>;
   /** Insert a new task at `placement`, setting its rank. */

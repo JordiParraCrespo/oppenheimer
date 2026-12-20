@@ -4,16 +4,21 @@ import { act, render, renderHook, screen, waitFor } from '@testing-library/react
 import { type ReactNode, Suspense, useDeferredValue } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
-import type { AutomationEntity, RunPage } from '../../modules/automations/automation.entity';
+import type {
+  AutomationEntity,
+  AutomationPage,
+  RunPage,
+} from '../../modules/automations/automation.entity';
 import { automationsKeys } from '../automations.keys';
 import {
-  useAutomations,
   useCreateAutomation,
   useDeleteAutomation,
   useDuplicateAutomation,
   useRunAutomation,
   useSetAutomationPaused,
   useSuspenseAutomation,
+  useSuspenseAutomationFeed,
+  useSuspenseAutomationPage,
   useSuspenseAutomationRuns,
   useTriggerPreview,
   useUpdateAutomation,
@@ -23,9 +28,10 @@ import { fakeKernel } from './fake-kernel';
 
 /**
  * The automations hooks. What matters: every key lives under
- * `automationsKeys.all`; the list, a detail and a run page read again only
+ * `automationsKeys.all`; a list page, a detail and a run page read again only
  * while something is running; nothing is asked for an id or a trigger that is
- * not there yet; the list hands each row to its detail; and each write
+ * not there yet; a list hands each row to its detail; the sidebar's feed
+ * reads its next page on Load more and keeps its rows when that fails; and each write
  * refreshes what it changed, and only that, before the caller's own
  * `onSuccess` runs.
  */
@@ -49,6 +55,17 @@ const automation = (id: string, isRunning = false) =>
   new Automation(id, isRunning) as unknown as AutomationEntity;
 const page = (...runs: Run[]) =>
   ({ items: runs, total: runs.length, page: 1, limit: 20, counts: {} }) as unknown as RunPage;
+/** Page `at` of `pages` of the automations list. */
+const listPage = (rows: AutomationEntity[], at = 1, pages = 1) =>
+  ({
+    items: rows,
+    total: pages * rows.length,
+    page: at,
+    limit: rows.length,
+    pages,
+    counts: { all: 0, active: 0, paused: 0 },
+    facets: { owners: [], sources: [] },
+  }) as AutomationPage;
 
 function setup(
   service: Record<string, unknown>,
@@ -84,7 +101,10 @@ function pollInterval(queryClient: QueryClient, queryKey: readonly unknown[]) {
 describe('automationsKeys', () => {
   it('puts every read under the root, so one invalidation reaches them all', async () => {
     const keys = [
-      automationsKeys.list(),
+      automationsKeys.page({}),
+      automationsKeys.feed(''),
+      automationsKeys.options('nightly'),
+      automationsKeys.scheduled(),
       automationsKeys.detail('a-1'),
       automationsKeys.runList({ page: 2 }),
       automationsKeys.history({ timezone: 'UTC' }),
@@ -102,54 +122,96 @@ describe('automationsKeys', () => {
   });
 });
 
-describe('useAutomations', () => {
-  it('polls while any automation is running, and not once none is', async () => {
-    const findAll = vi.fn().mockResolvedValue([automation('a-1'), automation('a-2', true)]);
-    const { wrapper, queryClient } = setup({ findAll });
-    const { result } = renderHook(() => useAutomations(), { wrapper });
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-
-    expect(pollInterval(queryClient, automationsKeys.list())).toBe(LIVE_POLL.liveRun.interval);
-
-    queryClient.setQueryData(automationsKeys.list(), [automation('a-1'), automation('a-2')]);
-    expect(pollInterval(queryClient, automationsKeys.list())).toBe(false);
-  });
-
-  it('keeps the rows of a refetch that changed nothing', async () => {
-    const findAll = vi
+describe('useSuspenseAutomationPage', () => {
+  it('polls while any automation on the page is running, and not once none is', async () => {
+    const findPage = vi
       .fn()
-      .mockResolvedValueOnce([automation('a-1'), automation('a-2')])
-      .mockResolvedValue([automation('a-1'), automation('a-2', true)]);
-    const { wrapper, queryClient } = setup({ findAll });
-    const { result } = renderHook(() => useAutomations(), { wrapper });
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    const first = result.current.data;
+      .mockResolvedValue(listPage([automation('a-1'), automation('a-2', true)]));
+    const { suspended, queryClient } = setup({ findPage });
+    const { result } = renderHook(() => useSuspenseAutomationPage({}), { wrapper: suspended });
+    await waitFor(() => expect(result.current?.isSuccess).toBe(true));
 
-    await act(() => queryClient.refetchQueries({ queryKey: automationsKeys.list() }));
+    const key = automationsKeys.page({});
+    expect(pollInterval(queryClient, key)).toBe(LIVE_POLL.liveRun.interval);
 
-    expect(findAll).toHaveBeenCalledTimes(2);
-    await waitFor(() => expect(result.current.data).not.toBe(first));
-    expect(result.current.data?.[0]).toBe(first?.[0]);
-    expect(result.current.data?.[1]).not.toBe(first?.[1]);
+    queryClient.setQueryData(key, listPage([automation('a-1'), automation('a-2')]));
+    expect(pollInterval(queryClient, key)).toBe(false);
   });
-});
 
-describe('useAutomations and useSuspenseAutomation', () => {
-  it('opens an automation from the list without asking for it again', async () => {
+  it("asks the API for the filter it is given, so the page is the server's", async () => {
+    const findPage = vi.fn().mockResolvedValue(listPage([automation('a-1')], 2, 3));
+    const { suspended } = setup({ findPage });
+    const filter = { status: 'paused', trigger: 'github', q: 'deploy', page: 2 } as const;
+    const { result } = renderHook(() => useSuspenseAutomationPage(filter), { wrapper: suspended });
+    await waitFor(() => expect(result.current?.isSuccess).toBe(true));
+
+    expect(findPage).toHaveBeenCalledWith(filter);
+    expect(result.current.data.page).toBe(2);
+  });
+
+  it('opens an automation from the page without asking for it again', async () => {
     const findById = vi.fn();
-    const { wrapper, suspended } = setup(
-      { findAll: vi.fn().mockResolvedValue([automation('a-1'), automation('a-2')]), findById },
+    const { suspended } = setup(
+      {
+        findPage: vi.fn().mockResolvedValue(listPage([automation('a-1'), automation('a-2')])),
+        findById,
+      },
       { defaultOptions: defaultQueryClientOptions(60_000) },
     );
-    const { result: list } = renderHook(() => useAutomations(), { wrapper });
-    await waitFor(() => expect(list.current.isSuccess).toBe(true));
+    const { result: list } = renderHook(() => useSuspenseAutomationPage({}), {
+      wrapper: suspended,
+    });
+    await waitFor(() => expect(list.current?.isSuccess).toBe(true));
 
     const { result: detail } = renderHook(() => useSuspenseAutomation('a-2'), {
       wrapper: suspended,
     });
 
-    expect(detail.current.data).toBe(list.current.data?.[1]);
+    expect(detail.current.data).toBe(list.current.data.items[1]);
     expect(findById).not.toHaveBeenCalled();
+  });
+});
+
+describe('useSuspenseAutomationFeed', () => {
+  it('reads the next page on Load more, and stops once the last is read', async () => {
+    const findPage = vi
+      .fn()
+      .mockResolvedValueOnce(listPage([automation('a-1')], 1, 2))
+      .mockResolvedValueOnce(listPage([automation('a-2')], 2, 2));
+    const { suspended } = setup({ findPage });
+    const { result } = renderHook(() => useSuspenseAutomationFeed('night'), {
+      wrapper: suspended,
+    });
+    await waitFor(() => expect(result.current?.rows).toHaveLength(1));
+    expect(result.current.hasMore).toBe(true);
+    expect(result.current.total).toBe(2);
+
+    act(() => result.current.loadMore());
+
+    await waitFor(() => expect(result.current.rows.map((row) => row.id)).toEqual(['a-1', 'a-2']));
+    expect(result.current.hasMore).toBe(false);
+    expect(findPage.mock.calls.map(([filter]) => filter)).toEqual([
+      { q: 'night', page: 1, limit: 50 },
+      { q: 'night', page: 2, limit: 50 },
+    ]);
+  });
+
+  it('keeps the rows it read when the next page fails, and says so', async () => {
+    const failure = new Error('down');
+    const findPage = vi
+      .fn()
+      .mockResolvedValueOnce(listPage([automation('a-1')], 1, 2))
+      .mockRejectedValueOnce(failure);
+    const { suspended } = setup({ findPage });
+    const { result } = renderHook(() => useSuspenseAutomationFeed(''), { wrapper: suspended });
+    await waitFor(() => expect(result.current?.rows).toHaveLength(1));
+
+    act(() => result.current.loadMore());
+
+    await waitFor(() => expect(result.current.moreError).toBe(failure));
+    expect(result.current.rows.map((row) => row.id)).toEqual(['a-1']);
+    expect(result.current.hasMore).toBe(true);
+    expect(result.current.error).toBeNull();
   });
 });
 
@@ -240,7 +302,7 @@ describe('useTriggerPreview', () => {
 describe('automation writes', () => {
   /** The reads a write may touch: the source's list row and detail, a run page, a preview. */
   const reads = {
-    list: automationsKeys.list(),
+    list: automationsKeys.page({}),
     detail: automationsKeys.detail('a-1'),
     runs: automationsKeys.runList({ page: 1 }),
     preview: automationsKeys.preview(undefined),
@@ -292,22 +354,24 @@ describe('automation writes', () => {
       name: 'update',
       service: { update: vi.fn().mockResolvedValue(saved) },
       write: ({ update }) => update.mutateAsync({ id: 'a-1', input: { version: 1 } }),
-      // Every run row carries the automation's name.
-      stale: ['runs'],
+      // Every run row carries the automation's name, and a new name can move
+      // the row out of a search.
+      stale: ['list', 'runs'],
       lands: { detail: 'a-1', listRow: true },
     },
     {
       name: 'pause',
       service: { pause: vi.fn().mockResolvedValue(saved) },
       write: ({ paused }) => paused.mutateAsync({ id: 'a-1', paused: true }),
-      stale: [],
+      // A paused row leaves the Active filter and moves the pills' counts.
+      stale: ['list'],
       lands: { detail: 'a-1', listRow: true },
     },
     {
       name: 'resume',
       service: { resume: vi.fn().mockResolvedValue(saved) },
       write: ({ paused }) => paused.mutateAsync({ id: 'a-1', paused: false }),
-      stale: [],
+      stale: ['list'],
       lands: { detail: 'a-1', listRow: true },
     },
     {
@@ -328,7 +392,7 @@ describe('automation writes', () => {
   for (const { name, service, write, stale, lands, removed } of cases) {
     it(`${name} refreshes what it changed, and only that`, async () => {
       const { wrapper, queryClient } = setup(service);
-      queryClient.setQueryData(reads.list, [source]);
+      queryClient.setQueryData(reads.list, listPage([source]));
       queryClient.setQueryData(reads.detail, source);
       queryClient.setQueryData(reads.runs, 'cached');
       queryClient.setQueryData(reads.preview, 'cached');
@@ -341,9 +405,9 @@ describe('automation writes', () => {
       if (lands) {
         const answer = lands.listRow ? saved : copy;
         expect(queryClient.getQueryData(automationsKeys.detail(lands.detail))).toBe(answer);
-        expect(queryClient.getQueryData<AutomationEntity[]>(reads.list)?.[0]).toBe(
-          lands.listRow ? answer : source,
-        );
+        // The lists are read again, never patched: a saved row can leave a
+        // filter, a search or a page, which only the API can tell.
+        expect(queryClient.getQueryData<AutomationPage>(reads.list)?.items[0]).toBe(source);
         if (!lands.listRow) expect(queryClient.getQueryData(reads.detail)).toBe(source);
       }
       if (removed) expect(queryClient.getQueryState(reads.detail)).toBeUndefined();

@@ -480,6 +480,9 @@
       "PROFILE_CLIENT_013": "No hemos podido eliminar tu cuenta. No se ha borrado nada.",
       "PROFILE_CLIENT_014": "No hemos podido cambiar Mostrar las sesiones en la app de Claude. Sigue como estaba.",
       "PROFILE_CLIENT_015": "No hemos podido cambiar el tiempo de inactividad. Sigue como estaba.",
+      "INBOX_CLIENT_007": "No se han podido cargar algunos informes. La Bandeja muestra los que sí.",
+      "AUTOMATIONS_CLIENT_010": "No se han podido cargar algunas ejecuciones fallidas. La Bandeja muestra las que sí.",
+      "AUTOMATIONS_CLIENT_011": "No se han podido cargar algunas automatizaciones programadas. El calendario muestra las ejecuciones de las que sí.",
       "FLAG_001": "Ese feature flag no existe.",
       "FLAG_002": "Esas reglas de segmentación no son válidas para este flag.",
       "FLAG_003": "Esta funcionalidad no está disponible en este momento.",
@@ -1286,7 +1289,7 @@
       "sessions": "Sesiones",
       "search": "Buscar sesiones",
       "clearSearch": "Borrar búsqueda",
-      "noMatches": "Ninguna sesión coincide con “{{query}}”.",
+      "noMatches": "Ninguna sesión abierta coincide con “{{query}}”.",
       "empty": "Todavía no hay proyectos. El primero que crees aparecerá aquí con sus sesiones.",
       "emptyProject": "Todavía no hay sesiones.",
       "startOne": "Empieza una",
@@ -1332,7 +1335,17 @@
       "allHidden": "Todos los proyectos están ocultos. Vuelve a mostrarlos desde el menú de filtros.",
       "noSessions": "Todavía no hay sesiones. Empieza una con Nueva sesión, arriba.",
       "noPinned": "No hay sesiones fijadas. Fija una desde su menú, o desactiva Solo fijadas en el menú de filtros.",
-      "noSessionsPhone": "Aún no hay sesiones. Empieza una desde la consola en tu ordenador; aparecerá aquí."
+      "noSessionsPhone": "Aún no hay sesiones. Empieza una desde la consola en tu ordenador; aparecerá aquí.",
+      "deleted": {
+        "title": "Eliminadas",
+        "empty": "No hay sesiones eliminadas.",
+        "noMatches": "Ninguna sesión eliminada coincide con “{{query}}”.",
+        "loadFailed": "No se han podido cargar tus sesiones eliminadas.",
+        "searchFailed": "No se han podido buscar tus sesiones eliminadas.",
+        "loadMore": "Cargar más sesiones eliminadas",
+        "loadingMore": "Cargando sesiones eliminadas…",
+        "moreFailed": "No se han podido cargar más sesiones eliminadas."
+      }
     },
     "deleteSession": {
       "title": "¿Eliminar «{{name}}»?",
@@ -2524,7 +2537,13 @@
         "other_other": "{{count}} otras novedades",
         "other_many": "{{count}} otras novedades",
         "watching": "Siguiendo",
+        "watchingMore_one": "{{count}} más",
+        "watchingMore_other": "{{count}} más",
+        "watchingMore_many": "{{count}} más",
         "routines": "Rutinas",
+        "routinesMore_one": "{{count}} más",
+        "routinesMore_other": "{{count}} más",
+        "routinesMore_many": "{{count}} más",
         "paused": "En pausa",
         "feed": {
           "title": "Actividad",
@@ -2663,6 +2682,9 @@
         "reload": "Recargar",
         "history": "Historial de revisiones",
         "historyFailed": "No se ha podido cargar el historial de revisiones.",
+        "loadOlder": "Cargar revisiones anteriores",
+        "loadingOlder": "Cargando…",
+        "olderFailed": "No se han podido cargar las revisiones anteriores.",
         "loadFailed": "No se han podido cargar las instrucciones.",
         "you": "Tú",
         "bot": "Bot",
@@ -2783,6 +2805,9 @@
         "title": "Rutinas",
         "empty": "Las rutinas son tareas que este bot ejecuta según un horario o cuando pasa algo. Pídele en el chat que configure una.",
         "askInChat": "Pedir en el chat",
+        "loadMore": "Cargar más rutinas",
+        "loadingMore": "Cargando rutinas…",
+        "moreFailed": "No se han podido cargar más rutinas.",
         "schedule": "Horario · {{when}}",
         "github": "GitHub · {{when}}",
         "gmail": "Gmail · {{when}}",
@@ -3012,6 +3037,9 @@
         "numberSettings": "Ajustes del número",
         "add": "Añadir chats",
         "noneHere": "Este bot aún no responde por nombre a ningún chat de este número.",
+        "more_one": "{{count}} más en la página del número",
+        "more_many": "{{count}} más en la página del número",
+        "more_other": "{{count}} más en la página del número",
         "group": "Grupo",
         "person": "Persona",
         "remove": "Quitar",
@@ -3028,6 +3056,7 @@
         "nowNone": "sin respuesta",
         "anotherBot": "otro bot",
         "noCandidates": "Ningún chat coincide.",
+        "firstOnly": "Se muestran los primeros {{shown}} de {{total}}. Busca por nombre o número para encontrar el resto.",
         "addCount_one": "Añadir {{count}} chat",
         "addCount_other": "Añadir {{count}} chats",
         "addCount_many": "Añadir {{count}} chats",
@@ -3186,7 +3215,12 @@
       "noRuns": "Todavía no hay ejecuciones.",
       "running": "En curso",
       "paused": "En pausa",
-      "loadFailed": "No se han podido cargar tus automatizaciones."
+      "loadFailed": "No se han podido cargar tus automatizaciones.",
+      "loadMore_one": "Cargar {{count}} más",
+      "loadMore_other": "Cargar {{count}} más",
+      "loadMore_many": "Cargar {{count}} más",
+      "loadingMore": "Cargando automatizaciones…",
+      "moreFailed": "No se han podido cargar más automatizaciones."
     },
     "page": {
       "tabs": {
@@ -3420,6 +3454,13 @@
       "automation": "Automatización",
       "time": "Hora",
       "allAutomations": "Todas las automatizaciones",
+      "automationsLoading": "Cargando automatizaciones…",
+      "automationsFailed": "No se pudieron cargar las automatizaciones.",
+      "projectsFailed": "No se pudieron cargar tus proyectos.",
+      "automationUnread": "Automatización no cargada",
+      "moreAutomations_one": "{{count}} más: escribe para acotar",
+      "moreAutomations_other": "{{count}} más: escribe para acotar",
+      "moreAutomations_many": "{{count}} más: escribe para acotar",
       "allProjects": "Todos los proyectos",
       "period": {
         "label": "Periodo",
@@ -3632,7 +3673,14 @@
       "private": "Privado",
       "failed": "No se pudieron actualizar los repositorios seguidos.",
       "empty": "Añade un repositorio para seguir sus pull requests.",
-      "loadFailed": "No se pudieron cargar los repositorios observados."
+      "loadFailed": "No se pudieron cargar los repositorios observados.",
+      "loadMore": "Cargar más repositorios",
+      "loadingMore": "Cargando repositorios…",
+      "moreFailed": "No se han podido cargar más repositorios.",
+      "more_one": "{{count}} más: escribe para acotar",
+      "more_other": "{{count}} más: escribe para acotar",
+      "more_many": "{{count}} más: escribe para acotar",
+      "searchFailed": "No se han podido buscar los repositorios."
     },
     "analytics": {
       "compared_one": "comparado con el día anterior · repositorios seguidos",
@@ -3735,7 +3783,9 @@
         "noneToMeasure": "Nada revisado que medir",
         "latest": "Últimas sesiones de revisión",
         "open": "Sigue abierta",
-        "capped": "Calculado con las {{count}} sesiones de revisión más recientes.",
+        "more_one": "Y {{count}} más en este periodo.",
+        "more_other": "Y {{count}} más en este periodo.",
+        "more_many": "Y {{count}} más en este periodo.",
         "empty": "No se revisó ninguna pull request en una sesión en este periodo. Inicia una desde la pestaña Chat de una pull request."
       }
     }
@@ -3761,6 +3811,9 @@
       "showOlder_other": "Mostrar {{count}} anteriores",
       "showOlder_many": "Mostrar {{count}} anteriores",
       "hideOlder": "Ocultar anteriores",
+      "loadMore": "Cargar más",
+      "loadingMore": "Cargando…",
+      "moreFailed": "No se pudieron cargar más tareas.",
       "addTo": "Añadir una tarea a {{column}}",
       "quickPlaceholder": "Título de la tarea",
       "filedUnder": "En {{name}}",
@@ -4706,7 +4759,8 @@
       "unnamedProject": "Proyecto no encontrado",
       "unnamedSession": "Sesión sin nombre",
       "noTasks": "Ninguna sesión de este periodo pertenece a una tarea.",
-      "truncated": "Se muestran las {{count}} sesiones más atendidas. Los totales de arriba las cuentan todas."
+      "loadFailed": "No se pudo cargar la tabla.",
+      "namesFailed": "No se pudieron cargar los nombres de los proyectos."
     },
     "activity": {
       "title": "Actividad",
@@ -4737,7 +4791,6 @@
     "sessions": {
       "loadFailed": "No se pudieron cargar las cifras de las sesiones.",
       "periodNote": "El tiempo de los agentes sale de los estados que informan.",
-      "truncated": "Hubo más de {{count}} sesiones activas en este periodo. Estas cifras cuentan las {{count}} activas más recientes.",
       "notMeasured": "Sin datos",
       "empty": {
         "title": "No hay sesiones en este periodo",
@@ -4818,6 +4871,7 @@
         "tasks": "Tareas",
         "projects": "Proyectos",
         "noTasks": "Ninguna sesión de este periodo pertenece a una tarea.",
+        "loadFailed": "No se pudo cargar la tabla.",
         "unnamedSession": "Sesión sin nombre",
         "unnamedProject": "Proyecto no encontrado"
       }
@@ -4848,7 +4902,6 @@
     "work": {
       "loadFailed": "No se pudieron cargar las estadísticas de trabajo. Recarga la página para intentarlo de nuevo.",
       "period": "Del {{from}} al {{to}}",
-      "capped": "Más de {{count}} tareas se movieron en estos días. Las cifras cuentan las primeras {{count}}.",
       "empty": {
         "title": "Ninguna tarea se movió en estos días",
         "description": "Aquí aparecen las tareas que creas, mueves, planificas y terminas en Plan. Elige un periodo más largo para ver trabajo anterior.",
@@ -4909,7 +4962,7 @@
         "target": "objetivo {{date}}",
         "noTarget": "sin objetivo",
         "noPace": "Nada completado en las últimas cuatro semanas",
-        "truncated": "Se muestran los primeros {{count}}, primero los retrasados."
+        "loadFailed": "No se pudieron cargar los hitos."
       },
       "todo": {
         "title": "La lista de Por hacer",
@@ -5181,6 +5234,7 @@
         "failuresNone": "Ninguna herramienta con suficientes llamadas informó de un fallo en este periodo.",
         "failedOf": "Fallaron {{errors}} de {{calls}} llamadas",
         "tableTitle": "Todas las herramientas",
+        "tableLoadFailed": "No se pudo cargar la tabla.",
         "failedUnknown": "Sin datos",
         "failedUnknownDetail": "Los agentes no dijeron qué llamadas fallaron",
         "weekOf": "Semana del {{date}}"
@@ -5383,6 +5437,9 @@
       "learnedHint": "Datos sobre ti que un bot guardó en un chat. Cada uno se queda con el bot que lo aprendió: cámbialo u olvídalo aquí y todos los bots leen el cambio.",
       "learnedEmpty": "Tus bots aún no han aprendido nada sobre ti.",
       "loadFailed": "No se pudo cargar lo que tus bots saben de ti.",
+      "loadOlder": "Cargar datos anteriores",
+      "loadingOlder": "Cargando…",
+      "olderFailed": "No se pudieron cargar los datos anteriores.",
       "aBot": "un bot"
     },
     "deleteAccount": {
@@ -5606,7 +5663,10 @@
       "cancelScheduled": "Cancelar",
       "cancelScheduledLabel": "Cancelar «{{subject}}»",
       "cancellingScheduled": "Cancelando…",
-      "cancelScheduledFailed": "No se pudo cancelar. Puede que ya se haya enviado."
+      "cancelScheduledFailed": "No se pudo cancelar. Puede que ya se haya enviado.",
+      "loadLater": "Cargar envíos posteriores",
+      "loadingLater": "Cargando…",
+      "laterFailed": "No se pudieron cargar los envíos posteriores."
     },
     "whatsapp": {
       "title": "WhatsApp",
@@ -5742,6 +5802,7 @@
         "emptyTitle": "Este número aún no ha visto ningún chat",
         "emptyDescription": "Los grupos y las personas aparecen aquí cuando el número se conecta y lee sus grupos y contactos, o cuando alguien le escribe.",
         "noMatch": "Ningún chat coincide",
+        "clearFilters": "Quitar búsqueda y filtro",
         "range_one": "{{from}}–{{to}} de {{count}}",
         "range_other": "{{from}}–{{to}} de {{count}}",
         "range_many": "{{from}}–{{to}} de {{count}}",

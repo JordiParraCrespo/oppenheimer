@@ -165,9 +165,11 @@ test.describe('Bots', () => {
       await api.post(`/api/v1/bots/${first.id}/documents/instructions/revisions/1/revert`),
     );
     expect(reverted).toMatchObject({ content: '', revision: 3 });
-    const revisions = await ok<
-      { revision: number; note: string; revertedFrom: number | null; authorUserId: string }[]
-    >(await api.get(`/api/v1/bots/${first.id}/documents/instructions/revisions?limit=10`));
+    const { data: revisions, meta } = await ok<{
+      data: { revision: number; note: string; revertedFrom: number | null; authorUserId: string }[];
+      meta: { limit: number; nextCursor: string | null };
+    }>(await api.get(`/api/v1/bots/${first.id}/documents/instructions/revisions?limit=10`));
+    expect(meta).toEqual({ limit: 10, nextCursor: null });
     expect(revisions.map((r) => [r.revision, r.note, r.revertedFrom])).toEqual([
       [3, '', 1],
       [2, 'first cut', null],
@@ -269,7 +271,11 @@ test.describe('Bots', () => {
     );
     // The outbox delivers soon after the write; give an event time to land.
     await new Promise((resolve) => setTimeout(resolve, 1500));
-    expect(await ok<unknown[]>(await api.get(`/api/v1/bots/${bot.id}/routines`))).toEqual([]);
+    expect(
+      await ok<{ data: unknown[]; meta: { total: number } }>(
+        await api.get(`/api/v1/bots/${bot.id}/routines`),
+      ),
+    ).toMatchObject({ data: [], meta: { total: 0 } });
   });
 
   test("a provider's key replaced in place, another added and removed, none ever shown", async () => {

@@ -1,3 +1,4 @@
+import type { AnalyticsBreakdownGroup } from '@oppenheimer/shared';
 import type { SessionActivityRow } from '../../sessions/domain/session-activity.policy';
 import type { AnalyticsSessionRow } from './analytics-report.policy';
 
@@ -22,6 +23,23 @@ export interface SessionTabGroup {
   costUsd: number | null;
 }
 
+/** One row of the tab's table: a session, a task or a project, and its figures. */
+export interface SessionTabBreakdownRow extends SessionTabGroup {
+  /** The session's, task's or project's id. */
+  id: string;
+  /** The session's project, or the project the row is; null for a task, which spans them. */
+  projectId: string | null;
+}
+
+/** Waited on you first, then working, then by id, so a row sits on one page and one only. */
+const byWaited = (
+  a: { id: string; blockedSeconds: number | null; workingSeconds: number | null },
+  b: { id: string; blockedSeconds: number | null; workingSeconds: number | null },
+) =>
+  (b.blockedSeconds ?? -1) - (a.blockedSeconds ?? -1) ||
+  (b.workingSeconds ?? -1) - (a.workingSeconds ?? -1) ||
+  a.id.localeCompare(b.id);
+
 /**
  * The tab's rows: each session's activity with your attended time and its
  * cost from the AI read's own per-session figures. A session the meter
@@ -45,12 +63,29 @@ export function sessionTabRows(
         taskIds: taskIdsOf.get(row.sessionId) ?? [],
       };
     })
-    .sort(
-      (a, b) =>
-        (b.blockedSeconds ?? -1) - (a.blockedSeconds ?? -1) ||
-        (b.workingSeconds ?? -1) - (a.workingSeconds ?? -1) ||
-        a.sessionId.localeCompare(b.sessionId),
-    );
+    .sort((a, b) => byWaited({ ...a, id: a.sessionId }, { ...b, id: b.sessionId }));
+}
+
+/**
+ * The tab's table grouped as asked, the rows that kept agents waiting on you
+ * first. A session in two tasks counts in both, so the task rows are not a
+ * split of the whole; a session in no task is in no task row.
+ */
+export function sessionTabBreakdown(
+  group: AnalyticsBreakdownGroup,
+  rows: readonly SessionTabRow[],
+): SessionTabBreakdownRow[] {
+  if (group === 'sessions') {
+    return rows
+      .map((row) => ({ ...sumGroup([row]), id: row.sessionId, projectId: row.projectId }))
+      .sort(byWaited);
+  }
+  const groups = rollUpSessionTab(rows, (row) =>
+    group === 'projects' ? [row.projectId] : row.taskIds,
+  );
+  return [...groups]
+    .map(([id, figures]) => ({ ...figures, id, projectId: group === 'projects' ? id : null }))
+    .sort(byWaited);
 }
 
 /**

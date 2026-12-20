@@ -24,7 +24,13 @@
     "private": "Private",
     "failed": "Could not update the watched repositories.",
     "empty": "Add a repository to start tracking its pull requests.",
-    "loadFailed": "Could not load the watched repositories."
+    "loadFailed": "Could not load the watched repositories.",
+    "loadMore": "Load more repositories",
+    "loadingMore": "Loading repositories…",
+    "moreFailed": "Could not load more repositories.",
+    "more_one": "{{count}} more: type to narrow",
+    "more_other": "{{count}} more: type to narrow",
+    "searchFailed": "Could not search the repositories."
   },
   "analytics": {
     "compared_one": "compared with the day before · watched repositories",
@@ -127,7 +133,8 @@
       "noneToMeasure": "Nothing reviewed to measure",
       "latest": "Latest review sessions",
       "open": "Still open",
-      "capped": "Counted from the {{count}} newest review sessions.",
+      "more_one": "And {{count}} more in this period.",
+      "more_other": "And {{count}} more in this period.",
       "empty": "No pull request was reviewed in a session in this period. Start one from a pull request's Chat tab."
     }
   }

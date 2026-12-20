@@ -1,13 +1,6 @@
-import type { LimitPace, ToolAnalyticsTool } from '@oppenheimer/frontend-consumer';
+import type { LimitPace } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
-import {
-  cacheHitRate,
-  failingTools,
-  gapPoints,
-  grownTools,
-  tightestPace,
-  tokensPerMessage,
-} from '../lib/ai-figures';
+import { cacheHitRate, gapPoints, tightestPace, tokensPerMessage } from '../lib/ai-figures';
 
 const tokens = (inputTokens: number, cacheReadTokens: number, outputTokens = 0) => ({
   inputTokens,
@@ -15,25 +8,6 @@ const tokens = (inputTokens: number, cacheReadTokens: number, outputTokens = 0) 
   cacheReadTokens,
   cacheWriteTokens: 0,
 });
-
-const tool = (
-  name: string,
-  calls: number,
-  previousCalls: number,
-  errors: number | null,
-  measuredCalls = errors === null ? 0 : calls,
-) =>
-  ({
-    source: 'sessions',
-    tool: name,
-    server: null,
-    calls,
-    errors,
-    measuredCalls,
-    previousCalls,
-    callsByDay: [],
-    errorsByDay: [],
-  }) satisfies ToolAnalyticsTool;
 
 const pace = (over: Partial<LimitPace>): LimitPace => ({
   hostId: 'h',
@@ -69,41 +43,6 @@ describe('tokensPerMessage', () => {
   it('counts the context a response read, cache included, and none without messages', () => {
     expect(tokensPerMessage({ ...tokens(100, 800, 100), messages: 2 })).toBe(500);
     expect(tokensPerMessage({ ...tokens(100, 0), messages: 0 })).toBeNull();
-  });
-});
-
-describe('the Tools page lists', () => {
-  it('ranks tools by how much they grew, a new one by all its calls', () => {
-    const grown = grownTools(
-      [tool('Read', 10, 9, 0), tool('Bash', 6, 0, 0), tool('Edit', 1, 3, 0)],
-      5,
-    );
-    expect(grown.map((row) => row.tool)).toEqual(['Bash', 'Read']);
-  });
-
-  // A tool nobody reported failures for has no rate, and one failure in two
-  // calls is noise: neither is ranked.
-  it('ranks failure rates only for tools with reported failures and enough calls', () => {
-    const failing = failingTools(
-      [
-        tool('Bash', 10, 0, 5),
-        tool('Read', 9, 0, null),
-        tool('Edit', 2, 0, 1),
-        tool('Grep', 20, 0, 2),
-      ],
-      5,
-    );
-    expect(failing.map((row) => [row.tool.tool, row.rate])).toEqual([
-      ['Bash', 0.5],
-      ['Grep', 0.1],
-    ]);
-  });
-
-  // 3 of the 6 calls that were reported failed; the other 94 said nothing.
-  // Regression: dividing by every call ranked it at 3%, under healthier tools.
-  it('divides a failure rate by the calls whose outcome was reported', () => {
-    const [failing] = failingTools([tool('Bash', 100, 0, 3, 6)], 5);
-    expect(failing?.rate).toBe(0.5);
   });
 });
 

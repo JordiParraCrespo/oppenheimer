@@ -104,7 +104,7 @@ current status when it never moved. It shows the stage work stalls in, the way t
   pull requests' cycle time shows theirs.
 - **Milestones**: each open milestone's done against total over time, with
   the date it reaches 100% at the last four weeks' pace, against its target
-  date. Late milestones are drawn first.
+  date. Late milestones are drawn first, ten a page (2026-12-19).
 - **The To do list**: tasks planned for a day (focused on it, or due), and
   how many of them were done that day. The rest carry over. It shows
   whether the list is honest.
@@ -410,13 +410,30 @@ those tasks. Throughput is grouped bars (the design system has no stacked
 bar), one per week above 14 days. Plan's Stats links to the tab for its
 project.
 
+Since 2026-12-19 the Work tab counts every task the range touches: the read
+walks them by id, 1,000 at a time, each batch's log and rows read together,
+instead of following at most the first 2,000, so its figures are no longer
+short for a busy workspace and the "the figures count the first 2,000"
+callout is gone. Every list of ids it reads (tasks, the sessions' tasks, the
+milestones the rows name) is read 1,000 at a time. The open milestones are
+no longer cut at 20 ("and n more") or read only 500 at a time:
+`GET /v1/plan/analytics` sends only how many are open, and the Milestones
+panel reads `GET /v1/plan/analytics/milestones?from&to&timeZone&projectId?&page&limit`
+(10 a page by default, at most 50), every milestone with tasks not all done,
+late ones first, then by target date (none last), name and id, ordered and
+cut in SQL with each milestone's pace over the 28 days to `to`; a page past
+the end answers the last one. It needs `sessions:read` and `tasks:read`,
+as the tab does. The panel's page is `?page=` in the address, with the
+pager the AI and Sessions tables use ("1–10 of 23").
+
 As built (2026-12-07), slice 4: Sessions is `/analytics/sessions`, listed
 before AI, and reads `GET /v1/analytics/sessions`, which needs
 `sessions:read` and `tasks:read`. The read lives in the analytics module,
 which composes reads across modules, because sessions per task and cost
 cross the tasks module, which already imports sessions. Its rows come from a
 new sessions-module port that reads the workspace's sessions that lived in
-the range (at most 500, the most recently active, and the tab says so) with
+the range (until 2026-12-19 at most 500, the most recently active; now
+every one, read 500 at a time) with
 their `agent.observed`, lifecycle and `pull.watched` entries, plus each
 session's last state, last request or retry and last other lifecycle entry
 before the range. A pure sessions policy turns those
@@ -436,6 +453,32 @@ before its agent was observed in any state but `unknown` (2026-12-07):
 terminal exists, before the clone, the worktree and the agent's launch. A
 failure after a restart is a run that failed. Agent
 time is an area chart, as on AI. The range is at most 90 days.
+
+Since 2026-12-19 the Sessions tab's figures count every session that lived
+in the range: the read walks them by id, 500 and their log entries at a
+time, so the totals and the charts no longer cover only the 500 most
+recently active, and nothing on the tab says a number was cut.
+`GET /v1/analytics/sessions` sends the figures alone; the table under them
+reads `GET /v1/analytics/sessions/breakdown?from&to&timeZone&projectId?&group&page&limit`,
+one page of sessions, tasks or projects from the same rows, the ones that
+kept agents blocked on you longest first, then working longest, then by id,
+so a row sits on one page only, with the total of rows; a page past the end
+answers the last one. Both need `sessions:read` and `tasks:read`: the
+figures count the tasks holding the sessions, the table names them. The
+page is in the address, as on AI's Overview.
+
+Since 2026-12-19 AI's Tools page no longer receives every tool to rank and
+slice in the browser. `GET /v1/analytics/tools` sends the figures, the MCP
+servers and the two ranked lists, ranked over every tool in the range: the
+eight tools that grew most against the range before (a new tool by all its
+calls) and the eight with the highest failure rate among those with at least
+five reported calls and a failure, the rate over the reported calls only.
+The table of every tool reads
+`GET /v1/analytics/tools/breakdown?from&to&timeZone&projectId?&page&limit`,
+one page from the same report, most calls first, then by name and source, so
+a tool sits on one page only, with the total; a page past the end answers
+the last one. Both need `sessions:read` and `bots:read`. The page is in the
+address.
 
 As built (2026-12-07), slice 5: the bots keep the ledger in its five tables,
 each with a composite foreign key to the bot (deleted with it) and none to
@@ -469,7 +512,11 @@ read took; one not among them (still open, or past the 150 cap) is counted
 apart, and the merged share reads "at least" when the read was capped.
 **Review sessions** counts the reader's own reviews started in the period,
 each timed from its start to the first stop or close in its log, as median
-and p75, with open reviews counted apart. CI and follows count the
+and p75, with open reviews counted apart. **Changed 2026-12-19:** every
+review of the period is counted and timed, read 500 at a time newest first
+on a keyset cursor, instead of the newest 500 with "Counted from the 500
+newest review sessions"; the panel lists the newest ten and "And *n* more
+in this period", and the answer's `complete` flag goes. CI and follows count the
 workspace; reviews count the reader, as For review does. The window is the
 tab's own (rolling 7, 30 or 90 days; today the reader's day), and the new
 figures carry no comparison with the period before. A share or time over
