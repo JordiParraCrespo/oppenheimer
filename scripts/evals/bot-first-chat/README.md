@@ -46,7 +46,7 @@ and 8 messages (`setup` is `full` with `get_self`, `edit_soul` and `edit_instruc
 
 ```bash
 pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
-pnpm eval:bot-first-chat                    # every case, 3 runs each
+pnpm eval:bot-first-chat                    # every case, 5 runs each
 pnpm eval:bot-first-chat --case read-only   # one case
 pnpm eval:bot-first-chat --runs 5
 ```

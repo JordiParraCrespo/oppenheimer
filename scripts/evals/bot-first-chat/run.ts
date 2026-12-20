@@ -16,7 +16,7 @@
 // a grader, on the same model, answer yes or no to each question the case
 // cares about. Calls are scored as made.
 //
-//   pnpm eval:bot-first-chat                     every case, 3 runs each
+//   pnpm eval:bot-first-chat                     every case, 5 runs each
 //   pnpm eval:bot-first-chat --case read-only    one case
 //   pnpm eval:bot-first-chat --runs 5
 //   env: BOT_FIRST_CHAT_EVAL_MODEL (default claude-sonnet-5-5)
@@ -234,7 +234,7 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
 async function main(): Promise<void> {
   const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
   const only = arg('case');
-  const runs = Number(arg('runs') ?? 3);
+  const runs = Number(arg('runs') ?? 5);
   const cases = data.cases.filter((item) => !only || item.id === only);
   if (cases.length === 0) throw new Error(`No case named ${only}`);
   // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.
