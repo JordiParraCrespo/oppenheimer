@@ -2988,3 +2988,18 @@ The decisions it produced:
   max effort, high by default, as models.dev lists. No images: V4 Pro
   reads none and the flag is per provider. It comes last in the fallback
   order, after GLM.
+- 2026-12-20: **The bots and their groups are paged and searched on the
+  API.** `GET /v1/bots` and `GET /v1/bot-groups` answer one page as
+  `{ data, meta: { total, page, limit, totalPages } }` (50 unless asked,
+  100 at most), in the Employees order (the groups by position, then
+  Ungrouped) and in sidebar order, by page number since a reorder moves a
+  bot between pages; `q` keeps the names that hold it, case-insensitive,
+  `%` and `_` literal, NUL dropped, 200 characters at most. The Employees
+  sidebar walks ten pages (a thousand bots, as many groups) and says when
+  it stopped short; the side pane's bot picker and the composer's `@` menu
+  ask the API for the typed name once typing settles, say how many more
+  match and when the read failed, with Try again. `list_bots` takes
+  `query` and `limit` (25 unless asked, 100 at most) and ends with how many
+  it left out; `update_bot` reads only the bots it names; a bot's own bots
+  and groups are read on the server up to a thousand. `opp bots list
+  --search` and the MCP server's `list_bots` page and search the same way.
