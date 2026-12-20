@@ -69,7 +69,7 @@ export class BotHeldReplyResolver {
     if (!sendsAsItGoes(turn)) return null;
     const held = await this.turns.findHeldFor(turn);
     if (!held || !sendsAsItGoes(held) || !held.ended) return null;
-    return (await this.replyOf(held)).text;
+    return (await this.replyOf(held)).text || null;
   }
 
   /** The answers this turn's delivery sends before its own, oldest first (`releasedHeldReplies`). */
@@ -88,11 +88,18 @@ export class BotHeldReplyResolver {
     return releasedHeldReplies(links);
   }
 
-  /** What an owner's channel turn's end sends: `channelReplyOf` over what it has not sent yet. */
+  /** What an owner's channel turn's end sends: `channelReplyOf` over what it has not sent yet; empty after a reaction alone. */
   async replyOf(turn: BotTurnEntity): Promise<OwnerChannelReply> {
     const lines = await this.messages.findTurnLines(turn.organizationId, turn.id);
     const texts = unsentTexts(lines, sendsAsItGoes(turn));
-    const reply = channelReplyOf(turn, texts.map(withoutHeldMark), await this.notice(turn));
+    const opening = await this.messages.findOpening(turn.organizationId, turn.id);
+    const reacted = (opening?.botReaction ?? null) !== null;
+    const reply = channelReplyOf(
+      turn,
+      texts.map(withoutHeldMark),
+      await this.notice(turn),
+      reacted,
+    );
     const written = lines.filter((line) => line.role === 'assistant').map((line) => line.content);
     return { text: reply, replaces: replacesHeld(written) };
   }

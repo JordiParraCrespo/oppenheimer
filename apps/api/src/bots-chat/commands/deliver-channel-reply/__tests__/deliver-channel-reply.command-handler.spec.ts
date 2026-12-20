@@ -123,7 +123,9 @@ function setup(
   } satisfies Partial<BotTurnRepositoryPort>;
   const messages = {
     findTurnLines: vi.fn(async () => lines),
-  } satisfies Partial<BotMessageRepositoryPort>;
+    // The person's message that opened the turn, with the bot's reaction on it, if any.
+    findOpening: vi.fn(async () => ({ botReaction: null as string | null })),
+  };
   const conversations = {
     // Any conversation is the chat here, so only the turn's origin keeps a
     // console turn off the channels.
@@ -247,6 +249,20 @@ describe('DeliverChannelReplyCommandHandler', () => {
     expect(silent.bus.execute.mock.calls[0]?.[0]).toMatchObject({
       text: 'Done, with nothing to say here. The console has the details.',
     });
+  });
+
+  // Breaks if a bot that answered "okeys!" with a 👍 alone also sends "Done,
+  // with nothing to say here": the reaction was the whole answer (2026-12-20).
+  it('sends nothing more when the turn answered with a reaction alone', async () => {
+    const reacted = setup(ended(whatsapp()), whatsappChat, LINES.slice(0, 2));
+    reacted.messages.findOpening.mockResolvedValue({ botReaction: '👍' });
+    await reacted.deliver();
+    expect(reacted.bus.execute).not.toHaveBeenCalled();
+
+    const worded = setup(ended(whatsapp()), whatsappChat);
+    worded.messages.findOpening.mockResolvedValue({ botReaction: '👍' });
+    await worded.deliver();
+    expect(worded.bus.execute.mock.calls[0]?.[0]).toMatchObject({ text: 'Green since 10:12.' });
   });
 
   // Breaks if a turn that did not send as it went (an answer to the bot's
