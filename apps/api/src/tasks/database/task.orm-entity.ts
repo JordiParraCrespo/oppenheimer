@@ -32,6 +32,10 @@ import {
   where: '"milestoneId" IS NOT NULL',
 })
 @Index('IDX_task_due', ['organizationId', 'dueDate'], { where: '"dueDate" IS NOT NULL' })
+@Index('IDX_task_focus', ['organizationId', 'focusDate'], { where: '"focusDate" IS NOT NULL' })
+@Index('IDX_task_awaiting_triage', ['organizationId', 'status', 'rank'], {
+  where: `"triagedAt" IS NULL AND status <> 'done'`,
+})
 @Index('IDX_task_created_by', ['createdByUserId'], { where: '"createdByUserId" IS NOT NULL' })
 @Check('CHK_task_status', `"status" IN ('todo', 'doing', 'review', 'done')`)
 @Check('CHK_task_due_time', `"dueTime" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`)

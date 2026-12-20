@@ -3886,6 +3886,26 @@ export type TaskResponseDto = {
     updatedAt: string;
 };
 
+export type TaskListPageMetaDto = {
+    /**
+     * How many tasks match the filters in all.
+     */
+    total: number;
+    /**
+     * Tasks per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor`, with the same filters, for the page after this one. Null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+export type TaskListPageResponseDto = {
+    data: Array<TaskResponseDto>;
+    meta: TaskListPageMetaDto;
+};
+
 export type CreateTaskRequest = {
     title: string;
     notes?: string;
@@ -4338,6 +4358,33 @@ export type TaskCountsResponseDto = {
      * Open tasks due before `today`. A task due on `today` is not overdue.
      */
     overdue: number;
+};
+
+export type ProjectTaskTallyDto = {
+    total: number;
+    done: number;
+    projectId: string;
+};
+
+export type MilestoneTaskTallyDto = {
+    total: number;
+    done: number;
+    milestoneId: string;
+};
+
+export type TaskBreakdownResponseDto = {
+    /**
+     * Every task of the workspace.
+     */
+    total: number;
+    /**
+     * One row per project that holds a task.
+     */
+    projects: Array<ProjectTaskTallyDto>;
+    /**
+     * One row per milestone that holds a task.
+     */
+    milestones: Array<MilestoneTaskTallyDto>;
 };
 
 export type AnalyticsBreakdownRowDto = {
@@ -17323,25 +17370,61 @@ export type FindTasksData = {
     path?: never;
     query?: {
         /**
-         * Due on or before this day.
+         * Only this project’s tasks.
          */
-        dueTo?: string;
-        /**
-         * Due on or after this day.
-         */
-        dueFrom?: string;
-        /**
-         * Only the tasks this session is on.
-         */
-        sessionId?: string;
+        projectId?: string;
         /**
          * Only this milestone’s tasks.
          */
         milestoneId?: string;
         /**
-         * Only this project’s tasks.
+         * Only the tasks this session is on.
          */
-        projectId?: string;
+        sessionId?: string;
+        /**
+         * Due on or after this day.
+         */
+        dueFrom?: string;
+        /**
+         * Due on or before this day.
+         */
+        dueTo?: string;
+        /**
+         * Only these columns: `todo`, `doing`, `review`, `done`, separated by commas.
+         */
+        status?: string;
+        /**
+         * `true` for the tasks waiting on a person (a blocked reason set), `false` for the rest.
+         */
+        blocked?: 'true' | 'false';
+        /**
+         * `true` for the tasks waiting on a person or in progress, a project page’s; `false` for the rest.
+         */
+        blockedOrDoing?: 'true' | 'false';
+        /**
+         * `true` for the tasks an agent made that their person has not taken up and that are not done: the Inbox’s.
+         */
+        awaitingTriage?: 'true' | 'false';
+        /**
+         * The tasks To do may list on this day: on it or due on it, put on an earlier day and still open (or ticked done that day), due before it and overdue (or ticked done that day); never one taken off To do. Needs `today` and `timeZone`.
+         */
+        todoDay?: string;
+        /**
+         * The reader’s day, with `todoDay`: what is open from an earlier day comes along only from today on.
+         */
+        today?: string;
+        /**
+         * The reader’s zone as an IANA name (an offset such as `+05:30` is refused), with `todoDay`: what “ticked done that day” is read in.
+         */
+        timeZone?: string;
+        /**
+         * Tasks per page: 50 unless asked, at most 200.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`.
+         */
+        cursor?: string;
     };
     url: '/api/v1/tasks';
 };
@@ -17360,7 +17443,7 @@ export type FindTasksErrors = {
 export type FindTasksError = FindTasksErrors[keyof FindTasksErrors];
 
 export type FindTasksResponses = {
-    200: Array<TaskResponseDto>;
+    200: TaskListPageResponseDto;
 };
 
 export type FindTasksResponse = FindTasksResponses[keyof FindTasksResponses];
@@ -18092,6 +18175,32 @@ export type FindTaskCountsResponses = {
 };
 
 export type FindTaskCountsResponse = FindTaskCountsResponses[keyof FindTaskCountsResponses];
+
+export type FindTaskBreakdownData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/plan/breakdown';
+};
+
+export type FindTaskBreakdownErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindTaskBreakdownError = FindTaskBreakdownErrors[keyof FindTaskBreakdownErrors];
+
+export type FindTaskBreakdownResponses = {
+    200: TaskBreakdownResponseDto;
+};
+
+export type FindTaskBreakdownResponse = FindTaskBreakdownResponses[keyof FindTaskBreakdownResponses];
 
 export type FindAnalyticsBreakdownData = {
     body?: never;

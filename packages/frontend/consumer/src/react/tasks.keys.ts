@@ -3,16 +3,20 @@
 import type { TaskStatus } from '@oppenheimer/shared/schemas/task';
 import type { BoardFilter } from '../modules/tasks/board';
 import type { PlanStatsQuery } from '../modules/tasks/plan-stats';
+import type { TaskFilter } from '../modules/tasks/task.entity';
 import type { WorkAnalyticsQuery, WorkMilestonesQuery } from '../modules/tasks/work-analytics';
 
 /**
- * Three reads of the board's tasks, all under `lists()`, so a change to a task
- * (and the workspace's `task.changed`) refreshes all three: `list()`, every
- * task of the workspace, which To do, the calendar and the dialogs read (a
- * session's tasks are a `select` over it); `column(status, filter)`, one board
- * column read a page at a time, as the board narrows it; and
- * `countsOf(filter, today)`, the board header's counts, counted by the API.
- * `list()` is `lists()` itself, so a write to it is exact, never a prefix.
+ * The reads of the board's tasks, all under `lists()`, so a change to a task
+ * (and the workspace's `task.changed`) refreshes every one. None of them is
+ * every task of the workspace: each asks the API for what one screen draws.
+ * `walk(filter)` is the tasks a filter keeps, walked page by page (a
+ * calendar's window, a day of To do, the Inbox's, Add tasks' open ones, a
+ * project's); `detail(id)` is one task (its dialog, Start session);
+ * `breakdown()` is the tasks counted per project and milestone (the filter
+ * row, the timeline); `column(status, filter)` is one board column read a
+ * page at a time, as the board narrows it; and `countsOf(filter, today)` is
+ * the board header's counts, counted by the API.
  *
  * `placedIn(status, filter)` is not a read: it holds the cards this client
  * wrote into a column past the pages it has read (`tasks.columns.ts`), so a
@@ -22,7 +26,11 @@ import type { WorkAnalyticsQuery, WorkMilestonesQuery } from '../modules/tasks/w
 export const tasksKeys = {
   all: ['tasks'] as const,
   lists: () => [...tasksKeys.all, 'list'] as const,
-  list: () => [...tasksKeys.lists()] as const,
+  walks: () => [...tasksKeys.lists(), 'walk'] as const,
+  walk: (filter: TaskFilter) => [...tasksKeys.walks(), filter] as const,
+  details: () => [...tasksKeys.lists(), 'detail'] as const,
+  detail: (id: string) => [...tasksKeys.details(), id] as const,
+  breakdown: () => [...tasksKeys.lists(), 'breakdown'] as const,
   columns: () => [...tasksKeys.lists(), 'column'] as const,
   column: (status: TaskStatus, filter: BoardFilter) =>
     [...tasksKeys.columns(), status, filter] as const,

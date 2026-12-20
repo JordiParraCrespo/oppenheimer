@@ -32,8 +32,8 @@ import { StartSessionFolder } from './start-session-folder';
 
 /**
  * Start session's form, in `StartSessionDialog`'s `QueryState.Data`: it reads
- * the tasks, the projects and the hosts with their presence under Suspense,
- * side by side, and finds the task it is given and its project. Whether
+ * the task it is given (by its id), the projects and the hosts with their
+ * presence under Suspense, side by side, and finds the task's project. Whether
  * the reader has a Cursor key is read beside them, without holding the form:
  * until it answers, Cursor is offered disabled. The repositories the
  * workspace's GitHub installations reach are read the same way: the project's
@@ -46,9 +46,8 @@ import { StartSessionFolder } from './start-session-folder';
 export function StartSessionDraft({ taskId, onClose }: { taskId: string; onClose: () => void }) {
   const { t } = useTranslation();
   const resolveError = useErrorMessage();
-  const { tasks, projects, hosts, error } = useSuspenseStartSession();
+  const { task, projects, hosts, error } = useSuspenseStartSession(taskId);
   const { data: cloudStatus } = useCloudAgentStatus();
-  const task = tasks.find((row) => row.id === taskId);
   const project = projects.find((row) => row.id === task?.projectId);
   const installations = useInstallations();
   const reachable = useInstallationRepositoriesFor(

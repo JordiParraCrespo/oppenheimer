@@ -3,6 +3,7 @@ import { OppenheimerClient } from '../client';
 import { listAutomationsQuery } from '../tools/automations.tools';
 import { waitForTurn } from '../tools/bots.tools';
 import { promptInput, sessionBody, waitForSession } from '../tools/sessions.tools';
+import { listTasksQuery } from '../tools/tasks.tools';
 
 /**
  * What an agent on one host needs to hand work to another: a session started
@@ -192,5 +193,32 @@ describe('listAutomationsQuery', () => {
 
   it('starts on the first page at the API’s default size', () => {
     expect(listAutomationsQuery({})).toMatchObject({ page: 1, limit: 25 });
+  });
+});
+
+/**
+ * `list_tasks` returned every task in one answer. The API now answers a page
+ * at a time: what breaks this is a tool that can only ever read the first
+ * page, or that drops the columns the agent asked for.
+ */
+describe('listTasksQuery', () => {
+  it('asks the API for the cursor, the size and the columns the agent named', () => {
+    expect(
+      listTasksQuery({
+        project_id: 'p-1',
+        status: ['review', 'done'],
+        cursor: 'next-1',
+        limit: 100,
+      }),
+    ).toEqual({ projectId: 'p-1', status: 'review,done', cursor: 'next-1', limit: 100 });
+  });
+
+  it('starts on the first page at the API’s default size', () => {
+    expect(listTasksQuery({})).toEqual({
+      projectId: undefined,
+      status: undefined,
+      cursor: undefined,
+      limit: 50,
+    });
   });
 });

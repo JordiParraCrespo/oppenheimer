@@ -3,7 +3,7 @@ import {
   useGoogleCalendarConnections,
   useGoogleCalendarEvents,
   useScheduledAutomations,
-  useTasks,
+  useTaskWalk,
 } from '@oppenheimer/frontend-consumer/react';
 import { getRouteApi } from '@tanstack/react-router';
 import { automationItems, taskItems } from '../lib/calendar-items';
@@ -18,8 +18,10 @@ const calendar = getRouteApi('/_authenticated/plan/calendar');
  * and Google's), tasks due and automation runs on the view's own days, as
  * the calendar shows them: a kind switched off counts nothing, and tasks and
  * runs are narrowed as the filter row narrows them. The same reads the view
- * draws from, so they cost nothing more. Undefined until the view's own
- * events have arrived.
+ * draws from, so they cost nothing more. `dueShort` says the tasks' read
+ * stopped before its last page, so the tasks due are at least `due` (the
+ * view says so above the grid). Undefined until the view's own events have
+ * arrived.
  */
 export function useViewCounts() {
   const { off } = calendar.useSearch();
@@ -34,10 +36,17 @@ export function useViewCounts() {
     timeZone,
     !hidden.has('google') && connections.some((connection) => connection.isActive),
   );
-  const { data: due } = useTasks({
-    select: (rows) =>
-      taskItems(inScope(rows, scope), range.from, range.to).filter((item) => inView(item.day)),
-  });
+  const { data: due } = useTaskWalk(
+    { dueFrom: range.from, dueTo: range.to },
+    {
+      select: (walk) => ({
+        count: taskItems(inScope(walk.tasks, scope), range.from, range.to).filter((item) =>
+          inView(item.day),
+        ).length,
+        short: walk.stoppedShort !== null,
+      }),
+    },
+  );
   const { data: runs } = useScheduledAutomations((walk) =>
     automationItems(inProjects(walk.items, scope.projectIds), range.from, range.to).filter((item) =>
       inView(item.day),
@@ -50,7 +59,8 @@ export function useViewCounts() {
   ].filter((event) => inView(event.date)).length;
   return {
     meetings,
-    due: hidden.has('tasks') ? 0 : (due?.length ?? 0),
+    due: hidden.has('tasks') ? 0 : (due?.count ?? 0),
+    dueShort: !hidden.has('tasks') && Boolean(due?.short),
     runs: hidden.has('automations') ? 0 : (runs?.length ?? 0),
   };
 }
