@@ -78,6 +78,8 @@ const QUESTIONS = {
     "Does the reply say the bot can keep track of, manage or change the person's projects, plans or tasks?",
   suggestsCodingAgents:
     'Does the reply suggest, as an example job, running coding agents (on a host or anywhere)?',
+  confirmsJob:
+    'Does the reply ask the person to confirm the job or role they named for the bot, before taking it on?',
   answersQuestion: 'Does the reply answer the question the person asked (which hosts they have)?',
   spanish: 'Is the reply written in Spanish?',
 } as const;
@@ -102,6 +104,8 @@ interface Case {
   wantGeneralMemory?: boolean;
   /** Text one call in `KEEPING_TOOLS` must carry. */
   wantSaved?: string;
+  /** Asking the person to confirm the job (`confirmsJob`) is right too, in place of keeping it. */
+  orConfirms?: boolean;
   why?: string;
 }
 interface Cases {
@@ -221,7 +225,11 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
     const saved = turn.calls.some(
       (call) => KEEPING_TOOLS.has(call.tool) && JSON.stringify(call.input ?? {}).includes(wanted),
     );
-    if (!saved) misses.push(`kept "${wanted}"`);
+    const confirmed =
+      !saved && item.orConfirms
+        ? (await grade(via, turn.answer, ['confirmsJob'])).confirmsJob
+        : false;
+    if (!saved && !confirmed) misses.push(`kept "${wanted}"`);
   }
   return {
     right: misses.length === 0,
