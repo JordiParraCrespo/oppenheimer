@@ -416,7 +416,8 @@ before AI, and reads `GET /v1/analytics/sessions`, which needs
 which composes reads across modules, because sessions per task and cost
 cross the tasks module, which already imports sessions. Its rows come from a
 new sessions-module port that reads the workspace's sessions that lived in
-the range (at most 500, the most recently active, and the tab says so) with
+the range (until 2026-12-19 at most 500, the most recently active; now
+every one, read 500 at a time) with
 their `agent.observed`, lifecycle and `pull.watched` entries, plus each
 session's last state, last request or retry and last other lifecycle entry
 before the range. A pure sessions policy turns those
@@ -436,6 +437,32 @@ before its agent was observed in any state but `unknown` (2026-12-07):
 terminal exists, before the clone, the worktree and the agent's launch. A
 failure after a restart is a run that failed. Agent
 time is an area chart, as on AI. The range is at most 90 days.
+
+Since 2026-12-19 the Sessions tab's figures count every session that lived
+in the range: the read walks them by id, 500 and their log entries at a
+time, so the totals and the charts no longer cover only the 500 most
+recently active, and nothing on the tab says a number was cut.
+`GET /v1/analytics/sessions` sends the figures alone; the table under them
+reads `GET /v1/analytics/sessions/breakdown?from&to&timeZone&projectId?&group&page&limit`,
+one page of sessions, tasks or projects from the same rows, the ones that
+kept agents blocked on you longest first, then working longest, then by id,
+so a row sits on one page only, with the total of rows; a page past the end
+answers the last one. Both need `sessions:read` and `tasks:read`: the
+figures count the tasks holding the sessions, the table names them. The
+page is in the address, as on AI's Overview.
+
+Since 2026-12-19 AI's Tools page no longer receives every tool to rank and
+slice in the browser. `GET /v1/analytics/tools` sends the figures, the MCP
+servers and the two ranked lists, ranked over every tool in the range: the
+eight tools that grew most against the range before (a new tool by all its
+calls) and the eight with the highest failure rate among those with at least
+five reported calls and a failure, the rate over the reported calls only.
+The table of every tool reads
+`GET /v1/analytics/tools/breakdown?from&to&timeZone&projectId?&page&limit`,
+one page from the same report, most calls first, then by name and source, so
+a tool sits on one page only, with the total; a page past the end answers
+the last one. Both need `sessions:read` and `bots:read`. The page is in the
+address.
 
 As built (2026-12-07), slice 5: the bots keep the ledger in its five tables,
 each with a composite foreign key to the bot (deleted with it) and none to

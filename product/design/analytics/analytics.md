@@ -315,13 +315,19 @@ ZONE`). In a zone whose offset is not a whole hour (India's +5:30,
 Nepal's +5:45), an hour that straddles midnight is counted in the day it
 starts in, so a day's edge can be off by up to 45 minutes; finer buckets
 would fix it at four times the rows. Range capped at 366 days. Computed on read, no rollups, until a
-measured query is slow. The scopes are `sessions:read` and `tasks:read`,
-since its rows name the tasks that hold each session.
+measured query is slow. The scopes are `sessions:read` and `bots:read`,
+since its totals hold the bots' spend; it names no task.
+
+Where the range went is a second read,
+`GET /v1/analytics/breakdown?from&to&timeZone&projectId?&group&page&limit`,
+from the same sources: one page of sessions, tasks or projects, most
+attended first (then most expensive, then by id, so a row sits on one page
+only), with the total of rows. A page past the end answers the last one.
+Its scopes are `sessions:read` and `tasks:read`, since its rows name tasks.
 
 `compare` is off unless asked (`compare=true`), and reads the range of the
-same length just before. The answer lists at most 500 sessions, most
-attended first, and says when it cut the list; the totals, the projects
-and the tasks count every session. Time is the reader's own; tokens, tools
+same length just before. Neither read cuts a list: the breakdown reaches
+every session in the range a page at a time. Time is the reader's own; tokens, tools
 and the plan are the workspace's, since an agent's work is nobody's
 attention.
 

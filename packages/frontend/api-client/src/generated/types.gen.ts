@@ -4218,6 +4218,78 @@ export type WorkAnalyticsResponseDto = {
     milestoneRows: Array<WorkRowDto>;
 };
 
+export type AnalyticsBreakdownRowDto = {
+    /**
+     * Seconds the tab was in front, focused, with input within your idle threshold.
+     */
+    attendedSeconds: number;
+    /**
+     * Seconds a session’s tab was in front.
+     */
+    openSeconds: number;
+    /**
+     * Input plus output tokens the agents spent, and on the range’s totals the bots too (see `bySource`).
+     */
+    tokens: number;
+    /**
+     * What those tokens would cost at API list prices, in US dollars; null when there were tokens and none of their models has a price.
+     */
+    costUsd?: number | null;
+    /**
+     * Input plus output tokens of models the price table has no row for.
+     */
+    unpricedTokens: number;
+    /**
+     * Percentage points of a 5-hour plan window spent; null when no account behind the row reports its limits.
+     */
+    fiveHourPercent?: number | null;
+    /**
+     * Percentage points of the weekly plan window spent; null when no account behind the row reports its limits.
+     */
+    sevenDayPercent?: number | null;
+    /**
+     * Tool calls the agents made, and on the range’s totals the bots’.
+     */
+    toolCalls: number;
+    /**
+     * The session, task or project.
+     */
+    id: string;
+    /**
+     * A session's name or a task's title; null for a project, which clients name.
+     */
+    name?: string | null;
+    /**
+     * The project a session or a project row is; null for a task, which spans them.
+     */
+    projectId?: string | null;
+    /**
+     * Sessions counted; 1 for a session.
+     */
+    sessions: number;
+};
+
+export type AnalyticsBreakdownMetaDto = {
+    /**
+     * Rows in the whole breakdown, across all pages.
+     */
+    total: number;
+    /**
+     * 1-based page answered; the last one when the one asked for is past the end.
+     */
+    page: number;
+    /**
+     * Rows per page.
+     */
+    limit: number;
+    totalPages: number;
+};
+
+export type AnalyticsBreakdownResponseDto = {
+    data: Array<AnalyticsBreakdownRowDto>;
+    meta: AnalyticsBreakdownMetaDto;
+};
+
 export type AnalyticsTotalsDto = {
     /**
      * Seconds the tab was in front, focused, with input within your idle threshold.
@@ -4391,130 +4463,6 @@ export type AnalyticsToolDto = {
     previousCalls?: number | null;
 };
 
-export type AnalyticsSessionDto = {
-    /**
-     * Seconds the tab was in front, focused, with input within your idle threshold.
-     */
-    attendedSeconds: number;
-    /**
-     * Seconds a session’s tab was in front.
-     */
-    openSeconds: number;
-    /**
-     * Input plus output tokens the agents spent, and on the range’s totals the bots too (see `bySource`).
-     */
-    tokens: number;
-    /**
-     * What those tokens would cost at API list prices, in US dollars; null when there were tokens and none of their models has a price.
-     */
-    costUsd?: number | null;
-    /**
-     * Input plus output tokens of models the price table has no row for.
-     */
-    unpricedTokens: number;
-    /**
-     * Percentage points of a 5-hour plan window spent; null when no account behind the row reports its limits.
-     */
-    fiveHourPercent?: number | null;
-    /**
-     * Percentage points of the weekly plan window spent; null when no account behind the row reports its limits.
-     */
-    sevenDayPercent?: number | null;
-    /**
-     * Tool calls the agents made, and on the range’s totals the bots’.
-     */
-    toolCalls: number;
-    sessionId: string;
-    name: string;
-    projectId: string;
-    agent: string;
-    /**
-     * The tasks that hold the session.
-     */
-    taskIds: Array<string>;
-};
-
-export type AnalyticsProjectDto = {
-    /**
-     * Seconds the tab was in front, focused, with input within your idle threshold.
-     */
-    attendedSeconds: number;
-    /**
-     * Seconds a session’s tab was in front.
-     */
-    openSeconds: number;
-    /**
-     * Input plus output tokens the agents spent, and on the range’s totals the bots too (see `bySource`).
-     */
-    tokens: number;
-    /**
-     * What those tokens would cost at API list prices, in US dollars; null when there were tokens and none of their models has a price.
-     */
-    costUsd?: number | null;
-    /**
-     * Input plus output tokens of models the price table has no row for.
-     */
-    unpricedTokens: number;
-    /**
-     * Percentage points of a 5-hour plan window spent; null when no account behind the row reports its limits.
-     */
-    fiveHourPercent?: number | null;
-    /**
-     * Percentage points of the weekly plan window spent; null when no account behind the row reports its limits.
-     */
-    sevenDayPercent?: number | null;
-    /**
-     * Tool calls the agents made, and on the range’s totals the bots’.
-     */
-    toolCalls: number;
-    projectId: string;
-    /**
-     * Sessions counted.
-     */
-    sessions: number;
-};
-
-export type AnalyticsTaskDto = {
-    /**
-     * Seconds the tab was in front, focused, with input within your idle threshold.
-     */
-    attendedSeconds: number;
-    /**
-     * Seconds a session’s tab was in front.
-     */
-    openSeconds: number;
-    /**
-     * Input plus output tokens the agents spent, and on the range’s totals the bots too (see `bySource`).
-     */
-    tokens: number;
-    /**
-     * What those tokens would cost at API list prices, in US dollars; null when there were tokens and none of their models has a price.
-     */
-    costUsd?: number | null;
-    /**
-     * Input plus output tokens of models the price table has no row for.
-     */
-    unpricedTokens: number;
-    /**
-     * Percentage points of a 5-hour plan window spent; null when no account behind the row reports its limits.
-     */
-    fiveHourPercent?: number | null;
-    /**
-     * Percentage points of the weekly plan window spent; null when no account behind the row reports its limits.
-     */
-    sevenDayPercent?: number | null;
-    /**
-     * Tool calls the agents made, and on the range’s totals the bots’.
-     */
-    toolCalls: number;
-    taskId: string;
-    title: string;
-    /**
-     * Sessions counted.
-     */
-    sessions: number;
-};
-
 export type AnalyticsResponseDto = {
     from: string;
     to: string;
@@ -4557,27 +4505,57 @@ export type AnalyticsResponseDto = {
      */
     tools: Array<AnalyticsToolDto>;
     /**
-     * Most attended first, then most expensive; at most 500.
-     */
-    sessions: Array<AnalyticsSessionDto>;
-    /**
-     * Whether more sessions counted than `sessions` lists.
-     */
-    sessionsTruncated: boolean;
-    /**
-     * Most attended first.
-     */
-    projects: Array<AnalyticsProjectDto>;
-    /**
-     * Most attended first.
-     */
-    tasks: Array<AnalyticsTaskDto>;
-    /**
      * The range before; null without `compare=true`.
      */
     previous?: AnalyticsTotalsDto | null;
     previousFrom?: string | null;
     previousTo?: string | null;
+};
+
+export type SessionAnalyticsBreakdownRowDto = {
+    /**
+     * Seconds of the range from the request (or the range’s start) to the close, the range’s end or now.
+     */
+    durationSeconds: number;
+    /**
+     * Null when not measured.
+     */
+    workingSeconds?: number | null;
+    /**
+     * Null when not measured.
+     */
+    blockedSeconds?: number | null;
+    restarts: number;
+    pullsFollowed: number;
+    /**
+     * Your attended seconds on it.
+     */
+    attendedSeconds: number;
+    /**
+     * At API list prices, US dollars; null when no tokens were reported or none has a price.
+     */
+    costUsd?: number | null;
+    /**
+     * The session, task or project.
+     */
+    id: string;
+    /**
+     * A session's name or a task's title; null for a project, which clients name.
+     */
+    name?: string | null;
+    /**
+     * The project a session or a project row is; null for a task, which spans them.
+     */
+    projectId?: string | null;
+    /**
+     * Sessions counted; 1 for a session.
+     */
+    sessions: number;
+};
+
+export type SessionAnalyticsBreakdownResponseDto = {
+    data: Array<SessionAnalyticsBreakdownRowDto>;
+    meta: AnalyticsBreakdownMetaDto;
 };
 
 export type SessionAnalyticsTotalsDto = {
@@ -4688,95 +4666,6 @@ export type SessionHostCountDto = {
     workingSeconds: number;
 };
 
-export type SessionAnalyticsSessionDto = {
-    /**
-     * Seconds of the range from the request (or the range’s start) to the close, the range’s end or now.
-     */
-    durationSeconds: number;
-    /**
-     * Null when not measured.
-     */
-    workingSeconds?: number | null;
-    /**
-     * Null when not measured.
-     */
-    blockedSeconds?: number | null;
-    restarts: number;
-    pullsFollowed: number;
-    /**
-     * Your attended seconds on it.
-     */
-    attendedSeconds: number;
-    /**
-     * At API list prices, US dollars; null when no tokens were reported or none has a price.
-     */
-    costUsd?: number | null;
-    sessionId: string;
-    name: string;
-    projectId: string;
-    hostId?: string | null;
-    agent: string;
-    place: 'worktree' | 'folder' | 'cloud';
-    origin: 'person' | 'automation' | 'review' | 'bot';
-    taskIds: Array<string>;
-    failedStarts: number;
-};
-
-export type SessionAnalyticsProjectDto = {
-    /**
-     * Seconds of the range from the request (or the range’s start) to the close, the range’s end or now.
-     */
-    durationSeconds: number;
-    /**
-     * Null when not measured.
-     */
-    workingSeconds?: number | null;
-    /**
-     * Null when not measured.
-     */
-    blockedSeconds?: number | null;
-    restarts: number;
-    pullsFollowed: number;
-    /**
-     * Your attended seconds on it.
-     */
-    attendedSeconds: number;
-    /**
-     * At API list prices, US dollars; null when no tokens were reported or none has a price.
-     */
-    costUsd?: number | null;
-    projectId: string;
-    sessions: number;
-};
-
-export type SessionAnalyticsTaskDto = {
-    /**
-     * Seconds of the range from the request (or the range’s start) to the close, the range’s end or now.
-     */
-    durationSeconds: number;
-    /**
-     * Null when not measured.
-     */
-    workingSeconds?: number | null;
-    /**
-     * Null when not measured.
-     */
-    blockedSeconds?: number | null;
-    restarts: number;
-    pullsFollowed: number;
-    /**
-     * Your attended seconds on it.
-     */
-    attendedSeconds: number;
-    /**
-     * At API list prices, US dollars; null when no tokens were reported or none has a price.
-     */
-    costUsd?: number | null;
-    taskId: string;
-    title: string;
-    sessions: number;
-};
-
 export type SessionAnalyticsResponseDto = {
     from: string;
     to: string;
@@ -4786,10 +4675,6 @@ export type SessionAnalyticsResponseDto = {
      * Every day of the range, `YYYY-MM-DD`; every `…ByDay` follows it.
      */
     days: Array<string>;
-    /**
-     * More sessions lived in the range than one read takes; the figures cover the most recently active.
-     */
-    truncated: boolean;
     totals: SessionAnalyticsTotalsDto;
     /**
      * Seconds working per day.
@@ -4818,9 +4703,39 @@ export type SessionAnalyticsResponseDto = {
      * Cloud sessions run on no host and are not here.
      */
     hosts: Array<SessionHostCountDto>;
-    sessions: Array<SessionAnalyticsSessionDto>;
-    projects: Array<SessionAnalyticsProjectDto>;
-    tasks: Array<SessionAnalyticsTaskDto>;
+};
+
+export type ToolAnalyticsToolDto = {
+    calls: number;
+    /**
+     * Calls whose result was an error; null when no agent behind them said.
+     */
+    errors?: number | null;
+    /**
+     * Calls whose agent said whether they failed: what a failure rate divides by.
+     */
+    measuredCalls: number;
+    /**
+     * An agent’s tool in a session, or a bot’s own.
+     */
+    source: 'sessions' | 'bots';
+    /**
+     * As called; an agent’s MCP tool keeps `mcp__server__tool`.
+     */
+    tool: string;
+    /**
+     * The MCP server of an agent’s MCP tool; null for an agent’s own tools and every bot’s.
+     */
+    server?: string | null;
+    /**
+     * Calls in the range before; 0 for a tool that appeared.
+     */
+    previousCalls: number;
+};
+
+export type ToolAnalyticsBreakdownResponseDto = {
+    data: Array<ToolAnalyticsToolDto>;
+    meta: AnalyticsBreakdownMetaDto;
 };
 
 export type ToolAnalyticsTotalsDto = {
@@ -4872,7 +4787,7 @@ export type ToolCallsByDayDto = {
     bots?: Array<number> | null;
 };
 
-export type ToolAnalyticsToolDto = {
+export type ToolAnalyticsFailingToolDto = {
     calls: number;
     /**
      * Calls whose result was an error; null when no agent behind them said.
@@ -4895,17 +4810,13 @@ export type ToolAnalyticsToolDto = {
      */
     server?: string | null;
     /**
-     * In the order of `days`.
-     */
-    callsByDay: Array<number>;
-    /**
-     * Reported failures, in the order of `days`.
-     */
-    errorsByDay: Array<number>;
-    /**
      * Calls in the range before; 0 for a tool that appeared.
      */
     previousCalls: number;
+    /**
+     * Failures over the calls whose agent reported them, 0 to 1.
+     */
+    rate: number;
 };
 
 export type ToolAnalyticsServerDto = {
@@ -4952,9 +4863,13 @@ export type ToolAnalyticsResponseDto = {
      */
     errorsByDay: Array<number>;
     /**
-     * Most calls first.
+     * At most 8 tools whose calls grew most against the range before, a tool that appeared by all its calls. Every tool is `GET /analytics/tools/breakdown`.
      */
-    tools: Array<ToolAnalyticsToolDto>;
+    grown: Array<ToolAnalyticsToolDto>;
+    /**
+     * At most 8 tools by the share of their reported calls that failed, of those with at least 5 reported calls and a failure.
+     */
+    failing: Array<ToolAnalyticsFailingToolDto>;
     /**
      * Most calls first.
      */
@@ -17691,6 +17606,44 @@ export type FindWorkAnalyticsResponses = {
 
 export type FindWorkAnalyticsResponse = FindWorkAnalyticsResponses[keyof FindWorkAnalyticsResponses];
 
+export type FindAnalyticsBreakdownData = {
+    body?: never;
+    path?: never;
+    query: {
+        limit?: number;
+        page?: number;
+        group: 'sessions' | 'tasks' | 'projects';
+        projectId?: string;
+        timeZone: string;
+        to: string;
+        from: string;
+    };
+    url: '/api/v1/analytics/breakdown';
+};
+
+export type FindAnalyticsBreakdownErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindAnalyticsBreakdownError = FindAnalyticsBreakdownErrors[keyof FindAnalyticsBreakdownErrors];
+
+export type FindAnalyticsBreakdownResponses = {
+    200: AnalyticsBreakdownResponseDto;
+};
+
+export type FindAnalyticsBreakdownResponse = FindAnalyticsBreakdownResponses[keyof FindAnalyticsBreakdownResponses];
+
 export type FindAnalyticsData = {
     body?: never;
     path?: never;
@@ -17727,6 +17680,44 @@ export type FindAnalyticsResponses = {
 
 export type FindAnalyticsResponse = FindAnalyticsResponses[keyof FindAnalyticsResponses];
 
+export type FindSessionAnalyticsBreakdownData = {
+    body?: never;
+    path?: never;
+    query: {
+        limit?: number;
+        page?: number;
+        group: 'sessions' | 'tasks' | 'projects';
+        projectId?: string;
+        timeZone: string;
+        to: string;
+        from: string;
+    };
+    url: '/api/v1/analytics/sessions/breakdown';
+};
+
+export type FindSessionAnalyticsBreakdownErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindSessionAnalyticsBreakdownError = FindSessionAnalyticsBreakdownErrors[keyof FindSessionAnalyticsBreakdownErrors];
+
+export type FindSessionAnalyticsBreakdownResponses = {
+    200: SessionAnalyticsBreakdownResponseDto;
+};
+
+export type FindSessionAnalyticsBreakdownResponse = FindSessionAnalyticsBreakdownResponses[keyof FindSessionAnalyticsBreakdownResponses];
+
 export type FindSessionAnalyticsData = {
     body?: never;
     path?: never;
@@ -17761,6 +17752,43 @@ export type FindSessionAnalyticsResponses = {
 };
 
 export type FindSessionAnalyticsResponse = FindSessionAnalyticsResponses[keyof FindSessionAnalyticsResponses];
+
+export type FindToolAnalyticsBreakdownData = {
+    body?: never;
+    path?: never;
+    query: {
+        limit?: number;
+        page?: number;
+        projectId?: string;
+        timeZone: string;
+        to: string;
+        from: string;
+    };
+    url: '/api/v1/analytics/tools/breakdown';
+};
+
+export type FindToolAnalyticsBreakdownErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindToolAnalyticsBreakdownError = FindToolAnalyticsBreakdownErrors[keyof FindToolAnalyticsBreakdownErrors];
+
+export type FindToolAnalyticsBreakdownResponses = {
+    200: ToolAnalyticsBreakdownResponseDto;
+};
+
+export type FindToolAnalyticsBreakdownResponse = FindToolAnalyticsBreakdownResponses[keyof FindToolAnalyticsBreakdownResponses];
 
 export type FindToolAnalyticsData = {
     body?: never;

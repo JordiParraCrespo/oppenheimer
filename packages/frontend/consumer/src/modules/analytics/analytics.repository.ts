@@ -1,11 +1,15 @@
 import {
+  type AnalyticsBreakdownResponseDto,
   type AnalyticsResponseDto,
   type AnalyticsTotalsDto,
   type BotAnalyticsResponseDto,
   heyApiSdk,
   type LimitAnalyticsResponseDto,
+  type SessionAnalyticsBreakdownResponseDto,
   type SessionAnalyticsResponseDto,
+  type ToolAnalyticsBreakdownResponseDto,
   type ToolAnalyticsResponseDto,
+  type ToolAnalyticsToolDto,
 } from '@oppenheimer/api-client';
 import { callApi } from '@oppenheimer/frontend-core';
 import { injectable } from 'inversify';
@@ -13,17 +17,27 @@ import type {
   LimitAnalytics,
   LimitAnalyticsQuery,
   ToolAnalytics,
+  ToolAnalyticsBreakdown,
+  ToolAnalyticsBreakdownQuery,
   ToolAnalyticsQuery,
+  ToolAnalyticsTool,
 } from './ai-pages';
 import type {
   Analytics,
+  AnalyticsBreakdown,
+  AnalyticsBreakdownQuery,
   AnalyticsQuery,
   AnalyticsSourceFigures,
   AnalyticsTotals,
 } from './analytics';
 import { AnalyticsErrors } from './analytics.errors';
 import type { BotAnalytics, BotAnalyticsQuery } from './bot-analytics';
-import type { SessionAnalytics, SessionAnalyticsQuery } from './session-analytics';
+import type {
+  SessionAnalytics,
+  SessionAnalyticsBreakdown,
+  SessionAnalyticsBreakdownQuery,
+  SessionAnalyticsQuery,
+} from './session-analytics';
 
 /** A row's figures, with what was not measured as `null` whether the API left it out or sent it. */
 function toTotals(data: AnalyticsTotalsDto): AnalyticsTotals {
@@ -74,46 +88,12 @@ function toAnalytics(data: AnalyticsResponseDto): Analytics {
       errors: row.errors ?? null,
       previousCalls: row.previousCalls ?? null,
     })),
-    sessions: data.sessions.map((row) => ({
-      ...toTotals(row),
-      sessionId: row.sessionId,
-      name: row.name,
-      projectId: row.projectId,
-      agent: row.agent,
-      taskIds: row.taskIds,
-    })),
-    sessionsTruncated: data.sessionsTruncated,
-    projects: data.projects.map((row) => ({
-      ...toTotals(row),
-      projectId: row.projectId,
-      sessions: row.sessions,
-    })),
-    tasks: data.tasks.map((row) => ({
-      ...toTotals(row),
-      taskId: row.taskId,
-      title: row.title,
-      sessions: row.sessions,
-    })),
     previous: data.previous ? toTotals(data.previous) : null,
   };
 }
 
 /** The Sessions tab's read, with what was not measured as `null` whether the API left it out or sent it. */
 function toSessionAnalytics(data: SessionAnalyticsResponseDto): SessionAnalytics {
-  const figures = <
-    T extends {
-      workingSeconds?: number | null;
-      blockedSeconds?: number | null;
-      costUsd?: number | null;
-    },
-  >(
-    row: T,
-  ) => ({
-    ...row,
-    workingSeconds: row.workingSeconds ?? null,
-    blockedSeconds: row.blockedSeconds ?? null,
-    costUsd: row.costUsd ?? null,
-  });
   const { totals } = data;
   return {
     ...data,
@@ -133,9 +113,31 @@ function toSessionAnalytics(data: SessionAnalyticsResponseDto): SessionAnalytics
       answers: day.answers,
     })),
     slowestHour: data.slowestHour ?? null,
-    sessions: data.sessions.map((row) => ({ ...figures(row), hostId: row.hostId ?? null })),
-    projects: data.projects.map(figures),
-    tasks: data.tasks.map(figures),
+  };
+}
+
+function toSessionBreakdown({
+  data,
+  meta,
+}: SessionAnalyticsBreakdownResponseDto): SessionAnalyticsBreakdown {
+  return {
+    rows: data.map((row) => ({
+      id: row.id,
+      name: row.name ?? null,
+      projectId: row.projectId ?? null,
+      sessions: row.sessions,
+      durationSeconds: row.durationSeconds,
+      workingSeconds: row.workingSeconds ?? null,
+      blockedSeconds: row.blockedSeconds ?? null,
+      restarts: row.restarts,
+      pullsFollowed: row.pullsFollowed,
+      attendedSeconds: row.attendedSeconds,
+      costUsd: row.costUsd ?? null,
+    })),
+    total: meta.total,
+    page: meta.page,
+    limit: meta.limit,
+    pages: meta.totalPages,
   };
 }
 
@@ -170,6 +172,19 @@ function toBotAnalytics(data: BotAnalyticsResponseDto): BotAnalytics {
   };
 }
 
+/** A tool's row, with failures nobody reported as `null` whether the API left them out or sent them. */
+function toTool(row: ToolAnalyticsToolDto): ToolAnalyticsTool {
+  return {
+    source: row.source,
+    tool: row.tool,
+    server: row.server ?? null,
+    calls: row.calls,
+    errors: row.errors ?? null,
+    measuredCalls: row.measuredCalls,
+    previousCalls: row.previousCalls,
+  };
+}
+
 /** AI's Tools page, with failures nobody reported as `null` whether the API left them out or sent them. */
 function toToolAnalytics(data: ToolAnalyticsResponseDto): ToolAnalytics {
   const calls = <T extends { errors?: number | null }>(row: T) => ({
@@ -190,8 +205,22 @@ function toToolAnalytics(data: ToolAnalyticsResponseDto): ToolAnalytics {
     },
     callsByDay: { sessions: data.callsByDay.sessions, bots: data.callsByDay.bots ?? null },
     errorsByDay: data.errorsByDay,
-    tools: data.tools.map((row) => ({ ...calls(row), server: row.server ?? null })),
+    grown: data.grown.map(toTool),
+    failing: data.failing.map((row) => ({ ...toTool(row), rate: row.rate })),
     servers: data.servers.map(calls),
+  };
+}
+
+function toToolBreakdown({
+  data,
+  meta,
+}: ToolAnalyticsBreakdownResponseDto): ToolAnalyticsBreakdown {
+  return {
+    rows: data.map(toTool),
+    total: meta.total,
+    page: meta.page,
+    limit: meta.limit,
+    pages: meta.totalPages,
   };
 }
 
@@ -214,6 +243,22 @@ function toLimitAnalytics(data: LimitAnalyticsResponseDto): LimitAnalytics {
   };
 }
 
+function toBreakdown({ data, meta }: AnalyticsBreakdownResponseDto): AnalyticsBreakdown {
+  return {
+    rows: data.map((row) => ({
+      ...toTotals(row),
+      id: row.id,
+      name: row.name ?? null,
+      projectId: row.projectId ?? null,
+      sessions: row.sessions,
+    })),
+    total: meta.total,
+    page: meta.page,
+    limit: meta.limit,
+    pages: meta.totalPages,
+  };
+}
+
 /** Analytics' one read: a range of the reader's days, against the range before it unless asked not to. */
 @injectable()
 export class AnalyticsRepository {
@@ -226,10 +271,24 @@ export class AnalyticsRepository {
     });
   }
 
+  /** One page of where a range went, by session, task or project, most attended first. */
+  breakdown(query: AnalyticsBreakdownQuery): Promise<AnalyticsBreakdown> {
+    return callApi(AnalyticsErrors.FETCH_FAILED, async (api) =>
+      toBreakdown(await api.body(heyApiSdk.findAnalyticsBreakdown({ query }))),
+    );
+  }
+
   /** AI's Tools page: the agents' and the bots' tool calls over a range of the reader's days. */
   tools(query: ToolAnalyticsQuery): Promise<ToolAnalytics> {
     return callApi(AnalyticsErrors.FETCH_FAILED, async (api) =>
       toToolAnalytics(await api.body(heyApiSdk.findToolAnalytics({ query }))),
+    );
+  }
+
+  /** One page of every tool called over a range, most calls first. */
+  toolsBreakdown(query: ToolAnalyticsBreakdownQuery): Promise<ToolAnalyticsBreakdown> {
+    return callApi(AnalyticsErrors.FETCH_FAILED, async (api) =>
+      toToolBreakdown(await api.body(heyApiSdk.findToolAnalyticsBreakdown({ query }))),
     );
   }
 
@@ -244,6 +303,13 @@ export class AnalyticsRepository {
   sessions(query: SessionAnalyticsQuery): Promise<SessionAnalytics> {
     return callApi(AnalyticsErrors.FETCH_FAILED, async (api) =>
       toSessionAnalytics(await api.body(heyApiSdk.findSessionAnalytics({ query }))),
+    );
+  }
+
+  /** One page of the Sessions tab's table, by session, task or project, waited on you first. */
+  sessionsBreakdown(query: SessionAnalyticsBreakdownQuery): Promise<SessionAnalyticsBreakdown> {
+    return callApi(AnalyticsErrors.FETCH_FAILED, async (api) =>
+      toSessionBreakdown(await api.body(heyApiSdk.findSessionAnalyticsBreakdown({ query }))),
     );
   }
 

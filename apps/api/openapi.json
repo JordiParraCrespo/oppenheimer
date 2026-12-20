@@ -21327,9 +21327,137 @@
         ]
       }
     },
+    "/api/v1/analytics/breakdown": {
+      "get": {
+        "description": "Your sessions over a range, measured as `GET /analytics` measures them, grouped by `group` (`sessions`, `tasks` or `projects`), most attended first, then most expensive, then by id. Every session that counted is in the rows and in `meta.total`; a page past the end answers the last page. A session in two tasks counts in both, so task rows are not a split of the total. Bots have no session and are in no row.",
+        "operationId": "findAnalyticsBreakdown",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 10,
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "group",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "sessions",
+                "tasks",
+                "projects"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "projectId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "Europe/Madrid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-12-04",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-11-05",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsBreakdownResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Where a range went, one page at a time",
+        "tags": [
+          "Analytics"
+        ]
+      }
+    },
     "/api/v1/analytics": {
       "get": {
-        "description": "Your open and attended time on sessions, the agents’ and the bots’ tokens and their cost at API prices, the plan’s share, models and tools, by day from `from` to `to` (included, at most 366 days) in `timeZone`, for the workspace or one project, by session, project and task. Every spend total is split by source (`bySource`: sessions, bots); a bot has no project, so with `projectId` the bots are left out and `botsLeftOut` says so. With `compare=true`, also the totals of the range of the same length before it.",
+        "description": "Your open and attended time on sessions, the agents’ and the bots’ tokens and their cost at API prices, the plan’s share, models and tools, by day from `from` to `to` (included, at most 366 days) in `timeZone`, for the workspace or one project. Where it went, by session, task or project, is `GET /analytics/breakdown`. Every spend total is split by source (`bySource`: sessions, bots); a bot has no project, so with `projectId` the bots are left out and `botsLeftOut` says so. With `compare=true`, also the totals of the range of the same length before it.",
         "operationId": "findAnalytics",
         "parameters": [
           {
@@ -21436,9 +21564,137 @@
         ]
       }
     },
+    "/api/v1/analytics/sessions/breakdown": {
+      "get": {
+        "description": "Every session that lived from `from` to `to` (included, at most 90 days) in `timeZone`, measured as `GET /analytics/sessions` measures them, grouped by `group` (`sessions`, `tasks` or `projects`): the ones that kept agents blocked on you longest first, then the ones working longest, then by id. Each row has its time open, working and blocked, your attended time, its cost at API prices, restarts and the pull requests followed. Every row is in `meta.total`; a page past the end answers the last page. A session in two tasks counts in both, so task rows are not a split of the whole.",
+        "operationId": "findSessionAnalyticsBreakdown",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 10,
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "group",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "sessions",
+                "tasks",
+                "projects"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "projectId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "Europe/Madrid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-12-04",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-11-05",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionAnalyticsBreakdownResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The Sessions tab’s table, one page at a time",
+        "tags": [
+          "Analytics"
+        ]
+      }
+    },
     "/api/v1/analytics/sessions": {
       "get": {
-        "description": "What the sessions did from `from` to `to` (included, at most 90 days) in `timeZone`, for the workspace or one project: the agents’ working, waiting-on-you and idle time per day from their observed states, how long you took to answer a blocked agent (median and p75, per day, and the slowest hour), starts by origin and agent with the failed ones, restarts, where they ran, the pull requests they followed, and each session, project and task with your attended time and its cost at API prices. Reads at most 500 sessions, the most recently active, and says so.",
+        "description": "What the sessions did from `from` to `to` (included, at most 90 days) in `timeZone`, for the workspace or one project: the agents’ working, waiting-on-you and idle time per day from their observed states, how long you took to answer a blocked agent (median and p75, per day, and the slowest hour), starts by origin and agent with the failed ones, restarts, where they ran, the pull requests they followed and how many sessions each task took, over every session that lived in the range. The same sessions by session, task or project, one page at a time, are `GET /analytics/sessions/breakdown`.",
         "operationId": "findSessionAnalytics",
         "parameters": [
           {
@@ -21533,9 +21789,124 @@
         ]
       }
     },
+    "/api/v1/analytics/tools/breakdown": {
+      "get": {
+        "description": "Every tool the agents in sessions and the bots called from `from` to `to` (included, at most 366 days) in `timeZone`, counted as `GET /analytics/tools` counts them: most calls first, then by name and source, so a tool sits on one page only. Each row has its calls, its failures and the calls whose agent reported them, and its calls in the range of the same length before. A bot’s tools are its own, under no MCP server; with `projectId` the bots are left out. Every tool is in `meta.total`; a page past the end answers the last page.",
+        "operationId": "findToolAnalyticsBreakdown",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 10,
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "projectId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "Europe/Madrid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-12-04",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-11-05",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolAnalyticsBreakdownResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Every tool called in a range, one page at a time",
+        "tags": [
+          "Analytics"
+        ]
+      }
+    },
     "/api/v1/analytics/tools": {
       "get": {
-        "description": "The tools the agents in sessions and the bots called from `from` to `to` (included, at most 366 days) in `timeZone`: calls and failures per tool, per MCP server and per day, split by source, each tool against the range of the same length before it. A bot’s tools are its own, under no MCP server. A bot has no project, so with `projectId` the bots are left out and `botsLeftOut` says so.",
+        "description": "The tools the agents in sessions and the bots called from `from` to `to` (included, at most 366 days) in `timeZone`: calls and failures per MCP server and per day, split by source, against the range of the same length before it, with the tools that grew most and the ones that failed most often. Every tool, one page at a time, is `GET /analytics/tools/breakdown`. A bot’s tools are its own, under no MCP server. A bot has no project, so with `projectId` the bots are left out and `botsLeftOut` says so.",
         "operationId": "findToolAnalytics",
         "parameters": [
           {
@@ -42610,6 +42981,123 @@
           "milestoneRows"
         ]
       },
+      "AnalyticsBreakdownRowDto": {
+        "type": "object",
+        "properties": {
+          "attendedSeconds": {
+            "type": "number",
+            "description": "Seconds the tab was in front, focused, with input within your idle threshold."
+          },
+          "openSeconds": {
+            "type": "number",
+            "description": "Seconds a session’s tab was in front."
+          },
+          "tokens": {
+            "type": "number",
+            "description": "Input plus output tokens the agents spent, and on the range’s totals the bots too (see `bySource`)."
+          },
+          "costUsd": {
+            "type": "number",
+            "nullable": true,
+            "description": "What those tokens would cost at API list prices, in US dollars; null when there were tokens and none of their models has a price."
+          },
+          "unpricedTokens": {
+            "type": "number",
+            "description": "Input plus output tokens of models the price table has no row for."
+          },
+          "fiveHourPercent": {
+            "type": "number",
+            "nullable": true,
+            "description": "Percentage points of a 5-hour plan window spent; null when no account behind the row reports its limits."
+          },
+          "sevenDayPercent": {
+            "type": "number",
+            "nullable": true,
+            "description": "Percentage points of the weekly plan window spent; null when no account behind the row reports its limits."
+          },
+          "toolCalls": {
+            "type": "number",
+            "description": "Tool calls the agents made, and on the range’s totals the bots’."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The session, task or project."
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "description": "A session's name or a task's title; null for a project, which clients name."
+          },
+          "projectId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid",
+            "description": "The project a session or a project row is; null for a task, which spans them."
+          },
+          "sessions": {
+            "type": "number",
+            "description": "Sessions counted; 1 for a session."
+          }
+        },
+        "required": [
+          "attendedSeconds",
+          "openSeconds",
+          "tokens",
+          "unpricedTokens",
+          "toolCalls",
+          "id",
+          "sessions"
+        ]
+      },
+      "AnalyticsBreakdownMetaDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "Rows in the whole breakdown, across all pages.",
+            "example": 59
+          },
+          "page": {
+            "type": "number",
+            "description": "1-based page answered; the last one when the one asked for is past the end.",
+            "example": 1
+          },
+          "limit": {
+            "type": "number",
+            "description": "Rows per page.",
+            "example": 10
+          },
+          "totalPages": {
+            "type": "number",
+            "example": 6
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "limit",
+          "totalPages"
+        ]
+      },
+      "AnalyticsBreakdownResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsBreakdownRowDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AnalyticsBreakdownMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
       "AnalyticsTotalsDto": {
         "type": "object",
         "properties": {
@@ -42919,198 +43407,6 @@
           "calls"
         ]
       },
-      "AnalyticsSessionDto": {
-        "type": "object",
-        "properties": {
-          "attendedSeconds": {
-            "type": "number",
-            "description": "Seconds the tab was in front, focused, with input within your idle threshold."
-          },
-          "openSeconds": {
-            "type": "number",
-            "description": "Seconds a session’s tab was in front."
-          },
-          "tokens": {
-            "type": "number",
-            "description": "Input plus output tokens the agents spent, and on the range’s totals the bots too (see `bySource`)."
-          },
-          "costUsd": {
-            "type": "number",
-            "nullable": true,
-            "description": "What those tokens would cost at API list prices, in US dollars; null when there were tokens and none of their models has a price."
-          },
-          "unpricedTokens": {
-            "type": "number",
-            "description": "Input plus output tokens of models the price table has no row for."
-          },
-          "fiveHourPercent": {
-            "type": "number",
-            "nullable": true,
-            "description": "Percentage points of a 5-hour plan window spent; null when no account behind the row reports its limits."
-          },
-          "sevenDayPercent": {
-            "type": "number",
-            "nullable": true,
-            "description": "Percentage points of the weekly plan window spent; null when no account behind the row reports its limits."
-          },
-          "toolCalls": {
-            "type": "number",
-            "description": "Tool calls the agents made, and on the range’s totals the bots’."
-          },
-          "sessionId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
-          },
-          "projectId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "agent": {
-            "type": "string",
-            "example": "claude-code"
-          },
-          "taskIds": {
-            "description": "The tasks that hold the session.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "attendedSeconds",
-          "openSeconds",
-          "tokens",
-          "unpricedTokens",
-          "toolCalls",
-          "sessionId",
-          "name",
-          "projectId",
-          "agent",
-          "taskIds"
-        ]
-      },
-      "AnalyticsProjectDto": {
-        "type": "object",
-        "properties": {
-          "attendedSeconds": {
-            "type": "number",
-            "description": "Seconds the tab was in front, focused, with input within your idle threshold."
-          },
-          "openSeconds": {
-            "type": "number",
-            "description": "Seconds a session’s tab was in front."
-          },
-          "tokens": {
-            "type": "number",
-            "description": "Input plus output tokens the agents spent, and on the range’s totals the bots too (see `bySource`)."
-          },
-          "costUsd": {
-            "type": "number",
-            "nullable": true,
-            "description": "What those tokens would cost at API list prices, in US dollars; null when there were tokens and none of their models has a price."
-          },
-          "unpricedTokens": {
-            "type": "number",
-            "description": "Input plus output tokens of models the price table has no row for."
-          },
-          "fiveHourPercent": {
-            "type": "number",
-            "nullable": true,
-            "description": "Percentage points of a 5-hour plan window spent; null when no account behind the row reports its limits."
-          },
-          "sevenDayPercent": {
-            "type": "number",
-            "nullable": true,
-            "description": "Percentage points of the weekly plan window spent; null when no account behind the row reports its limits."
-          },
-          "toolCalls": {
-            "type": "number",
-            "description": "Tool calls the agents made, and on the range’s totals the bots’."
-          },
-          "projectId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "sessions": {
-            "type": "number",
-            "description": "Sessions counted."
-          }
-        },
-        "required": [
-          "attendedSeconds",
-          "openSeconds",
-          "tokens",
-          "unpricedTokens",
-          "toolCalls",
-          "projectId",
-          "sessions"
-        ]
-      },
-      "AnalyticsTaskDto": {
-        "type": "object",
-        "properties": {
-          "attendedSeconds": {
-            "type": "number",
-            "description": "Seconds the tab was in front, focused, with input within your idle threshold."
-          },
-          "openSeconds": {
-            "type": "number",
-            "description": "Seconds a session’s tab was in front."
-          },
-          "tokens": {
-            "type": "number",
-            "description": "Input plus output tokens the agents spent, and on the range’s totals the bots too (see `bySource`)."
-          },
-          "costUsd": {
-            "type": "number",
-            "nullable": true,
-            "description": "What those tokens would cost at API list prices, in US dollars; null when there were tokens and none of their models has a price."
-          },
-          "unpricedTokens": {
-            "type": "number",
-            "description": "Input plus output tokens of models the price table has no row for."
-          },
-          "fiveHourPercent": {
-            "type": "number",
-            "nullable": true,
-            "description": "Percentage points of a 5-hour plan window spent; null when no account behind the row reports its limits."
-          },
-          "sevenDayPercent": {
-            "type": "number",
-            "nullable": true,
-            "description": "Percentage points of the weekly plan window spent; null when no account behind the row reports its limits."
-          },
-          "toolCalls": {
-            "type": "number",
-            "description": "Tool calls the agents made, and on the range’s totals the bots’."
-          },
-          "taskId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "title": {
-            "type": "string"
-          },
-          "sessions": {
-            "type": "number",
-            "description": "Sessions counted."
-          }
-        },
-        "required": [
-          "attendedSeconds",
-          "openSeconds",
-          "tokens",
-          "unpricedTokens",
-          "toolCalls",
-          "taskId",
-          "title",
-          "sessions"
-        ]
-      },
       "AnalyticsResponseDto": {
         "type": "object",
         "properties": {
@@ -43205,31 +43501,6 @@
               "$ref": "#/components/schemas/AnalyticsToolDto"
             }
           },
-          "sessions": {
-            "description": "Most attended first, then most expensive; at most 500.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AnalyticsSessionDto"
-            }
-          },
-          "sessionsTruncated": {
-            "type": "boolean",
-            "description": "Whether more sessions counted than `sessions` lists."
-          },
-          "projects": {
-            "description": "Most attended first.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AnalyticsProjectDto"
-            }
-          },
-          "tasks": {
-            "description": "Most attended first.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AnalyticsTaskDto"
-            }
-          },
           "previous": {
             "nullable": true,
             "description": "The range before; null without `compare=true`.",
@@ -43266,11 +43537,87 @@
           "messagesByHour",
           "unpricedModels",
           "models",
-          "tools",
-          "sessions",
-          "sessionsTruncated",
-          "projects",
-          "tasks"
+          "tools"
+        ]
+      },
+      "SessionAnalyticsBreakdownRowDto": {
+        "type": "object",
+        "properties": {
+          "durationSeconds": {
+            "type": "number",
+            "description": "Seconds of the range from the request (or the range’s start) to the close, the range’s end or now."
+          },
+          "workingSeconds": {
+            "type": "number",
+            "nullable": true,
+            "description": "Null when not measured."
+          },
+          "blockedSeconds": {
+            "type": "number",
+            "nullable": true,
+            "description": "Null when not measured."
+          },
+          "restarts": {
+            "type": "number"
+          },
+          "pullsFollowed": {
+            "type": "number"
+          },
+          "attendedSeconds": {
+            "type": "number",
+            "description": "Your attended seconds on it."
+          },
+          "costUsd": {
+            "type": "number",
+            "nullable": true,
+            "description": "At API list prices, US dollars; null when no tokens were reported or none has a price."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The session, task or project."
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "description": "A session's name or a task's title; null for a project, which clients name."
+          },
+          "projectId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid",
+            "description": "The project a session or a project row is; null for a task, which spans them."
+          },
+          "sessions": {
+            "type": "number",
+            "description": "Sessions counted; 1 for a session."
+          }
+        },
+        "required": [
+          "durationSeconds",
+          "restarts",
+          "pullsFollowed",
+          "attendedSeconds",
+          "id",
+          "sessions"
+        ]
+      },
+      "SessionAnalyticsBreakdownResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionAnalyticsBreakdownRowDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AnalyticsBreakdownMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "SessionAnalyticsTotalsDto": {
@@ -43496,202 +43843,6 @@
           "workingSeconds"
         ]
       },
-      "SessionAnalyticsSessionDto": {
-        "type": "object",
-        "properties": {
-          "durationSeconds": {
-            "type": "number",
-            "description": "Seconds of the range from the request (or the range’s start) to the close, the range’s end or now."
-          },
-          "workingSeconds": {
-            "type": "number",
-            "nullable": true,
-            "description": "Null when not measured."
-          },
-          "blockedSeconds": {
-            "type": "number",
-            "nullable": true,
-            "description": "Null when not measured."
-          },
-          "restarts": {
-            "type": "number"
-          },
-          "pullsFollowed": {
-            "type": "number"
-          },
-          "attendedSeconds": {
-            "type": "number",
-            "description": "Your attended seconds on it."
-          },
-          "costUsd": {
-            "type": "number",
-            "nullable": true,
-            "description": "At API list prices, US dollars; null when no tokens were reported or none has a price."
-          },
-          "sessionId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
-          },
-          "projectId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "hostId": {
-            "type": "string",
-            "nullable": true,
-            "format": "uuid"
-          },
-          "agent": {
-            "type": "string",
-            "example": "claude-code"
-          },
-          "place": {
-            "type": "string",
-            "enum": [
-              "worktree",
-              "folder",
-              "cloud"
-            ]
-          },
-          "origin": {
-            "type": "string",
-            "enum": [
-              "person",
-              "automation",
-              "review",
-              "bot"
-            ]
-          },
-          "taskIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "failedStarts": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "durationSeconds",
-          "restarts",
-          "pullsFollowed",
-          "attendedSeconds",
-          "sessionId",
-          "name",
-          "projectId",
-          "agent",
-          "place",
-          "origin",
-          "taskIds",
-          "failedStarts"
-        ]
-      },
-      "SessionAnalyticsProjectDto": {
-        "type": "object",
-        "properties": {
-          "durationSeconds": {
-            "type": "number",
-            "description": "Seconds of the range from the request (or the range’s start) to the close, the range’s end or now."
-          },
-          "workingSeconds": {
-            "type": "number",
-            "nullable": true,
-            "description": "Null when not measured."
-          },
-          "blockedSeconds": {
-            "type": "number",
-            "nullable": true,
-            "description": "Null when not measured."
-          },
-          "restarts": {
-            "type": "number"
-          },
-          "pullsFollowed": {
-            "type": "number"
-          },
-          "attendedSeconds": {
-            "type": "number",
-            "description": "Your attended seconds on it."
-          },
-          "costUsd": {
-            "type": "number",
-            "nullable": true,
-            "description": "At API list prices, US dollars; null when no tokens were reported or none has a price."
-          },
-          "projectId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "sessions": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "durationSeconds",
-          "restarts",
-          "pullsFollowed",
-          "attendedSeconds",
-          "projectId",
-          "sessions"
-        ]
-      },
-      "SessionAnalyticsTaskDto": {
-        "type": "object",
-        "properties": {
-          "durationSeconds": {
-            "type": "number",
-            "description": "Seconds of the range from the request (or the range’s start) to the close, the range’s end or now."
-          },
-          "workingSeconds": {
-            "type": "number",
-            "nullable": true,
-            "description": "Null when not measured."
-          },
-          "blockedSeconds": {
-            "type": "number",
-            "nullable": true,
-            "description": "Null when not measured."
-          },
-          "restarts": {
-            "type": "number"
-          },
-          "pullsFollowed": {
-            "type": "number"
-          },
-          "attendedSeconds": {
-            "type": "number",
-            "description": "Your attended seconds on it."
-          },
-          "costUsd": {
-            "type": "number",
-            "nullable": true,
-            "description": "At API list prices, US dollars; null when no tokens were reported or none has a price."
-          },
-          "taskId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "title": {
-            "type": "string"
-          },
-          "sessions": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "durationSeconds",
-          "restarts",
-          "pullsFollowed",
-          "attendedSeconds",
-          "taskId",
-          "title",
-          "sessions"
-        ]
-      },
       "SessionAnalyticsResponseDto": {
         "type": "object",
         "properties": {
@@ -43717,10 +43868,6 @@
             "items": {
               "type": "string"
             }
-          },
-          "truncated": {
-            "type": "boolean",
-            "description": "More sessions lived in the range than one read takes; the figures cover the most recently active."
           },
           "totals": {
             "$ref": "#/components/schemas/SessionAnalyticsTotalsDto"
@@ -43784,24 +43931,6 @@
             "items": {
               "$ref": "#/components/schemas/SessionHostCountDto"
             }
-          },
-          "sessions": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SessionAnalyticsSessionDto"
-            }
-          },
-          "projects": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SessionAnalyticsProjectDto"
-            }
-          },
-          "tasks": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SessionAnalyticsTaskDto"
-            }
           }
         },
         "required": [
@@ -43809,7 +43938,6 @@
           "to",
           "timeZone",
           "days",
-          "truncated",
           "totals",
           "workingByDay",
           "blockedByDay",
@@ -43818,10 +43946,70 @@
           "startsByDay",
           "agents",
           "places",
-          "hosts",
-          "sessions",
-          "projects",
-          "tasks"
+          "hosts"
+        ]
+      },
+      "ToolAnalyticsToolDto": {
+        "type": "object",
+        "properties": {
+          "calls": {
+            "type": "number"
+          },
+          "errors": {
+            "type": "number",
+            "nullable": true,
+            "description": "Calls whose result was an error; null when no agent behind them said."
+          },
+          "measuredCalls": {
+            "type": "number",
+            "description": "Calls whose agent said whether they failed: what a failure rate divides by."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "sessions",
+              "bots"
+            ],
+            "description": "An agent’s tool in a session, or a bot’s own."
+          },
+          "tool": {
+            "type": "string",
+            "description": "As called; an agent’s MCP tool keeps `mcp__server__tool`."
+          },
+          "server": {
+            "type": "string",
+            "nullable": true,
+            "description": "The MCP server of an agent’s MCP tool; null for an agent’s own tools and every bot’s."
+          },
+          "previousCalls": {
+            "type": "number",
+            "description": "Calls in the range before; 0 for a tool that appeared."
+          }
+        },
+        "required": [
+          "calls",
+          "measuredCalls",
+          "source",
+          "tool",
+          "previousCalls"
+        ]
+      },
+      "ToolAnalyticsBreakdownResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ToolAnalyticsToolDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AnalyticsBreakdownMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "ToolAnalyticsTotalsDto": {
@@ -43923,7 +44111,7 @@
           "sessions"
         ]
       },
-      "ToolAnalyticsToolDto": {
+      "ToolAnalyticsFailingToolDto": {
         "type": "object",
         "properties": {
           "calls": {
@@ -43955,23 +44143,14 @@
             "nullable": true,
             "description": "The MCP server of an agent’s MCP tool; null for an agent’s own tools and every bot’s."
           },
-          "callsByDay": {
-            "description": "In the order of `days`.",
-            "type": "array",
-            "items": {
-              "type": "number"
-            }
-          },
-          "errorsByDay": {
-            "description": "Reported failures, in the order of `days`.",
-            "type": "array",
-            "items": {
-              "type": "number"
-            }
-          },
           "previousCalls": {
             "type": "number",
             "description": "Calls in the range before; 0 for a tool that appeared."
+          },
+          "rate": {
+            "type": "number",
+            "description": "Failures over the calls whose agent reported them, 0 to 1.",
+            "example": 0.25
           }
         },
         "required": [
@@ -43979,9 +44158,8 @@
           "measuredCalls",
           "source",
           "tool",
-          "callsByDay",
-          "errorsByDay",
-          "previousCalls"
+          "previousCalls",
+          "rate"
         ]
       },
       "ToolAnalyticsServerDto": {
@@ -44076,11 +44254,18 @@
               "type": "number"
             }
           },
-          "tools": {
-            "description": "Most calls first.",
+          "grown": {
+            "description": "At most 8 tools whose calls grew most against the range before, a tool that appeared by all its calls. Every tool is `GET /analytics/tools/breakdown`.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ToolAnalyticsToolDto"
+            }
+          },
+          "failing": {
+            "description": "At most 8 tools by the share of their reported calls that failed, of those with at least 5 reported calls and a failure.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ToolAnalyticsFailingToolDto"
             }
           },
           "servers": {
@@ -44103,7 +44288,8 @@
           "bySource",
           "callsByDay",
           "errorsByDay",
-          "tools",
+          "grown",
+          "failing",
           "servers"
         ]
       },
