@@ -5,6 +5,7 @@ import { SearchIcon } from 'lucide-react';
 import * as React from 'react';
 
 import { ComboboxField } from '../internal/combobox-field';
+import { SelectFailed } from '../internal/select-failed';
 import { cn } from '../lib/utils';
 import {
   ChipSelectCombobox,
@@ -170,14 +171,7 @@ function SearchList<V extends string | null>({
           ))}
           {more && visible.length ? <ChipSelectEmpty>{more}</ChipSelectEmpty> : null}
         </ChipSelectList>
-        {failed ? (
-          <div
-            role="alert"
-            className="flex items-center justify-between gap-2 border-t border-border-subtle px-3 py-2 text-[12.5px] text-fg-muted"
-          >
-            {failed}
-          </div>
-        ) : null}
+        {failed ? <SelectFailed>{failed}</SelectFailed> : null}
       </ChipSelectCombobox>
     </div>
   );

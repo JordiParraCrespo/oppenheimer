@@ -5,6 +5,7 @@ import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, SearchIc
 import * as React from 'react';
 
 import { ComboboxScope, enterWithNothingLit, walkPanes } from '../internal/combobox-scope';
+import { SelectFailed } from '../internal/select-failed';
 import { selectedFirst } from '../internal/selected-first';
 import { cn } from '../lib/utils';
 import { Link } from './link';
@@ -833,6 +834,8 @@ function ChipSelect({
   loading = false,
   loadingText = 'Loading…',
   onQueryChange,
+  more,
+  failed,
   action,
   width,
   maxHeight,
@@ -861,6 +864,13 @@ function ChipSelect({
    * can still name it.
    */
   onQueryChange?: (query: string) => void;
+  /** What the caller's answer left out ("12 more: type to narrow"), under the rows. */
+  more?: React.ReactNode;
+  /**
+   * The caller's read failed: what failed and the way to try again, under
+   * the list, so it is never scrolled out of sight.
+   */
+  failed?: React.ReactNode;
   action?: ChipSelectAction;
   width?: number;
   maxHeight?: number;
@@ -945,7 +955,9 @@ function ChipSelect({
                 {option.label}
               </ChipSelectItem>
             ))}
+            {more && visible.length ? <ChipSelectEmpty>{more}</ChipSelectEmpty> : null}
           </ChipSelectList>
+          {failed ? <SelectFailed>{failed}</SelectFailed> : null}
         </ChipSelectCombobox>
         {action ? (
           <ChipSelectActionRow action={action} onClose={() => setOpen(false)} />

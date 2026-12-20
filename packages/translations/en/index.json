@@ -180,6 +180,13 @@
       "all": "All projects",
       "none": "No project"
     },
+    "projectPicker": {
+      "loading": "Loading projects…",
+      "failed": "Could not load your projects.",
+      "more_one": "{{count}} more: type to narrow",
+      "more_other": "{{count}} more: type to narrow",
+      "unread": "Project not loaded"
+    },
     "visual": {
       "chart": "Chart",
       "table": "Table",
@@ -732,7 +739,9 @@
       "BOTS_053": "The weather service is busy. Try again in a moment.",
       "BOTS_054": "The bot’s host could not take the change. Check that it is online and try again.",
       "BOTS_055": "The file is no longer in the bot’s home.",
-      "BOTS_056": "The bot’s host could not be read. Check that it is online and try again."
+      "BOTS_056": "The bot’s host could not be read. Check that it is online and try again.",
+      "PROJECTS_CLIENT_005": "Some projects could not be loaded. The ones shown are those that were.",
+      "PROJECTS_CLIENT_006": "Could not load that project."
     },
     "notFound": {
       "title": "That page does not exist",
@@ -954,7 +963,10 @@
         "needsInput": "Needs input",
         "running": "Running",
         "idle": "Idle"
-      }
+      },
+      "loadMore": "Load more projects",
+      "loadingMore": "Loading projects…",
+      "moreFailed": "Could not load more projects."
     },
     "detail": {
       "back": "Projects",

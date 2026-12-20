@@ -4,7 +4,12 @@ import {
   SearchableFacetSelect,
   Skeleton,
 } from '@oppenheimer/design-system-web';
-import { useMilestones, useProjects, useTaskBreakdown } from '@oppenheimer/frontend-consumer/react';
+import {
+  useMilestones,
+  useProjectPicker,
+  useProjects,
+  useTaskBreakdown,
+} from '@oppenheimer/frontend-consumer/react';
 import { ProjectFacet, projectParamOf, UNASSIGNED_SLUG } from '@oppenheimer/frontend-web';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -40,6 +45,7 @@ export function PlanFilters({ view }: { view: PlanFilterView }) {
     },
   });
   const { data: projects } = useProjects();
+  const picker = useProjectPicker(t('common.projectFilter.none'));
   const { data: counts } = useTaskBreakdown({ select: planCounts });
   const { data: milestones } = useMilestones({
     select: (rows) => rows.filter((row) => !projectIds || projectIds.includes(row.projectId)),
@@ -66,9 +72,25 @@ export function PlanFilters({ view }: { view: PlanFilterView }) {
         values={slugs}
         total={counts?.all}
         counts={counts?.byProject}
+        search={{
+          projects: picker.projects,
+          query: picker.query,
+          onQueryChange: picker.search,
+          loading: picker.loading,
+          more:
+            picker.more > 0 ? t('common.projectPicker.more', { count: picker.more }) : undefined,
+          failed: picker.failed ? (
+            <>
+              {t('common.projectPicker.failed')}
+              <Button size="sm" variant="outline" onClick={picker.retry}>
+                {t('common.retry')}
+              </Button>
+            </>
+          ) : undefined,
+        }}
         onValuesChange={(next) => {
           const picked = new Set(
-            (projects ?? [])
+            [...(projects ?? []), ...picker.projects]
               .filter((row) => next.includes(row.isUnassigned ? UNASSIGNED_SLUG : row.slug))
               .map((row) => row.id),
           );

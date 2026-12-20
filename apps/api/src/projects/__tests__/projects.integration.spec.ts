@@ -117,7 +117,7 @@ describe('projects: the saved scope (integration)', () => {
     await repository.insert(project);
 
     const other = { ...caller, organizationId: randomUUID() };
-    expect(await repository.findAll(other)).toEqual([]);
+    expect((await repository.findPage(other, {}, 50)).items).toEqual([]);
     expect((await repository.findOneById(other, project.id)).isNone()).toBe(true);
 
     project.rename('XRP Mobile');
@@ -146,7 +146,89 @@ describe('projects: the saved scope (integration)', () => {
     );
     expect(row.archivedAt).not.toBeNull();
     expect(row.name).toBe('xrp-mobile');
-    expect(await repository.findAll(caller)).toEqual([]);
+    expect((await repository.findPage(caller, {}, 50)).items).toEqual([]);
+  });
+
+  describe('the list, a page at a time', () => {
+    /** Projects made one after another, so `createdAt` orders them as named. */
+    async function make(names: string[], repositories = (_name: string) => [held('11')]) {
+      const made: ProjectEntity[] = [];
+      for (const name of names) {
+        const project = ProjectEntity.createNew({
+          organizationId,
+          name,
+          slug: `p-${randomUUID().slice(0, 8)}`,
+          repositories: repositories(name),
+        });
+        await repository.insert(project);
+        made.push(project);
+      }
+      return made;
+    }
+
+    it('walks newest first by cursor, counting every match once', async () => {
+      const caller = scope();
+      const made = await make(['one', 'two', 'three', 'four', 'five']);
+
+      const first = await repository.findPage(caller, {}, 2);
+      expect(first.total).toBe(5);
+      expect(first.items.map((project) => project.name)).toEqual(['five', 'four']);
+      expect(first.next).not.toBeNull();
+
+      // A project made between two pages lands before the cursor and is not read twice.
+      await make(['six']);
+      const second = await repository.findPage(caller, {}, 2, first.next ?? undefined);
+      expect(second.items.map((project) => project.name)).toEqual(['three', 'two']);
+      const third = await repository.findPage(caller, {}, 2, second.next ?? undefined);
+      expect(third.items.map((project) => project.id)).toEqual([made[0]?.id]);
+      expect(third.next).toBeNull();
+    });
+
+    it('searches the name and the repositories literally, wildcards and all', async () => {
+      const caller = scope();
+      await make(['100% done', '100 percent', 'a_b', 'axb', 'café ☕', 'plain'], (name) =>
+        name === 'plain'
+          ? [{ ...held('21'), repositoryFullName: 'acme/needle-repo' }]
+          : [held('22')],
+      );
+      const names = async (q: string) =>
+        (await repository.findPage(caller, { q }, 50)).items.map((project) => project.name);
+
+      expect(await names('%')).toEqual(['100% done']);
+      expect(await names('a_b')).toEqual(['a_b']);
+      expect(await names('☕')).toEqual(['café ☕']);
+      expect(await names('CAFÉ')).toEqual(['café ☕']);
+      expect(await names('needle')).toEqual(['plain']);
+      expect((await repository.findPage(caller, { q: '%' }, 50)).total).toBe(1);
+    });
+
+    it('keeps Unassigned in a search only when the reader’s label for it matched', async () => {
+      const caller = scope();
+      await repository.provisionUnassigned(organizationId);
+      await make(['Website']);
+
+      const plain = await repository.findPage(caller, { q: 'zzz' }, 50);
+      expect(plain.items).toEqual([]);
+      const labelled = await repository.findPage(caller, { q: 'zzz', unassigned: true }, 50);
+      expect(labelled.items.map((project) => project.isUnassigned)).toEqual([true]);
+      const only = await repository.findPage(caller, { unassignedOnly: true }, 50);
+      expect(only.items.map((project) => project.isUnassigned)).toEqual([true]);
+    });
+
+    it('reads the ids asked for, archived ones only when asked, and none for an empty list', async () => {
+      const caller = scope();
+      const [kept, retired] = await make(['kept', 'retired', 'other']);
+      await dataSource.query(`UPDATE "project" SET "archivedAt" = now() WHERE "id" = $1`, [
+        retired?.id,
+      ]);
+      const ids = [kept?.id ?? '', retired?.id ?? ''];
+
+      const active = await repository.findPage(caller, { ids }, 50);
+      expect(active.items.map((project) => project.name)).toEqual(['kept']);
+      const every = await repository.findPage(caller, { ids, includeArchived: true }, 50);
+      expect(every.items.map((project) => project.name)).toEqual(['retired', 'kept']);
+      expect((await repository.findPage(caller, { ids: [] }, 50)).items).toEqual([]);
+    });
   });
 
   it('creates a named project with its repositories, in order, and its defaults', async () => {

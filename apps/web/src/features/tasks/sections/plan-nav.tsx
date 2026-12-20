@@ -15,7 +15,7 @@ import {
 import {
   useArtifacts,
   useMilestones,
-  useProjects,
+  useProjectOptions,
   useTaskCounts,
 } from '@oppenheimer/frontend-consumer/react';
 import { useFeatureFlag } from '@oppenheimer/frontend-core/react';
@@ -90,7 +90,8 @@ export function PlanNav() {
   const todoToday = useTodoCounts(today, { today, overdue: true });
   const { data: milestones } = useMilestones({ select: (rows) => rows.length });
   const todayEvents = useTodayEventCount();
-  const { data: projects } = useProjects({ select: (rows) => rows.length });
+  // The API's count, whatever the workspace holds: one small page asks it.
+  const projects = useProjectOptions().data?.total;
   const artifactsOn = useFeatureFlag('artifacts');
   const { data: artifacts } = useArtifacts({
     select: (rows) => rows.length,

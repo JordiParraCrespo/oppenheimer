@@ -309,6 +309,8 @@ export type {
   PreviewTriggerRequest,
   ProblemDetailsDto,
   ProfileResponseDto,
+  ProjectPageMetaDto,
+  ProjectPageResponseDto,
   ProjectRepositoryResponseDto,
   ProjectResponseDto,
   ProjectTaskTallyDto,

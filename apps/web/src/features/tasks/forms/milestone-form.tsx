@@ -4,7 +4,7 @@ import { type CreateMilestoneDto, createMilestoneSchema } from '@oppenheimer/sha
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { input } from 'zod';
-import { ProjectSelectRow } from '../components/project-select-row';
+import { type ProjectFieldSearch, ProjectSelectRow } from '../components/project-select-row';
 import { targetQuickDays } from '../lib/task-form';
 import { TaskDateRow } from './task-date-row';
 
@@ -18,6 +18,7 @@ export type MilestoneFormValues = input<typeof createMilestoneSchema>;
 export function MilestoneForm({
   values,
   projects,
+  projectSearch,
   today,
   pending,
   error,
@@ -28,6 +29,8 @@ export function MilestoneForm({
 }: {
   values: MilestoneFormValues;
   projects: readonly { id: string; name: string }[];
+  /** The Project field searches the API with what is typed; `projects` names the pick. */
+  projectSearch?: ProjectFieldSearch;
   today: string;
   pending: boolean;
   error: ResolvedErrorMessage | null;
@@ -67,6 +70,7 @@ export function MilestoneForm({
           <ProjectSelectRow
             label={t('tasks.dialog.project')}
             projects={projects}
+            search={projectSearch}
             value={field.value}
             onChange={field.onChange}
           />

@@ -2,7 +2,8 @@ import { Button, useDebouncedCallback } from '@oppenheimer/design-system-web';
 import {
   useAutomation,
   useAutomationOptions,
-  useProjects,
+  useProject,
+  useProjectPicker,
 } from '@oppenheimer/frontend-consumer/react';
 import { CORE_CONFIG } from '@oppenheimer/frontend-core/config';
 import { useLocale } from '@oppenheimer/frontend-web';
@@ -21,7 +22,8 @@ const ALL = '__all__';
  * matches for what was typed, once typing settles, and says how many more
  * there are to narrow down. The picked one is named from its own read, so a
  * pick past the first matches still reads by name. Neither read suspends:
- * the runs beside them do not wait on a facet. A read that fails says so in
+ * the runs beside them do not wait on a facet. The projects are searched the
+ * same way, and a picked project is named from its own read too. A read that fails says so in
  * its picker, with Try again, under "All" and whatever options it still has;
  * a picked automation whose own read failed says it was not loaded rather
  * than waiting on it for good.
@@ -37,10 +39,9 @@ export function RunsFacets() {
   const automations = options.data?.items ?? [];
   const more = (options.data?.total ?? 0) - automations.length;
   const picked = useAutomation(state.automation ?? undefined);
-  const projectList = useProjects({
-    select: (all) => all.filter((project) => !project.isUnassigned),
-  });
-  const projects = projectList.data ?? [];
+  const projectPicker = useProjectPicker(t('projects.unassigned'));
+  const projects = projectPicker.projects.filter((project) => !project.isUnassigned);
+  const pickedProject = useProject(state.project ?? undefined);
   const automationName = state.automation
     ? (picked.data?.name ?? (picked.isError ? t('automations.runs.automationUnread') : undefined))
     : undefined;
@@ -52,7 +53,10 @@ export function RunsFacets() {
       </Button>
     </>
   );
-  const projectName = projects.find((row) => row.id === state.project)?.name;
+  const projectName = state.project
+    ? (pickedProject.data?.name ??
+      (pickedProject.isError ? t('common.projectPicker.unread') : undefined))
+    : undefined;
 
   return (
     <>
@@ -84,14 +88,23 @@ export function RunsFacets() {
         onValueChange={(value) => filters.setAutomation(value === ALL ? null : value)}
       />
       <SearchChoiceToken
-        label={projectName ?? t('automations.runs.allProjects')}
+        label={projectName ?? (state.project ? '…' : t('automations.runs.allProjects'))}
         value={state.project ?? ALL}
         dirty={state.project !== null}
         searchPlaceholder={t('common.search.projects')}
         emptyText={(typed) => t('common.search.noMatch', { query: typed })}
+        search={{
+          onQueryChange: projectPicker.search,
+          loading: projectPicker.loading,
+          loadingText: t('common.projectPicker.loading'),
+          more:
+            projectPicker.more > 0
+              ? t('common.projectPicker.more', { count: projectPicker.more })
+              : undefined,
+        }}
         failed={
-          projectList.isError
-            ? failed(t('automations.runs.projectsFailed'), projectList.refetch)
+          projectPicker.failed
+            ? failed(t('automations.runs.projectsFailed'), projectPicker.retry)
             : undefined
         }
         options={[

@@ -1,6 +1,6 @@
 import { Button, FacetSelect, SearchableFacetMultiSelect } from '@oppenheimer/design-system-web';
 import { CircleCheck, Layers, UserRound } from '@oppenheimer/design-system-web/icons';
-import { useProjects } from '@oppenheimer/frontend-consumer/react';
+import { useProjectPicker, useProjects } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, ProjectFacet, projectParamOf } from '@oppenheimer/frontend-web';
 import { TASK_ORIGINS, TASK_STATUSES } from '@oppenheimer/shared/schemas/task';
 import { getRouteApi } from '@tanstack/react-router';
@@ -31,6 +31,7 @@ export function CalendarFilters() {
   const { slugs, statuses, origin } = useCalendarScope();
   const off = calendar.useSearch({ select: (search) => search.off });
   const { data: projects, error: projectsError } = useProjects();
+  const picker = useProjectPicker(t('common.projectFilter.none'));
   const navigate = calendar.useNavigate();
   const set = (next: Partial<CalendarSearch>) =>
     navigate({ search: (previous) => ({ ...previous, ...next }), replace: true });
@@ -58,6 +59,22 @@ export function CalendarFilters() {
         />
         <ProjectFacet
           projects={projects}
+          search={{
+            projects: picker.projects,
+            query: picker.query,
+            onQueryChange: picker.search,
+            loading: picker.loading,
+            more:
+              picker.more > 0 ? t('common.projectPicker.more', { count: picker.more }) : undefined,
+            failed: picker.failed ? (
+              <>
+                {t('common.projectPicker.failed')}
+                <Button size="sm" variant="outline" onClick={picker.retry}>
+                  {t('common.retry')}
+                </Button>
+              </>
+            ) : undefined,
+          }}
           values={slugs}
           onValuesChange={(next) => set({ project: projectParamOf(next) })}
         />

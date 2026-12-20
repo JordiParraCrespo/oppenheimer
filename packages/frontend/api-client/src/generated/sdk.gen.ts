@@ -1396,9 +1396,9 @@ export const updateFeatureFlag = <ThrowOnError extends boolean = false>(options:
 });
 
 /**
- * List the projects in the caller’s workspace
+ * One page of the projects in the caller’s workspace
  *
- * Newest first. Archived projects are left out unless asked for.
+ * Newest first. Archived projects are left out unless asked for. A page holds `limit` projects (50 unless asked, 100 at most); `meta.total` is how many match in all. Send `meta.nextCursor` back as `cursor`, with the same filters, for the page after, until it is null: the walk goes by key, so a project made or archived between two pages is neither skipped nor read twice.
  */
 export const findProjects = <ThrowOnError extends boolean = false>(options?: Options<FindProjectsData, ThrowOnError>): RequestResult<FindProjectsResponses, FindProjectsErrors, ThrowOnError> => (options?.client ?? client).get<FindProjectsResponses, FindProjectsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

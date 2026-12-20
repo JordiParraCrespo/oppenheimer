@@ -7,6 +7,7 @@ import {
 import { AlarmClock } from '@oppenheimer/design-system-web/icons';
 import type { AutomationEntity } from '@oppenheimer/frontend-consumer';
 import {
+  useProjectsStoppedShort,
   useSuspenseAutomationFeed,
   useSuspenseProjects,
 } from '@oppenheimer/frontend-consumer/react';
@@ -42,6 +43,8 @@ export function AutomationsSidebarList() {
   const term = query.trim();
   const feed = useSuspenseAutomationFeed(term);
   const { data: everyProject } = useSuspenseProjects();
+  // More projects than the walk reads, or a page of it failed: some groups may be missing.
+  const projectsShort = useProjectsStoppedShort();
   const named = everyProject.filter((row) => !row.isUnassigned);
   const owned = new Map<string, AutomationEntity[]>();
   for (const automation of feed.rows) {
@@ -74,6 +77,12 @@ export function AutomationsSidebarList() {
       <ErrorAlert
         error={feed.error}
         fallback={t('automations.sidebar.loadFailed')}
+        className="mx-3 mb-2"
+      />
+
+      <ErrorAlert
+        error={projectsShort}
+        fallback={t('common.projectPicker.failed')}
         className="mx-3 mb-2"
       />
 

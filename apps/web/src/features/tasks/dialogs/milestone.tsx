@@ -17,6 +17,7 @@ import { ConfirmDialog, notifySuccess } from '@oppenheimer/frontend-web';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MilestoneForm, type MilestoneFormValues } from '../forms/milestone-form';
+import { useProjectFieldSearch } from '../hooks/use-project-field-search';
 import { useToday } from '../hooks/use-today';
 
 /**
@@ -49,6 +50,7 @@ export function MilestoneDialog({
         name: row.isUnassigned ? t('tasks.sidebar.unassigned') : row.name,
       })),
   });
+  const projectSearch = useProjectFieldSearch();
   const [deleting, setDeleting] = useState(false);
   const create = useCreateMilestone({
     onSuccess: () => {
@@ -86,6 +88,7 @@ export function MilestoneDialog({
             <MilestoneForm
               values={values}
               projects={projects ?? []}
+              projectSearch={projectSearch}
               today={today}
               pending={create.isPending || update.isPending}
               error={failure ? resolveError(failure, t('tasks.milestone.saveFailed')) : null}

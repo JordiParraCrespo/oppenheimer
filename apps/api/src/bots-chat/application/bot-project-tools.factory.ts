@@ -12,7 +12,6 @@ import {
 import { UpdateProjectCommand } from '../../projects/commands/update-project/update-project.command';
 import type { ProjectEntity } from '../../projects/domain/project.entity';
 import { FindProjectQuery } from '../../projects/queries/find-project/find-project.query';
-import { FindProjectsQuery } from '../../projects/queries/find-projects/find-projects.query';
 import { MoveSessionCommand } from '../../sessions/commands/move-session/move-session.command';
 import type { SessionCommandResult } from '../../sessions/domain/session-command.types';
 import type { WorkSessionEntity } from '../../sessions/domain/work-session.entity';
@@ -20,8 +19,9 @@ import { FindSessionQuery } from '../../sessions/queries/find-session/find-sessi
 import { FindSessionsQuery } from '../../sessions/queries/find-sessions/find-sessions.query';
 import { describeProjectInFull } from '../bot-plan-tool.mapper';
 import { createProjectBody, type ProjectBody, updateProjectBody } from '../bot-project-tool.mapper';
-import { namesakeRefusal, namesakesOf } from '../domain/bot-project.policy';
+import { namesakeRefusal, namesakesOf, projectNameKey } from '../domain/bot-project.policy';
 import { promptText } from '../domain/bot-prompt-text.policy';
+import { projectsByIds, walkProjects } from './bot-project-reads.resolver';
 import {
   type BotToolArea,
   type BotToolCallContext,
@@ -260,12 +260,21 @@ export class BotProjectToolsFactory implements BotToolArea {
           .describe(promptText('plan/tools-projects.move-session-project-id')),
       }),
       run: async (input, context) => {
-        const [session, projects] = await Promise.all([
-          this.queryBus.execute<FindSessionQuery, WorkSessionEntity>(
-            new FindSessionQuery({ scope: context.owner, sessionId: input.session_id }),
-          ),
-          this.projects(context),
+        const session = await this.queryBus.execute<FindSessionQuery, WorkSessionEntity>(
+          new FindSessionQuery({ scope: context.owner, sessionId: input.session_id }),
+        );
+        // The two projects the move is between, read by id: Unassigned when the
+        // model named none.
+        const [projects, unassigned] = await Promise.all([
+          projectsByIds(this.queryBus, context.owner, [
+            session.projectId,
+            ...(input.project_id ? [input.project_id] : []),
+          ]),
+          input.project_id === null
+            ? walkProjects(this.queryBus, context.owner, { unassignedOnly: true })
+            : null,
         ]);
+        projects.push(...(unassigned?.projects ?? []));
         const target =
           input.project_id === null
             ? projects.find((project) => project.isUnassigned)
@@ -324,16 +333,28 @@ export class BotProjectToolsFactory implements BotToolArea {
     if (allowed) return;
     const refusal = namesakeRefusal(
       name,
-      namesakesOf(await this.projects(context), name, exceptId),
+      namesakesOf(await this.projectsNamedLike(context, name), name, exceptId),
     );
     if (refusal) throw new BotToolRefusal(`${refusal} Nothing was changed.`);
   }
 
-  /** Every project the owner can read, archived ones too. */
-  private projects(context: BotToolCallContext): Promise<ProjectEntity[]> {
-    return this.queryBus.execute<FindProjectsQuery, ProjectEntity[]>(
-      new FindProjectsQuery({ scope: context.owner, includeArchived: true }),
-    );
+  /**
+   * The projects the owner can read, archived ones too, whose name holds the
+   * longest word of `name`: every namesake does, however its spaces or case
+   * differ, so the database narrows and `namesakesOf` decides.
+   */
+  private async projectsNamedLike(
+    context: BotToolCallContext,
+    name: string,
+  ): Promise<ProjectEntity[]> {
+    const word = projectNameKey(name)
+      .split(' ')
+      .reduce((longest, part) => (part.length > longest.length ? part : longest), '');
+    const walk = await walkProjects(this.queryBus, context.owner, {
+      includeArchived: true,
+      ...(word ? { q: word } : {}),
+    });
+    return walk.projects;
   }
 
   private project(context: BotToolCallContext, projectId: string): Promise<ProjectEntity> {

@@ -9374,16 +9374,60 @@
     },
     "/api/v1/projects": {
       "get": {
-        "description": "Newest first. Archived projects are left out unless asked for.",
+        "description": "Newest first. Archived projects are left out unless asked for. A page holds `limit` projects (50 unless asked, 100 at most); `meta.total` is how many match in all. Send `meta.nextCursor` back as `cursor`, with the same filters, for the page after, until it is null: the walk goes by key, so a project made or archived between two pages is neither skipped nor read twice.",
         "operationId": "findProjects",
         "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `meta.nextCursor`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Projects per page: 50 unless asked, at most 100.",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "unassigned",
+            "required": false,
+            "in": "query",
+            "description": "With `q`: the term matched the reader’s own label for the Unassigned project, which the API does not know, so keep that project too.",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Only the projects whose name, or one of whose repositories’ `owner/repo`, holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "includeArchived",
             "required": false,
             "in": "query",
             "description": "Include retired projects. They are left out by default: a retired project keeps its slug for ever, so the listing would otherwise fill with rows nobody can put work in.",
             "schema": {
-              "type": "boolean"
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string"
             }
           }
         ],
@@ -9393,10 +9437,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ProjectResponseDto"
-                  }
+                  "$ref": "#/components/schemas/ProjectPageResponseDto"
                 }
               }
             }
@@ -9427,7 +9468,7 @@
             "bearer": []
           }
         ],
-        "summary": "List the projects in the caller’s workspace",
+        "summary": "One page of the projects in the caller’s workspace",
         "tags": [
           "Projects"
         ]
@@ -35895,6 +35936,48 @@
           "isUnassigned",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "ProjectPageMetaDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "description": "How many projects match the filters in all."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Projects per page, as asked for.",
+            "example": 50
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Send it back as `cursor`, with the same filters, for the page after this one. Null on the last page."
+          }
+        },
+        "required": [
+          "total",
+          "limit",
+          "nextCursor"
+        ]
+      },
+      "ProjectPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ProjectPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "CreateProjectRequest": {

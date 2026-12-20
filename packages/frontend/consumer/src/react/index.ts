@@ -289,13 +289,19 @@ export {
   useUpdateMyProfile,
   useUploadAvatar,
 } from './profile.queries';
+export type { ProjectSearch } from './projects.keys';
 export {
   type UpdateProjectVariables,
   useArchiveProject,
   useCreateProject,
+  useProject,
+  useProjectOptions,
+  useProjectPicker,
   useProjects,
   useProjectsSnapshot,
+  useProjectsStoppedShort,
   useSuspenseNewAutomation,
+  useSuspenseProjectFeed,
   useSuspenseProjects,
   useUpdateProject,
 } from './projects.queries';

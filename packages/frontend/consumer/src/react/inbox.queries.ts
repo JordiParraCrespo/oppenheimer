@@ -218,7 +218,7 @@ function sourcesOf(
     botNotices,
     reports: reports.reports,
     tasks: tasks.tasks,
-    projects,
+    projects: projects.items,
   };
 }
 
@@ -309,12 +309,14 @@ function useInboxPoll(pulls: boolean) {
 function stoppedShort(
   runs: Answer<2>,
   reports: Answer<4>,
+  projects: Answer<5>,
   tasks: Answer<6>,
   pulls: readonly (PullAnswer | undefined)[],
 ): Error | null {
   return (
     runs.stoppedShort ??
     reports.stoppedShort ??
+    projects.stoppedShort ??
     tasks.stoppedShort ??
     pulls.find((pull) => pull?.stoppedShort)?.stoppedShort ??
     null
@@ -397,10 +399,10 @@ export function useSuspenseInbox(now: number): InboxView & {
     projects.error ??
     tasks.error ??
     marks.error ??
-    stoppedShort(runs.data, reports.data, tasks.data, [requested, mine]);
+    stoppedShort(runs.data, reports.data, projects.data, tasks.data, [requested, mine]);
   // A watched repository not read whole yet: the pull requests drawn may not be all of them.
   const pullsSyncing = [requested, mine].some((pull) => pull?.syncing === true);
-  return { ...view, projects: projects.data, answered, error, pullsSyncing };
+  return { ...view, projects: projects.data.items, answered, error, pullsSyncing };
 }
 
 /**

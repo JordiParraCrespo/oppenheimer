@@ -74,6 +74,12 @@ export interface Project {
   isUnassigned: boolean;
 }
 
+/** One page of `GET /projects`, newest first; `nextCursor` asks for the next. */
+export interface ProjectPage {
+  data: Project[];
+  meta: { total: number; limit: number; nextCursor: string | null };
+}
+
 export interface Installation {
   id: string;
   accountLogin: string;

@@ -86,6 +86,8 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
       error: null,
     };
   },
+  // Every project was read: nothing to say about the walk.
+  useProjectsStoppedShort: () => null,
   useSuspenseProjects: () => ({ data: PROJECTS }),
 }));
 

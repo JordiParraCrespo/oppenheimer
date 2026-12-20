@@ -184,9 +184,9 @@ export interface ApiCall {
  * repository method declares, named once, beside its signature.
  *
  * ```ts
- * findAll(): Promise<ProjectEntity[]> {
- *   return callApi(ProjectsErrors.FETCH_LIST_FAILED, async (api) =>
- *     (await api.body(heyApiSdk.findProjects())).map(toEntity),
+ * findById(id: string): Promise<ProjectEntity> {
+ *   return callApi(ProjectsErrors.FETCH_FAILED, async (api) =>
+ *     toEntity(await api.body(heyApiSdk.findProject({ path: { id } }))),
  *   );
  * }
  * ```

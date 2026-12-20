@@ -1,7 +1,6 @@
 import type { SessionEntity, TaskEntity } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
 import {
-  projectMatchesQuery,
   projectNeedsInputRows,
   projectOverviewTasks,
   projectStatusOf,
@@ -91,16 +90,5 @@ describe('projectOverviewTasks', () => {
     const tasks = projectOverviewTasks([nowBlocked], [stale, doing]);
     expect(tasks).toEqual([nowBlocked, doing]);
     expect(projectTaskGroups('a', tasks).doing).toEqual([doing]);
-  });
-});
-
-describe('projectMatchesQuery', () => {
-  const xrp = { repositories: [{ fullName: 'acme/xrp-mobile' }] } as never;
-
-  it('matches the shown name or a repository, case aside, and keeps every card on no words', () => {
-    expect(projectMatchesQuery(xrp, 'XRP Mobile', 'mobile')).toBe(true);
-    expect(projectMatchesQuery(xrp, 'Wallet', 'ACME/XRP')).toBe(true);
-    expect(projectMatchesQuery(xrp, 'Wallet', 'atlas')).toBe(false);
-    expect(projectMatchesQuery(xrp, 'Wallet', '  ')).toBe(true);
   });
 });

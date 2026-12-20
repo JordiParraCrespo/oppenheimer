@@ -13,7 +13,13 @@ import {
   sessionAgentLabel,
   sessionSearchOf,
 } from '@oppenheimer/frontend-consumer';
-import { useHosts, useProjects, useSessions } from '@oppenheimer/frontend-consumer/react';
+import {
+  useHosts,
+  useProjects,
+  useProjectsStoppedShort,
+  useSessions,
+} from '@oppenheimer/frontend-consumer/react';
+import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import { formatAge, ListGroup } from '@oppenheimer/frontend-mobile';
 import { Link } from 'expo-router';
 import { useState } from 'react';
@@ -49,6 +55,9 @@ export function SessionsList() {
   const { t } = useTranslation();
   const sessions = useSessions();
   const projects = useProjects();
+  // More projects than the walk reads, or a page of it failed: some groups are missing.
+  const projectsShort = useProjectsStoppedShort();
+  const resolveError = useErrorMessage();
   const { data: hosts } = useHosts();
   const [typed, setTyped] = useState('');
   const query = useDebouncedValue(typed, SEARCH_SETTLE_MS);
@@ -146,6 +155,11 @@ export function SessionsList() {
   return (
     <View className="gap-1 pb-6">
       {search}
+      {projectsShort ? (
+        <Text variant="caption" tone="destructive" className="px-5 pt-2">
+          {resolveError(projectsShort).message}
+        </Text>
+      ) : null}
       <View className="pt-3">
         <FilterChips
           value={filter}

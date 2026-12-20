@@ -12,6 +12,7 @@ import { ConfirmDialog, ErrorAlert, notifySuccess } from '@oppenheimer/frontend-
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TaskForm } from '../forms/task-form';
+import { useProjectFieldSearch } from '../hooks/use-project-field-search';
 import { useToday } from '../hooks/use-today';
 import { newTaskValues, type TaskFormOutput, taskValues } from '../lib/task-form';
 import { TaskSessionsRow } from './task-sessions-row';
@@ -40,6 +41,7 @@ export function TaskEditor({
   const voice = useVoiceDictation();
   const today = useToday();
   const { task, projects, milestones, error } = useSuspenseTaskDialog(taskId);
+  const projectSearch = useProjectFieldSearch();
   const [deleting, setDeleting] = useState(false);
   // Only Remove from TODO pressed in this dialog, not a copy of the task's flag, which another
   // writer may change while it is open: the row shows the live flag, and Save sends `offTodo`
@@ -96,6 +98,7 @@ export function TaskEditor({
       <TaskForm
         values={values}
         projects={choices}
+        projectSearch={projectSearch}
         milestones={milestones}
         today={today}
         sessions={

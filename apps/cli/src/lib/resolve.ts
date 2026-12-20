@@ -1,5 +1,5 @@
 import { type LaunchCheckout, pickProjectCheckout } from '@oppenheimer/shared/sessions';
-import type { Bot, Host, Installation, Project, Repository } from './api-types';
+import type { Bot, Host, Installation, Project, ProjectPage, Repository } from './api-types';
 import type { ApiClient } from './client';
 import { CliError, ExitCode } from './errors';
 
@@ -91,9 +91,68 @@ export async function resolveHost(client: ApiClient, needle: string): Promise<Ho
   return pickByNameOrId(hosts, needle, 'host', 'opp hosts list');
 }
 
+/** The largest page `GET /projects` answers. */
+const PROJECT_PAGE_SIZE = 100;
+/** How far a walk of the projects goes: ten thousand, far past any workspace's. */
+const PROJECT_PAGES_MAX = 100;
+
+/** The projects a walk read, and how many the API holds for the same filter. */
+export interface ProjectWalk {
+  projects: Project[];
+  total: number;
+}
+
+/**
+ * Every project the filter keeps, newest first, read page after page up to
+ * {@link PROJECT_PAGES_MAX}: `total` above `projects.length` says the walk
+ * stopped short, which a caller that lists says out loud.
+ */
+export async function everyProject(
+  client: ApiClient,
+  query: { q?: string; includeArchived?: boolean } = {},
+): Promise<ProjectWalk> {
+  const projects: Project[] = [];
+  const seen = new Set<string>();
+  let total = 0;
+  let cursor: string | undefined;
+  for (let page = 0; page < PROJECT_PAGES_MAX; page += 1) {
+    const answer = await client.get<ProjectPage>('/projects', {
+      query: {
+        ...(query.q ? { q: query.q } : {}),
+        ...(query.includeArchived ? { includeArchived: 'true' } : {}),
+        limit: PROJECT_PAGE_SIZE,
+        ...(cursor ? { cursor } : {}),
+      },
+    });
+    total = answer.meta.total;
+    for (const project of answer.data) {
+      if (!seen.has(project.id)) {
+        seen.add(project.id);
+        projects.push(project);
+      }
+    }
+    if (!answer.meta.nextCursor) break;
+    cursor = answer.meta.nextCursor;
+  }
+  return { projects, total };
+}
+
+/**
+ * The project an id or a name names. An id is read by id; a name is searched
+ * for on the API (`q` matches inside names, so the exact one is among the
+ * answers) and then matched whole, so the workspace's size never hides it.
+ */
 export async function resolveProject(client: ApiClient, needle: string): Promise<Project> {
-  const projects = await client.get<Project[]>('/projects');
-  return pickByNameOrId(projects, needle, 'project', 'opp projects list');
+  const wanted = needle.trim();
+  if (UUID.test(wanted)) {
+    try {
+      return await client.get<Project>(`/projects/${wanted}`);
+    } catch (error) {
+      if (!(error instanceof CliError) || error.exitCode !== ExitCode.NOT_FOUND) throw error;
+    }
+  }
+  const { projects } = await everyProject(client, { q: wanted });
+  return pickByNameOrId(projects, wanted, 'project', 'opp projects list');
 }
 
 export async function resolveBot(client: ApiClient, needle: string): Promise<Bot> {
@@ -114,7 +173,8 @@ export async function resolveRepository(
   if (!/^[\w.-]+\/[\w.-]+$/.test(fullName)) {
     throw new CliError(`"${fullName}" is not owner/name.`, ExitCode.USAGE);
   }
-  const projects = await client.get<Project[]>('/projects');
+  // `q` matches a project's repositories too, so this reads only their holders.
+  const { projects } = await everyProject(client, { q: fullName });
   const fromProject = findRepositoryInProjects(projects, fullName);
   if (fromProject) return { ...fromProject, baseBranch: base ?? fromProject.baseBranch };
 

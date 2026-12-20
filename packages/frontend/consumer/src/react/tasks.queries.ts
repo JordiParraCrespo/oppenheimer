@@ -151,7 +151,7 @@ export function useSuspenseStartSession(taskId: string) {
   });
   return {
     task: task.data,
-    projects: projects.data,
+    projects: projects.data.items,
     hosts: hosts.data,
     error: task.error ?? projects.error ?? hosts.error,
   };
@@ -195,7 +195,7 @@ export function useSuspenseTaskDialog(taskId: string | undefined) {
   });
   return {
     task: task.data,
-    projects: projects.data,
+    projects: projects.data.items,
     milestones: milestones.data,
     error: projects.error ?? milestones.error ?? task.error,
   };
@@ -211,7 +211,7 @@ export function useSuspenseMilestonesTimeline() {
     queries: [useProjectListQuery(), useMilestoneListQuery(), useTaskBreakdownQuery()],
   });
   return {
-    projects: projects.data,
+    projects: projects.data.items,
     milestones: milestones.data,
     breakdown: breakdown.data,
     error: projects.error ?? milestones.error ?? breakdown.error,
@@ -239,7 +239,7 @@ export function useSuspenseTodo(day: string, today: string) {
   return {
     tasks: tasks.data.tasks,
     stoppedShort: tasks.data.stoppedShort,
-    projects: projects.data,
+    projects: projects.data.items,
     milestones: milestones.data,
     sessions: sessions.data,
     hosts: hosts.data,
@@ -270,7 +270,7 @@ export function useSuspenseAddToDay(day: string, today: string) {
     onDay: onDay.data.tasks,
     open: open.data.tasks,
     stoppedShort: onDay.data.stoppedShort ?? open.data.stoppedShort,
-    projects: projects.data,
+    projects: projects.data.items,
     error: onDay.error ?? open.error ?? projects.error,
   };
 }
@@ -296,7 +296,7 @@ export function useSuspenseProjectOverview(projectId: string) {
     blocked: blocked.data.tasks,
     doing: doing.data.tasks,
     stoppedShort: blocked.data.stoppedShort ?? doing.data.stoppedShort,
-    projects: projects.data,
+    projects: projects.data.items,
     milestones: milestones.data,
     sessions: sessions.data,
     error: blocked.error ?? doing.error ?? projects.error ?? milestones.error ?? sessions.error,
@@ -420,7 +420,7 @@ export function useSuspenseBoardColumns(filter: BoardFilter) {
   const refetchError = [todo, doing, review, done].find((query) => query.isRefetchError)?.error;
   return {
     columns,
-    projects: projects.data,
+    projects: projects.data.items,
     milestones: milestones.data,
     sessions: sessions.data,
     hosts: hosts.data,

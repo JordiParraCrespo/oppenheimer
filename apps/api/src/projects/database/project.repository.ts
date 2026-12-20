@@ -1,7 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
-import { OutboxService } from '@oppenheimer/backend-ddd';
+import { likeContains } from '@oppenheimer/backend-core';
+import {
+  type KeysetCursor,
+  type KeysetOrder,
+  keysetAfter,
+  keysetPage,
+  OutboxService,
+} from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, In, Repository } from 'typeorm';
 import {
@@ -15,6 +22,8 @@ import { ProjectOrmEntity } from './project.orm-entity';
 import type {
   ArchiveOutcome,
   ProjectInsertOutcome,
+  ProjectListFilter,
+  ProjectListPage,
   ProjectRepositoryPort,
   RestoreOutcome,
 } from './project.repository.port';
@@ -23,6 +32,18 @@ import { ProjectRepositoryOrmEntity } from './project-repository.orm-entity';
 /** Postgres' unique-violation class, and the constraint that guards a slug. */
 const UNIQUE_VIOLATION = '23505';
 const SLUG_CONSTRAINT = 'UQ_project_organization_slug';
+
+/** The list's order: newest first, the id breaking a tie, so `(createdAt, id)` is unique. */
+const PROJECT_ORDER: KeysetOrder = {
+  key: '"project"."createdAt"',
+  keyType: 'timestamptz',
+  id: '"project"."id"',
+  idType: 'uuid',
+  direction: 'DESC',
+};
+
+/** Keeps `IN (...)` valid when the caller asks for no id at all: no project has it. */
+const NO_ID = '00000000-0000-0000-0000-000000000000';
 
 /**
  * The reads carry no tenant clause of their own: extending
@@ -188,15 +209,53 @@ export class ProjectRepository
     return this.mapper.toDomain(updated[0], repositories.get(project.id));
   }
 
-  async findAll(
+  async findPage(
     scope: AccessScope,
-    options: { includeArchived?: boolean } = {},
-  ): Promise<ProjectEntity[]> {
-    const query = this.scopedQuery(scope).orderBy('project.createdAt', 'DESC');
-    if (!options.includeArchived) query.andWhere('project.archivedAt IS NULL');
-    const records = await query.getMany();
-    const repositories = await this.repositoriesOf(records.map((record) => record.id));
-    return records.map((record) => this.mapper.toDomain(record, repositories.get(record.id)));
+    filter: ProjectListFilter,
+    limit: number,
+    after?: KeysetCursor,
+  ): Promise<ProjectListPage> {
+    const query = this.scopedQuery(scope);
+    if (!filter.includeArchived) query.andWhere('project.archivedAt IS NULL');
+    if (filter.unassignedOnly) query.andWhere('project.isUnassigned = true');
+    if (filter.ids) query.andWhere('project.id IN (:...ids)', { ids: [...filter.ids, NO_ID] });
+    if (filter.q) {
+      const table = this.repository.manager.getRepository(ProjectRepositoryOrmEntity).metadata
+        .tableName;
+      query.andWhere(
+        `(project.name ILIKE :pattern
+          OR EXISTS (SELECT 1 FROM "${table}" "held"
+                      WHERE "held"."projectId" = project.id
+                        AND "held"."repositoryFullName" ILIKE :pattern)
+          ${filter.unassigned ? 'OR project.isUnassigned = true' : ''})`,
+        { pattern: likeContains(filter.q) },
+      );
+    }
+    const total = await query.clone().getCount();
+    query
+      .addSelect(`(${PROJECT_ORDER.key})::text`, 'sortKey')
+      .orderBy(PROJECT_ORDER.key, PROJECT_ORDER.direction)
+      .addOrderBy(PROJECT_ORDER.id, PROJECT_ORDER.direction)
+      // One more than asked for, so "is there another page" needs no second count.
+      .limit(limit + 1);
+    if (after) {
+      const predicate = keysetAfter(PROJECT_ORDER, after);
+      query.andWhere(predicate.sql, predicate.params);
+    }
+    const { entities, raw } = await query.getRawAndEntities<{ sortKey: string }>();
+    const page = keysetPage(
+      entities.map((record, index) => ({ record, sortKey: String(raw[index]?.sortKey) })),
+      limit,
+      (row) => ({ key: row.sortKey, id: row.record.id }),
+    );
+    const repositories = await this.repositoriesOf(page.items.map((row) => row.record.id));
+    return {
+      items: page.items.map((row) =>
+        this.mapper.toDomain(row.record, repositories.get(row.record.id)),
+      ),
+      total,
+      next: page.next,
+    };
   }
 
   async findOneById(scope: AccessScope, id: string): Promise<Option<ProjectEntity>> {

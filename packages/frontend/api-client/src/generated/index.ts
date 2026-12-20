@@ -1964,6 +1964,8 @@ export type {
   PreviewTriggerResponses,
   ProblemDetailsDto,
   ProfileResponseDto,
+  ProjectPageMetaDto,
+  ProjectPageResponseDto,
   ProjectRepositoryResponseDto,
   ProjectResponseDto,
   ProjectTaskTallyDto,

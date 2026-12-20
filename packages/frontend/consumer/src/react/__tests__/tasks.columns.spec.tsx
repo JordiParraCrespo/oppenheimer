@@ -82,7 +82,9 @@ function setup(
       findMilestones: vi.fn().mockResolvedValue([]),
       ...tasks,
     },
-    [TOKENS.ProjectsRepository]: { findAll: vi.fn().mockResolvedValue([]) },
+    [TOKENS.ProjectsRepository]: {
+      findEvery: vi.fn().mockResolvedValue({ items: [], stoppedShort: null }),
+    },
     [TOKENS.SessionsService]: { findAll: vi.fn().mockResolvedValue([]) },
     [TOKENS.HostsRepository]: { findAll: vi.fn().mockResolvedValue([]) },
   });

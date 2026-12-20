@@ -1,30 +1,59 @@
 'use client';
 
+import { CORE_CONFIG } from '@oppenheimer/frontend-core/config';
 import { useQuery, useSuspenseQueries, useSuspenseQuery } from '@oppenheimer/frontend-core/react';
-import { type UseQueryOptions, useQueryClient } from '@tanstack/react-query';
+import {
+  type InfiniteData,
+  keepPreviousData,
+  skipToken,
+  useQueryClient,
+  useSuspenseInfiniteQuery,
+} from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
 import type {
   CreateProjectInput,
   ProjectEntity,
+  ProjectPage,
+  ProjectWalk,
   UpdateProjectInput,
 } from '../modules/projects/project.entity';
+import { sessionSearchOf } from '../modules/sessions/session-groups';
 import { useConsumerApp } from './context';
 import { useHostListQuery } from './hosts.queries';
+import { loadMoreOf } from './load-more';
 import { mutation } from './mutation';
-import { projectsKeys } from './projects.keys';
+import { type ProjectSearch, projectsKeys } from './projects.keys';
+import { seedDetails } from './seed-details';
+
+/** A picker's first matches: past them, the reader types more. */
+const OPTIONS_LIMIT = 20;
+
+/** The projects screen's page: two screens of cards, so Load more is for a long workspace. */
+const FEED_PAGE_SIZE = 50;
+
+/** No search: every project. */
+const EVERY: ProjectSearch = { term: '', unassigned: false };
 
 /**
- * The projects of the caller's workspace, newest first: the project chip's
- * rows and the sidebar's groups. One read serves both, and it carries each
- * project's repositories and defaults, so picking one prefills the other
- * chips without a second request.
+ * The projects of the caller's workspace, newest first, walked a page at a
+ * time up to a thousand: what a reader that names a project by its id, or
+ * groups by it, looks it up in. It carries each project's repositories and
+ * defaults, so picking one prefills the other chips without a second request.
+ * A walk that ended before the last page keeps what it read; the screens that
+ * list every project say so through {@link useProjectsStoppedShort}. A picker
+ * searches the API instead ({@link useProjectOptions}).
  *
  * Pass `select` to subscribe to less than the whole list; a component that
  * only needs it inside an event handler uses `useProjectsSnapshot` instead.
  */
 export function useProjects<TData = ProjectEntity[]>(
-  options?: Omit<UseQueryOptions<ProjectEntity[], Error, TData>, 'queryKey' | 'queryFn'>,
+  options: { select?: (rows: ProjectEntity[]) => TData } = {},
 ) {
-  return useQuery<ProjectEntity[], Error, TData>({ ...useProjectListQuery(), ...options });
+  const { select } = options;
+  return useQuery<ProjectWalk, Error, TData>({
+    ...useProjectListQuery(),
+    select: (walk) => (select ? select(walk.items) : (walk.items as TData)),
+  });
 }
 
 /**
@@ -34,10 +63,23 @@ export function useProjects<TData = ProjectEntity[]>(
 export function useSuspenseProjects<TData = ProjectEntity[]>(
   select?: (rows: ProjectEntity[]) => TData,
 ) {
-  return useSuspenseQuery<ProjectEntity[], Error, TData>({
+  return useSuspenseQuery<ProjectWalk, Error, TData>({
     ...useProjectListQuery(),
-    ...(select ? { select } : {}),
+    select: (walk) => (select ? select(walk.items) : (walk.items as TData)),
   });
+}
+
+/**
+ * Why the walk of every project ended before the last page, or `null`: a
+ * later page failed, or the workspace has more than the walk reads. A screen
+ * that lists every project says so beside the ones it has.
+ */
+export function useProjectsStoppedShort(): Error | null {
+  const { data } = useQuery<ProjectWalk, Error, Error | null>({
+    ...useProjectListQuery(),
+    select: (walk) => walk.stoppedShort,
+  });
+  return data ?? null;
 }
 
 /**
@@ -49,16 +91,30 @@ export function useSuspenseNewAutomation() {
   const [projects, hosts] = useSuspenseQueries({
     queries: [useProjectListQuery(), useHostListQuery()],
   });
-  return { projects: projects.data, hosts: hosts.data, error: projects.error ?? hosts.error };
+  return {
+    projects: projects.data.items,
+    hosts: hosts.data,
+    error: projects.error ?? hosts.error,
+  };
 }
 
 /**
- * The projects read, for every hook over it: the key and the fetch, once.
- * Not in the barrel; the sidebars' combined Suspense reads spread it.
+ * The projects read, for every hook over it: the key and the walk, once, each
+ * project written to its detail. Not in the barrel; the sidebars' combined
+ * Suspense reads spread it, and read `items` off its answer.
  */
 export function useProjectListQuery() {
   const app = useConsumerApp();
-  return { queryKey: projectsKeys.list(), queryFn: () => app.projects.findAll() };
+  const queryClient = useQueryClient();
+  return {
+    queryKey: projectsKeys.list(),
+    queryFn: async () => {
+      const askedAt = Date.now();
+      const walk = await app.projects.findEvery();
+      seedDetails(queryClient, walk.items, projectsKeys.detail, askedAt);
+      return walk;
+    },
+  };
 }
 
 /**
@@ -71,8 +127,111 @@ export function useProjectListQuery() {
  */
 export function useProjectsSnapshot(): () => ProjectEntity[] | undefined {
   const queryClient = useQueryClient();
-  return () => queryClient.getQueryData<ProjectEntity[]>(projectsKeys.list());
+  return () => queryClient.getQueryData<ProjectWalk>(projectsKeys.list())?.items;
 }
+
+/**
+ * A picker's projects for what the reader typed (`search`, settled): the
+ * first {@link OPTIONS_LIMIT} matches, newest first, and how many match in
+ * all. The answer on screen stays while the next search is on its way.
+ */
+export function useProjectOptions(search: ProjectSearch = EVERY) {
+  const app = useConsumerApp();
+  const queryClient = useQueryClient();
+  return useQuery<ProjectPage, Error>({
+    queryKey: projectsKeys.options(search),
+    queryFn: async () => {
+      const askedAt = Date.now();
+      const page = await app.projects.findPage({
+        ...(search.term ? { q: search.term, unassigned: search.unassigned } : {}),
+        limit: OPTIONS_LIMIT,
+      });
+      seedDetails(queryClient, page.items, projectsKeys.detail, askedAt);
+      return page;
+    },
+    placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * A project picker's search, as the reader types: `search` takes each change
+ * of the typed text, and once typing settles the API is asked for the first
+ * matches. `unassignedLabel` is the reader's name for the Unassigned project,
+ * which the API does not know, so a search for it still finds it. `more` is
+ * how many match past the ones offered; `failed` is a read that failed, never
+ * drawn as no projects, and `retry` asks again. The answer on screen stays
+ * while the next one is on its way.
+ */
+export function useProjectPicker(unassignedLabel: string) {
+  const [query, setQuery] = useState('');
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const options = useProjectOptions(sessionSearchOf(query, unassignedLabel));
+  const projects = options.data?.items ?? [];
+  return {
+    search: (text: string) => {
+      clearTimeout(timer.current);
+      // An emptied field (the popup closing) is every project at once.
+      if (!text.trim()) return setQuery('');
+      timer.current = setTimeout(() => setQuery(text), CORE_CONFIG.input.searchDebounceMs);
+    },
+    /** The settled search the projects answer; empty for every project. */
+    query: query.trim(),
+    projects,
+    more: Math.max(0, (options.data?.total ?? 0) - projects.length),
+    loading: options.isPending,
+    failed: options.isError ? options.error : null,
+    retry: () => void options.refetch(),
+  };
+}
+
+/**
+ * One project, by id, for a reader that draws its own loading: the name of a
+ * pick a picker's page does not hold. A list read already holds it, so it
+ * renders from there and asks only for one no list has read. Nothing is asked
+ * while `id` is undefined.
+ */
+export function useProject(id: string | undefined) {
+  const app = useConsumerApp();
+  return useQuery<ProjectEntity, Error>({
+    queryKey: projectsKeys.detail(id),
+    queryFn: id ? () => app.projects.findById(id) : skipToken,
+  });
+}
+
+/**
+ * The projects screen's cards under its search (`search`, settled), newest
+ * first, a page at a time under a Suspense `QueryState`: Load more reads the
+ * next. `rows` are the ones read, `total` every one the search keeps.
+ */
+export function useSuspenseProjectFeed(search: ProjectSearch = EVERY) {
+  const app = useConsumerApp();
+  const queryClient = useQueryClient();
+  const query = useSuspenseInfiniteQuery<
+    ProjectPage,
+    Error,
+    InfiniteData<ProjectPage, string | null>,
+    ReturnType<typeof projectsKeys.feed>,
+    string | null
+  >({
+    queryKey: projectsKeys.feed(search),
+    queryFn: async ({ pageParam }) => {
+      const askedAt = Date.now();
+      const page = await app.projects.findPage({
+        ...(search.term ? { q: search.term, unassigned: search.unassigned } : {}),
+        ...(pageParam ? { cursor: pageParam } : {}),
+        limit: FEED_PAGE_SIZE,
+      });
+      seedDetails(queryClient, page.items, projectsKeys.detail, askedAt);
+      return page;
+    },
+    initialPageParam: null,
+    getNextPageParam: (page) => page.next,
+  });
+  return loadMoreOf(query, idOf);
+}
+
+const idOf = (project: ProjectEntity) => project.id;
 
 export const useCreateProject = mutation<ProjectEntity, CreateProjectInput>({
   run: (app, input) => app.projects.create(input),
@@ -86,11 +245,11 @@ export interface UpdateProjectVariables {
 
 export const useUpdateProject = mutation<ProjectEntity, UpdateProjectVariables>({
   run: (app, { id, input }) => app.projects.update(id, input),
-  invalidates: () => [projectsKeys.lists()],
+  invalidates: () => [projectsKeys.lists(), projectsKeys.details()],
 });
 
 /** Archive: the row stays so its slug is never reissued, and the listing leaves it out. */
 export const useArchiveProject = mutation<ProjectEntity, string>({
   run: (app, id) => app.projects.archive(id),
-  invalidates: () => [projectsKeys.lists()],
+  invalidates: () => [projectsKeys.lists(), projectsKeys.details()],
 });

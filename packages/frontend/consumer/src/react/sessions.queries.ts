@@ -174,7 +174,7 @@ export function useSuspenseSessionsSidebar() {
   });
   return {
     sessions: sessions.data,
-    projects: projects.data,
+    projects: projects.data.items,
     hosts: hosts.data,
     error: sessions.error ?? projects.error ?? hosts.error,
   };

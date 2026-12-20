@@ -183,6 +183,14 @@
       "all": "Todos los proyectos",
       "none": "Sin proyecto"
     },
+    "projectPicker": {
+      "loading": "Cargando proyectos…",
+      "failed": "No se han podido cargar tus proyectos.",
+      "more_one": "{{count}} más: escribe para acotar",
+      "more_many": "{{count}} más: escribe para acotar",
+      "more_other": "{{count}} más: escribe para acotar",
+      "unread": "Proyecto no cargado"
+    },
     "visual": {
       "chart": "Gráfico",
       "table": "Tabla",
@@ -735,7 +743,9 @@
       "BOTS_053": "El servicio del tiempo está ocupado. Inténtalo de nuevo en un momento.",
       "BOTS_054": "El host del bot no pudo aplicar el cambio. Comprueba que está en línea y vuelve a intentarlo.",
       "BOTS_055": "El archivo ya no está en la casa del bot.",
-      "BOTS_056": "No se pudo leer el host del bot. Comprueba que está en línea y vuelve a intentarlo."
+      "BOTS_056": "No se pudo leer el host del bot. Comprueba que está en línea y vuelve a intentarlo.",
+      "PROJECTS_CLIENT_005": "No se han podido cargar algunos proyectos. Se muestran los que sí.",
+      "PROJECTS_CLIENT_006": "No se ha podido cargar ese proyecto."
     },
     "notFound": {
       "title": "Esta página no existe",
@@ -959,7 +969,10 @@
         "needsInput": "Necesita tu respuesta",
         "running": "En marcha",
         "idle": "Inactivo"
-      }
+      },
+      "loadMore": "Cargar más proyectos",
+      "loadingMore": "Cargando proyectos…",
+      "moreFailed": "No se han podido cargar más proyectos."
     },
     "detail": {
       "back": "Proyectos",

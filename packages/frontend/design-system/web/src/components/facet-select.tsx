@@ -192,6 +192,19 @@ type SearchableFacetProps = {
   icon?: React.ReactNode;
   menuWidth?: number;
   className?: string;
+  /**
+   * The API searches: each change of the typed text goes to `onQueryChange`
+   * (and `''` when the popup closes), `options` are its answer, and `more`
+   * says what the answer left out. `SearchList`'s props of the same names.
+   */
+  search?: {
+    onQueryChange: (query: string) => void;
+    loading?: boolean;
+    loadingText?: React.ReactNode;
+    more?: React.ReactNode;
+  };
+  /** The options' read failed: what failed and the way to try again. */
+  failed?: React.ReactNode;
 };
 
 /**
@@ -210,6 +223,8 @@ function SearchableFacet({
   icon,
   menuWidth = 272,
   className,
+  search,
+  failed,
   current,
   set,
   checked,
@@ -222,7 +237,14 @@ function SearchableFacet({
 }) {
   const [open, setOpen] = React.useState(false);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        // The field empties with the popup: so does the search it asked for.
+        if (!next) search?.onQueryChange('');
+      }}
+    >
       <PopoverTrigger
         {...facetTriggerProps({ label, current, set, variant, size, icon, className })}
       />
@@ -234,6 +256,8 @@ function SearchableFacet({
           onPick={(option, selected) => onPick(option, selected, () => setOpen(false))}
           searchPlaceholder={searchPlaceholder}
           emptyText={emptyText}
+          {...search}
+          failed={failed}
         />
       </ChipSelectPopup>
     </Popover>

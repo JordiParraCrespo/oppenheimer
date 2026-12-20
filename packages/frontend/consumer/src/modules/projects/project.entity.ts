@@ -76,3 +76,28 @@ export interface UpdateProjectInput {
   defaultHostId?: string | null;
   defaultAgent?: CodingAgentId | null;
 }
+
+/** What narrows a read of the projects list, and where it starts. */
+export interface ProjectListFilter {
+  /** A name, or a repository's `owner/repo`, the API matches literally. */
+  q?: string;
+  /** The search matched the console's label for the Unassigned project: keep it too. */
+  unassigned?: boolean;
+  /** The previous page's `next`; the first page without it. */
+  cursor?: string;
+  /** Projects per page; the API's default without it. */
+  limit?: number;
+}
+
+/** One page of projects, how many the search keeps in all, and the next page's cursor. */
+export interface ProjectPage {
+  items: ProjectEntity[];
+  total: number;
+  next: string | null;
+}
+
+/** Every project a walk read, and why it ended before the last page (`null` when it did not). */
+export interface ProjectWalk {
+  items: ProjectEntity[];
+  stoppedShort: Error | null;
+}

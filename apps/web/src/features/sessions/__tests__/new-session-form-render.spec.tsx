@@ -122,6 +122,19 @@ vi.mock('../sections/new-session-folder-browser', () => ({
  * TanStack Query's own observers use, so a settle here re-renders exactly the
  * components that called the hook, as a real one would.
  */
+const { SETTLED_PICKER, UNREAD_PROJECT } = vi.hoisted(() => ({
+  SETTLED_PICKER: {
+    search: () => undefined,
+    query: '',
+    projects: [],
+    more: 0,
+    loading: false,
+    failed: null,
+    retry: () => undefined,
+  },
+  UNREAD_PROJECT: { data: undefined, isError: false },
+}));
+
 const reads = vi.hoisted(() => {
   const listeners = new Set<() => void>();
   let state = {
@@ -154,6 +167,9 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
     return { data, isPending: false };
   },
   useProjectsSnapshot: () => () => reads.get().projects,
+  // The chip's search answers once, with nothing typed: the same object each render.
+  useProjectPicker: () => SETTLED_PICKER,
+  useProject: () => UNREAD_PROJECT,
   // Applies `select` inside the subscription, as a query observer does, so a
   // reader that selects a boolean re-renders only when the boolean flips.
   useHosts: (options?: {

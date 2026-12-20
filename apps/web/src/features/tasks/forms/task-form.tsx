@@ -20,7 +20,7 @@ import type { ReactNode } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ChoiceRow } from '../components/choice-row';
-import { ProjectSelectRow } from '../components/project-select-row';
+import { type ProjectFieldSearch, ProjectSelectRow } from '../components/project-select-row';
 import type { TaskFormInput, TaskFormOutput, TaskFormValues } from '../lib/task-form';
 import { TaskDueRow } from './task-due-row';
 import { TaskFocusRow } from './task-focus-row';
@@ -34,6 +34,7 @@ import { TaskMilestoneRow } from './task-milestone-row';
 export function TaskForm({
   values,
   projects,
+  projectSearch,
   milestones,
   today,
   sessions,
@@ -48,6 +49,8 @@ export function TaskForm({
 }: {
   values: TaskFormValues;
   projects: readonly { id: string; name: string }[];
+  /** The Project field searches the API with what is typed; `projects` names the pick. */
+  projectSearch?: ProjectFieldSearch;
   milestones: readonly { id: string; name: string; projectId: string }[];
   today: string;
   /** The Sessions row, for a task that exists. */
@@ -135,6 +138,7 @@ export function TaskForm({
             <ProjectSelectRow
               label={t('tasks.dialog.project')}
               projects={projects}
+              search={projectSearch}
               value={field.value ?? null}
               onChange={(value) => {
                 field.onChange(value);

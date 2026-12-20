@@ -53,7 +53,10 @@
       "needsInput": "Needs input",
       "running": "Running",
       "idle": "Idle"
-    }
+    },
+    "loadMore": "Load more projects",
+    "loadingMore": "Loading projects…",
+    "moreFailed": "Could not load more projects."
   },
   "detail": {
     "back": "Projects",

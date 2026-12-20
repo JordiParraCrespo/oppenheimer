@@ -399,7 +399,9 @@
     "BOTS_053": "El servicio del tiempo está ocupado. Inténtalo de nuevo en un momento.",
     "BOTS_054": "El host del bot no pudo aplicar el cambio. Comprueba que está en línea y vuelve a intentarlo.",
     "BOTS_055": "El archivo ya no está en la casa del bot.",
-    "BOTS_056": "No se pudo leer el host del bot. Comprueba que está en línea y vuelve a intentarlo."
+    "BOTS_056": "No se pudo leer el host del bot. Comprueba que está en línea y vuelve a intentarlo.",
+    "PROJECTS_CLIENT_005": "No se han podido cargar algunos proyectos. Se muestran los que sí.",
+    "PROJECTS_CLIENT_006": "No se ha podido cargar ese proyecto."
   },
   "notFound": {
     "title": "Esta página no existe",

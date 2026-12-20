@@ -11,6 +11,7 @@ import {
   sessionSearchOf,
 } from '@oppenheimer/frontend-consumer';
 import {
+  useProjectsStoppedShort,
   useSuspenseSessionsSidebar,
   useUnattendedSessionsShown,
 } from '@oppenheimer/frontend-consumer/react';
@@ -120,6 +121,8 @@ export function SessionsSidebarBody() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { sessions: all, projects, hosts: everyHost, error } = useSuspenseSessionsSidebar();
+  // More projects than the walk reads, or a page of it failed: the groups drawn are not all.
+  const projectsShort = useProjectsStoppedShort();
   const loadError = useOfflineOnce(error);
   const hosts = everyHost.map((host) => ({ id: host.id, name: host.name }));
   const [query, setQuery] = useState('');
@@ -264,6 +267,12 @@ export function SessionsSidebarBody() {
           <ErrorAlert
             error={loadError}
             fallback={t('sessions.sidebar.loadFailed')}
+            className="mx-3 mb-2"
+          />
+
+          <ErrorAlert
+            error={projectsShort}
+            fallback={t('common.projectPicker.failed')}
             className="mx-3 mb-2"
           />
 

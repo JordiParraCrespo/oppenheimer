@@ -343,7 +343,21 @@ export function workspace(spec: WorkspaceSpec): Workspace {
       if (!host) throw new Error('No such host');
       return hostView(host);
     }
-    if (query instanceof FindProjectsQuery) return spec.projects.map(projectView);
+    if (query instanceof FindProjectsQuery) {
+      // The list as the repository answers it: narrowed by ids, Unassigned
+      // only and the search, one page, so a tool that forgot to narrow shows.
+      const { filter } = query;
+      const q = filter.q?.toLocaleLowerCase();
+      const kept = spec.projects
+        .map(projectView)
+        .filter(
+          (project) =>
+            (!filter.ids || filter.ids.includes(project.id)) &&
+            (!filter.unassignedOnly || project.isUnassigned) &&
+            (!q || project.name.toLocaleLowerCase().includes(q)),
+        );
+      return { items: kept.slice(0, query.limit), total: kept.length, next: null };
+    }
     if (query instanceof FindSessionsQuery) {
       const listed = newestFirst(sessions)
         .filter((session) => !query.projectId || session.projectId === query.projectId)

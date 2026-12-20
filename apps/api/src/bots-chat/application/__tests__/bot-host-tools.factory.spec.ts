@@ -19,6 +19,7 @@ import { FindSessionTranscriptQuery } from '../../../sessions/queries/find-sessi
 import { FindSessionTranscriptQueryHandler } from '../../../sessions/queries/find-session-transcript/find-session-transcript.query-handler';
 import { FindSessionsQuery } from '../../../sessions/queries/find-sessions/find-sessions.query';
 import { SearchSessionsQuery } from '../../../sessions/queries/search-sessions/search-sessions.query';
+import { projectPageOf } from '../../__tests__/project-page.spec-support';
 import {
   SESSION_READ_BUDGET_KEY,
   SESSION_READ_CHARS_PER_TURN,
@@ -67,7 +68,9 @@ function setup(
 ) {
   const queryBus = {
     execute: vi.fn(async (query: unknown) =>
-      query instanceof FindProjectsQuery ? [{ id: PROJECT_ID, name: 'Website' }] : answer(query),
+      query instanceof FindProjectsQuery
+        ? projectPageOf([{ id: PROJECT_ID, name: 'Website' }], query)
+        : answer(query),
     ),
   };
   const commandBus = { execute: vi.fn(async () => undefined) };
@@ -842,7 +845,7 @@ describe('BotHostToolsFactory', () => {
     function readsWith(budget: BotTurnBudget) {
       const queryBus = {
         execute: vi.fn(async (query: unknown) => {
-          if (query instanceof FindProjectsQuery) return [];
+          if (query instanceof FindProjectsQuery) return projectPageOf([], query);
           if (query instanceof FindSessionTranscriptQuery) return transcriptPage;
           if (query instanceof FindLatestSessionEventsQuery) return { session: work, events: [] };
           if (query instanceof FindSessionQuery) return work;

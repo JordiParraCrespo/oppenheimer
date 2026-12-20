@@ -1478,6 +1478,26 @@ export type ProjectResponseDto = {
     updatedAt: string;
 };
 
+export type ProjectPageMetaDto = {
+    /**
+     * How many projects match the filters in all.
+     */
+    total: number;
+    /**
+     * Projects per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor`, with the same filters, for the page after this one. Null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+export type ProjectPageResponseDto = {
+    data: Array<ProjectResponseDto>;
+    meta: ProjectPageMetaDto;
+};
+
 export type CreateProjectRequest = {
     name: string;
     repositories: Array<{
@@ -12422,9 +12442,25 @@ export type FindProjectsData = {
     path?: never;
     query?: {
         /**
+         * The previous page’s `meta.nextCursor`.
+         */
+        cursor?: string;
+        /**
+         * Projects per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * With `q`: the term matched the reader’s own label for the Unassigned project, which the API does not know, so keep that project too.
+         */
+        unassigned?: 'true' | 'false';
+        /**
+         * Only the projects whose name, or one of whose repositories’ `owner/repo`, holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
+         */
+        q?: string;
+        /**
          * Include retired projects. They are left out by default: a retired project keeps its slug for ever, so the listing would otherwise fill with rows nobody can put work in.
          */
-        includeArchived?: boolean;
+        includeArchived?: 'true' | 'false';
     };
     url: '/api/v1/projects';
 };
@@ -12443,7 +12479,7 @@ export type FindProjectsErrors = {
 export type FindProjectsError = FindProjectsErrors[keyof FindProjectsErrors];
 
 export type FindProjectsResponses = {
-    200: Array<ProjectResponseDto>;
+    200: ProjectPageResponseDto;
 };
 
 export type FindProjectsResponse = FindProjectsResponses[keyof FindProjectsResponses];

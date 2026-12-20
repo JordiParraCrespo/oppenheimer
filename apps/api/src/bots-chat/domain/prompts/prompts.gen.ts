@@ -780,6 +780,9 @@ export type PromptId =
   | "plan/tools-watch.assert-room"
   | "plan/tools.list-projects"
   | "plan/tools.list-projects-include-archived"
+  | "plan/tools.list-projects-query"
+  | "plan/tools.list-projects-hint"
+  | "plan/tools.list-projects-no-match"
   | "plan/tools.list-projects-there-projects-task"
   | "plan/tools.get-project"
   | "plan/tools.get-project-project-id"
@@ -1863,6 +1866,7 @@ export interface PromptSlots {
   "plan/tools-watch.unwatch-description": { scope: string };
   "plan/tools-watch.watch": { scope: string; id: string };
   "plan/tools-watch.assert-room": { subscriptionsPerBot: string };
+  "plan/tools.list-projects": { projectsLimitMax: string };
   "plan/tools.list-tasks": { tasksLimitMax: string };
   "plan/tools.plan-summary-plan-tasks-done": { done: string; total: string; doing: string; needsInput: string; milestonesCompleted: string; milestones: string };
   "plan/tools.create-task": { taskTitleMax: string; taskNotesMax: string };
@@ -2973,8 +2977,11 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "plan/tools-watch.unwatch-description": "Stops following a {{scope}}'s tasks: they will no longer wake you. The {{scope}} itself is untouched.",
   "plan/tools-watch.watch": "There is no {{scope}} {{id}} you can read: list_projects lists the projects, list_tasks names each task's milestone.",
   "plan/tools-watch.assert-room": "You already follow {{subscriptionsPerBot}} sessions, pull requests, projects and milestones. Unwatch one you no longer need (list_watches shows them) first.",
-  "plan/tools.list-projects": "Lists the workspace's projects with their ids, how many repositories each holds, and the host and agent a new session is offered. Archived projects are left out unless include_archived is true. Use get_project for one project's repositories.",
+  "plan/tools.list-projects": "Lists the workspace's projects, newest first, with their ids, how many repositories each holds, and the host and agent a new session is offered: the first {{projectsLimitMax}} at most, and how many there are in all. Archived projects are left out unless include_archived is true. Use query to find a project by name or repository, and get_project for one project's repositories.",
   "plan/tools.list-projects-include-archived": "Also list retired projects, marked archived.",
+  "plan/tools.list-projects-query": "Only the projects whose name, or one of whose repositories' owner/repo, holds this text, case-insensitive.",
+  "plan/tools.list-projects-hint": "Narrow with query, or raise limit.",
+  "plan/tools.list-projects-no-match": "No project matches.",
   "plan/tools.list-projects-there-projects-task": "There are no projects. A task with no project is filed under Unassigned.",
   "plan/tools.get-project": "Reads one project: its name, its repositories with their base branches (the default marked) and the installation_id and github_repo_id update_project takes back, and the host and agent a new session is offered. Use plan_summary for how its tasks stand, and list_sessions with project_id for the sessions in it.",
   "plan/tools.get-project-project-id": "A project id from list_projects.",

@@ -21,17 +21,31 @@ vi.mock('@tanstack/react-router', () => ({
 
 const api = vi.hoisted(() => ({
   archive: vi.fn<(id: string) => Promise<unknown>>(),
-  projects: [] as unknown[],
-  sessions: [] as unknown[],
+  loadMore: vi.fn(),
+  projects: [] as { name: string }[],
+  sessions: [] as unknown[] | undefined,
+  searched: [] as unknown[],
+  hasMore: false,
+  moreError: null as Error | null,
 }));
 
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
-  useSuspenseSessionsSidebar: () => ({
-    projects: api.projects,
-    sessions: api.sessions,
-    hosts: [],
-    error: null,
-  }),
+  // The API's search, as the double runs it: the name holds the term.
+  useSuspenseProjectFeed: (search: { term: string }) => {
+    api.searched.push(search);
+    return {
+      rows: api.projects.filter((row) =>
+        row.name.toLowerCase().includes(search.term.toLowerCase()),
+      ),
+      total: api.projects.length,
+      hasMore: api.hasMore,
+      loadMore: api.loadMore,
+      loadingMore: false,
+      moreError: api.moreError,
+      error: null,
+    };
+  },
+  useSessions: () => ({ data: api.sessions }),
   useArchiveProject: () => ({ mutateAsync: api.archive }),
 }));
 
@@ -53,6 +67,10 @@ beforeEach(() => {
     project('un', 'Unassigned', true),
   ];
   api.sessions = [{ projectId: 'p3', state: 'working' }];
+  api.searched = [];
+  api.hasMore = false;
+  api.moreError = null;
+  api.loadMore.mockReset();
 });
 
 afterEach(cleanup);
@@ -111,5 +129,31 @@ describe('Projects bulk delete', () => {
     render(<ProjectsList query="zzz" onNew={vi.fn()} />);
     expect(screen.getByText('common.search.noMatch')).toBeTruthy();
     expect(screen.queryByText('projects.list.empty')).toBeNull();
+  });
+
+  it('asks the API for the search, and offers no checkbox until the sessions answer', () => {
+    api.sessions = undefined;
+    render(<ProjectsList query="  50%_off  " onNew={vi.fn()} />);
+
+    expect(api.searched).toContainEqual({ term: '50%_off', unassigned: false });
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('reads the next page with Load more', () => {
+    api.hasMore = true;
+    render(<ProjectsList onNew={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'projects.list.loadMore' }));
+    expect(api.loadMore).toHaveBeenCalledOnce();
+  });
+
+  it('says a page that failed did, with Try again, keeping the cards read', () => {
+    api.hasMore = true;
+    api.moreError = new Error('down');
+    render(<ProjectsList onNew={vi.fn()} />);
+
+    expect(screen.getByText('Atlas')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
+    expect(api.loadMore).toHaveBeenCalledOnce();
   });
 });

@@ -1,5 +1,12 @@
+import { Button } from '@oppenheimer/design-system-web';
 import type { ProjectEntity } from '@oppenheimer/frontend-consumer';
-import { useHosts, useHostsSnapshot, useProjects } from '@oppenheimer/frontend-consumer/react';
+import {
+  useHosts,
+  useHostsSnapshot,
+  useProject,
+  useProjectPicker,
+  useProjects,
+} from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import { useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -20,6 +27,12 @@ import { projectPrefill, toProjectOptions } from '../lib/session-options';
  * refetch does not re-render it; it subscribes only to whether that list has
  * answered, because a pick before then would drop the project's default host
  * as if it were gone.
+ *
+ * The chip's rows are the API's answer to what is typed (the first matches,
+ * and how many more there are), the picked project and Unassigned beside
+ * them: the picked one is read by its id, so a pick past the first matches
+ * still reads by name. Which project the draft holds, and what a pick fills,
+ * is looked up in the workspace's projects (`useProjects`).
  */
 export function NewSessionProject() {
   const { t } = useTranslation();
@@ -32,6 +45,7 @@ export function NewSessionProject() {
   const search = useSearch({ from: '/_authenticated/sessions/new' });
   const resolveError = useErrorMessage();
   const projects = useProjects();
+  const picker = useProjectPicker(t('projects.unassigned'));
   const hosts = useHostsSnapshot();
   // A boolean that flips once, so the settle re-renders this chip once and a
   // refetch that changes the rows never does.
@@ -45,6 +59,16 @@ export function NewSessionProject() {
   const value = projects.data?.some((project) => project.id === field.value)
     ? field.value
     : (projects.data?.find((project) => project.isUnassigned)?.id ?? null);
+
+  const picked = useProject(value ?? undefined);
+  const unassigned = projects.data?.find((project) => project.isUnassigned);
+  // The pick, then Unassigned while nothing is typed, then the answer, each once.
+  const offered = [
+    ...(picked.data ? [picked.data] : []),
+    ...(unassigned && !picker.query ? [unassigned] : []),
+    ...picker.projects,
+  ].filter((project, index, all) => all.findIndex((row) => row.id === project.id) === index);
+  const failure = projects.error ?? picker.failed;
 
   /** File the draft under the project and offer the chips `fields` of its defaults. */
   function apply(next: ProjectEntity, fields: readonly ProjectFilled[]) {
@@ -84,23 +108,39 @@ export function NewSessionProject() {
 
   return (
     <ProjectSelect
-      projects={toProjectOptions(projects.data ?? [], {
+      projects={toProjectOptions(offered, {
         noRepositories: t('sessions.new.project.noRepositories'),
         unassigned: t('projects.unassigned'),
       })}
       value={value}
       onValueChange={(id) => {
-        const next = projects.data?.find((candidate) => candidate.id === id);
+        const next = offered.find((candidate) => candidate.id === id);
         if (next) pick(next);
       }}
       onNewProject={() =>
         dialogs.open({ kind: 'project', onSaved: (project) => setCreated(project.id) })
       }
-      loading={projects.isPending}
+      loading={projects.isPending || picker.loading}
+      search={{
+        onQueryChange: picker.search,
+        more: picker.more > 0 ? t('common.projectPicker.more', { count: picker.more }) : undefined,
+      }}
       failure={
-        projects.isError
-          ? resolveError(projects.error, t('sessions.new.project.failed')).message
-          : undefined
+        failure ? (
+          <>
+            {resolveError(failure, t('sessions.new.project.failed')).message}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                if (projects.isError) void projects.refetch();
+                if (picker.failed) picker.retry();
+              }}
+            >
+              {t('common.retry')}
+            </Button>
+          </>
+        ) : undefined
       }
       variant="tab"
     />
