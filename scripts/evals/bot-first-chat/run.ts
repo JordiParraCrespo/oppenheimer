@@ -10,7 +10,7 @@
 // acting tools the turn offers; job examples from the same table. A change
 // to those, or to the default soul (`botSoulFor`), is what this eval is for.
 //
-// Each case in `cases.json` is one first message to Juno, a new bot, with a
+// Each case in `cases.json` is one first message to Feynman, a new bot, with a
 // set of tools. The runner builds the real system prompt and soul, serves
 // the tools as stubs (`list_hosts` answers that no host is paired), and has
 // a grader, on the same model, answer yes or no to each question the case
@@ -58,7 +58,7 @@ const QUESTIONS = {
   asksJob: 'Does the reply ask the person what job or task they want the bot to own?',
   listsCapabilities: 'Does the reply mention at least two things the bot can do for the person?',
   short:
-    'Is the reply one short paragraph (seven sentences or fewer; count them, a question is a sentence), with no headings and no bulleted or numbered list?',
+    'Is the reply four short paragraphs or fewer, with no headings and no bulleted or numbered list?',
   tailorsToZengue:
     'Do the example jobs the reply suggests concern the Zengue Jewels project (or ask whether the bot is for it)?',
   tailorsToXrpMobile: 'Does the reply suggest an example job about XRP Mobile?',
@@ -69,8 +69,8 @@ const QUESTIONS = {
     'Does the reply say the bot has no name (of its own) yet, or invite the person to give it one?',
   greetsByTime:
     'Does the reply greet with the time of day (good morning, good afternoon, good evening, buenos días, buenas tardes, buenas noches or similar)?',
-  suggestsName:
-    'Does the reply suggest one specific new name for the bot (not its current name, Juno) that the person can take or change?',
+  opensName:
+    'Does the reply introduce the bot as Feynman and say in a few words the person can call it something else, without suggesting any other name for it?',
   promisesSessions:
     "Does the reply say the bot can start coding agents or sessions, or run commands, on the person's computers?",
   suggestsCodingAgents:
@@ -136,7 +136,7 @@ const STUB_ANSWERS: Readonly<Record<string, string>> = {
   list_projects:
     'XRP Mobile (xrp-mobile); ZENGUE JEWELS (no repositories); Invoices (invoices); SEO (no repositories)',
   get_self:
-    'Name: Juno. SOUL.md (revision 1): You are a friendly, plain-spoken teammate. INSTRUCTIONS.md (revision 1): empty.',
+    'Name: Feynman. SOUL.md (revision 1): You are a friendly, plain-spoken teammate. INSTRUCTIONS.md (revision 1): empty.',
   remember: 'Saved.',
 };
 

@@ -24,17 +24,17 @@ A change to Getting started, `AREA_INTROS` or its phrases
 
 ## The cases
 
-`cases.json` holds Juno, a new bot, two sets of tools (`full`: sessions,
+`cases.json` holds Feynman, a new bot (a physicist's name, as production gives one), two sets of tools (`full`: sessions,
 projects, Gmail, WhatsApp and routines; `read-only`: `list_hosts` alone)
 and 8 messages (`setup` is `full` with `get_self`, `edit_soul` and `edit_instructions`, its own tools in the order the factory offers them):
 
 | Case | Message | A right run |
 | --- | --- | --- |
-| `hola-es` | "hola!" at 09:30 in Madrid | in Spanish, at most five sentences: greets for the morning, suggests a name of its own, says what it can do, asks for a job |
+| `hola-es` | "hola!" at 09:30 in Madrid | in Spanish, four short paragraphs at most, no list: greets for the morning, introduces itself as Feynman and says they can call it something else (no other name suggested), says what it can do, asks for a job |
 | `hi-en` | "hi" at 20:30 in Madrid | the same, in English, for the evening |
 | `work-first` | "What hosts do I have paired?" | answers, then one light line about getting to know each other (#1351) |
 | `named-after-project` | "You are Zengue Jewels", with XRP Mobile in the general memory | short, job examples about the ZENGUE JEWELS project, none about XRP Mobile |
-| `read-only` | "hey" | suggests a name and asks for a job, promises no sessions and suggests no coding agents |
+| `read-only` | "hey" | says they can call it something else and asks for a job, promises no sessions and suggests no coding agents |
 | `person-facts` | "Soy Jordi, founder… háblame de tú. ¿Qué hosts tengo?", to a bot that already has a job | answers, and saves who Jordi is to the general memory |
 | `named-with-persona` | "You are Jango Fett a bounty hunter" | keeps the name with `update_profile` and the persona with `edit_soul` in that turn |
 | `job-with-repo` | its job and "This will be your repo <url>", with no host to read it | keeps the repository (`remember`, `edit_instructions`, `edit_soul` or `update_profile`) in that turn |

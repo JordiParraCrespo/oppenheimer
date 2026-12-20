@@ -41,9 +41,11 @@ its job, and the bot writes both of those itself. While `INSTRUCTIONS.md` is emp
 its prompt carries a **Getting started** section instead (2026-10-16):
 work the first message asks for is just done, and that reply ends with
 one light line that it has no name of its own yet, once (2026-11-15);
-otherwise a welcome of four sentences greets by the time of day, suggests
-a name of its own the person can change (2026-11-15; OpenClaw's
-`BOOTSTRAP.md` forbids that, the owner asked for it), says in general
+otherwise a welcome greets by the time of day, introduces the bot by the
+name it came with and says in a few words the person can call it
+something else, suggesting no other name (2026-12-20; it suggested one of
+its own from 2026-11-15, which read odd in a bot that already has a
+physicist's name), says in general
 terms what it can help with from the areas of tools its turn offers, and
 asks for one job, naming no project unless the person did; a name or a
 job that matches one of their projects says which project it is for

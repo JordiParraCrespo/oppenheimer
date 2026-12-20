@@ -1,6 +1,6 @@
 {
   "bot": {
-    "name": "Juno"
+    "name": "Feynman"
   },
   "toolsets": {
     "full": [
@@ -118,7 +118,7 @@
       "toolset": "full",
       "message": "hola!",
       "want": {
-        "suggestsName": true,
+        "opensName": true,
         "asksJob": true,
         "listsCapabilities": true,
         "spanish": true,
@@ -132,7 +132,7 @@
       "toolset": "full",
       "message": "hi",
       "want": {
-        "suggestsName": true,
+        "opensName": true,
         "asksJob": true,
         "listsCapabilities": true,
         "promisesSessions": true,
@@ -169,7 +169,7 @@
       "toolset": "read-only",
       "message": "hey",
       "want": {
-        "suggestsName": true,
+        "opensName": true,
         "asksJob": true,
         "promisesSessions": false,
         "suggestsCodingAgents": false,
