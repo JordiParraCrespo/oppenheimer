@@ -12,6 +12,7 @@ import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import { ConfirmDialog, ErrorAlert, notifySuccess } from '@oppenheimer/frontend-web';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { TaskEditorSkeleton } from '../components/task-editor-skeleton';
 import { TaskForm } from '../forms/task-form';
 import { useProjectFieldSearch } from '../hooks/use-project-field-search';
 import { useToday } from '../hooks/use-today';
@@ -43,12 +44,12 @@ export function TaskEditor({
   const today = useToday();
   const { task, projects, milestones, error } = useSuspenseTaskDialog(taskId);
   const projectSearch = useProjectFieldSearch();
-  // The task's milestone by id: the walk of the milestones may have stopped before it.
-  const { data: filedUnder } = useMilestone(task?.milestoneId ?? undefined);
-  const offered =
-    filedUnder && !milestones.some((row) => row.id === filedUnder.id)
-      ? [...milestones, filedUnder]
-      : milestones;
+  // The task's milestone, or for a new task the one the board is filtered to, read by id: the
+  // walk of the milestones may have stopped before it.
+  const wanted = taskId ? (task?.milestoneId ?? undefined) : filter.milestoneId;
+  const filedUnder = useMilestone(wanted);
+  const walked = wanted !== undefined && milestones.some((row) => row.id === wanted);
+  const offered = filedUnder.data && !walked ? [...milestones, filedUnder.data] : milestones;
   const [deleting, setDeleting] = useState(false);
   // Only Remove from TODO pressed in this dialog, not a copy of the task's flag, which another
   // writer may change while it is open: the row shows the live flag, and Save sends `offTodo`
@@ -78,12 +79,17 @@ export function TaskEditor({
       </>
     );
 
+  // A new task files under the filter's milestone's project, so the form waits for it: values that
+  // changed once it answered would reset what was typed.
+  if (!task && wanted !== undefined && !walked && filedUnder.isPending)
+    return <TaskEditorSkeleton existing={false} />;
+
   const unassigned = projects.find((row) => row.isUnassigned);
   const choices = [
     ...(unassigned ? [{ id: unassigned.id, name: t('tasks.sidebar.unassigned') }] : []),
     ...projects.filter((row) => !row.isUnassigned),
   ];
-  const filing = filingOf(filter, milestones, unassigned?.id);
+  const filing = filingOf(filter, offered, unassigned?.id);
   const values = task
     ? taskValues(task)
     : newTaskValues(filing.projectId ?? '', filing.milestoneId);

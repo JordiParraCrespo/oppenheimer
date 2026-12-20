@@ -1,0 +1,99 @@
+import type { MilestoneEntity, ProjectEntity } from '@oppenheimer/frontend-consumer';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TaskEditor } from '../sections/task-editor';
+
+/**
+ * A task added from a board filtered to a milestone is filed under it and
+ * its project. The milestone filter can name one past the walk of the
+ * milestones (past a thousand, or past a page that failed): a regression
+ * looked it up in that walk only, so the new task had no project and could
+ * not be saved, and picking a project by hand cleared the milestone.
+ */
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
+  initReactI18next: { type: '3rdParty', init: () => {} },
+}));
+
+vi.mock('@oppenheimer/frontend-core/react', () => ({
+  useErrorMessage: () => (_error: unknown, fallback: string) => ({ message: fallback }),
+}));
+
+const { P_FAR, M_FAR, P_NEAR, M_NEAR, P_NONE } = vi.hoisted(() => ({
+  P_FAR: '00000000-0000-4000-8000-000000000001',
+  M_FAR: '00000000-0000-4000-8000-000000000002',
+  P_NEAR: '00000000-0000-4000-8000-000000000003',
+  M_NEAR: '00000000-0000-4000-8000-000000000004',
+  P_NONE: '00000000-0000-4000-8000-000000000005',
+}));
+
+const state = vi.hoisted(() => ({
+  create: vi.fn(),
+  far: { id: M_FAR, name: 'Far milestone', projectId: P_FAR } as unknown as MilestoneEntity,
+  farPending: false,
+}));
+
+const writer = () => ({ mutate: state.create, isPending: false, error: null });
+
+vi.mock('@oppenheimer/frontend-consumer/react', () => ({
+  useCreateTask: () => writer(),
+  useUpdateTask: () => writer(),
+  useDeleteTask: () => writer(),
+  useVoiceDictation: () => ({ available: false, transcribe: async () => null }),
+  useSuspenseTaskDialog: () => ({
+    task: undefined,
+    projects: [
+      { id: P_NONE, name: 'Unassigned', isUnassigned: true },
+      { id: P_NEAR, name: 'Near', isUnassigned: false },
+    ] as unknown as ProjectEntity[],
+    milestones: [{ id: M_NEAR, name: 'Near milestone', projectId: P_NEAR }],
+    error: null,
+  }),
+  useMilestone: (id: string | undefined) =>
+    id === M_FAR && !state.farPending
+      ? { data: state.far, isPending: false }
+      : { data: undefined, isPending: id !== undefined },
+  useProjectPicker: () => ({
+    items: [],
+    search: vi.fn(),
+    query: '',
+    loading: false,
+    more: 0,
+    failed: null,
+    retry: vi.fn(),
+  }),
+}));
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  state.farPending = false;
+});
+
+function open() {
+  render(<TaskEditor filter={{ milestoneId: M_FAR }} onClose={vi.fn()} onStartSession={vi.fn()} />);
+}
+
+describe('TaskEditor: a new task on a board filtered to a milestone', () => {
+  it('files it under a milestone past the walk, and its project', async () => {
+    open();
+    fireEvent.change(screen.getByLabelText('tasks.dialog.titleLabel'), {
+      target: { value: 'Ship it' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'tasks.dialog.add' }));
+
+    await waitFor(() => expect(state.create).toHaveBeenCalledOnce());
+    expect(state.create.mock.calls[0]?.[0]).toMatchObject({
+      title: 'Ship it',
+      projectId: P_FAR,
+      milestoneId: M_FAR,
+    });
+  });
+
+  it('waits for the milestone before drawing the form', () => {
+    state.farPending = true;
+    open();
+    expect(screen.queryByLabelText('tasks.dialog.titleLabel')).toBeNull();
+  });
+});
