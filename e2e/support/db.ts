@@ -500,3 +500,74 @@ export async function insertRoutineRun(
   );
   return inserted.id;
 }
+
+/**
+ * `count` sessions in two projects of the workspace, each with attended time
+ * today in one hour (session i attended `5 × (count - i)` seconds, so the busiest is the
+ * first), as cloud sessions so they need no host, written straight to the tables Analytics reads: what a runner's
+ * attention reports leave behind, without a runner. Returns the project ids,
+ * the one holding even sessions first.
+ */
+export async function insertAttendedSessions(
+  organizationId: string,
+  userId: string,
+  count: number,
+): Promise<{ projectIds: [string, string] }> {
+  const projects = await query<{ id: string }>(
+    `INSERT INTO "project" ("organizationId", "name", "slug")
+     SELECT $1, 'Analytics ' || n, 'analytics-' || n || '-' || substr(md5(random()::text), 1, 8)
+       FROM generate_series(1, 2) AS n
+     RETURNING "id"`,
+    [organizationId],
+  );
+  const [even, odd] = projects.map((row) => row.id) as [string, string];
+  await query(
+    `WITH made AS (
+       INSERT INTO "work_session" ("organizationId", "projectId", "createdByUserId", "name", "slug", "agent", "place")
+       SELECT $1, CASE WHEN n % 2 = 0 THEN $3::uuid ELSE $4::uuid END, $2,
+              'Session ' || lpad(n::text, 4, '0'), 'session-' || n || '-' || substr(md5(random()::text), 1, 8),
+              'claude-code', 'cloud'
+         FROM generate_series(0, $5::int - 1) AS n
+       RETURNING "id", "name"
+     )
+     INSERT INTO "session_attention"
+       ("spanId", "hourStart", "organizationId", "userId", "sessionId", "openSeconds", "attendedSeconds")
+     SELECT gen_random_uuid(), date_trunc('hour', now()) - interval '1 hour', $1, $2, made."id",
+            ($5::int - substr(made."name", 9)::int) * 5, ($5::int - substr(made."name", 9)::int) * 5
+       FROM made`,
+    [organizationId, userId, even, odd, count],
+  );
+  return { projectIds: [even, odd] };
+}
+
+/**
+ * `count` tools called today by one cloud session's agent in a new project of
+ * the workspace, written straight to the meter Analytics reads: what a
+ * runner's usage reports leave behind, without a runner. Tool i is
+ * `e2e_tool_<i>` with `2 × (count - i)` calls, so the busiest is the first;
+ * from the fifth call on, one failed in every five.
+ */
+export async function insertToolCalls(
+  organizationId: string,
+  userId: string,
+  count: number,
+): Promise<void> {
+  await query(
+    `WITH project AS (
+       INSERT INTO "project" ("organizationId", "name", "slug")
+       VALUES ($1, 'Tools', 'tools-' || substr(md5(random()::text), 1, 8))
+       RETURNING "id"
+     ), made AS (
+       INSERT INTO "work_session" ("organizationId", "projectId", "createdByUserId", "name", "slug", "agent", "place")
+       SELECT $1, project."id", $2, 'Tool calls', 'tool-calls-' || substr(md5(random()::text), 1, 8),
+              'claude-code', 'cloud'
+         FROM project
+       RETURNING "id"
+     )
+     INSERT INTO "session_tool_usage" ("organizationId", "sessionId", "source", "hourStart", "tool", "calls", "errors")
+     SELECT $1, made."id", 'main', date_trunc('hour', now()), 'e2e_tool_' || lpad(n::text, 2, '0'),
+            ($3::int - n) * 2, (($3::int - n) * 2) / 5
+       FROM made, generate_series(0, $3::int - 1) AS n`,
+    [organizationId, userId, count],
+  );
+}

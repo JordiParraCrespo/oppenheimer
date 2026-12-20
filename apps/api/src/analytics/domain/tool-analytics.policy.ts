@@ -1,4 +1,4 @@
-import { mcpServerOf } from '@oppenheimer/shared';
+import { mcpServerOf, TOOL_FAILURE_RATE_MIN_CALLS } from '@oppenheimer/shared';
 import type { AnalyticsSourceName } from './analytics-report.policy';
 
 /** One project's calls of one tool in one day, from the sessions' meter. */
@@ -44,6 +44,11 @@ export interface ToolRow extends ToolCalls {
   previousCalls: number;
 }
 
+/** A tool ranked by the share of its reported calls that failed, 0 to 1. */
+export interface FailingToolRow extends ToolRow {
+  rate: number;
+}
+
 export interface ServerRow extends ToolCalls {
   server: string;
   tools: number;
@@ -60,8 +65,44 @@ export interface ToolReport {
   bySource: { sessions: ToolCalls; bots: ToolCalls | null };
   callsByDay: { sessions: number[]; bots: number[] | null };
   errorsByDay: number[];
+  /** Every tool, most calls first, then by name and source, so a row sits on one page. */
   tools: ToolRow[];
+  /** The tools that grew most against the range before, the new ones among them. */
+  grown: ToolRow[];
+  /** The tools that failed most often, of those with enough reported calls. */
+  failing: FailingToolRow[];
   servers: ServerRow[];
+}
+
+/** How many rows each of the Tools page's ranked lists holds. */
+export const TOOL_RANKED_ROWS = 8;
+
+const byName = (a: ToolRow, b: ToolRow) =>
+  a.tool.localeCompare(b.tool) || a.source.localeCompare(b.source);
+
+/** The tools whose calls grew most against the range before; a new tool grew by all its calls. */
+export function grownTools(tools: readonly ToolRow[], limit: number): ToolRow[] {
+  const growth = (row: ToolRow) => row.calls - row.previousCalls;
+  return tools
+    .filter((row) => growth(row) > 0)
+    .sort((a, b) => growth(b) - growth(a) || byName(a, b))
+    .slice(0, limit);
+}
+
+/**
+ * Tools by the share of their reported calls that failed. A tool no agent
+ * reported on has no rate, and one with too few reported calls is noise, so
+ * neither is ranked. The rate divides by the reported calls, not every call.
+ */
+export function failingTools(tools: readonly ToolRow[], limit: number): FailingToolRow[] {
+  return tools
+    .flatMap((row) =>
+      row.errors !== null && row.errors > 0 && row.measuredCalls >= TOOL_FAILURE_RATE_MIN_CALLS
+        ? [{ ...row, rate: row.errors / row.measuredCalls }]
+        : [],
+    )
+    .sort((a, b) => b.rate - a.rate || b.calls - a.calls || byName(a, b))
+    .slice(0, limit);
 }
 
 /**
@@ -121,9 +162,7 @@ export function toolReport(
   for (const row of previous.bots ?? []) counted('bots', row);
   for (const [key, tool] of tools) tool.previousCalls = before.get(key) ?? 0;
 
-  const rows = [...tools.values()].sort(
-    (a, b) => b.calls - a.calls || a.tool.localeCompare(b.tool) || a.source.localeCompare(b.source),
-  );
+  const rows = [...tools.values()].sort((a, b) => b.calls - a.calls || byName(a, b));
   const sum = (list: readonly ToolCalls[]): ToolCalls => ({
     calls: list.reduce((total, row) => total + row.calls, 0),
     errors: list.some((row) => row.errors !== null)
@@ -171,6 +210,8 @@ export function toolReport(
     },
     errorsByDay: byDay(rows, (row) => row.errorsByDay),
     tools: rows,
+    grown: grownTools(rows, TOOL_RANKED_ROWS),
+    failing: failingTools(rows, TOOL_RANKED_ROWS),
     servers: [...servers.values()].sort(
       (a, b) => b.calls - a.calls || a.server.localeCompare(b.server),
     ),
