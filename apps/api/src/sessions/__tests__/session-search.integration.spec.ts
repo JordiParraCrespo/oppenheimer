@@ -16,7 +16,7 @@ import { WorkSessionEntity } from '../domain/work-session.entity';
 import { WorkSessionMapper } from '../work-session.mapper';
 
 /**
- * `search_sessions`' search against a real Postgres (`AddSessionSearch`):
+ * `sessions_list`' search against a real Postgres (`AddSessionSearch`):
  * the words of a session's name and log are found, its ids, hashes and
  * senders are not; web-search syntax works; each session comes back with at
  * most its two best hits, sessions best first and the latest on a tie; the

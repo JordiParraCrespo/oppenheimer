@@ -30,7 +30,7 @@ const itemBase = {
 /** What a tool call carries whatever it is: the tool's own name, its words, and its result. */
 const callBase = {
   ...itemBase,
-  /** The tool as the agent named it (`Bash`, `mcp__github__get_issue`, `start_session`). */
+  /** The tool as the agent named it (`Bash`, `mcp__github__get_issue`, `sessions_start`). */
   tool: z.string().min(1),
   /** The tool in words, for a call the chat has no verb for. */
   label: z.string(),

@@ -7,6 +7,7 @@ import { SendMailCommand } from '../../../mail/commands/send-mail/send-mail.comm
 import { GmailConnectionEntity } from '../../../mail/domain/gmail-connection.entity';
 import { FindGmailConnectionsQuery } from '../../../mail/queries/find-gmail-connections/find-gmail-connections.query';
 import { PlanMailQuery } from '../../../mail/queries/plan-mail/plan-mail.query';
+import { PlanMailDraftQuery } from '../../../mail/queries/plan-mail-draft/plan-mail-draft.query';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
 import { type BotPermissions, NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
@@ -14,15 +15,16 @@ import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment
 import { BotMailAccountsResolver } from '../bot-mail-accounts.resolver';
 import { BotMailChatFilesResolver } from '../bot-mail-chat-files.resolver';
 import { BotMailWriteToolsFactory } from '../bot-mail-write-tools.factory';
-import type { ApprovedCallContext, BotToolContext } from '../bot-tool.factory';
+import type { BotToolContext } from '../bot-tool.factory';
 
 /**
  * The mail writes as a bot's turn sees them: a draft is written without asking,
- * a send asks under every preset (Approve everything included), even set to
- * Allow, with the planned message stored on the card, and a yes sends exactly
- * that plan once, under its approval; a send carried out with no stored plan,
- * or outside an approval, is refused. What the plan and the send do with Gmail
- * is the mail module's spec.
+ * a send asks under Ask and Auto, even set to Allow, with the planned message
+ * stored on the card, and a yes sends exactly that plan once, under its
+ * approval; under Full access a send raises no card and sends the plan made
+ * for the call, never one the model wrote; a send carried out with no stored
+ * plan is refused. What the plan and the send do with Gmail is the mail
+ * module's spec.
  */
 const ACCOUNT = GmailConnectionEntity.connect({
   organizationId: 'org-1',
@@ -130,39 +132,73 @@ describe('BotMailWriteToolsFactory', () => {
     expect(result.content).toContain('nothing was sent');
   });
 
-  it('asks before sending even under Full access, storing the planned message on the card', async () => {
-    const { context, request, commands, definition } = setup('full');
+  it('asks before sending under Auto, storing the planned message on the card', async () => {
+    const { context, request, commands, definition } = setup('auto');
 
-    await definition('send_mail').bind(context).run(SEND, { signal });
+    await definition('mail_send').bind(context).run(SEND, { signal });
 
     expect(commands).not.toHaveBeenCalled();
     expect(request).toHaveBeenCalledWith(
       expect.objectContaining({
-        tool: 'send_mail',
+        tool: 'mail_send',
         input: expect.objectContaining({ plan: PLAN }),
         summary: 'Send from ana@gmail.test to bo@client.test: "Invoice 42"',
       }),
     );
   });
 
+  // What breaks these: the one send tool losing either of its two sources,
+  // a message written here or a draft already in Gmail.
+  it('plans a draft as it stands when given its draft_id, without a body', async () => {
+    const { context, request, definition, queryBus } = setup('auto');
+    const execute = queryBus.execute as unknown as ReturnType<typeof vi.fn>;
+    const answer = execute.getMockImplementation();
+    execute.mockImplementation(async (query: unknown) =>
+      query instanceof PlanMailDraftQuery ? PLAN : answer?.(query),
+    );
+
+    await definition('mail_send')
+      .bind(context)
+      .run({ account: 'Personal', draft_id: 'r-1' }, { signal });
+
+    const planned = execute.mock.calls.find(([query]) => query instanceof PlanMailDraftQuery)?.[0];
+    expect(planned).toMatchObject({ draftId: 'r-1' });
+    expect(request).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tool: 'mail_send',
+        input: expect.objectContaining({ plan: PLAN }),
+      }),
+    );
+  });
+
+  it('refuses a message with neither a body nor a draft_id before any card, sending nothing', async () => {
+    const { context, request, commands, definition } = setup('full');
+    const result = await definition('mail_send')
+      .bind(context)
+      .run({ account: 'Personal', to: ['bo@client.test'] }, { signal });
+    expect(result.isError).toBe(true);
+    expect(request).not.toHaveBeenCalled();
+    expect(commands).not.toHaveBeenCalled();
+  });
+
   it('still asks before sending when the send is set to Allow, on a card that decides only this call', async () => {
     const allowed: BotPermissions = {
       ...NO_PERMISSIONS,
       decisions: new Map([
-        ['send_mail', 'allow'],
+        ['mail_send', 'allow'],
         ['schedule_mail', 'allow'],
       ]),
     };
-    const { context, request, commands, definition } = setup('full', allowed);
+    const { context, request, commands, definition } = setup('ask', allowed);
 
-    await definition('send_mail').bind(context).run(SEND, { signal });
+    await definition('mail_send').bind(context).run(SEND, { signal });
     await definition('schedule_mail')
       .bind(context)
       .run({ ...SEND, send_at: '2026-11-03T09:00:00+01:00' }, { signal });
 
     expect(commands).not.toHaveBeenCalled();
     expect(request).toHaveBeenCalledWith(
-      expect.objectContaining({ tool: 'send_mail', perCallOnly: true }),
+      expect.objectContaining({ tool: 'mail_send', perCallOnly: true }),
     );
     expect(request).toHaveBeenCalledWith(
       expect.objectContaining({ tool: 'schedule_mail', perCallOnly: true }),
@@ -172,7 +208,7 @@ describe('BotMailWriteToolsFactory', () => {
   it('sends the stored plan once approved, under the approval’s id', async () => {
     const { context, commands, definition } = setup('full');
 
-    const result = await definition('send_mail').runApproved(
+    const result = await definition('mail_send').runApproved(
       { ...SEND, plan: PLAN },
       { ...context, approvalId: 'approval-1' },
       signal,
@@ -184,23 +220,36 @@ describe('BotMailWriteToolsFactory', () => {
     expect(command).toMatchObject({ approvalId: 'approval-1', plan: PLAN, botId: 'bot-1' });
   });
 
-  it('refuses a send with no stored plan, or outside an approval, and sends nothing', async () => {
+  it('refuses a send with no stored plan, and sends nothing', async () => {
     const { context, commands, definition } = setup('full');
 
-    const unplanned = await definition('send_mail').runApproved(
+    const unplanned = await definition('mail_send').runApproved(
       { ...SEND, plan: { subject: 'forged' } },
       { ...context, approvalId: 'approval-1' },
       signal,
     );
-    const unapproved = await definition('send_mail').runApproved(
-      { ...SEND, plan: PLAN },
-      context as unknown as ApprovedCallContext,
-      signal,
-    );
 
     expect(unplanned.isError).toBe(true);
-    expect(unapproved.isError).toBe(true);
     expect(commands).not.toHaveBeenCalled();
+  });
+
+  // What breaks this: Full access raising a card the person did not set
+  // (#1352), or sending a plan the model wrote into its call.
+  it('sends under Full access without a card, the plan made for the call, keyed on the call', async () => {
+    const { context, request, commands, definition } = setup('full');
+    const forged = { ...PLAN, to: ['someone@else.test'] };
+
+    const result = await definition('mail_send')
+      .bind(context)
+      .run({ ...SEND, plan: forged }, { signal, callId: 'call-1' });
+    await definition('mail_send').bind(context).run(SEND, { signal, callId: 'call-1' });
+
+    expect(result.isError).toBeFalsy();
+    expect(request).not.toHaveBeenCalled();
+    const [first, again] = commands.mock.calls.map(([command]) => command as SendMailCommand);
+    expect(first).toBeInstanceOf(SendMailCommand);
+    expect(first).toMatchObject({ plan: PLAN, botId: 'bot-1' });
+    expect(again.approvalId).toBe(first.approvalId);
   });
 
   it('answers a saved draft with a card for the chat: the message, its id and where it opens', async () => {
@@ -255,7 +304,7 @@ describe('BotMailWriteToolsFactory', () => {
       sizeBytes: 3,
     };
 
-    await definition('send_mail').runApproved(
+    await definition('mail_send').runApproved(
       { ...SEND, plan: { ...PLAN, attachments: [image] } },
       { ...context, approvalId: 'approval-1' },
       signal,
@@ -265,8 +314,8 @@ describe('BotMailWriteToolsFactory', () => {
     expect(command.localFiles.get(`chat:${RECEIPT.id}`)).toEqual(Buffer.from('png'));
   });
 
-  it('asks before scheduling under every preset, the time on the card, and schedules the stored plan once approved', async () => {
-    const { context, request, commands, definition } = setup('full');
+  it('asks before scheduling under Ask, the time on the card, and schedules the stored plan once approved', async () => {
+    const { context, request, commands, definition } = setup('ask');
     const sendAt = '2030-01-07T09:00:00+01:00';
 
     await definition('schedule_mail')

@@ -47,11 +47,17 @@ const repository = {
 
 const issue = {
   ...repository,
-  number: z.number().int().positive().describe('The issue number.'),
+  number: z.number().int().positive().describe(promptText('github/tools-issue.issue-number')),
 };
+
+/** How many issues a list shows when the model names no limit. */
+const ISSUES_LIMIT_DEFAULT = 20;
 
 /** GitHub's own limit on an issue title. */
 const TITLE_LIMIT = 256;
+
+/** The most labels a filter, or labels and assignees an issue, takes in one call. */
+const ISSUE_TAGS_MAX = 10;
 const LOGIN = z.string().trim().min(1).max(39);
 const LABEL = z.string().trim().min(1).max(50);
 
@@ -94,15 +100,31 @@ export class BotIssueToolsFactory implements BotToolArea {
       }),
       input: z.object({
         ...repository,
-        state: z.enum(['open', 'closed', 'all']).default('open'),
+        state: z
+          .enum(['open', 'closed', 'all'])
+          .default('open')
+          .describe(promptText('github/tools-issue.list-issues-state')),
         labels: z
           .array(LABEL)
-          .max(10)
+          .max(ISSUE_TAGS_MAX)
           .default([])
-          .describe(promptText('github/tools-issue.list-issues-labels')),
+          .describe(
+            promptText('github/tools-issue.list-issues-labels', { max: String(ISSUE_TAGS_MAX) }),
+          ),
         assignee: LOGIN.optional().describe(promptText('github/tools-issue.list-issues-assignee')),
         author: LOGIN.optional().describe(promptText('github/tools-issue.list-issues-author')),
-        limit: z.number().int().min(1).max(ISSUES_LIMIT_MAX).default(20),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(ISSUES_LIMIT_MAX)
+          .default(ISSUES_LIMIT_DEFAULT)
+          .describe(
+            promptText('github/tools-issue.list-issues-limit', {
+              max: String(ISSUES_LIMIT_MAX),
+              default: String(ISSUES_LIMIT_DEFAULT),
+            }),
+          ),
       }),
       run: async (input, context) => {
         const { repository: repo, issues } = await this.queryBus.execute<
@@ -171,13 +193,43 @@ export class BotIssueToolsFactory implements BotToolArea {
       sharesOutside: true,
       subject: async (input, context) =>
         repositorySubject(input, await this.repositoryName(context, input).catch(() => null)),
-      description: promptText('github/tools-issue.create-issue'),
+      description: promptText('github/tools-issue.create-issue', {
+        titleMax: String(TITLE_LIMIT),
+        bodyMax: String(REVIEW_COMMENT_MAX),
+        tagsMax: String(ISSUE_TAGS_MAX),
+      }),
       input: z.object({
         ...repository,
-        title: z.string().trim().min(1).max(TITLE_LIMIT),
-        body: z.string().trim().max(REVIEW_COMMENT_MAX).optional().describe('The description.'),
-        labels: z.array(LABEL).max(10).default([]),
-        assignees: z.array(LOGIN).max(10).default([]).describe('GitHub logins.'),
+        title: z
+          .string()
+          .trim()
+          .min(1)
+          .max(TITLE_LIMIT)
+          .describe(
+            promptText('github/tools-issue.create-issue-title', { max: String(TITLE_LIMIT) }),
+          ),
+        body: z
+          .string()
+          .trim()
+          .max(REVIEW_COMMENT_MAX)
+          .optional()
+          .describe(promptText('github/tools-issue.create-issue-body')),
+        labels: z
+          .array(LABEL)
+          .max(ISSUE_TAGS_MAX)
+          .default([])
+          .describe(
+            promptText('github/tools-issue.create-issue-labels', { max: String(ISSUE_TAGS_MAX) }),
+          ),
+        assignees: z
+          .array(LOGIN)
+          .max(ISSUE_TAGS_MAX)
+          .default([])
+          .describe(
+            promptText('github/tools-issue.create-issue-assignees', {
+              max: String(ISSUE_TAGS_MAX),
+            }),
+          ),
       }),
       // A repository the installations no longer cover raises no card.
       normalize: async (input, context) => {
@@ -219,10 +271,17 @@ export class BotIssueToolsFactory implements BotToolArea {
       sharesOutside: true,
       subject: async (input, context) =>
         repositorySubject(input, await this.repositoryName(context, input).catch(() => null)),
-      description: promptText('github/tools-issue.comment-on-issue'),
+      description: promptText('github/tools-issue.comment-on-issue', {
+        bodyMax: String(REVIEW_COMMENT_MAX),
+      }),
       input: z.object({
         ...issue,
-        body: z.string().trim().min(1).max(REVIEW_COMMENT_MAX).describe('The comment (Markdown).'),
+        body: z
+          .string()
+          .trim()
+          .min(1)
+          .max(REVIEW_COMMENT_MAX)
+          .describe(promptText('github/tools-issue.comment-on-issue-body')),
       }),
       // Only an issue that exists, and is not a pull request, raises a card.
       normalize: async (input, context) => {

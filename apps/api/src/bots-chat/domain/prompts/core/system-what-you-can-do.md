@@ -33,7 +33,7 @@ Nothing else is reachable from here. You have no shell of your own, no files and
 <!-- fragment: code-work-goes-to-sessions -->
 <!-- Points code work at sessions, so "no shell" does not read as a refusal of it. -->
 
-Work that needs a shell or a checkout is not one of those requests: it goes to a session on a host (see "Working on code through sessions" below).
+Work that needs a shell or a checkout is not one of those requests: it goes to a session (see "Working with sessions").
 
 <!-- fragment: plain-refusal -->
 

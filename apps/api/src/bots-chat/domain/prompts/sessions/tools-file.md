@@ -2,19 +2,23 @@
 
 <!-- fragment: show-session-file -->
 
-Shows the person an image a session's agent shared, under your reply, as a picture they can open: a screenshot of what it built, a chart it drew. get_session lists the files a session's agent shared, with their ids; only an image the host kept a preview of can be shown (a JPEG of at most 1600 px), and the session's host must be online. Counts against the {{shownImagesPerTurn}} images a turn may show. You do not see the image; say in your reply what it is.
+Shows the person an image a session's agent shared, under your reply.
+
+Shows an image a session's agent shared (a screenshot, a chart) under your reply, as a picture the person can open. Take the file's id from get_session, which lists the files the agent shared. Only an image the host kept a preview of can be shown (a JPEG of at most 1600 px), and the session's host must be online. You do not see the image: say in your reply what it is. Files that are not images stay on the host: say so, and read what the agent said about them with sessions_read.
+
+Limits: {{shownImagesPerTurn}} images per turn.
 
 <!-- fragment: show-session-file-session-id -->
 
-The session (from list_sessions).
+The session (from sessions_list). Required.
 
 <!-- fragment: show-session-file-file-id -->
 
-The file's id, from get_session.
+The file's id (from get_session). Required.
 
 <!-- fragment: show-session-file-refused-turn-has -->
 
-Refused: this turn has already shown {{shownImagesPerTurn}} images, the limit.
+Refused: this turn has already shown {{shownImagesPerTurn}} images, the limit. Describe the rest in words.
 
 <!-- fragment: show-session-file-content -->
 
@@ -26,7 +30,7 @@ Refused: the session lists no shared file {{fileId}}. get_session lists the file
 
 <!-- fragment: refusal-of-refused-image-host -->
 
-Refused: {{name}} ({{mediaType}}) is not an image the host kept a preview of, so it cannot be shown. A text file's words are not shown here either; tell the person it is on the host, or read what the agent said about it with read_session.
+Refused: {{name}} ({{mediaType}}) is not an image the host kept a preview of, so it cannot be shown. A text file's words are not shown here either; tell the person it is on the host, or read what the agent said about it with sessions_read.
 
 <!-- fragment: refusal-of-shown-sessions-host -->
 

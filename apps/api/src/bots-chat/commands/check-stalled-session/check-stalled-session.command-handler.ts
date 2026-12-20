@@ -10,18 +10,21 @@ import {
 } from '../../bots-chat.di-tokens';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import { checkDelayMs, checkFor, sessionWakeTurn } from '../../domain/bot-subscription.policy';
+import { activityMarkOf, nextLookOf, readLook } from '../../domain/bot-session-look.policy';
+import { checkFor, sessionWakeTurn } from '../../domain/bot-subscription.policy';
 import type { BotStallChecksPort } from '../../infrastructure/bot-stall-checks.port';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import { CheckStalledSessionCommand } from './check-stalled-session.command';
 
 /**
  * One check of a task a bot handed off: the session read again as the bot's
- * owner, and `checkFor` deciding. A task stuck short of every state that wakes
- * the bot wakes it as a stall, once per task; a task still running wakes it for
- * a look at its progress, once per check, which it ends with
- * `nothing_to_report` when all is well. While the task is live the next check
- * is staged, up to `BOT_PROGRESS_CHECKS_PER_TASK`. Each wake is keyed by the
+ * owner, held against what the last check saw (`readLook`), and `checkFor`
+ * deciding. A task stuck short of every state that wakes the bot wakes it as
+ * a stall, once per task; a task that moved since the last check wakes it for
+ * a look at its progress, which it ends with `nothing_to_report` when all is
+ * well; one with nothing new runs no turn. A day with nothing new wakes it
+ * once to tell the person, and the looks stop. While the task is live the
+ * next check is staged after the next gap (`nextLookOf`). Each wake is keyed by the
  * subscription, the task and what it is, so a retried job tells the bot once,
  * and none records anything on the subscription: the task's own end still wakes
  * the bot as before. A subscription gone, or a session the owner can no longer
@@ -46,6 +49,7 @@ export class CheckStalledSessionCommandHandler
     subscriptionId,
     turn: checked,
     check,
+    look,
     metadata,
   }: CheckStalledSessionCommand): Promise<void> {
     const subscription = await this.subscriptions.findForWake(subscriptionId);
@@ -55,14 +59,21 @@ export class CheckStalledSessionCommandHandler
 
     const { bot, ownerUserId, session } = subject;
     const task = session.latestTurn;
-    const decision = checkFor(subscription.wakeSubject, checked, check, task, {
-      closed: session.isResolved,
-      place: session.place,
-    });
+    const now = Date.now();
+    const mark = activityMarkOf(session);
+    const decision = checkFor(
+      subscription.wakeSubject,
+      checked,
+      check,
+      task,
+      { closed: session.isResolved, place: session.place },
+      readLook(look, mark, now),
+    );
     if (decision.kind === 'skip' || !task) return;
 
     if (decision.kind === 'wake') {
-      const wake = this.mapper.toCheckWake(subscription, session, task, decision.finding);
+      const minutes = look ? Math.round((now - look.handedOffAt) / 60_000) : null;
+      const wake = this.mapper.toCheckWake(subscription, session, task, decision.finding, minutes);
       const { turn, opening } = sessionWakeTurn(
         this.mapper.toWakeTurnProps(subscription, bot, ownerUserId),
         wake,
@@ -77,9 +88,17 @@ export class CheckStalledSessionCommandHandler
       }
     }
     if (decision.next) {
+      const next = nextLookOf(look, mark, now);
       await this.checks.schedule(
-        { subscriptionId, botId: bot.id, sessionId: session.id, turn: checked, check: check + 1 },
-        new Date(Date.now() + checkDelayMs(check + 1) - checkDelayMs(check)),
+        {
+          subscriptionId,
+          botId: bot.id,
+          sessionId: session.id,
+          turn: checked,
+          check: check + 1,
+          look: next.look,
+        },
+        new Date(now + next.delayMs),
         metadata.correlationId ?? null,
       );
     }

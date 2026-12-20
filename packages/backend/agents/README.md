@@ -15,6 +15,12 @@ behind one port.
 | `openai`    | OpenAI Agents SDK, Responses API           | OpenAI's API, or `baseUrl` when given                                    |
 | `chatgpt`   | OpenAI Agents SDK, Responses API           | ChatGPT's Codex backend, `https://chatgpt.com/backend-api/codex`, on a ChatGPT sign-in (`apiKey` is its access token, `accountId` its account), or `baseUrl` |
 
+A request with `engine: 'own'` runs on Oppenheimer's own loop instead
+(`@oppenheimer/backend-engine`, `own/own-bot-engine.ts`), through the same
+contract: our tools through `runTool`, the stream through `guardTurn`. A
+Claude subscription's token, a ChatGPT sign-in and a turn on the bot's host
+never do (`runsOnOwnLoop`). The API sets it from the `bot_engine` flag.
+
 No model id is written in the package: the bot's model comes in on every
 request. `effort` goes to Claude Code's `effort` option and to OpenAI's
 `reasoning.effort`; a model or endpoint that takes none ignores it.

@@ -10,7 +10,7 @@ import {
 } from './bot-tool-text.policy';
 
 /**
- * A page of a session's conversation, as `read_session_transcript` words it
+ * A page of a session's conversation, as `sessions_read` words it
  * for the model: what Oppenheimer
  * says about the page in its own words, the conversation fenced as the
  * session's output, and how to read on. Pure.

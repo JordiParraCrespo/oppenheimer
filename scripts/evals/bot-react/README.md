@@ -6,7 +6,7 @@ On 2026-11-25 a bot answered the owner's "okeys!" with a lone 👍 and no
 words. The owner likes the reaction but wants a short message with it. The
 prompt then allowed a reaction "instead of [a reply] when the reaction says
 it all"; it now says a reaction always comes with a short reply
-(`core/system-how-a-turn-goes`, the `react` tool's description in
+(`core/system-tone`, the `react` tool's description in
 `core/tools-self`).
 
 ## How it works

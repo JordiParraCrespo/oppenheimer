@@ -75,7 +75,7 @@ describe('BotApprovalCard', () => {
   it('says what will happen, and Approve answers this card', () => {
     state.approval = {
       id: 'a-1',
-      tool: 'start_session',
+      tool: 'sessions_start',
       summary: 'Start Claude Code on build-02',
       details: details(),
     };
@@ -105,7 +105,7 @@ describe('BotApprovalCard', () => {
   });
 
   it('asks what to do instead before denying, and sends the note with the no', async () => {
-    state.approval = { id: 'a-1', tool: 'start_session', summary: 'Start it', details: details() };
+    state.approval = { id: 'a-1', tool: 'sessions_start', summary: 'Start it', details: details() };
     render(<BotApprovalCard botId="bot-1" name="Scout" />);
     fireEvent.click(screen.getByRole('button', { name: 'bots.chat.approval.deny' }));
     expect(state.mutate).not.toHaveBeenCalled();
@@ -120,7 +120,7 @@ describe('BotApprovalCard', () => {
   });
 
   it('stops the turn at once on Deny and stop, asking for nothing', () => {
-    state.approval = { id: 'a-1', tool: 'start_session', summary: 'Start it', details: details() };
+    state.approval = { id: 'a-1', tool: 'sessions_start', summary: 'Start it', details: details() };
     render(<BotApprovalCard botId="bot-1" name="Scout" />);
     fireEvent.click(screen.getByRole('button', { name: 'bots.chat.approval.stop' }));
     expect(state.mutate).toHaveBeenCalledWith(
@@ -131,7 +131,7 @@ describe('BotApprovalCard', () => {
   });
 
   it('decides on a bare key press, never on a key typed in a field or with a modifier', () => {
-    state.approval = { id: 'a-1', tool: 'start_session', summary: 'Start it', details: details() };
+    state.approval = { id: 'a-1', tool: 'sessions_start', summary: 'Start it', details: details() };
     render(
       <>
         <textarea aria-label="composer" />
@@ -149,7 +149,7 @@ describe('BotApprovalCard', () => {
   });
 
   it('opens the note on n rather than denying outright', () => {
-    state.approval = { id: 'a-1', tool: 'start_session', summary: 'Start it', details: details() };
+    state.approval = { id: 'a-1', tool: 'sessions_start', summary: 'Start it', details: details() };
     render(<BotApprovalCard botId="bot-1" name="Scout" />);
     fireEvent.keyDown(document.body, { key: 'n' });
     expect(state.mutate).not.toHaveBeenCalled();

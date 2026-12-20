@@ -52,7 +52,7 @@ describe('botHistory', () => {
           content: '',
           steps: [
             {
-              name: 'start_cloud_session',
+              name: 'sessions_start',
               input: { project_id: 'p-1', task: 'Fix it' },
               output: 'Session s-9 could not start its Claude Code cloud session (it is failed).',
               isError: false,
@@ -66,7 +66,7 @@ describe('botHistory', () => {
     expect(entry.role).toBe('user');
     expect(entry.text).toMatch(/^\[A note from Oppenheimer: the tools you called/);
     expect(entry.text).toContain(
-      '- start_cloud_session {"project_id":"p-1","task":"Fix it"} → ok: Session s-9 could not start',
+      '- sessions_start {"project_id":"p-1","task":"Fix it"} → ok: Session s-9 could not start',
     );
     expect(entry.text).toContain('- get_session {"session_id":"s-9"} → did not finish');
     expect(entry.text).toMatch(/<tool_calls>[\s\S]*<\/tool_calls>$/);

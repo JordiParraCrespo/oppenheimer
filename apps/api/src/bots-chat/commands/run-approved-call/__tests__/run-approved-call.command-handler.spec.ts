@@ -24,7 +24,7 @@ import { RunApprovedCallCommandHandler } from '../run-approved-call.command-hand
 
 /**
  * Carrying out an approved call, through the real resolver and toolbox over a
- * stand-in `start_session`. It runs exactly the stored input, as the owner,
+ * stand-in `sessions_start`. It runs exactly the stored input, as the owner,
  * keyed by the approval, only when both the asking turn's and the deciding
  * credential's scopes cover the tool; the answer and the turn that reports it
  * are one write, and that turn gets the same intersection. A token limited to
@@ -67,8 +67,8 @@ function setup(
     organizationId: bot.organizationId,
     botId: bot.id,
     turnId: asked.id,
-    tool: 'start_session',
-    input: { task: 'Fix the test' },
+    tool: 'sessions_start',
+    input: { task: 'Fix the test', where: 'host' },
     summary: 'Start Claude Code on build-02: Fix the test',
   });
   approval.approve(OWNER, new Date(), options.decidedWith ?? null);
@@ -82,7 +82,7 @@ function setup(
   const area: BotToolArea = {
     definitions: () => [
       defineBotTool({
-        name: 'start_session',
+        name: 'sessions_start',
         scope: 'sessions:write',
         asks: true,
         description: 'Starts a session.',
@@ -142,7 +142,7 @@ describe('RunApprovedCallCommandHandler', () => {
     const { approval, run, execute, effects } = setup();
     await execute();
     expect(run).toHaveBeenCalledOnce();
-    expect(run.mock.calls[0][0]).toEqual({ task: 'Fix the test' });
+    expect(run.mock.calls[0][0]).toEqual({ task: 'Fix the test', where: 'host' });
     expect(run.mock.calls[0][1]).toMatchObject({
       approvalId: approval.id,
       owner: { userId: OWNER },
@@ -160,7 +160,7 @@ describe('RunApprovedCallCommandHandler', () => {
     });
     expect(continuation?.opening).toMatchObject({
       role: 'event',
-      event: { outcome: 'approved', tool: 'start_session', sessionId: SESSION, stage: 'finished' },
+      event: { outcome: 'approved', tool: 'sessions_start', sessionId: SESSION, stage: 'finished' },
       content:
         'Ana approved a call, and it finished: Start Claude Code on build-02: Fix the test\nIt ran: Started session for Fix the test.',
     });

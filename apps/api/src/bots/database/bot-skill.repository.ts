@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
+import type { BotAuthor } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, IsNull, Repository } from 'typeorm';
 import { BotSkillMapper } from '../bot-skill.mapper';
 import { BotResource } from '../bots.resource';
 import type { BotSkillEntity } from '../domain/bot-skill.entity';
@@ -41,7 +42,7 @@ export class BotSkillRepository
 
   async findAllForTurn(organizationId: string, botId: string): Promise<BotSkillEntity[]> {
     const records = await this.repository.find({
-      where: { organizationId, botId },
+      where: { organizationId, botId, archivedAt: IsNull() },
       order: { name: 'ASC' },
     });
     return records.map((record) => this.mapper.toDomain(record));
@@ -95,9 +96,12 @@ export class BotSkillRepository
     }
   }
 
-  async save(skill: BotSkillEntity): Promise<'saved' | 'taken' | 'missing'> {
+  async save(
+    skill: BotSkillEntity,
+    expected?: { body: string; source: BotAuthor; pinned?: boolean; unusedSince?: Date },
+  ): Promise<'saved' | 'taken' | 'missing'> {
     try {
-      const result = await this.repository
+      const query = this.repository
         .createQueryBuilder()
         .update(BotSkillOrmEntity)
         .set({
@@ -107,18 +111,50 @@ export class BotSkillRepository
           userInvocable: skill.userInvocable,
           modelInvocable: skill.modelInvocable,
           source: skill.source,
+          pinned: skill.pinned,
+          archivedAt: skill.archivedAt,
+          // A use the entity knows of (a restore, a merge) never moves the stored one back.
+          ...(skill.lastUsedAt && {
+            lastUsedAt: () => 'GREATEST("lastUsedAt", :lastUsedAt)',
+          }),
         })
+        .setParameter('lastUsedAt', skill.lastUsedAt)
         .where('id = :id AND "organizationId" = :organizationId AND "botId" = :botId', {
           id: skill.id,
           organizationId: skill.organizationId,
           botId: skill.botId,
-        })
-        .execute();
+        });
+      if (expected) {
+        query.andWhere('body = :expectedBody AND source = :expectedSource', {
+          expectedBody: expected.body,
+          expectedSource: expected.source,
+        });
+        if (expected.pinned !== undefined) {
+          query.andWhere('pinned = :expectedPinned', { expectedPinned: expected.pinned });
+        }
+        if (expected.unusedSince) {
+          query.andWhere('("lastUsedAt" IS NULL OR "lastUsedAt" < :unusedSince)', {
+            unusedSince: expected.unusedSince,
+          });
+        }
+      }
+      const result = await query.execute();
       return result.affected === 1 ? 'saved' : 'missing';
     } catch (error) {
       if (violated(error, UNIQUE_VIOLATION, NAME_CONSTRAINT)) return 'taken';
       throw error;
     }
+  }
+
+  async markUsed(organizationId: string, botId: string, name: string, at: Date): Promise<void> {
+    // UQ_bot_skill_name; "lastUsedAt" is in no index, so this is a HOT update,
+    // and it leaves "updatedAt" alone: a use is not an edit.
+    await this.repository.query(
+      `UPDATE bot_skill SET "lastUsedAt" = $4
+        WHERE "organizationId" = $1 AND "botId" = $2 AND name = $3
+          AND ("lastUsedAt" IS NULL OR "lastUsedAt" < $4)`,
+      [organizationId, botId, name, at],
+    );
   }
 
   async delete(skill: BotSkillEntity): Promise<void> {

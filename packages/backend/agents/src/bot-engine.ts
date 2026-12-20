@@ -16,6 +16,9 @@ export type BotProvider =
   | 'gemini'
   | 'deepseek';
 
+/** The loop a turn runs on: an agent SDK, or Oppenheimer's own. */
+export type BotEngineChoice = 'sdk' | 'own';
+
 /** How hard the model thinks. Each engine maps it to what its SDK takes. */
 export type BotEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
@@ -165,6 +168,14 @@ export interface BotTurnRequest {
   scratchDir?: string;
   /** Absent: nothing the person sends meanwhile reaches this turn. */
   steering?: BotSteering;
+  /**
+   * Which loop runs the turn: the provider's agent SDK (`sdk`, the default)
+   * or Oppenheimer's own (`own`, `@oppenheimer/backend-engine`), which bots
+   * move to one rollout at a time. A turn on the bot's host, and one on a
+   * Claude subscription's token, stay where they run whatever this says
+   * (`createBotEngine`).
+   */
+  engine?: BotEngineChoice;
   /**
    * Present: the turn runs on the bot's home host, as Claude Code in the
    * bot's own folder there (`ClaudeHostBotEngine`), instead of here. Its

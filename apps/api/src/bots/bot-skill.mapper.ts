@@ -20,6 +20,9 @@ export class BotSkillMapper
     record.userInvocable = entity.userInvocable;
     record.modelInvocable = entity.modelInvocable;
     record.source = entity.source;
+    record.pinned = entity.pinned;
+    record.archivedAt = entity.archivedAt;
+    record.lastUsedAt = entity.lastUsedAt;
     return record;
   }
 
@@ -37,6 +40,9 @@ export class BotSkillMapper
         userInvocable: record.userInvocable,
         modelInvocable: record.modelInvocable,
         source: BOT_AUTHORS.find((known) => known === record.source) ?? 'user',
+        pinned: record.pinned,
+        archivedAt: record.archivedAt,
+        lastUsedAt: record.lastUsedAt,
       },
     });
   }
@@ -50,6 +56,9 @@ export class BotSkillMapper
     dto.userInvocable = entity.userInvocable;
     dto.modelInvocable = entity.modelInvocable;
     dto.source = entity.source;
+    dto.pinned = entity.pinned;
+    dto.archivedAt = entity.archivedAt?.toISOString() ?? null;
+    dto.lastUsedAt = entity.lastUsedAt?.toISOString() ?? null;
     dto.createdAt = entity.createdAt.toISOString();
     dto.updatedAt = entity.updatedAt.toISOString();
     return dto;

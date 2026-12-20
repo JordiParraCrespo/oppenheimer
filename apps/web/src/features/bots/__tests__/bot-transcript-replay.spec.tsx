@@ -190,7 +190,7 @@ it('draws no line where a turn compacted, and keeps the calls around it', async 
   const at = '2026-10-30T09:00:00.000Z';
   const step = (callId: string, title: string) => ({
     callId,
-    name: 'start_session',
+    name: 'sessions_start',
     input: { title },
     output: 'ok',
     isError: false,
@@ -330,7 +330,7 @@ describe('a turn recorded while it ran, replayed', () => {
         outcome: 'approved',
         stage: 'started',
         approvalId: 'a1',
-        tool: 'start_session',
+        tool: 'sessions_start',
         summary: 'Run the release checklist',
       },
       attachments: [],

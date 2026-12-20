@@ -13,7 +13,7 @@ import { loopSetPrompt } from './bot-loop-message.factory';
 import { promptText } from './bot-prompt-text.policy';
 import { scheduleSetPrompt } from './bot-routine.policy';
 import type { BotBuiltInSkill, BotSkillView } from './bot-skill.types';
-import { BOT_SKILL_NUDGE_AFTER_STEPS, SKILL_NUDGE_TAG } from './bot-skill-learning.policy';
+import { SKILL_NUDGE_TAG } from './bot-skill-learning.policy';
 
 /** {@link BOT_OPPENHEIMER_SKILL}, followed with Oppenheimer's own guide. */
 export const OPPENHEIMER_SKILL: BotBuiltInSkill = {
@@ -24,7 +24,7 @@ export const OPPENHEIMER_SKILL: BotBuiltInSkill = {
 /** {@link BOT_RECAP_SKILL}, which starts from the person's sessions. */
 export const RECAP_SKILL: BotBuiltInSkill = {
   ...BOT_RECAP_SKILL,
-  needsTools: ['list_sessions'],
+  needsTools: ['sessions_list'],
 };
 
 /** Every skill the product ships to every bot, in the order the prompt would list them. */
@@ -81,12 +81,7 @@ export function skillsPromptSection(
     );
   }
   if (offered.save) {
-    parts.push(
-      promptText('skills/system.saving-them', {
-        steps: String(BOT_SKILL_NUDGE_AFTER_STEPS),
-        tag: SKILL_NUDGE_TAG,
-      }),
-    );
+    parts.push(promptText('skills/system.saving-them', { tag: SKILL_NUDGE_TAG }));
   }
   return parts.length > 0 ? promptText('skills/system.body', { parts: parts.join('\n\n') }) : null;
 }

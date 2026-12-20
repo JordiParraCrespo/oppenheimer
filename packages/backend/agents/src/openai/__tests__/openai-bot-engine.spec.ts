@@ -314,7 +314,7 @@ describe('OpenAiBotEngine', () => {
 
   it('hands back what a call made on its own end, never to the model', async () => {
     const start: BotEngineTool = {
-      name: 'start_session',
+      name: 'sessions_start',
       description: 'Starts a session',
       inputSchema: { type: 'object', properties: {} },
       run: async () => ({ content: 'Started it.', data: { sessionId: 's-1' } }),
@@ -322,9 +322,9 @@ describe('OpenAiBotEngine', () => {
     let modelRead: string | undefined;
     scripted(async function* (seen) {
       const [tool] = seen.agent.tools;
-      yield toolCalled('call_1', 'start_session', '{}');
+      yield toolCalled('call_1', 'sessions_start', '{}');
       modelRead = await execute(tool, {}, 'call_1');
-      yield toolOutput('call_1', 'start_session', modelRead);
+      yield toolOutput('call_1', 'sessions_start', modelRead);
     });
 
     const events = await collect(new OpenAiBotEngine().run(request({ tools: [start] })));
@@ -333,7 +333,7 @@ describe('OpenAiBotEngine', () => {
     expect(events.find((event) => event.type === 'tool.finished')).toEqual({
       type: 'tool.finished',
       callId: 'call_1',
-      name: 'start_session',
+      name: 'sessions_start',
       output: 'Started it.',
       isError: false,
       data: { sessionId: 's-1' },

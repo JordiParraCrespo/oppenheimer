@@ -72,7 +72,7 @@ context, and offers:
   `BotSkillToolsFactory` itself, over an in-memory list of the case's skills
   behind doubles of the queries and commands it dispatches, so its
   refusals, `skillAuthorNote` and `patchSkillBody` are production's;
-- the real `list_hosts`, `list_sessions` and `read_session`, over the case's
+- the real `list_hosts`, `sessions_list` and `sessions_read`, over the case's
   workspace (`../bot-workspace.ts`);
 - `run_command` with its real description and schema, its output scripted by
   the case (the first rule whose words are all in the command, on that host)

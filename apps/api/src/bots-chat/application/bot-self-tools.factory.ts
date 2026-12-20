@@ -94,6 +94,12 @@ const REACT_REFUSALS: Record<
 /** The most facts one `recall` call returns. */
 const RECALL_LIMIT_MAX = 25;
 
+/** How many facts recall returns when the call names no limit. */
+const RECALL_LIMIT_DEFAULT = 10;
+
+/** How many messages search_chat returns when the call names no limit. */
+const CHAT_SEARCH_LIMIT_DEFAULT = 10;
+
 /**
  * Itself: what the bot reads and changes about who it is and what it remembers.
  * Every tool acts on the turn's bot and nothing else: the bot's id is the
@@ -169,15 +175,11 @@ export class BotSelfToolsFactory implements BotToolArea {
     const file = DOCUMENT_FILES[name];
     const what =
       name === 'soul'
-        ? 'your persona and tone'
+        ? promptText('core/tools-self.what-soul-is')
         : promptText('core/tools-self.what-instructions-are');
     return defineBotTool({
       name: name === 'soul' ? 'edit_soul' : 'edit_instructions',
       scope: 'bots:write',
-      setupStep:
-        name === 'instructions'
-          ? promptText('core/tools-self.write-instructions-setup-step')
-          : promptText('core/tools-self.write-soul-setup-step'),
       description: promptText('core/tools-self.edit-document', {
         file,
         what,
@@ -186,6 +188,11 @@ export class BotSelfToolsFactory implements BotToolArea {
           name === 'soul'
             ? promptText('core/tools-self.rules-go-in-instructions')
             : promptText('core/tools-self.persona-goes-in-soul'),
+        setup: promptText(
+          name === 'instructions'
+            ? 'core/tools-self.write-instructions-setup-step'
+            : 'core/tools-self.write-soul-setup-step',
+        ),
       }),
       input: z.strictObject({
         content: z
@@ -239,14 +246,20 @@ export class BotSelfToolsFactory implements BotToolArea {
     return defineBotTool({
       name: 'update_profile',
       scope: 'bots:write',
-      setupStep: promptText('core/tools-self.update-profile-setup-step'),
       description: promptText('core/tools-self.update-profile', {
         nameMax: String(BOT_NAME_MAX),
         descriptionMax: String(BOT_DESCRIPTION_MAX),
+        setup: promptText('core/tools-self.update-profile-setup-step'),
       }),
       input: z
         .strictObject({
-          name: z.string().trim().min(1).max(BOT_NAME_MAX).optional().describe('Your new name.'),
+          name: z
+            .string()
+            .trim()
+            .min(1)
+            .max(BOT_NAME_MAX)
+            .optional()
+            .describe(promptText('core/tools-self.update-profile-name')),
           description: z
             .string()
             .trim()
@@ -300,7 +313,6 @@ export class BotSelfToolsFactory implements BotToolArea {
     return defineBotTool({
       name: 'remember',
       scope: 'bots:write',
-      setupStep: promptText('core/tools-self.remember-setup-step'),
       description: REMEMBER_DESCRIPTION,
       input: z.strictObject({
         fact: z
@@ -346,7 +358,9 @@ export class BotSelfToolsFactory implements BotToolArea {
       name: 'forget',
       scope: 'bots:write',
       description: promptText('core/tools-self.forget'),
-      input: z.strictObject({ fact_id: z.uuid().describe('A fact id from recall.') }),
+      input: z.strictObject({
+        fact_id: z.uuid().describe(promptText('core/tools-self.forget-fact-id')),
+      }),
       run: async (input, context) => {
         const fact = await this.queryBus.execute<FindBotMemoryFactQuery, BotMemoryFactEntity>(
           new FindBotMemoryFactQuery({
@@ -382,7 +396,18 @@ export class BotSelfToolsFactory implements BotToolArea {
           .max(200)
           .optional()
           .describe(promptText('core/tools-self.recall-query')),
-        limit: z.number().int().min(1).max(RECALL_LIMIT_MAX).default(10),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(RECALL_LIMIT_MAX)
+          .default(RECALL_LIMIT_DEFAULT)
+          .describe(
+            promptText('core/tools-self.recall-limit', {
+              recallLimitMax: String(RECALL_LIMIT_MAX),
+              recallLimitDefault: String(RECALL_LIMIT_DEFAULT),
+            }),
+          ),
       }),
       run: async (input, context) => {
         const facts = await this.facts(context);
@@ -486,7 +511,18 @@ export class BotSelfToolsFactory implements BotToolArea {
           .min(1)
           .max(200)
           .describe(promptText('core/tools-self.search-chat-query')),
-        limit: z.number().int().min(1).max(BOT_CHAT_SEARCH_LIMIT_MAX).default(10),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(BOT_CHAT_SEARCH_LIMIT_MAX)
+          .default(CHAT_SEARCH_LIMIT_DEFAULT)
+          .describe(
+            promptText('core/tools-self.search-chat-limit', {
+              chatSearchLimitMax: String(BOT_CHAT_SEARCH_LIMIT_MAX),
+              chatSearchLimitDefault: String(CHAT_SEARCH_LIMIT_DEFAULT),
+            }),
+          ),
       }),
       run: async (input, context) => {
         const messages = await this.queryBus.execute<

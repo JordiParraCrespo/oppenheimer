@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { WHATSAPP_CHAT_GRANTS_MAX } from '@oppenheimer/shared';
 import { z } from 'zod/v4';
 import type { BotListFilter, BotListPage } from '../../bots/database/bot.repository.port';
 import type { BotEntity } from '../../bots/domain/bot.entity';
@@ -88,10 +89,12 @@ export class BotWhatsappGrantToolsFactory implements BotToolArea {
       name: 'allow_whatsapp_chat',
       scope: 'whatsapp:write',
       ownerOnlyOn: OWNER_CHAT_ORIGINS,
-      description: promptText('whatsapp/tools-grants.allow-whatsapp-chat'),
+      description: promptText('whatsapp/tools-grants.allow-whatsapp-chat', {
+        chatGrantsMax: String(WHATSAPP_CHAT_GRANTS_MAX),
+      }),
       input: z.object({
         account: account.optional(),
-        chat,
+        chat: chat.describe(promptText('whatsapp/tools-grants.allow-whatsapp-chat-chat')),
         bot: z
           .string()
           .trim()
@@ -135,7 +138,10 @@ export class BotWhatsappGrantToolsFactory implements BotToolArea {
       scope: 'whatsapp:write',
       ownerOnlyOn: OWNER_CHAT_ORIGINS,
       description: promptText('whatsapp/tools-grants.revoke-whatsapp-chat'),
-      input: z.object({ account: account.optional(), chat }),
+      input: z.object({
+        account: account.optional(),
+        chat: chat.describe(promptText('whatsapp/tools-grants.revoke-whatsapp-chat-chat')),
+      }),
       run: async (input, context) => {
         const chosen = await this.accounts.one(context.owner, input.account);
         const grants = await this.grants(context.owner, chosen.account.id);

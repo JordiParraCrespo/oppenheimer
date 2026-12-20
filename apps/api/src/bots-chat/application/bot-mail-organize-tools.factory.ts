@@ -45,9 +45,13 @@ const ids = (what: string) =>
     .describe(
       promptText('mail/tools-organize.ids', { what, mailOrganizeMax: String(MAIL_ORGANIZE_MAX) }),
     );
+/** Gmail's longest label name, and the labels one call puts on or takes off. */
+const LABEL_NAME_MAX = 225;
+const LABELS_PER_CALL_MAX = 20;
+
 const labelNames = z
-  .array(z.string().trim().min(1).max(225))
-  .max(20)
+  .array(z.string().trim().min(1).max(LABEL_NAME_MAX))
+  .max(LABELS_PER_CALL_MAX)
   .default([])
   .describe(promptText('mail/tools-organize.label-names'));
 
@@ -143,8 +147,16 @@ export class BotMailOrganizeToolsFactory implements BotToolArea {
         mailOrganizeMax: String(MAIL_ORGANIZE_MAX),
       }),
       input: targets.extend({
-        add: labelNames.describe(promptText('mail/tools-organize.label-mail-add')),
-        remove: labelNames.describe(promptText('mail/tools-organize.label-mail-remove')),
+        add: labelNames.describe(
+          promptText('mail/tools-organize.label-mail-add', {
+            labelsMax: String(LABELS_PER_CALL_MAX),
+          }),
+        ),
+        remove: labelNames.describe(
+          promptText('mail/tools-organize.label-mail-remove', {
+            labelsMax: String(LABELS_PER_CALL_MAX),
+          }),
+        ),
         names: resolvedNames,
       }),
       // The card stores the labels' ids, so a yes changes the labels it named even if one is renamed.
@@ -225,8 +237,18 @@ export class BotMailOrganizeToolsFactory implements BotToolArea {
       name: 'create_label',
       asks: true,
       scope: 'mail:write',
-      description: promptText('mail/tools-organize.create-label'),
-      input: z.object({ account, name: z.string().trim().min(1).max(225) }),
+      description: promptText('mail/tools-organize.create-label', {
+        labelNameMax: String(LABEL_NAME_MAX),
+      }),
+      input: z.object({
+        account,
+        name: z
+          .string()
+          .trim()
+          .min(1)
+          .max(LABEL_NAME_MAX)
+          .describe(promptText('mail/tools-organize.create-label-name')),
+      }),
       normalize: async (call, context) => ({
         ...call,
         account: (await this.connection(call, context)).id,

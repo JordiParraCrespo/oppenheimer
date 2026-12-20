@@ -29,11 +29,24 @@ export interface BotSkillProps {
   modelInvocable: boolean;
   /** Who wrote it last: a person in Settings, or the bot through `save_skill`. */
   source: BotAuthor;
+  /** The person keeps it out of the curator: never merged away, never archived. */
+  pinned: boolean;
+  /** When it was put away (not listed, not runnable); null while in use. */
+  archivedAt: Date | null;
+  /** When `use_skill` read it or a slash command ran it; null for never. */
+  lastUsedAt: Date | null;
 }
 
 export type BotSkillChange = Partial<
   Pick<BotSkillProps, 'name' | 'description' | 'body' | 'userInvocable' | 'modelInvocable'>
->;
+> & {
+  /** Kept out of the curator; pinning an archived skill brings it back. */
+  pinned?: boolean;
+  /** Put away, or brought back. */
+  archived?: boolean;
+  /** It was used at this time (a merge keeps the latest use of what it merged); never moves back. */
+  usedAt?: Date;
+};
 
 /**
  * A reusable way of doing one task, saved under a name (OpenClaw's skills,
@@ -66,15 +79,21 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
         userInvocable: props.userInvocable ?? true,
         modelInvocable: props.modelInvocable ?? true,
         source: authorOf(props.actor).author,
+        pinned: false,
+        archivedAt: null,
+        lastUsedAt: null,
       },
     });
     skill.refuseReservedName();
     return skill;
   }
 
-  /** The same skill, with the same source, kept by `botId` (a duplicate of its bot). */
+  /** The same skill, with the same source, kept by `botId` (a duplicate of its bot), not yet used there. */
   copyFor(botId: string): BotSkillEntity {
-    return new BotSkillEntity({ id: randomUUID(), props: { ...this.props, botId } });
+    return new BotSkillEntity({
+      id: randomUUID(),
+      props: { ...this.props, botId, lastUsedAt: null },
+    });
   }
 
   get organizationId(): string {
@@ -101,8 +120,50 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
   get source(): BotAuthor {
     return this.props.source;
   }
+  get pinned(): boolean {
+    return this.props.pinned;
+  }
+  get archivedAt(): Date | null {
+    return this.props.archivedAt;
+  }
+  get archived(): boolean {
+    return this.props.archivedAt !== null;
+  }
+  get lastUsedAt(): Date | null {
+    return this.props.lastUsedAt;
+  }
 
-  /** Changes any of its parts; whoever changed its words becomes its source. */
+  /** Pinned: kept out of the curator. Pinning an archived skill brings it back. */
+  pin(pinned: boolean): void {
+    if (pinned && this.props.archivedAt) this.used(new Date());
+    this.props.pinned = pinned;
+    if (pinned) this.props.archivedAt = null;
+    this.setUpdatedAt(new Date());
+  }
+
+  /**
+   * Put away, or brought back. A pinned skill is never put away. Bringing one
+   * back counts as a use, so the curator does not put it away again as unused.
+   */
+  archive(archived: boolean, now: Date): void {
+    if (archived && this.props.pinned) {
+      throw new ArgumentInvalidException('A pinned skill cannot be archived; unpin it first');
+    }
+    if (!archived && this.props.archivedAt) this.used(now);
+    this.props.archivedAt = archived ? (this.props.archivedAt ?? now) : null;
+    this.setUpdatedAt(now);
+  }
+
+  /** Used at `at`; a use never moves its last use back. */
+  used(at: Date): void {
+    if (!this.props.lastUsedAt || this.props.lastUsedAt < at) this.props.lastUsedAt = at;
+  }
+
+  /**
+   * Changes any of its parts; whoever changed its words becomes its source.
+   * An unpin goes first and a pin last, so unpinning and archiving at once
+   * works, and pinning brings back what the same change archived.
+   */
   edit(change: BotSkillChange, actor: BotActor): void {
     const renamed = change.name !== undefined && change.name.trim() !== this.props.name;
     if (change.name !== undefined) this.props.name = change.name.trim();
@@ -110,6 +171,10 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
     if (change.body !== undefined) this.props.body = change.body.trim();
     if (change.userInvocable !== undefined) this.props.userInvocable = change.userInvocable;
     if (change.modelInvocable !== undefined) this.props.modelInvocable = change.modelInvocable;
+    if (change.usedAt) this.used(change.usedAt);
+    if (change.pinned === false) this.pin(false);
+    if (change.archived !== undefined) this.archive(change.archived, new Date());
+    if (change.pinned === true) this.pin(true);
     if (
       change.name !== undefined ||
       change.description !== undefined ||

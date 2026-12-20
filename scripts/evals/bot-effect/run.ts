@@ -25,7 +25,10 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EFFECTS_PER_TURN } from '../../../apps/api/src/bots-chat/domain/bot-effect.policy';
+import {
+  EFFECT_SEQUENCES_PER_TURN,
+  EFFECTS_PER_TURN,
+} from '../../../apps/api/src/bots-chat/domain/bot-effect.policy';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
 import { promptText } from '../../../apps/api/src/bots-chat/domain/bot-prompt-text.policy';
 import {
@@ -85,7 +88,9 @@ const PLAY_EFFECT: EvalTool = {
 
 const PLAY_EFFECTS: EvalTool = {
   name: 'play_effects',
-  description: promptText('core/tools-effects.play-effects', { effects: CHAT_EFFECTS.join(', ') }),
+  description: promptText('core/tools-effects.play-effects', {
+    sequencesPerTurn: String(EFFECT_SEQUENCES_PER_TURN),
+  }),
   inputSchema: {
     type: 'object',
     additionalProperties: false,
@@ -96,7 +101,9 @@ const PLAY_EFFECTS: EvalTool = {
         minItems: 2,
         maxItems: CHAT_EFFECTS.length,
         items: { type: 'string', enum: [...CHAT_EFFECTS] },
-        description: promptText('core/tools-effects.play-effects-effects'),
+        description: promptText('core/tools-effects.play-effects-effects', {
+          effects: CHAT_EFFECTS.join(', '),
+        }),
       },
     },
   },
@@ -112,8 +119,8 @@ const PLAY_EFFECTS: EvalTool = {
 
 /** The bot's other tools, as stubs, so it answers as a bot that can do its job. */
 const STUBS: EvalTool[] = [
-  ['list_sessions', 'Lists the coding sessions on your hosts.'],
-  ['read_session', "Reads a session's recent terminal output."],
+  ['sessions_list', 'Lists the coding sessions on your hosts.'],
+  ['sessions_read', "Reads a session's recent terminal output."],
   ['check_back', 'Brings you back to this chat at a later time.'],
 ].map(([name, description]) => ({
   name,

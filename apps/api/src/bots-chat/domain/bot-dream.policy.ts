@@ -16,6 +16,7 @@ import {
   MEMORY_CHOICE_RULE,
   memoryNameOf,
   memoryScopeOf,
+  NOTE_RULES,
   REMEMBER_MEMORY,
 } from './bot-memory.policy';
 import { BotMessageEntity } from './bot-message.entity';
@@ -123,6 +124,7 @@ export const BOT_DREAMER_PROMPT = promptText('memory/job-dream.system', {
   memoryFactMax: String(BOT_MEMORY_FACT_MAX),
   memoryChoiceRule: MEMORY_CHOICE_RULE,
   dreamNewMax: String(BOT_DREAM_NEW_MAX),
+  ...NOTE_RULES,
 });
 
 /** The references a dream's request gives the facts it rewrites, in order. */

@@ -2532,6 +2532,12 @@
           "autoReview_one": "{{count}} revisión automática",
           "autoReview_other": "{{count}} revisiones automáticas",
           "autoReview_many": "{{count}} revisiones automáticas",
+          "skillReview_one": "{{count}} revisión de habilidades",
+          "skillReview_other": "{{count}} revisiones de habilidades",
+          "skillReview_many": "{{count}} revisiones de habilidades",
+          "skillCuration_one": "{{count}} orden de habilidades",
+          "skillCuration_other": "{{count}} órdenes de habilidades",
+          "skillCuration_many": "{{count}} órdenes de habilidades",
           "dream_one": "{{count}} orden de memoria",
           "dream_other": "{{count}} órdenes de memoria",
           "dream_many": "{{count}} órdenes de memoria",
@@ -2815,6 +2821,21 @@
         "onlyBot": "Solo la usa el bot",
         "loadFailed": "No se pudieron cargar las habilidades.",
         "deleteFailed": "No se pudo borrar la habilidad.",
+        "pin": "Fijar {{name}}: el orden nunca la archiva ni la fusiona",
+        "unpin": "Dejar de fijar {{name}}",
+        "pinned": "Fijada",
+        "updateFailed": "No se pudo cambiar la habilidad.",
+        "allArchived": "Todas las habilidades están archivadas. Restaura una abajo o añade una nueva.",
+        "archived": {
+          "count_one": "Archivadas · {{count}}",
+          "count_many": "Archivadas · {{count}}",
+          "count_other": "Archivadas · {{count}}",
+          "hint": "Guardadas porque no se usaban o se fusionaron en otra habilidad. El bot ya no las ve, y siguen contando para sus 50.",
+          "meta": "Archivada el {{date}}",
+          "restore": "Restaurar",
+          "restoreNamed": "Restaurar {{name}}",
+          "restoring": "Restaurando…"
+        },
         "builtIn": {
           "count_one": "Integradas · {{count}}",
           "count_other": "Integradas · {{count}}",
@@ -3016,7 +3037,7 @@
         "preset": {
           "ask": "Las herramientas que dejas en su valor por defecto siguen Pedir aprobación: todo lo que sale de Oppenheimer pregunta antes.",
           "auto": "Las herramientas que dejas en su valor por defecto siguen Auto: todo lo que sale de Oppenheimer pasa antes por un revisor, que deja ejecutarse lo que pediste y te deja el resto a ti. Una herramienta que pones en Preguntar siempre pregunta.",
-          "full": "Las herramientas que dejas en su valor por defecto siguen Acceso total: se ejecutan sin preguntar, también las que siempre preguntan. Enviar correo, y lo que pones en Preguntar o pide una regla, siguen esperando tu sí."
+          "full": "Las herramientas que dejas en su valor por defecto siguen Acceso total: se ejecutan sin preguntar, también enviar correo y las que siempre preguntan. Solo lo que pones en Preguntar o pide una regla sigue esperando tu sí."
         },
         "decisions": {
           "allow": "Permitir",
@@ -3025,7 +3046,7 @@
         },
         "decisionFor": "Qué hace {{tool}}",
         "reset": "Por defecto",
-        "perCall": "Cada llamada pregunta: nunca se permite para siempre.",
+        "perCall": "Con Preguntar y Auto cada llamada pregunta: nunca se permite para siempre.",
         "groups": {
           "self": "Sí mismo",
           "sessions": "Sesiones y máquinas",

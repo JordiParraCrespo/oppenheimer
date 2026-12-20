@@ -4,10 +4,9 @@ import { promptText } from './bot-prompt-text.policy';
  * What a bot does after a step fails, said once: a failed step sends the
  * bot to the next reasonable route before it reports, within limits no
  * route lifts. The words are `prompts/core/system-recovery.md` and the two
- * wake files below (`core/wake-repeated-blocker.md`, `sessions/wake-failed.md`); the system prompt's "How a turn goes" and
- * "Which host", a repeated run's opening and the `failed` session wake all
- * read them from here, so a change to a route or a limit reaches every place
- * that states it.
+ * wake files below (`core/wake-repeated-blocker.md`, `sessions/wake-failed.md`); the system prompt's "When something breaks",
+ * a repeated run's opening and the `failed` session wake all read them from
+ * here, so a change to a route or a limit reaches every place that states it.
  */
 
 /** The way round a closed session: the routes and a repeated run's ask both carry these words. */
@@ -25,14 +24,9 @@ export function repeatedBlockerAsk(quiet: string): string {
   });
 }
 
-/** The bullets "How a turn goes" carries about failures. */
-export function recoveryBullets(): string {
-  return promptText('core/system-recovery.bullets', { replaceWhatIsGone: replaceWhatIsGone() });
-}
-
-/** The cases of "Which host" after the order it picks in, one sub-bullet each. */
-export function hostCases(): string {
-  return promptText('core/system-recovery.host-cases');
+/** The system prompt's "When something breaks": checking what happened, the routes round a failure and their limits. */
+export function whenSomethingBreaks(): string {
+  return promptText('core/system-recovery.body');
 }
 
 /** What the `failed` wake asks, step by step, as one paragraph. */

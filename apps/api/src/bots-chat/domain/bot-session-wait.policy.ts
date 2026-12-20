@@ -12,14 +12,20 @@ import { wakeStateOf } from './bot-subscription.policy';
  * watch, which wakes the bot in a turn of its own.
  */
 
-/** The longest one wait may take. */
-export const BOT_SESSION_WAIT_MAX_SECONDS = 120;
+/** The longest one wait may take (#1352: narrowed from 120 seconds). */
+export const BOT_SESSION_WAIT_MAX_SECONDS = 60;
+
+/** The shortest wait a call may ask for. */
+export const BOT_SESSION_WAIT_MIN_SECONDS = 5;
+
+/** How long a call that names no time waits. */
+export const BOT_SESSION_WAIT_DEFAULT_SECONDS = 60;
 
 /** How often a waiting call reads the session again. */
 export const BOT_SESSION_WAIT_POLL_MS = 3_000;
 
-/** The waits one turn may make: a wait is cheap, but a turn of waits does nothing. */
-export const BOT_SESSION_WAITS_PER_TURN = 3;
+/** The waits one turn may make: one; a longer wait is a watch (#1352: narrowed from 3). */
+export const BOT_SESSION_WAITS_PER_TURN = 1;
 
 /** What a wait found: settled, and how; or still running when its time ran out. */
 export type SessionWaitOutcome =

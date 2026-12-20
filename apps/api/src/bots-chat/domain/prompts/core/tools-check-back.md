@@ -2,15 +2,19 @@
 
 <!-- fragment: check-back -->
 
-Promises the person a follow-up and wakes you later, with a turn of your own, to check on something you delegated or wait on (a session, a pull request, a deploy, a person, a cloud run, a host update): anything you told the person you would check, report on or carry on with later. Call it before your turn ends whenever you say so, even while you still ask the person for a detail (a URL, a name): promise with what you know, and the check reads their answer; nothing else brings you back. Sessions you start, prompt or unblock are followed and looked at already: use it for anything else, or to look at a session at a time the task needs. The follow-up is kept: its checks go on by themselves until a check reports it done, it is cancelled, or its deadline passes, and the person can see and cancel it. Without minutes the checks back off: {{backoff}}, then every {{maxGapMinutes}} minutes, for at most {{horizonHours}} hours. Promising the same thing again while it is followed starts nothing new and answers where it stands. One per turn.
+Sets a follow-up that wakes you later to check on something you wait on.
+
+Promises the person a follow-up: you are woken later, in a turn of your own, to check on something you delegated or wait on and report what changed (a session, a pull request, a deploy, a cloud run, a host update, a person's reply). Nothing else brings you back, so call it before your turn ends whenever you say you will check, report or carry on later, even while you still ask the person for a detail (a URL, a name): promise with what you know, and the check reads their answer. Sessions you start, prompt or unblock are followed already: use it for anything else, or to look at a session at a time the task needs. The answer gives the follow-up's id and its first check. The checks go on by themselves until one reports it done, it is cancelled, or its deadline passes; the person can see and cancel it. Promising the same thing again while it is followed starts nothing new and answers where it stands.
+
+Limits: one per turn. Without minutes the checks back off: {{backoff}}, then every {{maxGapMinutes}} minutes, for at most {{horizonHours}} hours.
 
 <!-- fragment: check-back-about -->
 
-What you are waiting on and what to look at, in your words, with the ids you need: "release session 3f2a…: verify runner 0.1.21 is on dev stable with all four downloads".
+What you are waiting on and what to look at, in your words, with the ids you need: "release session 3f2a…: verify runner 0.1.21 is on dev stable with all four downloads". Required.
 
 <!-- fragment: check-back-condition -->
 
-What counts as done, when the person said or the task says: "staging /health answers 200 with status ok". A different condition on the same thing is a follow-up of its own.
+What counts as done, when the person or the task says it: "staging /health answers 200 with status ok". Leave it out and each check judges from `about`. A different condition on the same thing is a follow-up of its own.
 
 <!-- fragment: check-back-deadline -->
 
@@ -18,11 +22,11 @@ When to stop if it is not done, as an ISO 8601 time with its offset ("by 18:00" 
 
 <!-- fragment: check-back-notify -->
 
-When the person hears: changes, at each change a check verifies and at the end (the default); outcome, only at the end, done or expired; success, only when it is done. Pick what they asked for ("tell me if it becomes healthy" is success or outcome).
+What the person hears: changes (the default), at each change a check verifies and at the end; outcome, only at the end, done or expired; success, only when it is done. Pick what they asked for ("tell me if it becomes healthy" is success or outcome).
 
 <!-- fragment: check-back-minutes -->
 
-When to look first, in minutes from now, when the task suggests a time (a build that takes 20 minutes). Leave it out for the usual backoff.
+When to look first, in minutes from now ({{minutesMin}} to {{minutesMax}}), when the task gives a time (a build that takes 20 minutes). Leave it out for the backoff.
 
 <!-- fragment: check-back-set -->
 
@@ -38,7 +42,7 @@ You already set a follow-up in this turn: one per turn. It goes on as set; end y
 
 <!-- fragment: check-back-in-its-look -->
 
-This turn is a check of follow-up {{followUpId}}, and its next check is set already. Report what you found with report_check; to follow something else, name a different condition.
+This turn is a check of follow-up {{followUpId}}, and its next check is set already, so nothing new was set. Report what you found with report_check; to follow something else, name a different condition.
 
 <!-- fragment: check-back-deadline-past -->
 
@@ -54,11 +58,15 @@ Another bot asked this turn, so you cannot set a follow-up from it: it would sta
 
 <!-- fragment: report-check -->
 
-Reports what this check of a follow-up found: done (the condition holds, with evidence you saw), changed, unchanged, or unverified (you could not read it; never a "no"). Only in a turn that is a follow-up's check, once. Its answer says whether the person hears it; the next check is set already, and done ends the follow-up.
+Records what this check of a follow-up found; only on its check turn.
+
+Reports the result of this check, once: done (the condition holds, with evidence you saw), changed, unchanged, or unverified (you could not read the state; never record that as a "no"). done ends the follow-up and the person hears it; unchanged and unverified go quietly and the checks go on. The next check is set already, and the answer says whether the person hears this one and what to write.
+
+Limits: once per check turn; state at most {{stateMax}} characters, evidence at most {{evidenceMax}}.
 
 <!-- fragment: report-check-outcome -->
 
-done, changed, unchanged or unverified.
+What this check found: done, changed, unchanged or unverified. Required.
 
 <!-- fragment: report-check-state -->
 
@@ -66,15 +74,15 @@ The state you saw, in a line: "staging /health answers 503, deploy 41 still roll
 
 <!-- fragment: report-check-evidence -->
 
-For done: what you read that shows it, and where ("GET staging.example.com/health answered 200 {status: ok} at 17:42").
+For done: what you read that shows it, and where ("GET staging.example.com/health answered 200 {status: ok} at 17:42"). Leave it out for the other outcomes.
 
 <!-- fragment: report-check-needs-state -->
 
-A done or changed check names the state you saw: call report_check again with state.
+Not recorded: a done or changed check names the state you saw. Call report_check again with state.
 
 <!-- fragment: report-check-no-follow-up -->
 
-This turn is no check of a kept follow-up (it was set before follow-ups were kept). If it is still pending, call check_back to follow it; if it is done, tell the person.
+This turn is not a check of a kept follow-up (it was set before follow-ups were kept), so nothing was recorded. If the thing is still pending, call check_back to follow it; if it is done, tell the person.
 
 <!-- fragment: report-check-done -->
 
@@ -102,15 +110,23 @@ You already reported this check. End your turn as its answer said.
 
 <!-- fragment: list-follow-ups -->
 
-Lists the follow-ups you promised with check_back: the active ones first, then the latest that ended, each with its status (active, completed, cancelled, expired), what it checks, the last state a check verified, and when the next check is due. Read it to answer "any news?" or "what are you watching?" from what was verified, not from memory.
+Lists your follow-ups with their status, last verified state and next check.
+
+Lists the follow-ups you promised with check_back: the active ones first, then the latest that ended, each with its status (active, completed, cancelled, expired), what it checks, the last state a check verified, and when the next check is due. Read it before you say whether something is done or what you are watching ("any news?"), and answer from what was verified, not from memory. It covers the follow-ups kept since your chat was last cleared.
+
+Limits: the {{listLimit}} newest follow-ups.
 
 <!-- fragment: list-follow-ups-none -->
 
-You have promised no follow-ups (none kept since your chat was last cleared).
+You have promised no follow-ups since your chat was last cleared. Say so.
 
 <!-- fragment: cancel-follow-up -->
 
-Stops a follow-up you promised, when the person asks you to stop checking on it: no check runs after it, and a check already queued is cancelled. Name it by the id list_follow_ups gives.
+Stops one of your follow-ups; no check runs after it.
+
+Stops a follow-up you promised, when the person asks you to stop checking on it: no check runs after it, and a check already queued is cancelled. Name it by the id list_follow_ups gives. One that already ended is left as it is.
+
+Limits: one follow-up a call.
 
 <!-- fragment: cancel-follow-up-id -->
 

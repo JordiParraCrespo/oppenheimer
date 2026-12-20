@@ -11,21 +11,45 @@ import {
 /**
  * Which of a bot's calls only look around, for the product package's fold
  * (`cutRuns`, `exploredParts`), and the runs its trace draws. A bot has no
- * file tools, so its read-only calls are known by name: a `read_`, `get_`,
- * `list_` or `search_` tool, the few that only look (`peek`, `recall`,
- * `run_history`), and a web call, which the shared `classifyTool` knows (a
- * search, or a fetch that opens a page). Any other call ends the run.
+ * file tools, so its read-only calls are known by name: a tool whose verb
+ * reads (`read`, `get`, `list`, `search`), first as the tools were named
+ * before #1352 (`read_session`) or after its area as they are now
+ * (`sessions_read`, `mail_search`); the few that only look (`peek`,
+ * `recall`, `run_history`); and a web call, which the shared `classifyTool`
+ * knows (a search, or a fetch that opens a page). Any other call ends the run.
  */
 
 /** How an MCP tool's name reaches the chat: `mcp__<server>__<tool>`. */
 const MCP_PREFIX = /^mcp__[^_]+(?:_[^_]+)*__/;
 
-const PREFIXES: [string, ExploreVerb][] = [
-  ['read_', 'read'],
-  ['get_', 'read'],
-  ['list_', 'list'],
-  ['search_', 'search'],
-];
+const VERBS: Record<string, ExploreVerb> = {
+  read: 'read',
+  get: 'read',
+  list: 'list',
+  search: 'search',
+};
+
+/**
+ * What a tool named for its verb looks at: the verb first (`list_sessions`,
+ * the names before #1352) or second, after the tool's area (`sessions_list`,
+ * `mail_read_thread`), with the rest as what it reads. A list given a query
+ * searches.
+ */
+function verbOf(
+  key: string,
+  input: Record<string, unknown>,
+): { verb: ExploreVerb; object: string } | null {
+  const [first = '', second = '', ...rest] = key.split('_');
+  const leading = VERBS[first];
+  const trailing = second ? VERBS[second] : undefined;
+  const found = leading
+    ? { verb: leading, object: [second, ...rest].filter(Boolean).join('_') }
+    : trailing
+      ? { verb: trailing, object: [first, ...rest].join('_') }
+      : null;
+  if (found?.verb === 'list' && queryOf(input) !== undefined) return { ...found, verb: 'search' };
+  return found;
+}
 
 /**
  * Read-only tools of ours whose name says no verb, named by their name; our
@@ -67,7 +91,7 @@ export function stepExplore(step: Pick<BotToolStep, 'name' | 'input'>): ExploreT
   const web = classifyTool(step.name, step.input, 'bot');
   const key = step.name.replace(MCP_PREFIX, '').toLowerCase();
   const named = NAMED[key];
-  const prefixed = PREFIXES.find(([prefix]) => key.startsWith(prefix));
+  const prefixed = verbOf(key, step.input);
   const base =
     web.kind === 'web'
       ? web.opensPage
@@ -75,9 +99,7 @@ export function stepExplore(step: Pick<BotToolStep, 'name' | 'input'>): ExploreT
         : { verb: 'search' as const, object: '' }
       : named
         ? { verb: named, object: key === 'web_fetch' ? siteOf(step.input) : key }
-        : prefixed
-          ? { verb: prefixed[1], object: key.slice(prefixed[0].length) }
-          : null;
+        : prefixed;
   if (!base) return null;
   const query = base.verb === 'search' ? queryOf(step.input) : undefined;
   const label = [base.object.replaceAll('_', ' '), query ? `“${query}”` : '']

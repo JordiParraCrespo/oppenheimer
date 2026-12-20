@@ -85,8 +85,7 @@ const MAX_TURNS = 8;
 const SESSION_ID = '5e55e000-0000-4000-8000-0000000000aa';
 const OFFERED = [
   'get_session',
-  'read_session',
-  'read_session_transcript',
+  'sessions_read',
   'show_session',
   'answer_session',
   'send_to_session',

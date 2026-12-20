@@ -25,6 +25,7 @@ import {
   composeTurnContext,
   withTurnContext,
 } from '../../../apps/api/src/bots-chat/domain/bot-turn-context.policy';
+import { WEATHER_WINDOW_MAX_MS } from '../../../apps/api/src/bots-chat/domain/weather-forecast.policy';
 import {
   arg,
   type EvalTool,
@@ -58,7 +59,10 @@ interface Call {
 function weatherTool(item: Case, data: Cases): EvalTool {
   return {
     name: 'weather_forecast',
-    description: promptText('weather/tools.weather-forecast', { callsPerTurn: '6' }),
+    description: promptText('weather/tools.weather-forecast', {
+      callsPerTurn: '6',
+      windowMaxHours: String(WEATHER_WINDOW_MAX_MS / 3_600_000),
+    }),
     inputSchema: {
       type: 'object',
       additionalProperties: false,

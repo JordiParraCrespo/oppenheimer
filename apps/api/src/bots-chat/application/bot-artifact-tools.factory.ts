@@ -73,9 +73,10 @@ const unshareInput = z.object({
  * `artifacts` flag turns the whole surface off.
  *
  * `share_artifact` opens a public link to one of the bot's own pages, which
- * anyone who has it reads: it carries the page out of Oppenheimer, so it runs
- * only from the person's yes on its card, under every preset (`asks: 'card'`),
- * and `artifact_sharing` turns it off. `unshare_artifact` only narrows who
+ * anyone who has it reads: it carries the page out of Oppenheimer, so under
+ * Ask and Auto it runs only from the person's yes on its card (`asks:
+ * 'pinned'`), Full access sharing the page as it is when called; and
+ * `artifact_sharing` turns it off. `unshare_artifact` only narrows who
  * reads a page, so it runs without asking.
  */
 @Injectable()
@@ -99,6 +100,7 @@ export class BotArtifactToolsFactory implements BotToolArea {
         description: promptText('core/tools-artifacts.publish-artifact', {
           contentMax: String(ARTIFACT_CONTENT_MAX),
           artifactsPerTurn: String(ARTIFACTS_PER_TURN),
+          artifactsMax: String(ARTIFACTS_PER_WORKSPACE_MAX),
         }),
         input: publishArtifactInput,
         run: async (input, context) => {
@@ -140,7 +142,7 @@ export class BotArtifactToolsFactory implements BotToolArea {
         name: 'share_artifact',
         scope: 'artifacts:write',
         notOn: [...NOT_ON_A_GITHUB_ASK],
-        asks: 'card',
+        asks: 'pinned',
         sharesOutside: true,
         description: promptText('core/tools-artifacts.share-artifact'),
         input: shareInput,

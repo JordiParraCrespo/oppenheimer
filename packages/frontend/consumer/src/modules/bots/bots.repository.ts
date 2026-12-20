@@ -291,6 +291,8 @@ function toSkill(dto: BotSkillResponseDto): BotSkillEntity {
     dto.source,
     new Date(dto.createdAt),
     new Date(dto.updatedAt),
+    dto.pinned,
+    dto.archivedAt ? new Date(dto.archivedAt) : null,
   );
 }
 
@@ -656,8 +658,8 @@ function visualOf(raw: unknown): Visual | null {
   return parsed.ok ? parsed.visual : null;
 }
 
-/** The tools whose card stores the message it sends, as `input.plan`. */
-const SENDING_TOOLS = new Set(['send_mail', 'send_draft']);
+/** The tools whose card stores the message it sends, as `input.plan`: `mail_send`, and its names before it was one tool. */
+const SENDING_TOOLS = new Set(['mail_send', 'send_mail', 'send_draft']);
 
 /** A send card's message; a plan that does not read as one draws the card's words alone. */
 function mailOf(tool: string, input: Record<string, unknown>): MailPlan | null {

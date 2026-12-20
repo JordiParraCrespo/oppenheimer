@@ -161,9 +161,18 @@ export class BotPeerToolsFactory implements BotToolArea {
       name: 'create_bot',
       scope: 'bots:write',
       asks: true,
-      description: promptText('bots/tools.create-bot'),
+      description: promptText('bots/tools.create-bot', {
+        botNameMax: String(BOT_NAME_MAX),
+        botDescriptionMax: String(BOT_DESCRIPTION_MAX),
+        botDocumentMax: String(BOT_DOCUMENT_MAX),
+      }),
       input: z.strictObject({
-        name: z.string().trim().min(1).max(BOT_NAME_MAX).describe("The new bot's name."),
+        name: z
+          .string()
+          .trim()
+          .min(1)
+          .max(BOT_NAME_MAX)
+          .describe(promptText('bots/tools.create-bot-name')),
         description: z
           .string()
           .trim()
@@ -271,7 +280,7 @@ export class BotPeerToolsFactory implements BotToolArea {
           .min(1)
           .max(BOT_NAME_MAX)
           .optional()
-          .describe('A new name; one bot only.'),
+          .describe(promptText('bots/tools.update-bot-name')),
         description: z
           .string()
           .trim()
@@ -377,14 +386,13 @@ export class BotPeerToolsFactory implements BotToolArea {
     ]);
     const all = listed.items;
     const caller = all.find((bot) => bot.id === context.botId);
-    if (!caller)
-      throw new BotToolRefusal(promptText('bots/tools.update-plan-longer-one-workspaces'));
+    if (!caller) throw new BotToolRefusal(promptText('bots/tools.update-bot-not-a-workspace-bot'));
     const byId = new Map(all.map((bot) => [bot.id, bot]));
     const ids = [...new Set(input.bot_ids)];
     const unknown = ids.filter((id) => !byId.has(id));
     if (unknown.length) {
       throw new BotToolRefusal(
-        promptText('bots/tools.update-plan-workspace-has-bot', { unknown: unknown.join(', ') }),
+        promptText('bots/tools.update-bot-unknown', { unknown: unknown.join(', ') }),
       );
     }
     const bots = ids.map((id) => byId.get(id) as BotEntity);
@@ -482,7 +490,7 @@ export class BotPeerToolsFactory implements BotToolArea {
       readOnly: true,
       scope: 'bots:read',
       description: promptText('bots/tools.get-bot'),
-      input: z.strictObject({ bot_id: z.uuid().describe('A bot id from list_bots.') }),
+      input: z.strictObject({ bot_id: z.uuid().describe(promptText('bots/tools.get-bot-bot-id')) }),
       run: async (input, context) => {
         const bot = await this.queryBus.execute<FindBotQuery, BotEntity>(
           new FindBotQuery({ scope: context.owner, botId: input.bot_id }),

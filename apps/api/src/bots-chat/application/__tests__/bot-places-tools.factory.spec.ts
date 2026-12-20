@@ -223,10 +223,10 @@ describe('places_search', () => {
   it('sends the bot to web search when the workspace has no key, opening and calling nothing', async () => {
     const { places, credentials, search, lookup } = setup(null, false);
     const { content } = await search.bind(context()).run({ query: 'Correos' }, { signal });
-    expect(content).toContain('This workspace has no Google Places key.');
+    expect(content).toContain('This workspace has no Google Places key');
     expect(content).toContain('Settings → Model providers');
     const details = await lookup.bind(context()).run({ placeId: 'ChIJa' }, { signal });
-    expect(details.content).toContain('This workspace has no Google Places key.');
+    expect(details.content).toContain('This workspace has no Google Places key');
     expect(credentials.has).toHaveBeenCalledWith('org-1', 'google_places');
     expect(credentials.forTurn).not.toHaveBeenCalled();
     expect(places.search).not.toHaveBeenCalled();
@@ -317,7 +317,7 @@ describe('place_details', () => {
     );
     expect(content).toContain('not proof of any one carrier');
     expect(content).toContain('the SEUR pickup counter: hours unknown.');
-    expect(content).toContain("operator's own listing");
+    expect(content).toContain("service's own page");
     expect(content).not.toMatch(/SEUR pickup counter[^.]*\d{2}:\d{2}/);
   });
 

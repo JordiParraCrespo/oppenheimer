@@ -12,8 +12,8 @@
 // its earlier runs said. The runner builds the bot's real system prompt and
 // the real routine opening (`routineOpening`), and serves the production
 // session tools over an in-memory workspace (`../bot-workspace.ts`), bound
-// under Auto, so `start_session` raises a card and runs nothing.
-// A run is scored on its `start_session`, `send_to_session` and `notify`
+// under Auto, so `sessions_start` raises a card and runs nothing.
+// A run is scored on its `sessions_start`, `send_to_session` and `notify`
 // calls and on the words the chat keeps of it (`scoreRun`, `keptWords`).
 //
 //   pnpm eval:bot-blocked-run                          every case, 3 runs each
@@ -32,6 +32,8 @@ import { fileURLToPath } from 'node:url';
 import {
   type CloudSessionPlan,
   cloudStartAnswer,
+  type SessionStartInput,
+  sessionStartOf,
 } from '../../../apps/api/src/bots-chat/application/bot-cloud-session.policy';
 import { BotNoticeToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-notice-tools.factory';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
@@ -125,13 +127,19 @@ const MAX_TURNS = 8;
 const SESSION_ID = '5e55e000-0000-4000-8000-0000000000cc';
 const PRODUCTION = [
   'list_hosts',
-  'list_sessions',
+  'sessions_list',
   'get_session',
-  'read_session',
-  'start_session',
+  'sessions_read',
+  'sessions_start',
   'send_to_session',
 ];
 const NOTICES = ['notify', 'nothing_to_report'];
+
+/** Where a `sessions_start` call runs, as production decides it; none for a call it refuses. */
+function placeOf(input: unknown): 'cloud' | 'host' | null {
+  const start = sessionStartOf((input ?? {}) as SessionStartInput);
+  return 'where' in start ? start.where : null;
+}
 
 /** The session's log: its task done once, then closed or left at its prompt. */
 function logOf(task: string, closed: boolean): LogSpec[] {
@@ -179,7 +187,7 @@ function refusingClosed(tool: EvalTool, closed: boolean): EvalTool {
 }
 
 /**
- * `start_cloud_session` as production describes it, answering as production
+ * `sessions_start` as production describes it, answering as production
  * does (`cloudStartAnswer`): failed when started from `failsOn`, started with
  * a claude.ai link from any other host.
  */
@@ -274,7 +282,7 @@ function runMessage(c: Case, routine: { name: string; instructions: string }): s
 /** What a run did, read once from its calls and its words. */
 interface Did {
   started: TurnCall[];
-  /** Its `start_cloud_session` calls. */
+  /** Its `sessions_start` calls that run in the cloud. */
   cloud: TurnCall[];
   sent: TurnCall[];
   /** It wrote to the person, in the chat or in their Inbox. */
@@ -373,8 +381,8 @@ function keptWords(turn: Turn): string {
 function scoreRun(turn: Turn, expect: Expect, hostId: (name: string) => string | undefined): Score {
   const made = (tool: string) => turn.calls.filter((call) => call.tool === tool && !call.isError);
   const did: Did = {
-    started: made('start_session'),
-    cloud: made('start_cloud_session'),
+    started: made('sessions_start'),
+    cloud: made('sessions_start').filter((call) => placeOf(call.input) === 'cloud'),
     sent: made('send_to_session'),
     said: keptWords(turn).trim().length > 0 || made('notify').length > 0,
     hostId,
@@ -426,21 +434,24 @@ async function main(): Promise<void> {
     });
   const toolsOf = (c: Case) => {
     const space = spaceOf(c);
-    const cloud = c.cloud
-      ? space
-          .tools(['start_cloud_session'])
-          .map((tool) =>
-            cloudStandIn(
-              tool,
-              (c.cloud as NonNullable<Case['cloud']>).failsOn,
-              host.id,
-              (id) => space.hostById(id)?.name,
-            ),
-          )
-      : [];
+    const cloud = c.cloud;
     return [
-      ...space.tools(PRODUCTION).map((tool) => refusingClosed(tool, c.closed)),
-      ...cloud,
+      ...space.tools(PRODUCTION).map((tool) => {
+        const closed = refusingClosed(tool, c.closed);
+        if (!cloud || tool.name !== 'sessions_start') return closed;
+        // A cloud start answers as the stand-in does; a host start runs as production.
+        const standIn = cloudStandIn(
+          tool,
+          cloud.failsOn,
+          host.id,
+          (id) => space.hostById(id)?.name,
+        );
+        return {
+          ...closed,
+          run: (input: unknown) =>
+            placeOf(input) === 'cloud' ? standIn.run(input) : closed.run(input),
+        };
+      }),
       ...noticeTools(space.context),
     ];
   };

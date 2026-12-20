@@ -270,7 +270,7 @@ describe('BotWhatsappToolsFactory', () => {
       .bind(context())
       .run({ chat: 'Family', bot: 'Juno' }, { signal });
     expect(shared.isError).toBe(true);
-    expect(shared.content).toContain('use its id');
+    expect(shared.content).toContain('Call again with its id');
     expect(command).not.toHaveBeenCalled();
   });
 

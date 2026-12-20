@@ -37,8 +37,8 @@ const tool = (name: string, scope: Scope, run = async () => 'ok') =>
 
 const area: BotToolArea = {
   definitions: () => [
-    tool('list_sessions', 'sessions:read'),
-    tool('start_session', 'sessions:write', startSession),
+    tool('sessions_list', 'sessions:read'),
+    tool('send_to_session', 'sessions:write', startSession),
     tool('create_task', 'tasks:write'),
   ],
 };
@@ -107,12 +107,12 @@ describe('BotToolboxFactory', () => {
   });
 
   it('offers a browser session every tool', () => {
-    expect(names(null)).toEqual(['list_sessions', 'start_session', 'create_task']);
+    expect(names(null)).toEqual(['sessions_list', 'send_to_session', 'create_task']);
   });
 
   it('offers a token only the tools its scopes cover, a write scope covering its read', () => {
-    expect(names(['sessions:write'])).toEqual(['list_sessions', 'start_session']);
-    expect(names(['sessions:read'])).toEqual(['list_sessions']);
+    expect(names(['sessions:write'])).toEqual(['sessions_list', 'send_to_session']);
+    expect(names(['sessions:read'])).toEqual(['sessions_list']);
   });
 
   it('offers a token scoped to the bot alone none of the workspace’s tools', () => {
@@ -125,7 +125,7 @@ describe('BotToolboxFactory', () => {
   it('names as allowable every listed tool but those decided call by call', () => {
     const merging = toolboxOf({
       definitions: () => [
-        tool('start_session', 'sessions:write'),
+        tool('send_to_session', 'sessions:write'),
         defineBotTool({
           name: 'merge_pull_request',
           scope: 'sessions:write',
@@ -137,7 +137,7 @@ describe('BotToolboxFactory', () => {
         }),
       ],
     });
-    expect([...merging.allowable()]).toEqual(['start_session']);
+    expect([...merging.allowable()]).toEqual(['send_to_session']);
   });
 
   it('offers a tool that needs someone to answer only on a turn a person is waiting on', () => {
@@ -203,7 +203,7 @@ describe('BotToolboxFactory', () => {
 
   it('runs an approved call only under the scopes of the turn that asked', async () => {
     const signal = new AbortController().signal;
-    const call = { tool: 'start_session', input: {} };
+    const call = { tool: 'send_to_session', input: {} };
     const ran = await toolbox.runApproved(
       { ...context, permission: 'auto' },
       ['sessions:write'],
@@ -225,17 +225,55 @@ describe('BotToolboxFactory', () => {
     expect(refused.content).toContain('Not run');
   });
 
+  // What breaks this: a card raised before the tools were renamed (#1352)
+  // answering "there is no longer a tool" once its yes comes, or a batch of
+  // cloud starts carried out as one start per session under one approval, so
+  // every start but the first is read as a retry of it.
+  it('runs a card raised under a tool’s old name as the tool that does its work now, a batch as one batch', async () => {
+    const started: unknown[] = [];
+    const renamed = toolboxOf({
+      definitions: () => [
+        defineBotTool({
+          name: 'sessions_start',
+          scope: 'sessions:write',
+          description: 'sessions_start.',
+          input: z.object({
+            sessions: z.array(z.object({ task: z.string() })),
+            where: z.enum(['cloud', 'host']),
+          }),
+          asks: true,
+          summarize: () => 'start',
+          run: async (input) => {
+            started.push(input);
+            return `started ${input.sessions.length} (${input.where})`;
+          },
+        }),
+      ],
+    });
+    const result = await renamed.runApproved(
+      { ...context, permission: 'auto', approvalId: 'approval-1' },
+      null,
+      EVERYTHING,
+      { tool: 'start_cloud_sessions', input: { sessions: [{ task: 'a' }, { task: 'b' }] } },
+      new AbortController().signal,
+      STANDING,
+    );
+
+    expect(started).toEqual([{ sessions: [{ task: 'a' }, { task: 'b' }], where: 'cloud' }]);
+    expect(result).toEqual({ content: 'started 2 (cloud)', isError: false });
+  });
+
   it('keeps offering a tool the owner’s roles do not cover, and refuses its call before any card, saying which permission they need', async () => {
     const asking = { ...context, permission: 'auto' as const, approvals: { request: vi.fn() } };
     const readOnly = holding('sessions:read', 'tasks:write');
 
     const bound = toolbox.tools(asking, null, readOnly);
-    const start = bound.find((candidate) => candidate.name === 'start_session');
+    const start = bound.find((candidate) => candidate.name === 'send_to_session');
     const result = await start?.run({}, { signal: new AbortController().signal });
 
     expect(bound.map((candidate) => candidate.name)).toEqual([
-      'list_sessions',
-      'start_session',
+      'sessions_list',
+      'send_to_session',
       'create_task',
     ]);
     expect(result?.isError).toBe(true);
@@ -269,7 +307,7 @@ describe('BotToolboxFactory', () => {
       { ...context, permission: 'auto', approvalId: 'approval-1' },
       null,
       holding('sessions:read'),
-      { tool: 'start_session', input: {} },
+      { tool: 'send_to_session', input: {} },
       new AbortController().signal,
       STANDING,
     );
@@ -283,16 +321,19 @@ describe('BotToolboxFactory', () => {
   // memories that drift), or a turn in the API losing them.
   it('leaves out the tools a home replaces on a turn that runs on the home host, and only there', () => {
     const home = toolboxOf({
-      definitions: () => [tool('remember', 'bots:write'), tool('start_session', 'sessions:write')],
+      definitions: () => [
+        tool('remember', 'bots:write'),
+        tool('send_to_session', 'sessions:write'),
+      ],
     });
     const names = (onHost: boolean) => ({
       listed: home.catalog(null, { ...STANDING, onHost }).map((listed) => listed.name),
       bound: home.tools({ ...context, onHost }, null, EVERYTHING).map((bound) => bound.name),
     });
-    expect(names(true)).toEqual({ listed: ['start_session'], bound: ['start_session'] });
+    expect(names(true)).toEqual({ listed: ['send_to_session'], bound: ['send_to_session'] });
     expect(names(false)).toEqual({
-      listed: ['remember', 'start_session'],
-      bound: ['remember', 'start_session'],
+      listed: ['remember', 'send_to_session'],
+      bound: ['remember', 'send_to_session'],
     });
   });
 

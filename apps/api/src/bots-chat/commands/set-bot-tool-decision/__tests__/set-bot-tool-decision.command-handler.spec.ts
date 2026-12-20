@@ -17,7 +17,7 @@ const scope = emptyScope('owner-1', 'org-1');
 const bot = { id: 'bot-1', organizationId: 'org-1', permission: 'auto' } as BotEntity;
 const listed = (name: string, perCallOnly = false) => ({
   group: 'github' as const,
-  definition: { name, traits: { name, asks: true, perCallOnly } },
+  definition: { name, permissions: [{ name, asks: true, perCallOnly }] },
 });
 
 function setup() {

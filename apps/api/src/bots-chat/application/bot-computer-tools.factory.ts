@@ -30,13 +30,10 @@ import {
 } from './bot-tool.factory';
 
 const coordinate = (what: string) =>
-  z
-    .number()
-    .int()
-    .min(0)
-    .max(COMPUTER_SCREEN_MAX_EDGE)
-    .optional()
-    .describe(promptText('computer/tools.use-computer-coordinate', { what }));
+  z.number().int().min(0).max(COMPUTER_SCREEN_MAX_EDGE).optional().describe(what);
+
+/** How long `commits` may be: one line on the card. */
+const COMPUTER_COMMITS_MAX = 200;
 
 const scroll = (what: string) =>
   z.number().int().min(-COMPUTER_SCROLL_MAX).max(COMPUTER_SCROLL_MAX).optional().describe(what);
@@ -45,8 +42,11 @@ const scroll = (what: string) =>
  * Using a computer: a bot sees the
  * screen of one of the owner's hosts and uses its mouse and keyboard, one
  * action at a time, each answered with the screen after it. It reaches
- * outside Oppenheimer, so under Auto it asks first, once per host
- * when the owner answers "always"; and whatever the bot's permissions say,
+ * outside Oppenheimer, so under Ask and Auto it asks first, once per host
+ * when the owner answers "always"; a step that says what it `commits` to
+ * (sends, buys, deletes, publishes) asks on a card of its own under both,
+ * as a browser submit does, past that "always". Full access runs every
+ * step. And whatever the bot's permissions say,
  * the host acts only when the person on it ran `runner computer on`.
  */
 @Injectable()
@@ -68,13 +68,15 @@ export class BotComputerToolsFactory implements BotToolArea {
       name: 'use_computer',
       scope: 'sessions:write',
       asks: true,
-      description: promptText('computer/tools.use-computer'),
+      description: promptText('computer/tools.use-computer', {
+        maxSeconds: String(COMPUTER_WAIT_MAX_SECONDS),
+      }),
       input: z.object({
         action: z.enum(COMPUTER_ACTIONS).describe(promptText('computer/tools.use-computer-action')),
-        x: coordinate('Where to act, across'),
-        y: coordinate('Where to act, down'),
-        to_x: coordinate('Where a drag ends, across'),
-        to_y: coordinate('Where a drag ends, down'),
+        x: coordinate(promptText('computer/tools.use-computer-x')),
+        y: coordinate(promptText('computer/tools.use-computer-y')),
+        to_x: coordinate(promptText('computer/tools.use-computer-to-x')),
+        to_y: coordinate(promptText('computer/tools.use-computer-to-y')),
         scroll_y: scroll(promptText('computer/tools.use-computer-scroll-y')),
         scroll_x: scroll(promptText('computer/tools.use-computer-scroll-x')),
         text: z
@@ -100,6 +102,13 @@ export class BotComputerToolsFactory implements BotToolArea {
               maxSeconds: String(COMPUTER_WAIT_MAX_SECONDS),
             }),
           ),
+        commits: z
+          .string()
+          .trim()
+          .min(1)
+          .max(COMPUTER_COMMITS_MAX)
+          .optional()
+          .describe(promptText('computer/tools.use-computer-commits')),
         host_id: z.uuid().optional().describe(promptText('computer/tools.use-computer-host-id')),
       }),
       normalize: async (input, context) => {
@@ -116,6 +125,8 @@ export class BotComputerToolsFactory implements BotToolArea {
           label: `the screen of ${await this.hosts.name(context, hostId)}`,
         };
       },
+      // A step that sends, buys, deletes or publishes is a card of its own, past the screen's grant.
+      escalates: (input) => input.commits !== undefined,
       summarize: async (input, context) =>
         computerSummary(input, await this.hosts.name(context, this.hosts.idOf(input, context))),
       run: async (input, context) => {

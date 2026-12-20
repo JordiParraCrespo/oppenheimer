@@ -6,6 +6,7 @@ export {
   type BotCompletionUsage,
   type BotEffort,
   BotEngine,
+  type BotEngineChoice,
   type BotEngineEvent,
   type BotEngineFailure,
   type BotEngineTool,
@@ -25,7 +26,7 @@ export {
   compactionThreshold,
   isCompletionRequest,
 } from './bot-engine';
-export { createBotEngine, engineCapabilities } from './bot-engine.factory';
+export { createBotEngine, engineCapabilities, runsOnOwnLoop } from './bot-engine.factory';
 export {
   ClaudeHostBotEngine,
   type HostTurnChunk,

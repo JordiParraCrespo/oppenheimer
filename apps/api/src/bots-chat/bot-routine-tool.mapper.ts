@@ -1,6 +1,17 @@
-import { type TriggerInputDto, triggerInputSchema } from '@oppenheimer/shared';
-import type { GithubEventType, ScheduleFrequency } from '@oppenheimer/shared/automations';
+import {
+  GMAIL_TRIGGER_QUERY_MAX,
+  type TriggerInputDto,
+  triggerInputSchema,
+} from '@oppenheimer/shared';
+import {
+  CRON_MIN_GAP_MINUTES,
+  type GithubEventType,
+  type ScheduleFrequency,
+} from '@oppenheimer/shared/automations';
 import { promptText } from './domain/bot-prompt-text.policy';
+
+/** How many days of matching mail a tracking trigger reads once when the call names none. */
+export const GMAIL_TRACK_RECONCILE_DAYS_DEFAULT = 3;
 
 /** A schedule as the bot writes it: the frequency and the fields that frequency reads. */
 export interface RoutineScheduleInput {
@@ -109,7 +120,8 @@ export function routineTriggers(
                     ? {
                         keyAfter: input.track.key_after,
                         states: input.track.states,
-                        reconcileDays: input.track.reconcile_days ?? 3,
+                        reconcileDays:
+                          input.track.reconcile_days ?? GMAIL_TRACK_RECONCILE_DAYS_DEFAULT,
                       }
                     : null,
                 };
@@ -120,6 +132,8 @@ export function routineTriggers(
         refusal: promptText('routines/tools.routine-triggers-refusal', {
           index: String(index + 1),
           value: [...new Set(fields)].join(', '),
+          cronGapMinutes: String(CRON_MIN_GAP_MINUTES),
+          mailQueryMax: String(GMAIL_TRIGGER_QUERY_MAX),
         }),
       };
     }
