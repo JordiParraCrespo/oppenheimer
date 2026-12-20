@@ -20,6 +20,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { listReadProblems } from './list-reads.mjs';
 import { queryStateSlotProblems } from './query-state-slots.mjs';
 import { skeletonSlabProblems } from './skeleton-shape.mjs';
 import { SLAB_DEBT } from './skeleton-slab-debt.mjs';
@@ -622,6 +623,39 @@ for (const file of skeletonFiles) {
   }
   if (slabs.length === owed) continue;
   for (const { line, message } of slabs) fail(`${name}:${line}: ${message}`);
+}
+
+// A list the workspace grows is paged by the API: `list-reads.mjs` fails a
+// fixed `limit` and a pager drawn in the browser, in every client of the API.
+const LIST_READERS = [
+  'packages/frontend/core/src',
+  'packages/frontend/consumer/src',
+  // oppenheimer:begin web
+  'packages/frontend/web/src',
+  'apps/web/src',
+  // oppenheimer:end web
+  // oppenheimer:begin mobile
+  'packages/frontend/mobile/src',
+  'apps/mobile/src',
+  // oppenheimer:end mobile
+  // oppenheimer:begin extension
+  'apps/extension/src',
+  // oppenheimer:end extension
+  // oppenheimer:begin cli
+  'apps/cli/src',
+  // oppenheimer:end cli
+  // oppenheimer:begin mcp
+  'apps/mcp/src',
+  // oppenheimer:end mcp
+];
+for (const base of LIST_READERS) {
+  if (!existsSync(join(root, base))) continue;
+  for (const file of walk(join(root, base))) {
+    if (!/\.tsx?$/.test(file) || /(\/__tests__\/|\.spec\.|\.test\.|\.gen\.)/.test(file)) continue;
+    for (const { line, message } of listReadProblems(readFileSync(file, 'utf8'))) {
+      fail(`${relative(root, file)}:${line}: ${message}`);
+    }
+  }
 }
 
 // docs: every workspace package documented, frontend surfaces with an ARCHITECTURE.md

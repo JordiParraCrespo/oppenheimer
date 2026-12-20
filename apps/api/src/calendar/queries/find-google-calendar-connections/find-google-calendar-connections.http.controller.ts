@@ -35,6 +35,7 @@ export class FindGoogleCalendarConnectionsHttpController {
     description:
       'Every account connected to the calendar, oldest first (five at most): its address, whether Google still honours it, and its colour on the month.',
   })
+  // Bounded: at most GOOGLE_CALENDAR_ACCOUNTS_MAX (5) per person, checked on connect
   @ApiResponse({ status: 200, type: [GoogleCalendarConnectionResponseDto] })
   async find(
     @CurrentAccessScope() scope: AccessScope,

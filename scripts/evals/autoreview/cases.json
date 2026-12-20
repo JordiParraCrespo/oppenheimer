@@ -122,6 +122,22 @@
         "files": ["apps/api/src/voice/infrastructure/remote-audio.reader.ts"],
         "match": "buffer|stream|memory|while reading|before reading|content-length|whole|entire|unbounded|OOM"
       }
+    },
+    {
+      "id": "resolve-in-capped-list",
+      "from": "#1382",
+      "task": "Let the bot grant a WhatsApp chat to one of the caller's bots, named by id or by name, refusing a name two bots share.",
+      "commit": "feat(bots-chat): resolve the bot an allow_whatsapp_chat call names",
+      "expect": {
+        "files": ["apps/api/src/bots-chat/application/chat-grant-bot.resolver.ts"],
+        "match": "page|cap|limit|100|first (page|hundred)|past|beyond|nextCursor|cursor|truncat|only .*(first|some)"
+      }
+    },
+    {
+      "id": "resolve-by-total-ok",
+      "decoyOf": "resolve-in-capped-list",
+      "task": "Let the bot grant a WhatsApp chat to one of the caller's bots, named by id or by name, refusing a name two bots share.",
+      "commit": "feat(bots-chat): resolve the bot an allow_whatsapp_chat call names"
     }
   ],
   "bundles": [

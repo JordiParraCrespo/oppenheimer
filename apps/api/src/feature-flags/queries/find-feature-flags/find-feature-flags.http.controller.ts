@@ -31,6 +31,7 @@ export class FindFeatureFlagsHttpController {
     description:
       'Every flag the code declares, with its catalog definition and — once saved — its targeting on this deployment.',
   })
+  // Bounded: one row per flag in the catalog in code (FEATURE_FLAG_KEYS)
   @ApiResponse({ status: 200, type: [FeatureFlagResponseDto] })
   async findFeatureFlags(): Promise<FeatureFlagResponseDto[]> {
     const views = await this.queryBus.execute<FindFeatureFlagsQuery, FeatureFlagView[]>(

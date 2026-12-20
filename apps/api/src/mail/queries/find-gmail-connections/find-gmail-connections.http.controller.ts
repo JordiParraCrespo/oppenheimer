@@ -35,6 +35,7 @@ export class FindGmailConnectionsHttpController {
     description:
       'Every Gmail account the caller connected for their bots, oldest first (five at most): its address, its name, and whether Google still honours it.',
   })
+  // Bounded: at most GMAIL_ACCOUNTS_MAX (5) per person, checked on connect
   @ApiResponse({ status: 200, type: [GmailConnectionResponseDto] })
   async find(@CurrentAccessScope() scope: AccessScope): Promise<GmailConnectionResponseDto[]> {
     const connections = await this.queryBus.execute<
