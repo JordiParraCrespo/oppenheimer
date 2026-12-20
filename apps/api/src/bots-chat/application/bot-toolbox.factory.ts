@@ -17,7 +17,7 @@ import {
   carrySkillNudge,
   opensWithSkill,
 } from '../domain/bot-skill-learning.policy';
-import { currentToolCalls } from '../domain/bot-tool-names.policy';
+import { currentToolCall } from '../domain/bot-tool-names.policy';
 import { type BotPermissions, toolDecision } from '../domain/bot-tool-permission.policy';
 import { offeredWhereTurnRuns } from '../domain/bot-turn-runtime.policy';
 import { BotArtifactToolsFactory } from './bot-artifact-tools.factory';
@@ -274,35 +274,28 @@ export class BotToolboxFactory implements BotToolCatalog {
     standing: BotStanding,
   ): Promise<BotToolResult> {
     // A card raised under a tool's old name runs as the tool that does its work now.
-    const calls = currentToolCalls(call);
-    const results: BotToolResult[] = [];
-    for (const each of calls) {
-      results.push(await this.runOneApproved(context, granted, held, each, signal, standing));
-    }
-    return joinedResults(results);
-  }
-
-  private async runOneApproved(
-    context: ApprovedCallContext,
-    granted: readonly Scope[] | null,
-    held: HeldScopes,
-    call: { tool: string; input: Record<string, unknown> },
-    signal: AbortSignal,
-    standing: BotStanding,
-  ): Promise<BotToolResult> {
-    const definition = this.definitions(null).find((candidate) => candidate.name === call.tool);
+    const current = currentToolCall(call);
+    const definition = this.definitions(null).find((candidate) => candidate.name === current.tool);
     if (!definition)
       return {
         content: promptText('core/tools-toolbox.run-approved-content-run-longer-tool', {
-          tool: call.tool,
+          tool: current.tool,
         }),
         isError: true,
       };
+    // Where the call stands: the tool's, or the place's for a tool kept apart per place.
+    const traits = definition.traitsFor(current.input);
+    if (!traits) {
+      return {
+        content: promptText('core/tools-toolbox.no-place', { tool: current.tool }),
+        isError: true,
+      };
+    }
     // Turned Off while the card waited: the owner's latest word stands.
-    if (toolDecision(standing.permissions, definition.traits, standing.preset) === 'off') {
+    if (toolDecision(standing.permissions, traits, standing.preset) === 'off') {
       return {
         content: promptText('core/tools-toolbox.run-approved-content-run-turned-off', {
-          tool: call.tool,
+          tool: traits.name,
         }),
         isError: true,
       };
@@ -316,13 +309,14 @@ export class BotToolboxFactory implements BotToolCatalog {
       };
     }
     return (
-      (await refusalFor(definition, held)) ?? definition.runApproved(call.input, context, signal)
+      (await refusalFor(definition, held)) ?? definition.runApproved(current.input, context, signal)
     );
   }
 
   /**
    * Every tool, as Settings → Permissions lists it: the group it is listed
-   * under beside each definition, whatever the bot's settings say.
+   * under beside each definition, whatever the bot's settings say. A tool
+   * kept apart per place is one row per place (`definition.permissions`).
    */
   listed(): { group: BotToolArea['group']; definition: BotToolDefinition }[] {
     return this.areas.flatMap((area) =>
@@ -343,7 +337,10 @@ export class BotToolboxFactory implements BotToolCatalog {
     const { origin } = standing;
     return this.definitions(granted).filter(
       (definition) =>
-        toolDecision(standing.permissions, definition.traits, standing.preset) !== 'off' &&
+        // A tool kept apart per place stays offered while any place is on.
+        definition.permissions.some(
+          (traits) => toolDecision(standing.permissions, traits, standing.preset) !== 'off',
+        ) &&
         !(origin && definition.notOn.includes(origin)) &&
         ownersOwnTurn(definition, { ...standing, credentialScopes: granted }) &&
         !(origin && definition.attendedOnly && !isAttended(origin)) &&
@@ -357,24 +354,6 @@ export class BotToolboxFactory implements BotToolCatalog {
     const covered = expandScopes(granted);
     return all.filter((definition) => covered.has(definition.scope));
   }
-}
-
-/**
- * What several calls carried out for one card answer together (an old batch
- * of cloud starts): their words one after another, an error only when every
- * one failed, and the first session any of them started. One call answers as
- * it is.
- */
-function joinedResults(results: readonly BotToolResult[]): BotToolResult {
-  const [first, ...rest] = results;
-  if (!first) return { content: '', isError: true };
-  if (rest.length === 0) return first;
-  const sessionId = results.find((result) => result.sessionId)?.sessionId;
-  return {
-    content: results.map((result) => result.content).join('\n'),
-    isError: results.every((result) => result.isError),
-    ...(sessionId ? { sessionId } : {}),
-  };
 }
 
 /**

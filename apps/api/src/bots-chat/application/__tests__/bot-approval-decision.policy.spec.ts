@@ -38,7 +38,7 @@ function setup(asking: 'running' | 'completed' | 'gone' = 'completed') {
     botId: 'bot-1',
     turnId: asked.id,
     tool: 'sessions_start',
-    input: { task: 'Fix it' },
+    input: { task: 'Fix it', where: 'host' },
     summary: 'Start Claude Code on build-02',
     subject: { kind: 'project', key: 'p-1', label: 'XRP' },
   });
@@ -82,7 +82,7 @@ describe('decideApproval', () => {
     const { decide } = setup();
     const { effects } = decide('approve_for_subject');
     expect(effects.standing?.permission.getProps()).toMatchObject({
-      tool: 'sessions_start',
+      tool: 'sessions_start:host',
       subject: { kind: 'project', key: 'p-1', label: 'XRP' },
     });
   });

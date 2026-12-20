@@ -67,7 +67,7 @@ function setup(
     botId: bot.id,
     turnId: asked.id,
     tool: 'sessions_start',
-    input: { task: 'Fix the test', project_id: 'p-1' },
+    input: { task: 'Fix the test', project_id: 'p-1', where: 'host' },
     summary: 'Start Claude Code on build-02 in acme/xrp: Fix the test',
     subject: { kind: 'project', key: 'p-1', label: 'XRP' },
     perCallOnly: options.perCallOnly,
@@ -190,7 +190,7 @@ describe('DecideBotApprovalCommandHandler', () => {
     expect(maxGrants).toBe(100);
     expect(permission?.getProps()).toMatchObject({
       botId: approval.botId,
-      tool: 'sessions_start',
+      tool: 'sessions_start:host',
       decision: 'allow',
       subject: null,
       createdByUserId: scope.userId,
@@ -201,7 +201,7 @@ describe('DecideBotApprovalCommandHandler', () => {
     const { decide, effects } = setup();
     await decide('approve_for_subject');
     expect(effects().standing?.permission.getProps()).toMatchObject({
-      tool: 'sessions_start',
+      tool: 'sessions_start:host',
       decision: 'allow',
       subject: { kind: 'project', key: 'p-1', label: 'XRP' },
     });

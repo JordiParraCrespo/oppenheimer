@@ -137,7 +137,7 @@ Start it hidden from the person's sidebar in the console (default false): for wo
 
 Starts an agent with a task, in the cloud or on one of the person's hosts.
 
-Starts an agent with a task and returns at once with the session's id; the agent works on its own. A cloud session is the default for work on a repository: it runs at its vendor, on none of the person's machines, and the answer gives the vendor's link once it exists. Use where: host for work that needs a real computer (a browser or a desktop app, the person's files, a shell on that machine) or a folder already on a host; a folder, an agent only a host runs, or full access start on a host by themselves. A host that is offline queues the session: report it as queued, not running. A cloud answer with no link is not a start: it is still starting, queued or failed; get_session shows the link, or sessions_read why it failed. A claude-code or codex cloud session takes its follow-ups and answers at its vendor, not with send_to_session or answer_session; a cursor cloud session takes send_to_session once its run ends. For several sessions, call once per session in the same turn. A call that names no project_id (and no folder) starts nothing and is refused at once, before any card, so you can call again in the same turn. You are woken when a session needs input or ends, unless watch is false.
+Starts an agent with a task and returns at once with the session's id; the agent works on its own. A cloud session is the default for work on a repository: it runs at its vendor, on none of the person's machines, and the answer gives the vendor's link once it exists. Use where: host for work that needs a real computer (a browser or a desktop app, the person's files, a shell on that machine) or a folder already on a host; a folder, an agent only a host runs, or full access start on a host by themselves. A host that is offline queues the session: report it as queued, not running. A cloud answer with no link is not a start: it is still starting, queued or failed; get_session shows the link, or sessions_read why it failed. A claude-code or codex cloud session takes its follow-ups and answers at its vendor, not with send_to_session or answer_session; a cursor cloud session takes send_to_session once its run ends. For several cloud sessions at once ({{min}} to {{max}}: a batch, one session per module, the same brief on several repositories), give sessions instead of task, one entry per session, rather than calling once per session: the person answers one card, not one per session, and every start runs at the same time, so the whole batch takes about as long as one start. Each entry takes one cloud session's fields, model, effort, permission and base_branch included, so a batch launches exactly what single starts would. Every entry is checked before the card is raised: one that cannot start refuses the whole call, naming it, and nothing starts. The answer has one line per session, in the order given, with its link at the vendor or why it has none; one that failed does not stop the others. A call that names no project_id (and no folder) starts nothing and is refused at once, before any card, so you can call again in the same turn. You are woken when a session needs input or ends, unless watch is false.
 
 Limits: the task is at most {{maxBytes}} bytes.
 
@@ -147,7 +147,7 @@ Too long: at most {{maxBytes}} bytes (UTF-8). Write a shorter brief; the agent c
 
 <!-- fragment: sessions-start-task -->
 
-What the agent should do: it starts with only this. Required. At most {{maxBytes}} bytes (UTF-8): a focused brief that points at files rather than pasting them.
+What the agent should do: it starts with only this. Required, unless sessions is given. At most {{maxBytes}} bytes (UTF-8): a focused brief that points at files rather than pasting them.
 
 <!-- fragment: sessions-start-where -->
 
@@ -207,7 +207,7 @@ Be woken when its task needs input or ends (default true).
 
 <!-- fragment: sessions-start-wait-seconds -->
 
-Cloud only: how long to wait for the session's link at its vendor before answering without it, in seconds. Default {{waitDefault}}, at most {{waitMax}}.
+Cloud only: how long to wait for the session's link at its vendor before answering without it, in seconds. Default {{waitDefault}}, at most {{waitMax}}. A batch waits once for all its sessions: default and at most {{batchWaitMax}}.
 
 <!-- fragment: sessions-start-cloud-only-agent -->
 
@@ -240,6 +240,70 @@ Linked to task {{taskId}} "{{title}}".
 <!-- fragment: sessions-start-task-not-linked -->
 
 It was not linked to task {{taskId}}: {{reason}} The session runs: tell the person, who can link it from the task in the console.
+
+<!-- fragment: sessions-start-task-id-not-granted -->
+
+Nothing was started: linking a session to a task changes the task, which needs the {{scope}} permission, and the credential this conversation runs under does not grant it. Call again without task_id, and tell the person they can link the session from the task in the console.
+
+<!-- fragment: sessions-start-needs-task -->
+
+Nothing was started: give task for one session, or sessions for several cloud sessions on one card.
+
+<!-- fragment: sessions-start-sessions -->
+
+Several cloud sessions on one card, {{min}} to {{max}}, instead of task: one entry per session, each with its own task and project_id and the cloud fields it needs. Nothing else of one session goes beside it; watch and wait_seconds apply to every entry.
+
+<!-- fragment: sessions-start-batch-project-id -->
+
+The project whose repository this session works in: the id create_project or list_projects answered, carried over as written. Required.
+
+<!-- fragment: sessions-start-batch-agent -->
+
+Which cloud. Default claude-code (claude.ai/code); codex (chatgpt.com/codex), both started by a host whose CLI is signed in; or cursor, launched at Cursor on the person's own key with no host.
+
+<!-- fragment: sessions-start-batch-on-host -->
+
+Nothing was started: sessions starts cloud sessions only. For several sessions on hosts, call once per session with where: host.
+
+<!-- fragment: sessions-start-batch-beside -->
+
+Nothing was started: {{field}} cannot sit beside sessions. Put each session's fields in its own entry (a batch takes no folder and no task_id) and call again.
+
+<!-- fragment: sessions-start-batch-wait -->
+
+Nothing was started: a batch waits at most {{waitMax}} seconds for its links. Call again with a shorter wait_seconds, or leave it out.
+
+<!-- fragment: sessions-start-batch-refused -->
+
+Entry {{number}} ({{label}}) cannot start: {{refusal}} Nothing was started; fix that entry and call again.
+
+<!-- fragment: sessions-start-batch-header -->
+
+{{count}} cloud session starts ran side by side. Each line says how one went, in the order you gave them: give the person each link, and say which did not start and why.
+
+<!-- fragment: sessions-start-batch-failed -->
+
+did not start: {{reason}}
+
+<!-- fragment: sessions-start-batch-line-started -->
+
+{{link}} (session {{sessionId}})
+
+<!-- fragment: sessions-start-batch-line-starting -->
+
+still starting, its link not named yet (session {{sessionId}}); it exists, do not start it again: get_session shows the link
+
+<!-- fragment: sessions-start-batch-line-offline -->
+
+waits for its host to come back online (session {{sessionId}}); get_session shows the link once it starts
+
+<!-- fragment: sessions-start-batch-line-failed -->
+
+could not start, now {{state}} (session {{sessionId}}); sessions_read says why
+
+<!-- fragment: sessions-start-batch-not-reached -->
+
+not started: the call was stopped before this one began. Nothing exists for it.
 
 <!-- fragment: cloud-created -->
 

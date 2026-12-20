@@ -20,6 +20,10 @@ Not run: {{tool}} is no longer available to you.
 
 Not run: {{tool}} is turned off for this bot.
 
+<!-- fragment: no-place -->
+
+Not run: this {{tool}} call names no place it runs in, so nothing was started. Call again with where set.
+
 <!-- fragment: approved-not-covered-by-credential -->
 
 Not run: your credential does not cover {{scope}}.

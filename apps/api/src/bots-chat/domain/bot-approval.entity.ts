@@ -13,9 +13,9 @@ import {
   type BotApprovalStatus,
   type Scope,
 } from '@oppenheimer/shared';
-import { currentToolName } from './bot-tool-names.policy';
+import { currentToolCall } from './bot-tool-names.policy';
 import { BotToolPermissionEntity, type BotToolSubject } from './bot-tool-permission.entity';
-import { decisionsFor, reachesFor } from './bot-tool-permission.policy';
+import { decisionsFor, permissionNameOf, reachesFor } from './bot-tool-permission.policy';
 import { BotApprovalChangedDomainEvent } from './events/bot-approval-changed.domain-event';
 
 export interface BotApprovalProps {
@@ -215,11 +215,15 @@ export class BotApprovalEntity extends AggregateRoot<BotApprovalProps> {
    * allow" sets the tool to Allow for the bot; "Always allow for …" grants it
    * on the call's subject. Null for a yes to this call only, and for a no.
    * A card raised under a tool's old name leaves the setting on its new one.
+   * For a tool kept apart per place it stands at the call's place only
+   * (`permissionNameOf`): a yes to a cloud start allows no start on a host.
+   * A call whose place cannot be read leaves nothing standing.
    */
   standing(): BotToolPermissionEntity | null {
     const { organizationId, botId, decidedByUserId: userId, subject } = this.props;
-    const tool = currentToolName(this.props.tool);
-    if (this.props.status !== 'approved') return null;
+    const current = currentToolCall({ tool: this.props.tool, input: this.props.input });
+    const tool = permissionNameOf(current.tool, current.input);
+    if (this.props.status !== 'approved' || tool === null) return null;
     if (this.props.reach === 'tool') {
       return BotToolPermissionEntity.decide({
         organizationId,

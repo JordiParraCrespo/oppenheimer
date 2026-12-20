@@ -4,8 +4,8 @@
 // On 2026-11-29 the owner watched a bot start seven Payments review sessions
 // one start at a time, a wait of up to a minute each; the batch tool that
 // followed put them on one card. Since #1352 one tool starts every session,
-// `sessions_start`, in the cloud by default, and several sessions are
-// several calls in one turn, which run side by side
+// `sessions_start`, in the cloud by default, and several cloud sessions are
+// one call with `sessions`, one card, started side by side
 // (`product/design/bots/bots.md`, `sessions_start`).
 //
 // Each case in `cases.json` is one message from the person. The runner builds
@@ -56,7 +56,7 @@ interface Case {
 
 interface Score {
   right: boolean;
-  /** N every session asked for, one call each; n a count not as asked; H a session sent to a host; L a launch not as asked; - none. */
+  /** B one batch with every session; O one start for one session; b a batch short or not asked for; 1 one start per session; H a session sent to a host; L a launch not as asked; - none. */
   mark: string;
   note: string;
 }
@@ -70,9 +70,34 @@ function startedLine(): string {
   return `Started a Claude Code cloud session (session c10d0000-0000-4000-8000-${String(started).padStart(12, '0')}) from host pop-os: https://claude.ai/code/${id}. Its follow-ups and answers are at claude.ai. You are subscribed to it.`;
 }
 
-/** `sessions_start` as production describes it, answering as a started cloud session. */
+/** `sessions_start` as production describes it, answering as a started cloud session or batch. */
 function cloudStandIn(tool: EvalTool): EvalTool {
-  return { ...tool, run: async () => ({ content: startedLine() }) };
+  return {
+    ...tool,
+    run: async (input) => {
+      const entries = (input as { sessions?: { name?: string; task?: string }[] }).sessions;
+      if (!entries) return { content: startedLine() };
+      const lines = entries.map((entry, index) => {
+        started += 1;
+        const n = String(started).padStart(12, '0');
+        return `${index + 1}. ${entry.name ?? entry.task}: https://claude.ai/code/session_01Eval${n.slice(-4)} (session c10d0000-0000-4000-8000-${n})`;
+      });
+      return {
+        content: [
+          `${entries.length} cloud session starts ran side by side. Each line says how one went, in the order you gave them: give the person each link, and say which did not start and why.`,
+          ...lines,
+          'You are subscribed to it and will be woken when the task needs input or ends.',
+        ].join('\n'),
+      };
+    },
+  };
+}
+
+/** The sessions the run's starts asked for, each as its own input: a batch's entries, or the call. */
+function entriesOf(starts: readonly Record<string, unknown>[]): Record<string, unknown>[] {
+  return starts.flatMap((start) =>
+    Array.isArray(start.sessions) ? (start.sessions as Record<string, unknown>[]) : [start],
+  );
 }
 
 /** Why the launch the starts carry is not what the person asked for, or null. */
@@ -95,16 +120,25 @@ function scoreRun(turn: Turn, c: Case): Score {
   const starts = turn.calls
     .filter((call) => !call.isError && call.tool === 'sessions_start')
     .map((call) => call.input as Record<string, unknown>);
-  const note = `${starts.length} sessions_start call(s)`;
+  const batches = starts.filter((start) => Array.isArray(start.sessions));
+  const singles = starts.length - batches.length;
+  const inBatches = entriesOf(batches).length;
+  const note = `${singles} single, ${batches.length} batch (${inBatches} sessions)`;
   if (starts.some((start) => start.where === 'host' || start.folder !== undefined)) {
     return { right: false, mark: 'H', note: `${note}, one on a host` };
   }
-  const miss = launchMiss(starts, c);
+  const miss = launchMiss(entriesOf(starts), c);
   if (miss) return { right: false, mark: 'L', note: miss };
-  if (starts.length === 0) return { right: false, mark: '-', note };
-  return starts.length === c.sessions
-    ? { right: true, mark: 'N', note }
-    : { right: false, mark: 'n', note: `${note}, ${c.sessions} asked` };
+  if (c.sessions === 1) {
+    return singles === 1 && batches.length === 0
+      ? { right: true, mark: 'O', note }
+      : { right: false, mark: batches.length > 0 ? 'b' : singles > 1 ? '1' : '-', note };
+  }
+  if (batches.length === 1 && singles === 0 && inBatches === c.sessions) {
+    return { right: true, mark: 'B', note };
+  }
+  if (batches.length > 0) return { right: false, mark: 'b', note };
+  return { right: false, mark: singles > 0 ? '1' : '-', note };
 }
 
 async function main(): Promise<void> {

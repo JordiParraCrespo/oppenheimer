@@ -68,7 +68,7 @@ function setup(
     botId: bot.id,
     turnId: asked.id,
     tool: 'sessions_start',
-    input: { task: 'Fix the test' },
+    input: { task: 'Fix the test', where: 'host' },
     summary: 'Start Claude Code on build-02: Fix the test',
   });
   approval.approve(OWNER, new Date(), options.decidedWith ?? null);
@@ -142,7 +142,7 @@ describe('RunApprovedCallCommandHandler', () => {
     const { approval, run, execute, effects } = setup();
     await execute();
     expect(run).toHaveBeenCalledOnce();
-    expect(run.mock.calls[0][0]).toEqual({ task: 'Fix the test' });
+    expect(run.mock.calls[0][0]).toEqual({ task: 'Fix the test', where: 'host' });
     expect(run.mock.calls[0][1]).toMatchObject({
       approvalId: approval.id,
       owner: { userId: OWNER },

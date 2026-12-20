@@ -5,7 +5,7 @@
  * owner's setting for a tool, the ledger) keeps working: the migration
  * `RenameBotTools` rewrites what it can, and a call stored with an old name
  * and its old input runs as the tool that does that work now, with the input
- * that tool takes (`currentToolCalls`).
+ * that tool takes (`currentToolCall`).
  */
 
 /** Each old name, and the tool that does its work now. */
@@ -36,43 +36,37 @@ export interface StoredToolCall {
   input: Record<string, unknown>;
 }
 
-type InputAdapter = (input: Record<string, unknown>) => Record<string, unknown>[];
+type InputAdapter = (input: Record<string, unknown>) => Record<string, unknown>;
 
 /**
  * How a merged tool's old input reads as its new tool's: the field that now
  * says which of the old tools it was (`where`, `from`, `scope`), and the
- * fields that were renamed. A batch of cloud starts is one start per session.
- * An old name missing here kept its input as it was.
+ * fields that were renamed. A batch of cloud starts is `sessions_start`'s
+ * batch, its sessions as they were. An old name missing here kept its input
+ * as it was.
  */
 const INPUT_ADAPTERS: Readonly<Record<string, InputAdapter>> = {
-  start_session: (input) => [{ ...input, where: 'host' }],
-  start_cloud_session: (input) => [{ ...input, where: 'cloud' }],
-  start_cloud_sessions: ({ sessions, watch, wait_seconds }) =>
-    (Array.isArray(sessions) ? sessions : []).map((each) => ({
-      ...(each as Record<string, unknown>),
-      where: 'cloud',
-      ...(watch === undefined ? {} : { watch }),
-      ...(wait_seconds === undefined ? {} : { wait_seconds }),
-    })),
-  read_session: (input) => [{ ...input, from: 'log' }],
-  read_session_transcript: ({ from, ...input }) => [
-    { ...input, from: 'transcript', ...(from === undefined ? {} : { position: from }) },
-  ],
-  watch_project: ({ project_id, ...input }) => [{ ...input, scope: 'project', id: project_id }],
-  watch_milestone: ({ milestone_id, ...input }) => [
-    { ...input, scope: 'milestone', id: milestone_id },
-  ],
-  unwatch_project: ({ project_id }) => [{ scope: 'project', id: project_id }],
-  unwatch_milestone: ({ milestone_id }) => [{ scope: 'milestone', id: milestone_id }],
+  start_session: (input) => ({ ...input, where: 'host' }),
+  start_cloud_session: (input) => ({ ...input, where: 'cloud' }),
+  start_cloud_sessions: (input) => ({ ...input, where: 'cloud' }),
+  read_session: (input) => ({ ...input, from: 'log' }),
+  read_session_transcript: ({ from, ...input }) => ({
+    ...input,
+    from: 'transcript',
+    ...(from === undefined ? {} : { position: from }),
+  }),
+  watch_project: ({ project_id, ...input }) => ({ ...input, scope: 'project', id: project_id }),
+  watch_milestone: ({ milestone_id, ...input }) => ({
+    ...input,
+    scope: 'milestone',
+    id: milestone_id,
+  }),
+  unwatch_project: ({ project_id }) => ({ scope: 'project', id: project_id }),
+  unwatch_milestone: ({ milestone_id }) => ({ scope: 'milestone', id: milestone_id }),
 };
 
-/**
- * A stored call as today's tools take it: one call for most, one per session
- * for a batch of cloud starts. A call under today's name comes back as it is.
- */
-export function currentToolCalls(call: StoredToolCall): StoredToolCall[] {
-  const tool = currentToolName(call.tool);
+/** A stored call as today's tools take it. A call under today's name comes back as it is. */
+export function currentToolCall(call: StoredToolCall): StoredToolCall {
   const adapt = Object.hasOwn(INPUT_ADAPTERS, call.tool) ? INPUT_ADAPTERS[call.tool] : undefined;
-  const inputs = adapt ? adapt(call.input) : [call.input];
-  return inputs.map((input) => ({ tool, input }));
+  return { tool: currentToolName(call.tool), input: adapt ? adapt(call.input) : call.input };
 }
