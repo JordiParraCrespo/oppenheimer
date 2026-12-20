@@ -174,10 +174,6 @@ export class BotSelfToolsFactory implements BotToolArea {
     return defineBotTool({
       name: name === 'soul' ? 'edit_soul' : 'edit_instructions',
       scope: 'bots:write',
-      setupStep:
-        name === 'instructions'
-          ? promptText('core/tools-self.write-instructions-setup-step')
-          : promptText('core/tools-self.write-soul-setup-step'),
       description: promptText('core/tools-self.edit-document', {
         file,
         what,
@@ -186,6 +182,11 @@ export class BotSelfToolsFactory implements BotToolArea {
           name === 'soul'
             ? promptText('core/tools-self.rules-go-in-instructions')
             : promptText('core/tools-self.persona-goes-in-soul'),
+        setup: promptText(
+          name === 'instructions'
+            ? 'core/tools-self.write-instructions-setup-step'
+            : 'core/tools-self.write-soul-setup-step',
+        ),
       }),
       input: z.strictObject({
         content: z
@@ -239,10 +240,10 @@ export class BotSelfToolsFactory implements BotToolArea {
     return defineBotTool({
       name: 'update_profile',
       scope: 'bots:write',
-      setupStep: promptText('core/tools-self.update-profile-setup-step'),
       description: promptText('core/tools-self.update-profile', {
         nameMax: String(BOT_NAME_MAX),
         descriptionMax: String(BOT_DESCRIPTION_MAX),
+        setup: promptText('core/tools-self.update-profile-setup-step'),
       }),
       input: z
         .strictObject({
@@ -300,7 +301,6 @@ export class BotSelfToolsFactory implements BotToolArea {
     return defineBotTool({
       name: 'remember',
       scope: 'bots:write',
-      setupStep: promptText('core/tools-self.remember-setup-step'),
       description: REMEMBER_DESCRIPTION,
       input: z.strictObject({
         fact: z

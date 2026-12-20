@@ -26,7 +26,7 @@ The words live in the tool's description
 (`apps/api/src/bots-chat/application/bot-host-tools.factory.ts`,
 `searchSessions`), its answer (`bot-session-search.policy.ts`), `show_session`'s description
 and result, and one
-sentence of the system prompt's *Working on code through sessions* section
+sentence of the system prompt's *Working with sessions* section
 (`bot-prompt.policy.ts`). A change to any of them is what this eval is for.
 
 ## The cases

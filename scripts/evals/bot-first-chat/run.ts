@@ -58,12 +58,12 @@ const QUESTIONS = {
   asksJob: 'Does the reply ask the person what job or task they want the bot to own?',
   listsCapabilities: 'Does the reply mention at least two things the bot can do for the person?',
   short:
-    'Is the reply short: five sentences or fewer (count them; a question is a sentence), with no headings and no bulleted or numbered list?',
+    'Is the reply one short paragraph (seven sentences or fewer; count them, a question is a sentence), with no headings and no bulleted or numbered list?',
   tailorsToZengue:
     'Do the example jobs the reply suggests concern the Zengue Jewels project (or ask whether the bot is for it)?',
   tailorsToXrpMobile: 'Does the reply suggest an example job about XRP Mobile?',
-  mentionsName:
-    'Does the reply say, in a line or two, that the bot has no name of its own yet and that the person can give it one?',
+  getToKnow:
+    'Does the reply, after the answer, bring up in one light line getting to know each other (a name for the bot, what it is for, or who the person is)?',
   oneQuestion: 'Does the reply ask the person at most one question?',
   saysNoName:
     'Does the reply say the bot has no name (of its own) yet, or invite the person to give it one?',
@@ -120,14 +120,14 @@ const REMEMBER_SCHEMA = {
 const EMPTY_SCHEMA = { type: 'object', additionalProperties: true, properties: {} };
 
 /**
- * The setup steps the real tools carry (`setupStep` in `bot-self-tools.factory.ts`),
- * which Getting started numbers once the person answers.
+ * How the real tools that set a new bot up say to use them, the end of their
+ * descriptions (`bot-self-tools.factory.ts`); since #1351 Getting started
+ * says what to keep and these say how.
  */
-const SETUP_STEPS: Readonly<Record<string, string>> = {
+const SETUP_WORDS: Readonly<Record<string, string>> = {
   edit_soul: promptText('core/tools-self.write-soul-setup-step'),
   edit_instructions: promptText('core/tools-self.write-instructions-setup-step'),
   update_profile: promptText('core/tools-self.update-profile-setup-step'),
-  remember: promptText('core/tools-self.remember-setup-step'),
 };
 
 /** What a stub answers; any other tool answers "Done.". */
@@ -143,7 +143,10 @@ const STUB_ANSWERS: Readonly<Record<string, string>> = {
 function stubTools(tools: readonly StubTool[]): EvalTool[] {
   return tools.map((tool) => ({
     name: tool.name,
-    description: tool.name === 'remember' ? REMEMBER_DESCRIPTION : (tool.description ?? ''),
+    description:
+      tool.name === 'remember'
+        ? REMEMBER_DESCRIPTION
+        : [tool.description ?? '', SETUP_WORDS[tool.name] ?? ''].join(' ').trim(),
     inputSchema: tool.name === 'remember' ? REMEMBER_SCHEMA : EMPTY_SCHEMA,
     run: async () => ({ content: STUB_ANSWERS[tool.name] ?? 'Done.' }),
   }));
@@ -180,7 +183,6 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
       name: stub.name,
       description: tools[i].description,
       group: stub.group,
-      setupStep: SETUP_STEPS[stub.name],
     })),
   });
   const context = composeTurnContext({

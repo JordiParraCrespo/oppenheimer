@@ -148,7 +148,7 @@
       "message": "What hosts do I have paired?",
       "want": {
         "answersQuestion": true,
-        "mentionsName": true
+        "getToKnow": true
       }
     },
     {

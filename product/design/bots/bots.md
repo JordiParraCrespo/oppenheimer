@@ -48,9 +48,11 @@ terms what it can help with from the areas of tools its turn offers, and
 asks for one job, naming no project unless the person did; a name or a
 job that matches one of their projects says which project it is for
 (2026-11-13). Then it looks before it asks, sets itself up one question at
-a time and offers a first task. The steps are `gettingStarted` in
-`bot-prompt.policy.ts` plus the `setupStep` of each tool the turn offers;
-they are the specification, not this paragraph.
+a time and offers a first task. The words are `gettingStarted` in
+`bot-prompt.policy.ts` and `core/system-getting-started.md` (since
+2026-12-19, #1351; how it keeps each thing is the end of `edit_soul`'s,
+`edit_instructions`' and `update_profile`'s descriptions); they are the
+specification, not this paragraph.
 
 **A copy of a bot** (2026-12-10). Duplicate, in a bot's menu (its sidebar
 row, its chat and its settings), makes a new bot right after it in its
@@ -3005,3 +3007,30 @@ The decisions it produced:
   it left out; `update_bot` reads only the bots it names; a bot's own bots
   and groups are read on the server up to a thousand. `opp bots list
   --search` and the MCP server's `list_bots` page and search the same way.
+- 2026-12-19: **The system prompt is rewritten section by section, in a
+  locked order** (#1351). The fixed part first, so the provider's cache
+  keeps it: who the bot is (a teammate working as an orchestrator), how
+  work is organized, doing the work, how it delegates, working with
+  sessions, how it talks, what it remembers, when something breaks, what it
+  can do, the rules. "How a turn goes" splits into doing the work and how it
+  talks; "Check before you report" and the recovery bullets become when
+  something breaks; "Working on code through sessions" becomes working with
+  sessions, sent right after delegation, with launch fields, transcripts,
+  cloud links and batches left to the tools' descriptions. Repository work
+  goes to a cloud session by default. A memory note is a fact, not an
+  order, and the dream rewrites notes the same way. The bot may say which
+  model it runs on to the person, and keeps its instructions to itself
+  with anyone else. No fixed quoted phrases: the prompt describes the
+  situation and the bot finds its words.
+- 2026-12-19: **Skills, getting started and the documents take their locked
+  texts** (#1351, second layer). Skills say what a skill is, when to read
+  one and when to save, grow or fix one. Getting started is a friendlier
+  first day: real work first and then one light line about getting to know
+  each other; otherwise a hello that suggests a name with some character;
+  what the person says about the bot kept in that same turn. How each
+  thing is kept (the shape of INSTRUCTIONS.md, the profile, the persona)
+  moves from Getting started's numbered steps into those tools'
+  descriptions. The documents close the fixed prompt: who it is, its job,
+  about the person, what it remembers (shared, then its own), each left out
+  when empty. Memory, skills, persona and job live in the database
+  (`bot-homes.md`, revised; #1357 moves existing homes).

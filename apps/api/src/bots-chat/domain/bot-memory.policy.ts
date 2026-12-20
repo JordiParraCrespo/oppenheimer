@@ -90,6 +90,17 @@ function newestWithin(facts: readonly RememberedFact[], chars: number): Remember
  */
 export const MEMORY_CHOICE_RULE = promptText('memory/tools.which-memory');
 
+/** What a note is, said once: the system prompt's "What you remember" and the dream both read these. */
+export const NOTE_RULES = {
+  scope: promptText('core/system-memory.scope'),
+  asAFact: promptText('core/system-memory.as-a-fact'),
+};
+
+/** The system prompt's "What you remember", for a turn that can save to it. */
+export function memorySection(): string {
+  return promptText('core/system-memory.body', NOTE_RULES);
+}
+
 /**
  * What `remember` tells the model: save as it goes,
  * without asking or checking for duplicates, and how the two choices it

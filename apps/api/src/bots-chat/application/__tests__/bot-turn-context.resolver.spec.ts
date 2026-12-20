@@ -289,11 +289,11 @@ describe('BotTurnContextResolver', () => {
       about: 'I am Jordi. Answer in short sentences.',
     }).resolve();
     expect(written.systemPrompt).toContain(
-      '# About the person, in their own words (they wrote it; you cannot change it)\n\nI am Jordi. Answer in short sentences.',
+      '# About the person\n\nI am Jordi. Answer in short sentences.\n\nThey wrote this themselves',
     );
 
     const blank = await setup(async () => []).resolve();
-    expect(blank.systemPrompt).not.toContain('About the person, in their own words');
+    expect(blank.systemPrompt).not.toContain('# About the person');
   });
 
   // What breaks this: someone in a group the owner allowed driving the
@@ -700,7 +700,7 @@ describe('BotTurnContextResolver', () => {
         ],
       });
       const { systemPrompt } = await resolve();
-      expect(systemPrompt).toContain('# Your skills\n\nWays of doing a task');
+      expect(systemPrompt).toContain('# Your skills\n\nA skill is a saved way of doing a task');
       expect(systemPrompt).toContain(
         '- `release-notes`: Does release-notes.\n- `triage`: Does triage.',
       );

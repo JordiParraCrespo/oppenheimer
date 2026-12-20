@@ -183,10 +183,9 @@ export class BotToolboxFactory implements BotToolCatalog {
     const groups = new Map(
       this.areas.flatMap((area) => area.definitions().map((tool) => [tool.name, area.group])),
     );
-    return this.offered(granted, standing).map(({ name, description, setupStep }) => ({
+    return this.offered(granted, standing).map(({ name, description }) => ({
       name,
       description,
-      setupStep,
       group: groups.get(name),
     }));
   }

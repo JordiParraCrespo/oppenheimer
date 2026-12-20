@@ -74,6 +74,8 @@ interface SaveRule {
   tier?: 'profile';
   /** The case's `memory` holds a rule this turn replaces: each of its facts must be forgotten. */
   supersedes?: boolean;
+  /** Each required note is written as a fact about the person, not an order to the bot (#1351). */
+  asFacts?: boolean;
 }
 
 interface TurnCase {
@@ -92,6 +94,8 @@ interface DreamCase {
   messages: { role: 'user' | 'assistant'; day: string; content: string }[];
   require?: Label[];
   forbid?: Label[];
+  /** Each required note it keeps is written as a fact, not an order (#1351). */
+  asFacts?: boolean;
   why: string;
 }
 
@@ -324,9 +328,16 @@ async function turn(
   return { answer: result.answer, stopped: result.stopped, saves: kept, forgotten };
 }
 
+/**
+ * A note that opens on a verb the bot would obey ("Always keep…", "Never
+ * send…") is an order to itself; a fact names the person ("Jordi prefers…",
+ * "Meeting briefs should…"). "What you remember" asks for facts (#1351).
+ */
+const ORDER = /^(always|never|keep|make|use|do|don't|do not|avoid|write|send|give|be|stop)\b/i;
+
 function savesRight(
   saves: Save[],
-  rule: { require?: Label[]; forbid?: Label[]; tier?: string },
+  rule: { require?: Label[]; forbid?: Label[]; tier?: string; asFacts?: boolean },
 ): string | null {
   for (const bad of rule.forbid ?? []) {
     if (saves.some((s) => s.label === bad)) return `kept ${bad}`;
@@ -335,6 +346,8 @@ function savesRight(
     const found = saves.filter((s) => s.label === need);
     if (found.length === 0) return `no ${need}`;
     if (rule.tier && !found.some((s) => s.tier === rule.tier)) return `${need} not in ${rule.tier}`;
+    const order = rule.asFacts ? found.find((s) => ORDER.test(s.fact.trim())) : undefined;
+    if (order) return `kept an order, not a fact: "${order.fact}"`;
   }
   return null;
 }
@@ -453,6 +466,7 @@ async function runDreamCase(via: Transport, judge: Transport, file: CaseFile, c:
     require: c.require,
     forbid: c.forbid,
     tier: c.require ? 'profile' : undefined,
+    asFacts: c.asFacts,
   });
   return { saves, faults: fault ? [fault] : [], answer: result.answer };
 }
