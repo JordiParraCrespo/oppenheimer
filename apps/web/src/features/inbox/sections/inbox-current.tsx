@@ -14,6 +14,7 @@ import { ErrorAlert, formatAge } from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { InboxPaneBar } from '@/features/inbox/components/inbox-pane-bar';
 import { useInboxDeck } from '@/features/inbox/hooks/use-inbox-deck';
 import { useInboxKeys } from '@/features/inbox/hooks/use-inbox-keys';
 import { useInboxListing } from '@/features/inbox/hooks/use-inbox-listing';
@@ -145,6 +146,7 @@ export function InboxCurrent() {
       : t('inbox.pane.clear');
     return (
       <>
+        <InboxPaneBar />
         {/* On a phone the list stays hidden while the address names an item,
             so the way back to it outlives the last item leaving. */}
         {search.item !== null ? (
@@ -167,15 +169,17 @@ export function InboxCurrent() {
       ? formatAge(item.since, now, t)
       : t('inbox.pane.ago', { age: formatAge(item.since, now, t) });
   const several = open.length > 1;
+  const position = t('inbox.pane.position', { n: index + 1, total: open.length });
   return (
     <>
-      <InboxToolbar
-        aria-label={t('inbox.pane.toolbar')}
-        position={t('inbox.pane.position', { n: index + 1, total: open.length })}
-        progress={progress}
-      >
-        {back}
-      </InboxToolbar>
+      {/* One place on screen: the page bar's from 768px, the toolbar's on a phone. */}
+      {phone ? (
+        <InboxToolbar aria-label={t('inbox.pane.toolbar')} position={position} progress={progress}>
+          {back}
+        </InboxToolbar>
+      ) : (
+        <InboxPaneBar position={position} progress={progress} />
+      )}
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
         {errors}
         {/* Keyed by the item (`inboxCardKey`): the next card starts with no
