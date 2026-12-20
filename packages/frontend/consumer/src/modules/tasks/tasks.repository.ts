@@ -383,11 +383,12 @@ export class TasksRepository {
 
 /** A filter as `GET /tasks` reads it: each set field as its query parameter. */
 function listQueryOf(filter: TaskFilter) {
-  const { statuses, blocked, awaitingTriage, todo, ...ids } = filter;
+  const { statuses, blocked, blockedOrDoing, awaitingTriage, todo, ...ids } = filter;
   return {
     ...ids,
     ...(statuses ? { status: statuses.join(',') } : {}),
     ...(blocked !== undefined ? { blocked: flag(blocked) } : {}),
+    ...(blockedOrDoing !== undefined ? { blockedOrDoing: flag(blockedOrDoing) } : {}),
     ...(awaitingTriage !== undefined ? { awaitingTriage: flag(awaitingTriage) } : {}),
     ...(todo ? { todoDay: todo.day, today: todo.today, timeZone: todo.timeZone } : {}),
   };

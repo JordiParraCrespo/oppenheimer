@@ -370,7 +370,7 @@ describe('tasks: the board (integration)', () => {
     expect(second.total).toBe(5);
   });
 
-  it('narrows the list to some columns, to blocked or not, and to the agent tasks waiting for their person', async () => {
+  it('narrows the list to some columns, to blocked or not, to blocked or in progress, and to the agent tasks waiting for their person', async () => {
     await add('open');
     const blocked = await reload((await add('blocked', 'doing')).id);
     blocked.block('Needs the copy');
@@ -391,6 +391,15 @@ describe('tasks: the board (integration)', () => {
     expect((await tasks.findPage(scope(), { awaitingTriage: true }, 1)).total).toBe(1);
     // The rest: triaged, a person's, or done while still untriaged.
     expect(await titles({ awaitingTriage: false })).toEqual(['blocked', 'finished', 'open']);
+
+    // A project's page: blocked in any column or in progress, each once, in one read.
+    await add('working', 'doing');
+    const stuck = await reload((await add('stuck')).id);
+    stuck.block('Waiting on legal');
+    expect(await tasks.saveFields(stuck)).toBe('saved');
+    expect(await titles({ blockedOrDoing: true })).toEqual(['blocked', 'working', 'stuck']);
+    expect(await titles({ blockedOrDoing: false })).toEqual(['finished', 'open', 'waiting']);
+    expect(await titles({ blockedOrDoing: true, projectId: otherProjectId })).toEqual([]);
   });
 
   it('narrows the list to a window of due dates, both ends kept, the undated left out', async () => {

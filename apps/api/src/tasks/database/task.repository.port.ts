@@ -24,6 +24,8 @@ export interface TaskListFilter {
   statuses?: readonly TaskStatus[];
   /** Waiting on a person (`blockedReason` set), or not. */
   blocked?: boolean;
+  /** Waiting on a person or in progress (a project's page), or neither. */
+  blockedOrDoing?: boolean;
   /** An agent's tasks their person has not taken up, not done: the Inbox's. */
   awaitingTriage?: boolean;
   /** The tasks To do may list on a day; see `TodoDayFilter`. */

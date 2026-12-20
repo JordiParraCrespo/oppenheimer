@@ -121,6 +121,10 @@ export class TaskRepository
         filter.blocked ? 'task.blockedReason IS NOT NULL' : 'task.blockedReason IS NULL',
       );
     }
+    if (filter.blockedOrDoing !== undefined) {
+      const either = `(task.blockedReason IS NOT NULL OR task.status = 'doing')`;
+      query.andWhere(filter.blockedOrDoing ? either : `NOT ${either}`);
+    }
     if (filter.awaitingTriage !== undefined) {
       // CHK_task_triage: only an agent's task is ever untriaged.
       query.andWhere(

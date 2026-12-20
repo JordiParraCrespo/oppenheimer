@@ -2,6 +2,10 @@
 '@oppenheimer/shared': minor
 '@oppenheimer/frontend-core': patch
 '@oppenheimer/cli': patch
+'@oppenheimer/api': minor
+'@oppenheimer/api-client': minor
+'@oppenheimer/frontend-consumer': patch
+'@oppenheimer/web': patch
 ---
 
 One walk of a paged list: `walkPages` in `@oppenheimer/shared/paging` reads
@@ -19,3 +23,8 @@ overdue, done that day read in the reader's zone, never when taken off To
 do). The console orders and narrows the day by it, and `GET /v1/tasks?todoDay=`
 answers exactly the tasks it gives a reason, held to it case by case against
 Postgres.
+
+One read for a project's page: `GET /v1/tasks` takes `blockedOrDoing`
+(`true` for the tasks waiting on a person or in progress, `false` for the
+rest), and the page walks it once and splits what it answers into Needs
+input and In progress, where it walked twice and merged the two.

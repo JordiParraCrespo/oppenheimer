@@ -20127,6 +20127,19 @@
             }
           },
           {
+            "name": "blockedOrDoing",
+            "required": false,
+            "in": "query",
+            "description": "`true` for the tasks waiting on a person or in progress, a project page’s; `false` for the rest.",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "name": "awaitingTriage",
             "required": false,
             "in": "query",

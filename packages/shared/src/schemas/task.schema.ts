@@ -229,7 +229,8 @@ const ianaTimeZoneSchema = timeZoneSchema.refine(
  * `GET /tasks`: one page of tasks in board order (status, then rank). Every
  * filter narrows: a project, a milestone, the tasks a session is on, a range
  * of due dates (the calendar's window), some statuses (comma-separated),
- * blocked or not, the agent's tasks that wait for their person (the Inbox's),
+ * blocked or not, blocked or in progress or neither (a project's page), the
+ * agent's tasks that wait for their person (the Inbox's),
  * and the tasks To do lists on a day. That last one takes `todoDay`, `today`
  * (the reader's day) and `timeZone` (the reader's zone, what "ticked done
  * that day" is read in) together. `cursor` is the previous page's
@@ -249,6 +250,7 @@ export const listTasksQuerySchema = z
       )
       .optional(),
     blocked: queryFlag,
+    blockedOrDoing: queryFlag,
     awaitingTriage: queryFlag,
     todoDay: calendarDateSchema.optional(),
     today: calendarDateSchema.optional(),
