@@ -11,7 +11,11 @@ import {
   type WorkRowDto,
 } from '@oppenheimer/api-client';
 import { AppError, callApi, type WalkedPage, walkPages } from '@oppenheimer/frontend-core';
-import type { TaskStatus } from '@oppenheimer/shared/schemas/task';
+import {
+  TASK_LIST_PAGE_MAX,
+  TASK_WALK_PAGES_MAX,
+  type TaskStatus,
+} from '@oppenheimer/shared/schemas/task';
 import { injectable } from 'inversify';
 import type { CreateSessionInput, StartCloudSessionInput } from '../sessions/session.entity';
 import {
@@ -376,11 +380,6 @@ export class TasksRepository {
     });
   }
 }
-
-/** The most tasks one page of `GET /tasks` holds: a walk reads as few pages as it can. */
-const TASK_LIST_PAGE_MAX = 200;
-/** How far a walk reads: two thousand tasks, far past what one screen of them draws. */
-const TASK_WALK_PAGES_MAX = 10;
 
 /** A filter as `GET /tasks` reads it: each set field as its query parameter. */
 function listQueryOf(filter: TaskFilter) {

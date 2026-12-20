@@ -202,6 +202,12 @@ export type LinkTaskSessionDto = z.infer<typeof linkTaskSessionSchema>;
 /** The most tasks one page of `GET /tasks` holds, and how many a page holds unless asked. */
 export const TASK_LIST_PAGE_MAX = 200;
 export const TASK_LIST_PAGE_DEFAULT = 50;
+/**
+ * How many pages of `TASK_LIST_PAGE_MAX` a client walks at most: two
+ * thousand tasks, far past what one screen of them draws. Past them the
+ * console and `opp tasks list` say they stopped.
+ */
+export const TASK_WALK_PAGES_MAX = 10;
 
 /** `'true'` or `'false'` read as themselves: `z.coerce.boolean()` would take `'false'` for true. */
 const queryFlag = z
