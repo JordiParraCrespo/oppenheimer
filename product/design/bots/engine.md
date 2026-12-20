@@ -295,7 +295,16 @@ It is being built on today's engine and moves with the rest.
   then falls back to another model; OpenClaw retries 8 times within 90 s
   (16 for rate limits), rotates the sign-in profile, then the model; Hermes
   retries 3 times, rotates its key pool, then a fallback model with a
-  cool-down. Our numbers are set in the layer that builds it.
+  cool-down.
+- **Built 2026-12-20, retries first** (layer 4): a call is sent again only
+  when nothing of its answer was shown, so the person never reads text
+  twice. A rate limit and a dropped connection are retried up to four
+  times, an overload up to three, after 1, 2, 4 and 8 s spread by ±20 %;
+  a rate limit that names when it lifts waits until then if that is within
+  a minute, and past that the turn fails with the time, which the caller
+  waits for. An account out of credit, a refused key and a stream that had
+  handed out a tool call are never resent. Stop ends a wait at once. The
+  next key and a fallback model are the next part of this layer.
 - **Proposed here**, today's rules stay: up to ten keys per provider, a key out of credit
   marked and skipped (2026-11-28), and a routine's run or a wake not asking
   a provider again for an hour after it said the account is out of quota or
@@ -358,9 +367,13 @@ the owner accepts it.
    layers below. Until the `FailoverPolicy` lands, a workspace on `own`
    loses the SDKs' retries of a passing 429, 529 or network failure, so
    `own` stays off real workspaces until then.
-4. Then, each its own layer: the append-only session log (§7, with
+4. **Retries** (§6), taken ahead of the session log because `own` cannot
+   reach a real workspace without them. **Built 2026-12-20**: the
+   `FailoverPolicy` port and `RetryFailoverPolicy`; the next key and a
+   fallback model follow.
+5. Then, each its own layer: the append-only session log (§7, with
    `/design-database`), the conversation inbox (§4), background compaction
-   (§5), the `FailoverPolicy` (§6), host tools through the runner (§4),
+   (§5), the rest of the `FailoverPolicy` (§6), host tools through the runner (§4),
    notes from Oppenheimer (§3.1), **Code Mode with tool search as its
    fallback** (§3.2: the executor, the persisted cell, the bridge, then the
    index; evals first), and the WebSocket transport. Session watching

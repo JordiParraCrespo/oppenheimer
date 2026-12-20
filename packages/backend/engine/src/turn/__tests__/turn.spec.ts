@@ -17,6 +17,7 @@ import type {
   ToolCallPart,
   Usage,
 } from '../../models/model.types';
+import { RetryFailoverPolicy } from '../failover';
 import { decide, runTurn, type TurnState } from '../turn';
 import type { TurnEvent, TurnInput, TurnPorts, TurnTool, TurnToolResult } from '../turn.types';
 
@@ -438,6 +439,73 @@ describe('runTurn', () => {
       ]);
     },
   );
+
+  // What breaks this: a passing overload failing the turn the SDKs would
+  // have retried, or a retry counted as a step.
+  it('sends a failed call again when nothing of it was shown, and answers', async () => {
+    const busy = new ModelError('overloaded', 'fake', 'busy');
+    const model = new ScriptedModel([{ reason: 'error', error: busy }, { text: 'Done.' }]);
+    const failover = new RetryFailoverPolicy({ baseDelayMs: 0 });
+    const { events, end } = await collect(
+      runTurn(
+        { ...INPUT, maxSteps: 1 },
+        ports(model, undefined, { failover }),
+        new AbortController().signal,
+      ),
+    );
+    expect(events).toContainEqual({ type: 'retrying', attempt: 1, afterMs: 0, error: busy });
+    expect(model.requests).toHaveLength(2);
+    expect(end).toMatchObject({ reason: 'answered' });
+    expect(end.messages).toEqual([
+      { role: 'assistant', content: [{ type: 'text', text: 'Done.' }] },
+    ]);
+  });
+
+  // What breaks this: the person reading the same words twice.
+  it('does not send a call again once its text was shown', async () => {
+    const model = new ScriptedModel([
+      { text: 'Half an', reason: 'error', error: new ModelError('network', 'fake', 'reset') },
+    ]);
+    const failover = new RetryFailoverPolicy({ baseDelayMs: 0 });
+    const { end } = await collect(
+      runTurn(INPUT, ports(model, undefined, { failover }), new AbortController().signal),
+    );
+    expect(model.requests).toHaveLength(1);
+    expect(end.reason).toBe('failed');
+  });
+
+  it('fails with the last error once the policy gives up', async () => {
+    const busy = new ModelError('overloaded', 'fake', 'busy');
+    const model = new ScriptedModel(
+      Array.from({ length: 5 }, () => ({ reason: 'error' as const, error: busy })),
+    );
+    const failover = new RetryFailoverPolicy({ baseDelayMs: 0 });
+    const { end } = await collect(
+      runTurn(INPUT, ports(model, undefined, { failover }), new AbortController().signal),
+    );
+    expect(model.requests).toHaveLength(4);
+    expect(end).toMatchObject({ reason: 'failed', error: busy });
+  });
+
+  it('ends stopped on Stop during the wait, and asks the model no more', async () => {
+    const model = new ScriptedModel([
+      { reason: 'error', error: new ModelError('overloaded', 'fake', 'busy') },
+      { text: 'never' },
+    ]);
+    const controller = new AbortController();
+    const failover = new RetryFailoverPolicy({ baseDelayMs: 60_000 });
+    const events: TurnEvent[] = [];
+    for await (const event of runTurn(
+      INPUT,
+      ports(model, undefined, { failover }),
+      controller.signal,
+    )) {
+      events.push(event);
+      if (event.type === 'retrying') controller.abort();
+    }
+    expect(events.at(-1)).toMatchObject({ type: 'end', reason: 'stopped' });
+    expect(model.requests).toHaveLength(1);
+  });
 
   it('ends failed with the model error when the model call fails', async () => {
     const error = new ModelError('rate_limited', 'fake', 'slow down', { resetAt: new Date(0) });

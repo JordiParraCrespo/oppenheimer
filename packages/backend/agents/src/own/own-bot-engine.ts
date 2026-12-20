@@ -4,6 +4,7 @@ import {
   type ModelError,
   type ModelMessage,
   type ModelProvider,
+  RetryFailoverPolicy,
   runTurn,
   type TextPart,
   type TurnEvent,
@@ -85,6 +86,7 @@ export class OwnBotEngine extends BotEngine {
           };
         },
       },
+      failover: new RetryFailoverPolicy(),
       ...(request.steering ? { steering: request.steering } : {}),
     };
 
@@ -106,6 +108,12 @@ export class OwnBotEngine extends BotEngine {
       if (event.type === 'usage') {
         usage = event.total;
         lastInput = event.step.inputTokens;
+        continue;
+      }
+      // A retry's wait is the turn still alive, not a stall.
+      if (event.type === 'retrying') {
+        lastWorking = Date.now();
+        yield { type: 'working' };
         continue;
       }
       if (event.type === 'thinking.delta' || event.type === 'writing') {

@@ -44,6 +44,13 @@ export type {
   TransportRequest,
   TransportResponse,
 } from './transport/transport';
+export {
+  DEFAULT_RETRY_LIMITS,
+  type FailoverDecision,
+  type FailoverPolicy,
+  RetryFailoverPolicy,
+  type RetryLimits,
+} from './turn/failover';
 export { decide, runTurn, type StepOutcome, type TurnNext, type TurnState } from './turn/turn';
 export type {
   ContinueReason,

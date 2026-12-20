@@ -150,12 +150,36 @@ async function* callModel(
     ...(input.maxOutputTokens ? { maxOutputTokens: input.maxOutputTokens } : {}),
   };
   let done: Extract<ModelEvent, { type: 'done' }> | null = null;
-  for await (const event of ports.model.stream(request, signal)) {
-    if (event.type === 'text.delta') yield { type: 'text.delta', text: event.text };
-    else if (event.type === 'thinking.delta') yield { type: 'thinking.delta', text: event.text };
-    else if (event.type === 'tool_call.start' || event.type === 'tool_call.delta') {
-      yield { type: 'writing' };
-    } else if (event.type === 'done') done = event;
+  for (let attempt = 1; ; attempt += 1) {
+    done = null;
+    let shown = false;
+    for await (const event of ports.model.stream(request, signal)) {
+      if (event.type === 'text.delta') {
+        shown = true;
+        yield { type: 'text.delta', text: event.text };
+      } else if (event.type === 'thinking.delta') {
+        yield { type: 'thinking.delta', text: event.text };
+      } else if (event.type === 'tool_call.start' || event.type === 'tool_call.delta') {
+        yield { type: 'writing' };
+      } else if (event.type === 'done') done = event;
+    }
+    // Text the person already read would show twice, so only a failure
+    // that showed none is sent again.
+    const error = done?.reason === 'error' ? done.error : undefined;
+    if (!error || shown || !ports.failover || signal.aborted) break;
+    const next = ports.failover.decide(error, attempt, new Date());
+    if (next.do === 'give_up') break;
+    state.usage = add(state.usage, done?.usage ?? ZERO);
+    yield { type: 'retrying', attempt, afterMs: next.afterMs, error };
+    if (!(await wait(next.afterMs, signal))) {
+      done = {
+        type: 'done',
+        reason: 'aborted',
+        message: { role: 'assistant', content: [] },
+        usage: ZERO,
+      };
+      break;
+    }
   }
   const message: AssistantMessage = done?.message ?? { role: 'assistant', content: [] };
   // An answer that ends the turn runs none of its calls, so it keeps none:
@@ -299,4 +323,20 @@ function add(a: Usage, b: Usage): Usage {
     cacheReadTokens: a.cacheReadTokens + b.cacheReadTokens,
     cacheWriteTokens: a.cacheWriteTokens + b.cacheWriteTokens,
   };
+}
+
+/** Waits `ms`, or less when Stop comes; says whether the wait ran out without it. */
+function wait(ms: number, signal: AbortSignal): Promise<boolean> {
+  if (signal.aborted) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve(false);
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve(true);
+    }, ms);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
 }

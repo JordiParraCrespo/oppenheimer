@@ -9,6 +9,7 @@ import type {
   ToolSpec,
   Usage,
 } from '../models/model.types';
+import type { FailoverPolicy } from './failover';
 
 /** One tool the turn may run, as the model sees it and as the turn schedules it. */
 export interface TurnTool {
@@ -45,6 +46,8 @@ export interface TurnPorts {
     /** Never throws: a failure is a result with `isError`. */
     run(call: ToolCallPart, signal: AbortSignal): Promise<TurnToolResult>;
   };
+  /** Absent: a failed model call ends the turn at once. */
+  failover?: FailoverPolicy;
   /** Absent: nothing the person sends meanwhile reaches this turn. */
   steering?: {
     /** What was sent since the last ask, now the turn's; none is an empty list. */
@@ -96,6 +99,8 @@ export type TurnEvent =
   | { type: 'tool.finished'; call: ToolCallPart; result: TurnToolResult }
   /** The person's messages became messages of the turn, after the results of `afterCallId`. */
   | { type: 'steered'; steers: readonly TurnSteer[]; afterCallId: string }
+  /** A model call failed before showing anything, and is sent again after `afterMs`. */
+  | { type: 'retrying'; attempt: number; afterMs: number; error: ModelError }
   /** What one model call spent, and the turn so far. */
   | { type: 'usage'; step: Usage; total: Usage }
   | { type: 'continue'; reason: ContinueReason; step: number }

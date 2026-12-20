@@ -26,6 +26,7 @@ src/
 ├── turn/
 │   ├── turn.types.ts                        # the turn's ports, input, events, continue and end reasons
 │   ├── turn.ts                              # decide (the pure step), runTurn (the loop over the ports)
+│   ├── failover.ts                          # FailoverPolicy: whether a failed model call is sent again, and when
 │   └── __tests__/                           # the turn over a scripted model
 ├── transport/                               # Transport port, HTTP + SSE, the SSE parser
 └── index.ts

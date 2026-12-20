@@ -185,11 +185,13 @@ describe('OwnBotEngine', () => {
     });
   });
 
-  it('reads a provider rate limit as the port’s, with when it lifts', async () => {
+  // What breaks this: a turn waiting out an hour-long limit inside the
+  // turn, instead of failing with when it lifts for the caller to wait.
+  it('reads a rate limit longer than a retry waits as the port’s, with when it lifts', async () => {
     replies = [
       {
         status: 429,
-        headers: { 'content-type': 'application/json', 'retry-after': '30' },
+        headers: { 'content-type': 'application/json', 'retry-after': '3600' },
         body: JSON.stringify({
           type: 'error',
           error: { type: 'rate_limit_error', message: 'slow down' },
@@ -215,7 +217,6 @@ describe('OwnBotEngine', () => {
       },
       'usage_limit',
     ],
-    [529, { type: 'error', error: { type: 'overloaded_error', message: 'busy' } }, 'unavailable'],
     [
       400,
       { type: 'error', error: { type: 'invalid_request_error', message: 'prompt is too long' } },
@@ -234,6 +235,26 @@ describe('OwnBotEngine', () => {
       });
     },
   );
+
+  // What breaks this: a passing overload failing the turn on the own loop,
+  // where the agent SDKs retried it.
+  it('sends the call again after a passing overload, and answers', async () => {
+    replies = [
+      {
+        status: 529,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          type: 'error',
+          error: { type: 'overloaded_error', message: 'busy' },
+        }),
+      },
+      { body: answer('Back now.') },
+    ];
+    const events = await run(request());
+    expect(events).toContainEqual({ type: 'working' });
+    expect(events).toContainEqual({ type: 'text.done', text: 'Back now.' });
+    expect(events.at(-1)).toEqual({ type: 'done', reason: 'completed' });
+  });
 
   it('fails an answer cut off at the output limit, saying so, rather than calling it done', async () => {
     const cut =

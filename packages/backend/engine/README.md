@@ -95,16 +95,22 @@ handed out a complete tool call (`afterToolCall`), which a resend could run
 twice. The message carries the provider's words, cut to 300
 characters, with the key replaced by `[redacted]` wherever it was echoed.
 
-Retries, the next key and fallback models are the `FailoverPolicy`'s, a
-later layer: an adapter calls once and reports.
+An adapter calls once and reports. Whether the turn sends the call again
+is its `FailoverPolicy`'s (`turn/failover.ts`), asked only when nothing of
+the failed answer was shown: `RetryFailoverPolicy` retries a rate limit and
+a dropped connection up to four times and an overload up to three, waiting
+1, 2, 4, 8 s (spread by ±20 %, capped at 30 s), or until the time a rate
+limit names if that is within a minute. The next key and a fallback model
+are a later layer.
 
 ## Rate limits
 
 `integrations.md`, "Outside the API": a package with no workspace
 dependency cannot use the API's `UpstreamLimiter`. Each provider counts per
 key (requests and tokens a minute, per model); this package reports a
-refusal as `rate_limited` with `resetAt` and does not retry it. The
-`FailoverPolicy` is what will not call again before `resetAt`. It is not
+refusal as `rate_limited` with `resetAt`. The turn's `FailoverPolicy`
+waits until `resetAt` when it is within a minute, and otherwise ends the
+turn with it, so the caller waits instead. It is not
 `backend-llm`'s `LlmRateLimitError`, the one type the API handles today:
 the layer that plugs this package in behind `BotEngine` turns a
 `rate_limited` `ModelError` into one (`integrations.md` says so).
