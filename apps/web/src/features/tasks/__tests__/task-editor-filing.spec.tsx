@@ -39,6 +39,12 @@ const state = vi.hoisted(() => ({
   unassignedPending: false,
   /** The projects the milestone field's search was narrowed to. */
   milestoneScopes: [] as (readonly string[] | undefined)[],
+  /** The read of the filter's milestone by id failed. */
+  farFailed: false,
+  refetchMilestone: vi.fn(),
+  /** The read of Unassigned by its address name failed. */
+  unassignedFailed: false,
+  refetchUnassigned: vi.fn(),
 }));
 
 const writer = () => ({ mutate: state.create, isPending: false, error: null });
@@ -61,17 +67,34 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
     data: id === P_FAR ? { id: P_FAR, name: 'Far project', isUnassigned: false } : undefined,
   }),
   useProjectsBySlugs: (slugs: string[]) =>
-    slugs.includes('unassigned') && !state.unassignedPending
+    state.unassignedFailed && slugs.includes('unassigned')
       ? {
-          data: [{ id: P_NONE, name: 'Unassigned', isUnassigned: true }],
+          data: undefined,
           isPlaceholderData: false,
           isFetching: false,
+          isError: true,
+          error: new Error('network down'),
+          refetch: state.refetchUnassigned,
         }
-      : { data: undefined, isPlaceholderData: false, isFetching: slugs.length > 0 },
+      : slugs.includes('unassigned') && !state.unassignedPending
+        ? {
+            data: [{ id: P_NONE, name: 'Unassigned', isUnassigned: true }],
+            isPlaceholderData: false,
+            isFetching: false,
+          }
+        : { data: undefined, isPlaceholderData: false, isFetching: slugs.length > 0 },
   useMilestone: (id: string | undefined) =>
-    id === M_FAR && !state.farPending
-      ? { data: state.far, isPending: false }
-      : { data: undefined, isPending: id !== undefined },
+    state.farFailed && id === M_FAR
+      ? {
+          data: undefined,
+          isPending: false,
+          isError: true,
+          error: new Error('network down'),
+          refetch: state.refetchMilestone,
+        }
+      : id === M_FAR && !state.farPending
+        ? { data: state.far, isPending: false }
+        : { data: undefined, isPending: id !== undefined },
   // The API's milestones of the project searched: one past the walk of the milestones.
   useMilestonePicker: (projectIds?: readonly string[]) => {
     state.milestoneScopes.push(projectIds);
@@ -102,6 +125,8 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   state.farPending = false;
+  state.farFailed = false;
+  state.unassignedFailed = false;
   state.walkHasUnassigned = true;
   state.unassignedPending = false;
   state.milestoneScopes = [];
@@ -130,6 +155,14 @@ describe('TaskEditor: a new task on a board filtered to a milestone', () => {
   it('names the milestone’s project, which may be past the walk of every project', () => {
     open();
     expect(screen.getByText('Far project')).toBeTruthy();
+  });
+
+  it('says when the milestone cannot be read, rather than filing the task elsewhere', () => {
+    // A regression drew the form as if the board had no milestone filter.
+    state.farFailed = true;
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
+    expect(state.refetchMilestone).toHaveBeenCalled();
   });
 
   it('waits for the milestone before drawing the form', () => {
@@ -167,6 +200,14 @@ describe('TaskEditor: a new task on an unfiltered board', () => {
     state.unassignedPending = true;
     openUnfiltered();
     expect(screen.queryByLabelText('tasks.dialog.titleLabel')).toBeNull();
+  });
+
+  it('says when Unassigned cannot be read, rather than opening with no project', () => {
+    state.walkHasUnassigned = false;
+    state.unassignedFailed = true;
+    openUnfiltered();
+    fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
+    expect(state.refetchUnassigned).toHaveBeenCalled();
   });
 });
 

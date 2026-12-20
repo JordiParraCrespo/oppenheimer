@@ -1,4 +1,4 @@
-import { FieldDescription } from '@oppenheimer/design-system-web';
+import { Button, FieldDescription } from '@oppenheimer/design-system-web';
 import { type BoardFilter, filingOf } from '@oppenheimer/frontend-consumer';
 import {
   useCreateTask,
@@ -109,6 +109,25 @@ export function TaskEditor({
   // The same for Unassigned, when the walk stopped before it.
   if (needsUnassigned && !readUnassigned && unassignedRead.isFetching)
     return <TaskEditorSkeleton existing={false} />;
+  // Either read failing would draw the form filed elsewhere, so the dialog says so instead.
+  const filingRead =
+    !task && wanted !== undefined && !walked && filedUnder.isError
+      ? filedUnder
+      : needsUnassigned && !readUnassigned && unassignedRead.isError
+        ? unassignedRead
+        : undefined;
+  if (filingRead)
+    return (
+      <ErrorAlert
+        error={filingRead.error}
+        fallback={t('tasks.dialog.loadFailed')}
+        action={
+          <Button variant="ghost" size="sm" onClick={() => void filingRead.refetch()}>
+            {t('common.retry')}
+          </Button>
+        }
+      />
+    );
 
   const unassigned = walkedUnassigned ?? readUnassigned;
   const choices = [
