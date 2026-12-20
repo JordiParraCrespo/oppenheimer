@@ -42,7 +42,10 @@ export function AutomationHeader({ automation }: { automation: AutomationEntity 
   const dialogs = useConsoleDialog();
   const [deleting, setDeleting] = useState(false);
   // Read by id: the automation's project may be past the walk of every project.
-  const projectName = useProject(automation.projectId).data?.name;
+  // Named once read: `…` while it is on its way, and said when it failed (a refetch on focus asks again).
+  const projectRead = useProject(automation.projectId);
+  const projectName =
+    projectRead.data?.name ?? (projectRead.isError ? t('common.projectPicker.unread') : '…');
   const actions = useAutomationActions({
     onOpenRun: (run) => navigate(runLocation(run)),
     onDuplicated: (id) =>

@@ -92,6 +92,7 @@
     "delete": "Delete milestone",
     "deleteTitle": "Delete “{{name}}”?",
     "deleteDescription": "Its tasks stay on the board without a milestone.",
+    "loadFailed": "Could not load this milestone.",
     "saveFailed": "Couldn’t save the milestone.",
     "deleteFailed": "Couldn’t delete the milestone.",
     "deleting": "Deleting…"

@@ -17,12 +17,19 @@ vi.mock('react-i18next', async (importOriginal) => ({
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => vi.fn(),
   useRouterState: ({ select }: { select: (state: unknown) => unknown }) =>
-    select({ location: { search: { project: 'far' } } }),
+    select({
+      location: {
+        search: api.milestoneFails ? { milestone: 'm-far' } : { project: 'far' },
+      },
+    }),
 }));
 
 const api = vi.hoisted(() => ({
   refetch: vi.fn(),
+  refetchMilestone: vi.fn(),
   failure: new Error('network down'),
+  /** The address's milestone, read by id, failed; else the projects by slug did. */
+  milestoneFails: false,
 }));
 
 vi.mock('@oppenheimer/frontend-consumer/react', () => {
@@ -39,15 +46,21 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => {
   const none = { data: undefined, isError: false, error: null };
   return {
     useProjects: () => ({ data: [] }),
-    useProjectsBySlugs: () => failed,
+    useProjectsBySlugs: (slugs: string[]) => (slugs.length ? failed : none),
     useProjectPicker: () => picker,
     useTaskBreakdown: () => none,
     useMilestonePicker: () => picker,
-    useMilestone: () => none,
+    useMilestone: (id: string | undefined) =>
+      id
+        ? { data: undefined, isError: true, error: api.failure, refetch: api.refetchMilestone }
+        : none,
   };
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  api.milestoneFails = false;
+});
 
 describe('PlanFilters when the picked projects cannot be read', () => {
   it('says so and asks again on Retry', () => {
@@ -55,5 +68,17 @@ describe('PlanFilters when the picked projects cannot be read', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
     expect(api.refetch).toHaveBeenCalled();
+  });
+});
+
+describe('PlanFilters when the picked milestone cannot be read', () => {
+  it('asks again from its picker', () => {
+    // A regression named it as not loaded with no way to read it again.
+    api.milestoneFails = true;
+    render(<PlanFilters view="board" />);
+    fireEvent.click(screen.getByText('common.milestonePicker.unread'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
+    expect(api.refetchMilestone).toHaveBeenCalled();
   });
 });

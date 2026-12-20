@@ -151,6 +151,17 @@ export function PlanFilters({ view }: { view: PlanFilterView }) {
                     {t('common.retry')}
                   </Button>
                 </>
+              ) : milestone === undefined && pickedMilestone.isError ? (
+                <>
+                  {t('common.milestonePicker.unread')}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void pickedMilestone.refetch()}
+                  >
+                    {t('common.retry')}
+                  </Button>
+                </>
               ) : undefined
             }
             options={[

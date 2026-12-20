@@ -202,6 +202,7 @@
     "branchesMore_other": "{{count}} more branches: type to narrow"
   },
   "botPicker": {
+    "unread": "Bot not loaded",
     "loading": "Loading bots…",
     "failed": "Could not load your bots.",
     "more_one": "{{count}} more: type to narrow",

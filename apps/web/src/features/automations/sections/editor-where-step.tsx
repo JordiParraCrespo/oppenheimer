@@ -4,6 +4,7 @@ import {
   FieldSelect,
   FieldSelectGroup,
   FieldSelectRow,
+  Skeleton,
 } from '@oppenheimer/design-system-web';
 import { Bot, Boxes, Cloud, Cpu, GitBranch, Layers } from '@oppenheimer/design-system-web/icons';
 import { repositoryKey, shortName } from '@oppenheimer/frontend-consumer';
@@ -60,7 +61,10 @@ export function EditorWhereStep({
 }) {
   const { t } = useTranslation();
   const picker = useProjectPicker(t('projects.unassigned'));
-  const { data: project } = useProject(draft.projectId ?? undefined);
+  const projectRead = useProject(draft.projectId ?? undefined);
+  const project = projectRead.data;
+  // The picked project's read: until it answers the field cannot name it, and a failure is said.
+  const projectUnread = draft.projectId !== null && project === undefined;
   // The picked project, read by its id, then the API's answer to what is typed.
   const projects = [...(project ? [project] : []), ...picker.items].filter(
     (row, index, all) =>
@@ -102,13 +106,21 @@ export function EditorWhereStep({
             <FieldSelect
               variant="quiet"
               aria-label={t('automations.editor.project')}
-              placeholder={t('automations.editor.chooseProject')}
+              placeholder={
+                projectUnread && projectRead.isError ? (
+                  t('common.projectPicker.unread')
+                ) : projectUnread && projectRead.isPending ? (
+                  <Skeleton shape="sm" className="h-3 w-24" />
+                ) : (
+                  t('automations.editor.chooseProject')
+                )
+              }
               searchPlaceholder={t('automations.editor.searchProjects')}
               emptyText={(query) => t('automations.editor.noMatch', { query })}
               value={draft.projectId}
               search={{
                 onQueryChange: picker.search,
-                loading: picker.loading,
+                loading: picker.loading || (projectUnread && projectRead.isPending),
                 loadingText: t('common.projectPicker.loading'),
                 more:
                   picker.more > 0
@@ -116,10 +128,17 @@ export function EditorWhereStep({
                     : undefined,
               }}
               failed={
-                picker.failed ? (
+                picker.failed || (projectUnread && projectRead.isError) ? (
                   <>
                     {t('common.projectPicker.failed')}
-                    <Button size="sm" variant="outline" onClick={picker.retry}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        if (picker.failed) picker.retry();
+                        if (projectRead.isError) void projectRead.refetch();
+                      }}
+                    >
                       {t('common.retry')}
                     </Button>
                   </>

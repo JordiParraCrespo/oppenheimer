@@ -37,9 +37,15 @@ vi.mock('@oppenheimer/frontend-consumer/react', async () => {
       );
       return { items, query, search, loading: false, more: 0, failed: null, retry: () => {} };
     },
-    useProject: (id: string | undefined) => ({ data: projects.find((row) => row.id === id) }),
+    // The project past the walk the session is in: its read by id fails.
+    useProject: (id: string | undefined) =>
+      id === 'p-far'
+        ? { data: undefined, isError: true, refetch: refetchCurrent }
+        : { data: projects.find((row) => row.id === id) },
   };
 });
+
+const refetchCurrent = vi.hoisted(() => vi.fn());
 
 // jsdom draws no layout, so it has no scrollIntoView; the pane calls it on each arrow.
 const scrolled = vi.fn();
@@ -150,6 +156,13 @@ describe('SessionRowMenu', () => {
     fireEvent.click(screen.getByRole('option', { name: 'Superseo' }));
 
     expect(onMove).toHaveBeenCalledWith('p2');
+  });
+
+  it('says the project the session is in could not be read, and asks again', () => {
+    // A regression dropped it from the pane with nothing said.
+    renderMenu('p-far');
+    fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
+    expect(refetchCurrent).toHaveBeenCalled();
   });
 
   it("puts the reader's marks on the first level, one click each", () => {

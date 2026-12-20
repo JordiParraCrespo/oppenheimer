@@ -43,6 +43,9 @@ const state = vi.hoisted(() => ({
   /** The read of the filter's milestone by id failed. */
   farFailed: false,
   refetchMilestone: vi.fn(),
+  /** The read by id of the project the board is filtered to, past the walk, failed. */
+  projectFails: false,
+  refetchProject: vi.fn(),
   /** The read of Unassigned by its address name failed. */
   unassignedFailed: false,
   refetchUnassigned: vi.fn(),
@@ -68,9 +71,19 @@ vi.mock('@oppenheimer/frontend-consumer/react', async () => {
       milestones: [{ id: M_NEAR, name: 'Near milestone', projectId: P_NEAR }],
       error: null,
     }),
-    useProject: (id: string | undefined) => ({
-      data: id === P_FAR ? { id: P_FAR, name: 'Far project', isUnassigned: false } : undefined,
-    }),
+    useProject: (id: string | undefined) =>
+      state.projectFails && id === P_FOUND
+        ? {
+            data: undefined,
+            isPending: false,
+            isError: true,
+            error: new Error('network down'),
+            refetch: state.refetchProject,
+          }
+        : {
+            data:
+              id === P_FAR ? { id: P_FAR, name: 'Far project', isUnassigned: false } : undefined,
+          },
     useProjectsBySlugs: (slugs: string[]) =>
       state.unassignedFailed && slugs.includes('unassigned')
         ? {
@@ -140,6 +153,7 @@ afterEach(() => {
   state.farPending = false;
   state.farFailed = false;
   state.unassignedFailed = false;
+  state.projectFails = false;
   state.walkHasUnassigned = true;
   state.unassignedPending = false;
   state.milestoneScopes = [];
@@ -213,6 +227,16 @@ describe('TaskEditor: a new task on an unfiltered board', () => {
     state.unassignedPending = true;
     openUnfiltered();
     expect(screen.queryByLabelText('tasks.dialog.titleLabel')).toBeNull();
+  });
+
+  it('says when the filter’s project past the walk cannot be read, rather than Choose project', () => {
+    state.projectFails = true;
+    render(
+      <TaskEditor filter={{ projectIds: [P_FOUND] }} onClose={vi.fn()} onStartSession={vi.fn()} />,
+    );
+    expect(screen.queryByText('tasks.dialog.chooseProject')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
+    expect(state.refetchProject).toHaveBeenCalled();
   });
 
   it('says when Unassigned cannot be read, rather than opening with no project', () => {

@@ -1,7 +1,7 @@
 import { AppError } from '@oppenheimer/frontend-core';
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { type ReactNode, Suspense } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
@@ -199,6 +199,28 @@ describe('the milestones timeline', () => {
     );
     expect(findByIds).toHaveBeenCalledWith(['p-far']);
     expect(result.current.stoppedShort).toBe(short);
+  });
+
+  it('says when a project past the walk failed to load, and asks again on retry', async () => {
+    // A regression left its milestones off the timeline with no way to ask again.
+    const findByIds = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('network down'))
+      .mockResolvedValue([project('p-far')]);
+    const { wrapper } = setup(
+      {
+        findEvery: vi.fn().mockResolvedValue({ items: [project('p-1')], stoppedShort: null }),
+        findByIds,
+      },
+      [{ id: 'm-far', projectId: 'p-far' }],
+    );
+    const { result } = renderHook(() => useSuspenseMilestonesTimeline(), { wrapper });
+
+    await waitFor(() => expect(result.current?.error?.message).toBe('network down'));
+    act(() => result.current.retry());
+    await waitFor(() =>
+      expect(result.current?.projects.map((row) => row.id)).toEqual(['p-1', 'p-far']),
+    );
   });
 
   it('asks nothing by id when the walk holds every milestone’s project', async () => {

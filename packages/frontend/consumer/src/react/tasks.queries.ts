@@ -223,6 +223,11 @@ export function useSuspenseMilestonesTimeline() {
     stoppedShort: projects.data.stoppedShort ?? milestones.data.stoppedShort,
     breakdown: breakdown.data,
     error: projects.error ?? milestones.error ?? breakdown.error ?? far.error,
+    /** Asks again for each read that failed, the projects past the walk included. */
+    retry: () => {
+      for (const read of [projects, milestones, breakdown, far])
+        if (read.isError) void read.refetch();
+    },
   };
 }
 
@@ -287,6 +292,10 @@ export function useSuspenseAddToDay(day: string, today: string) {
     stoppedShort: onDay.data.stoppedShort ?? open.data.stoppedShort,
     projects: [...projects.data.items, ...(far.data ?? [])],
     error: onDay.error ?? open.error ?? projects.error ?? far.error,
+    /** Asks again for each read that failed, the projects past the walk included. */
+    retry: () => {
+      for (const read of [onDay, open, projects, far]) if (read.isError) void read.refetch();
+    },
   };
 }
 

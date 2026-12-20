@@ -9,8 +9,8 @@ import { moveProjectOptions } from '../lib/session-groups';
  * Move to project…'s list, searched on the API, so a project past the walk of
  * every project is a target too. With nothing typed, the project the sessions
  * share leads, ticked and not a target, then the API's first page; a failed
- * search says so with Retry. Mounted only while the move pane is up, so a
- * closed row's menu reads nothing.
+ * search, or a failed read of that project, says so with Retry. Mounted only
+ * while the move pane is up, so a closed row's menu reads nothing.
  */
 export function MoveProjectPicker({
   current,
@@ -24,13 +24,16 @@ export function MoveProjectPicker({
 }) {
   const { t } = useTranslation();
   const picker = useProjectPicker(t('projects.unassigned'));
-  const { data: currentProject } = useProject(current ?? undefined);
+  const currentRead = useProject(current ?? undefined);
+  const currentProject = currentRead.data;
+  // The project the sessions are in, unread, cannot be ticked: said, with Retry.
+  const currentFailed = current !== null && currentProject === undefined && currentRead.isError;
   const rows = [
     ...(currentProject && !picker.query ? [currentProject] : []),
     ...picker.items,
   ].filter((row, index, all) => all.findIndex((each) => each.id === row.id) === index);
 
-  if (!picker.query && !picker.loading && !picker.failed && rows.length === 0)
+  if (!picker.query && !picker.loading && !picker.failed && !currentFailed && rows.length === 0)
     return <DropdownMenuItem disabled>{t('sessions.sidebar.moveNone')}</DropdownMenuItem>;
 
   return (
@@ -47,14 +50,22 @@ export function MoveProjectPicker({
         loading: picker.loading,
         loadingText: t('common.projectPicker.loading'),
         more: picker.more > 0 ? t('common.projectPicker.more', { count: picker.more }) : undefined,
-        failed: picker.failed ? (
-          <>
-            {t('common.projectPicker.failed')}
-            <Button size="sm" variant="outline" onClick={picker.retry}>
-              {t('common.retry')}
-            </Button>
-          </>
-        ) : undefined,
+        failed:
+          picker.failed || currentFailed ? (
+            <>
+              {t('common.projectPicker.failed')}
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  if (picker.failed) picker.retry();
+                  if (currentFailed) void currentRead.refetch();
+                }}
+              >
+                {t('common.retry')}
+              </Button>
+            </>
+          ) : undefined,
       }}
     />
   );

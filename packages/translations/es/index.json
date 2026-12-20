@@ -210,6 +210,7 @@
       "branchesMore_other": "{{count}} ramas más: escribe para acotar"
     },
     "botPicker": {
+      "unread": "Bot no cargado",
       "loading": "Cargando bots…",
       "failed": "No se han podido cargar tus bots.",
       "more_one": "{{count}} más: escribe para acotar",
@@ -3929,6 +3930,7 @@
       "delete": "Eliminar hito",
       "deleteTitle": "¿Eliminar «{{name}}»?",
       "deleteDescription": "Sus tareas siguen en el tablero sin hito.",
+      "loadFailed": "No se pudo cargar este hito.",
       "saveFailed": "No se ha podido guardar el hito.",
       "deleteFailed": "No se ha podido eliminar el hito.",
       "deleting": "Eliminando…"

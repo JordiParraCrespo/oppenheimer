@@ -60,7 +60,11 @@ export function TaskEditor({
   const offered = filedUnder.data && !walked ? [...milestones, filedUnder.data] : milestones;
   // The project the field starts on, read by id so it is named past the walk of every project.
   const startsIn = task?.projectId ?? filedUnder.data?.projectId ?? filter.projectIds?.[0];
-  const { data: filedIn } = useProject(startsIn);
+  const filedInRead = useProject(startsIn);
+  const filedIn = filedInRead.data;
+  // A project past the walk the form starts on: until it is read, the field could not name it.
+  const needsFiledIn =
+    startsIn !== undefined && filedIn === undefined && !projects.some((row) => row.id === startsIn);
   // A new task with no filter files under Unassigned, the oldest project, so the walk of the
   // projects (newest first) may stop before it: read it by its address name then.
   const walkedUnassigned = projects.find((row) => row.isUnassigned);
@@ -109,13 +113,17 @@ export function TaskEditor({
   // The same for Unassigned, when the walk stopped before it.
   if (needsUnassigned && !readUnassigned && unassignedRead.isFetching)
     return <TaskEditorSkeleton existing={false} />;
-  // Either read failing would draw the form filed elsewhere, so the dialog says so instead.
+  // And for the project it starts on, past the walk.
+  if (needsFiledIn && filedInRead.isPending) return <TaskEditorSkeleton existing={Boolean(task)} />;
+  // Any of these reads failing would draw the form filed elsewhere, so the dialog says so instead.
   const filingRead =
     !task && wanted !== undefined && !walked && filedUnder.isError
       ? filedUnder
       : needsUnassigned && !readUnassigned && unassignedRead.isError
         ? unassignedRead
-        : undefined;
+        : needsFiledIn && filedInRead.isError
+          ? filedInRead
+          : undefined;
   if (filingRead)
     return (
       <ErrorAlert

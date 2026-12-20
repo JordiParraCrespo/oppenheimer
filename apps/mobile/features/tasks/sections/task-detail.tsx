@@ -44,7 +44,19 @@ export function TaskDetail({ task }: { task: TaskEntity }) {
   const sessionsRead = useSessions();
   const { data: hosts } = useHosts();
   const today = todayIn(useNow(DAY_TICK_MS));
-  const names = [projectsRead, milestonesRead];
+  // A project or milestone past the walk is waited for, and its failure said, by its own read.
+  const projectPast =
+    projectsRead.data !== undefined && !projectsRead.data.some((row) => row.id === task.projectId);
+  const milestonePast =
+    task.milestoneId !== null &&
+    milestonesRead.data !== undefined &&
+    !milestonesRead.data.some((row) => row.id === task.milestoneId);
+  const names = [
+    projectsRead,
+    milestonesRead,
+    ...(projectPast ? [projectById] : []),
+    ...(milestonePast ? [milestoneById] : []),
+  ];
   const namesState = readsState(names);
   const sessionsState = readsState([sessionsRead]);
 

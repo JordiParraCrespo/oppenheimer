@@ -36,7 +36,9 @@ export function ArtifactPage({ artifactId }: { artifactId: string }) {
   const { t } = useTranslation();
   const { data: artifact, error } = useSuspenseArtifact(artifactId);
   // Read by id: the bot may be past the walk of every bot.
-  const botName = useBot(artifact.botId).data?.name;
+  // Named once read: `…` while it is on its way, and said when it failed (a refetch on focus asks again).
+  const botRead = useBot(artifact.botId);
+  const botName = botRead.data?.name ?? (botRead.isError ? t('common.botPicker.unread') : '…');
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState(false);
 
@@ -47,7 +49,7 @@ export function ArtifactPage({ artifactId }: { artifactId: string }) {
         meta={
           <span className="flex min-w-0 items-center gap-1.5 truncate">
             <span className="truncate">
-              {artifact.botId ? (botName ?? '') : t('artifacts.list.deletedBot')}
+              {artifact.botId ? botName : t('artifacts.list.deletedBot')}
             </span>
             <span aria-hidden>·</span>
             <RelativeTime date={artifact.updatedAt}>

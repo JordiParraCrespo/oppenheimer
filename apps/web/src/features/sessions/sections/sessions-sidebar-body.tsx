@@ -1,4 +1,5 @@
 import {
+  Button,
   DragProvider,
   EmptyState,
   SortableGroup,
@@ -120,7 +121,7 @@ const DeleteSessionsDialog = lazy(() =>
 export function SessionsSidebarBody() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { sessions: all, projects, hosts: everyHost, error } = useSuspenseSessionsSidebar();
+  const { sessions: all, projects, hosts: everyHost, error, retry } = useSuspenseSessionsSidebar();
   // More projects than the walk reads, or a page of it failed: the groups drawn are not all.
   const projectsShort = useProjectsStoppedShort();
   const loadError = useOfflineOnce(error);
@@ -266,6 +267,11 @@ export function SessionsSidebarBody() {
           <ErrorAlert
             error={loadError}
             fallback={t('sessions.sidebar.loadFailed')}
+            action={
+              <Button variant="ghost" size="sm" onClick={retry}>
+                {t('common.retry')}
+              </Button>
+            }
             className="mx-3 mb-2"
           />
 

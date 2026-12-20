@@ -99,7 +99,15 @@ export function AddToDayPicker({ onClose }: { onClose: () => void }) {
   return (
     <div className="flex flex-col gap-4">
       <DialogDescription>{t('tasks.todo.schedule.for', { date })}</DialogDescription>
-      <ErrorAlert error={read.error} fallback={t('tasks.todo.schedule.loadFailed')} />
+      <ErrorAlert
+        error={read.error}
+        fallback={t('tasks.todo.schedule.loadFailed')}
+        action={
+          <Button variant="ghost" size="sm" onClick={read.retry}>
+            {t('common.retry')}
+          </Button>
+        }
+      />
       <ErrorAlert error={read.stoppedShort} fallback={t('tasks.todo.schedule.loadFailed')} />
       <ErrorAlert error={failure} fallback={t('tasks.todo.schedule.failed')} />
       {anyAddable ? (

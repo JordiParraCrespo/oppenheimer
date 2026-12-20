@@ -75,7 +75,9 @@ export function RunsFacets() {
         failed={
           options.isError
             ? failed(t('automations.runs.automationsFailed'), options.refetch)
-            : undefined
+            : state.automation && picked.isError
+              ? failed(t('automations.runs.automationUnread'), picked.refetch)
+              : undefined
         }
         options={[
           { value: ALL, label: t('automations.runs.allAutomations') },
@@ -105,7 +107,9 @@ export function RunsFacets() {
         failed={
           projectPicker.failed
             ? failed(t('automations.runs.projectsFailed'), projectPicker.retry)
-            : undefined
+            : state.project && pickedProject.isError
+              ? failed(t('common.projectPicker.unread'), pickedProject.refetch)
+              : undefined
         }
         options={[
           { value: ALL, label: t('automations.runs.allProjects') },

@@ -22,6 +22,9 @@ const reads = vi.hoisted(() => ({
   picked: null as string | null,
   pickedProject: null as string | null,
   projectsFailed: true,
+  /** The read by id of the picked project fails. */
+  pickedProjectFails: false,
+  refetchPicked: vi.fn(),
 }));
 
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
@@ -44,10 +47,10 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
     retry: reads.retryProjects,
   }),
   // A pick off the first page is read by its id, and named from that read.
-  useProject: (id: string | undefined) => ({
-    data: id ? { id, name: 'Far down the list' } : undefined,
-    isError: false,
-  }),
+  useProject: (id: string | undefined) =>
+    reads.pickedProjectFails
+      ? { data: undefined, isError: true, refetch: reads.refetchPicked }
+      : { data: id ? { id, name: 'Far down the list' } : undefined, isError: false },
 }));
 
 vi.mock('@oppenheimer/frontend-web', () => ({ useLocale: () => 'en' }));
@@ -65,6 +68,7 @@ afterEach(() => {
   reads.picked = null;
   reads.pickedProject = null;
   reads.projectsFailed = true;
+  reads.pickedProjectFails = false;
   vi.clearAllMocks();
 });
 
@@ -114,5 +118,17 @@ describe('the Runs tab pickers', () => {
 
     expect(screen.getByText('automations.runs.automationUnread')).toBeTruthy();
     expect(screen.queryByText('…')).toBeNull();
+  });
+
+  it('ask again for a picked project whose read failed, from its picker', () => {
+    // A regression named it as not loaded with no way to read it again.
+    reads.projectsFailed = false;
+    reads.pickedProjectFails = true;
+    reads.pickedProject = '7c1f0a52-1d3e-4b55-9a8e-6d2f3c4b5a6e';
+    render(<RunsFacets />);
+    fireEvent.click(screen.getByText('common.projectPicker.unread'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
+    expect(reads.refetchPicked).toHaveBeenCalledOnce();
   });
 });

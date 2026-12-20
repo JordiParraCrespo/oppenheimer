@@ -185,6 +185,10 @@ export function useSuspenseSessionsSidebar() {
     projects: [...projects.data.items, ...(far.data ?? [])],
     hosts: hosts.data,
     error: sessions.error ?? projects.error ?? hosts.error ?? far.error,
+    /** Asks again for each read that failed, the projects past the walk included. */
+    retry: () => {
+      for (const read of [sessions, projects, hosts, far]) if (read.isError) void read.refetch();
+    },
   };
 }
 

@@ -1,4 +1,5 @@
 import {
+  Button,
   EmptyState,
   MilestoneTimeline,
   type MilestoneTimelineControls,
@@ -33,11 +34,20 @@ export function MilestonesTimeline({
   const today = useToday();
   const navigate = useNavigate();
   const { projectIds } = useScopeProject();
-  const { projects, milestones, stoppedShort, breakdown, error } = useSuspenseMilestonesTimeline();
+  const { projects, milestones, stoppedShort, breakdown, error, retry } =
+    useSuspenseMilestonesTimeline();
   // A refetch that failed, or a walk of the projects or milestones that ended before its last page.
   const alert = (
     <>
-      <ErrorAlert error={error} fallback={t('tasks.milestones.loadFailed')} />
+      <ErrorAlert
+        error={error}
+        fallback={t('tasks.milestones.loadFailed')}
+        action={
+          <Button variant="ghost" size="sm" onClick={retry}>
+            {t('common.retry')}
+          </Button>
+        }
+      />
       <ErrorAlert error={stoppedShort} fallback={t('tasks.milestones.loadFailed')} />
     </>
   );

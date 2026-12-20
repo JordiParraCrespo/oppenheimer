@@ -38,7 +38,10 @@ export function LinkSessionPicker({ task }: { task: TaskEntity }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   // Read by id: the task's project may be past the walk of every project.
-  const projectName = useProject(task.projectId).data?.name;
+  // Named once read: `…` while it is on its way, and said when it failed (a refetch on focus asks again).
+  const projectRead = useProject(task.projectId);
+  const projectName =
+    projectRead.data?.name ?? (projectRead.isError ? t('common.projectPicker.unread') : '…');
   const { data: free } = useSessions({
     select: (rows) =>
       rows.filter((row) => !task.sessions.some((link) => link.sessionId === row.id)),
@@ -128,7 +131,7 @@ export function LinkSessionPicker({ task }: { task: TaskEntity }) {
             className="m-1"
           />
           <ChipSelectList aria-label={t('tasks.link.search')} className="flex flex-col">
-            {mine.length ? heading(t('tasks.link.inProject', { name: projectName ?? '' })) : null}
+            {mine.length ? heading(t('tasks.link.inProject', { name: projectName })) : null}
             {mine.map(row)}
             {mine.length && others.length ? heading(t('tasks.link.others')) : null}
             {others.map(row)}
