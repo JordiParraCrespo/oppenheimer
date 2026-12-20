@@ -1,7 +1,7 @@
 import type { ToolAnalyticsBreakdownQuery } from '@oppenheimer/frontend-consumer';
+import { useSearchPage } from '@oppenheimer/frontend-web';
 import { useMemo } from 'react';
 import { ANALYTICS_PAGE_SIZE } from '../lib/analytics-page';
-import { useAnalyticsPage } from './use-analytics-page';
 import { useToolAnalyticsQuery } from './use-tool-analytics-query';
 
 /**
@@ -10,6 +10,6 @@ import { useToolAnalyticsQuery } from './use-tool-analytics-query';
  */
 export function useToolAnalyticsBreakdownQuery(): ToolAnalyticsBreakdownQuery {
   const range = useToolAnalyticsQuery();
-  const { page } = useAnalyticsPage();
+  const { page } = useSearchPage();
   return useMemo(() => ({ ...range, page, limit: ANALYTICS_PAGE_SIZE }), [range, page]);
 }

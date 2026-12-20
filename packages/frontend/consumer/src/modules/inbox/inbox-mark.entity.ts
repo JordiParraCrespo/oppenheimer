@@ -21,3 +21,13 @@ export class InboxMarkEntity {
     return this.mark !== 'snoozed' || (this.until !== null && this.until.getTime() > now);
   }
 }
+
+/**
+ * The caller's marks on the occurrences asked about: `keys` is every one
+ * asked, `marks` those of them with a mark in force. A key asked with no mark
+ * is known to have none.
+ */
+export interface InboxMarkLookup {
+  keys: readonly string[];
+  marks: InboxMarkEntity[];
+}

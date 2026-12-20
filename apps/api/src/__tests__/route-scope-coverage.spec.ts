@@ -56,6 +56,8 @@ const WRITE_ON_READ: Record<string, string> = {
   'POST /v1/workspaces/:id/set-active': "switches the caller's own session, not the workspace",
   'POST /v1/shared-sessions/lookup':
     'reads the session a share names; a POST only so the address stays out of API paths',
+  'POST /v1/inbox/marks/lookup':
+    "reads the caller's own marks on the keys it names; a POST only because the keys are many",
 };
 
 describe('route scope coverage', () => {

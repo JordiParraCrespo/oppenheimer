@@ -3,6 +3,7 @@
 import {
   shareEntities,
   useQuery,
+  useSuspenseInfiniteQuery,
   useSuspenseQueries,
   useSuspenseQuery,
   withCacheOnSuccess,
@@ -13,6 +14,7 @@ import type {
   BotComputerResponse,
 } from '@oppenheimer/shared/schemas/bot-computer';
 import {
+  type InfiniteData,
   type QueryClient,
   type UseMutationOptions,
   type UseQueryOptions,
@@ -21,11 +23,12 @@ import {
 } from '@tanstack/react-query';
 import {
   type BotDocumentEntity,
-  type BotDocumentRevisionEntity,
   BotEntity,
   type BotGroupEntity,
   type BotMemoryFactEntity,
-  type PersonMemoryEntity,
+  type BotRevisionPage,
+  type PersonAbout,
+  type PersonFactPage,
   type SaveBotDocumentInput,
   type UpdateBotFactInput,
   type UpdateBotInput,
@@ -165,13 +168,35 @@ export function useSuspenseBotDocuments(id: string) {
   });
 }
 
-/** One document's revisions, newest first, under a Suspense `QueryState`. */
+/**
+ * One document's revisions, newest first, under a Suspense `QueryState`: the
+ * first page, then each older one `loadMore` reads. A page that fails keeps
+ * the rows already read and is `moreError`; `error` is a refetch that failed
+ * over rows already drawn.
+ */
 export function useSuspenseBotRevisions(id: string, name: BotDocumentName) {
   const app = useConsumerApp();
-  return useSuspenseQuery<BotDocumentRevisionEntity[], Error>({
+  const query = useSuspenseInfiniteQuery<
+    BotRevisionPage,
+    Error,
+    ReturnType<typeof botsKeys.revisions>,
+    string | null
+  >({
     queryKey: botsKeys.revisions(id, name),
-    queryFn: () => app.bots.findRevisions(id, name),
+    queryFn: ({ pageParam }) => app.bots.findRevisions(id, name, pageParam ?? undefined),
+    initialPageParam: null,
+    getNextPageParam: (page) => page.nextCursor,
   });
+  return {
+    revisions: query.data.pages.flatMap((page) => page.revisions),
+    hasMore: query.hasNextPage,
+    loadMore: () => {
+      if (!query.isFetchingNextPage) void query.fetchNextPage();
+    },
+    loadingMore: query.isFetchingNextPage,
+    moreError: query.isFetchNextPageError ? query.error : null,
+    error: query.isRefetchError ? query.error : null,
+  };
 }
 
 /**
@@ -233,16 +258,48 @@ export function useSuspenseBotMemory(id: string) {
   });
 }
 
-/**
- * What every bot of the reader's knows about them, under a Suspense
- * `QueryState`: what they wrote, and the facts their bots learned.
- */
-export function useSuspensePersonMemory() {
+/** What the reader wrote about themselves for every bot of theirs, under a Suspense `QueryState`. */
+export function useSuspensePersonAbout() {
   const app = useConsumerApp();
-  return useSuspenseQuery<PersonMemoryEntity, Error>({
-    queryKey: botsKeys.personMemory(),
-    queryFn: () => app.bots.findPersonMemory(),
+  return useSuspenseQuery<PersonAbout, Error>({
+    queryKey: botsKeys.personAbout(),
+    queryFn: () => app.bots.findPersonAbout(),
   });
+}
+
+/**
+ * The facts about the reader that a bot of theirs keeps, newest first, under
+ * a Suspense `QueryState`: the first page, then each older one `loadMore`
+ * reads, and how many there are in all. A page that fails keeps the rows
+ * already read and is `moreError`; `error` is a refetch that failed over rows
+ * already drawn.
+ */
+export function useSuspensePersonFacts() {
+  const app = useConsumerApp();
+  const query = useSuspenseInfiniteQuery<
+    PersonFactPage,
+    Error,
+    ReturnType<typeof botsKeys.personFacts>,
+    string | null
+  >({
+    queryKey: botsKeys.personFacts(),
+    queryFn: ({ pageParam }) => app.bots.findPersonFacts(pageParam ?? undefined),
+    initialPageParam: null,
+    getNextPageParam: (page) => page.nextCursor,
+  });
+  const pages = query.data.pages;
+  return {
+    facts: pages.flatMap((page) => page.facts),
+    // The newest page's count: a fact saved since the first page counts too.
+    total: pages[pages.length - 1]?.total ?? 0,
+    hasMore: query.hasNextPage,
+    loadMore: () => {
+      if (!query.isFetchingNextPage) void query.fetchNextPage();
+    },
+    loadingMore: query.isFetchingNextPage,
+    moreError: query.isFetchNextPageError ? query.error : null,
+    error: query.isRefetchError ? query.error : null,
+  };
 }
 
 /** A row's place in a list, written over by the row the server answered with. */
@@ -320,7 +377,7 @@ function refreshSharedMemory(queryClient: QueryClient) {
       queryKey: botsKeys.details(),
       predicate: (query) => query.queryKey[3] === 'memory',
     }),
-    queryClient.invalidateQueries({ queryKey: botsKeys.personMemory() }),
+    queryClient.invalidateQueries({ queryKey: botsKeys.personFacts() }),
   ]);
 }
 
@@ -329,8 +386,10 @@ function isSharedFact(queryClient: QueryClient, id: string, factId: string): boo
   const rows = queryClient.getQueryData<BotMemoryFactEntity[]>(botsKeys.memoryList(id));
   if (rows?.find((row) => row.id === factId)?.scope === 'person') return true;
   // Forgotten from Settings → Memory, where the bot's own list may not be read.
-  const person = queryClient.getQueryData<PersonMemoryEntity>(botsKeys.personMemory());
-  return person?.facts.some((row) => row.id === factId) ?? false;
+  const person = queryClient.getQueryData<InfiniteData<PersonFactPage, string | null>>(
+    botsKeys.personFacts(),
+  );
+  return person?.pages.some((page) => page.facts.some((row) => row.id === factId)) ?? false;
 }
 
 /**
@@ -541,12 +600,10 @@ export const useDeleteBotFact = mutation<void, DeleteBotFactVariables>({
 });
 
 /** Write what the reader says about themselves; every bot of theirs reads it from its next turn. */
-export const useSavePersonAbout = mutation<{ about: string; updatedAt: Date | null }, string>({
+export const useSavePersonAbout = mutation<PersonAbout, string>({
   run: (app, about) => app.bots.saveAbout(about),
   update: (queryClient, saved) => {
-    queryClient.setQueryData<PersonMemoryEntity>(botsKeys.personMemory(), (memory) =>
-      memory?.withAbout(saved.about, saved.updatedAt),
-    );
+    queryClient.setQueryData<PersonAbout>(botsKeys.personAbout(), saved);
   },
 });
 

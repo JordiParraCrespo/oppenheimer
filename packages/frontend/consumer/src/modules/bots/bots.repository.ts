@@ -20,12 +20,14 @@ import {
   type ChatgptLoginResponseDto,
   heyApiSdk,
   type ModelProviderCredentialResponseDto,
-  type PersonMemoryResponseDto,
+  type PersonAboutResponseDto,
+  type PersonFactPageResponseDto,
   type RoutineWebhookResponseDto,
   type WorkspaceBotApprovalResponseDto,
   type WorkspaceBotNoticeResponseDto,
 } from '@oppenheimer/api-client';
 import { AppError, callApi, type EventSourceFactory } from '@oppenheimer/frontend-core';
+import type { BotRoutineOrder } from '@oppenheimer/shared/schemas/automation';
 import {
   BOT_APPROVAL_DECISIONS,
   BOT_DREAM_ACTIVITIES,
@@ -76,14 +78,21 @@ import type {
 import { parseVisual, type Visual } from '@oppenheimer/shared/schemas/visual';
 import { inject, injectable, optional } from 'inversify';
 import { TOKENS } from '../../di/tokens';
+import type {
+  AutomationListFilter,
+  AutomationPage,
+  ListPageOf,
+} from '../automations/automation.entity';
 import { triggerOf } from '../automations/automations.repository';
 import {
   BotDocumentEntity,
   BotDocumentRevisionEntity,
   BotEntity,
-  type BotFollowUp,
+  type BotFollowUpPage,
+  type BotFollowUpsQuery,
   BotGroupEntity,
   BotMemoryFactEntity,
+  type BotRevisionPage,
   BotRoutineEntity,
   type BotRoutineWebhook,
   BotSkillEntity,
@@ -93,7 +102,8 @@ import {
   type IssuedBotRoutineWebhook,
   ModelProviderEntity,
   ModelProviderKeyEntity,
-  PersonMemoryEntity,
+  type PersonAbout,
+  type PersonFactPage,
   type SaveBotDocumentInput,
   type UpdateBotFactInput,
   type UpdateBotInput,
@@ -248,12 +258,16 @@ function toFact(dto: BotMemoryFactResponseDto): BotMemoryFactEntity {
   );
 }
 
-function toPersonMemory(dto: PersonMemoryResponseDto): PersonMemoryEntity {
-  return new PersonMemoryEntity(
-    dto.about.about,
-    dto.about.updatedAt ? new Date(dto.about.updatedAt) : null,
-    dto.facts.map(toFact),
-  );
+function toPersonAbout(dto: PersonAboutResponseDto): PersonAbout {
+  return { about: dto.about, updatedAt: dto.updatedAt ? new Date(dto.updatedAt) : null };
+}
+
+function toPersonFactPage(dto: PersonFactPageResponseDto): PersonFactPage {
+  return {
+    facts: dto.data.map(toFact),
+    nextCursor: dto.meta.nextCursor,
+    total: dto.meta.total,
+  };
 }
 
 function toSkill(dto: BotSkillResponseDto): BotSkillEntity {
@@ -677,6 +691,14 @@ function toConversation(dto: BotConversationResponseDto): BotConversationEntity 
   );
 }
 
+/** The workspace routines list's filters, with the one bot it may be narrowed to. */
+export interface RoutinesFilter extends AutomationListFilter {
+  botId?: string;
+}
+
+/** One page of every bot's routines, with the pills' counts and the facets. */
+export type RoutinePage = Omit<AutomationPage, 'items'> & { items: BotRoutineEntity[] };
+
 /**
  * The workspace's bots, their sidebar groups, their two documents and what they
  * remember. Every call is the API's; nothing here holds a rule of its own, so
@@ -820,16 +842,24 @@ export class BotsRepository {
     });
   }
 
-  /** What the bot promised to check back on: the active ones first, then the newest. */
-  findFollowUps(id: string): Promise<BotFollowUp[]> {
+  /**
+   * The newest of what the bot promised to check back on, in one status when
+   * the query names it, and how many it has in that status.
+   */
+  findFollowUps(id: string, query: BotFollowUpsQuery = {}): Promise<BotFollowUpPage> {
     return callApi(BotsErrors.FETCH_FOLLOW_UPS_FAILED, async (api) => {
-      const { items } = await api.body(heyApiSdk.findBotFollowUps({ path: { id } }));
-      return items.map((row) => ({
-        id: row.id,
-        target: row.target,
-        status: row.status,
-        nextCheckAt: row.nextCheckAt ? new Date(row.nextCheckAt) : null,
-      }));
+      const { data, meta } = await api.body(
+        heyApiSdk.findBotFollowUps({ path: { id }, query: { ...query } }),
+      );
+      return {
+        followUps: data.map((row) => ({
+          id: row.id,
+          target: row.target,
+          status: row.status,
+          nextCheckAt: row.nextCheckAt ? new Date(row.nextCheckAt) : null,
+        })),
+        total: meta.total,
+      };
     });
   }
 
@@ -887,8 +917,8 @@ export class BotsRepository {
   /** The card the bot waits on, if any: at most one is pending. */
   findPendingApproval(id: string): Promise<BotApprovalEntity | null> {
     return callApi(BotsErrors.FETCH_APPROVALS_FAILED, async (api) => {
-      const data = await api.body(
-        heyApiSdk.findBotApprovals({ path: { id }, query: { status: 'pending' } }),
+      const { data } = await api.body(
+        heyApiSdk.findBotApprovals({ path: { id }, query: { status: 'pending', limit: 1 } }),
       );
       return data[0] ? toApproval(data[0]) : null;
     });
@@ -1110,11 +1140,16 @@ export class BotsRepository {
     });
   }
 
-  /** Newest first. */
-  findRevisions(id: string, name: BotDocumentName): Promise<BotDocumentRevisionEntity[]> {
+  /**
+   * One page of a document's history, newest first: the first without a
+   * cursor, then the one after the page whose `nextCursor` is passed.
+   */
+  findRevisions(id: string, name: BotDocumentName, cursor?: string): Promise<BotRevisionPage> {
     return callApi(BotsErrors.FETCH_REVISIONS_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findBotDocumentRevisions({ path: { id, name } }));
-      return data.map(toRevision);
+      const { data, meta } = await api.body(
+        heyApiSdk.findBotDocumentRevisions({ path: { id, name }, query: cursor ? { cursor } : {} }),
+      );
+      return { revisions: data.map(toRevision), nextCursor: meta.nextCursor ?? null };
     });
   }
 
@@ -1126,19 +1161,50 @@ export class BotsRepository {
     });
   }
 
-  /** A bot's routines, oldest first. */
-  findRoutines(id: string): Promise<BotRoutineEntity[]> {
+  /**
+   * One page of a bot's routines: oldest first, or (`next`) only the ones
+   * with a run coming or paused, the soonest run first.
+   */
+  findRoutines(
+    id: string,
+    page: { page?: number; limit?: number; order?: BotRoutineOrder } = {},
+  ): Promise<ListPageOf<BotRoutineEntity>> {
     return callApi(BotsErrors.FETCH_ROUTINES_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findBotRoutines({ path: { id } }));
-      return data.map(toRoutine);
+      const data = await api.body(heyApiSdk.findBotRoutines({ path: { id }, query: page }));
+      return {
+        items: data.data.map(toRoutine),
+        total: data.meta.total,
+        page: data.meta.page,
+        limit: data.meta.limit,
+        pages: data.meta.totalPages,
+      };
     });
   }
 
-  /** Every bot's routines in the workspace, oldest first, for `/automations`. */
-  findAllRoutines(): Promise<BotRoutineEntity[]> {
+  /** One page of every bot's routines in the workspace, oldest first, for `/automations`. */
+  findAllRoutines(filter: RoutinesFilter = {}): Promise<RoutinePage> {
     return callApi(BotsErrors.FETCH_ROUTINES_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findRoutines());
-      return data.map(toRoutine);
+      const data = await api.body(
+        heyApiSdk.findRoutines({
+          query: {
+            ...(filter.botId ? { botId: filter.botId } : {}),
+            ...(filter.status && filter.status !== 'all' ? { status: filter.status } : {}),
+            ...(filter.trigger ? { trigger: filter.trigger } : {}),
+            ...(filter.q ? { q: filter.q } : {}),
+            ...(filter.page ? { page: filter.page } : {}),
+            ...(filter.limit ? { limit: filter.limit } : {}),
+          },
+        }),
+      );
+      return {
+        items: data.data.map(toRoutine),
+        total: data.meta.total,
+        page: data.meta.page,
+        limit: data.meta.limit,
+        pages: data.meta.totalPages,
+        counts: data.counts,
+        facets: data.facets,
+      };
     });
   }
 
@@ -1236,19 +1302,30 @@ export class BotsRepository {
     });
   }
 
-  /** Settings → Memory: what the reader wrote about themselves, and what their bots learned. */
-  findPersonMemory(): Promise<PersonMemoryEntity> {
+  /** Settings → Memory, About you: what the reader wrote about themselves. */
+  findPersonAbout(): Promise<PersonAbout> {
     return callApi(BotsErrors.FETCH_PERSON_MEMORY_FAILED, async (api) =>
-      toPersonMemory(await api.body(heyApiSdk.findPersonMemory())),
+      toPersonAbout(await api.body(heyApiSdk.findPersonAbout())),
+    );
+  }
+
+  /**
+   * Settings → Memory, What your bots learned: one page of the facts about
+   * the reader, newest first: the first, or the one after `cursor`.
+   */
+  findPersonFacts(cursor?: string): Promise<PersonFactPage> {
+    return callApi(BotsErrors.FETCH_PERSON_MEMORY_FAILED, async (api) =>
+      toPersonFactPage(
+        await api.body(heyApiSdk.findPersonFacts({ query: cursor ? { cursor } : {} })),
+      ),
     );
   }
 
   /** Writes what the reader says about themselves; their bots read it every turn. */
-  saveAbout(about: string): Promise<{ about: string; updatedAt: Date | null }> {
-    return callApi(BotsErrors.SAVE_PERSON_ABOUT_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.updatePersonAbout({ body: { about } }));
-      return { about: data.about, updatedAt: data.updatedAt ? new Date(data.updatedAt) : null };
-    });
+  saveAbout(about: string): Promise<PersonAbout> {
+    return callApi(BotsErrors.SAVE_PERSON_ABOUT_FAILED, async (api) =>
+      toPersonAbout(await api.body(heyApiSdk.updatePersonAbout({ body: { about } }))),
+    );
   }
 
   clearMemory(id: string): Promise<void> {

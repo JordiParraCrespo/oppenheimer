@@ -3,25 +3,36 @@ import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
 import { BOT_FOLLOW_UP_REPOSITORY } from '../../bots-chat.di-tokens';
-import type { BotFollowUpRepositoryPort } from '../../database/bot-follow-up.repository.port';
-import type { BotFollowUpEntity } from '../../domain/bot-follow-up.entity';
+import type {
+  BotFollowUpPage,
+  BotFollowUpRepositoryPort,
+} from '../../database/bot-follow-up.repository.port';
+import { botFollowUpListCursor } from '../../domain/bot-list-cursor.policy';
 import { FindBotFollowUpsQuery } from './find-bot-follow-ups.query';
 
-/** How many follow-ups the list reads: the active ones, then the newest ended. */
-const FOLLOW_UPS_LIMIT = 50;
-
-/** A bot's follow-ups, the active first. A bot in another workspace is `BOTS_001`. */
+/**
+ * One page of a bot's follow-ups in one status, newest first, walked by key
+ * from the cursor, with how many it has in that status. A bot in another
+ * workspace is `BOTS_001`.
+ */
 @QueryHandler(FindBotFollowUpsQuery)
 export class FindBotFollowUpsQueryHandler
-  implements IQueryHandler<FindBotFollowUpsQuery, BotFollowUpEntity[]>
+  implements IQueryHandler<FindBotFollowUpsQuery, BotFollowUpPage>
 {
   constructor(
     @Inject(BOT_LOOKUP) private readonly lookup: BotLookupPort,
     @Inject(BOT_FOLLOW_UP_REPOSITORY) private readonly followUps: BotFollowUpRepositoryPort,
   ) {}
 
-  async execute({ scope, botId }: FindBotFollowUpsQuery): Promise<BotFollowUpEntity[]> {
+  async execute({
+    scope,
+    botId,
+    status,
+    limit,
+    cursor,
+  }: FindBotFollowUpsQuery): Promise<BotFollowUpPage> {
+    const after = cursor ? botFollowUpListCursor.decode(cursor, status) : undefined;
     const bot = await this.lookup.bot(scope, botId);
-    return this.followUps.findForBot(bot.organizationId, bot.id, FOLLOW_UPS_LIMIT);
+    return this.followUps.findPage(bot.organizationId, bot.id, status, limit, after);
   }
 }

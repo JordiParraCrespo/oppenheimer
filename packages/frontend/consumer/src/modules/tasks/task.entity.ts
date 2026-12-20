@@ -140,10 +140,20 @@ export interface TaskInput {
   blockedReason?: string | null;
 }
 
-/** A column change: first when `afterTaskId` is null, else directly after that task. */
-export interface TaskMove {
-  status: TaskStatus;
-  afterTaskId: string | null;
+/**
+ * A column change: first when `afterTaskId` is null, directly after that task
+ * otherwise, or after the column's last task with `position: 'end'`, which a
+ * board that has read only some of a column's pages can still name.
+ */
+export type TaskMove =
+  | { status: TaskStatus; afterTaskId: string | null; position?: undefined }
+  | { status: TaskStatus; position: 'end'; afterTaskId?: undefined };
+
+/** What `POST /tasks/{id}/move` is sent for `move`: one place, never both. */
+export function moveBodyOf(move: TaskMove): TaskMove {
+  return move.position === 'end'
+    ? { status: move.status, position: 'end' }
+    : { status: move.status, afterTaskId: move.afterTaskId };
 }
 
 export interface MilestoneInput {

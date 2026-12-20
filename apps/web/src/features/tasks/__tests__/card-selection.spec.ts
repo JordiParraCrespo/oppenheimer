@@ -87,13 +87,10 @@ describe('moving picked cards together', () => {
     expect(droppedMoves({ ...drop, id: 'a' }, ['a'])).toEqual([{ ...drop, id: 'a' }]);
   });
 
-  it('puts Move to’s cards at the foot of the column, under its last card that is not moving', () => {
-    expect(movesToColumn(['a', 'c'], 'review', ['r1', 'c', 'r2'])).toEqual([
-      { id: 'a', status: 'review', afterTaskId: 'r2' },
-      { id: 'c', status: 'review', afterTaskId: 'a' },
-    ]);
-    expect(movesToColumn(['a'], 'done', [])).toEqual([
-      { id: 'a', status: 'done', afterTaskId: null },
+  it('puts Move to’s cards at the end of the column, in board order, past cards the board has not read', () => {
+    expect(movesToColumn(['a', 'c'], 'review')).toEqual([
+      { id: 'a', status: 'review', position: 'end' },
+      { id: 'c', status: 'review', position: 'end' },
     ]);
   });
 });

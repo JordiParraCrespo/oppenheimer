@@ -1,13 +1,24 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { QueryBase } from '@oppenheimer/backend-ddd';
+import type { AutomationListFilter } from '../../domain/automation-read.types';
 
+/** One page of the workspace's session automations, oldest first. */
 export class FindAutomationsQuery extends QueryBase {
   readonly scope: AccessScope;
-  readonly projectId?: string;
+  readonly filter: Omit<AutomationListFilter, 'runTarget' | 'botId'>;
+  readonly page: number;
+  readonly limit: number;
 
-  constructor(props: { scope: AccessScope; projectId?: string }) {
+  constructor(props: {
+    scope: AccessScope;
+    filter: Omit<AutomationListFilter, 'runTarget' | 'botId'>;
+    page: number;
+    limit: number;
+  }) {
     super();
     this.scope = props.scope;
-    this.projectId = props.projectId;
+    this.filter = props.filter;
+    this.page = props.page;
+    this.limit = props.limit;
   }
 }

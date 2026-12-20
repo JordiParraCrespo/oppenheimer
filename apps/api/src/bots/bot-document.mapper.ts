@@ -2,11 +2,16 @@ import { Injectable } from '@nestjs/common';
 import type { Mapper } from '@oppenheimer/backend-ddd';
 import type { BotAuthor, BotDocumentName } from '@oppenheimer/shared';
 import { BotDocumentOrmEntity } from './database/bot-document.orm-entity';
+import type { BotDocumentRevisionPage } from './database/bot-document.repository.port';
 import { BotDocumentRevisionOrmEntity } from './database/bot-document-revision.orm-entity';
 import type { BotDocumentRevision } from './domain/bot.types';
 import { BotDocumentEntity } from './domain/bot-document.entity';
+import { encodeBotRevisionCursor } from './domain/bot-revision-cursor.policy';
 import { BotDocumentResponseDto } from './dtos/bot-document.response.dto';
-import { BotDocumentRevisionResponseDto } from './dtos/bot-document-revision.response.dto';
+import {
+  type BotDocumentRevisionPageResponseDto,
+  BotDocumentRevisionResponseDto,
+} from './dtos/bot-document-revision.response.dto';
 
 /** A document and its revisions. The `CHECK`s on both tables hold the unions read here. */
 @Injectable()
@@ -96,5 +101,20 @@ export class BotDocumentMapper
     dto.revertedFrom = revision.revertedFrom;
     dto.createdAt = revision.createdAt.toISOString();
     return dto;
+  }
+
+  /** A page of the walk, its cursor issued for the document it was read from. */
+  revisionPageToResponse(
+    page: BotDocumentRevisionPage,
+    name: BotDocumentName,
+    limit: number,
+  ): BotDocumentRevisionPageResponseDto {
+    return {
+      data: page.items.map((revision) => this.revisionToResponse(revision)),
+      meta: {
+        limit,
+        nextCursor: page.next === null ? null : encodeBotRevisionCursor(name, page.next),
+      },
+    };
   }
 }

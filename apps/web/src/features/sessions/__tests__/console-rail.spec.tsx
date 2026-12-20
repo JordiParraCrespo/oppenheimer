@@ -24,7 +24,7 @@ const waiting = vi.hoisted(() => ({ any: false, inbox: 0 as number | undefined, 
 
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useSessions: () => ({ data: 3 }),
-  useTasks: () => ({ data: 2 }),
+  useTaskCounts: () => ({ data: 2 }),
   useAnyBotNeedsInput: () => waiting.any,
   useInboxCount: () => waiting.inbox,
 }));

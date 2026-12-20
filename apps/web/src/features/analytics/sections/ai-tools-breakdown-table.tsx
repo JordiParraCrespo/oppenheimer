@@ -5,14 +5,17 @@ import {
   FigureTableRow,
 } from '@oppenheimer/design-system-web';
 import { useSuspenseToolAnalyticsBreakdown } from '@oppenheimer/frontend-consumer/react';
-import { ErrorAlert, formatPoints } from '@oppenheimer/frontend-web';
+import {
+  ErrorAlert,
+  formatPoints,
+  ListPager,
+  listPageOf,
+  useSearchPage,
+} from '@oppenheimer/frontend-web';
 import { useDeferredValue } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AnalyticsPager } from '../components/analytics-pager';
 import { ToolsBreakdownHead } from '../components/tools-breakdown-head';
-import { useAnalyticsPage } from '../hooks/use-analytics-page';
 import { useToolAnalyticsBreakdownQuery } from '../hooks/use-tool-analytics-breakdown-query';
-import { breakdownPageOf } from '../lib/analytics-page';
 import { shareOf, toolLabelOf } from '../lib/analytics-view';
 
 /**
@@ -25,7 +28,7 @@ export function AiToolsBreakdownTable({ locale }: { locale: string }) {
   const { t } = useTranslation();
   const query = useDeferredValue(useToolAnalyticsBreakdownQuery());
   const { data, error } = useSuspenseToolAnalyticsBreakdown(query);
-  const { setPage } = useAnalyticsPage();
+  const { setPage } = useSearchPage();
   const number = (value: number) => formatPoints(value, locale, 0);
 
   const failure = <ErrorAlert error={error} fallback={t('analytics.ai.tools.tableLoadFailed')} />;
@@ -56,7 +59,7 @@ export function AiToolsBreakdownTable({ locale }: { locale: string }) {
             </FigureTableCell>
           </FigureTableRow>
         ))}
-        <AnalyticsPager page={breakdownPageOf(data)} onPage={setPage} />
+        <ListPager page={listPageOf(data)} onPage={setPage} />
       </FigureTable>
     </>
   );

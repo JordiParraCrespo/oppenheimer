@@ -259,7 +259,6 @@ describe('the report', () => {
     tasks: new Map<string, WorkTask>(),
     retargets: [],
     milestones: [],
-    pace: new Map<string, number>(),
     sessionLinks: [],
     measuredFrom: null,
     blockedNow: 0,

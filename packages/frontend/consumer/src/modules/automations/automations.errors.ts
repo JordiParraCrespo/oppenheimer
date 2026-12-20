@@ -16,4 +16,12 @@ export const AutomationsErrors = {
   FETCH_RUNS_FAILED: { code: 'AUTOMATIONS_CLIENT_007', message: 'Failed to load runs' },
   FETCH_HISTORY_FAILED: { code: 'AUTOMATIONS_CLIENT_008', message: 'Failed to load run history' },
   PREVIEW_FAILED: { code: 'AUTOMATIONS_CLIENT_009', message: 'Failed to preview the trigger' },
+  RUNS_STOPPED_SHORT: {
+    code: 'AUTOMATIONS_CLIENT_010',
+    message: 'Not every run could be loaded',
+  },
+  SCHEDULES_STOPPED_SHORT: {
+    code: 'AUTOMATIONS_CLIENT_011',
+    message: 'Not every scheduled automation could be loaded',
+  },
 } as const satisfies Record<string, ErrorDefinition>;

@@ -6,3 +6,5 @@ export const WHATSAPP_DEVICE = Symbol('WHATSAPP_DEVICE');
 export const VOICE_NOTE_DECODER = Symbol('VOICE_NOTE_DECODER');
 export const WHATSAPP_CHAT_GRANT_REPOSITORY = Symbol('WHATSAPP_CHAT_GRANT_REPOSITORY');
 export const WHATSAPP_KNOWN_CHAT_REPOSITORY = Symbol('WHATSAPP_KNOWN_CHAT_REPOSITORY');
+/** A number's chats as Settings lists them, merged, narrowed and paged in the database. */
+export const WHATSAPP_CHAT_ROUTE_REPOSITORY = Symbol('WHATSAPP_CHAT_ROUTE_REPOSITORY');

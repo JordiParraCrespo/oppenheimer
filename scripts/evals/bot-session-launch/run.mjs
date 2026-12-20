@@ -115,7 +115,7 @@ async function observe(call, botId, content) {
   let conversation = null;
   while (Date.now() < deadline) {
     const pending = await call('GET', `/bots/${botId}/approvals?status=pending`);
-    card = pending.find((approval) => approval.turnId === turn.id) ?? null;
+    card = pending.data.find((approval) => approval.turnId === turn.id) ?? null;
     conversation = await call('GET', `/bots/${botId}/conversation`);
     const status = conversation.turns.find((candidate) => candidate.id === turn.id)?.status;
     if (card || ENDED.has(status)) break;

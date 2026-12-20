@@ -6,6 +6,7 @@ import {
   type TaskResponseDto,
   type WorkAnalyticsResponseDto,
   type WorkDurationDto,
+  type WorkMilestonesResponseDto,
   type WorkRowDto,
 } from '@oppenheimer/api-client';
 import { callApi } from '@oppenheimer/frontend-core';
@@ -16,10 +17,12 @@ import {
   toCreateSessionRequest,
   toStartCloudSessionRequest,
 } from '../sessions/sessions.repository';
+import type { BoardCounts, BoardFilter, TaskColumnPage } from './board';
 import type { PlanStats, PlanStatsQuery, PlanStatsTotals } from './plan-stats';
 import {
   MilestoneEntity,
   type MilestoneInput,
+  moveBodyOf,
   type TaskEntity as Task,
   TaskEntity,
   type TaskFilter,
@@ -27,7 +30,14 @@ import {
   type TaskMove,
 } from './task.entity';
 import { TasksErrors } from './tasks.errors';
-import type { WorkAnalytics, WorkAnalyticsQuery, WorkDuration, WorkRow } from './work-analytics';
+import type {
+  WorkAnalytics,
+  WorkAnalyticsQuery,
+  WorkDuration,
+  WorkMilestonePage,
+  WorkMilestonesQuery,
+  WorkRow,
+} from './work-analytics';
 
 /** A period's totals, with what was not measured as `null` whether the API left it out or sent it. */
 function toTotals(data: PlanStatsTotalsDto): PlanStatsTotals {
@@ -124,6 +134,60 @@ export class TasksRepository {
     });
   }
 
+  /**
+   * One page of a board column, narrowed as the board is: the first without a
+   * cursor, then the one after the page whose `nextCursor` is passed. A board
+   * narrowed to no project has no cards, and asks nothing.
+   */
+  findColumn(status: TaskStatus, filter: BoardFilter, cursor?: string): Promise<TaskColumnPage> {
+    if (filter.projectIds?.length === 0) {
+      return Promise.resolve({ tasks: [], total: 0, nextCursor: null });
+    }
+    return callApi(TasksErrors.FETCH_LIST_FAILED, async (api) => {
+      const { data, meta } = await api.body(
+        heyApiSdk.findTaskColumn({
+          path: { status },
+          query: {
+            ...(filter.projectIds ? { projectIds: filter.projectIds.join(',') } : {}),
+            ...(filter.milestoneId ? { milestoneId: filter.milestoneId } : {}),
+            ...(cursor ? { cursor } : {}),
+          },
+        }),
+        (body) => Array.isArray(body.data),
+      );
+      return { tasks: data.map(toTask), total: meta.total, nextCursor: meta.nextCursor ?? null };
+    });
+  }
+
+  /**
+   * The board header's counts under `filter`, counted by the API; overdue is
+   * counted against `today`, the reader's day. A board narrowed to no project
+   * counts nothing, without asking.
+   */
+  findCounts(filter: BoardFilter, today: string): Promise<BoardCounts> {
+    if (filter.projectIds?.length === 0) {
+      return Promise.resolve({ open: 0, doing: 0, done: 0, overdue: 0 });
+    }
+    return callApi(TasksErrors.FETCH_LIST_FAILED, async (api) => {
+      const counts = await api.body(
+        heyApiSdk.findTaskCounts({
+          query: {
+            today,
+            ...(filter.projectIds ? { projectIds: filter.projectIds.join(',') } : {}),
+            ...(filter.milestoneId ? { milestoneId: filter.milestoneId } : {}),
+          },
+        }),
+        (body) => typeof body.open === 'number',
+      );
+      return {
+        open: counts.open,
+        doing: counts.doing,
+        done: counts.done,
+        overdue: counts.overdue,
+      };
+    });
+  }
+
   create(input: TaskInput): Promise<Task> {
     return callApi(TasksErrors.SAVE_FAILED, async (api) => {
       const data = await api.body(heyApiSdk.createTask({ body: { status: 'todo', ...input } }));
@@ -141,7 +205,7 @@ export class TasksRepository {
 
   move(id: string, move: TaskMove): Promise<Task> {
     return callApi(TasksErrors.MOVE_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.moveTask({ path: { id }, body: move }));
+      const data = await api.body(heyApiSdk.moveTask({ path: { id }, body: moveBodyOf(move) }));
       return toTask(data);
     });
   }
@@ -218,6 +282,14 @@ export class TasksRepository {
     });
   }
 
+  /** One page of the Work tab's open milestones, late ones first. */
+  findWorkMilestones(query: WorkMilestonesQuery): Promise<WorkMilestonePage> {
+    return callApi(TasksErrors.FETCH_WORK_FAILED, async (api) => {
+      const data = await api.body(heyApiSdk.findWorkMilestones({ query }));
+      return toWorkMilestonePage(data);
+    });
+  }
+
   findMilestones(): Promise<MilestoneEntity[]> {
     return callApi(TasksErrors.FETCH_MILESTONES_FAILED, async (api) => {
       const data = await api.body(heyApiSdk.findMilestones());
@@ -273,7 +345,6 @@ function toWorkAnalytics(data: WorkAnalyticsResponseDto): WorkAnalytics {
     to: data.to,
     days: data.days,
     weeks: data.weeks,
-    truncated: data.truncated,
     tiles: {
       ...tiles,
       cycleTime: toDuration(tiles.cycleTime),
@@ -291,12 +362,7 @@ function toWorkAnalytics(data: WorkAnalyticsResponseDto): WorkAnalytics {
       doing: week.doing ?? null,
       review: week.review ?? null,
     })),
-    milestones: data.milestones.map((milestone) => ({
-      ...milestone,
-      targetDate: milestone.targetDate ?? null,
-      projectedDate: milestone.projectedDate ?? null,
-    })),
-    milestonesTruncated: data.milestonesTruncated,
+    openMilestones: data.openMilestones,
     todoMeasuredFrom: data.todoMeasuredFrom ?? null,
     todo: data.todo.map((day) => ({
       day: day.day,
@@ -305,5 +371,20 @@ function toWorkAnalytics(data: WorkAnalyticsResponseDto): WorkAnalytics {
     })),
     projects: data.projects.map(toWorkRow),
     milestoneRows: data.milestoneRows.map(toWorkRow),
+  };
+}
+
+/** A page of open milestones, with what has no date as `null` whether the API left it out or sent it. */
+function toWorkMilestonePage({ data, meta }: WorkMilestonesResponseDto): WorkMilestonePage {
+  return {
+    rows: data.map((milestone) => ({
+      ...milestone,
+      targetDate: milestone.targetDate ?? null,
+      projectedDate: milestone.projectedDate ?? null,
+    })),
+    total: meta.total,
+    page: meta.page,
+    limit: meta.limit,
+    pages: meta.totalPages,
   };
 }

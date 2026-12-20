@@ -15,6 +15,8 @@ export type {
   PullRequestQueueName,
   PullRequestScope,
   ReadRefusal,
+  RepositoriesFilter,
+  RepositoryPage,
   UnreadableRepository,
   WatchedRepository,
 } from './pull-request.entity';

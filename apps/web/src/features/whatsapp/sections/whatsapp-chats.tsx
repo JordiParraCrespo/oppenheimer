@@ -7,25 +7,31 @@ import {
   SearchableFacetSelect,
   SettingsGroup,
 } from '@oppenheimer/design-system-web';
-import type { BotEntity, WhatsappAccountEntity } from '@oppenheimer/frontend-consumer';
+import {
+  type BotEntity,
+  chatsLeftBy,
+  type WhatsappAccountEntity,
+} from '@oppenheimer/frontend-consumer';
 import { useSuspenseWhatsappChats } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
-import { useState } from 'react';
+import type { WhatsappChatsBy } from '@oppenheimer/shared/schemas/whatsapp';
+import { useDeferredValue, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChatSearchField } from '@/features/whatsapp/components/chat-search-field';
 import { WhatsappOwnerChatRow } from '@/features/whatsapp/components/whatsapp-owner-chat-row';
 import { useChatsFilter } from '@/features/whatsapp/hooks/use-chats-filter';
-import { CHATS_PAGE_SIZE, type ChatsBy, filterChats } from '@/features/whatsapp/lib/chat-filter';
 import { CHAT_TABS, type ChatTab } from '@/features/whatsapp/lib/chats-search';
 import { WhatsappChatRow } from '@/features/whatsapp/sections/whatsapp-chat-row';
 import { WhatsappChatsBulk } from '@/features/whatsapp/sections/whatsapp-chats-bulk';
 
 /**
- * Every chat a number has seen, with who answers each: groups or people, a
- * search, a filter by who answers (with what picking it would leave), the
- * page's rows, each with its own picker, and, once some are ticked, the bar
- * that answers them all at once. The narrowing lives in the address; the
- * ticks live here, and clear when the narrowing changes.
+ * A number's chats, with who answers each, one page at a time from the API:
+ * groups or people, a search, a filter by who answers (with what picking it
+ * would leave), the page's rows, each with its own picker, and, once some are
+ * ticked, the bar that answers them all at once. The narrowing lives in the
+ * address and is the API's to apply and count; the page on screen stays, dimmed,
+ * while the next one loads. The ticks live here, and clear when the
+ * narrowing changes.
  */
 export function WhatsappChats({
   account,
@@ -35,16 +41,15 @@ export function WhatsappChats({
   bots: readonly BotEntity[];
 }) {
   const { t } = useTranslation();
-  const { data: chats, error } = useSuspenseWhatsappChats(account.id);
-  const { filter, setTab, setQuery, setBy, setPage } = useChatsFilter();
+  const { filter, query: asked, setTab, setQuery, setBy, setPage, clear } = useChatsFilter();
+  const query = useDeferredValue(asked);
+  const { data: page, error } = useSuspenseWhatsappChats(account.id, query);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const defaultBotName = bots.find((bot) => bot.id === account.answeringBotId)?.name ?? null;
-  const owner = account.ownerNumber
-    ? { number: account.ownerNumber, title: t('settings.whatsapp.chats.you') }
-    : null;
-  const view = filterChats(chats, filter, account.answeringBotId, owner);
-  const onPage = view.rows.flatMap((row) => (row.kind === 'chat' ? [row.key] : []));
+  const onPage = page.rows.flatMap((row) => (row.isOwner ? [] : [row.chatId]));
   const allTicked = onPage.length > 0 && onPage.every((id) => ticked.has(id));
+  const { facets } = page;
+  const narrowed = Boolean(filter.query.trim()) || filter.by !== 'all';
   const narrow = (apply: () => void) => {
     setTicked(new Set());
     apply();
@@ -57,7 +62,7 @@ export function WhatsappChats({
       return next;
     });
 
-  const byOptions: { value: ChatsBy; label: string }[] = [
+  const byOptions: { value: WhatsappChatsBy; label: string }[] = [
     { value: 'all', label: t('settings.whatsapp.chats.byAll') },
     { value: 'answered', label: t('settings.whatsapp.chats.byAnswered') },
     { value: 'none', label: t('settings.whatsapp.chats.none') },
@@ -69,8 +74,8 @@ export function WhatsappChats({
     <div className="flex flex-col gap-2.5">
       <p className="m-0 px-1 text-sm text-fg-muted">
         {t('settings.whatsapp.chats.summary', {
-          answered: view.answeredCount,
-          count: view.count,
+          answered: facets.answeredCount,
+          count: facets.count,
         })}
       </p>
       <ErrorAlert error={error} fallback={t('settings.whatsapp.chats.loadFailed')} />
@@ -82,7 +87,7 @@ export function WhatsappChats({
           onValueChange={(tab) => narrow(() => setTab(tab as ChatTab))}
         >
           {CHAT_TABS.map((tab) => (
-            <PillTab key={tab} value={tab} count={view.tabCounts[tab]}>
+            <PillTab key={tab} value={tab} count={facets.tabCounts[tab]}>
               {t(`settings.whatsapp.chats.tabs.${tab}`)}
             </PillTab>
           ))}
@@ -90,16 +95,19 @@ export function WhatsappChats({
         <ChatSearchField
           label={t('settings.whatsapp.chats.search')}
           value={filter.query}
-          onChange={(query) => narrow(() => setQuery(query))}
+          onChange={(words) => narrow(() => setQuery(words))}
         />
         <SearchableFacetSelect
           size="sm"
           label={t('settings.whatsapp.chats.byLabel')}
           value={filter.by}
-          onValueChange={(by) => narrow(() => setBy(by))}
-          options={byOptions.map((option) => ({ ...option, count: view.byCount(option.value) }))}
+          onValueChange={(by) => narrow(() => setBy(by as WhatsappChatsBy))}
+          options={byOptions.map((option) => ({
+            ...option,
+            count: chatsLeftBy(facets, option.value),
+          }))}
           searchPlaceholder={t('settings.whatsapp.chats.bySearch')}
-          emptyText={(query) => t('settings.whatsapp.chats.byNoMatch', { query })}
+          emptyText={(words) => t('settings.whatsapp.chats.byNoMatch', { query: words })}
         />
       </div>
       {ticked.size > 0 ? (
@@ -111,87 +119,98 @@ export function WhatsappChats({
           onDone={() => setTicked(new Set())}
         />
       ) : null}
-      {view.total === 0 ? (
-        <EmptyState>
-          <EmptyState.Header>
-            <EmptyState.Title>
-              {view.count === 0
-                ? t('settings.whatsapp.chats.emptyTitle')
-                : t('settings.whatsapp.chats.noMatch')}
-            </EmptyState.Title>
-            {view.count === 0 ? (
-              <EmptyState.Description>
-                {t('settings.whatsapp.chats.emptyDescription')}
-              </EmptyState.Description>
+      <div
+        aria-busy={asked !== query || undefined}
+        className="flex flex-col gap-2.5 transition-opacity aria-busy:opacity-60"
+      >
+        {page.total === 0 ? (
+          <EmptyState>
+            <EmptyState.Header>
+              <EmptyState.Title>
+                {facets.count === 0
+                  ? t('settings.whatsapp.chats.emptyTitle')
+                  : t('settings.whatsapp.chats.noMatch')}
+              </EmptyState.Title>
+              {facets.count === 0 ? (
+                <EmptyState.Description>
+                  {t('settings.whatsapp.chats.emptyDescription')}
+                </EmptyState.Description>
+              ) : null}
+            </EmptyState.Header>
+            {facets.count > 0 && narrowed ? (
+              <Button size="sm" variant="secondary" onClick={() => narrow(clear)}>
+                {t('settings.whatsapp.chats.clearFilters')}
+              </Button>
             ) : null}
-          </EmptyState.Header>
-        </EmptyState>
-      ) : (
-        <>
-          <SettingsGroup>
-            <div className="flex items-center gap-3 py-2 pl-5 text-[12px] text-fg-subtle">
-              <Checkbox
-                aria-label={t('settings.whatsapp.chats.selectPage')}
-                checked={allTicked}
-                onCheckedChange={(checked) =>
-                  setTicked((previous) => {
-                    const next = new Set(previous);
-                    for (const id of onPage) {
-                      if (checked === true) next.add(id);
-                      else next.delete(id);
-                    }
-                    return next;
-                  })
-                }
-              />
-              {t('settings.whatsapp.chats.selectPage')}
+          </EmptyState>
+        ) : (
+          <>
+            <SettingsGroup>
+              <div className="flex items-center gap-3 py-2 pl-5 text-[12px] text-fg-subtle">
+                <Checkbox
+                  aria-label={t('settings.whatsapp.chats.selectPage')}
+                  checked={allTicked}
+                  disabled={onPage.length === 0}
+                  onCheckedChange={(checked) =>
+                    setTicked((previous) => {
+                      const next = new Set(previous);
+                      for (const id of onPage) {
+                        if (checked === true) next.add(id);
+                        else next.delete(id);
+                      }
+                      return next;
+                    })
+                  }
+                />
+                {t('settings.whatsapp.chats.selectPage')}
+              </div>
+              {page.rows.map((row) =>
+                row.isOwner ? (
+                  <WhatsappOwnerChatRow
+                    key={row.chatId}
+                    number={account.ownerNumber ?? row.phone ?? row.chatId}
+                    defaultBotName={defaultBotName}
+                  />
+                ) : (
+                  <WhatsappChatRow
+                    key={row.chatId}
+                    chat={row}
+                    bots={bots}
+                    defaultBotName={defaultBotName}
+                    selected={ticked.has(row.chatId)}
+                    onSelect={(on) => tick(row.chatId, on)}
+                  />
+                ),
+              )}
+            </SettingsGroup>
+            <div className="flex items-center gap-2 px-1 text-sm text-fg-muted">
+              <span className="flex-1">
+                {t('settings.whatsapp.chats.range', {
+                  from: (page.page - 1) * page.limit + 1,
+                  to: (page.page - 1) * page.limit + page.rows.length,
+                  count: page.total,
+                })}
+              </span>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={page.page <= 1}
+                onClick={() => setPage(page.page - 1)}
+              >
+                {t('settings.whatsapp.chats.previous')}
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={page.page >= page.pages}
+                onClick={() => setPage(page.page + 1)}
+              >
+                {t('settings.whatsapp.chats.next')}
+              </Button>
             </div>
-            {view.rows.map((row) =>
-              row.kind === 'owner' ? (
-                <WhatsappOwnerChatRow
-                  key={row.key}
-                  number={row.number}
-                  defaultBotName={defaultBotName}
-                />
-              ) : (
-                <WhatsappChatRow
-                  key={row.key}
-                  chat={row.chat}
-                  bots={bots}
-                  defaultBotName={defaultBotName}
-                  selected={ticked.has(row.key)}
-                  onSelect={(on) => tick(row.key, on)}
-                />
-              ),
-            )}
-          </SettingsGroup>
-          <div className="flex items-center gap-2 px-1 text-sm text-fg-muted">
-            <span className="flex-1">
-              {t('settings.whatsapp.chats.range', {
-                from: (view.page - 1) * CHATS_PAGE_SIZE + 1,
-                to: (view.page - 1) * CHATS_PAGE_SIZE + view.rows.length,
-                count: view.total,
-              })}
-            </span>
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={view.page <= 1}
-              onClick={() => setPage(view.page - 1)}
-            >
-              {t('settings.whatsapp.chats.previous')}
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={view.page >= view.pages}
-              onClick={() => setPage(view.page + 1)}
-            >
-              {t('settings.whatsapp.chats.next')}
-            </Button>
-          </div>
-        </>
-      )}
+          </>
+        )}
+      </div>
     </div>
   );
 }
