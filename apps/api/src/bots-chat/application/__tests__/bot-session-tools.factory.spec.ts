@@ -946,6 +946,29 @@ describe('BotSessionToolsFactory', () => {
       expect(commandBus.execute).not.toHaveBeenCalled();
     });
 
+    // What breaks this: a bot writing into a cloud session the person
+    // answers at its vendor (#1342: cloud sessions are watch-only).
+    const CLOUD_SESSION = '9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f';
+    it('refuses to prompt or answer a cloud session, before any card, with its link', async () => {
+      for (const permission of ['auto', 'full'] as const) {
+        const { commandBus, approvals, queryBus, call } = setup(permission);
+        readsBack(queryBus, cursorSession());
+        const sent = await call('send_to_session', { session_id: CLOUD_SESSION, text: 'Go on' });
+        const answered = await call('answer_session', {
+          session_id: CLOUD_SESSION,
+          decision_id: 'd-1',
+          option: 0,
+        });
+        for (const result of [sent, answered]) {
+          expect(result.isError).toBe(true);
+          expect(result.content).toContain('you can read and follow it, but not write to it');
+          expect(result.content).toContain('https://cursor.com/agents?id=bc-session-1');
+        }
+        expect(approvals.request).not.toHaveBeenCalled();
+        expect(commandBus.execute).not.toHaveBeenCalled();
+      }
+    });
+
     it('launches Cursor through the sessions’ own cloud command, with no host, and returns its Cursor URL', async () => {
       const { commandBus, queryBus, call } = setup('full');
       readsBack(queryBus, cursorSession());

@@ -61,17 +61,9 @@ Session {{sessionId}} {{what}} (after {{waitedSeconds}}s). get_session shows its
 
 show an image with show_session_file; the others stay on the host.
 
-<!-- fragment: check-in-task-not-running -->
-
-Its task is not running, so no look was set: you are woken when it next needs input or ends.
-
-<!-- fragment: check-in-as-asked -->
-
-and once in {{minutes}} minutes, as you asked
-
 <!-- fragment: check-in-while-it-runs -->
 
-While it runs you are also woken for looks at how it is going: {{firstMinutes}} minutes from now, then every {{everyMinutes}} minutes, {{looks}} looks in all{{asked}}. After those, only its end or a question wakes you.
+While it runs you are also woken for a look at how it is going when something moved: at most every 10 minutes, less often the longer nothing does.
 
 <!-- fragment: cloud-check-task-name-model -->
 
@@ -137,7 +129,7 @@ Start it hidden from the person's sidebar in the console (default false): for wo
 
 Starts an agent with a task, in the cloud or on one of the person's hosts.
 
-Starts an agent with a task and returns at once with the session's id; the agent works on its own. A cloud session is the default for work on a repository: it runs at its vendor, on none of the person's machines, and the answer gives the vendor's link once it exists. Use where: host for work that needs a real computer (a browser or a desktop app, the person's files, a shell on that machine) or a folder already on a host; a folder, an agent only a host runs, or full access start on a host by themselves. A host that is offline queues the session: report it as queued, not running. A cloud answer with no link is not a start: it is still starting, queued or failed; get_session shows the link, or sessions_read why it failed. A claude-code or codex cloud session takes its follow-ups and answers at its vendor, not with send_to_session or answer_session; a cursor cloud session takes send_to_session once its run ends. For several cloud sessions at once ({{min}} to {{max}}: a batch, one session per module, the same brief on several repositories), give sessions instead of task, one entry per session, rather than calling once per session: the person answers one card, not one per session, and every start runs at the same time, so the whole batch takes about as long as one start. Each entry takes one cloud session's fields, model, effort, permission and base_branch included, so a batch launches exactly what single starts would. Every entry is checked before the card is raised: one that cannot start refuses the whole call, naming it, and nothing starts. The answer has one line per session, in the order given, with its link at the vendor or why it has none; one that failed does not stop the others. A call that names no project_id (and no folder) starts nothing and is refused at once, before any card, so you can call again in the same turn. You are woken when a session needs input or ends, unless watch is false.
+Starts an agent with a task and returns at once with the session's id; the agent works on its own. A cloud session is the default for work on a repository: it runs at its vendor, on none of the person's machines, and the answer gives the vendor's link once it exists. Use where: host for work that needs a real computer (a browser or a desktop app, the person's files, a shell on that machine) or a folder already on a host; a folder, an agent only a host runs, or full access start on a host by themselves. A host that is offline queues the session: report it as queued, not running. A cloud answer with no link is not a start: it is still starting, queued or failed; get_session shows the link, or sessions_read why it failed. You only watch a cloud session: you never write to it, so its follow-ups and answers are the person's, at its vendor, not send_to_session or answer_session. For several cloud sessions at once ({{min}} to {{max}}: a batch, one session per module, the same brief on several repositories), give sessions instead of task, one entry per session, rather than calling once per session: the person answers one card, not one per session, and every start runs at the same time, so the whole batch takes about as long as one start. Each entry takes one cloud session's fields, model, effort, permission and base_branch included, so a batch launches exactly what single starts would. Every entry is checked before the card is raised: one that cannot start refuses the whole call, naming it, and nothing starts. The answer has one line per session, in the order given, with its link at the vendor or why it has none; one that failed does not stop the others. A call that names no project_id (and no folder) starts nothing and is refused at once, before any card, so you can call again in the same turn. You are woken when a session needs input or ends, unless watch is false.
 
 Limits: the task is at most {{maxBytes}} bytes.
 
@@ -325,9 +317,18 @@ It opens at {{link}} for the person, signed in to the console; this chat draws n
 
 Sends a follow-up prompt to a session whose agent is waiting for one.
 
-Types a prompt into the agent as a person would: new instructions, a correction, the next step. It works only while the agent waits at its prompt (get_session shows the group: idle or ready for review). While it works, the prompt is refused and nothing is queued, so end your turn and let your watch wake you when it is back at its prompt. When the agent asks a question or a permission, use answer_session. A closed session takes no prompt. A stopped one takes none until restart_session brings it back. A cursor cloud session takes it as a new run once its last run ended; a claude-code or codex cloud session takes none (it is answered at its vendor). The answer gives the log entry the prompt was sent at: sessions_read with that after_seq shows what followed, sessions_read the agent's own words. You are woken when the task it starts needs input or ends, unless watch is false.
+Types a prompt into the agent as a person would: new instructions, a correction, the next step. It works only while the agent waits at its prompt (get_session shows the group: idle or ready for review). While it works, the prompt is refused and nothing is queued, so end your turn and let your watch wake you when it is back at its prompt. When the agent asks a question or a permission, use answer_session. A closed session takes no prompt. A stopped one takes none until restart_session brings it back. A cloud session takes none from you: it is answered at its vendor, so give the person its link. The answer gives the log entry the prompt was sent at: sessions_read with that after_seq shows what followed, sessions_read the agent's own words. You are woken when the task it starts needs input or ends, unless watch is false.
 
 Limits: the prompt is at most {{maxBytes}} bytes (UTF-8).
+
+<!-- fragment: cloud-watch-only -->
+<!-- Decided 2026-12-19 (#1342, "babysitting"): a bot starts, reads and follows a cloud session, and the person answers it at its vendor. -->
+
+Session {{id}} runs in the cloud, at its vendor: you can read and follow it, but not write to it, so nothing was sent. Tell the person in a sentence or two what it needs, and give them its link to answer it there: {{link}}
+
+<!-- fragment: cloud-link-in-get-session -->
+
+get_session shows it
 
 <!-- fragment: send-to-session-stopped -->
 

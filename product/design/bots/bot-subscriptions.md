@@ -87,10 +87,11 @@ lookaround, backreferences, unknown escapes and repeats past 1000. The subscript
 the task ends and its pattern never matched, the wake says so: "it never
 printed a line matching …".
 
-**Waiting inside a turn.** `wait_for_session` blocks, for at most 120
+**Waiting inside a turn.** `wait_for_session` blocks, for at most 60
 seconds, until the session's task stops for something a watch wakes for,
-or the session is closed. It does this at most 3 times a turn, because a
-turn stops after 4 minutes. A longer wait is a watch.
+or the session is closed, once a turn (2026-12-19, #1352; it was 120
+seconds, 3 times a turn): it is for a task about to end that the bot wants
+to report on in the same reply. A longer wait is a watch.
 
 ## 3. Subscribing
 
@@ -200,7 +201,7 @@ This is that check, for one task:
   records nothing on the subscription, so the task's end still wakes the bot.
 - **Cost.** One read per task handed off, and a turn only when it is stuck.
 
-### 4.2 Looking at the work, every few minutes
+### 4.2 Looking at the work, when it moves
 
 The wakes and the stall check speak for a task that changed state or never
 got going. A task that got going and then drifts (the agent idle at its
@@ -210,17 +211,34 @@ nothing, and the owner had to say "you should be babysitting this"
 (Facturas, 2026-11-10). A person who delegates does not wait to be told it is
 done: they look over the work every so often. So does a bot now:
 
-- **When.** The stall check is the first of up to six checks of the task
-  (`BOT_PROGRESS_CHECKS_PER_TASK`): at five minutes, then every ten
-  (`BOT_PROGRESS_CHECK_INTERVAL_MS`), the last at 55. Each stages the next
-  while the task is live. Past that the bot's hourly heartbeat
-  (`bot-routines.md` §6) covers it with everything else it looks after.
+- **When** (2026-12-19, #1342 "babysitting"; it was six checks, at five
+  minutes then every ten, the last at 55). The stall check runs at five
+  minutes; after it the checks back off while nothing new is seen, 10, 20,
+  40, then every 60 minutes (`BOT_LOOK_GAPS_MS`), and any new activity
+  starts them over at 10. Each stages the next while the task is live,
+  carrying in its job what it saw (`LookState`), so nothing is stored for it.
+- **No look without new activity.** A check compares the session with what
+  the last one saw (`activityMarkOf`: the task and its state, the session's
+  state, the agent starting or stopping work, and what it reports doing; a
+  heartbeat of the same state is not news). Nothing new is no turn at all:
+  zero tokens. Events (input needed, an end, a failure, a match, a notice)
+  stay the main signal, unchanged.
+- **A ceiling.** After a day with nothing new (`BOT_QUIET_CEILING_MS`), the
+  check wakes the bot once (`subscription:<id>:<seq>:quiet-day`, drawn as a
+  stall), which tells the person, with `notify`, and the regular looks stop;
+  events still wake it. The numbers are a starting point to tune against
+  real use. The day applies whatever the task waits on (a person who never
+  answers, a host that stays offline): the looks stop quietly there, since
+  that wake already told the person. Two chains of looks on one task (a
+  second follow, a watch) wake the bot once for one change: a look is keyed
+  by the activity it saw, not by its number.
 - **What it decides** (`checkFor`, pure). A stall, as §4.1, first, once. A
-  task still `queued` or `in_progress` otherwise wakes the bot for a look,
-  once per check (`subscription:<id>:<seq>:progress:<n>`), whatever its drive
-  or place: what the agent has done is in its transcript, not its state. A
-  task waiting on a person, or whose stall was told, is looked at again later
-  without a wake. A task over, superseded or a session closed ends the checks.
+  task still `queued` or `in_progress` that moved since the last check wakes
+  the bot for a look (`subscription:<id>:<seq>:progress:<n>`), whatever its
+  drive or place: what the agent has done is in its transcript, not its
+  state. A task waiting on a person, or whose stall was told, or with
+  nothing new, is looked at again later without a wake. A task over,
+  superseded or a session closed ends the checks.
 - **What the bot does.** Reads what the agent did (`sessions_read`,
   else `get_session`) against the task. Moved on since its last line about it:
   one line under "Checked on session *name*" saying where it stands, what the
@@ -239,13 +257,17 @@ done: they look over the work every so often. So does a bot now:
   only at its end, so a bot that read a session it had not started and
   told the owner it would check once the agent pushed was never woken for
   it (Facturas, the same evening).
-- **A look the bot asks for** (2026-11-10). `watch_session` takes
-  `check_in_minutes` (1 to 60): one more look at the running task at that
-  time, for when it told the person it would check back then. It is a
-  check like the others, numbered by the minute it is due
-  (`requestedCheckNumber`), so it never shares a key with a regular check
-  already delivered and stages none after it. A task not running sets
-  none, and the answer says so: its end, or the next task, wakes the bot.
+- **A look the bot asks for** (2026-11-10, cut 2026-12-19). `watch_session`
+  took `check_in_minutes` (1 to 60) for one more look at a time the bot
+  named. It is cut (#1352): `check_back` does timed looks, with a deadline
+  and a condition, for a session as for anything else. A look already
+  queued that way (numbered by the minute it was due, past
+  `BOT_REGULAR_CHECKS_MAX`) still runs once and stages nothing after it.
+- **Cloud sessions are watch-only** (2026-12-19, #1342). A bot starts, reads
+  and follows a cloud session, but never writes to it: `send_to_session` and
+  `answer_session` refuse one before any card, with its link, and when one
+  needs input the bot tells the person and gives the link to answer it at
+  its vendor.
 - **Promises** (2026-11-10). The prompt says never to tell the person the
   bot will check back, report or carry on once something finishes unless
   something will wake it for it: the sessions it started, prompted or

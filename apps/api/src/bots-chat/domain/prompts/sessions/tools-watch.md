@@ -2,7 +2,7 @@
 
 <!-- fragment: handed-off -->
 
-You are subscribed to it. You will be woken if it has not got going after a few minutes, when its task needs input or ends, and for looks at how it is going while it runs. End your turn now and report that it has started; do not wait for it.
+You are subscribed to it. You will be woken if it has not got going after a few minutes, when its task needs input or ends, and while it runs, for a look when something moved (at most every 10 minutes, less often the longer nothing does; once after a day with nothing new). End your turn now and report that it has started; do not wait for it.
 
 <!-- fragment: not-followed -->
 
@@ -28,7 +28,7 @@ Only a session has a terminal to watch. Watch a session on a host with a pattern
 
 Follows a session so you are woken when its task needs input or ends.
 
-Subscribes you to a session: you are woken with a turn of your own when its task needs input, finishes, fails or is stopped, so you need not check on it or be asked. Sessions you start with sessions_start, prompt with send_to_session or unblock with answer_session are followed already; use this for any other. While the task you follow runs you are also woken for looks at how it is going (see the answer for when), and check_in_minutes adds one look at a time you choose. until decides which tasks count; pattern adds a watch on the terminal of a session on a host. Use list_watches to see what you follow and unwatch_session to stop.
+Subscribes you to a session: you are woken with a turn of your own when its task needs input, finishes, fails or is stopped, so you need not check on it or be asked. Sessions you start with sessions_start, prompt with send_to_session or unblock with answer_session are followed already; use this for any other. While the task you follow runs you are also woken for a look at how it is going when something moved (at most every 10 minutes, less often the longer nothing does); for a look at a time you choose, use check_back. until decides which tasks count; pattern adds a watch on the terminal of a session on a host. Use list_watches to see what you follow and unwatch_session to stop.
 
 Limits: at most {{subscriptionWakeLimit}} wakes per watch, matches included, and {{subscriptionsPerBot}} watched sessions and pull requests in all.
 
@@ -47,10 +47,6 @@ Why you follow it, in one line; you are reminded of it when it wakes you. Option
 <!-- fragment: watch-session-pattern -->
 
 A regular expression (RE2: no lookaround or backreferences) for a new line of the terminal that should wake you, such as "FAIL|Error" or "Tests: \d+ passed". Optional; host sessions only, a cloud session has no terminal. You are told it matched and how often, never the line: read the session to see why.
-
-<!-- fragment: watch-session-check-in-minutes -->
-
-One extra look at its running task this many minutes from now, even if nothing has happened. Optional; for when you told the person you would check back at a time.
 
 <!-- fragment: watch-session-answer -->
 
@@ -114,7 +110,7 @@ Waits inside this turn, up to {{sessionWaitMaxSeconds}} seconds, for a short ses
 
 Waits until a session's current task needs input, finishes, fails or is stopped, or the session is closed, and answers at once if it already has. Use it only for a task short enough to report in this reply: for anything longer, end your turn instead, and watch_session wakes you when it ends.
 
-Limits: at most {{sessionWaitMaxSeconds}} seconds a wait and {{sessionWaitsPerTurn}} waits a turn.
+Limits: at most {{sessionWaitMaxSeconds}} seconds a wait, once a turn.
 
 <!-- fragment: wait-for-session-session-id -->
 
@@ -126,4 +122,4 @@ How long to wait at most, in seconds: {{sessionWaitMinSeconds}} to {{sessionWait
 
 <!-- fragment: wait-for-session-have-waited-times -->
 
-You have already waited {{sessionWaitsPerTurn}} times this turn. Watch the session with watch_session and end your turn; it wakes you when the task ends.
+You have already waited once this turn. Watch the session with watch_session (if you do not follow it already) and end your turn; it wakes you when the task ends.

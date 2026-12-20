@@ -1,4 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
+import type { LookState } from '../../domain/bot-subscription.policy';
 
 /**
  * Check, a few minutes after a bot handed a session a task, that the task got
@@ -11,11 +12,14 @@ export class CheckStalledSessionCommand extends CommandBase {
   readonly turn: number;
   /** Which check of the task, from 1: the first is the stall check, the rest look at progress. */
   readonly check: number;
+  /** What the looks before this one saw; null on a check queued before they carried it. */
+  readonly look: LookState | null;
 
   constructor(props: CommandProps<CheckStalledSessionCommand>) {
     super(props);
     this.subscriptionId = props.subscriptionId;
     this.turn = props.turn;
     this.check = props.check;
+    this.look = props.look;
   }
 }

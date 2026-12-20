@@ -91,7 +91,8 @@
     "changeset": "changeset",
     "version-packages": "changeset version",
     "release": "changeset publish",
-    "eval:bot-computer-commit": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-computer-commit/run.ts"
+    "eval:bot-computer-commit": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-computer-commit/run.ts",
+    "eval:bot-session-babysit": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-session-babysit/run.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.5",

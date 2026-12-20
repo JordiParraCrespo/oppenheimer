@@ -19,7 +19,7 @@ import { BotSubscriptionMapper } from '../../../bot-subscription.mapper';
 import type { BotSubscriptionRepositoryPort } from '../../../database/bot-subscription.repository.port';
 import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
 import { BotSubscriptionEntity } from '../../../domain/bot-subscription.entity';
-import { requestedCheckNumber } from '../../../domain/bot-subscription.policy';
+import { activityMarkOf, type LookState } from '../../../domain/bot-subscription.policy';
 import type { BotStallChecksPort } from '../../../infrastructure/bot-stall-checks.port';
 import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
 import { CheckStalledSessionCommand } from '../check-stalled-session.command';
@@ -75,6 +75,7 @@ function setup(options: {
   read?: WorkSessionEntity | Error;
   queued?: 'staged' | 'existing';
   check?: number;
+  look?: LookState | null;
 }) {
   const stored = options.stored === undefined ? subscription() : options.stored;
   const subscriptions = {
@@ -126,6 +127,7 @@ function setup(options: {
         subscriptionId: 'sub-1',
         turn: 1,
         check: options.check ?? 1,
+        look: options.look ?? null,
       }),
     );
   return { subscriptions, turns, stream, queries, checks, run };
@@ -159,48 +161,85 @@ describe('CheckStalledSessionCommandHandler', () => {
 
   // What breaks this: a bot that hands work off and only hears back when it
   // ends, so an agent gone idle or off track sits unseen until the person asks.
-  it('wakes the bot for a look at an agent seen working, and stages the next check', async () => {
+  it('wakes the bot for a look at a task that moved, and stages the next look 10 minutes on', async () => {
+    const handedOffAt = Date.now() - 15 * 60_000;
+    const look = { seen: 'before', since: handedOffAt, step: 0, handedOffAt };
     const { turns, checks, subscriptions, run } = setup({
       read: session('in_progress', true),
       check: 2,
+      look,
     });
     await run();
     const [turn, opening] = turns.enqueueOnce.mock.calls[0];
-    expect(turn.sourceKey).toBe('subscription:sub-1:1:progress:2');
+    expect(turn.sourceKey).toMatch(/^subscription:sub-1:1:progress:seen-[0-9a-f]{16}$/);
     expect(opening.event).toMatchObject({ kind: 'session', state: 'progress', turn: 1 });
     expect(opening.content).toContain(
       'is still running, about 15 minutes after you started following it',
     );
-    expect(checks.schedule).toHaveBeenCalledWith(
-      expect.objectContaining({ subscriptionId: 'sub-1', turn: 1, check: 3 }),
-      expect.any(Date),
-      expect.any(String),
-    );
+    const [next, at] = checks.schedule.mock.calls[0];
+    expect(next).toMatchObject({ subscriptionId: 'sub-1', turn: 1, check: 3 });
+    expect(next.look).toMatchObject({ step: 0, handedOffAt });
+    expect(at.getTime() - Date.now()).toBeGreaterThan(9 * 60_000);
     expect(subscriptions.recordWake).not.toHaveBeenCalled();
   });
 
-  it('stops checking after the last check, and once the task is over', async () => {
-    const last = setup({ read: session('in_progress', true), check: 6 });
-    await last.run();
-    expect(last.turns.enqueueOnce).toHaveBeenCalledTimes(1);
-    expect(last.checks.schedule).not.toHaveBeenCalled();
+  // What breaks this: two chains of looks on one task (a second follow, a
+  // watch) each waking the bot for the same change.
+  it('keys a look by what it saw, so two chains wake the bot once for one change', async () => {
+    const at = Date.now() - 15 * 60_000;
+    const keys: string[] = [];
+    for (const check of [2, 5]) {
+      const look = { seen: 'before', since: at, step: 0, handedOffAt: at };
+      const { turns, run } = setup({ read: session('in_progress', true), check, look });
+      await run();
+      keys.push(turns.enqueueOnce.mock.calls[0][0].sourceKey as string);
+    }
+    expect(keys[0]).toBe(keys[1]);
+  });
 
+  // What breaks this: a look that spends a turn on a session where nothing
+  // moved (#1342: no look without new activity, zero tokens).
+  it('runs no turn when nothing moved, and looks again a gap further on', async () => {
+    const read = session('in_progress', true);
+    const now = Date.now();
+    const look = { seen: activityMarkOf(read), since: now, step: 1, handedOffAt: now };
+    const { turns, checks, run } = setup({ read, check: 3, look });
+    await run();
+    expect(turns.enqueueOnce).not.toHaveBeenCalled();
+    const [next, at] = checks.schedule.mock.calls[0];
+    expect(next.look).toMatchObject({ step: 2, since: now });
+    expect(Math.round((at.getTime() - Date.now()) / 60_000)).toBe(40);
+  });
+
+  // What breaks this: looks forever on a session left quiet, or a person
+  // never told it went quiet.
+  it('wakes the bot once after a day with nothing new, and looks no more', async () => {
+    const read = session('in_progress', true);
+    const dayAgo = Date.now() - 24 * 60 * 60_000;
+    const look = { seen: activityMarkOf(read), since: dayAgo, step: 3, handedOffAt: dayAgo };
+    const { turns, checks, run } = setup({ read, check: 20, look });
+    await run();
+    const [turn, opening] = turns.enqueueOnce.mock.calls[0];
+    expect(turn.sourceKey).toBe('subscription:sub-1:1:quiet-day');
+    expect(opening.content).toContain('has shown nothing new for 24 hours');
+    expect(checks.schedule).not.toHaveBeenCalled();
+  });
+
+  it('stops checking once the task is over', async () => {
     const ended = setup({ read: session('completed', true) });
     await ended.run();
     expect(ended.turns.enqueueOnce).not.toHaveBeenCalled();
     expect(ended.checks.schedule).not.toHaveBeenCalled();
   });
 
-  // What breaks this: a bot that said "I'll look again in 20 minutes" is
-  // never woken, because its look shares a key with a regular check already
-  // delivered, or it restarts the regular checks over again.
-  it('wakes the bot for a look it asked for, under a key of its own, and stages nothing after', async () => {
-    const check = requestedCheckNumber(new Date('2026-11-10T22:30:00Z'));
+  // What breaks this: a look a bot asked for with `check_in_minutes`, still
+  // queued when the field was cut, never kept, or starting a chain of its own.
+  it('keeps a look queued for a time the bot asked for, once, and stages nothing after', async () => {
+    const check = 29_000_000;
     const { turns, checks, run } = setup({ read: session('in_progress', true), check });
     await run();
-    const [turn, opening] = turns.enqueueOnce.mock.calls[0];
+    const [turn] = turns.enqueueOnce.mock.calls[0];
     expect(turn.sourceKey).toBe(`subscription:sub-1:1:progress:${check}`);
-    expect(opening.content).toContain('the look at how it is going you asked for');
     expect(checks.schedule).not.toHaveBeenCalled();
   });
 

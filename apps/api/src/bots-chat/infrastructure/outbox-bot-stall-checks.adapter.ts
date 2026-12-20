@@ -3,7 +3,7 @@ import { OutboxService } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import type { BotStallChecksPort, StallCheck } from './bot-stall-checks.port';
 
-/** The job that checks a handed-off task got going; its payload is `{ subscriptionId, turn, check }`. */
+/** The job that checks a handed-off task got going; its payload is `{ subscriptionId, turn, check, look }`. */
 export const CHECK_STALLED_SESSION_JOB = 'check-stalled-session';
 
 /**
@@ -19,7 +19,12 @@ export class OutboxBotStallChecksAdapter implements BotStallChecksPort {
       this.outbox.stageJob(manager, {
         queue: QUEUE_NAMES.BOT_STALL_CHECKS,
         jobName: CHECK_STALLED_SESSION_JOB,
-        payload: { subscriptionId: check.subscriptionId, turn: check.turn, check: check.check },
+        payload: {
+          subscriptionId: check.subscriptionId,
+          turn: check.turn,
+          check: check.check,
+          ...(check.look ? { look: check.look } : {}),
+        },
         reason: `bot ${check.botId} handed session ${check.sessionId} task #${check.turn}: check ${check.check} on how it is going`,
         aggregateId: check.subscriptionId,
         correlationId,

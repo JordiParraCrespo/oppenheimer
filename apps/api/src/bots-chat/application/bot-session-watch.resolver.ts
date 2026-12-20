@@ -15,12 +15,12 @@ import type { BotSubscriptionRepositoryPort } from '../database/bot-subscription
 import { promptText } from '../domain/bot-prompt-text.policy';
 import { BotSubscriptionEntity } from '../domain/bot-subscription.entity';
 import {
+  BOT_STALL_CHECK_DELAY_MS,
   BOT_SUBSCRIPTIONS_PER_BOT,
   type BotWatchFrom,
-  checkDelayMs,
   checkTurnOf,
+  firstLookOf,
   followOptionsOf,
-  requestedCheckNumber,
   type SessionWatchOptions,
 } from '../domain/bot-subscription.policy';
 import type { BotStallChecksPort } from '../infrastructure/bot-stall-checks.port';
@@ -87,7 +87,7 @@ export class BotSessionWatchResolver {
         new WakeSubscribedBotCommand({ subscriptionId: subscription.id }),
       );
       const turn = checkTurnOf(subscription.watchedTurn, from, session.latestTurn);
-      if (turn !== null) await this.stageLooks(subscription, sessionId, turn, null);
+      if (turn !== null) await this.stageLooks(subscription, session, turn);
       return HANDED_OFF;
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
@@ -96,44 +96,30 @@ export class BotSessionWatchResolver {
   }
 
   /**
-   * Owes a followed task its looks: the first of the regular checks (the
-   * stall check, then the looks at its progress), `checkDelayMs(1)` from
-   * now, and, when the bot asked for one (`watch_session`'s
-   * `check_in_minutes`), one more that many minutes from now, numbered by
-   * the minute it is due (`requestedCheckNumber`) so no regular check
-   * already delivered swallows it. The watch is stored either way, and its
-   * wakes still come, so a check that cannot be staged is logged, not said.
+   * Owes a followed task its looks: the first check (the stall check),
+   * `BOT_STALL_CHECK_DELAY_MS` from now, carrying the session's activity as
+   * seen at the hand-off, so a check that finds nothing new runs no turn and
+   * each stages the next (`nextLookOf`). A look at a time of the bot's own
+   * is `check_back`'s. The watch is stored either way, and its wakes still
+   * come, so a check that cannot be staged is logged, not said.
    */
   async stageLooks(
     subscription: BotSubscriptionEntity,
-    sessionId: string,
+    session: WorkSessionEntity,
     turn: number,
-    checkInMinutes: number | null,
   ): Promise<void> {
     const now = Date.now();
-    await this.stageCheck(subscription, sessionId, turn, 1, new Date(now + checkDelayMs(1)));
-    if (checkInMinutes === null) return;
-    const at = new Date(now + checkInMinutes * 60_000);
-    await this.stageCheck(subscription, sessionId, turn, requestedCheckNumber(at), at);
-  }
-
-  private async stageCheck(
-    subscription: BotSubscriptionEntity,
-    sessionId: string,
-    turn: number,
-    check: number,
-    at: Date,
-  ): Promise<void> {
     try {
       await this.stallChecks.schedule(
         {
           subscriptionId: subscription.id,
           botId: subscription.botId,
-          sessionId,
+          sessionId: session.id,
           turn,
-          check,
+          check: 1,
+          look: firstLookOf(session, now),
         },
-        at,
+        new Date(now + BOT_STALL_CHECK_DELAY_MS),
         RequestContextService.getCorrelationId() ?? null,
       );
     } catch (error) {
