@@ -26,7 +26,7 @@ When INSTRUCTIONS.md is still empty, write it with `edit_instructions` (read its
 
 <!-- fragment: edit-document -->
 
-Rewrites your {{file}} ({{what}}) with the whole new text, saved as a new revision the person can read and revert. Read it with get_self first and pass its revision as base_revision: if it changed since, nothing is saved and you read it again. At most {{documentMax}} characters. {{name}}
+Rewrites your {{file}} ({{what}}) with the whole new text, saved as a new revision the person can read and revert. Read it with get_self first and pass its revision as base_revision: if it changed since, nothing is saved and you read it again. At most {{documentMax}} characters. {{name}} {{setup}}
 
 <!-- fragment: rules-go-in-instructions -->
 
@@ -62,7 +62,7 @@ With `update_profile`, save the name they chose and set your description to the 
 
 <!-- fragment: update-profile -->
 
-Changes your own name, description (what you are for, as the sidebar and other bots see it) and/or the console sections you show in beside Employees. Name 1 to {{nameMax}} characters, description at most {{descriptionMax}}. Not a revision: the person sees it in the chat and changes it back in Settings → Profile. Persona and job go in edit_soul and edit_instructions.
+Changes your own name, description (what you are for, as the sidebar and other bots see it) and/or the console sections you show in beside Employees. Name 1 to {{nameMax}} characters, description at most {{descriptionMax}}. Not a revision: the person sees it in the chat and changes it back in Settings → Profile. Persona and job go in edit_soul and edit_instructions. {{setup}}
 
 <!-- fragment: update-profile-description -->
 

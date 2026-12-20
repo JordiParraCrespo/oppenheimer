@@ -174,7 +174,7 @@ export class BotSelfToolsFactory implements BotToolArea {
     return defineBotTool({
       name: name === 'soul' ? 'edit_soul' : 'edit_instructions',
       scope: 'bots:write',
-      description: `${promptText('core/tools-self.edit-document', {
+      description: promptText('core/tools-self.edit-document', {
         file,
         what,
         documentMax: String(BOT_DOCUMENT_MAX),
@@ -182,11 +182,12 @@ export class BotSelfToolsFactory implements BotToolArea {
           name === 'soul'
             ? promptText('core/tools-self.rules-go-in-instructions')
             : promptText('core/tools-self.persona-goes-in-soul'),
-      })} ${promptText(
-        name === 'instructions'
-          ? 'core/tools-self.write-instructions-setup-step'
-          : 'core/tools-self.write-soul-setup-step',
-      )}`,
+        setup: promptText(
+          name === 'instructions'
+            ? 'core/tools-self.write-instructions-setup-step'
+            : 'core/tools-self.write-soul-setup-step',
+        ),
+      }),
       input: z.strictObject({
         content: z
           .string()
@@ -239,10 +240,11 @@ export class BotSelfToolsFactory implements BotToolArea {
     return defineBotTool({
       name: 'update_profile',
       scope: 'bots:write',
-      description: `${promptText('core/tools-self.update-profile', {
+      description: promptText('core/tools-self.update-profile', {
         nameMax: String(BOT_NAME_MAX),
         descriptionMax: String(BOT_DESCRIPTION_MAX),
-      })} ${promptText('core/tools-self.update-profile-setup-step')}`,
+        setup: promptText('core/tools-self.update-profile-setup-step'),
+      }),
       input: z
         .strictObject({
           name: z.string().trim().min(1).max(BOT_NAME_MAX).optional().describe('Your new name.'),

@@ -1660,12 +1660,12 @@ export interface PromptSlots {
   "core/tools-rate-limit.wait-advice": { system: string };
   "core/tools-self.get-self": { documentPreviewMax: string };
   "core/tools-self.get-self-memory-facts-use": { factsCount: string; memoryFactsMax: string };
-  "core/tools-self.edit-document": { file: string; what: string; documentMax: string; name: string };
+  "core/tools-self.edit-document": { file: string; what: string; documentMax: string; name: string; setup: string };
   "core/tools-self.edit-document-content": { file: string };
   "core/tools-self.edit-document-base-revision": { file: string };
   "core/tools-self.edit-document-unchanged": { file: string; revision: string };
   "core/tools-self.edit-document-saved": { file: string; revision: string; contentCount: string };
-  "core/tools-self.update-profile": { nameMax: string; descriptionMax: string };
+  "core/tools-self.update-profile": { nameMax: string; descriptionMax: string; setup: string };
   "core/tools-self.update-profile-profile-unchanged-name": { name: string; description: string };
   "core/tools-self.remember-saved-learn-automatically": { fact: string };
   "core/tools-self.remember-remembered-person-can": { id: string; describeKept: string; content: string };
@@ -2518,7 +2518,7 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "core/tools-self.what-instructions-are": "your job and rules: what you do, for whom, and how",
   "core/tools-self.write-soul-setup-step": "When they give you a persona, a character or a tone (\"you are a bounty hunter\", \"talk like a pirate\"), add it to SOUL.md with `edit_soul` (read its revision with `get_self` first), keeping what is there.",
   "core/tools-self.write-instructions-setup-step": "When INSTRUCTIONS.md is still empty, write it with `edit_instructions` (read its revision with `get_self` first): short sections \"Job\", \"How I work\", \"Never without asking\" and \"How I report\", rules rather than prose, under 200 words, in the person's language.",
-  "core/tools-self.edit-document": "Rewrites your {{file}} ({{what}}) with the whole new text, saved as a new revision the person can read and revert. Read it with get_self first and pass its revision as base_revision: if it changed since, nothing is saved and you read it again. At most {{documentMax}} characters. {{name}}",
+  "core/tools-self.edit-document": "Rewrites your {{file}} ({{what}}) with the whole new text, saved as a new revision the person can read and revert. Read it with get_self first and pass its revision as base_revision: if it changed since, nothing is saved and you read it again. At most {{documentMax}} characters. {{name}} {{setup}}",
   "core/tools-self.rules-go-in-instructions": "Your job and rules go in edit_instructions.",
   "core/tools-self.persona-goes-in-soul": "Your persona and tone go in edit_soul.",
   "core/tools-self.edit-document-content": "The whole new {{file}}, in Markdown; it replaces the current text.",
@@ -2527,7 +2527,7 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "core/tools-self.edit-document-unchanged": "{{file}} is unchanged: the text is what it already was, so no revision was made (still revision {{revision}}).",
   "core/tools-self.edit-document-saved": "{{file}} saved as revision {{revision}} ({{contentCount}} characters). The person can see and revert it in Settings → Instructions.",
   "core/tools-self.update-profile-setup-step": "With `update_profile`, save the name they chose and set your description to the job in a few words, specific enough to tell you apart from other bots (for example \"Reviews pull requests on acme/web\").",
-  "core/tools-self.update-profile": "Changes your own name, description (what you are for, as the sidebar and other bots see it) and/or the console sections you show in beside Employees. Name 1 to {{nameMax}} characters, description at most {{descriptionMax}}. Not a revision: the person sees it in the chat and changes it back in Settings → Profile. Persona and job go in edit_soul and edit_instructions.",
+  "core/tools-self.update-profile": "Changes your own name, description (what you are for, as the sidebar and other bots see it) and/or the console sections you show in beside Employees. Name 1 to {{nameMax}} characters, description at most {{descriptionMax}}. Not a revision: the person sees it in the chat and changes it back in Settings → Profile. Persona and job go in edit_soul and edit_instructions. {{setup}}",
   "core/tools-self.update-profile-description": "One or two sentences on what you are for.",
   "core/tools-self.update-profile-sections": "The whole set of console sections whose sidebar lists you: sessions, automations, plan (tasks). Pick the ones your job is about; [] shows you in Employees only.",
   "core/tools-self.update-profile-message": "Give a name, a description, sections, or any of them",
