@@ -3,21 +3,20 @@ import { Link, useMatchRoute } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
 /**
- * The sidebar's New session button. It is the view's one primary action only
- * while a session is open; on New session itself the composer's send is, so
- * the button steps back to secondary there. Its own section, so a navigation
+ * The sidebar's New session button, blue wherever the sidebar shows. On New
+ * session itself the composer's send is the view's primary action, so the
+ * button steps back to secondary there. Its own section, so a navigation
  * redraws this button and not the list.
  */
 export function NewSessionButton() {
   const { t } = useTranslation();
   const matchRoute = useMatchRoute();
   const here = Boolean(matchRoute({ to: '/sessions/new' }));
-  const sessionOpen = !here && Boolean(matchRoute({ to: '/sessions/$sessionId' }));
   return (
     <Button
       size="sm"
       block
-      variant={sessionOpen ? 'primary' : 'secondary'}
+      variant={here ? 'secondary' : 'primary'}
       aria-current={here ? 'page' : undefined}
       render={<Link to="/sessions/new" />}
     >
