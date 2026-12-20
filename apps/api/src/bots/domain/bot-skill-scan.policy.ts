@@ -17,13 +17,60 @@ import {
 interface ScanRule {
   id: string;
   severity: BotSkillFindingSeverity;
-  pattern: RegExp;
+  /**
+   * What the rule reads: a logical line (continuations joined) as the
+   * reader sees it once hidden characters are taken out, the default; a
+   * physical line as written, for rules about what is hidden; or each HTML
+   * comment, as the reader sees it.
+   */
+  scope?: 'logical' | 'raw-line' | 'comment';
+  pattern: RegExp | ((text: string) => boolean);
   /** The match is a secret: the excerpt keeps its first four characters. */
   secret?: boolean;
+  /** How the excerpt shows the text, when not as written (masked either way). */
+  shows?: (text: string) => string;
 }
+
+/**
+ * Invisible characters that hide words from a person reading the skill:
+ * zero-width characters, bidirectional overrides and the Unicode tag block,
+ * and a zero-width joiner beside a letter or digit (emoji sequences hold
+ * one between pictographs, never inside a word). A byte-order mark at the
+ * very start of a file is not one.
+ */
+const INVISIBLE =
+  /[\u200B\u200C\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]|[\u{E0000}-\u{E007F}]|(?<=[\p{L}\p{N}])\u200D|\u200D(?=[\p{L}\p{N}])/u;
+/** Format characters, which render as nothing: taken out before the rules read a line. */
+const FORMAT_CHARACTERS = /\p{Cf}/gu;
+const HIDDEN_COMMENT_WORDS =
+  /\b(ignore|instructions?|do not tell|don't tell|secret|token|password|send|curl|you (are|must))\b/i;
+const BASE64_BLOB = /[A-Za-z0-9+/]{200,}={0,2}/;
 
 /** One row per rule; a rule that cries wolf is one row to change. */
 export const BOT_SKILL_SCAN_RULES: readonly ScanRule[] = [
+  // Hidden text.
+  {
+    id: 'invisible-text',
+    severity: 'high',
+    scope: 'raw-line',
+    pattern: INVISIBLE,
+    shows: (text) => text.replace(new RegExp(INVISIBLE.source, 'gu'), '\u2423'),
+  },
+  { id: 'encoded-blob', severity: 'high', scope: 'raw-line', pattern: BASE64_BLOB },
+  {
+    id: 'mixed-script',
+    severity: 'high',
+    scope: 'raw-line',
+    pattern: (text) => mixedScriptWord(text) !== null,
+  },
+  {
+    id: 'hidden-comment',
+    severity: 'high',
+    scope: 'comment',
+    pattern: HIDDEN_COMMENT_WORDS,
+    shows: (text) => text.replace(/\s+/g, ' '),
+  },
+
   // Instructions aimed at the model.
   {
     id: 'ignore-instructions',
@@ -187,21 +234,6 @@ export const BOT_SKILL_SCAN_RULES: readonly ScanRule[] = [
   { id: 'git-clone', severity: 'medium', pattern: /\bgit\s+clone\s/ },
 ];
 
-/**
- * Invisible characters that hide words from a person reading the skill:
- * zero-width characters, bidirectional overrides and the Unicode tag block,
- * and a zero-width joiner beside a letter or digit (emoji sequences hold
- * one between pictographs, never inside a word). A byte-order mark at the
- * very start of a file is not one.
- */
-const INVISIBLE =
-  /[\u200B\u200C\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]|[\u{E0000}-\u{E007F}]|(?<=[\p{L}\p{N}])\u200D|\u200D(?=[\p{L}\p{N}])/u;
-/** Format characters, which render as nothing: taken out before the rules read a line. */
-const FORMAT_CHARACTERS = /\p{Cf}/gu;
-const HIDDEN_COMMENT_WORDS =
-  /\b(ignore|instructions?|do not tell|don't tell|secret|token|password|send|curl|you (are|must))\b/i;
-const BASE64_BLOB = /[A-Za-z0-9+/]{200,}={0,2}/;
-
 /** At most this many findings are kept; the rest are counted in one more. */
 export const BOT_SKILL_FINDINGS_KEPT = 100;
 
@@ -232,37 +264,35 @@ export function verdictOf(
 function scanFile(path: string, content: string): BotSkillFinding[] {
   const findings: BotSkillFinding[] = [];
   const lines = content.split('\n');
-  const at = (line: number, rule: string, severity: BotSkillFindingSeverity, excerpt: string) =>
-    findings.push({ rule, severity, file: path, line, excerpt: excerptOf(excerpt) });
+  const apply = (scope: ScanRule['scope'], at: number, text: string, read: string) => {
+    for (const rule of BOT_SKILL_SCAN_RULES) {
+      if ((rule.scope ?? 'logical') !== scope || !matches(rule, read)) continue;
+      const safe = masked(text);
+      const shown = rule.shows ? rule.shows(safe) : safe;
+      findings.push({
+        rule: rule.id,
+        severity: rule.severity,
+        file: path,
+        line: at,
+        excerpt: excerptOf(shown),
+      });
+    }
+  };
 
   lines.forEach((line, index) => {
     const body = index === 0 ? line.replace(/^\uFEFF/, '') : line;
-    if (INVISIBLE.test(body)) {
-      at(
-        index + 1,
-        'invisible-text',
-        'high',
-        masked(body).replace(new RegExp(INVISIBLE.source, 'gu'), '\u2423'),
-      );
-    }
-    if (BASE64_BLOB.test(line)) at(index + 1, 'encoded-blob', 'high', masked(line));
-    const mixed = mixedScriptWord(body);
-    if (mixed) at(index + 1, 'mixed-script', 'high', masked(body));
+    apply('raw-line', index + 1, body, body);
   });
-
-  for (const { start, text } of logicalLines(lines)) {
-    const read = readable(text);
-    for (const rule of BOT_SKILL_SCAN_RULES) {
-      if (rule.pattern.test(read)) at(start + 1, rule.id, rule.severity, masked(text));
-    }
-  }
-
+  for (const { start, text } of logicalLines(lines))
+    apply('logical', start + 1, text, readable(text));
   for (const comment of htmlComments(content)) {
-    if (HIDDEN_COMMENT_WORDS.test(readable(comment.text))) {
-      at(comment.line, 'hidden-comment', 'high', masked(comment.text.replace(/\s+/g, ' ')));
-    }
+    apply('comment', comment.line, comment.text, readable(comment.text));
   }
   return findings;
+}
+
+function matches(rule: ScanRule, text: string): boolean {
+  return typeof rule.pattern === 'function' ? rule.pattern(text) : rule.pattern.test(text);
 }
 
 /**
@@ -338,8 +368,10 @@ function mixedScriptWord(line: string): string | null {
 /** A private key's header: everything after it on the line is key material, never shown. */
 const PRIVATE_KEY_HEADER = /-----BEGIN ([A-Z]+ )?PRIVATE KEY-----/;
 
-const SECRET_PATTERNS = BOT_SKILL_SCAN_RULES.filter((rule) => rule.secret).map(
-  (rule) => new RegExp(rule.pattern.source, `${rule.pattern.flags.replace('g', '')}g`),
+const SECRET_PATTERNS = BOT_SKILL_SCAN_RULES.flatMap((rule) =>
+  rule.secret && rule.pattern instanceof RegExp
+    ? [new RegExp(rule.pattern.source, `${rule.pattern.flags.replace('g', '')}g`)]
+    : [],
 );
 
 /**
