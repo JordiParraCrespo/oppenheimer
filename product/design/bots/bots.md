@@ -267,7 +267,13 @@ worker runs it and streams what happens back to the chat.
     second; it says "started", not "done", checks in the same turn that the
     session did start, and reports what `get_session` shows, reading the
     agent's own report as a claim to check against its evidence (the
-    checks it ran, the pull request) before calling the work done. Approvals and permissions do not change. Without
+    checks it ran, the pull request) before calling the work done. What
+    no tool reaches but one of the person's computers can (their bank,
+    their calendar, a site or app they are signed in to, their files)
+    goes to a session on a host too: the bot offers that first, or starts
+    it when the ask is clear, and with no host online asks the person to
+    connect one or turn it on, never first to fetch it themselves
+    (2026-12-20). Approvals and permissions do not change. Without
     `sessions_start` the section is left out and the closed list keeps its
     plain refusal (2026-10-21);
   - the rules no instruction overrides: never ask for a secret, never
