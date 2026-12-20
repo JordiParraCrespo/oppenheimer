@@ -236,15 +236,14 @@ function SearchableFacet({
   onPick: (option: SearchListOption, selected: boolean, close: () => void) => void;
 }) {
   const [open, setOpen] = React.useState(false);
+  // Every close, a pick's included: the field empties with the popup, and so
+  // must the search it asked for, or the reopened list stays narrowed by it.
+  const openChange = (next: boolean) => {
+    setOpen(next);
+    if (!next) search?.onQueryChange('');
+  };
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        // The field empties with the popup: so does the search it asked for.
-        if (!next) search?.onQueryChange('');
-      }}
-    >
+    <Popover open={open} onOpenChange={openChange}>
       <PopoverTrigger
         {...facetTriggerProps({ label, current, set, variant, size, icon, className })}
       />
@@ -253,7 +252,7 @@ function SearchableFacet({
           aria-label={label}
           options={options}
           value={checked}
-          onPick={(option, selected) => onPick(option, selected, () => setOpen(false))}
+          onPick={(option, selected) => onPick(option, selected, () => openChange(false))}
           searchPlaceholder={searchPlaceholder}
           emptyText={emptyText}
           {...search}
