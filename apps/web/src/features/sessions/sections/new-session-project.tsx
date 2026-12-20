@@ -93,7 +93,16 @@ export function NewSessionProject() {
   ].filter((project, index, all) => all.findIndex((row) => row.id === project.id) === index);
   // Unassigned failing to load would leave the chip with nothing picked: it is said, with Retry.
   const unassignedFailure = unassignedRead.data === undefined ? unassignedRead.error : null;
-  const failure = projects.error ?? unassignedFailure ?? picker.failed;
+  // So would the chip's project or the address's, read by id past the walk: the draft still files
+  // under the one, and the other would go unpicked. Either is said, with Retry, and waited for.
+  const pickedFailure = value !== null && picked.data === undefined ? picked.error : null;
+  const namedId = created ?? search.project;
+  const namedFailure = namedId !== undefined && named.data === undefined ? named.error : null;
+  const failure =
+    projects.error ?? unassignedFailure ?? pickedFailure ?? namedFailure ?? picker.failed;
+  const reading =
+    (value !== null && picked.data === undefined && picked.isPending) ||
+    (namedId !== undefined && named.data === undefined && named.isPending);
 
   /** File the draft under the project and offer the chips `fields` of its defaults. */
   function apply(next: ProjectEntity, fields: readonly ProjectFilled[]) {
@@ -145,7 +154,7 @@ export function NewSessionProject() {
       onNewProject={() =>
         dialogs.open({ kind: 'project', onSaved: (project) => setCreated(project.id) })
       }
-      loading={projects.isPending || picker.loading}
+      loading={projects.isPending || reading || picker.loading}
       search={{
         onQueryChange: picker.search,
         more: picker.more > 0 ? t('common.projectPicker.more', { count: picker.more }) : undefined,
@@ -160,6 +169,8 @@ export function NewSessionProject() {
               onClick={() => {
                 if (projects.isError) void projects.refetch();
                 if (unassignedFailure) void unassignedRead.refetch();
+                if (pickedFailure) void picked.refetch();
+                if (namedFailure) void named.refetch();
                 if (picker.failed) picker.retry();
               }}
             >

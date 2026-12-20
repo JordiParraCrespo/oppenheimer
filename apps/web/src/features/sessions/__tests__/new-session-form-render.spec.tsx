@@ -161,6 +161,18 @@ const reads = vi.hoisted(() => {
   };
 });
 
+/** A project read by id that fails: the one `failing` names, the same object each render. */
+const projectRead = vi.hoisted(() => ({
+  failing: undefined as string | undefined,
+  failed: {
+    data: undefined,
+    isError: true,
+    isPending: false,
+    error: new Error('network down'),
+    refetch: vi.fn(),
+  },
+}));
+
 /** The read of Unassigned by its address name, which the walk here does not hold. */
 const unassignedRead = vi.hoisted(() => {
   const none = { data: undefined, error: null as Error | null, refetch: vi.fn() };
@@ -190,7 +202,8 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
     const picked = useSyncExternalStore(reads.subscribe, () => reads.get().picked);
     return picked.length ? { ...SETTLED_PICKER, items: picked } : SETTLED_PICKER;
   },
-  useProject: () => UNREAD_PROJECT,
+  useProject: (id: string | undefined) =>
+    id !== undefined && id === projectRead.failing ? projectRead.failed : UNREAD_PROJECT,
   // Applies `select` inside the subscription, as a query observer does, so a
   // reader that selects a boolean re-renders only when the boolean flips.
   useHosts: (options?: {
@@ -332,6 +345,8 @@ function renderForm() {
 afterEach(() => {
   cleanup();
   unassignedRead.current = unassignedRead.none;
+  projectRead.failing = undefined;
+  projectRead.failed.refetch.mockClear();
 });
 
 /** The task's box: the one text area, beside the name field's input. */
@@ -722,5 +737,42 @@ describe('NewSessionForm when Unassigned cannot be read', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
     expect(unassignedRead.none.refetch).toHaveBeenCalled();
+  });
+});
+
+/**
+ * A project past the walk of every project is read by its id: the one the
+ * chip remembers, and the one the address names. A regression drew a failed
+ * read as the chip's placeholder while the draft still filed under that id,
+ * and left the address's project silently unpicked, with no way to ask again.
+ */
+describe('NewSessionForm when a project past the walk cannot be read', () => {
+  it('says so for the remembered project and asks again on Retry', () => {
+    cleanup();
+    accountStorage.setItem(
+      'oppenheimer.new-session.draft',
+      JSON.stringify({ projectId: 'project-far' }),
+    );
+    reads.set({
+      hosts: [],
+      projects: PROJECTS,
+      stoppedShort: new Error('stopped at a thousand'),
+      picked: [],
+    });
+    projectRead.failing = 'project-far';
+    renderForm();
+
+    fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
+    expect(projectRead.failed.refetch).toHaveBeenCalled();
+  });
+
+  it('says so for the project the address names and asks again on Retry', () => {
+    cleanup();
+    search.value = { project: 'project-named' };
+    projectRead.failing = 'project-named';
+    renderForm();
+
+    fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
+    expect(projectRead.failed.refetch).toHaveBeenCalled();
   });
 });
