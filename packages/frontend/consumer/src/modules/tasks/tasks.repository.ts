@@ -10,8 +10,15 @@ import {
   type WorkMilestonesResponseDto,
   type WorkRowDto,
 } from '@oppenheimer/api-client';
-import { AppError, callApi, type WalkedPage, walkPages } from '@oppenheimer/frontend-core';
-import type { TaskStatus } from '@oppenheimer/shared/schemas/task';
+import {
+  AppError,
+  callApi,
+  searchQueryOf,
+  type WalkedPage,
+  walkPages,
+} from '@oppenheimer/frontend-core';
+import { PAGINATION } from '@oppenheimer/shared/constants';
+import { MILESTONES_QUERY_MAX, type TaskStatus } from '@oppenheimer/shared/schemas/task';
 import { injectable } from 'inversify';
 import type { CreateSessionInput, StartCloudSessionInput } from '../sessions/session.entity';
 import {
@@ -23,6 +30,9 @@ import type { PlanStats, PlanStatsQuery, PlanStatsTotals } from './plan-stats';
 import {
   MilestoneEntity,
   type MilestoneInput,
+  type MilestoneListFilter,
+  type MilestonePage,
+  type MilestoneWalk,
   moveBodyOf,
   type TaskEntity as Task,
   TaskEntity,
@@ -349,11 +359,57 @@ export class TasksRepository {
     });
   }
 
-  findMilestones(): Promise<MilestoneEntity[]> {
+  /**
+   * One page of the milestones, oldest first, narrowed to a project and to `q`
+   * (a name, as the API matches it). Without `cursor` it is the first page.
+   */
+  findMilestonePage(filter: MilestoneListFilter = {}): Promise<MilestonePage> {
     return callApi(TasksErrors.FETCH_MILESTONES_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findMilestones());
-      return data.map(toMilestone);
+      const q = filter.q ? searchQueryOf(filter.q, MILESTONES_QUERY_MAX) : '';
+      const data = await api.body(
+        heyApiSdk.findMilestones({
+          query: {
+            ...(filter.projectId ? { projectId: filter.projectId } : {}),
+            ...(filter.projectIds?.length ? { projectIds: filter.projectIds.join(',') } : {}),
+            ...(q ? { q } : {}),
+            ...(filter.cursor ? { cursor: filter.cursor } : {}),
+            ...(filter.limit ? { limit: filter.limit } : {}),
+          },
+        }),
+        (body) => Array.isArray(body.data),
+      );
+      return {
+        items: data.data.map(toMilestone),
+        total: data.meta.total,
+        next: data.meta.nextCursor,
+      };
     });
+  }
+
+  /**
+   * Every milestone of the workspace, oldest first, walked a page at a time at
+   * the largest page the API allows, up to {@link MILESTONE_WALK_PAGES_MAX}
+   * pages: what the board, the timeline and a task's card look a milestone up
+   * in. The first page failing is the read failing; a later one, or reaching
+   * the bound, keeps what was read and says it stopped short.
+   */
+  findEveryMilestone(): Promise<MilestoneWalk> {
+    return walkPages({
+      readPage: async (cursor?: string) => {
+        const page = await this.findMilestonePage({ cursor, limit: PAGINATION.MAX_LIMIT });
+        return { items: page.items, next: page.next };
+      },
+      maxPages: MILESTONE_WALK_PAGES_MAX,
+      stoppedShort: TasksErrors.MILESTONES_STOPPED_SHORT,
+      keyOf: (milestone) => milestone.id,
+    });
+  }
+
+  /** One milestone, by its id: a pick that is not on the page a picker holds. */
+  findMilestone(id: string): Promise<MilestoneEntity> {
+    return callApi(TasksErrors.FETCH_MILESTONE_FAILED, async (api) =>
+      toMilestone(await api.body(heyApiSdk.findMilestone({ path: { id } }))),
+    );
   }
 
   createMilestone(input: MilestoneInput): Promise<MilestoneEntity> {
@@ -376,6 +432,9 @@ export class TasksRepository {
     });
   }
 }
+
+/** How far {@link TasksRepository.findEveryMilestone} walks: a thousand milestones. */
+const MILESTONE_WALK_PAGES_MAX = 10;
 
 /** The most tasks one page of `GET /tasks` holds: a walk reads as few pages as it can. */
 const TASK_LIST_PAGE_MAX = 200;

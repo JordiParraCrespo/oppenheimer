@@ -502,6 +502,48 @@ describe('tasks: the board (integration)', () => {
     expect(breakdown.milestones).toEqual([{ milestoneId: goal.id, total: 2, done: 1 }]);
   });
 
+  it('lists the milestones a page at a time, oldest first, and searches their names literally', async () => {
+    const names = ['50% off', '50x off', 'snake_case', 'snakeXcase', 'Café ☕', 'Ship 2.0'];
+    const made: MilestoneEntity[] = [];
+    for (const [index, name] of names.entries()) {
+      const milestone = MilestoneEntity.createNew({
+        organizationId,
+        projectId: index === names.length - 1 ? otherProjectId : projectId,
+        name,
+        startDate: null,
+        targetDate: null,
+        createdByUserId: userId,
+        actor: userActor(userId),
+      });
+      await milestones.insert(milestone);
+      made.push(milestone);
+    }
+
+    // Walked two at a time by its cursor: each once, in the order they were made.
+    const walked: string[] = [];
+    let page = await milestones.findPage(scope(), {}, 2);
+    expect(page.total).toBe(names.length);
+    walked.push(...page.items.map(({ milestone }) => milestone.id));
+    while (page.next) {
+      page = await milestones.findPage(scope(), {}, 2, page.next);
+      walked.push(...page.items.map(({ milestone }) => milestone.id));
+    }
+    expect(walked).toEqual(made.map((milestone) => milestone.id));
+
+    const named = async (filter: { q?: string; projectId?: string; projectIds?: string[] }) =>
+      (await milestones.findPage(scope(), filter, 50)).items.map(({ milestone }) => milestone.name);
+    // `%` and `_` are letters, not wildcards.
+    expect(await named({ q: '50%' })).toEqual(['50% off']);
+    expect(await named({ q: 'snake_' })).toEqual(['snake_case']);
+    expect(await named({ q: '☕' })).toEqual(['Café ☕']);
+    expect(await named({ q: 'CAFÉ' })).toEqual(['Café ☕']);
+    expect(await named({ projectId: otherProjectId })).toEqual(['Ship 2.0']);
+    expect(await named({ q: 'ship', projectId })).toEqual([]);
+    expect(await named({ q: 'ship', projectIds: [projectId, otherProjectId] })).toEqual([
+      'Ship 2.0',
+    ]);
+  });
+
   it('keeps a task’s milestone in its project, nulls only the milestone when the milestone goes, and moves tasks with their milestone', async () => {
     const milestone = MilestoneEntity.createNew({
       organizationId,
@@ -515,7 +557,10 @@ describe('tasks: the board (integration)', () => {
     await milestones.insert(milestone);
     const task = await add('t', 'todo', milestone.id);
     await add('done one', 'done', milestone.id);
-    expect((await milestones.findAll(scope(), {}))[0].progress).toEqual({ done: 1, total: 2 });
+    expect((await milestones.findPage(scope(), {}, 10)).items[0].progress).toEqual({
+      done: 1,
+      total: 2,
+    });
 
     // A task in another project cannot name this milestone: the composite key refuses it.
     task.actingAs(userActor(userId)).file(otherProjectId, milestone.id);

@@ -3,6 +3,7 @@ import { type BoardFilter, filingOf } from '@oppenheimer/frontend-consumer';
 import {
   useCreateTask,
   useDeleteTask,
+  useMilestone,
   useSuspenseTaskDialog,
   useUpdateTask,
   useVoiceDictation,
@@ -42,6 +43,12 @@ export function TaskEditor({
   const today = useToday();
   const { task, projects, milestones, error } = useSuspenseTaskDialog(taskId);
   const projectSearch = useProjectFieldSearch();
+  // The task's milestone by id: the walk of the milestones may have stopped before it.
+  const { data: filedUnder } = useMilestone(task?.milestoneId ?? undefined);
+  const offered =
+    filedUnder && !milestones.some((row) => row.id === filedUnder.id)
+      ? [...milestones, filedUnder]
+      : milestones;
   const [deleting, setDeleting] = useState(false);
   // Only Remove from TODO pressed in this dialog, not a copy of the task's flag, which another
   // writer may change while it is open: the row shows the live flag, and Save sends `offTodo`
@@ -99,7 +106,7 @@ export function TaskEditor({
         values={values}
         projects={choices}
         projectSearch={projectSearch}
-        milestones={milestones}
+        milestones={offered}
         today={today}
         sessions={
           task ? (

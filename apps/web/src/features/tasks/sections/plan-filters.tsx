@@ -5,7 +5,8 @@ import {
   Skeleton,
 } from '@oppenheimer/design-system-web';
 import {
-  useMilestones,
+  useMilestone,
+  useMilestonePicker,
   useProjectPicker,
   useProjects,
   useTaskBreakdown,
@@ -47,9 +48,10 @@ export function PlanFilters({ view }: { view: PlanFilterView }) {
   const { data: projects } = useProjects();
   const picker = useProjectPicker(t('common.projectFilter.none'));
   const { data: counts } = useTaskBreakdown({ select: planCounts });
-  const { data: milestones } = useMilestones({
-    select: (rows) => rows.filter((row) => !projectIds || projectIds.includes(row.projectId)),
-  });
+  // The milestones of the picked projects, searched on the API; the pick read by id.
+  const milestonePicker = useMilestonePicker(projectIds);
+  const pickedMilestone = useMilestone(milestoneId);
+  const milestone = pickedMilestone.data;
   const set = (search: { project?: string; milestone?: string }) => {
     // Remembered before the address moves: the route restores a remembered
     // filter into an address without one, and a Clear must not be undone.
@@ -97,14 +99,14 @@ export function PlanFilters({ view }: { view: PlanFilterView }) {
           const keepMilestone =
             next.length === 0 ||
             !milestoneId ||
-            milestones?.some((row) => row.id === milestoneId && picked.has(row.projectId));
+            (milestone !== undefined && picked.has(milestone.projectId));
           set({
             project: projectParamOf(next),
             milestone: keepMilestone ? milestoneId : undefined,
           });
         }}
       />
-      {showsMilestone && milestoneId && milestones === undefined ? (
+      {showsMilestone && milestoneId && milestone === undefined && !pickedMilestone.isError ? (
         <span aria-hidden className={PENDING_FACET}>
           <MilestoneGlyph />
           <Skeleton shape="sm" className="h-2.5 w-20" />
@@ -118,9 +120,38 @@ export function PlanFilters({ view }: { view: PlanFilterView }) {
           emptyText={(query) => t('common.search.noMatch', { query })}
           value={milestoneId ?? ALL}
           onValueChange={(value) => set({ milestone: value === ALL ? undefined : value })}
+          search={{
+            onQueryChange: milestonePicker.search,
+            loading: milestonePicker.loading,
+            loadingText: t('common.milestonePicker.loading'),
+            more:
+              milestonePicker.more > 0
+                ? t('common.milestonePicker.more', { count: milestonePicker.more })
+                : undefined,
+          }}
+          failed={
+            milestonePicker.failed ? (
+              <>
+                {t('common.milestonePicker.failed')}
+                <Button size="sm" variant="outline" onClick={milestonePicker.retry}>
+                  {t('common.retry')}
+                </Button>
+              </>
+            ) : undefined
+          }
           options={[
             { value: ALL, label: t('tasks.filters.allMilestones') },
-            ...(milestones ?? []).map((row) => ({
+            // The pick stays named while the page answered does not hold it.
+            ...(milestoneId && !milestonePicker.milestones.some((row) => row.id === milestoneId)
+              ? [
+                  {
+                    value: milestoneId,
+                    label: milestone?.name ?? t('common.milestonePicker.unread'),
+                    count: counts ? (counts.byMilestone[milestoneId] ?? 0) : undefined,
+                  },
+                ]
+              : []),
+            ...milestonePicker.milestones.map((row) => ({
               value: row.id,
               label: row.name,
               count: counts ? (counts.byMilestone[row.id] ?? 0) : undefined,

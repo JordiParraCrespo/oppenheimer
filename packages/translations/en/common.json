@@ -186,6 +186,13 @@
     "more_other": "{{count}} more: type to narrow",
     "unread": "Project not loaded"
   },
+  "milestonePicker": {
+    "loading": "Loading milestones…",
+    "failed": "Could not load your milestones.",
+    "more_one": "{{count}} more: type to narrow",
+    "more_other": "{{count}} more: type to narrow",
+    "unread": "Milestone not loaded"
+  },
   "visual": {
     "chart": "Chart",
     "table": "Table",

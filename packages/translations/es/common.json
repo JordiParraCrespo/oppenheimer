@@ -190,6 +190,14 @@
     "more_other": "{{count}} más: escribe para acotar",
     "unread": "Proyecto no cargado"
   },
+  "milestonePicker": {
+    "loading": "Cargando hitos…",
+    "failed": "No se han podido cargar tus hitos.",
+    "more_one": "{{count}} más: escribe para acotar",
+    "more_many": "{{count}} más: escribe para acotar",
+    "more_other": "{{count}} más: escribe para acotar",
+    "unread": "Hito no cargado"
+  },
   "visual": {
     "chart": "Gráfico",
     "table": "Tabla",

@@ -270,6 +270,8 @@ export type {
   MemberResponseDto,
   MemberUserResponseDto,
   MergePullRequestRequest,
+  MilestonePageMetaDto,
+  MilestonePageResponseDto,
   MilestoneResponseDto,
   MilestoneTaskTallyDto,
   MintedPairingTokenResponseDto,

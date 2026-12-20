@@ -187,6 +187,13 @@
       "more_other": "{{count}} more: type to narrow",
       "unread": "Project not loaded"
     },
+    "milestonePicker": {
+      "loading": "Loading milestones…",
+      "failed": "Could not load your milestones.",
+      "more_one": "{{count}} more: type to narrow",
+      "more_other": "{{count}} more: type to narrow",
+      "unread": "Milestone not loaded"
+    },
     "visual": {
       "chart": "Chart",
       "table": "Table",
@@ -488,6 +495,8 @@
       "AUTOMATIONS_CLIENT_010": "Some failed runs could not be loaded. The Inbox shows the ones that were.",
       "AUTOMATIONS_CLIENT_011": "Some scheduled automations could not be loaded. The calendar shows the runs of the ones that were.",
       "TASKS_CLIENT_013": "Some tasks could not be loaded. The ones shown are those that were.",
+      "TASKS_CLIENT_014": "Some milestones could not be loaded. The ones shown are those that were.",
+      "TASKS_CLIENT_015": "The milestone could not be loaded.",
       "FLAG_001": "That feature flag does not exist.",
       "FLAG_002": "Those targeting rules are not valid for this flag.",
       "FLAG_003": "This feature is not available right now.",

@@ -21164,9 +21164,45 @@
     },
     "/api/v1/milestones": {
       "get": {
-        "description": "Of one project or of the workspace, oldest first. Progress counts the milestone’s tasks.",
+        "description": "Of one project or of the workspace, oldest first. Progress counts the milestone’s tasks. A page holds `limit` milestones (50 unless asked, 100 at most); `meta.total` is how many match in all. Send `meta.nextCursor` back as `cursor`, with the same filters, for the page after, until it is null.",
         "operationId": "findMilestones",
         "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `meta.nextCursor`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Milestones per page: 50 unless asked, at most 100.",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Only the milestones whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "projectIds",
+            "required": false,
+            "in": "query",
+            "description": "Only these projects’ milestones: a comma-separated list of ids, at most 50.",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "projectId",
             "required": false,
@@ -21184,10 +21220,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/MilestoneResponseDto"
-                  }
+                  "$ref": "#/components/schemas/MilestonePageResponseDto"
                 }
               }
             }
@@ -21218,7 +21251,7 @@
             "bearer": []
           }
         ],
-        "summary": "List milestones, with their progress",
+        "summary": "One page of the milestones, with their progress",
         "tags": [
           "Tasks"
         ]
@@ -21308,6 +21341,70 @@
       }
     },
     "/api/v1/milestones/{id}": {
+      "get": {
+        "operationId": "findMilestone",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MilestoneResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "TASKS_002 — Milestone not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get one milestone, with its progress",
+        "tags": [
+          "Tasks"
+        ]
+      },
       "patch": {
         "description": "Its name, target date or project. Moving it to another project moves its tasks.",
         "operationId": "updateMilestone",
@@ -43571,6 +43668,48 @@
           "totalCount",
           "version",
           "createdAt"
+        ]
+      },
+      "MilestonePageMetaDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "description": "How many milestones match the filters in all."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Milestones per page, as asked for.",
+            "example": 50
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Send it back as `cursor`, with the same filters, for the page after this one. Null on the last page."
+          }
+        },
+        "required": [
+          "total",
+          "limit",
+          "nextCursor"
+        ]
+      },
+      "MilestonePageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MilestoneResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/MilestonePageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "CreateMilestoneRequest": {

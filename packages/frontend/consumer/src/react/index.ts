@@ -401,7 +401,13 @@ export {
   useDeleteMilestone,
   useDeleteTask,
   useLinkTaskSession,
+  useMilestone,
+  useMilestoneOptions,
+  useMilestonePicker,
+  /** @public The phone's board and task screen. */
   useMilestones,
+  /** @public The phone's board. */
+  useMilestonesStoppedShort,
   useMoveTask,
   useMoveTasks,
   useStartTaskSession,

@@ -41,6 +41,7 @@ import { WorkAnalyticsRepository } from './database/work-analytics.repository';
 import { MilestoneMapper } from './milestone.mapper';
 import { PlanEventMapper } from './plan-event.mapper';
 import { PlanStatsMapper } from './plan-stats.mapper';
+import { FindMilestoneHttpController } from './queries/find-milestone/find-milestone.http.controller';
 import { FindMilestoneQueryHandler } from './queries/find-milestone/find-milestone.query-handler';
 import { FindMilestonesHttpController } from './queries/find-milestones/find-milestones.http.controller';
 import { FindMilestonesQueryHandler } from './queries/find-milestones/find-milestones.query-handler';
@@ -85,6 +86,7 @@ const httpControllers = [
   LinkTaskSessionHttpController,
   UnlinkTaskSessionHttpController,
   FindMilestonesHttpController,
+  FindMilestoneHttpController,
   CreateMilestoneHttpController,
   UpdateMilestoneHttpController,
   DeleteMilestoneHttpController,

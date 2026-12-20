@@ -12,6 +12,7 @@ import {
   useBoardColumn,
   useHosts,
   useMilestones,
+  useMilestonesStoppedShort,
   useProjects,
   useProjectsStoppedShort,
   useSessions,
@@ -75,8 +76,10 @@ export function PlanBoard() {
   const countsRead = useTaskCounts(filter, today);
   const counts = countsRead.data;
   const projectsRead = useProjects();
-  // More projects than the walk reads, or a page of it failed: the picker is not all.
-  const projectsShort = useProjectsStoppedShort();
+  const milestonesShort = useMilestonesStoppedShort();
+  // More projects or milestones than a walk reads, or a page of one failed: what the
+  // picker and the cards name is not all.
+  const listsShort = useProjectsStoppedShort() ?? milestonesShort;
   const resolveError = useErrorMessage();
   const milestonesRead = useMilestones();
   const sessionsRead = useSessions();
@@ -189,9 +192,9 @@ export function PlanBoard() {
   return (
     <View className="flex-1">
       {picker}
-      {projectsShort ? (
+      {listsShort ? (
         <Text variant="caption" tone="destructive" className="px-5 pt-2">
-          {resolveError(projectsShort).message}
+          {resolveError(listsShort).message}
         </Text>
       ) : null}
       {counts ? (

@@ -15,4 +15,9 @@ export const TasksErrors = {
   FETCH_WORK_FAILED: { code: 'TASKS_CLIENT_011', message: 'Failed to load the work analytics' },
   FETCH_TASK_FAILED: { code: 'TASKS_CLIENT_012', message: 'Failed to load the task' },
   LIST_STOPPED_SHORT: { code: 'TASKS_CLIENT_013', message: 'Not every task could be loaded' },
+  MILESTONES_STOPPED_SHORT: {
+    code: 'TASKS_CLIENT_014',
+    message: 'Not every milestone could be loaded',
+  },
+  FETCH_MILESTONE_FAILED: { code: 'TASKS_CLIENT_015', message: 'Failed to load the milestone' },
 } as const satisfies Record<string, ErrorDefinition>;

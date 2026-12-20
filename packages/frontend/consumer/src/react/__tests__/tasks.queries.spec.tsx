@@ -26,6 +26,9 @@ import {
 } from '../tasks.queries';
 import { fakeKernel } from './fake-kernel';
 
+/** A walk of the milestones that read none, to the end. */
+const NO_MILESTONES = { items: [], stoppedShort: null };
+
 const at = new Date('2026-10-01T00:00:00Z');
 
 function task(
@@ -75,7 +78,7 @@ function deferred<T>() {
 type TasksFake = Partial<
   Pick<
     TasksRepository,
-    | 'findMilestones'
+    | 'findEveryMilestone'
     | 'findEvery'
     | 'findOne'
     | 'findColumn'
@@ -127,7 +130,7 @@ describe('useMoveTask', () => {
       .mockReturnValueOnce(stale.promise);
     const { wrapper, queryClient } = setup({
       findAll,
-      findMilestones: vi.fn().mockResolvedValue([]),
+      findEveryMilestone: vi.fn().mockResolvedValue(NO_MILESTONES),
       move: vi.fn(() => new Promise<TaskEntity>(() => {})),
     });
     const { result } = renderHook(() => ({ tasks: useBoard(), move: useMoveTask() }), {
@@ -155,7 +158,11 @@ describe('useMoveTask', () => {
     const findAll = vi.fn().mockResolvedValue(board);
     const answers = { a: deferred<TaskEntity>(), b: deferred<TaskEntity>() };
     const move = vi.fn((id: string) => answers[id as keyof typeof answers].promise);
-    const { wrapper } = setup({ findAll, findMilestones: vi.fn().mockResolvedValue([]), move });
+    const { wrapper } = setup({
+      findAll,
+      findEveryMilestone: vi.fn().mockResolvedValue(NO_MILESTONES),
+      move,
+    });
     const { result } = renderHook(() => ({ tasks: useBoard(), move: useMoveTask() }), {
       wrapper,
     });
@@ -182,7 +189,7 @@ describe('useMoveTask', () => {
     const refusal = deferred<TaskEntity>();
     const { wrapper } = setup({
       findAll,
-      findMilestones: vi.fn().mockResolvedValue([]),
+      findEveryMilestone: vi.fn().mockResolvedValue(NO_MILESTONES),
       move: vi.fn(() => refusal.promise),
       update: vi.fn().mockResolvedValue(task('b', { title: 'Renamed' })),
     });
@@ -210,7 +217,7 @@ describe('useMoveTask', () => {
       .mockReturnValueOnce(stale.promise);
     const { wrapper, queryClient } = setup({
       findAll,
-      findMilestones: vi.fn().mockResolvedValue([]),
+      findEveryMilestone: vi.fn().mockResolvedValue(NO_MILESTONES),
       update: vi.fn().mockResolvedValue(task('a', { title: 'Renamed' })),
     });
     const { result } = renderHook(() => ({ tasks: useBoard(), update: useUpdateTask() }), {
@@ -227,10 +234,10 @@ describe('useMoveTask', () => {
   });
 
   it("reads the milestones again when a milestone's task turns Done", async () => {
-    const findMilestones = vi.fn().mockResolvedValue([]);
+    const findMilestones = vi.fn().mockResolvedValue(NO_MILESTONES);
     const { wrapper } = setup({
       findAll: vi.fn().mockResolvedValue([task('a', { milestoneId: 'g-1' })]),
-      findMilestones,
+      findEveryMilestone: findMilestones,
       move: vi.fn().mockResolvedValue(task('a', { milestoneId: 'g-1', status: 'done' })),
     });
     const { result } = renderHook(
@@ -272,7 +279,7 @@ describe('useMoveTasks', () => {
           task('y', { status: 'doing' }),
         ])
         .mockReturnValue(new Promise(() => {})),
-      findMilestones: vi.fn().mockResolvedValue([]),
+      findEveryMilestone: vi.fn().mockResolvedValue(NO_MILESTONES),
       ...service,
     });
     const rendered = renderHook(() => ({ tasks: useBoard(), moveAll: useMoveTasks() }), {
@@ -364,12 +371,12 @@ describe('useMoveTasks', () => {
   });
 
   it('refreshes milestone progress for cards that turn Done in a run', async () => {
-    const findMilestones = vi.fn().mockResolvedValue([]);
+    const findMilestones = vi.fn().mockResolvedValue(NO_MILESTONES);
     const { wrapper } = setup({
       findAll: vi
         .fn()
         .mockResolvedValue([task('a', { milestoneId: 'm' }), task('b', { milestoneId: 'm' })]),
-      findMilestones,
+      findEveryMilestone: findMilestones,
       move: vi.fn((id: string) => Promise.resolve(task(id, { status: 'done', milestoneId: 'm' }))),
     });
     const { result } = renderHook(
@@ -412,7 +419,7 @@ describe('useMoveTasks', () => {
 
 describe('the milestones', () => {
   it('are not read again for a write that moves no count', async () => {
-    const findMilestones = vi.fn().mockResolvedValue([]);
+    const findMilestones = vi.fn().mockResolvedValue(NO_MILESTONES);
     const renamed = task('a', { milestoneId: 'g-1', title: 'Renamed' });
     const { wrapper } = setup({
       // A new task is read with the walk again: it was not in it.
@@ -420,7 +427,7 @@ describe('the milestones', () => {
         .fn()
         .mockResolvedValueOnce([task('a', { milestoneId: 'g-1' })])
         .mockResolvedValue([renamed, task('b')]),
-      findMilestones,
+      findEveryMilestone: findMilestones,
       update: vi.fn().mockResolvedValue(renamed),
       create: vi.fn().mockResolvedValue(task('b')),
     });
@@ -446,10 +453,10 @@ describe('the milestones', () => {
   });
 
   it('are read again when a task joins a milestone', async () => {
-    const findMilestones = vi.fn().mockResolvedValue([]);
+    const findMilestones = vi.fn().mockResolvedValue(NO_MILESTONES);
     const { wrapper } = setup({
       findAll: vi.fn().mockResolvedValue([task('a')]),
-      findMilestones,
+      findEveryMilestone: findMilestones,
       update: vi.fn().mockResolvedValue(task('a', { milestoneId: 'g-1' })),
     });
     const { result } = renderHook(
@@ -474,10 +481,10 @@ describe('milestone progress', () => {
       remove: ReturnType<typeof useDeleteTask>;
     }) => Promise<unknown>,
   ) {
-    const findMilestones = vi.fn().mockResolvedValue([]);
+    const findMilestones = vi.fn().mockResolvedValue(NO_MILESTONES);
     const { wrapper } = setup({
       findAll: vi.fn().mockResolvedValue(board),
-      findMilestones,
+      findEveryMilestone: findMilestones,
       ...service,
     });
     const { result } = renderHook(
@@ -559,7 +566,7 @@ describe('the task walks', () => {
     }));
     const { wrapper, queryClient } = setup({
       findEvery,
-      findMilestones: vi.fn().mockResolvedValue([]),
+      findEveryMilestone: vi.fn().mockResolvedValue(NO_MILESTONES),
       update: vi.fn().mockResolvedValue(after),
     });
     const { result } = renderHook(
@@ -583,7 +590,7 @@ describe('the task walks', () => {
     const { wrapper, queryClient } = setup({
       findAll: async () => [task('a'), task('b')],
       findOne: vi.fn().mockResolvedValue(task('a')),
-      findMilestones: vi.fn().mockResolvedValue([]),
+      findEveryMilestone: vi.fn().mockResolvedValue(NO_MILESTONES),
       remove: vi.fn().mockResolvedValue(undefined),
     });
     const { result } = renderHook(

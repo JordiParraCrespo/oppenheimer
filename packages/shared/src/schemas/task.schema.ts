@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PAGINATION } from '../constants/index.js';
 import { timeZoneSchema } from './automation.schema.js';
 import { createSessionSchema, startCloudSessionSchema } from './session.schema.js';
 
@@ -339,9 +340,34 @@ export const updateMilestoneSchema = z
 
 export type UpdateMilestoneDto = z.infer<typeof updateMilestoneSchema>;
 
-/** `GET /milestones`. */
+/** The page `GET /milestones` answers when asked for no size. */
+export const MILESTONES_PAGE_SIZE = 50;
+/** The longest `q` `GET /milestones` takes: a name is at most this long. */
+export const MILESTONES_QUERY_MAX = 200;
+
+/**
+ * `GET /milestones`: one page of the workspace's milestones, or one project's,
+ * oldest first, by cursor. `projectIds` narrows to several projects, as the
+ * board's Project facet does. `q` keeps those whose name holds the term,
+ * case-insensitive and literally (`%` and `_` are letters, not wildcards).
+ */
 export const listMilestonesQuerySchema = z.object({
   projectId: z.string().uuid().optional(),
+  // The board's Project facet, picked one by one: a comma-separated list.
+  projectIds: z
+    .preprocess(
+      (value) => (typeof value === 'string' ? value.split(',').filter(Boolean) : value),
+      z.array(z.string().uuid()).min(1).max(TASK_COLUMN_PROJECTS_MAX),
+    )
+    .optional(),
+  // A NUL can come in a query string and Postgres refuses it in a text parameter.
+  q: z
+    .string()
+    .transform((value) => value.replaceAll('\u0000', ''))
+    .pipe(z.string().trim().max(MILESTONES_QUERY_MAX))
+    .optional(),
+  cursor: z.string().min(1).max(512).optional(),
+  limit: z.coerce.number().int().min(1).max(PAGINATION.MAX_LIMIT).default(MILESTONES_PAGE_SIZE),
 });
 
 export type ListMilestonesQueryDto = z.infer<typeof listMilestonesQuerySchema>;

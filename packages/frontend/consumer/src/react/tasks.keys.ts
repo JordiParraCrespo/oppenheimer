@@ -7,6 +7,15 @@ import type { TaskFilter } from '../modules/tasks/task.entity';
 import type { WorkAnalyticsQuery, WorkMilestonesQuery } from '../modules/tasks/work-analytics';
 
 /**
+ * A milestone picker's search: the projects it narrows to (absent is every
+ * project) and the settled text typed.
+ */
+export interface MilestoneSearch {
+  projectIds?: readonly string[];
+  term: string;
+}
+
+/**
  * The reads of the board's tasks, all under `lists()`, so a change to a task
  * (and the workspace's `task.changed`) refreshes every one. None of them is
  * every task of the workspace: each asks the API for what one screen draws.
@@ -41,6 +50,10 @@ export const tasksKeys = {
     [...tasksKeys.placed(), status, filter] as const,
   milestones: () => [...tasksKeys.all, 'milestones'] as const,
   milestoneList: () => [...tasksKeys.milestones(), 'list'] as const,
+  milestoneOptions: (search: MilestoneSearch) =>
+    [...tasksKeys.milestones(), 'options', search] as const,
+  milestoneDetails: () => [...tasksKeys.milestones(), 'detail'] as const,
+  milestoneDetail: (id: string | undefined) => [...tasksKeys.milestoneDetails(), id] as const,
   stats: () => [...tasksKeys.all, 'stats'] as const,
   statsOf: (query: PlanStatsQuery) => [...tasksKeys.stats(), query] as const,
   work: () => [...tasksKeys.all, 'work'] as const,

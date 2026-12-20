@@ -1,4 +1,5 @@
 import { tabAccountId, viewerTimeZone } from '@oppenheimer/frontend-core';
+import { CORE_CONFIG } from '@oppenheimer/frontend-core/config';
 
 ('use client');
 
@@ -13,8 +14,10 @@ import {
 import type { TaskStatus } from '@oppenheimer/shared/schemas/task';
 import {
   infiniteQueryOptions,
+  keepPreviousData,
   matchQuery,
   type QueryClient,
+  skipToken,
   type UseMutationOptions,
   type UseQueryOptions,
   type UseSuspenseInfiniteQueryResult,
@@ -23,11 +26,14 @@ import {
   usePrefetchInfiniteQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
 import type { BoardCounts, BoardFilter, TaskColumnPage } from '../modules/tasks/board';
 import type { PlanStats, PlanStatsQuery } from '../modules/tasks/plan-stats';
 import {
   type MilestoneEntity,
   type MilestoneInput,
+  type MilestonePage,
+  type MilestoneWalk,
   TaskEntity,
   type TaskFilter,
   type TaskInput,
@@ -46,6 +52,7 @@ import { useHostListQuery, useHostPresencePoll } from './hosts.queries';
 import { usePollWhile } from './live-poll';
 import { mutation } from './mutation';
 import { useProjectListQuery } from './projects.queries';
+import { seedDetails } from './seed-details';
 import { sessionsKeys } from './sessions.keys';
 import { useSessionListPoll, useSessionListQuery } from './sessions.queries';
 import {
@@ -61,7 +68,7 @@ import {
   placeInReads,
   type TaskColumnData,
 } from './tasks.columns';
-import { tasksKeys } from './tasks.keys';
+import { type MilestoneSearch, tasksKeys } from './tasks.keys';
 
 /**
  * The tasks `filter` keeps, walked page by page (`TaskWalk`): for a read
@@ -176,11 +183,108 @@ export function useTaskCounts<TData = BoardCounts>(
   });
 }
 
-/** The milestones of the workspace, with their progress. */
+/**
+ * The milestones of the workspace, with their progress, oldest first, walked a
+ * page at a time up to a thousand: what the board, the timeline and a task's
+ * card look a milestone up in by id. A walk that ended before the last page
+ * keeps what it read; the screens that list every milestone say so through
+ * {@link useMilestonesStoppedShort}. A picker searches the API instead
+ * ({@link useMilestonePicker}).
+ */
 export function useMilestones<TData = MilestoneEntity[]>(
-  options?: Omit<UseQueryOptions<MilestoneEntity[], Error, TData>, 'queryKey' | 'queryFn'>,
+  options: { select?: (rows: MilestoneEntity[]) => TData } = {},
 ) {
-  return useQuery<MilestoneEntity[], Error, TData>({ ...useMilestoneListQuery(), ...options });
+  const { select } = options;
+  return useQuery<MilestoneWalk, Error, TData>({
+    ...useMilestoneListQuery(),
+    select: (walk) => (select ? select(walk.items) : (walk.items as TData)),
+  });
+}
+
+/**
+ * Why the walk of every milestone ended before the last page, or `null`: a
+ * later page failed, or the workspace has more than the walk reads.
+ */
+export function useMilestonesStoppedShort(): Error | null {
+  const { data } = useQuery<MilestoneWalk, Error, Error | null>({
+    ...useMilestoneListQuery(),
+    select: (walk) => walk.stoppedShort,
+  });
+  return data ?? null;
+}
+
+/** A picker's first matches: past them, the reader types more. */
+const MILESTONE_OPTIONS_LIMIT = 20;
+
+/**
+ * A picker's milestones for `search` (settled): the first
+ * {@link MILESTONE_OPTIONS_LIMIT} matches, oldest first, and how many match in
+ * all. The answer on screen stays while the next search is on its way.
+ */
+export function useMilestoneOptions(search: MilestoneSearch = { term: '' }) {
+  const app = useConsumerApp();
+  const queryClient = useQueryClient();
+  return useQuery<MilestonePage, Error>({
+    queryKey: tasksKeys.milestoneOptions(search),
+    queryFn: async () => {
+      const askedAt = Date.now();
+      const page = await app.tasks.findMilestonePage({
+        ...(search.projectIds ? { projectIds: search.projectIds } : {}),
+        ...(search.term ? { q: search.term } : {}),
+        limit: MILESTONE_OPTIONS_LIMIT,
+      });
+      seedDetails(queryClient, page.items, tasksKeys.milestoneDetail, askedAt);
+      return page;
+    },
+    placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * A milestone picker's search, as the reader types, within `projectIds`
+ * (absent is every project): `search` takes each change of the typed text,
+ * and once typing settles the API is asked for the first matches. `more` is
+ * how many match past the ones offered; `failed` is a read that failed, never
+ * drawn as no milestones, and `retry` asks again.
+ */
+export function useMilestonePicker(projectIds?: readonly string[]) {
+  const [query, setQuery] = useState('');
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const options = useMilestoneOptions({
+    ...(projectIds ? { projectIds } : {}),
+    term: query.trim(),
+  });
+  const milestones = options.data?.items ?? [];
+  return {
+    search: (text: string) => {
+      clearTimeout(timer.current);
+      // An emptied field (the popup closing) is the first page at once.
+      if (!text.trim()) return setQuery('');
+      timer.current = setTimeout(() => setQuery(text), CORE_CONFIG.input.searchDebounceMs);
+    },
+    /** The settled search the milestones answer; empty for the first page. */
+    query: query.trim(),
+    milestones,
+    more: Math.max(0, (options.data?.total ?? 0) - milestones.length),
+    loading: options.isPending,
+    failed: options.isError ? options.error : null,
+    retry: () => void options.refetch(),
+  };
+}
+
+/**
+ * One milestone, by id, for a reader that draws its own loading: a pick a
+ * picker's page does not hold, or the milestone a dialog edits. A list read
+ * already holds it, so it renders from there and asks only for one no list
+ * has read. Nothing is asked while `id` is undefined.
+ */
+export function useMilestone(id: string | undefined) {
+  const app = useConsumerApp();
+  return useQuery<MilestoneEntity, Error>({
+    queryKey: tasksKeys.milestoneDetail(id),
+    queryFn: id ? () => app.tasks.findMilestone(id) : skipToken,
+  });
 }
 
 /**
@@ -196,7 +300,7 @@ export function useSuspenseTaskDialog(taskId: string | undefined) {
   return {
     task: task.data,
     projects: projects.data.items,
-    milestones: milestones.data,
+    milestones: milestones.data.items,
     error: projects.error ?? milestones.error ?? task.error,
   };
 }
@@ -212,7 +316,9 @@ export function useSuspenseMilestonesTimeline() {
   });
   return {
     projects: projects.data.items,
-    milestones: milestones.data,
+    milestones: milestones.data.items,
+    /** The walk of the milestones ended before its last page: the timeline is not all of them. */
+    milestonesStoppedShort: milestones.data.stoppedShort,
     breakdown: breakdown.data,
     error: projects.error ?? milestones.error ?? breakdown.error,
   };
@@ -240,7 +346,7 @@ export function useSuspenseTodo(day: string, today: string) {
     tasks: tasks.data.tasks,
     stoppedShort: tasks.data.stoppedShort,
     projects: projects.data.items,
-    milestones: milestones.data,
+    milestones: milestones.data.items,
     sessions: sessions.data,
     hosts: hosts.data,
     error: tasks.error ?? projects.error ?? milestones.error ?? sessions.error ?? hosts.error,
@@ -297,7 +403,7 @@ export function useSuspenseProjectOverview(projectId: string) {
     doing: doing.data.tasks,
     stoppedShort: blocked.data.stoppedShort ?? doing.data.stoppedShort,
     projects: projects.data.items,
-    milestones: milestones.data,
+    milestones: milestones.data.items,
     sessions: sessions.data,
     error: blocked.error ?? doing.error ?? projects.error ?? milestones.error ?? sessions.error,
   };
@@ -421,7 +527,7 @@ export function useSuspenseBoardColumns(filter: BoardFilter) {
   return {
     columns,
     projects: projects.data.items,
-    milestones: milestones.data,
+    milestones: milestones.data.items,
     sessions: sessions.data,
     hosts: hosts.data,
     error:
@@ -506,10 +612,19 @@ export function useSuspenseWorkMilestones(query: WorkMilestonesQuery) {
   });
 }
 
-/** The milestones read, for every hook over it: the key and the fetch, once. */
+/** The milestones read, for every hook over it: the key and the walk, once, each written to its detail. */
 function useMilestoneListQuery() {
   const app = useConsumerApp();
-  return { queryKey: tasksKeys.milestoneList(), queryFn: () => app.tasks.findMilestones() };
+  const queryClient = useQueryClient();
+  return {
+    queryKey: tasksKeys.milestoneList(),
+    queryFn: async () => {
+      const askedAt = Date.now();
+      const walk = await app.tasks.findEveryMilestone();
+      seedDetails(queryClient, walk.items, tasksKeys.milestoneDetail, askedAt);
+      return walk;
+    },
+  };
 }
 
 /**

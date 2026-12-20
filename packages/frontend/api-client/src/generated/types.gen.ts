@@ -4046,6 +4046,26 @@ export type MilestoneResponseDto = {
     createdAt: string;
 };
 
+export type MilestonePageMetaDto = {
+    /**
+     * How many milestones match the filters in all.
+     */
+    total: number;
+    /**
+     * Milestones per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor`, with the same filters, for the page after this one. Null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+export type MilestonePageResponseDto = {
+    data: Array<MilestoneResponseDto>;
+    meta: MilestonePageMetaDto;
+};
+
 export type CreateMilestoneRequest = {
     name: string;
     projectId: string;
@@ -17883,6 +17903,22 @@ export type FindMilestonesData = {
     path?: never;
     query?: {
         /**
+         * The previous page’s `meta.nextCursor`.
+         */
+        cursor?: string;
+        /**
+         * Milestones per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * Only the milestones whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
+         */
+        q?: string;
+        /**
+         * Only these projects’ milestones: a comma-separated list of ids, at most 50.
+         */
+        projectIds?: string;
+        /**
          * Only this project’s milestones.
          */
         projectId?: string;
@@ -17904,7 +17940,7 @@ export type FindMilestonesErrors = {
 export type FindMilestonesError = FindMilestonesErrors[keyof FindMilestonesErrors];
 
 export type FindMilestonesResponses = {
-    200: Array<MilestoneResponseDto>;
+    200: MilestonePageResponseDto;
 };
 
 export type FindMilestonesResponse = FindMilestonesResponses[keyof FindMilestonesResponses];
@@ -17986,6 +18022,38 @@ export type DeleteMilestoneResponses = {
 };
 
 export type DeleteMilestoneResponse = DeleteMilestoneResponses[keyof DeleteMilestoneResponses];
+
+export type FindMilestoneData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/milestones/{id}';
+};
+
+export type FindMilestoneErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * TASKS_002 — Milestone not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type FindMilestoneError = FindMilestoneErrors[keyof FindMilestoneErrors];
+
+export type FindMilestoneResponses = {
+    200: MilestoneResponseDto;
+};
+
+export type FindMilestoneResponse = FindMilestoneResponses[keyof FindMilestoneResponses];
 
 export type UpdateMilestoneData = {
     body: UpdateMilestoneRequest;

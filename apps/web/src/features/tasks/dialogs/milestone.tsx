@@ -8,7 +8,7 @@ import {
 import {
   useCreateMilestone,
   useDeleteMilestone,
-  useMilestones,
+  useMilestone,
   useProjects,
   useUpdateMilestone,
 } from '@oppenheimer/frontend-consumer/react';
@@ -40,9 +40,8 @@ export function MilestoneDialog({
   const { t } = useTranslation();
   const resolveError = useErrorMessage();
   const today = useToday();
-  const { data: milestone } = useMilestones({
-    select: (rows) => rows.find((row) => row.id === milestoneId),
-  });
+  // Read by id: the milestone edited may be past any page a list holds.
+  const { data: milestone } = useMilestone(milestoneId);
   const { data: projects } = useProjects({
     select: (rows) =>
       rows.map((row) => ({

@@ -1,9 +1,12 @@
 import { heyApiSdk } from '@oppenheimer/api-client';
+import { AppError } from '@oppenheimer/frontend-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MilestoneEntity, MilestonePage } from '../task.entity';
+import { TasksErrors } from '../tasks.errors';
 import { TasksRepository } from '../tasks.repository';
 
 vi.mock('@oppenheimer/api-client', () => ({
-  heyApiSdk: { findWorkMilestones: vi.fn() },
+  heyApiSdk: { findWorkMilestones: vi.fn(), findMilestones: vi.fn() },
 }));
 
 /**
@@ -72,5 +75,52 @@ describe('TasksRepository.findWorkMilestones', () => {
       limit: 10,
       pages: 3,
     });
+  });
+});
+
+/**
+ * The milestones came in one answer with no bound. A picker now asks for the
+ * matches of what was typed, sent literally and within the API's length; a
+ * lookup walks by cursor to a thousand and says when it stopped short.
+ */
+describe('TasksRepository milestones, a page at a time', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('sends the search as typed, trimmed and cut at the API’s length, and the projects as one list', async () => {
+    vi.mocked(heyApiSdk.findMilestones).mockResolvedValueOnce(
+      ok({ data: [], meta: { total: 0, limit: 20, nextCursor: null } }),
+    );
+
+    await new TasksRepository().findMilestonePage({
+      projectIds: ['p-1', 'p-2'],
+      q: `  50%_off ${'😀'.repeat(300)}`,
+      limit: 20,
+    });
+
+    const sent = vi.mocked(heyApiSdk.findMilestones).mock.calls[0]?.[0]?.query;
+    expect(sent?.projectIds).toBe('p-1,p-2');
+    expect(sent?.q?.startsWith('50%_off 😀')).toBe(true);
+    expect(sent?.q?.length).toBeLessThanOrEqual(200);
+  });
+
+  it('walks by cursor, keeps what it read when a later page fails, and says it stopped short', async () => {
+    const repository = new TasksRepository();
+    const page = (ids: string[], next: string | null): MilestonePage => ({
+      items: ids.map((id) => ({ id }) as MilestoneEntity),
+      total: 0,
+      next,
+    });
+    const findMilestonePage = vi
+      .spyOn(repository, 'findMilestonePage')
+      .mockResolvedValueOnce(page(['m-1'], 'c-1'))
+      .mockRejectedValueOnce(new Error('down'));
+
+    const walk = await repository.findEveryMilestone();
+
+    expect(walk.items.map((row) => row.id)).toEqual(['m-1']);
+    expect((walk.stoppedShort as AppError).code).toBe(TasksErrors.MILESTONES_STOPPED_SHORT.code);
+    expect(findMilestonePage.mock.calls[1]?.[0]).toEqual({ cursor: 'c-1', limit: 100 });
   });
 });

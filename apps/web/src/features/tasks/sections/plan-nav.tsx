@@ -14,7 +14,7 @@ import {
 } from '@oppenheimer/design-system-web/icons';
 import {
   useArtifacts,
-  useMilestones,
+  useMilestoneOptions,
   useProjectOptions,
   useTaskCounts,
 } from '@oppenheimer/frontend-consumer/react';
@@ -88,9 +88,9 @@ export function PlanNav() {
   const today = useToday();
   const { data: open } = useTaskCounts({}, today, { select: (counts) => counts.open });
   const todoToday = useTodoCounts(today, { today, overdue: true });
-  const { data: milestones } = useMilestones({ select: (rows) => rows.length });
+  const milestones = useMilestoneOptions().data?.total;
   const todayEvents = useTodayEventCount();
-  // The API's count, whatever the workspace holds: one small page asks it.
+  // The API's counts, whatever the workspace holds: one small page asks each.
   const projects = useProjectOptions().data?.total;
   const artifactsOn = useFeatureFlag('artifacts');
   const { data: artifacts } = useArtifacts({
