@@ -6,10 +6,11 @@ import type { PullRequestLane, PullRequestScope } from '@oppenheimer/shared';
 import { Brackets, type EntityManager, In, Repository, type SelectQueryBuilder } from 'typeorm';
 import type { ReadGap } from '../../github/application/pull-request-access.port';
 import { scopeSql, scopeSqlParameters } from '../domain/pull-request-merge.policy';
-import type {
-  GithubRefusalCode,
-  RepositoryWalk,
-  StoredVersion,
+import {
+  type GithubRefusalCode,
+  isUnread,
+  type RepositoryWalk,
+  type StoredVersion,
 } from '../domain/pull-request-sync.policy';
 import { PullRequestQueueMapper } from '../pull-request-queue.mapper';
 import { PullRequestResource } from '../pull-requests.resource';
@@ -126,6 +127,7 @@ export class PullRequestRepository
       githubRepoId: Number(row.githubRepoId),
       syncedAt: row.syncedAt,
       refusal: row.refusal as GithubRefusalCode | null,
+      unread: row.walkPending.some(isUnread),
     }));
   }
 
@@ -166,12 +168,17 @@ export class PullRequestRepository
     githubRepoId: number,
   ): Promise<Map<number, StoredVersion>> {
     const rows: ({ number: number } & StoredVersion)[] = await this.repository.query(
-      `SELECT number, "githubUpdatedAt", "readAt" FROM pull_request
+      `SELECT number, "githubUpdatedAt", "readAt",
+              ARRAY(SELECT gap->>'refusal' FROM jsonb_array_elements(gaps) AS gap) AS "gapRefusals"
+         FROM pull_request
         WHERE "organizationId" = $1 AND "githubRepoId" = $2`,
       [organizationId, String(githubRepoId)],
     );
     return new Map(
-      rows.map((row) => [row.number, { githubUpdatedAt: row.githubUpdatedAt, readAt: row.readAt }]),
+      rows.map(({ number, githubUpdatedAt, readAt, gapRefusals }) => [
+        number,
+        { githubUpdatedAt, readAt, gapRefusals },
+      ]),
     );
   }
 

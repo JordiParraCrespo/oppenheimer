@@ -204,6 +204,8 @@ export interface TaskFilter {
   statuses?: readonly TaskStatus[];
   /** Waiting on a person, or not. */
   blocked?: boolean;
+  /** Waiting on a person or in progress, a project page's; or neither. */
+  blockedOrDoing?: boolean;
   /** An agent's tasks their person has not taken up, not done: the Inbox's. */
   awaitingTriage?: boolean;
   /**

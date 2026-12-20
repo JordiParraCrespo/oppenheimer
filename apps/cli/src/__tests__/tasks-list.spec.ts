@@ -76,4 +76,27 @@ describe('opp tasks list', () => {
       'Listed 10 of 50 tasks',
     );
   });
+
+  it('keeps and prints what it read when a later page fails, and says it stopped there', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(page(['t-1', 't-2'], 5, 'next-1'))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ title: 'Server error', status: 500 }), {
+          status: 500,
+          headers: { 'content-type': 'application/problem+json' },
+        }),
+      );
+    vi.stubGlobal('fetch', fetch);
+    const out = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const err = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+
+    await run('--json', 'tasks', 'list');
+
+    const printed = JSON.parse(String(out.mock.calls[0][0])) as { id: string }[];
+    expect(printed.map((row) => row.id)).toEqual(['t-1', 't-2']);
+    expect(err.mock.calls.map(([text]) => String(text)).join('')).toContain(
+      'Listed 2 of 5 tasks; reading the next page failed',
+    );
+  });
 });

@@ -21,7 +21,7 @@ import { variedWidth } from '../internal/varied-width';
  * toolbar over it and the keys under it.
  */
 function InboxList({ className, ...props }: React.ComponentProps<'div'>) {
-  return <div data-slot="inbox-list" role="list" className={cn('flex flex-col', className)} {...props} />;
+  return <div data-slot="inbox-list" role="list" className={cn('flex flex-col gap-px', className)} {...props} />;
 }
 
 /**
@@ -103,9 +103,13 @@ function InboxSelectionHead({
   );
 }
 
-/** The row's box, shared by `InboxItem` and its skeleton so the two cannot drift. */
+/**
+ * The row's box, shared by `InboxItem` and its skeleton so the two cannot
+ * drift: inset and rounded as every sidebar row is, so the list reads as the
+ * console's sidebar rather than a mail client's ruled column.
+ */
 const ITEM_FRAME =
-  'grid w-full grid-cols-[8px_minmax(0,1fr)_auto] gap-x-2.5 gap-y-[3px] border-b border-border-subtle py-3 pr-3.5 pl-2.5';
+  'grid w-full grid-cols-[8px_minmax(0,1fr)_auto] gap-x-2.5 gap-y-[3px] rounded-nav py-2.5 pr-3 pl-2.5';
 
 /**
  * InboxItem — one thing that needs you, as a mail row: an unread dot, who it
@@ -214,13 +218,13 @@ function InboxItem({
       action={action}
       menuOpen={menuOpen}
       data-selecting={selecting || undefined}
-      className="[&>span:last-child]:top-2.5 [&>span:last-child]:right-2 [&>span:last-child]:translate-y-0"
+      className="[&>span:last-child]:top-2 [&>span:last-child]:right-2 [&>span:last-child]:translate-y-0"
     >
       {button}
       {select !== undefined ? (
         <span
           className={cn(
-            'absolute top-[13px] left-[5px] flex opacity-0 transition-opacity duration-fast',
+            'absolute top-[11px] left-[5px] flex opacity-0 transition-opacity duration-fast',
             SELECT_SHOWN,
           )}
         >
@@ -329,8 +333,33 @@ function InboxToolbar({
       {...props}
     >
       {children}
+      <InboxPosition position={position} progress={progress} className="ml-auto" />
+    </div>
+  );
+}
+
+/**
+ * InboxPosition — the item's place in the list ("1 of 5") in mono, and how
+ * much of this visit is handled as a hairline of primary along the bottom
+ * edge of the nearest positioned bar: `InboxToolbar`'s, or the page bar's
+ * when the deck stands under it.
+ */
+function InboxPosition({
+  position,
+  progress,
+  className,
+}: {
+  position?: React.ReactNode;
+  /** 0 to 1; nothing drawn at 0. */
+  progress?: number;
+  className?: string;
+}) {
+  return (
+    <>
       {position ? (
-        <span className="figures ml-auto text-[12px] text-fg-subtle">{position}</span>
+        <span data-slot="inbox-position" className={cn('figures text-[12px] text-fg-subtle', className)}>
+          {position}
+        </span>
       ) : null}
       {progress !== undefined && progress > 0 ? (
         <span
@@ -340,7 +369,7 @@ function InboxToolbar({
           style={{ width: `${Math.min(1, progress) * 100}%` }}
         />
       ) : null}
-    </div>
+    </>
   );
 }
 
@@ -989,6 +1018,7 @@ export {
   InboxQuestionSteps,
   InboxQuestions,
   InboxSelectionHead,
+  InboxPosition,
   InboxSnoozedRow,
   InboxToolbar,
 };

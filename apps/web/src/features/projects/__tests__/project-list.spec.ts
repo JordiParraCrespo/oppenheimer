@@ -2,7 +2,6 @@ import type { SessionEntity, TaskEntity } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
 import {
   projectNeedsInputRows,
-  projectOverviewTasks,
   projectStatusOf,
   projectTaskGroups,
   projectWaitingSessions,
@@ -77,18 +76,5 @@ describe('projectTaskGroups', () => {
     const groups = projectTaskGroups('a', [blocked, doing, task('a', 'todo'), task('b', 'doing')]);
     expect(groups.blocked).toEqual([blocked]);
     expect(groups.doing).toEqual([doing]);
-  });
-});
-
-// The page reads blocked and in-progress tasks apart; a task blocked between
-// the two refetches was drawn under both panels, with a duplicate key.
-describe('projectOverviewTasks', () => {
-  it('keeps a task both reads hold once, as the blocked read has it', () => {
-    const nowBlocked = { ...task('a', 'doing', true), id: 't-1' } as TaskEntity;
-    const stale = { ...task('a', 'doing'), id: 't-1' } as TaskEntity;
-    const doing = task('a', 'doing');
-    const tasks = projectOverviewTasks([nowBlocked], [stale, doing]);
-    expect(tasks).toEqual([nowBlocked, doing]);
-    expect(projectTaskGroups('a', tasks).doing).toEqual([doing]);
   });
 });

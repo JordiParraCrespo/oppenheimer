@@ -46,7 +46,9 @@ export function projectRepositoriesLine(project: Pick<ProjectEntity, 'repositori
 
 /**
  * A project's page: the tasks that wait on a person (Needs input), the ones
- * being worked that do not (In progress), each in board order.
+ * being worked that do not (In progress), each in board order. Its one read
+ * (`blockedOrDoing`) holds both; a task blocked while in progress is under
+ * Needs input only.
  */
 export function projectTaskGroups(projectId: string, tasks: readonly TaskEntity[]) {
   const own = tasks.filter((task) => task.projectId === projectId);
@@ -54,20 +56,6 @@ export function projectTaskGroups(projectId: string, tasks: readonly TaskEntity[
     blocked: own.filter((task) => task.isBlocked),
     doing: own.filter((task) => task.status === 'doing' && !task.isBlocked),
   };
-}
-
-/**
- * A project page's tasks from its two reads, the blocked ones and those in
- * progress: one row a task. The reads are refetched apart, so a task just
- * blocked can be in both for a moment; the blocked read, which says it waits
- * on a person, wins.
- */
-export function projectOverviewTasks(
-  blocked: readonly TaskEntity[],
-  doing: readonly TaskEntity[],
-): TaskEntity[] {
-  const ids = new Set(blocked.map((task) => task.id));
-  return [...blocked, ...doing.filter((task) => !ids.has(task.id))];
 }
 
 /** A row under a project's Needs input: a session or a task that waits on you. */

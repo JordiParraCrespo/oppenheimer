@@ -1,4 +1,10 @@
-import { TASK_PRIORITIES, TASK_STATUSES } from '@oppenheimer/shared/schemas/task';
+import { walkPages } from '@oppenheimer/shared/paging';
+import {
+  TASK_LIST_PAGE_MAX,
+  TASK_PRIORITIES,
+  TASK_STATUSES,
+  TASK_WALK_PAGES_MAX,
+} from '@oppenheimer/shared/schemas/task';
 import { Command, Option } from 'commander';
 import type { Task, TaskPage, TaskPriority, TaskStatus } from '../lib/api-types';
 import type { ApiClient } from '../lib/client';
@@ -6,40 +12,27 @@ import { contextFor } from '../lib/context';
 import { formatDate, render, style, table, warn } from '../lib/output';
 import { resolveProject } from '../lib/resolve';
 
-/** The largest page `GET /tasks` answers: the list reads as few as it can. */
-const LIST_PAGE_SIZE = 200;
-/** How far `list` walks: two thousand tasks; past them it says it stopped. */
-const LIST_PAGES_MAX = 10;
-
 /**
- * The tasks the filter keeps, in board order, read page after page by the
- * cursor each page hands back, up to `LIST_PAGES_MAX` pages: `total` is how
- * many the API holds, so a walk that stopped there can say so.
+ * The tasks the filter keeps, in board order, by the walk the console takes
+ * (`@oppenheimer/shared/paging`): at the largest page, up to
+ * `TASK_WALK_PAGES_MAX` pages, each task once. `total` is how many the API
+ * holds, so a walk that stopped at its bound can say so; a later page
+ * failing keeps what was read and says it stopped there.
  */
-async function walkTasks(
-  client: ApiClient,
-  query: { projectId?: string; status?: string },
-): Promise<{ tasks: Task[]; total: number }> {
-  const tasks: Task[] = [];
-  const seen = new Set<string>();
+async function walkTasks(client: ApiClient, query: { projectId?: string; status?: string }) {
   let total = 0;
-  let cursor: string | undefined;
-  for (let page = 0; page < LIST_PAGES_MAX; page += 1) {
-    const answer = await client.get<TaskPage>('/tasks', {
-      query: { ...query, limit: LIST_PAGE_SIZE, cursor },
-    });
-    total = answer.meta.total;
-    // A task a move pushed onto the next page is listed once.
-    for (const task of answer.data) {
-      if (!seen.has(task.id)) {
-        seen.add(task.id);
-        tasks.push(task);
-      }
-    }
-    if (!answer.meta.nextCursor) break;
-    cursor = answer.meta.nextCursor;
-  }
-  return { tasks, total };
+  const walk = await walkPages({
+    readPage: async (cursor?: string) => {
+      const answer = await client.get<TaskPage>('/tasks', {
+        query: { ...query, limit: TASK_LIST_PAGE_MAX, cursor },
+      });
+      total = answer.meta.total;
+      return { items: answer.data, next: answer.meta.nextCursor };
+    },
+    maxPages: TASK_WALK_PAGES_MAX,
+    keyOf: (task: Task) => task.id,
+  });
+  return { ...walk, total };
 }
 
 /** Plan's tasks. */
@@ -60,11 +53,19 @@ export function tasksCommand(): Command {
         const projectId = options.project
           ? (await resolveProject(context.client, options.project)).id
           : undefined;
-        const { tasks: list, total } = await walkTasks(context.client, {
+        const {
+          items: list,
+          total,
+          stoppedShort,
+        } = await walkTasks(context.client, {
           projectId,
           status: options.status,
         });
-        if (list.length < total) {
+        if (stoppedShort?.reason === 'failed') {
+          const { cause } = stoppedShort;
+          const reason = cause instanceof Error ? cause.message : String(cause);
+          warn(`Listed ${list.length} of ${total} tasks; reading the next page failed: ${reason}`);
+        } else if (list.length < total) {
           warn(`Listed ${list.length} of ${total} tasks; narrow with --project or --status.`);
         }
         render(context.json, list, () =>

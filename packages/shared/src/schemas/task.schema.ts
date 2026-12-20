@@ -203,6 +203,12 @@ export type LinkTaskSessionDto = z.infer<typeof linkTaskSessionSchema>;
 /** The most tasks one page of `GET /tasks` holds, and how many a page holds unless asked. */
 export const TASK_LIST_PAGE_MAX = 200;
 export const TASK_LIST_PAGE_DEFAULT = 50;
+/**
+ * How many pages of `TASK_LIST_PAGE_MAX` a client walks at most: two
+ * thousand tasks, far past what one screen of them draws. Past them the
+ * console and `opp tasks list` say they stopped.
+ */
+export const TASK_WALK_PAGES_MAX = 10;
 
 /** `'true'` or `'false'` read as themselves: `z.coerce.boolean()` would take `'false'` for true. */
 const queryFlag = z
@@ -224,7 +230,8 @@ const ianaTimeZoneSchema = timeZoneSchema.refine(
  * `GET /tasks`: one page of tasks in board order (status, then rank). Every
  * filter narrows: a project, a milestone, the tasks a session is on, a range
  * of due dates (the calendar's window), some statuses (comma-separated),
- * blocked or not, the agent's tasks that wait for their person (the Inbox's),
+ * blocked or not, blocked or in progress or neither (a project's page), the
+ * agent's tasks that wait for their person (the Inbox's),
  * and the tasks To do lists on a day. That last one takes `todoDay`, `today`
  * (the reader's day) and `timeZone` (the reader's zone, what "ticked done
  * that day" is read in) together. `cursor` is the previous page's
@@ -244,6 +251,7 @@ export const listTasksQuerySchema = z
       )
       .optional(),
     blocked: queryFlag,
+    blockedOrDoing: queryFlag,
     awaitingTriage: queryFlag,
     todoDay: calendarDateSchema.optional(),
     today: calendarDateSchema.optional(),

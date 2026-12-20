@@ -121,6 +121,10 @@ export class TaskRepository
         filter.blocked ? 'task.blockedReason IS NOT NULL' : 'task.blockedReason IS NULL',
       );
     }
+    if (filter.blockedOrDoing !== undefined) {
+      const either = `(task.blockedReason IS NOT NULL OR task.status = 'doing')`;
+      query.andWhere(filter.blockedOrDoing ? either : `NOT ${either}`);
+    }
     if (filter.awaitingTriage !== undefined) {
       // CHK_task_triage: only an agent's task is ever untriaged.
       query.andWhere(
@@ -142,10 +146,12 @@ export class TaskRepository
   }
 
   /**
-   * `TodoDayFilter` in SQL. Every branch starts from a due or a TODO date, so
-   * the day reads through IDX_task_due and IDX_task_focus, never the whole
-   * board. On a day before today nothing open comes along, so those
-   * branches are left out rather than compared in the database.
+   * `todoReasonsOf` (`@oppenheimer/shared/plan`) in SQL: a task it gives any
+   * reason, and no other; the integration spec holds the two to the same
+   * answer. Every branch starts from a due or a TODO date, so the day reads
+   * through IDX_task_due and IDX_task_focus, never the whole board. On a day
+   * before today nothing open comes along, so those branches are left out
+   * rather than compared in the database.
    */
   private onTodoDay(query: SelectQueryBuilder<TaskOrmEntity>, todo: TodoDayFilter) {
     const upcoming = todo.day >= todo.today;

@@ -302,13 +302,17 @@ describe('stored pull requests (integration)', () => {
 
     // A stretch cut short: 1 listed but not read again, 5 new; 2 and 3 not reached yet.
     const readAt = new Date(walkStartedAt.getTime() + 2_000);
-    await pass([pull(5, { syncedAt: readAt, readAt })], [1, 5], null);
+    const gaps = [{ what: 'checks' as const, refusal: 'rate_limited' as const }];
+    await pass([pull(5, { syncedAt: readAt, readAt, gaps })], [1, 5], null);
     expect(await numbers()).toEqual([1, 2, 4, 5]);
     const versions = await pulls.storedVersionsForSystem(organizationId, REPO);
     expect([...versions.keys()].sort()).toEqual([1, 2, 3, 4, 5]);
     // Read in this walk is what 5 is; 1 was only listed, so the walk still reads it.
     expect(versions.get(5)?.readAt).toEqual(readAt);
     expect(versions.get(1)?.readAt).toEqual(pull(1).readAt);
+    // What GitHub said "not now" to comes back, so the walk reads 5 again.
+    expect(versions.get(5)?.gapRefusals).toEqual(['rate_limited']);
+    expect(versions.get(1)?.gapRefusals).toEqual([]);
 
     // The last stretch lists nothing more: what no pass listed goes, the tombstone too.
     await pass([], [], walkStartedAt);
@@ -349,7 +353,7 @@ describe('stored pull requests (integration)', () => {
     await pulls.track(organizationId, REPO);
     await pulls.track(organizationId, REPO);
     expect(await pulls.syncStates(scopeOf(organizationId), [REPO])).toEqual([
-      { githubRepoId: REPO, syncedAt: null, refusal: null },
+      { githubRepoId: REPO, syncedAt: null, refusal: null, unread: false },
     ]);
     expect(await pulls.organizationsTrackingForSystem(REPO)).toContain(organizationId);
 
@@ -367,15 +371,20 @@ describe('stored pull requests (integration)', () => {
       syncedAt,
       refusal: 'rate_limited',
       dueAt: lease,
-      walk: { cursor: 'listed', startedAt: syncedAt, pending: [{ number: 7, updatedAt: 'x' }] },
+      walk: {
+        cursor: 'listed',
+        startedAt: syncedAt,
+        pending: [{ number: 7, updatedAt: 'x', unread: true }],
+      },
     });
+    // A pull request an earlier walk gave up on reading: the queue says one was not read.
     expect(await pulls.syncStates(scopeOf(organizationId), [REPO])).toEqual([
-      { githubRepoId: REPO, syncedAt, refusal: 'rate_limited' },
+      { githubRepoId: REPO, syncedAt, refusal: 'rate_limited', unread: true },
     ]);
     expect(await pulls.walkForSystem(organizationId, REPO)).toEqual({
       cursor: 'listed',
       startedAt: syncedAt,
-      pending: [{ number: 7, updatedAt: 'x' }],
+      pending: [{ number: 7, updatedAt: 'x', unread: true }],
     });
     // Another workspace reads none of it.
     const other = await insertOrganization();

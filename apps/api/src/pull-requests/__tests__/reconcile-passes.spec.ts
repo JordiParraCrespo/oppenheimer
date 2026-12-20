@@ -1,13 +1,27 @@
 import type { CacheService } from '@oppenheimer/backend-cache';
 import { AppError } from '@oppenheimer/backend-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GithubAccessResolver } from '../../../../github/application/github-access.resolver';
-import type { PullRequestDirectoryPort } from '../../../../github/application/pull-request-directory.port';
-import { PullRequestListingResolver } from '../../../../github/application/pull-request-listing.resolver';
-import type { PullRequestSnapshotResolver } from '../../../../github/application/pull-request-snapshot.resolver';
-import { PullRequestSourceResolver } from '../../../../github/application/pull-request-source.resolver';
-import { GithubErrors } from '../../../../github/domain/github.errors';
-import type { GithubPullsPort } from '../../../../github/infrastructure/github-pulls.port';
+import type { GithubAccessResolver } from '../../github/application/github-access.resolver';
+import type { PullRequestDirectoryPort } from '../../github/application/pull-request-directory.port';
+import { PullRequestListingResolver } from '../../github/application/pull-request-listing.resolver';
+import type { PullRequestReadPort } from '../../github/application/pull-request-read.port';
+import type { PullRequestSnapshotResolver } from '../../github/application/pull-request-snapshot.resolver';
+import { PullRequestSourceResolver } from '../../github/application/pull-request-source.resolver';
+import { GithubErrors } from '../../github/domain/github.errors';
+import type { GithubPullsPort } from '../../github/infrastructure/github-pulls.port';
+import { RepositoryWalkResolver } from '../application/repository-walk.resolver';
+import { ReconcilePullRequestsCommand } from '../commands/reconcile-pull-requests/reconcile-pull-requests.command';
+import { ReconcilePullRequestsCommandHandler } from '../commands/reconcile-pull-requests/reconcile-pull-requests.command-handler';
+import { RefreshPullRequestCommand } from '../commands/refresh-pull-request/refresh-pull-request.command';
+import { RefreshPullRequestCommandHandler } from '../commands/refresh-pull-request/refresh-pull-request.command-handler';
+import type {
+  PullRequestRepositoryPort,
+  StoredPullRequest,
+} from '../database/pull-request.repository.port';
+import type { WatchedRepositoryRepositoryPort } from '../database/watched-repository.repository.port';
+import { IDLE_WALK, READ_FRESH_MS, type RepositoryWalk } from '../domain/pull-request-sync.policy';
+import { PullRequestMapper } from '../pull-request.mapper';
+import { PullRequestQueueMapper } from '../pull-request-queue.mapper';
 import {
   INSTALLATION,
   ORG,
@@ -15,22 +29,7 @@ import {
   REPO,
   repositoryOf,
   storedPull,
-} from '../../../__tests__/stored-pull-request.spec-support';
-import { RepositoryWalkResolver } from '../../../application/repository-walk.resolver';
-import type {
-  PullRequestRepositoryPort,
-  StoredPullRequest,
-} from '../../../database/pull-request.repository.port';
-import type { WatchedRepositoryRepositoryPort } from '../../../database/watched-repository.repository.port';
-import {
-  IDLE_WALK,
-  READ_FRESH_MS,
-  type RepositoryWalk,
-} from '../../../domain/pull-request-sync.policy';
-import { PullRequestMapper } from '../../../pull-request.mapper';
-import { PullRequestQueueMapper } from '../../../pull-request-queue.mapper';
-import { ReconcilePullRequestsCommand } from '../reconcile-pull-requests.command';
-import { ReconcilePullRequestsCommandHandler } from '../reconcile-pull-requests.command-handler';
+} from './stored-pull-request.spec-support';
 
 /**
  * Passes of the reconcile over a repository GitHub's GraphQL read fails for,
@@ -57,10 +56,17 @@ function storedTable() {
         new Map(
           [...rows].map(([number, row]) => [
             number,
-            { githubUpdatedAt: row.githubUpdatedAt, readAt: row.readAt },
+            {
+              githubUpdatedAt: row.githubUpdatedAt,
+              readAt: row.readAt,
+              gapRefusals: row.gaps.map((gap) => gap.refusal),
+            },
           ]),
         ),
     ),
+    upsert: vi.fn(async (input: StoredPullRequest[]) => {
+      for (const row of input) rows.set(row.number, row);
+    }),
     reconcile: vi.fn(
       async (input: {
         rows: StoredPullRequest[];
@@ -91,14 +97,23 @@ function storedTable() {
       },
     ),
   };
-  return { port, rows, syncedAt: () => syncedAt, walk: () => walk, last: () => last };
+  const reconcileSweeps = () =>
+    port.reconcile.mock.calls.flatMap(([input]) => (input.sweepBefore ? [input.sweepBefore] : []));
+  return {
+    port,
+    rows,
+    syncedAt: () => syncedAt,
+    walk: () => walk,
+    last: () => last,
+    reconcileSweeps,
+  };
 }
 
 const PAGE = 100;
 
 /** GitHub with `count` open pull requests: GraphQL failing, REST listing a hundred a page. */
 function githubWith(count: number) {
-  const pulls = Array.from({ length: count }, (_, index) => openSnapshot(index + 1).pull);
+  let pulls = Array.from({ length: count }, (_, index) => openSnapshot(index + 1).pull);
   const lastPage = Math.max(1, Math.ceil(count / PAGE));
   let pagesListed = 0;
   const port = {
@@ -118,7 +133,11 @@ function githubWith(count: number) {
       },
     ),
   };
-  return { port, pagesListed: () => pagesListed };
+  /** Closes these pull requests: the REST listing no longer has them, and the rest move up. */
+  const close = (numbers: Set<number>) => {
+    pulls = pulls.filter((pull) => !numbers.has(pull.number));
+  };
+  return { port, pagesListed: () => pagesListed, close };
 }
 
 function setup(count: number, table: ReturnType<typeof storedTable>) {
@@ -145,13 +164,14 @@ function setup(count: number, table: ReturnType<typeof storedTable>) {
     source,
     { fill } as unknown as PullRequestSnapshotResolver,
   );
+  const watches = {
+    readerForSystem: vi.fn().mockResolvedValue({
+      userId: 'user-1',
+      address: { kind: 'installation', installationId: INSTALLATION, githubRepoId: REPO },
+    }),
+  } as unknown as WatchedRepositoryRepositoryPort;
   const handler = new ReconcilePullRequestsCommandHandler(
-    {
-      readerForSystem: vi.fn().mockResolvedValue({
-        userId: 'user-1',
-        address: { kind: 'installation', installationId: INSTALLATION, githubRepoId: REPO },
-      }),
-    } as unknown as WatchedRepositoryRepositoryPort,
+    watches,
     table.port as unknown as PullRequestRepositoryPort,
     {
       repository: vi.fn().mockResolvedValue(repositoryOf()),
@@ -170,7 +190,21 @@ function setup(count: number, table: ReturnType<typeof storedTable>) {
   };
   /** GitHub answers every fill again. */
   const answers = () => fill.mockImplementation(fillsWhole);
-  return { pass, fill, github, answers };
+  /** A webhook's refresh of one pull request, GitHub answering it as `snapshot`. */
+  const refresh = (snapshot: ReturnType<typeof openSnapshot>) =>
+    new RefreshPullRequestCommandHandler(
+      watches,
+      table.port as unknown as PullRequestRepositoryPort,
+      { pullRequest: vi.fn().mockResolvedValue(snapshot) } as unknown as PullRequestReadPort,
+      new PullRequestQueueMapper(new PullRequestMapper()),
+    ).execute(
+      new RefreshPullRequestCommand({
+        organizationId: ORG,
+        githubRepoId: REPO,
+        number: snapshot.pull.number,
+      }),
+    );
+  return { pass, fill, github, answers, refresh };
 }
 
 const rateLimited = () =>
@@ -222,6 +256,31 @@ describe('the reconcile over passes', () => {
     expect(github.pagesListed()).toBeLessThanOrEqual(2_500 / PAGE + 2);
     // GraphQL failed once, at the start; the REST cursor carried the rest.
     expect(github.port.walkOpenPullRequests).toHaveBeenCalledTimes(1);
+  });
+
+  it('ends a REST walk that resumed from a page without sweeping, so an open one its offsets skipped keeps its row', async () => {
+    // A page is an offset: 150 closed between two stretches moved the rest up
+    // past the one page a resumed stretch reads again, so 1,001 to 1,050 were
+    // never listed, and the sweep deleted the stored row of one still open.
+    const table = storedTable();
+    table.rows.set(1010, storedPull(1010, { syncedAt: new Date('2026-12-01T00:00:00Z') }));
+    const { pass, github } = setup(1_200, table);
+    const listing = github.port.walkOpenPullRequestListing.getMockImplementation();
+    github.port.walkOpenPullRequestListing.mockImplementation(async (c, n, fromPage, maxPages) => {
+      if (fromPage > 1) github.close(new Set(Array.from({ length: 150 }, (_, i) => i + 1)));
+      return listing?.(c, n, fromPage, maxPages) ?? { pulls: [], nextPage: null };
+    });
+
+    let outcome = await pass();
+    for (let passes = 1; outcome === 'partial' && passes < 1_000; passes += 1) {
+      outcome = await pass();
+    }
+
+    expect(outcome).toBe('whole');
+    expect(table.rows.has(1010)).toBe(true);
+    expect(table.reconcileSweeps()).toEqual([]);
+    expect(table.syncedAt()).toBeInstanceOf(Date);
+    expect(table.walk()).toEqual(IDLE_WALK);
   });
 
   it('reads every pull request again on a walk that starts past the fresh window, though GitHub moved none of their versions', async () => {
@@ -314,23 +373,78 @@ describe('the reconcile over passes', () => {
     });
   });
 
-  it('tries a pull request whose read fails three times, then ends the walk keeping its stored row', async () => {
-    const table = storedTable();
-    table.rows.set(1, storedPull(1, { syncedAt: new Date('2026-12-01T00:00:00Z') }));
-    const { pass, fill } = setup(2, table);
-    fill.mockImplementation(async (_c, _r, number) =>
-      number === 1 ? Promise.reject(new Error('socket hang up')) : openSnapshot(number),
-    );
+  /*
+   * A pull request whose read failed three times used to leave the walk with
+   * nothing stored: the walk ended whole, swept, recorded the repository read,
+   * and the queue showed no warning while GitHub listed one never read.
+   */
+  describe("when a pull request's read keeps failing", () => {
+    const failsFor = (failing: number) => async (_c: unknown, _r: unknown, number: number) =>
+      number === failing ? Promise.reject(new Error('socket hang up')) : openSnapshot(number);
 
-    expect(await pass()).toBe('partial');
-    expect(table.walk().pending).toEqual([
-      { number: 1, updatedAt: '2026-12-19T09:00:00Z', failures: 1 },
-    ]);
-    expect(await pass()).toBe('partial');
-    expect(await pass()).toBe('whole');
+    it('tries it three times, then ends the walk not read whole, sweeping nothing and keeping its stored row', async () => {
+      const table = storedTable();
+      table.rows.set(1, storedPull(1, { syncedAt: new Date('2026-12-01T00:00:00Z') }));
+      table.rows.set(99, storedPull(99, { syncedAt: new Date('2026-12-01T00:00:00Z') }));
+      const { pass, fill } = setup(2, table);
+      fill.mockImplementation(failsFor(1));
 
-    expect(fill.mock.calls.filter((call) => call[2] === 1)).toHaveLength(3);
-    expect([...table.rows.keys()].sort()).toEqual([1, 2]);
+      expect(await pass()).toBe('partial');
+      expect(table.walk().pending).toEqual([
+        { number: 1, updatedAt: '2026-12-19T09:00:00Z', failures: 1 },
+      ]);
+      expect(await pass()).toBe('partial');
+      expect(await pass()).toBe('incomplete');
+
+      expect(fill.mock.calls.filter((call) => call[2] === 1)).toHaveLength(3);
+      expect(table.reconcileSweeps()).toEqual([]);
+      expect([...table.rows.keys()].sort((a, b) => a - b)).toEqual([1, 2, 99]);
+      expect(table.syncedAt()).toBeNull();
+      expect(table.last()?.refusal).toBeNull();
+      // The next walk reads it first; the queue says it was not read until then.
+      expect(table.walk()).toEqual({
+        cursor: null,
+        startedAt: null,
+        pending: [{ number: 1, updatedAt: '2026-12-19T09:00:00Z', unread: true }],
+      });
+    });
+
+    it('reads it first on the next walk, and ends that walk whole once GitHub answers', async () => {
+      const table = storedTable();
+      const { pass, fill, answers } = setup(2, table);
+      fill.mockImplementation(failsFor(1));
+      for (let passes = 0; passes < 3; passes += 1) await pass();
+      expect(table.rows.has(1)).toBe(false);
+
+      answers();
+      const calls = fill.mock.calls.length;
+      expect(await pass()).toBe('partial');
+      expect(fill.mock.calls[calls]?.[2]).toBe(1);
+      expect(table.rows.has(1)).toBe(true);
+      expect(await pass()).toBe('whole');
+
+      expect(table.syncedAt()).toBeInstanceOf(Date);
+      expect(table.walk()).toEqual(IDLE_WALK);
+    });
+
+    it('gives it up again after one more try on the next walk, still not read whole', async () => {
+      const table = storedTable();
+      const { pass, fill } = setup(2, table);
+      fill.mockImplementation(failsFor(1));
+      for (let passes = 0; passes < 3; passes += 1) await pass();
+
+      const calls = fill.mock.calls.filter((call) => call[2] === 1).length;
+      let outcome = await pass();
+      for (let passes = 1; outcome === 'partial' && passes < 10; passes += 1)
+        outcome = await pass();
+
+      expect(outcome).toBe('incomplete');
+      expect(fill.mock.calls.filter((call) => call[2] === 1).length - calls).toBe(3);
+      expect(table.syncedAt()).toBeNull();
+      expect(table.walk().pending).toEqual([
+        { number: 1, updatedAt: '2026-12-19T09:00:00Z', unread: true },
+      ]);
+    });
   });
 
   /*
@@ -375,6 +489,43 @@ describe('the reconcile over passes', () => {
 
       expect(fill).toHaveBeenCalledTimes(3);
       expect(table.rows.get(1)?.gaps).toContainEqual({ what: 'files', refusal: 'failed' });
+
+      // Stored part-read, it is not fresh: the next walk tries it again, within the window.
+      vi.advanceTimersByTime(4 * 60_000);
+      await pass();
+      expect(fill).toHaveBeenCalledTimes(4);
+    });
+
+    it("reads again on the next walk one a webhook's refresh stored part-read, though it is within the fresh window", async () => {
+      // The refresh stamped the part-read row as read, so the walks skipped it
+      // for up to twenty minutes after GitHub answered again.
+      const table = storedTable();
+      const { pass, fill, refresh } = setup(2, table);
+      expect(await pass()).toBe('whole');
+
+      await refresh({
+        ...openSnapshot(2),
+        checks: { value: null, refusal: 'rate_limited' as const },
+      });
+      expect(table.rows.get(2)?.gaps).toEqual([{ what: 'checks', refusal: 'rate_limited' }]);
+
+      vi.advanceTimersByTime(4 * 60_000);
+      expect(await pass()).toBe('whole');
+      expect(fill.mock.calls.slice(2).map((call) => call[2])).toEqual([2]);
+      expect(table.rows.get(2)?.gaps).toEqual([]);
+      expect(table.rows.get(2)?.checks).toBe('passing');
+    });
+
+    it('keeps skipping within the fresh window one whose part GitHub refused for good', async () => {
+      // No access to checks is an answer: reading it again each walk would spend the bucket for the same one.
+      const table = storedTable();
+      const { pass, fill, refresh } = setup(1, table);
+      expect(await pass()).toBe('whole');
+      await refresh({ ...openSnapshot(1), checks: { value: null, refusal: 'forbidden' as const } });
+
+      vi.advanceTimersByTime(4 * 60_000);
+      expect(await pass()).toBe('whole');
+      expect(fill).toHaveBeenCalledTimes(1);
     });
   });
 });

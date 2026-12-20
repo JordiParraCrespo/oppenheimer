@@ -28,6 +28,10 @@ export function ApiTaskListQueries() {
       '`true` for the tasks waiting on a person (a blocked reason set), `false` for the rest.',
     ),
     flag(
+      'blockedOrDoing',
+      '`true` for the tasks waiting on a person or in progress, a project page’s; `false` for the rest.',
+    ),
+    flag(
       'awaitingTriage',
       '`true` for the tasks an agent made that their person has not taken up and that are not done: the Inbox’s.',
     ),

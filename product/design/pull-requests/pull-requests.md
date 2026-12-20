@@ -1121,7 +1121,11 @@ the stored copy.
   number from what was listed (`walkPending`), a minute apart, and the next
   stretch is listed only once none is left. A pull request is skipped only
   when it was read whole at its listed version (`readAt`) earlier in the
-  walk or within 15 minutes before it began (`READ_FRESH_MS`); past that
+  walk or within 15 minutes before it began (`READ_FRESH_MS`); one stored
+  with a part GitHub refused for its rate limit or failed to answer, by a
+  webhook's read or a walk that gave up on it, was not read whole and is
+  read again by the next walk (Update 2026-12-20), while a part GitHub
+  refused for good (no access to checks) counts as read. Past that window
   it is read again whatever its version, because GitHub moves no
   `updated_at` when checks finish or mergeability changes, and a
   repository read through a token gets no webhooks. Such a change shows
@@ -1129,9 +1133,19 @@ the stored copy.
   files', checks' or reviews' included, stays to read and stops the walk,
   which keeps what it read and its place and tries again 15 minutes later;
   one that fails, in whole or in part, is tried 3 times, then stored as far
-  as it was read, its gaps saying the rest. Only a walk that has listed and read every open
+  as it was read, its gaps saying the rest. One GitHub gave nothing of
+  (Update 2026-12-20) is kept, given up on for the walk: the walk ends not
+  read whole (no `syncedAt`, nothing removed), the queue's `unreadable` says
+  `pull_requests` `failed` while it waits, and the next walk, 5 minutes on,
+  tries it first. Only a walk that has listed and read every open
   pull request removes the ones it did not list, and only then is the
-  repository read whole (`syncedAt`). No answer older than the one
+  repository read whole (`syncedAt`). A walk whose listing resumed from a
+  REST page removes nothing (Update 2026-12-20): a page is an offset, and
+  resuming one page early covers only 100 pull requests closed between two
+  stretches, so more could make it miss one still open. What it did not list
+  stays until a GraphQL walk, whose cursor is safe across removals, or a
+  webhook takes it out. A REST listing read in one stretch, its pages
+  seconds apart, still removes. No answer older than the one
   stored can overwrite it, a close included. A repository counts as gone
   for the reader (its rows cleared) only when every installation and token
   answered and none lists it. Unwatching a repository nobody else in the

@@ -14,29 +14,23 @@ import { ErrorAlert, formatCalendarDay, useLocale } from '@oppenheimer/frontend-
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { planProjectParam } from '../lib/project-links';
-import {
-  projectNeedsInputRows,
-  projectOverviewTasks,
-  projectTaskGroups,
-} from '../lib/project-list';
+import { projectNeedsInputRows, projectTaskGroups } from '../lib/project-list';
 
 /**
  * A project's page under Plan's Projects: its milestones with how far each
  * is, the sessions and tasks that wait on a person and the tasks in progress.
  * A milestone opens Milestones narrowed to the project, a session its page, a
  * task its dialog on the board.
- * It asks the API for the project's blocked tasks and those in progress, not
- * the whole list, under Suspense, in the screen's `QueryState`; a refetch
- * that fails, or a walk that could not reach every task, keeps the panels
- * and says so above them. A project that is gone says so.
+ * It asks the API for the project's tasks that are blocked or in progress, in
+ * one walk, not the whole list, under Suspense, in the screen's `QueryState`;
+ * a refetch that fails, or a walk that could not reach every task, keeps the
+ * panels and says so above them. A project that is gone says so.
  */
 export function ProjectOverviewSection({ projectId }: { projectId: string }) {
   const { t } = useTranslation();
   const locale = useLocale();
   const read = useSuspenseProjectOverview(projectId);
-  const { project, milestones, sessions, error } = read;
-  // The two walks hold only what the panels list; the groups sort them as they always did.
-  const tasks = projectOverviewTasks(read.blocked, read.doing);
+  const { tasks, project, milestones, sessions, error } = read;
 
   if (!project) {
     return (

@@ -16,7 +16,6 @@ import {
   screenHasNoSidebar,
   screenHidesTabBar,
   screenOwnsBar,
-  screenOwnsBarOnPhone,
 } from '../lib/pane';
 import { AppSidebar } from './app-sidebar';
 import { CommandPalette } from './command-palette';
@@ -52,7 +51,6 @@ export function AppShell({ children, ...config }: ShellConfig & { children: Reac
   useApplyUserSettings();
   const pane = useMatches({ select: resolveContentPane });
   const ownBar = useMatches({ select: screenOwnsBar });
-  const ownBarOnPhone = useMatches({ select: screenOwnsBarOnPhone });
   const noSidebar = useMatches({ select: screenHasNoSidebar });
   const noTabBar = useMatches({ select: screenHidesTabBar });
   const [bar, setBar] = useState<HTMLElement | null>(null);
@@ -120,7 +118,6 @@ export function AppShell({ children, ...config }: ShellConfig & { children: Reac
                 data-slot="page-bar"
                 className={cn(
                   'flex h-12 shrink-0 items-center pl-3.5 max-md:h-16 max-md:pl-4',
-                  ownBarOnPhone && 'max-md:hidden',
                   PANE_BAR_CHIP,
                 )}
               >
