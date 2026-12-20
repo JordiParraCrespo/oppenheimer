@@ -5,12 +5,18 @@ import {
   useDeleteTask,
   useMilestone,
   useProject,
+  useProjectsBySlugs,
   useSuspenseTaskDialog,
   useUpdateTask,
   useVoiceDictation,
 } from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
-import { ConfirmDialog, ErrorAlert, notifySuccess } from '@oppenheimer/frontend-web';
+import {
+  ConfirmDialog,
+  ErrorAlert,
+  notifySuccess,
+  UNASSIGNED_SLUG,
+} from '@oppenheimer/frontend-web';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TaskEditorSkeleton } from '../components/task-editor-skeleton';
@@ -55,6 +61,14 @@ export function TaskEditor({
   const { data: filedIn } = useProject(
     task?.projectId ?? filedUnder.data?.projectId ?? filter.projectIds?.[0],
   );
+  // A new task with no filter files under Unassigned, the oldest project, so the walk of the
+  // projects (newest first) may stop before it: read it by its address name then.
+  const walkedUnassigned = projects.find((row) => row.isUnassigned);
+  const needsUnassigned = !taskId && !wanted && !filter.projectIds?.length && !walkedUnassigned;
+  const unassignedRead = useProjectsBySlugs(needsUnassigned ? [UNASSIGNED_SLUG] : []);
+  const readUnassigned = unassignedRead.isPlaceholderData
+    ? undefined
+    : unassignedRead.data?.find((row) => row.isUnassigned);
   const [deleting, setDeleting] = useState(false);
   // Only Remove from TODO pressed in this dialog, not a copy of the task's flag, which another
   // writer may change while it is open: the row shows the live flag, and Save sends `offTodo`
@@ -88,8 +102,11 @@ export function TaskEditor({
   // changed once it answered would reset what was typed.
   if (!task && wanted !== undefined && !walked && filedUnder.isPending)
     return <TaskEditorSkeleton existing={false} />;
+  // The same for Unassigned, when the walk stopped before it.
+  if (needsUnassigned && !readUnassigned && unassignedRead.isFetching)
+    return <TaskEditorSkeleton existing={false} />;
 
-  const unassigned = projects.find((row) => row.isUnassigned);
+  const unassigned = walkedUnassigned ?? readUnassigned;
   const choices = [
     ...(unassigned ? [{ id: unassigned.id, name: t('tasks.sidebar.unassigned') }] : []),
     ...projects.filter((row) => !row.isUnassigned),

@@ -32,6 +32,10 @@ const state = vi.hoisted(() => ({
   create: vi.fn(),
   far: { id: M_FAR, name: 'Far milestone', projectId: P_FAR } as unknown as MilestoneEntity,
   farPending: false,
+  /** Whether the walk of the projects reached Unassigned, the oldest. */
+  walkHasUnassigned: true,
+  /** The read of Unassigned by its address name is still on its way. */
+  unassignedPending: false,
 }));
 
 const writer = () => ({ mutate: state.create, isPending: false, error: null });
@@ -44,7 +48,7 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useSuspenseTaskDialog: () => ({
     task: undefined,
     projects: [
-      { id: P_NONE, name: 'Unassigned', isUnassigned: true },
+      ...(state.walkHasUnassigned ? [{ id: P_NONE, name: 'Unassigned', isUnassigned: true }] : []),
       { id: P_NEAR, name: 'Near', isUnassigned: false },
     ] as unknown as ProjectEntity[],
     milestones: [{ id: M_NEAR, name: 'Near milestone', projectId: P_NEAR }],
@@ -53,6 +57,14 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useProject: (id: string | undefined) => ({
     data: id === P_FAR ? { id: P_FAR, name: 'Far project', isUnassigned: false } : undefined,
   }),
+  useProjectsBySlugs: (slugs: string[]) =>
+    slugs.includes('unassigned') && !state.unassignedPending
+      ? {
+          data: [{ id: P_NONE, name: 'Unassigned', isUnassigned: true }],
+          isPlaceholderData: false,
+          isFetching: false,
+        }
+      : { data: undefined, isPlaceholderData: false, isFetching: slugs.length > 0 },
   useMilestone: (id: string | undefined) =>
     id === M_FAR && !state.farPending
       ? { data: state.far, isPending: false }
@@ -72,6 +84,8 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   state.farPending = false;
+  state.walkHasUnassigned = true;
+  state.unassignedPending = false;
 });
 
 function open() {
@@ -102,6 +116,37 @@ describe('TaskEditor: a new task on a board filtered to a milestone', () => {
   it('waits for the milestone before drawing the form', () => {
     state.farPending = true;
     open();
+    expect(screen.queryByLabelText('tasks.dialog.titleLabel')).toBeNull();
+  });
+});
+
+/**
+ * With no filter a new task files under Unassigned, the workspace's oldest
+ * project, which the walk of the projects (newest first) may stop before: a
+ * regression read it from the walk alone, so the task had no project and
+ * Add did nothing.
+ */
+describe('TaskEditor: a new task on an unfiltered board', () => {
+  function openUnfiltered() {
+    render(<TaskEditor onClose={vi.fn()} onStartSession={vi.fn()} />);
+  }
+
+  it('files it under Unassigned when the walk stopped before it', async () => {
+    state.walkHasUnassigned = false;
+    openUnfiltered();
+    fireEvent.change(screen.getByLabelText('tasks.dialog.titleLabel'), {
+      target: { value: 'Ship it' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'tasks.dialog.add' }));
+
+    await waitFor(() => expect(state.create).toHaveBeenCalledOnce());
+    expect(state.create.mock.calls[0]?.[0]).toMatchObject({ projectId: P_NONE });
+  });
+
+  it('waits for Unassigned before drawing the form', () => {
+    state.walkHasUnassigned = false;
+    state.unassignedPending = true;
+    openUnfiltered();
     expect(screen.queryByLabelText('tasks.dialog.titleLabel')).toBeNull();
   });
 });
