@@ -5850,7 +5850,7 @@ export type BotToolStepResponseDto = {
     output: string | null;
     isError: boolean;
     /**
-     * The session the call started (`start_session`); null for any other call.
+     * The session the call started (`sessions_start`); null for any other call.
      */
     sessionId: string | null;
     /**
@@ -6300,7 +6300,7 @@ export type BotApprovalResponseDto = {
      */
     turnId: string;
     /**
-     * The tool, as the bot knows it (`start_session`).
+     * The tool, as the bot knows it (`sessions_start`).
      */
     tool: string;
     /**
@@ -6378,7 +6378,7 @@ export type WorkspaceBotApprovalResponseDto = {
      */
     turnId: string;
     /**
-     * The tool, as the bot knows it (`start_session`).
+     * The tool, as the bot knows it (`sessions_start`).
      */
     tool: string;
     /**

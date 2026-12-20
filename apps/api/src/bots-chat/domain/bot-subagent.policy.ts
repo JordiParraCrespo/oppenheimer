@@ -85,7 +85,7 @@ export function subagentReport(runs: readonly BotSubagentRun[]): string {
   const blocks = runs.map((run, index) => {
     const tools = run.toolCalls.length ? cut(run.toolCalls.join(', '), 200) : 'none';
     return [
-      `Subagent ${index + 1}: ${run.status}. Task: ${cut(run.task, 200)}`,
+      `Helper ${index + 1}: ${run.status}. Task: ${cut(run.task, 200)}`,
       `Tools called: ${tools}.`,
       fenceUntrusted('subagent_result', cut(run.result, share) || '(it said nothing)'),
     ].join('\n');

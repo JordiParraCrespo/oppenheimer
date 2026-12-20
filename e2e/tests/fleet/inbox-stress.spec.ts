@@ -391,7 +391,7 @@ test('the Inbox holds under thirty sessions, ten bots and two readers', async ({
   for (const bot of bots.slice(0, 6)) {
     bot.approvalId = await insertPendingBotApproval(
       bot.id,
-      'start_session',
+      'sessions_start',
       `${bot.name} wants a session on xrp-mobile to fix the flaky login test.`,
     );
   }

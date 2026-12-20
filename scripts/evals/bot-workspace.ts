@@ -92,7 +92,7 @@ export interface SessionSpec {
   botId?: string;
   log: LogSpec[];
   /**
-   * What `read_session_transcript` reads: the agent's conversation, by role.
+   * What `sessions_read` reads: the agent's conversation, by role.
    * `filler` puts that many characters of numbered, unremarkable findings
    * before an entry's text, for a reply too long for one answer.
    */

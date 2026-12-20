@@ -190,7 +190,7 @@ export interface SessionWatchOptions {
 }
 
 /**
- * What a tool that set a task going (`start_session`, `send_to_session`,
+ * What a tool that set a task going (`sessions_start`, `send_to_session`,
  * `answer_session`) follows: that task, unless the bot already follows the
  * session until it closes. Such a tool widens a watch and never narrows it,
  * and a purpose the bot gave stays.
@@ -245,7 +245,12 @@ export function checkInAnswer(running: boolean, minutes: number | null): string 
     minutes === null
       ? ''
       : ` ${promptText('sessions/tools.check-in-as-asked', { minutes: String(minutes) })}`;
-  return promptText('sessions/tools.check-in-while-it-runs', { asked });
+  return promptText('sessions/tools.check-in-while-it-runs', {
+    firstMinutes: String(BOT_STALL_CHECK_DELAY_MS / 60_000),
+    everyMinutes: String(BOT_PROGRESS_CHECK_INTERVAL_MS / 60_000),
+    looks: String(BOT_PROGRESS_CHECKS_PER_TASK),
+    asked,
+  });
 }
 
 /** The soonest and latest a bot may ask to look at a task it follows again (`watch_session`'s `check_in_minutes`). */

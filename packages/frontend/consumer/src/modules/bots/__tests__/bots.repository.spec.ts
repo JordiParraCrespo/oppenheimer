@@ -459,7 +459,7 @@ describe('BotsRepository', () => {
             event: {
               kind: 'approval',
               outcome: 'approved',
-              tool: 'start_session',
+              tool: 'sessions_start',
               summary: 'Start it',
               fromBotId: null,
               fromBotName: null,

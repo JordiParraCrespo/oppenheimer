@@ -1,5 +1,10 @@
 import { createHash } from 'node:crypto';
-import { BROWSER_UNVERIFIED_ACTIONS, type BrowserAction } from '@oppenheimer/shared/protocol';
+import {
+  BROWSER_UNVERIFIED_ACTIONS,
+  BROWSER_VIEWPORT_HEIGHT,
+  BROWSER_VIEWPORT_WIDTH,
+  type BrowserAction,
+} from '@oppenheimer/shared/protocol';
 import type {
   HostBrowserOutcome,
   HostBrowserPage,
@@ -157,7 +162,10 @@ const REFUSALS: Readonly<Record<string, { meaning: string; advice?: string }>> =
     meaning: promptText('browser/tools.refusals-browser-002'),
     advice: promptText('browser/tools.refusals-browser-002-advice'),
   },
-  BROWSER_003: { meaning: promptText('browser/tools.refusals-browser-003') },
+  BROWSER_003: {
+    meaning: promptText('browser/tools.refusals-browser-003'),
+    advice: promptText('browser/tools.refusals-browser-003-advice'),
+  },
   BROWSER_005: {
     meaning: promptText('browser/tools.refusals-browser-005'),
     advice: promptText('browser/tools.refusals-browser-005-advice'),
@@ -227,7 +235,12 @@ export function describeBrowser(
       if (outcome.page.handedOff) {
         return promptText('browser/tools.handed-off', { host, url: outcome.page.url });
       }
-      const picture = pictured ? ` ${promptText('browser/tools.pictured')}` : '';
+      const picture = pictured
+        ? ` ${promptText('browser/tools.pictured', {
+            viewportWidth: String(BROWSER_VIEWPORT_WIDTH),
+            viewportHeight: String(BROWSER_VIEWPORT_HEIGHT),
+          })}`
+        : '';
       const done = promptText('browser/tools.done', { host, picture });
       return `${done}\n${fenceUntrusted('browser_page', pageText(outcome.page))}`;
     }

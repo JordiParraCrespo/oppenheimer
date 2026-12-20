@@ -10,7 +10,7 @@ import { BotHomeHostForm } from '@/features/bots/forms/bot-home-host-form';
 import { BotRuntimeForm } from '@/features/bots/forms/bot-runtime-form';
 
 /**
- * Home host: where the bot starts a coding session (`start_session`) when
+ * Home host: where the bot starts a coding session (`sessions_start`) when
  * nobody names a machine, and where its home folder lives. One of the
  * caller's hosts, each with whether it is online now (the list polls while
  * the page is up), or none, and the bot asks. Under it, where the owner's

@@ -10,7 +10,9 @@ import { BOT_SUBSCRIPTION_REPOSITORY } from '../bots-chat.di-tokens';
 import type { BotSubscriptionRepositoryPort } from '../database/bot-subscription.repository.port';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import {
+  BOT_SESSION_WAIT_DEFAULT_SECONDS,
   BOT_SESSION_WAIT_MAX_SECONDS,
+  BOT_SESSION_WAIT_MIN_SECONDS,
   BOT_SESSION_WAITS_PER_TURN,
 } from '../domain/bot-session-wait.policy';
 import {
@@ -35,7 +37,7 @@ import {
  * wait on one inside the turn, a bounded `wait_for_session`. None asks: a watch
  * only wakes the bot when a session a person or an approved call started moves,
  * it is bounded by its task or the wake limit, and it can be undone.
- * `start_session` subscribes on its own.
+ * `sessions_start` subscribes on its own.
  */
 @Injectable()
 export class BotWatchToolsFactory implements BotToolArea {
@@ -119,7 +121,9 @@ export class BotWatchToolsFactory implements BotToolArea {
     return defineBotTool({
       name: 'unwatch_session',
       scope: 'sessions:read',
-      description: promptText('sessions/tools-watch.unwatch-session'),
+      description: promptText('sessions/tools-watch.unwatch-session', {
+        subscriptionsPerBot: String(BOT_SUBSCRIPTIONS_PER_BOT),
+      }),
       input: z.object({
         session_id: z
           .uuid()
@@ -188,10 +192,16 @@ export class BotWatchToolsFactory implements BotToolArea {
         seconds: z
           .number()
           .int()
-          .min(5)
+          .min(BOT_SESSION_WAIT_MIN_SECONDS)
           .max(BOT_SESSION_WAIT_MAX_SECONDS)
-          .default(60)
-          .describe('How long to wait at most.'),
+          .default(BOT_SESSION_WAIT_DEFAULT_SECONDS)
+          .describe(
+            promptText('sessions/tools-watch.wait-for-session-seconds', {
+              sessionWaitMinSeconds: String(BOT_SESSION_WAIT_MIN_SECONDS),
+              sessionWaitDefaultSeconds: String(BOT_SESSION_WAIT_DEFAULT_SECONDS),
+              sessionWaitMaxSeconds: String(BOT_SESSION_WAIT_MAX_SECONDS),
+            }),
+          ),
       }),
       run: async (input, context, signal) => {
         if (!context.budget.take('wait_for_session', BOT_SESSION_WAITS_PER_TURN)) {

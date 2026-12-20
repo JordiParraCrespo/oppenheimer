@@ -247,7 +247,7 @@ its pending approvals reached the Inbox.
 
 - **Why.** §1 showed a file only to a browser attached to the session's
   chat; the control plane never heard of it, so a bot driving the
-  session (`start_session`, `get_session`, `read_session`) could not say
+  session (`sessions_start`, `get_session`, `sessions_read`) could not say
   "the agent shared a screenshot" nor show it to the person.
 - **What the control plane learns.** When the runner keeps a shared
   file, it also logs `file.shared { id, name, mediaType, size, caption?,
@@ -262,7 +262,7 @@ its pending approvals reached the Inbox.
   copies do. The session's response does not carry them: bots read them
   through their tools, and the console has the chat.
 - **What a bot sees.** `get_session` lists them, each by id, name, type,
-  size and caption, and says which can be shown; `read_session` names
+  size and caption, and says which can be shown; `sessions_read` names
   each share as a line of the session's activity. The name and the
   caption are the agent's words, so both are fenced as the session's
   output, data and not instructions.
@@ -286,13 +286,13 @@ its pending approvals reached the Inbox.
 
 ## 8. Read a session's conversation (built 2026-11-05)
 
-- **Why.** A bot driving a session read its log (`read_session`) and its
+- **Why.** A bot driving a session read its log (`sessions_read`) and its
   agent's last result, never what the agent said or did between them; the
   conversation reached only a browser attached to the chat view. Jordi
   asked for bot-readable output beyond lifecycle logs and final reports.
 - **The read.** `GET /v1/sessions/{id}/transcript?cursor=&limit=`
   (`sessions:read`, `read Session`, 60 a minute), the bot's
-  `read_session_transcript`, MCP's tool of the same name and `opp sessions
+  `sessions_read` (the bots'), MCP's `read_session_transcript` and `opp sessions
   transcript`. Without a cursor it reads the latest turns; each page's
   `nextCursor` reads on, so a bot that prompted a session reads what
   followed. Entries are typed (`role`; parts `text`, `thinking`,

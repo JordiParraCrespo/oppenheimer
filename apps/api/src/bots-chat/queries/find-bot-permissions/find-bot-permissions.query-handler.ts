@@ -40,11 +40,14 @@ export class FindBotPermissionsQueryHandler
       this.settings.findAll(scope, bot.id),
       this.rules.findAll(scope, bot.id),
     ]);
-    const listed = this.toolbox.listed().map(({ group, definition }) => ({
-      group,
-      description: definition.description,
-      traits: definition.traits,
-    }));
+    // A tool kept apart per place is a row per place (`sessions_start:cloud`).
+    const listed = this.toolbox.listed().flatMap(({ group, definition }) =>
+      definition.permissions.map((traits) => ({
+        group,
+        description: definition.description,
+        traits,
+      })),
+    );
     return {
       preset: bot.permission,
       rows: toolRows(listed, permissionsOf(settings, rules), bot.permission),

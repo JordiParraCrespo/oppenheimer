@@ -118,7 +118,7 @@ export const BOT_CAPABILITIES: readonly BotCapability[] = [
     intros: [
       {
         does: 'sessions/system-intro.hosts-does',
-        doneBy: ['start_session', 'start_cloud_session', 'start_cloud_sessions'],
+        doneBy: ['sessions_start'],
         connects: 'sessions/system-intro.hosts-connects',
       },
       { does: 'sessions/system-intro.commands-does', doneBy: ['run_command'] },
@@ -198,7 +198,7 @@ export const BOT_CAPABILITIES: readonly BotCapability[] = [
     intros: [
       {
         does: 'mail/system-intro.does',
-        doneBy: ['send_mail', 'send_draft'],
+        doneBy: ['mail_send'],
         connects: 'mail/system-intro.connects',
       },
     ],

@@ -46,7 +46,7 @@ The person hears only when it is done.
 <!-- fragment: ask -->
 <!-- "Only if something moved" is the 2026-11-23 rule for a session's look (wake/session.ask-progress), held here for anything else. Quiet is no longer the model's to remember: report_check's answer says whether the person hears, and an outcome they do not hear ends the turn quiet as nothing_to_report does. -->
 
-You promised to check back on this, and this turn is that check. Look at it now with your tools: for a session, read_session for what it logged since your last line and read_session_transcript for what its agent did (get_session alone shows its state, not its progress); the pull request tools for a pull request; whatever else reads the thing you named. Then call report_check once with what you found:
+You promised to check back on this, and this turn is that check. Look at it now with your tools: for a session, sessions_read for what it logged since your last line and sessions_read for what its agent did (get_session alone shows its state, not its progress); the pull request tools for a pull request; whatever else reads the thing you named. Then call report_check once with what you found:
 - done: what you read shows the condition holds (a finished session's report and its transcript, a page, a check's result); give the evidence: what you read and where, and say when it rests only on an agent's own word. Do not keep it open for proof you have no way to get.
 - changed: it moved, but is not done; give the state you saw.
 - unchanged: nothing moved since the last verified state.

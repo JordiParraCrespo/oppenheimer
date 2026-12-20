@@ -7,6 +7,7 @@ import type {
   BotToolGroup,
 } from '@oppenheimer/shared';
 import type { BotPermissionRuleEntity } from './bot-permission-rule.entity';
+import { currentToolCall } from './bot-tool-names.policy';
 import type { BotToolPermissionEntity, BotToolSubject } from './bot-tool-permission.entity';
 
 /**
@@ -23,6 +24,60 @@ export interface BotPermissions {
 /** A bot nobody has set anything for: every tool follows the preset. */
 export const NO_PERMISSIONS: BotPermissions = { decisions: new Map(), grants: [], rules: [] };
 
+/**
+ * The tools whose permission is kept apart for each place a call runs, by
+ * the input field that names the place: an Allow, a grant or an Off for
+ * `sessions_start` in the cloud says nothing of a start on a host, as when
+ * they were `start_cloud_session` and `start_session`.
+ */
+export const BOT_TOOL_PLACES = {
+  sessions_start: { field: 'where', places: ['cloud', 'host'] },
+} as const satisfies Readonly<Record<string, { field: string; places: readonly string[] }>>;
+
+type PlacedTool = keyof typeof BOT_TOOL_PLACES;
+
+function isPlaced(tool: string): tool is PlacedTool {
+  return Object.hasOwn(BOT_TOOL_PLACES, tool);
+}
+
+/** The name a placed tool's permission is kept under for one place: `sessions_start:cloud`. */
+export function placedPermissionName(tool: string, place: string): string {
+  return `${tool}:${place}`;
+}
+
+/** Every name a tool's permission is kept under: one per place, or the tool's own. */
+export function permissionNamesOf(tool: string): string[] {
+  return isPlaced(tool)
+    ? BOT_TOOL_PLACES[tool].places.map((place) => placedPermissionName(tool, place))
+    : [tool];
+}
+
+/**
+ * The name a call's permission is kept under, from its tool and its input
+ * as today's tool takes it: the tool's own name, or for a placed tool its
+ * name at the place the input names. Null for a placed tool's call that
+ * names no place it has, which nothing standing may cover.
+ */
+export function permissionNameOf(tool: string, input: Record<string, unknown>): string | null {
+  if (!isPlaced(tool)) return tool;
+  const { field, places } = BOT_TOOL_PLACES[tool];
+  const place = input[field];
+  return typeof place === 'string' && (places as readonly string[]).includes(place)
+    ? placedPermissionName(tool, place)
+    : null;
+}
+
+/**
+ * The names a stored setting holds for: a row under a tool's old name holds
+ * for the tool that does its work now, at the place the old tool ran
+ * (`start_session` is `sessions_start:host`). A row under a placed tool's
+ * bare name, from before its places were kept apart, holds for every place.
+ */
+function settingNames(stored: string): string[] {
+  const current = currentToolCall({ tool: stored, input: {} });
+  return [permissionNameOf(current.tool, current.input) ?? permissionNamesOf(current.tool)].flat();
+}
+
 export function permissionsOf(
   settings: readonly BotToolPermissionEntity[],
   rules: readonly BotPermissionRuleEntity[],
@@ -30,8 +85,14 @@ export function permissionsOf(
   const decisions = new Map<string, BotToolDecision>();
   const grants: { tool: string; subject: BotToolSubject }[] = [];
   for (const setting of settings) {
-    if (setting.subject) grants.push({ tool: setting.tool, subject: setting.subject });
-    else decisions.set(setting.tool, setting.decision);
+    const names = settingNames(setting.tool);
+    // A bare placed name standing for several places only ever narrows: its Allow opens none.
+    const widens = names.length > 1 && setting.decision === 'allow';
+    for (const tool of names) {
+      if (widens) continue;
+      if (setting.subject) grants.push({ tool, subject: setting.subject });
+      else decisions.set(tool, setting.decision);
+    }
   }
   return {
     decisions,

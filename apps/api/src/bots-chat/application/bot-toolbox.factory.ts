@@ -17,6 +17,7 @@ import {
   carrySkillNudge,
   opensWithSkill,
 } from '../domain/bot-skill-learning.policy';
+import { currentToolCall } from '../domain/bot-tool-names.policy';
 import { type BotPermissions, toolDecision } from '../domain/bot-tool-permission.policy';
 import { offeredWhereTurnRuns } from '../domain/bot-turn-runtime.policy';
 import { BotArtifactToolsFactory } from './bot-artifact-tools.factory';
@@ -271,19 +272,29 @@ export class BotToolboxFactory implements BotToolCatalog {
     signal: AbortSignal,
     standing: BotStanding,
   ): Promise<BotToolResult> {
-    const definition = this.definitions(null).find((candidate) => candidate.name === call.tool);
+    // A card raised under a tool's old name runs as the tool that does its work now.
+    const current = currentToolCall(call);
+    const definition = this.definitions(null).find((candidate) => candidate.name === current.tool);
     if (!definition)
       return {
         content: promptText('core/tools-toolbox.run-approved-content-run-longer-tool', {
-          tool: call.tool,
+          tool: current.tool,
         }),
         isError: true,
       };
+    // Where the call stands: the tool's, or the place's for a tool kept apart per place.
+    const traits = definition.traitsFor(current.input);
+    if (!traits) {
+      return {
+        content: promptText('core/tools-toolbox.no-place', { tool: current.tool }),
+        isError: true,
+      };
+    }
     // Turned Off while the card waited: the owner's latest word stands.
-    if (toolDecision(standing.permissions, definition.traits, standing.preset) === 'off') {
+    if (toolDecision(standing.permissions, traits, standing.preset) === 'off') {
       return {
         content: promptText('core/tools-toolbox.run-approved-content-run-turned-off', {
-          tool: call.tool,
+          tool: traits.name,
         }),
         isError: true,
       };
@@ -297,13 +308,14 @@ export class BotToolboxFactory implements BotToolCatalog {
       };
     }
     return (
-      (await refusalFor(definition, held)) ?? definition.runApproved(call.input, context, signal)
+      (await refusalFor(definition, held)) ?? definition.runApproved(current.input, context, signal)
     );
   }
 
   /**
    * Every tool, as Settings → Permissions lists it: the group it is listed
-   * under beside each definition, whatever the bot's settings say.
+   * under beside each definition, whatever the bot's settings say. A tool
+   * kept apart per place is one row per place (`definition.permissions`).
    */
   listed(): { group: BotToolArea['group']; definition: BotToolDefinition }[] {
     return this.areas.flatMap((area) =>
@@ -324,7 +336,10 @@ export class BotToolboxFactory implements BotToolCatalog {
     const { origin } = standing;
     return this.definitions(granted).filter(
       (definition) =>
-        toolDecision(standing.permissions, definition.traits, standing.preset) !== 'off' &&
+        // A tool kept apart per place stays offered while any place is on.
+        definition.permissions.some(
+          (traits) => toolDecision(standing.permissions, traits, standing.preset) !== 'off',
+        ) &&
         !(origin && definition.notOn.includes(origin)) &&
         ownersOwnTurn(definition, { ...standing, credentialScopes: granted }) &&
         !(origin && definition.attendedOnly && !isAttended(origin)) &&

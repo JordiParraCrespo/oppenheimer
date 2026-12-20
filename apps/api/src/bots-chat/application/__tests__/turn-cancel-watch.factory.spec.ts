@@ -211,11 +211,11 @@ function call(
   n: number,
   extra: { data?: Record<string, unknown> } = {},
 ): void {
-  watch.saw({ type: 'tool.started', callId: `c${n}`, name: 'read_session', input: { n } });
+  watch.saw({ type: 'tool.started', callId: `c${n}`, name: 'sessions_read', input: { n } });
   watch.saw({
     type: 'tool.finished',
     callId: `c${n}`,
-    name: 'read_session',
+    name: 'sessions_read',
     output: `page ${n}`,
     isError: false,
     ...extra,

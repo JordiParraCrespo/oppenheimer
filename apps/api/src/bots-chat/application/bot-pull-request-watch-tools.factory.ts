@@ -15,7 +15,7 @@ const repository = z
     z
       .string()
       .regex(/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/)
-      .describe('owner/name'),
+      .describe(promptText('github/tools-pull-request-watch.repository-owner-name')),
     z
       .number()
       .int()
@@ -52,7 +52,11 @@ export class BotPullRequestWatchToolsFactory implements BotToolArea {
       }),
       input: z.object({
         repository,
-        number: z.number().int().positive().describe('The pull request number.'),
+        number: z
+          .number()
+          .int()
+          .positive()
+          .describe(promptText('github/tools-pull-request-watch.pull-request-number')),
         purpose: z
           .string()
           .min(1)
@@ -88,7 +92,11 @@ export class BotPullRequestWatchToolsFactory implements BotToolArea {
       description: promptText('github/tools-pull-request-watch.unwatch-pull-request'),
       input: z.object({
         repository,
-        number: z.number().int().positive().describe('The pull request number.'),
+        number: z
+          .number()
+          .int()
+          .positive()
+          .describe(promptText('github/tools-pull-request-watch.pull-request-number')),
       }),
       run: async (input, context) => {
         const removed = await this.watches.unwatch(context, input.repository, input.number);

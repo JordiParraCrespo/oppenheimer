@@ -81,7 +81,7 @@ interface HostView {
 /** The coding agents a host can start, as the runner probed them. */
 const AGENT_COMMANDS: Record<string, string> = { claude: 'Claude Code', codex: 'Codex' };
 
-/** The most sessions one `list_sessions` call returns. */
+/** The most sessions one `sessions_list` call lists. */
 const SESSIONS_LIMIT_MAX = 25;
 
 /**
@@ -90,11 +90,23 @@ const SESSIONS_LIMIT_MAX = 25;
  */
 const GROUP_SCAN = PAGINATION.MAX_LIMIT;
 
-/** The most log entries one `read_session` call reads. */
+/** The most log entries one `sessions_read` call reads. */
 const ACTIVITY_LIMIT_MAX = 100;
 
-/** The most entries one `read_session_transcript` call reads: a page fits a turn's context. */
+/** The most transcript entries one `sessions_read` call reads: a page fits a turn's context. */
 const TRANSCRIPT_LIMIT_MAX = 60;
+
+/** The two sources `sessions_read` reads a session from. */
+const SESSION_READ_SOURCES = ['transcript', 'log'] as const;
+
+/**
+ * Why a transcript cannot be read at all, when `sessions_read` reads the log
+ * in its place: its agent keeps none. A cloud session's is at its vendor,
+ * which the answer links instead.
+ */
+const LOG_INSTEAD: ReadonlySet<NonNullable<SessionTranscriptPage['reason']>> = new Set([
+  'agent_keeps_none',
+]);
 
 /** A session's project, by id, as the owner sees it; absent when they cannot read it. */
 type ProjectNames = ReadonlyMap<string, string>;
@@ -130,8 +142,6 @@ export class BotHostToolsFactory implements BotToolArea {
       this.getSession(),
       this.showSession(),
       this.readSession(),
-      this.readSessionTranscript(),
-      this.searchSessions(),
     ];
   }
 
@@ -186,14 +196,27 @@ export class BotHostToolsFactory implements BotToolArea {
 
   private listSessions(): BotToolDefinition {
     return defineBotTool({
-      name: 'list_sessions',
+      name: 'sessions_list',
       readOnly: true,
       scope: 'sessions:read',
-      description: promptText('sessions/tools-host.list-sessions', {
+      description: promptText('sessions/tools-host.sessions-list', {
         sessionsLimitMax: String(SESSIONS_LIMIT_MAX),
+        sessionSearchHitsPerSession: String(SESSION_SEARCH_HITS_PER_SESSION),
+        sessionSearchLimitMax: String(SESSION_SEARCH_LIMIT_MAX),
         groupGlossary: GROUP_GLOSSARY,
       }),
-      input: z.object({
+      input: z.strictObject({
+        query: z
+          .string()
+          .trim()
+          .min(1)
+          .max(200)
+          .optional()
+          .describe(promptText('sessions/tools-host.search-sessions-query')),
+        since: z
+          .union([z.iso.date(), z.iso.datetime({ offset: true })])
+          .optional()
+          .describe(promptText('sessions/tools-host.search-sessions-since')),
         project_id: z
           .uuid()
           .optional()
@@ -218,15 +241,43 @@ export class BotHostToolsFactory implements BotToolArea {
           .number()
           .int()
           .min(1)
-          .max(SESSIONS_LIMIT_MAX)
+          .max(Math.max(SESSIONS_LIMIT_MAX, SESSION_SEARCH_LIMIT_MAX))
           .default(10)
           .describe(
             promptText('sessions/tools-host.list-sessions-limit', {
               sessionsLimitMax: String(SESSIONS_LIMIT_MAX),
+              sessionSearchLimitMax: String(SESSION_SEARCH_LIMIT_MAX),
             }),
           ),
       }),
       run: async (input, context) => {
+        if (input.query !== undefined) {
+          if (input.limit > SESSION_SEARCH_LIMIT_MAX) {
+            throw new BotToolRefusal(
+              promptText('sessions/tools-host.sessions-list-search-limit', {
+                sessionSearchLimitMax: String(SESSION_SEARCH_LIMIT_MAX),
+              }),
+            );
+          }
+          if (input.state !== undefined || input.group !== undefined) {
+            throw new BotToolRefusal(
+              promptText('sessions/tools-host.sessions-list-search-filters'),
+            );
+          }
+          return this.searchSessions({ ...input, query: input.query }, context);
+        }
+        if (input.since !== undefined) {
+          throw new BotToolRefusal(
+            promptText('sessions/tools-host.sessions-list-since-needs-query'),
+          );
+        }
+        if (input.limit > SESSIONS_LIMIT_MAX) {
+          throw new BotToolRefusal(
+            promptText('sessions/tools-host.sessions-list-list-limit', {
+              sessionsLimitMax: String(SESSIONS_LIMIT_MAX),
+            }),
+          );
+        }
         const now = new Date();
         const plan = groupScanOf(input.group, GROUP_SCAN);
         const scanning = plan !== null && 'scan' in plan;
@@ -322,7 +373,7 @@ export class BotHostToolsFactory implements BotToolArea {
   /**
    * The console's Open session button on the call's line, for a session the
    * bot only found: the chat draws it from the call's session, never from
-   * the words, as it does for one `start_session` started. A channel's chat
+   * the words, as it does for one `sessions_start` started. A channel's chat
    * draws no buttons, so there the answer is the link the bot writes.
    */
   private showSession(): BotToolDefinition {
@@ -354,17 +405,50 @@ export class BotHostToolsFactory implements BotToolArea {
     });
   }
 
+  /**
+   * One session's history, from either of its two sources: the transcript,
+   * what its agent said and did, read live off its host; or its log, what
+   * Oppenheimer recorded of it. The transcript is the default; a session whose
+   * agent keeps none Oppenheimer can read (or whose conversation is at its
+   * cloud vendor) is read from its log instead, and the answer says so.
+   */
   private readSession(): BotToolDefinition {
     return defineBotTool({
-      name: 'read_session',
+      name: 'sessions_read',
       readOnly: true,
       scope: 'sessions:read',
-      description: promptText('sessions/tools-host.read-session', {
+      description: promptText('sessions/tools-host.sessions-read', {
+        transcriptLimitMax: String(TRANSCRIPT_LIMIT_MAX),
         activityLimitMax: String(ACTIVITY_LIMIT_MAX),
       }),
       input: z.object({
         session_id: z.uuid().describe(promptText('sessions/tools-host.get-session-session-id')),
-        limit: z.number().int().min(1).max(ACTIVITY_LIMIT_MAX).default(40),
+        from: z
+          .enum(SESSION_READ_SOURCES)
+          .optional()
+          .describe(promptText('sessions/tools-host.sessions-read-from')),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(Math.max(TRANSCRIPT_LIMIT_MAX, ACTIVITY_LIMIT_MAX))
+          .optional()
+          .describe(
+            promptText('sessions/tools-host.sessions-read-limit', {
+              transcriptLimitMax: String(TRANSCRIPT_LIMIT_MAX),
+              activityLimitMax: String(ACTIVITY_LIMIT_MAX),
+            }),
+          ),
+        cursor: z
+          .string()
+          .min(1)
+          .max(SESSION_TRANSCRIPT_CURSOR_MAX)
+          .optional()
+          .describe(promptText('sessions/tools-host.read-session-transcript-cursor')),
+        position: z
+          .enum(SESSION_TRANSCRIPT_FROM)
+          .optional()
+          .describe(promptText('sessions/tools-host.read-session-transcript-from')),
         after_seq: z
           .number()
           .int()
@@ -376,44 +460,30 @@ export class BotHostToolsFactory implements BotToolArea {
         if (context.budget.overspent(SESSION_READ_BUDGET_KEY, SESSION_READ_CHARS_PER_TURN)) {
           throw new BotToolRefusal(sessionReadBudgetSpentRefusal());
         }
-        const { session, events, nextSeq } = await this.activity(context, input);
-        const content = this.describeActivity(session, events, nextSeq, input, context.timeZone);
-        context.budget.spend(SESSION_READ_BUDGET_KEY, sessionReadCost(content));
-        return content;
-      },
-    });
-  }
-
-  private readSessionTranscript(): BotToolDefinition {
-    return defineBotTool({
-      name: 'read_session_transcript',
-      readOnly: true,
-      scope: 'sessions:read',
-      description: promptText('sessions/tools-host.read-session-transcript', {
-        transcriptLimitMax: String(TRANSCRIPT_LIMIT_MAX),
-      }),
-      input: z.object({
-        session_id: z.uuid().describe(promptText('sessions/tools-host.get-session-session-id')),
-        limit: z.number().int().min(1).max(TRANSCRIPT_LIMIT_MAX).default(20),
-        cursor: z
-          .string()
-          .min(1)
-          .max(SESSION_TRANSCRIPT_CURSOR_MAX)
-          .optional()
-          .describe(promptText('sessions/tools-host.read-session-transcript-cursor')),
-        from: z
-          .enum(SESSION_TRANSCRIPT_FROM)
-          .default('latest')
-          .describe(promptText('sessions/tools-host.read-session-transcript-from')),
-      }),
-      run: async (input, context) => {
-        if (context.budget.overspent(SESSION_READ_BUDGET_KEY, SESSION_READ_CHARS_PER_TURN)) {
-          throw new BotToolRefusal(sessionReadBudgetSpentRefusal());
+        const source = input.from ?? (input.after_seq !== undefined ? 'log' : 'transcript');
+        if (source === 'log') {
+          if (input.cursor !== undefined || input.position !== undefined) {
+            throw new BotToolRefusal(promptText('sessions/tools-host.sessions-read-log-fields'));
+          }
+          return this.readLog(input, context);
+        }
+        if (input.after_seq !== undefined) {
+          throw new BotToolRefusal(
+            promptText('sessions/tools-host.sessions-read-transcript-fields'),
+          );
+        }
+        if (input.limit !== undefined && input.limit > TRANSCRIPT_LIMIT_MAX) {
+          throw new BotToolRefusal(
+            promptText('sessions/tools-host.sessions-read-transcript-limit', {
+              transcriptLimitMax: String(TRANSCRIPT_LIMIT_MAX),
+            }),
+          );
         }
         // A resume cursor reads its page again from the page's start, at the
         // most a page holds: however few entries this call asks for, the
         // re-read reaches past where the last answer stopped.
         const resume = input.cursor ? decodeTranscriptResume(input.cursor) : null;
+        const limit = input.limit ?? 20;
         const [session, page] = await Promise.all([
           this.queryBus.execute<FindSessionQuery, WorkSessionEntity>(
             new FindSessionQuery({ scope: context.owner, sessionId: input.session_id }),
@@ -423,11 +493,16 @@ export class BotHostToolsFactory implements BotToolArea {
               scope: context.owner,
               sessionId: input.session_id,
               cursor: resume ? resume.cursor : input.cursor,
-              limit: resume ? SESSION_TRANSCRIPT_PAGE_MAX : input.limit,
-              from: input.from,
+              limit: resume ? SESSION_TRANSCRIPT_PAGE_MAX : limit,
+              from: input.position ?? 'latest',
             }),
           ),
         ]);
+        // No transcript to read, and none asked for by name: the log stands in.
+        if (input.from === undefined && page.reason && LOG_INSTEAD.has(page.reason)) {
+          const log = await this.readLog(input, context);
+          return `${promptText('sessions/tools-host.sessions-read-log-instead')}\n\n${log}`;
+        }
         const content = describeTranscriptPage(
           session,
           page,
@@ -440,67 +515,61 @@ export class BotHostToolsFactory implements BotToolArea {
     });
   }
 
-  private searchSessions(): BotToolDefinition {
-    return defineBotTool({
-      name: 'search_sessions',
-      readOnly: true,
-      scope: 'sessions:read',
-      description: promptText('sessions/tools-host.search-sessions', {
-        sessionSearchHitsPerSession: String(SESSION_SEARCH_HITS_PER_SESSION),
-        sessionSearchLimitMax: String(SESSION_SEARCH_LIMIT_MAX),
-      }),
-      input: z.strictObject({
-        query: z
-          .string()
-          .trim()
-          .min(1)
-          .max(200)
-          .describe(promptText('sessions/tools-host.search-sessions-query')),
-        host_id: z
-          .uuid()
-          .optional()
-          .describe(promptText('sessions/tools-host.list-sessions-host-id')),
-        project_id: z
-          .uuid()
-          .optional()
-          .describe(promptText('sessions/tools-host.list-sessions-project-id')),
-        since: z
-          .union([z.iso.date(), z.iso.datetime({ offset: true })])
-          .optional()
-          .describe(promptText('sessions/tools-host.search-sessions-since')),
-        limit: z.number().int().min(1).max(SESSION_SEARCH_LIMIT_MAX).default(10),
-      }),
-      run: async (input, context) => {
-        const [matches, hosts] = await Promise.all([
-          this.queryBus.execute<SearchSessionsQuery, SessionSearchMatch[]>(
-            new SearchSessionsQuery({
-              scope: context.owner,
-              query: input.query,
-              hostId: input.host_id,
-              projectId: input.project_id,
-              since: input.since ? new Date(input.since) : undefined,
-              limit: input.limit,
-            }),
-          ),
-          this.hostNames(context),
-        ]);
-        const projects = await this.projectNames(
-          context,
-          matches.map((match) => match.session.projectId),
-        );
-        return describeSessionSearch({
+  /** A session's log, the latest entries or those after `after_seq`, worded and counted to the turn's read budget. */
+  private async readLog(
+    input: { session_id: string; limit?: number; after_seq?: number },
+    context: BotToolCallContext,
+  ): Promise<string> {
+    const read = {
+      session_id: input.session_id,
+      limit: Math.min(input.limit ?? 40, ACTIVITY_LIMIT_MAX),
+      after_seq: input.after_seq,
+    };
+    const { session, events, nextSeq } = await this.activity(context, read);
+    const content = this.describeActivity(session, events, nextSeq, read, context.timeZone);
+    context.budget.spend(SESSION_READ_BUDGET_KEY, sessionReadCost(content));
+    return content;
+  }
+
+  /** `sessions_list` with a query: every session, closed ones too, searched by its name and log. */
+  private async searchSessions(
+    input: {
+      query: string;
+      host_id?: string;
+      project_id?: string;
+      since?: string;
+      limit: number;
+    },
+    context: BotToolCallContext,
+  ): Promise<string> {
+    const [matches, hosts] = await Promise.all([
+      this.queryBus.execute<SearchSessionsQuery, SessionSearchMatch[]>(
+        new SearchSessionsQuery({
+          scope: context.owner,
           query: input.query,
-          matches,
-          projects,
-          hosts,
-          timeZone: context.timeZone,
-          now: new Date(),
-        });
-      },
+          hostId: input.host_id,
+          projectId: input.project_id,
+          since: input.since ? new Date(input.since) : undefined,
+          limit: input.limit,
+        }),
+      ),
+      this.hostNames(context),
+    ]);
+    const projects = await this.projectNames(
+      context,
+      matches.map((match) => match.session.projectId),
+    );
+    return describeSessionSearch({
+      query: input.query,
+      matches,
+      projects,
+      hosts,
+      timeZone: context.timeZone,
+      now: new Date(),
     });
   }
 
-  /** A session's activity page as `read_session` words it for the model. */
+  /** A session's activity page as `sessions_read` words its log for the model. */
   private describeActivity(
     session: WorkSessionEntity,
     events: WorkSessionEventEntity[],

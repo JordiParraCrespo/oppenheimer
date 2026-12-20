@@ -70,7 +70,7 @@ describe('BotSkillNudge', () => {
   it('skips a call that raised a card, and carries it on the next one', () => {
     const nudge = new BotSkillNudge(WAITED_ON);
     run(nudge, calls(BOT_SKILL_NUDGE_AFTER_STEPS - 1));
-    expect(nudge.finished('start_session', { asked: true })).toBe(false);
+    expect(nudge.finished('sessions_start', { asked: true })).toBe(false);
     expect(nudge.finished('get_session', { asked: false })).toBe(true);
   });
 });

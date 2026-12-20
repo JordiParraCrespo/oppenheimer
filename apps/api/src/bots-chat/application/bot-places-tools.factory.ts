@@ -19,6 +19,7 @@ import {
 } from '../domain/place-hours.policy';
 import { placesBillingMonthOf, placesSkuOf } from '../domain/places-usage.policy';
 import {
+  PLACES_SEARCH_RESULTS,
   type PlaceCandidate,
   type PlaceDetails,
   type PlaceSearch,
@@ -33,6 +34,10 @@ export const PLACE_SEARCHES_PER_TURN = 4;
 export const PLACE_LOOKUPS_PER_TURN = 4;
 /** The widest circle a shared location biases a search to, as Google allows it. */
 const RADIUS_MAX_METERS = 50_000;
+/** The narrowest circle a shared location biases a search to. */
+const RADIUS_MIN_METERS = 100;
+/** The circle a shared location biases a search to when the call names none. */
+const RADIUS_DEFAULT_METERS = 2_000;
 
 /** The refusal each kind of call reads once the month's free calls of that kind are used up. */
 const USED_UP = {
@@ -71,10 +76,16 @@ const near = z
       radiusMeters: z
         .number()
         .int()
-        .min(100)
+        .min(RADIUS_MIN_METERS)
         .max(RADIUS_MAX_METERS)
-        .default(2_000)
-        .describe(promptText('web/tools-places.places-search-near-radius')),
+        .default(RADIUS_DEFAULT_METERS)
+        .describe(
+          promptText('web/tools-places.places-search-near-radius', {
+            radiusMin: RADIUS_MIN_METERS.toLocaleString('en'),
+            radiusMax: RADIUS_MAX_METERS.toLocaleString('en'),
+            radiusDefault: RADIUS_DEFAULT_METERS.toLocaleString('en'),
+          }),
+        ),
     }),
   ])
   .optional()
@@ -99,8 +110,8 @@ const languageCode = z
  * point they shared); there is no device location to fall back on. What
  * comes back keeps three schedules apart: the place's own hours, the hours
  * Google typed for a kind of service there (`PICKUP`…), and a named service
- * the person asked about, whose hours are unknown here and are the
- * operator's to say.
+ * the person asked about, whose hours are unknown here and are for the
+ * service's own page to say.
  */
 @Injectable()
 export class BotPlacesToolsFactory implements BotToolArea {
@@ -151,6 +162,7 @@ export class BotPlacesToolsFactory implements BotToolArea {
         scope: 'bots:write',
         description: promptText('web/tools-places.places-search', {
           searchesPerTurn: String(PLACE_SEARCHES_PER_TURN),
+          searchResults: String(PLACES_SEARCH_RESULTS),
         }),
         input: z.object({
           query: z

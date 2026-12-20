@@ -368,7 +368,7 @@ function offersCommands(tools: readonly BotPromptTool[]): boolean {
 
 /** Whether the turn may start a session, so the prompt may promise code work. */
 function offersSessions(tools: readonly BotPromptTool[]): boolean {
-  return tools.some((tool) => tool.name === 'start_session');
+  return tools.some((tool) => tool.name === 'sessions_start');
 }
 
 /** What an approval's turn is asked: what came of the card, then what to do about it. */

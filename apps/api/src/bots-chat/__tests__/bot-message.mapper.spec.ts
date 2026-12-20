@@ -79,7 +79,7 @@ describe('an approval line through the mapper', () => {
       organizationId: 'org-1',
       botId: 'bot-1',
       turnId: 'turn-1',
-      tool: 'start_session',
+      tool: 'sessions_start',
       input: {},
       summary: 'Start it',
     });
@@ -104,7 +104,7 @@ describe('an approval line through the mapper', () => {
       organizationId: 'org-1',
       botId: 'bot-1',
       turnId: 'turn-1',
-      tool: 'start_session',
+      tool: 'sessions_start',
       input: {},
       summary: 'Start it',
     });

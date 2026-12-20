@@ -51,11 +51,11 @@ export function planBotUpdate(
 ): BotUpdatePlan | { refusal: string } {
   if (!hasUpdate(input)) {
     return {
-      refusal: promptText('bots/tools.plan-bot-update-refusal-name-least-one'),
+      refusal: promptText('bots/tools.update-bot-nothing-to-change'),
     };
   }
   if (input.name !== undefined && bots.length > 1) {
-    return { refusal: promptText('bots/tools.plan-bot-update-refusal-name-goes-one') };
+    return { refusal: promptText('bots/tools.update-bot-rename-one') };
   }
   if (input.provider !== undefined) {
     const provider = resolveProvider(

@@ -394,7 +394,7 @@ link, and the API sends it on to whichever runner it concerns, so the home
 host is where the bot thinks, not the limit of what it touches.
 
 - **A session on any host.** `opp session start --host <host> --project
-  <project> "<task>"` (today's `start_session` with its `host_id`) starts
+  <project> "<task>"` (today's `sessions_start` with its `host_id`) starts
   a worker on any host of the workspace that is online, the home host or
   another. The bot follows it with `opp session status|tail|send` wherever
   it runs; the session is the other host's, and so is its worktree.

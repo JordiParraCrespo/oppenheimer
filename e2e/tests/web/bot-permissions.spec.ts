@@ -132,7 +132,7 @@ test('a bot’s three approval levels, each as Settings says it', async ({ page 
       'aria-pressed',
       'true',
     );
-    await expect(tool('send_mail').getByRole('button', { name: 'Ask' })).toHaveAttribute(
+    await expect(tool('mail_send').getByRole('button', { name: 'Ask' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );

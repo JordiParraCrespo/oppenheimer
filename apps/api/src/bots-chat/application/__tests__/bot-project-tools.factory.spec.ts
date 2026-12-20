@@ -161,12 +161,12 @@ describe('BotProjectToolsFactory', () => {
       expect(result.content).toContain(`Created project ${SEO_ID} "local SEO".`);
     });
 
-    // The regression: a bot created a project, then called start_session for
+    // The regression: a bot created a project, then called sessions_start for
     // its repository without project_id and was refused with no way forward.
-    it('tells the bot to carry the new id into start_session as project_id', async () => {
+    it('tells the bot to carry the new id into sessions_start as project_id', async () => {
       const { call } = setup({ command: () => project(SEO_ID, 'local SEO') });
       const result = await call('create_project', { name: 'local SEO' });
-      expect(result.content).toContain(`pass project_id ${SEO_ID} to start_session`);
+      expect(result.content).toContain(`pass project_id ${SEO_ID} to sessions_start`);
     });
 
     it('refuses a name a project already has, ignoring case and spaces, and creates nothing', async () => {
@@ -232,7 +232,7 @@ describe('BotProjectToolsFactory', () => {
       });
 
       expect(result.isError).toBe(true);
-      expect(result.content).toContain('repositories: breaks the rule its description gives');
+      expect(result.content).toContain("repositories: breaks the rule in that field's description");
       expect(commandBus.execute).not.toHaveBeenCalled();
     });
 
@@ -286,7 +286,7 @@ describe('BotProjectToolsFactory', () => {
 
       const result = await call('update_project', { project_id: WEBSITE_ID });
 
-      expect(result.content).toMatch(/^Invalid input: .*nothing to change/);
+      expect(result.content).toMatch(/^Invalid input: .*Nothing to change/);
       expect(queryBus.execute).not.toHaveBeenCalled();
       expect(commandBus.execute).not.toHaveBeenCalled();
     });
@@ -418,7 +418,7 @@ describe('BotProjectToolsFactory', () => {
 
       const result = await call('restore_project', { project_id: WEBSITE_ID });
 
-      expect(result.content).toContain('is not archived. Nothing changed.');
+      expect(result.content).toContain('is not archived, so nothing changed.');
     });
 
     it('says a project of another workspace is not found, as the projects module answers', async () => {

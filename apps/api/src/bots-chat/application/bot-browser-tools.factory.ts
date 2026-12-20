@@ -68,7 +68,9 @@ export class BotBrowserToolsFactory implements BotToolArea {
       name: 'use_browser',
       scope: 'sessions:write',
       asks: true,
-      description: promptText('browser/tools.use-browser'),
+      description: promptText('browser/tools.use-browser', {
+        maxSeconds: String(COMPUTER_WAIT_MAX_SECONDS),
+      }),
       input: z.object({
         action: z
           .enum(USE_BROWSER_ACTIONS)
@@ -87,8 +89,25 @@ export class BotBrowserToolsFactory implements BotToolArea {
         snapshot: snapshotField
           .optional()
           .describe(promptText('browser/tools.use-browser-snapshot')),
-        x: z.number().int().min(0).max(BROWSER_VIEWPORT_WIDTH).optional(),
-        y: z.number().int().min(0).max(BROWSER_VIEWPORT_HEIGHT).optional(),
+        x: z
+          .number()
+          .int()
+          .min(0)
+          .max(BROWSER_VIEWPORT_WIDTH)
+          .optional()
+          .describe(
+            promptText('browser/tools.use-browser-x', {
+              viewportWidth: String(BROWSER_VIEWPORT_WIDTH),
+              viewportHeight: String(BROWSER_VIEWPORT_HEIGHT),
+            }),
+          ),
+        y: z
+          .number()
+          .int()
+          .min(0)
+          .max(BROWSER_VIEWPORT_HEIGHT)
+          .optional()
+          .describe(promptText('browser/tools.use-browser-y')),
         scroll_y: z
           .number()
           .int()

@@ -1,8 +1,10 @@
 import {
   type BotPlanWatchScope,
   type PlanTaskEventKind,
+  TASK_NOTES_MAX,
   TASK_PRIORITIES,
   TASK_STATUSES,
+  TASK_TITLE_MAX,
   type TaskStatus,
 } from '@oppenheimer/shared';
 import { type ProjectPlanSummary } from '@oppenheimer/shared/plan';
@@ -39,7 +41,27 @@ export const calendarDate = z.iso.date();
 /** A time of day, `HH:MM`, 24-hour. */
 export const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'expected HH:MM, 24-hour');
 
-export const statusInput = z.enum(TASK_STATUSES).describe(promptText('plan/tools.status'));
+/** How many tasks a `list_tasks` call returns when it names no limit. */
+export const TASKS_LIMIT_DEFAULT = 25;
+
+/** The column a new task goes to when the call names none. */
+export const DEFAULT_COLUMN: TaskStatus = 'todo';
+
+/** The board's columns as the model reads them: each status with the name the console shows. */
+export function columnLegend(): string {
+  const pairs = TASK_STATUSES.map((status) => `${status} (${COLUMN_NAMES[status]})`);
+  return `${pairs.slice(0, -1).join(', ')} or ${pairs[pairs.length - 1]}`;
+}
+
+export const statusInput = z
+  .enum(TASK_STATUSES)
+  .describe(promptText('plan/tools.status', { columns: columnLegend() }));
+
+/** A task's title, trimmed and bounded; each call site adds `.optional()` and its own description. */
+export const titleInput = z.string().trim().min(1).max(TASK_TITLE_MAX);
+
+/** A task's notes, bounded; each call site adds `.optional()` and its own description. */
+export const notesInput = z.string().max(TASK_NOTES_MAX);
 export const priorityInput = z.enum(TASK_PRIORITIES).describe(promptText('plan/tools.priority'));
 export const expectedVersionInput = z
   .number()

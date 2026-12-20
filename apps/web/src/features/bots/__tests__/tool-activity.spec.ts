@@ -82,7 +82,7 @@ describe('liveOrb', () => {
   it('searches while the running call only looks around, and solves otherwise', () => {
     expect(liveOrb(step('get_session'))).toBe('searching');
     expect(liveOrb(step('mcp__github__list_issues'))).toBe('searching');
-    expect(liveOrb(step('start_session'))).toBe('solving');
+    expect(liveOrb(step('sessions_start'))).toBe('solving');
     expect(liveOrb(undefined)).toBe('solving');
   });
 });

@@ -1,52 +1,60 @@
-<!-- What `places_search` and `place_details` tell a model (`bot-places-tools.factory.ts`): their descriptions, answers and refusals. Two rules run through all of it. The branch is resolved by its address before any hours are asked, since two shops can share a name. And no schedule stands in for another: the shop's hours, Google's typed hours (PICKUP and the rest) and a named service's hours (a carrier's counter inside the shop) are three separate things, and only the operator can say the last one. -->
+<!-- What `places_search` and `place_details` tell a model (`bot-places-tools.factory.ts`): their descriptions (the first line is the tool's one-line summary), fields, answers and refusals. Two rules run through all of it. The branch is resolved by its address before any hours are asked, since two shops can share a name. And no schedule stands in for another: the shop's hours, Google's typed hours (PICKUP and the rest) and a named service's hours (a carrier's counter inside the shop) are three separate things, and only the service's own page can say the last one. -->
 
 <!-- fragment: places-search -->
 
-Finds a local business on Google Places: shops, post offices, pharmacies, a carrier's pickup point. Returns up to five places with each one's name, address, Google Maps link and place ID; no hours (place_details gives those). Several places can share a name: pick the branch whose address fits what the person said (a street, a neighbourhood, a landmark), and ask them when none fits or two do. At most {{searchesPerTurn}} searches per turn.
+Finds a local shop, office or pickup point by name, with addresses that tell branches apart.
+
+Finds local businesses on Google Places: shops, post offices, pharmacies, a carrier's pickup point. Returns up to {{searchResults}} places, each with its name, address, Google Maps link and place ID. It returns no hours: call place_details for the branch you chose. Several places can share a name: pick the branch whose address fits what the person said (a street, a neighbourhood, a landmark), and ask them when none fits or two do. It only reads.
+
+Limits: {{searchesPerTurn}} searches a turn, and the workspace's free Google Places searches for the month.
 
 <!-- fragment: places-search-query -->
 
-What to find, in the person's words: the business, and the street or landmark if they gave one ("Mail Boxes Etc. Carrer de Verdi").
+What to find, in the person's words: the business, and the street or landmark if they gave one ("Mail Boxes Etc. Carrer de Verdi"). Required.
 
 <!-- fragment: places-search-near -->
 
-Where to look. `area` is a place the person named (a town, a neighbourhood, a street). `shared_location` is coordinates the person themselves shared or typed in this conversation, and nothing else: you have no device location, so never estimate one from a time zone, a language or an earlier guess. Leave it out when the query already says where.
+Where to look: `area`, a place the person named, or `shared_location`, coordinates the person themselves shared or typed in this conversation, and nothing else. You have no device location, so never estimate one from a time zone, a language or an earlier guess. Default: none; leave it out when the query already says where.
 
 <!-- fragment: places-search-near-area -->
 
-A town, a neighbourhood or a street, as the person said it.
+A town, a neighbourhood or a street, as the person said it. Required with `area`.
 
 <!-- fragment: places-search-near-radius -->
 
-How far around the shared point to prefer results, in metres.
+How far around the shared point to prefer results, in metres, from {{radiusMin}} to {{radiusMax}}. Default: {{radiusDefault}}.
 
 <!-- fragment: places-search-language -->
 
-The language for names and addresses, as a code (es, en, ca). Defaults to Google's choice.
+The language for names and addresses, as a code (es, en, ca). Default: Google's choice.
 
 <!-- fragment: place-details -->
 
-Looks up one place by its place ID (from places_search): its name, address, Google Maps link, whether it is open for business and, unless you ask for none, its opening hours on one local date, special hours for that date included when Google has them. Call it for the branch you resolved, not for every result. Typed hours (PICKUP, DELIVERY and the like) come back as a separate schedule: they are generic, not a named carrier's or service's hours. For a named service at the place (a carrier's counter, a pharmacy's lab), give `service`: its hours are only known from the operator's own listing. At most {{lookupsPerTurn}} lookups per turn.
+Reads one branch's address, open status and hours on a given date.
+
+Looks up one place by its place ID from places_search: its name, address, Google Maps link, whether it is open for business and, unless you ask for none, its opening hours on one local date, with that date's special hours when Google has them. Call it for the branch you settled on, not for every result: each lookup with hours is billed to the workspace. Google's typed hours (PICKUP, DELIVERY and the like) come back as a separate schedule for that kind of service: they are not the shop's hours, and not a named carrier's or service's. For a named service at the place (a carrier's counter, a pharmacy's lab), give `service`: Google has no hours for it, so they come back unknown and must be read from the service's own page. It only reads.
+
+Limits: {{lookupsPerTurn}} lookups a turn, and the workspace's free Google Places lookups for the month.
 
 <!-- fragment: place-details-place-id -->
 
-The place ID places_search returned for the branch.
+The place ID places_search returned for the branch. Required.
 
 <!-- fragment: place-details-date -->
 
-The local date the person asked about, YYYY-MM-DD, in the place's own time zone. Defaults to today there.
+The local date the person asked about, YYYY-MM-DD, in the place's own time zone. Default: today there.
 
 <!-- fragment: place-details-hours -->
 
-Whether to read opening hours. Set it to false when you only need the address or the Maps link; hours cost the most.
+Whether to read opening hours. Set it to false when you only need the address or the Maps link: hours cost the most. Default: true.
 
 <!-- fragment: place-details-service -->
 
-A named service at the place the person asked about, in their words ("the DHL counter", "Correos parcel pickup"). Its hours are reported as unknown here: verify them with the operator.
+A named service at the place the person asked about, in their words ("the DHL counter", "Correos parcel pickup"). Its hours are reported as unknown here: read them from the service's own page. Default: none.
 
 <!-- fragment: not-configured -->
 
-This workspace has no Google Places key. Use web search to find the business, and web_fetch to read its own page. If the person wants exact branches and hours, tell them they can add a Google Places key in Settings → Model providers.
+This workspace has no Google Places key, so exact branches and hours cannot be looked up here. Use web search to find the business, and web_fetch to read its own page. If the person wants exact branches and hours, tell them they can add a Google Places key in Settings → Model providers.
 
 <!-- fragment: free-searches-used-up -->
 <!-- The owner chose that bots never spend past Google's free calls (2026-11-29): the call is refused before it reaches Google. -->
@@ -67,7 +75,7 @@ Refused: this turn has already searched {{searchesPerTurn}} times, the limit. An
 
 <!-- fragment: lookups-refused-turn-has -->
 
-Refused: this turn has already looked up {{lookupsPerTurn}} places, the limit. Answer with what you have.
+Refused: this turn has already looked up {{lookupsPerTurn}} places, the limit. Answer with what you have, and say which branch's hours you did not check.
 
 <!-- fragment: failed -->
 
@@ -171,7 +179,7 @@ until {{closes}} (open since the night before)
 
 <!-- fragment: service-unknown -->
 
-{{service}}: hours unknown. Google Places has no schedule for a named service inside a place; neither the shop's hours nor its typed hours say when this one is open. Find the operator's own listing for this branch (web search, then web_fetch on the operator's page, with `find` set to the branch's street or postcode when the page is a long list of points) and cite it; if you cannot, tell the person the service's hours are unverified, and keep them apart from the shop's hours you give.
+{{service}}: hours unknown. Google Places has no schedule for a named service inside a place; neither the shop's hours nor its typed hours say when this one is open. Read the service's own page for this branch (web search, then web_fetch, with `find` set to the branch's street or postcode when the page is a long list of points) and cite it; if you cannot find it, tell the person the service's hours are unverified, and keep them apart from the shop's hours you give.
 
 <!-- fragment: source -->
 

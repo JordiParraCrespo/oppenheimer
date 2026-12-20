@@ -31,8 +31,13 @@ import {
 
 /** The most automations one `list_automations` call returns. */
 const AUTOMATIONS_LIMIT_MAX = 50;
+const AUTOMATIONS_LIMIT_DEFAULT = 25;
 /** The most runs one `run_history` call returns. */
 const RUNS_LIMIT_MAX = 25;
+const RUNS_LIMIT_DEFAULT = 10;
+const RUN_WINDOW_DEFAULT = '7d' satisfies (typeof RUN_WINDOWS)[number];
+/** The longest window run_history reads back. */
+const RUN_WINDOW_LONGEST = RUN_WINDOWS[RUN_WINDOWS.length - 1];
 const PROMPT_MAX = 1_500;
 
 const TEST_RESULTS_NOTE = promptText('routines/tools-automation.test-results-note');
@@ -66,7 +71,18 @@ export class BotAutomationToolsFactory implements BotToolArea {
           .uuid()
           .optional()
           .describe(promptText('routines/tools-automation.list-automations-project-id')),
-        limit: z.number().int().min(1).max(AUTOMATIONS_LIMIT_MAX).default(25),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(AUTOMATIONS_LIMIT_MAX)
+          .default(AUTOMATIONS_LIMIT_DEFAULT)
+          .describe(
+            promptText('routines/tools-automation.list-automations-limit', {
+              automationsLimitMax: String(AUTOMATIONS_LIMIT_MAX),
+              automationsLimitDefault: String(AUTOMATIONS_LIMIT_DEFAULT),
+            }),
+          ),
       }),
       run: async (input, context) => {
         const listing = await this.queryBus.execute<FindAutomationsQuery, AutomationPage>(
@@ -103,6 +119,7 @@ export class BotAutomationToolsFactory implements BotToolArea {
       scope: 'automations:read',
       description: promptText('routines/tools-automation.get-automation', {
         runHistoryDays: String(RUN_HISTORY_DAYS),
+        promptMax: String(PROMPT_MAX),
       }),
       input: z.object({
         automation_id: z
@@ -117,7 +134,11 @@ export class BotAutomationToolsFactory implements BotToolArea {
         const { target } = automation;
         // The query answers a session automation or not found; a routine is read with update_routine.
         if (target.kind !== 'session') {
-          throw new BotToolRefusal(`No automation has the id ${input.automation_id}.`);
+          throw new BotToolRefusal(
+            promptText('routines/tools-automation.get-automation-not-found', {
+              id: input.automation_id,
+            }),
+          );
         }
         const { revision } = target;
         const lines = [
@@ -150,6 +171,7 @@ export class BotAutomationToolsFactory implements BotToolArea {
       scope: 'automations:read',
       description: promptText('routines/tools-automation.run-history', {
         runsLimitMax: String(RUNS_LIMIT_MAX),
+        runWindowLongest: RUN_WINDOW_LONGEST,
       }),
       input: z.object({
         automation_id: z
@@ -167,9 +189,25 @@ export class BotAutomationToolsFactory implements BotToolArea {
           .describe(promptText('routines/tools-automation.run-history-status')),
         window: z
           .enum(RUN_WINDOWS)
-          .default('7d')
-          .describe(promptText('routines/tools-automation.run-history-window')),
-        limit: z.number().int().min(1).max(RUNS_LIMIT_MAX).default(10),
+          .default(RUN_WINDOW_DEFAULT)
+          .describe(
+            promptText('routines/tools-automation.run-history-window', {
+              runWindows: RUN_WINDOWS.join(', '),
+              runWindowDefault: RUN_WINDOW_DEFAULT,
+            }),
+          ),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(RUNS_LIMIT_MAX)
+          .default(RUNS_LIMIT_DEFAULT)
+          .describe(
+            promptText('routines/tools-automation.run-history-limit', {
+              runsLimitMax: String(RUNS_LIMIT_MAX),
+              runsLimitDefault: String(RUNS_LIMIT_DEFAULT),
+            }),
+          ),
       }),
       run: async (input, context) => {
         const page = await this.queryBus.execute<FindAutomationRunsQuery, RunPage>(

@@ -133,7 +133,7 @@ shape: see "As built: the Inbox in Plan" at the end.*
   who it is from, the question in a sentence, the facts (a pull request's
   checks and size, a run's failure line), and its answer buttons from §1.
   Answering adds a line to the pane's log above it ("Merged #121 into
-  main", "Approved Ops · start_session") and brings the next item. With
+  main", "Approved Ops · sessions_start") and brings the next item. With
   nothing left: "You're clear", with the count of sessions still running.
 - **What each card says**, beyond its title and buttons:
   - *A bot approval*: the call it would run, its input under the tool in

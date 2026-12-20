@@ -24,7 +24,7 @@ export const OPPENHEIMER_SKILL: BotBuiltInSkill = {
 /** {@link BOT_RECAP_SKILL}, which starts from the person's sessions. */
 export const RECAP_SKILL: BotBuiltInSkill = {
   ...BOT_RECAP_SKILL,
-  needsTools: ['list_sessions'],
+  needsTools: ['sessions_list'],
 };
 
 /** Every skill the product ships to every bot, in the order the prompt would list them. */

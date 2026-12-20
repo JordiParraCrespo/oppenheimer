@@ -47721,7 +47721,7 @@
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "The session the call started (`start_session`); null for any other call."
+            "description": "The session the call started (`sessions_start`); null for any other call."
           },
           "subagents": {
             "nullable": true,
@@ -48800,7 +48800,7 @@
           },
           "tool": {
             "type": "string",
-            "description": "The tool, as the bot knows it (`start_session`)."
+            "description": "The tool, as the bot knows it (`sessions_start`)."
           },
           "input": {
             "type": "object",
@@ -48974,7 +48974,7 @@
           },
           "tool": {
             "type": "string",
-            "description": "The tool, as the bot knows it (`start_session`)."
+            "description": "The tool, as the bot knows it (`sessions_start`)."
           },
           "input": {
             "type": "object",

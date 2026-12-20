@@ -5,6 +5,7 @@ import {
   type BotMailDraft,
   MAIL_RECIPIENTS_MAX,
   MAIL_SCHEDULE_MAX_DAYS,
+  MAIL_SENDS_PER_DAY,
   type MailPlan,
   mailPlanSchema,
 } from '@oppenheimer/shared';
@@ -41,7 +42,12 @@ import {
   type BotToolDefinition,
   BotToolRefusal,
   defineBotTool,
+  toolLimit,
 } from './bot-tool.factory';
+
+/** Sends one list_sent_mail call shows at most, and when it names no limit. */
+const SENT_MAIL_LIMIT_MAX = 50;
+const SENT_MAIL_LIMIT_DEFAULT = 20;
 
 const account = z.string().trim().min(1).max(320).describe(promptText('mail/tools-write.account'));
 const recipients = z
@@ -50,7 +56,7 @@ const recipients = z
   .default([])
   .describe(promptText('mail/tools-write.recipients'));
 
-/** What a message is, as create_draft, update_draft and send_mail take it. */
+/** What a message is, as create_draft, update_draft and mail_send take it. */
 const message = z.object({
   account,
   kind: z
@@ -120,7 +126,6 @@ export class BotMailWriteToolsFactory implements BotToolArea {
       this.updateDraft(),
       this.deleteDraft(),
       this.sendMail(),
-      this.sendDraft(),
       this.scheduleMail(),
       this.cancelScheduled(),
       this.listSent(),
@@ -131,7 +136,9 @@ export class BotMailWriteToolsFactory implements BotToolArea {
     return defineBotTool({
       name: 'create_draft',
       scope: 'mail:write',
-      description: promptText('mail/tools-write.create-draft'),
+      description: promptText('mail/tools-write.create-draft', {
+        mailRecipientsMax: String(MAIL_RECIPIENTS_MAX),
+      }),
       input: message,
       run: async (input, context) => {
         const planned = await this.plan(input, context);
@@ -151,7 +158,9 @@ export class BotMailWriteToolsFactory implements BotToolArea {
     return defineBotTool({
       name: 'update_draft',
       scope: 'mail:write',
-      description: promptText('mail/tools-write.update-draft'),
+      description: promptText('mail/tools-write.update-draft', {
+        mailRecipientsMax: String(MAIL_RECIPIENTS_MAX),
+      }),
       input: message.extend({
         draft_id: z
           .string()
@@ -213,14 +222,37 @@ export class BotMailWriteToolsFactory implements BotToolArea {
     });
   }
 
+  /**
+   * One send for a message written in the call or a draft already in Gmail:
+   * `draft_id` sends that draft as it stands, else the message fields are the
+   * message. Either way the card stores the plan, and a yes sends that.
+   */
   private sendMail(): BotToolDefinition {
     return this.sending({
-      name: 'send_mail',
-      description: promptText('mail/tools-write.send-mail', {
+      name: 'mail_send',
+      description: promptText('mail/tools-write.mail-send', {
         mailRecipientsMax: String(MAIL_RECIPIENTS_MAX),
+        mailSendsPerDay: String(MAIL_SENDS_PER_DAY),
       }),
-      input: message.extend({ plan }),
-      planOf: (input, context) => this.plan(input, context),
+      input: message.partial({ body: true }).extend({
+        draft_id: z
+          .string()
+          .trim()
+          .min(1)
+          .max(100)
+          .optional()
+          .describe(promptText('mail/tools-write.mail-send-draft-id')),
+        plan,
+      }),
+      planOf: (input, context) => {
+        if (input.draft_id) {
+          return this.draftPlan({ account: input.account, draft_id: input.draft_id }, context);
+        }
+        if (input.body === undefined) {
+          throw new BotToolRefusal(promptText('mail/tools-write.mail-send-needs-body'));
+        }
+        return this.plan({ ...input, body: input.body }, context);
+      },
     });
   }
 
@@ -232,6 +264,7 @@ export class BotMailWriteToolsFactory implements BotToolArea {
       scope: 'mail:write',
       description: promptText('mail/tools-write.schedule-mail', {
         mailScheduleMaxDays: String(MAIL_SCHEDULE_MAX_DAYS),
+        mailRecipientsMax: String(MAIL_RECIPIENTS_MAX),
       }),
       input: message.partial({ body: true }).extend({
         send_at: z
@@ -296,24 +329,6 @@ export class BotMailWriteToolsFactory implements BotToolArea {
     });
   }
 
-  private sendDraft(): BotToolDefinition {
-    return this.sending({
-      name: 'send_draft',
-      description: promptText('mail/tools-write.send-draft'),
-      input: z.object({
-        account,
-        draft_id: z
-          .string()
-          .trim()
-          .min(1)
-          .max(100)
-          .describe(promptText('mail/tools-write.update-draft-draft-id')),
-        plan,
-      }),
-      planOf: (input, context) => this.draftPlan(input, context),
-    });
-  }
-
   /**
    * A tool that sends: it asks under every preset, the card stores the plan
    * `planOf` makes, and a yes sends that plan and nothing else, once. The send
@@ -343,8 +358,14 @@ export class BotMailWriteToolsFactory implements BotToolArea {
       name: 'list_sent_mail',
       readOnly: true,
       scope: 'mail:read',
-      description: promptText('mail/tools-write.list-sent-mail'),
-      input: z.object({ limit: z.number().int().min(1).max(50).default(20) }),
+      description: promptText('mail/tools-write.list-sent-mail', {
+        sentMailLimitMax: String(SENT_MAIL_LIMIT_MAX),
+      }),
+      input: z.object({
+        limit: toolLimit(SENT_MAIL_LIMIT_MAX, SENT_MAIL_LIMIT_DEFAULT, (bounds) =>
+          promptText('mail/tools.limit', bounds),
+        ),
+      }),
       run: async (input, context) => {
         const sends = await this.queryBus.execute<FindSentMailQuery, MailSendEntity[]>(
           new FindSentMailQuery({ scope: context.owner, limit: input.limit }),
