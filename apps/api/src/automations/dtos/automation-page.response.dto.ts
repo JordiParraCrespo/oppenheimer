@@ -2,6 +2,10 @@ import { ApiProperty } from '@nestjs/swagger';
 import { PaginatedResponseDto } from '@oppenheimer/backend-core';
 import { TRIGGER_SOURCES, type TriggerSource } from '@oppenheimer/shared/automations';
 import { AutomationResponseDto } from './automation.response.dto';
+import {
+  AutomationRunResponseDto,
+  RunStatusCountsResponseDto,
+} from './automation-run.response.dto';
 import { BotRoutineResponseDto } from './bot-routine.response.dto';
 
 /** Where the page is in the list the filters keep. */
@@ -77,3 +81,15 @@ export class BotRoutinePageResponseDto extends PaginatedResponseDto(
   BotRoutineResponseDto,
   AutomationListMetaDto,
 ) {}
+
+/** `GET /automation-runs`: one page of runs, newest first. */
+export class AutomationRunPageResponseDto extends PaginatedResponseDto(
+  AutomationRunResponseDto,
+  AutomationListMetaDto,
+) {
+  @ApiProperty({
+    type: RunStatusCountsResponseDto,
+    description: 'Per status tab, under the same facets but not the status filter.',
+  })
+  counts!: RunStatusCountsResponseDto;
+}

@@ -108,8 +108,8 @@ async function runsOf(api: APIRequestContext, automationId?: string, status?: st
   const response = await api.get(`/api/v1/automation-runs?${query}`);
   expect(response.status(), await response.text()).toBe(200);
   return (await response.json()) as {
-    items: Run[];
-    total: number;
+    data: Run[];
+    meta: { total: number; page: number; limit: number; totalPages: number };
     counts: { all: number; completed: number; failed: number; running: number };
   };
 }
@@ -176,7 +176,7 @@ test.describe('Automations', () => {
   // limit gets.
   test.afterEach(async () => {
     const runs = await runsOf(shared.api, undefined, 'queued,running');
-    for (const run of runs.items) {
+    for (const run of runs.data) {
       if (!run.sessionId) continue;
       const stopped = await shared.api.post(`/api/v1/sessions/${run.sessionId}/stop`, {
         failOnStatusCode: false,
@@ -219,10 +219,10 @@ test.describe('Automations', () => {
 
     const page = await eventually(
       () => runsOf(api, automation.id),
-      (runs) => runs.items.some((run) => run.outcome === 'dispatched'),
+      (runs) => runs.data.some((run) => run.outcome === 'dispatched'),
     );
-    expect(page.total).toBe(1);
-    const [run] = page.items;
+    expect(page.meta).toEqual({ total: 1, page: 1, limit: 10, totalPages: 1 });
+    const [run] = page.data;
     expect(run).toMatchObject({
       cause: 'event',
       outcome: 'dispatched',
@@ -309,9 +309,9 @@ test.describe('Automations', () => {
 
     const dispatched = await eventually(
       () => runsOf(api, automation.id),
-      (runs) => runs.items[0]?.outcome === 'dispatched',
+      (runs) => runs.data[0]?.outcome === 'dispatched',
     );
-    expect(dispatched.items[0].sessionId).toBeTruthy();
+    expect(dispatched.data[0].sessionId).toBeTruthy();
 
     // An edit to the prompt is the next revision; a stale version is refused.
     const edited = await api.patch(`/api/v1/automations/${automation.id}`, {
@@ -354,8 +354,8 @@ test.describe('Automations', () => {
     ).toBe(404);
 
     const runs = await runsOf(api, automation.id, 'queued,running,completed,failed,skipped');
-    expect(runs.total).toBeGreaterThanOrEqual(1);
-    expect(runs.items[0].automationDeleted).toBe(true);
+    expect(runs.meta.total).toBeGreaterThanOrEqual(1);
+    expect(runs.data[0].automationDeleted).toBe(true);
   });
 
   test('another workspace cannot see or run an automation', async () => {
@@ -377,6 +377,16 @@ test.describe('Automations', () => {
     const list = await (await stranger.get('/api/v1/automations')).json();
     expect(list.data).toEqual([]);
     expect(list.meta.total).toBe(0);
+    const runs = await (await stranger.get('/api/v1/automation-runs')).json();
+    expect(runs.data).toEqual([]);
+    expect(runs.meta.total).toBe(0);
+  });
+
+  test('refuses a runs page past the last one as a 400, not an offset Postgres cannot read', async () => {
+    const response = await shared.api.get('/api/v1/automation-runs?page=100000000000000000000', {
+      failOnStatusCode: false,
+    });
+    expect(response.status()).toBe(400);
   });
 
   test('lists a page at a time: the total, the status counts, a search the API runs', async () => {
@@ -479,12 +489,12 @@ test.describe('Automations', () => {
 
     const fired = await eventually(
       () => runsOf(setup.api, automation.id),
-      (runs) => runs.items.some((run) => run.cause === 'schedule' && run.outcome === 'dispatched'),
+      (runs) => runs.data.some((run) => run.cause === 'schedule' && run.outcome === 'dispatched'),
       150_000,
       // The scheduler ticks once a minute; polling faster only spends the rate limit.
       5_000,
     );
-    expect(fired.items[0]).toMatchObject({
+    expect(fired.data[0]).toMatchObject({
       cause: 'schedule',
       causeSummary: { label: 'Schedule', text: 'Once run' },
     });

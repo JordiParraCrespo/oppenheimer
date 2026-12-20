@@ -431,7 +431,8 @@ const statusListSchema = z.preprocess(
 
 /**
  * `GET /automation-runs` — the Runs tab, and one automation's runs. Pages of
- * ten with a total, because the foot reads "1–10 of 65" with Previous and Next.
+ * ten with a total, because the foot reads "1–10 of 65" with Previous and Next;
+ * the page is bounded as every offset list's is.
  */
 export const listAutomationRunsQuerySchema = z
   .object({
@@ -447,7 +448,7 @@ export const listAutomationRunsQuerySchema = z
     to: runDaySchema.optional(),
     /** The zone `from` and `to` are days in; UTC when absent. */
     timeZone: timeZoneSchema.optional(),
-    page: z.coerce.number().int().min(1).default(1),
+    page: paginationSchema.shape.page,
     limit: z.coerce.number().int().min(1).max(100).default(10),
   })
   .superRefine(checkPickedDays);
