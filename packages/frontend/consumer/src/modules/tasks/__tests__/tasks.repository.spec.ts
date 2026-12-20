@@ -105,6 +105,15 @@ describe('TasksRepository milestones, a page at a time', () => {
     expect(sent?.q?.length).toBeLessThanOrEqual(200);
   });
 
+  // A Plan filter naming a project that is gone narrows to no projects; a regression dropped the
+  // empty list and offered every project's milestones.
+  it('answers no milestones for a scope of no projects, without asking the API', async () => {
+    const page = await new TasksRepository().findMilestonePage({ projectIds: [], limit: 20 });
+
+    expect(page).toEqual({ items: [], total: 0, next: null });
+    expect(heyApiSdk.findMilestones).not.toHaveBeenCalled();
+  });
+
   it('walks by cursor, keeps what it read when a later page fails, and says it stopped short', async () => {
     const repository = new TasksRepository();
     const page = (ids: string[], next: string | null): MilestonePage => ({

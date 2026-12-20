@@ -369,6 +369,10 @@ export class TasksRepository {
    * (a name, as the API matches it). Without `cursor` it is the first page.
    */
   findMilestonePage(filter: MilestoneListFilter = {}): Promise<MilestonePage> {
+    // An empty `projectIds` is a scope of no projects (a filter naming one that is gone), never
+    // every project: the API is not asked.
+    if (filter.projectIds && filter.projectIds.length === 0 && !filter.projectId)
+      return Promise.resolve({ items: [], total: 0, next: null });
     return callApi(TasksErrors.FETCH_MILESTONES_FAILED, async (api) => {
       const q = filter.q ? searchQueryOf(filter.q, MILESTONES_QUERY_MAX) : '';
       const data = await api.body(
