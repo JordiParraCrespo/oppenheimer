@@ -268,6 +268,9 @@ function arrayResponseAt(block) {
   return -1;
 }
 
+/** Where the unbounded list routes the check found when it landed wait to be paged. */
+const LIST_DEBT = '; waiting to be paged (JordiParraCrespo/oppenheimer#1383)';
+
 /**
  * Known violations, waiting on a refactor. Each entry names one file, one
  * *kind* of breach (see `errors` above), and the reason it is still owed: what
@@ -279,9 +282,6 @@ function arrayResponseAt(block) {
  * outlive the debt it describes. Adding an entry deserves the same scrutiny as
  * deleting a rule.
  */
-/** Where the unbounded list routes the check found when it landed wait to be paged. */
-const LIST_DEBT = '; waiting to be paged (JordiParraCrespo/oppenheimer#1383)';
-
 const LEDGER = [
   {
     path: 'apps/api/src/bots-chat/queries/find-workspace-bot-approvals/find-workspace-bot-approvals.http.controller.ts',
