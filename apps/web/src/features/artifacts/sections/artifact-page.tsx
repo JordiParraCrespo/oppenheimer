@@ -7,7 +7,7 @@ import {
   Prose,
 } from '@oppenheimer/design-system-web';
 import { Share } from '@oppenheimer/design-system-web/icons';
-import { useBots, useSuspenseArtifact } from '@oppenheimer/frontend-consumer/react';
+import { useBot, useSuspenseArtifact } from '@oppenheimer/frontend-consumer/react';
 import {
   ErrorAlert,
   Markdown,
@@ -35,9 +35,8 @@ import { ArtifactSharePanel } from './artifact-share-panel';
 export function ArtifactPage({ artifactId }: { artifactId: string }) {
   const { t } = useTranslation();
   const { data: artifact, error } = useSuspenseArtifact(artifactId);
-  const { data: botName } = useBots({
-    select: (bots) => bots.find((bot) => bot.id === artifact.botId)?.name,
-  });
+  // Read by id: the bot may be past the walk of every bot.
+  const botName = useBot(artifact.botId).data?.name;
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState(false);
 

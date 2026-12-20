@@ -6,7 +6,12 @@ import { type ReactNode, Suspense } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
 import type { ProjectEntity } from '../../modules/projects/project.entity';
-import { useProjectGoneSnapshot, useProjects, useProjectsBySlugs } from '../projects.queries';
+import {
+  useProjectGoneSnapshot,
+  useProjects,
+  useProjectsBySlugs,
+  useSuspenseProjectOrGone,
+} from '../projects.queries';
 import { useSuspenseProjectOverview } from '../tasks.queries';
 import { fakeKernel } from './fake-kernel';
 
@@ -128,5 +133,28 @@ describe('the projects an address picks by slug', () => {
     expect(far.result.current.data).toBeUndefined();
     renderHook(() => useProjectsBySlugs([]), { wrapper });
     expect(findPage).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a project a link opens, under Suspense', () => {
+  it('renders one the walk wrote at once, reads one past it, and is null on a 404', async () => {
+    const findById = vi.fn(async (id: string) => {
+      if (id === 'p-far') return project('p-far');
+      throw new AppError({ code: 'PROJECTS_001', message: 'gone' }, { status: 404 });
+    });
+    const { wrapper } = setup({
+      findEvery: vi.fn().mockResolvedValue({ items: [project('p-1')], stoppedShort: null }),
+      findById,
+    });
+    const walk = renderHook(() => useProjects(), { wrapper });
+    await waitFor(() => expect(walk.result.current.data).toBeDefined());
+
+    const near = renderHook(() => useSuspenseProjectOrGone('p-1'), { wrapper });
+    expect(near.result.current.data?.id).toBe('p-1');
+    const far = renderHook(() => useSuspenseProjectOrGone('p-far'), { wrapper });
+    await waitFor(() => expect(far.result.current?.data?.id).toBe('p-far'));
+    const gone = renderHook(() => useSuspenseProjectOrGone('p-gone'), { wrapper });
+    await waitFor(() => expect(gone.result.current).not.toBeNull());
+    expect(gone.result.current.data).toBeNull();
   });
 });

@@ -9,6 +9,7 @@ import {
   useCreateMilestone,
   useDeleteMilestone,
   useMilestone,
+  useProject,
   useProjects,
   useUpdateMilestone,
 } from '@oppenheimer/frontend-consumer/react';
@@ -42,13 +43,17 @@ export function MilestoneDialog({
   const today = useToday();
   // Read by id: the milestone edited may be past any page a list holds.
   const { data: milestone } = useMilestone(milestoneId);
-  const { data: projects } = useProjects({
-    select: (rows) =>
-      rows.map((row) => ({
-        id: row.id,
-        name: row.isUnassigned ? t('tasks.sidebar.unassigned') : row.name,
-      })),
+  const nameOf = (row: { id: string; name: string; isUnassigned: boolean }) => ({
+    id: row.id,
+    name: row.isUnassigned ? t('tasks.sidebar.unassigned') : row.name,
   });
+  const { data: walked } = useProjects({ select: (rows) => rows.map(nameOf) });
+  // The project the field starts on, read by id so it is named past the walk of every project.
+  const { data: picked } = useProject(milestone?.projectId ?? projectId);
+  const projects =
+    picked && walked && !walked.some((row) => row.id === picked.id)
+      ? [...walked, nameOf(picked)]
+      : walked;
   const projectSearch = useProjectFieldSearch();
   const [deleting, setDeleting] = useState(false);
   const create = useCreateMilestone({

@@ -4,6 +4,7 @@ import {
   useCreateTask,
   useDeleteTask,
   useMilestone,
+  useProject,
   useSuspenseTaskDialog,
   useUpdateTask,
   useVoiceDictation,
@@ -50,6 +51,10 @@ export function TaskEditor({
   const filedUnder = useMilestone(wanted);
   const walked = wanted !== undefined && milestones.some((row) => row.id === wanted);
   const offered = filedUnder.data && !walked ? [...milestones, filedUnder.data] : milestones;
+  // The project the field starts on, read by id so it is named past the walk of every project.
+  const { data: filedIn } = useProject(
+    task?.projectId ?? filedUnder.data?.projectId ?? filter.projectIds?.[0],
+  );
   const [deleting, setDeleting] = useState(false);
   // Only Remove from TODO pressed in this dialog, not a copy of the task's flag, which another
   // writer may change while it is open: the row shows the live flag, and Save sends `offTodo`
@@ -88,6 +93,9 @@ export function TaskEditor({
   const choices = [
     ...(unassigned ? [{ id: unassigned.id, name: t('tasks.sidebar.unassigned') }] : []),
     ...projects.filter((row) => !row.isUnassigned),
+    ...(filedIn && !filedIn.isUnassigned && !projects.some((row) => row.id === filedIn.id)
+      ? [filedIn]
+      : []),
   ];
   const filing = filingOf(filter, offered, unassigned?.id);
   const values = task

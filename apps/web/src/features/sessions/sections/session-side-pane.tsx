@@ -1,7 +1,7 @@
 import { Button, ChatTab, ChatTabStrip, IconButton } from '@oppenheimer/design-system-web';
 import { ArrowUpRightIcon, XIcon } from '@oppenheimer/design-system-web/icons';
 import {
-  useBots,
+  useBotsById,
   useCloseSessionWindow,
   useOpenSessionWindow,
   useSessions,
@@ -69,9 +69,10 @@ export function SessionSidePane({
   const { data: sessionNames } = useSessions({
     select: (sessions) => new Map(sessions.map((one) => [one.id, one.name])),
   });
-  const { data: botNames } = useBots({
-    select: (bots) => new Map(bots.map((one) => [one.id, one.name])),
-  });
+  // By id: the side-bot picker can open a bot past the walk of every bot.
+  const sideBots = useBotsById(
+    side.kept.items.flatMap((item) => (item.kind === 'bot' ? [item.botId] : [])),
+  );
 
   const shells = (windows.data?.windows ?? []).filter((window) => !window.agent);
   const terminalItems: SideItem[] = shells.map((window) => ({
@@ -107,7 +108,7 @@ export function SessionSidePane({
       case 'session':
         return sessionNames?.get(item.sessionId) ?? t('sessions.side.launcher.session');
       case 'bot':
-        return botNames?.get(item.botId) ?? t('sessions.side.launcher.bot');
+        return sideBots.get(item.botId)?.name ?? t('sessions.side.launcher.bot');
       case 'preview':
         return t(`sessions.preview.${item.tab}`);
     }

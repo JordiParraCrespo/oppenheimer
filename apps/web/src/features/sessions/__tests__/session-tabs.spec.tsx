@@ -27,6 +27,8 @@ vi.mock('react-i18next', () => ({
 const lists = vi.hoisted(() => ({
   sessions: [] as { id: string }[],
   bots: [] as { id: string }[],
+  /** Why the walk of the bots stopped short; null when it read every page. */
+  botsShort: null as Error | null,
   detail: null as unknown,
   sessionsPending: false,
 }));
@@ -46,6 +48,7 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useBots: ({ select }: { select: (list: { id: string }[]) => unknown }) => ({
     data: select(lists.bots),
   }),
+  useBotsStoppedShort: () => lists.botsShort,
   useSetSessionsMuted: () => ({ mutate: writes.mute }),
   useSetSessionHidden: () => ({ mutate: writes.hide }),
   useMoveSession: () => ({ mutate: writes.move }),
@@ -75,6 +78,7 @@ afterEach(() => {
   navigate.mockReset();
   lists.detail = null;
   lists.sessionsPending = false;
+  lists.botsShort = null;
   for (const write of Object.values(writes)) write.mockReset();
 });
 
@@ -147,6 +151,24 @@ describe('the tabs over Sessions', () => {
     expect(screen.getByRole('link', { name: 'Deleted work' }).getAttribute('aria-current')).toBe(
       'page',
     );
+  });
+
+  // The side-bot picker and the mention menu search every bot on the API, so
+  // a tab can open on a bot the walk of the bots never reached: a regression
+  // dropped it as deleted.
+  it('keeps the tab of a bot past a walk of the bots that stopped short, and drops it after a whole one', () => {
+    lists.sessions = [sessionEntity({ id: 'a', name: 'Fix login' })];
+    lists.bots = [];
+    lists.botsShort = new Error('stopped at a thousand');
+    accountStorage.setItem('oppenheimer.sessions.tabs', JSON.stringify(['session:a', 'bot:far']));
+    const bot = (id: string) => <span>{`bot ${id}`}</span>;
+    render(<SessionTabs shown={{ kind: 'session', id: 'a' }} bot={bot} />);
+    expect(screen.getByText('bot far')).toBeTruthy();
+
+    cleanup();
+    lists.botsShort = null;
+    render(<SessionTabs shown={{ kind: 'session', id: 'a' }} bot={bot} />);
+    expect(screen.queryByText('bot far')).toBeNull();
   });
 
   it('closes a tab not on screen without leaving the page', () => {

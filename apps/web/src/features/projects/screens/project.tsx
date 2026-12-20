@@ -7,7 +7,7 @@ import {
   PillTabs,
 } from '@oppenheimer/design-system-web';
 import { Settings2 } from '@oppenheimer/design-system-web/icons';
-import { useProjects } from '@oppenheimer/frontend-consumer/react';
+import { useProject } from '@oppenheimer/frontend-consumer/react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useConsoleDialog } from '@/lib/console';
@@ -27,13 +27,9 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
   const dialogs = useConsoleDialog();
   const navigate = useNavigate();
   const { view, setView } = useProjectView();
-  const { data: name } = useProjects({
-    select: (rows) => {
-      const project = rows.find((row) => row.id === projectId);
-      if (!project) return undefined;
-      return project.isUnassigned ? t('projects.unassigned') : project.name;
-    },
-  });
+  // Read by id: a link can name a project past the walk of every project.
+  const { data: project } = useProject(projectId);
+  const name = project && (project.isUnassigned ? t('projects.unassigned') : project.name);
 
   return (
     <div className="flex flex-col gap-7">

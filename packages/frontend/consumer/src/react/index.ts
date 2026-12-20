@@ -149,8 +149,9 @@ export {
   useBotOptions,
   useBotPicker,
   useBots,
-  useBotsSnapshot,
   /** @public The phone's Employees list. */
+  useBotsById,
+  useBotsSnapshot,
   useBotsStoppedShort,
   useClearBotMemory,
   useCreateBot,
@@ -317,6 +318,7 @@ export {
   useProjectsStoppedShort,
   useSuspenseNewAutomation,
   useSuspenseProjectFeed,
+  useSuspenseProjectOrGone,
   useSuspenseProjects,
   useUpdateProject,
 } from './projects.queries';

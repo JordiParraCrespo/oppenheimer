@@ -17,7 +17,7 @@ import { sessionStateOf } from '@oppenheimer/frontend-consumer';
 import {
   useHosts,
   useLinkTaskSession,
-  useProjects,
+  useProject,
   useSessions,
 } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, LoadingStatus } from '@oppenheimer/frontend-web';
@@ -37,9 +37,8 @@ export function LinkSessionPicker({ task }: { task: TaskEntity }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const { data: projectName } = useProjects({
-    select: (rows) => rows.find((row) => row.id === task.projectId)?.name,
-  });
+  // Read by id: the task's project may be past the walk of every project.
+  const projectName = useProject(task.projectId).data?.name;
   const { data: free } = useSessions({
     select: (rows) =>
       rows.filter((row) => !task.sessions.some((link) => link.sessionId === row.id)),

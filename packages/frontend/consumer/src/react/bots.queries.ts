@@ -17,9 +17,12 @@ import {
   type InfiniteData,
   keepPreviousData,
   type QueryClient,
+  skipToken,
   type UseMutationOptions,
   type UseQueryOptions,
+  type UseQueryResult,
   useMutation,
+  useQueries,
   useQueryClient,
 } from '@tanstack/react-query';
 import {
@@ -196,13 +199,34 @@ export function useSuspenseSectionBots(section: BotSection) {
 
 /**
  * One bot where its read draws no loading or failure of its own: the tab of
- * the bot on screen, sharing the chat's read.
+ * the bot on screen, sharing the chat's read, or a bot a row names by id
+ * (a deleted bot's id is null, and asks nothing).
  */
-export function useBot(id: string) {
+export function useBot(id: string | null | undefined) {
   const app = useConsumerApp();
   return useQuery<BotEntity, Error>({
-    queryKey: botsKeys.detail(id),
-    queryFn: () => app.bots.findById(id),
+    queryKey: botsKeys.detail(id ?? ''),
+    queryFn: id ? () => app.bots.findById(id) : skipToken,
+  });
+}
+
+/**
+ * Bots by id, for the few a screen names (a session's side panes): each its
+ * own detail read, which the walk of every bot already writes for each row,
+ * so only a bot past it costs a request. A bot not read yet, or whose read
+ * failed, is not in the map.
+ */
+export function useBotsById(ids: readonly string[]): ReadonlyMap<string, BotEntity> {
+  const app = useConsumerApp();
+  return useQueries({
+    queries: ids.map((id) => ({
+      queryKey: botsKeys.detail(id),
+      queryFn: () => app.bots.findById(id),
+    })),
+    combine: (results: UseQueryResult<BotEntity, Error>[]) =>
+      new Map(
+        results.flatMap((result) => (result.data ? [[result.data.id, result.data] as const] : [])),
+      ),
   });
 }
 

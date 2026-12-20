@@ -5,7 +5,9 @@ import { Text } from '@oppenheimer/design-system-mobile/text';
 import { cardView, type TaskEntity, taskSessionsOf } from '@oppenheimer/frontend-consumer';
 import {
   useHosts,
+  useMilestone,
   useMilestones,
+  useProject,
   useProjects,
   useSessions,
 } from '@oppenheimer/frontend-consumer/react';
@@ -36,6 +38,9 @@ export function TaskDetail({ task }: { task: TaskEntity }) {
   const { t, i18n } = useTranslation();
   const projectsRead = useProjects();
   const milestonesRead = useMilestones();
+  // By id too: a walk can stop before the task's project or milestone.
+  const projectById = useProject(task.projectId);
+  const milestoneById = useMilestone(task.milestoneId ?? undefined);
   const sessionsRead = useSessions();
   const { data: hosts } = useHosts();
   const today = todayIn(useNow(DAY_TICK_MS));
@@ -56,8 +61,10 @@ export function TaskDetail({ task }: { task: TaskEntity }) {
 
   const projects = projectsRead.data ?? [];
   const milestones = milestonesRead.data ?? [];
-  const project = projects.find((row) => row.id === task.projectId);
-  const milestone = task.milestoneId ? milestones.find((row) => row.id === task.milestoneId) : null;
+  const project = projects.find((row) => row.id === task.projectId) ?? projectById.data;
+  const milestone = task.milestoneId
+    ? (milestones.find((row) => row.id === task.milestoneId) ?? milestoneById.data)
+    : null;
   const view = cardView(
     task,
     cardContext({

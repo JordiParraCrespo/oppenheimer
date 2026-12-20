@@ -6,8 +6,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
 import type { BotEntity, BotGroupEntity } from '../../modules/bots/bot.entity';
 import {
+  useBot,
   useBotOptions,
   useBots,
+  useBotsById,
   useBotsStoppedShort,
   useDeleteBot,
   useSuspenseBotsAndGroups,
@@ -135,5 +137,34 @@ describe('a picker’s bots after a write', () => {
       expect(result.current.options.data?.items.map((row) => row.id)).toEqual(['b-2']),
     );
     expect(result.current.options.data?.total).toBe(1);
+  });
+});
+
+/**
+ * A bot a screen names by id (a side pane, a fact's keeper, an artifact's
+ * author) may be past the walk of every bot, which a picker can reach: a
+ * regression looked it up in the walk alone and named nothing.
+ */
+describe('a bot read by id', () => {
+  it('names one past the walk as well as one the walk wrote', async () => {
+    const findById = vi.fn(async (id: string) => bot(id, `${id} by id`));
+    const { wrapper } = setup({
+      findEvery: vi.fn().mockResolvedValue(walkOf([bot('b-1', 'Feynman')])),
+      findById,
+    });
+    const walk = renderHook(() => useBots(), { wrapper });
+    await waitFor(() => expect(walk.result.current.data).toHaveLength(1));
+
+    const { result } = renderHook(() => useBotsById(['b-1', 'b-far']), { wrapper });
+    await waitFor(() => expect(result.current.get('b-far')?.name).toBe('b-far by id'));
+    expect(result.current.get('b-1')).toBeDefined();
+  });
+
+  it('asks nothing for a deleted bot’s null id', () => {
+    const findById = vi.fn();
+    const { wrapper } = setup({ findById });
+    const { result } = renderHook(() => useBot(null), { wrapper });
+    expect(result.current.data).toBeUndefined();
+    expect(findById).not.toHaveBeenCalled();
   });
 });

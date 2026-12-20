@@ -156,6 +156,20 @@ export function useProjectOrGoneQuery(id: string) {
 }
 
 /**
+ * One project by its id under a Suspense `QueryState`, `null` once the API
+ * answers 404: a page a link opens on a project, which may be past the walk
+ * of every project. A project a list read already holds renders at once.
+ */
+export function useSuspenseProjectOrGone(id: string) {
+  const queryClient = useQueryClient();
+  return useSuspenseQuery<ProjectEntity | null, Error>({
+    ...useProjectOrGoneQuery(id),
+    initialData: () => queryClient.getQueryData<ProjectEntity>(projectsKeys.detail(id)),
+    initialDataUpdatedAt: () => queryClient.getQueryState(projectsKeys.detail(id))?.dataUpdatedAt,
+  });
+}
+
+/**
  * Whether the workspace is known not to hold a project, read off the cached
  * walk when asked (a send): only a walk that answered every page knows that.
  * One that stopped short, or has not answered, knows nothing of a project past

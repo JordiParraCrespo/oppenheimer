@@ -16,7 +16,7 @@ import {
 import { Ellipsis, Play } from '@oppenheimer/design-system-web/icons';
 import type { AutomationEntity } from '@oppenheimer/frontend-consumer';
 import { pausedReasonText } from '@oppenheimer/frontend-consumer';
-import { useProjects } from '@oppenheimer/frontend-consumer/react';
+import { useProject } from '@oppenheimer/frontend-consumer/react';
 import { ConfirmDialog, ErrorAlert, useLocale } from '@oppenheimer/frontend-web';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -41,9 +41,8 @@ export function AutomationHeader({ automation }: { automation: AutomationEntity 
   const navigate = useNavigate();
   const dialogs = useConsoleDialog();
   const [deleting, setDeleting] = useState(false);
-  const { data: projectName } = useProjects({
-    select: (projects) => projects.find((project) => project.id === automation.projectId)?.name,
-  });
+  // Read by id: the automation's project may be past the walk of every project.
+  const projectName = useProject(automation.projectId).data?.name;
   const actions = useAutomationActions({
     onOpenRun: (run) => navigate(runLocation(run)),
     onDuplicated: (id) =>

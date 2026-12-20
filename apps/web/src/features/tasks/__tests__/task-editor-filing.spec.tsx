@@ -50,6 +50,9 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
     milestones: [{ id: M_NEAR, name: 'Near milestone', projectId: P_NEAR }],
     error: null,
   }),
+  useProject: (id: string | undefined) => ({
+    data: id === P_FAR ? { id: P_FAR, name: 'Far project', isUnassigned: false } : undefined,
+  }),
   useMilestone: (id: string | undefined) =>
     id === M_FAR && !state.farPending
       ? { data: state.far, isPending: false }
@@ -89,6 +92,11 @@ describe('TaskEditor: a new task on a board filtered to a milestone', () => {
       projectId: P_FAR,
       milestoneId: M_FAR,
     });
+  });
+
+  it('names the milestone’s project, which may be past the walk of every project', () => {
+    open();
+    expect(screen.getByText('Far project')).toBeTruthy();
   });
 
   it('waits for the milestone before drawing the form', () => {
