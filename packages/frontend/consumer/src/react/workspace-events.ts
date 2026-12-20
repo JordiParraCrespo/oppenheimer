@@ -42,8 +42,6 @@ type RefreshTable = { readonly [T in WorkspaceEvent['type']]: readonly Refresh<E
 const SESSION_CHANGED: readonly Refresh<{ id: string }>[] = [
   { prefix: sessionsKeys.details(), key: (e) => sessionsKeys.detail(e.id), announcesEvery: true },
   { prefix: sessionsKeys.lists(), announcesEvery: true },
-  // A close moves the row from the live set into the closed pages.
-  { prefix: sessionsKeys.closedLists(), announcesEvery: true },
   // Presence is a heartbeat the stream does not carry.
   { prefix: hostsKeys.lists(), announcesEvery: false },
 ];

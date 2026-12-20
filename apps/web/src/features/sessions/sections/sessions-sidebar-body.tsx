@@ -55,7 +55,6 @@ import {
 import { sidebarList } from '../lib/session-groups';
 import { splitPinned } from '../lib/session-pins';
 import { drawnSessions } from '../lib/session-tree';
-import { DeletedSessions } from './deleted-sessions';
 import { PinnedGroup } from './pinned-group';
 import { ProjectGroup } from './project-group';
 import { SessionsSelectionBar } from './sessions-selection-bar';
@@ -112,11 +111,7 @@ const DeleteSessionsDialog = lazy(() =>
  * a section's Bots heading; the folds of the groups inside it are kept.
  *
  * All of the above is the live set, every session not closed, read whole:
- * it is bounded by what is running. The closed ones pile up with every
- * delete, so they are the API's to page and to search, in `DeletedSessions`
- * below the projects, which the search reaches too. It is not drawn under
- * Pinned only or while a facet is picked, since the filters do not narrow
- * it.
+ * it is bounded by what is running. A deleted session is not drawn.
  */
 export function SessionsSidebarBody() {
   const { t } = useTranslation();
@@ -351,9 +346,6 @@ export function SessionsSidebarBody() {
                   </SortableGroup>
                 </DragProvider>
               )}
-              {projects.length > 0 && !pinnedOnly && !dirty ? (
-                <DeletedSessions query={query} />
-              ) : null}
             </div>
           ) : null}
 
