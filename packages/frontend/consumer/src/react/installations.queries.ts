@@ -190,7 +190,8 @@ export function useRepositoryBranchesFor(repositories: readonly RepositoryRef[])
  * Each installation answers its first page, searched on the API as the reader
  * types (`search`); `more` is how many the pages left out. The repositories
  * the picker already holds (`picked`) are read by id beside the pages, so one
- * off the page still names itself on the chip and in the rows.
+ * off the page still names itself on the chip and in the rows; their reads
+ * count in `isPending`, `error` and `retry` with the pages'.
  */
 export function useInstallationRepositoriesFor(
   installationIds: readonly string[],
@@ -257,9 +258,23 @@ export function useInstallationRepositoriesFor(
       .map((repository) => ({ repository, installationId })),
   );
 
+  // A picked repository off the page that cannot be read is still in the form: the picker says so,
+  // rather than dropping it from the rows where it would be inspected or removed. A read whose
+  // repositories the page holds anyway neither waits nor fails the picker.
+  const offPage = [...namedBy].map(([installationId, ids]) =>
+    ids.some((id) => !shown.has(`${installationId}:${id}`)),
+  );
+  const needed = named.filter((_, index) => offPage[index]);
+  const namedFailed = needed.filter((result) => result.error && !result.data);
   return {
     ...pages,
     repositories: held.length ? [...pages.repositories, ...held] : pages.repositories,
+    isPending: pages.isPending || needed.some((result) => result.isPending),
+    error: pages.error ?? namedFailed[0]?.error ?? null,
+    retry: () => {
+      pages.retry();
+      for (const result of namedFailed) void result.refetch();
+    },
     search,
   };
 }

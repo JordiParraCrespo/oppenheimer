@@ -60,6 +60,33 @@ describe('useInstallationRepositoriesFor', () => {
     expect(service.repositories).toHaveBeenCalledWith('i-1', { ids: [9], limit: 1 });
   });
 
+  it('says the picked repository off the page failed to load, and retries that read', async () => {
+    // A regression kept quiet and dropped it, so a repository still in the form could not be seen.
+    const { wrapper, service } = setup();
+    let failing = true;
+    const page = service.repositories.getMockImplementation();
+    service.repositories.mockImplementation(async (id, filter) => {
+      if (filter.ids && failing) throw new Error('network down');
+      return page ? page(id, filter) : { items: [], total: 0 };
+    });
+    const { result } = renderHook(
+      () => useInstallationRepositoriesFor(['i-1'], [{ installationId: 'i-1', githubRepoId: 9 }]),
+      { wrapper },
+    );
+
+    await waitFor(() => expect(result.current.error?.message).toBe('network down'));
+    expect(result.current.repositories.map((row) => row.repository.githubRepoId)).toEqual([1, 2]);
+
+    failing = false;
+    act(() => result.current.retry());
+    await waitFor(() =>
+      expect(result.current.repositories.map((row) => row.repository.githubRepoId)).toEqual([
+        1, 2, 9,
+      ]),
+    );
+    expect(result.current.error).toBeNull();
+  });
+
   it('asks the API for the typed search once typing settles', async () => {
     const { wrapper, service } = setup();
     const { result } = renderHook(() => useInstallationRepositoriesFor(['i-1']), { wrapper });
