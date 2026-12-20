@@ -3,6 +3,7 @@
 import type { InfiniteData, QueryClient, QueryKey } from '@tanstack/react-query';
 import { type BoardFilter, isInColumn, type TaskColumnPage } from '../modules/tasks/board';
 import { compareRank, type TaskEntity } from '../modules/tasks/task.entity';
+import type { TaskWalk } from '../modules/tasks/task-list';
 import { tasksKeys } from './tasks.keys';
 
 /** A board column as the cache holds it: the pages read so far, each with its cursor. */
@@ -84,27 +85,45 @@ function heldColumns(queryClient: QueryClient): [ColumnKey, TaskColumnData][] {
     .flatMap(([key, data]) => (data ? [[key as unknown as ColumnKey, data]] : []));
 }
 
-/** Every task the client holds, from the whole list and from every column read. */
+/** Every walk of the task list the client holds, with what it holds. */
+function heldWalks(queryClient: QueryClient): [QueryKey, TaskWalk][] {
+  return queryClient
+    .getQueriesData<TaskWalk>({ queryKey: tasksKeys.walks() })
+    .flatMap(([key, data]) => (data ? [[key, data]] : []));
+}
+
+/** Every single task the client holds (`null` for one it read as gone). */
+function heldDetails(queryClient: QueryClient): [QueryKey, TaskEntity | null][] {
+  return queryClient
+    .getQueriesData<TaskEntity | null>({ queryKey: tasksKeys.details() })
+    .flatMap(([key, data]) => (data !== undefined ? [[key, data]] : []));
+}
+
+/** Every task the client holds, from every walk, single read and column read. */
 export function knownTasks(queryClient: QueryClient): TaskEntity[] {
-  const list = queryClient.getQueryData<TaskEntity[]>(tasksKeys.list()) ?? [];
-  const byId = new Map(list.map((task) => [task.id, task]));
+  const byId = new Map<string, TaskEntity>();
+  const hold = (task: TaskEntity) => {
+    if (!byId.has(task.id)) byId.set(task.id, task);
+  };
+  for (const [, task] of heldDetails(queryClient)) if (task) hold(task);
+  for (const [, walk] of heldWalks(queryClient)) walk.tasks.forEach(hold);
   for (const [, data] of heldColumns(queryClient)) {
-    for (const page of data.pages) {
-      for (const task of page.tasks) if (!byId.has(task.id)) byId.set(task.id, task);
-    }
+    for (const page of data.pages) page.tasks.forEach(hold);
   }
   for (const [, placed] of queryClient.getQueriesData<TaskEntity[]>({
     queryKey: tasksKeys.placed(),
   })) {
-    for (const task of placed ?? []) if (!byId.has(task.id)) byId.set(task.id, task);
+    placed?.forEach(hold);
   }
   return [...byId.values()];
 }
 
-/** Whether the client holds any read of the board: the whole list or a column. */
+/** Whether the client holds any read of the board's tasks: a walk, a task or a column. */
 export function holdsBoard(queryClient: QueryClient): boolean {
   return (
-    queryClient.getQueryData(tasksKeys.list()) !== undefined || heldColumns(queryClient).length > 0
+    heldWalks(queryClient).length > 0 ||
+    heldDetails(queryClient).length > 0 ||
+    heldColumns(queryClient).length > 0
   );
 }
 
@@ -114,14 +133,49 @@ export function knownTask(queryClient: QueryClient, id: string): TaskEntity | un
 }
 
 /**
- * Cancels every board read in flight that already holds data, the whole list
- * and each column, so an answer from before a write cannot land on top of it.
- * A first read is left alone: its section is still waiting for it.
+ * Cancels every board read in flight that already holds data, each walk,
+ * single task and column, so an answer from before a write cannot land on
+ * top of it. A first read is left alone: its section is still waiting for it.
  */
 export async function cancelBoardReads(queryClient: QueryClient): Promise<void> {
-  const keys: QueryKey[] = heldColumns(queryClient).map(([key]) => key);
-  if (queryClient.getQueryData(tasksKeys.list()) !== undefined) keys.push(tasksKeys.list());
+  const keys: QueryKey[] = [
+    ...heldColumns(queryClient).map(([key]) => key),
+    ...heldWalks(queryClient).map(([key]) => key),
+    ...heldDetails(queryClient).map(([key]) => key),
+  ];
   await Promise.all(keys.map((queryKey) => queryClient.cancelQueries({ queryKey, exact: true })));
+}
+
+/**
+ * Writes `now` in place of the task `id` in every walk that holds it, and
+ * as its single read when the client holds one; `null` takes it out of the
+ * walks and reads it as gone. Answers the walks that do not hold it: whether
+ * the task now belongs to one of those is the server's to say (a task put on
+ * a day of To do, a new one due in a calendar's window), so the caller reads
+ * them again. A walk that holds it keeps it where it is, so a card dropped
+ * and still waiting for its own answer is not put back by a read. A single
+ * read the client does not hold is not written: nothing asked for it.
+ */
+export function placeInReads(
+  queryClient: QueryClient,
+  id: string,
+  now: TaskEntity | null,
+): QueryKey[] {
+  const without: QueryKey[] = [];
+  for (const [key, walk] of heldWalks(queryClient)) {
+    if (!walk.tasks.some((task) => task.id === id)) {
+      without.push(key);
+      continue;
+    }
+    const tasks = now
+      ? walk.tasks.map((task) => (task.id === id ? now : task))
+      : walk.tasks.filter((task) => task.id !== id);
+    queryClient.setQueryData<TaskWalk>(key, { ...walk, tasks });
+  }
+  if (queryClient.getQueryData(tasksKeys.detail(id)) !== undefined) {
+    queryClient.setQueryData<TaskEntity | null>(tasksKeys.detail(id), now);
+  }
+  return without;
 }
 
 /**
@@ -143,9 +197,9 @@ export function placeInColumns(
   queryClient: QueryClient,
   id: string,
   now: TaskEntity | null,
-  // Required, never defaulted: the caller reads it before it writes the whole
-  // list, and a default read after that write would find `now` itself, so a
-  // new card would look as if it had been in the column all along.
+  // Required, never defaulted: the caller reads it before it writes the walks
+  // and the single read, and a default read after that write would find `now`
+  // itself, so a new card would look as if it had been in the column all along.
   before: TaskEntity | undefined,
 ) {
   for (const [key, data] of heldColumns(queryClient)) {

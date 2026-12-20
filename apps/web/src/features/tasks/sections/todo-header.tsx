@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { useScopeProject } from '../hooks/use-scope-project';
 import { useTodoCounts } from '../hooks/use-todo-counts';
 import { useTodoDay } from '../hooks/use-todo-day';
+import { atLeast } from '../lib/todo';
 
 const todo = getRouteApi('/_authenticated/plan/todo');
 
@@ -62,9 +63,13 @@ export function TodoHeader() {
         meta={
           counts ? (
             <PageHeaderMeta indent={false}>
-              <PageHeaderStat value={counts.left}>{t('tasks.todo.left')}</PageHeaderStat>
+              <PageHeaderStat value={atLeast(counts.left, counts.short)}>
+                {t('tasks.todo.left')}
+              </PageHeaderStat>
               <PageHeaderSep />
-              <PageHeaderStat value={counts.done}>{t('tasks.todo.done')}</PageHeaderStat>
+              <PageHeaderStat value={atLeast(counts.done, counts.short)}>
+                {t('tasks.todo.done')}
+              </PageHeaderStat>
             </PageHeaderMeta>
           ) : null
         }

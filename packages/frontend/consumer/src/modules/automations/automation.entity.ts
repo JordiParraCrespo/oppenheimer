@@ -321,11 +321,7 @@ export interface RunStatusCounts {
   running: number;
 }
 
-export interface RunPage {
-  items: AutomationRunEntity[];
-  total: number;
-  page: number;
-  limit: number;
+export interface RunPage extends ListPageOf<AutomationRunEntity> {
   counts: RunStatusCounts;
 }
 

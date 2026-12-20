@@ -1,5 +1,11 @@
 export const PAGINATION = {
   DEFAULT_PAGE: 1,
+  /**
+   * The last page an offset list takes: past it a `page` is a 400, not an
+   * `OFFSET` Postgres cannot read. A million pages of the largest limit is
+   * 100 million rows, past any list a workspace holds.
+   */
+  MAX_PAGE: 1_000_000,
   DEFAULT_LIMIT: 20,
   MAX_LIMIT: 100,
 } as const;
@@ -110,4 +116,10 @@ export const QUEUE_NAMES = {
   BOT_ATTACHMENT_RETENTION: 'bot-attachment-retention',
   /** The one-minute tick that sends scheduled bot mail and reads the mail routines watch. */
   MAIL_MINUTE: 'mail-minute',
+  /**
+   * The stored pull requests of watched repositories: the one-minute tick
+   * that claims the repositories due a reconcile, each repository's
+   * reconcile, and the refresh of one pull request a webhook asks for.
+   */
+  PULL_REQUEST_SYNC: 'pull-request-sync',
 } as const;

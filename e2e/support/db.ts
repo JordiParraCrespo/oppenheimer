@@ -619,3 +619,79 @@ export async function insertClosedSessions(
   );
   return project?.id ?? '';
 }
+
+/** One open pull request as the queue stores it; the rest of the row is a quick, passing change. */
+export interface StoredPullSeed {
+  number: number;
+  title: string;
+  authorLogin?: string;
+  headRef?: string;
+  lane?: 'quick' | 'medium' | 'deep';
+  /** How long ago it was opened, in hours: the queue's order within a lane. */
+  hoursOpen?: number;
+}
+
+/**
+ * A repository a person watches through their own tokens, already read from
+ * GitHub whole, with its open pull requests stored: what the webhooks and the
+ * reconciling read leave behind, written straight into the tables, so a spec
+ * about paging and searching the queue needs no GitHub. The workspace is the
+ * one the person's latest session has active, else their first. One statement.
+ */
+export async function seedStoredPullRequests(
+  userId: string,
+  githubRepoId: number,
+  repository: string,
+  pulls: StoredPullSeed[],
+): Promise<void> {
+  await query(
+    `WITH workspace AS (
+            SELECT COALESCE(
+              (SELECT "activeOrganizationId" FROM "session"
+                WHERE "userId" = $1 AND "activeOrganizationId" IS NOT NULL
+                ORDER BY "createdAt" DESC LIMIT 1),
+              (SELECT "organizationId" FROM "member" WHERE "userId" = $1 ORDER BY "createdAt" LIMIT 1)
+            ) AS "organizationId"
+          ),
+          watch AS (
+            INSERT INTO watched_repository ("organizationId", "userId", "installationId", "githubRepoId")
+            SELECT "organizationId", $1, NULL, $2 FROM workspace
+            ON CONFLICT DO NOTHING
+          ),
+          sync AS (
+            INSERT INTO pull_request_repository_sync ("organizationId", "githubRepoId", "syncedAt", "dueAt")
+            SELECT "organizationId", $2, now(), now() + interval '1 day' FROM workspace
+            ON CONFLICT ("organizationId", "githubRepoId")
+              DO UPDATE SET "syncedAt" = EXCLUDED."syncedAt", "dueAt" = EXCLUDED."dueAt"
+          )
+     INSERT INTO pull_request (
+       "organizationId", "installationId", "githubRepoId", repository, number, title,
+       "authorLogin", "headRef", "headSha", lane, "laneReason", additions, deletions,
+       checks, mergeable, "htmlUrl", "openedAt", "githubUpdatedAt"
+     )
+     SELECT workspace."organizationId", NULL, $2, $3::text, seed.number, seed.title,
+            seed."authorLogin", seed."headRef", 'e2e', seed.lane,
+            '{"code":"small_change","lines":3,"files":1}'::jsonb, 2, 1, 'passing', true,
+            'https://github.com/' || $3::text || '/pull/' || seed.number,
+            now() - make_interval(hours => seed."hoursOpen"), now()
+       FROM workspace,
+            jsonb_to_recordset($4::jsonb) AS seed(
+              number int, title text, "authorLogin" text, "headRef" text, lane text, "hoursOpen" int
+            )`,
+    [
+      userId,
+      githubRepoId,
+      repository,
+      JSON.stringify(
+        pulls.map((pull) => ({
+          number: pull.number,
+          title: pull.title,
+          authorLogin: pull.authorLogin ?? 'someone',
+          headRef: pull.headRef ?? `change-${pull.number}`,
+          lane: pull.lane ?? 'quick',
+          hoursOpen: pull.hoursOpen ?? 1,
+        })),
+      ),
+    ],
+  );
+}

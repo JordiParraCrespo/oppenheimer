@@ -2,7 +2,9 @@ import { ArgumentInvalidException, CursorCodec } from '@oppenheimer/backend-ddd'
 import { describe, expect, it } from 'vitest';
 import {
   decodeTaskColumnCursor,
+  decodeTaskListCursor,
   encodeTaskColumnCursor,
+  encodeTaskListCursor,
 } from '../domain/task-column-cursor.policy';
 import { rankBetween } from '../domain/task-rank.policy';
 
@@ -34,5 +36,33 @@ describe('the board column cursor', () => {
     ]) {
       expect(() => decodeTaskColumnCursor(text, 'todo')).toThrow(ArgumentInvalidException);
     }
+  });
+});
+
+/**
+ * The task list is walked by column and rank: its cursor gives back both, and
+ * a board column's cursor is not one of its (nor the other way round).
+ */
+describe('the task list cursor', () => {
+  const rank = rankBetween('', null);
+
+  it('reads back the column and rank it was issued after', () => {
+    expect(decodeTaskListCursor(encodeTaskListCursor({ status: 'review', rank }))).toEqual({
+      status: 'review',
+      rank,
+    });
+  });
+
+  it('refuses a column’s cursor and what this API did not issue', () => {
+    for (const text of [
+      encodeTaskColumnCursor('todo', rank),
+      CursorCodec.encode({ t: 'later', r: rank }),
+      CursorCodec.encode({ t: 'todo', r: "x' OR 1=1" }),
+    ]) {
+      expect(() => decodeTaskListCursor(text)).toThrow(ArgumentInvalidException);
+    }
+    expect(() =>
+      decodeTaskColumnCursor(encodeTaskListCursor({ status: 'todo', rank }), 'todo'),
+    ).toThrow(ArgumentInvalidException);
   });
 });

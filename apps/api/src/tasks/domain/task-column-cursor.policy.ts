@@ -29,13 +29,38 @@ export function decodeTaskColumnCursor(text: string, status: TaskStatus): string
   const fields = CursorCodec.decode(text, ['s', 'r']);
   if (!fields) throw invalid();
   const { s, r } = fields;
-  if (!(TASK_STATUSES as readonly string[]).includes(s) || !isRank(r) || r.length > RANK_MAX) {
-    throw invalid();
-  }
+  if (!isStatus(s) || !isRankKey(r)) throw invalid();
   if (s !== status) {
     throw new ArgumentInvalidException(
       `\`cursor\` was issued for the \`${s}\` column; this request asks for \`${status}\``,
     );
   }
   return r;
+}
+
+/**
+ * Where a walk of the task list (`GET /tasks`) stands: the last task's column
+ * and rank, board order's whole key, since a rank is unique in its column.
+ * Its fields are named apart from a column's (`t`, not `s`), so neither read
+ * takes the other's cursor.
+ */
+export function encodeTaskListCursor(after: { status: TaskStatus; rank: string }): string {
+  return CursorCodec.encode({ t: after.status, r: after.rank });
+}
+
+/** A list cursor back from the client; anything this API did not issue for the list is a 400. */
+export function decodeTaskListCursor(text: string): { status: TaskStatus; rank: string } {
+  const fields = CursorCodec.decode(text, ['t', 'r']);
+  if (!fields || !isStatus(fields.t) || !isRankKey(fields.r)) {
+    throw new ArgumentInvalidException('`cursor` is not a cursor this list issued');
+  }
+  return { status: fields.t, rank: fields.r };
+}
+
+function isStatus(value: string): value is TaskStatus {
+  return (TASK_STATUSES as readonly string[]).includes(value);
+}
+
+function isRankKey(value: string): boolean {
+  return isRank(value) && value.length <= RANK_MAX;
 }

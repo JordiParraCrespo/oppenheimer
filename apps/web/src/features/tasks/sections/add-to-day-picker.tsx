@@ -7,7 +7,7 @@ import {
   TASK_STATUS_STATE,
   TaskPriorityIcon,
 } from '@oppenheimer/design-system-web';
-import { useSuspensePlan, useUpdateTask } from '@oppenheimer/frontend-consumer/react';
+import { useSuspenseAddToDay, useUpdateTask } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, formatCalendarDay, useLocale } from '@oppenheimer/frontend-web';
 import { getRouteApi } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -21,7 +21,8 @@ const todo = getRouteApi('/_authenticated/plan/todo');
 
 /**
  * Add tasks' list, in `AddToDayDialog`'s `QueryState.Data`: the open
- * tasks not already on the day shown, each with its column's dot, checked
+ * tasks (asked of the API by status) not already on the day shown (the
+ * day's own read), each with its column's dot, checked
  * into a set, under `AddFilters`; the filter starts at the projects To do is
  * narrowed to and lives in the dialog, not the address. Add puts every
  * checked task the filters still show on that day (its focus date; a due
@@ -40,7 +41,7 @@ export function AddToDayPicker({ onClose }: { onClose: () => void }) {
     ...NO_ADD_FILTER,
     projectIds: scope.projectIds ?? [],
   }));
-  const read = useSuspensePlan();
+  const read = useSuspenseAddToDay(day, today);
   const update = useUpdateTask();
   const [picked, setPicked] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
@@ -50,12 +51,12 @@ export function AddToDayPicker({ onClose }: { onClose: () => void }) {
   // One line a row: the list caps its height by one-line rows. The column is
   // its dot; the project and the column's name are searched, not shown.
   const onDay = new Set(
-    todoEntries(read.tasks, day, { today, overdue: overdue !== 'off' }).map(
+    todoEntries(read.onDay, day, { today, overdue: overdue !== 'off' }).map(
       (entry) => entry.task.id,
     ),
   );
-  const anyAddable = addableTasks(read.tasks, onDay).length > 0;
-  const shown = addableTasks(read.tasks, onDay, filter);
+  const anyAddable = addableTasks(read.open, onDay).length > 0;
+  const shown = addableTasks(read.open, onDay, filter);
   const adding = picksInView(picked, shown);
   const options = shown.map((task) => {
     const project = projects.get(task.projectId);
@@ -99,8 +100,17 @@ export function AddToDayPicker({ onClose }: { onClose: () => void }) {
     <div className="flex flex-col gap-4">
       <DialogDescription>{t('tasks.todo.schedule.for', { date })}</DialogDescription>
       <ErrorAlert error={read.error} fallback={t('tasks.todo.schedule.loadFailed')} />
+      <ErrorAlert error={read.stoppedShort} fallback={t('tasks.todo.schedule.loadFailed')} />
       <ErrorAlert error={failure} fallback={t('tasks.todo.schedule.failed')} />
-      {anyAddable ? <AddFilters onDay={onDay} filter={filter} onChange={setFilter} /> : null}
+      {anyAddable ? (
+        <AddFilters
+          tasks={read.open}
+          projects={read.projects}
+          onDay={onDay}
+          filter={filter}
+          onChange={setFilter}
+        />
+      ) : null}
       {options.length === 0 ? (
         <EmptyState className="rounded-lg bg-card">
           <EmptyState.Header>

@@ -54,7 +54,14 @@ class Run {
 const automation = (id: string, isRunning = false) =>
   new Automation(id, isRunning) as unknown as AutomationEntity;
 const page = (...runs: Run[]) =>
-  ({ items: runs, total: runs.length, page: 1, limit: 20, counts: {} }) as unknown as RunPage;
+  ({
+    items: runs,
+    total: runs.length,
+    page: 1,
+    limit: 20,
+    pages: 1,
+    counts: {},
+  }) as unknown as RunPage;
 /** Page `at` of `pages` of the automations list. */
 const listPage = (rows: AutomationEntity[], at = 1, pages = 1) =>
   ({

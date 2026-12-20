@@ -2,11 +2,13 @@ import { createHash, createHmac } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { CommandBus } from '@nestjs/cqrs';
+import type { EventEmitter2 } from '@nestjs/event-emitter';
 import { describe, expect, it, vi } from 'vitest';
 import type {
   GithubInstallationRepositoryPort,
   InstallationStatusChangeResult,
 } from '../../../database/github-installation.repository.port';
+import { PullRequestTouchedDomainEvent } from '../../../domain/events/pull-request-touched.domain-event';
 import { HandleGithubWebhookCommand } from '../handle-github-webhook.command';
 import { HandleGithubWebhookCommandHandler } from '../handle-github-webhook.command-handler';
 
@@ -33,14 +35,16 @@ function build(result: InstallationStatusChangeResult = 'applied') {
   } as ConfigService;
 
   const commandBus = { execute: vi.fn().mockResolvedValue('stored') };
+  const events = { emitAsync: vi.fn().mockResolvedValue([]) };
 
   const handler = new HandleGithubWebhookCommandHandler(
     installations as unknown as GithubInstallationRepositoryPort,
     configService,
     commandBus as unknown as CommandBus,
+    events as unknown as EventEmitter2,
   );
 
-  return { handler, installations, commandBus };
+  return { handler, installations, commandBus, events };
 }
 
 function delivery(action: string, event = 'installation') {
@@ -210,5 +214,45 @@ describe('installation webhook', () => {
         .update(JSON.stringify(JSON.parse(payload)))
         .digest('hex'),
     );
+  });
+
+  it('announces a delivery that moved a pull request, after the hub has it', async () => {
+    // What breaks this: the stored queue never hearing of a pull request that
+    // closed or changed, and showing it as it was until the next reconcile.
+    const subject = build();
+    const payload = JSON.stringify({
+      action: 'closed',
+      repository: { id: 42 },
+      pull_request: { number: 7, updated_at: '2026-12-19T10:00:00Z' },
+    });
+
+    await subject.handler.execute(
+      new HandleGithubWebhookCommand({
+        payload,
+        signature: sign(payload),
+        event: 'pull_request',
+        deliveryId: 'd-6',
+      }),
+    );
+
+    expect(subject.commandBus.execute).toHaveBeenCalledTimes(1);
+    const [name, event] = subject.events.emitAsync.mock.calls[0];
+    expect(name).toBe(PullRequestTouchedDomainEvent.name);
+    expect(event).toMatchObject({
+      aggregateId: '42',
+      githubRepoId: 42,
+      kind: 'closed',
+      numbers: [7],
+      updatedAt: '2026-12-19T10:00:00Z',
+    });
+  });
+
+  it('announces nothing for a delivery that names no pull request', async () => {
+    const subject = build();
+
+    await subject.handler.execute(delivery('created', 'issue_comment'));
+
+    expect(subject.commandBus.execute).toHaveBeenCalledTimes(1);
+    expect(subject.events.emitAsync).not.toHaveBeenCalled();
   });
 });

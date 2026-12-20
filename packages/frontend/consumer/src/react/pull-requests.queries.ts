@@ -31,8 +31,9 @@ import { loadMoreOf, nextPageOf } from './load-more';
 import { pullRequestsKeys } from './pull-requests.keys';
 
 /**
- * One scope's queue read, polling while the answer is still filling: the key,
- * the fetch and the poll, for the Inbox, which reads two scopes.
+ * One scope's whole queue, polling while a watched repository is still being
+ * read from GitHub (`syncing`): the key, the fetch and the poll, for the
+ * Inbox, which reads two scopes.
  */
 export function usePullRequestQueueQuery(scope: PullRequestQueueName) {
   const app = useConsumerApp();
@@ -40,9 +41,9 @@ export function usePullRequestQueueQuery(scope: PullRequestQueueName) {
     queryKey: pullRequestsKeys.queue(scope),
     queryFn: () => app.pullRequests.queue(scope),
     ...usePollWhile<PullRequestQueue>(
-      'pullRequestsFilling',
+      'pullRequestsSyncing',
       pullRequestsKeys.queue(scope),
-      (data) => data?.filling === true,
+      (data) => data?.syncing === true,
     ),
   };
 }

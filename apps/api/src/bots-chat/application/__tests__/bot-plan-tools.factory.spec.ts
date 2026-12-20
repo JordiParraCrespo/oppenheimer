@@ -109,13 +109,15 @@ const project = (name: string) =>
   });
 
 describe('BotPlanToolsFactory', () => {
-  it('lists the owner’s tasks in a column, with their versions, and says how many were left out', async () => {
+  it('asks the database for one page of the owner’s tasks in a column, and says how many were left out', async () => {
     const { queryBus, call } = setup({
-      query: () => [
-        task({ status: 'doing', priority: 'urgent', blockedReason: 'Needs the copy approved' }),
-        task({ id: OTHER_TASK_ID, status: 'doing', dueDate: '2026-10-20', dueTime: '09:30' }),
-        task({ id: MILESTONE_ID, status: 'done' }),
-      ],
+      query: () => ({
+        items: [
+          task({ status: 'doing', priority: 'urgent', blockedReason: 'Needs the copy approved' }),
+        ],
+        total: 2,
+        next: { status: 'doing', rank: 'V' },
+      }),
     });
 
     const result = await call('list_tasks', { project_id: PROJECT_ID, status: 'doing', limit: 1 });
@@ -123,7 +125,8 @@ describe('BotPlanToolsFactory', () => {
     const query = queryBus.execute.mock.calls[0][0] as FindTasksQuery;
     expect(query).toBeInstanceOf(FindTasksQuery);
     expect(query.scope).toBe(owner);
-    expect(query.filter).toMatchObject({ projectId: PROJECT_ID });
+    expect(query.filter).toMatchObject({ projectId: PROJECT_ID, statuses: ['doing'] });
+    expect(query.limit).toBe(1);
     expect(result.content).toContain(
       `${TASK_ID} "Write the release notes" [In progress; v3; project ${PROJECT_ID}; milestone none; no due date; priority urgent; blocked: Needs the copy approved]`,
     );
@@ -132,7 +135,7 @@ describe('BotPlanToolsFactory', () => {
   });
 
   it('says in words that no task matches, rather than an empty list', async () => {
-    const { call } = setup({ query: () => [] });
+    const { call } = setup({ query: () => ({ items: [], total: 0, next: null }) });
     expect((await call('list_tasks', {})).content).toBe('No tasks match.');
   });
 

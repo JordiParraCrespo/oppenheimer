@@ -9,7 +9,7 @@ import {
   ProjectTaskRow,
 } from '@oppenheimer/design-system-web';
 import { Compass } from '@oppenheimer/design-system-web/icons';
-import { useSuspenseTaskBoard } from '@oppenheimer/frontend-consumer/react';
+import { useSuspenseProjectOverview } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, formatCalendarDay, useLocale } from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -21,13 +21,16 @@ import { projectNeedsInputRows, projectTaskGroups } from '../lib/project-list';
  * is, the sessions and tasks that wait on a person and the tasks in progress.
  * A milestone opens Milestones narrowed to the project, a session its page, a
  * task its dialog on the board.
- * It reads under Suspense, in the screen's `QueryState`; a refetch that fails
- * keeps the panels and says so above them. A project that is gone says so.
+ * It asks the API for the project's tasks that are blocked or in progress, in
+ * one walk, not the whole list, under Suspense, in the screen's `QueryState`;
+ * a refetch that fails, or a walk that could not reach every task, keeps the
+ * panels and says so above them. A project that is gone says so.
  */
 export function ProjectOverviewSection({ projectId }: { projectId: string }) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { tasks, projects, milestones, sessions, error } = useSuspenseTaskBoard();
+  const read = useSuspenseProjectOverview(projectId);
+  const { tasks, projects, milestones, sessions, error } = read;
   const project = projects.find((row) => row.id === projectId);
 
   if (!project) {
@@ -57,6 +60,7 @@ export function ProjectOverviewSection({ projectId }: { projectId: string }) {
   return (
     <>
       <ErrorAlert error={error} fallback={t('projects.detail.loadFailed')} />
+      <ErrorAlert error={read.stoppedShort} fallback={t('projects.detail.loadFailed')} />
       <ProjectOverview>
         <ProjectOverviewColumn>
           <ProjectPanel label={t('projects.detail.milestones')}>

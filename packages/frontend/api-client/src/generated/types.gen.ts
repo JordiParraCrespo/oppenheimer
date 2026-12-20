@@ -3719,10 +3719,8 @@ export type RunStatusCountsResponseDto = {
 };
 
 export type AutomationRunPageResponseDto = {
-    items: Array<AutomationRunResponseDto>;
-    total: number;
-    page: number;
-    limit: number;
+    data: Array<AutomationRunResponseDto>;
+    meta: AutomationListMetaDto;
     /**
      * Per status tab, under the same facets but not the status filter.
      */
@@ -3884,6 +3882,26 @@ export type TaskResponseDto = {
     sessions: Array<TaskSessionLinkResponseDto>;
     createdAt: string;
     updatedAt: string;
+};
+
+export type TaskListPageMetaDto = {
+    /**
+     * How many tasks match the filters in all.
+     */
+    total: number;
+    /**
+     * Tasks per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor`, with the same filters, for the page after this one. Null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+export type TaskListPageResponseDto = {
+    data: Array<TaskResponseDto>;
+    meta: TaskListPageMetaDto;
 };
 
 export type CreateTaskRequest = {
@@ -4338,6 +4356,33 @@ export type TaskCountsResponseDto = {
      * Open tasks due before `today`. A task due on `today` is not overdue.
      */
     overdue: number;
+};
+
+export type ProjectTaskTallyDto = {
+    total: number;
+    done: number;
+    projectId: string;
+};
+
+export type MilestoneTaskTallyDto = {
+    total: number;
+    done: number;
+    milestoneId: string;
+};
+
+export type TaskBreakdownResponseDto = {
+    /**
+     * Every task of the workspace.
+     */
+    total: number;
+    /**
+     * One row per project that holds a task.
+     */
+    projects: Array<ProjectTaskTallyDto>;
+    /**
+     * One row per milestone that holds a task.
+     */
+    milestones: Array<MilestoneTaskTallyDto>;
 };
 
 export type AnalyticsBreakdownRowDto = {
@@ -7294,6 +7339,16 @@ export type PullRequestRowDto = {
     htmlUrl: string;
 };
 
+export type PullRequestQueuePageMetaDto = {
+    /**
+     * Pull requests the scope, lane and search keep, across every page.
+     */
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+};
+
 export type PullRequestScopeCountsDto = {
     /**
      * Every open pull request, whatever its scope.
@@ -7322,13 +7377,14 @@ export type UnreadableRepositoryDto = {
 };
 
 export type PullRequestQueueResponseDto = {
+    data: Array<PullRequestRowDto>;
+    meta: PullRequestQueuePageMetaDto;
     /**
-     * Longest wait first.
+     * Every scope under the search, whatever the page asks for.
      */
-    items: Array<PullRequestRowDto>;
     scopes: PullRequestScopeCountsDto;
     /**
-     * Within the scope asked for.
+     * Within the scope asked for, under the search, whatever lane the page narrows to.
      */
     lanes: PullRequestLaneCountsDto;
     /**
@@ -7342,13 +7398,17 @@ export type PullRequestQueueResponseDto = {
      */
     viewerLogin?: string | null;
     /**
-     * Watched repositories this read could not fully answer.
+     * What GitHub did not give on the reads behind the stored pull requests.
      */
     unreadable: Array<UnreadableRepositoryDto>;
     /**
-     * Some rows still have parts nobody has read: the next read fills more. Ask again while this is true.
+     * A watched repository has not been read from GitHub whole yet, so its pull requests may be missing: not an empty queue. Ask again while this is true.
      */
-    filling: boolean;
+    syncing: boolean;
+    /**
+     * When the least recently read of the watched repositories was last read from GitHub whole; null while one is syncing or none is watched.
+     */
+    syncedAt: string | null;
 };
 
 export type AnalyticsFigureDto = {
@@ -16811,11 +16871,11 @@ export type FindAutomationRunsData = {
     path?: never;
     query?: {
         /**
-         * Default 10
+         * Default 10, at most 100
          */
         limit?: number;
         /**
-         * From 1
+         * From 1, at most 1000000
          */
         page?: number;
         /**
@@ -17308,25 +17368,61 @@ export type FindTasksData = {
     path?: never;
     query?: {
         /**
-         * Due on or before this day.
+         * Only this project’s tasks.
          */
-        dueTo?: string;
-        /**
-         * Due on or after this day.
-         */
-        dueFrom?: string;
-        /**
-         * Only the tasks this session is on.
-         */
-        sessionId?: string;
+        projectId?: string;
         /**
          * Only this milestone’s tasks.
          */
         milestoneId?: string;
         /**
-         * Only this project’s tasks.
+         * Only the tasks this session is on.
          */
-        projectId?: string;
+        sessionId?: string;
+        /**
+         * Due on or after this day.
+         */
+        dueFrom?: string;
+        /**
+         * Due on or before this day.
+         */
+        dueTo?: string;
+        /**
+         * Only these columns: `todo`, `doing`, `review`, `done`, separated by commas.
+         */
+        status?: string;
+        /**
+         * `true` for the tasks waiting on a person (a blocked reason set), `false` for the rest.
+         */
+        blocked?: 'true' | 'false';
+        /**
+         * `true` for the tasks waiting on a person or in progress, a project page’s; `false` for the rest.
+         */
+        blockedOrDoing?: 'true' | 'false';
+        /**
+         * `true` for the tasks an agent made that their person has not taken up and that are not done: the Inbox’s.
+         */
+        awaitingTriage?: 'true' | 'false';
+        /**
+         * The tasks To do may list on this day: on it or due on it, put on an earlier day and still open (or ticked done that day), due before it and overdue (or ticked done that day); never one taken off To do. Needs `today` and `timeZone`.
+         */
+        todoDay?: string;
+        /**
+         * The reader’s day, with `todoDay`: what is open from an earlier day comes along only from today on.
+         */
+        today?: string;
+        /**
+         * The reader’s zone as an IANA name (an offset such as `+05:30` is refused), with `todoDay`: what “ticked done that day” is read in.
+         */
+        timeZone?: string;
+        /**
+         * Tasks per page: 50 unless asked, at most 200.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`.
+         */
+        cursor?: string;
     };
     url: '/api/v1/tasks';
 };
@@ -17345,7 +17441,7 @@ export type FindTasksErrors = {
 export type FindTasksError = FindTasksErrors[keyof FindTasksErrors];
 
 export type FindTasksResponses = {
-    200: Array<TaskResponseDto>;
+    200: TaskListPageResponseDto;
 };
 
 export type FindTasksResponse = FindTasksResponses[keyof FindTasksResponses];
@@ -18077,6 +18173,32 @@ export type FindTaskCountsResponses = {
 };
 
 export type FindTaskCountsResponse = FindTaskCountsResponses[keyof FindTaskCountsResponses];
+
+export type FindTaskBreakdownData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/plan/breakdown';
+};
+
+export type FindTaskBreakdownErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindTaskBreakdownError = FindTaskBreakdownErrors[keyof FindTaskBreakdownErrors];
+
+export type FindTaskBreakdownResponses = {
+    200: TaskBreakdownResponseDto;
+};
+
+export type FindTaskBreakdownResponse = FindTaskBreakdownResponses[keyof FindTaskBreakdownResponses];
 
 export type FindAnalyticsBreakdownData = {
     body?: never;
@@ -21378,6 +21500,22 @@ export type FindPullRequestsData = {
     body?: never;
     path?: never;
     query?: {
+        /**
+         * Default 25, at most 100
+         */
+        limit?: number;
+        /**
+         * From 1
+         */
+        page?: number;
+        /**
+         * Text in the title, branch, `owner/repo` or author, or the number; at most 200 characters
+         */
+        q?: string;
+        /**
+         * Only this lane; the counts stay the scope’s
+         */
+        lane?: 'deep' | 'medium' | 'quick';
         /**
          * Whose queue, or `all`; default `all`
          */

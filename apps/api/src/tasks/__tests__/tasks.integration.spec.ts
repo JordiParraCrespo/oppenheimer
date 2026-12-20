@@ -5,6 +5,7 @@ import {
   OutboxMessageSchema,
   OutboxService,
 } from '@oppenheimer/backend-ddd';
+import { type TodoDayTask, todoReasonsOf } from '@oppenheimer/shared/plan';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { MilestoneOrmEntity } from '../database/milestone.orm-entity';
@@ -13,6 +14,7 @@ import { PlanEventOrmEntity } from '../database/plan-event.orm-entity';
 import { PlanEventRepository } from '../database/plan-event.repository';
 import { TaskOrmEntity } from '../database/task.orm-entity';
 import { TaskRepository } from '../database/task.repository';
+import type { TaskListFilter } from '../database/task.repository.port';
 import { TaskSessionOrmEntity } from '../database/task-session.orm-entity';
 import { TaskSessionRepository } from '../database/task-session.repository';
 import { WorkAnalyticsRepository } from '../database/work-analytics.repository';
@@ -165,8 +167,12 @@ describe('tasks: the board (integration)', () => {
     >;
   }
 
+  /** Every task the filter keeps, as one page as large as the API allows. */
+  const listed = async (filter: TaskListFilter, within = scope()) =>
+    (await tasks.findPage(within, filter, 200)).items;
+
   const column = async (status: TaskEntity['status']) =>
-    (await tasks.findAll(scope(), {})).filter((t) => t.status === status).map((t) => t.title);
+    (await listed({ statuses: [status] })).map((t) => t.title);
 
   it('keeps the order a person drops cards in, first, last and between two others', async () => {
     const a = await add('a');
@@ -334,6 +340,284 @@ describe('tasks: the board (integration)', () => {
     });
   });
 
+  it('walks the list a page at a time in board order across the columns, with its total, past a card added between two pages', async () => {
+    await add('a');
+    await add('b');
+    await add('c', 'doing');
+    await add('d', 'done');
+    const first = await tasks.findPage(scope(), {}, 2);
+    // Board order is by status as stored, then rank: doing, done, review, todo.
+    expect(first.items.map((t) => t.title)).toEqual(['c', 'd']);
+    expect(first.total).toBe(4);
+    expect(first.next).toEqual({ status: 'done', rank: first.items[1]?.rank });
+    // A card added at the head of a column already read is not read twice, nor one ahead skipped.
+    await tasks.insert(
+      TaskEntity.createNew({
+        organizationId,
+        projectId,
+        milestoneId: null,
+        status: 'doing',
+        title: 'late',
+        createdByUserId: userId,
+        actor: userActor(userId),
+        origin: 'person',
+      }),
+      { status: 'doing', after: { kind: 'first' } },
+    );
+    const second = await tasks.findPage(scope(), {}, 2, first.next ?? undefined);
+    expect(second.items.map((t) => t.title)).toEqual(['a', 'b']);
+    expect(second.next).toBeNull();
+    expect(second.total).toBe(5);
+  });
+
+  it('narrows the list to some columns, to blocked or not, to blocked or in progress, and to the agent tasks waiting for their person', async () => {
+    await add('open');
+    const blocked = await reload((await add('blocked', 'doing')).id);
+    blocked.block('Needs the copy');
+    expect(await tasks.saveFields(blocked)).toBe('saved');
+    const waiting = await add('waiting');
+    const finished = await add('finished', 'done');
+    await dataSource.query(
+      `UPDATE task SET origin = 'agent', "triagedAt" = NULL WHERE id = ANY($1)`,
+      [[waiting.id, finished.id]],
+    );
+
+    const titles = async (filter: TaskListFilter) => (await listed(filter)).map((t) => t.title);
+    expect(await titles({ statuses: ['todo', 'doing'] })).toEqual(['blocked', 'open', 'waiting']);
+    expect(await titles({ blocked: true })).toEqual(['blocked']);
+    expect(await titles({ blocked: false, statuses: ['todo'] })).toEqual(['open', 'waiting']);
+    // A done task waits for no one, triaged or not.
+    expect(await titles({ awaitingTriage: true })).toEqual(['waiting']);
+    expect((await tasks.findPage(scope(), { awaitingTriage: true }, 1)).total).toBe(1);
+    // The rest: triaged, a person's, or done while still untriaged.
+    expect(await titles({ awaitingTriage: false })).toEqual(['blocked', 'finished', 'open']);
+
+    // A project's page: blocked in any column or in progress, each once, in one read.
+    await add('working', 'doing');
+    const stuck = await reload((await add('stuck')).id);
+    stuck.block('Waiting on legal');
+    expect(await tasks.saveFields(stuck)).toBe('saved');
+    expect(await titles({ blockedOrDoing: true })).toEqual(['blocked', 'working', 'stuck']);
+    expect(await titles({ blockedOrDoing: false })).toEqual(['finished', 'open', 'waiting']);
+    expect(await titles({ blockedOrDoing: true, projectId: otherProjectId })).toEqual([]);
+  });
+
+  it('narrows the list to a window of due dates, both ends kept, the undated left out', async () => {
+    const due = async (title: string, date: string | null) => {
+      const task = await reload((await add(title)).id);
+      task.edit({ dueDate: date });
+      expect(await tasks.saveFields(task)).toBe('saved');
+    };
+    await due('before', '2026-11-30');
+    await due('first day', '2026-12-01');
+    await due('inside', '2026-12-15');
+    await due('last day', '2026-12-31');
+    await due('after', '2027-01-01');
+    await due('undated', null);
+
+    const titles = async (filter: TaskListFilter) =>
+      (await listed(filter)).map((t) => t.title).sort();
+    expect(await titles({ dueFrom: '2026-12-01', dueTo: '2026-12-31' })).toEqual([
+      'first day',
+      'inside',
+      'last day',
+    ]);
+    expect(await titles({ dueFrom: '2026-12-31' })).toEqual(['after', 'last day']);
+    expect(await titles({ dueTo: '2026-11-30' })).toEqual(['before']);
+    expect(
+      (await tasks.findPage(scope(), { dueFrom: '2026-12-01', dueTo: '2026-12-31' }, 1)).total,
+    ).toBe(3);
+  });
+
+  it('reads a To do day exactly as the shared model decides it, case by case, in each reader’s zone', async () => {
+    // One row per rule `todoReasonsOf` draws; each view below is held to it.
+    const cases: (Omit<TodoDayTask, 'completedAt'> & {
+      title: string;
+      completedAt: string | null;
+    })[] = [
+      {
+        title: 'due on the 19th',
+        status: 'todo',
+        dueDate: '2026-12-19',
+        focusDate: null,
+        completedAt: null,
+        offTodo: false,
+      },
+      {
+        title: 'on the 19th',
+        status: 'doing',
+        dueDate: null,
+        focusDate: '2026-12-19',
+        completedAt: null,
+        offTodo: false,
+      },
+      {
+        title: 'on the 19th, done long before',
+        status: 'done',
+        dueDate: null,
+        focusDate: '2026-12-19',
+        completedAt: '2026-12-01T10:00:00Z',
+        offTodo: false,
+      },
+      {
+        title: 'carried',
+        status: 'todo',
+        dueDate: null,
+        focusDate: '2026-12-10',
+        completedAt: null,
+        offTodo: false,
+      },
+      {
+        title: 'carried and overdue',
+        status: 'todo',
+        dueDate: '2026-12-01',
+        focusDate: '2026-12-10',
+        completedAt: null,
+        offTodo: false,
+      },
+      {
+        title: 'overdue',
+        status: 'review',
+        dueDate: '2026-12-01',
+        focusDate: null,
+        completedAt: null,
+        offTodo: false,
+      },
+      {
+        title: 'carried, done at 23:30 UTC',
+        status: 'done',
+        dueDate: null,
+        focusDate: '2026-12-10',
+        completedAt: '2026-12-19T23:30:00Z',
+        offTodo: false,
+      },
+      {
+        title: 'carried, done long ago',
+        status: 'done',
+        dueDate: null,
+        focusDate: '2026-12-10',
+        completedAt: '2026-12-11T10:00:00Z',
+        offTodo: false,
+      },
+      {
+        title: 'overdue, done at 04:30 UTC',
+        status: 'done',
+        dueDate: '2026-12-01',
+        focusDate: null,
+        completedAt: '2026-12-20T04:30:00Z',
+        offTodo: false,
+      },
+      {
+        title: 'due the 18th, done at 16:00 UTC',
+        status: 'done',
+        dueDate: '2026-12-18',
+        focusDate: null,
+        completedAt: '2026-12-18T16:00:00Z',
+        offTodo: false,
+      },
+      {
+        title: 'later',
+        status: 'todo',
+        dueDate: '2026-12-25',
+        focusDate: '2026-12-24',
+        completedAt: null,
+        offTodo: false,
+      },
+      {
+        title: 'taken off',
+        status: 'todo',
+        dueDate: null,
+        focusDate: '2026-12-19',
+        completedAt: null,
+        offTodo: true,
+      },
+      {
+        title: 'taken off, overdue',
+        status: 'todo',
+        dueDate: '2026-12-01',
+        focusDate: null,
+        completedAt: null,
+        offTodo: true,
+      },
+      {
+        title: 'no dates',
+        status: 'todo',
+        dueDate: null,
+        focusDate: null,
+        completedAt: null,
+        offTodo: false,
+      },
+    ];
+    for (const row of cases) {
+      const task = await add(row.title, row.status);
+      await dataSource.query(
+        `UPDATE task SET "dueDate" = $2, "focusDate" = $3, "completedAt" = $4, "offTodo" = $5 WHERE id = $1`,
+        [task.id, row.dueDate, row.focusDate, row.completedAt, row.offTodo],
+      );
+    }
+
+    const listedSomewhere = new Set<string>();
+    for (const today of ['2026-12-19', '2026-12-20']) {
+      for (const timeZone of ['Europe/Madrid', 'America/New_York', 'Asia/Tokyo']) {
+        for (const day of ['2026-12-11', '2026-12-18', '2026-12-19', '2026-12-20', '2026-12-24']) {
+          const on = { day, today, timeZone };
+          const sql = (await listed({ todo: on })).map((t) => t.title).sort();
+          const model = cases
+            .filter((row) => todoReasonsOf(row, on).length > 0)
+            .map((row) => row.title)
+            .sort();
+          expect(sql, `${day} seen on ${today} in ${timeZone}`).toEqual(model);
+          for (const title of sql) listedSomewhere.add(title);
+        }
+      }
+    }
+    // The table reaches every rule: all but the tasks on no day are listed in some view.
+    expect([...listedSomewhere].sort()).toEqual(
+      cases
+        .map((row) => row.title)
+        .filter((title) => !title.startsWith('taken off') && title !== 'no dates')
+        .sort(),
+    );
+  });
+
+  it('counts the tasks per project and per milestone, with how many are done', async () => {
+    const goal = MilestoneEntity.createNew({
+      organizationId,
+      projectId,
+      name: 'Beta',
+      startDate: null,
+      targetDate: null,
+      createdByUserId: userId,
+      actor: userActor(userId),
+    });
+    await milestones.insert(goal);
+    await add('a', 'todo', goal.id);
+    await add('b', 'done', goal.id);
+    await add('c', 'done');
+    const elsewhere = TaskEntity.createNew({
+      organizationId,
+      projectId: otherProjectId,
+      milestoneId: null,
+      status: 'todo',
+      title: 'elsewhere',
+      createdByUserId: userId,
+      actor: userActor(userId),
+      origin: 'person',
+    });
+    await tasks.insert(elsewhere, { status: 'todo', after: { kind: 'last' } });
+
+    const breakdown = await tasks.findBreakdown(scope());
+    expect(breakdown.total).toBe(4);
+    expect(breakdown.projects).toEqual(
+      expect.arrayContaining([
+        { projectId, total: 3, done: 2 },
+        { projectId: otherProjectId, total: 1, done: 0 },
+      ]),
+    );
+    expect(breakdown.projects).toHaveLength(2);
+    expect(breakdown.milestones).toEqual([{ milestoneId: goal.id, total: 2, done: 1 }]);
+  });
+
   it('keeps a task’s milestone in its project, nulls only the milestone when the milestone goes, and moves tasks with their milestone', async () => {
     const milestone = MilestoneEntity.createNew({
       organizationId,
@@ -410,16 +694,17 @@ describe('tasks: the board (integration)', () => {
       { sessionId, origin: 'linked', linkedByUserId: userId, linkedAt: new Date() },
       'todo',
     );
-    expect((await tasks.findAll(scope(), { sessionId })).map((t) => t.id)).toEqual([task.id]);
+    expect((await listed({ sessionId })).map((t) => t.id)).toEqual([task.id]);
     await tasks.detach(task, sessionId);
-    expect(await tasks.findAll(scope(), { sessionId })).toEqual([]);
+    expect(await listed({ sessionId })).toEqual([]);
   });
 
   it('shows another workspace nothing', async () => {
     const task = await add('t');
     const foreign = { ...scope(), organizationId: randomUUID() };
     expect((await tasks.findOneById(foreign, task.id)).isNone()).toBe(true);
-    expect(await tasks.findAll(foreign, {})).toEqual([]);
+    expect(await listed({}, foreign)).toEqual([]);
+    expect(await tasks.findBreakdown(foreign)).toEqual({ total: 0, projects: [], milestones: [] });
   });
 
   it('logs each change worth logging once, with who made it, and nothing for a reorder or a notes edit', async () => {

@@ -117,6 +117,30 @@ function sessionKey(row: SessionRow): string {
   return `session:${row.id}:s${row.stateSeq}`;
 }
 
+/**
+ * One scope's whole queue, page by page, once every watched repository has
+ * been read from GitHub: the queue is stored, and a repository just watched
+ * is `syncing` until its first read lands.
+ */
+async function queueRows(api: APIRequestContext, scope: 'requested' | 'mine') {
+  const page = async (at: number) => {
+    const response = await api.get('/api/v1/pulls', { params: { scope, page: at, limit: 100 } });
+    expect(response.status(), await response.text()).toBe(200);
+    return (await response.json()) as {
+      data: PullRow[];
+      meta: { totalPages: number };
+      syncing: boolean;
+    };
+  };
+  await expect.poll(async () => (await page(1)).syncing, { timeout: 30_000 }).toBe(false);
+  const rows: PullRow[] = [];
+  for (let at = 1; ; at += 1) {
+    const body = await page(at);
+    rows.push(...body.data);
+    if (at >= body.meta.totalPages) return rows;
+  }
+}
+
 /** The keys the Inbox should list, by the API's own reads, and why each is there. */
 async function expectedItems(api: APIRequestContext, approvalsLeft: boolean) {
   const keys = new Map<string, 'session' | 'approval' | 'requested' | 'ready'>();
@@ -130,10 +154,7 @@ async function expectedItems(api: APIRequestContext, approvalsLeft: boolean) {
     for (const approval of approvals) keys.set(`approval:${approval.id}`, 'approval');
   }
   for (const scope of ['requested', 'mine'] as const) {
-    const queue = (await (await api.get('/api/v1/pulls', { params: { scope } })).json()) as {
-      items: PullRow[];
-    };
-    for (const pull of queue.items) {
+    for (const pull of await queueRows(api, scope)) {
       if (pull.scope !== scope) continue;
       if (scope === 'mine' && pull.blocker !== null) continue;
       const key = `pull:${pull.githubRepoId}#${pull.number}@${pull.headSha}`;

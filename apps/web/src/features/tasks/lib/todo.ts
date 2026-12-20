@@ -8,7 +8,8 @@ import {
   type TaskSessionState,
   taskSessionsOf,
 } from '@oppenheimer/frontend-consumer';
-import { searchText, todayIn } from '@oppenheimer/frontend-web';
+import { searchText, viewerTimeZone } from '@oppenheimer/frontend-web';
+import { type TodoReason, todoReasonsOf } from '@oppenheimer/shared/plan';
 import { calendarDateSchema } from '@oppenheimer/shared/schemas/task';
 import { z } from 'zod';
 
@@ -28,11 +29,7 @@ export const todoSearchSchema = z.object({
 });
 export type TodoSearch = z.infer<typeof todoSearchSchema>;
 
-/**
- * Why a task is on the day's list: it is planned for or due that day, it was
- * planned for an earlier day and is not done yet, or it is overdue.
- */
-export type TodoReason = 'day' | 'carried' | 'overdue';
+export type { TodoReason };
 
 export interface TodoEntry {
   task: TaskEntity;
@@ -41,89 +38,53 @@ export interface TodoEntry {
 
 export type TodoOptions = { today: string; overdue: boolean; projectIds?: readonly string[] };
 
-/** The day it was ticked done, in the reader's timezone. */
-function doneOn(task: TaskEntity): string | null {
-  return task.completedAt ? todayIn(task.completedAt.getTime()) : null;
-}
-
 /**
- * A task put on an earlier day than `day` that comes along to it: still open,
- * shown on today or a later day (today's comes along to tomorrow), or ticked
- * done on `day` itself, so finishing it does not make it vanish.
+ * Every reason a task is on `day` (`todoReasonsOf`, the rule the API's day
+ * read is held to), in the reader's zone; empty when it is not on it.
  */
-function isCarriedTo(task: TaskEntity, day: string, today: string): boolean {
-  if (!task.focusDate || task.focusDate >= day) return false;
-  return task.isDone ? doneOn(task) === day : day >= today;
+function reasonsOn(task: TaskEntity, day: string, today: string): TodoReason[] {
+  return todoReasonsOf(task, { day, today, timeZone: viewerTimeZone() });
 }
 
 /**
- * A task due before today that is on `day` as overdue: still open, shown on
- * today or a later day, or ticked done on `day` itself. A due date turns
- * overdue only once today has passed it, whatever day is shown.
- */
-function isOverdueOn(task: TaskEntity, day: string, today: string): boolean {
-  if (!task.dueDate) return false;
-  return task.isDone
-    ? task.dueDate < day && doneOn(task) === day
-    : day >= today && task.dueDate < today;
-}
-
-/**
- * The day's list. To do is what the reader means to work on, so first come
- * the tasks put on that day (their focus date) and those due on it, timed
- * ones first in time order and the rest in the board's order. Then, on today
- * or a later day, what was put on an earlier day than the one shown and is
- * not done yet, oldest first: it stays until it is done, which is how work
- * that takes days stays on the list, and today's comes along when tomorrow
- * is planned. Then, when `overdue` is on, what was due before today and is
- * not done. A task carried or overdue that is ticked done stays on the day
- * it was done, so finishing it does not make it vanish. A past day lists its
- * own and what was finished on it. `projectIds` narrows it as the board's
- * Project filter does (`undefined` is every project). A task its person took
- * off To do (`offTodo`) is on no day, whatever its dates, until it gets a TODO
- * day again or its due date changes.
+ * The day's list: which tasks are on it and why is `todoReasonsOf`'s to
+ * decide; this orders them and narrows them. First come the day's own (put
+ * on it or due on it), timed ones first in time order and the rest in the
+ * board's order. Then what was carried from an earlier day, oldest first:
+ * it stays until it is done, which is how work that takes days stays on the
+ * list. Then, when `overdue` is on, what is overdue, oldest due first; with
+ * it off, a task that is only overdue is left out. `projectIds` narrows it
+ * as the board's Project filter does (`undefined` is every project).
  */
 export function todoEntries(
   tasks: readonly TaskEntity[],
   day: string,
   options: TodoOptions,
 ): TodoEntry[] {
-  const inScope = (task: TaskEntity) =>
-    !task.offTodo && (!options.projectIds || options.projectIds.includes(task.projectId));
-  const listed = new Set<string>();
-  const take = (rows: TaskEntity[], reason: TodoReason): TodoEntry[] =>
-    rows.flatMap((task) => {
-      if (listed.has(task.id) || !inScope(task)) return [];
-      listed.add(task.id);
-      return [{ task, reason }];
-    });
-  const own = take(
-    tasks
-      .filter((task) => task.dueDate === day || task.focusDate === day)
-      .sort((a, b) => {
-        const at = a.dueDate === day ? a.dueTime : null;
-        const bt = b.dueDate === day ? b.dueTime : null;
-        if (at && bt) return at.localeCompare(bt);
-        if (at || bt) return at ? -1 : 1;
-        return compareRank(a, b);
-      }),
-    'day',
+  const groups: Record<TodoReason, TaskEntity[]> = { day: [], carried: [], overdue: [] };
+  for (const task of tasks) {
+    if (options.projectIds && !options.projectIds.includes(task.projectId)) continue;
+    const reason = reasonsOn(task, day, options.today).find(
+      (each) => each !== 'overdue' || options.overdue,
+    );
+    if (reason) groups[reason].push(task);
+  }
+  groups.day.sort((a, b) => {
+    const at = a.dueDate === day ? a.dueTime : null;
+    const bt = b.dueDate === day ? b.dueTime : null;
+    if (at && bt) return at.localeCompare(bt);
+    if (at || bt) return at ? -1 : 1;
+    return compareRank(a, b);
+  });
+  groups.carried.sort(
+    (a, b) => (a.focusDate ?? '').localeCompare(b.focusDate ?? '') || compareRank(a, b),
   );
-  const carried = take(
-    tasks
-      .filter((task) => isCarriedTo(task, day, options.today))
-      .sort((a, b) => (a.focusDate ?? '').localeCompare(b.focusDate ?? '') || compareRank(a, b)),
-    'carried',
+  groups.overdue.sort(
+    (a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? '') || compareRank(a, b),
   );
-  const overdue = options.overdue
-    ? take(
-        tasks
-          .filter((task) => isOverdueOn(task, day, options.today))
-          .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? '') || compareRank(a, b)),
-        'overdue',
-      )
-    : [];
-  return [...own, ...carried, ...overdue];
+  return (['day', 'carried', 'overdue'] as const).flatMap((reason) =>
+    groups[reason].map((task) => ({ task, reason })),
+  );
 }
 
 /**
@@ -250,7 +211,10 @@ export function picksInView(picked: readonly string[], shown: readonly TaskEntit
  */
 export function heldByDeadline(task: TaskEntity, day: string, options: TodoOptions): boolean {
   if (task.isDone || !task.dueDate) return false;
-  return task.dueDate === day || (options.overdue && isOverdueOn(task, day, options.today));
+  return (
+    task.dueDate === day ||
+    (options.overdue && reasonsOn(task, day, options.today).includes('overdue'))
+  );
 }
 
 /** Why a task on the list carries a mark from its agents, or its column. */
@@ -316,4 +280,9 @@ export function todoCounts(
     (entry) => todoPlaceOf(entry.task, taskSessionsOf(entry.task, sessions)).kind === 'working',
   ).length;
   return { left: entries.length - done - working, done };
+}
+
+/** A count as drawn: "*n*+" when the read it came from stopped short, so it is at least `n`. */
+export function atLeast(count: number, short: boolean): string {
+  return short ? `${count}+` : String(count);
 }
