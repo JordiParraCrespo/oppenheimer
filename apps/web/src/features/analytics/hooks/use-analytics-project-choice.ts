@@ -45,6 +45,8 @@ export function useAnalyticsProjectChoice() {
     picked: gone ? undefined : picked.data,
     /** The read of the project in the address failed. */
     pickedFailed: picked.isError,
+    /** Reads the project in the address again, after it failed. */
+    retryPicked: () => void picked.refetch(),
     projectId: gone ? undefined : projectId,
     setProject: (next: string | undefined) => void setProject(next),
   };

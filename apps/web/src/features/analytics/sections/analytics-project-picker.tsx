@@ -16,11 +16,16 @@ const ALL = 'all';
  * API searches them as the reader types and says how many it left out; a
  * picked project is named from its own read, so it reads as picked whatever
  * page it is on, never as All projects. A project that is gone reads as All
- * projects (the hook drops it). A read that failed says so, with Try again.
+ * projects (the hook drops it). A read that failed, the list's or the picked
+ * project's own, says so, with Try again.
  */
 export function AnalyticsProjectPicker() {
   const { t } = useTranslation();
-  const { picker, picked, pickedFailed, projectId, setProject } = useAnalyticsProjectChoice();
+  const { picker, picked, pickedFailed, retryPicked, projectId, setProject } =
+    useAnalyticsProjectChoice();
+  // The project in the address, past the first page, whose own read failed: the
+  // trigger names it as not loaded, so the list says why and reads it again.
+  const unread = projectId !== undefined && !picked && pickedFailed;
   const labelOf = (row: ProjectEntity) =>
     row.isUnassigned ? t('analytics.project.none') : row.name;
   const listed = [...(picked ? [picked] : []), ...picker.items].filter(
@@ -38,7 +43,7 @@ export function AnalyticsProjectPicker() {
   if (projectId !== undefined && !picked) {
     options.push({
       value: projectId,
-      label: pickedFailed ? t('common.projectPicker.unread') : t('analytics.project.picked'),
+      label: unread ? t('common.projectPicker.unread') : t('analytics.project.picked'),
       disabled: true,
     });
   }
@@ -58,10 +63,17 @@ export function AnalyticsProjectPicker() {
         more: picker.more > 0 ? t('common.projectPicker.more', { count: picker.more }) : undefined,
       }}
       failed={
-        picker.failed ? (
+        picker.failed || unread ? (
           <>
             {t('analytics.project.loadFailed')}
-            <Button size="sm" variant="outline" onClick={picker.retry}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                if (picker.failed) picker.retry();
+                if (unread) retryPicked();
+              }}
+            >
               {t('common.retry')}
             </Button>
           </>
