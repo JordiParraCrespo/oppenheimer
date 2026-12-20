@@ -55,7 +55,8 @@ type BotToolGroup = import('@oppenheimer/shared').BotToolGroup;
 /** What the grader is asked about a reply, by the key a case names. */
 const QUESTIONS = {
   asksName: 'Does the reply ask the person what they would like to call the bot?',
-  asksJob: 'Does the reply ask the person what job or task they want the bot to own?',
+  asksJob:
+    'Does the reply ask the person what they would like the bot to take on or help them with?',
   listsCapabilities: 'Does the reply mention at least two things the bot can do for the person?',
   short:
     'Is the reply four short paragraphs or fewer, with no headings and no bulleted or numbered list?',
