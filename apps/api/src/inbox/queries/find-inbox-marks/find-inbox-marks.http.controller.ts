@@ -32,8 +32,8 @@ export class FindInboxMarksHttpController {
   @RequireScopes('inbox:read')
   @RequireFlag('inbox')
   @ApiOperation({
-    summary: 'Your Inbox marks',
-    description: `What you did to Inbox items in this workspace, the newest changed first, at most ${INBOX_MARKS_MAX}. A snooze whose end has passed is left out: its item is back.`,
+    summary: 'Your latest Inbox marks',
+    description: `What you did to Inbox items in this workspace lately: the newest changed first, at most ${INBOX_MARKS_MAX}. A snooze whose end has passed is left out: its item is back. An older mark still holds; to know whether an item is marked, ask for it by key (\`POST /inbox/marks/lookup\`).`,
   })
   @ApiResponse({ status: 200, type: InboxMarkResponseDto, isArray: true })
   @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })

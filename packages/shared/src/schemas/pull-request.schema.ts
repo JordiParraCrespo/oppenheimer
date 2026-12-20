@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { timeZoneSchema } from './automation.schema.js';
+import { paginationSchema } from './pagination.schema.js';
 
 /**
  * The Pull requests area. Pull requests are GitHub's: nothing here mirrors one,
@@ -95,6 +96,31 @@ export const setRepositoryWatchSchema = z.object({
   watching: z.boolean(),
 });
 export type SetRepositoryWatchDto = z.infer<typeof setRepositoryWatchSchema>;
+
+/** The repositories a page of `GET /pulls/repositories` lists unless it asks for another number. */
+export const REPOSITORIES_PAGE_SIZE = 25;
+
+/** The most repositories one page lists. */
+export const REPOSITORIES_MAX_LIMIT = 100;
+
+/** The longest repository search. */
+export const REPOSITORIES_QUERY_MAX = 200;
+
+/**
+ * `GET /pulls/repositories`: one page of the repositories the installations
+ * and the caller's tokens reach, by full name, narrowed to the ones the caller
+ * watches (`watching=true`) or does not, and to a search over the full name.
+ */
+export const findRepositoriesQuerySchema = paginationSchema.extend({
+  watching: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
+  q: z.string().trim().max(REPOSITORIES_QUERY_MAX).optional(),
+  limit: z.coerce.number().int().min(1).max(REPOSITORIES_MAX_LIMIT).default(REPOSITORIES_PAGE_SIZE),
+});
+export type FindRepositoriesQueryDto = z.infer<typeof findRepositoriesQuerySchema>;
+export type FindRepositoriesQueryInput = z.input<typeof findRepositoriesQuerySchema>;
 
 /** `GET /pulls/analytics`. */
 export const pullRequestAnalyticsQuerySchema = z.object({

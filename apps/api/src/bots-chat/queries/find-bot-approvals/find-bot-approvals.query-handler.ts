@@ -1,29 +1,38 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { BOT_APPROVALS_PAGE_MAX } from '@oppenheimer/shared';
+import type { KeysetPage } from '@oppenheimer/backend-ddd';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
 import { BOT_APPROVAL_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotApprovalRepositoryPort } from '../../database/bot-approval.repository.port';
 import type { BotApprovalEntity } from '../../domain/bot-approval.entity';
+import { botApprovalListCursor } from '../../domain/bot-list-cursor.policy';
 import { FindBotApprovalsQuery } from './find-bot-approvals.query';
 
 /**
- * A bot's Needs input cards, newest first: `pending` is the
- * one the chat shows, at most one; the rest are what was decided. A bot in
- * another workspace is one that does not exist (`BOTS_001`).
+ * One page of a bot's Needs input cards, newest first, walked by key from the
+ * cursor: `pending` is the one the chat shows, at most one; the rest are what
+ * was decided. A bot in another workspace is one that does not exist
+ * (`BOTS_001`).
  */
 @QueryHandler(FindBotApprovalsQuery)
 export class FindBotApprovalsQueryHandler
-  implements IQueryHandler<FindBotApprovalsQuery, BotApprovalEntity[]>
+  implements IQueryHandler<FindBotApprovalsQuery, KeysetPage<BotApprovalEntity>>
 {
   constructor(
     @Inject(BOT_LOOKUP) private readonly lookup: BotLookupPort,
     @Inject(BOT_APPROVAL_REPOSITORY) private readonly approvals: BotApprovalRepositoryPort,
   ) {}
 
-  async execute({ scope, botId, status }: FindBotApprovalsQuery): Promise<BotApprovalEntity[]> {
+  async execute({
+    scope,
+    botId,
+    status,
+    limit,
+    cursor,
+  }: FindBotApprovalsQuery): Promise<KeysetPage<BotApprovalEntity>> {
+    const after = cursor ? botApprovalListCursor.decode(cursor, status) : undefined;
     const bot = await this.lookup.bot(scope, botId);
-    return this.approvals.findForBot(scope, bot.id, status, BOT_APPROVALS_PAGE_MAX);
+    return this.approvals.findForBot(scope, bot.id, status, limit, after);
   }
 }

@@ -201,6 +201,40 @@ describe('bot follow-ups (integration)', () => {
     ]);
   });
 
+  // What breaks this: the list read as the 50 newest of any status and
+  // filtered for `active` after, so an active follow-up older than 50 that
+  // ended is lost, and the count of what the bot watches is wrong.
+  it('pages one status newest first: an active follow-up under 55 newer ended ones, and its count', async () => {
+    const watched = promise('watched since long ago');
+    await followUps.start(watched, firstFollowUpJob(watched, new Date(), null), null);
+    const ended: string[] = [];
+    for (let index = 0; index < 55; index += 1) {
+      const done = promise(`ended ${index}`);
+      await followUps.start(done, firstFollowUpJob(done, new Date(), null), null);
+      done.cancel(new Date());
+      expect(await followUps.write(done, null, null)).toBe(true);
+      ended.unshift(done.id);
+    }
+
+    const active = await followUps.findPage(organizationId, botId, 'active', 3);
+    expect(active.items.map((followUp) => followUp.id)).toEqual([watched.id]);
+    expect([active.total, active.next]).toEqual([1, null]);
+
+    const cancelled = await followUps.findPage(organizationId, botId, 'cancelled', 50);
+    expect(cancelled.total).toBe(55);
+    if (!cancelled.next) throw new Error('A second page is due');
+    const rest = await followUps.findPage(organizationId, botId, 'cancelled', 50, cancelled.next);
+    expect([...cancelled.items, ...rest.items].map((followUp) => followUp.id)).toEqual(ended);
+    expect([rest.items.length, rest.next, rest.total]).toEqual([5, null, 55]);
+
+    const first = await followUps.findPage(organizationId, botId, undefined, 50);
+    expect(first.items.map((followUp) => followUp.id)).not.toContain(watched.id);
+    if (!first.next) throw new Error('A second page is due');
+    const last = await followUps.findPage(organizationId, botId, undefined, 50, first.next);
+    expect(last.items.map((followUp) => followUp.id).at(-1)).toBe(watched.id);
+    expect(last.total).toBe(56);
+  });
+
   it('clears the follow-ups of a turn whose chat is cleared', async () => {
     const followUp = promise();
     await followUps.start(followUp, firstFollowUpJob(followUp, new Date(), null), null);

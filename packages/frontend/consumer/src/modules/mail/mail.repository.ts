@@ -7,7 +7,7 @@ import { callApi } from '@oppenheimer/frontend-core';
 import { injectable } from 'inversify';
 import { GmailConnectionEntity } from './gmail-connection.entity';
 import { MailErrors } from './mail.errors';
-import { ScheduledMailEntity } from './scheduled-mail.entity';
+import { ScheduledMailEntity, type ScheduledMailPage } from './scheduled-mail.entity';
 
 function toConnection(data: GmailConnectionResponseDto): GmailConnectionEntity {
   return new GmailConnectionEntity(
@@ -84,10 +84,11 @@ export class MailRepository {
     });
   }
 
-  findScheduled(): Promise<ScheduledMailEntity[]> {
+  /** One page of the scheduled mail, soonest first: the first, or the one after `cursor`. */
+  findScheduled(cursor?: string): Promise<ScheduledMailPage> {
     return callApi(MailErrors.FETCH_SCHEDULED_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findScheduledMail());
-      return data.map(toScheduled);
+      const page = await api.body(heyApiSdk.findScheduledMail({ query: cursor ? { cursor } : {} }));
+      return { sends: page.data.map(toScheduled), nextCursor: page.meta.nextCursor };
     });
   }
 

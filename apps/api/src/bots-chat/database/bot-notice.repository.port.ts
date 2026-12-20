@@ -15,8 +15,9 @@ export interface BotNoticeRepositoryPort {
   put(notice: BotNoticeEntity): Promise<void>;
 
   /**
-   * The caller's workspace's notices, one per bot at most, newest first, at
-   * most `limit`, each with its bot's name, read in the same query.
+   * The caller's workspace's notices, every one: one per bot at most
+   * (`UQ_bot_notice_bot`), so as many as the bots the caller may read. Newest
+   * first, each with its bot's name, read in the same query.
    */
-  findInWorkspace(scope: AccessScope, limit: number): Promise<NamedBotNotice[]>;
+  findInWorkspace(scope: AccessScope): Promise<NamedBotNotice[]>;
 }

@@ -1,6 +1,11 @@
+import type { KeysetCursor } from '@oppenheimer/backend-ddd';
+import type { BotFollowUpStatus } from '@oppenheimer/shared';
 import { BotFollowUpMapper } from '../bot-follow-up.mapper';
 import type { BotFollowUpOrmEntity } from '../database/bot-follow-up.orm-entity';
-import type { BotFollowUpRepositoryPort } from '../database/bot-follow-up.repository.port';
+import type {
+  BotFollowUpPage,
+  BotFollowUpRepositoryPort,
+} from '../database/bot-follow-up.repository.port';
 import type { BotFollowUpEntity } from '../domain/bot-follow-up.entity';
 import type { FollowUpJob } from '../domain/bot-follow-up.policy';
 
@@ -65,6 +70,37 @@ export class FollowUpStore implements BotFollowUpRepositoryPort {
       )
       .slice(0, limit)
       .map((row) => this.load(row));
+  }
+
+  /** Newest first; the key is the row's ISO time, which is all a store in memory holds. */
+  async findPage(
+    organizationId: string,
+    botId: string,
+    status: BotFollowUpStatus | undefined,
+    limit: number,
+    after?: KeysetCursor,
+  ): Promise<BotFollowUpPage> {
+    const keyOf = (row: BotFollowUpOrmEntity) => row.createdAt.toISOString();
+    const rows = [...this.rows.values()]
+      .filter(
+        (row) =>
+          row.organizationId === organizationId &&
+          row.botId === botId &&
+          (!status || row.status === status),
+      )
+      .sort((a, b) => keyOf(b).localeCompare(keyOf(a)) || b.id.localeCompare(a.id));
+    const rest = after
+      ? rows.filter(
+          (row) => keyOf(row) < after.key || (keyOf(row) === after.key && row.id < after.id),
+        )
+      : rows;
+    const items = rest.slice(0, limit);
+    const last = items[items.length - 1];
+    return {
+      items: items.map((row) => this.load(row)),
+      next: rest.length > limit && last ? { key: keyOf(last), id: last.id } : null,
+      total: rows.length,
+    };
   }
 
   async write(followUp: BotFollowUpEntity, job: FollowUpJob | null): Promise<boolean> {

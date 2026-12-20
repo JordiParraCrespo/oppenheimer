@@ -1,9 +1,14 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { AutomationListStatus } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { AutomationEntity } from '../domain/automation.entity';
 import type { AutomationTriggerProps } from '../domain/automation.types';
 import type { WorkspaceLimits } from '../domain/automation-limits.policy';
-import type { WatchedSubject } from '../domain/automation-read.types';
+import type {
+  AutomationFacets,
+  AutomationListFilter,
+  WatchedSubject,
+} from '../domain/automation-read.types';
 import type { AutomationRunEntity } from '../domain/automation-run.entity';
 
 /** A trigger that matched an event, with the automation it belongs to. */
@@ -29,6 +34,14 @@ export interface FiringContext {
   recent: { automation: number; workspace: number };
 }
 
+/** One page, oldest first, with what each status pill holds under the other filters. */
+export interface AutomationRowsPage {
+  items: AutomationEntity[];
+  /** The rows the filter keeps, status included: what the pager counts. */
+  total: number;
+  counts: Record<AutomationListStatus, number>;
+}
+
 export interface AutomationRepositoryPort {
   /** The automation, its first revision and its triggers, in one transaction. */
   insert(entity: AutomationEntity): Promise<void>;
@@ -40,17 +53,21 @@ export interface AutomationRepositoryPort {
    */
   save(entity: AutomationEntity, expectedVersion: number): Promise<'saved' | 'conflict'>;
 
-  /**
-   * The live session automations the caller can reach, oldest first (the
-   * sidebar's order); one project's, given one.
-   */
-  findSessions(scope: AccessScope, filters: { projectId?: string }): Promise<AutomationEntity[]>;
-
-  /** One bot's live routines, oldest first (its Routines tab). */
+  /** One bot's live routines, oldest first, every one: what its chat tools read. */
   findRoutinesOfBot(scope: AccessScope, botId: string): Promise<AutomationEntity[]>;
 
-  /** Every bot's live routines the caller can reach, oldest first (`/automations`). */
-  findRoutines(scope: AccessScope): Promise<AutomationEntity[]>;
+  /** One page of the live automations the caller can reach, oldest first. */
+  page(
+    scope: AccessScope,
+    filter: AutomationListFilter,
+    page: { page: number; limit: number },
+  ): Promise<AutomationRowsPage>;
+
+  /** The owners and trigger sources of the caller's live automations of one kind, unfiltered. */
+  facets(
+    scope: AccessScope,
+    runTarget: AutomationListFilter['runTarget'],
+  ): Promise<AutomationFacets>;
 
   /** `None` for a missing, deleted or out-of-scope automation. */
   findOneById(scope: AccessScope, id: string): Promise<Option<AutomationEntity>>;

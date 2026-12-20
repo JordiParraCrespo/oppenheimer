@@ -1,6 +1,8 @@
 'use client';
 
 import type { BotDocumentName } from '@oppenheimer/shared/schemas/bot';
+import type { BotFollowUpsQuery } from '../modules/bots/bot.entity';
+import type { RoutinesFilter } from '../modules/bots/bots.repository';
 
 /**
  * Query key factory for the `bots` feature. A bot's documents and memory hang
@@ -24,6 +26,8 @@ export const botsKeys = {
   // What every bot of the reader's knows about them (Settings → Memory):
   // apart from any one bot's, so a write to a fact about them refreshes both.
   personMemory: () => [...botsKeys.all, 'person-memory'] as const,
+  personAbout: () => [...botsKeys.personMemory(), 'about'] as const,
+  personFacts: () => [...botsKeys.personMemory(), 'facts'] as const,
   skills: (id: string) => [...botsKeys.detail(id), 'skills'] as const,
   skillList: (id: string) => [...botsKeys.skills(id), 'list'] as const,
   permissions: (id: string) => [...botsKeys.detail(id), 'permissions'] as const,
@@ -35,12 +39,21 @@ export const botsKeys = {
   usage: (id: string) => [...botsKeys.detail(id), 'usage'] as const,
   loop: (id: string) => [...botsKeys.detail(id), 'loop'] as const,
   followUps: (id: string) => [...botsKeys.detail(id), 'follow-ups'] as const,
+  followUpsOf: (id: string, query: BotFollowUpsQuery) =>
+    [
+      ...botsKeys.followUps(id),
+      { status: query.status ?? null, limit: query.limit ?? null },
+    ] as const,
   suggestion: (id: string) => [...botsKeys.detail(id), 'suggestion'] as const,
   routines: (id: string) => [...botsKeys.detail(id), 'routines'] as const,
+  /** The Routines tab's pages, oldest first, read one after the other. */
   routineList: (id: string) => [...botsKeys.routines(id), 'list'] as const,
+  /** The chat panel's next ones: the soonest runs, then the paused. */
+  routineNext: (id: string) => [...botsKeys.routines(id), 'next'] as const,
   // Every bot's, for `/automations`: apart from any one bot's, so a write to
   // one routine refreshes both by name.
   allRoutines: () => [...botsKeys.all, 'routine', 'list'] as const,
+  allRoutinePage: (filter: RoutinesFilter) => [...botsKeys.allRoutines(), filter] as const,
   conversation: (id: string) => [...botsKeys.detail(id), 'conversation'] as const,
   // The pages older than the conversation's window the reader scrolled up into: only loading one writes it.
   olderMessages: (id: string) => [...botsKeys.detail(id), 'older-messages'] as const,

@@ -219,7 +219,8 @@ describe('bots (integration)', () => {
       ['instructions', 1],
     ]);
     const history = await documents.findRevisions(scope(), bea.id, 'soul', 50);
-    expect(history).toMatchObject([
+    expect(history.next).toBeNull();
+    expect(history.items).toMatchObject([
       { revision: 1, content: 'You are Bea.', author: 'user', authorUserId: userId },
     ]);
   });
@@ -378,7 +379,7 @@ describe('bots (integration)', () => {
     const current = (await documents.findOne(scope(), bot.id, 'instructions')).unwrap();
     expect([current.content, current.revision]).toEqual(['Ship on Thursdays.', 2]);
     const history = await documents.findRevisions(scope(), bot.id, 'instructions', 50);
-    expect(history.map((revision) => [revision.revision, revision.content])).toEqual([
+    expect(history.items.map((revision) => [revision.revision, revision.content])).toEqual([
       [2, 'Ship on Thursdays.'],
       [1, ''],
     ]);
@@ -398,12 +399,41 @@ describe('bots (integration)', () => {
 
     const history = await documents.findRevisions(scope(), bot.id, 'soul', 2);
     expect(
-      history.map((revision) => [revision.revision, revision.content, revision.revertedFrom]),
+      history.items.map((revision) => [revision.revision, revision.content, revision.revertedFrom]),
     ).toEqual([
       [4, 'one', 2],
       [3, 'two', null],
     ]);
+    expect(history.next).toBe(3);
     expect((await documents.findRevision(scope(), bot.id, 'soul', 2 ** 40)).isNone()).toBe(true);
+  });
+
+  // What breaks this: the history read as one capped page (the newest 50,
+  // and nothing older reachable), or a cursor that skips or repeats a revision.
+  it('walks a history longer than a page down to the first revision, each once, newest first', async () => {
+    const bot = await create('Ana');
+    for (let index = 2; index <= 7; index += 1) {
+      const document = (await documents.findOne(scope(), bot.id, 'soul')).unwrap();
+      document.write({
+        content: `soul ${index}`,
+        baseRevision: document.revision,
+        actor: userActor(userId),
+      });
+      expect(await documents.save(document)).toBe('saved');
+    }
+
+    const walked: number[] = [];
+    const pages: number[] = [];
+    let before: number | undefined;
+    do {
+      const page = await documents.findRevisions(scope(), bot.id, 'soul', 3, before);
+      walked.push(...page.items.map((revision) => revision.revision));
+      pages.push(page.items.length);
+      before = page.next ?? undefined;
+    } while (before !== undefined && pages.length < 5);
+
+    expect(walked).toEqual([7, 6, 5, 4, 3, 2, 1]);
+    expect(pages).toEqual([3, 3, 1]);
   });
 
   it('lets only one of two adders take the last memory place', async () => {
@@ -532,9 +562,69 @@ describe('bots (integration)', () => {
       'Eva works in Lisbon.',
     ]);
     // Settings → Memory: every bot of the caller's, nobody else's, about them only.
-    expect(seen(await memory.findAboutPerson(scope()))).toEqual([
+    expect(seen((await memory.findAboutPerson(scope(), 50)).items)).toEqual([
       ['Ana prefers squash merges.', 'profile', 'person', true],
     ]);
+    expect(await memory.countAboutPerson(scope())).toBe(1);
+  });
+
+  // What breaks this: Settings → Memory read as every fact of every bot at
+  // once (up to 500 a bot, times the bots), or a walk across the bots that
+  // pages each bot apart, keys on a `Date` (dropping microseconds) or breaks
+  // a tie on the time by anything but the id, so a fact is read twice or never.
+  it('walks the facts about the person past one page across their bots, newest first, each once', async () => {
+    const ana = await create('Ana');
+    const bea = await create('Bea');
+    const cy = await create('Cy');
+    const otherUserId = randomUUID();
+    await dataSource.query(
+      `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
+       VALUES ($1, 'Eva', $2, 'Eva', 'Ruiz')`,
+      [otherUserId, `${otherUserId}@example.com`],
+    );
+    const evas = await create('Evas', { createdBy: otherUserId });
+    const keep = async (bot: BotEntity, at: string, kept: { scope?: 'person' } = {}) => {
+      const fact = BotMemoryFactEntity.createNew({
+        organizationId,
+        botId: bot.id,
+        content: `${bot.name} at ${at}`,
+        ...kept,
+        actor: { kind: 'bot' },
+      });
+      expect(await memory.insert(fact, 10)).toBe('inserted');
+      // Microseconds, which no `Date` carries, set by hand.
+      await dataSource.query(`UPDATE bot_memory_fact SET "createdAt" = $2 WHERE id = $1`, [
+        fact.id,
+        at,
+      ]);
+      return fact.id;
+    };
+    const oldest = await keep(cy, '2026-10-01 08:00:00+00', { scope: 'person' });
+    const tied = [
+      await keep(ana, '2026-10-02 08:00:00+00', { scope: 'person' }),
+      await keep(bea, '2026-10-02 08:00:00+00', { scope: 'person' }),
+    ]
+      .sort()
+      .reverse();
+    const older = await keep(bea, '2026-10-03 08:00:00.0001+00', { scope: 'person' });
+    const newer = await keep(ana, '2026-10-03 08:00:00.0002+00', { scope: 'person' });
+    const newest = await keep(cy, '2026-10-04 08:00:00+00', { scope: 'person' });
+    await keep(ana, '2026-10-05 08:00:00+00');
+    await keep(evas, '2026-10-05 09:00:00+00', { scope: 'person' });
+
+    const walked: string[] = [];
+    const pages: number[] = [];
+    let after: Awaited<ReturnType<typeof memory.findAboutPerson>>['next'] = null;
+    do {
+      const page = await memory.findAboutPerson(scope(), 2, after ?? undefined);
+      walked.push(...page.items.map((fact) => fact.id));
+      pages.push(page.items.length);
+      after = page.next;
+    } while (after && pages.length < 10);
+
+    expect(walked).toEqual([newest, newer, older, ...tied, oldest]);
+    expect(pages).toEqual([2, 2, 2]);
+    expect(await memory.countAboutPerson(scope())).toBe(6);
   });
 
   // What breaks this: a save that writes a second row, or keeps the old text,
@@ -569,7 +659,7 @@ describe('bots (integration)', () => {
     expect((await bots.findOneById(scope(), theirs.id)).isNone()).toBe(true);
     expect(await bots.findAll(scope())).toEqual([]);
     expect(await documents.findAll(scope(), theirs.id)).toEqual([]);
-    expect(await documents.findRevisions(scope(), theirs.id, 'soul', 50)).toEqual([]);
+    expect((await documents.findRevisions(scope(), theirs.id, 'soul', 50)).items).toEqual([]);
     expect(await memory.findAll(scope(), theirs.id)).toEqual([]);
     expect(await bots.findAll(scopeOf(null))).toEqual([]);
   });

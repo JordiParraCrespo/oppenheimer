@@ -16,6 +16,7 @@ import { QueueModule } from '../queue/queue.module';
 import { UsersModule } from '../users/user.module';
 import { AutomationAccountErasure } from './application/automation-account-erasure.resolver';
 import { AutomationLimitsResolver } from './application/automation-limits.resolver';
+import { AutomationListingResolver } from './application/automation-listing.resolver';
 import { AutomationPlanFactory } from './application/automation-plan.factory';
 import type { AutomationRunTargetPort } from './application/automation-run-target.port';
 import { AutomationRunTargetRegistry } from './application/automation-run-target.registry';
@@ -101,6 +102,7 @@ import { FindAutomationsQueryHandler } from './queries/find-automations/find-aut
 import { FindBotRoutineRefQueryHandler } from './queries/find-bot-routine-ref/find-bot-routine-ref.query-handler';
 import { FindBotRoutinesHttpController } from './queries/find-bot-routines/find-bot-routines.http.controller';
 import { FindBotRoutinesQueryHandler } from './queries/find-bot-routines/find-bot-routines.query-handler';
+import { FindEveryBotRoutineQueryHandler } from './queries/find-every-bot-routine/find-every-bot-routine.query-handler';
 import { FindRoutinesHttpController } from './queries/find-routines/find-routines.http.controller';
 import { FindRoutinesQueryHandler } from './queries/find-routines/find-routines.query-handler';
 import { FindRunHistoryHttpController } from './queries/find-run-history/find-run-history.http.controller';
@@ -166,6 +168,7 @@ const queryHandlers: Provider[] = [
   PreviewTriggerQueryHandler,
   FindAutomationSettingsQueryHandler,
   FindBotRoutinesQueryHandler,
+  FindEveryBotRoutineQueryHandler,
   FindBotRoutineRefQueryHandler,
   FindWatchedSubjectsQueryHandler,
   FindRoutinesQueryHandler,
@@ -215,6 +218,7 @@ const queryHandlers: Provider[] = [
     BotRoutineResolver,
     RoutineWebhookResolver,
     AutomationLimitsResolver,
+    AutomationListingResolver,
     BranchSessionBotsResolver,
     OwnerScopeResolver,
     RunDispatchResolver,

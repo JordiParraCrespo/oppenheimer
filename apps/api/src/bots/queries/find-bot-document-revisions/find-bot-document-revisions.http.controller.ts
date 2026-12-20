@@ -19,7 +19,11 @@ import {
 } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import { BOT_DOCUMENT_NAMES } from '@oppenheimer/shared';
+import {
+  BOT_DOCUMENT_NAMES,
+  BOT_REVISIONS_PAGE_DEFAULT,
+  BOT_REVISIONS_PAGE_MAX,
+} from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -27,9 +31,11 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { BotDocumentMapper } from '../../bot-document.mapper';
-import type { BotDocumentRevision } from '../../domain/bot.types';
-import { BotDocumentRevisionResponseDto } from '../../dtos/bot-document-revision.response.dto';
-import { FindBotDocumentRevisionsQuery } from './find-bot-document-revisions.query';
+import { BotDocumentRevisionPageResponseDto } from '../../dtos/bot-document-revision.response.dto';
+import {
+  FindBotDocumentRevisionsQuery,
+  type FindBotDocumentRevisionsResult,
+} from './find-bot-document-revisions.query';
 import { FindBotDocumentRevisionsRequest } from './find-bot-document-revisions.request.dto';
 
 @ApiTags('Bots')
@@ -50,16 +56,12 @@ export class FindBotDocumentRevisionsHttpController {
   @RequireScopes('bots:read')
   @ApiOperation({
     summary: 'Read a bot document’s revisions',
-    description: 'Newest first, at most `limit` (50 unless asked, 100 at most).',
+    description: `One page of the document's revisions, the newest first. A page holds \`limit\` revisions (${BOT_REVISIONS_PAGE_DEFAULT} unless asked, ${BOT_REVISIONS_PAGE_MAX} at most); send \`meta.nextCursor\` back as \`cursor\` for the older ones, until it is null. The walk goes by revision number, so a revision written between two pages is never read twice.`,
   })
   @ApiParam({ name: 'name', enum: BOT_DOCUMENT_NAMES })
-  @ApiQuery({
-    name: 'limit',
-    required: false,
-    type: Number,
-    description: 'At most 100; 50 unless asked.',
-  })
-  @ApiResponse({ status: 200, type: [BotDocumentRevisionResponseDto] })
+  @ApiQuery({ name: 'limit', required: false, type: Number, example: BOT_REVISIONS_PAGE_DEFAULT })
+  @ApiQuery({ name: 'cursor', required: false, type: String })
+  @ApiResponse({ status: 200, type: BotDocumentRevisionPageResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })
   @ApiProblemResponse({ status: 404, description: 'Bot document not found', code: 'BOTS_005' })
   async list(
@@ -67,11 +69,19 @@ export class FindBotDocumentRevisionsHttpController {
     @Param('id', new ParseUUIDPipe()) botId: string,
     @Param('name') name: string,
     @Query() query: FindBotDocumentRevisionsRequest,
-  ): Promise<BotDocumentRevisionResponseDto[]> {
-    const revisions = await this.queryBus.execute<
+  ): Promise<BotDocumentRevisionPageResponseDto> {
+    const read = await this.queryBus.execute<
       FindBotDocumentRevisionsQuery,
-      BotDocumentRevision[]
-    >(new FindBotDocumentRevisionsQuery({ scope, botId, name, limit: query.limit }));
-    return revisions.map((revision) => this.mapper.revisionToResponse(revision));
+      FindBotDocumentRevisionsResult
+    >(
+      new FindBotDocumentRevisionsQuery({
+        scope,
+        botId,
+        name,
+        limit: query.limit,
+        cursor: query.cursor,
+      }),
+    );
+    return this.mapper.revisionPageToResponse(read.page, read.name, query.limit);
   }
 }

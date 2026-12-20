@@ -88,7 +88,7 @@ test('a form is submitted at its own route, and the bot is told the values', asy
   });
   // It is not an approval: nothing to approve.
   const approvals = await api.get(`/api/v1/bots/${bot.id}/approvals?status=pending`);
-  expect(await approvals.json()).toEqual([]);
+  expect((await approvals.json()).data).toEqual([]);
 
   const submit = (values: Record<string, unknown>) =>
     api.post(`/api/v1/bots/${bot.id}/forms/${formId}/submit`, { data: { values } });

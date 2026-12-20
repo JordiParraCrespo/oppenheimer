@@ -66,14 +66,18 @@ test('a mail routine says how its account is doing and how each run ended', asyn
   await expect(details).not.toContainText('Lyon');
 
   // The API says the same, each answer on its own field.
-  const [stored] = (await (await owner.api.get(`/api/v1/bots/${bot.id}/routines`)).json()) as {
-    recentRuns: {
-      status: string;
-      skipReason: string | null;
-      report: string | null;
-      notice: string | null;
+  const {
+    data: [stored],
+  } = (await (await owner.api.get(`/api/v1/bots/${bot.id}/routines`)).json()) as {
+    data: {
+      recentRuns: {
+        status: string;
+        skipReason: string | null;
+        report: string | null;
+        notice: string | null;
+      }[];
     }[];
-  }[];
+  };
   expect(stored.recentRuns).toEqual([
     expect.objectContaining({ status: 'completed', report: 'replied', notice: 'failed' }),
     expect.objectContaining({

@@ -1,8 +1,13 @@
 import { Injectable } from '@nestjs/common';
+import type { KeysetPage } from '@oppenheimer/backend-ddd';
 import { type MailPlan, mailPlanSchema } from '@oppenheimer/shared';
 import { MailSendOrmEntity } from './database/mail-send.orm-entity';
 import { MailSendEntity } from './domain/mail-send.entity';
-import { ScheduledMailResponseDto } from './dtos/scheduled-mail.response.dto';
+import { encodeScheduledMailCursor } from './domain/scheduled-mail-cursor.policy';
+import {
+  type ScheduledMailPageResponseDto,
+  ScheduledMailResponseDto,
+} from './dtos/scheduled-mail.response.dto';
 
 @Injectable()
 export class MailSendMapper {
@@ -37,6 +42,17 @@ export class MailSendMapper {
     dto.scheduledFor = (entity.scheduledFor ?? entity.createdAt).toISOString();
     dto.botId = entity.botId;
     return dto;
+  }
+
+  /** A page of Settings' list, with the cursor of the later sends. */
+  toScheduledPageResponse(
+    page: KeysetPage<MailSendEntity>,
+    limit: number,
+  ): ScheduledMailPageResponseDto {
+    return {
+      data: page.items.map((send) => this.toScheduledResponse(send)),
+      meta: { limit, nextCursor: page.next ? encodeScheduledMailCursor(page.next) : null },
+    };
   }
 
   toDomain(record: MailSendOrmEntity): MailSendEntity {
