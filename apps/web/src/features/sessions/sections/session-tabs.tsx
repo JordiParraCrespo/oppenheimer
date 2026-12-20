@@ -208,7 +208,6 @@ export function SessionTabs({
         {menuTab?.kind === 'session' ? (
           <SessionTabSessionMenu
             sessionId={menuTab.id}
-            open={menu?.open === true}
             pane={menuPane}
             onPaneChange={setMenuPane}
             at={menu?.at ?? null}

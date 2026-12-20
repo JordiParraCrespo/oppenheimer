@@ -256,7 +256,6 @@ export function SessionsSidebarBody() {
               selecting ? (
                 <SessionsSelectionBar
                   sessions={visible}
-                  projects={projects}
                   onDelete={setDeletingMany}
                   onWrite={setFailure}
                 />

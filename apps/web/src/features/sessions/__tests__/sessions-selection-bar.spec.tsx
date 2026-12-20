@@ -12,6 +12,8 @@ import { SessionsSelectionBar } from '../sections/sessions-selection-bar';
  * The selection bar's Move searches the projects the way a row's own menu
  * does: when every picked row is in one project, that project is found, ticked
  * as current and not a target, rather than a pick that quietly moves nothing.
+ * The search is the API's, so a project past the walk of every project is a
+ * target too: a regression offered only the walk's projects.
  */
 
 vi.mock('react-i18next', () => ({
@@ -20,10 +22,26 @@ vi.mock('react-i18next', () => ({
 }));
 
 const mutateAsync = vi.fn(async () => {});
-vi.mock('@oppenheimer/frontend-consumer/react', () => ({
-  useMoveSession: () => ({ mutateAsync, isPending: false }),
-  useSetSessionsMuted: () => ({ mutate: vi.fn() }),
-}));
+/** Every project the API holds, the walk's and the ones past it. */
+const api = vi.hoisted(() => ({ projects: [] as { id: string; name: string }[] }));
+vi.mock('@oppenheimer/frontend-consumer/react', async () => {
+  const { useState } = await import('react');
+  return {
+    useMoveSession: () => ({ mutateAsync, isPending: false }),
+    useSetSessionsMuted: () => ({ mutate: vi.fn() }),
+    // The API's search, as the double runs it: the name holds the typed text.
+    useProjectPicker: () => {
+      const [query, search] = useState('');
+      const items = api.projects.filter((row) =>
+        row.name.toLowerCase().includes(query.toLowerCase()),
+      );
+      return { items, query, search, loading: false, more: 0, failed: null, retry: () => {} };
+    },
+    useProject: (id: string | undefined) => ({
+      data: api.projects.find((row) => row.id === id),
+    }),
+  };
+});
 vi.mock('@oppenheimer/frontend-web', async (original) => ({
   ...(await original<typeof import('@oppenheimer/frontend-web')>()),
   notifySuccess: vi.fn(),
@@ -37,10 +55,12 @@ afterEach(() => {
 const project = (id: string, name: string) =>
   new ProjectEntity(id, name, id, id === 'u', null, null, [], new Date(), new Date());
 
-const projects = [
+api.projects = [
   project('p1', 'Superseo'),
   project('p2', 'XRP Mobile'),
   project('u', 'Unassigned'),
+  // Past the walk of every project: only the API's search finds it.
+  project('p-far', 'Far away'),
 ];
 
 function renderBar(picked: { id: string; projectId: string }[]) {
@@ -60,7 +80,6 @@ function renderBar(picked: { id: string; projectId: string }[]) {
     <SessionSelectionContext.Provider value={store}>
       <SessionsSelectionBar
         sessions={picked.map((row) => sessionEntity(row))}
-        projects={projects}
         onDelete={() => {}}
         onWrite={() => {}}
       />
@@ -93,6 +112,16 @@ describe('SessionsSelectionBar move', () => {
     fireEvent.click(screen.getByRole('option', { name: 'XRP Mobile' }));
     expect(mutateAsync).toHaveBeenCalledTimes(2);
     expect(mutateAsync).toHaveBeenCalledWith({ id: 'a', projectId: 'p2' });
+  });
+
+  it('moves the rows to a project past the walk of every project', () => {
+    renderBar([{ id: 'a', projectId: 'p1' }]);
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'common.search.projects' }), {
+      target: { value: 'far' },
+    });
+    fireEvent.click(screen.getByRole('option', { name: 'Far away' }));
+    expect(mutateAsync).toHaveBeenCalledWith({ id: 'a', projectId: 'p-far' });
   });
 
   it('ticks nothing when the picked rows are spread over projects', () => {

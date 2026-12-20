@@ -14,7 +14,6 @@ import { useMoveSession, useSetSessionsMuted } from '@oppenheimer/frontend-consu
 import { notifySuccess } from '@oppenheimer/frontend-web';
 import { useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MoveProjectList } from '../components/move-project-list';
 import { SessionsSelectionMenu } from '../components/sessions-selection-menu';
 import { SessionPinsContext } from '../hooks/use-session-pins';
 import {
@@ -23,8 +22,9 @@ import {
   useSessionSelectionActions,
 } from '../hooks/use-session-selection';
 import { useAllUnread } from '../hooks/use-session-unread';
-import { currentProjectOf, moveProjectOptions } from '../lib/session-groups';
+import { currentProjectOf } from '../lib/session-groups';
 import { sessionUnread } from '../lib/session-unread';
+import { MoveProjectPicker } from './move-project-picker';
 
 /**
  * The sidebar's head while rows are picked, in the Projects line's place: how
@@ -44,13 +44,11 @@ import { sessionUnread } from '../lib/session-unread';
  */
 export function SessionsSelectionBar({
   sessions,
-  projects,
   onDelete,
   onWrite,
 }: {
   /** The rows the sidebar draws, filtered and searched. */
   sessions: SessionEntity[];
-  projects: ProjectEntity[];
   onDelete: (sessions: SessionEntity[]) => void;
   onWrite: (error: Error | null) => void;
 }) {
@@ -108,12 +106,6 @@ export function SessionsSelectionBar({
     }
   }
 
-  const moveOptions = moveProjectOptions(t, projects, current);
-  function moveToId(projectId: string) {
-    const project = projects.find((each) => each.id === projectId);
-    if (project) void moveTo(project);
-  }
-
   return (
     <SidebarListHead label={t('sessions.selection.count', { count: picked.length })}>
       <IconButton
@@ -143,12 +135,11 @@ export function SessionsSelectionBar({
             <DropdownMenuLabel>{t('sessions.sidebar.moveTitle')}</DropdownMenuLabel>
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
-          <MoveProjectList
-            options={moveOptions}
-            value={current}
-            onPick={(projectId) => {
+          <MoveProjectPicker
+            current={current}
+            onPick={(project) => {
               setMoveOpen(false);
-              moveToId(projectId);
+              void moveTo(project);
             }}
           />
         </DropdownMenuContent>
@@ -180,9 +171,16 @@ export function SessionsSelectionBar({
         onUnreadChange={markUnread}
         allMuted={allMuted}
         onMutedChange={mute}
-        moveOptions={moveOptions}
-        currentProjectId={current}
-        onMove={moveToId}
+        moveList={(onPicked) => (
+          <MoveProjectPicker
+            size="sm"
+            current={current}
+            onPick={(project) => {
+              onPicked();
+              void moveTo(project);
+            }}
+          />
+        )}
         moveDisabled={move.isPending}
         onDelete={() => onDelete(picked)}
         onClear={clear}

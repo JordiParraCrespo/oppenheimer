@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SessionRowMenu } from '../components/session-row-menu';
+import { MoveProjectPicker } from '../sections/move-project-picker';
 
 /**
  * Move to project… over a workspace's projects: the pane searches them, so a
@@ -15,6 +16,30 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
   initReactI18next: { type: '3rdParty', init: () => {} },
 }));
+
+const projects = vi.hoisted(() => [
+  { id: 'p1', name: 'Peersyst security', isUnassigned: false },
+  { id: 'p2', name: 'Superseo', isUnassigned: false },
+  { id: 'p3', name: 'XRP Mobile', isUnassigned: false },
+  { id: 'u', name: 'Unassigned', isUnassigned: true },
+]);
+
+vi.mock('@oppenheimer/frontend-consumer/react', async () => {
+  const { useState } = await import('react');
+  return {
+    // The API's search, as the double runs it: the name holds the typed text.
+    useProjectPicker: () => {
+      const [query, search] = useState('');
+      const items = projects.filter((row) =>
+        (row.isUnassigned ? 'projects.unassigned' : row.name)
+          .toLowerCase()
+          .includes(query.toLowerCase()),
+      );
+      return { items, query, search, loading: false, more: 0, failed: null, retry: () => {} };
+    },
+    useProject: (id: string | undefined) => ({ data: projects.find((row) => row.id === id) }),
+  };
+});
 
 // jsdom draws no layout, so it has no scrollIntoView; the pane calls it on each arrow.
 const scrolled = vi.fn();
@@ -44,13 +69,13 @@ function renderMenu(currentProjectId: string | null = null) {
       onRename={() => {}}
       onMove={onMove}
       onDelete={() => {}}
-      projects={[
-        { id: 'p1', name: 'Peersyst security' },
-        { id: 'p2', name: 'Superseo' },
-        { id: 'p3', name: 'XRP Mobile' },
-        { id: 'u', name: 'Unassigned', isUnassigned: true },
-      ]}
-      currentProjectId={currentProjectId}
+      moveList={(onPick) => (
+        <MoveProjectPicker
+          size="sm"
+          current={currentProjectId}
+          onPick={(project) => onPick(project.id)}
+        />
+      )}
     />,
   );
   fireEvent.click(screen.getByText('sessions.sidebar.move'));
@@ -146,8 +171,7 @@ describe('SessionRowMenu', () => {
         onRename={() => {}}
         onMove={() => {}}
         onDelete={() => {}}
-        projects={[]}
-        currentProjectId={null}
+        moveList={() => null}
       />,
     );
     // A regression back to a pane would need a click on its title first.

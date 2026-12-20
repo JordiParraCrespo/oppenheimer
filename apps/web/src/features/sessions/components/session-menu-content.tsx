@@ -7,8 +7,6 @@ import {
 } from '@oppenheimer/design-system-web';
 import type { ComponentProps, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { moveProjectOptions } from '../lib/session-groups';
-import { MoveProjectList } from './move-project-list';
 
 /** Which pane the menu shows: its first level, or one an item slid it to. */
 export type SessionMenuPane = 'root' | 'move';
@@ -18,8 +16,9 @@ export type SessionMenuPane = 'root' | 'move';
  * or a right-click on its tab. Move slides the menu to a pane rather than a
  * submenu, like the account menu's Appearance. The reader's own marks (unread
  * on this device, muted on every device) sit on the first level, one click
- * each. The project the session is in stays listed, ticked and not
- * choosable, so the pane says where the session is.
+ * each. The move pane's list is the caller's (`moveList`), which searches
+ * the projects; it is handed the pick, which moves the session and shuts
+ * the menu.
  *
  * Rename and Select are the sidebar's: rename types into the row, and Select
  * starts picking rows. A surface without them leaves them out. `children`
@@ -44,8 +43,7 @@ export function SessionMenuContent({
   onMove,
   onShare,
   onDelete,
-  projects,
-  currentProjectId,
+  moveList,
   children,
   ...position
 }: Pick<ComponentProps<typeof DropdownMenuContent>, 'align' | 'anchor' | 'side' | 'sideOffset'> & {
@@ -69,9 +67,8 @@ export function SessionMenuContent({
   /** Absent: a session with no terminal to share (a cloud one, shared at its vendor). */
   onShare?: () => void;
   onDelete: () => void;
-  projects: { id: string; name: string; isUnassigned?: boolean }[];
-  /** The project the session is in: shown ticked, and not a target. */
-  currentProjectId: string | null;
+  /** The move pane's list of projects, drawn while the pane is up; `onPick` moves the session. */
+  moveList: (onPick: (projectId: string) => void) => ReactNode;
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -130,20 +127,11 @@ export function SessionMenuContent({
       render: () => (
         <>
           {back(t('sessions.sidebar.moveTitle'))}
-          {projects.length === 0 ? (
-            <DropdownMenuItem disabled>{t('sessions.sidebar.moveNone')}</DropdownMenuItem>
-          ) : (
-            <MoveProjectList
-              size="sm"
-              options={moveProjectOptions(t, projects, currentProjectId)}
-              value={currentProjectId}
-              onPick={(projectId) => {
-                onMove(projectId);
-                onMoved();
-                onPaneChange('root');
-              }}
-            />
-          )}
+          {moveList((projectId) => {
+            onMove(projectId);
+            onMoved();
+            onPaneChange('root');
+          })}
         </>
       ),
     },
