@@ -33,7 +33,6 @@ const data = (
     open: 0,
     medianHours: null,
     p75Hours: null,
-    complete: true,
     latest: [],
   },
   ...over,
@@ -64,7 +63,6 @@ describe('AnalyticsSessionsFollowed', () => {
             open: 1,
             medianHours: 2,
             p75Hours: 2,
-            complete: true,
             latest: [
               { ...review, sessionId: 'a', title: 'Fix the parser', hours: null },
               { ...review, sessionId: 'b', number: 8, title: 'Add a cache', hours: 2 },
@@ -75,5 +73,38 @@ describe('AnalyticsSessionsFollowed', () => {
     );
     expect(screen.getByText('pullRequests.analytics.reviews.open')).toBeTruthy();
     expect(screen.getAllByText('2h 00m').length).toBeGreaterThan(0);
+    // Every review started is listed: nothing more to say.
+    expect(screen.queryByText('pullRequests.analytics.reviews.more')).toBeNull();
+  });
+
+  it('says how many review sessions the newest ones listed leave out', () => {
+    // The panel lists the newest few; the period held more. Saying nothing
+    // (or that the count was capped) drew the list as the whole period.
+    render(
+      <AnalyticsSessionsFollowed
+        data={data({
+          reviewSessions: {
+            started: 640,
+            finished: 640,
+            open: 0,
+            medianHours: 1,
+            p75Hours: 2,
+            latest: [
+              {
+                installationId: 'installation-1',
+                githubRepoId: 1,
+                number: 7,
+                repository: 'acme/web',
+                createdAt: '2026-12-04T10:00:00Z',
+                sessionId: 'a',
+                title: 'Fix the parser',
+                hours: 1,
+              },
+            ],
+          },
+        })}
+      />,
+    );
+    expect(screen.getByText('pullRequests.analytics.reviews.more')).toBeTruthy();
   });
 });

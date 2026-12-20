@@ -1,12 +1,16 @@
 import {
   type DefaultError,
+  type InfiniteData,
   type QueryKey,
   type UseQueryOptions,
   type UseQueryResult,
+  type UseSuspenseInfiniteQueryOptions,
+  type UseSuspenseInfiniteQueryResult,
   type UseSuspenseQueryOptions,
   type UseSuspenseQueryResult,
   useQueries as useTanstackQueries,
   useQuery as useTanstackQuery,
+  useSuspenseInfiniteQuery as useTanstackSuspenseInfiniteQuery,
   useSuspenseQueries as useTanstackSuspenseQueries,
   useSuspenseQuery as useTanstackSuspenseQuery,
 } from '@tanstack/react-query';
@@ -69,3 +73,27 @@ export const useSuspenseQueries = ((options: { queries: readonly object[] }) =>
     ...options,
     queries: options.queries.map((query) => ({ structuralSharing: shareEntities, ...query })),
   } as never)) as typeof useTanstackSuspenseQueries;
+
+/**
+ * TanStack Query's `useSuspenseInfiniteQuery`, sharing entities as
+ * {@link useQuery} does: a list read a page at a time, whose next page is
+ * `fetchNextPage`. It suspends and throws a first failure as
+ * {@link useSuspenseQuery} does; a later page that fails keeps the pages
+ * already read, with `isFetchNextPageError` and `error` on the result.
+ */
+export function useSuspenseInfiniteQuery<
+  TQueryFnData = unknown,
+  TError = DefaultError,
+  TQueryKey extends QueryKey = QueryKey,
+  TPageParam = unknown,
+>(
+  options: UseSuspenseInfiniteQueryOptions<
+    TQueryFnData,
+    TError,
+    InfiniteData<TQueryFnData, TPageParam>,
+    TQueryKey,
+    TPageParam
+  >,
+): UseSuspenseInfiniteQueryResult<InfiniteData<TQueryFnData, TPageParam>, TError> {
+  return useTanstackSuspenseInfiniteQuery({ structuralSharing: shareEntities, ...options });
+}

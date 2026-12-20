@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { PaginatedResponseDto } from '@oppenheimer/backend-core';
 import {
   PULL_REQUEST_LANES,
   PULL_REQUEST_SCOPES,
@@ -474,3 +475,24 @@ export class WatchedRepositoryDto {
   @ApiProperty({ description: 'Not watched until the caller switches it on.' })
   watching!: boolean;
 }
+
+/** Where the page is in the repositories the filter keeps. */
+export class WatchedRepositoryPageMetaDto {
+  @ApiProperty({ description: 'Repositories the filter keeps, across every page.' })
+  total!: number;
+
+  @ApiProperty({ example: 1 })
+  page!: number;
+
+  @ApiProperty({ example: 25 })
+  limit!: number;
+
+  @ApiProperty({ example: 2 })
+  totalPages!: number;
+}
+
+/** `GET /pulls/repositories`: one page of the repositories, by full name. */
+export class WatchedRepositoryPageDto extends PaginatedResponseDto(
+  WatchedRepositoryDto,
+  WatchedRepositoryPageMetaDto,
+) {}

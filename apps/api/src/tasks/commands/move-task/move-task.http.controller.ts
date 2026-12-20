@@ -49,7 +49,7 @@ export class MoveTaskHttpController {
   @ApiOperation({
     summary: 'Move a task on the board',
     description:
-      'Into `status`, directly after `afterTaskId` (a task of that column), or first when it is null. Only this task’s place changes; the column is never renumbered.',
+      'Into `status`, directly after `afterTaskId` (a task of that column), first when it is null, or after the column’s last task with `position: "end"` (and no `afterTaskId`). Only this task’s place changes; the column is never renumbered.',
   })
   @ApiResponse({ status: 200, type: TaskResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Task not found', code: 'TASKS_001' })

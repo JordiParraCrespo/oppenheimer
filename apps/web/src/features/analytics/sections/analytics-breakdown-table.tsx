@@ -12,15 +12,15 @@ import {
   formatTokens,
   formatUsd,
   formatWorkTime,
+  ListPager,
+  listPageOf,
+  useSearchPage,
 } from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
 import { useDeferredValue } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnalyticsBreakdownHead } from '../components/analytics-breakdown-head';
-import { AnalyticsPager } from '../components/analytics-pager';
 import { useAnalyticsBreakdownQuery } from '../hooks/use-analytics-breakdown-query';
-import { useAnalyticsPage } from '../hooks/use-analytics-page';
-import { breakdownPageOf } from '../lib/analytics-page';
 
 /**
  * One page of the breakdown, as the API answered it: each row's attended
@@ -33,7 +33,7 @@ export function AnalyticsBreakdownTable({ locale }: { locale: string }) {
   const { t } = useTranslation();
   const query = useDeferredValue(useAnalyticsBreakdownQuery());
   const { data, error } = useSuspenseAnalyticsBreakdown(query);
-  const { setPage } = useAnalyticsPage();
+  const { setPage } = useSearchPage();
   // Names in rows: blank until the list answers, unnamed if it never names one.
   const projects = useProjects({
     select: (list) => new Map(list.map((project) => [project.id, project.name])),
@@ -102,7 +102,7 @@ export function AnalyticsBreakdownTable({ locale }: { locale: string }) {
             <FigureTableCell from="2xl">{formatPoints(row.toolCalls, locale, 0)}</FigureTableCell>
           </FigureTableRow>
         ))}
-        <AnalyticsPager page={breakdownPageOf(data)} onPage={setPage} />
+        <ListPager page={listPageOf(data)} onPage={setPage} />
       </FigureTable>
     </>
   );

@@ -48,12 +48,20 @@ export {
 } from './outbox/outbox-relay';
 export { CursorCodec } from './paging/cursor-codec';
 export {
+  isPrintedTimestamptz,
   type KeysetCursor,
   type KeysetOrder,
   type KeysetPage,
   keysetAfter,
   keysetPage,
 } from './paging/keyset';
+export {
+  type KeysetCursorOptions,
+  type KeysetCursorPolicy,
+  keysetCursorOf,
+  type ListCursorPolicy,
+  listCursorOf,
+} from './paging/keyset-cursor';
 export { QueryBase } from './query.base';
 export { Paginated, type RepositoryPort } from './repository.port';
 export { RequestContextService } from './request-context.service';

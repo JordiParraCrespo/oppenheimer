@@ -125,7 +125,14 @@ on a pull request until the chat can answer questions about it.
 - **Watched repositories are set in Settings** (Settings → Watched
   repositories), and the queue's Watching scope links there. The policy
   the Settings frame draws under the list (Track, Starts in lane, Notify)
-  is not built; it is a visual, not a decision.
+  is not built; it is a visual, not a decision. **Changed 2026-12-19:**
+  `GET /v1/pulls/repositories` takes `watching`, `q` (a part of the
+  repository's name), `page` and `limit` (25, up to 100) and answers `{
+  data, meta: { total, page, limit, totalPages } }` by name; Settings lists
+  the watched ones a page at a time with **Load more repositories**, the
+  sidebar's count is the API's total, and Watch repositories searches the
+  API, its first 20 matches and "*n* more: type to narrow", instead of
+  every repository the installations reach filtered in the browser.
 - **The Merge confidence score is not built**; the export dropped it.
 - **The review session (owner, 2026-10-14)** answers §4's *Check out in a
   session* and open question 2: it is 0.2, one repository, and it lives

@@ -150,8 +150,10 @@ import { FindBotsHttpController } from './queries/find-bots/find-bots.http.contr
 import { FindBotsQueryHandler } from './queries/find-bots/find-bots.query-handler';
 import { FindModelProviderCredentialsHttpController } from './queries/find-model-provider-credentials/find-model-provider-credentials.http.controller';
 import { FindModelProviderCredentialsQueryHandler } from './queries/find-model-provider-credentials/find-model-provider-credentials.query-handler';
-import { FindPersonMemoryHttpController } from './queries/find-person-memory/find-person-memory.http.controller';
-import { FindPersonMemoryQueryHandler } from './queries/find-person-memory/find-person-memory.query-handler';
+import { FindPersonAboutHttpController } from './queries/find-person-about/find-person-about.http.controller';
+import { FindPersonAboutQueryHandler } from './queries/find-person-about/find-person-about.query-handler';
+import { FindPersonFactsHttpController } from './queries/find-person-facts/find-person-facts.http.controller';
+import { FindPersonFactsQueryHandler } from './queries/find-person-facts/find-person-facts.query-handler';
 import { FindUtilityModelHttpController } from './queries/find-utility-model/find-utility-model.http.controller';
 import { FindUtilityModelQueryHandler } from './queries/find-utility-model/find-utility-model.query-handler';
 
@@ -170,7 +172,8 @@ const httpControllers = [
   FindBotDocumentRevisionsHttpController,
   RevertBotDocumentHttpController,
   FindBotMemoryHttpController,
-  FindPersonMemoryHttpController,
+  FindPersonAboutHttpController,
+  FindPersonFactsHttpController,
   UpdatePersonAboutHttpController,
   CreateBotMemoryFactHttpController,
   ClearBotMemoryHttpController,
@@ -242,7 +245,8 @@ const queryHandlers: Provider[] = [
   FindBotDocumentRevisionsQueryHandler,
   FindBotMemoryQueryHandler,
   FindBotMemoryFactQueryHandler,
-  FindPersonMemoryQueryHandler,
+  FindPersonAboutQueryHandler,
+  FindPersonFactsQueryHandler,
   FindBotSkillsQueryHandler,
   FindBotComputerQueryHandler,
   FindBotComputerFileQueryHandler,

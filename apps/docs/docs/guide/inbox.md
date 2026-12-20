@@ -99,7 +99,7 @@ curl -sS "$OPPENHEIMER_API_URL/v1/inbox/reports/<id>" \
 # "status": "answered", "answer": "Fix it, and add a test at phone width."
 ```
 
-`GET /v1/inbox/reports?status=answered` lists every answered report, and `?status=open` those still waiting on you.
+`GET /v1/inbox/reports?status=answered` lists answered reports, newest first, and `?status=open` those still waiting on you. Each answer is one page of `data`, at most `limit` reports (100 at most); when `meta.nextCursor` is not `null`, pass it as `cursor`, with the same `status`, to read the next page.
 
 In the Inbox a report shows its pictures (select one to see it whole), its link, and a box for your answer. Once you send an answer the report leaves the Inbox; nothing is typed into a terminal and nobody is woken, so an agent that runs once a day sees your answer on its next run. A token that holds only the Inbox reports permissions cannot answer a report: answering takes the **Inbox** permission, which is yours.
 

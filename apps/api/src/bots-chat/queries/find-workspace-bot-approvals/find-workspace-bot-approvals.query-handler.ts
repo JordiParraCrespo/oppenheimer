@@ -11,8 +11,11 @@ import {
 } from './find-workspace-bot-approvals.query';
 
 /**
- * The workspace's approvals in one status across its bots, newest first, at
- * most {@link WORKSPACE_BOT_APPROVALS_MAX}: the Inbox's pending approvals. Both
+ * The workspace's approvals in one status across its bots, newest first: the
+ * Inbox's pending approvals. `pending` is read whole, since a bot holds one
+ * at most (`UQ_bot_approval_pending`) and the bots are read whole beside it;
+ * any other status is a history, the newest
+ * {@link WORKSPACE_BOT_APPROVALS_MAX}. Both
  * reads go through the caller's
  * scope, and an approval whose bot that scope cannot see is left out, so the
  * list is what the per-bot read (`GET /bots/:id/approvals`) would answer for
@@ -32,7 +35,11 @@ export class FindWorkspaceBotApprovalsQueryHandler
     status,
   }: FindWorkspaceBotApprovalsQuery): Promise<WorkspaceBotApproval[]> {
     const [approvals, bots] = await Promise.all([
-      this.approvals.findInWorkspace(scope, status, WORKSPACE_BOT_APPROVALS_MAX),
+      this.approvals.findInWorkspace(
+        scope,
+        status,
+        status === 'pending' ? null : WORKSPACE_BOT_APPROVALS_MAX,
+      ),
       this.bots.findAll(scope),
     ]);
     const names = new Map(bots.map((bot) => [bot.id, bot.name]));

@@ -4,8 +4,8 @@ import {
   type WhatsappChatRoute,
 } from '@oppenheimer/shared';
 import { WhatsappChatGrantEntity } from './whatsapp-chat-grant.entity';
-import type { WhatsappChat, WhatsappKnownChat } from './whatsapp-message.types';
-import { sameWhatsappNumber } from './whatsapp-number.policy';
+import type { WhatsappKnownChat } from './whatsapp-message.types';
+import { canonicalWhatsappNumber, sameWhatsappNumber } from './whatsapp-number.policy';
 
 /** One chat of a number as Settings lists it: what the number saw of it, and who answers it. */
 export interface WhatsappChatRouteRow {
@@ -19,6 +19,11 @@ export interface WhatsappChatRouteRow {
   grant: WhatsappChatGrantEntity | null;
   /** How an allowed chat stands; `ok` for one the number does not allow. */
   health: WhatsappChatHealth;
+  /**
+   * The owner's own chat with the number: listed first among People, always
+   * answered by the number's default bot, never routed.
+   */
+  isOwner: boolean;
 }
 
 /** What the number knows of its owner, to keep the owner's own chat and its own out. */
@@ -29,72 +34,70 @@ export interface WhatsappRouteAccount {
   isOwner(chatId: string): boolean;
 }
 
+/** One page of a number's chats, and the counts each narrowing of the list would leave. */
+export interface WhatsappChatRoutePage {
+  rows: WhatsappChatRouteRow[];
+  /** The chats the page is one of: of its tab, answered by its `by`, holding its words. */
+  total: number;
+  /** The page answered: the last one when the one asked for is past the end. */
+  page: number;
+  limit: number;
+  facets: WhatsappChatFacets;
+}
+
 /**
- * The chats Settings lists for a number: every chat it saw (newest first),
- * then those its device reports it can be reached in with no message kept
- * (its groups, then its contacts, as reported), then any it allows that is
- * neither, each with its grant. A chat seen with no name of its own takes
- * the one its device reports. The owner's
- * own chat and the number's chat with itself are not chats to route: the
- * first is always the owner's, the second nobody's. An allowed chat is
- * `stopped` while its person's stop holds, else `unanswered` when it is in
- * `unanswered`.
+ * What picking each narrowing would leave: each tab with the words applied,
+ * each "who answers" with the words and the tab applied, and the whole list
+ * with nothing applied (`count`, `answeredCount`).
  */
-export function whatsappChatRoutes(
-  account: WhatsappRouteAccount,
-  seen: readonly WhatsappChat[],
-  grants: readonly WhatsappChatGrantEntity[],
-  known: readonly WhatsappKnownChat[] = [],
-  unanswered: ReadonlySet<string> = new Set(),
-): WhatsappChatRouteRow[] {
-  const healthOf = (grant: WhatsappChatGrantEntity | null): WhatsappChatHealth => {
-    if (!grant) return 'ok';
-    if (grant.isStopped) return 'stopped';
-    return unanswered.has(grant.chatId) ? 'unanswered' : 'ok';
+export interface WhatsappChatFacets {
+  tabCounts: { group: number; person: number };
+  byCounts: {
+    all: number;
+    answered: number;
+    none: number;
+    default: number;
+    /** Per bot that answers at least one of them by name; any other bot answers none. */
+    bots: { botId: string; count: number }[];
   };
-  const grantOf = new Map(grants.map((grant) => [grant.chatId, grant]));
-  const knownName = new Map(known.map((chat) => [chat.chatId, chat.chatName]));
-  const rows: WhatsappChatRouteRow[] = seen.map((chat) => ({
-    chatId: chat.chatId,
-    chatKind: chat.chatKind,
-    chatName: chat.chatName ?? knownName.get(chat.chatId) ?? null,
-    messageCount: chat.messageCount,
-    lastAt: chat.last.sentAt,
-    grant: grantOf.get(chat.chatId) ?? null,
-    health: healthOf(grantOf.get(chat.chatId) ?? null),
-  }));
-  const listed = new Set(rows.map((row) => row.chatId));
-  const reported = [
-    ...known.filter((chat) => chat.chatKind === 'group'),
-    ...known.filter((chat) => chat.chatKind === 'direct'),
-  ];
-  for (const chat of reported) {
-    if (listed.has(chat.chatId)) continue;
-    listed.add(chat.chatId);
-    const grant = grantOf.get(chat.chatId) ?? null;
-    rows.push({
-      chatId: chat.chatId,
-      chatKind: chat.chatKind,
-      chatName: chat.chatName ?? grant?.chatName ?? null,
-      messageCount: 0,
-      lastAt: null,
-      grant,
-      health: healthOf(grant),
-    });
-  }
-  for (const grant of grants) {
-    if (listed.has(grant.chatId)) continue;
-    rows.push({
-      chatId: grant.chatId,
-      chatKind: grant.chatKind,
-      chatName: grant.chatName,
-      messageCount: 0,
-      lastAt: null,
-      grant,
-      health: healthOf(grant),
-    });
-  }
-  return rows.filter((row) => routable(account, row.chatId, row.chatKind));
+  count: number;
+  answeredCount: number;
+}
+
+/**
+ * How a chat stands: `stopped` while its person's stop holds, else
+ * `unanswered` when it is in `unanswered`; `ok` for one the number does not
+ * allow.
+ */
+export function whatsappChatHealth(
+  grant: WhatsappChatGrantEntity | null,
+  unanswered: ReadonlySet<string>,
+): WhatsappChatHealth {
+  if (!grant) return 'ok';
+  if (grant.isStopped) return 'stopped';
+  return unanswered.has(grant.chatId) ? 'unanswered' : 'ok';
+}
+
+/**
+ * The words a search of a number's chats holds, each to be found in a chat
+ * (its name, a person's number or its id), case aside: split on white space,
+ * each once.
+ */
+export function whatsappChatSearchWords(query: string | undefined): string[] {
+  return [...new Set((query ?? '').trim().split(/\s+/u).filter(Boolean))];
+}
+
+/**
+ * The forms of a number that are not chats to route, as
+ * `canonicalWhatsappNumber` writes them: the owner's own and the number's.
+ */
+export function unroutableWhatsappNumbers(account: {
+  ownerPhone: string | null;
+  phone: string | null;
+}): string[] {
+  return [account.ownerPhone, account.phone]
+    .filter((phone): phone is string => phone !== null)
+    .map(canonicalWhatsappNumber);
 }
 
 /**
@@ -150,8 +153,9 @@ export type WhatsappRouteRefusal =
  * Who answers `chatIds` from now on, as grants to write: `none` removes each
  * chat's grant (its messages are only kept); `default` and `bot` allow each
  * chat not allowed yet and set every one's bot (null: the number's default).
- * Only chats Settings lists may be named; the number never allows more than
- * `WHATSAPP_CHAT_GRANTS_MAX` chats. A chat already as asked writes nothing.
+ * Only chats Settings lists may be named (`rows`: those of `chatIds` it
+ * lists); the number, which allows `allowed` chats now, never allows more
+ * than `WHATSAPP_CHAT_GRANTS_MAX`. A chat already as asked writes nothing.
  */
 export function whatsappRouteChanges(
   account: WhatsappRouteAccount,
@@ -159,12 +163,13 @@ export function whatsappRouteChanges(
   chatIds: readonly string[],
   route: WhatsappChatRoute,
   botId: string | null,
+  allowed: number,
 ): WhatsappRouteChanges | WhatsappRouteRefusal {
   const rowOf = new Map(rows.map((row) => [row.chatId, row]));
   const changes: WhatsappRouteChanges = { insert: [], save: [], delete: [] };
   for (const chatId of new Set(chatIds)) {
     const row = rowOf.get(chatId);
-    if (!row) {
+    if (!row || row.isOwner) {
       return routable(account, chatId, 'direct')
         ? { kind: 'unknown', chatId }
         : { kind: 'not_routable', chatId };
@@ -193,8 +198,9 @@ export function whatsappRouteChanges(
       }),
     );
   }
-  const allowed = rows.filter((row) => row.grant).length - changes.delete.length;
-  if (allowed + changes.insert.length > WHATSAPP_CHAT_GRANTS_MAX) return { kind: 'limit' };
+  if (allowed - changes.delete.length + changes.insert.length > WHATSAPP_CHAT_GRANTS_MAX) {
+    return { kind: 'limit' };
+  }
   return changes;
 }
 

@@ -560,10 +560,15 @@ the outbox: no scheduler of its own, no heartbeat.
   cancel landed meanwhile; a look that runs anyway finds the follow-up
   ended at `report_check` and is quiet.
 - **Reading them.** `list_follow_ups` (the bot answers "any news?" from it,
-  without promising again) and `GET /v1/bots/:id/follow-ups` (`bots:read`):
-  active first, then the newest ended, each with its status (`active`,
-  `completed`, `cancelled`, `expired`), condition, rule, last outcome, last
-  verified state and when, evidence, next check and deadline.
+  without promising again) and `GET /v1/bots/:id/follow-ups` (`bots:read`),
+  each with its status (`active`, `completed`, `cancelled`, `expired`),
+  condition, rule, last outcome, last verified state and when, evidence,
+  next check and deadline. The route reads one page, newest first, in one
+  status (`?status=`) or all of them: at most 50 (`limit`), a keyset
+  cursor on when each was made (`meta.nextCursor`, refused in another
+  status), and `meta.total`, the count in that status, counted in SQL.
+  *Changed 2026-12-19:* it answered the active ones, then the newest ended,
+  50 in all, with no way past them.
 - **Where it answers.** The promise records the conversation it was made
   in; its looks run in the bot's console chat, as every look did. A promise
   made on Telegram, WhatsApp or Slack is told in the console, not back on

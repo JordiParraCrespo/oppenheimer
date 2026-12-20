@@ -1,4 +1,4 @@
-import type { AutomationTrigger } from '@oppenheimer/frontend-consumer';
+import { searchPage } from '@oppenheimer/frontend-web';
 import { z } from 'zod';
 
 /**
@@ -21,15 +21,22 @@ export type TriggerSource = (typeof TRIGGER_SOURCES)[number];
 export const listSearchFields = {
   status: z.enum(STATUS_TABS).optional().catch(undefined),
   trigger: z.enum(TRIGGER_SOURCES).optional().catch(undefined),
+  page: searchPage,
 };
 
-/** What a list's filter row reads and writes: its state in the URL, and a setter per facet. */
+/**
+ * What a list's filter row reads and writes: its state in the URL, and a
+ * setter per facet. A facet that changes goes back to the first page.
+ */
 export interface ListFilters {
   state: ListFilterState;
+  /** The page the API is asked for, from 1. */
+  page: number;
   dirty: boolean;
   setStatus: (status: StatusTab) => void;
   setOwner: (owner: string | null) => void;
   setTrigger: (trigger: TriggerSource | null) => void;
+  setPage: (page: number) => void;
   clear: () => void;
 }
 
@@ -40,40 +47,7 @@ export interface ListFilterState {
   trigger: TriggerSource | null;
 }
 
-interface Filterable {
-  isPaused: boolean;
-  triggers: readonly Pick<AutomationTrigger, 'source'>[];
-}
-
-function matchesStatus(item: Filterable, status: StatusTab): boolean {
-  if (status === 'all') return true;
-  return status === 'paused' ? item.isPaused : !item.isPaused;
-}
-
-/**
- * The items the filters keep, and each pill's count. The counts are taken
- * after the owner and trigger facets and before the status, so a pill says
- * what picking it would show.
- */
-export function filterList<T extends Filterable>(
-  items: readonly T[],
-  state: ListFilterState,
-  ownerOf: (item: T) => string,
-) {
-  const faceted = items.filter(
-    (item) =>
-      (state.owner === null || ownerOf(item) === state.owner) &&
-      (state.trigger === null || item.triggers.some((t) => t.source === state.trigger)),
-  );
-  const counts = Object.fromEntries(
-    STATUS_TABS.map((tab) => [tab, faceted.filter((item) => matchesStatus(item, tab)).length]),
-  ) as Record<StatusTab, number>;
-  return { rows: faceted.filter((item) => matchesStatus(item, state.status)), counts };
-}
-
-/** The trigger sources some item uses: the facet offers only those, so a pick never lands on nothing. */
-export function usedTriggerSources(items: readonly Filterable[]): TriggerSource[] {
-  return TRIGGER_SOURCES.filter((source) =>
-    items.some((item) => item.triggers.some((trigger) => trigger.source === source)),
-  );
+/** The sources of the API's facet the Trigger facet has a label for, in its order. */
+export function knownTriggerSources(sources: readonly string[]): TriggerSource[] {
+  return TRIGGER_SOURCES.filter((source) => sources.includes(source));
 }

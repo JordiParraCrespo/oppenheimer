@@ -11,6 +11,7 @@ import {
 import { AppError, callApi } from '@oppenheimer/frontend-core';
 import { PAGINATION } from '@oppenheimer/shared/constants';
 import { SESSION_FILE_MAX_BYTES } from '@oppenheimer/shared/protocol';
+import { SESSIONS_QUERY_MAX } from '@oppenheimer/shared/schemas/session';
 import type {
   AnswerSessionDecisionDto,
   SessionDecision,
@@ -21,6 +22,7 @@ import { CONSUMER_CONFIG } from '../../config';
 import type { CloudChatPage } from './chat/cloud-chat-feed';
 import {
   type AttachTicket,
+  type ClosedSessionsPage,
   type CreateSessionInput,
   type OpenedSessionWindow,
   type OpenSessionWindowInput,
@@ -262,14 +264,16 @@ export function toCreateSessionRequest(input: CreateSessionInput): CreateSession
 @injectable()
 export class SessionsRepository {
   /**
-   * Every session in the workspace that is not resolved, whatever the
-   * endpoint's page size: the sidebar groups, searches and filters the whole
-   * list in the browser, so a page would be a list that silently ends.
+   * The live set: every session in the workspace that is not closed
+   * (resolved), whatever the endpoint's page size. It is bounded by what is
+   * running, and the sidebar groups, searches and filters it whole in the
+   * browser, so a page would be a list that silently ends.
    *
-   * Resolved sessions are left out on the API (`resolved=false`): they are
-   * tombstones no list draws, and they pile up with every session closed, so
-   * walking them made each read of the list several requests (five at 499
-   * sessions with 20 open), on every refetch the workspace stream asks for.
+   * Closed sessions are left out on the API (`resolved=false`): they pile up
+   * with every session closed, so walking them made each read of the list
+   * several requests (five at 499 sessions with 20 open), on every refetch
+   * the workspace stream asks for. They are read a page at a time instead
+   * ({@link findClosedPage}).
    *
    * The list is walked **by cursor**, at the largest page the API allows, until
    * `meta.nextCursor` is null: no page pays for an offset or a count, and a
@@ -296,6 +300,38 @@ export class SessionsRepository {
         if (!next || next === cursor) return sessions;
         cursor = next;
       }
+    });
+  }
+
+  /**
+   * One page of the closed sessions, last activity first, narrowed to `q`
+   * when it is set (name, project name or repository, as the API matches
+   * it). Without `cursor` it is the first page, which the API counts; with
+   * one, the page after the one that issued it, uncounted.
+   */
+  findClosedPage(filter: {
+    q?: string;
+    unassigned?: boolean;
+    cursor?: string;
+  }): Promise<ClosedSessionsPage> {
+    return callApi(SessionsErrors.FETCH_LIST_FAILED, async (api) => {
+      const data = await api.body(
+        heyApiSdk.findSessions({
+          query: {
+            limit: CONSUMER_CONFIG.sessions.closedPageSize,
+            resolved: 'true',
+            ...(filter.q ? { q: searchableQuery(filter.q) } : {}),
+            ...(filter.q && filter.unassigned ? { unassigned: 'true' as const } : {}),
+            ...(filter.cursor ? { cursor: filter.cursor } : {}),
+          },
+        }),
+        (body) => Array.isArray(body.data),
+      );
+      return {
+        items: data.data.map(toEntity),
+        total: typeof data.meta.total === 'number' ? data.meta.total : null,
+        nextCursor: data.meta.nextCursor ?? null,
+      };
     });
   }
 
@@ -723,4 +759,18 @@ function toWindow(window: SessionTerminalWindowDto): SessionWindow {
         }
       : {}),
   };
+}
+
+/**
+ * A search the API takes: trimmed, and cut to its `SESSIONS_QUERY_MAX` UTF-16
+ * units on a code point, so a long paste is still a search rather than a 400
+ * that Try again can never get past, and no emoji is split in half.
+ */
+function searchableQuery(text: string): string {
+  let kept = '';
+  for (const point of text.trim()) {
+    if (kept.length + point.length > SESSIONS_QUERY_MAX) break;
+    kept += point;
+  }
+  return kept;
 }

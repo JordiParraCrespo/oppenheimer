@@ -532,7 +532,9 @@ export async function insertAttendedSessions(
      )
      INSERT INTO "session_attention"
        ("spanId", "hourStart", "organizationId", "userId", "sessionId", "openSeconds", "attendedSeconds")
-     SELECT gen_random_uuid(), date_trunc('hour', now()) - interval '1 hour', $1, $2, made."id",
+     -- The hour before this one, but never yesterday: the spec reads today.
+     SELECT gen_random_uuid(), GREATEST(date_trunc('hour', now()) - interval '1 hour', date_trunc('day', now())),
+            $1, $2, made."id",
             ($5::int - substr(made."name", 9)::int) * 5, ($5::int - substr(made."name", 9)::int) * 5
        FROM made`,
     [organizationId, userId, even, odd, count],
@@ -570,4 +572,50 @@ export async function insertToolCalls(
        FROM made, generate_series(0, $3::int - 1) AS n`,
     [organizationId, userId, count],
   );
+}
+
+/**
+ * `closed` closed sessions (resolved) named `Closed 0000`, `Closed 0001`, …,
+ * then one session for each of `named`, also closed, and `open` live ones
+ * named `Open 0000`, … in a new project of the workspace, as cloud sessions
+ * so they need no host. A close needs a host to answer it; these are what
+ * closes leave behind, written straight to the table. Returns the project id.
+ */
+export async function insertClosedSessions(
+  organizationId: string,
+  userId: string,
+  { closed, named = [], open = 0 }: { closed: number; named?: string[]; open?: number },
+): Promise<string> {
+  const [project] = await query<{ id: string }>(
+    `INSERT INTO "project" ("organizationId", "name", "slug")
+     VALUES ($1, 'Closed sessions', 'closed-' || substr(md5(random()::text), 1, 8))
+     RETURNING "id"`,
+    [organizationId],
+  );
+  const rows = [
+    ...Array.from({ length: closed }, (_, n) => ({
+      name: `Closed ${String(n).padStart(4, '0')}`,
+      state: 'resolved',
+    })),
+    ...named.map((name) => ({ name, state: 'resolved' })),
+    ...Array.from({ length: open }, (_, n) => ({
+      name: `Open ${String(n).padStart(4, '0')}`,
+      state: 'open',
+    })),
+  ];
+  await query(
+    `INSERT INTO "work_session"
+       ("organizationId", "projectId", "createdByUserId", "name", "slug", "agent", "place", "state")
+     SELECT $1, $2, $3, seed.name, 'closed-session-' || substr(md5(random()::text || seed.n), 1, 6),
+            'claude-code', 'cloud', seed.state
+       FROM unnest($4::text[], $5::text[]) WITH ORDINALITY AS seed(name, state, n)`,
+    [
+      organizationId,
+      project?.id,
+      userId,
+      rows.map((row) => row.name),
+      rows.map((row) => row.state),
+    ],
+  );
+  return project?.id ?? '';
 }

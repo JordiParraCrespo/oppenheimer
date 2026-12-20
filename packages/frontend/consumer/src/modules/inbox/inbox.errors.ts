@@ -11,4 +11,8 @@ export const InboxErrors = {
   FETCH_REPORTS_FAILED: { code: 'INBOX_CLIENT_004', message: 'Failed to load the reports' },
   READ_REPORT_IMAGE_FAILED: { code: 'INBOX_CLIENT_005', message: 'Failed to load the picture' },
   ANSWER_REPORT_FAILED: { code: 'INBOX_CLIENT_006', message: 'Failed to send the answer' },
+  REPORTS_STOPPED_SHORT: {
+    code: 'INBOX_CLIENT_007',
+    message: 'Not every report could be loaded',
+  },
 } as const satisfies Record<string, ErrorDefinition>;
