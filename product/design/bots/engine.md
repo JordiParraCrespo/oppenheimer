@@ -364,9 +364,9 @@ the owner accepts it.
    bot's host stays where it runs whatever the flag says. On `own` a bot has
    no engine tools yet (web search, a to-do list), and its prompt says so; a
    turn does not compact and a refused call is not retried, until the
-   layers below. Until the `FailoverPolicy` lands, a workspace on `own`
-   loses the SDKs' retries of a passing 429, 529 or network failure, so
-   `own` stays off real workspaces until then.
+   layers below. Without the `FailoverPolicy` a workspace on `own` lost
+   the SDKs' retries of a passing 429, 529 or network failure, so `own`
+   stayed off real workspaces until layer 4.
 4. **Retries** (§6), taken ahead of the session log because `own` cannot
    reach a real workspace without them. **Built 2026-12-20**: the
    `FailoverPolicy` port and `RetryFailoverPolicy`; the next key and a
