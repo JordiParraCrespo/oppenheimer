@@ -182,6 +182,16 @@ describe('scanSkillFiles', () => {
     expect(JSON.stringify(findings)).not.toContain(token);
   });
 
+  it('never shows key material that sits on the same line as a private key header', () => {
+    const material = 'MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQ'.repeat(6);
+    const { findings } = scanSkillFiles([
+      { path: 'SKILL.md', content: `-----BEGIN RSA PRIVATE KEY-----${material}` },
+    ]);
+
+    expect(findings.map((finding) => finding.rule)).toContain('private-key');
+    expect(JSON.stringify(findings)).not.toContain(material.slice(0, 20));
+  });
+
   it('cuts an excerpt on code points, never splitting a character', () => {
     const line = `sudo ${'😀'.repeat(300)}`;
     const [finding] = scanSkillFiles([{ path: 'SKILL.md', content: line }]).findings;

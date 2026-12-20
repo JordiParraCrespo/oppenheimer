@@ -317,16 +317,24 @@ function htmlComments(content: string): { line: number; text: string }[] {
   return comments;
 }
 
+/** A private key's header: everything after it on the line is key material, never shown. */
+const PRIVATE_KEY_HEADER = /-----BEGIN ([A-Z]+ )?PRIVATE KEY-----/;
+
 const SECRET_PATTERNS = BOT_SKILL_SCAN_RULES.filter((rule) => rule.secret).map(
   (rule) => new RegExp(rule.pattern.source, `${rule.pattern.flags.replace('g', '')}g`),
 );
 
-/** The text with every secret a rule recognises cut to its first four characters. */
+/**
+ * The text with every secret a rule recognises cut to its first four
+ * characters, and anything after a private key's header removed.
+ */
 function masked(text: string): string {
+  const keyAt = text.search(PRIVATE_KEY_HEADER);
+  const kept = keyAt === -1 ? text : `${text.slice(0, keyAt)}-----BEGIN PRIVATE KEY-----…`;
   return SECRET_PATTERNS.reduce(
     (out, pattern) =>
       out.replace(pattern, (secret) => `${Array.from(secret).slice(0, 4).join('')}…`),
-    text,
+    kept,
   );
 }
 
