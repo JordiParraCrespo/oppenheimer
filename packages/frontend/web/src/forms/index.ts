@@ -3,6 +3,7 @@
 export type { ResolvedErrorMessage } from '@oppenheimer/frontend-core/react';
 export { ErrorAlert } from './components/error-alert';
 export { LoadMore } from './components/load-more';
+export { LoadMoreOnReach } from './components/load-more-on-reach';
 export { SettingsFormSaveRow } from './components/settings-form-save-row';
 export { SidebarSearchField } from './components/sidebar-search-field';
 export { useSearchDraft } from './hooks/use-search-draft';

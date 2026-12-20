@@ -11,7 +11,7 @@ import {
 import { sessionSearchOf } from '@oppenheimer/frontend-consumer';
 import { useClosedSessions } from '@oppenheimer/frontend-consumer/react';
 import { CORE_CONFIG } from '@oppenheimer/frontend-core/config';
-import { ErrorAlert, LoadMore } from '@oppenheimer/frontend-web';
+import { ErrorAlert, LoadMoreOnReach } from '@oppenheimer/frontend-web';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DeletedSessionRow } from './deleted-session-row';
@@ -21,7 +21,8 @@ import { DeletedSessionRow } from './deleted-session-row';
  * which the live list above leaves out because they pile up with every
  * session deleted. It is folded until the reader opens it, and nothing is
  * read while it is; open, it reads a page at a time from the API, newest
- * activity first, with Load more at its foot.
+ * activity first, and reads the next page once the reader scrolls to its
+ * foot.
  *
  * The sidebar's search, once typing settles, is asked of the API over every
  * closed session, not only the pages read, and the section opens on its
@@ -96,12 +97,11 @@ export function DeletedSessions({ query }: { query: string }) {
             <DeletedSessionRow key={session.id} session={session} now={now} />
           ))}
         </SessionList>
-        <LoadMore
+        <LoadMoreOnReach
           list={closed}
-          label={t('sessions.sidebar.deleted.loadMore')}
           pendingLabel={t('sessions.sidebar.deleted.loadingMore')}
           failedFallback={t('sessions.sidebar.deleted.moreFailed')}
-          className="mx-3 mt-1 self-start"
+          className="mx-4 mt-1"
         />
       </>
     );

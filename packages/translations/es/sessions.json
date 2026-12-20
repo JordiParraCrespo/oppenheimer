@@ -312,7 +312,6 @@
       "noMatches": "Ninguna sesión eliminada coincide con “{{query}}”.",
       "loadFailed": "No se han podido cargar tus sesiones eliminadas.",
       "searchFailed": "No se han podido buscar tus sesiones eliminadas.",
-      "loadMore": "Cargar más sesiones eliminadas",
       "loadingMore": "Cargando sesiones eliminadas…",
       "moreFailed": "No se han podido cargar más sesiones eliminadas."
     }

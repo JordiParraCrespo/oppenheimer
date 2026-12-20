@@ -75,10 +75,10 @@ describe('DeletedSessions', () => {
     expect(closed).toHaveBeenLastCalledWith({ term: '', unassigned: false }, { enabled: true });
     expect(screen.getByText('Fix login')).toBeTruthy();
     expect(screen.getByText('7')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'sessions.sidebar.deleted.loadMore' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /loadMore/ })).toBeNull();
   });
 
-  it('keeps the rows read when the next page fails, with Try again in place of Load more', () => {
+  it('keeps the rows read when the next page fails, with Try again at the foot', () => {
     const loadMore = vi.fn();
     closed.mockReturnValue(
       list({ rows, total: 7, hasMore: true, loadMore, moreError: new Error('down') }),

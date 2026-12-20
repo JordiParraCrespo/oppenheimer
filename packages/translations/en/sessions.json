@@ -310,7 +310,6 @@
       "noMatches": "No deleted sessions match “{{query}}”.",
       "loadFailed": "Could not load your deleted sessions.",
       "searchFailed": "Could not search your deleted sessions.",
-      "loadMore": "Load more deleted sessions",
       "loadingMore": "Loading deleted sessions…",
       "moreFailed": "Could not load more deleted sessions."
     }
