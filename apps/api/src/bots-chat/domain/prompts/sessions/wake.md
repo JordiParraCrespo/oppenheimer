@@ -52,15 +52,20 @@ started, but its agent has not been seen working {{minutes}} minutes after it wa
 
 {{session}} its task #{{seq}} is still running. This is a look at how it is going.
 
-<!-- fragment: cloud-waits -->
-<!-- A cloud session is watch-only (#1342): this line overrides the needs-input ask's answer_session. -->
+<!-- fragment: watch-only-link -->
+<!-- A session the bot only watches (a running cloud session, #1342): where the person answers it. -->
 
-It runs in the cloud, at its vendor, so you cannot answer it: do not call answer_session or send_to_session. Tell the person in a sentence or two what it waits on and give them its link to answer it there: {{link}}
+It runs in the cloud, at its vendor, and you only watch it. Its link there: {{link}}
+
+<!-- fragment: still-running -->
+<!-- A regular look queued before looks carried their start, so it cannot say how long ago the task was handed off. -->
+
+{{session}} its task #{{seq}} is still running, and something moved since your last look. This is your regular look at how it is going.
 
 <!-- fragment: quiet-a-day -->
 <!-- The looks' ceiling (#1342, "babysitting"): a day with nothing new seen wakes the bot once, and the regular looks stop. -->
 
-{{session}} its task #{{seq}} has shown nothing new for {{hours}} hours: its agent's state and report have not moved. Your regular looks at it stop now; its end, a need for input or a failure still wake you. Tell the person once, in a sentence or two, what it was doing and what would get it going, with the session id, and notify them if they may not be in this chat.
+{{session}} its task #{{seq}} has shown nothing new for {{hours}} hours: its agent's state and report have not moved, and it was not seen working. Your regular looks at it stop now; its end, a need for input or a failure still wake you, and the looks start again if it runs again.
 
 <!-- fragment: matched-once -->
 <!-- A match says it matched and how often, never what was printed. -->
@@ -141,6 +146,21 @@ The session's agent sent a line, to the person or to whoever follows it. Read it
 <!-- fragment: ask-progress -->
 
 Look at it the way a person who delegated it would glance over: read what the agent has done so far (read_session_transcript when you have it, else read_session or get_session) and hold it against the task it was given. The person handed this off and is waiting on it. If it moved on since your last line about it (a step done, a new step begun), say in one line where it stands, what the agent is on now and what is left ("Still on it: the release is built, signing the four downloads now."), with no notify. If nothing visible moved since then and nothing is off, the person hears nothing from this look: write no line at all, not "nothing new" or "still working", and call nothing_to_report. Say more when something is off: it went idle or quiet without finishing, it is going in circles or off the task, it waits on something, or it hit an error it is not handling. Then tell the person in a sentence or two what you saw and what would help, with the session id, and notify them if they may not be in this chat. If your instructions settle what it needs (a missing detail, a nudge back to the task), you may send it with send_to_session once the agent waits at its prompt, asking first as your permissions say. Do not stop or restart it on your own. You stay subscribed: you look again only once something moves, less often the longer nothing does, and its end still wakes you.
+
+<!-- fragment: ask-quiet-day -->
+<!-- The quiet day's ask (#1342): the person hears once, with notify, since nobody waits in the chat on a background wake. -->
+
+Read the session with get_session. Tell the person once, in a sentence or two, that it has shown nothing new for {{hours}} hours, what it was doing and what would get it going, with the session id, and notify them if they may not be in this chat. Do not stop, restart or prompt it on your own.
+
+<!-- fragment: ask-watch-only-input -->
+<!-- A watched cloud session waits on input (#1342): answered at its vendor, never with answer_session. -->
+
+The agent waits on the person in a session you only watch: it runs in the cloud and is answered at its vendor. Read what it waits on with get_session, then tell the person in a sentence or two what it asks and give them its link from the note above to answer it there. Do not call answer_session or send_to_session.
+
+<!-- fragment: watch-only -->
+<!-- Added to every other ask of a session the bot only watches (#1342): the asks offer send_to_session and answer_session to host sessions. -->
+
+This session runs in the cloud and you only watch it: never send_to_session or answer_session to it; when it needs the person, give them its link from the note above.
 
 <!-- fragment: ask-stalled -->
 

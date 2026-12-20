@@ -86,4 +86,10 @@ export interface BotSubscriptionRepositoryPort {
     subscriptionId: string,
     watch: { id: string; pattern: string },
   ): Promise<string | null>;
+  /** Names the chain of looks the subscription's task is owed now; any other chain ends at its next check. */
+  startLookChain(subscriptionId: string, chainId: string): Promise<void>;
+  /** Clears the chain of looks, when it is still `chainId`: it stopped. */
+  endLookChain(subscriptionId: string, chainId: string): Promise<void>;
+  /** The chain of looks the subscription's task is owed; null when none runs. */
+  lookChainOf(subscriptionId: string): Promise<string | null>;
 }

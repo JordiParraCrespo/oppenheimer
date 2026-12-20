@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { BotSubscriptionSubjectResolver } from '../../application/bot-subscription-subject.resolver';
@@ -11,8 +12,9 @@ import {
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
 import {
-  activityMarkOf,
   checkFor,
+  isCurrentChain,
+  type LookState,
   nextLookOf,
   readLook,
   sessionWakeTurn,
@@ -54,9 +56,14 @@ export class CheckStalledSessionCommandHandler
     subscriptionId,
     turn: checked,
     check,
+    asked,
     look,
     metadata,
   }: CheckStalledSessionCommand): Promise<void> {
+    // One chain of looks per subscription: a replaced one ends here, a stopped one stays stopped.
+    if (!asked && !isCurrentChain(look, await this.subscriptions.lookChainOf(subscriptionId))) {
+      return;
+    }
     const subscription = await this.subscriptions.findForWake(subscriptionId);
     if (!subscription) return;
     const subject = await this.subjects.resolve(subscription);
@@ -65,20 +72,19 @@ export class CheckStalledSessionCommandHandler
     const { bot, ownerUserId, session } = subject;
     const task = session.latestTurn;
     const now = Date.now();
-    const mark = activityMarkOf(session);
+    const reading = readLook(look, session, now);
     const decision = checkFor(
       subscription.wakeSubject,
       checked,
-      check,
+      { number: check, asked },
       task,
       { closed: session.isResolved, place: session.place },
-      readLook(look, mark, now),
+      reading,
     );
-    if (decision.kind === 'skip' || !task) return;
+    if (decision.kind === 'skip' || !task) return this.stop(subscriptionId, look);
 
     if (decision.kind === 'wake') {
-      const minutes = look ? Math.round((now - look.handedOffAt) / 60_000) : null;
-      const wake = this.mapper.toCheckWake(subscription, session, task, decision.finding, minutes);
+      const wake = this.mapper.toCheckWake(subscription, session, task, decision.finding);
       const { turn, opening } = sessionWakeTurn(
         this.mapper.toWakeTurnProps(subscription, bot, ownerUserId),
         wake,
@@ -92,8 +98,12 @@ export class CheckStalledSessionCommandHandler
         });
       }
     }
-    if (decision.next) {
-      const next = nextLookOf(look, mark, now);
+    if (!decision.next) return this.stop(subscriptionId, look);
+    if (!asked) {
+      const chain = look?.chain ?? randomUUID();
+      // A check queued before looks carried a chain starts one.
+      if (!look) await this.subscriptions.startLookChain(subscriptionId, chain);
+      const next = nextLookOf(look, reading, now, chain);
       await this.checks.schedule(
         {
           subscriptionId,
@@ -107,5 +117,10 @@ export class CheckStalledSessionCommandHandler
         metadata.correlationId ?? null,
       );
     }
+  }
+
+  /** The chain stopped: the subscription names none, so a session event that finds the task running starts one. */
+  private async stop(subscriptionId: string, look: LookState | null): Promise<void> {
+    if (look) await this.subscriptions.endLookChain(subscriptionId, look.chain);
   }
 }

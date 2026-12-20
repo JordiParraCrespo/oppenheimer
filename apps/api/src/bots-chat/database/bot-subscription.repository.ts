@@ -296,6 +296,27 @@ export class BotSubscriptionRepository
     return rows[0][0]?.previous ?? null;
   }
 
+  // The look chain is the scheduler's own state, outside the aggregate's
+  // version, so these leave "version" alone.
+  async startLookChain(subscriptionId: string, chainId: string): Promise<void> {
+    await this.repository.update({ id: subscriptionId }, { lookChainId: chainId });
+  }
+
+  async endLookChain(subscriptionId: string, chainId: string): Promise<void> {
+    await this.repository.update(
+      { id: subscriptionId, lookChainId: chainId },
+      { lookChainId: null },
+    );
+  }
+
+  async lookChainOf(subscriptionId: string): Promise<string | null> {
+    const row = await this.repository.findOne({
+      where: { id: subscriptionId },
+      select: { id: true, lookChainId: true },
+    });
+    return row?.lookChainId ?? null;
+  }
+
   async end(subscription: BotSubscriptionEntity): Promise<boolean> {
     const result = await this.repository.delete({ id: subscription.id });
     return result.affected === 1;

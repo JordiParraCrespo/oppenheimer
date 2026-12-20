@@ -36,6 +36,7 @@ import { promptText } from '../domain/bot-prompt-text.policy';
 import { answerNeedsPerson, SESSION_UNBLOCK_RULE } from '../domain/bot-session-decision.policy';
 import { modelChoices, modelChoicesByAgent } from '../domain/bot-session-launch.policy';
 import { botSessionRefusal } from '../domain/bot-session-ownership.policy';
+import { cloudWatchOnly } from '../domain/bot-subscription.policy';
 import { idempotencyKeyOf } from '../domain/bot-tool-idempotency.policy';
 import {
   CLOUD_SESSION_AGENTS,
@@ -161,7 +162,7 @@ function cloudSessionFields() {
 /**
  * Sessions, the writes: start a coding agent on a host
  * with a task, or in a vendor's cloud (Claude Code's or Codex's from a host,
- * Cursor's on the owner's key), give a running one on a host a follow-up prompt or answer what it asks (a cloud one is watch-only),
+ * Cursor's on the owner's key), give a running one on a host a follow-up prompt or answer what it asks (a cloud one is watch-only, but a Cursor one whose run ended takes a follow-up),
  * stop one, or close one it started. Each reaches outside Oppenheimer (they run things on the
  * owner's machine), so under Auto they ask first, and each says on
  * the card what it will do, by name. A bot's session is the owner's, started
@@ -833,10 +834,10 @@ export class BotSessionToolsFactory implements BotToolArea {
     return session;
   }
 
-  /** A session the bot may write to: never a cloud one, which the person answers at its vendor. */
+  /** A session the bot may write to: never one it only watches (`cloudWatchOnly`), answered at its vendor. */
   private async writable(context: BotToolCallContext, sessionId: string) {
     const session = await this.session(context, sessionId);
-    if (session.place === 'cloud') {
+    if (cloudWatchOnly(session)) {
       throw new BotToolRefusal(
         promptText('sessions/tools.cloud-watch-only', {
           id: sessionId,

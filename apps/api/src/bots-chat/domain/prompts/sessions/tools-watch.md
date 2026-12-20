@@ -2,7 +2,7 @@
 
 <!-- fragment: handed-off -->
 
-You are subscribed to it and will be woken when the task needs input or ends, if it has not got going in a few minutes, and, while it runs, for a look when something moved (at most every 10 minutes, less often the longer nothing does; once after a day with nothing new): end your turn now, and report when you are.
+You are subscribed to it and will be woken when the task needs input or ends, if it has not got going in a few minutes, and, while it runs, for a look when something moved (at most every {{firstGapMinutes}} minutes, less often the longer nothing does; once after {{ceilingHours}} hours with nothing new): end your turn now, and report when you are.
 
 <!-- fragment: not-followed -->
 
@@ -26,7 +26,7 @@ Only a session has a terminal to watch.
 
 <!-- fragment: watch-session -->
 
-Subscribes you to a session, so you are woken with a turn of your own when its task needs input, finishes, fails or is stopped: no need to check on it or to be asked. While the task you follow runs you are also woken for a look at how it is going when something moved (at most every 10 minutes, less often the longer nothing does); for a look at a time you choose, use check_back. Sessions you start with start_session, prompt with send_to_session or unblock with answer_session are watched already. until "task" (the default) follows the task running now, or the next one if none is; "closed" follows every task until the session is closed. With pattern (a regular expression, matched line by line), you are also woken when its terminal prints a new line matching it, such as "FAIL|Error" or "Tests: \d+ passed": you are told it matched and how often, never the line, so read the session to see why. At most {{subscriptionWakeLimit}} wakes per watch, matches included, and {{subscriptionsPerBot}} watched sessions and pull requests.
+Subscribes you to a session, so you are woken with a turn of your own when its task needs input, finishes, fails or is stopped: no need to check on it or to be asked. While the task you follow runs you are also woken for a look at how it is going when something moved (at most every {{firstGapMinutes}} minutes, less often the longer nothing does); for a look at a time you choose, use check_back. Sessions you start with start_session, prompt with send_to_session or unblock with answer_session are watched already. until "task" (the default) follows the task running now, or the next one if none is; "closed" follows every task until the session is closed. With pattern (a regular expression, matched line by line), you are also woken when its terminal prints a new line matching it, such as "FAIL|Error" or "Tests: \d+ passed": you are told it matched and how often, never the line, so read the session to see why. At most {{subscriptionWakeLimit}} wakes per watch, matches included, and {{subscriptionsPerBot}} watched sessions and pull requests.
 
 <!-- fragment: watch-session-session-id -->
 
@@ -98,7 +98,7 @@ pull request #{{number}} of {{repository}} (repository id {{githubRepoId}}) [{{p
 
 <!-- fragment: wait-for-session -->
 
-Waits inside this turn, up to {{sessionWaitMaxSeconds}} seconds, until a session's current task needs input, finishes, fails or is stopped, or the session is closed; answers at once if it already has. Use it only for a task about to end that you want to report on in this reply; for anything longer, end your turn: a session you follow wakes you when it ends. Once a turn.
+Waits inside this turn, up to {{sessionWaitMaxSeconds}} seconds, until a session's current task needs input, finishes, fails or is stopped, or the session is closed; answers at once if it already has. Use it only for a task about to end that you want to report on in this reply; for anything longer, end your turn: a session you follow wakes you when it ends. At most {{sessionWaitsPerTurn}} a turn.
 
 <!-- fragment: wait-for-session-session-id -->
 
@@ -106,4 +106,4 @@ The session to wait on (from list_sessions).
 
 <!-- fragment: wait-for-session-have-waited-times -->
 
-You have already waited once this turn. Watch the session with watch_session (if you do not follow it already) and end your turn; it wakes you when the task ends.
+You have used this turn's waits ({{sessionWaitsPerTurn}} a turn). Watch the session with watch_session (if you do not follow it already) and end your turn; it wakes you when the task ends.

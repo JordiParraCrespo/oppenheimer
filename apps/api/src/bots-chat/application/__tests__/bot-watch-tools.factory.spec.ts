@@ -86,6 +86,8 @@ function setup(
     attachTerminalWatch: vi.fn<BotSubscriptionRepositoryPort['attachTerminalWatch']>(
       async () => options.replacedWatch ?? null,
     ),
+    startLookChain: vi.fn<BotSubscriptionRepositoryPort['startLookChain']>(async () => undefined),
+    endLookChain: vi.fn<BotSubscriptionRepositoryPort['endLookChain']>(async () => undefined),
   };
   const queries = {
     execute: vi.fn(async (query: unknown) => {

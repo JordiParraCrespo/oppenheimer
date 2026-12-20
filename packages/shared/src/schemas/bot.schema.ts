@@ -928,6 +928,14 @@ export interface BotSessionEvent {
    * new lines have matched it so far. Never the text: it stays on the host.
    */
   match?: { pattern: string; count: number } | null;
+  /**
+   * Why the wake asks other than its state would: `quiet_day`, a day with
+   * nothing new (drawn as `stalled`); `watch_only_input`, input a session the
+   * bot only watches waits on. Absent for the state's own ask.
+   */
+  ask?: 'quiet_day' | 'watch_only_input';
+  /** The session is one the bot only watches (a running cloud session). */
+  watchOnly?: boolean;
 }
 
 /**

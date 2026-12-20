@@ -140,6 +140,10 @@ export class BotSubscriptionOrmEntity {
   @Column({ type: 'jsonb', nullable: true })
   taskEvents!: string[] | null;
 
+  /** The one chain of looks the followed task is owed; null when none runs. Not the aggregate's. */
+  @Column({ type: 'uuid', nullable: true })
+  lookChainId!: string | null;
+
   @Column({ type: 'integer', default: 1 })
   version!: number;
 

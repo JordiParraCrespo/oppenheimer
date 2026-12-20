@@ -1,11 +1,12 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { BotSessionWakeResolver } from '../../application/bot-session-wake.resolver';
+import { BotSessionWatchResolver } from '../../application/bot-session-watch.resolver';
 import { BotSubscriptionSubjectResolver } from '../../application/bot-subscription-subject.resolver';
 import { BotSubscriptionMapper } from '../../bot-subscription.mapper';
 import { BOT_SUBSCRIPTION_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
-import { wakeFor } from '../../domain/bot-subscription.policy';
+import { restartsLooks, wakeFor } from '../../domain/bot-subscription.policy';
 import { WakeSubscribedBotCommand } from './wake-subscribed-bot.command';
 
 /**
@@ -28,6 +29,7 @@ export class WakeSubscribedBotCommandHandler
     private readonly subjects: BotSubscriptionSubjectResolver,
     private readonly mapper: BotSubscriptionMapper,
     private readonly wakes: BotSessionWakeResolver,
+    private readonly watches: BotSessionWatchResolver,
   ) {}
 
   async execute({ subscriptionId, metadata }: WakeSubscribedBotCommand): Promise<void> {
@@ -39,6 +41,12 @@ export class WakeSubscribedBotCommandHandler
     const task = subject.session.latestTurn;
     const decision = wakeFor(subscription.wakeSubject, task, subject.session.isResolved);
     if (decision.kind === 'end') return this.wakes.end(subscription, decision.reason);
+    // A task that runs again (it left waiting on a person, or moved after a
+    // quiet day) is owed looks again, as one new chain.
+    const chain = await this.subscriptions.lookChainOf(subscription.id);
+    if (task && restartsLooks(subscription.wakeSubject, task, chain)) {
+      await this.watches.stageLooks(subscription, subject.session, task.seq);
+    }
     if (decision.kind === 'skip' || !task) return;
 
     const wake = this.mapper.toWake(subscription, subject.session, task, decision);

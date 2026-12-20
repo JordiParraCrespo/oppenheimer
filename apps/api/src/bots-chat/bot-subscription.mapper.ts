@@ -11,6 +11,7 @@ import {
   type BotSubscriptionUntil,
   type BotWatchFrom,
   type CheckFinding,
+  cloudWatchOnly,
   type SessionWake,
   type sessionWakeTurn,
   type WakeDecision,
@@ -221,7 +222,7 @@ export class BotSubscriptionMapper {
       sessionName: session.name,
       purpose: subscription.purpose,
       ends,
-      cloudLink: session.place === 'cloud' ? (session.vendorUrl ?? '') : null,
+      ...(cloudWatchOnly(session) ? { watchOnly: { link: session.vendorUrl } } : {}),
     };
   }
 
@@ -231,11 +232,8 @@ export class BotSubscriptionMapper {
     session: WorkSessionEntity,
     task: WatchedTask,
     finding: CheckFinding,
-    minutes: number | null,
   ): SessionWake {
-    const cause: SessionWake['cause'] =
-      finding.kind === 'progress' ? { ...finding, task, minutes } : { ...finding, task };
-    return { ...this.wakeOf(subscription, session, false), cause };
+    return { ...this.wakeOf(subscription, session, false), cause: { ...finding, task } };
   }
 }
 

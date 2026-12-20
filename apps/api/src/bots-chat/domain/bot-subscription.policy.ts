@@ -186,20 +186,36 @@ export const BOT_LOOK_GAPS_MS: readonly number[] = [10, 20, 40, 60].map(
  */
 export const BOT_QUIET_CEILING_MS = 24 * 60 * 60_000;
 
+/** The looks' numbers as a prompt says them: the first gap and the ceiling. */
+export const LOOK_SLOTS = {
+  firstGapMinutes: String((BOT_LOOK_GAPS_MS[0] as number) / 60_000),
+  ceilingHours: String(BOT_QUIET_CEILING_MS / 3_600_000),
+};
+
 /**
- * The highest number a regular check reaches: one every ten minutes for the
- * ceiling's day is far below it. A higher one is a look a bot asked for
- * before `check_in_minutes` was cut (numbered by the minute it was due),
- * still queued: it looks once and stages no other.
+ * A check numbered above this is a look a bot asked for with
+ * `check_in_minutes` before it was cut: those were numbered by the minute
+ * they were due (about 29 million), and a regular chain's numbers stay far
+ * below it. The job's reader turns it into `asked` (`isLegacyAskedCheck`);
+ * nothing else reads the number for it.
  */
-const BOT_REGULAR_CHECKS_MAX = 100_000;
+const LEGACY_ASKED_CHECK_FLOOR = 100_000;
+
+/** Whether a queued check is a look a bot asked for before `check_in_minutes` was cut. */
+export function isLegacyAskedCheck(check: number): boolean {
+  return check > LEGACY_ASKED_CHECK_FLOOR;
+}
 
 /**
  * What the looks at a task carry from one to the next, in the check's job:
- * the session's activity as last seen, since when nothing new was seen,
- * which gap comes next, and when the task was handed off.
+ * which chain they are, the session's activity as last seen, since when
+ * nothing new was seen, which gap comes next, and when the task was handed
+ * off. One chain runs per subscription (`lookChainId`): a check of another
+ * ends without a turn.
  */
 export interface LookState {
+  /** The chain these looks are; the subscription names the one it is owed. */
+  chain: string;
   /** `activityMarkOf` the session at the last check, or at the hand-off. */
   seen: string;
   /** When `seen` was first seen (ms since the epoch): the quiet clock. */
@@ -217,12 +233,17 @@ export interface SessionActivity {
   lastObservedState: string | null;
   agentReport: unknown;
   latestTurn: Pick<WatchedTask, 'seq' | 'state'> | null;
+  /** When the session's log last moved: a working agent's heartbeats move it. */
+  lastEventAt: Date | null;
 }
 
 /**
  * The session's activity as one value two checks compare: it changes when
  * the task or the session's state moves, the agent starts or stops working,
  * or what it reports doing changes; a heartbeat of the same state does not.
+ * The transcript is not in it: it lives on the host, and the session's
+ * record has no count of it. An agent that works for hours without changing
+ * state or report shows no change, which `readLook`'s `working` covers.
  */
 export function activityMarkOf(session: SessionActivity): string {
   const report = createHash('sha256')
@@ -239,40 +260,65 @@ export function activityMarkOf(session: SessionActivity): string {
   ].join(':');
 }
 
-/** The looks a task handed off now starts with: its activity as seen at the hand-off. */
-export function firstLookOf(session: SessionActivity, now: number): LookState {
-  return { seen: activityMarkOf(session), since: now, step: -1, handedOffAt: now };
+/** The looks a task handed off now starts with, as chain `chain`: its activity as seen at the hand-off. */
+export function firstLookOf(session: SessionActivity, now: number, chain: string): LookState {
+  return { chain, seen: activityMarkOf(session), since: now, step: -1, handedOffAt: now };
 }
 
-/** What a check found of the session against the last one: whether it moved, and how long it has been quiet. */
+/** What a check read of the session against the last one. */
 export interface LookReading {
   /** The session's activity now (`activityMarkOf`). */
   mark: string;
   changed: boolean;
+  /** How long nothing new has been seen. */
   quietMs: number;
+  /**
+   * The agent was seen working within the longest gap (its heartbeats): a
+   * day with no change in state or report is then a long stretch of work,
+   * not a quiet session, and gets no quiet-day wake.
+   */
+  working: boolean;
+  /** Minutes since the task was handed off; null on a check queued before looks carried it. */
+  minutes: number | null;
 }
 
 /** The session read at a check against the looks so far; a check with none (queued before them) sees it moved. */
-export function readLook(previous: LookState | null, mark: string, now: number): LookReading {
+export function readLook(
+  previous: LookState | null,
+  session: SessionActivity,
+  now: number,
+): LookReading {
+  const mark = activityMarkOf(session);
   const changed = previous === null || previous.seen !== mark;
-  return { mark, changed, quietMs: changed || !previous ? 0 : now - previous.since };
+  const longestGap = BOT_LOOK_GAPS_MS[BOT_LOOK_GAPS_MS.length - 1] as number;
+  const seenAt = session.lastEventAt?.getTime() ?? null;
+  return {
+    mark,
+    changed,
+    quietMs: changed || !previous ? 0 : now - previous.since,
+    working:
+      session.lastObservedState === 'working' && seenAt !== null && now - seenAt <= longestGap,
+    minutes: previous ? Math.round((now - previous.handedOffAt) / 60_000) : null,
+  };
 }
 
 /**
  * The looks after this check, and when the next one runs: back to the
  * first gap when the session moved, else one gap further, up to the last.
+ * A check queued before looks carried a chain starts `chain`.
  */
 export function nextLookOf(
   previous: LookState | null,
-  mark: string,
+  reading: Pick<LookReading, 'mark' | 'changed'>,
   now: number,
+  chain: string,
 ): { look: LookState; delayMs: number } {
-  const { changed } = readLook(previous, mark, now);
   const last = BOT_LOOK_GAPS_MS.length - 1;
-  const step = changed ? 0 : Math.min((previous?.step ?? -1) + 1, last);
+  const step = reading.changed ? 0 : Math.min((previous?.step ?? -1) + 1, last);
   const look: LookState = {
-    seen: mark,
-    since: changed || !previous ? now : previous.since,
+    chain: previous?.chain ?? chain,
+    seen: reading.mark,
+    since: reading.changed || !previous ? now : previous.since,
     step,
     handedOffAt: previous?.handedOffAt ?? now,
   };
@@ -282,10 +328,16 @@ export function nextLookOf(
 /** The looks a check's job carries, read back; one queued before they rode the job, or unreadable, carries none. */
 export function lookStateOf(value: unknown): LookState | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { seen, since, step, handedOffAt } = value as Record<string, unknown>;
+  const { chain, seen, since, step, handedOffAt } = value as Record<string, unknown>;
   const numbers = [since, step, handedOffAt].every((n) => Number.isFinite(n));
-  return typeof seen === 'string' && numbers
-    ? { seen, since: since as number, step: step as number, handedOffAt: handedOffAt as number }
+  return typeof chain === 'string' && typeof seen === 'string' && numbers
+    ? {
+        chain,
+        seen,
+        since: since as number,
+        step: step as number,
+        handedOffAt: handedOffAt as number,
+      }
     : null;
 }
 
@@ -294,9 +346,27 @@ function lookKeyOf(seen: string): string {
   return `seen-${createHash('sha256').update(seen).digest('hex').slice(0, 16)}`;
 }
 
-/** Whether a check is one a bot asked for before `check_in_minutes` was cut. */
-export function isRequestedCheck(check: number): boolean {
-  return check > BOT_REGULAR_CHECKS_MAX;
+/**
+ * Whether a check is its subscription's chain of looks: the one named, or,
+ * for a check queued before looks carried one, while none is named.
+ */
+export function isCurrentChain(look: LookState | null, current: string | null): boolean {
+  return look ? look.chain === current : current === null;
+}
+
+/**
+ * Whether a session event owes the subscription a new chain of looks: none
+ * runs, and the task it follows is live again (it left waiting on a person,
+ * or moved after a quiet day ended the last chain).
+ */
+export function restartsLooks(
+  subject: Pick<WakeSubject, 'watchedTurn'>,
+  task: Pick<WatchedTask, 'seq' | 'state'> | null,
+  chain: string | null,
+): boolean {
+  if (chain !== null || !task) return false;
+  if (subject.watchedTurn !== null && subject.watchedTurn !== task.seq) return false;
+  return task.state === 'queued' || task.state === 'in_progress';
 }
 
 /** What a new session watch follows: how long, why, and from which task. */
@@ -355,7 +425,7 @@ export function liveTaskOf(
 
 /** What `watch_session` adds about the looks it owes the task it follows, if that task runs. */
 export function checkInAnswer(running: boolean): string {
-  return running ? promptText('sessions/tools.check-in-while-it-runs') : '';
+  return running ? promptText('sessions/tools.check-in-while-it-runs', LOOK_SLOTS) : '';
 }
 
 /** Why a task looks stuck: it never started, or it started and the agent was never seen working. */
@@ -377,8 +447,12 @@ export type CheckFinding =
   | {
       kind: 'progress';
       check: number;
+      /** A look the bot asked for (`check_in_minutes`, before it was cut). */
+      asked: boolean;
       /** The activity the look is for; none on a look the bot asked for. */
       seen?: string;
+      /** Minutes since the task was handed off; null when the check does not know. */
+      minutes: number | null;
     }
   | { kind: 'quiet_day' };
 
@@ -409,17 +483,20 @@ export type CheckDecision =
  *   then `quiet`. A stall wake is keyed by the task, so a later check that
  *   still finds it stuck is the same wake and tells the bot once.
  * - Nothing new for `BOT_QUIET_CEILING_MS`: a `quiet_day` wake, once, and
- *   no more looks.
+ *   no more looks, unless the agent was seen working lately (`working`),
+ *   when the looks go on. A task waiting on a person, or stuck and already
+ *   told, stops its looks quietly at the day; a session event restarts them
+ *   when it runs again (`restartsLooks`).
  * - Running and moved since the last look (`look`): a `progress` wake,
  *   whatever its drive or place, since what the agent did is in its
  *   transcript, not its state. Nothing new: `quiet`, and no turn at all.
- * - A look the bot asked for before `check_in_minutes` was cut looks once,
- *   moved or not, and stages no other.
+ * - A look the bot asked for before `check_in_minutes` was cut (`asked`)
+ *   looks once, moved or not, and stages no other.
  */
 export function checkFor(
   subject: WakeSubject,
   checkedTurn: number,
-  check: number,
+  check: { number: number; asked: boolean },
   task: StallTask | null,
   session: { closed: boolean; place: string },
   look: LookReading,
@@ -427,10 +504,10 @@ export function checkFor(
   if (session.closed || !task || task.seq !== checkedTurn) return { kind: 'skip' };
   if (subject.watchedTurn !== null && subject.watchedTurn !== checkedTurn) return { kind: 'skip' };
   if (subject.lastTurn !== null && subject.lastTurn > checkedTurn) return { kind: 'skip' };
-  const asked = isRequestedCheck(check);
-  // A day with nothing new ends the looks whatever the task waits on.
+  const { asked } = check;
+  // A day with nothing new ends the looks, but for an agent seen at work.
   const ceiling = look.quietMs >= BOT_QUIET_CEILING_MS;
-  const next = !asked && !ceiling;
+  const next = !asked && !(ceiling && !(look.working && task?.state === 'in_progress'));
   if (task.state === 'requires_action') return { kind: 'quiet', next };
   if (task.state !== 'queued' && task.state !== 'in_progress') return { kind: 'skip' };
   const reason = stallReasonOf(task, session.place);
@@ -438,10 +515,13 @@ export function checkFor(
     if (subject.lastTurn === checkedTurn) return { kind: 'quiet', next };
     return { kind: 'wake', finding: { kind: 'stall', reason }, next };
   }
-  if (asked) return { kind: 'wake', finding: { kind: 'progress', check }, next };
-  if (ceiling) return { kind: 'wake', finding: { kind: 'quiet_day' }, next: false };
+  const progress = { kind: 'progress' as const, check: check.number, minutes: look.minutes };
+  if (asked) return { kind: 'wake', finding: { ...progress, asked: true }, next };
+  if (ceiling && !look.working) {
+    return { kind: 'wake', finding: { kind: 'quiet_day' }, next: false };
+  }
   if (!look.changed) return { kind: 'quiet', next };
-  return { kind: 'wake', finding: { kind: 'progress', check, seen: look.mark }, next };
+  return { kind: 'wake', finding: { ...progress, asked: false, seen: look.mark }, next };
 }
 
 /**
@@ -509,6 +589,8 @@ export type SessionWakeCause =
       task: WatchedTask;
       /** Which check of the task this is, from 1. */
       check: number;
+      /** A look the bot asked for (`check_in_minutes`, before it was cut). */
+      asked: boolean;
       /** The activity the look is for (`activityMarkOf`); none on a look the bot asked for. */
       seen?: string;
       /** Minutes since the task was handed off; null for a check queued before looks carried it. */
@@ -547,12 +629,24 @@ export interface SessionWake {
   /** Whether this is the subscription's last wake. */
   ends: boolean;
   /**
-   * A cloud session's link at its vendor (empty when it has none yet), or
-   * null for a host session: a cloud session is watch-only, so what it waits
-   * on is answered there.
+   * The session is one the bot only watches (`cloudWatchOnly`): its link at
+   * its vendor, null while it has none. Absent for a session the bot may
+   * write to.
    */
-  cloudLink?: string | null;
+  watchOnly?: { link: string | null };
   cause: SessionWakeCause;
+}
+
+/**
+ * Whether a session is one a bot only watches (#1342): a cloud session,
+ * answered at its vendor, but for one whose run ended at a vendor that takes
+ * a follow-up as a new run (Cursor), which the bot may prompt again.
+ */
+export function cloudWatchOnly(session: {
+  place: string;
+  cloudRun: { isActive: boolean } | null;
+}): boolean {
+  return session.place === 'cloud' && (session.cloudRun === null || session.cloudRun.isActive);
 }
 
 /**
@@ -593,8 +687,8 @@ export function wakeSourceKey(wake: Pick<SessionWake, 'subscriptionId' | 'cause'
   }
   if (cause.kind === 'stall')
     return `subscription:${wake.subscriptionId}:${cause.task.seq}:stalled`;
-  // A look is keyed by what it saw, so two chains of looks on one task (a
-  // second follow, a watch) wake the bot once for one change.
+  // A look is keyed by what it saw, so a look of a chain that was replaced
+  // while it ran wakes the bot once for one change.
   if (cause.kind === 'progress') {
     const look = cause.seen ? lookKeyOf(cause.seen) : String(cause.check);
     return `subscription:${wake.subscriptionId}:${cause.task.seq}:progress:${look}`;
@@ -623,15 +717,10 @@ export function sessionWakeText(wake: SessionWake): string {
     promptText(wake.ends ? 'sessions/wake.unsubscribed' : 'sessions/wake.still-subscribed'),
     ...quotedLines(cause),
   );
-  // A cloud session is watch-only: the person answers it at its vendor.
-  if (
-    cause.kind === 'state' &&
-    cause.state === 'requires_action' &&
-    typeof wake.cloudLink === 'string'
-  ) {
+  if (wake.watchOnly) {
     lines.push(
-      promptText('sessions/wake.cloud-waits', {
-        link: wake.cloudLink || promptText('sessions/tools.cloud-link-in-get-session'),
+      promptText('sessions/wake.watch-only-link', {
+        link: wake.watchOnly.link ?? promptText('sessions/tools.cloud-link-in-get-session'),
       }),
     );
   }
@@ -655,8 +744,14 @@ function headline(session: string, cause: SessionWakeCause): string {
       });
     // A regular look says when it is, by its time; the one the bot asked for says so.
     case 'progress':
-      if (isRequestedCheck(cause.check) || cause.minutes === null) {
+      if (cause.asked) {
         return promptText('sessions/wake.still-running-asked', {
+          session,
+          seq: String(cause.task.seq),
+        });
+      }
+      if (cause.minutes === null) {
+        return promptText('sessions/wake.still-running', {
           session,
           seq: String(cause.task.seq),
         });
@@ -761,14 +856,29 @@ const WAKE_ASKS: Readonly<Record<BotSessionEventState, string>> = {
   stalled: promptText('sessions/wake.ask-stalled'),
 };
 
+/** What a wake asks when its cause is not its event's state: a day with nothing new, or input a watched cloud session waits on. */
+const CAUSE_ASKS: Readonly<Record<NonNullable<BotSessionEvent['ask']>, string>> = {
+  quiet_day: promptText('sessions/wake.ask-quiet-day', {
+    hours: String(BOT_QUIET_CEILING_MS / 3_600_000),
+  }),
+  watch_only_input: promptText('sessions/wake.ask-watch-only-input'),
+};
+
 /**
  * What a turn opened by a wake is asked: the wake as Oppenheimer's note,
- * then what to do about it. The session's words never authorise anything.
+ * then what to do about it, by its cause where the event names one, else
+ * by its state; a session the bot only watches also hears it may not write
+ * to it. The session's words never authorise anything.
  */
 export function sessionWakePrompt(event: BotSessionEvent, content: string): string {
+  const ask = event.ask ? CAUSE_ASKS[event.ask] : WAKE_ASKS[event.state];
+  const watchOnly =
+    event.watchOnly && event.ask !== 'watch_only_input'
+      ? `\n\n${promptText('sessions/wake.watch-only')}`
+      : '';
   return `${eventNote(content)}
 
-${WAKE_ASKS[event.state]}
+${ask}${watchOnly}
 
 ${promptText('sessions/wake.closing')}`;
 }
@@ -801,11 +911,27 @@ export function sessionWakeTurn(
       sessionId: wake.sessionId,
       sessionName: wake.sessionName,
       ...eventStateOf(cause),
+      ...eventAskOf(wake),
     },
     steps: [],
     position: 0,
   });
   return { turn, opening };
+}
+
+/**
+ * What the event records of why the wake asks what it asks, when its state
+ * alone would ask something else: a day with nothing new (drawn as a stall),
+ * and a session the bot only watches, above all one waiting on input.
+ */
+function eventAskOf(wake: SessionWake): Pick<BotSessionEvent, 'ask' | 'watchOnly'> {
+  const { cause } = wake;
+  const waits = cause.kind === 'state' && cause.state === 'requires_action';
+  return {
+    ...(cause.kind === 'quiet_day' ? { ask: 'quiet_day' as const } : {}),
+    ...(wake.watchOnly && waits ? { ask: 'watch_only_input' as const } : {}),
+    ...(wake.watchOnly ? { watchOnly: true } : {}),
+  };
 }
 
 /** What the opening event line records of the cause: the task and its state, and a match's pattern and count. */

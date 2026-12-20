@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { RequestContextService } from '@oppenheimer/backend-ddd';
@@ -21,13 +22,14 @@ import {
   checkTurnOf,
   firstLookOf,
   followOptionsOf,
+  LOOK_SLOTS,
   type SessionWatchOptions,
 } from '../domain/bot-subscription.policy';
 import type { BotStallChecksPort } from '../infrastructure/bot-stall-checks.port';
 import { type BotToolCallContext, BotToolRefusal } from './bot-tool.factory';
 
 /** What `start_session`, `send_to_session` and `answer_session` answer once the task they set going is followed. */
-const HANDED_OFF = promptText('sessions/tools-watch.handed-off');
+const HANDED_OFF = promptText('sessions/tools-watch.handed-off', LOOK_SLOTS);
 
 /** What a tool that set a task going answers when the bot said `watch: false`. */
 const NOT_FOLLOWED = promptText('sessions/tools-watch.not-followed');
@@ -83,11 +85,12 @@ export class BotSessionWatchResolver {
       const { subscription, session } = await this.store(context, sessionId, (current) =>
         followOptionsOf(current, from),
       );
+      // Its looks first, so the wake asked below finds them owed and starts none.
+      const turn = checkTurnOf(subscription.watchedTurn, from, session.latestTurn);
+      if (turn !== null) await this.stageLooks(subscription, session, turn);
       await this.commands.execute(
         new WakeSubscribedBotCommand({ subscriptionId: subscription.id }),
       );
-      const turn = checkTurnOf(subscription.watchedTurn, from, session.latestTurn);
-      if (turn !== null) await this.stageLooks(subscription, session, turn);
       return HANDED_OFF;
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
@@ -96,7 +99,7 @@ export class BotSessionWatchResolver {
   }
 
   /**
-   * Owes a followed task its looks: the first check (the stall check),
+   * Owes a followed task its looks, as its one chain (`lookChainId`): the first check (the stall check),
    * `BOT_STALL_CHECK_DELAY_MS` from now, carrying the session's activity as
    * seen at the hand-off, so a check that finds nothing new runs no turn and
    * each stages the next (`nextLookOf`). A look at a time of the bot's own
@@ -109,7 +112,10 @@ export class BotSessionWatchResolver {
     turn: number,
   ): Promise<void> {
     const now = Date.now();
+    // The newest chain is the subscription's: one staged before it ends at its next check.
+    const chain = randomUUID();
     try {
+      await this.subscriptions.startLookChain(subscription.id, chain);
       await this.stallChecks.schedule(
         {
           subscriptionId: subscription.id,
@@ -117,12 +123,13 @@ export class BotSessionWatchResolver {
           sessionId: session.id,
           turn,
           check: 1,
-          look: firstLookOf(session, now),
+          look: firstLookOf(session, now, chain),
         },
         new Date(now + BOT_STALL_CHECK_DELAY_MS),
         RequestContextService.getCorrelationId() ?? null,
       );
     } catch (error) {
+      await this.subscriptions.endLookChain(subscription.id, chain).catch(() => undefined);
       this.logger.warn(
         { message: 'A stall check could not be staged', subscriptionId: subscription.id, turn },
         error instanceof Error ? error.stack : String(error),

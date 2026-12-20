@@ -63,7 +63,7 @@ show an image with show_session_file; the others stay on the host.
 
 <!-- fragment: check-in-while-it-runs -->
 
-While it runs you are also woken for a look at how it is going when something moved: at most every 10 minutes, less often the longer nothing does.
+While it runs you are also woken for a look at how it is going when something moved: at most every {{firstGapMinutes}} minutes, less often the longer nothing does.
 
 <!-- fragment: cloud-check-task-name-model -->
 
@@ -195,7 +195,7 @@ It opens at {{link}} for the person, signed in to the console; this chat draws n
 
 <!-- fragment: start-cloud-session -->
 
-Starts a coding agent in a vendor's cloud with a task on one of a project's repositories, so it runs on the vendor's machines, not on a host. agent picks the cloud: claude-code (default; claude.ai/code) or codex (chatgpt.com/codex) are started by a host whose claude or codex CLI is signed in, and that account runs it; cursor is launched at Cursor on the person's own Cursor key (Settings → Cloud agents), bills their Cursor plan and takes no host. Use it when the person asks for a cloud session, or for work that should not hold a host. It returns the session's URL at the vendor once it exists: an answer with no link is not a start (still starting, queued on an offline host, or failed, most often because the host's CLI is not signed in; read_session says why). A cloud session's conversation stays at its vendor, so read_session_transcript cannot read it; follow it at its link and with get_session. You are subscribed to it unless watch is false. You only watch a cloud session: you never write to it, so follow-ups and answers are the person's, at its vendor, not send_to_session or answer_session. A host defaults to the project's default host, then your home host.
+Starts a coding agent in a vendor's cloud with a task on one of a project's repositories, so it runs on the vendor's machines, not on a host. agent picks the cloud: claude-code (default; claude.ai/code) or codex (chatgpt.com/codex) are started by a host whose claude or codex CLI is signed in, and that account runs it; cursor is launched at Cursor on the person's own Cursor key (Settings → Cloud agents), bills their Cursor plan and takes no host. Use it when the person asks for a cloud session, or for work that should not hold a host. It returns the session's URL at the vendor once it exists: an answer with no link is not a start (still starting, queued on an offline host, or failed, most often because the host's CLI is not signed in; read_session says why). A cloud session's conversation stays at its vendor, so read_session_transcript cannot read it; follow it at its link and with get_session. You are subscribed to it unless watch is false. You only watch a claude-code or codex cloud session, and a cursor one while its run goes: never send_to_session or answer_session to it, since follow-ups and answers are the person's, at its vendor. A cursor session takes a follow-up with send_to_session once its run ended, as a new run. A host defaults to the project's default host, then your home host.
 
 <!-- fragment: start-cloud-session-task-message -->
 
@@ -291,12 +291,12 @@ Created session {{sessionId}}, whose {{label}} cloud session was still starting 
 
 <!-- fragment: send-to-session -->
 
-Types a follow-up prompt into a running session's agent, as a person would at its prompt: more instructions, a correction, the next step. Only while the agent waits at its prompt (get_session's group idle or ready-for-review); while it works the prompt is refused, so end your turn and let your watch wake you when it is back at its prompt; when it asks a question or a permission, use answer_session. Nothing is queued: a refused prompt is not sent later. A closed session takes no prompt, ever; a stopped one (stopped idle after hours unwatched, or by a host reboot) takes none until restart_session brings it back. A cloud session takes none from you: it is answered at its vendor, so give the person its link. The session's log records the prompt as yours, and the answer gives the entry it was sent at: read_session with that after_seq shows what followed, and read_session_transcript shows the agent's own words. You are subscribed to the task it starts unless watch is false.
+Types a follow-up prompt into a running session's agent, as a person would at its prompt: more instructions, a correction, the next step. Only while the agent waits at its prompt (get_session's group idle or ready-for-review); while it works the prompt is refused, so end your turn and let your watch wake you when it is back at its prompt; when it asks a question or a permission, use answer_session. Nothing is queued: a refused prompt is not sent later. A closed session takes no prompt, ever; a stopped one (stopped idle after hours unwatched, or by a host reboot) takes none until restart_session brings it back. A Claude Code or Codex cloud session takes none from you, nor a Cursor one while its run goes: it is answered at its vendor, so give the person its link. A Cursor session whose run ended takes it as a new run. The session's log records the prompt as yours, and the answer gives the entry it was sent at: read_session with that after_seq shows what followed, and read_session_transcript shows the agent's own words. You are subscribed to the task it starts unless watch is false.
 
 <!-- fragment: cloud-watch-only -->
 <!-- Decided 2026-12-19 (#1342, "babysitting"): a bot starts, reads and follows a cloud session, and the person answers it at its vendor. -->
 
-Session {{id}} runs in the cloud, at its vendor: you can read and follow it, but not write to it, so nothing was sent. Tell the person in a sentence or two what it needs, and give them its link to answer it there: {{link}}
+Session {{id}} runs in the cloud, at its vendor: you can read and follow it, but not write to it while it runs there, so nothing was sent. Tell the person in a sentence or two what it needs, and give them its link to answer it there: {{link}}
 
 <!-- fragment: cloud-link-in-get-session -->
 

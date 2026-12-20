@@ -75,13 +75,21 @@ function setup(options: {
   read?: WorkSessionEntity | Error;
   queued?: 'staged' | 'existing';
   check?: number;
+  asked?: boolean;
   look?: LookState | null;
+  /** The chain the subscription names; the look's own by default. */
+  chain?: string | null;
 }) {
   const stored = options.stored === undefined ? subscription() : options.stored;
   const subscriptions = {
     findForWake: vi.fn<BotSubscriptionRepositoryPort['findForWake']>(async () => stored),
     recordWake: vi.fn<BotSubscriptionRepositoryPort['recordWake']>(async () => true),
     end: vi.fn<BotSubscriptionRepositoryPort['end']>(async () => true),
+    lookChainOf: vi.fn<BotSubscriptionRepositoryPort['lookChainOf']>(async () =>
+      options.chain !== undefined ? options.chain : (options.look?.chain ?? null),
+    ),
+    startLookChain: vi.fn<BotSubscriptionRepositoryPort['startLookChain']>(async () => undefined),
+    endLookChain: vi.fn<BotSubscriptionRepositoryPort['endLookChain']>(async () => undefined),
   } satisfies Partial<BotSubscriptionRepositoryPort>;
   const turns = {
     enqueueOnce: vi.fn<BotTurnRepositoryPort['enqueueOnce']>(async (turn) => ({
@@ -127,6 +135,7 @@ function setup(options: {
         subscriptionId: 'sub-1',
         turn: 1,
         check: options.check ?? 1,
+        asked: options.asked ?? false,
         look: options.look ?? null,
       }),
     );
@@ -163,7 +172,7 @@ describe('CheckStalledSessionCommandHandler', () => {
   // ends, so an agent gone idle or off track sits unseen until the person asks.
   it('wakes the bot for a look at a task that moved, and stages the next look 10 minutes on', async () => {
     const handedOffAt = Date.now() - 15 * 60_000;
-    const look = { seen: 'before', since: handedOffAt, step: 0, handedOffAt };
+    const look = { chain: 'c1', seen: 'before', since: handedOffAt, step: 0, handedOffAt };
     const { turns, checks, subscriptions, run } = setup({
       read: session('in_progress', true),
       check: 2,
@@ -183,18 +192,40 @@ describe('CheckStalledSessionCommandHandler', () => {
     expect(subscriptions.recordWake).not.toHaveBeenCalled();
   });
 
-  // What breaks this: two chains of looks on one task (a second follow, a
-  // watch) each waking the bot for the same change.
-  it('keys a look by what it saw, so two chains wake the bot once for one change', async () => {
+  // What breaks this: two follows of one task (an answer, a watch) each
+  // running a chain of looks, so one change in the session wakes the bot
+  // twice, or N follows N times (#1374 review).
+  it('ends a check of a chain the subscription no longer names, before reading anything', async () => {
     const at = Date.now() - 15 * 60_000;
-    const keys: string[] = [];
-    for (const check of [2, 5]) {
-      const look = { seen: 'before', since: at, step: 0, handedOffAt: at };
-      const { turns, run } = setup({ read: session('in_progress', true), check, look });
-      await run();
-      keys.push(turns.enqueueOnce.mock.calls[0][0].sourceKey as string);
-    }
-    expect(keys[0]).toBe(keys[1]);
+    const look = { chain: 'old', seen: 'before', since: at, step: 0, handedOffAt: at };
+    const { turns, checks, queries, subscriptions, run } = setup({
+      read: session('in_progress', true),
+      check: 3,
+      look,
+      chain: 'new',
+    });
+    await run();
+    expect(subscriptions.findForWake).not.toHaveBeenCalled();
+    expect(queries.execute).not.toHaveBeenCalled();
+    expect(turns.enqueueOnce).not.toHaveBeenCalled();
+    expect(checks.schedule).not.toHaveBeenCalled();
+  });
+
+  // What breaks this: a chain that stopped left named, so a session event
+  // never starts it again; or a check queued before chains, which names
+  // none, never adopting one.
+  it('clears its chain when it stops, and names one for a check queued before chains', async () => {
+    const ended = setup({
+      read: session('completed', true),
+      look: { chain: 'c1', seen: 'm', since: 0, step: 0, handedOffAt: 0 },
+    });
+    await ended.run();
+    expect(ended.subscriptions.endLookChain).toHaveBeenCalledWith('sub-1', 'c1');
+
+    const legacy = setup({ read: session('in_progress', true), check: 4, look: null, chain: null });
+    await legacy.run();
+    const [chain] = legacy.subscriptions.startLookChain.mock.calls[0]?.slice(1) ?? [];
+    expect(legacy.checks.schedule.mock.calls[0]?.[0].look?.chain).toBe(chain);
   });
 
   // What breaks this: a look that spends a turn on a session where nothing
@@ -202,7 +233,7 @@ describe('CheckStalledSessionCommandHandler', () => {
   it('runs no turn when nothing moved, and looks again a gap further on', async () => {
     const read = session('in_progress', true);
     const now = Date.now();
-    const look = { seen: activityMarkOf(read), since: now, step: 1, handedOffAt: now };
+    const look = { chain: 'c1', seen: activityMarkOf(read), since: now, step: 1, handedOffAt: now };
     const { turns, checks, run } = setup({ read, check: 3, look });
     await run();
     expect(turns.enqueueOnce).not.toHaveBeenCalled();
@@ -216,7 +247,13 @@ describe('CheckStalledSessionCommandHandler', () => {
   it('wakes the bot once after a day with nothing new, and looks no more', async () => {
     const read = session('in_progress', true);
     const dayAgo = Date.now() - 24 * 60 * 60_000;
-    const look = { seen: activityMarkOf(read), since: dayAgo, step: 3, handedOffAt: dayAgo };
+    const look = {
+      chain: 'c1',
+      seen: activityMarkOf(read),
+      since: dayAgo,
+      step: 3,
+      handedOffAt: dayAgo,
+    };
     const { turns, checks, run } = setup({ read, check: 20, look });
     await run();
     const [turn, opening] = turns.enqueueOnce.mock.calls[0];
@@ -236,7 +273,12 @@ describe('CheckStalledSessionCommandHandler', () => {
   // queued when the field was cut, never kept, or starting a chain of its own.
   it('keeps a look queued for a time the bot asked for, once, and stages nothing after', async () => {
     const check = 29_000_000;
-    const { turns, checks, run } = setup({ read: session('in_progress', true), check });
+    const { turns, checks, run } = setup({
+      read: session('in_progress', true),
+      check,
+      asked: true,
+      chain: 'c9',
+    });
     await run();
     const [turn] = turns.enqueueOnce.mock.calls[0];
     expect(turn.sourceKey).toBe(`subscription:sub-1:1:progress:${check}`);

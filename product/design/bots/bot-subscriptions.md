@@ -222,19 +222,33 @@ done: they look over the work every so often. So does a bot now:
   state, the agent starting or stopping work, and what it reports doing; a
   heartbeat of the same state is not news). Nothing new is no turn at all:
   zero tokens. Events (input needed, an end, a failure, a match, a notice)
-  stay the main signal, unchanged.
+  stay the main signal, unchanged. The transcript is not in the mark: it
+  lives on the host, and the session row holds nothing that grows with it, so
+  an agent writing steadily with no change of state or report reads as
+  nothing new (the gap, 2026-12-20). What stands in for it is the session's
+  log: an agent seen `working` whose log moved within the longest gap is
+  counted as working, which the ceiling below reads.
 - **A ceiling.** After a day with nothing new (`BOT_QUIET_CEILING_MS`), the
   check wakes the bot once (`subscription:<id>:<seq>:quiet-day`, drawn as a
   stall), which tells the person, with `notify`, and the regular looks stop;
-  events still wake it. The numbers are a starting point to tune against
+  events still wake it. Not while the task runs with its agent seen working
+  (2026-12-20): that is the transcript gap above, not a quiet day, and the
+  looks go on at the last gap instead. The numbers are a starting point to tune against
   real use. The day applies whatever the task waits on (a person who never
   answers, a host that stays offline): the looks stop quietly there, since
-  that wake already told the person. Two chains of looks on one task (a
-  second follow, a watch) wake the bot once for one change: a look is keyed
-  by the activity it saw, not by its number.
+  that wake already told the person.
+- **One chain per subscription** (2026-12-20, review of #1374). The
+  subscription holds the id of its chain of looks (`lookChainId`), and each
+  queued check carries it: a check whose chain the subscription no longer
+  names ends without a look. A second follow, a watch or a new task starts a
+  new chain, which retires the old one, and a chain that stops clears the id.
+  A task that leaves `requires_action` for `in_progress` starts a chain
+  again, since the looks stop while a person is asked. A look's key names the
+  activity it saw (`subscription:<id>:<seq>:progress:seen-<digest>`), so a
+  retried job wakes the bot once.
 - **What it decides** (`checkFor`, pure). A stall, as §4.1, first, once. A
   task still `queued` or `in_progress` that moved since the last check wakes
-  the bot for a look (`subscription:<id>:<seq>:progress:<n>`), whatever its
+  the bot for a look (keyed by what it saw, above), whatever its
   drive or place: what the agent has done is in its transcript, not its
   state. A task waiting on a person, or whose stall was told, or with
   nothing new, is looked at again later without a wake. A task over,
@@ -247,7 +261,8 @@ done: they look over the work every so often. So does a bot now:
   on track, so the chat showed only the "Checked" line; **Proposed 2026-11-29** (`quiet-wakes.md` §4, not built): in the quiet chat the "Checked on session" event line is not drawn, the bot's own words stay, and a quiet look leaves nothing). Off: it tells the person in a
   sentence or two, with `notify`, and may nudge the agent with
   `send_to_session` when its instructions settle what it needs, asking first
-  as always. It never stops or restarts the session on its own.
+  as always, and never on a cloud session whose run is going (below). It
+  never stops or restarts the session on its own.
 - **Asked.** "Monitor it" or "how is it going" is a look now, not "I already
   follow it": the prompt no longer says checking adds nothing.
 - **Which tasks** (2026-11-10). Every task the bot followed while it runs:
@@ -261,13 +276,16 @@ done: they look over the work every so often. So does a bot now:
   took `check_in_minutes` (1 to 60) for one more look at a time the bot
   named. It is cut (#1352): `check_back` does timed looks, with a deadline
   and a condition, for a session as for anything else. A look already
-  queued that way (numbered by the minute it was due, past
-  `BOT_REGULAR_CHECKS_MAX`) still runs once and stages nothing after it.
-- **Cloud sessions are watch-only** (2026-12-19, #1342). A bot starts, reads
-  and follows a cloud session, but never writes to it: `send_to_session` and
-  `answer_session` refuse one before any card, with its link, and when one
+  queued that way (numbered by the minute it was due, which
+  `isLegacyAskedCheck` tells apart) still runs once and stages nothing after it.
+- **Cloud sessions are watch-only while they run** (2026-12-19, #1342;
+  narrowed 2026-12-20). A bot starts, reads and follows a cloud session, but
+  does not write to one whose run is going: `send_to_session` and
+  `answer_session` refuse it before any card, with its link, and when one
   needs input the bot tells the person and gives the link to answer it at
-  its vendor.
+  its vendor (`cloudWatchOnly`). A Cursor session whose run ended takes a
+  follow-up again, which Cursor starts as a new run: refusing it lost the
+  one way to go on from a finished run.
 - **Promises** (2026-11-10). The prompt says never to tell the person the
   bot will check back, report or carry on once something finishes unless
   something will wake it for it: the sessions it started, prompted or
@@ -285,8 +303,8 @@ done: they look over the work every so often. So does a bot now:
   bot's look), so a followed Cursor run that ends is told at the next look,
   up to ten minutes later, not at once. A sync of the cloud sessions bots
   follow, on their own clock, is not built.
-- **Cost.** Up to six short turns per task followed, most ending quiet,
-  and one per look the bot asks for.
+- **Cost.** A turn only when the session moved, at most one per gap of
+  10, 20, 40 then 60 minutes, and one at the ceiling.
 
 Codex, for comparison (`codex-rs`, 2026-11-10): its parent pulls, with
 `wait_agent` (30 s by default, up to an hour) and `list_agents`, and learns a

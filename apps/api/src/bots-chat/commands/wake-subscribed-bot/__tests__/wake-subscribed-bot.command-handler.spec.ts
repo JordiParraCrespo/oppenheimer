@@ -77,12 +77,17 @@ function setup(options: {
   owner?: typeof owner | null;
   bot?: Partial<BotEntity> | null;
   queued?: 'staged' | 'waiting' | 'existing' | 'missing';
+  /** The chain of looks the subscription names; one runs by default. */
+  chain?: string | null;
 }) {
   const stored = options.stored === undefined ? subscription() : options.stored;
   const subscriptions = {
     findForWake: vi.fn<BotSubscriptionRepositoryPort['findForWake']>(async () => stored),
     recordWake: vi.fn<BotSubscriptionRepositoryPort['recordWake']>(async () => true),
     end: vi.fn<BotSubscriptionRepositoryPort['end']>(async () => true),
+    lookChainOf: vi.fn<BotSubscriptionRepositoryPort['lookChainOf']>(async () =>
+      options.chain === undefined ? 'c1' : options.chain,
+    ),
   } satisfies Partial<BotSubscriptionRepositoryPort>;
   const turns = {
     enqueueOnce: vi.fn<BotTurnRepositoryPort['enqueueOnce']>(async (turn) => ({
@@ -115,7 +120,10 @@ function setup(options: {
       return read;
     }),
   };
-  const watches = { release: vi.fn(async () => undefined) };
+  const watches = {
+    release: vi.fn(async () => undefined),
+    stageLooks: vi.fn(async () => undefined),
+  };
   const handler = new WakeSubscribedBotCommandHandler(
     subscriptions as unknown as BotSubscriptionRepositoryPort,
     new BotSubscriptionSubjectResolver(
@@ -131,12 +139,31 @@ function setup(options: {
       new BotSubscriptionMapper(),
       watches as unknown as BotSessionWatchResolver,
     ),
+    watches as unknown as BotSessionWatchResolver,
   );
   const run = () => handler.execute(new WakeSubscribedBotCommand({ subscriptionId: 'sub-1' }));
   return { subscriptions, turns, stream, queries, owners, watches, run };
 }
 
 describe('WakeSubscribedBotCommandHandler', () => {
+  // What breaks this: a task that waited on a person past a day, or went
+  // quiet a day, never looked at again once it runs again (#1374 review).
+  it('starts the looks again when the task it follows runs and no chain runs', async () => {
+    const stopped = setup({ read: session('in_progress'), chain: null });
+    await stopped.run();
+    expect(stopped.watches.stageLooks).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'sub-1' }),
+      expect.objectContaining({ id: 'session-1' }),
+      1,
+    );
+    const running = setup({ read: session('in_progress') });
+    await running.run();
+    expect(running.watches.stageLooks).not.toHaveBeenCalled();
+    const waiting = setup({ read: session('requires_action'), chain: null });
+    await waiting.run();
+    expect(waiting.watches.stageLooks).not.toHaveBeenCalled();
+  });
+
   it('reads the session as the owner and queues one turn of the bot, keyed by the task and its state', async () => {
     const { turns, stream, queries, subscriptions, run } = setup({});
     await run();

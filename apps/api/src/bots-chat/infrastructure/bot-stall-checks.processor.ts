@@ -4,7 +4,7 @@ import { CommandBus } from '@nestjs/cqrs';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import type { Job } from 'bullmq';
 import { CheckStalledSessionCommand } from '../commands/check-stalled-session/check-stalled-session.command';
-import { lookStateOf } from '../domain/bot-subscription.policy';
+import { isLegacyAskedCheck, lookStateOf } from '../domain/bot-subscription.policy';
 import { CHECK_STALLED_SESSION_JOB } from './outbox-bot-stall-checks.adapter';
 
 /**
@@ -40,6 +40,8 @@ export class BotStallChecksProcessor extends WorkerHost {
         subscriptionId,
         turn: turn as number,
         check,
+        // A look queued for a time the bot asked for carries the minute it was due as its number.
+        asked: isLegacyAskedCheck(check),
         look: lookStateOf(job.data.look),
       }),
     );

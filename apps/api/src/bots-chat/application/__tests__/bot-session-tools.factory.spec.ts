@@ -153,7 +153,7 @@ function failedBotSession(botId = 'bot-1'): WorkSessionEntity {
 }
 
 /** A session Cursor launched on the owner's key, its agent's page at Cursor. */
-function cursorSession(): WorkSessionEntity {
+function cursorSession(status: 'starting' | 'finished' = 'starting'): WorkSessionEntity {
   return WorkSessionEntity.requestCloud({
     id: 'session-1',
     cloudRun: SessionCloudRunEntity.launched(
@@ -166,7 +166,7 @@ function cursorSession(): WorkSessionEntity {
         repositoryUrl: 'https://github.com/acme/xrp-mobile',
         run: {
           runId: 'run-1',
-          status: 'starting',
+          status,
           branch: null,
           pullRequestUrl: null,
           summary: null,
@@ -737,6 +737,16 @@ describe('BotSessionToolsFactory', () => {
         expect(approvals.request).not.toHaveBeenCalled();
         expect(commandBus.execute).not.toHaveBeenCalled();
       }
+    });
+
+    // What breaks this: a Cursor session whose run ended losing the
+    // follow-up its API takes as a new run (the coordinator's review of #1374).
+    it('prompts a Cursor session whose run ended, as a new run', async () => {
+      const { commandBus, queryBus, call } = setup('full');
+      readsBack(queryBus, cursorSession('finished'));
+      const sent = await call('send_to_session', { session_id: CLOUD_SESSION, text: 'Go on' });
+      expect(sent.isError).toBeFalsy();
+      expect(commandBus.execute).toHaveBeenCalledTimes(1);
     });
 
     it('launches Cursor through the sessions’ own cloud command, with no host, and returns its Cursor URL', async () => {

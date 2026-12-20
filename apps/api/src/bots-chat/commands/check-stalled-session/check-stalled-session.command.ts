@@ -12,6 +12,8 @@ export class CheckStalledSessionCommand extends CommandBase {
   readonly turn: number;
   /** Which check of the task, from 1: the first is the stall check, the rest look at progress. */
   readonly check: number;
+  /** A look a bot asked for with `check_in_minutes`, queued before it was cut: it looks once. */
+  readonly asked: boolean;
   /** What the looks before this one saw; null on a check queued before they carried it. */
   readonly look: LookState | null;
 
@@ -20,6 +22,7 @@ export class CheckStalledSessionCommand extends CommandBase {
     this.subscriptionId = props.subscriptionId;
     this.turn = props.turn;
     this.check = props.check;
+    this.asked = props.asked;
     this.look = props.look;
   }
 }

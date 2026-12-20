@@ -18,6 +18,7 @@ import {
   BOT_SUBSCRIPTION_WAKE_LIMIT,
   BOT_SUBSCRIPTIONS_PER_BOT,
   checkInAnswer,
+  LOOK_SLOTS,
   liveTaskOf,
 } from '../domain/bot-subscription.policy';
 import { BotSessionWaitResolver } from './bot-session-wait.resolver';
@@ -57,6 +58,7 @@ export class BotWatchToolsFactory implements BotToolArea {
       name: 'watch_session',
       scope: 'sessions:read',
       description: promptText('sessions/tools-watch.watch-session', {
+        ...LOOK_SLOTS,
         subscriptionWakeLimit: String(BOT_SUBSCRIPTION_WAKE_LIMIT),
         subscriptionsPerBot: String(BOT_SUBSCRIPTIONS_PER_BOT),
       }),
@@ -163,6 +165,7 @@ export class BotWatchToolsFactory implements BotToolArea {
       scope: 'sessions:read',
       description: promptText('sessions/tools-watch.wait-for-session', {
         sessionWaitMaxSeconds: String(BOT_SESSION_WAIT_MAX_SECONDS),
+        sessionWaitsPerTurn: String(BOT_SESSION_WAITS_PER_TURN),
       }),
       input: z.object({
         session_id: z
@@ -179,7 +182,9 @@ export class BotWatchToolsFactory implements BotToolArea {
       run: async (input, context, signal) => {
         if (!context.budget.take('wait_for_session', BOT_SESSION_WAITS_PER_TURN)) {
           throw new BotToolRefusal(
-            promptText('sessions/tools-watch.wait-for-session-have-waited-times'),
+            promptText('sessions/tools-watch.wait-for-session-have-waited-times', {
+              sessionWaitsPerTurn: String(BOT_SESSION_WAITS_PER_TURN),
+            }),
           );
         }
         return this.waits.wait(context, input.session_id, input.seconds, signal);
