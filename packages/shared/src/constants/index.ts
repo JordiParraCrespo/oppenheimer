@@ -1,5 +1,11 @@
 export const PAGINATION = {
   DEFAULT_PAGE: 1,
+  /**
+   * The last page an offset list takes: past it a `page` is a 400, not an
+   * `OFFSET` Postgres cannot read. A million pages of the largest limit is
+   * 100 million rows, past any list a workspace holds.
+   */
+  MAX_PAGE: 1_000_000,
   DEFAULT_LIMIT: 20,
   MAX_LIMIT: 100,
 } as const;
