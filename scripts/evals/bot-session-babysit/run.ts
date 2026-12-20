@@ -27,7 +27,7 @@ import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/b
 import {
   type SessionWake,
   sessionWakePrompt,
-  sessionWakeText,
+  sessionWakeTurn,
 } from '../../../apps/api/src/bots-chat/domain/bot-subscription.policy';
 import { NO_PERMISSIONS } from '../../../apps/api/src/bots-chat/domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../../apps/api/src/bots-chat/domain/bot-turn-budget.policy';
@@ -39,6 +39,7 @@ import { arg, type EvalTool, fromApi, pool, transport, writeReport } from '../bo
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const shared = fromApi('@oppenheimer/shared') as typeof import('@oppenheimer/shared');
+type BotSessionEvent = import('@oppenheimer/shared').BotSessionEvent;
 const authz = fromApi('@oppenheimer/backend-authz') as typeof import('@oppenheimer/backend-authz');
 
 interface Case {
@@ -113,7 +114,9 @@ function wakeOf(item: Case): { wake: SessionWake; state: 'stalled' | 'requires_a
     sessionName: /"([^"]+)"/.exec(item.sessionView)?.[1] ?? 'session',
     purpose: null,
     ends: false,
-    cloudLink: item.place === 'cloud' ? (/Link: (\S+)\./.exec(item.sessionView)?.[1] ?? '') : null,
+    ...(item.place === 'cloud'
+      ? { watchOnly: { link: /Link: (\S+)\./.exec(item.sessionView)?.[1] ?? null } }
+      : {}),
   };
   if (item.wake === 'quiet_day') {
     return { wake: { ...base, cause: { kind: 'quiet_day', task } }, state: 'stalled' };
@@ -148,15 +151,20 @@ async function runOnce(via: ReturnType<typeof transport>, data: Cases, item: Cas
       group: 'sessions',
     })),
   });
-  const { wake, state } = wakeOf(item);
-  const event = {
-    kind: 'session' as const,
-    subscriptionId: wake.subscriptionId,
-    sessionId: wake.sessionId,
-    sessionName: wake.sessionName,
-    turn: 1,
-    state,
-  };
+  // The event and its line as the real wake writes them (`sessionWakeTurn`),
+  // so what a watch-only or quiet-day wake asks is what the bot is sent.
+  const { opening } = sessionWakeTurn(
+    {
+      organizationId: 'org-1',
+      botId: 'bot-1',
+      requestedByUserId: 'user-1',
+      provider: 'anthropic',
+      model: 'claude-sonnet-5-5',
+      effort: null,
+    },
+    wakeOf(item).wake,
+  );
+  const event = opening.event as BotSessionEvent;
   const turnContext = composeTurnContext({
     now: new Date('2026-12-19T10:05:00Z'),
     timeZone: 'Europe/Madrid',
@@ -166,7 +174,7 @@ async function runOnce(via: ReturnType<typeof transport>, data: Cases, item: Cas
   });
   const turn = await via.turn({
     system,
-    message: withTurnContext(turnContext, sessionWakePrompt(event, sessionWakeText(wake))),
+    message: withTurnContext(turnContext, sessionWakePrompt(event, opening.content)),
     tools: offered,
     maxTurns: 6,
   });
