@@ -288,7 +288,10 @@ async function phoneOf(turn: Turn, c: Case): Promise<PhoneLine[]> {
     findForRun: async () => ({ isNone: () => false, unwrap: () => entity }),
     findHeldFor: async () => null,
   } as unknown as BotTurnRepositoryPort;
-  const messages = { findTurnLines: async () => lines } as unknown as BotMessageRepositoryPort;
+  const messages = {
+    findTurnLines: async () => lines,
+    findOpening: async () => ({ botReaction: null }),
+  } as unknown as BotMessageRepositoryPort;
   // No card waits in these cases, so the reply carries no link to one.
   const none = { findPending: async () => ({ isSome: () => false }) };
   const approvals = none as unknown as BotApprovalRepositoryPort;

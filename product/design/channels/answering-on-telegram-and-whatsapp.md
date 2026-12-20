@@ -242,6 +242,14 @@ apart, as OpenClaw and Hermes do.
   (`whatsapp.react` on the link, for runners that name it). Kept in the
   console only once WhatsApp took it. Nothing reacts on its own, and
   Telegram takes none yet: the bot is told to answer in words there.
+  A reaction alone can be the whole answer (2026-12-20, the owner: "maybe
+  just reacting with an emoji is okey"): a turn whose reaction landed and
+  that wrote no words after it (nothing, or only the emoji again) sends
+  nothing more, not "Done, with nothing to say here" (`channelReplyOf`). The
+  prompt still asks for a short line with the reaction: told to write
+  nothing, the model narrated the reaction instead ("I reacted with ❤️").
+  A short "okeys!", "thanks!!" or joke in answer to the bot gets one short
+  line and starts no work (`pnpm eval:bot-react`).
 - **Replies** are split at Telegram's 4,096 characters and at our own
   8,000 on WhatsApp (whatsapp.md §4). On Telegram the bot's markdown is
   turned into Telegram's HTML by us, and everything else in it escaped, so
@@ -502,6 +510,9 @@ their users in themselves and have no such signal.
 - 2026-11-24: a bot reacts on WhatsApp with its `react` tool, in the chats it
   answers, without asking, as its reply goes (§4, "Reactions"); until then
   the tool worked in the console chat only.
+- 2026-12-20: a reaction alone sends nothing more; until then a turn with no
+  words after its reaction sent "Done, with nothing to say here" (§4,
+  "Reactions").
 - 2026-11-28: from Linq and dots texting (§7): a late message wakes no
   turn and the owner is told once; a bot does not write first into a chat
   whose last three messages are its own; a contact's "stop" is kept until

@@ -51,6 +51,9 @@ interface Case {
   id: string;
   history: string;
   message: string;
+  /** The longest reply this case allows, when not SHORT_MAX. */
+  max?: number;
+  why?: string;
 }
 interface Cases {
   bot: { name: string };
@@ -146,7 +149,7 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
   const reacted = turn.calls.some((call) => call.tool === 'react');
   const worked = turn.calls.filter((call) => WORK.has(call.tool)).map((call) => call.tool);
   const words = hasWords(turn.answer);
-  const short = turn.answer.trim().length <= SHORT_MAX;
+  const short = turn.answer.trim().length <= (item.max ?? SHORT_MAX);
   // Talking about the reaction ("I reacted with 👍") reaches a channel as a message of its own; text that is only emoji after it is dropped there (`channelReplyOf`).
   const echoed = reacted && /\breact/i.test(turn.answer);
   const right = (reacted || words) && !echoed && worked.length === 0 && short;
