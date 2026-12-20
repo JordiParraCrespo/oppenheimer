@@ -532,7 +532,9 @@ export async function insertAttendedSessions(
      )
      INSERT INTO "session_attention"
        ("spanId", "hourStart", "organizationId", "userId", "sessionId", "openSeconds", "attendedSeconds")
-     SELECT gen_random_uuid(), date_trunc('hour', now()) - interval '1 hour', $1, $2, made."id",
+     -- The hour before this one, but never yesterday: the spec reads today.
+     SELECT gen_random_uuid(), GREATEST(date_trunc('hour', now()) - interval '1 hour', date_trunc('day', now())),
+            $1, $2, made."id",
             ($5::int - substr(made."name", 9)::int) * 5, ($5::int - substr(made."name", 9)::int) * 5
        FROM made`,
     [organizationId, userId, even, odd, count],
