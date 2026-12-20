@@ -86,7 +86,8 @@
     "unnamedProject": "Proyecto no encontrado",
     "unnamedSession": "Sesión sin nombre",
     "noTasks": "Ninguna sesión de este periodo pertenece a una tarea.",
-    "truncated": "Se muestran las {{count}} sesiones más atendidas. Los totales de arriba las cuentan todas."
+    "loadFailed": "No se pudo cargar la tabla.",
+    "namesFailed": "No se pudieron cargar los nombres de los proyectos."
   },
   "activity": {
     "title": "Actividad",

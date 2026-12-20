@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { PlanLimitWindow } from '../protocol/usage-report.js';
 import { timeZoneSchema } from './automation.schema.js';
+import { paginationSchema } from './pagination.schema.js';
 import { planStatsDays } from './plan-stats.schema.js';
 import { calendarDateSchema } from './task.schema.js';
 
@@ -12,7 +13,7 @@ import { calendarDateSchema } from './task.schema.js';
 /** The longest range one read covers. */
 export const ANALYTICS_MAX_DAYS = 366;
 
-/** The most sessions one answer lists; the rest are in the totals. */
+/** The most sessions the Sessions tab's answer lists; the rest are in the totals. */
 export const ANALYTICS_MAX_SESSIONS = 500;
 
 export const analyticsQuerySchema = z
@@ -35,6 +36,31 @@ export const analyticsQuerySchema = z
 
 export type AnalyticsQueryDto = z.infer<typeof analyticsQuerySchema>;
 export type AnalyticsQueryInput = z.input<typeof analyticsQuerySchema>;
+
+/** What a breakdown's rows are: one per session, per task or per project. */
+export const ANALYTICS_BREAKDOWN_GROUPS = ['sessions', 'tasks', 'projects'] as const;
+export type AnalyticsBreakdownGroup = (typeof ANALYTICS_BREAKDOWN_GROUPS)[number];
+
+/**
+ * `GET /analytics/breakdown`: one page of where a range went, by session,
+ * task or project, most attended first.
+ */
+export const analyticsBreakdownQuerySchema = paginationSchema
+  .extend({
+    from: calendarDateSchema,
+    /** Included. */
+    to: calendarDateSchema,
+    timeZone: timeZoneSchema,
+    projectId: z.string().uuid().optional(),
+    group: z.enum(ANALYTICS_BREAKDOWN_GROUPS),
+  })
+  .refine((query) => query.from <= query.to, { path: ['to'] })
+  .refine((query) => planStatsDays(query.from, query.to) <= ANALYTICS_MAX_DAYS, {
+    path: ['from'],
+  });
+
+export type AnalyticsBreakdownQueryDto = z.infer<typeof analyticsBreakdownQuerySchema>;
+export type AnalyticsBreakdownQueryInput = z.input<typeof analyticsBreakdownQuerySchema>;
 
 /**
  * `GET /analytics/tools`: the tools the agents and the bots called over a

@@ -500,3 +500,42 @@ export async function insertRoutineRun(
   );
   return inserted.id;
 }
+
+/**
+ * `count` sessions in two projects of the workspace, each with attended time
+ * today in one hour (session i attended `5 × (count - i)` seconds, so the busiest is the
+ * first), as cloud sessions so they need no host, written straight to the tables Analytics reads: what a runner's
+ * attention reports leave behind, without a runner. Returns the project ids,
+ * the one holding even sessions first.
+ */
+export async function insertAttendedSessions(
+  organizationId: string,
+  userId: string,
+  count: number,
+): Promise<{ projectIds: [string, string] }> {
+  const projects = await query<{ id: string }>(
+    `INSERT INTO "project" ("organizationId", "name", "slug")
+     SELECT $1, 'Analytics ' || n, 'analytics-' || n || '-' || substr(md5(random()::text), 1, 8)
+       FROM generate_series(1, 2) AS n
+     RETURNING "id"`,
+    [organizationId],
+  );
+  const [even, odd] = projects.map((row) => row.id) as [string, string];
+  await query(
+    `WITH made AS (
+       INSERT INTO "work_session" ("organizationId", "projectId", "createdByUserId", "name", "slug", "agent", "place")
+       SELECT $1, CASE WHEN n % 2 = 0 THEN $3::uuid ELSE $4::uuid END, $2,
+              'Session ' || lpad(n::text, 4, '0'), 'session-' || n || '-' || substr(md5(random()::text), 1, 8),
+              'claude-code', 'cloud'
+         FROM generate_series(0, $5::int - 1) AS n
+       RETURNING "id", "name"
+     )
+     INSERT INTO "session_attention"
+       ("spanId", "hourStart", "organizationId", "userId", "sessionId", "openSeconds", "attendedSeconds")
+     SELECT gen_random_uuid(), date_trunc('hour', now()) - interval '1 hour', $1, $2, made."id",
+            ($5::int - substr(made."name", 9)::int) * 5, ($5::int - substr(made."name", 9)::int) * 5
+       FROM made`,
+    [organizationId, userId, even, odd, count],
+  );
+  return { projectIds: [even, odd] };
+}

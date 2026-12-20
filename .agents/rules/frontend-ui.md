@@ -157,6 +157,12 @@ The runs list is the worked example (`features/automations/lib/runs-search.ts`,
   [`frontend-architecture.md`](./frontend-architecture.md)).
 - Every route that shows the list declares its schema; a key a route does
   not name is dropped, so a filter lives on the routes that draw it.
+- **The page is the server's too.** The request sends `page` and `limit`
+  and the API answers that page and the total; never a list sent whole and
+  sliced in the browser, a cap that hides the rest, or a fixed `limit` that
+  drops it. The Analytics tables are the example: the breakdown asks for
+  one page of sessions, tasks or projects and the foot prints the API's
+  total.
 
 Build those pieces in the feature that needs them and promote them to the kit
 when a second list does.

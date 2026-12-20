@@ -7,8 +7,11 @@ import { BotsChatModule } from '../bots-chat/bots-chat.module';
 import { SessionsModule } from '../sessions/sessions.module';
 import { TasksModule } from '../tasks/tasks.module';
 import { AnalyticsMapper } from './analytics.mapper';
+import { AnalyticsSourcesResolver } from './application/analytics-sources.resolver';
 import { FindAnalyticsHttpController } from './queries/find-analytics/find-analytics.http.controller';
 import { FindAnalyticsQueryHandler } from './queries/find-analytics/find-analytics.query-handler';
+import { FindAnalyticsBreakdownHttpController } from './queries/find-analytics-breakdown/find-analytics-breakdown.http.controller';
+import { FindAnalyticsBreakdownQueryHandler } from './queries/find-analytics-breakdown/find-analytics-breakdown.query-handler';
 import { FindBotAnalyticsHttpController } from './queries/find-bot-analytics/find-bot-analytics.http.controller';
 import { FindBotAnalyticsQueryHandler } from './queries/find-bot-analytics/find-bot-analytics.query-handler';
 import { FindLimitAnalyticsHttpController } from './queries/find-limit-analytics/find-limit-analytics.http.controller';
@@ -38,6 +41,7 @@ import { FindToolAnalyticsQueryHandler } from './queries/find-tool-analytics/fin
     ArtifactsModule,
   ],
   controllers: [
+    FindAnalyticsBreakdownHttpController,
     FindAnalyticsHttpController,
     FindSessionAnalyticsHttpController,
     FindToolAnalyticsHttpController,
@@ -46,6 +50,8 @@ import { FindToolAnalyticsQueryHandler } from './queries/find-tool-analytics/fin
   ],
   providers: [
     FindAnalyticsQueryHandler,
+    FindAnalyticsBreakdownQueryHandler,
+    AnalyticsSourcesResolver,
     FindSessionAnalyticsQueryHandler,
     FindToolAnalyticsQueryHandler,
     FindLimitAnalyticsQueryHandler,

@@ -1,5 +1,7 @@
+import type { AnalyticsBreakdown, AnalyticsBreakdownRow } from '@oppenheimer/frontend-consumer';
+
 /** How many rows a long Analytics list shows at a time. */
-const ANALYTICS_PAGE_SIZE = 10;
+export const ANALYTICS_PAGE_SIZE = 10;
 
 /** One page of a list, with where it sits in the whole. */
 export interface AnalyticsPage<T> {
@@ -34,6 +36,21 @@ export function pageOf<T>(
     first: total ? start + 1 : 0,
     last: start + shown.length,
     total,
+  };
+}
+
+/** A page the API answered, as the pager reads it. */
+export function breakdownPageOf(
+  breakdown: AnalyticsBreakdown,
+): AnalyticsPage<AnalyticsBreakdownRow> {
+  const start = (breakdown.page - 1) * breakdown.limit;
+  return {
+    rows: breakdown.rows,
+    page: breakdown.page,
+    pages: Math.max(1, breakdown.pages),
+    first: breakdown.rows.length ? start + 1 : 0,
+    last: start + breakdown.rows.length,
+    total: breakdown.total,
   };
 }
 

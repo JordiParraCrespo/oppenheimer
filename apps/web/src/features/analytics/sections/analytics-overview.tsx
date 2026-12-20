@@ -90,7 +90,7 @@ export function AnalyticsOverview() {
           <AnalyticsModels data={data} locale={locale} />
           <AnalyticsCharts data={data} locale={locale} />
           <AnalyticsTools data={data} />
-          <AnalyticsBreakdown data={data} locale={locale} />
+          <AnalyticsBreakdown locale={locale} />
         </>
       ) : null}
     </>

@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
+import { toPageMeta } from '@oppenheimer/backend-core';
+import type { AnalyticsBreakdownGroup } from '@oppenheimer/shared';
 import type { SessionLabel } from '../sessions/database/session-analytics.repository.port';
 import type { SessionActivityReport } from '../sessions/domain/session-activity.policy';
+import type { AnalyticsBreakdownPage } from './domain/analytics-breakdown.policy';
 import type {
   AnalyticsPeriod,
-  AnalyticsSessionRow,
   AnalyticsSourceFigures,
   AnalyticsTotals,
 } from './domain/analytics-report.policy';
@@ -16,13 +18,14 @@ import type {
 } from './domain/session-tab.policy';
 import type { ToolReport } from './domain/tool-analytics.policy';
 import {
-  AnalyticsProjectDto,
   AnalyticsResponseDto,
-  AnalyticsSessionDto,
   AnalyticsSourceFiguresDto,
-  AnalyticsTaskDto,
   AnalyticsTotalsDto,
 } from './dtos/analytics.response.dto';
+import {
+  AnalyticsBreakdownResponseDto,
+  AnalyticsBreakdownRowDto,
+} from './dtos/analytics-breakdown.response.dto';
 import { LimitAnalyticsResponseDto } from './dtos/limit-analytics.response.dto';
 import {
   SessionAnalyticsFiguresDto,
@@ -37,15 +40,15 @@ export interface AnalyticsSourcesForResponse {
   botsLeftOut: boolean;
   days: string[];
   period: AnalyticsPeriod;
-  /** The sessions the answer lists, in the period's order. */
-  listed: readonly AnalyticsSessionRow[];
-  truncated: boolean;
-  labels: readonly SessionLabel[];
-  taskIdsOf: ReadonlyMap<string, string[]>;
-  projects: ReadonlyMap<string, AnalyticsTotals & { sessions: number }>;
-  tasks: ReadonlyMap<string, AnalyticsTotals & { sessions: number }>;
-  taskTitles: ReadonlyMap<string, string>;
   previous: { from: string; to: string; period: AnalyticsPeriod } | null;
+}
+
+export interface BreakdownSourcesForResponse {
+  group: AnalyticsBreakdownGroup;
+  page: AnalyticsBreakdownPage;
+  /** The names of the page's sessions; empty for tasks and projects. */
+  labels: readonly SessionLabel[];
+  taskTitles: ReadonlyMap<string, string>;
 }
 
 export interface ToolSourcesForResponse {
@@ -81,8 +84,6 @@ const round2 = (value: number) => Math.round(value * 100) / 100;
 const round4 = (value: number) => Math.round(value * 10_000) / 10_000;
 const cents = (value: number | null) => (value === null ? null : round2(value));
 const seconds = (value: number | null) => (value === null ? null : Math.round(value));
-const byAttended = (a: AnalyticsTotals, b: AnalyticsTotals) =>
-  b.attendedSeconds - a.attendedSeconds || (b.costUsd ?? 0) - (a.costUsd ?? 0);
 
 /** Analytics' measured rows, as the response the Analytics screen draws. */
 @Injectable()
@@ -122,39 +123,33 @@ export class AnalyticsMapper {
       ...tool,
       previousCalls: sources.previous ? (previousCalls.get(toolKey(tool)) ?? 0) : null,
     }));
-    const labels = new Map(sources.labels.map((label) => [label.sessionId, label]));
-    dto.sessions = sources.listed.map((row) => {
-      const session = Object.assign(new AnalyticsSessionDto(), this.toTotals(row));
-      const label = labels.get(row.sessionId);
-      session.sessionId = row.sessionId;
-      session.projectId = row.projectId;
-      session.name = label?.name ?? '';
-      session.agent = label?.agent ?? '';
-      session.taskIds = sources.taskIdsOf.get(row.sessionId) ?? [];
-      return session;
-    });
-    dto.sessionsTruncated = sources.truncated;
-    dto.projects = [...sources.projects]
-      .sort(([, a], [, b]) => byAttended(a, b))
-      .map(([projectId, totals]) =>
-        Object.assign(new AnalyticsProjectDto(), this.toTotals(totals), {
-          projectId,
-          sessions: totals.sessions,
-        }),
-      );
-    dto.tasks = [...sources.tasks]
-      .sort(([, a], [, b]) => byAttended(a, b))
-      .map(([taskId, totals]) =>
-        Object.assign(new AnalyticsTaskDto(), this.toTotals(totals), {
-          taskId,
-          title: sources.taskTitles.get(taskId) ?? '',
-          sessions: totals.sessions,
-        }),
-      );
     dto.previous = sources.previous ? this.toTotals(sources.previous.period.totals) : null;
     dto.previousFrom = sources.previous?.from ?? null;
     dto.previousTo = sources.previous?.to ?? null;
     return dto;
+  }
+
+  /** One page of the breakdown; a row's name is its session's or its task's. */
+  toBreakdownResponse(sources: BreakdownSourcesForResponse): AnalyticsBreakdownResponseDto {
+    const { page } = sources;
+    const names = new Map(sources.labels.map((label) => [label.sessionId, label.name]));
+    const nameOf = (id: string) =>
+      sources.group === 'sessions'
+        ? (names.get(id) ?? '')
+        : sources.group === 'tasks'
+          ? (sources.taskTitles.get(id) ?? '')
+          : null;
+    return Object.assign(new AnalyticsBreakdownResponseDto(), {
+      data: page.rows.map((row) =>
+        Object.assign(new AnalyticsBreakdownRowDto(), this.toTotals(row), {
+          id: row.id,
+          name: nameOf(row.id),
+          projectId: row.projectId,
+          sessions: row.sessions,
+        }),
+      ),
+      meta: toPageMeta({ count: page.total, page: page.page, limit: page.limit }),
+    });
   }
 
   /** AI's Tools page, as read. */
