@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { walkPages } from '../walk-pages.js';
+import { nextNumberedPage, walkPages } from '../walk-pages.js';
 
 /**
  * A list walked page by page (the Inbox's open reports, a day of To do,
@@ -83,5 +83,19 @@ describe('walkPages', () => {
     });
 
     expect(walk.items).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('nextNumberedPage', () => {
+  it('reads the next page while the list counts more', () => {
+    expect(nextNumberedPage(1, { items: [1], pages: 3 })).toBe(2);
+  });
+
+  it('ends at the last page the list counted', () => {
+    expect(nextNumberedPage(3, { items: [1], pages: 3 })).toBeNull();
+  });
+
+  it('ends on an empty page though the count says more, the list having shrunk under the walk', () => {
+    expect(nextNumberedPage(2, { items: [], pages: 5 })).toBeNull();
   });
 });

@@ -5,6 +5,7 @@ import {
   type PullRequestRowDto,
 } from '@oppenheimer/api-client';
 import { callApi, type WalkedPage, walkPages } from '@oppenheimer/frontend-core';
+import { nextNumberedPage } from '@oppenheimer/shared/paging';
 import { injectable } from 'inversify';
 import {
   type LaneReason,
@@ -207,11 +208,9 @@ export class PullRequestsRepository {
         heyApiSdk.findPullRequests({ query: { scope, page, limit: QUEUE_PAGE_MAX } }),
         (body) => Array.isArray(body.data),
       );
+      const items = data.data.map(toEntity);
       return {
-        page: {
-          items: data.data.map(toEntity),
-          next: data.meta.page < data.meta.totalPages ? data.meta.page + 1 : null,
-        },
+        page: { items, next: nextNumberedPage(page, { items, pages: data.meta.totalPages }) },
         summary: summaryOf(data),
       };
     });

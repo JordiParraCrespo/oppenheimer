@@ -63,3 +63,16 @@ export async function walkPages<T, C>(options: WalkOptions<T, C>): Promise<WalkR
   }
   return walk({ reason: 'bound' });
 }
+
+/**
+ * The page a numbered walk reads after `page`: the next while `page` is
+ * before the last the list counted (`pages`) and still held something, else
+ * none. An empty page ends it even when the count says more: rows removed
+ * between two pages shrink the list under the walk.
+ */
+export function nextNumberedPage(
+  page: number,
+  answer: { items: readonly unknown[]; pages: number },
+): number | null {
+  return answer.items.length > 0 && page < answer.pages ? page + 1 : null;
+}
