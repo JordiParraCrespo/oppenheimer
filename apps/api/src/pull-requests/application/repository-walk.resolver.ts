@@ -8,6 +8,7 @@ import type { PullRequestListingPort } from '../../github/application/pull-reque
 import { PULL_REQUEST_LISTINGS } from '../../github/github.di-tokens';
 import {
   isReadFresh,
+  isWalkListed,
   type PendingPull,
   pendingAfter,
   type RepositoryWalk,
@@ -42,7 +43,7 @@ export class RepositoryWalkResolver {
     private readonly listings: PullRequestListingPort,
   ) {}
 
-  /** `next` is where the walk resumes: `WALK_LISTED` once the listing has ended. */
+  /** `next` is where the walk resumes: `WALK_LISTED` once the listing has ended (or the walk's listed cursor, kept). */
   async pass(
     scope: AccessScope,
     repository: WorkspaceRepository,
@@ -53,7 +54,7 @@ export class RepositoryWalkResolver {
       isReadFresh(stored.get(number), updatedAt, walk.startedAt);
     const budget = this.listings.readBudget();
     const pending = walk.pending.filter((pull) => !isRead(pull.number, pull.updatedAt));
-    if (pending.length > 0 || walk.cursor === WALK_LISTED) {
+    if (pending.length > 0 || isWalkListed(walk.cursor)) {
       const read = await this.listings.fillListed(scope, repository, pending, budget);
       return this.after(walk, { ...read, listed: [], next: walk.cursor }, repository);
     }

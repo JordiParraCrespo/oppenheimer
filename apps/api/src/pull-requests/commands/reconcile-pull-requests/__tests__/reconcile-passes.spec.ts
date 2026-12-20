@@ -91,14 +91,23 @@ function storedTable() {
       },
     ),
   };
-  return { port, rows, syncedAt: () => syncedAt, walk: () => walk, last: () => last };
+  const reconcileSweeps = () =>
+    port.reconcile.mock.calls.flatMap(([input]) => (input.sweepBefore ? [input.sweepBefore] : []));
+  return {
+    port,
+    rows,
+    syncedAt: () => syncedAt,
+    walk: () => walk,
+    last: () => last,
+    reconcileSweeps,
+  };
 }
 
 const PAGE = 100;
 
 /** GitHub with `count` open pull requests: GraphQL failing, REST listing a hundred a page. */
 function githubWith(count: number) {
-  const pulls = Array.from({ length: count }, (_, index) => openSnapshot(index + 1).pull);
+  let pulls = Array.from({ length: count }, (_, index) => openSnapshot(index + 1).pull);
   const lastPage = Math.max(1, Math.ceil(count / PAGE));
   let pagesListed = 0;
   const port = {
@@ -118,7 +127,11 @@ function githubWith(count: number) {
       },
     ),
   };
-  return { port, pagesListed: () => pagesListed };
+  /** Closes these pull requests: the REST listing no longer has them, and the rest move up. */
+  const close = (numbers: Set<number>) => {
+    pulls = pulls.filter((pull) => !numbers.has(pull.number));
+  };
+  return { port, pagesListed: () => pagesListed, close };
 }
 
 function setup(count: number, table: ReturnType<typeof storedTable>) {
@@ -222,6 +235,31 @@ describe('the reconcile over passes', () => {
     expect(github.pagesListed()).toBeLessThanOrEqual(2_500 / PAGE + 2);
     // GraphQL failed once, at the start; the REST cursor carried the rest.
     expect(github.port.walkOpenPullRequests).toHaveBeenCalledTimes(1);
+  });
+
+  it('ends a REST walk that resumed from a page without sweeping, so an open one its offsets skipped keeps its row', async () => {
+    // A page is an offset: 150 closed between two stretches moved the rest up
+    // past the one page a resumed stretch reads again, so 1,001 to 1,050 were
+    // never listed, and the sweep deleted the stored row of one still open.
+    const table = storedTable();
+    table.rows.set(1010, storedPull(1010, { syncedAt: new Date('2026-12-01T00:00:00Z') }));
+    const { pass, github } = setup(1_200, table);
+    const listing = github.port.walkOpenPullRequestListing.getMockImplementation();
+    github.port.walkOpenPullRequestListing.mockImplementation(async (c, n, fromPage, maxPages) => {
+      if (fromPage > 1) github.close(new Set(Array.from({ length: 150 }, (_, i) => i + 1)));
+      return listing?.(c, n, fromPage, maxPages) ?? { pulls: [], nextPage: null };
+    });
+
+    let outcome = await pass();
+    for (let passes = 1; outcome === 'partial' && passes < 1_000; passes += 1) {
+      outcome = await pass();
+    }
+
+    expect(outcome).toBe('whole');
+    expect(table.rows.has(1010)).toBe(true);
+    expect(table.reconcileSweeps()).toEqual([]);
+    expect(table.syncedAt()).toBeInstanceOf(Date);
+    expect(table.walk()).toEqual(IDLE_WALK);
   });
 
   it('reads every pull request again on a walk that starts past the fresh window, though GitHub moved none of their versions', async () => {

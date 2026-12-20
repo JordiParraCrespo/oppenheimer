@@ -1131,7 +1131,13 @@ the stored copy.
   one that fails, in whole or in part, is tried 3 times, then stored as far
   as it was read, its gaps saying the rest. Only a walk that has listed and read every open
   pull request removes the ones it did not list, and only then is the
-  repository read whole (`syncedAt`). No answer older than the one
+  repository read whole (`syncedAt`). A walk whose listing resumed from a
+  REST page removes nothing (Update 2026-12-20): a page is an offset, and
+  resuming one page early covers only 100 pull requests closed between two
+  stretches, so more could make it miss one still open. What it did not list
+  stays until a GraphQL walk, whose cursor is safe across removals, or a
+  webhook takes it out. A REST listing read in one stretch, its pages
+  seconds apart, still removes. No answer older than the one
   stored can overwrite it, a close included. A repository counts as gone
   for the reader (its rows cleared) only when every installation and token
   answered and none lists it. Unwatching a repository nobody else in the

@@ -133,6 +133,20 @@ export interface RepositoryWalk {
 
 /** The cursor of a walk that has listed every open pull request: only its pending reads are left. */
 export const WALK_LISTED = 'listed';
+/**
+ * The same, for a walk whose listing resumed from a REST page (`r:<page>`).
+ * A page is an offset: a pull request closed between two stretches moves the
+ * rest up, and resuming a page early covers only a hundred of those, so the
+ * list can have missed one still open. Such a walk sweeps nothing.
+ */
+export const WALK_LISTED_BY_OFFSET = 'listed:offset';
+/** How the REST listing's cursor starts (`r:<page>`); GraphQL's (`g:<cursor>`) is a keyset, safe across removals. */
+const OFFSET_CURSOR = 'r:';
+
+/** Whether the walk has listed every open pull request, whichever way it listed them. */
+export function isWalkListed(cursor: string | null): boolean {
+  return cursor === WALK_LISTED || cursor === WALK_LISTED_BY_OFFSET;
+}
 
 export const IDLE_WALK: RepositoryWalk = { cursor: null, startedAt: null, pending: [] };
 
@@ -146,23 +160,33 @@ export interface WalkStep {
 }
 
 /**
- * The walk after one pass, given where its listing now stands and what is
- * left to read. It ends once it has listed every open pull request and read
- * each, and only then sweeps what it did not list since it began: a listing
- * cut short is not the list.
+ * The walk after one pass, given where its listing stood before the pass
+ * (`resumedFrom`), where it now stands (`next`) and what is left to read. It ends once
+ * it has listed every open pull request and read each, and only then sweeps
+ * what it did not list since it began: a listing cut short is not the list.
+ * Nor is one that resumed from a REST page (`WALK_LISTED_BY_OFFSET`): what it
+ * did not list stays until a GraphQL walk or a webhook removes it. A REST
+ * listing read in one stretch, its pages seconds apart, still sweeps.
  */
 export function walkStepOf(input: {
   startedAt: Date;
-  cursor: string | null;
+  resumedFrom: string | null;
+  /** Where the listing stands after the pass. */
+  next: string | null;
   pending: PendingPull[];
 }): WalkStep {
-  if (input.cursor === WALK_LISTED && input.pending.length === 0) {
-    return { outcome: 'whole', sweepBefore: input.startedAt, walk: IDLE_WALK };
+  const cursor =
+    input.next === WALK_LISTED && input.resumedFrom?.startsWith(OFFSET_CURSOR)
+      ? WALK_LISTED_BY_OFFSET
+      : input.next;
+  if (isWalkListed(cursor) && input.pending.length === 0) {
+    const sweepBefore = cursor === WALK_LISTED ? input.startedAt : null;
+    return { outcome: 'whole', sweepBefore, walk: IDLE_WALK };
   }
   return {
     outcome: 'partial',
     sweepBefore: null,
-    walk: { cursor: input.cursor, startedAt: input.startedAt, pending: input.pending },
+    walk: { cursor, startedAt: input.startedAt, pending: input.pending },
   };
 }
 
