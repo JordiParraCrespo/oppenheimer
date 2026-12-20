@@ -14,6 +14,8 @@ export const projectsKeys = {
   list: () => [...projectsKeys.lists(), 'every'] as const,
   /** A picker's first matches for a search. */
   options: (search: ProjectSearch) => [...projectsKeys.lists(), 'options', search] as const,
+  /** The projects a view's address picks, by their slugs (sorted, each once). */
+  bySlugs: (slugs: readonly string[]) => [...projectsKeys.lists(), 'slugs', slugs] as const,
   /** The projects screen's pages under a search. */
   feed: (search: ProjectSearch) => [...projectsKeys.lists(), 'feed', search] as const,
   details: () => [...projectsKeys.all, 'detail'] as const,

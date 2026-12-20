@@ -83,6 +83,8 @@ export interface ProjectListFilter {
   q?: string;
   /** The search matched the console's label for the Unassigned project: keep it too. */
   unassigned?: boolean;
+  /** Only the projects with these slugs; `unassigned` names the Unassigned project too. */
+  slugs?: readonly string[];
   /** The previous page's `next`; the first page without it. */
   cursor?: string;
   /** Projects per page; the API's default without it. */

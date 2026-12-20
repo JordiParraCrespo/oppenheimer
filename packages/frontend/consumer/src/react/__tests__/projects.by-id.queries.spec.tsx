@@ -6,7 +6,7 @@ import { type ReactNode, Suspense } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
 import type { ProjectEntity } from '../../modules/projects/project.entity';
-import { useProjectGoneSnapshot, useProjects } from '../projects.queries';
+import { useProjectGoneSnapshot, useProjects, useProjectsBySlugs } from '../projects.queries';
 import { useSuspenseProjectOverview } from '../tasks.queries';
 import { fakeKernel } from './fake-kernel';
 
@@ -86,5 +86,47 @@ describe("a project's page", () => {
     const gone = renderHook(() => useSuspenseProjectOverview('p-gone'), { wrapper });
     await waitFor(() => expect(gone.result.current).not.toBeNull());
     expect(gone.result.current.project).toBeNull();
+  });
+});
+
+describe('the projects an address picks by slug', () => {
+  const slugged = (id: string, slug: string) =>
+    ({ id, slug, name: slug, isUnassigned: false }) as unknown as ProjectEntity;
+
+  it('reads them from the API, the walk answering meanwhile only when it read every page', async () => {
+    let answer: (page: unknown) => void = () => {};
+    const findPage = vi.fn(() => new Promise((resolve) => (answer = resolve)));
+    const { wrapper } = setup({
+      findEvery: vi.fn().mockResolvedValue({ items: [slugged('p-1', 'web')], stoppedShort: null }),
+      findPage,
+    });
+    const walk = renderHook(() => useProjects(), { wrapper });
+    await waitFor(() => expect(walk.result.current.data).toBeDefined());
+
+    const { result } = renderHook(() => useProjectsBySlugs(['web', 'far', 'web']), { wrapper });
+    // A whole walk does not hold `far`, so it answers what it knows at once.
+    expect(result.current.data?.map((row) => row.id)).toEqual(['p-1']);
+    expect(findPage).toHaveBeenCalledWith({ slugs: ['far', 'web'], limit: 3 });
+
+    answer({ items: [slugged('p-9', 'far'), slugged('p-1', 'web')], total: 2, next: null });
+    await waitFor(() => expect(result.current.data?.map((row) => row.id)).toEqual(['p-9', 'p-1']));
+  });
+
+  it('waits for the API when a walk that stopped short lacks a slug, and asks nothing for none', async () => {
+    const findPage = vi.fn(() => new Promise(() => {}));
+    const { wrapper } = setup({
+      findEvery: vi.fn().mockResolvedValue({
+        items: [slugged('p-1', 'web')],
+        stoppedShort: new Error('stopped at a thousand'),
+      }),
+      findPage,
+    });
+    const walk = renderHook(() => useProjects(), { wrapper });
+    await waitFor(() => expect(walk.result.current.data).toBeDefined());
+
+    const far = renderHook(() => useProjectsBySlugs(['web', 'far']), { wrapper });
+    expect(far.result.current.data).toBeUndefined();
+    renderHook(() => useProjectsBySlugs([]), { wrapper });
+    expect(findPage).toHaveBeenCalledTimes(1);
   });
 });

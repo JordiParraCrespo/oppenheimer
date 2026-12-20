@@ -2,6 +2,8 @@
 
 import { AppError } from '@oppenheimer/frontend-core';
 import { useQuery, useSuspenseQueries, useSuspenseQuery } from '@oppenheimer/frontend-core/react';
+import { PAGINATION } from '@oppenheimer/shared/constants';
+import { PROJECT_SLUGS_MAX } from '@oppenheimer/shared/schemas/project';
 import {
   type InfiniteData,
   keepPreviousData,
@@ -191,6 +193,57 @@ export function useProjectOptions(search: ProjectSearch = EVERY) {
       return page;
     },
     placeholderData: keepPreviousData,
+  });
+}
+
+/** How an address names the Unassigned project, whatever its slug. */
+const UNASSIGNED_SLUG = 'unassigned';
+
+/** Whether `project` is one a view's `slugs` pick. */
+function pickedBy(slugs: readonly string[], project: ProjectEntity): boolean {
+  return slugs.includes(project.slug) || (project.isUnassigned && slugs.includes(UNASSIGNED_SLUG));
+}
+
+/**
+ * The projects a view's address picks by slug (`?project=web,billing`), read
+ * from the API by those slugs rather than looked up in the walk of every
+ * project, which knows nothing of one past it: a project the picker's search
+ * found anywhere in the workspace resolves, and keeps resolving after the
+ * search clears. A slug no project holds names nothing. While the read is on
+ * its way, the walk answers when it can: when it read every page, or holds
+ * every slug. Nothing is asked for no slugs; past {@link PROJECT_SLUGS_MAX}
+ * the rest name nothing.
+ */
+export function useProjectsBySlugs<TData = ProjectEntity[]>(
+  slugs: readonly string[],
+  options: { select?: (rows: ProjectEntity[]) => TData } = {},
+) {
+  const app = useConsumerApp();
+  const queryClient = useQueryClient();
+  const asked = [...new Set(slugs)].sort().slice(0, PROJECT_SLUGS_MAX);
+  const { select } = options;
+  return useQuery<ProjectEntity[], Error, TData>({
+    queryKey: projectsKeys.bySlugs(asked),
+    queryFn: asked.length
+      ? async () => {
+          const askedAt = Date.now();
+          // One more than the slugs: a project may hold `unassigned` beside the Unassigned one.
+          const page = await app.projects.findPage({
+            slugs: asked,
+            limit: Math.min(asked.length + 1, PAGINATION.MAX_LIMIT),
+          });
+          seedDetails(queryClient, page.items, projectsKeys.detail, askedAt);
+          return page.items;
+        }
+      : skipToken,
+    placeholderData: () => {
+      const walk = queryClient.getQueryData<ProjectWalk>(projectsKeys.list());
+      if (!walk) return undefined;
+      const rows = walk.items.filter((project) => pickedBy(asked, project));
+      const holdsEvery = asked.every((slug) => rows.some((project) => pickedBy([slug], project)));
+      return walk.stoppedShort === null || holdsEvery ? rows : undefined;
+    },
+    ...(select ? { select } : {}),
   });
 }
 

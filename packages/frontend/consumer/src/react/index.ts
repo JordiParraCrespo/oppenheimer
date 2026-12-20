@@ -312,6 +312,7 @@ export {
   useProjectOptions,
   useProjectPicker,
   useProjects,
+  useProjectsBySlugs,
   useProjectsSnapshot,
   useProjectsStoppedShort,
   useSuspenseNewAutomation,

@@ -1,6 +1,10 @@
 import { Button, FacetSelect, SearchableFacetMultiSelect } from '@oppenheimer/design-system-web';
 import { CircleCheck, Layers, UserRound } from '@oppenheimer/design-system-web/icons';
-import { useProjectPicker, useProjects } from '@oppenheimer/frontend-consumer/react';
+import {
+  useProjectPicker,
+  useProjects,
+  useProjectsBySlugs,
+} from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, ProjectFacet, projectParamOf } from '@oppenheimer/frontend-web';
 import { TASK_ORIGINS, TASK_STATUSES } from '@oppenheimer/shared/schemas/task';
 import { getRouteApi } from '@tanstack/react-router';
@@ -30,7 +34,10 @@ export function CalendarFilters() {
   const { t } = useTranslation();
   const { slugs, statuses, origin } = useCalendarScope();
   const off = calendar.useSearch({ select: (search) => search.off });
-  const { data: projects, error: projectsError } = useProjects();
+  const { data: walk, error: projectsError } = useProjects();
+  // The picks by slug, so one past the walk is still named once the search clears.
+  const { data: picked } = useProjectsBySlugs(slugs);
+  const projects = walk || picked ? [...(picked ?? []), ...(walk ?? [])] : undefined;
   const picker = useProjectPicker(t('common.projectFilter.none'));
   const navigate = calendar.useNavigate();
   const set = (next: Partial<CalendarSearch>) =>

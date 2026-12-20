@@ -3,7 +3,12 @@ import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
-import { PAGINATION, PROJECTS_PAGE_SIZE, PROJECTS_QUERY_MAX } from '@oppenheimer/shared';
+import {
+  PAGINATION,
+  PROJECT_SLUGS_MAX,
+  PROJECTS_PAGE_SIZE,
+  PROJECTS_QUERY_MAX,
+} from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -55,6 +60,12 @@ export class FindProjectsHttpController {
     enum: ['true', 'false'],
     description:
       'With `q`: the term matched the reader’s own label for the Unassigned project, which the API does not know, so keep that project too.',
+  })
+  @ApiQuery({
+    name: 'slugs',
+    required: false,
+    type: String,
+    description: `Only the projects with these slugs, comma-separated, ${PROJECT_SLUGS_MAX} at most; \`unassigned\` also names the workspace’s Unassigned project, whatever its slug. What a view whose address picks projects by slug reads them by.`,
   })
   @ApiQuery({
     name: 'limit',

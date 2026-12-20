@@ -9,6 +9,7 @@ import {
   useMilestonePicker,
   useProjectPicker,
   useProjects,
+  useProjectsBySlugs,
   useTaskBreakdown,
 } from '@oppenheimer/frontend-consumer/react';
 import { ProjectFacet, projectParamOf, UNASSIGNED_SLUG } from '@oppenheimer/frontend-web';
@@ -45,7 +46,10 @@ export function PlanFilters({ view }: { view: PlanFilterView }) {
       return typeof value === 'string' ? value : undefined;
     },
   });
-  const { data: projects } = useProjects();
+  const { data: walk } = useProjects();
+  // The picks by slug, so one past the walk is still named once the search clears.
+  const { data: picked } = useProjectsBySlugs(slugs);
+  const projects = walk || picked ? [...(picked ?? []), ...(walk ?? [])] : undefined;
   const picker = useProjectPicker(t('common.projectFilter.none'));
   const { data: counts } = useTaskBreakdown({ select: planCounts });
   // The milestones of the picked projects, searched on the API; the pick read by id.

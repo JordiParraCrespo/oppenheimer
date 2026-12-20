@@ -93,6 +93,7 @@ export class ProjectsRepository {
           query: {
             ...(q ? { q } : {}),
             ...(q && filter.unassigned ? { unassigned: 'true' as const } : {}),
+            ...(filter.slugs?.length ? { slugs: filter.slugs.join(',') } : {}),
             ...(filter.cursor ? { cursor: filter.cursor } : {}),
             ...(filter.limit ? { limit: filter.limit } : {}),
           },

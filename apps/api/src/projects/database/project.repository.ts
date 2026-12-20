@@ -219,6 +219,14 @@ export class ProjectRepository
     if (!filter.includeArchived) query.andWhere('project.archivedAt IS NULL');
     if (filter.unassignedOnly) query.andWhere('project.isUnassigned = true');
     if (filter.ids) query.andWhere('project.id IN (:...ids)', { ids: [...filter.ids, NO_ID] });
+    if (filter.slugs) {
+      // The console names the Unassigned project `unassigned` whatever its slug.
+      const unassigned = filter.slugs.includes(UNASSIGNED_PROJECT_SLUG);
+      query.andWhere(
+        `(project.slug IN (:...slugs)${unassigned ? ' OR project.isUnassigned = true' : ''})`,
+        { slugs: [...filter.slugs, ''] },
+      );
+    }
     if (filter.q) {
       const table = this.repository.manager.getRepository(ProjectRepositoryOrmEntity).metadata
         .tableName;

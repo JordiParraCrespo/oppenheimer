@@ -16,6 +16,8 @@ export interface ProjectListFilter {
   unassigned?: boolean;
   /** Only these projects. */
   ids?: readonly string[];
+  /** Only the projects with these slugs; `unassigned` names the Unassigned project too. */
+  slugs?: readonly string[];
   /** Only the workspace's Unassigned project. */
   unassignedOnly?: boolean;
 }

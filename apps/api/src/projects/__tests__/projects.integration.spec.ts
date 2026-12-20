@@ -229,6 +229,30 @@ describe('projects: the saved scope (integration)', () => {
       expect(every.items.map((project) => project.name)).toEqual(['retired', 'kept']);
       expect((await repository.findPage(caller, { ids: [] }, 50)).items).toEqual([]);
     });
+
+    it('reads the slugs asked for, `unassigned` naming the Unassigned project whatever its slug', async () => {
+      const caller = scope();
+      await repository.insert(
+        ProjectEntity.createNew({
+          organizationId,
+          name: 'Unassigned work',
+          slug: 'unassigned',
+          repositories: [held('81')],
+        }),
+      );
+      await repository.provisionUnassigned(organizationId);
+      const [web] = await make(['web', 'other']);
+      const slugs = [web?.slug ?? '', 'unassigned', 'gone'];
+
+      const page = await repository.findPage(caller, { slugs }, 50);
+      const read = (project: ProjectEntity) =>
+        project.isUnassigned ? 'the Unassigned project' : project.slug;
+      expect(page.items.map(read).sort()).toEqual(
+        ['the Unassigned project', 'unassigned', web?.slug].sort(),
+      );
+      expect(page.total).toBe(3);
+      expect((await repository.findPage(caller, { slugs: ['gone'] }, 50)).items).toEqual([]);
+    });
   });
 
   it('creates a named project with its repositories, in order, and its defaults', async () => {

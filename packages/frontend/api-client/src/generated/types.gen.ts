@@ -12550,6 +12550,10 @@ export type FindProjectsData = {
          */
         limit?: number;
         /**
+         * Only the projects with these slugs, comma-separated, 50 at most; `unassigned` also names the workspace’s Unassigned project, whatever its slug. What a view whose address picks projects by slug reads them by.
+         */
+        slugs?: string;
+        /**
          * With `q`: the term matched the reader’s own label for the Unassigned project, which the API does not know, so keep that project too.
          */
         unassigned?: 'true' | 'false';

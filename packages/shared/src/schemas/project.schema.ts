@@ -99,6 +99,12 @@ export const PROJECTS_PAGE_SIZE = 50;
 /** The longest search the projects list takes. */
 export const PROJECTS_QUERY_MAX = 200;
 
+/** The most slugs `GET /projects` reads at once: a view's `?project=` picks. */
+export const PROJECT_SLUGS_MAX = 50;
+
+/** No slug the API derives is longer. */
+const PROJECT_SLUG_MAX = 60;
+
 /** A `true`/`false` query flag, read as itself: `z.coerce.boolean()` reads `false` as true. */
 const queryFlag = z
   .enum(['true', 'false'])
@@ -116,8 +122,11 @@ const queryFlag = z
  * `q` keeps the projects whose name, or one of whose repositories' `owner/repo`,
  * holds the term, case-insensitive and literally. The Unassigned project
  * matches by the label the reader sees, which only the console knows: it
- * resolves that label and sends `unassigned`. `cursor` is the previous page's
- * `meta.nextCursor`, for the page after it.
+ * resolves that label and sends `unassigned`. `slugs` (comma-separated) keeps
+ * only the projects with those slugs, the Unassigned project too when one of
+ * them is `unassigned`, which is how the console names it in an address:
+ * a view reads the projects its address picks without walking the list.
+ * `cursor` is the previous page's `meta.nextCursor`, for the page after it.
  */
 export const listProjectsQuerySchema = z.object({
   includeArchived: queryFlag,
@@ -128,6 +137,12 @@ export const listProjectsQuerySchema = z.object({
     .pipe(z.string().trim().max(PROJECTS_QUERY_MAX))
     .optional(),
   unassigned: queryFlag,
+  slugs: z
+    .preprocess(
+      (value) => (typeof value === 'string' ? value.split(',').filter(Boolean) : value),
+      z.array(z.string().trim().min(1).max(PROJECT_SLUG_MAX)).min(1).max(PROJECT_SLUGS_MAX),
+    )
+    .optional(),
   cursor: z.string().min(1).max(512).optional(),
   limit: z.coerce.number().int().min(1).max(PAGINATION.MAX_LIMIT).default(PROJECTS_PAGE_SIZE),
 });
