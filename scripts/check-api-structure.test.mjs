@@ -147,6 +147,35 @@ test('a GET answering a bare array says what keeps it small, or it is reported',
     ),
     ['list-route-unbounded'],
   );
+  // Every way Nest declares an array, the decorator's layout aside. The first
+  // version matched `type: [` on the decorator's first line only, and five
+  // capped routes answering `isArray: true` went through it.
+  for (const shape of [
+    '  @ApiResponse({ status: 200, type: WidgetResponseDto, isArray: true })',
+    '  @ApiOkResponse({\n    description: "Widgets",\n    type: [WidgetResponseDto],\n  })',
+    "  @ApiResponse({ status: 200, schema: { type: 'array' } })",
+    '  @ApiResponse({ status: 200, links: { a: {} }, type: [WidgetResponseDto] })',
+  ]) {
+    assert.deepEqual(
+      kinds(check({ ...CONFORMING, [LIST_PATH]: listController(shape) })),
+      ['list-route-unbounded'],
+      shape,
+    );
+  }
+  // The response may sit above `@Get` and a multi-line decorator.
+  const above = `@Controller('widgets')
+export class FindWidgetsHttpController {
+  @ApiResponse({ status: 200, type: [WidgetResponseDto] })
+  @ApiQuery({
+    name: 'q',
+  })
+  @Get()
+  list() {
+    return [];
+  }
+}
+`;
+  assert.deepEqual(kinds(check({ ...CONFORMING, [LIST_PATH]: above })), ['list-route-unbounded']);
   // The note may sit anywhere among the route's decorators, above an object one included.
   assert.deepEqual(
     check({

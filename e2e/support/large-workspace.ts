@@ -52,10 +52,24 @@ async function copies(
   );
 }
 
-async function idOf(table: 'project' | 'bot' | 'milestone', name: string): Promise<string> {
-  const [row] = await query<{ id: string }>(`SELECT id FROM ${table} WHERE name = $1`, [name]);
-  if (!row) throw new Error(`${table} "${name}" was not seeded`);
-  return row.id;
+/**
+ * The id of the copy named `name` in `templateId`'s workspace. The database is
+ * the stack's own and outlives a run, so every earlier run left a row by that
+ * name in a workspace of its own.
+ */
+async function idOf(
+  table: 'project' | 'bot' | 'milestone',
+  templateId: string,
+  name: string,
+): Promise<string> {
+  const rows = await query<{ id: string }>(
+    `SELECT id FROM ${table}
+      WHERE name = $2
+        AND "organizationId" = (SELECT "organizationId" FROM ${table} WHERE id = $1)`,
+    [templateId, name],
+  );
+  if (rows.length !== 1) throw new Error(`${table} "${name}" seeded ${rows.length} times`);
+  return rows[0].id;
 }
 
 /**
@@ -107,11 +121,14 @@ export async function seedLargeWorkspace(
   return {
     ledger: { id: ledgerId, name: 'Ledger' },
     farProject: {
-      id: await idOf('project', `Project ${far}`),
+      id: await idOf('project', ledgerId, `Project ${far}`),
       name: `Project ${far}`,
       slug: `project-${far}`,
     },
-    farMilestone: { id: await idOf('milestone', `Milestone ${far}`), name: `Milestone ${far}` },
-    farBot: { id: await idOf('bot', `Helper ${far}`), name: `Helper ${far}` },
+    farMilestone: {
+      id: await idOf('milestone', firstMilestone, `Milestone ${far}`),
+      name: `Milestone ${far}`,
+    },
+    farBot: { id: await idOf('bot', firstBot, `Helper ${far}`), name: `Helper ${far}` },
   };
 }

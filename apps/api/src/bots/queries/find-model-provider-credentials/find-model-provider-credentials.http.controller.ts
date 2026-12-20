@@ -35,6 +35,7 @@ export class FindModelProviderCredentialsHttpController {
     description:
       'Every provider a bot can run on, in catalog order, each saying whether the workspace has a key for it and the key’s last four characters. Never the key.',
   })
+  // Bounded: one row per provider in the model catalog, a list we ship
   @ApiResponse({ status: 200, type: ModelProviderCredentialResponseDto, isArray: true })
   async findAll(
     @CurrentAccessScope() scope: AccessScope,

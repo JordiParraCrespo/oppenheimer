@@ -205,7 +205,8 @@ const DISSOLVED_DIRS = {
 const HTTP_METHOD = /^\s*@(Get|Post|Put|Patch|Delete|All|Head|Options)\s*\(/m;
 
 /** A response declared as a bare array: `type: [FooResponseDto]`. */
-const ARRAY_RESPONSE = /@Api(?:Ok)?Response\(\{[^}]*\btype:\s*\[/;
+const RESPONSE_DECORATOR = /@Api(?:Ok)?Response\s*\(/g;
+const DECLARES_ARRAY = /\btype:\s*\[|\bisArray:\s*true\b|\btype:\s*['"]array['"]/;
 /** What a list route says when it answers a bare array: what keeps the array small. */
 const BOUNDED_NOTE = /^\s*\/\/\s*Bounded:\s*(.*)$/;
 
@@ -227,20 +228,44 @@ export function unboundedListRoutes(source) {
   const lines = source.split('\n');
   const found = [];
   for (let i = 0; i < lines.length; i++) {
-    if (!ARRAY_RESPONSE.test(lines[i])) continue;
+    if (!/^\s*@Get\s*\(/.test(lines[i])) continue;
     // The route's decorators: up to the member above (its closing brace) or the
     // class line, and down to the method they decorate.
     let start = i;
     while (start > 0 && !/^\s{0,2}\}\s*$|^\s*(export\s+)?class\s/.test(lines[start - 1])) start--;
     let end = i;
-    while (end < lines.length - 1 && /^\s*@/.test(lines[end + 1])) end++;
-    const block = lines.slice(start, end + 1);
-    if (!block.some((line) => /^\s*@Get\s*\(/.test(line))) continue;
-    const note = block.map((line) => BOUNDED_NOTE.exec(line)).find(Boolean);
-    if (!note) found.push({ line: i + 1, reason: null });
-    else if (note[1].trim().length < 12) found.push({ line: i + 1, reason: note[1].trim() });
+    while (
+      end < lines.length - 1 &&
+      !/^\s{0,2}(?:(?:public|async)\s+)*[A-Za-z_]\w*\s*\(/.test(lines[end + 1])
+    )
+      end++;
+    const block = lines.slice(start, end + 1).join('\n');
+    const array = arrayResponseAt(block);
+    if (array === -1) continue;
+    const line = start + 1 + block.slice(0, array).split('\n').length - 1;
+    const note = lines
+      .slice(start, end + 1)
+      .map((text) => BOUNDED_NOTE.exec(text))
+      .find(Boolean);
+    if (!note) found.push({ line, reason: null });
+    else if (note[1].trim().length < 12) found.push({ line, reason: note[1].trim() });
   }
   return found;
+}
+
+/** Where in `block` a response decorator declares an array (`type: [X]`, `isArray: true`), or -1. */
+function arrayResponseAt(block) {
+  for (const match of block.matchAll(RESPONSE_DECORATOR)) {
+    let depth = 1;
+    let j = match.index + match[0].length;
+    while (j < block.length && depth > 0) {
+      if (block[j] === '(') depth++;
+      else if (block[j] === ')') depth--;
+      j++;
+    }
+    if (DECLARES_ARRAY.test(block.slice(match.index, j))) return match.index;
+  }
+  return -1;
 }
 
 /**
@@ -258,6 +283,21 @@ export function unboundedListRoutes(source) {
 const LIST_DEBT = '; waiting to be paged (JordiParraCrespo/oppenheimer#1383)';
 
 const LEDGER = [
+  {
+    path: 'apps/api/src/bots-chat/queries/find-workspace-bot-approvals/find-workspace-bot-approvals.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `pending cards are one per bot, but any other status is a history cut at WORKSPACE_BOT_APPROVALS_MAX and the older ones cannot be listed${LIST_DEBT}`,
+  },
+  {
+    path: 'apps/api/src/bots-chat/queries/find-workspace-bot-notices/find-workspace-bot-notices.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `one notice per bot, and a workspace's bots are not capped${LIST_DEBT}`,
+  },
+  {
+    path: 'apps/api/src/inbox/queries/find-inbox-marks/find-inbox-marks.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `cut at the newest INBOX_MARKS_MAX (1,000); an older mark is reached only by key${LIST_DEBT}`,
+  },
   {
     path: 'apps/api/src/admin/queries/list-user-sessions/list-user-sessions.http.controller.ts',
     kind: 'list-route-unbounded',
