@@ -17,6 +17,7 @@ import { violated } from './bot.repository';
 import { BotDocumentOrmEntity } from './bot-document.orm-entity';
 import type {
   BotDocumentRepositoryPort,
+  BotDocumentRevisionPage,
   BotDocumentWriteOutcome,
 } from './bot-document.repository.port';
 import { BotDocumentRevisionOrmEntity } from './bot-document-revision.orm-entity';
@@ -141,13 +142,18 @@ export class BotDocumentRepository
     botId: string,
     name: BotDocumentName,
     limit: number,
-  ): Promise<BotDocumentRevision[]> {
-    // UQ_bot_document_revision, scanned backwards.
-    const records = await this.revisionQuery(scope, botId, name)
+    before?: number,
+  ): Promise<BotDocumentRevisionPage> {
+    // UQ_bot_document_revision, scanned backwards from the cursor.
+    const query = this.revisionQuery(scope, botId, name)
       .orderBy('revision.revision', 'DESC')
-      .limit(limit)
-      .getMany();
-    return records.map((record) => this.mapper.revisionToDomain(record));
+      // One more than asked for, so "is there another page" needs no count.
+      .limit(limit + 1);
+    if (before !== undefined) query.andWhere('revision.revision < :before', { before });
+    const records = await query.getMany();
+    const items = records.slice(0, limit).map((record) => this.mapper.revisionToDomain(record));
+    const last = items[items.length - 1];
+    return { items, next: records.length > limit && last ? last.revision : null };
   }
 
   async findRevision(

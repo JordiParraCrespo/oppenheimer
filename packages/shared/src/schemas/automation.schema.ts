@@ -13,11 +13,13 @@ import {
   SCHEDULE_MAX_DAY_OF_MONTH,
   SLACK_EVENT_TYPES,
   SLACK_TRIGGER_CHANNELS_MAX,
+  TRIGGER_SOURCES,
   WEBHOOK_EVENT_TYPES,
 } from '../automations/catalog.js';
 import { CRON_EXPRESSION_MAX, cronProblem } from '../automations/cron.js';
 import { isValidTimeZone } from '../automations/schedule.js';
 import { CLOUD_AGENT_IDS } from './cloud-agent.schema.js';
+import { paginationSchema } from './pagination.schema.js';
 import {
   codingAgentSchema,
   displayNameSchema,
@@ -311,12 +313,71 @@ export const updateAutomationSchema = automationFields
 
 export type UpdateAutomationDto = z.infer<typeof updateAutomationSchema>;
 
-/** `GET /automations`. */
-export const listAutomationsQuerySchema = z.object({
+/**
+ * The status pills over the automations and the bot routines: every live one,
+ * the ones whose triggers fire, the paused ones.
+ */
+export const AUTOMATION_LIST_STATUSES = ['all', 'active', 'paused'] as const;
+export type AutomationListStatus = (typeof AUTOMATION_LIST_STATUSES)[number];
+
+/** The automations or routines a page lists unless it asks for another number. */
+export const AUTOMATIONS_PAGE_SIZE = 25;
+
+/** The most automations or routines one page lists. */
+export const AUTOMATIONS_MAX_LIMIT = 100;
+
+/** The longest search an automations list takes. */
+export const AUTOMATIONS_QUERY_MAX = 200;
+
+const automationsPageFields = paginationSchema.extend({
+  status: z.enum(AUTOMATION_LIST_STATUSES).default('all'),
+  /** Only the ones with a trigger of this source. */
+  trigger: z.enum(TRIGGER_SOURCES).optional(),
+  // A NUL can come in a query string and Postgres refuses it in a text parameter.
+  q: z
+    .string()
+    .transform((value) => value.replaceAll('\u0000', ''))
+    .pipe(z.string().trim().max(AUTOMATIONS_QUERY_MAX))
+    .optional(),
+  limit: z.coerce.number().int().min(1).max(AUTOMATIONS_MAX_LIMIT).default(AUTOMATIONS_PAGE_SIZE),
+});
+
+/**
+ * `GET /automations`: one page of the workspace's session automations, oldest
+ * first, narrowed to a project, a status, a trigger source and a search over
+ * the automation's and its project's names, with the count each status pill
+ * would show under the other filters.
+ */
+export const listAutomationsQuerySchema = automationsPageFields.extend({
   projectId: z.string().uuid().optional(),
 });
 
 export type ListAutomationsQueryDto = z.infer<typeof listAutomationsQuerySchema>;
+export type ListAutomationsQueryInput = z.input<typeof listAutomationsQuerySchema>;
+
+/** `GET /automations/routines`: the same page over every bot's routines, narrowed to a bot. */
+export const listRoutinesQuerySchema = automationsPageFields.extend({
+  botId: z.string().uuid().optional(),
+});
+
+export type ListRoutinesQueryDto = z.infer<typeof listRoutinesQuerySchema>;
+export type ListRoutinesQueryInput = z.input<typeof listRoutinesQuerySchema>;
+
+/**
+ * The orders a bot's routines are listed in: `created`, oldest first (its
+ * Routines tab), or `next`, only the ones with a run coming or paused, the
+ * soonest run first and the paused ones last (its chat's panel).
+ */
+export const BOT_ROUTINE_ORDERS = ['created', 'next'] as const;
+export type BotRoutineOrder = (typeof BOT_ROUTINE_ORDERS)[number];
+
+/** `GET /bots/{id}/routines`: one page of a bot's routines. */
+export const listBotRoutinesQuerySchema = paginationSchema.extend({
+  order: z.enum(BOT_ROUTINE_ORDERS).default('created'),
+  limit: z.coerce.number().int().min(1).max(AUTOMATIONS_MAX_LIMIT).default(AUTOMATIONS_PAGE_SIZE),
+});
+
+export type ListBotRoutinesQueryDto = z.infer<typeof listBotRoutinesQuerySchema>;
 
 /** The longest period of days the runs list takes: what the history chart reads. */
 export const RUN_RANGE_MAX_DAYS = 90;

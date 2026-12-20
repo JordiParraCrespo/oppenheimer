@@ -2,7 +2,8 @@ import { Controller, Get, Query, Req, UseGuards, Version } from '@nestjs/common'
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
-import { INBOX_REPORT_STATUSES, INBOX_REPORTS_MAX } from '@oppenheimer/shared';
+import type { KeysetPage } from '@oppenheimer/backend-ddd';
+import { INBOX_REPORT_STATUSES, INBOX_REPORTS_PAGE_MAX } from '@oppenheimer/shared';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { tenantOrganizationIdOf } from '../../../auth/domain/request-tenant.types';
@@ -10,7 +11,7 @@ import type { ScopedRequest } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { RequireFlag } from '../../../feature-flags/decorators/require-flag.decorator';
 import type { InboxReportEntity } from '../../domain/inbox-report.entity';
-import { InboxReportResponseDto } from '../../dtos/inbox-report.response.dto';
+import { InboxReportPageResponseDto } from '../../dtos/inbox-report.response.dto';
 import { InboxReportMapper } from '../../inbox-report.mapper';
 import { FindInboxReportsQuery } from './find-inbox-reports.query';
 import { FindInboxReportsRequest } from './find-inbox-reports.request.dto';
@@ -33,18 +34,21 @@ export class FindInboxReportsHttpController {
   @RequireFlag('inbox')
   @ApiOperation({
     summary: 'Inbox reports',
-    description: `The workspace's reports in one status, the newest first, at most ${INBOX_REPORTS_MAX}: the open ones, which wait on the owner, unless \`status=answered\`.`,
+    description: `One page of the workspace's reports in one status, the newest first: the open ones, which wait on the owner, unless \`status=answered\`. A page holds \`limit\` reports (at most ${INBOX_REPORTS_PAGE_MAX}, which is also the default); send \`meta.nextCursor\` back as \`cursor\`, with the same \`status\`, for the next page, until it is null. The walk goes by key, so a report answered or posted between two pages is neither skipped nor read twice.`,
   })
   @ApiQuery({ name: 'status', required: false, enum: INBOX_REPORT_STATUSES })
-  @ApiResponse({ status: 200, type: InboxReportResponseDto, isArray: true })
+  @ApiQuery({ name: 'limit', required: false, type: Number, example: INBOX_REPORTS_PAGE_MAX })
+  @ApiQuery({ name: 'cursor', required: false, type: String })
+  @ApiResponse({ status: 200, type: InboxReportPageResponseDto })
   @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
   async find(
     @Req() request: ScopedRequest,
     @Query() query: FindInboxReportsRequest,
-  ): Promise<InboxReportResponseDto[]> {
-    const reports = await this.queryBus.execute<FindInboxReportsQuery, InboxReportEntity[]>(
-      new FindInboxReportsQuery(tenantOrganizationIdOf(request), query.status ?? 'open'),
+  ): Promise<InboxReportPageResponseDto> {
+    const status = query.status ?? 'open';
+    const page = await this.queryBus.execute<FindInboxReportsQuery, KeysetPage<InboxReportEntity>>(
+      new FindInboxReportsQuery(tenantOrganizationIdOf(request), status, query.limit, query.cursor),
     );
-    return reports.map((report) => this.mapper.toResponse(report));
+    return this.mapper.toPageResponse(page, status, query.limit);
   }
 }

@@ -7,10 +7,15 @@
  * so an owner who typed either form is still the owner.
  */
 export function sameWhatsappNumber(a: string, b: string): boolean {
-  return a === b || canonicalNumber(a) === canonicalNumber(b);
+  return a === b || canonicalWhatsappNumber(a) === canonicalWhatsappNumber(b);
 }
 
-function canonicalNumber(address: string): string {
+/**
+ * One number's address in the one form `sameWhatsappNumber` compares: a
+ * person's digits (Brazil's and Mexico's pairs folded), any other address as
+ * it is. `WHATSAPP_CANONICAL_NUMBER_SQL` is the same rule for a stored chat.
+ */
+export function canonicalWhatsappNumber(address: string): string {
   const [user = '', server = ''] = address.split('@');
   if (server !== 's.whatsapp.net') return address;
   const digits = user.split(':')[0] ?? '';

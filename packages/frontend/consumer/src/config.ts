@@ -17,6 +17,8 @@ export const CONSUMER_CONFIG = {
      * blip is cleared a tick later; this is two or three failed ticks in a row.
      */
     startLogStallMs: 6000,
+    /** Closed sessions per page of the sidebar's Deleted section, and of its search. */
+    closedPageSize: 25,
   },
   /**
    * A Claude Code cloud session's chat, read from what its hook sent the API.

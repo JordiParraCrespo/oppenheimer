@@ -1,5 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { SessionAnalyticsReader } from '../../../../sessions/database/session-analytics.repository.port';
+import { WorkTaskLogResolver } from '../../../application/work-task-log.resolver';
 import type { WorkAnalyticsReader } from '../../../database/work-analytics.repository.port';
 import { WorkAnalyticsMapper } from '../../../work-analytics.mapper';
 import { FindWorkAnalyticsQuery } from '../find-work-analytics.query';
@@ -29,15 +30,16 @@ const scope: AccessScope = {
 function work(): WorkAnalyticsReader {
   const links = [{ taskId: TASK, sessionId: SESSION, milestoneId: MILESTONE }];
   return {
-    taskEvents: async () => ({ rows: [], followed: 0 }),
+    followedTasks: async () => [],
+    taskEvents: async () => [],
     tasks: async () => [],
     tasksOfSessions: async (_organizationId, sessionIds) =>
       links.filter((link) => sessionIds.includes(link.sessionId)),
     blockedNow: async () => 0,
-    milestones: async () => [
-      { id: MILESTONE, name: 'Beta', projectId: PROJECT, targetDate: null, done: 0, total: 1 },
-    ],
-    completedPerMilestone: async () => new Map(),
+    milestones: async (_organizationId, ids) =>
+      ids.includes(MILESTONE) ? [{ id: MILESTONE, name: 'Beta', projectId: PROJECT }] : [],
+    openMilestoneCount: async () => 1,
+    openMilestonePage: async () => ({ rows: [], total: 0, page: 1 }),
     retargets: async () => [],
     focusLoggedSince: async () => null,
   };
@@ -61,9 +63,11 @@ const sessions: Pick<SessionAnalyticsReader, 'attentionByDay' | 'tokensByHour'> 
 describe('the Work tab’s attribution of sessions', () => {
   // Deriving the links from the tasks with Plan activity left a session on a quiet task out of its milestone's row, while its project's row counted it.
   it('counts a session measured in the range toward its task’s milestone, though the task had no Plan activity in it', async () => {
+    const reader = work();
     const handler = new FindWorkAnalyticsQueryHandler(
-      work(),
+      reader,
       sessions as SessionAnalyticsReader,
+      new WorkTaskLogResolver(reader),
       new WorkAnalyticsMapper(),
     );
     const response = await handler.execute(
@@ -73,8 +77,8 @@ describe('the Work tab’s attribution of sessions', () => {
       }),
     );
     expect(response.projects.map((row) => [row.id, row.attendedSeconds])).toEqual([[PROJECT, 600]]);
-    expect(response.milestoneRows.map((row) => [row.id, row.attendedSeconds])).toEqual([
-      [MILESTONE, 600],
+    expect(response.milestoneRows.map((row) => [row.id, row.name, row.attendedSeconds])).toEqual([
+      [MILESTONE, 'Beta', 600],
     ]);
   });
 });

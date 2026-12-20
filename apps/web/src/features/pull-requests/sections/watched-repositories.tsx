@@ -5,21 +5,22 @@ import {
   useSuspenseWatchedRepositories,
 } from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
-import { ErrorAlert } from '@oppenheimer/frontend-web';
+import { ErrorAlert, LoadMore } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 
 /**
  * The repositories the caller watches, one row each in a settings card, its
  * × stops watching it. None is watched until the caller picks it with Watch
- * repositories above. Read under Suspense, in the screen's `QueryState`; a
- * refetch that fails keeps the rows and says so above them.
+ * repositories above. Read under Suspense, in the screen's `QueryState`, a
+ * page at a time by name: Load more reads the next under the card, and a page
+ * that fails says so there, with Try again. A refetch that fails keeps the
+ * rows and says so above them.
  */
 export function WatchedRepositories() {
   const { t } = useTranslation();
   const resolveError = useErrorMessage();
-  const { data: rows, error } = useSuspenseWatchedRepositories((all) =>
-    all.filter((row) => row.watching),
-  );
+  const watched = useSuspenseWatchedRepositories();
+  const { rows, error } = watched;
   const unwatch = useSetRepositoryWatch({
     onError: (error) => toast.error(resolveError(error, t('pullRequests.watch.failed')).message),
   });
@@ -51,6 +52,12 @@ export function WatchedRepositories() {
           <SettingsListRow muted>{t('pullRequests.watch.empty')}</SettingsListRow>
         )}
       </SettingsGroup>
+      <LoadMore
+        list={watched}
+        label={t('pullRequests.watch.loadMore')}
+        pendingLabel={t('pullRequests.watch.loadingMore')}
+        failedFallback={t('pullRequests.watch.moreFailed')}
+      />
     </>
   );
 }

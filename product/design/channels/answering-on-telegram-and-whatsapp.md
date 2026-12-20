@@ -360,7 +360,7 @@ per-chat "Always allow" for sends are unchanged.
    change (`whatsapp.chats`, at most once a minute, kept per number up to
    5,000, a chat it stops reporting forgotten after 7 days), so Settings
    lists them before anyone writes. People lists the owner first, fixed on
-   the default bot.*
+   the default bot (the list is the API's since 2026-12-19, below).*
    *Then, 2026-11-25 (the owner, from a group where they wrote "Se lo decia
    a Adri haha", saying their line before was for Adri, and the bot cut in
    with "Jaja, perdona, me colé": "when it's a group, review the earlier
@@ -382,6 +382,24 @@ per-chat "Always allow" for sends are unchanged.
    that person has answered, even if you would put it differently": the
    bot had cut in to correct Sam's answer to Alex about it. Two cases in the
    eval, one asked of the bot by mention, one answered by a person.*
+   *Then, 2026-12-19: a number's chats are listed a page at a time by the
+   API. `GET /whatsapp/accounts/:id/chats` answered every chat whole, cut
+   at the 1,000 most recent, and the console filtered and paged them, so a
+   chat past the thousandth could be neither seen nor routed. It now takes
+   `tab` (`group`, `person`), `by` (`all`, `answered`, `none`, `default`, a
+   bot's id), `q` (words, each found in the name, the number or the id,
+   case and accents folded as Postgres folds them, `%` and `_` literal),
+   `page` and `limit` (25, up to 100), and answers `{ data, meta }`: the
+   page, the total, and the counts the list draws (each tab with the words,
+   each "who answers" with the words and the tab, the number's chats and
+   those answered). Seen, known and allowed chats are merged in SQL, newest
+   seen first, then known, then allowed with nothing seen, by id last. The
+   owner's own chat is a row of that answer (`isOwner`), first among
+   People, answered by the default bot, counted like any other and found
+   by its number, no longer by the word "You". Routing reads the chats it
+   names by id, so any chat can be routed. A bot's Gateways lists the first
+   100 groups and 100 people it answers and says how many more the number's
+   page holds; its Add chats searches the API, the first 100 of a tab.*
 6. **Voice notes**, transcribed through voice's providers, on both.
 
 ## 7. Safety learned from texting providers (2026-11-28)

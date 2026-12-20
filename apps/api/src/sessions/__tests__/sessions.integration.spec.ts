@@ -1370,6 +1370,108 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
         expect(await ids(true)).toEqual([closed.id]);
         expect(await ids()).toEqual([open.id, closed.id].sort());
       });
+
+      /**
+       * The sidebar reads the closed sessions a page at a time by cursor: a
+       * walk that skipped one, repeated one or let a live one in would draw a
+       * closed list that lies about what was closed.
+       */
+      it('walks the closed sessions by cursor, each once, and none of the live ones', async () => {
+        const made = await sessions(9);
+        const closed = made.slice(0, 7);
+        for (const work of closed) {
+          await repository.appendEvents(work, [
+            {
+              idempotencyKey: `close:${work.id}`,
+              source: 'api',
+              kind: SESSION_EVENT_KINDS.CLOSED,
+              payload: {},
+            },
+          ]);
+        }
+        const seen: string[] = [];
+        let cursor: string | undefined;
+        for (let page = 0; page < 10; page += 1) {
+          const result = await repository.findAllPaginated(scope(), {
+            page: 1,
+            limit: 3,
+            resolved: true,
+            cursor: cursor ? decodeSessionListCursor(cursor, 'recent') : undefined,
+          });
+          // The first page counts, so the sidebar can say how many were closed.
+          if (!cursor) expect(result.total).toBe(7);
+          seen.push(...result.data.map((work) => work.id));
+          if (!result.nextCursor) break;
+          cursor = encodeSessionListCursor(result.nextCursor);
+        }
+        expect(seen).toHaveLength(7);
+        expect([...seen].sort()).toEqual(closed.map((work) => work.id).sort());
+      });
+
+      /**
+       * `q` is the sidebar's search, asked of the API: a `%` or `_` read as a
+       * wildcard matched sessions the reader never typed, and a match that
+       * cared about case missed the ones the browser's search finds.
+       */
+      it('searches names, the project’s name and repositories, case-insensitive and literally', async () => {
+        const [percent, hundred, snake, camel] = await sessions(4);
+        const name = (work: WorkSessionEntity, text: string) =>
+          dataSource.query(`UPDATE "work_session" SET "name" = $1 WHERE "id" = $2`, [
+            text,
+            work.id,
+          ]);
+        await name(percent, 'Fix 100% CPU');
+        await name(hundred, 'Fix 1000 CPU');
+        await name(snake, 'snake_case keys');
+        await name(camel, 'snakeXcase keys');
+        const repo = session();
+        repo.attachCheckout(checkout(repo));
+        await repository.createIfUnclaimed(repo, requested());
+        await dataSource.query(
+          `UPDATE "session_checkout" SET "repositoryFullName" = 'acme/Billing-API' WHERE "sessionId" = $1`,
+          [repo.id],
+        );
+        await dataSource.query(`UPDATE "project" SET "name" = 'Mobile app' WHERE "id" = $1`, [
+          projectId,
+        ]);
+
+        const ids = async (q: string) =>
+          (await repository.findAllPaginated(scope(), { page: 1, limit: 10, q })).data
+            .map((work) => work.id)
+            .sort();
+        expect(await ids('100%')).toEqual([percent.id]);
+        expect(await ids('E_C')).toEqual([snake.id]);
+        expect(await ids('billing-api')).toEqual([repo.id]);
+        expect(await ids('MOBILE')).toHaveLength(5);
+        expect(await ids('\\')).toEqual([]);
+      });
+
+      /**
+       * The Unassigned project is drawn in the reader's language, which the
+       * stored name is not: the console says when the term matched its label,
+       * and only that project's sessions match for it.
+       */
+      it('matches the Unassigned project when the console says the term matched its label', async () => {
+        await sessions(2);
+        await dataSource.query(`UPDATE "project" SET "isUnassigned" = true WHERE "id" = $1`, [
+          projectId,
+        ]);
+        const count = async (unassigned: boolean) =>
+          (
+            await repository.findAllPaginated(scope(), {
+              page: 1,
+              limit: 10,
+              q: 'sin asignar',
+              unassigned,
+            })
+          ).data.length;
+        expect(await count(false)).toBe(0);
+        expect(await count(true)).toBe(2);
+        await dataSource.query(`UPDATE "project" SET "isUnassigned" = false WHERE "id" = $1`, [
+          projectId,
+        ]);
+        expect(await count(true)).toBe(0);
+      });
     });
   });
 

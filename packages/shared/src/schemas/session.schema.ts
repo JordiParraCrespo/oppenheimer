@@ -591,6 +591,22 @@ export type MoveSessionDto = z.infer<typeof moveSessionSchema>;
 
 export const SESSION_SORTS = ['recent', 'oldest', 'name'] as const;
 
+/** The longest search the sessions list takes. */
+export const SESSIONS_QUERY_MAX = 200;
+
+/**
+ * What a session search matches, the one rule both searches keep: the
+ * console's over the sessions it holds (`matchesQuery` in the consumer) and the
+ * API's over the rest (`q` on `GET /sessions`). A session matches when the
+ * term is in its name, its project's stored name or a checkout's `owner/repo`,
+ * case-insensitive and literally. The Unassigned project matches by the label
+ * the reader sees, which only the console knows: it resolves that label and
+ * sends `unassigned`. Each reader keys its matchers by these fields, so a field
+ * added here does not compile until both match it.
+ */
+export const SESSION_SEARCH_FIELDS = ['name', 'project', 'repository'] as const;
+export type SessionSearchField = (typeof SESSION_SEARCH_FIELDS)[number];
+
 export const sessionSortSchema = z.enum(SESSION_SORTS);
 
 export type SessionSortDto = z.infer<typeof sessionSortSchema>;
@@ -608,6 +624,10 @@ export type SessionSortDto = z.infer<typeof sessionSortSchema>;
  * `sort`. With it the list is walked by key instead of by page: no count, and a
  * session is never returned twice in one walk however the list moves under it.
  * Without it, the list pages by `page`.
+ *
+ * `q` is the session search ({@link SESSION_SEARCH_FIELDS}), and `unassigned`
+ * says the term matched the console's label for the Unassigned project: the
+ * sidebar's search, asked of the API for the closed sessions it does not hold.
  */
 export const listSessionsQuerySchema = paginationSchema.extend({
   projectId: z.string().uuid().optional(),
@@ -626,6 +646,16 @@ export const listSessionsQuerySchema = paginationSchema.extend({
     .enum(['true', 'false'])
     .optional()
     .transform((value) => (value === undefined ? undefined : value === 'true')),
+  // A NUL can come in a query string and Postgres refuses it in a text parameter.
+  q: z
+    .string()
+    .transform((value) => value.replaceAll('\u0000', ''))
+    .pipe(z.string().trim().max(SESSIONS_QUERY_MAX))
+    .optional(),
+  unassigned: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((value) => value === 'true'),
 });
 
 export type ListSessionsQueryDto = z.infer<typeof listSessionsQuerySchema>;

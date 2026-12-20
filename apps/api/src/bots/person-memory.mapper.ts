@@ -2,8 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { BotMemoryFactMapper } from './bot-memory-fact.mapper';
 import { PersonMemoryOrmEntity } from './database/person-memory.orm-entity';
 import type { PersonAbout } from './domain/bot.types';
-import { PersonAboutResponseDto, PersonMemoryResponseDto } from './dtos/person-memory.response.dto';
-import type { PersonMemory } from './queries/find-person-memory/find-person-memory.query';
+import { encodePersonFactCursor } from './domain/person-fact-cursor.policy';
+import {
+  PersonAboutResponseDto,
+  type PersonFactPageResponseDto,
+} from './dtos/person-memory.response.dto';
+import type { PersonFactPage } from './queries/find-person-facts/find-person-facts.query';
 
 @Injectable()
 export class PersonMemoryMapper {
@@ -25,11 +29,15 @@ export class PersonMemoryMapper {
     return dto;
   }
 
-  /** `GET /bot-memory/person`: the person's text and every fact about them, each as its bot keeps it. */
-  toMemoryResponse(memory: PersonMemory): PersonMemoryResponseDto {
-    const dto = new PersonMemoryResponseDto();
-    dto.about = this.toResponse(memory.about);
-    dto.facts = memory.facts.map((fact) => this.facts.toResponse(fact));
-    return dto;
+  /** `GET /bot-memory/person/facts`: a page of the facts about the person, each as its bot keeps it. */
+  toFactPageResponse(page: PersonFactPage, limit: number): PersonFactPageResponseDto {
+    return {
+      data: page.items.map((fact) => this.facts.toResponse(fact)),
+      meta: {
+        limit,
+        nextCursor: page.next ? encodePersonFactCursor(page.next) : null,
+        total: page.total,
+      },
+    };
   }
 }

@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { nullableEnum } from '@oppenheimer/backend-core';
+import { nullableEnum, PaginatedResponseDto } from '@oppenheimer/backend-core';
 import {
   BOT_APPROVAL_DECISIONS,
   BOT_APPROVAL_REACHES,
@@ -8,6 +8,7 @@ import {
   type BotApprovalReach,
   type BotApprovalStatus,
 } from '@oppenheimer/shared';
+import { BotListPageMetaDto } from './bot-list-page-meta.response.dto';
 
 /** A Needs input card: one call of an asking tool, waiting for the owner or decided. */
 export class BotApprovalResponseDto {
@@ -94,3 +95,9 @@ export class BotApprovalResponseDto {
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: string;
 }
+
+/** One page of a bot's approvals, newest first. */
+export class BotApprovalPageResponseDto extends PaginatedResponseDto(
+  BotApprovalResponseDto,
+  BotListPageMetaDto,
+) {}

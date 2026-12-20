@@ -36,7 +36,7 @@ export class FindWorkspaceBotApprovalsHttpController {
   @RequireScopes('bots:read')
   @ApiOperation({
     summary: "The workspace's bot approvals",
-    description: `Every bot's Needs input cards in one status, newest first, at most ${WORKSPACE_BOT_APPROVALS_MAX}, with the bot's name: \`pending\` (the default) is what waits for you, at most one per bot.`,
+    description: `Every bot's Needs input cards in one status, newest first, with the bot's name. \`pending\` (the default) is what waits for you: every one, since a bot holds one at most. Any other status is a history: the newest ${WORKSPACE_BOT_APPROVALS_MAX}.`,
   })
   @ApiQuery({ name: 'status', required: false, enum: BOT_APPROVAL_STATUSES })
   @ApiResponse({ status: 200, type: WorkspaceBotApprovalResponseDto, isArray: true })

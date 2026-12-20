@@ -1,3 +1,7 @@
+import {
+  SESSION_SEARCH_FIELDS,
+  type SessionSearchField,
+} from '@oppenheimer/shared/schemas/session';
 import type { ProjectEntity } from '../projects/project.entity';
 import type { SessionEntity } from './session.entity';
 
@@ -34,20 +38,42 @@ export function groupByProject(
 }
 
 /**
- * A live search: what a session list's search box narrows. A session matches
- * on its name, its project's name as the list draws it (`projectName`), or
- * any repository it has checked out, `owner/repo` whole, ignoring case.
+ * A session search as a list asks it, of the sessions it holds and of the API
+ * for the rest: the trimmed term, and whether it matches the label the reader
+ * sees for the Unassigned project (in their language, which the stored name
+ * is not).
+ */
+export interface SessionSearch {
+  term: string;
+  unassigned: boolean;
+}
+
+export function sessionSearchOf(query: string, unassignedLabel: string): SessionSearch {
+  const term = query.trim();
+  const folded = term.toLowerCase();
+  return { term, unassigned: folded.length > 0 && unassignedLabel.toLowerCase().includes(folded) };
+}
+
+/**
+ * A live search over the sessions a list holds, by the rule the API keeps for
+ * the rest (`SESSION_SEARCH_FIELDS`): the name, the project's stored name (or
+ * the Unassigned project, when the term matched its label) and any checkout's
+ * `owner/repo`, ignoring case.
  */
 export function matchesQuery(
   session: SessionEntity,
-  query: string,
-  projectName?: string | null,
+  search: SessionSearch,
+  project?: Pick<ProjectEntity, 'name' | 'isUnassigned'> | null,
 ): boolean {
-  const term = query.trim().toLowerCase();
+  const term = search.term.toLowerCase();
   if (!term) return true;
-  return [
-    session.name,
-    projectName ?? '',
-    ...session.checkouts.map((checkout) => checkout.repositoryFullName),
-  ].some((text) => text.toLowerCase().includes(term));
+  const holds = (text: string) => text.toLowerCase().includes(term);
+  const matches: Record<SessionSearchField, () => boolean> = {
+    name: () => holds(session.name),
+    project: () =>
+      Boolean(project) &&
+      (holds(project?.name ?? '') || (search.unassigned && project?.isUnassigned === true)),
+    repository: () => session.checkouts.some((checkout) => holds(checkout.repositoryFullName)),
+  };
+  return SESSION_SEARCH_FIELDS.some((field) => matches[field]());
 }

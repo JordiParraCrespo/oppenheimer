@@ -103,7 +103,7 @@ function handlerWith({
     tallyIn: vi.fn().mockResolvedValue([]),
     latestIn: vi.fn().mockResolvedValue([]),
   };
-  const reviews = { startedIn: vi.fn().mockResolvedValue([]) };
+  const reviews = { startedIn: vi.fn().mockResolvedValue({ items: [], next: null }) };
   const sessions = {
     followedPulls: vi
       .fn()
@@ -253,18 +253,21 @@ describe('FindPullRequestAnalyticsQueryHandler, from what Oppenheimer keeps', ()
     const { handler, reviews, sessions } = handlerWith({});
     const sessionId = '6d2f1c64-0a8f-4c55-9a52-3b1e5a1f0c11';
     const created = new Date(Date.now() - 60 * 60 * 1000);
-    reviews.startedIn.mockResolvedValue([
-      {
-        sessionId,
-        installationId: 'installation',
-        githubRepoId: 1,
-        number: 7,
-        repository: 'acme/web',
-        title: 'Fix the redirect',
-        headRef: 'fix/redirect',
-        createdAt: new Date(created.getTime() + 30 * 60 * 1000),
-      },
-    ]);
+    reviews.startedIn.mockResolvedValue({
+      items: [
+        {
+          sessionId,
+          installationId: 'installation',
+          githubRepoId: 1,
+          number: 7,
+          repository: 'acme/web',
+          title: 'Fix the redirect',
+          headRef: 'fix/redirect',
+          createdAt: new Date(created.getTime() + 30 * 60 * 1000),
+        },
+      ],
+      next: null,
+    });
     sessions.starts.mockResolvedValue([{ sessionId, createdAt: created }]);
     sessions.endings.mockResolvedValue([
       {
@@ -279,6 +282,41 @@ describe('FindPullRequestAnalyticsQueryHandler, from what Oppenheimer keeps', ()
     expect(answer.reviewSessions.finished).toBe(1);
     expect(answer.reviewSessions.open).toBe(0);
     expect(answer.reviewSessions.medianHours).toBe(0.25);
+  });
+
+  // The figures counted only the 500 newest and said so: past them a busy
+  // quarter's median was a sample. Every batch is read now, and measured.
+  it('counts and measures every review session, batch after batch', async () => {
+    const { handler, reviews, sessions } = handlerWith({});
+    const hour = 60 * 60 * 1000;
+    const start = Date.now() - 10 * hour;
+    const review = (index: number) => ({
+      sessionId: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+      installationId: 'installation',
+      githubRepoId: 1,
+      number: index,
+      repository: 'acme/web',
+      title: `Review ${index}`,
+      headRef: 'fix',
+      createdAt: new Date(start),
+    });
+    reviews.startedIn
+      .mockResolvedValueOnce({ items: [review(1), review(2)], next: { key: 'k', id: 'i' } })
+      .mockResolvedValueOnce({ items: [review(3)], next: null });
+    sessions.endings.mockImplementation(async (_organization, ids: readonly string[]) =>
+      ids.map((sessionId, index) => ({
+        sessionId,
+        kind: 'session.stopped' as const,
+        occurredAt: new Date(start + (index + 1) * hour),
+      })),
+    );
+
+    const answer = await handler.execute(query());
+
+    expect(reviews.startedIn).toHaveBeenCalledTimes(2);
+    expect(reviews.startedIn.mock.calls[1]?.[2]).toMatchObject({ after: { key: 'k', id: 'i' } });
+    expect(answer.reviewSessions).toMatchObject({ started: 3, finished: 3, open: 0 });
+    expect(answer.reviewSessions.latest.map((row) => row.number)).toEqual([1, 2, 3]);
   });
 
   it('answers an empty period with nothing kept read and nothing measured', async () => {

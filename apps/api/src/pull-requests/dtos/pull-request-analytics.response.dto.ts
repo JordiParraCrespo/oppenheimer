@@ -262,11 +262,9 @@ export class AnalyticsReviewSessionsDto {
   p75Hours!: number | null;
 
   @ApiProperty({
-    description: 'False when more started than one read takes; the figures count the newest.',
+    type: [AnalyticsReviewSessionDto],
+    description: 'The newest ten; `started` says how many there are in all.',
   })
-  complete!: boolean;
-
-  @ApiProperty({ type: [AnalyticsReviewSessionDto], description: 'The newest ten.' })
   latest!: AnalyticsReviewSessionDto[];
 }
 

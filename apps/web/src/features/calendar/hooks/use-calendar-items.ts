@@ -1,8 +1,8 @@
 import {
-  useAutomations,
   useCalendarEvents,
   useGoogleCalendarConnections,
   useGoogleCalendarEvents,
+  useScheduledAutomations,
   useTasks,
 } from '@oppenheimer/frontend-consumer/react';
 import { getRouteApi } from '@tanstack/react-router';
@@ -23,6 +23,7 @@ const calendar = getRouteApi('/_authenticated/plan/calendar');
  * Everything the layers that are on put on the view's days — personal
  * events, Google's (each in its account's colour), tasks due and scheduled
  * automation runs, narrowed by the filter row — each shown layer's failure
+ * (and, for the runs, a walk of the scheduled automations that stopped short)
  * (a layer switched off cannot block the others; Google's includes failing
  * to list its accounts, since then its events were never read), and whether a read for a
  * layer that is on is still on its way (a failed read has finished). `over`
@@ -43,15 +44,16 @@ export function useCalendarItems(over?: { from: string; to: string }) {
   const tasks = useTasks({
     select: (rows) => taskItems(inScope(rows, scope), range.from, range.to),
   });
-  const automations = useAutomations({
-    select: (rows) => automationItems(inProjects(rows, scope.projectIds), range.from, range.to),
-  });
+  const automations = useScheduledAutomations((walk) => ({
+    items: automationItems(inProjects(walk.items, scope.projectIds), range.from, range.to),
+    stoppedShort: walk.stoppedShort,
+  }));
 
   const items: CalendarItem[] = [
     ...(hidden.has('events') ? [] : eventItems(events.data ?? [], 'events')),
     ...(hidden.has('google') ? [] : googleItems(google.data?.events ?? [], connections)),
     ...(hidden.has('tasks') ? [] : (tasks.data ?? [])),
-    ...(hidden.has('automations') ? [] : (automations.data ?? [])),
+    ...(hidden.has('automations') ? [] : (automations.data?.items ?? [])),
   ];
   return {
     items,
@@ -59,6 +61,8 @@ export function useCalendarItems(over?: { from: string; to: string }) {
     googleError: hidden.has('google') ? null : (google.error ?? accounts.error),
     tasksError: hidden.has('tasks') ? null : tasks.error,
     automationsError: hidden.has('automations') ? null : automations.error,
+    /** Not every scheduled automation could be read: the runs drawn are some of them. */
+    automationsShort: hidden.has('automations') ? null : (automations.data?.stoppedShort ?? null),
     pending:
       (!hidden.has('events') && events.isPending) ||
       (!hidden.has('google') && accounts.isPending) ||

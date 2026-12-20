@@ -82,8 +82,27 @@
   carries the close out, and comes back if the close cannot happen (the
   API refuses it, the host is offline, or the host has not resolved it
   within a minute, e.g. it refused unpushed work); before 2026-10-11 the
-  row stayed until the host confirmed. The sidebar never lists a
-  resolved session (the API keeps it as a tombstone). A session the host
+  row stayed until the host confirmed. Until 2026-12-19 the sidebar
+  never listed a resolved session (the API keeps it as a tombstone).
+  **Since 2026-12-19 the deleted sessions have a section of their own**,
+  as Linear, Slack and GitHub keep closed work: the projects above are the
+  live set, every session not resolved, read whole (`resolved=false`),
+  since it is bounded by what is running, and grouped, filtered and
+  searched in the browser as before. Below them a folded **Deleted**
+  header holds the resolved ones, which pile up with every delete: opened,
+  it reads them from the API a page at a time by cursor (25, last activity
+  first, `GET /v1/sessions?resolved=true`), with **Load more deleted
+  sessions** at its foot, and its count is the API's total from the first
+  page, none before it has answered. The search box, once typing settles,
+  also asks the API (`q`: the name, the project's name or a checkout's
+  `owner/repo`, case-insensitive, `%` and `_` literal) over every deleted
+  session and opens the section on its matches, the previous answer kept,
+  dimmed, while the next is on its way. A failed read or search says so
+  with Try again, never "no match"; a failed page keeps the rows above it.
+  A deleted row opens the session's page, which says it was deleted, and
+  has no menu. The filter menu does not narrow the section, so it is not
+  drawn while a facet is picked, nor under Pinned only; "No sessions
+  match" over the projects says "No open sessions match". A session the host
   no longer holds — closed there with `runner sessions close`, its
   worktree deleted by hand, or its record lost — closes on Delete or on
   Restart instead of being refused for ever; after a Restart its pane

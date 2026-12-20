@@ -65,7 +65,7 @@ test('a card of questions is answered at its own route, and the bot is told the 
   });
   // It is not an approval: nothing to approve.
   const approvals = await api.get(`/api/v1/bots/${bot.id}/approvals?status=pending`);
-  expect(await approvals.json()).toEqual([]);
+  expect((await approvals.json()).data).toEqual([]);
 
   const answer = (answers: unknown[]) =>
     api.post(`/api/v1/bots/${bot.id}/questions/${cardId}/answer`, { data: { answers } });

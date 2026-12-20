@@ -1,6 +1,6 @@
 import { Button, SettingsGroup, SettingsListRow } from '@oppenheimer/design-system-web';
 import type { BotEntity, WhatsappAccountEntity } from '@oppenheimer/frontend-consumer';
-import { useSuspenseWhatsappChats } from '@oppenheimer/frontend-consumer/react';
+import { useSuspenseWhatsappBotChats } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -12,7 +12,8 @@ import { BotWhatsappChatRow } from '@/features/bots/sections/bot-whatsapp-chat-r
  * One WhatsApp number from this bot's side: whether the bot is its default,
  * how many groups and people it answers there, Add chats (which owns its own
  * dialog and write) and the way to the number's page, then one row per chat
- * the bot answers by name.
+ * the bot answers by name: groups, then people, the first hundred of each,
+ * and how many more the number's page holds.
  */
 export function BotWhatsappNumber({
   botId,
@@ -24,10 +25,10 @@ export function BotWhatsappNumber({
   bots: readonly BotEntity[];
 }) {
   const { t } = useTranslation();
-  const { data: chats, error } = useSuspenseWhatsappChats(account.id);
+  const { groups, people, error } = useSuspenseWhatsappBotChats(account.id, botId);
   const [adding, setAdding] = useState(false);
-  const mine = chats.filter((chat) => chat.answer.kind === 'bot' && chat.answer.botId === botId);
-  const groups = mine.filter((chat) => chat.isGroup).length;
+  const mine = [...groups.rows, ...people.rows];
+  const more = groups.total + people.total - mine.length;
   const isDefault = account.answeringBotId === botId;
   const defaultName = bots.find((bot) => bot.id === account.answeringBotId)?.name ?? null;
 
@@ -36,7 +37,7 @@ export function BotWhatsappNumber({
       <SettingsListRow
         align="center"
         meta={[
-          t('bots.settings.gateways.answers', { groups, people: mine.length - groups }),
+          t('bots.settings.gateways.answers', { groups: groups.total, people: people.total }),
           isDefault
             ? t('bots.settings.gateways.isDefault')
             : defaultName
@@ -66,6 +67,17 @@ export function BotWhatsappNumber({
       {mine.map((chat) => (
         <BotWhatsappChatRow key={chat.chatId} chat={chat} />
       ))}
+      {more > 0 ? (
+        <SettingsListRow muted>
+          <Link
+            to="/settings/whatsapp/$accountId"
+            params={{ accountId: account.id }}
+            search={{ by: botId }}
+          >
+            {t('bots.settings.gateways.more', { count: more })}
+          </Link>
+        </SettingsListRow>
+      ) : null}
       {mine.length === 0 ? (
         <SettingsListRow muted>{t('bots.settings.gateways.noneHere')}</SettingsListRow>
       ) : null}
@@ -73,7 +85,6 @@ export function BotWhatsappNumber({
         <AddBotWhatsappChatsDialog
           botId={botId}
           accountId={account.id}
-          chats={chats}
           bots={bots}
           defaultBotId={account.answeringBotId}
           onClose={() => setAdding(false)}
