@@ -12,7 +12,8 @@ import {
   useProjectsBySlugs,
   useSuspenseProjectOrGone,
 } from '../projects.queries';
-import { useSuspenseProjectOverview } from '../tasks.queries';
+import { useSuspenseSessionsSidebar } from '../sessions.queries';
+import { useSuspenseMilestonesTimeline, useSuspenseProjectOverview } from '../tasks.queries';
 import { fakeKernel } from './fake-kernel';
 
 /**
@@ -23,16 +24,22 @@ import { fakeKernel } from './fake-kernel';
 
 const project = (id: string) => ({ id, name: id }) as unknown as ProjectEntity;
 
-function setup(projects: Record<string, unknown>) {
+function setup(
+  projects: Record<string, unknown>,
+  milestones: unknown[] = [],
+  listed: unknown[] = [],
+) {
   const tasks = {
     findEvery: vi.fn().mockResolvedValue({ items: [], stoppedShort: null }),
-    findEveryMilestone: vi.fn().mockResolvedValue({ items: [], stoppedShort: null }),
+    findEveryMilestone: vi.fn().mockResolvedValue({ items: milestones, stoppedShort: null }),
+    findBreakdown: vi.fn().mockResolvedValue({ byProject: {} }),
   };
-  const sessions = { findAll: vi.fn().mockResolvedValue([]) };
+  const sessions = { findAll: vi.fn().mockResolvedValue(listed) };
   const app = fakeKernel({
     [TOKENS.ProjectsRepository]: projects,
     [TOKENS.TasksRepository]: tasks,
     [TOKENS.SessionsService]: sessions,
+    [TOKENS.HostsRepository]: { findAll: vi.fn().mockResolvedValue([]) },
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   function wrapper({ children }: { children: ReactNode }) {
@@ -156,5 +163,81 @@ describe('a project a link opens, under Suspense', () => {
     const gone = renderHook(() => useSuspenseProjectOrGone('p-gone'), { wrapper });
     await waitFor(() => expect(gone.result.current).not.toBeNull());
     expect(gone.result.current.data).toBeNull();
+  });
+});
+
+/**
+ * The milestones timeline draws a row per project that has a milestone. A
+ * milestone's project can be past the walk of the projects (past a thousand,
+ * or a later page failed): a regression drew rows from the walk alone, so its
+ * milestones vanished, and said nothing of the walk stopping short.
+ */
+describe('the milestones timeline', () => {
+  it('reads a milestone’s project past the walk by id, and says the walk stopped short', async () => {
+    const short = new Error('stopped at a thousand');
+    const findByIds = vi.fn().mockResolvedValue([project('p-far')]);
+    const { wrapper } = setup(
+      {
+        findEvery: vi.fn().mockResolvedValue({ items: [project('p-1')], stoppedShort: short }),
+        findByIds,
+      },
+      [
+        { id: 'm-1', projectId: 'p-1' },
+        { id: 'm-far', projectId: 'p-far' },
+        { id: 'm-far-2', projectId: 'p-far' },
+      ],
+    );
+    const { result } = renderHook(() => useSuspenseMilestonesTimeline(), { wrapper });
+
+    await waitFor(() =>
+      expect(result.current?.projects.map((row) => row.id)).toEqual(['p-1', 'p-far']),
+    );
+    expect(findByIds).toHaveBeenCalledWith(['p-far']);
+    expect(result.current.stoppedShort).toBe(short);
+  });
+
+  it('asks nothing by id when the walk holds every milestone’s project', async () => {
+    const findByIds = vi.fn();
+    const { wrapper } = setup(
+      {
+        findEvery: vi.fn().mockResolvedValue({ items: [project('p-1')], stoppedShort: null }),
+        findByIds,
+      },
+      [{ id: 'm-1', projectId: 'p-1' }],
+    );
+    const { result } = renderHook(() => useSuspenseMilestonesTimeline(), { wrapper });
+
+    await waitFor(() => expect(result.current).not.toBeNull());
+    expect(result.current.projects.map((row) => row.id)).toEqual(['p-1']);
+    expect(findByIds).not.toHaveBeenCalled();
+    expect(result.current.stoppedShort).toBeNull();
+  });
+});
+
+/**
+ * The sessions sidebar groups the sessions by project. A session filed under a
+ * project past the walk of the projects (picked on New session through the
+ * search) lost its group and fell under no header: its project is read by id.
+ */
+describe('the sessions sidebar', () => {
+  it('reads the project of a session past the walk by id', async () => {
+    const findByIds = vi.fn().mockResolvedValue([project('p-far')]);
+    const { wrapper } = setup(
+      {
+        findEvery: vi.fn().mockResolvedValue({ items: [project('p-1')], stoppedShort: null }),
+        findByIds,
+      },
+      [],
+      [
+        { id: 's-1', projectId: 'p-1' },
+        { id: 's-far', projectId: 'p-far' },
+      ],
+    );
+    const { result } = renderHook(() => useSuspenseSessionsSidebar(), { wrapper });
+
+    await waitFor(() =>
+      expect(result.current?.projects.map((row) => row.id)).toEqual(['p-1', 'p-far']),
+    );
+    expect(findByIds).toHaveBeenCalledWith(['p-far']);
   });
 });

@@ -313,6 +313,7 @@ export {
   useProjectOptions,
   useProjectPicker,
   useProjects,
+  useProjectsByIds,
   useProjectsBySlugs,
   useProjectsSnapshot,
   useProjectsStoppedShort,

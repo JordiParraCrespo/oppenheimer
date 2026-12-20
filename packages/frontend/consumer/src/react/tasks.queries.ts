@@ -23,6 +23,7 @@ import {
   usePrefetchInfiniteQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { missingProjectIds } from '../modules/projects/project.entity';
 import type { BoardCounts, BoardFilter, TaskColumnPage } from '../modules/tasks/board';
 import type { PlanStats, PlanStatsQuery } from '../modules/tasks/plan-stats';
 import {
@@ -45,7 +46,7 @@ import { useConsumerApp } from './context';
 import { useHostListQuery, useHostPresencePoll } from './hosts.queries';
 import { usePollWhile } from './live-poll';
 import { mutation } from './mutation';
-import { useProjectListQuery, useProjectOrGoneQuery } from './projects.queries';
+import { useProjectListQuery, useProjectOrGoneQuery, useProjectsByIds } from './projects.queries';
 import { seedDetails } from './seed-details';
 import { sessionsKeys } from './sessions.keys';
 import { useSessionListPoll, useSessionListQuery } from './sessions.queries';
@@ -198,19 +199,30 @@ export function useSuspenseTaskDialog(taskId: string | undefined) {
 /**
  * The milestones timeline's reads under a Suspense `QueryState`: the
  * projects, the milestones and the tasks counted per project, fetched side
- * by side. `error` is the first refetch that failed over data already drawn.
+ * by side. A milestone's project the walk of the projects did not reach is
+ * read by id after (without suspending), so its milestones keep their row. `error` is the first
+ * refetch that failed over data already drawn.
  */
 export function useSuspenseMilestonesTimeline() {
   const [projects, milestones, breakdown] = useSuspenseQueries({
     queries: [useProjectListQuery(), useMilestoneListQuery(), useTaskBreakdownQuery()],
   });
+  const far = useProjectsByIds(
+    missingProjectIds(
+      milestones.data.items.map((row) => row.projectId),
+      projects.data.items,
+    ),
+  );
   return {
-    projects: projects.data.items,
+    projects: [...projects.data.items, ...(far.data ?? [])],
     milestones: milestones.data.items,
-    /** The walk of the milestones ended before its last page: the timeline is not all of them. */
-    milestonesStoppedShort: milestones.data.stoppedShort,
+    /**
+     * A walk of the projects or of the milestones ended before its last
+     * page: the timeline is not all of them.
+     */
+    stoppedShort: projects.data.stoppedShort ?? milestones.data.stoppedShort,
     breakdown: breakdown.data,
-    error: projects.error ?? milestones.error ?? breakdown.error,
+    error: projects.error ?? milestones.error ?? breakdown.error ?? far.error,
   };
 }
 

@@ -102,6 +102,9 @@ export const PROJECTS_QUERY_MAX = 200;
 /** The most slugs `GET /projects` reads at once: a view's `?project=` picks. */
 export const PROJECT_SLUGS_MAX = 50;
 
+/** The most ids `GET /projects` reads at once: one page of them. */
+export const PROJECT_IDS_MAX = 100;
+
 /** No slug the API derives is longer. */
 const PROJECT_SLUG_MAX = 60;
 
@@ -126,6 +129,8 @@ const queryFlag = z
  * only the projects with those slugs, the Unassigned project too when one of
  * them is `unassigned`, which is how the console names it in an address:
  * a view reads the projects its address picks without walking the list.
+ * `ids` (comma-separated) keeps only those projects: the ones a read names
+ * by id that the walk of the list may not reach.
  * `cursor` is the previous page's `meta.nextCursor`, for the page after it.
  */
 export const listProjectsQuerySchema = z.object({
@@ -141,6 +146,12 @@ export const listProjectsQuerySchema = z.object({
     .preprocess(
       (value) => (typeof value === 'string' ? value.split(',').filter(Boolean) : value),
       z.array(z.string().trim().min(1).max(PROJECT_SLUG_MAX)).min(1).max(PROJECT_SLUGS_MAX),
+    )
+    .optional(),
+  ids: z
+    .preprocess(
+      (value) => (typeof value === 'string' ? value.split(',').filter(Boolean) : value),
+      z.array(z.string().trim().uuid()).min(1).max(PROJECT_IDS_MAX),
     )
     .optional(),
   cursor: z.string().min(1).max(512).optional(),

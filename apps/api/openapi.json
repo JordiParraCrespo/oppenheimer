@@ -9453,6 +9453,15 @@
             }
           },
           {
+            "name": "ids",
+            "required": false,
+            "in": "query",
+            "description": "Only the projects with these ids, comma-separated, 100 at most.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "slugs",
             "required": false,
             "in": "query",

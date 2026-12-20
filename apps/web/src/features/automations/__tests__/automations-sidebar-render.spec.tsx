@@ -89,6 +89,11 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   // Every project was read: nothing to say about the walk.
   useProjectsStoppedShort: () => null,
   useSuspenseProjects: () => ({ data: PROJECTS }),
+  // Every automation's project is in the walk: nothing is read by id, and the answer is one object.
+  useProjectsByIds: (() => {
+    const none = { data: [] };
+    return () => none;
+  })(),
 }));
 
 vi.mock('@tanstack/react-router', () => ({

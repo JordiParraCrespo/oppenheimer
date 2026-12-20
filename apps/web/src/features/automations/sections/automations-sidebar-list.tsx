@@ -5,8 +5,9 @@ import {
   SidebarListHead,
 } from '@oppenheimer/design-system-web';
 import { AlarmClock } from '@oppenheimer/design-system-web/icons';
-import type { AutomationEntity } from '@oppenheimer/frontend-consumer';
+import { type AutomationEntity, missingProjectIds } from '@oppenheimer/frontend-consumer';
 import {
+  useProjectsByIds,
   useProjectsStoppedShort,
   useSuspenseAutomationFeed,
   useSuspenseProjects,
@@ -42,10 +43,17 @@ export function AutomationsSidebarList() {
   const [query, setQuery] = useState('');
   const term = query.trim();
   const feed = useSuspenseAutomationFeed(term);
-  const { data: everyProject } = useSuspenseProjects();
-  // More projects than the walk reads, or a page of it failed: some groups may be missing.
+  const { data: walked } = useSuspenseProjects();
+  // More projects than the walk reads, or a page of it failed: the projects of the automations
+  // listed are read by id past it, so none of them loses its group.
   const projectsShort = useProjectsStoppedShort();
-  const named = everyProject.filter((row) => !row.isUnassigned);
+  const { data: far = [] } = useProjectsByIds(
+    missingProjectIds(
+      feed.rows.map((automation) => automation.projectId),
+      walked,
+    ),
+  );
+  const named = [...walked, ...far].filter((row) => !row.isUnassigned);
   const owned = new Map<string, AutomationEntity[]>();
   for (const automation of feed.rows) {
     const items = owned.get(automation.projectId);

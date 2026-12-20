@@ -73,3 +73,18 @@ describe('ProjectsRepository.findEvery', () => {
     await expect(repository.findEvery()).rejects.toThrow('down');
   });
 });
+
+describe('ProjectsRepository.findByIds', () => {
+  it('asks a page per hundred ids, each page as long as its ids', async () => {
+    const repository = new ProjectsRepository();
+    const ids = Array.from({ length: 150 }, (_, n) => `p-${n}`);
+    const findPage = vi
+      .spyOn(repository, 'findPage')
+      .mockImplementation(async (filter) => page([...(filter?.ids ?? [])], null));
+
+    const found = await repository.findByIds(ids);
+
+    expect(found.map((row) => row.id)).toEqual(ids);
+    expect(findPage.mock.calls.map(([filter]) => filter?.limit)).toEqual([100, 50]);
+  });
+});

@@ -33,13 +33,12 @@ export function MilestonesTimeline({
   const today = useToday();
   const navigate = useNavigate();
   const { projectIds } = useScopeProject();
-  const { projects, milestones, milestonesStoppedShort, breakdown, error } =
-    useSuspenseMilestonesTimeline();
-  // A refetch that failed, or a walk of the milestones that ended before its last page.
+  const { projects, milestones, stoppedShort, breakdown, error } = useSuspenseMilestonesTimeline();
+  // A refetch that failed, or a walk of the projects or milestones that ended before its last page.
   const alert = (
     <>
       <ErrorAlert error={error} fallback={t('tasks.milestones.loadFailed')} />
-      <ErrorAlert error={milestonesStoppedShort} fallback={t('tasks.milestones.loadFailed')} />
+      <ErrorAlert error={stoppedShort} fallback={t('tasks.milestones.loadFailed')} />
     </>
   );
 

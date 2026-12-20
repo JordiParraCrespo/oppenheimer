@@ -1,5 +1,6 @@
 export {
   type CreateProjectInput,
+  missingProjectIds,
   ProjectEntity,
   type ProjectListFilter,
   type ProjectPage,

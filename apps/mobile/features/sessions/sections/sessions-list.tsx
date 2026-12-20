@@ -9,6 +9,7 @@ import {
   cloudProviderLabel,
   groupByProject,
   matchesQuery,
+  missingProjectIds,
   type SessionEntity,
   sessionAgentLabel,
   sessionSearchOf,
@@ -16,6 +17,7 @@ import {
 import {
   useHosts,
   useProjects,
+  useProjectsByIds,
   useProjectsStoppedShort,
   useSessions,
 } from '@oppenheimer/frontend-consumer/react';
@@ -55,7 +57,17 @@ export function SessionsList() {
   const { t } = useTranslation();
   const sessions = useSessions();
   const projects = useProjects();
-  // More projects than the walk reads, or a page of it failed: some groups are missing.
+  // A session filed under a project past the walk keeps its group: that project is read by id,
+  // once the walk has answered.
+  const { data: far = [] } = useProjectsByIds(
+    projects.data && sessions.data
+      ? missingProjectIds(
+          sessions.data.map((session) => session.projectId),
+          projects.data,
+        )
+      : [],
+  );
+  // More projects than the walk reads, or a page of it failed: the list says so.
   const projectsShort = useProjectsStoppedShort();
   const resolveError = useErrorMessage();
   const { data: hosts } = useHosts();
@@ -108,7 +120,7 @@ export function SessionsList() {
   }
 
   const all = sessions.data;
-  const groupedBy = projects.data;
+  const groupedBy = [...projects.data, ...far];
   const counts = filterCounts(all);
   const searched = sessionSearchOf(query, t('projects.unassigned'));
   const projectOf = (id: string) => groupedBy.find((project) => project.id === id);

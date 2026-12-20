@@ -48,6 +48,18 @@ export class ProjectEntity {
   }
 }
 
+/**
+ * The project ids `ids` names that `walked` does not hold, sorted, each once:
+ * the ones a list grouped by project reads by id (`useProjectsByIds`).
+ */
+export function missingProjectIds(
+  ids: Iterable<string>,
+  walked: readonly { id: string }[],
+): string[] {
+  const held = new Set(walked.map((row) => row.id));
+  return [...new Set(ids)].filter((id) => !held.has(id)).sort();
+}
+
 /** The `xrp-mobile` of `acme/xrp-mobile`. */
 export function shortName(fullName: string): string {
   return fullName.split('/').pop() ?? fullName;
@@ -85,6 +97,8 @@ export interface ProjectListFilter {
   unassigned?: boolean;
   /** Only the projects with these slugs; `unassigned` names the Unassigned project too. */
   slugs?: readonly string[];
+  /** Only these projects. */
+  ids?: readonly string[];
   /** The previous page's `next`; the first page without it. */
   cursor?: string;
   /** Projects per page; the API's default without it. */

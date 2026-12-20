@@ -171,6 +171,11 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
     return { data, isPending: false };
   },
   useProjectsSnapshot: () => () => reads.get().projects,
+  // The walk holds Unassigned: nothing is read by its address name, and the answer is one object.
+  useProjectsBySlugs: (() => {
+    const none = { data: undefined };
+    return () => none;
+  })(),
   useProjectsStoppedShort: () =>
     useSyncExternalStore(reads.subscribe, () => reads.get().stoppedShort),
   // What the consumer's snapshot answers: gone only once the walk answered whole.

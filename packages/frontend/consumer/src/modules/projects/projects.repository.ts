@@ -7,7 +7,7 @@ import {
 import { callApi, searchQueryOf, walkPages } from '@oppenheimer/frontend-core';
 import { isCodingAgentId } from '@oppenheimer/shared/agents';
 import { PAGINATION } from '@oppenheimer/shared/constants';
-import { PROJECTS_QUERY_MAX } from '@oppenheimer/shared/schemas/project';
+import { PROJECT_IDS_MAX, PROJECTS_QUERY_MAX } from '@oppenheimer/shared/schemas/project';
 import { injectable } from 'inversify';
 import { repositoryKey } from '../installations/repository-key';
 import {
@@ -94,6 +94,7 @@ export class ProjectsRepository {
             ...(q ? { q } : {}),
             ...(q && filter.unassigned ? { unassigned: 'true' as const } : {}),
             ...(filter.slugs?.length ? { slugs: filter.slugs.join(',') } : {}),
+            ...(filter.ids?.length ? { ids: filter.ids.join(',') } : {}),
             ...(filter.cursor ? { cursor: filter.cursor } : {}),
             ...(filter.limit ? { limit: filter.limit } : {}),
           },
@@ -121,6 +122,22 @@ export class ProjectsRepository {
       stoppedShort: ProjectsErrors.LIST_STOPPED_SHORT,
       keyOf: (project) => project.id,
     });
+  }
+
+  /**
+   * The projects with `ids` (archived ones left out, as the list does), a
+   * page of the API's largest size per {@link PROJECT_IDS_MAX} ids: the ones
+   * a read names that the walk of every project may not reach. An id no
+   * project of the workspace holds is left out.
+   */
+  async findByIds(ids: readonly string[]): Promise<ProjectEntity[]> {
+    const found: ProjectEntity[] = [];
+    for (let at = 0; at < ids.length; at += PROJECT_IDS_MAX) {
+      const chunk = ids.slice(at, at + PROJECT_IDS_MAX);
+      const page = await this.findPage({ ids: chunk, limit: chunk.length });
+      found.push(...page.items);
+    }
+    return found;
   }
 
   /** One project, by its id: a pick that is not on the page a picker holds. */

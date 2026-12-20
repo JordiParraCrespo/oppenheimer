@@ -122,6 +122,41 @@ export function useProjectListQuery() {
 }
 
 /**
+ * The projects with `ids` (sorted, each once), for a read that names them
+ * past the walk of every project; each is written to its detail. No ids is
+ * an empty answer that asks nothing.
+ */
+function useProjectsByIdsQuery(ids: readonly string[]) {
+  const app = useConsumerApp();
+  const queryClient = useQueryClient();
+  return {
+    queryKey: projectsKeys.byIds(ids),
+    queryFn: async (): Promise<ProjectEntity[]> => {
+      if (ids.length === 0) return [];
+      const askedAt = Date.now();
+      const rows = await app.projects.findByIds(ids);
+      seedDetails(queryClient, rows, projectsKeys.detail, askedAt);
+      return rows;
+    },
+    ...(ids.length === 0 ? { initialData: [] as ProjectEntity[] } : {}),
+  };
+}
+
+/**
+ * The projects with `ids` a list names but the walk of every project did not
+ * reach (`missingProjectIds`), read by id: a list grouped by project merges
+ * them in, so nothing filed under one past the walk loses its group. The
+ * answer on screen stays while one for new ids is on its way, so a list
+ * never waits on it.
+ */
+export function useProjectsByIds(ids: readonly string[]) {
+  return useQuery<ProjectEntity[], Error>({
+    ...useProjectsByIdsQuery(ids),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/**
  * The projects as the cache holds them right now, without subscribing to them.
  *
  * For a read that happens in an event handler — the send that checks the

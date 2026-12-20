@@ -5,6 +5,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
 import {
   PAGINATION,
+  PROJECT_IDS_MAX,
   PROJECT_SLUGS_MAX,
   PROJECTS_PAGE_SIZE,
   PROJECTS_QUERY_MAX,
@@ -66,6 +67,12 @@ export class FindProjectsHttpController {
     required: false,
     type: String,
     description: `Only the projects with these slugs, comma-separated, ${PROJECT_SLUGS_MAX} at most; \`unassigned\` also names the workspace’s Unassigned project, whatever its slug. What a view whose address picks projects by slug reads them by.`,
+  })
+  @ApiQuery({
+    name: 'ids',
+    required: false,
+    type: String,
+    description: `Only the projects with these ids, comma-separated, ${PROJECT_IDS_MAX} at most.`,
   })
   @ApiQuery({
     name: 'limit',

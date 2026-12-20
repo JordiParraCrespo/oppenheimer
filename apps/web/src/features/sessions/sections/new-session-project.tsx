@@ -6,9 +6,11 @@ import {
   useProject,
   useProjectPicker,
   useProjects,
+  useProjectsBySlugs,
   useProjectsStoppedShort,
 } from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
+import { UNASSIGNED_SLUG } from '@oppenheimer/frontend-web';
 import { useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useController } from 'react-hook-form';
@@ -47,6 +49,14 @@ export function NewSessionProject() {
   const search = useSearch({ from: '/_authenticated/sessions/new' });
   const resolveError = useErrorMessage();
   const projects = useProjects();
+  // Unassigned is the oldest project, so the walk (newest first) may stop before it: read by its
+  // address name then.
+  const walkedUnassigned = projects.data?.find((project) => project.isUnassigned);
+  const unassignedRead = useProjectsBySlugs(
+    projects.data && !walkedUnassigned ? [UNASSIGNED_SLUG] : [],
+  );
+  const unassigned =
+    walkedUnassigned ?? unassignedRead.data?.find((project) => project.isUnassigned);
   const picker = useProjectPicker(t('projects.unassigned'));
   const hosts = useHostsSnapshot();
   // A boolean that flips once, so the settle re-renders this chip once and a
@@ -64,10 +74,7 @@ export function NewSessionProject() {
     projects.data !== undefined &&
     whole &&
     !projects.data.some((project) => project.id === field.value);
-  const value =
-    field.value !== null && !gone
-      ? field.value
-      : (projects.data?.find((project) => project.isUnassigned)?.id ?? null);
+  const value = field.value !== null && !gone ? field.value : (unassigned?.id ?? null);
 
   const picked = useProject(value ?? undefined);
   const named = useProject(created ?? search.project);
@@ -78,7 +85,6 @@ export function NewSessionProject() {
     ),
     ...projects.data,
   ];
-  const unassigned = projects.data?.find((project) => project.isUnassigned);
   // The pick, then Unassigned while nothing is typed, then the answer, each once.
   const offered = [
     ...(picked.data ? [picked.data] : []),
