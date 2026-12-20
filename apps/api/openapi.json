@@ -18998,14 +18998,14 @@
     },
     "/api/v1/automation-runs": {
       "get": {
-        "description": "The Runs tab, and one automation’s runs: newest first, a page of ten by default, with the total and the count per status tab under the same facets. Runs that never became a session (skipped, expired) are left out unless their status is asked for.",
+        "description": "The Runs tab, and one automation’s runs: newest first, a page of ten by default. `meta` is where the page sits among the runs the filters keep; `counts` is each status tab’s count under the same facets. Runs that never became a session (skipped, expired) are left out unless their status is asked for.",
         "operationId": "findAutomationRuns",
         "parameters": [
           {
             "name": "limit",
             "required": false,
             "in": "query",
-            "description": "Default 10",
+            "description": "Default 10, at most 100",
             "schema": {
               "type": "number"
             }
@@ -19014,7 +19014,7 @@
             "name": "page",
             "required": false,
             "in": "query",
-            "description": "From 1",
+            "description": "From 1, at most 1000000",
             "schema": {
               "type": "number"
             }
@@ -42479,20 +42479,14 @@
       "AutomationRunPageResponseDto": {
         "type": "object",
         "properties": {
-          "items": {
+          "data": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AutomationRunResponseDto"
             }
           },
-          "total": {
-            "type": "number"
-          },
-          "page": {
-            "type": "number"
-          },
-          "limit": {
-            "type": "number"
+          "meta": {
+            "$ref": "#/components/schemas/AutomationListMetaDto"
           },
           "counts": {
             "description": "Per status tab, under the same facets but not the status filter.",
@@ -42504,10 +42498,8 @@
           }
         },
         "required": [
-          "items",
-          "total",
-          "page",
-          "limit",
+          "data",
+          "meta",
           "counts"
         ]
       },

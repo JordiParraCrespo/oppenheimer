@@ -3719,10 +3719,8 @@ export type RunStatusCountsResponseDto = {
 };
 
 export type AutomationRunPageResponseDto = {
-    items: Array<AutomationRunResponseDto>;
-    total: number;
-    page: number;
-    limit: number;
+    data: Array<AutomationRunResponseDto>;
+    meta: AutomationListMetaDto;
     /**
      * Per status tab, under the same facets but not the status filter.
      */
@@ -16873,11 +16871,11 @@ export type FindAutomationRunsData = {
     path?: never;
     query?: {
         /**
-         * Default 10
+         * Default 10, at most 100
          */
         limit?: number;
         /**
-         * From 1
+         * From 1, at most 1000000
          */
         page?: number;
         /**

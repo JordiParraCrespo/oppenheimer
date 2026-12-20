@@ -2832,7 +2832,7 @@ export const runAutomation = <ThrowOnError extends boolean = false>(options: Opt
 /**
  * List automation runs
  *
- * The Runs tab, and one automation’s runs: newest first, a page of ten by default, with the total and the count per status tab under the same facets. Runs that never became a session (skipped, expired) are left out unless their status is asked for.
+ * The Runs tab, and one automation’s runs: newest first, a page of ten by default. `meta` is where the page sits among the runs the filters keep; `counts` is each status tab’s count under the same facets. Runs that never became a session (skipped, expired) are left out unless their status is asked for.
  */
 export const findAutomationRuns = <ThrowOnError extends boolean = false>(options?: Options<FindAutomationRunsData, ThrowOnError>): RequestResult<FindAutomationRunsResponses, FindAutomationRunsErrors, ThrowOnError> => (options?.client ?? client).get<FindAutomationRunsResponses, FindAutomationRunsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
