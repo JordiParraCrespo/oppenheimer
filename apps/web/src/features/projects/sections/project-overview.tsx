@@ -34,10 +34,9 @@ export function ProjectOverviewSection({ projectId }: { projectId: string }) {
   const { t } = useTranslation();
   const locale = useLocale();
   const read = useSuspenseProjectOverview(projectId);
-  const { projects, milestones, sessions, error } = read;
+  const { project, milestones, sessions, error } = read;
   // The two walks hold only what the panels list; the groups sort them as they always did.
   const tasks = projectOverviewTasks(read.blocked, read.doing);
-  const project = projects.find((row) => row.id === projectId);
 
   if (!project) {
     return (

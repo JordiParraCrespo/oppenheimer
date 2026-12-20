@@ -44,7 +44,7 @@ type CreateOptions = {
 const createOptions = vi.hoisted(() => ({ current: null }) as { current: null | CreateOptions });
 
 vi.mock('../components/project-select', () => ({
-  ProjectSelect: chip('project', 'project-1'),
+  ProjectSelect: chip('project', 'project-1', { far: 'project-far' }),
 }));
 // The place chip holds the host and where on it: `host` picks one, `where` a folder.
 vi.mock('../components/place-select', () => ({
@@ -143,6 +143,10 @@ const reads = vi.hoisted(() => {
       details?: { startsCloud: { 'claude-code': boolean | null; codex: boolean | null } };
     }[],
     projects: [] as unknown[],
+    /** Why the walk of every project ended before its last page, or null. */
+    stoppedShort: null as Error | null,
+    /** The picker's answer to what is typed. */
+    picked: [] as unknown[],
   };
   return {
     get: () => state,
@@ -167,8 +171,17 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
     return { data, isPending: false };
   },
   useProjectsSnapshot: () => () => reads.get().projects,
+  useProjectsStoppedShort: () =>
+    useSyncExternalStore(reads.subscribe, () => reads.get().stoppedShort),
+  // What the consumer's snapshot answers: gone only once the walk answered whole.
+  useProjectGoneSnapshot: () => (id: string) =>
+    reads.get().stoppedShort === null &&
+    !reads.get().projects.some((project) => (project as { id: string }).id === id),
   // The chip's search answers once, with nothing typed: the same object each render.
-  useProjectPicker: () => SETTLED_PICKER,
+  useProjectPicker: () => {
+    const picked = useSyncExternalStore(reads.subscribe, () => reads.get().picked);
+    return picked.length ? { ...SETTLED_PICKER, projects: picked } : SETTLED_PICKER;
+  },
   useProject: () => UNREAD_PROJECT,
   // Applies `select` inside the subscription, as a query observer does, so a
   // reader that selects a boolean re-renders only when the boolean flips.
@@ -283,7 +296,7 @@ beforeEach(() => {
   window.localStorage.clear();
   setNewSessionTask('');
   setNewSessionName('');
-  reads.set({ hosts: [], projects: PROJECTS });
+  reads.set({ hosts: [], projects: PROJECTS, stoppedShort: null, picked: [] });
   renderForm();
   rendered();
 });
@@ -572,6 +585,33 @@ describe('NewSessionForm', () => {
         folder: '/home/me/code/atlas',
         launch: { model: null },
       });
+    });
+
+    /**
+     * The walk of every project stops at a thousand: a project the picker
+     * found past it is still the workspace's, so the session is filed under
+     * it, not under Unassigned.
+     */
+    it('files the session under a project picked past the walk of every project', async () => {
+      act(() =>
+        reads.set({
+          ...reads.get(),
+          stoppedShort: new Error('stopped at a thousand'),
+          picked: [{ ...PROJECTS[0], id: 'project-far', name: 'Far away' }],
+        }),
+      );
+      created.mockClear();
+      fireEvent.click(screen.getByRole('button', { name: 'project:far' }));
+      fireEvent.click(screen.getByRole('button', { name: 'where' }));
+      fireEvent.click(screen.getByRole('button', { name: 'host' }));
+      fireEvent.click(screen.getByRole('button', { name: 'folder:use' }));
+      fireEvent.click(screen.getByRole('button', { name: 'agent:shell' }));
+      await act(async () =>
+        fireEvent.click(screen.getByRole('button', { name: 'sessions.new.composer.send' })),
+      );
+
+      expect(created).toHaveBeenCalledTimes(1);
+      expect(created.mock.calls[0]?.[0].input).toMatchObject({ projectId: 'project-far' });
     });
 
     /**

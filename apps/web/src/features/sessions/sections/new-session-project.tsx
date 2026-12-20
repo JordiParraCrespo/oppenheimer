@@ -6,6 +6,7 @@ import {
   useProject,
   useProjectPicker,
   useProjects,
+  useProjectsStoppedShort,
 } from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import { useSearch } from '@tanstack/react-router';
@@ -32,7 +33,8 @@ import { projectPrefill, toProjectOptions } from '../lib/session-options';
  * and how many more there are), the picked project and Unassigned beside
  * them: the picked one is read by its id, so a pick past the first matches
  * still reads by name. Which project the draft holds, and what a pick fills,
- * is looked up in the workspace's projects (`useProjects`).
+ * is looked up in the workspace's projects (`useProjects`) and in the projects
+ * read by id, so a pick past the walk of every project keeps its place.
  */
 export function NewSessionProject() {
   const { t } = useTranslation();
@@ -51,16 +53,31 @@ export function NewSessionProject() {
   // refetch that changes the rows never does.
   const { data: hostsReady } = useHosts({ select: () => true });
 
-  // A remembered project the workspace no longer has, or one not yet loaded,
-  // is shown as Unassigned rather than as an id: the list is the truth once it
-  // answers, and only then is "that project is gone" a fact. The send leaves
-  // such an id out, and the API lists the session in Unassigned — so what the
-  // chip says and where the session lands never disagree.
-  const value = projects.data?.some((project) => project.id === field.value)
-    ? field.value
-    : (projects.data?.find((project) => project.isUnassigned)?.id ?? null);
+  // A remembered project the workspace no longer has is shown as Unassigned
+  // rather than as an id, but only once the walk of every project has
+  // answered whole: one that stopped short knows nothing of a project past it,
+  // and the pick is kept, named by its own read. The send leaves out only what
+  // the chip drops (`useProjectGoneSnapshot`), so the two never disagree.
+  const whole = useProjectsStoppedShort() === null;
+  const gone =
+    field.value !== null &&
+    projects.data !== undefined &&
+    whole &&
+    !projects.data.some((project) => project.id === field.value);
+  const value =
+    field.value !== null && !gone
+      ? field.value
+      : (projects.data?.find((project) => project.isUnassigned)?.id ?? null);
 
   const picked = useProject(value ?? undefined);
+  const named = useProject(created ?? search.project);
+  // The walk, with the projects read by id: a pick past the walk still fills.
+  const known = projects.data && [
+    ...[picked.data, named.data].flatMap((project) =>
+      project && !projects.data?.some((row) => row.id === project.id) ? [project] : [],
+    ),
+    ...projects.data,
+  ];
   const unassigned = projects.data?.find((project) => project.isUnassigned);
   // The pick, then Unassigned while nothing is typed, then the answer, each once.
   const offered = [
@@ -97,12 +114,12 @@ export function NewSessionProject() {
 
   // The sidebar's "New session here" names the project in the address; the
   // dialog names the one it made. Either is picked once the lists can.
-  useSearchPick(created ?? search.project, projects.data, hostsReady === true, pick);
+  useSearchPick(created ?? search.project, known, hostsReady === true, pick);
 
   // With neither, the project the chip starts on — remembered, or Unassigned —
   // fills only the chips the last visit left empty: the last choice wins over
   // the project's default, so a visit opens on what was picked last.
-  useLandingPick(value, projects.data, hostsReady === true, Boolean(search.project), (next) =>
+  useLandingPick(value, known, hostsReady === true, Boolean(search.project), (next) =>
     apply(next, fillable),
   );
 

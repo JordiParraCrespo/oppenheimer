@@ -1,5 +1,6 @@
 'use client';
 
+import { AppError } from '@oppenheimer/frontend-core';
 import { CORE_CONFIG } from '@oppenheimer/frontend-core/config';
 import { useQuery, useSuspenseQueries, useSuspenseQuery } from '@oppenheimer/frontend-core/react';
 import {
@@ -128,6 +129,45 @@ export function useProjectListQuery() {
 export function useProjectsSnapshot(): () => ProjectEntity[] | undefined {
   const queryClient = useQueryClient();
   return () => queryClient.getQueryData<ProjectWalk>(projectsKeys.list())?.items;
+}
+
+/**
+ * One project by its id for a page that says when it is gone: `null` when the
+ * API answers 404, never a lookup in the walk of every project, which knows
+ * nothing of one past it. Its own key under the project's detail, so the
+ * project's writes read it again.
+ */
+export function useProjectOrGoneQuery(id: string) {
+  const app = useConsumerApp();
+  return {
+    queryKey: [...projectsKeys.detail(id), 'or-gone'] as const,
+    queryFn: async (): Promise<ProjectEntity | null> => {
+      try {
+        return await app.projects.findById(id);
+      } catch (error) {
+        if (error instanceof AppError && error.status === 404) return null;
+        throw error;
+      }
+    },
+  };
+}
+
+/**
+ * Whether the workspace is known not to hold a project, read off the cached
+ * walk when asked (a send): only a walk that answered every page knows that.
+ * One that stopped short, or has not answered, knows nothing of a project past
+ * it, so the project is taken to be there and the API is the judge.
+ */
+export function useProjectGoneSnapshot(): (id: string) => boolean {
+  const queryClient = useQueryClient();
+  return (id) => {
+    const walk = queryClient.getQueryData<ProjectWalk>(projectsKeys.list());
+    return (
+      walk !== undefined &&
+      walk.stoppedShort === null &&
+      !walk.items.some((project) => project.id === id)
+    );
+  };
 }
 
 /**

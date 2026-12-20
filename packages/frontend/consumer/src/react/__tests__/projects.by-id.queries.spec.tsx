@@ -1,0 +1,90 @@
+import { AppError } from '@oppenheimer/frontend-core';
+import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { renderHook, waitFor } from '@testing-library/react';
+import { type ReactNode, Suspense } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { TOKENS } from '../../di/tokens';
+import type { ProjectEntity } from '../../modules/projects/project.entity';
+import { useProjectGoneSnapshot, useProjects } from '../projects.queries';
+import { useSuspenseProjectOverview } from '../tasks.queries';
+import { fakeKernel } from './fake-kernel';
+
+/**
+ * The walk of every project stops at a thousand, or at a page that failed, so
+ * not finding a project in it says nothing about one past it. What decides a
+ * project is gone is a walk that answered whole, or the API's 404 for it.
+ */
+
+const project = (id: string) => ({ id, name: id }) as unknown as ProjectEntity;
+
+function setup(projects: Record<string, unknown>) {
+  const tasks = {
+    findEvery: vi.fn().mockResolvedValue({ items: [], stoppedShort: null }),
+    findEveryMilestone: vi.fn().mockResolvedValue({ items: [], stoppedShort: null }),
+  };
+  const sessions = { findAll: vi.fn().mockResolvedValue([]) };
+  const app = fakeKernel({
+    [TOKENS.ProjectsRepository]: projects,
+    [TOKENS.TasksRepository]: tasks,
+    [TOKENS.SessionsService]: sessions,
+  });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  function wrapper({ children }: { children: ReactNode }) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <OppenheimerProvider app={app}>
+          <Suspense fallback={null}>{children}</Suspense>
+        </OppenheimerProvider>
+      </QueryClientProvider>
+    );
+  }
+  return { wrapper };
+}
+
+describe('whether a project is gone', () => {
+  it('knows nothing of a project past a walk that stopped short', async () => {
+    const { wrapper } = setup({
+      findEvery: vi.fn().mockResolvedValue({
+        items: [project('p-1')],
+        stoppedShort: new Error('stopped at a thousand'),
+      }),
+    });
+    const { result } = renderHook(() => ({ walk: useProjects(), gone: useProjectGoneSnapshot() }), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.walk.data).toBeDefined());
+
+    expect(result.current.gone('p-far')).toBe(false);
+  });
+
+  it('is gone when the walk answered whole and does not hold it', async () => {
+    const { wrapper } = setup({
+      findEvery: vi.fn().mockResolvedValue({ items: [project('p-1')], stoppedShort: null }),
+    });
+    const { result } = renderHook(() => ({ walk: useProjects(), gone: useProjectGoneSnapshot() }), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.walk.data).toBeDefined());
+
+    expect(result.current.gone('p-far')).toBe(true);
+    expect(result.current.gone('p-1')).toBe(false);
+  });
+});
+
+describe("a project's page", () => {
+  it('reads the project by its id, and says it is gone only on the API’s 404', async () => {
+    const findById = vi.fn(async (id: string) => {
+      if (id === 'p-far') return project('p-far');
+      throw new AppError({ code: 'PROJECTS_001', message: 'gone' }, { status: 404 });
+    });
+    const { wrapper } = setup({ findById, findEvery: vi.fn() });
+
+    const far = renderHook(() => useSuspenseProjectOverview('p-far'), { wrapper });
+    await waitFor(() => expect(far.result.current?.project?.id).toBe('p-far'));
+
+    const gone = renderHook(() => useSuspenseProjectOverview('p-gone'), { wrapper });
+    await waitFor(() => expect(gone.result.current).not.toBeNull());
+    expect(gone.result.current.project).toBeNull();
+  });
+});

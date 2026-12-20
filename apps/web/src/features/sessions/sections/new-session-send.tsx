@@ -4,6 +4,7 @@ import {
   useCreateSession,
   useHosts,
   useHostsSnapshot,
+  useProjectGoneSnapshot,
   useProjectsSnapshot,
   useStartCloudSession,
   useUploadSessionAttachment,
@@ -86,6 +87,7 @@ export function NewSessionSend({
   // Needed only to send a remembered project the workspace no longer has as
   // none.
   const projects = useProjectsSnapshot();
+  const projectGone = useProjectGoneSnapshot();
   const hosts = useHostsSnapshot();
   const voice = useVoiceDictation(() => dictationVocabulary(projects(), hosts()));
 
@@ -145,7 +147,7 @@ export function NewSessionSend({
    */
   function sendToCloud(prompt: string, files: File[]) {
     const draft = getValues();
-    const projectId = projects()?.find((project) => project.id === draft.projectId)?.id ?? null;
+    const projectId = draft.projectId && !projectGone(draft.projectId) ? draft.projectId : null;
     const input = toStartCloudInput({ ...draft, projectId }, prompt, newSessionName());
     setFilesRefused(files.length > 0);
     if (!input || files.length > 0) return;
@@ -183,7 +185,7 @@ export function NewSessionSend({
     upload.reset();
     const attachmentIds = await attach(files);
     if (!attachmentIds) return;
-    const projectId = projects()?.find((project) => project.id === draft.projectId)?.id ?? null;
+    const projectId = draft.projectId && !projectGone(draft.projectId) ? draft.projectId : null;
     const input = toCreateInput({ ...draft, projectId }, { prompt, attachmentIds, name });
     if (!input) return;
     const body = JSON.stringify(input);

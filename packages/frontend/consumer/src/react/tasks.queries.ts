@@ -51,7 +51,7 @@ import { useConsumerApp } from './context';
 import { useHostListQuery, useHostPresencePoll } from './hosts.queries';
 import { usePollWhile } from './live-poll';
 import { mutation } from './mutation';
-import { useProjectListQuery } from './projects.queries';
+import { useProjectListQuery, useProjectOrGoneQuery } from './projects.queries';
 import { seedDetails } from './seed-details';
 import { sessionsKeys } from './sessions.keys';
 import { useSessionListPoll, useSessionListQuery } from './sessions.queries';
@@ -383,17 +383,18 @@ export function useSuspenseAddToDay(day: string, today: string) {
 
 /**
  * A project's page under a Suspense `QueryState`: its tasks that wait on a
- * person and those in progress that do not, asked of the API, and the
- * projects, milestones and sessions the page names, fetched side by side.
+ * person and those in progress that do not, asked of the API, the project
+ * itself by its id (`null` once it is gone), and the milestones and sessions
+ * the page names, fetched side by side.
  * `stoppedShort` says a walk ended before its last page; `error` is the
  * first refetch that failed over data already drawn.
  */
 export function useSuspenseProjectOverview(projectId: string) {
-  const [blocked, doing, projects, milestones, sessions] = useSuspenseQueries({
+  const [blocked, doing, project, milestones, sessions] = useSuspenseQueries({
     queries: [
       useTaskWalkQuery({ projectId, blocked: true }),
       useTaskWalkQuery({ projectId, statuses: ['doing'], blocked: false }),
-      useProjectListQuery(),
+      useProjectOrGoneQuery(projectId),
       useMilestoneListQuery(),
       { ...useSessionListQuery(), ...useSessionListPoll() },
     ],
@@ -402,10 +403,10 @@ export function useSuspenseProjectOverview(projectId: string) {
     blocked: blocked.data.tasks,
     doing: doing.data.tasks,
     stoppedShort: blocked.data.stoppedShort ?? doing.data.stoppedShort,
-    projects: projects.data.items,
+    project: project.data,
     milestones: milestones.data.items,
     sessions: sessions.data,
-    error: blocked.error ?? doing.error ?? projects.error ?? milestones.error ?? sessions.error,
+    error: blocked.error ?? doing.error ?? project.error ?? milestones.error ?? sessions.error,
   };
 }
 

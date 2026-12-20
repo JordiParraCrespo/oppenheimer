@@ -299,6 +299,7 @@ export {
   useArchiveProject,
   useCreateProject,
   useProject,
+  useProjectGoneSnapshot,
   useProjectOptions,
   useProjectPicker,
   useProjects,
