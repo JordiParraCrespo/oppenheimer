@@ -10,13 +10,8 @@ import {
 } from '../../bots-chat.di-tokens';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import {
-  activityMarkOf,
-  checkFor,
-  nextLookOf,
-  readLook,
-  sessionWakeTurn,
-} from '../../domain/bot-subscription.policy';
+import { activityMarkOf, nextLookOf, readLook } from '../../domain/bot-session-look.policy';
+import { checkFor, sessionWakeTurn } from '../../domain/bot-subscription.policy';
 import type { BotStallChecksPort } from '../../infrastructure/bot-stall-checks.port';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import { CheckStalledSessionCommand } from './check-stalled-session.command';

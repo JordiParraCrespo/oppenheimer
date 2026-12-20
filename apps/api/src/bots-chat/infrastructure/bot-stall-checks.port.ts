@@ -1,4 +1,4 @@
-import type { LookState } from '../domain/bot-subscription.policy';
+import type { LookState } from '../domain/bot-session-look.policy';
 
 /** One task a bot handed a session, owed its stall check. */
 export interface StallCheck {

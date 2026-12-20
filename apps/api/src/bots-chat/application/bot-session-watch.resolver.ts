@@ -13,13 +13,13 @@ import { BOT_STALL_CHECKS, BOT_SUBSCRIPTION_REPOSITORY } from '../bots-chat.di-t
 import { WakeSubscribedBotCommand } from '../commands/wake-subscribed-bot/wake-subscribed-bot.command';
 import type { BotSubscriptionRepositoryPort } from '../database/bot-subscription.repository.port';
 import { promptText } from '../domain/bot-prompt-text.policy';
+import { firstLookOf } from '../domain/bot-session-look.policy';
 import { BotSubscriptionEntity } from '../domain/bot-subscription.entity';
 import {
   BOT_STALL_CHECK_DELAY_MS,
   BOT_SUBSCRIPTIONS_PER_BOT,
   type BotWatchFrom,
   checkTurnOf,
-  firstLookOf,
   followOptionsOf,
   type SessionWatchOptions,
 } from '../domain/bot-subscription.policy';

@@ -18,8 +18,8 @@ import { BotSubscriptionSubjectResolver } from '../../../application/bot-subscri
 import { BotSubscriptionMapper } from '../../../bot-subscription.mapper';
 import type { BotSubscriptionRepositoryPort } from '../../../database/bot-subscription.repository.port';
 import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
+import { activityMarkOf, type LookState } from '../../../domain/bot-session-look.policy';
 import { BotSubscriptionEntity } from '../../../domain/bot-subscription.entity';
-import { activityMarkOf, type LookState } from '../../../domain/bot-subscription.policy';
 import type { BotStallChecksPort } from '../../../infrastructure/bot-stall-checks.port';
 import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
 import { CheckStalledSessionCommand } from '../check-stalled-session.command';

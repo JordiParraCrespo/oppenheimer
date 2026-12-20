@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import {
   BOT_SESSION_WAKE_STATES,
   type BotSessionEvent,
@@ -10,6 +9,15 @@ import { BotMessageEntity } from './bot-message.entity';
 import { promptText } from './bot-prompt-text.policy';
 import { failedWakeAsk } from './bot-recovery.policy';
 import { SESSION_UNBLOCK_RULE } from './bot-session-decision.policy';
+import {
+  BOT_QUIET_CEILING_MS,
+  isRequestedCheck,
+  type LookFinding,
+  type LookReading,
+  lookFindingOf,
+  lookKeyOf,
+  lookTermsOf,
+} from './bot-session-look.policy';
 import { fenceUntrusted } from './bot-tool-text.policy';
 import { BotTurnEntity } from './bot-turn.entity';
 
@@ -169,136 +177,6 @@ export function knownStateOf(
  */
 export const BOT_STALL_CHECK_DELAY_MS = 5 * 60_000;
 
-/**
- * The gaps between the looks at a running task, after the first check:
- * 10, 20, 40, then every 60 minutes while nothing new is seen; any new
- * activity starts them over at 10 (#1342, "babysitting"). A look with
- * nothing new runs no turn at all.
- */
-export const BOT_LOOK_GAPS_MS: readonly number[] = [10, 20, 40, 60].map(
-  (minutes) => minutes * 60_000,
-);
-
-/**
- * How long a followed task may go with nothing new seen before the bot is
- * woken once to tell the person, and the regular looks stop; the task's
- * events still wake it.
- */
-export const BOT_QUIET_CEILING_MS = 24 * 60 * 60_000;
-
-/**
- * The highest number a regular check reaches: one every ten minutes for the
- * ceiling's day is far below it. A higher one is a look a bot asked for
- * before `check_in_minutes` was cut (numbered by the minute it was due),
- * still queued: it looks once and stages no other.
- */
-const BOT_REGULAR_CHECKS_MAX = 100_000;
-
-/**
- * What the looks at a task carry from one to the next, in the check's job:
- * the session's activity as last seen, since when nothing new was seen,
- * which gap comes next, and when the task was handed off.
- */
-export interface LookState {
-  /** `activityMarkOf` the session at the last check, or at the hand-off. */
-  seen: string;
-  /** When `seen` was first seen (ms since the epoch): the quiet clock. */
-  since: number;
-  /** The gap of `BOT_LOOK_GAPS_MS` the next look follows; -1 before the first look. */
-  step: number;
-  /** When the task was handed off (ms since the epoch). */
-  handedOffAt: number;
-}
-
-/** What of a session says it moved: its task and state, and the agent's activity and report. */
-export interface SessionActivity {
-  stateSeq: number;
-  lastActivitySeq: number | null;
-  lastObservedState: string | null;
-  agentReport: unknown;
-  latestTurn: Pick<WatchedTask, 'seq' | 'state'> | null;
-}
-
-/**
- * The session's activity as one value two checks compare: it changes when
- * the task or the session's state moves, the agent starts or stops working,
- * or what it reports doing changes; a heartbeat of the same state does not.
- */
-export function activityMarkOf(session: SessionActivity): string {
-  const report = createHash('sha256')
-    .update(JSON.stringify(session.agentReport ?? null))
-    .digest('hex')
-    .slice(0, 16);
-  return [
-    session.latestTurn?.seq ?? 0,
-    session.latestTurn?.state ?? '-',
-    session.stateSeq,
-    session.lastActivitySeq ?? '-',
-    session.lastObservedState ?? '-',
-    report,
-  ].join(':');
-}
-
-/** The looks a task handed off now starts with: its activity as seen at the hand-off. */
-export function firstLookOf(session: SessionActivity, now: number): LookState {
-  return { seen: activityMarkOf(session), since: now, step: -1, handedOffAt: now };
-}
-
-/** What a check found of the session against the last one: whether it moved, and how long it has been quiet. */
-export interface LookReading {
-  /** The session's activity now (`activityMarkOf`). */
-  mark: string;
-  changed: boolean;
-  quietMs: number;
-}
-
-/** The session read at a check against the looks so far; a check with none (queued before them) sees it moved. */
-export function readLook(previous: LookState | null, mark: string, now: number): LookReading {
-  const changed = previous === null || previous.seen !== mark;
-  return { mark, changed, quietMs: changed || !previous ? 0 : now - previous.since };
-}
-
-/**
- * The looks after this check, and when the next one runs: back to the
- * first gap when the session moved, else one gap further, up to the last.
- */
-export function nextLookOf(
-  previous: LookState | null,
-  mark: string,
-  now: number,
-): { look: LookState; delayMs: number } {
-  const { changed } = readLook(previous, mark, now);
-  const last = BOT_LOOK_GAPS_MS.length - 1;
-  const step = changed ? 0 : Math.min((previous?.step ?? -1) + 1, last);
-  const look: LookState = {
-    seen: mark,
-    since: changed || !previous ? now : previous.since,
-    step,
-    handedOffAt: previous?.handedOffAt ?? now,
-  };
-  return { look, delayMs: BOT_LOOK_GAPS_MS[step] as number };
-}
-
-/** The looks a check's job carries, read back; one queued before they rode the job, or unreadable, carries none. */
-export function lookStateOf(value: unknown): LookState | null {
-  if (typeof value !== 'object' || value === null) return null;
-  const { seen, since, step, handedOffAt } = value as Record<string, unknown>;
-  const numbers = [since, step, handedOffAt].every((n) => Number.isFinite(n));
-  return typeof seen === 'string' && numbers
-    ? { seen, since: since as number, step: step as number, handedOffAt: handedOffAt as number }
-    : null;
-}
-
-/** A look's activity as a wake key's part: short, and the same for the same activity. */
-function lookKeyOf(seen: string): string {
-  return `seen-${createHash('sha256').update(seen).digest('hex').slice(0, 16)}`;
-}
-
-/** Whether a check is one a bot asked for before `check_in_minutes` was cut. */
-export function isRequestedCheck(check: number): boolean {
-  return check > BOT_REGULAR_CHECKS_MAX;
-}
-
 /** What a new session watch follows: how long, why, and from which task. */
 export interface SessionWatchOptions {
   until: BotSubscriptionUntil;
@@ -372,15 +250,7 @@ export interface StallTask {
 }
 
 /** What a check found that wakes the bot: a stall, a task that moved since the last look, or a day with nothing new. */
-export type CheckFinding =
-  | { kind: 'stall'; reason: StallReason }
-  | {
-      kind: 'progress';
-      check: number;
-      /** The activity the look is for; none on a look the bot asked for. */
-      seen?: string;
-    }
-  | { kind: 'quiet_day' };
+export type CheckFinding = { kind: 'stall'; reason: StallReason } | LookFinding;
 
 /**
  * What one check of a handed-off task decides. `next` is whether another
@@ -427,10 +297,8 @@ export function checkFor(
   if (session.closed || !task || task.seq !== checkedTurn) return { kind: 'skip' };
   if (subject.watchedTurn !== null && subject.watchedTurn !== checkedTurn) return { kind: 'skip' };
   if (subject.lastTurn !== null && subject.lastTurn > checkedTurn) return { kind: 'skip' };
-  const asked = isRequestedCheck(check);
-  // A day with nothing new ends the looks whatever the task waits on.
-  const ceiling = look.quietMs >= BOT_QUIET_CEILING_MS;
-  const next = !asked && !ceiling;
+  const terms = lookTermsOf(check, look);
+  const { next } = terms;
   if (task.state === 'requires_action') return { kind: 'quiet', next };
   if (task.state !== 'queued' && task.state !== 'in_progress') return { kind: 'skip' };
   const reason = stallReasonOf(task, session.place);
@@ -438,10 +306,8 @@ export function checkFor(
     if (subject.lastTurn === checkedTurn) return { kind: 'quiet', next };
     return { kind: 'wake', finding: { kind: 'stall', reason }, next };
   }
-  if (asked) return { kind: 'wake', finding: { kind: 'progress', check }, next };
-  if (ceiling) return { kind: 'wake', finding: { kind: 'quiet_day' }, next: false };
-  if (!look.changed) return { kind: 'quiet', next };
-  return { kind: 'wake', finding: { kind: 'progress', check, seen: look.mark }, next };
+  const finding = lookFindingOf(check, look, terms);
+  return finding ? { kind: 'wake', finding, next } : { kind: 'quiet', next };
 }
 
 /**
