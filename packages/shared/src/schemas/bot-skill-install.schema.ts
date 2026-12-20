@@ -1,3 +1,10 @@
+import { z } from 'zod';
+import {
+  BOT_SKILL_DESCRIPTION_MAX,
+  BOT_SKILL_NAME_MAX,
+  BOT_SKILL_NAME_PATTERN,
+} from './bot-skill.schema.js';
+
 /**
  * Skills written elsewhere and installed into a bot
  * (`product/design/bots/installed-skills.md`): a `SKILL.md` folder from
@@ -113,3 +120,49 @@ export function botSkillInstallNeedsAcceptance(
   if (verdict === 'dangerous') return true;
   return trust === 'community';
 }
+
+/** A GitHub folder's address as the install form takes it. */
+const skillSourceUrlSchema = z.string().trim().min(1).max(2048).url();
+
+/** `POST /bots/:id/skills/install/preview`: read and scan a GitHub folder, writing nothing. */
+export const previewBotSkillInstallSchema = z.object({ url: skillSourceUrlSchema });
+export type PreviewBotSkillInstallDto = z.infer<typeof previewBotSkillInstallSchema>;
+
+/**
+ * What the person chose on the review: the name and description as edited
+ * (the package's own when absent), who may run it, the revision the preview
+ * showed, and Install anyway when the scan needs it.
+ */
+const installChoicesSchema = z.object({
+  revision: z.string().trim().min(1).max(80),
+  name: z.string().trim().min(1).max(BOT_SKILL_NAME_MAX).regex(BOT_SKILL_NAME_PATTERN).optional(),
+  description: z.string().trim().min(1).max(BOT_SKILL_DESCRIPTION_MAX).optional(),
+  userInvocable: z.boolean().optional(),
+  modelInvocable: z.boolean().optional(),
+  acceptFindings: z.boolean().optional(),
+});
+
+/** `POST /bots/:id/skills/install`: install the GitHub folder a preview showed. */
+export const installBotSkillSchema = installChoicesSchema.extend({ url: skillSourceUrlSchema });
+export type InstallBotSkillDto = z.infer<typeof installBotSkillSchema>;
+
+/**
+ * `POST /bots/:id/skills/install/upload`: the file travels as multipart, so
+ * the same choices ride beside it as one form field, `install`, holding them
+ * as JSON.
+ */
+export const installUploadedBotSkillSchema = z.object({
+  install: z
+    .string()
+    .max(4_000)
+    .transform((text, context) => {
+      try {
+        return JSON.parse(text) as unknown;
+      } catch {
+        context.addIssue({ code: 'custom', params: { i18nKey: 'validation.invalid' } });
+        return z.NEVER;
+      }
+    })
+    .pipe(installChoicesSchema),
+});
+export type InstallUploadedBotSkillDto = z.infer<typeof installUploadedBotSkillSchema>;

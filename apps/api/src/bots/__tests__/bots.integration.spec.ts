@@ -13,6 +13,7 @@ import { BotDocumentMapper } from '../bot-document.mapper';
 import { BotGroupMapper } from '../bot-group.mapper';
 import { BotMemoryFactMapper } from '../bot-memory-fact.mapper';
 import { BotSkillMapper } from '../bot-skill.mapper';
+import { BotSkillOriginMapper } from '../bot-skill-origin.mapper';
 import { CreateBotCommand } from '../commands/create-bot/create-bot.command';
 import { CreateBotCommandHandler } from '../commands/create-bot/create-bot.command-handler';
 import { DeleteBotCommand } from '../commands/delete-bot/delete-bot.command';
@@ -28,6 +29,8 @@ import { BotMemoryFactOrmEntity } from '../database/bot-memory-fact.orm-entity';
 import { BotMemoryFactRepository } from '../database/bot-memory-fact.repository';
 import { BotSkillOrmEntity } from '../database/bot-skill.orm-entity';
 import { BotSkillRepository } from '../database/bot-skill.repository';
+import { BotSkillFileOrmEntity } from '../database/bot-skill-file.orm-entity';
+import { BotSkillOriginOrmEntity } from '../database/bot-skill-origin.orm-entity';
 import { ModelProviderCredentialOrmEntity } from '../database/model-provider-credential.orm-entity';
 import { ModelProviderCredentialRepository } from '../database/model-provider-credential.repository';
 import { PersonMemoryOrmEntity } from '../database/person-memory.orm-entity';
@@ -83,6 +86,8 @@ describe('bots (integration)', () => {
         BotDocumentRevisionOrmEntity,
         BotMemoryFactOrmEntity,
         BotSkillOrmEntity,
+        BotSkillOriginOrmEntity,
+        BotSkillFileOrmEntity,
         ModelProviderCredentialOrmEntity,
         PersonMemoryOrmEntity,
         OutboxMessageSchema,
@@ -99,7 +104,7 @@ describe('bots (integration)', () => {
       dataSource.getRepository(BotOrmEntity),
       new BotMapper(),
       documentMapper,
-      new BotSkillMapper(),
+      new BotSkillMapper(new BotSkillOriginMapper()),
       copies,
       new OutboxService(dataSource),
     );
@@ -122,7 +127,8 @@ describe('bots (integration)', () => {
     skills = new BotSkillRepository(
       dataSource.getRepository(BotSkillOrmEntity),
       dataSource,
-      new BotSkillMapper(),
+      new BotSkillMapper(new BotSkillOriginMapper()),
+      new BotSkillOriginMapper(),
     );
     credentials = new ModelProviderCredentialRepository(
       dataSource.getRepository(ModelProviderCredentialOrmEntity),
@@ -797,6 +803,114 @@ describe('bots (integration)', () => {
           added.id,
         ]),
       ).rejects.toMatchObject({ constraint: 'FK_bot_skill_bot' });
+    });
+
+    it('installs a skill with its origin and files in one write, and reads them back', async () => {
+      const bot = await create('Ana');
+      const added = skill(bot.id, 'pdf-forms');
+      const at = new Date();
+      expect(
+        await skills.insertInstalled(
+          added,
+          {
+            locator: {
+              kind: 'github',
+              repository: 'anthropics/skills',
+              path: 'skills/pdf',
+              ref: 'main',
+              sourceUrl: 'https://github.com/anthropics/skills/tree/main/skills/pdf',
+              foundVia: null,
+              revision: 'c'.repeat(40),
+            },
+            contentHash: 'sha256:abc',
+            trust: 'trusted',
+            verdict: 'safe',
+            findings: [],
+            installedById: userId,
+            acceptedById: null,
+            installedAt: at,
+            updatedAt: at,
+            checkedAt: null,
+            latestRevision: null,
+          },
+          [
+            { path: 'scripts/fill.py', content: 'print(1)', size: 8 },
+            { path: 'forms.md', content: '# Forms', size: 7 },
+          ],
+          10,
+        ),
+      ).toBe('inserted');
+
+      const installed = await skills.findInstalled(organizationId, bot.id);
+      expect(installed.get(added.id)).toMatchObject({
+        origin: { locator: { kind: 'github', repository: 'anthropics/skills' }, trust: 'trusted' },
+        files: [
+          { path: 'forms.md', size: 7 },
+          { path: 'scripts/fill.py', size: 8 },
+        ],
+      });
+      expect(await skills.findFile(organizationId, added.id, 'scripts/fill.py')).toEqual({
+        path: 'scripts/fill.py',
+        content: 'print(1)',
+        size: 8,
+      });
+      expect((await skills.findOrigin(organizationId, added.id))?.installedById).toBe(userId);
+
+      await skills.delete(added);
+      expect((await skills.findInstalled(organizationId, bot.id)).size).toBe(0);
+      expect(
+        await dataSource.query(`SELECT 1 FROM bot_skill_file WHERE "skillId" = $1`, [added.id]),
+      ).toEqual([]);
+    });
+
+    it('writes nothing of an installed skill the bot has no room for', async () => {
+      const bot = await create('Ana');
+      await skills.insert(skill(bot.id, 'triage'), 1);
+      const at = new Date();
+      const late = skill(bot.id, 'pdf-forms');
+      expect(
+        await skills.insertInstalled(
+          late,
+          {
+            locator: { kind: 'upload', fileName: 'pdf.zip', revision: 'sha256:abc' },
+            contentHash: 'sha256:abc',
+            trust: 'community',
+            verdict: 'safe',
+            findings: [],
+            installedById: userId,
+            acceptedById: null,
+            installedAt: at,
+            updatedAt: at,
+            checkedAt: null,
+            latestRevision: null,
+          },
+          [{ path: 'a.md', content: 'a', size: 1 }],
+          1,
+        ),
+      ).toBe('full');
+      expect(
+        await dataSource.query(`SELECT 1 FROM bot_skill_origin WHERE "skillId" = $1`, [late.id]),
+      ).toEqual([]);
+    });
+
+    it('refuses an origin whose columns do not fit its kind', async () => {
+      const bot = await create('Ana');
+      const added = skill(bot.id, 'triage');
+      await skills.insert(added, 10);
+      await expect(
+        dataSource.query(
+          `INSERT INTO bot_skill_origin ("organizationId", "skillId", kind, "fileName", revision, "contentHash", trust, verdict, "installedById")
+           VALUES ($1, $2, 'upload', 'a.zip', 'x', 'x', 'trusted', 'safe', $3)`,
+          [organizationId, added.id, userId],
+        ),
+      ).rejects.toMatchObject({ constraint: 'CHK_bot_skill_origin_trust_source' });
+      await expect(
+        dataSource.query(
+          `INSERT INTO bot_skill_origin ("organizationId", "skillId", kind, revision, "contentHash", trust, verdict, "installedById")
+           VALUES ($1, $2, 'github', 'x', 'x', 'community', 'safe', $3)`,
+          [organizationId, added.id, userId],
+        ),
+      ).rejects.toMatchObject({ constraint: 'CHK_bot_skill_origin_source' });
     });
 
     it('refuses a name the command could not be typed as', async () => {

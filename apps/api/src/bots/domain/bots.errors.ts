@@ -335,4 +335,52 @@ export const BotErrors = {
     message: 'The bot’s host could not be read',
     httpStatus: 503,
   },
+  /** A skill to install whose source is not one Oppenheimer reads: not a GitHub folder's address, or an upload that is neither a zip nor a `SKILL.md`. */
+  SKILL_SOURCE_INVALID: {
+    code: 'BOTS_057',
+    message: 'Not a skill source Oppenheimer can read',
+    httpStatus: 422,
+  },
+  /** The skill's GitHub repository, ref or folder is not there, or is private. */
+  SKILL_SOURCE_NOT_FOUND: {
+    code: 'BOTS_058',
+    message: 'The skill’s source was not found',
+    httpStatus: 404,
+  },
+  /** GitHub could not be reached, or answered in a way Oppenheimer does not read. */
+  SKILL_SOURCE_UNAVAILABLE: {
+    code: 'BOTS_059',
+    message: 'The skill’s source could not be read',
+    httpStatus: 502,
+  },
+  /** GitHub refused the read for rate, or too many reads were waiting. */
+  SKILL_SOURCE_RATE_LIMITED: {
+    code: 'BOTS_060',
+    message: 'GitHub is busy; try again shortly',
+    httpStatus: 429,
+  },
+  /** The folder is not an installable skill: past a limit, no `SKILL.md`, a symlink, a binary, a path that leaves it. Its `refusal` says which. */
+  SKILL_PACKAGE_REFUSED: {
+    code: 'BOTS_061',
+    message: 'This folder can’t be installed as a skill',
+    httpStatus: 422,
+  },
+  /** An install whose scan needs Install anyway, sent without `acceptFindings`. */
+  SKILL_FINDINGS_NOT_ACCEPTED: {
+    code: 'BOTS_062',
+    message: 'The scan found something to accept first',
+    httpStatus: 422,
+  },
+  /** An install of a revision that is not what was previewed: the folder's commit moved, or the upload is another file. */
+  SKILL_SOURCE_MOVED: {
+    code: 'BOTS_063',
+    message: 'The skill changed since it was read',
+    httpStatus: 409,
+  },
+  /** A file an installed skill does not hold. */
+  SKILL_FILE_NOT_FOUND: {
+    code: 'BOTS_064',
+    message: 'The skill has no such file',
+    httpStatus: 404,
+  },
 } as const satisfies Record<string, ErrorDefinition>;

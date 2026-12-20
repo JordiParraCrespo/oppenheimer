@@ -2881,6 +2881,68 @@ export type UpdateBotMemoryFactRequest = {
     scope?: 'bot' | 'person';
 };
 
+export type BotSkillFindingResponseDto = {
+    rule: string;
+    severity: 'critical' | 'high' | 'medium' | 'low';
+    /**
+     * The file, `SKILL.md` for the skill itself.
+     */
+    file: string;
+    /**
+     * 1-based; 0 for a finding about the whole file.
+     */
+    line: number;
+    excerpt: string;
+};
+
+export type BotSkillOriginResponseDto = {
+    kind: 'github' | 'clawhub' | 'upload';
+    /**
+     * The commit, or `sha256:<hex>` of a ClawHub bundle or an upload.
+     */
+    revision: string;
+    /**
+     * `owner/name`, for GitHub.
+     */
+    repository: string | null;
+    /**
+     * The folder in the repository.
+     */
+    path: string | null;
+    /**
+     * The branch or tag as given.
+     */
+    ref: string | null;
+    foundVia: 'skills.sh';
+    /**
+     * `owner/slug`, for ClawHub.
+     */
+    package: string | null;
+    version: string | null;
+    sourceUrl: string | null;
+    /**
+     * The uploaded file’s name.
+     */
+    fileName: string | null;
+    trust: 'trusted' | 'community';
+    verdict: 'safe' | 'caution' | 'dangerous';
+    findings: Array<BotSkillFindingResponseDto>;
+    /**
+     * Installed with Install anyway, accepting its findings.
+     */
+    acceptedFindings: boolean;
+    installedAt: string;
+    checkedAt: string | null;
+};
+
+export type BotSkillFileResponseDto = {
+    path: string;
+    /**
+     * Bytes, as UTF-8.
+     */
+    size: number;
+};
+
 export type BotSkillResponseDto = {
     id: string;
     /**
@@ -2907,6 +2969,14 @@ export type BotSkillResponseDto = {
      * Who wrote it last.
      */
     source: 'user' | 'bot';
+    /**
+     * Where it was installed from; null for a skill written here.
+     */
+    origin: BotSkillOriginResponseDto | null;
+    /**
+     * The files it brought when installed, by path; empty for a skill written here.
+     */
+    files: Array<BotSkillFileResponseDto>;
     createdAt: string;
     updatedAt: string;
 };
@@ -2985,6 +3055,61 @@ export type CreateBotSkillRequest = {
     body: string;
     userInvocable?: boolean;
     modelInvocable?: boolean;
+};
+
+export type PreviewBotSkillInstallRequest = {
+    url: string;
+};
+
+export type BotSkillInstallPreviewResponseDto = {
+    /**
+     * Its name from the front matter, made a command; editable before install.
+     */
+    name: string;
+    /**
+     * Its description as written; may be over the 280 a skill keeps.
+     */
+    description: string;
+    body: string;
+    userInvocable: boolean;
+    modelInvocable: boolean;
+    /**
+     * Every file but SKILL.md.
+     */
+    files: Array<BotSkillFileResponseDto>;
+    kind: 'github' | 'clawhub' | 'upload';
+    /**
+     * What to send back to install exactly this.
+     */
+    revision: string;
+    repository: string | null;
+    path: string | null;
+    trust: 'trusted' | 'community';
+    verdict: 'safe' | 'caution' | 'dangerous';
+    findings: Array<BotSkillFindingResponseDto>;
+    /**
+     * Installing it needs Install anyway (`acceptFindings`).
+     */
+    needsAcceptance: boolean;
+};
+
+export type InstallBotSkillRequest = {
+    revision: string;
+    name?: string;
+    description?: string;
+    userInvocable?: boolean;
+    modelInvocable?: boolean;
+    acceptFindings?: boolean;
+    url: string;
+};
+
+export type BotSkillFileContentResponseDto = {
+    path: string;
+    /**
+     * Bytes, as UTF-8.
+     */
+    size: number;
+    content: string;
 };
 
 export type UpdateBotSkillRequest = {
@@ -15555,6 +15680,237 @@ export type FindBotJobLogResponses = {
 };
 
 export type FindBotJobLogResponse = FindBotJobLogResponses[keyof FindBotJobLogResponses];
+
+export type PreviewBotSkillInstallData = {
+    body: PreviewBotSkillInstallRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/skills/install/preview';
+};
+
+export type PreviewBotSkillInstallErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_001 / BOTS_058 — Bot, or source, not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_057 / BOTS_061 — Not a source Oppenheimer reads, not an installable skill, or for an install: Install anyway not chosen, or no room
+     */
+    422: ProblemDetailsDto;
+    /**
+     * BOTS_060 — GitHub is busy
+     */
+    429: ProblemDetailsDto;
+    /**
+     * BOTS_059 — GitHub could not be read
+     */
+    502: ProblemDetailsDto;
+};
+
+export type PreviewBotSkillInstallError = PreviewBotSkillInstallErrors[keyof PreviewBotSkillInstallErrors];
+
+export type PreviewBotSkillInstallResponses = {
+    200: BotSkillInstallPreviewResponseDto;
+};
+
+export type PreviewBotSkillInstallResponse = PreviewBotSkillInstallResponses[keyof PreviewBotSkillInstallResponses];
+
+export type InstallBotSkillData = {
+    body: InstallBotSkillRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/skills/install';
+};
+
+export type InstallBotSkillErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_001 / BOTS_058 — Bot, or source, not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_039 / BOTS_063 — The name is taken, or the source moved since its preview
+     */
+    409: ProblemDetailsDto;
+    /**
+     * BOTS_057 / BOTS_061 / BOTS_062 / BOTS_040 — Not a source Oppenheimer reads, not an installable skill, or for an install: Install anyway not chosen, or no room
+     */
+    422: ProblemDetailsDto;
+    /**
+     * BOTS_060 — GitHub is busy
+     */
+    429: ProblemDetailsDto;
+    /**
+     * BOTS_059 — GitHub could not be read
+     */
+    502: ProblemDetailsDto;
+};
+
+export type InstallBotSkillError = InstallBotSkillErrors[keyof InstallBotSkillErrors];
+
+export type InstallBotSkillResponses = {
+    201: BotSkillResponseDto;
+};
+
+export type InstallBotSkillResponse = InstallBotSkillResponses[keyof InstallBotSkillResponses];
+
+export type InstallUploadedBotSkillData = {
+    body: {
+        file: Blob | File;
+        /**
+         * JSON: `revision` (the preview’s), and optionally `name`, `description`, `userInvocable`, `modelInvocable`, `acceptFindings`.
+         */
+        install: string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/skills/install/upload';
+};
+
+export type InstallUploadedBotSkillErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_001 / BOTS_058 — Bot, or source, not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_039 / BOTS_063 — The name is taken, or the source moved since its preview
+     */
+    409: ProblemDetailsDto;
+    /**
+     * BOTS_057 / BOTS_061 / BOTS_062 / BOTS_040 — Not a source Oppenheimer reads, not an installable skill, or for an install: Install anyway not chosen, or no room
+     */
+    422: ProblemDetailsDto;
+    /**
+     * BOTS_060 — GitHub is busy
+     */
+    429: ProblemDetailsDto;
+    /**
+     * BOTS_059 — GitHub could not be read
+     */
+    502: ProblemDetailsDto;
+};
+
+export type InstallUploadedBotSkillError = InstallUploadedBotSkillErrors[keyof InstallUploadedBotSkillErrors];
+
+export type InstallUploadedBotSkillResponses = {
+    201: BotSkillResponseDto;
+};
+
+export type InstallUploadedBotSkillResponse = InstallUploadedBotSkillResponses[keyof InstallUploadedBotSkillResponses];
+
+export type PreviewUploadedBotSkillData = {
+    body: {
+        file: Blob | File;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/bots/{id}/skills/install/preview/upload';
+};
+
+export type PreviewUploadedBotSkillErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_001 / BOTS_058 — Bot, or source, not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * BOTS_057 / BOTS_061 — Not a source Oppenheimer reads, not an installable skill, or for an install: Install anyway not chosen, or no room
+     */
+    422: ProblemDetailsDto;
+    /**
+     * BOTS_060 — GitHub is busy
+     */
+    429: ProblemDetailsDto;
+    /**
+     * BOTS_059 — GitHub could not be read
+     */
+    502: ProblemDetailsDto;
+};
+
+export type PreviewUploadedBotSkillError = PreviewUploadedBotSkillErrors[keyof PreviewUploadedBotSkillErrors];
+
+export type PreviewUploadedBotSkillResponses = {
+    200: BotSkillInstallPreviewResponseDto;
+};
+
+export type PreviewUploadedBotSkillResponse = PreviewUploadedBotSkillResponses[keyof PreviewUploadedBotSkillResponses];
+
+export type FindBotSkillFileData = {
+    body?: never;
+    path: {
+        id: string;
+        skillId: string;
+    };
+    query: {
+        path: string;
+    };
+    url: '/api/v1/bots/{id}/skills/{skillId}/file';
+};
+
+export type FindBotSkillFileErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_064 — No such file
+     *
+     * BOTS_038 — Skill not found
+     *
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type FindBotSkillFileError = FindBotSkillFileErrors[keyof FindBotSkillFileErrors];
+
+export type FindBotSkillFileResponses = {
+    200: BotSkillFileContentResponseDto;
+};
+
+export type FindBotSkillFileResponse = FindBotSkillFileResponses[keyof FindBotSkillFileResponses];
 
 export type DeleteBotSkillData = {
     body?: never;

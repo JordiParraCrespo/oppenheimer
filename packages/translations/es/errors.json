@@ -398,7 +398,15 @@
     "BOTS_053": "El servicio del tiempo está ocupado. Inténtalo de nuevo en un momento.",
     "BOTS_054": "El host del bot no pudo aplicar el cambio. Comprueba que está en línea y vuelve a intentarlo.",
     "BOTS_055": "El archivo ya no está en la casa del bot.",
-    "BOTS_056": "No se pudo leer el host del bot. Comprueba que está en línea y vuelve a intentarlo."
+    "BOTS_056": "No se pudo leer el host del bot. Comprueba que está en línea y vuelve a intentarlo.",
+    "BOTS_057": "Indica la dirección de una carpeta de GitHub, o sube la carpeta de la skill como .zip o su SKILL.md.",
+    "BOTS_058": "GitHub no tiene un repositorio, rama o carpeta públicos en esa dirección. Revisa la dirección o sube la carpeta.",
+    "BOTS_059": "No se pudo leer GitHub ahora mismo. Vuelve a intentarlo en un momento.",
+    "BOTS_060": "GitHub está ocupado. Vuelve a intentarlo en unos minutos o sube la carpeta.",
+    "BOTS_061": "Esta carpeta no se puede instalar como skill. Revisa su contenido frente a los límites indicados.",
+    "BOTS_062": "El análisis encontró algo que revisar. Lee lo encontrado y, si aún la quieres, instálala de todos modos.",
+    "BOTS_063": "La skill ha cambiado desde que la leíste. Vuelve a leerla para revisar la nueva versión.",
+    "BOTS_064": "Esta skill no tiene ese archivo."
   },
   "notFound": {
     "title": "Esta página no existe",

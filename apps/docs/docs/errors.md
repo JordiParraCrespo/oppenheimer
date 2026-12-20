@@ -914,6 +914,14 @@ See `product/design/bots/bots.md`.
 | `BOTS_054` <a id="bots_054" />       | The bot’s host could not take the change   | 409  |
 | `BOTS_055` <a id="bots_055" />       | No such file in the bot’s home | 404  |
 | `BOTS_056` <a id="bots_056" />       | The bot’s host could not be read | 503  |
+| `BOTS_057` <a id="bots_057" />       | Not a skill source Oppenheimer can read | 422  |
+| `BOTS_058` <a id="bots_058" />       | The skill’s source was not found | 404  |
+| `BOTS_059` <a id="bots_059" />       | The skill’s source could not be read | 502  |
+| `BOTS_060` <a id="bots_060" />       | GitHub is busy; try again shortly | 429  |
+| `BOTS_061` <a id="bots_061" />       | This folder can’t be installed as a skill | 422  |
+| `BOTS_062` <a id="bots_062" />       | The scan found something to accept first | 422  |
+| `BOTS_063` <a id="bots_063" />       | The skill changed since it was read | 409  |
+| `BOTS_064` <a id="bots_064" />       | The skill has no such file | 404  |
 
 `BOTS_001`, `BOTS_003` and `BOTS_008` are also returned for a bot, group or fact in
 another workspace.
@@ -1060,6 +1068,22 @@ host that could not be read: offline, a runner from before the tab, or no
 answer in time; its `reason` extension says which. Listing the home
 (`GET /bots/:id/computer`) answers an offline or older host as a `state`
 instead, and `BOTS_056` only when the host did not answer in time.
+
+`BOTS_057` to `BOTS_064` are installing a skill written elsewhere
+(`POST /bots/:id/skills/install…`). `BOTS_057` is a source that is neither a
+GitHub folder's address nor an upload of a zip or a `SKILL.md`. `BOTS_058` is
+a repository, ref or folder GitHub does not show anonymously (missing or
+private), `BOTS_059` GitHub unreachable or answering oddly, and `BOTS_060`
+its rate limit (the anonymous hour is 60 calls, two a read). `BOTS_061` is a
+folder that is not an installable skill; its `refusal` extension says which
+limit or rule and how far over (`too-many-files`, `file-too-large`,
+`too-large`, `symlink`, `unsafe-path`, `duplicate-path`, `path-too-long`,
+`binary`, `no-skill-file`, `front-matter`, `no-name`, `no-description`,
+`no-body`, `body-too-long`). `BOTS_062` is an install whose scan needs Install
+anyway sent without `acceptFindings`. `BOTS_063` is an install whose source is
+not what its preview read: the folder's ref moved to another commit, or the
+upload is another file; read it again. `BOTS_064` is a file an installed skill
+does not hold (`GET /bots/:id/skills/:skillId/file?path=`).
 
 ## Voice
 

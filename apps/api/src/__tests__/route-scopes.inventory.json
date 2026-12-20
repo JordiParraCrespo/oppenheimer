@@ -386,5 +386,10 @@
   "PUT /v1/tasks/:id/sessions/:sessionId": ["tasks:write"],
   "PUT /v1/users/:userId/roles": ["roles:write"],
   "PUT /v1/voice/settings": ["bots:write"],
-  "PUT /v1/utility-model": ["bots:write", "sessions:read"]
+  "PUT /v1/utility-model": ["bots:write", "sessions:read"],
+  "GET /v1/bots/:id/skills/:skillId/file": ["bots:read"],
+  "POST /v1/bots/:id/skills/install": ["bots:write"],
+  "POST /v1/bots/:id/skills/install/upload": ["bots:write"],
+  "POST /v1/bots/:id/skills/install/preview": ["bots:write"],
+  "POST /v1/bots/:id/skills/install/preview/upload": ["bots:write"]
 }

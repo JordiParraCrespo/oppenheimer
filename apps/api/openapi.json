@@ -16286,6 +16286,561 @@
         ]
       }
     },
+    "/api/v1/bots/{id}/skills/install/preview": {
+      "post": {
+        "description": "Reads the folder at the commit its ref points at now, checks the package limits, scans every file and says what installing it needs. Writes nothing.",
+        "operationId": "previewBotSkillInstall",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewBotSkillInstallRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotSkillInstallPreviewResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOTS_001 / BOTS_058 — Bot, or source, not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "BOTS_057 / BOTS_061 — Not a source Oppenheimer reads, not an installable skill, or for an install: Install anyway not chosen, or no room",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "BOTS_060 — GitHub is busy",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "BOTS_059 — GitHub could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read and scan a skill from a GitHub folder",
+        "tags": [
+          "Bots"
+        ]
+      }
+    },
+    "/api/v1/bots/{id}/skills/install": {
+      "post": {
+        "description": "Reads the folder again at the revision its preview showed, scans it again, and installs it as the caller’s skill with its origin and files.",
+        "operationId": "installBotSkill",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstallBotSkillRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotSkillResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOTS_001 / BOTS_058 — Bot, or source, not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "BOTS_039 / BOTS_063 — The name is taken, or the source moved since its preview",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "BOTS_057 / BOTS_061 / BOTS_062 / BOTS_040 — Not a source Oppenheimer reads, not an installable skill, or for an install: Install anyway not chosen, or no room",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "BOTS_060 — GitHub is busy",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "BOTS_059 — GitHub could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Install a skill from a GitHub folder",
+        "tags": [
+          "Bots"
+        ]
+      }
+    },
+    "/api/v1/bots/{id}/skills/install/upload": {
+      "post": {
+        "description": "The same file its preview read, which must hash the same; scanned again and installed as the caller’s skill with its origin and files.",
+        "operationId": "installUploadedBotSkill",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "install": {
+                    "type": "string",
+                    "description": "JSON: `revision` (the preview’s), and optionally `name`, `description`, `userInvocable`, `modelInvocable`, `acceptFindings`."
+                  }
+                },
+                "required": [
+                  "file",
+                  "install"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotSkillResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOTS_001 / BOTS_058 — Bot, or source, not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "BOTS_039 / BOTS_063 — The name is taken, or the source moved since its preview",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "BOTS_057 / BOTS_061 / BOTS_062 / BOTS_040 — Not a source Oppenheimer reads, not an installable skill, or for an install: Install anyway not chosen, or no room",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "BOTS_060 — GitHub is busy",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "BOTS_059 — GitHub could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Install an uploaded skill",
+        "tags": [
+          "Bots"
+        ]
+      }
+    },
+    "/api/v1/bots/{id}/skills/install/preview/upload": {
+      "post": {
+        "description": "A zip of the skill’s folder, or its SKILL.md, of up to 2 MB. Checks the package limits and scans every file. Writes nothing.",
+        "operationId": "previewUploadedBotSkill",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotSkillInstallPreviewResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOTS_001 / BOTS_058 — Bot, or source, not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "BOTS_057 / BOTS_061 — Not a source Oppenheimer reads, not an installable skill, or for an install: Install anyway not chosen, or no room",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "BOTS_060 — GitHub is busy",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "BOTS_059 — GitHub could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read and scan an uploaded skill",
+        "tags": [
+          "Bots"
+        ]
+      }
+    },
+    "/api/v1/bots/{id}/skills/{skillId}/file": {
+      "get": {
+        "description": "Its text as installed. The path is a query parameter, since it holds slashes.",
+        "operationId": "findBotSkillFile",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "skillId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "scripts/fill.py",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotSkillFileContentResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOTS_064 — No such file\n\nBOTS_038 — Skill not found\n\nBOTS_001 — Bot not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read a file an installed skill brought",
+        "tags": [
+          "Bots"
+        ]
+      }
+    },
     "/api/v1/bots/{id}/skills/{skillId}": {
       "patch": {
         "operationId": "updateBotSkill",
@@ -39485,6 +40040,168 @@
           }
         }
       },
+      "BotSkillFindingResponseDto": {
+        "type": "object",
+        "properties": {
+          "rule": {
+            "type": "string",
+            "example": "pipe-to-shell"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "file": {
+            "type": "string",
+            "description": "The file, `SKILL.md` for the skill itself."
+          },
+          "line": {
+            "type": "number",
+            "description": "1-based; 0 for a finding about the whole file."
+          },
+          "excerpt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule",
+          "severity",
+          "file",
+          "line",
+          "excerpt"
+        ]
+      },
+      "BotSkillOriginResponseDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "github",
+              "clawhub",
+              "upload"
+            ]
+          },
+          "revision": {
+            "type": "string",
+            "description": "The commit, or `sha256:<hex>` of a ClawHub bundle or an upload."
+          },
+          "repository": {
+            "type": "string",
+            "nullable": true,
+            "description": "`owner/name`, for GitHub."
+          },
+          "path": {
+            "type": "string",
+            "nullable": true,
+            "description": "The folder in the repository."
+          },
+          "ref": {
+            "type": "string",
+            "nullable": true,
+            "description": "The branch or tag as given."
+          },
+          "foundVia": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "skills.sh"
+            ]
+          },
+          "package": {
+            "type": "string",
+            "nullable": true,
+            "description": "`owner/slug`, for ClawHub."
+          },
+          "version": {
+            "type": "string",
+            "nullable": true
+          },
+          "sourceUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "fileName": {
+            "type": "string",
+            "nullable": true,
+            "description": "The uploaded file’s name."
+          },
+          "trust": {
+            "type": "string",
+            "enum": [
+              "trusted",
+              "community"
+            ]
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "safe",
+              "caution",
+              "dangerous"
+            ]
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotSkillFindingResponseDto"
+            }
+          },
+          "acceptedFindings": {
+            "type": "boolean",
+            "description": "Installed with Install anyway, accepting its findings."
+          },
+          "installedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "revision",
+          "repository",
+          "path",
+          "ref",
+          "foundVia",
+          "package",
+          "version",
+          "sourceUrl",
+          "fileName",
+          "trust",
+          "verdict",
+          "findings",
+          "acceptedFindings",
+          "installedAt",
+          "checkedAt"
+        ]
+      },
+      "BotSkillFileResponseDto": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "example": "scripts/fill.py"
+          },
+          "size": {
+            "type": "number",
+            "description": "Bytes, as UTF-8."
+          }
+        },
+        "required": [
+          "path",
+          "size"
+        ]
+      },
       "BotSkillResponseDto": {
         "type": "object",
         "properties": {
@@ -39522,6 +40239,23 @@
             ],
             "description": "Who wrote it last."
           },
+          "origin": {
+            "nullable": true,
+            "description": "Where it was installed from; null for a skill written here.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BotSkillOriginResponseDto"
+              }
+            ]
+          },
+          "files": {
+            "description": "The files it brought when installed, by path; empty for a skill written here.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotSkillFileResponseDto"
+            }
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -39539,6 +40273,8 @@
           "userInvocable",
           "modelInvocable",
           "source",
+          "origin",
+          "files",
           "createdAt",
           "updatedAt"
         ]
@@ -39722,6 +40458,171 @@
           "name",
           "description",
           "body"
+        ]
+      },
+      "PreviewBotSkillInstallRequest": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "format": "uri"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      },
+      "BotSkillInstallPreviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Its name from the front matter, made a command; editable before install."
+          },
+          "description": {
+            "type": "string",
+            "description": "Its description as written; may be over the 280 a skill keeps."
+          },
+          "body": {
+            "type": "string"
+          },
+          "userInvocable": {
+            "type": "boolean"
+          },
+          "modelInvocable": {
+            "type": "boolean"
+          },
+          "files": {
+            "description": "Every file but SKILL.md.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotSkillFileResponseDto"
+            }
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "github",
+              "clawhub",
+              "upload"
+            ]
+          },
+          "revision": {
+            "type": "string",
+            "description": "What to send back to install exactly this."
+          },
+          "repository": {
+            "type": "string",
+            "nullable": true
+          },
+          "path": {
+            "type": "string",
+            "nullable": true
+          },
+          "trust": {
+            "type": "string",
+            "enum": [
+              "trusted",
+              "community"
+            ]
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "safe",
+              "caution",
+              "dangerous"
+            ]
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotSkillFindingResponseDto"
+            }
+          },
+          "needsAcceptance": {
+            "type": "boolean",
+            "description": "Installing it needs Install anyway (`acceptFindings`)."
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "body",
+          "userInvocable",
+          "modelInvocable",
+          "files",
+          "kind",
+          "revision",
+          "repository",
+          "path",
+          "trust",
+          "verdict",
+          "findings",
+          "needsAcceptance"
+        ]
+      },
+      "InstallBotSkillRequest": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 280
+          },
+          "userInvocable": {
+            "type": "boolean"
+          },
+          "modelInvocable": {
+            "type": "boolean"
+          },
+          "acceptFindings": {
+            "type": "boolean"
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "format": "uri"
+          }
+        },
+        "required": [
+          "revision",
+          "url"
+        ]
+      },
+      "BotSkillFileContentResponseDto": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "example": "scripts/fill.py"
+          },
+          "size": {
+            "type": "number",
+            "description": "Bytes, as UTF-8."
+          },
+          "content": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "size",
+          "content"
         ]
       },
       "UpdateBotSkillRequest": {

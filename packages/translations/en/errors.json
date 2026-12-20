@@ -398,7 +398,15 @@
     "BOTS_053": "The weather service is busy. Try again in a moment.",
     "BOTS_054": "The bot’s host could not take the change. Check that it is online and try again.",
     "BOTS_055": "The file is no longer in the bot’s home.",
-    "BOTS_056": "The bot’s host could not be read. Check that it is online and try again."
+    "BOTS_056": "The bot’s host could not be read. Check that it is online and try again.",
+    "BOTS_057": "Give a GitHub folder’s address, or upload a skill folder as a .zip or its SKILL.md.",
+    "BOTS_058": "GitHub has no public repository, branch or folder at that address. Check the address, or upload the folder.",
+    "BOTS_059": "GitHub could not be read just now. Try again in a moment.",
+    "BOTS_060": "GitHub is busy. Try again in a few minutes, or upload the folder.",
+    "BOTS_061": "This folder can’t be installed as a skill. Check what it holds against the limits shown.",
+    "BOTS_062": "The scan found something to review. Read the findings, then install it anyway if you still want it.",
+    "BOTS_063": "The skill changed since you read it. Read it again to review the new version.",
+    "BOTS_064": "This skill has no such file."
   },
   "notFound": {
     "title": "That page does not exist",
