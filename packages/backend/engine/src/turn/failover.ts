@@ -4,7 +4,7 @@ import type { ModelError, ModelErrorKind } from '../models/model.errors';
 export type FailoverDecision = { do: 'retry'; afterMs: number } | { do: 'give_up' };
 
 /**
- * Decides what a failed model call does next (`engine.md` §6). The adapters
+ * Decides what a failed model call does next. The adapters
  * classify the failure; this decides on the class alone. It is asked only
  * when nothing of the failed answer reached the person, so a retry never
  * shows text twice.
