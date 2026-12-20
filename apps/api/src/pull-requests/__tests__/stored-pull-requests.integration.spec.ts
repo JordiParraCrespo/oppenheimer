@@ -349,7 +349,7 @@ describe('stored pull requests (integration)', () => {
     await pulls.track(organizationId, REPO);
     await pulls.track(organizationId, REPO);
     expect(await pulls.syncStates(scopeOf(organizationId), [REPO])).toEqual([
-      { githubRepoId: REPO, syncedAt: null, refusal: null },
+      { githubRepoId: REPO, syncedAt: null, refusal: null, unread: false },
     ]);
     expect(await pulls.organizationsTrackingForSystem(REPO)).toContain(organizationId);
 
@@ -367,15 +367,20 @@ describe('stored pull requests (integration)', () => {
       syncedAt,
       refusal: 'rate_limited',
       dueAt: lease,
-      walk: { cursor: 'listed', startedAt: syncedAt, pending: [{ number: 7, updatedAt: 'x' }] },
+      walk: {
+        cursor: 'listed',
+        startedAt: syncedAt,
+        pending: [{ number: 7, updatedAt: 'x', unread: true }],
+      },
     });
+    // A pull request an earlier walk gave up on reading: the queue says one was not read.
     expect(await pulls.syncStates(scopeOf(organizationId), [REPO])).toEqual([
-      { githubRepoId: REPO, syncedAt, refusal: 'rate_limited' },
+      { githubRepoId: REPO, syncedAt, refusal: 'rate_limited', unread: true },
     ]);
     expect(await pulls.walkForSystem(organizationId, REPO)).toEqual({
       cursor: 'listed',
       startedAt: syncedAt,
-      pending: [{ number: 7, updatedAt: 'x' }],
+      pending: [{ number: 7, updatedAt: 'x', unread: true }],
     });
     // Another workspace reads none of it.
     const other = await insertOrganization();

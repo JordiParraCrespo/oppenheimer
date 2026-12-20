@@ -51,7 +51,7 @@ export class PullRequestRepositorySyncOrmEntity {
   @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
   walkStartedAt!: Date | null;
 
-  /** What the walk listed and has yet to read whole, with each one's listed `updated_at`. */
+  /** What the walk listed and has yet to read whole, or the last walk gave up on, with each one's listed `updated_at`. */
   @Column({ type: 'jsonb', default: () => "'[]'" })
   walkPending!: PendingPull[];
 

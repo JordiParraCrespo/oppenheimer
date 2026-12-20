@@ -256,13 +256,20 @@ export class PullRequestQueueMapper {
     return { syncing: false, syncedAt: stalest?.toISOString() ?? null };
   }
 
-  /** Once per part and refusal, as the live read reported them: the repository's own refusal first. */
+  /**
+   * Once per part and refusal, as the live read reported them: the
+   * repository's own refusal first, then a pull request GitHub listed whose
+   * reads kept failing, which has no row to carry the gap.
+   */
   private unreadableOf(gaps: ReadGap[], syncs: RepositorySyncState[]): UnreadableRepositoryDto[] {
     const entries = new Map<string, UnreadableRepositoryDto>();
     for (const sync of syncs) {
       if (sync.refusal) {
         entries.set(`repository|${sync.refusal}`, { what: 'repository', refusal: sync.refusal });
       }
+    }
+    if (syncs.some((sync) => sync.unread)) {
+      entries.set('pull_requests|failed', { what: 'pull_requests', refusal: 'failed' });
     }
     for (const gap of gaps) entries.set(`${gap.what}|${gap.refusal}`, gap);
     return [...entries.values()];
