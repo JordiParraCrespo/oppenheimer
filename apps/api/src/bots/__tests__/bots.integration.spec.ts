@@ -782,8 +782,8 @@ describe('bots (integration)', () => {
         [copy.id],
       );
       expect(decisions).toEqual([
-        { tool: 'merge_pull_request', decision: 'off', subjectKey: null },
         { tool: 'mail_send', decision: 'ask', subjectKey: null },
+        { tool: 'merge_pull_request', decision: 'off', subjectKey: null },
       ]);
       const rules = await dataSource.query(
         `SELECT effect, text FROM bot_permission_rule WHERE "botId" = $1`,
