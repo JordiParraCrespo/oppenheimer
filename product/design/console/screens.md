@@ -90,7 +90,7 @@
   projects are the live set, every session not resolved, read whole
   (`resolved=false`), since it is bounded by what is running, and grouped,
   filtered and searched in the browser. The API still answers
-  `resolved=true` and `q` (`opp sessions list --all` reads it). A session the host
+  `resolved=true` and `q`. A session the host
   no longer holds — closed there with `runner sessions close`, its
   worktree deleted by hand, or its record lost — closes on Delete or on
   Restart instead of being refused for ever; after a Restart its pane
