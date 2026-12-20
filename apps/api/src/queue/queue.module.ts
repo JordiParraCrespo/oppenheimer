@@ -102,6 +102,9 @@ const QUEUE_REGISTRATIONS: readonly QueueRegistration[] = [
   { name: QUEUE_NAMES.OUTBOX_RETENTION },
   { name: QUEUE_NAMES.BOT_ATTACHMENT_RETENTION },
   { name: QUEUE_NAMES.MAIL_MINUTE },
+  // A reconcile reads GitHub again and a refresh reads one pull request: a
+  // lost job is the next tick's, so neither is staged on the outbox.
+  { name: QUEUE_NAMES.PULL_REQUEST_SYNC },
 ];
 
 const OUTBOX_QUEUE_NAMES = QUEUE_REGISTRATIONS.filter((queue) => queue.stagedOnOutbox).map(

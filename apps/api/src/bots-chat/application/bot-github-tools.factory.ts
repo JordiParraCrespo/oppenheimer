@@ -179,12 +179,17 @@ export class BotGithubToolsFactory implements BotToolArea {
         if (!installations.some((installation) => installation.isUsable)) return NONE_USABLE;
 
         const queue = await this.queryBus.execute<FindPullRequestsQuery, PullRequestQueueView>(
-          new FindPullRequestsQuery({ scope: context.owner, queue: input.queue }),
+          new FindPullRequestsQuery({
+            scope: context.owner,
+            filter: {
+              scope: input.queue,
+              page: 1,
+              limit: input.limit,
+              ...(input.github_repo_id === undefined ? {} : { githubRepoId: input.github_repo_id }),
+            },
+          }),
         );
-        const matching = queue.items.filter(
-          (row) => input.github_repo_id === undefined || row.githubRepoId === input.github_repo_id,
-        );
-        const shown = matching.slice(0, input.limit);
+        const shown = queue.data;
         const listing = formatToolList(
           promptText('github/tools.list-pull-requests-open-pull-requests', {
             queue: input.queue,
@@ -197,7 +202,7 @@ export class BotGithubToolsFactory implements BotToolArea {
           }),
           {
             shown: shown.length,
-            total: matching.length,
+            total: queue.meta.total,
             hint: promptText('github/tools.list-pull-requests-hint'),
           },
         );
@@ -219,7 +224,7 @@ export class BotGithubToolsFactory implements BotToolArea {
             }),
           );
         }
-        if (queue.filling) {
+        if (queue.syncing) {
           lines.push(promptText('github/tools.list-pull-requests-some-pull-requests'));
         }
         return lines.join('\n');

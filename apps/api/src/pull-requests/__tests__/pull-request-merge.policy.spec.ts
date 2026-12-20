@@ -6,6 +6,7 @@ import {
   mergeGates,
   scopeOf,
 } from '../domain/pull-request-merge.policy';
+import { SCOPE_CASES } from './pull-request-scope.spec-support';
 
 const READY: MergeFacts = {
   draft: false,
@@ -90,16 +91,9 @@ describe('each reviewer’s latest verdict', () => {
 });
 
 describe('whose queue a pull request is in', () => {
-  const pull = { authorLogin: 'bo', headRef: 'feature', requestedReviewers: ['ana'] };
-
-  it('is yours when you or one of your sessions opened it', () => {
-    expect(scopeOf({ ...pull, authorLogin: 'ana' }, 'ana')).toBe('mine');
-    expect(scopeOf({ ...pull, headRef: 'oppenheimer/keychain' }, null)).toBe('mine');
-  });
-
-  it('is a review request when your login was asked, and otherwise what you watch', () => {
-    expect(scopeOf(pull, 'ana')).toBe('requested');
-    expect(scopeOf(pull, 'cy')).toBe('watching');
-    expect(scopeOf(pull, null)).toBe('watching');
+  // The stored queue's SQL is held to the same cases on Postgres
+  // (`stored-pull-requests.integration.spec.ts`).
+  it.each(SCOPE_CASES)('$name: $scope', ({ pull, viewer, scope }) => {
+    expect(scopeOf(pull, viewer)).toBe(scope);
   });
 });

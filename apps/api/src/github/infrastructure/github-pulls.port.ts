@@ -215,6 +215,25 @@ export interface GithubPullsPort {
     credential: GithubCredential,
     fullName: string,
   ): Promise<GithubOpenPullRequest[]>;
+  /**
+   * A stretch of a repository's open pull requests, oldest first, each with
+   * its parts as `listOpenPullRequests` reads them: up to `maxPages` pages
+   * from the cursor `after` (null for the start), and the cursor after the
+   * last page read, null when the listing ended there.
+   */
+  walkOpenPullRequests(
+    credential: GithubCredential,
+    fullName: string,
+    after: string | null,
+    maxPages: number,
+  ): Promise<{ pulls: GithubOpenPullRequest[]; next: string | null }>;
+  /** The same through REST, without parts: pages of a hundred from `fromPage` (1-based). */
+  walkOpenPullRequestListing(
+    credential: GithubCredential,
+    fullName: string,
+    fromPage: number,
+    maxPages: number,
+  ): Promise<{ pulls: GithubPullRequestSummary[]; nextPage: number | null }>;
   readPullRequest(
     credential: GithubCredential,
     fullName: string,

@@ -54,7 +54,7 @@
     "outbox": ["queue"],
     "profile": ["users"],
     "projects": ["github", "hosts", "organizations", "users"],
-    "pull-requests": ["github", "projects", "sessions"],
+    "pull-requests": ["github", "projects", "queue", "sessions"],
     "queue": ["profile"],
     "relay": [
       "bots",

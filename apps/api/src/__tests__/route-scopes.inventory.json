@@ -158,6 +158,7 @@
   "GET /v1/places-usage": ["bots:read"],
   "GET /v1/plan/analytics": ["sessions:read", "tasks:read"],
   "GET /v1/plan/analytics/milestones": ["sessions:read", "tasks:read"],
+  "GET /v1/plan/breakdown": ["tasks:read"],
   "GET /v1/plan/columns/:status": ["tasks:read"],
   "GET /v1/plan/counts": ["tasks:read"],
   "GET /v1/plan/stats": ["tasks:read"],

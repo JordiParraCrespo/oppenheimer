@@ -28,6 +28,7 @@ import {
 } from '../modules/inbox/inbox-mark.entity';
 import type { InboxReportEntity, InboxReportWalk } from '../modules/inbox/inbox-report.entity';
 import type { ProjectEntity } from '../modules/projects/project.entity';
+import type { TaskFilter } from '../modules/tasks/task.entity';
 import { automationsKeys } from './automations.keys';
 import { usePendingBotApprovalsQuery } from './bot-approvals.queries';
 import { useBotNoticesQuery } from './bot-notices.queries';
@@ -37,13 +38,16 @@ import { pollWhile } from './live-poll';
 import { useProjectListQuery } from './projects.queries';
 import { usePullRequestQueueQuery } from './pull-requests.queries';
 import { useSessionListPoll, useSessionListQuery } from './sessions.queries';
-import { useTaskListQuery } from './tasks.queries';
+import { useTaskWalkQuery } from './tasks.queries';
 
 /**
  * The failed runs the Inbox shows: every one of the last day's (Decided 2),
  * walked page by page. One object, so its key is one key.
  */
 const FAILED_RUNS: Omit<RunsFilter, 'page' | 'limit'> = { statuses: ['failed'], window: '24h' };
+
+/** The tasks the Inbox shows: those an agent made that wait for their person, asked of the API. */
+const AWAITING_TRIAGE: TaskFilter = { awaitingTriage: true };
 
 /**
  * The occurrences answered from this tab whose source has not caught up yet:
@@ -179,7 +183,7 @@ function useInboxSourceQueries() {
     useBotNoticesQuery(),
     useInboxReportsQuery(),
     useProjectListQuery(),
-    useTaskListQuery(),
+    useTaskWalkQuery(AWAITING_TRIAGE),
   ] as const;
 }
 
@@ -213,7 +217,7 @@ function sourcesOf(
     failedRuns: runs.items,
     botNotices,
     reports: reports.reports,
-    tasks,
+    tasks: tasks.tasks,
     projects,
   };
 }
@@ -302,8 +306,19 @@ function useInboxPoll(pulls: boolean) {
 }
 
 /** The walks that stopped short of their last page, as the first one's reason. */
-function stoppedShort(runs: Answer<2>, reports: Answer<4>): Error | null {
-  return runs.stoppedShort ?? reports.stoppedShort;
+function stoppedShort(
+  runs: Answer<2>,
+  reports: Answer<4>,
+  tasks: Answer<6>,
+  pulls: readonly (PullAnswer | undefined)[],
+): Error | null {
+  return (
+    runs.stoppedShort ??
+    reports.stoppedShort ??
+    tasks.stoppedShort ??
+    pulls.find((pull) => pull?.stoppedShort)?.stoppedShort ??
+    null
+  );
 }
 
 /**
@@ -312,16 +327,21 @@ function stoppedShort(runs: Answer<2>, reports: Answer<4>): Error | null {
  * order, what you marked done that still does, what is snoozed, and the
  * projects the items are filed under (the Project facet's names). `error`
  * is the first refetch that failed over data already drawn, or a walk over
- * pages (the open reports, the failed runs) that stopped short and kept what
- * it read.
+ * pages (the open reports, the failed runs, the agents' tasks, a queue of
+ * pull requests) that stopped short and kept what it read. `pullsSyncing` holds while the pull
+ * requests are shown and a watched repository is still being read from
+ * GitHub, so the ones drawn may not be all of them.
  *
  * `now` comes from the caller's clock (`useNow`), never read here, so a
  * snooze comes back on the caller's tick. Every read polls as `inbox` while
  * it is mounted (`useInboxPoll`).
  */
-export function useSuspenseInbox(
-  now: number,
-): InboxView & { projects: ProjectEntity[]; answered: ReadonlySet<string>; error: Error | null } {
+export function useSuspenseInbox(now: number): InboxView & {
+  projects: ProjectEntity[];
+  answered: ReadonlySet<string>;
+  error: Error | null;
+  pullsSyncing: boolean;
+} {
   const [pullsShown] = useInboxPullsShown();
   useInboxPoll(pullsShown);
   const reads = useInboxQueries(pullsShown);
@@ -377,8 +397,10 @@ export function useSuspenseInbox(
     projects.error ??
     tasks.error ??
     marks.error ??
-    stoppedShort(runs.data, reports.data);
-  return { ...view, projects: projects.data, answered, error };
+    stoppedShort(runs.data, reports.data, tasks.data, [requested, mine]);
+  // A watched repository not read whole yet: the pull requests drawn may not be all of them.
+  const pullsSyncing = [requested, mine].some((pull) => pull?.syncing === true);
+  return { ...view, projects: projects.data, answered, error, pullsSyncing };
 }
 
 /**

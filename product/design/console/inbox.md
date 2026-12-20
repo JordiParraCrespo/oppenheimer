@@ -1151,3 +1151,12 @@ Each read now reaches everything it needs:
   read's pages, 100 at a time, up to 10, instead of reading the first 100;
   past that, or when a later page fails, it keeps what it read and says
   so.
+- **Every pull request it shows, from the stored queue (added later the
+  same day).** `GET /v1/pulls` is now read from the stored queue a page at
+  a time (`design/pull-requests/pull-requests.md`, "the queue is
+  stored"). The Inbox walks every page of `scope=requested` and
+  `scope=mine`, 100 at a time, up to 10; past that, or when a later page
+  fails, it keeps what it read and says so, with Try again. While a
+  watched repository has not been read from GitHub whole yet it polls,
+  and says the pull requests may not all be there yet, so a short queue is
+  never read as nothing needing you.

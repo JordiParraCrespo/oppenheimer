@@ -23,6 +23,7 @@ function page(ids: string[], total: number): RunPage {
     total,
     page: 0,
     limit: 100,
+    pages: Math.ceil(total / 100),
     counts: { all: total, completed: 0, failed: total, running: 0 },
   };
 }
@@ -34,7 +35,7 @@ describe('AutomationsRepository.findEveryRun', () => {
     repository = new AutomationsRepository();
   });
 
-  it('reads page after page at the largest size until the total is read, each run once', async () => {
+  it('reads page after page at the largest size until the last page, each run once', async () => {
     const ids = (from: number, count: number) =>
       Array.from({ length: count }, (_, index) => `run-${from + index}`);
     const findRuns = vi

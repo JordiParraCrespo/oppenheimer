@@ -2,7 +2,8 @@ import { Controller, Get, Query, UseGuards, UseInterceptors, Version } from '@ne
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, toPageMeta } from '@oppenheimer/backend-core';
+import { PAGINATION } from '@oppenheimer/shared';
 import { AUTOMATION_RUN_STATUSES, RUN_WINDOWS } from '@oppenheimer/shared/automations';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -12,7 +13,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { AutomationRunMapper } from '../../automation-run.mapper';
 import type { RunPage } from '../../domain/automation-read.types';
-import { AutomationRunPageResponseDto } from '../../dtos/automation-run.response.dto';
+import { AutomationRunPageResponseDto } from '../../dtos/automation-page.response.dto';
 import { FindAutomationRunsQuery } from './find-automation-runs.query';
 import { FindAutomationRunsRequest } from './find-automation-runs.request.dto';
 
@@ -35,7 +36,7 @@ export class FindAutomationRunsHttpController {
   @ApiOperation({
     summary: 'List automation runs',
     description:
-      'The Runs tab, and one automation’s runs: newest first, a page of ten by default, with the total and the count per status tab under the same facets. Runs that never became a session (skipped, expired) are left out unless their status is asked for.',
+      'The Runs tab, and one automation’s runs: newest first, a page of ten by default. `meta` is where the page sits among the runs the filters keep; `counts` is each status tab’s count under the same facets. Runs that never became a session (skipped, expired) are left out unless their status is asked for.',
   })
   @ApiQuery({
     name: 'automationId',
@@ -69,8 +70,18 @@ export class FindAutomationRunsHttpController {
     type: String,
     description: 'The IANA zone `from` and `to` are days in. Default UTC',
   })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: 'From 1' })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Default 10' })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: `From 1, at most ${PAGINATION.MAX_PAGE}`,
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: 'Default 10, at most 100',
+  })
   @ApiResponse({ status: 200, type: AutomationRunPageResponseDto })
   async list(
     @CurrentAccessScope() scope: AccessScope,
@@ -80,10 +91,8 @@ export class FindAutomationRunsHttpController {
       new FindAutomationRunsQuery({ scope, filters: query }),
     );
     return {
-      items: page.items.map((run) => this.mapper.toResponse(run)),
-      total: page.total,
-      page: query.page,
-      limit: query.limit,
+      data: page.items.map((run) => this.mapper.toResponse(run)),
+      meta: toPageMeta({ count: page.total, page: query.page, limit: query.limit }),
       counts: page.counts,
     };
   }

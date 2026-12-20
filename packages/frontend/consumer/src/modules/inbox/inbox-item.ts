@@ -76,7 +76,7 @@ export interface InboxSources {
   botNotices: readonly WorkspaceBotNoticeEntity[];
   /** The workspace's reports; those still open become items. */
   reports: readonly InboxReportEntity[];
-  /** The board's tasks; those an agent made that wait for their person become items. */
+  /** The agents' tasks waiting for their person (`awaitsTriage`), each an item; any other is skipped. */
   tasks: readonly TaskEntity[];
   projects: readonly ProjectEntity[];
 }

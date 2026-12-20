@@ -79,7 +79,13 @@ fired, guarded and dispatched is `automations-architecture.md`; the tables and m
   days, drawn from the first visit: with no runs yet it is the empty axis,
   not absent (2026-09-28). The table's row menu edits, runs now, pauses or resumes, duplicates
   and deletes. The Runs tab keeps its status pill, facets (automation,
-  project, window) and page in the URL; a page is ten runs. The status
+  project, window) and page in the URL; a page is ten runs. **Changed 2026-12-20:** `GET
+  /v1/automation-runs` answers `{ data, meta: { total, page, limit,
+  totalPages }, counts }`, the shape of the automations list, in place of
+  `{ items, total, page, limit, counts }`; the Inbox's failed runs walk its
+  pages by `totalPages`, and a `page` past 1,000,000, the bound of every
+  offset list, is a 400, where a page whose offset Postgres could not read
+  was a 500. The status
   pills and the facets share one row in every locale: a facet caps its
   width and truncates a long name, and when the row still cannot hold
   them the facets wrap as one group, never the window alone. The unset

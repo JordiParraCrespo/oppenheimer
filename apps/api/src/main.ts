@@ -105,6 +105,7 @@ async function bootstrap() {
       QUEUE_NAMES.OUTBOX_RETENTION,
       QUEUE_NAMES.BOT_ATTACHMENT_RETENTION,
       QUEUE_NAMES.MAIL_MINUTE,
+      QUEUE_NAMES.PULL_REQUEST_SYNC,
     ],
     bullBoardUsername && bullBoardPassword
       ? { auth: { username: bullBoardUsername, password: bullBoardPassword } }

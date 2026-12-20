@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
 import type { BoardFilter, TaskColumnPage } from '../../modules/tasks/board';
 import { TaskEntity } from '../../modules/tasks/task.entity';
+import type { TaskWalk } from '../../modules/tasks/task-list';
 import type { TasksRepository } from '../../modules/tasks/tasks.repository';
 import { placeInColumns } from '../tasks.columns';
 import { tasksKeys } from '../tasks.keys';
@@ -55,6 +56,14 @@ function page(tasks: TaskEntity[], total: number, nextCursor: string | null = nu
   return { tasks, total, nextCursor } satisfies TaskColumnPage;
 }
 
+/** A walk of the tasks the client holds beside the columns, as To do's or the calendar's. */
+function holdWalk(queryClient: QueryClient, tasks: TaskEntity[]) {
+  queryClient.setQueryData<TaskWalk>(tasksKeys.walk({ dueFrom: '2026-01-01' }), {
+    tasks,
+    stoppedShort: null,
+  });
+}
+
 type ColumnFake = (
   status: TaskStatus,
   filter: BoardFilter,
@@ -64,10 +73,7 @@ type ColumnFake = (
 function setup(
   findColumn: ColumnFake,
   tasks: Partial<
-    Pick<
-      TasksRepository,
-      'findMilestones' | 'move' | 'findCounts' | 'create' | 'update' | 'findAll'
-    >
+    Pick<TasksRepository, 'findMilestones' | 'move' | 'findCounts' | 'create' | 'update'>
   > = {},
 ) {
   const app = fakeKernel({
@@ -300,8 +306,8 @@ describe('a card written past the pages a column has read', () => {
         return created;
       }),
     });
-    // As on the console: Plan's nav reads the whole list, so the create's answer is written there first.
-    queryClient.setQueryData(tasksKeys.list(), [task('a'), task('b'), task('c'), task('y')]);
+    // As on the console: another screen holds a walk of the tasks (To do's day), read beside the columns.
+    holdWalk(queryClient, [task('a'), task('b'), task('c'), task('y')]);
     const { result } = renderHook(
       () => ({ board: useSuspenseBoardColumns({}), create: useCreateTask() }),
       { wrapper },
@@ -339,7 +345,7 @@ describe('a card written past the pages a column has read', () => {
         return moved;
       }),
     });
-    queryClient.setQueryData(tasksKeys.list(), [task('a'), task('b'), task('d', 'done')]);
+    holdWalk(queryClient, [task('a'), task('b'), task('d', 'done')]);
     const { result } = renderHook(
       () => ({ board: useSuspenseBoardColumns({}), move: useMoveTask() }),
       { wrapper },
@@ -365,7 +371,7 @@ describe('a card written past the pages a column has read', () => {
         update: vi.fn(async () => task('y', 'todo', 'y')),
       },
     );
-    queryClient.setQueryData(tasksKeys.list(), [task('a'), task('b'), task('c'), far]);
+    holdWalk(queryClient, [task('a'), task('b'), task('c'), far]);
     const { result } = renderHook(
       () => ({ board: useSuspenseBoardColumns({}), update: useUpdateTask() }),
       { wrapper },

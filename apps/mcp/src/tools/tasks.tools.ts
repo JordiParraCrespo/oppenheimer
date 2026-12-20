@@ -1,4 +1,5 @@
 import {
+  TASK_LIST_PAGE_MAX,
   TASK_NOTES_MAX,
   TASK_PRIORITIES,
   TASK_STATUSES,
@@ -7,18 +8,46 @@ import {
 import { z } from 'zod';
 import { defineTool } from './tool';
 
+/** `list_tasks`'s arguments as `GET /tasks` reads them. */
+export function listTasksQuery(args: {
+  project_id?: string;
+  status?: (typeof TASK_STATUSES)[number][];
+  cursor?: string;
+  limit?: number;
+}) {
+  return {
+    projectId: args.project_id,
+    status: args.status?.length ? args.status.join(',') : undefined,
+    cursor: args.cursor,
+    limit: args.limit ?? 50,
+  };
+}
+
 export const taskTools = [
   defineTool({
     name: 'list_tasks',
     title: 'List tasks',
     description:
-      'List the Plan board’s tasks: id, title, status (todo, doing, review, done), project, due date and priority (urgent, high, medium, low, or null for none).',
+      'List the Plan board’s tasks a page at a time, in board order: id, title, status (todo, doing, review, done), project, due date and priority (urgent, high, medium, low, or null for none) in `data`; `meta.total` is how many match in all. While `meta.nextCursor` is not null there are more: pass it as `cursor` for the next page, until you have read what you need.',
     requiredScopes: ['tasks:read'],
     inputSchema: z.object({
       project_id: z.string().uuid().optional().describe('Only this project’s tasks'),
+      status: z
+        .array(z.enum(TASK_STATUSES))
+        .min(1)
+        .optional()
+        .describe('Only tasks in these columns'),
+      cursor: z.string().max(512).optional().describe('A page’s `meta.nextCursor`, for the next'),
+      limit: z
+        .number()
+        .int()
+        .min(1)
+        .max(TASK_LIST_PAGE_MAX)
+        .optional()
+        .describe(`Page size, max ${TASK_LIST_PAGE_MAX}`),
     }),
     annotations: { readOnlyHint: true, idempotentHint: true },
-    handler: ({ project_id }, { client }) => client.get('/tasks', { projectId: project_id }),
+    handler: (args, { client }) => client.get('/tasks', listTasksQuery(args)),
   }),
 
   defineTool({

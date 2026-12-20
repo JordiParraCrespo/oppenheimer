@@ -162,11 +162,21 @@ export class PullRequestEntity {
 }
 
 export interface PullRequestQueue {
+  /** Every page the walk read, in the queue's order. */
   items: PullRequestEntity[];
+  /** How many open pull requests the queue holds; more than `items` when the walk stopped short. */
+  total: number;
+  /** Why the walk ended before the last page; the rows it read are kept. Null when it did not. */
+  stoppedShort: Error | null;
   /** Watched repositories this read could not fully answer. */
   unreadable: UnreadableRepository[];
-  /** Some rows still have parts nobody has read; the next read fills more. */
-  filling: boolean;
+  /**
+   * A watched repository has not been read from GitHub whole yet, so some of
+   * its pull requests may be missing: not an empty queue. Ask again while true.
+   */
+  syncing: boolean;
+  /** When the least recently read watched repository was last read whole; null while syncing. */
+  syncedAt: Date | null;
   /** Every open pull request (`all`) and each scope's share of them. */
   scopes: Record<PullRequestQueueName, number>;
   /** Within the queue asked for. */

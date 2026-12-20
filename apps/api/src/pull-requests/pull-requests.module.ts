@@ -4,30 +4,44 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
 import { GithubModule } from '../github/github.module';
 import { ProjectsModule } from '../projects/projects.module';
+import { QueueModule } from '../queue/queue.module';
 import { SessionsModule } from '../sessions/sessions.module';
+import { PullRequestTouchedDomainEventHandler } from './application/event-handlers/pull-request-touched.domain-event-handler';
 import { KeptAnalyticsResolver } from './application/kept-analytics.resolver';
 import { ProjectRepositoriesResolver } from './application/project-repositories.resolver';
+import { RepositoryWalkResolver } from './application/repository-walk.resolver';
 import { WatchedRepositoriesResolver } from './application/watched-repositories.resolver';
 import { CiFindingMapper } from './ci-finding.mapper';
 import { AddPullRequestCommentCommandHandler } from './commands/add-pull-request-comment/add-pull-request-comment.command-handler';
 import { AddPullRequestConversationCommentCommandHandler } from './commands/add-pull-request-conversation-comment/add-pull-request-conversation-comment.command-handler';
+import { ClaimDueReconcilesCommandHandler } from './commands/claim-due-reconciles/claim-due-reconciles.command-handler';
 import { MergePullRequestCommandHandler } from './commands/merge-pull-request/merge-pull-request.command-handler';
 import { MergePullRequestHttpController } from './commands/merge-pull-request/merge-pull-request.http.controller';
+import { ReconcilePullRequestsCommandHandler } from './commands/reconcile-pull-requests/reconcile-pull-requests.command-handler';
 import { RecordCiFindingsCommandHandler } from './commands/record-ci-findings/record-ci-findings.command-handler';
+import { RefreshPullRequestCommandHandler } from './commands/refresh-pull-request/refresh-pull-request.command-handler';
 import { SetRepositoryWatchCommandHandler } from './commands/set-repository-watch/set-repository-watch.command-handler';
 import { SetRepositoryWatchHttpController } from './commands/set-repository-watch/set-repository-watch.http.controller';
 import { StartReviewSessionCommandHandler } from './commands/start-review-session/start-review-session.command-handler';
 import { SubmitPullRequestReviewCommandHandler } from './commands/submit-pull-request-review/submit-pull-request-review.command-handler';
 import { CiFindingOrmEntity } from './database/ci-finding.orm-entity';
 import { CiFindingRepository } from './database/ci-finding.repository';
+import { PullRequestOrmEntity } from './database/pull-request.orm-entity';
+import { PullRequestRepository } from './database/pull-request.repository';
+import { PullRequestRepositorySyncOrmEntity } from './database/pull-request-repository-sync.orm-entity';
 import { ReviewSessionOrmEntity } from './database/review-session.orm-entity';
 import { ReviewSessionRepository } from './database/review-session.repository';
 import { WatchedRepositoryOrmEntity } from './database/watched-repository.orm-entity';
 import { WatchedRepositoryRepository } from './database/watched-repository.repository';
+import { PullRequestSyncProcessor } from './infrastructure/pull-request-sync.processor';
+import { PullRequestSyncJobsAdapter } from './infrastructure/pull-request-sync-jobs.adapter';
 import { PullRequestMapper } from './pull-request.mapper';
 import { PullRequestKeptAnalyticsMapper } from './pull-request-kept-analytics.mapper';
+import { PullRequestQueueMapper } from './pull-request-queue.mapper';
 import {
   CI_FINDING_REPOSITORY,
+  PULL_REQUEST_REPOSITORY,
+  PULL_REQUEST_SYNC_JOBS,
   REVIEW_SESSION_REPOSITORY,
   WATCHED_REPOSITORY_REPOSITORY,
 } from './pull-requests.di-tokens';
@@ -60,6 +74,9 @@ const commandHandlers: Provider[] = [
   AddPullRequestConversationCommentCommandHandler,
   MergePullRequestCommandHandler,
   StartReviewSessionCommandHandler,
+  ClaimDueReconcilesCommandHandler,
+  ReconcilePullRequestsCommandHandler,
+  RefreshPullRequestCommandHandler,
 ];
 
 const queryHandlers: Provider[] = [
@@ -77,9 +94,11 @@ const queryHandlers: Provider[] = [
  * the watched repositories, GitHub analytics, and the reads, reviews,
  * comments and review sessions the bots' GitHub tools run. Pull requests are
  * GitHub's, read through the `PULL_REQUEST_*` ports; what this module keeps is
- * which repositories a person watches, the review sessions started from a
- * pull request, the CI findings bots record, and the rules — lanes, what
- * holds a pull request — it sorts them by.
+ * which repositories a person watches, a copy of their open pull requests the
+ * queue is paged from (kept current by GitHub's webhooks and a reconciling
+ * sync), the review sessions started from a pull request, the CI findings
+ * bots record, and the rules — lanes, what holds a pull request — it sorts
+ * them by.
  */
 @Module({
   imports: [
@@ -88,7 +107,11 @@ const queryHandlers: Provider[] = [
       WatchedRepositoryOrmEntity,
       ReviewSessionOrmEntity,
       CiFindingOrmEntity,
+      PullRequestOrmEntity,
+      PullRequestRepositorySyncOrmEntity,
     ]),
+    // The pull-request-sync queue: the tick, the reconciles and the refreshes.
+    QueueModule,
     AuthzKernelModule.forFeature([PullRequestResource]),
     GithubModule,
     // Which repositories a project holds, for analytics narrowed to one.
@@ -101,11 +124,17 @@ const queryHandlers: Provider[] = [
     ...commandHandlers,
     ...queryHandlers,
     PullRequestMapper,
+    PullRequestQueueMapper,
     PullRequestKeptAnalyticsMapper,
     CiFindingMapper,
     WatchedRepositoriesResolver,
     ProjectRepositoriesResolver,
+    RepositoryWalkResolver,
     KeptAnalyticsResolver,
+    PullRequestTouchedDomainEventHandler,
+    PullRequestSyncProcessor,
+    { provide: PULL_REQUEST_REPOSITORY, useClass: PullRequestRepository },
+    { provide: PULL_REQUEST_SYNC_JOBS, useClass: PullRequestSyncJobsAdapter },
     { provide: WATCHED_REPOSITORY_REPOSITORY, useClass: WatchedRepositoryRepository },
     { provide: REVIEW_SESSION_REPOSITORY, useClass: ReviewSessionRepository },
     { provide: CI_FINDING_REPOSITORY, useClass: CiFindingRepository },

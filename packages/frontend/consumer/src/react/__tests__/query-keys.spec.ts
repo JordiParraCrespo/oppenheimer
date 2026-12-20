@@ -89,15 +89,23 @@ describe('hostsKeys', () => {
 });
 
 describe('tasksKeys', () => {
-  it('refreshes the board without touching the milestones', async () => {
-    const board = tasksKeys.list();
+  it('refreshes every read of the tasks without touching the milestones or the cards placed past the pages', async () => {
+    const reads = [
+      tasksKeys.walk({ dueFrom: '2026-12-01', dueTo: '2026-12-31' }),
+      tasksKeys.detail('t-1'),
+      tasksKeys.breakdown(),
+      tasksKeys.column('todo', {}),
+      tasksKeys.countsOf({}, '2026-12-19'),
+    ];
     const milestones = tasksKeys.milestoneList();
-    const client = cacheWith(board, milestones);
+    const placed = tasksKeys.placedIn('todo', {});
+    const client = cacheWith(...reads, milestones, placed);
 
     await client.invalidateQueries({ queryKey: tasksKeys.lists() });
 
-    expect(invalidated(client, board)).toBe(true);
+    for (const read of reads) expect(invalidated(client, read)).toBe(true);
     expect(invalidated(client, milestones)).toBe(false);
+    expect(invalidated(client, placed)).toBe(false);
   });
 });
 

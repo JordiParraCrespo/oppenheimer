@@ -89,14 +89,40 @@ export function isSessionBranch(headRef: string): boolean {
 /**
  * Whose queue a pull request is in: yours or your sessions', a review someone
  * asked of you, or the rest of what you watch. Without a GitHub login only the
- * sessions' are known to be yours, and nothing is a review request.
+ * sessions' are known to be yours, and nothing is a review request. Logins
+ * are compared without case, as GitHub treats them. The stored queue pages
+ * and counts by the same rule, rendered as SQL by `scopeSql`.
  */
 export function scopeOf(
   pull: { authorLogin: string; headRef: string; requestedReviewers: readonly string[] },
   viewerLogin: string | null,
 ): PullRequestScope {
-  if (isSessionBranch(pull.headRef) || (viewerLogin !== null && pull.authorLogin === viewerLogin))
-    return 'mine';
-  if (viewerLogin !== null && pull.requestedReviewers.includes(viewerLogin)) return 'requested';
+  const viewer = viewerLogin?.toLowerCase() ?? null;
+  const isViewer = (login: string) => viewer !== null && login.toLowerCase() === viewer;
+  if (isSessionBranch(pull.headRef) || isViewer(pull.authorLogin)) return 'mine';
+  if (pull.requestedReviewers.some(isViewer)) return 'requested';
   return 'watching';
+}
+
+/**
+ * `scopeOf` as a SQL expression over a row's columns, named by `column`, for
+ * the stored queue to filter, order and count by. Its parameters are
+ * `scopeSqlParameters`. Change the two together: the integration spec holds
+ * them to one table of cases.
+ */
+export function scopeSql(
+  column: (name: 'headRef' | 'authorLogin' | 'requestedReviewers') => string,
+): string {
+  const viewer = 'lower(CAST(:viewer AS varchar))';
+  const mine = `starts_with(${column('headRef')}, :sessionBranch) OR lower(${column('authorLogin')}) = ${viewer}`;
+  const requested = `EXISTS (SELECT 1 FROM unnest(${column('requestedReviewers')}) AS reviewer WHERE lower(reviewer) = ${viewer})`;
+  return `CASE WHEN ${mine} THEN 'mine' WHEN ${requested} THEN 'requested' ELSE 'watching' END`;
+}
+
+/** The parameters `scopeSql` reads. */
+export function scopeSqlParameters(viewerLogin: string | null): {
+  viewer: string | null;
+  sessionBranch: string;
+} {
+  return { viewer: viewerLogin, sessionBranch: SESSION_BRANCH_PREFIX };
 }
