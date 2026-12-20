@@ -1,0 +1,135 @@
+# Build and submit the iOS app (apps/mobile) to TestFlight through EAS whenever
+# main carries a version that has not been released yet, or on demand.
+#
+# The marketing version is `apps/mobile/package.json`'s (read by
+# `app.config.ts`); EAS auto-increments the iOS build number remotely on every
+# build (`appVersionSource: "remote"` in `apps/mobile/eas.json`). A push to
+# main with a version already tagged `mobile-v<version>` is skipped; a manual
+# dispatch always ships a fresh build number on TestFlight.
+#
+# Off until Expo EAS and App Store Connect are configured: set the repository
+# variable MOBILE_PUBLISH_ENABLED=true, the repository variables below, and the
+# EXPO_TOKEN secret once they are (apps/mobile/README.md, "Publish to TestFlight").
+name: Release mobile
+
+on:
+  push:
+    branches: [main]
+    paths: [apps/mobile/package.json]
+  workflow_dispatch:
+
+concurrency: ${{ github.workflow }}
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    name: Build and submit to TestFlight
+    if: vars.MOBILE_PUBLISH_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: gha-vm
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Read the version
+        id: release
+        run: |
+          version=$(node -p "require('./apps/mobile/package.json').version")
+          tag="mobile-v$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            echo "tag_exists=true" >> "$GITHUB_OUTPUT"
+            if [ "${{ github.event_name }}" = "push" ]; then
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              echo "Mobile $version is already released ($tag): nothing to do." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+
+      # Fail before installing or starting a remote build if non-interactive
+      # submission would abort for lack of an App Store Connect Apple ID.
+      - name: Check submit configuration
+        if: steps.release.outputs.skip != 'true'
+        env:
+          APPLE_ASC_APP_ID: ${{ vars.APPLE_ASC_APP_ID }}
+        run: node apps/mobile/scripts/asc-app-id.mjs check
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        if: steps.release.outputs.skip != 'true'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: steps.release.outputs.skip != 'true'
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Build dependencies and test
+        if: steps.release.outputs.skip != 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm turbo run build --filter=@oppenheimer/mobile^...
+          pnpm --filter @oppenheimer/mobile lint
+          pnpm --filter @oppenheimer/mobile test
+
+      # EAS cloud workers load the app's EXPO_PUBLIC_* values from the EAS
+      # `production` environment (`eas.json`); passing them here as well keeps
+      # local `app.config.ts` evaluation on this runner in sync before upload.
+      - name: Build iOS on EAS
+        id: build
+        if: steps.release.outputs.skip != 'true'
+        working-directory: apps/mobile
+        shell: bash
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+          EXPO_OWNER: ${{ vars.EXPO_OWNER }}
+          MOBILE_IOS_BUNDLE_ID: ${{ vars.MOBILE_IOS_BUNDLE_ID }}
+          EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
+          EXPO_PUBLIC_WEB_URL: ${{ vars.EXPO_PUBLIC_WEB_URL }}
+          EXPO_PUBLIC_MOBILE_SCHEME: ${{ vars.EXPO_PUBLIC_MOBILE_SCHEME || 'oppenheimer' }}
+        run: |
+          out="$RUNNER_TEMP/eas-build.json"
+          pnpm --silent dlx eas-cli@28 build --platform ios --profile production --non-interactive --json > "$out"
+          build_id=$(node -e '
+            const fs = require("node:fs");
+            const data = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            const builds = Array.isArray(data) ? data : [data];
+            const id = builds.find((b) => typeof b?.id === "string" && b.id.trim())?.id?.trim();
+            if (!id) {
+              console.error("EAS build output contained no build id.");
+              process.exit(1);
+            }
+            process.stdout.write(id);
+          ' "$out")
+          echo "id=$build_id" >> "$GITHUB_OUTPUT"
+
+      # Non-interactive `eas submit` reads the App Store Connect Apple ID only
+      # from `eas.json`; `asc-app-id.mjs write` puts APPLE_ASC_APP_ID there.
+      - name: Submit iOS build to TestFlight
+        if: steps.release.outputs.skip != 'true'
+        working-directory: apps/mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+          EXPO_OWNER: ${{ vars.EXPO_OWNER }}
+          MOBILE_IOS_BUNDLE_ID: ${{ vars.MOBILE_IOS_BUNDLE_ID }}
+          APPLE_ASC_APP_ID: ${{ vars.APPLE_ASC_APP_ID }}
+          BUILD_ID: ${{ steps.build.outputs.id }}
+        run: |
+          node scripts/asc-app-id.mjs write
+          pnpm dlx eas-cli@28 submit --platform ios --profile production --id "$BUILD_ID" --non-interactive
+
+      # The tag is pushed only after EAS finishes building and submitting, so a
+      # failed build never blocks a retry of the same version.
+      - name: Install the GitHub CLI
+        if: steps.release.outputs.skip != 'true' && steps.release.outputs.tag_exists != 'true'
+        uses: ./.github/actions/install-gh
+
+      - name: Tag the release
+        if: steps.release.outputs.skip != 'true' && steps.release.outputs.tag_exists != 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "mobile $VERSION" \
+            --notes "Submitted to TestFlight via EAS Build and EAS Submit."
