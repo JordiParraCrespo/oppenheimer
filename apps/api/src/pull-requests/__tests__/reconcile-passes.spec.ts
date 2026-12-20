@@ -1,14 +1,27 @@
 import type { CacheService } from '@oppenheimer/backend-cache';
 import { AppError } from '@oppenheimer/backend-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GithubAccessResolver } from '../../../../github/application/github-access.resolver';
-import type { PullRequestDirectoryPort } from '../../../../github/application/pull-request-directory.port';
-import { PullRequestListingResolver } from '../../../../github/application/pull-request-listing.resolver';
-import type { PullRequestReadPort } from '../../../../github/application/pull-request-read.port';
-import type { PullRequestSnapshotResolver } from '../../../../github/application/pull-request-snapshot.resolver';
-import { PullRequestSourceResolver } from '../../../../github/application/pull-request-source.resolver';
-import { GithubErrors } from '../../../../github/domain/github.errors';
-import type { GithubPullsPort } from '../../../../github/infrastructure/github-pulls.port';
+import type { GithubAccessResolver } from '../../github/application/github-access.resolver';
+import type { PullRequestDirectoryPort } from '../../github/application/pull-request-directory.port';
+import { PullRequestListingResolver } from '../../github/application/pull-request-listing.resolver';
+import type { PullRequestReadPort } from '../../github/application/pull-request-read.port';
+import type { PullRequestSnapshotResolver } from '../../github/application/pull-request-snapshot.resolver';
+import { PullRequestSourceResolver } from '../../github/application/pull-request-source.resolver';
+import { GithubErrors } from '../../github/domain/github.errors';
+import type { GithubPullsPort } from '../../github/infrastructure/github-pulls.port';
+import { RepositoryWalkResolver } from '../application/repository-walk.resolver';
+import { ReconcilePullRequestsCommand } from '../commands/reconcile-pull-requests/reconcile-pull-requests.command';
+import { ReconcilePullRequestsCommandHandler } from '../commands/reconcile-pull-requests/reconcile-pull-requests.command-handler';
+import { RefreshPullRequestCommand } from '../commands/refresh-pull-request/refresh-pull-request.command';
+import { RefreshPullRequestCommandHandler } from '../commands/refresh-pull-request/refresh-pull-request.command-handler';
+import type {
+  PullRequestRepositoryPort,
+  StoredPullRequest,
+} from '../database/pull-request.repository.port';
+import type { WatchedRepositoryRepositoryPort } from '../database/watched-repository.repository.port';
+import { IDLE_WALK, READ_FRESH_MS, type RepositoryWalk } from '../domain/pull-request-sync.policy';
+import { PullRequestMapper } from '../pull-request.mapper';
+import { PullRequestQueueMapper } from '../pull-request-queue.mapper';
 import {
   INSTALLATION,
   ORG,
@@ -16,24 +29,7 @@ import {
   REPO,
   repositoryOf,
   storedPull,
-} from '../../../__tests__/stored-pull-request.spec-support';
-import { RepositoryWalkResolver } from '../../../application/repository-walk.resolver';
-import type {
-  PullRequestRepositoryPort,
-  StoredPullRequest,
-} from '../../../database/pull-request.repository.port';
-import type { WatchedRepositoryRepositoryPort } from '../../../database/watched-repository.repository.port';
-import {
-  IDLE_WALK,
-  READ_FRESH_MS,
-  type RepositoryWalk,
-} from '../../../domain/pull-request-sync.policy';
-import { PullRequestMapper } from '../../../pull-request.mapper';
-import { PullRequestQueueMapper } from '../../../pull-request-queue.mapper';
-import { RefreshPullRequestCommand } from '../../refresh-pull-request/refresh-pull-request.command';
-import { RefreshPullRequestCommandHandler } from '../../refresh-pull-request/refresh-pull-request.command-handler';
-import { ReconcilePullRequestsCommand } from '../reconcile-pull-requests.command';
-import { ReconcilePullRequestsCommandHandler } from '../reconcile-pull-requests.command-handler';
+} from './stored-pull-request.spec-support';
 
 /**
  * Passes of the reconcile over a repository GitHub's GraphQL read fails for,
