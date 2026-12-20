@@ -19,9 +19,9 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { BotSkillMapper } from '../../bot-skill.mapper';
+import type { InstalledBotSkill } from '../../database/bot-skill.repository.port';
 import { BotSkillResponseDto } from '../../dtos/bot-skill.response.dto';
 import { FindInstalledBotSkillQuery } from '../../queries/find-installed-bot-skill/find-installed-bot-skill.query';
-import type { InstalledBotSkill } from '../../queries/find-installed-bot-skill/find-installed-bot-skill.query-handler';
 import { UpdateBotSkillCommand } from './update-bot-skill.command';
 import { UpdateBotSkillRequest } from './update-bot-skill.request.dto';
 

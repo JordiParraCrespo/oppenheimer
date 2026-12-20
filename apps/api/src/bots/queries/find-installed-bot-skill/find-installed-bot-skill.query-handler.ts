@@ -5,17 +5,10 @@ import { BotLookupResolver } from '../../application/bot-lookup.resolver';
 import { BOT_SKILL_REPOSITORY } from '../../bots.di-tokens';
 import type {
   BotSkillRepositoryPort,
-  InstalledSkillRecord,
+  InstalledBotSkill,
 } from '../../database/bot-skill.repository.port';
-import type { BotSkillEntity } from '../../domain/bot-skill.entity';
 import { BotErrors } from '../../domain/bots.errors';
 import { FindInstalledBotSkillQuery } from './find-installed-bot-skill.query';
-
-export interface InstalledBotSkill {
-  skill: BotSkillEntity;
-  /** Null for a skill written here. */
-  installed: InstalledSkillRecord | null;
-}
 
 /** A skill as a write answers it: the row, and its origin and files when it was installed. */
 @QueryHandler(FindInstalledBotSkillQuery)

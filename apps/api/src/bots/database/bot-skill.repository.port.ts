@@ -10,6 +10,13 @@ export interface InstalledSkillRecord {
   files: { path: string; size: number }[];
 }
 
+/** A skill as a write answers it: the row, and its origin and files when it was installed. */
+export interface InstalledBotSkill {
+  skill: BotSkillEntity;
+  /** Null for a skill written here. */
+  installed: InstalledSkillRecord | null;
+}
+
 export interface BotSkillRepositoryPort {
   /** A bot's skills, by name. */
   findAll(scope: AccessScope, botId: string): Promise<BotSkillEntity[]>;
