@@ -5,9 +5,7 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "sideEffects": [
-    "./dist/protocol/messages.js",
     "./dist/protocol/primitives.js",
-    "./dist/esm/protocol/messages.js",
     "./dist/esm/protocol/primitives.js"
   ],
   "exports": {

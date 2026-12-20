@@ -11,6 +11,7 @@ import {
   matchesQuery,
   type SessionEntity,
   sessionAgentLabel,
+  sessionSearchOf,
 } from '@oppenheimer/frontend-consumer';
 import { useHosts, useProjects, useSessions } from '@oppenheimer/frontend-consumer/react';
 import { formatAge, ListGroup } from '@oppenheimer/frontend-mobile';
@@ -100,10 +101,11 @@ export function SessionsList() {
   const all = sessions.data;
   const groupedBy = projects.data;
   const counts = filterCounts(all);
-  const projectName = (id: string) =>
-    groupedBy.find((project) => project.id === id)?.name ?? t('sessions.sidebar.unfiled');
+  const searched = sessionSearchOf(query, t('projects.unassigned'));
+  const projectOf = (id: string) => groupedBy.find((project) => project.id === id);
+  const projectName = (id: string) => projectOf(id)?.name ?? t('sessions.sidebar.unfiled');
   const shown = all.filter(
-    (s) => matchesFilter(s, filter) && matchesQuery(s, query, projectName(s.projectId)),
+    (s) => matchesFilter(s, filter) && matchesQuery(s, searched, projectOf(s.projectId)),
   );
   const waiting = shown.filter(needsInput);
   const groups = groupByProject(

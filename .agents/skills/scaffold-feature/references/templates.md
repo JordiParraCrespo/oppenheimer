@@ -305,8 +305,8 @@ The placeholder is the rule in `.agents/rules/frontend-ui.md`, "A placeholder
 has the shape of what replaces it": the data's own container, static text
 written, a bar per line at the line's height, no `0` for a value not given.
 When the row is a component of its own, prefer the row drawn with its data
-left out (`PersonRow` without a `login` in `features/pull-requests`) or a
-`<Row>Skeleton` beside it in the design system (`PullRequestRowSkeleton`), so
+left out, or a `<Row>Skeleton` beside it in the design system
+(`TodoRowSkeleton`), so
 the shape has one owner. `pnpm check:structure` fails a `Pending` that is
 only a slab (`<Skeleton className="h-16 w-full" />`).
 

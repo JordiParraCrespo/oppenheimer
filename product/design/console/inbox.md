@@ -94,6 +94,11 @@ items. Three of the reads exist. Three things are missing:
    it mirrors (deciding still asks `update`), and the full
    `IDX_bot_approval_org_status ("organizationId", status, "createdAt", id)`,
    since the route takes any status (`pending` by default), at most 100.
+   The per-bot route is paged since 2026-12-19: newest first, at most 50
+   a page, a keyset cursor (`{ data, meta: { limit, nextCursor } }`); the
+   console reads a bot's one pending card from it with `limit=1`.
+   *Since 2026-12-19 pending approvals are read whole, without the 100: a
+   bot has at most one (see "The Inbox reads past its caps").*
 2. **A workspace event for approvals.** Approvals only stream on the
    per-bot SSE. Add `{ type: 'botApproval.changed'; id; botId }` to
    `WorkspaceEvent`, published when an approval is created or decided,
@@ -106,6 +111,9 @@ items. Three of the reads exist. Three things are missing:
    `DELETE /v1/inbox/marks/:itemKey` for Bring back and Restore priority.
    Scope `inbox:write` for the writes, `inbox:read` for the read. An
    `inboxMark.changed` event to the person keeps two tabs in step.
+   *Since 2026-12-19 the console looks marks up by key instead of reading
+   this list, which stops at the newest 1000 (see "The Inbox reads past its
+   caps").*
 
 ## 5. The console
 
@@ -539,7 +547,7 @@ at a time.
   `null` to clear each one's). The API checks every key and the snooze's
   end before it writes any, writes every mark in one transaction, each
   with its own event as a single put or delete would, and answers the
-  marks in force. A first cut
+  marks in force (since 2026-12-19, the selection's marks only). A first cut
   sent one request per row; the review found that "select all" on a large
   Inbox (up to a hundred failed runs alone) ran past the default hundred
   requests a minute and left the selection half marked.
@@ -967,6 +975,16 @@ changed from "As built: the Inbox in Plan":
   a phone nothing changes: the list is the page, its head the top edge with
   the menu toggle (the route's `bar: 'own-on-phone'`, so the shell draws no
   bar there), and it gives way to the deck when an item is opened.
+  *Changed 2026-12-19:* the owner found the Inbox's heads the ugliest of
+  any page. From 768px the list is headed as every sidebar list is (the
+  small muted "Inbox" over the search, the unread count beside it and
+  Select, Refresh and the filter as quiet glyphs, as Sessions' head has
+  them), with no rules across the sidebar, and its rows are inset and
+  rounded as the sidebar's rows are. The deck's toolbar under the page bar
+  is gone: its place ("1 of 5") and the progress hairline sit in the page
+  bar, beside the sidebar toggle, so the pane has one bar like every page
+  (the route's `bar: 'own'`). On a phone the list's head and the deck's
+  toolbar stay as they were; `own-on-phone` is gone from the shell.
 - **The reading pane is a deck.** The item in hand is a card, with up to two
   cards peeking under it for what is left. Its answers (a session's choices,
   else the answer row's right side: Approve, Merge, Send answers) wear the
@@ -981,7 +999,8 @@ changed from "As built: the Inbox in Plan":
 - **Next is the next.** Once a card is answered or put away the deck goes on
   to the item that followed it, not back to the top, so working down from
   the middle keeps one's place.
-- **Progress.** A hairline of primary along the toolbar's bottom edge fills
+- **Progress.** A hairline of primary along the page bar's bottom edge (the
+  toolbar's on a phone) fills
   as the visit is cleared (done, answered, snoozed or deleted, each item
   once), and the clear deck says how many were cleared on this visit.
 
@@ -1098,3 +1117,46 @@ owner asked that a done item leave the list: Show done is off unless the
 filter menu turns it on (`?done`, replacing `?hideDone`), and then lists
 what was marked done on this visit, as before.
 
+## The Inbox reads past its caps (2026-12-19)
+
+The Inbox read each source up to a cap and said nothing about what lay past
+it, so an item could vanish or come back for no reason a reader could see.
+Each read now reaches everything it needs:
+
+- **Marks are looked up by key.** `GET /v1/inbox/marks` returned the newest
+  1000, so an item marked done long ago came back once 1000 newer marks
+  existed. The console now asks `POST /v1/inbox/marks/lookup` for the marks
+  on the items it is about to show (`itemKeys`, at most 200 a request, the
+  console splitting the list), `inbox:read`, on the
+  `UQ_inbox_mark_item` index. A snooze whose end has passed is still left
+  out. An item is held back until its mark is known, so a new item never
+  shows for a moment before its done mark arrives. A mark on an item that
+  no longer exists costs nothing: nothing asks for it. The GET stays, as
+  "your latest marks", for the e2e specs that read it; the console no
+  longer does. The batch write answers the marks on its selection, not
+  the latest 1000.
+- **Open reports are paged.** `GET /v1/inbox/reports` takes `limit` (at
+  most 100) and `cursor`, and answers `{ data, meta: { limit, nextCursor } }`,
+  newest first on a keyset of `(createdAt, id)`, so a report answered or
+  sent between two pages is neither skipped nor read twice. A cursor is
+  for the status it was made for. The console walks every page, up to
+  50; when a later page fails it keeps what it read and says that some
+  reports could not be loaded.
+- **Bots' pending approvals and notices are read whole.** A bot has at most
+  one pending approval (`UQ_bot_approval_pending`) and one notice
+  (`UQ_bot_notice_bot`), so the workspace's bots bound both reads and the
+  cap of 100 only hid the rest. The other approval statuses keep it: no
+  screen lists them.
+- **Every failed run of the last 24 hours.** The console walks the runs
+  read's pages, 100 at a time, up to 10, instead of reading the first 100;
+  past that, or when a later page fails, it keeps what it read and says
+  so.
+- **Every pull request it shows, from the stored queue (added later the
+  same day).** `GET /v1/pulls` is now read from the stored queue a page at
+  a time (`design/pull-requests/pull-requests.md`, "the queue is
+  stored"). The Inbox walks every page of `scope=requested` and
+  `scope=mine`, 100 at a time, up to 10; past that, or when a later page
+  fails, it keeps what it read and says so, with Try again. While a
+  watched repository has not been read from GitHub whole yet it polls,
+  and says the pull requests may not all be there yet, so a short queue is
+  never read as nothing needing you.

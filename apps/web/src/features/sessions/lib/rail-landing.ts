@@ -10,7 +10,6 @@ export const RAIL_ROUTES = [
   { id: 'inbox', to: '/inbox' },
   { id: 'bots', to: '/bots' },
   { id: 'sessions', to: '/sessions/new' },
-  { id: 'pulls', to: '/pulls' },
   { id: 'automations', to: '/automations' },
   { id: 'plan', to: '/plan/open' },
   { id: 'analytics', to: '/analytics' },

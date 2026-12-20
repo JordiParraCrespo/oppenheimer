@@ -184,23 +184,25 @@ export class BotMemoryFactEntity {
 }
 
 /**
- * What the reader's bots know about them (Settings → Memory): what they wrote
- * about themselves, in every bot's prompt and never changed by a bot, and every
- * fact about them a bot of theirs keeps, newest first, each changed on the bot
- * that keeps it.
+ * What the reader wrote about themselves for their bots (Settings → Memory,
+ * About you): in every bot's prompt, and never changed by a bot.
  */
-export class PersonMemoryEntity {
-  constructor(
-    public readonly about: string,
-    /** When `about` was last saved; `null` when it never was. */
-    public readonly aboutUpdatedAt: Date | null,
-    public readonly facts: readonly BotMemoryFactEntity[],
-  ) {}
+export interface PersonAbout {
+  about: string;
+  /** When it was last saved; `null` when it never was. */
+  updatedAt: Date | null;
+}
 
-  /** The same memory with the text as it was just saved. */
-  withAbout(about: string, updatedAt: Date | null): PersonMemoryEntity {
-    return new PersonMemoryEntity(about, updatedAt, this.facts);
-  }
+/**
+ * One page of the facts about the reader that a bot of theirs keeps (Settings
+ * → Memory, What your bots learned), newest first, each changed on the bot
+ * that keeps it; and how many there are in all.
+ */
+export interface PersonFactPage {
+  facts: BotMemoryFactEntity[];
+  /** The cursor of the older facts; null on the last page. */
+  nextCursor: string | null;
+  total: number;
 }
 
 /**
@@ -454,4 +456,26 @@ export interface BotFollowUp {
   status: 'active' | 'completed' | 'cancelled' | 'expired';
   /** When the next check, or the expiry, is due; null once it ended. */
   nextCheckAt: Date | null;
+}
+
+/** What `findFollowUps` asks for: one status, and how many of its newest. */
+export interface BotFollowUpsQuery {
+  status?: BotFollowUp['status'];
+  limit?: number;
+}
+
+/**
+ * The newest of a bot's follow-ups in one status, and how many it has in
+ * that status: the panel draws a few and says how many more.
+ */
+export interface BotFollowUpPage {
+  followUps: BotFollowUp[];
+  total: number;
+}
+
+/** One page of a document's history, newest first, and where the next one starts. */
+export interface BotRevisionPage {
+  revisions: BotDocumentRevisionEntity[];
+  /** The cursor of the older revisions; null on the last page. */
+  nextCursor: string | null;
 }

@@ -76,15 +76,21 @@ export interface InboxSources {
   botNotices: readonly WorkspaceBotNoticeEntity[];
   /** The workspace's reports; those still open become items. */
   reports: readonly InboxReportEntity[];
-  /** The board's tasks; those an agent made that wait for their person become items. */
+  /** The agents' tasks waiting for their person (`awaitsTriage`), each an item; any other is skipped. */
   tasks: readonly TaskEntity[];
   projects: readonly ProjectEntity[];
 }
 
-/** What the Inbox lists beyond its sources, as the reader set it on this device. */
+/** What the Inbox lists beyond its sources: as the reader set it on this device, and what is known of their marks. */
 export interface InboxOptions {
   /** Whether sessions the backend marks unattended (quiet past its threshold) are listed. */
   unattended: boolean;
+  /**
+   * The occurrences whose marks have been read. An item outside it is held
+   * back until its mark is known, so an item marked done never shows for the
+   * moment its lookup takes. Absent, every item's marks are known.
+   */
+  asked?: ReadonlySet<string>;
 }
 
 export interface InboxSnoozed {
@@ -352,10 +358,21 @@ function inboxItems(sources: InboxSources, options: InboxOptions): InboxItem[] {
 }
 
 /**
+ * The occurrence keys of every item the sources say needs you, the unattended
+ * sessions included whatever the reader shows: what the Inbox asks the marks
+ * of, so turning a list on needs no lookup of its own.
+ */
+export function inboxItemKeys(sources: InboxSources): string[] {
+  return inboxItems(sources, { unattended: true }).map((item) => item.key);
+}
+
+/**
  * The Inbox after the caller's marks: done and deleted hide, done
  * staying under Show done; a snooze hides until it ends and lists in
  * Snoozed; low sorts last. A mark whose occurrence no source names is
- * never read. `answered` are occurrences answered here whose source has not
+ * never read: the marks are asked for by the keys the sources hold, so one on
+ * an item that no longer exists costs nothing. An item whose mark is not
+ * known yet (`options.asked`) is held back. `answered` are occurrences answered here whose source has not
  * caught up yet: gone from every list, so each count agrees with them.
  * `options` are the reader's own: with `unattended` off, a session left
  * unread is never listed. A session the reader muted never is either.
@@ -373,6 +390,7 @@ export function composeInbox(
   const view: InboxView = { open: [], done: [], snoozed: [] };
   for (const item of inboxItems(sources, options)) {
     if (answered.has(item.key)) continue;
+    if (options.asked && !options.asked.has(item.key)) continue;
     const mark = byKey.get(item.key);
     switch (mark?.mark) {
       case 'deleted':

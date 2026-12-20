@@ -1,9 +1,39 @@
-import { TASK_PRIORITIES, TASK_STATUSES } from '@oppenheimer/shared/schemas/task';
+import { walkPages } from '@oppenheimer/shared/paging';
+import {
+  TASK_LIST_PAGE_MAX,
+  TASK_PRIORITIES,
+  TASK_STATUSES,
+  TASK_WALK_PAGES_MAX,
+} from '@oppenheimer/shared/schemas/task';
 import { Command, Option } from 'commander';
-import type { Task, TaskPriority, TaskStatus } from '../lib/api-types';
+import type { Task, TaskPage, TaskPriority, TaskStatus } from '../lib/api-types';
+import type { ApiClient } from '../lib/client';
 import { contextFor } from '../lib/context';
-import { formatDate, render, style, table } from '../lib/output';
+import { formatDate, render, style, table, warn } from '../lib/output';
 import { resolveProject } from '../lib/resolve';
+
+/**
+ * The tasks the filter keeps, in board order, by the walk the console takes
+ * (`@oppenheimer/shared/paging`): at the largest page, up to
+ * `TASK_WALK_PAGES_MAX` pages, each task once. `total` is how many the API
+ * holds, so a walk that stopped at its bound can say so; a later page
+ * failing keeps what was read and says it stopped there.
+ */
+async function walkTasks(client: ApiClient, query: { projectId?: string; status?: string }) {
+  let total = 0;
+  const walk = await walkPages({
+    readPage: async (cursor?: string) => {
+      const answer = await client.get<TaskPage>('/tasks', {
+        query: { ...query, limit: TASK_LIST_PAGE_MAX, cursor },
+      });
+      total = answer.meta.total;
+      return { items: answer.data, next: answer.meta.nextCursor };
+    },
+    maxPages: TASK_WALK_PAGES_MAX,
+    keyOf: (task: Task) => task.id,
+  });
+  return { ...walk, total };
+}
 
 /** Plan's tasks. */
 export function tasksCommand(): Command {
@@ -23,8 +53,21 @@ export function tasksCommand(): Command {
         const projectId = options.project
           ? (await resolveProject(context.client, options.project)).id
           : undefined;
-        const all = await context.client.get<Task[]>('/tasks', { query: { projectId } });
-        const list = options.status ? all.filter((task) => task.status === options.status) : all;
+        const {
+          items: list,
+          total,
+          stoppedShort,
+        } = await walkTasks(context.client, {
+          projectId,
+          status: options.status,
+        });
+        if (stoppedShort?.reason === 'failed') {
+          const { cause } = stoppedShort;
+          const reason = cause instanceof Error ? cause.message : String(cause);
+          warn(`Listed ${list.length} of ${total} tasks; reading the next page failed: ${reason}`);
+        } else if (list.length < total) {
+          warn(`Listed ${list.length} of ${total} tasks; narrow with --project or --status.`);
+        }
         render(context.json, list, () =>
           table(
             list,

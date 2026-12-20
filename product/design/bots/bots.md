@@ -951,10 +951,20 @@ of `bot_memory_fact`, with two columns more:
   - *What your bots learned*: every `person` fact any of their bots keeps,
     newest first, each naming that bot. Edit, move and forget act on the
     bot that keeps it, as on that bot's own page; nothing is added here,
-    since what the person wants every bot to know goes in About you.
-  - `GET /v1/bot-memory/person` reads both; `PUT
-    /v1/bot-memory/person/about` writes the text. A fact is changed through
-    the bot's own memory routes.
+    since what the person wants every bot to know goes in About you. It is
+    read a page at a time (2026-12-19): a bot keeps up to 500 facts, so the
+    person's could run to thousands. The heading counts them all, the list
+    shows the newest 50 and **Load older facts** the next 50 under them; a
+    page that fails says so there with Try again and keeps the rows already
+    read.
+  - `GET /v1/bot-memory/person/about` reads the text and `PUT
+    /v1/bot-memory/person/about` writes it; `GET
+    /v1/bot-memory/person/facts` reads one page of the facts, `{ data, meta:
+    { limit, nextCursor, total } }` (50 unless asked, 100 at most), newest
+    first across the bots on `(createdAt, id)`, walked by a keyset cursor
+    that refuses a cursor it did not issue. These replace `GET
+    /v1/bot-memory/person`, which answered the text and every fact at once
+    (2026-12-19). A fact is changed through the bot's own memory routes.
 - **Dreaming** (2026-11-07, from Managed Agents' dreams and Anthropic's
   "Components of agent memory"). A bot saves as it goes without checking
   what it has, so its memory fills with repeats, contradictions and stale
@@ -2259,7 +2269,12 @@ picked, and "Use its own face" goes back to the id's).
   what Settings reads and reverts. A self-edit of the profile (`update_profile`)
   or of memory (`remember`, `forget`) has no revision table; it is a
   `bot_message` of kind activity in the chat, carrying who changed what,
-  from what to what, and it is undone by hand.
+  from what to what, and it is undone by hand. Settings reads a document's
+  history a page at a time (`GET /v1/bots/:id/documents/:name/revisions`,
+  50 newest first unless `limit` says up to 100, a keyset cursor on the
+  revision number), and **Load older revisions** under the list reads the
+  next page; a page that fails says so under the rows already read, with
+  Try again (2026-12-19; before, the newest 50 were all it showed).
 - **Worker:** a BullMQ queue `bot-turns`, processed in the API process for
   now, for the turns someone waits on (a person's message, another bot's),
   and `bot-background-turns` for the rest (a goal's continuation, a loop's

@@ -18,11 +18,6 @@ const BotsSidebar = lazy(() =>
     default: module.BotsSidebar,
   })),
 );
-const PullRequestsSidebar = lazy(() =>
-  import('@/features/pull-requests/sections/pull-requests-sidebar').then((module) => ({
-    default: module.PullRequestsSidebar,
-  })),
-);
 const PlanSidebar = lazy(() =>
   import('@/features/tasks/sections/plan-sidebar').then((module) => ({
     default: module.PlanSidebar,
@@ -93,8 +88,6 @@ export function ConsoleSidebar({ list }: { list: ConsoleList }) {
         <BotsSidebar />
       ) : list === 'automations' ? (
         <AutomationsSidebar bots={<SectionBots section="automations" />} />
-      ) : list === 'pulls' ? (
-        <PullRequestsSidebar bots={<SectionBots section="pulls" />} />
       ) : (
         <PlanSidebar bots={<SectionBots section="plan" />}>
           {list === 'calendar' ? (

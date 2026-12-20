@@ -12,7 +12,6 @@ import { useConsumerApp } from './context';
 import { hostsKeys } from './hosts.keys';
 import { inboxKeys } from './inbox.keys';
 import { projectsKeys } from './projects.keys';
-import { pullRequestsKeys } from './pull-requests.keys';
 import { sessionsKeys } from './sessions.keys';
 import { tasksKeys } from './tasks.keys';
 import { setWorkspaceStream } from './workspace-stream-status';
@@ -38,15 +37,15 @@ type RefreshTable = { readonly [T in WorkspaceEvent['type']]: readonly Refresh<E
 /**
  * What a session's change touches. The detail's prefix holds its start log.
  * A host's status and running count are read from its sessions, so the host
- * list moves with them, and so does For review: a review session is a
- * session, and a close its host refused puts it back there.
+ * list moves with them.
  */
 const SESSION_CHANGED: readonly Refresh<{ id: string }>[] = [
   { prefix: sessionsKeys.details(), key: (e) => sessionsKeys.detail(e.id), announcesEvery: true },
   { prefix: sessionsKeys.lists(), announcesEvery: true },
+  // A close moves the row from the live set into the closed pages.
+  { prefix: sessionsKeys.closedLists(), announcesEvery: true },
   // Presence is a heartbeat the stream does not carry.
   { prefix: hostsKeys.lists(), announcesEvery: false },
-  { prefix: pullRequestsKeys.reviewSessions(), announcesEvery: false },
 ];
 
 /**

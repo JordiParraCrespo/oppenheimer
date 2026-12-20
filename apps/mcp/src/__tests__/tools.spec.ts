@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { OppenheimerClient } from '../client';
+import { listAutomationsQuery } from '../tools/automations.tools';
 import { waitForTurn } from '../tools/bots.tools';
 import { promptInput, sessionBody, waitForSession } from '../tools/sessions.tools';
+import { listTasksQuery } from '../tools/tasks.tools';
 
 /**
  * What an agent on one host needs to hand work to another: a session started
@@ -138,7 +140,10 @@ describe('waitForTurn', () => {
   it('stops at an approval only the person can decide, and says what it is', async () => {
     const client = clientAnswering((path) =>
       path.endsWith('/approvals')
-        ? [{ turnId: 't-1', summary: 'Start a session on mac-studio', status: 'pending' }]
+        ? {
+            data: [{ turnId: 't-1', summary: 'Start a session on mac-studio', status: 'pending' }],
+            meta: { limit: 50, nextCursor: null },
+          }
         : { turns: [{ id: 't-1', status: 'running', error: null }], messages: [] },
     );
 
@@ -151,7 +156,7 @@ describe('waitForTurn', () => {
   it('returns only this turn’s replies once it completes', async () => {
     const client = clientAnswering((path) =>
       path.endsWith('/approvals')
-        ? []
+        ? { data: [], meta: { limit: 50, nextCursor: null } }
         : {
             turns: [{ id: 't-1', status: 'completed', error: null }],
             messages: [
@@ -165,5 +170,55 @@ describe('waitForTurn', () => {
     const outcome = await waitForTurn(client, 'b-1', 't-1', 60, async () => {});
 
     expect(outcome).toMatchObject({ done: true, replies: ['Two runs failed.'] });
+  });
+});
+
+/**
+ * `list_automations` returned the one answer `GET /automations` gave. The API
+ * now answers a page at a time: what breaks this is a tool that can only
+ * ever read the first page, so an agent never sees the rest.
+ */
+describe('listAutomationsQuery', () => {
+  it('asks the API for the page, the size and the filters the agent named', () => {
+    expect(
+      listAutomationsQuery({
+        project_id: 'p-1',
+        status: 'paused',
+        search: 'nightly',
+        page: 3,
+        limit: 50,
+      }),
+    ).toEqual({ projectId: 'p-1', status: 'paused', q: 'nightly', page: 3, limit: 50 });
+  });
+
+  it('starts on the first page at the API’s default size', () => {
+    expect(listAutomationsQuery({})).toMatchObject({ page: 1, limit: 25 });
+  });
+});
+
+/**
+ * `list_tasks` returned every task in one answer. The API now answers a page
+ * at a time: what breaks this is a tool that can only ever read the first
+ * page, or that drops the columns the agent asked for.
+ */
+describe('listTasksQuery', () => {
+  it('asks the API for the cursor, the size and the columns the agent named', () => {
+    expect(
+      listTasksQuery({
+        project_id: 'p-1',
+        status: ['review', 'done'],
+        cursor: 'next-1',
+        limit: 100,
+      }),
+    ).toEqual({ projectId: 'p-1', status: 'review,done', cursor: 'next-1', limit: 100 });
+  });
+
+  it('starts on the first page at the API’s default size', () => {
+    expect(listTasksQuery({})).toEqual({
+      projectId: undefined,
+      status: undefined,
+      cursor: undefined,
+      limit: 50,
+    });
   });
 });

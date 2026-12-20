@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { PaginatedResponseDto } from '@oppenheimer/backend-core';
 import {
   PULL_REQUEST_LANES,
   PULL_REQUEST_SCOPES,
@@ -203,15 +204,39 @@ export class UnreadableRepositoryDto {
   refusal!: (typeof REFUSALS)[number];
 }
 
-/** `GET /pulls`: one scope's queue, with what the header and the scope and lane controls count. */
-export class PullRequestQueueResponseDto {
-  @ApiProperty({ type: [PullRequestRowDto], description: 'Longest wait first.' })
-  items!: PullRequestRowDto[];
+/** Where the page is in the pull requests the filter keeps. */
+export class PullRequestQueuePageMetaDto {
+  @ApiProperty({ description: 'Pull requests the scope, lane and search keep, across every page.' })
+  total!: number;
 
-  @ApiProperty({ type: PullRequestScopeCountsDto })
+  @ApiProperty({ example: 1 })
+  page!: number;
+
+  @ApiProperty({ example: 25 })
+  limit!: number;
+
+  @ApiProperty({ example: 2 })
+  totalPages!: number;
+}
+
+/**
+ * `GET /pulls`: one page of one scope's queue, with what the header and the
+ * scope and lane controls count, and how fresh the stored copy is.
+ */
+export class PullRequestQueueResponseDto extends PaginatedResponseDto(
+  PullRequestRowDto,
+  PullRequestQueuePageMetaDto,
+) {
+  @ApiProperty({
+    type: PullRequestScopeCountsDto,
+    description: 'Every scope under the search, whatever the page asks for.',
+  })
   scopes!: PullRequestScopeCountsDto;
 
-  @ApiProperty({ type: PullRequestLaneCountsDto, description: 'Within the scope asked for.' })
+  @ApiProperty({
+    type: PullRequestLaneCountsDto,
+    description: 'Within the scope asked for, under the search, whatever lane the page narrows to.',
+  })
   lanes!: PullRequestLaneCountsDto;
 
   @ApiProperty({ description: 'In the scope asked for, nothing holds them.' })
@@ -233,15 +258,24 @@ export class PullRequestQueueResponseDto {
 
   @ApiProperty({
     type: [UnreadableRepositoryDto],
-    description: 'Watched repositories this read could not fully answer.',
+    description: 'What GitHub did not give on the reads behind the stored pull requests.',
   })
   unreadable!: UnreadableRepositoryDto[];
 
   @ApiProperty({
     description:
-      'Some rows still have parts nobody has read: the next read fills more. Ask again while this is true.',
+      'A watched repository has not been read from GitHub whole yet, so its pull requests may be missing: not an empty queue. Ask again while this is true.',
   })
-  filling!: boolean;
+  syncing!: boolean;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'When the least recently read of the watched repositories was last read from GitHub whole; null while one is syncing or none is watched.',
+  })
+  syncedAt!: string | null;
 }
 
 export class PullRequestGateDto {
@@ -474,3 +508,24 @@ export class WatchedRepositoryDto {
   @ApiProperty({ description: 'Not watched until the caller switches it on.' })
   watching!: boolean;
 }
+
+/** Where the page is in the repositories the filter keeps. */
+export class WatchedRepositoryPageMetaDto {
+  @ApiProperty({ description: 'Repositories the filter keeps, across every page.' })
+  total!: number;
+
+  @ApiProperty({ example: 1 })
+  page!: number;
+
+  @ApiProperty({ example: 25 })
+  limit!: number;
+
+  @ApiProperty({ example: 2 })
+  totalPages!: number;
+}
+
+/** `GET /pulls/repositories`: one page of the repositories, by full name. */
+export class WatchedRepositoryPageDto extends PaginatedResponseDto(
+  WatchedRepositoryDto,
+  WatchedRepositoryPageMetaDto,
+) {}

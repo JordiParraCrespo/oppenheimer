@@ -40,11 +40,12 @@ export interface PullRequestRowView {
 }
 
 export interface PullRequestQueueView {
-  items: PullRequestRowView[];
+  data: PullRequestRowView[];
+  meta: { total: number };
   scopes: { mine: number; requested: number; watching: number };
   viewerLogin: string | null;
   unreadable: { what: string; refusal: string }[];
-  filling: boolean;
+  syncing: boolean;
 }
 
 /** One pull request as `FindPullRequestQuery` answers it. */

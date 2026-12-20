@@ -53,6 +53,7 @@ export { writingIsTimed } from './chat/session-chat-speed';
 export { latestTodos } from './chat/session-chat-tasks';
 export {
   type AttachTicket,
+  type ClosedSessionsPage,
   type CreateSessionCheckout,
   type CreateSessionInput,
   cloudProviderLabel,
@@ -85,7 +86,13 @@ export {
   AttentionClock,
   type AttentionState,
 } from './session-attention';
-export { groupByProject, matchesQuery, type ProjectGroup } from './session-groups';
+export {
+  groupByProject,
+  matchesQuery,
+  type ProjectGroup,
+  type SessionSearch,
+  sessionSearchOf,
+} from './session-groups';
 export { isSessionNotFound } from './session-not-found';
 export { type SessionStateWord, stateWordFor } from './session-state-word';
 export type {

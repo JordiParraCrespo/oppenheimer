@@ -78,6 +78,88 @@ this note says what the real thing does instead.
   one click away. It is Linear's "completed issues: past week" display
   option, not its auto-archive: archiving (out of search, restorable) is
   a later step once Done's history needs leaving the board entirely.
+- **Each column is read a page at a time** (decided 2026-12-19, at the
+  owner's word: "Show more per column: each column asks for its own first
+  page by status, Show more loads the next, and the column head shows the
+  API's count"). The board no longer reads every task: each column asks
+  `GET /v1/plan/columns/{status}` for its first 50 cards in board order
+  (rank), narrowed by the board's project and milestone filter, with the
+  column's total; the head shows that total, and **Load more**, a quiet
+  row on a card's frame right after the last card read, reads the next 50
+  by a keyset cursor (the last rank read); a hairline then separates it
+  from the column's Add task, the last row of the column (the user's
+  reference, 2026-12-19). A page that fails keeps the cards already shown
+  and says so where Load more was, with Try again. A card this client adds
+  or moves past the pages read (Add task at the foot, Move to, a drop under
+  the last card) stays drawn after the column is read again, until a page
+  reaches it or it leaves. A card dragged or ticked across
+  columns leaves one column's pages and enters the other's at once, both
+  counts moving, and goes back if the API refuses; the columns are read
+  again once the move settles, and on every task change the workspace
+  event feed reports. On the web board this replaces Done's **Show *n*
+  older** fold above: Done is paged like the others, newest-ranked first
+  as dragged. The phone app's board still read the whole list and
+  folded Done by the week; it pages its columns too since (below).
+  The header's counts (open, in progress, done, overdue) are the API's
+  too, `GET /v1/plan/counts`, under the same filter and against the
+  reader's day (`today`), so overdue turns at the reader's midnight and a
+  task due today is not overdue; the Milestones header, Plan's nav and the
+  console rail read their open count there. **Move to** sends each card
+  to the end of its column (`position: 'end'` on the move), so cards land
+  after the column's last card, read or not.
+  Still reading the whole list on that day (`GET /v1/tasks`), left for later: the
+  filter menus' per-project and per-milestone counts, the TODO view's
+  counts (Plan's nav reads them, so Plan's sidebar still reads the whole
+  list), the TODO list, the project overview, the task dialog's and the
+  TODO picker's task lists, the milestones timeline, Start session's task
+  list, the Calendar's task items and counts, the Inbox's agent-made
+  tasks, the phone app's board and task screen, and the API's own plan
+  summary. Each needs a count or a narrowed read of its own before the
+  whole list can go.
+- **No reader holds the whole task list** (decided 2026-12-19, closing
+  the list above). `GET /v1/tasks` answers one page in board order
+  (status, then rank), `{ data, meta: { total, limit, nextCursor } }`,
+  50 unless asked and 200 at most, walked by a keyset cursor on
+  `(status, rank)` that refuses one it did not issue (a column's among
+  them) as a 400. It narrows in SQL by `projectId`, `milestoneId`,
+  `sessionId`, `dueFrom`/`dueTo`, `status` (a comma list), `blocked`,
+  `awaitingTriage` (not triaged and not done) and a To do day
+  (`todoDay`, `today`, `timeZone`, all three or none: the tasks the day
+  may list, its own, those carried from an earlier focus day, the
+  overdue ones, and those done that day in the reader's zone; see the
+  update below for who decides it). `GET /v1/plan/breakdown`
+  counts the tasks in all and per project and per milestone, with how
+  many are done. Each reader asks for what it draws: the filter menus'
+  counts and the milestones timeline's progress read the breakdown; To
+  do, its counts in Plan's nav and the Add tasks picker read the day
+  (the picker also the open columns, `status=todo,doing,review`); the
+  Calendar reads its window by due date; the Inbox the tasks awaiting
+  triage; a project's page its blocked tasks and those in progress; the
+  task dialog and Start session the one task (`GET /v1/tasks/:id`, gone
+  when it answers 404); the phone's board its four columns a page at a
+  time with **Load more** and the header counts from `GET /v1/plan/counts`,
+  its task screen the one task. A narrowed read walks the pages up to
+  2,000 tasks; a page that fails or that bound says so above what was
+  read, never as an empty list. `opp tasks list` walks the pages
+  (`--status` asked of the API) and says when it listed fewer than the
+  total; the MCP server's `list_tasks` and the bots' tool take a page.
+  The API's own plan summary still reads the workspace's tasks whole on
+  the server, left for later.
+
+  Update 2026-12-20: three of these have one owner each. The walk is
+  one function, `walkPages` in `@oppenheimer/shared/paging` (the bound,
+  each task once by its id, the first page failing as the read failing
+  and a later one keeping what was read and saying it stopped short),
+  which the console's reads and `opp tasks list` both call with the one
+  bound, `TASK_WALK_PAGES_MAX`. Which tasks are on a To do day is one
+  rule, `todoReasonsOf` in `@oppenheimer/shared/plan`: the console
+  orders and narrows the day by it, and the API's `todoDay` read answers
+  exactly the tasks it gives a reason, held to it case by case against
+  Postgres; the console no longer decides membership on its own. A
+  project's page reads its tasks in one walk, `blockedOrDoing=true`
+  (waiting on a person or in progress), and splits them into Needs
+  input and In progress, a task blocked while in progress under Needs
+  input only, where it walked twice and merged the two.
 
 ## 3. The dialogs
 
@@ -110,7 +192,9 @@ for, and a session is where it gets done.
   prefilled with the title and the notes, and choices for
   **Repository** (the project's default repositories, with their base
   branch), **Host** (with its live dot), **Agent** and **Model** (with a
-  one-line description). ⌘↩ starts. The defaults are the project's.
+  one-line description). ⌘↩ starts. The session is named after the task's title
+  (cut to what a session name holds, 200 UTF-16 units), and the namer, which renames
+  only a title it derived, leaves it (2026-12-19). The defaults are the project's.
   Model and agent lists come from `packages/shared/src/agents/catalog.ts`,
   not the frame's names. **Branch**, **Permission** and **Effort**
   (added 2026-11-30, not in the frames) are New session's own pickers:

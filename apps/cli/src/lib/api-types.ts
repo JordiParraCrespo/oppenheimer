@@ -152,6 +152,12 @@ export interface Automation {
   createdAt: string;
 }
 
+/** One page of `GET /automations`, oldest first. */
+export interface AutomationPage {
+  data: Automation[];
+  meta: { total: number; page: number; limit: number; totalPages: number };
+}
+
 export interface Bot {
   id: string;
   name: string;
@@ -185,6 +191,12 @@ export interface BotApproval {
   status: 'pending' | 'approved' | 'denied' | 'expired' | 'failed';
 }
 
+/** One page of `GET /bots/:id/approvals`. */
+export interface BotApprovalPage {
+  data: BotApproval[];
+  meta: { limit: number; nextCursor: string | null };
+}
+
 export interface BotConversation {
   messages: BotMessage[];
   turns: BotTurn[];
@@ -205,4 +217,10 @@ export interface Task {
   version: number;
   sessions: unknown[];
   createdAt: string;
+}
+
+/** `GET /tasks`: one page in board order, and the cursor of the next (null on the last). */
+export interface TaskPage {
+  data: Task[];
+  meta: { total: number; limit: number; nextCursor: string | null };
 }

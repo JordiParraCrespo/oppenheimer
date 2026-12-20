@@ -114,16 +114,11 @@ export interface SessionAnalyticsReader {
   bounds(range: SessionAnalyticsRange): Promise<{ start: number; end: number }>;
   /**
    * The workspace's sessions that lived in the range (one project's when
-   * `projectId` names one), most recently active first and at most `limit`,
-   * each with its log's agent states, lifecycle and followed pull requests:
-   * the last of them before the range, then every one in it, a repeated
-   * observation of one state dropped. `truncated` says sessions were left out.
+   * `projectId` names one), every one of them, each with its log's agent
+   * states, lifecycle and followed pull requests: the last of them before the
+   * range, then every one in it, a repeated observation of one state dropped.
    */
-  activity(
-    range: SessionAnalyticsRange,
-    projectId: string | null,
-    limit: number,
-  ): Promise<{ sessions: ActivitySession[]; truncated: boolean }>;
+  activity(range: SessionAnalyticsRange, projectId: string | null): Promise<ActivitySession[]>;
   /** Names of the workspace's sessions among `sessionIds`; others are absent. */
   labels(organizationId: string, sessionIds: readonly string[]): Promise<SessionLabel[]>;
 }

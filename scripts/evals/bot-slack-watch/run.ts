@@ -27,7 +27,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { composeRunPrompt } from '../../../apps/api/src/automations/domain/run-launch.policy';
-import { FindBotRoutinesQuery } from '../../../apps/api/src/automations/queries/find-bot-routines/find-bot-routines.query';
+import { FindEveryBotRoutineQuery } from '../../../apps/api/src/automations/queries/find-every-bot-routine/find-every-bot-routine.query';
 import { BotNoticeToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-notice-tools.factory';
 import { BotRoutineToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-routine-tools.factory';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
@@ -67,7 +67,7 @@ function toolsOf(): EvalTool[] {
   const { context } = workspace({ hosts: [], projects: [] });
   const queryBus = {
     execute: async (query: unknown) => {
-      if (query instanceof FindBotRoutinesQuery) {
+      if (query instanceof FindEveryBotRoutineQuery) {
         return { automations: [], digests: new Map(), webhooks: new Map() };
       }
       throw new Error(`The eval answers no ${query?.constructor?.name}.`);

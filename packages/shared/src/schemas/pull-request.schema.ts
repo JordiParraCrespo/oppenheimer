@@ -1,10 +1,12 @@
 import { z } from 'zod';
 import { timeZoneSchema } from './automation.schema.js';
+import { paginationSchema } from './pagination.schema.js';
 
 /**
- * The Pull requests area. Pull requests are GitHub's: nothing here mirrors one,
- * a request names it by the installation that reaches it, the repository and
- * its number.
+ * The Pull requests area. Pull requests are GitHub's: a request names one by
+ * the installation that reaches it, the repository and its number. The queue
+ * is read from the API's stored copy of the watched repositories' open pull
+ * requests, kept current from GitHub.
  */
 
 /** Whose pull requests the queue shows: yours and your sessions', review requests, the rest of the watched repositories. */
@@ -43,9 +45,35 @@ export type PullRequestAnalyticsRange = (typeof PULL_REQUEST_ANALYTICS_RANGES)[n
 
 export const REVIEW_COMMENT_MAX = 65_000;
 
-/** `GET /pulls`. Absent, the scope is `all`, the queue the console opens on. */
-export const pullRequestsQuerySchema = z.object({
+/** The pull requests a page of `GET /pulls` lists unless it asks for another number. */
+export const PULL_REQUESTS_PAGE_SIZE = 25;
+
+/** The most pull requests one page lists. */
+export const PULL_REQUESTS_MAX_LIMIT = 100;
+
+/** The longest queue search. */
+export const PULL_REQUESTS_QUERY_MAX = 200;
+
+/**
+ * `GET /pulls`: one page of the stored queue. Absent, the scope is `all`, the
+ * queue the console opens on; a lane narrows the list, never the counts; `q`
+ * is text in the title, branch, repository or author, or the number.
+ */
+export const pullRequestsQuerySchema = paginationSchema.extend({
   scope: z.enum(PULL_REQUEST_QUEUES).default('all'),
+  lane: z.enum(PULL_REQUEST_LANES).optional(),
+  // A NUL can come in a query string and Postgres refuses it in a text parameter.
+  q: z
+    .string()
+    .transform((value) => value.replaceAll('\u0000', ''))
+    .pipe(z.string().trim().max(PULL_REQUESTS_QUERY_MAX))
+    .optional(),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(PULL_REQUESTS_MAX_LIMIT)
+    .default(PULL_REQUESTS_PAGE_SIZE),
 });
 export type PullRequestsQueryDto = z.infer<typeof pullRequestsQuerySchema>;
 
@@ -60,7 +88,7 @@ export const reviewLineCommentSchema = z.object({
 });
 export type ReviewLineCommentDto = z.infer<typeof reviewLineCommentSchema>;
 
-/** `POST /pulls/…/reviews`: the verdict, its comment, and the pending line comments it carries. */
+/** A review a bot submits: the verdict, its comment, and the line comments it carries. */
 export const submitPullRequestReviewSchema = z
   .object({
     verdict: z.enum(REVIEW_VERDICTS),
@@ -80,7 +108,7 @@ export const submitPullRequestReviewSchema = z
   );
 export type SubmitPullRequestReviewDto = z.infer<typeof submitPullRequestReviewSchema>;
 
-/** `POST /pulls/…/comments`: one line comment posted at once, outside a review. */
+/** One line comment a bot posts at once, outside a review. */
 export const addPullRequestCommentSchema = reviewLineCommentSchema;
 export type AddPullRequestCommentDto = z.infer<typeof addPullRequestCommentSchema>;
 
@@ -90,21 +118,36 @@ export const mergePullRequestSchema = z.object({
 });
 export type MergePullRequestDto = z.infer<typeof mergePullRequestSchema>;
 
-/**
- * `POST /pulls/…/review-session`: start a review session on one of the
- * caller's hosts. What it checks out and what the agent starts on are the
- * pull request's, decided by the API.
- */
-export const startReviewSessionSchema = z.object({
-  hostId: z.string().uuid(),
-});
-export type StartReviewSessionDto = z.infer<typeof startReviewSessionSchema>;
-
 /** `PUT /pulls/repositories/…`: watch a repository, or stop. */
 export const setRepositoryWatchSchema = z.object({
   watching: z.boolean(),
 });
 export type SetRepositoryWatchDto = z.infer<typeof setRepositoryWatchSchema>;
+
+/** The repositories a page of `GET /pulls/repositories` lists unless it asks for another number. */
+export const REPOSITORIES_PAGE_SIZE = 25;
+
+/** The most repositories one page lists. */
+export const REPOSITORIES_MAX_LIMIT = 100;
+
+/** The longest repository search. */
+export const REPOSITORIES_QUERY_MAX = 200;
+
+/**
+ * `GET /pulls/repositories`: one page of the repositories the installations
+ * and the caller's tokens reach, by full name, narrowed to the ones the caller
+ * watches (`watching=true`) or does not, and to a search over the full name.
+ */
+export const findRepositoriesQuerySchema = paginationSchema.extend({
+  watching: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
+  q: z.string().trim().max(REPOSITORIES_QUERY_MAX).optional(),
+  limit: z.coerce.number().int().min(1).max(REPOSITORIES_MAX_LIMIT).default(REPOSITORIES_PAGE_SIZE),
+});
+export type FindRepositoriesQueryDto = z.infer<typeof findRepositoriesQuerySchema>;
+export type FindRepositoriesQueryInput = z.input<typeof findRepositoriesQuerySchema>;
 
 /** `GET /pulls/analytics`. */
 export const pullRequestAnalyticsQuerySchema = z.object({

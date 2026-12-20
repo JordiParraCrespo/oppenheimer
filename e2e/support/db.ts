@@ -500,3 +500,198 @@ export async function insertRoutineRun(
   );
   return inserted.id;
 }
+
+/**
+ * `count` sessions in two projects of the workspace, each with attended time
+ * today in one hour (session i attended `5 × (count - i)` seconds, so the busiest is the
+ * first), as cloud sessions so they need no host, written straight to the tables Analytics reads: what a runner's
+ * attention reports leave behind, without a runner. Returns the project ids,
+ * the one holding even sessions first.
+ */
+export async function insertAttendedSessions(
+  organizationId: string,
+  userId: string,
+  count: number,
+): Promise<{ projectIds: [string, string] }> {
+  const projects = await query<{ id: string }>(
+    `INSERT INTO "project" ("organizationId", "name", "slug")
+     SELECT $1, 'Analytics ' || n, 'analytics-' || n || '-' || substr(md5(random()::text), 1, 8)
+       FROM generate_series(1, 2) AS n
+     RETURNING "id"`,
+    [organizationId],
+  );
+  const [even, odd] = projects.map((row) => row.id) as [string, string];
+  await query(
+    `WITH made AS (
+       INSERT INTO "work_session" ("organizationId", "projectId", "createdByUserId", "name", "slug", "agent", "place")
+       SELECT $1, CASE WHEN n % 2 = 0 THEN $3::uuid ELSE $4::uuid END, $2,
+              'Session ' || lpad(n::text, 4, '0'), 'session-' || n || '-' || substr(md5(random()::text), 1, 8),
+              'claude-code', 'cloud'
+         FROM generate_series(0, $5::int - 1) AS n
+       RETURNING "id", "name"
+     )
+     INSERT INTO "session_attention"
+       ("spanId", "hourStart", "organizationId", "userId", "sessionId", "openSeconds", "attendedSeconds")
+     -- The hour before this one, but never yesterday: the spec reads today.
+     SELECT gen_random_uuid(), GREATEST(date_trunc('hour', now()) - interval '1 hour', date_trunc('day', now())),
+            $1, $2, made."id",
+            ($5::int - substr(made."name", 9)::int) * 5, ($5::int - substr(made."name", 9)::int) * 5
+       FROM made`,
+    [organizationId, userId, even, odd, count],
+  );
+  return { projectIds: [even, odd] };
+}
+
+/**
+ * `count` tools called today by one cloud session's agent in a new project of
+ * the workspace, written straight to the meter Analytics reads: what a
+ * runner's usage reports leave behind, without a runner. Tool i is
+ * `e2e_tool_<i>` with `2 × (count - i)` calls, so the busiest is the first;
+ * from the fifth call on, one failed in every five.
+ */
+export async function insertToolCalls(
+  organizationId: string,
+  userId: string,
+  count: number,
+): Promise<void> {
+  await query(
+    `WITH project AS (
+       INSERT INTO "project" ("organizationId", "name", "slug")
+       VALUES ($1, 'Tools', 'tools-' || substr(md5(random()::text), 1, 8))
+       RETURNING "id"
+     ), made AS (
+       INSERT INTO "work_session" ("organizationId", "projectId", "createdByUserId", "name", "slug", "agent", "place")
+       SELECT $1, project."id", $2, 'Tool calls', 'tool-calls-' || substr(md5(random()::text), 1, 8),
+              'claude-code', 'cloud'
+         FROM project
+       RETURNING "id"
+     )
+     INSERT INTO "session_tool_usage" ("organizationId", "sessionId", "source", "hourStart", "tool", "calls", "errors")
+     SELECT $1, made."id", 'main', date_trunc('hour', now()), 'e2e_tool_' || lpad(n::text, 2, '0'),
+            ($3::int - n) * 2, (($3::int - n) * 2) / 5
+       FROM made, generate_series(0, $3::int - 1) AS n`,
+    [organizationId, userId, count],
+  );
+}
+
+/**
+ * `closed` closed sessions (resolved) named `Closed 0000`, `Closed 0001`, …,
+ * then one session for each of `named`, also closed, and `open` live ones
+ * named `Open 0000`, … in a new project of the workspace, as cloud sessions
+ * so they need no host. A close needs a host to answer it; these are what
+ * closes leave behind, written straight to the table. Returns the project id.
+ */
+export async function insertClosedSessions(
+  organizationId: string,
+  userId: string,
+  { closed, named = [], open = 0 }: { closed: number; named?: string[]; open?: number },
+): Promise<string> {
+  const [project] = await query<{ id: string }>(
+    `INSERT INTO "project" ("organizationId", "name", "slug")
+     VALUES ($1, 'Closed sessions', 'closed-' || substr(md5(random()::text), 1, 8))
+     RETURNING "id"`,
+    [organizationId],
+  );
+  const rows = [
+    ...Array.from({ length: closed }, (_, n) => ({
+      name: `Closed ${String(n).padStart(4, '0')}`,
+      state: 'resolved',
+    })),
+    ...named.map((name) => ({ name, state: 'resolved' })),
+    ...Array.from({ length: open }, (_, n) => ({
+      name: `Open ${String(n).padStart(4, '0')}`,
+      state: 'open',
+    })),
+  ];
+  await query(
+    `INSERT INTO "work_session"
+       ("organizationId", "projectId", "createdByUserId", "name", "slug", "agent", "place", "state")
+     SELECT $1, $2, $3, seed.name, 'closed-session-' || substr(md5(random()::text || seed.n), 1, 6),
+            'claude-code', 'cloud', seed.state
+       FROM unnest($4::text[], $5::text[]) WITH ORDINALITY AS seed(name, state, n)`,
+    [
+      organizationId,
+      project?.id,
+      userId,
+      rows.map((row) => row.name),
+      rows.map((row) => row.state),
+    ],
+  );
+  return project?.id ?? '';
+}
+
+/** One open pull request as the queue stores it; the rest of the row is a quick, passing change. */
+export interface StoredPullSeed {
+  number: number;
+  title: string;
+  authorLogin?: string;
+  headRef?: string;
+  lane?: 'quick' | 'medium' | 'deep';
+  /** How long ago it was opened, in hours: the queue's order within a lane. */
+  hoursOpen?: number;
+}
+
+/**
+ * A repository a person watches through their own tokens, already read from
+ * GitHub whole, with its open pull requests stored: what the webhooks and the
+ * reconciling read leave behind, written straight into the tables, so a spec
+ * about paging and searching the queue needs no GitHub. The workspace is the
+ * one the person's latest session has active, else their first. One statement.
+ */
+export async function seedStoredPullRequests(
+  userId: string,
+  githubRepoId: number,
+  repository: string,
+  pulls: StoredPullSeed[],
+): Promise<void> {
+  await query(
+    `WITH workspace AS (
+            SELECT COALESCE(
+              (SELECT "activeOrganizationId" FROM "session"
+                WHERE "userId" = $1 AND "activeOrganizationId" IS NOT NULL
+                ORDER BY "createdAt" DESC LIMIT 1),
+              (SELECT "organizationId" FROM "member" WHERE "userId" = $1 ORDER BY "createdAt" LIMIT 1)
+            ) AS "organizationId"
+          ),
+          watch AS (
+            INSERT INTO watched_repository ("organizationId", "userId", "installationId", "githubRepoId")
+            SELECT "organizationId", $1, NULL, $2 FROM workspace
+            ON CONFLICT DO NOTHING
+          ),
+          sync AS (
+            INSERT INTO pull_request_repository_sync ("organizationId", "githubRepoId", "syncedAt", "dueAt")
+            SELECT "organizationId", $2, now(), now() + interval '1 day' FROM workspace
+            ON CONFLICT ("organizationId", "githubRepoId")
+              DO UPDATE SET "syncedAt" = EXCLUDED."syncedAt", "dueAt" = EXCLUDED."dueAt"
+          )
+     INSERT INTO pull_request (
+       "organizationId", "installationId", "githubRepoId", repository, number, title,
+       "authorLogin", "headRef", "headSha", lane, "laneReason", additions, deletions,
+       checks, mergeable, "htmlUrl", "openedAt", "githubUpdatedAt"
+     )
+     SELECT workspace."organizationId", NULL, $2, $3::text, seed.number, seed.title,
+            seed."authorLogin", seed."headRef", 'e2e', seed.lane,
+            '{"code":"small_change","lines":3,"files":1}'::jsonb, 2, 1, 'passing', true,
+            'https://github.com/' || $3::text || '/pull/' || seed.number,
+            now() - make_interval(hours => seed."hoursOpen"), now()
+       FROM workspace,
+            jsonb_to_recordset($4::jsonb) AS seed(
+              number int, title text, "authorLogin" text, "headRef" text, lane text, "hoursOpen" int
+            )`,
+    [
+      userId,
+      githubRepoId,
+      repository,
+      JSON.stringify(
+        pulls.map((pull) => ({
+          number: pull.number,
+          title: pull.title,
+          authorLogin: pull.authorLogin ?? 'someone',
+          headRef: pull.headRef ?? `change-${pull.number}`,
+          lane: pull.lane ?? 'quick',
+          hoursOpen: pull.hoursOpen ?? 1,
+        })),
+      ),
+    ],
+  );
+}

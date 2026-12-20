@@ -27,6 +27,9 @@ import { SessionTokenUsageOrmEntity } from './session-token-usage.orm-entity';
 const FROM = `($3::date)::timestamp AT TIME ZONE $2`;
 const TO = `($4::date + 1)::timestamp AT TIME ZONE $2`;
 
+/** Sessions `activity` reads at a time, each batch with its events. */
+const ACTIVITY_BATCH = 500;
+
 /** The session columns every row carries, joined on `work_session`'s composite key. */
 const SESSION_COLUMNS = `s."id" AS "sessionId", s."projectId" AS "projectId", s."hostId" AS "hostId", s."agent" AS "agent"`;
 
@@ -155,9 +158,27 @@ export class SessionAnalyticsRepository implements SessionAnalyticsReader {
   async activity(
     range: SessionAnalyticsRange,
     projectId: string | null,
-    limit: number,
-  ): Promise<{ sessions: ActivitySession[]; truncated: boolean }> {
-    if (range.from > range.to || limit < 1) return { sessions: [], truncated: false };
+  ): Promise<ActivitySession[]> {
+    if (range.from > range.to) return [];
+    const sessions: ActivitySession[] = [];
+    // Every session counts, so the read walks them a batch at a time: the
+    // events query takes one batch's ids, never the range's whole list. Keyed
+    // by id, so a session that logs mid-read is neither skipped nor read twice.
+    let after: string | null = null;
+    for (;;) {
+      const batch = await this.activityBatch(range, projectId, after);
+      sessions.push(...(await this.withEvents(range, batch)));
+      const last = batch.at(-1);
+      if (batch.length < ACTIVITY_BATCH || !last) return sessions;
+      after = last.sessionId;
+    }
+  }
+
+  private async activityBatch(
+    range: SessionAnalyticsRange,
+    projectId: string | null,
+    after: string | null,
+  ): Promise<ActivitySession[]> {
     // A session lived in the range if it was requested in it, logged anything
     // in it, or is still running an agent last seen at work or at its prompt,
     // whose span then runs through the range with nothing logged.
@@ -169,20 +190,31 @@ export class SessionAnalyticsRepository implements SessionAnalyticsReader {
          FROM "work_session" s
         WHERE s."organizationId" = $1
           AND ($5::uuid IS NULL OR s."projectId" = $5::uuid)
+          AND ($6::uuid IS NULL OR s."id" > $6::uuid)
           AND s."createdAt" < ${TO}
           AND (s."createdAt" >= ${FROM} OR s."lastEventAt" >= ${FROM}
                OR (s."state" NOT IN ('resolved', 'failed') AND s."stoppedAt" IS NULL
                    AND s."lastObservedState" IN ('working', 'blocked', 'idle', 'done')))
-        ORDER BY coalesce(s."lastEventAt", s."createdAt") DESC, s."id"
-        LIMIT $6`,
-      [range.organizationId, range.timeZone, range.from, range.to, projectId, limit + 1],
+        ORDER BY s."id"
+        LIMIT $7`,
+      [
+        range.organizationId,
+        range.timeZone,
+        range.from,
+        range.to,
+        projectId,
+        after,
+        ACTIVITY_BATCH,
+      ],
     );
-    const truncated = sessionRows.length > limit;
-    const sessions = sessionRows
-      .slice(0, limit)
-      .map((row) => SessionAnalyticsMapper.toActivitySession(row));
-    if (sessions.length === 0) return { sessions, truncated };
+    return sessionRows.map((row) => SessionAnalyticsMapper.toActivitySession(row));
+  }
 
+  private async withEvents(
+    range: SessionAnalyticsRange,
+    sessions: readonly ActivitySession[],
+  ): Promise<ActivitySession[]> {
+    if (sessions.length === 0) return [];
     // The last state observed, the last request or retry and the last other
     // lifecycle entry before the range say what was running when it began:
     // all three, because a cancelled cloud run observes its agent at the
@@ -242,13 +274,10 @@ export class SessionAnalyticsRepository implements SessionAnalyticsReader {
       if (list) list.push(event);
       else events.set(sessionId, [event]);
     }
-    return {
-      sessions: sessions.map((session) => ({
-        ...session,
-        events: events.get(session.sessionId) ?? [],
-      })),
-      truncated,
-    };
+    return sessions.map((session) => ({
+      ...session,
+      events: events.get(session.sessionId) ?? [],
+    }));
   }
 
   async labels(organizationId: string, sessionIds: readonly string[]): Promise<SessionLabel[]> {

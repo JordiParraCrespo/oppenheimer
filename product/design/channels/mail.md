@@ -441,3 +441,12 @@ as a channel (`channels.md` §7.3).
   bounded catch-up after a first watch, a re-enable or a gap, told as one
   wake of current states; a reminder repeating a state is quiet. The
   starts-from-now rule of 2026-11-04 still holds for every other watch.
+- 2026-12-19: Settings → Mail's Scheduled list is **read a page at a
+  time**. `GET /v1/mail/scheduled` answered the soonest 100 waiting sends
+  and cut the rest, so a send past them could not be seen or cancelled from
+  the console; it now answers one page, `{ data, meta: { limit, nextCursor } }`
+  (50 unless asked, 100 at most), soonest first on `(scheduledFor, id)`,
+  walked by a keyset cursor that refuses a cursor it did not issue. The list
+  shows the first page and **Load later sends** under it; a page that fails
+  says so there with Try again and keeps the rows already read, and a cancel
+  takes its send off whichever page held it and reads the list again.

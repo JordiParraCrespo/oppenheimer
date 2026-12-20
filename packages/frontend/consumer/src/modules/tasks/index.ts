@@ -1,12 +1,11 @@
 export {
   afterTaskIdFor,
+  type BoardCounts,
   type BoardFilter,
-  boardColumnsOf,
-  boardCounts,
   columnOf,
-  doneCutoffOf,
   filingOf,
   soleProjectOf,
+  type TaskColumnPage,
 } from './board';
 export type {
   PlanStats,
@@ -26,6 +25,7 @@ export {
   type TaskSessionLink,
 } from './task.entity';
 export { cardView, dueDayLabel, type TaskCardView, type TaskDueTone } from './task-card';
+export type { TaskBreakdown, TaskListPage, TaskTally, TaskWalk } from './task-list';
 export {
   mostUrgent,
   type SessionLine,
@@ -47,6 +47,8 @@ export type {
   WorkCostReason,
   WorkDuration,
   WorkMilestone,
+  WorkMilestonePage,
+  WorkMilestonesQuery,
   WorkRow,
   WorkStageWeek,
   WorkTodoDay,

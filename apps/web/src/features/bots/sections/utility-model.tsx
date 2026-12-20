@@ -11,10 +11,9 @@ import { utilityChoiceOf, utilityModelView, withUtilityProvider } from '../lib/u
 import { AUTOMATIC } from '../lib/voice-settings';
 
 /**
- * Settings → Model providers, Titles & briefs: the model a session is named
- * on and a pull request's brief is written on. Automatic is the server's own
- * model (or none, said so); a provider is the workspace's own credential and
- * one of its models; Off sends nothing. A choice is saved as it is picked.
+ * Settings → Model providers, Titles: the model a session is named on.
+ * Automatic is the server's own model (or none, said so); a provider is the
+ * workspace's own credential and one of its models; Off sends nothing. A choice is saved as it is picked.
  * Read under Suspense, in the screen's `QueryState`.
  */
 export function UtilityModelSection() {

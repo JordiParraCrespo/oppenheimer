@@ -7,13 +7,28 @@ import {
   useSuspenseQueries,
   withCacheOnSuccess,
 } from '@oppenheimer/frontend-core/react';
-import { type UseMutationOptions, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import {
+  type QueryKey,
+  type UseMutationOptions,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { RunsFilter } from '../modules/automations/automation.entity';
-import { composeInbox, type InboxSources, type InboxView } from '../modules/inbox/inbox-item';
-import { type InboxMark, InboxMarkEntity } from '../modules/inbox/inbox-mark.entity';
-import type { InboxReportEntity } from '../modules/inbox/inbox-report.entity';
+import {
+  composeInbox,
+  type InboxSources,
+  type InboxView,
+  inboxItemKeys,
+} from '../modules/inbox/inbox-item';
+import {
+  type InboxMark,
+  InboxMarkEntity,
+  type InboxMarkLookup,
+} from '../modules/inbox/inbox-mark.entity';
+import type { InboxReportEntity, InboxReportWalk } from '../modules/inbox/inbox-report.entity';
 import type { ProjectEntity } from '../modules/projects/project.entity';
+import type { TaskFilter } from '../modules/tasks/task.entity';
 import { automationsKeys } from './automations.keys';
 import { usePendingBotApprovalsQuery } from './bot-approvals.queries';
 import { useBotNoticesQuery } from './bot-notices.queries';
@@ -23,13 +38,16 @@ import { pollWhile } from './live-poll';
 import { useProjectListQuery } from './projects.queries';
 import { usePullRequestQueueQuery } from './pull-requests.queries';
 import { useSessionListPoll, useSessionListQuery } from './sessions.queries';
-import { useTaskListQuery } from './tasks.queries';
+import { useTaskWalkQuery } from './tasks.queries';
 
 /**
- * The failed runs the Inbox shows: the last day's (Decided 2), as many as the
- * API pages at once. One object, so its key is one key.
+ * The failed runs the Inbox shows: every one of the last day's (Decided 2),
+ * walked page by page. One object, so its key is one key.
  */
-const FAILED_RUNS: RunsFilter = { statuses: ['failed'], window: '24h', limit: 100 };
+const FAILED_RUNS: Omit<RunsFilter, 'page' | 'limit'> = { statuses: ['failed'], window: '24h' };
+
+/** The tasks the Inbox shows: those an agent made that wait for their person, asked of the API. */
+const AWAITING_TRIAGE: TaskFilter = { awaitingTriage: true };
 
 /**
  * The occurrences answered from this tab whose source has not caught up yet:
@@ -137,33 +155,27 @@ export const useInboxPullsShown = deviceSwitch('oppenheimer.inbox.pulls');
  */
 export const useUnattendedSessionsShown = deviceSwitch('oppenheimer.inbox.unattended', true);
 
-function useInboxMarksQuery() {
-  const app = useConsumerApp();
-  return { queryKey: inboxKeys.marks(), queryFn: () => app.inbox.findMarks() };
-}
-
-/** The open reports; `inboxReport.changed` refetches them. */
+/** The open reports, every page of them; `inboxReport.changed` refetches them. */
 function useInboxReportsQuery() {
   const app = useConsumerApp();
-  return { queryKey: inboxKeys.reports(), queryFn: () => app.inbox.findReports() };
+  return { queryKey: inboxKeys.reports(), queryFn: () => app.inbox.findOpenReports() };
 }
 
 function useFailedRunsQuery() {
   const app = useConsumerApp();
   return {
-    queryKey: automationsKeys.runList(FAILED_RUNS),
-    queryFn: () => app.automations.findRuns(FAILED_RUNS),
+    queryKey: automationsKeys.runWalk(FAILED_RUNS),
+    queryFn: () => app.automations.findEveryRun(FAILED_RUNS),
   };
 }
 
 /**
- * The Inbox's reads, side by side: the sources, the projects every item is
- * filed under, and the caller's marks. The two pull request scopes, counted
- * as one source, follow on only while pull requests are shown. Each keeps
- * its own key, poll and stream coverage, so a session, a run, an approval, a
- * bot's notice or a report that changes moves the Inbox with it.
+ * The Inbox's sources, side by side: what needs you, and the projects every
+ * item is filed under. Each keeps its own key, poll and stream coverage, so
+ * a session, a run, an approval, a bot's notice or a report that changes
+ * moves the Inbox with it.
  */
-function useInboxQueries() {
+function useInboxSourceQueries() {
   return [
     { ...useSessionListQuery(), ...useSessionListPoll() },
     usePendingBotApprovalsQuery(),
@@ -171,8 +183,7 @@ function useInboxQueries() {
     useBotNoticesQuery(),
     useInboxReportsQuery(),
     useProjectListQuery(),
-    useInboxMarksQuery(),
-    useTaskListQuery(),
+    useTaskWalkQuery(AWAITING_TRIAGE),
   ] as const;
 }
 
@@ -183,15 +194,109 @@ function usePullQueries(shown: boolean) {
   return shown ? [requested, mine] : [];
 }
 
+type SourceQueries = ReturnType<typeof useInboxSourceQueries>;
+type PullQueries = ReturnType<typeof usePullQueries>;
+type Answer<I extends number> = Awaited<ReturnType<SourceQueries[I]['queryFn']>>;
+type PullAnswer = Awaited<ReturnType<PullQueries[number]['queryFn']>>;
+
+/** The sources' answers, in `useInboxSourceQueries`'s order. */
+type SourceAnswers = [Answer<0>, Answer<1>, Answer<2>, Answer<3>, Answer<4>, Answer<5>, Answer<6>];
+
+/** The reads' answers as the composition takes them. */
+function sourcesOf(
+  [sessions, approvals, runs, botNotices, reports, projects, tasks]: SourceAnswers,
+  pulls: readonly (PullAnswer | undefined)[],
+): InboxSources {
+  // In `usePullQueries`'s order; the one place that order is read.
+  const [requested, mine] = pulls;
+  return {
+    sessions,
+    approvals,
+    requested: requested?.items ?? [],
+    mine: mine?.items ?? [],
+    failedRuns: runs.items,
+    botNotices,
+    reports: reports.reports,
+    tasks: tasks.tasks,
+    projects,
+  };
+}
+
+/**
+ * The caller's marks on every item the sources hold, asked by key: one
+ * lookup per read of the Inbox, at a key of its own, so it suspends once,
+ * polls and refreshes with the sources, and is what every mark written moves
+ * at once. It reads the sources through their own keys, joining a fetch
+ * already under way, so it asks about what the Inbox is about to draw. A key
+ * a source brings later sends it to read again (`useAskNewKeys`).
+ */
+function useInboxMarksQuery(sources: SourceQueries, pulls: PullQueries) {
+  const app = useConsumerApp();
+  const queryClient = useQueryClient();
+  const read = <T>(query: { queryKey: QueryKey; queryFn: () => Promise<T> }) =>
+    queryClient.ensureQueryData({ queryKey: query.queryKey, queryFn: query.queryFn });
+  return {
+    queryKey: inboxKeys.markLookup(),
+    queryFn: async (): Promise<InboxMarkLookup> => {
+      const [answers, pullAnswers] = await Promise.all([
+        Promise.all([
+          read(sources[0]),
+          read(sources[1]),
+          read(sources[2]),
+          read(sources[3]),
+          read(sources[4]),
+          read(sources[5]),
+          read(sources[6]),
+        ]),
+        Promise.all(pulls.map(read)),
+      ]);
+      const keys = inboxItemKeys(sourcesOf(answers, pullAnswers));
+      return { keys, marks: await app.inbox.lookupMarks(keys) };
+    },
+  };
+}
+
+/**
+ * Reads the marks again when a source brings a key the last lookup did not
+ * ask (a session that started waiting, an approval just raised): its item is
+ * held back until the lookup answers for it, so a done one never shows for a
+ * moment. The lookup keeps its key, so what it answered before stays on
+ * screen while it reads again; a lookup already under way is replaced, since
+ * it read the sources before the key came.
+ */
+function useAskNewKeys(sources: InboxSources | null, lookup: InboxMarkLookup | undefined): void {
+  const queryClient = useQueryClient();
+  const asked = new Set(lookup?.keys ?? []);
+  const unasked =
+    sources && lookup
+      ? JSON.stringify([...new Set(inboxItemKeys(sources))].filter((key) => !asked.has(key)).sort())
+      : '[]';
+  useEffect(() => {
+    if (unasked === '[]') return;
+    void queryClient.invalidateQueries({ queryKey: inboxKeys.markLookup(), exact: true });
+  }, [queryClient, unasked]);
+}
+
+/** The Inbox's reads: its sources, the pull requests while they are shown, and the marks. */
+function useInboxQueries(pulls: boolean) {
+  const sources = useInboxSourceQueries();
+  const pullQueries = usePullQueries(pulls);
+  return { sources, pullQueries, marks: useInboxMarksQuery(sources, pullQueries) };
+}
+
+/** Every read the Inbox polls and refreshes, as one list. */
+function everyRead({ sources, pullQueries, marks }: ReturnType<typeof useInboxQueries>) {
+  return [...sources, ...pullQueries, marks];
+}
+
 /**
  * The `inbox` poll over every read, as observers of their own: a read's
  * own poll keeps its pace and its hidden-tab bit, and this one pauses on a
  * hidden tab whatever those say. It draws nothing, so it never re-renders.
  */
 function useInboxPoll(pulls: boolean) {
-  const pullQueries = usePullQueries(pulls);
   useQueries({
-    queries: [...useInboxQueries(), ...pullQueries].map(({ queryKey, queryFn }) => ({
+    queries: everyRead(useInboxQueries(pulls)).map(({ queryKey, queryFn }) => ({
       queryKey,
       queryFn,
       ...pollWhile('inbox', true),
@@ -200,43 +305,20 @@ function useInboxPoll(pulls: boolean) {
   });
 }
 
-type InboxReads = ReturnType<typeof useInboxQueries>;
-type Answer<I extends number> = Awaited<ReturnType<InboxReads[I]['queryFn']>>;
-type PullAnswer = Awaited<ReturnType<ReturnType<typeof usePullQueries>[number]['queryFn']>>;
-
-/** What the pull request reads answered, by scope: none while they are hidden or still out. */
-interface PullSources {
-  requested: InboxSources['requested'];
-  mine: InboxSources['mine'];
-}
-
-/** The pull request reads' answers by scope, in `usePullQueries`'s order; the one place that order is read. */
-function pullSources(answers: readonly (PullAnswer | undefined)[]): PullSources {
-  const [requested, mine] = answers;
-  return { requested: requested?.items ?? [], mine: mine?.items ?? [] };
-}
-
-/** The reads' answers as the composition takes them. */
-function sourcesOf(
-  sessions: Answer<0>,
-  approvals: Answer<1>,
+/** The walks that stopped short of their last page, as the first one's reason. */
+function stoppedShort(
   runs: Answer<2>,
-  botNotices: Answer<3>,
   reports: Answer<4>,
-  projects: Answer<5>,
-  tasks: Answer<7>,
-  pulls: PullSources,
-): InboxSources {
-  return {
-    sessions,
-    approvals,
-    ...pulls,
-    failedRuns: runs.items,
-    botNotices,
-    reports,
-    tasks,
-    projects,
-  };
+  tasks: Answer<6>,
+  pulls: readonly (PullAnswer | undefined)[],
+): Error | null {
+  return (
+    runs.stoppedShort ??
+    reports.stoppedShort ??
+    tasks.stoppedShort ??
+    pulls.find((pull) => pull?.stoppedShort)?.stoppedShort ??
+    null
+  );
 }
 
 /**
@@ -244,30 +326,36 @@ function sourcesOf(
  * (a snooze that has ended no longer hides its item): what needs you in
  * order, what you marked done that still does, what is snoozed, and the
  * projects the items are filed under (the Project facet's names). `error`
- * is the first refetch that failed over data already drawn.
+ * is the first refetch that failed over data already drawn, or a walk over
+ * pages (the open reports, the failed runs, the agents' tasks, a queue of
+ * pull requests) that stopped short and kept what it read. `pullsSyncing` holds while the pull
+ * requests are shown and a watched repository is still being read from
+ * GitHub, so the ones drawn may not be all of them.
  *
  * `now` comes from the caller's clock (`useNow`), never read here, so a
  * snooze comes back on the caller's tick. Every read polls as `inbox` while
  * it is mounted (`useInboxPoll`).
  */
-export function useSuspenseInbox(
-  now: number,
-): InboxView & { projects: ProjectEntity[]; answered: ReadonlySet<string>; error: Error | null } {
+export function useSuspenseInbox(now: number): InboxView & {
+  projects: ProjectEntity[];
+  answered: ReadonlySet<string>;
+  error: Error | null;
+  pullsSyncing: boolean;
+} {
   const [pullsShown] = useInboxPullsShown();
   useInboxPoll(pullsShown);
-  const pullQueries = usePullQueries(pullsShown);
-  const [sessions, approvals, runs, botNotices, reports, projects, marks, tasks] =
-    useSuspenseQueries({
-      queries: useInboxQueries(),
-    });
-  const pullResults = useSuspenseQueries({ queries: pullQueries });
+  const reads = useInboxQueries(pullsShown);
+  // The lookup joins the sources' fetches, so they are under way together.
+  const [sessions, approvals, runs, botNotices, reports, projects, tasks, marks] =
+    useSuspenseQueries({ queries: [...reads.sources, reads.marks] });
+  const pullResults = useSuspenseQueries({ queries: reads.pullQueries });
   const [requested, mine] = pullResults.map((result) => result.data);
   const answered = useAnsweredKeys();
   const [unattended] = useUnattendedSessionsShown();
-  const view = useMemo(
+  const sources = useMemo(
     () =>
-      composeInbox(
-        sourcesOf(
+      sourcesOf(
+        [
           sessions.data,
           approvals.data,
           runs.data,
@@ -275,12 +363,8 @@ export function useSuspenseInbox(
           reports.data,
           projects.data,
           tasks.data,
-          pullSources([requested, mine]),
-        ),
-        marks.data,
-        now,
-        answered,
-        { unattended },
+        ],
+        [requested, mine],
       ),
     [
       sessions.data,
@@ -292,11 +376,16 @@ export function useSuspenseInbox(
       tasks.data,
       requested,
       mine,
-      marks.data,
-      now,
-      answered,
-      unattended,
     ],
+  );
+  useAskNewKeys(sources, marks.data);
+  const view = useMemo(
+    () =>
+      composeInbox(sources, marks.data.marks, now, answered, {
+        unattended,
+        asked: new Set(marks.data.keys),
+      }),
+    [sources, marks.data, now, answered, unattended],
   );
   const error =
     sessions.error ??
@@ -307,8 +396,11 @@ export function useSuspenseInbox(
     reports.error ??
     projects.error ??
     tasks.error ??
-    marks.error;
-  return { ...view, projects: projects.data, answered, error };
+    marks.error ??
+    stoppedShort(runs.data, reports.data, tasks.data, [requested, mine]);
+  // A watched repository not read whole yet: the pull requests drawn may not be all of them.
+  const pullsSyncing = [requested, mine].some((pull) => pull?.syncing === true);
+  return { ...view, projects: projects.data, answered, error, pullsSyncing };
 }
 
 /**
@@ -317,40 +409,27 @@ export function useSuspenseInbox(
  */
 export function useInboxCount(now: number): number | undefined {
   const [pullsShown] = useInboxPullsShown();
-  const results = useQueries({ queries: useInboxQueries() });
-  const pullResults = useQueries({ queries: usePullQueries(pullsShown) });
+  const reads = useInboxQueries(pullsShown);
+  const results = useQueries({ queries: [...reads.sources, reads.marks] });
+  const marks = results[results.length - 1];
+  const pullResults = useQueries({ queries: reads.pullQueries });
   const answered = useAnsweredKeys();
   const [unattended] = useUnattendedSessionsShown();
-  const [sessions, approvals, runs, botNotices, reports, projects, marks, tasks] = results;
-  if (
-    !sessions?.data ||
-    !approvals?.data ||
-    !runs?.data ||
-    !botNotices?.data ||
-    !reports?.data ||
-    !projects?.data ||
-    !marks?.data ||
-    !tasks?.data ||
-    pullResults.some((result) => !result.data)
-  ) {
-    return undefined;
-  }
-  return composeInbox(
-    sourcesOf(
-      sessions.data as Answer<0>,
-      approvals.data as Answer<1>,
-      runs.data as Answer<2>,
-      botNotices.data as Answer<3>,
-      reports.data as Answer<4>,
-      projects.data as Answer<5>,
-      tasks.data as Answer<7>,
-      pullSources(pullResults.map((result) => result.data as PullAnswer)),
-    ),
-    marks.data as InboxMarkEntity[],
-    now,
-    answered,
-    { unattended },
-  ).open.length;
+  const answers = results.slice(0, -1).map((result) => result.data);
+  const sources =
+    answers.every((data) => data !== undefined) && pullResults.every((result) => result.data)
+      ? sourcesOf(
+          answers as SourceAnswers,
+          pullResults.map((result) => result.data as PullAnswer),
+        )
+      : null;
+  const lookup = marks?.data as InboxMarkLookup | undefined;
+  useAskNewKeys(sources, lookup);
+  if (!sources || !lookup) return undefined;
+  return composeInbox(sources, lookup.marks, now, answered, {
+    unattended,
+    asked: new Set(lookup.keys),
+  }).open.length;
 }
 
 /**
@@ -361,8 +440,7 @@ export function useInboxCount(now: number): number | undefined {
 export function useRefreshInbox(): { refresh: () => void; refreshing: boolean } {
   const queryClient = useQueryClient();
   const [pullsShown] = useInboxPullsShown();
-  const pullQueries = usePullQueries(pullsShown);
-  const keys = [...useInboxQueries(), ...pullQueries].map((query) => query.queryKey);
+  const keys = everyRead(useInboxQueries(pullsShown)).map((query) => query.queryKey);
   const [refreshing, setRefreshing] = useState(false);
   const refresh = () => {
     if (refreshing) return;
@@ -382,43 +460,63 @@ export interface PutInboxMarkVariables {
 }
 
 interface MarksContext {
-  previous?: InboxMarkEntity[];
+  previous?: InboxMarkLookup;
 }
 
 /**
- * Writes the marks list at once, so the row moves on the click, and returns
- * what it held so a refusal can put it back.
+ * The marks with `keys` taking `next`: every row on those keys goes, and
+ * `next` comes in their place (none, to clear them), and the keys count as
+ * asked. Rows on other keys, a write still in flight among them, are left as
+ * they are. Both the click and the server's answer go through it, for one
+ * occurrence or a selection.
+ */
+function replaceMarks(
+  lookup: InboxMarkLookup | undefined,
+  keys: Iterable<string>,
+  next: readonly InboxMarkEntity[],
+): InboxMarkLookup | undefined {
+  if (!lookup) return lookup;
+  const replaced = new Set(keys);
+  return {
+    keys: [...new Set([...lookup.keys, ...replaced])],
+    marks: [...lookup.marks.filter((mark) => !replaced.has(mark.itemKey)), ...next],
+  };
+}
+
+/** Writes `next` on `keys` into the lookup. */
+function setMarks(
+  queryClient: ReturnType<typeof useQueryClient>,
+  keys: Iterable<string>,
+  next: readonly InboxMarkEntity[],
+): void {
+  queryClient.setQueryData<InboxMarkLookup>(inboxKeys.markLookup(), (lookup) =>
+    replaceMarks(lookup, keys, next),
+  );
+}
+
+/**
+ * Writes the marks at once, so the row moves on the click, and returns what
+ * the lookup held so a refusal can put it back. A lookup under way (a poll,
+ * or one asking a source's new keys) read the marks before this write, so it
+ * is cancelled first: answering late, it would put the old mark back. The
+ * write moves the lookup it is cancelled back to, and the next read asks again.
  */
 async function writeMarks(
   queryClient: ReturnType<typeof useQueryClient>,
-  update: (marks: InboxMarkEntity[]) => InboxMarkEntity[],
+  keys: Iterable<string>,
+  next: readonly InboxMarkEntity[],
 ): Promise<MarksContext> {
-  const cancelled = queryClient.cancelQueries({ queryKey: inboxKeys.marks() });
-  const previous = queryClient.getQueryData<InboxMarkEntity[]>(inboxKeys.marks());
-  queryClient.setQueryData<InboxMarkEntity[]>(inboxKeys.marks(), (marks) =>
-    marks ? update(marks) : marks,
-  );
+  // Cancelling puts the lookup back as it was before the fetch, at once, so
+  // the write goes on after it, not before.
+  const cancelled = queryClient.cancelQueries({ queryKey: inboxKeys.markLookup(), exact: true });
+  const previous = queryClient.getQueryData<InboxMarkLookup>(inboxKeys.markLookup());
+  setMarks(queryClient, keys, next);
   await cancelled;
   return { previous };
 }
 
-/**
- * The marks list with `keys` taking `next`: every row on those keys goes, and
- * `next` comes in their place (none, to clear them). Rows on other keys, a
- * write still in flight among them, are left as they are. Both the click and
- * the server's answer go through it, for one occurrence or a selection.
- */
-function replaceMarks(
-  marks: readonly InboxMarkEntity[] | undefined,
-  keys: Iterable<string>,
-  next: readonly InboxMarkEntity[],
-): InboxMarkEntity[] {
-  const replaced = new Set(keys);
-  return [...(marks ?? []).filter((mark) => !replaced.has(mark.itemKey)), ...next];
-}
-
 function restoreMarks(queryClient: ReturnType<typeof useQueryClient>, context?: MarksContext) {
-  if (context?.previous) queryClient.setQueryData(inboxKeys.marks(), context.previous);
+  if (context?.previous) queryClient.setQueryData(inboxKeys.markLookup(), context.previous);
   void queryClient.invalidateQueries({ queryKey: inboxKeys.marks() });
 }
 
@@ -434,19 +532,15 @@ export function usePutInboxMark(
   const queryClient = useQueryClient();
   return useMutation({
     ...withCacheOnSuccess(options, (saved) => {
-      queryClient.setQueryData<InboxMarkEntity[]>(inboxKeys.marks(), (marks) =>
-        replaceMarks(marks, [saved.itemKey], [saved]),
-      );
+      setMarks(queryClient, [saved.itemKey], [saved]);
     }),
     mutationFn: ({ itemKey, mark, until }: PutInboxMarkVariables) =>
       app.inbox.putMark(itemKey, mark, until),
     onMutate: ({ itemKey, mark, until }) =>
-      writeMarks(queryClient, (marks) =>
-        replaceMarks(
-          marks,
-          [itemKey],
-          [new InboxMarkEntity(itemKey, mark, until ?? null, new Date())],
-        ),
+      writeMarks(
+        queryClient,
+        [itemKey],
+        [new InboxMarkEntity(itemKey, mark, until ?? null, new Date())],
       ),
     onError: (error, variables, context, mutation) => {
       restoreMarks(queryClient, context);
@@ -466,7 +560,7 @@ export function useDeleteInboxMark(
       queryClient.invalidateQueries({ queryKey: inboxKeys.marks() }),
     ),
     mutationFn: (itemKey: string) => app.inbox.deleteMark(itemKey),
-    onMutate: (itemKey) => writeMarks(queryClient, (marks) => replaceMarks(marks, [itemKey], [])),
+    onMutate: (itemKey) => writeMarks(queryClient, [itemKey], []),
     onError: (error, itemKey, context, mutation) => {
       restoreMarks(queryClient, context);
       return options?.onError?.(error, itemKey, context, mutation);
@@ -498,27 +592,23 @@ export function usePutInboxMarks(
     // in flight keeps its provisional row.
     ...withCacheOnSuccess(options, (saved, { itemKeys }) => {
       const keys = new Set(itemKeys);
-      queryClient.setQueryData<InboxMarkEntity[]>(inboxKeys.marks(), (marks) =>
-        replaceMarks(
-          marks,
-          keys,
-          saved.filter((mark) => keys.has(mark.itemKey)),
-        ),
+      setMarks(
+        queryClient,
+        keys,
+        saved.filter((mark) => keys.has(mark.itemKey)),
       );
     }),
     mutationFn: ({ itemKeys, mark, until }: PutInboxMarksVariables) =>
       app.inbox.putMarks(itemKeys, mark, until),
     onMutate: ({ itemKeys, mark, until }) =>
-      writeMarks(queryClient, (marks) =>
-        replaceMarks(
-          marks,
-          itemKeys,
-          mark === null
-            ? []
-            : itemKeys.map(
-                (itemKey) => new InboxMarkEntity(itemKey, mark, until ?? null, new Date()),
-              ),
-        ),
+      writeMarks(
+        queryClient,
+        itemKeys,
+        mark === null
+          ? []
+          : itemKeys.map(
+              (itemKey) => new InboxMarkEntity(itemKey, mark, until ?? null, new Date()),
+            ),
       ),
     onError: (error, variables, context, mutation) => {
       restoreMarks(queryClient, context);
@@ -582,8 +672,15 @@ export function useAnswerInboxReport(
   const queryClient = useQueryClient();
   return useMutation({
     ...withCacheOnSuccess(options, (answered) => {
-      queryClient.setQueryData<InboxReportEntity[]>(inboxKeys.reports(), (reports) =>
-        reports?.map((report) => (report.id === answered.id ? answered : report)),
+      queryClient.setQueryData<InboxReportWalk>(inboxKeys.reports(), (walk) =>
+        walk
+          ? {
+              ...walk,
+              reports: walk.reports.map((report) =>
+                report.id === answered.id ? answered : report,
+              ),
+            }
+          : walk,
       );
     }),
     mutationFn: ({ id, text }: AnswerInboxReportVariables) => app.inbox.answerReport(id, text),

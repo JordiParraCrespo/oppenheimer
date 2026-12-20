@@ -37,10 +37,14 @@ export class RouteWhatsappChatsCommandHandler
 
   async execute(command: RouteWhatsappChatsCommand): Promise<void> {
     const { scope, route, botId } = command;
-    const { account, rows } = await this.routes.of(scope, command.accountId);
+    const { account, rows } = await this.routes.byIds(scope, command.accountId, command.chatIds);
     if (!account.ownerPhone) throw new AppError(WhatsappErrors.OWNER_NOT_CONFIRMED);
     if (route === 'bot' && botId) await this.queryBus.execute(new FindBotQuery({ scope, botId }));
-    const changes = whatsappRouteChanges(account, rows, command.chatIds, route, botId);
+    const allowed = await this.grants.count({
+      organizationId: account.organizationId,
+      accountId: account.id,
+    });
+    const changes = whatsappRouteChanges(account, rows, command.chatIds, route, botId, allowed);
     if ('kind' in changes) throw refusalOf(changes);
     for (const grant of changes.delete) await this.grants.delete(grant);
     for (const grant of changes.save) await this.grants.save(grant);

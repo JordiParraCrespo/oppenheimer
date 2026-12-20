@@ -3,7 +3,7 @@ import { type BoardFilter, filingOf } from '@oppenheimer/frontend-consumer';
 import {
   useCreateTask,
   useDeleteTask,
-  useSuspensePlan,
+  useSuspenseTaskDialog,
   useUpdateTask,
   useVoiceDictation,
 } from '@oppenheimer/frontend-consumer/react';
@@ -18,7 +18,7 @@ import { TaskSessionsRow } from './task-sessions-row';
 import { TaskWorkedByRow } from './task-worked-by-row';
 
 /**
- * The task dialog's body: the task (or a new one's values, filed where the
+ * The task dialog's body: the task, read by its id (or a new one's values, filed where the
  * board is filtered), the projects and milestones its rows offer, and the three
  * writes. The form takes values and hands them back. It reads under
  * Suspense, in the dialog's `QueryState`; a refetch that fails keeps the
@@ -39,8 +39,7 @@ export function TaskEditor({
   const resolveError = useErrorMessage();
   const voice = useVoiceDictation();
   const today = useToday();
-  const { tasks, projects, milestones, error } = useSuspensePlan();
-  const task = taskId ? tasks.find((row) => row.id === taskId) : undefined;
+  const { task, projects, milestones, error } = useSuspenseTaskDialog(taskId);
   const [deleting, setDeleting] = useState(false);
   // Only Remove from TODO pressed in this dialog, not a copy of the task's flag, which another
   // writer may change while it is open: the row shows the live flag, and Save sends `offTodo`

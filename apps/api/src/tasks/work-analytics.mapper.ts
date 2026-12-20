@@ -1,6 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import type { WorkMilestone, WorkReport, WorkRow } from './domain/work-analytics.policy';
+import { toPageMeta } from '@oppenheimer/backend-core';
+import type {
+  WorkMilestoneName,
+  WorkOpenMilestone,
+  WorkReport,
+  WorkRow,
+} from './domain/work-analytics.policy';
 import type { WorkAnalyticsResponseDto, WorkRowDto } from './dtos/work-analytics.response.dto';
+import {
+  WorkMilestonesMetaDto,
+  WorkMilestonesResponseDto,
+} from './dtos/work-milestones.response.dto';
 
 const round = (value: number | null, places = 2) =>
   value === null ? null : Math.round(value * 10 ** places) / 10 ** places;
@@ -15,9 +25,9 @@ export class WorkAnalyticsMapper {
     projectId: string | null;
     days: readonly string[];
     weeks: readonly string[];
-    truncated: boolean;
+    openMilestones: number;
     measuredFrom: string | null;
-    milestones: readonly WorkMilestone[];
+    milestones: readonly WorkMilestoneName[];
     report: WorkReport;
   }): WorkAnalyticsResponseDto {
     const { report } = input;
@@ -47,7 +57,7 @@ export class WorkAnalyticsMapper {
       projectId: input.projectId,
       days: [...input.days],
       weeks: [...input.weeks],
-      truncated: input.truncated,
+      openMilestones: input.openMilestones,
       tiles: {
         completed: report.completed,
         created: report.created,
@@ -70,7 +80,22 @@ export class WorkAnalyticsMapper {
         doing: round(week.doing),
         review: round(week.review),
       })),
-      milestones: report.milestones.map((milestone) => ({
+      todoMeasuredFrom: input.measuredFrom,
+      todo: report.todo,
+      projects: report.projects.map((value) => row(value, false)),
+      milestoneRows: report.milestoneRows.map((value) => row(value, true)),
+    };
+  }
+
+  /** A page of the open milestones, each with the outlook its pace gives it. */
+  toMilestonesResponse(input: {
+    rows: readonly WorkOpenMilestone[];
+    total: number;
+    page: number;
+    limit: number;
+  }): WorkMilestonesResponseDto {
+    return Object.assign(new WorkMilestonesResponseDto(), {
+      data: input.rows.map((milestone) => ({
         milestoneId: milestone.id,
         name: milestone.name,
         projectId: milestone.projectId,
@@ -81,11 +106,10 @@ export class WorkAnalyticsMapper {
         late: milestone.late,
         pacePerWeek: round(milestone.pacePerWeek, 1) ?? 0,
       })),
-      milestonesTruncated: report.milestonesTruncated,
-      todoMeasuredFrom: input.measuredFrom,
-      todo: report.todo,
-      projects: report.projects.map((value) => row(value, false)),
-      milestoneRows: report.milestoneRows.map((value) => row(value, true)),
-    };
+      meta: Object.assign(
+        new WorkMilestonesMetaDto(),
+        toPageMeta({ count: input.total, page: input.page, limit: input.limit }),
+      ),
+    });
   }
 }

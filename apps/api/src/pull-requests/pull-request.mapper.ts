@@ -1,9 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type {
-  PullRequestAnalyticsRange,
-  PullRequestLane,
-  PullRequestQueueName,
-} from '@oppenheimer/shared';
+import type { PullRequestAnalyticsRange, PullRequestLane } from '@oppenheimer/shared';
 import type {
   ClosedPullRequestSnapshot,
   PullRequestRead,
@@ -18,7 +14,6 @@ import type {
   GithubReviewComment,
   GithubTimelineItem,
 } from '../github/infrastructure/github-pulls.port';
-import type { ReviewSessionRow } from './database/review-session.repository.port';
 import {
   type AnalyticsWindow,
   barOf,
@@ -43,7 +38,6 @@ import type {
   PullRequestCommentDto,
   PullRequestDetailResponseDto,
   PullRequestFileDto,
-  PullRequestQueueResponseDto,
   PullRequestReviewerDto,
   PullRequestRowDto,
   UnreadableRepositoryDto,
@@ -59,8 +53,6 @@ export type LivePullRequestAnalytics = Omit<
   PullRequestAnalyticsResponseDto,
   'ci' | 'agentFunnel' | 'reviewSessions'
 >;
-
-import type { ReviewSessionDto } from './dtos/review-session.response.dto';
 
 const LANES: PullRequestLane[] = ['deep', 'medium', 'quick'];
 
@@ -102,43 +94,6 @@ export class PullRequestMapper {
       ),
       draft: pull.draft,
       htmlUrl: pull.htmlUrl,
-    };
-  }
-
-  toQueue(
-    rows: PullRequestRowDto[],
-    scope: PullRequestQueueName,
-    viewerLogin: string | null,
-    reads: RepositoryPulls<PullRequestSnapshot>[],
-  ): PullRequestQueueResponseDto {
-    const items = (scope === 'all' ? [...rows] : rows.filter((row) => row.scope === scope)).sort(
-      queueOrder,
-    );
-    const count = (predicate: (row: PullRequestRowDto) => boolean) =>
-      items.filter(predicate).length;
-    return {
-      items,
-      scopes: {
-        all: rows.length,
-        mine: rows.filter((row) => row.scope === 'mine').length,
-        requested: rows.filter((row) => row.scope === 'requested').length,
-        watching: rows.filter((row) => row.scope === 'watching').length,
-      },
-      lanes: {
-        deep: count((r) => r.lane === 'deep'),
-        medium: count((r) => r.lane === 'medium'),
-        quick: count((r) => r.lane === 'quick'),
-      },
-      readyToMerge: count((row) => row.blocker === null),
-      withConflicts: count((row) => row.blocker === 'conflicts'),
-      oldestWaitingSeconds: items.length
-        ? Math.max(...items.map((row) => row.waitingSeconds))
-        : null,
-      viewerLogin,
-      // This read left pull requests for the next one, so there are more rows
-      // to come: the client polls while that holds.
-      filling: reads.some((read) => read.deferred > 0),
-      unreadable: this.toUnreadable(reads),
     };
   }
 
@@ -184,21 +139,6 @@ export class PullRequestMapper {
       })),
       reviewers: this.reviewersOf(snapshot),
       viewerLogin,
-    };
-  }
-
-  toReviewSession(row: ReviewSessionRow): ReviewSessionDto {
-    return {
-      sessionId: row.sessionId,
-      installationId: row.installationId,
-      githubRepoId: row.githubRepoId,
-      number: row.number,
-      repository: row.repository,
-      title: row.title,
-      headRef: row.headRef,
-      hostId: row.hostId,
-      state: row.state,
-      createdAt: row.createdAt.toISOString(),
     };
   }
 
@@ -433,11 +373,6 @@ export class PullRequestMapper {
     for (const login of snapshot.pull.requestedReviewers) reviewed.set(login, 'requested');
     return [...reviewed.entries()].map(([login, state]) => ({ login, state }));
   }
-}
-
-/** The queue's one order: the deepest reading first, and within a lane the longest wait. */
-function queueOrder(a: PullRequestRowDto, b: PullRequestRowDto): number {
-  return LANES.indexOf(a.lane) - LANES.indexOf(b.lane) || b.waitingSeconds - a.waitingSeconds;
 }
 
 /** Top-level directories, most-touched first; a file at the root counts as `/`. */

@@ -1,6 +1,6 @@
 ---
 title: GitHub and pull requests
-description: Connecting GitHub by installing the Oppenheimer GitHub App, which repositories sessions can reach and how git access works in a session, and the Pull requests section as built (PR queue, the review deck, lanes, filters, merging, Description, Changes, review sessions, Analytics, Watched repositories).
+description: Connecting GitHub by installing the Oppenheimer GitHub App, which repositories sessions can reach and how git access works in a session, watched repositories, and GitHub analytics.
 sidebar_position: 9
 ---
 
@@ -18,55 +18,24 @@ Only repositories an installation covers appear in the pickers. Archived reposit
 ## Git in a session
 
 - A worktree session clones the repository onto a branch of its own, `oppenheimer/<slug>`, cut from the base branch you picked.
-- Git authenticates through a credential helper the runner sets up for that session: it hands git a **one-hour token scoped to the session's repositories**, minted by Oppenheimer when needed. No GitHub token is written to the host's disk. Separately, when the deployment has a key for it (`GITHUB_USER_TOKEN_KEY`), connecting GitHub keeps your own GitHub user token, encrypted in Oppenheimer's database, so the Pull requests section can comment, review and merge as you; it is refreshed as needed and dropped when it can no longer be opened or refreshed, and you are asked to connect again.
+- Git authenticates through a credential helper the runner sets up for that session: it hands git a **one-hour token scoped to the session's repositories**, minted by Oppenheimer when needed. No GitHub token is written to the host's disk. Separately, when the deployment has a key for it (`GITHUB_USER_TOKEN_KEY`), connecting GitHub keeps your own GitHub user token, encrypted in Oppenheimer's database, so the Inbox and your bots can comment, review and merge as you; it is refreshed as needed and dropped when it can no longer be opened or refreshed, and you are asked to connect again.
 - Deleting a session pushes its branch if it has commits, then removes the worktree.
 - There is no "Create pull request" button. The agent opens pull requests itself, for example with `gh pr create` (install `gh` on the host), and can then run `runner sessions watch-pr <number>` to be woken when its checks finish, it is reviewed or commented on, or it merges.
 - A folder session uses your own git credentials on the host, not the App.
 
-## Pull requests
+## Watched repositories
 
-The **Pull requests** rail item has two views in its sidebar, **PR queue** and **Review**, a link to **Analytics** (the GitHub tab of the Analytics rail item), and **For review** listing your review sessions by repository.
+**Settings → Watched repositories** picks the repositories whose pull requests Analytics' GitHub tab counts.
 
-### The PR queue
+## Analytics
 
-The queue reads the open pull requests of the repositories you watch.
-
-- **Whose**: **All**, **Mine** (opened by you or your sessions), **Review requests** (someone asked for your review), **Watching** (the rest).
-- **Lanes**: each pull request is placed in **Deep**, **Medium** or **Quick** by its difficulty. The order is fixed: Deep first, then Medium, then Quick, the longest wait first within a lane.
-- **Filters**: a repository picker, a search over title, repository, number and author, and facets for Difficulty, Checks (passing, failing, running) and Waiting (under 1 hour, 1 hour to 1 day, over 1 day). Filters live in the address.
-- Each row shows the lane, title, size, checks, conflicts and how long it has waited, with **Review** (opens the changes) and **Merge** (squash and merge into the base, after a confirm).
-- Keys: `j` and `k` move, Enter opens, `/` searches, `N` starts the review deck on the next one.
-
-**Settings → Watched repositories** picks the repositories whose pull requests fill the Watching tab, even when nobody asked for your review.
-
-### Review: one pull request at a time
-
-**Review** walks the queue as a deck of cards, in the queue's order, with the scope and filters it was opened from. **Review next** in the queue opens it.
-
-- Each card shows the pull request's title, author and lane, a **brief** (one sentence of what it changes, the pictures from its description, a few points and where to look first), and its checks, conflicts, size and wait.
-- The brief is written by the deployment's language model from the description and the diff, once per head commit. Where no model is configured it is taken from the author's description instead. The card says which.
-- Pictures the description links to are shown when your browser can load them; pictures attached to a private repository's pull request usually cannot be, and are left out.
-- **Previous** (`←`) and **Next** (`→`) step through the cards without acting on them.
-- Actions, each of which moves to the next card: on your own pull requests **Merge** (`M`, press twice) and **Comment** (`C`); on others' **Approve** (`A`), **Approve and merge** (`M`, press twice) and **Request changes** (`C`). A held key does nothing after its first press.
-- A card stays at the high level and never shows the diff: **Review in depth** on the card (Enter) opens the pull request's page on its description (the diff is a tab away), and Back returns to the same card.
-- After the last card you can walk them again or go back to the queue.
-
-### One pull request
-
-- **Description**: the header (state, lane, number, title, author, head and base branches), the author's description with Edit on GitHub, and a rail with merge status, reviews, comments and checks. Where a bot recorded CI findings, each failing check shows its cause, whether it is flaky and the suggested action.
-- **Changes**: the diff, unified or split, with a file list, Viewed marks and line comments. Comments are pending until you submit a review.
-- **Submit review**: **Comment**, **Approve**, **Approve and merge** (merges now when GitHub allows, otherwise turns on GitHub's auto-merge so it merges once required checks pass), or **Request changes**. Reviews and merges are made as you on GitHub, and GitHub's branch rules still apply; if GitHub will not allow it, the pull request waits.
-- **Chat**: **Start review session** starts Claude Code on one of your online hosts (the chip picks which), in a worktree of the pull request's head branch. It reads the diff, opens with two or three lines (what it changes, the riskiest part, where to look first), then waits for your questions; it asks before every edit and command. Review sessions are listed under For review, never under Sessions. Pull requests from forks cannot be checked out yet.
-
-### Analytics
-
-The **GitHub** tab of **Analytics** (the sidebar's Analytics opens it; the old `/pulls/analytics` address lands there too). It shares the range picked at the top of Analytics (today, 7, 30 or 90 days) and shows your review on watched repositories: pull requests created and merged per day, how many you reviewed, the median wait for review and time to merge, agent sessions against people, the lane mix, and what holds open pull requests now.
+The **GitHub** tab of **Analytics**. It shares the range picked at the top of Analytics (today, 7, 30 or 90 days) and shows your review on watched repositories: pull requests created and merged per day, how many you reviewed, the median wait for review and time to merge, agent sessions against people, the lane mix, and what holds open pull requests now.
 
 Below those, the same repositories and period from what Oppenheimer keeps:
 
-- **CI failures diagnosed**: the failing checks you or a bot looked into (one per check and head commit, not every red run), the share diagnosed as flaky, which checks fail most, whether the change caused them, and the latest diagnoses with their cause, each opening its pull request. A period nobody looked into says so rather than showing a clean record.
+- **CI failures diagnosed**: the failing checks you or a bot looked into (one per check and head commit, not every red run), the share diagnosed as flaky, which checks fail most, whether the change caused them, and the latest diagnoses with their cause, each opening its pull request on GitHub. A period nobody looked into says so rather than showing a clean record.
 - **Pull requests your sessions followed**: the ones an agent asked to follow (`runner sessions watch-pr`), how many merged or closed, and the share merged. A followed pull request that is still open, or that closed past what one read takes, is counted apart; when the read is capped the share reads "at least".
-- **Review sessions**: the pull requests you reviewed in a session, and how long each review took, from its start to the session's first stop or close (a restart does not move it). The median and p75 count the finished ones; a review still running is counted as open, never as a time.
+- **Review sessions**: the pull requests reviewed in a session a bot started (each opening its session), and how long each review took, from its start to the session's first stop or close (a restart does not move it). The median and p75 count the finished ones; a review still running is counted as open, never as a time.
 
 Beside the range, a **Project** picker narrows Analytics to one project (it is shown on every tab that has projects; the AI tab narrows to that project's sessions, its year of activity included). On the GitHub tab it counts only the pull requests of the project's repositories among the ones you watch. A project with no repositories says so and links to the project; a project whose repositories you do not watch says so and links to **Watched repositories**. A link to a project that was archived or deleted opens on **All projects**. The pick lives in the address with the range, so it survives a reload and switching tabs.
 

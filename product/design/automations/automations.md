@@ -52,14 +52,40 @@ fired, guarded and dispatched is `automations-architecture.md`; the tables and m
   with a search over names, each row's glyph (a clock, or GitHub's mark
   when an event can start it) and its mono meta — Running, Paused, the wait
   to the next slot, else its run count. The selected automation expands its
-  last six runs; each opens the run view.
+  last six runs; each opens the run view. **Changed 2026-12-19:** the
+  sidebar, the Automations and Bot routines tabs, the Runs tab's
+  Automation facet and the Calendar read the API a page at a time instead
+  of every automation in one answer, which the console then narrowed,
+  counted and grouped in the browser. `GET /v1/automations` and `GET
+  /v1/automations/routines` take `status` (all, active, paused), `trigger`, `q` (the
+  name, or for an automation its project's; `%` and `_` literal), `page`
+  and `limit` (25, up to 100) and answer `{ data, meta: { total, page,
+  limit, totalPages }, counts, facets }`, oldest first with the id breaking
+  ties: `counts` is each status pill's count under the other filters,
+  `facets` the projects (or bots) and trigger sources some live row has.
+  The two tabs keep their pill, facets and page in the address and draw
+  the API's counts and pager; the sidebar reads 50 at a time under its
+  search, All counts every automation the search keeps, a group counts its
+  own once every page is read, and **Load *n* more** reads the next, a page
+  that fails saying so with Try again; the Automation facet lists the
+  first 20 matches of what was typed and "*n* more: type to narrow"; the
+  Calendar walks the scheduled, unpaused automations a hundred at a time
+  and says so when it could not read them all. `opp automations list`
+  walks every page; the MCP server's `list_automations` takes `page`,
+  `limit`, `status` and `search`.
 - **The overview** is one frame, `EditorPage` with its wide body, mounted by
   the layout route; each tab is a route of its own, so the address says
   which is open. The run-history chart is thirty bars of the viewer's local
   days, drawn from the first visit: with no runs yet it is the empty axis,
   not absent (2026-09-28). The table's row menu edits, runs now, pauses or resumes, duplicates
   and deletes. The Runs tab keeps its status pill, facets (automation,
-  project, window) and page in the URL; a page is ten runs. The status
+  project, window) and page in the URL; a page is ten runs. **Changed 2026-12-20:** `GET
+  /v1/automation-runs` answers `{ data, meta: { total, page, limit,
+  totalPages }, counts }`, the shape of the automations list, in place of
+  `{ items, total, page, limit, counts }`; the Inbox's failed runs walk its
+  pages by `totalPages`, and a `page` past 1,000,000, the bound of every
+  offset list, is a 400, where a page whose offset Postgres could not read
+  was a 500. The status
   pills and the facets share one row in every locale: a facet caps its
   width and truncates a long name, and when the row still cannot hold
   them the facets wrap as one group, never the window alone. The unset

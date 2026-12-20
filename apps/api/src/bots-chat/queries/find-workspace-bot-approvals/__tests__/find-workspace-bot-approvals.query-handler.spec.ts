@@ -44,7 +44,7 @@ describe('FindWorkspaceBotApprovalsQueryHandler', () => {
   it("names each card's bot, in the order the store read them, through the caller's scope", async () => {
     const ops = approval('bot-ops');
     const docs = approval('bot-docs');
-    const { handler, approvals, botRepo } = setup(
+    const { handler, botRepo } = setup(
       [ops, docs],
       [
         { id: 'bot-docs', name: 'Docs' },
@@ -58,12 +58,23 @@ describe('FindWorkspaceBotApprovalsQueryHandler', () => {
       { approval: ops, botName: 'Ops' },
       { approval: docs, botName: 'Docs' },
     ]);
-    expect(approvals.findInWorkspace).toHaveBeenCalledWith(
-      scope,
-      'pending',
-      WORKSPACE_BOT_APPROVALS_MAX,
-    );
     expect(botRepo.findAll).toHaveBeenCalledWith(scope);
+  });
+
+  /**
+   * Past 100 pending cards (one per bot, so past 100 bots) the oldest left
+   * the Inbox. Pending is read whole; a history status keeps its cap.
+   */
+  it('reads every pending card, and only the newest of a decided status', async () => {
+    const { handler, approvals } = setup([], []);
+
+    await handler.execute(new FindWorkspaceBotApprovalsQuery(scope, 'pending'));
+    await handler.execute(new FindWorkspaceBotApprovalsQuery(scope, 'denied'));
+
+    expect(vi.mocked(approvals.findInWorkspace).mock.calls).toEqual([
+      [scope, 'pending', null],
+      [scope, 'denied', WORKSPACE_BOT_APPROVALS_MAX],
+    ]);
   });
 
   it('leaves out a card whose bot the caller cannot read', async () => {

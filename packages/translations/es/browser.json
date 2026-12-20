@@ -178,10 +178,6 @@
       "noMatch": "Nada coincide con «{{query}}»."
     },
     "error": "Algo ha ido mal",
-    "comingToMobile": {
-      "title": "Próximamente en el móvil",
-      "pullRequests": "Revisa las pull requests que te necesitan."
-    },
     "projectFilter": {
       "label": "Proyecto",
       "all": "Todos los proyectos",
@@ -484,6 +480,10 @@
       "PROFILE_CLIENT_013": "No hemos podido eliminar tu cuenta. No se ha borrado nada.",
       "PROFILE_CLIENT_014": "No hemos podido cambiar Mostrar las sesiones en la app de Claude. Sigue como estaba.",
       "PROFILE_CLIENT_015": "No hemos podido cambiar el tiempo de inactividad. Sigue como estaba.",
+      "INBOX_CLIENT_007": "No se han podido cargar algunos informes. La Bandeja muestra los que sí.",
+      "AUTOMATIONS_CLIENT_010": "No se han podido cargar algunas ejecuciones fallidas. La Bandeja muestra las que sí.",
+      "AUTOMATIONS_CLIENT_011": "No se han podido cargar algunas automatizaciones programadas. El calendario muestra las ejecuciones de las que sí.",
+      "TASKS_CLIENT_013": "No se han podido cargar algunas tareas. Se muestran las que sí.",
       "FLAG_001": "Ese feature flag no existe.",
       "FLAG_002": "Esas reglas de segmentación no son válidas para este flag.",
       "FLAG_003": "Esta funcionalidad no está disponible en este momento.",
@@ -1290,7 +1290,7 @@
       "sessions": "Sesiones",
       "search": "Buscar sesiones",
       "clearSearch": "Borrar búsqueda",
-      "noMatches": "Ninguna sesión coincide con “{{query}}”.",
+      "noMatches": "Ninguna sesión abierta coincide con “{{query}}”.",
       "empty": "Todavía no hay proyectos. El primero que crees aparecerá aquí con sus sesiones.",
       "emptyProject": "Todavía no hay sesiones.",
       "startOne": "Empieza una",
@@ -1336,7 +1336,17 @@
       "allHidden": "Todos los proyectos están ocultos. Vuelve a mostrarlos desde el menú de filtros.",
       "noSessions": "Todavía no hay sesiones. Empieza una con Nueva sesión, arriba.",
       "noPinned": "No hay sesiones fijadas. Fija una desde su menú, o desactiva Solo fijadas en el menú de filtros.",
-      "noSessionsPhone": "Aún no hay sesiones. Empieza una desde la consola en tu ordenador; aparecerá aquí."
+      "noSessionsPhone": "Aún no hay sesiones. Empieza una desde la consola en tu ordenador; aparecerá aquí.",
+      "deleted": {
+        "title": "Eliminadas",
+        "empty": "No hay sesiones eliminadas.",
+        "noMatches": "Ninguna sesión eliminada coincide con “{{query}}”.",
+        "loadFailed": "No se han podido cargar tus sesiones eliminadas.",
+        "searchFailed": "No se han podido buscar tus sesiones eliminadas.",
+        "loadMore": "Cargar más sesiones eliminadas",
+        "loadingMore": "Cargando sesiones eliminadas…",
+        "moreFailed": "No se han podido cargar más sesiones eliminadas."
+      }
     },
     "deleteSession": {
       "title": "¿Eliminar «{{name}}»?",
@@ -2530,7 +2540,13 @@
         "other_other": "{{count}} otras novedades",
         "other_many": "{{count}} otras novedades",
         "watching": "Siguiendo",
+        "watchingMore_one": "{{count}} más",
+        "watchingMore_other": "{{count}} más",
+        "watchingMore_many": "{{count}} más",
         "routines": "Rutinas",
+        "routinesMore_one": "{{count}} más",
+        "routinesMore_other": "{{count}} más",
+        "routinesMore_many": "{{count}} más",
         "paused": "En pausa",
         "feed": {
           "title": "Actividad",
@@ -2669,6 +2685,9 @@
         "reload": "Recargar",
         "history": "Historial de revisiones",
         "historyFailed": "No se ha podido cargar el historial de revisiones.",
+        "loadOlder": "Cargar revisiones anteriores",
+        "loadingOlder": "Cargando…",
+        "olderFailed": "No se han podido cargar las revisiones anteriores.",
         "loadFailed": "No se han podido cargar las instrucciones.",
         "you": "Tú",
         "bot": "Bot",
@@ -2789,6 +2808,9 @@
         "title": "Rutinas",
         "empty": "Las rutinas son tareas que este bot ejecuta según un horario o cuando pasa algo. Pídele en el chat que configure una.",
         "askInChat": "Pedir en el chat",
+        "loadMore": "Cargar más rutinas",
+        "loadingMore": "Cargando rutinas…",
+        "moreFailed": "No se han podido cargar más rutinas.",
         "schedule": "Horario · {{when}}",
         "github": "GitHub · {{when}}",
         "gmail": "Gmail · {{when}}",
@@ -3018,6 +3040,9 @@
         "numberSettings": "Ajustes del número",
         "add": "Añadir chats",
         "noneHere": "Este bot aún no responde por nombre a ningún chat de este número.",
+        "more_one": "{{count}} más en la página del número",
+        "more_many": "{{count}} más en la página del número",
+        "more_other": "{{count}} más en la página del número",
         "group": "Grupo",
         "person": "Persona",
         "remove": "Quitar",
@@ -3034,6 +3059,7 @@
         "nowNone": "sin respuesta",
         "anotherBot": "otro bot",
         "noCandidates": "Ningún chat coincide.",
+        "firstOnly": "Se muestran los primeros {{shown}} de {{total}}. Busca por nombre o número para encontrar el resto.",
         "addCount_one": "Añadir {{count}} chat",
         "addCount_other": "Añadir {{count}} chats",
         "addCount_many": "Añadir {{count}} chats",
@@ -3192,7 +3218,12 @@
       "noRuns": "Todavía no hay ejecuciones.",
       "running": "En curso",
       "paused": "En pausa",
-      "loadFailed": "No se han podido cargar tus automatizaciones."
+      "loadFailed": "No se han podido cargar tus automatizaciones.",
+      "loadMore_one": "Cargar {{count}} más",
+      "loadMore_other": "Cargar {{count}} más",
+      "loadMore_many": "Cargar {{count}} más",
+      "loadingMore": "Cargando automatizaciones…",
+      "moreFailed": "No se han podido cargar más automatizaciones."
     },
     "page": {
       "tabs": {
@@ -3426,6 +3457,13 @@
       "automation": "Automatización",
       "time": "Hora",
       "allAutomations": "Todas las automatizaciones",
+      "automationsLoading": "Cargando automatizaciones…",
+      "automationsFailed": "No se pudieron cargar las automatizaciones.",
+      "projectsFailed": "No se pudieron cargar tus proyectos.",
+      "automationUnread": "Automatización no cargada",
+      "moreAutomations_one": "{{count}} más: escribe para acotar",
+      "moreAutomations_other": "{{count}} más: escribe para acotar",
+      "moreAutomations_many": "{{count}} más: escribe para acotar",
       "allProjects": "Todos los proyectos",
       "period": {
         "label": "Periodo",
@@ -3613,97 +3651,10 @@
     }
   },
   "pullRequests": {
-    "sidebar": {
-      "title": "Pull requests",
-      "views": "Vistas",
-      "queue": "Cola de PR",
-      "review": "Revisar",
-      "analytics": "Analítica",
-      "forReview": "Para revisar",
-      "searchReviews": "Buscar sesiones de revisión",
-      "clearSearch": "Borrar búsqueda"
-    },
-    "queue": {
-      "title": "Cola de PR",
-      "ready": "listas para fusionar",
-      "conflicts": "con conflictos",
-      "oldest": "la que más espera",
-      "reviewNext": "Revisar la siguiente",
-      "scopesLabel": "De quién son las pull requests",
-      "scopes": {
-        "all": "Todas",
-        "mine": "Mías",
-        "requested": "Revisiones pedidas",
-        "watching": "Seguidas"
-      },
-      "scopeHint": {
-        "all": "Todas las pull requests abiertas que sigues.",
-        "mine": "Abiertas por ti o por tus sesiones. Mira qué frena cada una y fusiónala.",
-        "requested": "Pull requests en las que alguien pidió tu revisión.",
-        "watching": "El resto: de otras personas, sin revisión pedida a ti."
-      },
-      "search": "Busca por título, repositorio, #número o autor",
-      "clearSearch": "Borrar la búsqueda",
-      "all": "Todas",
-      "noMatch": "Ninguna pull request coincide con «{{query}}».",
-      "emptyTitle": "No hay nada en esta vista",
-      "emptyHint": "Las pull requests que abren tus sesiones o tus compañeros llegan aquí con el carril ya elegido.",
-      "emptyWatchingTitle": "No sigues ningún repositorio",
-      "emptyWatchingHint": "Elige en Ajustes los repositorios que quieres observar. Sus pull requests abiertas aparecen aquí.",
-      "loadFailed": "No se pudieron cargar las pull requests.",
-      "notConnectedTitle": "Conecta GitHub para ver pull requests",
-      "notConnectedHint": "Instala la app de GitHub en la cuenta que tiene tus repositorios.",
-      "connect": "Conectar GitHub",
-      "range": "{{first}}–{{last}} de {{total}}",
-      "review": "Revisar",
-      "session": "Sesión",
-      "merged": "Fusionada",
-      "mergeFailed": "GitHub no la fusionó.",
-      "columns": {
-        "lane": "Carril",
-        "title": "Pull request",
-        "size": "Tamaño",
-        "checks": "Checks",
-        "conflicts": "Conflictos",
-        "waiting": "Esperando"
-      },
-      "previousPage": "Página anterior",
-      "nextPage": "Página siguiente",
-      "mergeButton": {
-        "merge": "Fusionar",
-        "confirm": "Confirmar la fusión",
-        "cancel": "Cancelar la fusión",
-        "confirmTitle": "Squash y merge en la rama base"
-      },
-      "repository": "Repositorio",
-      "allRepositories": "Todos los repositorios",
-      "noRepository": "Ningún repositorio coincide.",
-      "difficulty": "Dificultad",
-      "any": "Cualquiera",
-      "anyTime": "Cualquier espera",
-      "waits": {
-        "hour": "Menos de 1 h",
-        "day": "1 h – 1 día",
-        "older": "Más de 1 día"
-      },
-      "noFilterMatch": "Ninguna pull request coincide con estos filtros.",
-      "configureWatched": "Configurar repositorios observados"
-    },
     "lanes": {
       "deep": "A fondo",
       "medium": "Media",
       "quick": "Rápida"
-    },
-    "checks": {
-      "passing": "Pasan",
-      "failing": "Fallan",
-      "running": "En curso",
-      "none": "Sin checks",
-      "unavailable": "Checks no disponibles"
-    },
-    "conflicts": {
-      "none": "Sin conflictos",
-      "some": "Conflictos"
     },
     "blocker": {
       "draft": "Todavía es un borrador",
@@ -3725,135 +3676,14 @@
       "private": "Privado",
       "failed": "No se pudieron actualizar los repositorios seguidos.",
       "empty": "Añade un repositorio para seguir sus pull requests.",
-      "loadFailed": "No se pudieron cargar los repositorios observados."
-    },
-    "detail": {
-      "back": "Volver a la cola",
-      "backToDeck": "Volver a la revisión",
-      "viewLabel": "Vista",
-      "views": {
-        "description": "Descripción",
-        "changes": "Cambios",
-        "chat": "Chat"
-      },
-      "openOnGithub": "Abrir en GitHub",
-      "loadFailed": "No se pudo cargar la pull request.",
-      "state": {
-        "open": "Abierta",
-        "merged": "Fusionada",
-        "closed": "Cerrada",
-        "draft": "Borrador"
-      },
-      "into": "en",
-      "noDescription": "Sin descripción.",
-      "editOnGithub": "Editar en GitHub",
-      "checks": "Checks",
-      "noReviewers": "Nadie la ha revisado todavía.",
-      "reviewer": {
-        "approved": "Aprobada",
-        "changes_requested": "Pidió cambios",
-        "commented": "Comentó",
-        "requested": "Pedida"
-      },
-      "reviewsUnread": "GitHub no devolvió las revisiones en esta lectura.",
-      "rail": {
-        "mergeStatus": "Estado de la fusión",
-        "canMerge": "Se puede fusionar sin conflictos",
-        "conflicts": "Tiene conflictos con {{base}}",
-        "merged": "Fusionada en {{base}}",
-        "closed": "Cerrada sin fusionar",
-        "reviews": "Revisiones",
-        "checksSummary": "{{passed}} de {{total}} correctas",
-        "noChecks": "Sin comprobaciones",
-        "comments": "Comentarios",
-        "noComments": "Sin comentarios",
-        "commentCount_one": "{{count}} comentario",
-        "commentCount_other": "{{count}} comentarios",
-        "commentCount_many": "{{count}} comentarios",
-        "commentsFailed": "No se pudieron cargar los comentarios."
-      },
-      "ci": {
-        "next": "Siguiente: {{next}}",
-        "notLookedInto": "Sin revisar todavía",
-        "relation": {
-          "this_change": "Lo causa este cambio",
-          "unrelated": "No viene de este cambio",
-          "unclear": "Causa poco clara"
-        },
-        "flake": {
-          "flake": "Intermitente",
-          "real": "Falla siempre",
-          "unsure": "Sin reintentar"
-        },
-        "action": {
-          "fix_here": "Arreglar aquí",
-          "rerun": "Volver a ejecutar",
-          "fix_elsewhere": "Arreglar en otro sitio",
-          "ask": "Decides tú"
-        },
-        "confidence": {
-          "high": "Seguro",
-          "medium": "Bastante seguro",
-          "low": "Poco seguro"
-        }
-      }
-    },
-    "review": {
-      "submit": "Enviar revisión",
-      "title": "Decisión de revisión",
-      "verdicts": {
-        "comment": {
-          "label": "Comentar",
-          "description": "Publica tus comentarios sin veredicto."
-        },
-        "approve": {
-          "label": "Aprobar",
-          "description": "Aprueba en tu nombre. El merge lo haces tú después."
-        },
-        "approve_and_merge": {
-          "label": "Aprobar y hacer merge",
-          "description": "Aprueba en tu nombre y hace merge cuando pasen los checks obligatorios."
-        },
-        "request_changes": {
-          "label": "Pedir cambios",
-          "description": "Devuelve tus comentarios para que se corrijan."
-        }
-      },
-      "comment": "Comentario de la revisión",
-      "placeholder": "Deja un comentario",
-      "pending_one": "{{count}} comentario pendiente. Solo tú lo ves hasta que envíes.",
-      "pending_other": "{{count}} comentarios pendientes. Solo tú los ves hasta que envíes.",
-      "pending_many": "{{count}} comentarios pendientes. Solo tú los ves hasta que envíes.",
-      "postsAs": "Se publica como @{{login}}.",
-      "discard": "Descartar",
-      "close": "Cerrar",
-      "failed": "La revisión no se envió.",
-      "optional": "Opcional"
-    },
-    "changes": {
-      "layout": "Disposición",
-      "unified": "Unificada",
-      "split": "Dividida",
-      "files": "Archivos",
-      "viewed": "{{done}} / {{total}} vistos",
-      "filter": "Filtrar archivos",
-      "noPatch": "GitHub no muestra diff para este archivo.",
-      "loadFailed": "No se pudieron cargar los cambios.",
-      "empty": "Sin cambios.",
-      "pending": "Pendiente, se publica con tu revisión",
-      "posted": "Publicado en GitHub",
-      "discard": "Descartar",
-      "addToReview": "Añadir a la revisión",
-      "addSingle": "Añadir un comentario suelto",
-      "hint": "⌘⏎ lo añade a la revisión",
-      "commentPlaceholder": "Deja un comentario",
-      "cancel": "Cancelar",
-      "expand": "Expandir el archivo",
-      "collapse": "Contraer el archivo",
-      "markViewed": "Visto",
-      "comments_one": "{{count}} comentario",
-      "comments_other": "{{count}} comentarios",
-      "comments_many": "{{count}} comentarios"
+      "loadFailed": "No se pudieron cargar los repositorios observados.",
+      "loadMore": "Cargar más repositorios",
+      "loadingMore": "Cargando repositorios…",
+      "moreFailed": "No se han podido cargar más repositorios.",
+      "more_one": "{{count}} más: escribe para acotar",
+      "more_other": "{{count}} más: escribe para acotar",
+      "more_many": "{{count}} más: escribe para acotar",
+      "searchFailed": "No se han podido buscar los repositorios."
     },
     "analytics": {
       "compared_one": "comparado con el día anterior · repositorios seguidos",
@@ -3956,53 +3786,11 @@
         "noneToMeasure": "Nada revisado que medir",
         "latest": "Últimas sesiones de revisión",
         "open": "Sigue abierta",
-        "capped": "Calculado con las {{count}} sesiones de revisión más recientes.",
+        "more_one": "Y {{count}} más en este periodo.",
+        "more_other": "Y {{count}} más en este periodo.",
+        "more_many": "Y {{count}} más en este periodo.",
         "empty": "No se revisó ninguna pull request en una sesión en este periodo. Inicia una desde la pestaña Chat de una pull request."
       }
-    },
-    "reviewSession": {
-      "start": "Iniciar sesión de revisión",
-      "starting": "Iniciando…",
-      "host": "Host",
-      "search": "Buscar hosts…",
-      "empty": "Ningún host coincide.",
-      "offline": "sin conexión",
-      "noHost": "No hay ningún host en línea. Arranca el runner en una de tus máquinas.",
-      "fork": "Viene de un fork, que una sesión todavía no puede descargar.",
-      "failed": "No se pudo iniciar la sesión de revisión.",
-      "title": "Revisa este pull request en una sesión",
-      "description": "Claude Code arranca en uno de tus hosts en un worktree de {{branch}}, lee el diff y empieza con dos o tres líneas. Luego pregúntale lo que quieras.",
-      "bar": "revisión · {{repository}} #{{number}}",
-      "close": "Mostrar el pull request",
-      "loadFailed": "No se pudo cargar la sesión de revisión.",
-      "listFailed": "No se pudieron cargar tus sesiones de revisión.",
-      "delete": "Eliminar sesión de revisión",
-      "deleteTitle": "¿Eliminar la sesión de revisión de #{{number}}?",
-      "deleteDescription": "La sesión se detiene, su worktree de {{branch}} se elimina del host y la transcripción desaparece. El pull request no se toca. La eliminación se detiene si la sesión tiene trabajo sin subir.",
-      "stopped": "Esta sesión de revisión se ha detenido. Al reiniciarla Claude Code vuelve con la conversación donde la dejó.",
-      "restart": "Reiniciar revisión",
-      "restarting": "Reiniciando…"
-    },
-    "deck": {
-      "title": "Revisar",
-      "position": "{{at}} de {{total}}",
-      "lookFirst": "Mira primero:",
-      "source": {
-        "model": "Resumen escrito por el modelo a partir de la descripción y el diff.",
-        "description": "De la descripción del autor."
-      },
-      "briefFailed": "No se pudo cargar el resumen.",
-      "waiting": "esperando",
-      "previous": "Anterior",
-      "next": "Siguiente",
-      "open": "Revisar a fondo",
-      "confirmMerge": "Pulsa otra vez para fusionar",
-      "held": "Aún no se puede fusionar: {{reason}}.",
-      "doneTitle": "Ese era el último",
-      "doneHint": "Has pasado por todos los pull requests de esta vista.",
-      "again": "Repasarlos otra vez",
-      "goneTitle": "Este ya no está en la cola",
-      "fromTop": "Seguir desde el principio"
     }
   },
   "tasks": {
@@ -4022,10 +3810,10 @@
       "title": "Tareas",
       "newTask": "Nueva tarea",
       "addTask": "Añadir tarea",
-      "showOlder_one": "Mostrar {{count}} anterior",
-      "showOlder_other": "Mostrar {{count}} anteriores",
-      "showOlder_many": "Mostrar {{count}} anteriores",
-      "hideOlder": "Ocultar anteriores",
+      "loadMore": "Cargar más",
+      "loadingMore": "Cargando…",
+      "moreFailed": "No se pudieron cargar más tareas.",
+      "countsFailed": "No se pudieron cargar los recuentos.",
       "addTo": "Añadir una tarea a {{column}}",
       "quickPlaceholder": "Título de la tarea",
       "filedUnder": "En {{name}}",
@@ -4576,6 +4364,7 @@
       "bringBack": "Recuperar",
       "failed": "No se pudo cargar la bandeja.",
       "markFailed": "No se pudo guardar. Inténtalo de nuevo.",
+      "pullsSyncing": "Todavía se están leyendo las pull requests de GitHub. Puede que aún falten algunas.",
       "back": "Vuelve {{when}}",
       "unread": "{{count}} sin leer",
       "search": "Buscar en la bandeja",
@@ -4679,7 +4468,6 @@
       "readyShort": "Fusionar #{{number}} {{title}}",
       "readyTitle": "¿Fusionar #{{number}} · {{title}}?",
       "readyBody": "Nada lo bloquea: se puede fusionar ya.",
-      "open": "Abrir",
       "viewOnGithub": "Ver en GitHub",
       "merge": "Fusionar",
       "checks": {
@@ -4972,7 +4760,8 @@
       "unnamedProject": "Proyecto no encontrado",
       "unnamedSession": "Sesión sin nombre",
       "noTasks": "Ninguna sesión de este periodo pertenece a una tarea.",
-      "truncated": "Se muestran las {{count}} sesiones más atendidas. Los totales de arriba las cuentan todas."
+      "loadFailed": "No se pudo cargar la tabla.",
+      "namesFailed": "No se pudieron cargar los nombres de los proyectos."
     },
     "activity": {
       "title": "Actividad",
@@ -5003,7 +4792,6 @@
     "sessions": {
       "loadFailed": "No se pudieron cargar las cifras de las sesiones.",
       "periodNote": "El tiempo de los agentes sale de los estados que informan.",
-      "truncated": "Hubo más de {{count}} sesiones activas en este periodo. Estas cifras cuentan las {{count}} activas más recientes.",
       "notMeasured": "Sin datos",
       "empty": {
         "title": "No hay sesiones en este periodo",
@@ -5084,6 +4872,7 @@
         "tasks": "Tareas",
         "projects": "Proyectos",
         "noTasks": "Ninguna sesión de este periodo pertenece a una tarea.",
+        "loadFailed": "No se pudo cargar la tabla.",
         "unnamedSession": "Sesión sin nombre",
         "unnamedProject": "Proyecto no encontrado"
       }
@@ -5114,7 +4903,6 @@
     "work": {
       "loadFailed": "No se pudieron cargar las estadísticas de trabajo. Recarga la página para intentarlo de nuevo.",
       "period": "Del {{from}} al {{to}}",
-      "capped": "Más de {{count}} tareas se movieron en estos días. Las cifras cuentan las primeras {{count}}.",
       "empty": {
         "title": "Ninguna tarea se movió en estos días",
         "description": "Aquí aparecen las tareas que creas, mueves, planificas y terminas en Plan. Elige un periodo más largo para ver trabajo anterior.",
@@ -5175,7 +4963,7 @@
         "target": "objetivo {{date}}",
         "noTarget": "sin objetivo",
         "noPace": "Nada completado en las últimas cuatro semanas",
-        "truncated": "Se muestran los primeros {{count}}, primero los retrasados."
+        "loadFailed": "No se pudieron cargar los hitos."
       },
       "todo": {
         "title": "La lista de Por hacer",
@@ -5447,6 +5235,7 @@
         "failuresNone": "Ninguna herramienta con suficientes llamadas informó de un fallo en este periodo.",
         "failedOf": "Fallaron {{errors}} de {{calls}} llamadas",
         "tableTitle": "Todas las herramientas",
+        "tableLoadFailed": "No se pudo cargar la tabla.",
         "failedUnknown": "Sin datos",
         "failedUnknownDetail": "Los agentes no dijeron qué llamadas fallaron",
         "weekOf": "Semana del {{date}}"
@@ -5649,6 +5438,9 @@
       "learnedHint": "Datos sobre ti que un bot guardó en un chat. Cada uno se queda con el bot que lo aprendió: cámbialo u olvídalo aquí y todos los bots leen el cambio.",
       "learnedEmpty": "Tus bots aún no han aprendido nada sobre ti.",
       "loadFailed": "No se pudo cargar lo que tus bots saben de ti.",
+      "loadOlder": "Cargar datos anteriores",
+      "loadingOlder": "Cargando…",
+      "olderFailed": "No se pudieron cargar los datos anteriores.",
       "aBot": "un bot"
     },
     "deleteAccount": {
@@ -5676,7 +5468,7 @@
         "label": "Vistas de proveedores de modelos",
         "providers": "Proveedores",
         "voice": "Voz",
-        "utility": "Títulos y resúmenes"
+        "utility": "Títulos"
       },
       "unavailable": "Este servidor aún no está preparado para guardar claves de proveedores (BOTS_PROVIDER_KEY), así que los bots no pueden responder.",
       "loadFailed": "No se pudieron cargar los proveedores de modelos.",
@@ -5797,16 +5589,16 @@
         }
       },
       "utility": {
-        "description": "El modelo que pone nombre a tus sesiones a partir de sus primeros mensajes y escribe el resumen de cada pull request en la revisión. Automático usa el modelo de este servidor. Uno de tus propios proveedores funciona con tu clave, así que tus mensajes y tu código solo van a ese proveedor. Desactivado no envía nada: las sesiones se nombran con las palabras de su mensaje y un pull request muestra su descripción.",
-        "title": "Títulos y resúmenes",
-        "meta": "Pone nombre a una sesión a partir de lo que escribiste y resume un pull request a partir de su título, su descripción y sus cambios.",
-        "providerLabel": "Proveedor de títulos y resúmenes",
-        "modelLabel": "Modelo de títulos y resúmenes",
+        "description": "El modelo que pone nombre a tus sesiones a partir de sus primeros mensajes. Automático usa el modelo de este servidor. Uno de tus propios proveedores funciona con tu clave, así que tus mensajes solo van a ese proveedor. Desactivado no envía nada: las sesiones se nombran con las palabras de su mensaje.",
+        "title": "Títulos de sesiones",
+        "meta": "Pone nombre a una sesión a partir de lo que escribiste.",
+        "providerLabel": "Proveedor de títulos",
+        "modelLabel": "Modelo de títulos",
         "automatic": "Automático: el modelo de este servidor",
         "automaticNone": "Automático: este servidor no tiene",
         "off": "Desactivado: no enviar nada",
-        "saveFailed": "No se pudo guardar con qué se hacen los títulos y resúmenes.",
-        "loadFailed": "No se pudo cargar con qué se hacen los títulos y resúmenes."
+        "saveFailed": "No se pudo guardar con qué se hacen los títulos.",
+        "loadFailed": "No se pudo cargar con qué se hacen los títulos."
       }
     },
     "cloudAgents": {
@@ -5872,7 +5664,10 @@
       "cancelScheduled": "Cancelar",
       "cancelScheduledLabel": "Cancelar «{{subject}}»",
       "cancellingScheduled": "Cancelando…",
-      "cancelScheduledFailed": "No se pudo cancelar. Puede que ya se haya enviado."
+      "cancelScheduledFailed": "No se pudo cancelar. Puede que ya se haya enviado.",
+      "loadLater": "Cargar envíos posteriores",
+      "loadingLater": "Cargando…",
+      "laterFailed": "No se pudieron cargar los envíos posteriores."
     },
     "whatsapp": {
       "title": "WhatsApp",
@@ -6008,6 +5803,7 @@
         "emptyTitle": "Este número aún no ha visto ningún chat",
         "emptyDescription": "Los grupos y las personas aparecen aquí cuando el número se conecta y lee sus grupos y contactos, o cuando alguien le escribe.",
         "noMatch": "Ningún chat coincide",
+        "clearFilters": "Quitar búsqueda y filtro",
         "range_one": "{{from}}–{{to}} de {{count}}",
         "range_other": "{{from}}–{{to}} de {{count}}",
         "range_many": "{{from}}–{{to}} de {{count}}",
@@ -6139,10 +5935,8 @@
     "automations": "Automatizaciones",
     "logOutFailed": "No se ha podido cerrar la sesión. Inténtalo de nuevo.",
     "plan": "Plan",
-    "pullRequests": "Pull requests",
     "employees": "Empleados",
     "account": "Cuenta",
-    "pullRequestsShort": "PRs",
     "inbox": "Bandeja",
     "employeesShort": "Bots",
     "automationsShort": "Autos",

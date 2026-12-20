@@ -127,13 +127,46 @@ describe('inbox reports (integration)', () => {
     const elsewhere = await insertOrganization();
     const theirs = await send({ organizationId: elsewhere, title: 'theirs' });
 
-    const open = await reports.findByStatus(organizationId, 'open', 100);
-    expect(open.map((r) => r.id)).toEqual([newer.id, older.id]);
-    expect((await reports.findByStatus(organizationId, 'answered', 100)).map((r) => r.id)).toEqual([
-      answered.id,
-    ]);
-    expect(await reports.findByStatus(organizationId, 'open', 1)).toHaveLength(1);
+    const open = await reports.findPage(organizationId, 'open', 100);
+    expect(open.items.map((r) => r.id)).toEqual([newer.id, older.id]);
+    expect(open.next).toBeNull();
+    const answeredPage = await reports.findPage(organizationId, 'answered', 100);
+    expect(answeredPage.items.map((r) => r.id)).toEqual([answered.id]);
     expect((await reports.findOne(organizationId, theirs.id)).isNone()).toBe(true);
+  });
+
+  /**
+   * Past 100 open reports the older ones became unreachable: the list was the
+   * newest 100. Walked by cursor, every open report is read exactly once,
+   * even when one is answered and another posted between two pages, and even
+   * when several share a microsecond-exact `createdAt` (the id breaks the tie).
+   */
+  it('walks every open report by cursor, none skipped or read twice as the list moves', async () => {
+    const at = new Date('2026-11-01T10:00:00.123Z');
+    const sent: InboxReportEntity[] = [];
+    for (let index = 0; index < 7; index++) {
+      sent.push(
+        await send({ title: `r${index}` }, index < 3 ? at : new Date(at.getTime() + index)),
+      );
+    }
+
+    const first = await reports.findPage(organizationId, 'open', 3);
+    expect(first.items).toHaveLength(3);
+    expect(first.next).not.toBeNull();
+    // Between pages: the newest of the first page is answered, a new one is posted.
+    first.items[0].answerWith('Done', userId, new Date());
+    await reports.saveAnswer(first.items[0]);
+    await send({ title: 'late' });
+
+    const seen = first.items.map((r) => r.id);
+    let after = first.next;
+    while (after) {
+      const page = await reports.findPage(organizationId, 'open', 3, after);
+      seen.push(...page.items.map((r) => r.id));
+      after = page.next;
+    }
+    expect(seen).toHaveLength(7);
+    expect(new Set(seen)).toEqual(new Set(sent.map((r) => r.id)));
   });
 
   it('keeps the first of two answers: the second writes nothing and stages nothing', async () => {

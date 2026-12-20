@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { nullableEnum } from '@oppenheimer/backend-core';
+import { nullableEnum, PaginatedResponseDto } from '@oppenheimer/backend-core';
 import {
   TASK_ORIGINS,
   TASK_PRIORITIES,
@@ -152,4 +152,107 @@ export class StartTaskSessionResponseDto {
       'What the control plane could not do just now: `host_offline` when the session waits for its host.',
   })
   hints!: string[];
+}
+
+export class TaskColumnPageMetaDto {
+  @ApiProperty({
+    type: 'integer',
+    description:
+      'How many tasks the whole column holds under the same filters: the column’s count.',
+  })
+  total!: number;
+
+  @ApiProperty({ type: 'integer', description: 'Tasks per page, as asked for.', example: 50 })
+  limit!: number;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Send it back as `cursor`, for the same column, for the page after this one. Null on the last page.',
+  })
+  nextCursor!: string | null;
+}
+
+/** One page of a board column, in board order. */
+export class TaskColumnPageResponseDto extends PaginatedResponseDto(
+  TaskResponseDto,
+  TaskColumnPageMetaDto,
+) {}
+
+export class TaskListPageMetaDto {
+  @ApiProperty({ type: 'integer', description: 'How many tasks match the filters in all.' })
+  total!: number;
+
+  @ApiProperty({ type: 'integer', description: 'Tasks per page, as asked for.', example: 50 })
+  limit!: number;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Send it back as `cursor`, with the same filters, for the page after this one. Null on the last page.',
+  })
+  nextCursor!: string | null;
+}
+
+/** One page of the tasks, in board order. */
+export class TaskListPageResponseDto extends PaginatedResponseDto(
+  TaskResponseDto,
+  TaskListPageMetaDto,
+) {}
+
+/** How many tasks a project or a milestone holds, and how many are done. */
+class TaskTallyDto {
+  @ApiProperty({ type: 'integer' })
+  total!: number;
+
+  @ApiProperty({ type: 'integer' })
+  done!: number;
+}
+
+class ProjectTaskTallyDto extends TaskTallyDto {
+  @ApiProperty({ format: 'uuid' })
+  projectId!: string;
+}
+
+class MilestoneTaskTallyDto extends TaskTallyDto {
+  @ApiProperty({ format: 'uuid' })
+  milestoneId!: string;
+}
+
+/** The workspace's tasks counted by project and by milestone. */
+export class TaskBreakdownResponseDto {
+  @ApiProperty({ type: 'integer', description: 'Every task of the workspace.' })
+  total!: number;
+
+  @ApiProperty({
+    type: [ProjectTaskTallyDto],
+    description: 'One row per project that holds a task.',
+  })
+  projects!: ProjectTaskTallyDto[];
+
+  @ApiProperty({
+    type: [MilestoneTaskTallyDto],
+    description: 'One row per milestone that holds a task.',
+  })
+  milestones!: MilestoneTaskTallyDto[];
+}
+
+/** The board header's counts under the board's filter. */
+export class TaskCountsResponseDto {
+  @ApiProperty({ type: 'integer', description: 'Tasks not done: every column but Done.' })
+  open!: number;
+
+  @ApiProperty({ type: 'integer', description: 'Tasks in progress.' })
+  doing!: number;
+
+  @ApiProperty({ type: 'integer', description: 'Tasks done.' })
+  done!: number;
+
+  @ApiProperty({
+    type: 'integer',
+    description: 'Open tasks due before `today`. A task due on `today` is not overdue.',
+  })
+  overdue!: number;
 }

@@ -157,6 +157,12 @@ The runs list is the worked example (`features/automations/lib/runs-search.ts`,
   [`frontend-architecture.md`](./frontend-architecture.md)).
 - Every route that shows the list declares its schema; a key a route does
   not name is dropped, so a filter lives on the routes that draw it.
+- **The page is the server's too.** The request sends `page` and `limit`
+  and the API answers that page and the total; never a list sent whole and
+  sliced in the browser, a cap that hides the rest, or a fixed `limit` that
+  drops it. The Analytics tables are the example: the breakdown asks for
+  one page of sessions, tasks or projects and the foot prints the API's
+  total.
 
 Build those pieces in the feature that needs them and promote them to the kit
 when a second list does.
@@ -276,15 +282,15 @@ total it wants and the shell resolves it from a query (`useNavCounts` in
 
 A `QueryState.Pending` draws the page that is coming, not a grey box: when
 the data lands, nothing on screen moves except the bars turning into words.
-The pull-request feature (`apps/web/src/features/pull-requests/components/*-skeleton.tsx`)
+GitHub analytics (`apps/web/src/features/pull-requests/components/*-skeleton.tsx`)
 is the reference.
 
 - **Draw inside the real container.** The placeholder renders the same
-  `Card`, `Panel`, `SettingsGroup`, `PullRequestTable` the data renders in,
+  `Card`, `Panel`, `SettingsGroup`, `FigureTable` the data renders in,
   so corners, borders, widths and container breakpoints come for free. A
   row's placeholder is the design system's `<Row>Skeleton` beside the row,
-  on the row's own grid (`PullRequestRowSkeleton`), or the row itself with
-  its data left out (`PersonRow` with no `login`): one owner for the shape.
+  on the row's own grid (`FigureTableRowSkeleton`), or the row itself with
+  its data left out: one owner for the shape.
 - **Write what is static.** Column heads, section and panel titles, a page
   title that reads only the URL, a tab's label: real text, not bars. Only
   what the read answers is a placeholder. A header that needs no data sits
@@ -309,7 +315,7 @@ is the reference.
 - **A design-system record owns its placeholder.** When the row or card a list
   draws is a design-system component, its placeholder sits beside it in the
   same file on the same frame (`HostCardSkeleton` shares `HostCard`'s
-  `FRAME`; `PullRequestRowSkeleton` its row's grid), so the two cannot drift.
+  `FRAME`; `FigureTableRowSkeleton` its row's grid), so the two cannot drift.
 - **Named and placed.** More than a bar or two is a `<View>Skeleton` in the
   feature's `components/` (or a `sections/` one when it must read a cache to
   pick its shape), one component per file.

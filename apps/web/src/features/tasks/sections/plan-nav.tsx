@@ -16,7 +16,7 @@ import {
   useArtifacts,
   useMilestones,
   useProjects,
-  useTasks,
+  useTaskCounts,
 } from '@oppenheimer/frontend-consumer/react';
 import { useFeatureFlag } from '@oppenheimer/frontend-core/react';
 import { useDragLabels } from '@oppenheimer/frontend-web';
@@ -28,6 +28,7 @@ import { useToday } from '../hooks/use-today';
 import { useTodayEventCount } from '../hooks/use-today-event-count';
 import { useTodoCounts } from '../hooks/use-todo-counts';
 import { isPlanNavId, PLAN_VIEW_PATHS, type PlanNavId, planViewShown } from '../lib/plan-nav-order';
+import { atLeast } from '../lib/todo';
 
 /**
  * Each view's name and glyph, for its row and the copy a drag lifts, and
@@ -84,9 +85,9 @@ const VIEWS = {
  */
 export function PlanNav() {
   const { t } = useTranslation();
-  const { data: open } = useTasks({ select: (rows) => rows.filter((row) => !row.isDone).length });
   const today = useToday();
-  const dueNow = useTodoCounts(today, { today, overdue: true })?.left;
+  const { data: open } = useTaskCounts({}, today, { select: (counts) => counts.open });
+  const todoToday = useTodoCounts(today, { today, overdue: true });
   const { data: milestones } = useMilestones({ select: (rows) => rows.length });
   const todayEvents = useTodayEventCount();
   const { data: projects } = useProjects({ select: (rows) => rows.length });
@@ -98,9 +99,9 @@ export function PlanNav() {
   const matchRoute = useMatchRoute();
   const dragLabels = useDragLabels();
   const { order, handlers } = usePlanNavOrder();
-  const counts: Record<PlanNavId, number | undefined> = {
+  const counts: Record<PlanNavId, number | string | undefined> = {
     tasks: open,
-    todo: dueNow,
+    todo: todoToday && atLeast(todoToday.left, todoToday.short),
     milestones,
     calendar: todayEvents,
     projects,

@@ -16,9 +16,8 @@ import { VoiceSettingsSection } from '../sections/voice-settings';
  * Settings → Model providers, in three tabs (`?tab=`): Providers, one row per
  * provider, bots' and voice-only, with whether the workspace has a key for
  * it; Voice, which of them hears dictation, speaks voice notes and tidies
- * a transcript; and Titles & briefs, which names sessions and briefs pull
- * requests. A server with no sealing key says so above both, and the
- * key edits are off. Each tab reads under its own `QueryState`, keyed, so a
+ * a transcript; and Titles, which names sessions. A server with no sealing
+ * key says so above both, and the key edits are off. Each tab reads under its own `QueryState`, keyed, so a
  * switch shows the other's placeholder rather than the last tab's failure.
  */
 export function ModelProvidersSettingsScreen() {

@@ -35,7 +35,6 @@ const SECTION_CHAT = {
   sessions: '/sessions/bots/$botId',
   automations: '/automations/bots/$botId',
   plan: '/plan/bots/$botId',
-  pulls: '/pulls/bots/$botId',
 } as const satisfies Record<BotSection, string>;
 
 const EMPLOYEES_CHAT = '/bots/$botId';

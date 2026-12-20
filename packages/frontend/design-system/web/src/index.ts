@@ -285,17 +285,8 @@ export {
   DialogTitle,
   DialogTrigger,
 } from './components/dialog';
-export type { DiffTreeFile } from './components/diff-file-tree';
-export { DiffFileTree } from './components/diff-file-tree';
 export { DiffStat, diffStatParts } from './components/diff-stat';
-export type { DiffAnnotation, DiffLayout } from './components/diff-view';
-export {
-  DiffComment,
-  DiffCommentDraft,
-  DiffFile,
-  DiffFileHeader,
-  DiffView,
-} from './components/diff-view';
+export { DiffView } from './components/diff-view';
 export { Disclosure, DisclosurePanel, DisclosureTrigger } from './components/disclosure';
 export type {
   DragData,
@@ -404,6 +395,7 @@ export {
   InboxMessageBody,
   InboxMessageChoices,
   InboxMessageFacts,
+  InboxPosition,
   InboxQuestion,
   InboxQuestionOption,
   InboxQuestionOptions,
@@ -434,7 +426,6 @@ export type { KpiFamily } from './components/kpi-tile';
 export { KpiGrid, KpiTile, KpiTileSkeleton } from './components/kpi-tile';
 export { Launcher, LauncherHeading, LauncherItem } from './components/launcher';
 export { Link } from './components/link';
-export { MergePath } from './components/merge-path';
 export { MilestoneCard, MilestoneGrid } from './components/milestone-card';
 export type {
   MilestoneTimelineControls,
@@ -486,14 +477,6 @@ export {
   ProjectTaskRow,
 } from './components/project-overview';
 export { Prose } from './components/prose';
-export { PullRequestHeader } from './components/pull-request-header';
-export {
-  MergeButton,
-  PullRequestRow,
-  PullRequestRowSkeleton,
-  PullRequestTable,
-  PullRequestTableHead,
-} from './components/pull-request-table';
 export { RadioGroup, RadioGroupCard, RadioGroupItem } from './components/radio-group';
 export { RAIL_BAR_CLEARANCE, Rail, RailItem, RailMark, SortableRailItem } from './components/rail';
 export type { RepositoryAddOption } from './components/repository-add-field';
@@ -510,8 +493,6 @@ export type {
   RepositoryScope,
 } from './components/repository-select';
 export { RepositorySelect } from './components/repository-select';
-export type { ReviewVerdict } from './components/review-decision';
-export { ReviewDecision, SubmitReviewButton } from './components/review-decision';
 export type { RoutineCardLabels } from './components/routine-card';
 export { RoutineCard } from './components/routine-card';
 export type { RoutineRunState } from './components/routine-item';
@@ -634,7 +615,8 @@ export {
   TaskCardSkeleton,
   TaskColumn,
   TaskColumnAdd,
-  TaskColumnMore,
+  TaskColumnDivider,
+  TaskColumnLoadMore,
   TaskComposer,
   TaskMarquee,
   TaskPriorityIcon,

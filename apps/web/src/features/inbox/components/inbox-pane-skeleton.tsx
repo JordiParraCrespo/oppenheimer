@@ -6,9 +6,11 @@ import {
   Skeleton,
 } from '@oppenheimer/design-system-web';
 import { LoadingStatus } from '@oppenheimer/frontend-web';
+import { InboxPaneBar } from './inbox-pane-bar';
 
 /**
- * The reading pane while the Inbox loads: the toolbar's frame and one
+ * The reading pane while the Inbox loads: the page bar (the phone's toolbar
+ * frame) and one
  * message, each line a bar at its height. Whether there is an item at all is
  * not known yet, so the quieter shape, one message, stands in.
  */
@@ -16,7 +18,8 @@ export function InboxPaneSkeleton() {
   return (
     <div aria-busy className="flex min-h-0 flex-1 flex-col">
       <LoadingStatus />
-      <InboxToolbar aria-hidden />
+      <InboxPaneBar />
+      <InboxToolbar aria-hidden className="md:hidden" />
       <InboxMessage
         aria-hidden
         icon={null}

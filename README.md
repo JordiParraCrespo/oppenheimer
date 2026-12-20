@@ -126,7 +126,7 @@ served through the runner's own link: no tunnel, no open port. iOS simulators
 and Android emulators stream into a Simulator tab.
 
 **Review and ship.** Diff, commit, push and open pull requests from the
-console, with a Pull requests queue that says whose turn it is.
+console, and see how the work goes in Analytics' GitHub tab.
 
 **An inbox for what needs you.** Sessions waiting on an answer, bot approvals,
 pull requests for you and failed runs, one at a time.

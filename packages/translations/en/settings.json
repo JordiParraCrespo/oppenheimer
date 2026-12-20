@@ -116,6 +116,9 @@
     "learnedHint": "Facts about you a bot saved in a chat. Each stays with the bot that learned it: change or forget it here, and every bot reads the change.",
     "learnedEmpty": "Your bots haven’t learned anything about you yet.",
     "loadFailed": "Couldn’t load what your bots know about you.",
+    "loadOlder": "Load older facts",
+    "loadingOlder": "Loading…",
+    "olderFailed": "Couldn’t load the older facts.",
     "aBot": "a bot"
   },
   "deleteAccount": {
@@ -143,7 +146,7 @@
       "label": "Model providers views",
       "providers": "Providers",
       "voice": "Voice",
-      "utility": "Titles & briefs"
+      "utility": "Titles"
     },
     "unavailable": "This server isn’t set up to store provider keys yet (BOTS_PROVIDER_KEY), so bots can’t answer.",
     "loadFailed": "Couldn’t load the model providers.",
@@ -262,16 +265,16 @@
       }
     },
     "utility": {
-      "description": "The model that names your sessions from their first prompts and writes the brief of each pull request on the review deck. Automatic uses this server’s model. One of your own providers runs on your key, so your prompts and code go only to that provider. Off sends nothing: sessions are named from their prompt’s words, and a pull request shows its description.",
-      "title": "Titles and briefs",
-      "meta": "Names a session from what you typed, and briefs a pull request from its title, description and changes.",
-      "providerLabel": "Titles and briefs provider",
-      "modelLabel": "Titles and briefs model",
+      "description": "The model that names your sessions from their first prompts. Automatic uses this server’s model. One of your own providers runs on your key, so your prompts go only to that provider. Off sends nothing: sessions are named from their prompt’s words.",
+      "title": "Session titles",
+      "meta": "Names a session from what you typed.",
+      "providerLabel": "Titles provider",
+      "modelLabel": "Titles model",
       "automatic": "Automatic: this server’s model",
       "automaticNone": "Automatic: none on this server",
       "off": "Off: send nothing",
-      "saveFailed": "Couldn’t save what titles and briefs run on.",
-      "loadFailed": "Couldn’t load what titles and briefs run on."
+      "saveFailed": "Couldn’t save what titles run on.",
+      "loadFailed": "Couldn’t load what titles run on."
     }
   },
   "cloudAgents": {
@@ -336,7 +339,10 @@
     "cancelScheduled": "Cancel",
     "cancelScheduledLabel": "Cancel “{{subject}}”",
     "cancellingScheduled": "Cancelling…",
-    "cancelScheduledFailed": "Couldn’t cancel it. It may have been sent already."
+    "cancelScheduledFailed": "Couldn’t cancel it. It may have been sent already.",
+    "loadLater": "Load later sends",
+    "loadingLater": "Loading…",
+    "laterFailed": "Couldn’t load the later sends."
   },
   "whatsapp": {
     "title": "WhatsApp",
@@ -469,6 +475,7 @@
       "emptyTitle": "This number hasn’t seen any chat yet",
       "emptyDescription": "Groups and people appear here once the number connects and reads its groups and contacts, or once someone writes to it.",
       "noMatch": "No chat matches",
+      "clearFilters": "Clear search and filter",
       "range_one": "{{from}}–{{to}} of {{count}}",
       "range_other": "{{from}}–{{to}} of {{count}}",
       "previous": "Previous",

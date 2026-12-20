@@ -1,9 +1,10 @@
-import type { GmailTrackDto } from '@oppenheimer/shared';
+import type { AutomationListStatus, BotRoutineOrder, GmailTrackDto } from '@oppenheimer/shared';
 import type {
   AutomationRunCause,
   AutomationRunOutcome,
   AutomationRunStatus,
   AutomationSkipReason,
+  TriggerSource,
 } from '@oppenheimer/shared/automations';
 import type { StoredExternalEvent } from '../../inbound-events/domain/external-event.types';
 import type { AutomationEntity } from './automation.entity';
@@ -91,6 +92,40 @@ export interface AutomationListing {
   digests: Map<string, AutomationRunDigest>;
   /** Routines' webhook URLs by routine id, for the lists that show routines; absent elsewhere. */
   webhooks?: Map<string, RoutineWebhookView>;
+}
+
+/**
+ * What a page of a list of automations is narrowed to: session automations or
+ * bot routines, one project's or one bot's, a status, a trigger source, and a
+ * search over the automation's name and its project's.
+ */
+export interface AutomationListFilter {
+  runTarget: 'session' | 'bot';
+  projectId?: string;
+  botId?: string;
+  status: AutomationListStatus;
+  trigger?: TriggerSource;
+  q?: string;
+  /** Oldest first unless `next`: only the ones with a run coming or paused, soonest first. */
+  order?: BotRoutineOrder;
+}
+
+/** What a list's facets offer: the owners (projects or bots) and the trigger sources some live row has. */
+export interface AutomationFacets {
+  owners: string[];
+  sources: TriggerSource[];
+}
+
+/** A bot's routines, and how many it has in all: more than these when they are a page. */
+export interface BotRoutineListing extends AutomationListing {
+  total: number;
+}
+
+/** A page of a list: its rows with their digests, the pager's total, the pills' counts and the facets. */
+export interface AutomationPage extends AutomationListing {
+  total: number;
+  counts: Record<AutomationListStatus, number>;
+  facets: AutomationFacets;
 }
 
 export interface AutomationDetail {

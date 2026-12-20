@@ -46,7 +46,9 @@ export function projectRepositoriesLine(project: Pick<ProjectEntity, 'repositori
 
 /**
  * A project's page: the tasks that wait on a person (Needs input), the ones
- * being worked that do not (In progress), each in board order.
+ * being worked that do not (In progress), each in board order. Its one read
+ * (`blockedOrDoing`) holds both; a task blocked while in progress is under
+ * Needs input only.
  */
 export function projectTaskGroups(projectId: string, tasks: readonly TaskEntity[]) {
   const own = tasks.filter((task) => task.projectId === projectId);

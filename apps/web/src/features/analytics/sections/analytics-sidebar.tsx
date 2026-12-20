@@ -75,6 +75,8 @@ export function AnalyticsSidebar() {
               render={
                 <Link
                   to={`/analytics/${tab}`}
+                  // The address also holds the page and the grouping, which a row drops.
+                  activeOptions={{ includeSearch: false }}
                   activeProps={
                     tab === 'ai' ? undefined : { 'data-active': '', 'aria-current': 'page' }
                   }
@@ -94,7 +96,7 @@ export function AnalyticsSidebar() {
                     render={
                       <Link
                         to={aiPagePath(page)}
-                        activeOptions={{ exact: true }}
+                        activeOptions={{ exact: true, includeSearch: false }}
                         activeProps={{ 'data-active': '', 'aria-current': 'page' }}
                         search={keepSearch('ai')}
                       />

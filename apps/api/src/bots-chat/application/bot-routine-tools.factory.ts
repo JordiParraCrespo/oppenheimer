@@ -14,7 +14,7 @@ import {
 } from '../../automations/commands/save-bot-routine/save-bot-routine.command';
 import type { AutomationEntity } from '../../automations/domain/automation.entity';
 import type { AutomationListing } from '../../automations/domain/automation-read.types';
-import { FindBotRoutinesQuery } from '../../automations/queries/find-bot-routines/find-bot-routines.query';
+import { FindEveryBotRoutineQuery } from '../../automations/queries/find-every-bot-routine/find-every-bot-routine.query';
 import { describeAccount } from '../bot-mail-tool.mapper';
 import { routineTriggers } from '../bot-routine-tool.mapper';
 import { promptText } from '../domain/bot-prompt-text.policy';
@@ -323,8 +323,8 @@ export class BotRoutineToolsFactory implements BotToolArea {
   }
 
   private routines(context: BotToolCallContext): Promise<AutomationListing> {
-    return this.queryBus.execute<FindBotRoutinesQuery, AutomationListing>(
-      new FindBotRoutinesQuery({ scope: context.owner, botId: context.botId }),
+    return this.queryBus.execute<FindEveryBotRoutineQuery, AutomationListing>(
+      new FindEveryBotRoutineQuery({ scope: context.owner, botId: context.botId }),
     );
   }
 

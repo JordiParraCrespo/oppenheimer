@@ -177,10 +177,6 @@
     "noMatch": "Nada coincide con «{{query}}»."
   },
   "error": "Algo ha ido mal",
-  "comingToMobile": {
-    "title": "Próximamente en el móvil",
-    "pullRequests": "Revisa las pull requests que te necesitan."
-  },
   "projectFilter": {
     "label": "Proyecto",
     "all": "Todos los proyectos",

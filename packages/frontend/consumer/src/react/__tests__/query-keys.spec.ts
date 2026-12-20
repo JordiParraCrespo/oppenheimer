@@ -5,7 +5,6 @@ import { calendarKeys } from '../calendar.keys';
 import { cloudAgentsKeys } from '../cloud-agents.keys';
 import { hostsKeys } from '../hosts.keys';
 import { installationsKeys } from '../installations.keys';
-import { pullRequestsKeys } from '../pull-requests.keys';
 import { sessionsKeys } from '../sessions.keys';
 import { tasksKeys } from '../tasks.keys';
 
@@ -90,15 +89,23 @@ describe('hostsKeys', () => {
 });
 
 describe('tasksKeys', () => {
-  it('refreshes the board without touching the milestones', async () => {
-    const board = tasksKeys.list();
+  it('refreshes every read of the tasks without touching the milestones or the cards placed past the pages', async () => {
+    const reads = [
+      tasksKeys.walk({ dueFrom: '2026-12-01', dueTo: '2026-12-31' }),
+      tasksKeys.detail('t-1'),
+      tasksKeys.breakdown(),
+      tasksKeys.column('todo', {}),
+      tasksKeys.countsOf({}, '2026-12-19'),
+    ];
     const milestones = tasksKeys.milestoneList();
-    const client = cacheWith(board, milestones);
+    const placed = tasksKeys.placedIn('todo', {});
+    const client = cacheWith(...reads, milestones, placed);
 
     await client.invalidateQueries({ queryKey: tasksKeys.lists() });
 
-    expect(invalidated(client, board)).toBe(true);
+    for (const read of reads) expect(invalidated(client, read)).toBe(true);
     expect(invalidated(client, milestones)).toBe(false);
+    expect(invalidated(client, placed)).toBe(false);
   });
 });
 
@@ -113,21 +120,6 @@ describe('sessionsKeys', () => {
     expect(invalidated(client, sessionsKeys.detail('s-1'))).toBe(true);
     expect(invalidated(client, start)).toBe(true);
     expect(invalidated(client, share)).toBe(false);
-  });
-});
-
-describe('pullRequestsKeys', () => {
-  const address = { installationId: 'inst-1', githubRepoId: 42, number: 7 };
-
-  it('refreshes one pull request’s files with it, and no other’s', async () => {
-    const files = pullRequestsKeys.files(address);
-    const other = pullRequestsKeys.files({ ...address, number: 8 });
-    const client = cacheWith(files, other);
-
-    await client.invalidateQueries({ queryKey: pullRequestsKeys.detail(address) });
-
-    expect(invalidated(client, files)).toBe(true);
-    expect(invalidated(client, other)).toBe(false);
   });
 });
 

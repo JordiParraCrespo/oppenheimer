@@ -32,7 +32,7 @@ tsup.config.ts    # build config
 - **A placeholder lives beside what it stands for.** A component that draws
   a record a list loads (a table row, a list row) exports its loading
   placeholder from the same file, on the same grid and breakpoints
-  (`PullRequestRowSkeleton` beside `PullRequestRow`), so the shape has one
+  (`FigureTableRowSkeleton` beside `FigureTableRow`), so the shape has one
   owner. `Skeleton` is `aria-hidden` and pulses only under `motion-safe`; the
   region around a placeholder says it is loading, once.
 - **A building block** that only other components use goes in

@@ -1,10 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import type { Mapper } from '@oppenheimer/backend-ddd';
+import type { ListTasksQueryDto, TaskStatus } from '@oppenheimer/shared';
 import type { PlanSummaryTask } from '@oppenheimer/shared/plan';
 import { TaskOrmEntity } from './database/task.orm-entity';
+import type { TaskColumnPage, TaskListFilter, TaskListPage } from './database/task.repository.port';
 import { TaskSessionOrmEntity } from './database/task-session.orm-entity';
 import { TaskEntity, type TaskSessionLink } from './domain/task.entity';
-import { TaskResponseDto, TaskSessionLinkResponseDto } from './dtos/task.response.dto';
+import { encodeTaskColumnCursor, encodeTaskListCursor } from './domain/task-column-cursor.policy';
+import {
+  type TaskColumnPageResponseDto,
+  type TaskListPageResponseDto,
+  TaskResponseDto,
+  TaskSessionLinkResponseDto,
+} from './dtos/task.response.dto';
 
 @Injectable()
 export class TaskMapper implements Mapper<TaskEntity, TaskOrmEntity, TaskResponseDto> {
@@ -113,6 +121,40 @@ export class TaskMapper implements Mapper<TaskEntity, TaskOrmEntity, TaskRespons
     dto.createdAt = entity.createdAt.toISOString();
     dto.updatedAt = entity.updatedAt.toISOString();
     return dto;
+  }
+
+  /** One page of a column, with the cursor for the next issued for that column. */
+  toColumnPageResponse(
+    page: TaskColumnPage,
+    status: TaskStatus,
+    limit: number,
+  ): TaskColumnPageResponseDto {
+    return {
+      data: page.items.map((task) => this.toResponse(task)),
+      meta: {
+        total: page.total,
+        limit,
+        nextCursor: page.nextRank ? encodeTaskColumnCursor(status, page.nextRank) : null,
+      },
+    };
+  }
+
+  /** `GET /tasks`'s narrowing as the repository reads it: a TODO day only with its reader's day and zone. */
+  toListFilter(query: Omit<ListTasksQueryDto, 'limit' | 'cursor'>): TaskListFilter {
+    const { status, todoDay, today, timeZone, ...narrowed } = query;
+    const todo = todoDay && today && timeZone ? { day: todoDay, today, timeZone } : undefined;
+    return { ...narrowed, statuses: status, todo };
+  }
+
+  toListPageResponse(page: TaskListPage, limit: number): TaskListPageResponseDto {
+    return {
+      data: page.items.map((task) => this.toResponse(task)),
+      meta: {
+        total: page.total,
+        limit,
+        nextCursor: page.next ? encodeTaskListCursor(page.next) : null,
+      },
+    };
   }
 
   /** What `summarizePlan` reads of a task. */

@@ -1,8 +1,8 @@
 import {
   Button,
+  cn,
   EmptyState,
   IconButton,
-  InboxListHead,
   InboxList as InboxRows,
   InboxSnoozedRow,
   SidebarListHead,
@@ -26,10 +26,11 @@ import {
 } from '@oppenheimer/frontend-web';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { InboxColumnHead } from '@/features/inbox/components/inbox-column-head';
 import { InboxFilterChips } from '@/features/inbox/components/inbox-filter-chips';
 import { InboxFilterMenu } from '@/features/inbox/components/inbox-filter-menu';
-import { InboxMenuToggle } from '@/features/inbox/components/inbox-menu-toggle';
 import { InboxSelectionBar } from '@/features/inbox/components/inbox-selection-bar';
+import { useInboxHeadControl } from '@/features/inbox/hooks/use-inbox-head-control';
 import { useInboxSelectKeys } from '@/features/inbox/hooks/use-inbox-keys';
 import { useInboxListing } from '@/features/inbox/hooks/use-inbox-listing';
 import { useInboxMarks } from '@/features/inbox/hooks/use-inbox-marks';
@@ -75,6 +76,7 @@ export function InboxList() {
   };
   // On a phone nothing is in the reading pane until an item is opened.
   const phone = useIsMobile();
+  const control = useInboxHeadControl();
   const current = phone && search.item === null ? null : listing.current;
   useInboxSelectKeys({
     // X checks the item on the deck, or unchecks it, as a mail client does.
@@ -146,14 +148,10 @@ export function InboxList() {
           onClear={leaveSelecting}
         />
       ) : (
-        <InboxListHead
-          leading={<InboxMenuToggle />}
-          title={t('inbox.title')}
-          count={unread.length ? t('inbox.list.unread', { count: unread.length }) : undefined}
-        >
+        <InboxColumnHead unread={unread.length}>
           {open.length ? (
             <IconButton
-              size="sm"
+              size={control}
               variant="quiet"
               aria-label={t('inbox.selection.start')}
               title={t('inbox.selection.start')}
@@ -163,7 +161,7 @@ export function InboxList() {
             </IconButton>
           ) : null}
           <IconButton
-            size="sm"
+            size={control}
             variant="quiet"
             aria-label={t('inbox.list.refresh')}
             title={t('inbox.list.refresh')}
@@ -184,10 +182,11 @@ export function InboxList() {
             onShowDoneChange={search.setShowDone}
             onPullsShownChange={setPullsShown}
             onClear={search.clear}
+            size={control}
           />
-        </InboxListHead>
+        </InboxColumnHead>
       )}
-      <div className="shrink-0 border-b border-border-subtle pt-2.5 pb-0.5">
+      <div className={cn('shrink-0 pb-1.5', phone && 'pt-2.5')}>
         <SidebarSearchField
           value={search.query}
           onChange={search.setQuery}
@@ -199,7 +198,26 @@ export function InboxList() {
 
       <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto pb-4">
         {inbox.error ? (
-          <ErrorAlert error={inbox.error} fallback={t('inbox.list.failed')} className="mx-3 mt-2" />
+          <ErrorAlert
+            error={inbox.error}
+            fallback={t('inbox.list.failed')}
+            className="mx-3 mt-2"
+            action={
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={reload.refreshing}
+                onClick={reload.refresh}
+              >
+                {t('common.retry')}
+              </Button>
+            }
+          />
+        ) : null}
+        {inbox.pullsSyncing ? (
+          <p role="status" className="mx-4 mt-2 text-xs text-fg-muted">
+            {t('inbox.list.pullsSyncing')}
+          </p>
         ) : null}
         {marks.error ? (
           <ErrorAlert
@@ -228,7 +246,7 @@ export function InboxList() {
             </EmptyState.Header>
           </EmptyState>
         ) : (
-          <InboxRows>
+          <InboxRows className="px-2">
             {rows.map(({ item, done: isDone }) => {
               const copy = inboxCopy(item, t);
               const active = !isDone && item.key === current?.key;
@@ -254,13 +272,13 @@ export function InboxList() {
         )}
 
         {inbox.snoozed.length ? (
-          <div className="px-2.5">
+          <div>
             <SidebarListHead
               label={t('inbox.list.snoozed')}
               count={inbox.snoozed.length}
               className="mt-4"
             />
-            <InboxRows>
+            <InboxRows className="px-2">
               {inbox.snoozed.map(({ item, until: back }) => (
                 <InboxSnoozedRow
                   key={item.key}

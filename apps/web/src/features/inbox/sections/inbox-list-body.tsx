@@ -1,8 +1,8 @@
-import { Button, InboxListHead } from '@oppenheimer/design-system-web';
+import { Button } from '@oppenheimer/design-system-web';
 import { ErrorAlert, QueryState } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
+import { InboxColumnHead } from '@/features/inbox/components/inbox-column-head';
 import { InboxListSkeleton } from '@/features/inbox/components/inbox-list-skeleton';
-import { InboxMenuToggle } from '@/features/inbox/components/inbox-menu-toggle';
 import { InboxList } from '@/features/inbox/sections/inbox-list';
 
 /**
@@ -20,7 +20,7 @@ export function InboxListBody() {
       <QueryState.Error>
         {(error, retry) => (
           <>
-            <InboxListHead leading={<InboxMenuToggle />} title={t('inbox.title')} />
+            <InboxColumnHead />
             <ErrorAlert
               error={error}
               fallback={t('inbox.list.failed')}

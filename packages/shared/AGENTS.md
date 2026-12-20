@@ -20,6 +20,7 @@ src/
 ├── protocol/      # the runner link's wire vocabulary, as Zod
 ├── feature-flags/ # the flag catalog, the evaluator, targeting schemas
 ├── urls/          # `isSameOriginPath`: the one open-redirect rule the console and the API share
+├── paging/        # `walkPages`: the one walk of a paged list the console and `opp` take
 ├── guide/         # "Using Oppenheimer" as bots read it, generated from apps/docs (never edit the .gen.ts)
 └── index.ts
 ```
@@ -164,11 +165,14 @@ Full context in [`.agents/rules/forms.md`](../../.agents/rules/forms.md).
   new `src/<dir>/index.ts` is therefore a public subpath, and a new
   `src/schemas/<x>.schema.ts` is `./schemas/<x>`; nothing else to register.
   `src/__tests__/exports.spec.ts` resolves every one after a build.
-- `sideEffects` lists the two modules that write to `z.globalRegistry` at load
-  (`protocol/messages.ts`, `protocol/primitives.ts`); everything else is
-  side-effect free, which is what lets `apps/web` tree-shake the package. A new
-  module-level statement that is not a declaration goes on that list, in both
-  its `dist/` and `dist/esm/` forms.
+- `sideEffects` lists the one module that writes to `z.globalRegistry` at load
+  (`protocol/primitives.ts`); everything else is side-effect free, which is
+  what lets `apps/web` tree-shake the package. A new module-level statement
+  that is not a declaration goes on that list, in both its `dist/` and
+  `dist/esm/` forms, so keep one out of `protocol/messages.ts`: listed, it
+  kept every message on the link in the console's first load. A registration
+  only the emitter reads goes in `protocol/json-schema.ts`, as
+  `eventIdempotencyKey`'s does.
 - A web import from the root is tree-shaken, but what it uses lands whole:
   prefer a narrow subpath, `./schemas/auth` is the worked example.
 - After schema changes that affect API DTOs, regenerate the client

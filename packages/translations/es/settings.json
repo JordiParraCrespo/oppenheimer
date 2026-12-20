@@ -119,6 +119,9 @@
     "learnedHint": "Datos sobre ti que un bot guardó en un chat. Cada uno se queda con el bot que lo aprendió: cámbialo u olvídalo aquí y todos los bots leen el cambio.",
     "learnedEmpty": "Tus bots aún no han aprendido nada sobre ti.",
     "loadFailed": "No se pudo cargar lo que tus bots saben de ti.",
+    "loadOlder": "Cargar datos anteriores",
+    "loadingOlder": "Cargando…",
+    "olderFailed": "No se pudieron cargar los datos anteriores.",
     "aBot": "un bot"
   },
   "deleteAccount": {
@@ -146,7 +149,7 @@
       "label": "Vistas de proveedores de modelos",
       "providers": "Proveedores",
       "voice": "Voz",
-      "utility": "Títulos y resúmenes"
+      "utility": "Títulos"
     },
     "unavailable": "Este servidor aún no está preparado para guardar claves de proveedores (BOTS_PROVIDER_KEY), así que los bots no pueden responder.",
     "loadFailed": "No se pudieron cargar los proveedores de modelos.",
@@ -267,16 +270,16 @@
       }
     },
     "utility": {
-      "description": "El modelo que pone nombre a tus sesiones a partir de sus primeros mensajes y escribe el resumen de cada pull request en la revisión. Automático usa el modelo de este servidor. Uno de tus propios proveedores funciona con tu clave, así que tus mensajes y tu código solo van a ese proveedor. Desactivado no envía nada: las sesiones se nombran con las palabras de su mensaje y un pull request muestra su descripción.",
-      "title": "Títulos y resúmenes",
-      "meta": "Pone nombre a una sesión a partir de lo que escribiste y resume un pull request a partir de su título, su descripción y sus cambios.",
-      "providerLabel": "Proveedor de títulos y resúmenes",
-      "modelLabel": "Modelo de títulos y resúmenes",
+      "description": "El modelo que pone nombre a tus sesiones a partir de sus primeros mensajes. Automático usa el modelo de este servidor. Uno de tus propios proveedores funciona con tu clave, así que tus mensajes solo van a ese proveedor. Desactivado no envía nada: las sesiones se nombran con las palabras de su mensaje.",
+      "title": "Títulos de sesiones",
+      "meta": "Pone nombre a una sesión a partir de lo que escribiste.",
+      "providerLabel": "Proveedor de títulos",
+      "modelLabel": "Modelo de títulos",
       "automatic": "Automático: el modelo de este servidor",
       "automaticNone": "Automático: este servidor no tiene",
       "off": "Desactivado: no enviar nada",
-      "saveFailed": "No se pudo guardar con qué se hacen los títulos y resúmenes.",
-      "loadFailed": "No se pudo cargar con qué se hacen los títulos y resúmenes."
+      "saveFailed": "No se pudo guardar con qué se hacen los títulos.",
+      "loadFailed": "No se pudo cargar con qué se hacen los títulos."
     }
   },
   "cloudAgents": {
@@ -342,7 +345,10 @@
     "cancelScheduled": "Cancelar",
     "cancelScheduledLabel": "Cancelar «{{subject}}»",
     "cancellingScheduled": "Cancelando…",
-    "cancelScheduledFailed": "No se pudo cancelar. Puede que ya se haya enviado."
+    "cancelScheduledFailed": "No se pudo cancelar. Puede que ya se haya enviado.",
+    "loadLater": "Cargar envíos posteriores",
+    "loadingLater": "Cargando…",
+    "laterFailed": "No se pudieron cargar los envíos posteriores."
   },
   "whatsapp": {
     "title": "WhatsApp",
@@ -478,6 +484,7 @@
       "emptyTitle": "Este número aún no ha visto ningún chat",
       "emptyDescription": "Los grupos y las personas aparecen aquí cuando el número se conecta y lee sus grupos y contactos, o cuando alguien le escribe.",
       "noMatch": "Ningún chat coincide",
+      "clearFilters": "Quitar búsqueda y filtro",
       "range_one": "{{from}}–{{to}} de {{count}}",
       "range_other": "{{from}}–{{to}} de {{count}}",
       "range_many": "{{from}}–{{to}} de {{count}}",

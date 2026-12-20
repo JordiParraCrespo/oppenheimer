@@ -2,10 +2,10 @@ import { activeAccountStore } from '@oppenheimer/frontend-core';
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { type ReactNode, Suspense } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
-import { useInboxCount, useInboxPullsShown } from '../inbox.queries';
+import { useInboxCount, useInboxPullsShown, useSuspenseInbox } from '../inbox.queries';
 import { fakeKernel } from './fake-kernel';
 
 // Device-local state is the tab's account's, kept under `<user id>:<key>`.
@@ -29,10 +29,12 @@ const ready = {
 };
 const NOW = Date.parse('2026-11-10T12:00:00Z');
 
-function setup() {
+function harness(answer: Record<string, unknown> = {}) {
   const queue = vi.fn(async (scope: string) => ({
     items: scope === 'mine' ? [ready] : [],
-    filling: false,
+    syncing: false,
+    stoppedShort: null,
+    ...answer,
   }));
   const app = fakeKernel({
     [TOKENS.SessionsService]: { findAll: vi.fn().mockResolvedValue([]) },
@@ -40,23 +42,34 @@ function setup() {
       findWorkspacePendingApprovals: vi.fn().mockResolvedValue([]),
       findWorkspaceNotices: vi.fn().mockResolvedValue([]),
     },
-    [TOKENS.AutomationsRepository]: { findRuns: vi.fn().mockResolvedValue({ items: [] }) },
+    [TOKENS.AutomationsRepository]: {
+      findEveryRun: vi.fn().mockResolvedValue({ items: [], stoppedShort: null }),
+    },
     [TOKENS.InboxRepository]: {
-      findMarks: vi.fn().mockResolvedValue([]),
-      findReports: vi.fn().mockResolvedValue([]),
+      lookupMarks: vi.fn().mockResolvedValue([]),
+      findOpenReports: vi.fn().mockResolvedValue({ reports: [], stoppedShort: null }),
     },
     [TOKENS.ProjectsRepository]: { findAll: vi.fn().mockResolvedValue([]) },
-    [TOKENS.TasksRepository]: { findAll: vi.fn().mockResolvedValue([]) },
+    [TOKENS.TasksRepository]: {
+      findEvery: vi.fn().mockResolvedValue({ tasks: [], stoppedShort: null }),
+    },
     [TOKENS.PullRequestsRepository]: { queue },
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   function wrapper({ children }: { children: ReactNode }) {
     return (
       <QueryClientProvider client={queryClient}>
-        <OppenheimerProvider app={app}>{children}</OppenheimerProvider>
+        <OppenheimerProvider app={app}>
+          <Suspense fallback={null}>{children}</Suspense>
+        </OppenheimerProvider>
       </QueryClientProvider>
     );
   }
+  return { wrapper, queue };
+}
+
+function setup() {
+  const { wrapper, queue } = harness();
   const hook = renderHook(() => ({ count: useInboxCount(NOW), pulls: useInboxPullsShown() }), {
     wrapper,
   });
@@ -85,5 +98,23 @@ describe('the Inbox and pull requests', () => {
 
     act(() => result.current.pulls[1](false));
     await waitFor(() => expect(result.current.count).toBe(0));
+  });
+
+  // A queue still being read from GitHub drawn as all there is reads as
+  // "nothing needs you"; a walk that stopped short dropped rows without a word.
+  it('says, once they are shown, when the pull requests may not be all of them, and why', async () => {
+    const stopped = new Error('Not every pull request could be loaded');
+    const { wrapper } = harness({ syncing: true, stoppedShort: stopped });
+    const { result } = renderHook(
+      () => ({ inbox: useSuspenseInbox(NOW), pulls: useInboxPullsShown() }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current).not.toBeNull());
+    expect(result.current.inbox.pullsSyncing).toBe(false);
+
+    act(() => result.current.pulls[1](true));
+
+    await waitFor(() => expect(result.current?.inbox.pullsSyncing).toBe(true));
+    expect(result.current.inbox.error).toBe(stopped);
   });
 });

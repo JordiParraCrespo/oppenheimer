@@ -17,7 +17,7 @@ The **Work** tab shows how tasks, milestones and the To do list moved over the r
 - **Tiles**: tasks completed and created; the median cycle time (from creation to done) with its 75th percentile under it; reopened; blocked now; on time (completed on or before the due date they had then, out of those that had one); done by agents; and cost per completed task: what the sessions on the completed tasks cost at API prices in those days, divided by the tasks. A tile with nothing behind it says why ("Not reported", "No price") rather than 0.
 - **Throughput**: tasks created, completed by you and completed by agents, per day (per week on 30 and 90 days).
 - **Where tasks wait**: the median time a task spent in To do, Doing and Review, by the week it left the column. A task counts once it moves on, so one still sitting in a column is not in it yet.
-- **Milestones**: each open milestone's tasks done out of all, the day it reaches 100% at the pace of the last four weeks, and its target. Late ones come first.
+- **Milestones**: each open milestone's tasks done out of all, the day it reaches 100% at the pace of the last four weeks, and its target. Late ones come first, ten at a time.
 - **The To do list**: for each day, the tasks planned for it (put on that day, or due that day, and not taken off To do) and how many were done that day. The chart starts on the day moves of a TODO day began to be logged, and says "Measured from" it.
 - **By project or milestone**: completed, median cycle time, reopened, slipped (a due date moved later or off, or a milestone's target moved), your attended time on their sessions and their cost. A row opens Plan filtered to it.
 
@@ -48,7 +48,7 @@ Under the tiles:
 - **Where they run**: sessions by place (worktree, folder or cloud) and by host.
 - A table **by session, task or project**: waited on you first, then working time, how long it was open, your own attended time, its cost at API prices, restarts and pull requests followed. A session row opens the session. A session in two tasks counts in both.
 
-One read takes at most 90 days and the 500 most recently active sessions; past that, the tab says its numbers cover those 500.
+One read takes at most 90 days, and counts every session that lived in them. The table shows ten rows at a time; the page is in the address, so a link opens on it.
 
 What the tab does not measure yet:
 

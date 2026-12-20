@@ -5,6 +5,7 @@ import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
 import { ProjectsModule } from '../projects/projects.module';
 import { SessionsModule } from '../sessions/sessions.module';
 import { TaskFilingResolver } from './application/task-filing.resolver';
+import { WorkTaskLogResolver } from './application/work-task-log.resolver';
 import { CreateMilestoneCommandHandler } from './commands/create-milestone/create-milestone.command-handler';
 import { CreateMilestoneHttpController } from './commands/create-milestone/create-milestone.http.controller';
 import { CreateTaskCommandHandler } from './commands/create-task/create-task.command-handler';
@@ -48,10 +49,18 @@ import { FindPlanStatsQueryHandler } from './queries/find-plan-stats/find-plan-s
 import { FindPlanSummaryQueryHandler } from './queries/find-plan-summary/find-plan-summary.query-handler';
 import { FindTaskHttpController } from './queries/find-task/find-task.http.controller';
 import { FindTaskQueryHandler } from './queries/find-task/find-task.query-handler';
+import { FindTaskBreakdownHttpController } from './queries/find-task-breakdown/find-task-breakdown.http.controller';
+import { FindTaskBreakdownQueryHandler } from './queries/find-task-breakdown/find-task-breakdown.query-handler';
+import { FindTaskColumnHttpController } from './queries/find-task-column/find-task-column.http.controller';
+import { FindTaskColumnQueryHandler } from './queries/find-task-column/find-task-column.query-handler';
+import { FindTaskCountsHttpController } from './queries/find-task-counts/find-task-counts.http.controller';
+import { FindTaskCountsQueryHandler } from './queries/find-task-counts/find-task-counts.query-handler';
 import { FindTasksHttpController } from './queries/find-tasks/find-tasks.http.controller';
 import { FindTasksQueryHandler } from './queries/find-tasks/find-tasks.query-handler';
 import { FindWorkAnalyticsHttpController } from './queries/find-work-analytics/find-work-analytics.http.controller';
 import { FindWorkAnalyticsQueryHandler } from './queries/find-work-analytics/find-work-analytics.query-handler';
+import { FindWorkMilestonesHttpController } from './queries/find-work-milestones/find-work-milestones.http.controller';
+import { FindWorkMilestonesQueryHandler } from './queries/find-work-milestones/find-work-milestones.query-handler';
 import { TaskMapper } from './task.mapper';
 import {
   MILESTONE_REPOSITORY,
@@ -81,6 +90,10 @@ const httpControllers = [
   DeleteMilestoneHttpController,
   FindPlanStatsHttpController,
   FindWorkAnalyticsHttpController,
+  FindWorkMilestonesHttpController,
+  FindTaskColumnHttpController,
+  FindTaskCountsHttpController,
+  FindTaskBreakdownHttpController,
 ];
 
 const commandHandlers: Provider[] = [
@@ -99,11 +112,15 @@ const commandHandlers: Provider[] = [
 const queryHandlers: Provider[] = [
   FindTasksQueryHandler,
   FindTaskQueryHandler,
+  FindTaskColumnQueryHandler,
+  FindTaskCountsQueryHandler,
+  FindTaskBreakdownQueryHandler,
   FindMilestonesQueryHandler,
   FindMilestoneQueryHandler,
   FindPlanSummaryQueryHandler,
   FindPlanStatsQueryHandler,
   FindWorkAnalyticsQueryHandler,
+  FindWorkMilestonesQueryHandler,
 ];
 
 /**
@@ -137,6 +154,7 @@ const queryHandlers: Provider[] = [
     PlanStatsMapper,
     WorkAnalyticsMapper,
     TaskFilingResolver,
+    WorkTaskLogResolver,
     { provide: TASK_REPOSITORY, useClass: TaskRepository },
     { provide: MILESTONE_REPOSITORY, useClass: MilestoneRepository },
     { provide: PLAN_EVENT_REPOSITORY, useClass: PlanEventRepository },

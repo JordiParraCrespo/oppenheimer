@@ -10,13 +10,15 @@ import { sessionActivityReport } from '../domain/session-activity.policy';
  * The Sessions tab's read of the logs against the schema the migrations
  * build: only the workspace's sessions (and one project's when asked), the
  * state an agent was in when the range began, a heartbeat dropped, a session
- * still working through a range it logged nothing in, and the cap.
+ * still working through a range it logged nothing in, and every session past
+ * one batch of the read.
  * Regression: carrying only the last entry before the range handed a cloud
  * run cancelled before it the idle written after its stop, and not the stop,
  * so it counted as idle from the range's start to now. Carrying only the
  * last state and the last lifecycle entry dropped a retry made before the
  * range behind the start that followed it, so the retried attempt read as
- * one whose agent had run, and its failure as no failed start.
+ * one whose agent had run, and its failure as no failed start. Reading at
+ * most 500 sessions left the rest out of the tab's totals and charts.
  */
 describe('sessions: activity read (integration)', () => {
   let dataSource: DataSource;
@@ -211,8 +213,7 @@ describe('sessions: activity read (integration)', () => {
   });
 
   it('reads the workspace’s sessions that lived in the range, each from the state it began in', async () => {
-    const { sessions, truncated } = await reader.activity(range, null, 10);
-    expect(truncated).toBe(false);
+    const sessions = await reader.activity(range, null);
     expect(sessions.map((s) => s.sessionId).sort()).toEqual(
       [busy, cancelled, elsewhere, quiet, retried].sort(),
     );
@@ -237,7 +238,7 @@ describe('sessions: activity read (integration)', () => {
   });
 
   it('carries a stop from before the range along with the state observed after it', async () => {
-    const { sessions } = await reader.activity(range, null, 10);
+    const sessions = await reader.activity(range, null);
     const read = sessions.find((s) => s.sessionId === cancelled);
     expect(read?.events.map((e) => [e.kind, e.state ?? e.pull])).toEqual([
       ['session.stopped', null],
@@ -247,7 +248,7 @@ describe('sessions: activity read (integration)', () => {
   });
 
   it('carries a retry from before the range, so the attempt it began is judged on its own agent', async () => {
-    const { sessions } = await reader.activity(range, null, 10);
+    const sessions = await reader.activity(range, null);
     const read = sessions.find((s) => s.sessionId === retried);
     expect(read?.events.map((e) => [e.kind, e.state])).toEqual([
       ['agent.observed', 'working'],
@@ -265,11 +266,45 @@ describe('sessions: activity read (integration)', () => {
     expect(report.rows[0]?.failedStarts).toBe(1);
   });
 
-  it('reads one project’s sessions when asked, and says when the cap left some out', async () => {
-    const project = await reader.activity(range, otherProjectId, 10);
-    expect(project.sessions.map((s) => s.sessionId).sort()).toEqual([cancelled, elsewhere].sort());
-    const capped = await reader.activity(range, null, 1);
-    expect(capped).toMatchObject({ truncated: true });
-    expect(capped.sessions.map((s) => s.sessionId)).toEqual([busy]);
+  it('reads one project’s sessions when asked', async () => {
+    const project = await reader.activity(range, otherProjectId);
+    expect(project.map((s) => s.sessionId).sort()).toEqual([cancelled, elsewhere].sort());
+  });
+
+  it('reads every session past one batch, each with its own events', async () => {
+    const crowded = randomUUID();
+    const crowdedProject = randomUUID();
+    await dataSource.query(
+      `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Busy', $2)`,
+      [crowded, `busy-${crowded.slice(0, 8)}`],
+    );
+    await dataSource.query(
+      `INSERT INTO "project" ("id", "organizationId", "name", "slug") VALUES ($1, $2, 'web', $3)`,
+      [crowdedProject, crowded, `web-${crowdedProject.slice(0, 8)}`],
+    );
+    const ids: { id: string }[] = await dataSource.query(
+      `INSERT INTO "work_session"
+         ("organizationId", "projectId", "createdByUserId", "name", "slug", "agent", "place", "createdAt")
+       SELECT $1, $2, $3, 'a session', 'crowd-' || n, 'claude-code', 'cloud', '2026-12-01T08:00:00Z'
+         FROM generate_series(1, 501) AS n
+       RETURNING "id"`,
+      [crowded, crowdedProject, userId],
+    );
+    const lastById = ids
+      .map((row) => row.id)
+      .sort()
+      .at(-1) as string;
+    await dataSource.query(
+      `INSERT INTO "work_session_event"
+         ("sessionId", "seq", "idempotencyKey", "source", "kind", "payload", "occurredAt")
+       VALUES ($1, 1, 'crowd', 'runner', 'agent.observed', '{"state":"working"}', '2026-12-01T09:00:00Z')`,
+      [lastById],
+    );
+
+    const read = await reader.activity({ ...range, organizationId: crowded }, null);
+    expect(new Set(read.map((s) => s.sessionId)).size).toBe(501);
+    expect(read.find((s) => s.sessionId === lastById)?.events).toMatchObject([
+      { kind: 'agent.observed', state: 'working' },
+    ]);
   });
 });

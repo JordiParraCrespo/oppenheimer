@@ -10,6 +10,7 @@
     "bringBack": "Recuperar",
     "failed": "No se pudo cargar la bandeja.",
     "markFailed": "No se pudo guardar. Inténtalo de nuevo.",
+    "pullsSyncing": "Todavía se están leyendo las pull requests de GitHub. Puede que aún falten algunas.",
     "back": "Vuelve {{when}}",
     "unread": "{{count}} sin leer",
     "search": "Buscar en la bandeja",
@@ -113,7 +114,6 @@
     "readyShort": "Fusionar #{{number}} {{title}}",
     "readyTitle": "¿Fusionar #{{number}} · {{title}}?",
     "readyBody": "Nada lo bloquea: se puede fusionar ya.",
-    "open": "Abrir",
     "viewOnGithub": "Ver en GitHub",
     "merge": "Fusionar",
     "checks": {

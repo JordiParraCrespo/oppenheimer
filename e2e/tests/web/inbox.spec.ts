@@ -71,9 +71,9 @@ test('the Inbox: clear, an approval comes in, and Done', async ({ page }) => {
     )
     .toEqual([expect.objectContaining({ itemKey: `approval:${approvalId}`, mark: 'done' })]);
   // Done answered nothing: the bot still waits on the same approval.
-  const pending = (await (
+  const { data: pending } = (await (
     await owner.api.get(`/api/v1/bots/${bot.id}/approvals?status=pending`)
-  ).json()) as { id: string }[];
+  ).json()) as { data: { id: string }[] };
   expect(pending.map((approval) => approval.id)).toEqual([approvalId]);
   await page.reload();
   await expect(page.getByText("You're all caught up", { exact: true })).toBeVisible();

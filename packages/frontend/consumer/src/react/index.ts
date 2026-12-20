@@ -1,9 +1,12 @@
 export {
   useSuspenseAnalytics,
+  useSuspenseAnalyticsBreakdown,
   useSuspenseBotAnalytics,
   useSuspenseLimitAnalytics,
   useSuspenseSessionAnalytics,
+  useSuspenseSessionAnalyticsBreakdown,
   useSuspenseToolAnalytics,
+  useSuspenseToolAnalyticsBreakdown,
 } from './analytics.queries';
 export {
   useArtifacts,
@@ -20,16 +23,18 @@ export {
   type PauseAutomationVariables,
   type RunAutomationVariables,
   type UpdateAutomationVariables,
-  useAutomations,
+  useAutomation,
+  useAutomationOptions,
   useCreateAutomation,
   useDeleteAutomation,
   useDuplicateAutomation,
   useRunAutomation,
+  useScheduledAutomations,
   useSetAutomationPaused,
   useSuspenseAutomation,
+  useSuspenseAutomationFeed,
+  useSuspenseAutomationPage,
   useSuspenseAutomationRuns,
-  useSuspenseAutomations,
-  useSuspenseAutomationsByProject,
   useSuspenseRunHistory,
   useTriggerPreview,
   useUpdateAutomation,
@@ -104,7 +109,7 @@ export {
   type RunBotRoutineVariables,
   type SetBotRoutineEnabledVariables,
   type UpdateBotRoutineVariables,
-  useBotRoutines,
+  useBotNextRoutines,
   useDeleteBotRoutine,
   useIssueBotRoutineWebhook,
   useRevokeBotRoutineWebhook,
@@ -164,7 +169,8 @@ export {
   useSuspenseBotMemory,
   useSuspenseBotRevisions,
   useSuspenseBotsAndGroups,
-  useSuspensePersonMemory,
+  useSuspensePersonAbout,
+  useSuspensePersonFacts,
   useSuspenseSectionBots,
   useUpdateBot,
   useUpdateBotFact,
@@ -185,6 +191,7 @@ export {
   useSuspenseGoogleCalendarConnections,
   useUpdateCalendarEvent,
 } from './calendar.queries';
+export { useClosedSessions } from './closed-sessions.queries';
 // The pairing flow, not its parts: a surface that read the token or the host
 // poll directly would be back to asking "is there a host?" instead of "was
 // this token spent?".
@@ -237,6 +244,7 @@ export {
   useStartInstallation,
 } from './installations.queries';
 export { RESTART_WATCH_MS } from './live-poll';
+export type { LoadMore } from './load-more';
 export {
   useCancelScheduledMail,
   useConnectGmail,
@@ -292,32 +300,14 @@ export {
   useUpdateProject,
 } from './projects.queries';
 export {
-  type AddCommentVariables,
-  type CloseReviewSessionVariables,
   type MergePullRequestVariables,
   type SetRepositoryWatchVariables,
-  type StartReviewSessionVariables,
-  type SubmitReviewVariables,
-  useAddPullRequestComment,
-  useCloseReviewSession,
   useMergePullRequest,
-  usePrefetchPullRequestBrief,
-  usePullRequest,
-  usePullRequestComments,
-  usePullRequestQueue,
-  useReviewSessions,
+  useRepositorySearch,
   useSetRepositoryWatch,
-  useStartReviewSession,
-  useSubmitPullRequestReview,
-  useSuspensePullRequest,
-  useSuspensePullRequestActivity,
   useSuspensePullRequestAnalytics,
-  useSuspensePullRequestAndReviewSessions,
-  useSuspensePullRequestBrief,
-  useSuspensePullRequestFiles,
-  useSuspensePullRequestQueue,
   useSuspenseWatchedRepositories,
-  useWatchedRepositories,
+  useWatchedRepositoryCount,
 } from './pull-requests.queries';
 export { useRegister } from './register.queries';
 export { useRecordSessionAttention } from './session-attention.queries';
@@ -390,6 +380,7 @@ export {
   useSuspenseBotSlack,
 } from './slack.queries';
 export {
+  type BoardColumnRead,
   HOST_HOME,
   type HostHomeSessionInput,
   type LinkTaskSessionVariables,
@@ -397,6 +388,8 @@ export {
   type StartTaskSessionVariables,
   type UpdateMilestoneVariables,
   type UpdateTaskVariables,
+  /** @public The phone's board. */
+  useBoardColumn,
   useCreateMilestone,
   useCreateTask,
   useDeleteMilestone,
@@ -406,12 +399,22 @@ export {
   useMoveTask,
   useMoveTasks,
   useStartTaskSession,
-  useSuspensePlan,
+  useSuspenseAddToDay,
+  useSuspenseBoardColumns,
+  useSuspenseMilestonesTimeline,
   useSuspensePlanStats,
+  useSuspenseProjectOverview,
   useSuspenseStartSession,
-  useSuspenseTaskBoard,
+  useSuspenseTaskDialog,
+  useSuspenseTodo,
   useSuspenseWorkAnalytics,
-  useTasks,
+  useSuspenseWorkMilestones,
+  /** @public The phone's task screen. */
+  useTask,
+  useTaskBreakdown,
+  useTaskCounts,
+  useTaskWalk,
+  useTodoTasks,
   useTriageTask,
   useUnlinkTaskSession,
   useUpdateMilestone,
@@ -436,6 +439,7 @@ export {
   useLinkWhatsapp,
   useRequestWhatsappOwner,
   useRouteWhatsappChats,
+  useSuspenseWhatsappBotChats,
   useSuspenseWhatsappChats,
   useSuspenseWhatsappSettings,
   useTrustWhatsappOwner,

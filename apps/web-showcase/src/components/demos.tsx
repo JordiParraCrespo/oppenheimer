@@ -891,14 +891,13 @@ const PROJECTS = ['XRP Mobile', 'Atlas', 'Client sites'];
 
 const RAIL_ITEMS: Record<string, { label: string; icon: React.ReactNode }> = {
   sessions: { label: 'Sessions', icon: <TerminalIcon /> },
-  pulls: { label: 'Pull requests', icon: <GitPullRequestIcon /> },
   automations: { label: 'Automations', icon: <AlarmClockIcon /> },
   plan: { label: 'Plan', icon: <CircleCheckIcon /> },
 };
 
 /** The shell's one order: the rail's items, and each project's sessions. */
 const FIRST_ORDER: SortableGroups = {
-  rail: ['sessions', 'pulls', 'automations', 'plan'],
+  rail: ['sessions', 'automations', 'plan'],
   projects: PROJECTS.map(sortableProjectId),
   'XRP Mobile': ['peersyst', 'cleanup', 'router', 'teardown', 'spike'],
   Atlas: ['ingest', 'triage', 'retriever', 'summariser'],

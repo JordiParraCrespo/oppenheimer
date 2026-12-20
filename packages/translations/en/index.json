@@ -175,10 +175,6 @@
       "noMatch": "Nothing matches “{{query}}”."
     },
     "error": "Something went wrong",
-    "comingToMobile": {
-      "title": "Coming to mobile",
-      "pullRequests": "Review the pull requests that need you."
-    },
     "projectFilter": {
       "label": "Project",
       "all": "All projects",
@@ -481,6 +477,10 @@
       "PROFILE_CLIENT_013": "We could not delete your account. Nothing was removed.",
       "PROFILE_CLIENT_014": "We could not change Show sessions in the Claude app. It is as it was.",
       "PROFILE_CLIENT_015": "We could not change the idle threshold. It is as it was.",
+      "INBOX_CLIENT_007": "Some reports could not be loaded. The Inbox shows the ones that were.",
+      "AUTOMATIONS_CLIENT_010": "Some failed runs could not be loaded. The Inbox shows the ones that were.",
+      "AUTOMATIONS_CLIENT_011": "Some scheduled automations could not be loaded. The calendar shows the runs of the ones that were.",
+      "TASKS_CLIENT_013": "Some tasks could not be loaded. The ones shown are those that were.",
       "FLAG_001": "That feature flag does not exist.",
       "FLAG_002": "Those targeting rules are not valid for this flag.",
       "FLAG_003": "This feature is not available right now.",
@@ -1279,7 +1279,7 @@
       "sessions": "Sessions",
       "search": "Search sessions",
       "clearSearch": "Clear search",
-      "noMatches": "No sessions match “{{query}}”.",
+      "noMatches": "No open sessions match “{{query}}”.",
       "empty": "No projects yet. The first one you create appears here with its sessions.",
       "emptyProject": "No sessions yet.",
       "startOne": "Start one",
@@ -1323,7 +1323,17 @@
       "allHidden": "Every project is hidden. Show them again from the filter menu.",
       "noSessions": "No sessions yet. Start one with New session above.",
       "noPinned": "No pinned sessions. Pin one from its menu, or turn off Pinned only in the filter menu.",
-      "noSessionsPhone": "No sessions yet. Start one from the console on your computer; it shows up here."
+      "noSessionsPhone": "No sessions yet. Start one from the console on your computer; it shows up here.",
+      "deleted": {
+        "title": "Deleted",
+        "empty": "No deleted sessions.",
+        "noMatches": "No deleted sessions match “{{query}}”.",
+        "loadFailed": "Could not load your deleted sessions.",
+        "searchFailed": "Could not search your deleted sessions.",
+        "loadMore": "Load more deleted sessions",
+        "loadingMore": "Loading deleted sessions…",
+        "moreFailed": "Could not load more deleted sessions."
+      }
     },
     "deleteSession": {
       "title": "Delete “{{name}}”?",
@@ -2457,7 +2467,11 @@
         "other_one": "{{count}} other update",
         "other_other": "{{count}} other updates",
         "watching": "Watching",
+        "watchingMore_one": "{{count}} more",
+        "watchingMore_other": "{{count}} more",
         "routines": "Routines",
+        "routinesMore_one": "{{count}} more",
+        "routinesMore_other": "{{count}} more",
         "paused": "Paused",
         "feed": {
           "title": "Activity",
@@ -2594,6 +2608,9 @@
         "reload": "Reload",
         "history": "Revision history",
         "historyFailed": "Could not load the revision history.",
+        "loadOlder": "Load older revisions",
+        "loadingOlder": "Loading…",
+        "olderFailed": "Could not load the older revisions.",
         "loadFailed": "Could not load the instructions.",
         "you": "You",
         "bot": "Bot",
@@ -2710,6 +2727,9 @@
         "title": "Routines",
         "empty": "Routines are tasks this bot runs on a schedule or when something happens. Ask it in chat to set one up.",
         "askInChat": "Ask in chat",
+        "loadMore": "Load more routines",
+        "loadingMore": "Loading routines…",
+        "moreFailed": "Could not load more routines.",
         "schedule": "Schedule · {{when}}",
         "github": "GitHub · {{when}}",
         "gmail": "Gmail · {{when}}",
@@ -2935,6 +2955,8 @@
         "numberSettings": "Number settings",
         "add": "Add chats",
         "noneHere": "This bot answers no chat by name on this number yet.",
+        "more_one": "{{count}} more on the number’s page",
+        "more_other": "{{count}} more on the number’s page",
         "group": "Group",
         "person": "Person",
         "remove": "Remove",
@@ -2951,6 +2973,7 @@
         "nowNone": "not answered",
         "anotherBot": "another bot",
         "noCandidates": "No chat matches.",
+        "firstOnly": "Showing the first {{shown}} of {{total}}. Search by name or number to find the rest.",
         "addCount_one": "Add {{count}} chat",
         "addCount_other": "Add {{count}} chats",
         "telegramTitle": "Telegram · {{name}}",
@@ -3107,7 +3130,11 @@
       "noRuns": "No runs yet.",
       "running": "Running",
       "paused": "Paused",
-      "loadFailed": "Could not load your automations."
+      "loadFailed": "Could not load your automations.",
+      "loadMore_one": "Load {{count}} more",
+      "loadMore_other": "Load {{count}} more",
+      "loadingMore": "Loading automations…",
+      "moreFailed": "Could not load more automations."
     },
     "page": {
       "tabs": {
@@ -3339,6 +3366,12 @@
       "automation": "Automation",
       "time": "Time",
       "allAutomations": "All automations",
+      "automationsLoading": "Loading automations…",
+      "automationsFailed": "Could not load the automations.",
+      "projectsFailed": "Could not load your projects.",
+      "automationUnread": "Automation not loaded",
+      "moreAutomations_one": "{{count}} more: type to narrow",
+      "moreAutomations_other": "{{count}} more: type to narrow",
       "allProjects": "All projects",
       "period": {
         "label": "Period",
@@ -3523,97 +3556,10 @@
     }
   },
   "pullRequests": {
-    "sidebar": {
-      "title": "Pull requests",
-      "views": "Views",
-      "queue": "PR queue",
-      "review": "Review",
-      "analytics": "Analytics",
-      "forReview": "For review",
-      "searchReviews": "Search review sessions",
-      "clearSearch": "Clear search"
-    },
-    "queue": {
-      "title": "PR queue",
-      "ready": "ready to merge",
-      "conflicts": "with conflicts",
-      "oldest": "oldest waiting",
-      "reviewNext": "Review next",
-      "scopesLabel": "Whose pull requests",
-      "scopes": {
-        "all": "All",
-        "mine": "Mine",
-        "requested": "Review requests",
-        "watching": "Watching"
-      },
-      "scopeHint": {
-        "all": "Every open pull request you watch.",
-        "mine": "Opened by you or your sessions. Check what holds each one and merge.",
-        "requested": "Pull requests where someone asked for your review.",
-        "watching": "The rest, where nobody asked for your review."
-      },
-      "search": "Search title, repo, #number, author",
-      "clearSearch": "Clear search",
-      "all": "All",
-      "noMatch": "No pull request matches “{{query}}”.",
-      "emptyTitle": "Nothing in this view",
-      "emptyHint": "Pull requests opened by your sessions or teammates land here with a lane already picked.",
-      "emptyWatchingTitle": "You are not watching any repositories",
-      "emptyWatchingHint": "Pick the repositories to watch in Settings. Their open pull requests show up here.",
-      "loadFailed": "Could not load pull requests.",
-      "notConnectedTitle": "Connect GitHub to see pull requests",
-      "notConnectedHint": "Install the GitHub App on the account that holds your repositories.",
-      "connect": "Connect GitHub",
-      "range": "{{first}}–{{last}} of {{total}}",
-      "review": "Review",
-      "session": "Session",
-      "merged": "Merged",
-      "mergeFailed": "GitHub did not merge it.",
-      "columns": {
-        "lane": "Lane",
-        "title": "Pull request",
-        "size": "Size",
-        "checks": "Checks",
-        "conflicts": "Conflicts",
-        "waiting": "Waiting"
-      },
-      "previousPage": "Previous page",
-      "nextPage": "Next page",
-      "mergeButton": {
-        "merge": "Merge",
-        "confirm": "Confirm merge",
-        "cancel": "Cancel merge",
-        "confirmTitle": "Squash and merge into the base branch"
-      },
-      "repository": "Repository",
-      "allRepositories": "All repositories",
-      "noRepository": "No repository matches.",
-      "difficulty": "Difficulty",
-      "any": "Any",
-      "anyTime": "Any time",
-      "waits": {
-        "hour": "Under 1h",
-        "day": "1h – 1 day",
-        "older": "Over 1 day"
-      },
-      "noFilterMatch": "No pull request matches these filters.",
-      "configureWatched": "Configure watched repositories"
-    },
     "lanes": {
       "deep": "Deep",
       "medium": "Medium",
       "quick": "Quick"
-    },
-    "checks": {
-      "passing": "Passing",
-      "failing": "Failing",
-      "running": "Running",
-      "none": "No checks",
-      "unavailable": "Checks unavailable"
-    },
-    "conflicts": {
-      "none": "No conflicts",
-      "some": "Conflicts"
     },
     "blocker": {
       "draft": "Still a draft",
@@ -3635,135 +3581,13 @@
       "private": "Private",
       "failed": "Could not update the watched repositories.",
       "empty": "Add a repository to start tracking its pull requests.",
-      "loadFailed": "Could not load the watched repositories."
-    },
-    "detail": {
-      "back": "Back to the queue",
-      "backToDeck": "Back to the review",
-      "viewLabel": "View",
-      "views": {
-        "description": "Description",
-        "changes": "Changes",
-        "chat": "Chat"
-      },
-      "openOnGithub": "Open on GitHub",
-      "loadFailed": "Could not load the pull request.",
-      "state": {
-        "open": "Open",
-        "merged": "Merged",
-        "closed": "Closed",
-        "draft": "Draft"
-      },
-      "into": "into",
-      "noDescription": "No description.",
-      "editOnGithub": "Edit on GitHub",
-      "checks": "Checks",
-      "noReviewers": "Nobody has reviewed it yet.",
-      "reviewer": {
-        "approved": "Approved",
-        "changes_requested": "Changes requested",
-        "commented": "Commented",
-        "requested": "Requested"
-      },
-      "reviewsUnread": "GitHub did not return the reviews on this read.",
-      "rail": {
-        "mergeStatus": "Merge status",
-        "canMerge": "Can merge without conflicts",
-        "conflicts": "Has conflicts with {{base}}",
-        "merged": "Merged into {{base}}",
-        "closed": "Closed without merging",
-        "reviews": "Reviews",
-        "checksSummary": "{{passed}} of {{total}} passing",
-        "noChecks": "No checks",
-        "comments": "Comments",
-        "noComments": "No comments",
-        "commentCount_one": "{{count}} comment",
-        "commentCount_other": "{{count}} comments",
-        "commentCount_many": "{{count}} comments",
-        "commentsFailed": "Could not load the comments."
-      },
-      "ci": {
-        "next": "Next: {{next}}",
-        "notLookedInto": "Not looked into yet",
-        "relation": {
-          "this_change": "Caused by this change",
-          "unrelated": "Not from this change",
-          "unclear": "Cause unclear"
-        },
-        "flake": {
-          "flake": "Flaky",
-          "real": "Fails every time",
-          "unsure": "Not re-run"
-        },
-        "action": {
-          "fix_here": "Fix here",
-          "rerun": "Run again",
-          "fix_elsewhere": "Fix elsewhere",
-          "ask": "Your call"
-        },
-        "confidence": {
-          "high": "Sure",
-          "medium": "Fairly sure",
-          "low": "Unsure"
-        }
-      }
-    },
-    "review": {
-      "submit": "Submit review",
-      "title": "Review decision",
-      "verdicts": {
-        "comment": {
-          "label": "Comment",
-          "description": "Post your comments without a verdict."
-        },
-        "approve": {
-          "label": "Approve",
-          "description": "Approves as you. You merge it later."
-        },
-        "approve_and_merge": {
-          "label": "Approve and merge",
-          "description": "Approves as you and merges once required checks pass."
-        },
-        "request_changes": {
-          "label": "Request changes",
-          "description": "Sends your comments back to fix."
-        }
-      },
-      "comment": "Review comment",
-      "placeholder": "Leave a comment",
-      "pending_one": "{{count}} pending comment. Only you can see it until you submit.",
-      "pending_other": "{{count}} pending comments. Only you can see them until you submit.",
-      "pending_many": "{{count}} pending comments. Only you can see them until you submit.",
-      "postsAs": "Posts as @{{login}}.",
-      "discard": "Discard",
-      "close": "Close",
-      "failed": "The review did not go through.",
-      "optional": "Optional"
-    },
-    "changes": {
-      "layout": "Layout",
-      "unified": "Unified",
-      "split": "Split",
-      "files": "Files",
-      "viewed": "{{done}} / {{total}} viewed",
-      "filter": "Filter files",
-      "noPatch": "GitHub shows no diff for this file.",
-      "loadFailed": "Could not load the changes.",
-      "empty": "No changes.",
-      "pending": "Pending, posts with your review",
-      "posted": "Posted on GitHub",
-      "discard": "Discard",
-      "addToReview": "Add to review",
-      "addSingle": "Add single comment",
-      "hint": "⌘⏎ adds to review",
-      "commentPlaceholder": "Leave a comment",
-      "cancel": "Cancel",
-      "expand": "Expand file",
-      "collapse": "Collapse file",
-      "markViewed": "Viewed",
-      "comments_one": "{{count}} comment",
-      "comments_other": "{{count}} comments",
-      "comments_many": "{{count}} comments"
+      "loadFailed": "Could not load the watched repositories.",
+      "loadMore": "Load more repositories",
+      "loadingMore": "Loading repositories…",
+      "moreFailed": "Could not load more repositories.",
+      "more_one": "{{count}} more: type to narrow",
+      "more_other": "{{count}} more: type to narrow",
+      "searchFailed": "Could not search the repositories."
     },
     "analytics": {
       "compared_one": "compared with the day before · watched repositories",
@@ -3866,53 +3690,10 @@
         "noneToMeasure": "Nothing reviewed to measure",
         "latest": "Latest review sessions",
         "open": "Still open",
-        "capped": "Counted from the {{count}} newest review sessions.",
+        "more_one": "And {{count}} more in this period.",
+        "more_other": "And {{count}} more in this period.",
         "empty": "No pull request was reviewed in a session in this period. Start one from a pull request's Chat tab."
       }
-    },
-    "reviewSession": {
-      "start": "Start review session",
-      "starting": "Starting…",
-      "host": "Host",
-      "search": "Search hosts…",
-      "empty": "No host matches.",
-      "offline": "offline",
-      "noHost": "No host is online. Start the runner on one of your machines.",
-      "fork": "It comes from a fork, which a session cannot check out yet.",
-      "failed": "Could not start the review session.",
-      "title": "Review this pull request in a session",
-      "description": "Claude Code starts on one of your hosts in a worktree of {{branch}}, reads the diff and opens with two or three lines. Then ask it anything.",
-      "bar": "review · {{repository}} #{{number}}",
-      "close": "Show the pull request",
-      "loadFailed": "Could not load the review session.",
-      "listFailed": "Could not load your review sessions.",
-      "delete": "Delete review session",
-      "deleteTitle": "Delete the review session of #{{number}}?",
-      "deleteDescription": "The session stops, its worktree of {{branch}} is removed from the host, and the transcript is gone. The pull request is not touched. Deleting stops if the session has work that is not pushed.",
-      "stopped": "This review session has stopped. Restarting brings Claude Code back with the conversation where it left off.",
-      "restart": "Restart review",
-      "restarting": "Restarting…"
-    },
-    "deck": {
-      "title": "Review",
-      "position": "{{at}} of {{total}}",
-      "lookFirst": "Look first:",
-      "source": {
-        "model": "Brief written by the model.",
-        "description": "From the author’s description."
-      },
-      "briefFailed": "Could not load the brief.",
-      "waiting": "waiting",
-      "previous": "Previous",
-      "next": "Next",
-      "open": "Review in depth",
-      "confirmMerge": "Press again to merge",
-      "held": "Cannot merge yet: {{reason}}.",
-      "doneTitle": "That was the last one",
-      "doneHint": "You went through every pull request in this view.",
-      "again": "Go through them again",
-      "goneTitle": "This one left the queue",
-      "fromTop": "Start from the top"
     }
   },
   "tasks": {
@@ -3932,9 +3713,10 @@
       "title": "Tasks",
       "newTask": "New task",
       "addTask": "Add task",
-      "showOlder_one": "Show {{count}} older",
-      "showOlder_other": "Show {{count}} older",
-      "hideOlder": "Hide older",
+      "loadMore": "Load more",
+      "loadingMore": "Loading…",
+      "moreFailed": "Couldn’t load more tasks.",
+      "countsFailed": "Couldn’t load the counts.",
       "addTo": "Add a task to {{column}}",
       "quickPlaceholder": "Task title",
       "filedUnder": "In {{name}}",
@@ -4476,6 +4258,7 @@
       "bringBack": "Bring back",
       "failed": "Could not load the Inbox.",
       "markFailed": "Could not save that. Try again.",
+      "pullsSyncing": "Still reading pull requests from GitHub. Some may not be here yet.",
       "back": "Back {{when}}",
       "unread": "{{count}} unread",
       "search": "Search inbox",
@@ -4577,7 +4360,6 @@
       "readyShort": "Merge #{{number}} {{title}}",
       "readyTitle": "Merge #{{number}} · {{title}}?",
       "readyBody": "Nothing is holding it: it can merge now.",
-      "open": "Open",
       "viewOnGithub": "View on GitHub",
       "merge": "Merge",
       "checks": {
@@ -4857,7 +4639,8 @@
       "unnamedProject": "Project not found",
       "unnamedSession": "Unnamed session",
       "noTasks": "No session in this range belongs to a task.",
-      "truncated": "Showing the {{count}} most attended sessions. The totals above count them all."
+      "loadFailed": "Could not load the table.",
+      "namesFailed": "Could not load the project names."
     },
     "activity": {
       "title": "Activity",
@@ -4886,7 +4669,6 @@
     "sessions": {
       "loadFailed": "Could not load the sessions' numbers.",
       "periodNote": "Agents' time comes from the states they report.",
-      "truncated": "More than {{count}} sessions were active in this range. These numbers count the {{count}} most recently active.",
       "notMeasured": "Not reported",
       "empty": {
         "title": "No sessions in this range",
@@ -4963,6 +4745,7 @@
         "tasks": "Tasks",
         "projects": "Projects",
         "noTasks": "No session in this range belongs to a task.",
+        "loadFailed": "Could not load the table.",
         "unnamedSession": "Unnamed session",
         "unnamedProject": "Project not found"
       }
@@ -4992,7 +4775,6 @@
     "work": {
       "loadFailed": "Could not load the work analytics. Reload the page to try again.",
       "period": "{{from}} to {{to}}",
-      "capped": "More than {{count}} tasks moved in these days. The figures count the first {{count}}.",
       "empty": {
         "title": "No task moved in these days",
         "description": "Tasks you create, move, plan and finish on Plan show here. Pick a longer range to see earlier work.",
@@ -5053,7 +4835,7 @@
         "target": "target {{date}}",
         "noTarget": "no target",
         "noPace": "Nothing completed in the last four weeks",
-        "truncated": "Showing the first {{count}}, late ones first."
+        "loadFailed": "Could not load the milestones."
       },
       "todo": {
         "title": "The To do list",
@@ -5314,6 +5096,7 @@
         "failuresNone": "No tool with enough calls reported a failure in this range.",
         "failedOf": "{{errors}} of {{calls}} calls failed",
         "tableTitle": "Every tool",
+        "tableLoadFailed": "Could not load the table.",
         "failedUnknown": "Not reported",
         "failedUnknownDetail": "The agents did not say which calls failed",
         "weekOf": "Week of {{date}}"
@@ -5510,6 +5293,9 @@
       "learnedHint": "Facts about you a bot saved in a chat. Each stays with the bot that learned it: change or forget it here, and every bot reads the change.",
       "learnedEmpty": "Your bots haven’t learned anything about you yet.",
       "loadFailed": "Couldn’t load what your bots know about you.",
+      "loadOlder": "Load older facts",
+      "loadingOlder": "Loading…",
+      "olderFailed": "Couldn’t load the older facts.",
       "aBot": "a bot"
     },
     "deleteAccount": {
@@ -5537,7 +5323,7 @@
         "label": "Model providers views",
         "providers": "Providers",
         "voice": "Voice",
-        "utility": "Titles & briefs"
+        "utility": "Titles"
       },
       "unavailable": "This server isn’t set up to store provider keys yet (BOTS_PROVIDER_KEY), so bots can’t answer.",
       "loadFailed": "Couldn’t load the model providers.",
@@ -5656,16 +5442,16 @@
         }
       },
       "utility": {
-        "description": "The model that names your sessions from their first prompts and writes the brief of each pull request on the review deck. Automatic uses this server’s model. One of your own providers runs on your key, so your prompts and code go only to that provider. Off sends nothing: sessions are named from their prompt’s words, and a pull request shows its description.",
-        "title": "Titles and briefs",
-        "meta": "Names a session from what you typed, and briefs a pull request from its title, description and changes.",
-        "providerLabel": "Titles and briefs provider",
-        "modelLabel": "Titles and briefs model",
+        "description": "The model that names your sessions from their first prompts. Automatic uses this server’s model. One of your own providers runs on your key, so your prompts go only to that provider. Off sends nothing: sessions are named from their prompt’s words.",
+        "title": "Session titles",
+        "meta": "Names a session from what you typed.",
+        "providerLabel": "Titles provider",
+        "modelLabel": "Titles model",
         "automatic": "Automatic: this server’s model",
         "automaticNone": "Automatic: none on this server",
         "off": "Off: send nothing",
-        "saveFailed": "Couldn’t save what titles and briefs run on.",
-        "loadFailed": "Couldn’t load what titles and briefs run on."
+        "saveFailed": "Couldn’t save what titles run on.",
+        "loadFailed": "Couldn’t load what titles run on."
       }
     },
     "cloudAgents": {
@@ -5730,7 +5516,10 @@
       "cancelScheduled": "Cancel",
       "cancelScheduledLabel": "Cancel “{{subject}}”",
       "cancellingScheduled": "Cancelling…",
-      "cancelScheduledFailed": "Couldn’t cancel it. It may have been sent already."
+      "cancelScheduledFailed": "Couldn’t cancel it. It may have been sent already.",
+      "loadLater": "Load later sends",
+      "loadingLater": "Loading…",
+      "laterFailed": "Couldn’t load the later sends."
     },
     "whatsapp": {
       "title": "WhatsApp",
@@ -5863,6 +5652,7 @@
         "emptyTitle": "This number hasn’t seen any chat yet",
         "emptyDescription": "Groups and people appear here once the number connects and reads its groups and contacts, or once someone writes to it.",
         "noMatch": "No chat matches",
+        "clearFilters": "Clear search and filter",
         "range_one": "{{from}}–{{to}} of {{count}}",
         "range_other": "{{from}}–{{to}} of {{count}}",
         "previous": "Previous",
@@ -5992,10 +5782,8 @@
     "automations": "Automations",
     "logOutFailed": "Could not log you out. Try again.",
     "plan": "Plan",
-    "pullRequests": "Pull requests",
     "employees": "Employees",
     "account": "Account",
-    "pullRequestsShort": "PRs",
     "inbox": "Inbox",
     "employeesShort": "Bots",
     "automationsShort": "Autos",

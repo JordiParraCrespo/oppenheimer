@@ -8,9 +8,8 @@ import { DictationMic } from './dictation-mic';
 /**
  * Dictation as every host takes it (`DictationSlot`): the mic while anyone
  * can hear this workspace, the recorder while recording or transcribing,
- * and what went wrong last. `Composer`, `ChatComposer`, `DiffCommentDraft`
- * and `ReviewDecision` take it as `dictation`; `DictationField` gives a
- * plain field one.
+ * and what went wrong last. `Composer` and `ChatComposer` take it as
+ * `dictation`; `DictationField` gives a plain field one.
  */
 export function dictationSlots(dictation: Dictation): DictationSlot {
   return {

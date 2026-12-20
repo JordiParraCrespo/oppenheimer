@@ -1,3 +1,4 @@
+import type { TaskBreakdown, TaskTally } from '@oppenheimer/frontend-consumer';
 import { searchText } from '@oppenheimer/frontend-web';
 import { z } from 'zod';
 
@@ -19,18 +20,17 @@ export interface PlanCounts {
 }
 
 /**
- * The filter row's counts from the board's tasks, as a plain object: the
- * query's structural sharing keeps it by reference while no count moves, so a
- * drag inside a column does not redraw the filters.
+ * The filter row's counts from the tasks the API counted per project and
+ * milestone, as a plain object: the query's structural sharing keeps it by
+ * reference while no count moves, so a drag inside a column does not redraw
+ * the filters.
  */
-export function planCounts(
-  tasks: readonly { projectId: string; milestoneId: string | null }[],
-): PlanCounts {
-  const counts: PlanCounts = { all: tasks.length, byProject: {}, byMilestone: {} };
-  for (const task of tasks) {
-    counts.byProject[task.projectId] = (counts.byProject[task.projectId] ?? 0) + 1;
-    if (task.milestoneId)
-      counts.byMilestone[task.milestoneId] = (counts.byMilestone[task.milestoneId] ?? 0) + 1;
-  }
-  return counts;
+export function planCounts(breakdown: TaskBreakdown): PlanCounts {
+  const totals = (tallies: Readonly<Record<string, TaskTally>>) =>
+    Object.fromEntries(Object.entries(tallies).map(([id, tally]) => [id, tally.total]));
+  return {
+    all: breakdown.total,
+    byProject: totals(breakdown.byProject),
+    byMilestone: totals(breakdown.byMilestone),
+  };
 }

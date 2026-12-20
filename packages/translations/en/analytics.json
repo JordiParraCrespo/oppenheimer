@@ -82,7 +82,8 @@
     "unnamedProject": "Project not found",
     "unnamedSession": "Unnamed session",
     "noTasks": "No session in this range belongs to a task.",
-    "truncated": "Showing the {{count}} most attended sessions. The totals above count them all."
+    "loadFailed": "Could not load the table.",
+    "namesFailed": "Could not load the project names."
   },
   "activity": {
     "title": "Activity",
@@ -111,7 +112,6 @@
   "sessions": {
     "loadFailed": "Could not load the sessions' numbers.",
     "periodNote": "Agents' time comes from the states they report.",
-    "truncated": "More than {{count}} sessions were active in this range. These numbers count the {{count}} most recently active.",
     "notMeasured": "Not reported",
     "empty": {
       "title": "No sessions in this range",
@@ -188,6 +188,7 @@
       "tasks": "Tasks",
       "projects": "Projects",
       "noTasks": "No session in this range belongs to a task.",
+      "loadFailed": "Could not load the table.",
       "unnamedSession": "Unnamed session",
       "unnamedProject": "Project not found"
     }
@@ -217,7 +218,6 @@
   "work": {
     "loadFailed": "Could not load the work analytics. Reload the page to try again.",
     "period": "{{from}} to {{to}}",
-    "capped": "More than {{count}} tasks moved in these days. The figures count the first {{count}}.",
     "empty": {
       "title": "No task moved in these days",
       "description": "Tasks you create, move, plan and finish on Plan show here. Pick a longer range to see earlier work.",
@@ -278,7 +278,7 @@
       "target": "target {{date}}",
       "noTarget": "no target",
       "noPace": "Nothing completed in the last four weeks",
-      "truncated": "Showing the first {{count}}, late ones first."
+      "loadFailed": "Could not load the milestones."
     },
     "todo": {
       "title": "The To do list",
@@ -539,6 +539,7 @@
       "failuresNone": "No tool with enough calls reported a failure in this range.",
       "failedOf": "{{errors}} of {{calls}} calls failed",
       "tableTitle": "Every tool",
+      "tableLoadFailed": "Could not load the table.",
       "failedUnknown": "Not reported",
       "failedUnknownDetail": "The agents did not say which calls failed",
       "weekOf": "Week of {{date}}"

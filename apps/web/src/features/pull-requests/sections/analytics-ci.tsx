@@ -1,10 +1,8 @@
 import { BarList, ChartRow, Panel, RingChart, StatCard } from '@oppenheimer/design-system-web';
 import type { PullRequestAnalyticsCi } from '@oppenheimer/frontend-consumer';
 import { useLocale } from '@oppenheimer/frontend-web';
-import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { percentOf, RELATION_TONE, shareOf } from '../lib/analytics-view';
-import { pullRequestLink } from '../lib/pull-request-search';
 
 /**
  * The failing checks someone looked into: how many, the share found flaky,
@@ -113,12 +111,14 @@ export function AnalyticsCi({ ci }: { ci: PullRequestAnalyticsCi }) {
                   className="flex flex-col gap-0.5 border-t border-border-subtle py-2.5 text-[13.5px]"
                 >
                   <span className="flex min-w-0 items-baseline gap-2">
-                    <Link
-                      {...pullRequestLink(finding, 'description')}
+                    <a
+                      href={`https://github.com/${finding.repository}/pull/${finding.number}`}
+                      target="_blank"
+                      rel="noreferrer"
                       className="min-w-0 truncate text-fg hover:underline"
                     >
                       {finding.repository} #{finding.number}
-                    </Link>
+                    </a>
                     <span className="truncate text-fg-muted">{finding.check}</span>
                     <span className="flex-1" />
                     <span className="shrink-0 text-xs text-fg-muted">

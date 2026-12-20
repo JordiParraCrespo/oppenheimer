@@ -42,7 +42,7 @@ function bot(id: string, groupId: string | null, position: number): BotEntity {
     at,
     at,
     null,
-    ['pulls'],
+    ['automations'],
   );
 }
 
@@ -54,7 +54,7 @@ const LISTED = [A, B, C];
 const item = (id: string): DragItem => ({ id, data: { type: 'bot' } });
 
 function setup() {
-  const hook = renderHook(() => useSectionBotOrder('pulls', LISTED));
+  const hook = renderHook(() => useSectionBotOrder('automations', LISTED));
   const drag = (id: string, over: string) =>
     act(() => {
       const { handlers } = hook.result.current;

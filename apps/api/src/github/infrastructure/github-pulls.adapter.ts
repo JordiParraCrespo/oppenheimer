@@ -6,6 +6,7 @@ import { GithubHttp, type StatusMap } from './github-http.adapter';
 import {
   OPEN_PULLS_PAGES,
   OPEN_PULLS_QUERY,
+  OPEN_PULLS_WALK_QUERY,
   type OpenPullsBody,
   openPullRequestsOf,
 } from './github-open-pulls.util';
@@ -189,6 +190,47 @@ export class GithubPullsAdapter implements GithubPullsPort {
       if (!after) break;
     }
     return pulls;
+  }
+
+  async walkOpenPullRequests(
+    credential: GithubCredential,
+    fullName: string,
+    after: string | null,
+    maxPages: number,
+  ): Promise<{ pulls: GithubOpenPullRequest[]; next: string | null }> {
+    const [owner, name] = fullName.split('/');
+    const pulls: GithubOpenPullRequest[] = [];
+    let next = after;
+    for (let page = 0; page < maxPages; page += 1) {
+      const { body } = await this.request<OpenPullsBody>(`${this.http.api}/graphql`, {
+        credential,
+        method: 'POST',
+        body: { query: OPEN_PULLS_WALK_QUERY, variables: { owner, name, after: next } },
+      });
+      const read = openPullRequestsOf(body);
+      pulls.push(...read.pulls);
+      next = read.next;
+      if (!next) break;
+    }
+    return { pulls, next };
+  }
+
+  async walkOpenPullRequestListing(
+    credential: GithubCredential,
+    fullName: string,
+    fromPage: number,
+    maxPages: number,
+  ): Promise<{ pulls: GithubPullRequestSummary[]; nextPage: number | null }> {
+    const pulls: GithubPullRequestSummary[] = [];
+    for (let page = fromPage; page < fromPage + maxPages; page += 1) {
+      const { body, link } = await this.request<RawPull[]>(
+        `${this.repo(fullName)}/pulls?state=open&sort=created&direction=asc&per_page=100&page=${page}`,
+        { credential, onStatus: { 404: GithubErrors.PULL_REQUEST_NOT_FOUND } },
+      );
+      pulls.push(...(Array.isArray(body) ? body : []).map(toSummary));
+      if (!link?.includes('rel="next"')) return { pulls, nextPage: null };
+    }
+    return { pulls, nextPage: fromPage + maxPages };
   }
 
   async readPullRequest(

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { timeZoneSchema } from './automation.schema.js';
 import { createSessionSchema, startCloudSessionSchema } from './session.schema.js';
 
 /**
@@ -140,15 +141,23 @@ export type UpdateTaskDto = z.infer<typeof updateTaskSchema>;
 
 /**
  * `POST /tasks/{id}/move`: into a column, directly after another task of that
- * column, or first when `afterTaskId` is null. The board may be filtered, so
- * "after the card above where it was dropped" is the only position a client can
- * name; the server places it between that task and whatever follows it.
+ * column, first when `afterTaskId` is null, or last with `position: 'end'`
+ * (and no `afterTaskId`). The board may be filtered and reads a column a page
+ * at a time, so "after the card above where it was dropped" is the position a
+ * drag names, and the end of the column is the one a client that has not read
+ * the whole column can name (Move to); the server places it between that task
+ * and whatever follows it, or after the column's last task.
  */
-export const moveTaskSchema = z.object({
-  status: taskStatusSchema,
-  afterTaskId: z.string().uuid().nullable(),
-  expectedVersion: expectedVersionSchema.optional(),
-});
+export const moveTaskSchema = z
+  .object({
+    status: taskStatusSchema,
+    afterTaskId: z.string().uuid().nullable().optional(),
+    position: z.literal('end').optional(),
+    expectedVersion: expectedVersionSchema.optional(),
+  })
+  .refine((move) => (move.position === 'end') !== (move.afterTaskId !== undefined), {
+    path: ['position'],
+  });
 
 export type MoveTaskDto = z.infer<typeof moveTaskSchema>;
 
@@ -190,16 +199,114 @@ export const linkTaskSessionSchema = z.object({
 
 export type LinkTaskSessionDto = z.infer<typeof linkTaskSessionSchema>;
 
-/** `GET /tasks`. Every filter narrows; none returns the whole board. */
-export const listTasksQuerySchema = z.object({
-  projectId: z.string().uuid().optional(),
-  milestoneId: z.string().uuid().optional(),
-  sessionId: z.string().uuid().optional(),
-  dueFrom: calendarDateSchema.optional(),
-  dueTo: calendarDateSchema.optional(),
-});
+/** The most tasks one page of `GET /tasks` holds, and how many a page holds unless asked. */
+export const TASK_LIST_PAGE_MAX = 200;
+export const TASK_LIST_PAGE_DEFAULT = 50;
+/**
+ * How many pages of `TASK_LIST_PAGE_MAX` a client walks at most: two
+ * thousand tasks, far past what one screen of them draws. Past them the
+ * console and `opp tasks list` say they stopped.
+ */
+export const TASK_WALK_PAGES_MAX = 10;
+
+/** `'true'` or `'false'` read as themselves: `z.coerce.boolean()` would take `'false'` for true. */
+const queryFlag = z
+  .enum(['true', 'false'])
+  .optional()
+  .transform((value) => (value === undefined ? undefined : value === 'true'));
+
+/**
+ * A zone Postgres reads as JavaScript does: an IANA name (`Europe/Madrid`,
+ * `UTC`, `Etc/GMT+5`). An offset (`+05:30`, `-0300`) passes `Intl`, but
+ * `AT TIME ZONE` reads it as POSIX, its sign flipped, so it is refused.
+ */
+const ianaTimeZoneSchema = timeZoneSchema.refine(
+  (zone) => /^[A-Za-z]/.test(zone) && !/^(UTC|GMT)[+-]/i.test(zone),
+  { message: 'an IANA time zone name, not an offset' },
+);
+
+/**
+ * `GET /tasks`: one page of tasks in board order (status, then rank). Every
+ * filter narrows: a project, a milestone, the tasks a session is on, a range
+ * of due dates (the calendar's window), some statuses (comma-separated),
+ * blocked or not, blocked or in progress or neither (a project's page), the
+ * agent's tasks that wait for their person (the Inbox's),
+ * and the tasks To do lists on a day. That last one takes `todoDay`, `today`
+ * (the reader's day) and `timeZone` (the reader's zone, what "ticked done
+ * that day" is read in) together. `cursor` is the previous page's
+ * `meta.nextCursor`.
+ */
+export const listTasksQuerySchema = z
+  .object({
+    projectId: z.string().uuid().optional(),
+    milestoneId: z.string().uuid().optional(),
+    sessionId: z.string().uuid().optional(),
+    dueFrom: calendarDateSchema.optional(),
+    dueTo: calendarDateSchema.optional(),
+    status: z
+      .preprocess(
+        (value) => (typeof value === 'string' ? value.split(',').filter(Boolean) : value),
+        z.array(taskStatusSchema).min(1).max(TASK_STATUSES.length),
+      )
+      .optional(),
+    blocked: queryFlag,
+    blockedOrDoing: queryFlag,
+    awaitingTriage: queryFlag,
+    todoDay: calendarDateSchema.optional(),
+    today: calendarDateSchema.optional(),
+    timeZone: ianaTimeZoneSchema.optional(),
+    limit: z.coerce.number().int().min(1).max(TASK_LIST_PAGE_MAX).default(TASK_LIST_PAGE_DEFAULT),
+    cursor: z.string().min(1).max(512).optional(),
+  })
+  .refine((query) => !query.dueFrom || !query.dueTo || query.dueFrom <= query.dueTo, {
+    path: ['dueTo'],
+  })
+  .refine(
+    (query) =>
+      (query.todoDay === undefined) === (query.today === undefined) &&
+      (query.todoDay === undefined) === (query.timeZone === undefined),
+    { path: ['todoDay'], message: '`todoDay`, `today` and `timeZone` go together' },
+  );
 
 export type ListTasksQueryDto = z.infer<typeof listTasksQuerySchema>;
+export type ListTasksQueryInput = z.input<typeof listTasksQuerySchema>;
+
+/** The most cards one page of a board column holds, and how many a page holds unless asked. */
+export const TASK_COLUMN_PAGE_MAX = 100;
+export const TASK_COLUMN_PAGE_DEFAULT = 50;
+/** The most projects one column read narrows to: the board's Project facet, picked one by one. */
+export const TASK_COLUMN_PROJECTS_MAX = 50;
+
+/**
+ * `GET /plan/columns/{status}`: one page of a board column, narrowed as the
+ * board is. `projectIds` is a comma-separated list (absent is every project);
+ * `cursor` is the previous page's `meta.nextCursor`.
+ */
+export const findTaskColumnQuerySchema = z.object({
+  projectIds: z
+    .preprocess(
+      (value) => (typeof value === 'string' ? value.split(',').filter(Boolean) : value),
+      z.array(z.string().uuid()).min(1).max(TASK_COLUMN_PROJECTS_MAX),
+    )
+    .optional(),
+  milestoneId: z.string().uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(TASK_COLUMN_PAGE_MAX).default(TASK_COLUMN_PAGE_DEFAULT),
+  cursor: z.string().min(1).max(512).optional(),
+});
+
+export type FindTaskColumnQueryDto = z.infer<typeof findTaskColumnQuerySchema>;
+
+/**
+ * `GET /plan/counts`: the board's header counts under the board's filter.
+ * `today` is the reader's day (`YYYY-MM-DD`): a task is overdue when it is
+ * open and due before it, the rule `TaskEntity.isOverdue` applies in the
+ * console, so the server never guesses the reader's time zone.
+ */
+export const findTaskCountsQuerySchema = findTaskColumnQuerySchema
+  .pick({ projectIds: true, milestoneId: true })
+  .extend({ today: calendarDateSchema });
+
+export type FindTaskCountsQueryDto = z.infer<typeof findTaskCountsQuerySchema>;
 
 /**
  * A milestone runs from `startDate` to `targetDate`, its end. Either may be

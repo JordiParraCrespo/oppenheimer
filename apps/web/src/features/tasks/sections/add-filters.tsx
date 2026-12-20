@@ -5,7 +5,7 @@ import {
   TASK_STATUS_STATE,
 } from '@oppenheimer/design-system-web';
 import { Folder, ListChecks } from '@oppenheimer/design-system-web/icons';
-import { useSuspensePlan } from '@oppenheimer/frontend-consumer/react';
+import type { ProjectEntity, TaskEntity } from '@oppenheimer/frontend-consumer';
 import { useTranslation } from 'react-i18next';
 import {
   type AddFilter,
@@ -22,22 +22,26 @@ const ALL = 'all';
  * Add tasks' filter row: Project (only the projects with a task to offer,
  * or one already picked) and Status (the open columns, each with its
  * dot), each option counting what it would leave under the other facet, and
- * Clear while either narrows. The filter is the picker's; this draws it.
+ * Clear while either narrows. The filter and the read are the picker's; this
+ * draws them.
  */
 export function AddFilters({
+  tasks,
+  projects,
   onDay,
   filter,
   onChange,
 }: {
+  /** The open tasks the dialog read. */
+  tasks: readonly TaskEntity[];
+  projects: readonly ProjectEntity[];
   /** The tasks already on the day, which the dialog does not offer. */
   onDay: ReadonlySet<string>;
   filter: AddFilter;
   onChange: (filter: AddFilter) => void;
 }) {
   const { t } = useTranslation();
-  // A refetch that fails is not drawn here: the list below says it, from the same read.
-  const read = useSuspensePlan();
-  const counts = addableCounts(read.tasks, onDay, filter);
+  const counts = addableCounts(tasks, onDay, filter);
   const narrowed = filter.projectIds.length > 0 || filter.statuses.length > 0;
 
   return (
@@ -52,7 +56,7 @@ export function AddFilters({
         onValuesChange={(projectIds) => onChange({ ...filter, projectIds })}
         options={[
           { value: ALL, label: t('tasks.filters.allProjects') },
-          ...read.projects
+          ...projects
             .filter((row) => counts.byProject[row.id] || filter.projectIds.includes(row.id))
             .map((row) => ({
               value: row.id,

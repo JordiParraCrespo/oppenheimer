@@ -11,7 +11,8 @@ import { UP_NEXT_DAYS, upNext } from '../lib/up-next';
  * The rail's Up next: the next few things on the layers that are on, from
  * now through the next two weeks, whatever the view shows. Each opens what a
  * click on the grid opens, on its day. While any read loads it lists nothing, and a
- * failed read says so in its place, so it never says "nothing" before it knows.
+ * failed read says so in its place, so it never says "nothing" before it knows;
+ * scheduled automations it could not all read are said above what it lists.
  */
 export function CalendarUpNextSection() {
   const { t } = useTranslation();
@@ -20,11 +21,19 @@ export function CalendarUpNextSection() {
   const clock = new Date(useNow(60_000));
   const now = `${String(clock.getHours()).padStart(2, '0')}:${String(clock.getMinutes()).padStart(2, '0')}`;
   const tomorrow = addDays(today, 1);
-  const { items, pending, eventsError, googleError, tasksError, automationsError } =
-    useCalendarItems({
-      from: today,
-      to: addDays(today, UP_NEXT_DAYS),
-    });
+  const {
+    items,
+    pending,
+    eventsError,
+    googleError,
+    tasksError,
+    tasksShort,
+    automationsError,
+    automationsShort,
+  } = useCalendarItems({
+    from: today,
+    to: addDays(today, UP_NEXT_DAYS),
+  });
   const openItem = useOpenItem();
   const next = upNext(items, today, now);
   const dayOf = (day: string) => {
@@ -45,7 +54,7 @@ export function CalendarUpNextSection() {
   if (automationsError)
     return <ErrorAlert error={automationsError} fallback={t('calendar.grid.runsFailed')} />;
   if (pending) return null;
-  return (
+  const upcoming = (
     <CalendarUpNext
       label={t('calendar.rail.upNext')}
       emptyLabel={t('calendar.rail.nothing')}
@@ -65,5 +74,15 @@ export function CalendarUpNextSection() {
         if (item) openItem(item, { onItsDay: true });
       }}
     />
+  );
+  // Some tasks or scheduled automations could not be read: what is listed is
+  // not all, so "nothing" or a short list says so above it.
+  if (!tasksShort && !automationsShort) return upcoming;
+  return (
+    <div className="flex flex-col gap-2">
+      <ErrorAlert error={tasksShort} fallback={t('calendar.grid.tasksFailed')} />
+      <ErrorAlert error={automationsShort} fallback={t('calendar.grid.runsFailed')} />
+      {upcoming}
+    </div>
   );
 }
