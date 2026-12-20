@@ -1179,6 +1179,9 @@ one row of `bot_skill`, the bot's own, at most 50 a bot.
     again), and `use_skill` answers that it is archived; `save_skill` under
     its name brings it back. It still counts toward the 50. Pinning an
     archived skill restores it.
+- **Installing a skill written elsewhere** (a `SKILL.md` folder from
+  GitHub, a hub or an upload), scanned before install and traced to its
+  source, is proposed in `installed-skills.md` (2026-12-19).
 - **Not built.** Grok Bot's library shared by all of a person's bots, a
   registry like OpenClaw's ClawHub, and skills that dispatch straight to a
   tool; a skill's history to undo a fix, and a line in the chat when the
