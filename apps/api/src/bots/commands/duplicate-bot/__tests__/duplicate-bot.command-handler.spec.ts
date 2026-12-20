@@ -156,13 +156,14 @@ describe('DuplicateBotCommandHandler', () => {
       ['instructions', 'Be brief.', 1, bot.id],
     ]);
     expect(skills).toHaveLength(1);
-    expect(skills[0]).toMatchObject({
+    expect(skills[0]?.skill).toMatchObject({
       botId: bot.id,
       name: 'triage',
       body: 'Read, label, archive.',
       modelInvocable: false,
     });
-    expect(skills[0].id).not.toBe(skill?.id);
+    expect(skills[0]?.skill.id).not.toBe(skill?.id);
+    expect(skills[0]?.copiedFrom).toBe(skill?.id);
   });
 
   it('gives an untouched template soul the copy’s own name', async () => {

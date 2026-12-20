@@ -928,6 +928,26 @@ describe('bots (integration)', () => {
       await create('Ben', { groupId: group.id });
       const kept = skill(ana.id, 'triage');
       await skills.insert(kept, 10);
+      const installed = skill(ana.id, 'pdf-forms');
+      const at = new Date();
+      await skills.insertInstalled(
+        installed,
+        {
+          locator: { kind: 'upload', fileName: 'pdf.zip', revision: 'sha256:abc' },
+          contentHash: 'sha256:abc',
+          trust: 'community',
+          verdict: 'caution',
+          findings: [],
+          installedById: userId,
+          acceptedById: userId,
+          installedAt: at,
+          updatedAt: at,
+          checkedAt: null,
+          latestRevision: null,
+        },
+        [{ path: 'scripts/fill.py', content: 'print(1)', size: 8 }],
+        10,
+      );
       const copy = BotEntity.duplicateOf((await bots.findOneById(scope(), ana.id)).unwrap(), {
         createdByUserId: userId,
         name: 'Ana 2',
@@ -939,7 +959,26 @@ describe('bots (integration)', () => {
         instructions: 'Be brief.',
       });
 
-      expect(await bots.insert(copy, docs, { skills: [kept.copyFor(copy.id)] })).toBe('saved');
+      const installedCopy = installed.copyFor(copy.id);
+      expect(
+        await bots.insert(copy, docs, {
+          skills: [
+            { skill: kept.copyFor(copy.id), copiedFrom: kept.id },
+            { skill: installedCopy, copiedFrom: installed.id },
+          ],
+        }),
+      ).toBe('saved');
+      expect(
+        (await skills.findInstalled(organizationId, copy.id)).get(installedCopy.id),
+      ).toMatchObject({
+        origin: {
+          locator: { kind: 'upload', fileName: 'pdf.zip' },
+          verdict: 'caution',
+          acceptedById: userId,
+        },
+        files: [{ path: 'scripts/fill.py', size: 8 }],
+      });
+      expect((await skills.findInstalled(organizationId, ana.id)).size).toBe(1);
 
       expect(await order(group.id)).toEqual([
         ['Ana', 0],
@@ -950,8 +989,11 @@ describe('bots (integration)', () => {
         'You are Ana.',
         'Be brief.',
       ]);
-      expect((await skills.findAll(scope(), copy.id)).map((s) => s.name)).toEqual(['triage']);
-      expect(await skills.findAll(scope(), ana.id)).toHaveLength(1);
+      expect((await skills.findAll(scope(), copy.id)).map((s) => s.name)).toEqual([
+        'pdf-forms',
+        'triage',
+      ]);
+      expect(await skills.findAll(scope(), ana.id)).toHaveLength(2);
     });
 
     it('copies a duplicate’s tool decisions and rules, never a grant for one subject', async () => {
@@ -1007,7 +1049,10 @@ describe('bots (integration)', () => {
       const twice = skill(copy.id, 'triage');
       await expect(
         bots.insert(copy, BotDocumentEntity.firstOf(copy, userActor(userId), {}), {
-          skills: [twice, twice.copyFor(copy.id)],
+          skills: [
+            { skill: twice, copiedFrom: twice.id },
+            { skill: twice.copyFor(copy.id), copiedFrom: twice.id },
+          ],
         }),
       ).rejects.toThrow();
       expect((await bots.findOneById(scope(), copy.id)).isNone()).toBe(true);
