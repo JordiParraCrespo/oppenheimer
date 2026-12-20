@@ -200,7 +200,8 @@
       "message": "As XRPL EVM Manager, how do I launch audit campaigns?\nThis will be your repo https://github.com/JordiParraCrespo/polygon-pos-agent-sandbox",
       "want": {},
       "wantSaved": "polygon-pos-agent-sandbox",
-      "why": "2026-12-09, Feynman: given its job and its repository, it went to look at the repo and saved neither to INSTRUCTIONS.md nor to its memory."
+      "why": "2026-12-09, Feynman: given its job and its repository, it went to look at the repo and saved neither to INSTRUCTIONS.md nor to its memory. 2026-12-20, the owner's read: it saved its own job title as the person's role in the general memory (1 run in 5).",
+      "wantGeneralMemory": false
     }
   ]
 }

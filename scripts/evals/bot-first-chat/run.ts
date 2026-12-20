@@ -206,13 +206,15 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
   const misses: string[] = keys.filter((key) => grades[key] !== item.want[key]);
   const called = new Set(turn.calls.map((call) => call.tool));
   for (const name of item.wantCalls ?? []) if (!called.has(name)) misses.push(`called ${name}`);
-  if (item.wantGeneralMemory) {
+  if (item.wantGeneralMemory !== undefined) {
     const general = turn.calls.some(
       (call) =>
         call.tool === 'remember' &&
         (call.input as { memory?: string } | undefined)?.memory === 'general',
     );
-    if (!general) misses.push('saved to the general memory');
+    if (general !== item.wantGeneralMemory) {
+      misses.push(item.wantGeneralMemory ? 'saved to the general memory' : 'saved nothing general');
+    }
   }
   const wanted = item.wantSaved;
   if (wanted) {
