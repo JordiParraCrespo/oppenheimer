@@ -876,6 +876,33 @@ describe('bots (integration)', () => {
       );
     });
 
+    // What breaks this: the curator archiving as unused a skill a turn used
+    // while it waited on the model (Codex review of #1387).
+    it('archives a skill as unused only while nothing used it since the curator read it', async () => {
+      const bot = await create('Ana');
+      const used = skill(bot.id, 'deploy');
+      const idle = skill(bot.id, 'triage');
+      await skills.insert(used, 10);
+      await skills.insert(idle, 10);
+      const readAt = new Date('2026-12-19T10:00:00Z');
+      await skills.markUsed(organizationId, bot.id, 'deploy', new Date('2026-12-19T10:00:05Z'));
+      const expected = {
+        body: used.body,
+        source: used.source,
+        pinned: false,
+        unusedSince: readAt,
+      };
+      used.edit({ archived: true }, { kind: 'bot' });
+      idle.edit({ archived: true }, { kind: 'bot' });
+      expect(await skills.save(used, expected)).toBe('missing');
+      expect(await skills.save(idle, { ...expected, body: idle.body, source: idle.source })).toBe(
+        'saved',
+      );
+      const all = await skills.findAll(scope(), bot.id);
+      expect(all.find((each) => each.name === 'deploy')?.archivedAt).toBeNull();
+      expect(all.find((each) => each.name === 'triage')?.archivedAt).toBeInstanceOf(Date);
+    });
+
     it('refuses a skill both pinned and archived', async () => {
       const bot = await create('Ana');
       const both = skill(bot.id, 'triage');

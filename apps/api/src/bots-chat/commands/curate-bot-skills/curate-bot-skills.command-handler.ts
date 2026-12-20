@@ -37,12 +37,15 @@ export class CurateBotSkillsCommandHandler
   ) {}
 
   async execute({ organizationId, botId }: CurateBotSkillsCommand): Promise<void> {
+    // Before the read: a use the read did not see is at or after it.
+    const readAt = new Date();
     const curation = await this.curated(organizationId, botId);
     if (!curation) return;
     const byName = new Map(curation.skills.map((skill) => [skill.name, skill]));
     let archived = 0;
     for (const skill of curation.unused) {
-      if (await this.write(curation.owner, skill, { archived: true })) archived += 1;
+      // Only if still unused: a turn may use it while the merges are asked for.
+      if (await this.write(curation.owner, skill, { archived: true }, readAt)) archived += 1;
     }
     let merged = 0;
     for (const merge of curation.merges) {
@@ -65,6 +68,7 @@ export class CurateBotSkillsCommandHandler
     owner: AccessScope,
     skill: BotSkillEntity,
     change: BotSkillChange,
+    unusedSince?: Date,
   ): Promise<boolean> {
     try {
       await this.commandBus.execute(
@@ -74,7 +78,7 @@ export class CurateBotSkillsCommandHandler
           skillId: skill.id,
           change,
           author: 'bot',
-          expected: { body: skill.body, source: 'bot', pinned: false },
+          expected: { body: skill.body, source: 'bot', pinned: false, unusedSince },
         }),
       );
       return true;

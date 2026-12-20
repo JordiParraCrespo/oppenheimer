@@ -21,11 +21,12 @@ export interface BotSkillRepositoryPort {
     skill: BotSkillEntity,
     /**
      * Write only if the row still holds this body and author (and pin, when
-     * given): what a writer
-     * that read it unattended (the skill review) decided on. Otherwise
-     * nothing is written and the answer is `missing`.
+     * given), and, with `unusedSince`, has not been used at or after that
+     * instant: what a writer that read it unattended (the skill review, the
+     * curator) decided on. Otherwise nothing is written and the answer is
+     * `missing`.
      */
-    expected?: { body: string; source: BotAuthor },
+    expected?: { body: string; source: BotAuthor; pinned?: boolean; unusedSince?: Date },
   ): Promise<'saved' | 'taken' | 'missing'>;
   /**
    * Notes that the skill of that name was used at `at` (`use_skill` read it,

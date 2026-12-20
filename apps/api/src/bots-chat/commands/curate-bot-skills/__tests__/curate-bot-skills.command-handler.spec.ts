@@ -84,6 +84,9 @@ describe('CurateBotSkillsCommandHandler', () => {
       source: 'bot',
       pinned: false,
     });
+    // The unused archive holds only while no turn used the skill since the read.
+    expect(sent[0].expected?.unusedSince).toBeInstanceOf(Date);
+    expect(sent[1].expected?.unusedSince).toBeUndefined();
   });
 
   it('archives nothing merged into a skill it could not write, and goes on with the rest', async () => {

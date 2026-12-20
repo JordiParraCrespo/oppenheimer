@@ -98,7 +98,7 @@ export class BotSkillRepository
 
   async save(
     skill: BotSkillEntity,
-    expected?: { body: string; source: BotAuthor; pinned?: boolean },
+    expected?: { body: string; source: BotAuthor; pinned?: boolean; unusedSince?: Date },
   ): Promise<'saved' | 'taken' | 'missing'> {
     try {
       const query = this.repository
@@ -131,6 +131,11 @@ export class BotSkillRepository
         });
         if (expected.pinned !== undefined) {
           query.andWhere('pinned = :expectedPinned', { expectedPinned: expected.pinned });
+        }
+        if (expected.unusedSince) {
+          query.andWhere('("lastUsedAt" IS NULL OR "lastUsedAt" < :unusedSince)', {
+            unusedSince: expected.unusedSince,
+          });
         }
       }
       const result = await query.execute();

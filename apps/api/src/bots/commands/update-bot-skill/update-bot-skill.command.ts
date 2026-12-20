@@ -14,9 +14,10 @@ export class UpdateBotSkillCommand extends CommandBase {
    * The body and author (and pin, when given) the writer read: the change is
    * made only if the skill still holds them, else `SKILL_NOT_FOUND` (the skill as read is
    * gone). For a writer nobody watches, so it never writes over a person's
-   * edit made since.
+   * edit made since. `unusedSince`: and only if nothing used the skill at or
+   * after that instant, so a skill a turn just used is not archived as unused.
    */
-  readonly expected?: { body: string; source: BotAuthor; pinned?: boolean };
+  readonly expected?: { body: string; source: BotAuthor; pinned?: boolean; unusedSince?: Date };
 
   constructor(props: CommandProps<UpdateBotSkillCommand>) {
     super(props);
