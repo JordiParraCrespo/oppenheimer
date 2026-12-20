@@ -302,8 +302,17 @@ function useInboxPoll(pulls: boolean) {
 }
 
 /** The walks that stopped short of their last page, as the first one's reason. */
-function stoppedShort(runs: Answer<2>, reports: Answer<4>): Error | null {
-  return runs.stoppedShort ?? reports.stoppedShort;
+function stoppedShort(
+  runs: Answer<2>,
+  reports: Answer<4>,
+  pulls: readonly (PullAnswer | undefined)[],
+): Error | null {
+  return (
+    runs.stoppedShort ??
+    reports.stoppedShort ??
+    pulls.find((pull) => pull?.stoppedShort)?.stoppedShort ??
+    null
+  );
 }
 
 /**
@@ -312,16 +321,21 @@ function stoppedShort(runs: Answer<2>, reports: Answer<4>): Error | null {
  * order, what you marked done that still does, what is snoozed, and the
  * projects the items are filed under (the Project facet's names). `error`
  * is the first refetch that failed over data already drawn, or a walk over
- * pages (the open reports, the failed runs) that stopped short and kept what
- * it read.
+ * pages (the open reports, the failed runs, a queue of pull requests) that
+ * stopped short and kept what it read. `pullsSyncing` holds while the pull
+ * requests are shown and a watched repository is still being read from
+ * GitHub, so the ones drawn may not be all of them.
  *
  * `now` comes from the caller's clock (`useNow`), never read here, so a
  * snooze comes back on the caller's tick. Every read polls as `inbox` while
  * it is mounted (`useInboxPoll`).
  */
-export function useSuspenseInbox(
-  now: number,
-): InboxView & { projects: ProjectEntity[]; answered: ReadonlySet<string>; error: Error | null } {
+export function useSuspenseInbox(now: number): InboxView & {
+  projects: ProjectEntity[];
+  answered: ReadonlySet<string>;
+  error: Error | null;
+  pullsSyncing: boolean;
+} {
   const [pullsShown] = useInboxPullsShown();
   useInboxPoll(pullsShown);
   const reads = useInboxQueries(pullsShown);
@@ -377,8 +391,10 @@ export function useSuspenseInbox(
     projects.error ??
     tasks.error ??
     marks.error ??
-    stoppedShort(runs.data, reports.data);
-  return { ...view, projects: projects.data, answered, error };
+    stoppedShort(runs.data, reports.data, [requested, mine]);
+  // A watched repository not read whole yet: the pull requests drawn may not be all of them.
+  const pullsSyncing = [requested, mine].some((pull) => pull?.syncing === true);
+  return { ...view, projects: projects.data, answered, error, pullsSyncing };
 }
 
 /**

@@ -4338,7 +4338,7 @@ export const removeSlackAccount = <ThrowOnError extends boolean = false>(options
 /**
  * The pull request queue
  *
- * Open pull requests read live through the workspace’s installations: all of them (`all`), or yours and your sessions’ (`mine`) and review requests (`requested`) from every repository, the rest (`watching`) only from the repositories the caller watches; longest wait first, each with its lane and what holds it.
+ * One page of the open pull requests of the repositories the caller watches, from the stored copy GitHub’s webhooks and a reconciling sync keep current: all of them (`all`), yours and your sessions’ (`mine`), review requests (`requested`) or the rest (`watching`); deepest lane first, then longest wait, each with its lane and what holds it. `syncing` says a watched repository has not been read whole yet, `syncedAt` how fresh the copy is.
  */
 export const findPullRequests = <ThrowOnError extends boolean = false>(options?: Options<FindPullRequestsData, ThrowOnError>): RequestResult<FindPullRequestsResponses, FindPullRequestsErrors, ThrowOnError> => (options?.client ?? client).get<FindPullRequestsResponses, FindPullRequestsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

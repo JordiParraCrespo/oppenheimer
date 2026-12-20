@@ -131,6 +131,53 @@ export interface RepositoryPulls<TSnapshot = PullRequestSnapshot> {
   gaps: ReadGap[];
 }
 
+/**
+ * A repository's open pull requests as above, with the number of every one
+ * its listing gave, filled or deferred: what a reconcile keeps, so a pull
+ * request this read had no budget to fill is not taken for closed.
+ */
+export interface OpenRepositoryPulls extends RepositoryPulls<PullRequestSnapshot> {
+  /** Empty when the listing was refused (the `repository` gap). */
+  listed: number[];
+}
+
+/** An open pull request as a listing names it: what a later read fills without listing it again. */
+export interface ListedPull {
+  number: number;
+  updatedAt: string;
+}
+
+/**
+ * Pull requests read whole for the stored queue, and the ones the budget left
+ * (`unfilled`, which `deferred` counts) for a later pass.
+ */
+export interface OpenPullRequestFill extends RepositoryPulls<PullRequestSnapshot> {
+  unfilled: ListedPull[];
+  /** The ones GitHub refused to read whole, each with its refusal: whether to try again is the caller's. */
+  refused: RefusedPull[];
+}
+
+/**
+ * An open pull request whose read GitHub refused, or read only in part: one
+ * of its parts refused for the rate limit or failing counts as that refusal,
+ * with what was read (`snapshot`) for a caller that gives up on the rest.
+ */
+export interface RefusedPull extends ListedPull {
+  refusal: GithubRefusal;
+  snapshot?: PullRequestSnapshot;
+}
+
+/**
+ * A stretch of the walk over every open pull request of a repository, for the
+ * stored queue: `listed` is this stretch's, and `unfilled` the ones it listed
+ * that the caller does not hold read and the budget did not reach.
+ */
+export interface OpenPullRequestStretch extends OpenPullRequestFill {
+  listed: number[];
+  /** Where the walk resumes; null once the listing ended in this stretch. */
+  next: string | null;
+}
+
 export interface ReviewSubmission {
   event: 'APPROVE' | 'REQUEST_CHANGES' | 'COMMENT';
   body?: string;

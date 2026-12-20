@@ -3,9 +3,10 @@ import { timeZoneSchema } from './automation.schema.js';
 import { paginationSchema } from './pagination.schema.js';
 
 /**
- * The Pull requests area. Pull requests are GitHub's: nothing here mirrors one,
- * a request names it by the installation that reaches it, the repository and
- * its number.
+ * The Pull requests area. Pull requests are GitHub's: a request names one by
+ * the installation that reaches it, the repository and its number. The queue
+ * is read from the API's stored copy of the watched repositories' open pull
+ * requests, kept current from GitHub.
  */
 
 /** Whose pull requests the queue shows: yours and your sessions', review requests, the rest of the watched repositories. */
@@ -44,9 +45,35 @@ export type PullRequestAnalyticsRange = (typeof PULL_REQUEST_ANALYTICS_RANGES)[n
 
 export const REVIEW_COMMENT_MAX = 65_000;
 
-/** `GET /pulls`. Absent, the scope is `all`, the queue the console opens on. */
-export const pullRequestsQuerySchema = z.object({
+/** The pull requests a page of `GET /pulls` lists unless it asks for another number. */
+export const PULL_REQUESTS_PAGE_SIZE = 25;
+
+/** The most pull requests one page lists. */
+export const PULL_REQUESTS_MAX_LIMIT = 100;
+
+/** The longest queue search. */
+export const PULL_REQUESTS_QUERY_MAX = 200;
+
+/**
+ * `GET /pulls`: one page of the stored queue. Absent, the scope is `all`, the
+ * queue the console opens on; a lane narrows the list, never the counts; `q`
+ * is text in the title, branch, repository or author, or the number.
+ */
+export const pullRequestsQuerySchema = paginationSchema.extend({
   scope: z.enum(PULL_REQUEST_QUEUES).default('all'),
+  lane: z.enum(PULL_REQUEST_LANES).optional(),
+  // A NUL can come in a query string and Postgres refuses it in a text parameter.
+  q: z
+    .string()
+    .transform((value) => value.replaceAll('\u0000', ''))
+    .pipe(z.string().trim().max(PULL_REQUESTS_QUERY_MAX))
+    .optional(),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(PULL_REQUESTS_MAX_LIMIT)
+    .default(PULL_REQUESTS_PAGE_SIZE),
 });
 export type PullRequestsQueryDto = z.infer<typeof pullRequestsQuerySchema>;
 

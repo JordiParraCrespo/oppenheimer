@@ -28,9 +28,10 @@ export const OPEN_PULLS_PAGES = 2;
  * about three of the installation's 5,000 GraphQL points an hour, against
  * one REST request for the listing and four per pull request before.
  */
-export const OPEN_PULLS_QUERY = `query($owner: String!, $name: String!, $after: String) {
+function openPullsQuery(orderBy: string): string {
+  return `query($owner: String!, $name: String!, $after: String) {
   repository(owner: $owner, name: $name) {
-    pullRequests(first: ${OPEN_PULLS_PAGE}, after: $after, states: OPEN, orderBy: { field: UPDATED_AT, direction: DESC }) {
+    pullRequests(first: ${OPEN_PULLS_PAGE}, after: $after, states: OPEN, orderBy: ${orderBy}) {
       pageInfo { hasNextPage endCursor }
       nodes {
         id number title url body isDraft state merged mergedAt closedAt createdAt updatedAt
@@ -62,6 +63,18 @@ export const OPEN_PULLS_QUERY = `query($owner: String!, $name: String!, $after: 
     }
   }
 }`;
+}
+
+/** Newest update first: what a view of the open pull requests reads, the first pages of it. */
+export const OPEN_PULLS_QUERY = openPullsQuery('{ field: UPDATED_AT, direction: DESC }');
+
+/**
+ * Oldest first, for the stored queue's walk over every open pull request. A
+ * walk can take more than one pass, resuming at a cursor, so its order must
+ * not move under it: a pull request updated mid-walk would jump ahead of the
+ * cursor in update order and be missed, and then removed as no longer listed.
+ */
+export const OPEN_PULLS_WALK_QUERY = openPullsQuery('{ field: CREATED_AT, direction: ASC }');
 
 interface Page<T> {
   pageInfo?: { hasNextPage?: boolean };

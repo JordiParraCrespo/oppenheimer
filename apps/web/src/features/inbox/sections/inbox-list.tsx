@@ -198,7 +198,26 @@ export function InboxList() {
 
       <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto pb-4">
         {inbox.error ? (
-          <ErrorAlert error={inbox.error} fallback={t('inbox.list.failed')} className="mx-3 mt-2" />
+          <ErrorAlert
+            error={inbox.error}
+            fallback={t('inbox.list.failed')}
+            className="mx-3 mt-2"
+            action={
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={reload.refreshing}
+                onClick={reload.refresh}
+              >
+                {t('common.retry')}
+              </Button>
+            }
+          />
+        ) : null}
+        {inbox.pullsSyncing ? (
+          <p role="status" className="mx-4 mt-2 text-xs text-fg-muted">
+            {t('inbox.list.pullsSyncing')}
+          </p>
         ) : null}
         {marks.error ? (
           <ErrorAlert

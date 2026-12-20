@@ -28991,9 +28991,50 @@
     },
     "/api/v1/pulls": {
       "get": {
-        "description": "Open pull requests read live through the workspace’s installations: all of them (`all`), or yours and your sessions’ (`mine`) and review requests (`requested`) from every repository, the rest (`watching`) only from the repositories the caller watches; longest wait first, each with its lane and what holds it.",
+        "description": "One page of the open pull requests of the repositories the caller watches, from the stored copy GitHub’s webhooks and a reconciling sync keep current: all of them (`all`), yours and your sessions’ (`mine`), review requests (`requested`) or the rest (`watching`); deepest lane first, then longest wait, each with its lane and what holds it. `syncing` says a watched repository has not been read whole yet, `syncedAt` how fresh the copy is.",
         "operationId": "findPullRequests",
         "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Default 25, at most 100",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "From 1",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Text in the title, branch, `owner/repo` or author, or the number; at most 200 characters",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lane",
+            "required": false,
+            "in": "query",
+            "description": "Only this lane; the counts stay the scope’s",
+            "schema": {
+              "enum": [
+                "deep",
+                "medium",
+                "quick"
+              ],
+              "type": "string"
+            }
+          },
           {
             "name": "scope",
             "required": false,
@@ -50768,6 +50809,33 @@
           "htmlUrl"
         ]
       },
+      "PullRequestQueuePageMetaDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "Pull requests the scope, lane and search keep, across every page."
+          },
+          "page": {
+            "type": "number",
+            "example": 1
+          },
+          "limit": {
+            "type": "number",
+            "example": 25
+          },
+          "totalPages": {
+            "type": "number",
+            "example": 2
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "limit",
+          "totalPages"
+        ]
+      },
       "PullRequestScopeCountsDto": {
         "type": "object",
         "properties": {
@@ -50844,18 +50912,25 @@
       "PullRequestQueueResponseDto": {
         "type": "object",
         "properties": {
-          "items": {
-            "description": "Longest wait first.",
+          "data": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PullRequestRowDto"
             }
           },
+          "meta": {
+            "$ref": "#/components/schemas/PullRequestQueuePageMetaDto"
+          },
           "scopes": {
-            "$ref": "#/components/schemas/PullRequestScopeCountsDto"
+            "description": "Every scope under the search, whatever the page asks for.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PullRequestScopeCountsDto"
+              }
+            ]
           },
           "lanes": {
-            "description": "Within the scope asked for.",
+            "description": "Within the scope asked for, under the search, whatever lane the page narrows to.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/PullRequestLaneCountsDto"
@@ -50879,25 +50954,33 @@
             "description": "The caller’s GitHub login; null until they connect GitHub, and nothing is done in their name."
           },
           "unreadable": {
-            "description": "Watched repositories this read could not fully answer.",
+            "description": "What GitHub did not give on the reads behind the stored pull requests.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/UnreadableRepositoryDto"
             }
           },
-          "filling": {
+          "syncing": {
             "type": "boolean",
-            "description": "Some rows still have parts nobody has read: the next read fills more. Ask again while this is true."
+            "description": "A watched repository has not been read from GitHub whole yet, so its pull requests may be missing: not an empty queue. Ask again while this is true."
+          },
+          "syncedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the least recently read of the watched repositories was last read from GitHub whole; null while one is syncing or none is watched."
           }
         },
         "required": [
-          "items",
+          "data",
+          "meta",
           "scopes",
           "lanes",
           "readyToMerge",
           "withConflicts",
           "unreadable",
-          "filling"
+          "syncing",
+          "syncedAt"
         ]
       },
       "AnalyticsFigureDto": {
