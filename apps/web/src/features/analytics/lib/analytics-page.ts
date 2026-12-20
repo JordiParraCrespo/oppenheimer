@@ -1,5 +1,3 @@
-import type { AnalyticsBreakdown, AnalyticsBreakdownRow } from '@oppenheimer/frontend-consumer';
-
 /** How many rows a long Analytics list shows at a time. */
 export const ANALYTICS_PAGE_SIZE = 10;
 
@@ -40,9 +38,13 @@ export function pageOf<T>(
 }
 
 /** A page the API answered, as the pager reads it. */
-export function breakdownPageOf(
-  breakdown: AnalyticsBreakdown,
-): AnalyticsPage<AnalyticsBreakdownRow> {
+export function breakdownPageOf<Row>(breakdown: {
+  rows: Row[];
+  page: number;
+  limit: number;
+  pages: number;
+  total: number;
+}): AnalyticsPage<Row> {
   const start = (breakdown.page - 1) * breakdown.limit;
   return {
     rows: breakdown.rows,

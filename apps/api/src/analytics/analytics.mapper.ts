@@ -11,8 +11,8 @@ import type {
 } from './domain/analytics-report.policy';
 import type { PlanLimits } from './domain/plan-limits.policy';
 import type {
+  SessionTabBreakdownRow,
   SessionTabGroup,
-  SessionTabRow,
   sessionsPerTask,
   sessionTabTotals,
 } from './domain/session-tab.policy';
@@ -30,9 +30,12 @@ import { LimitAnalyticsResponseDto } from './dtos/limit-analytics.response.dto';
 import {
   SessionAnalyticsFiguresDto,
   SessionAnalyticsResponseDto,
-  type SessionAnalyticsSessionDto,
   SessionAnalyticsTotalsDto,
 } from './dtos/session-analytics.response.dto';
+import {
+  SessionAnalyticsBreakdownResponseDto,
+  SessionAnalyticsBreakdownRowDto,
+} from './dtos/session-analytics-breakdown.response.dto';
 import { ToolAnalyticsResponseDto } from './dtos/tool-analytics.response.dto';
 
 export interface AnalyticsSourcesForResponse {
@@ -69,14 +72,16 @@ export interface LimitSourcesForResponse {
 export interface SessionTabSourcesForResponse {
   range: { from: string; to: string; timeZone: string; projectId: string | null };
   days: string[];
-  truncated: boolean;
   report: SessionActivityReport;
-  rows: readonly SessionTabRow[];
   totals: ReturnType<typeof sessionTabTotals>;
-  labels: readonly SessionLabel[];
   perTask: ReturnType<typeof sessionsPerTask>;
-  projects: ReadonlyMap<string, SessionTabGroup>;
-  tasks: ReadonlyMap<string, SessionTabGroup>;
+}
+
+export interface SessionBreakdownSourcesForResponse {
+  group: AnalyticsBreakdownGroup;
+  page: AnalyticsBreakdownPage<SessionTabBreakdownRow>;
+  /** The names of the page's sessions; empty for tasks and projects. */
+  labels: readonly SessionLabel[];
   taskTitles: ReadonlyMap<string, string>;
 }
 
@@ -193,7 +198,6 @@ export class AnalyticsMapper {
     const dto = new SessionAnalyticsResponseDto();
     Object.assign(dto, sources.range);
     dto.days = sources.days;
-    dto.truncated = sources.truncated;
     dto.totals = Object.assign(new SessionAnalyticsTotalsDto(), sources.totals, {
       workingSeconds: seconds(sources.totals.workingSeconds),
       blockedSeconds: seconds(sources.totals.blockedSeconds),
@@ -222,32 +226,32 @@ export class AnalyticsMapper {
       ...host,
       workingSeconds: Math.round(host.workingSeconds),
     }));
-    const names = new Map(sources.labels.map((label) => [label.sessionId, label.name]));
-    dto.sessions = sources.rows.map(
-      (row): SessionAnalyticsSessionDto =>
-        Object.assign(this.toFigures({ ...row, pullsFollowed: row.pulls.length }), {
-          sessionId: row.sessionId,
-          name: names.get(row.sessionId) ?? '',
-          projectId: row.projectId,
-          hostId: row.hostId,
-          agent: row.agent,
-          place: row.place,
-          origin: row.origin,
-          taskIds: row.taskIds,
-          failedStarts: row.failedStarts,
-        }),
-    );
-    dto.projects = [...sources.projects].map(([projectId, group]) =>
-      Object.assign(this.toFigures(group), { projectId, sessions: group.sessions }),
-    );
-    dto.tasks = [...sources.tasks].map(([taskId, group]) =>
-      Object.assign(this.toFigures(group), {
-        taskId,
-        title: sources.taskTitles.get(taskId) ?? '',
-        sessions: group.sessions,
-      }),
-    );
     return dto;
+  }
+
+  /** One page of the Sessions tab's table; a row's name is its session's or its task's. */
+  toSessionBreakdownResponse(
+    sources: SessionBreakdownSourcesForResponse,
+  ): SessionAnalyticsBreakdownResponseDto {
+    const { page } = sources;
+    const names = new Map(sources.labels.map((label) => [label.sessionId, label.name]));
+    const nameOf = (id: string) =>
+      sources.group === 'sessions'
+        ? (names.get(id) ?? '')
+        : sources.group === 'tasks'
+          ? (sources.taskTitles.get(id) ?? '')
+          : null;
+    return Object.assign(new SessionAnalyticsBreakdownResponseDto(), {
+      data: page.rows.map((row) =>
+        Object.assign(new SessionAnalyticsBreakdownRowDto(), this.toFigures(row), {
+          id: row.id,
+          name: nameOf(row.id),
+          projectId: row.projectId,
+          sessions: row.sessions,
+        }),
+      ),
+      meta: toPageMeta({ count: page.total, page: page.page, limit: page.limit }),
+    });
   }
 
   private toFigures(group: Omit<SessionTabGroup, 'sessions'>): SessionAnalyticsFiguresDto {

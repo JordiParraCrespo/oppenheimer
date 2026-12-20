@@ -12,8 +12,8 @@ export interface AnalyticsBreakdownRow extends AnalyticsTotals {
 }
 
 /** One page of a breakdown, and how many rows there are in all. */
-export interface AnalyticsBreakdownPage {
-  rows: AnalyticsBreakdownRow[];
+export interface AnalyticsBreakdownPage<Row = AnalyticsBreakdownRow> {
+  rows: Row[];
   total: number;
   page: number;
   limit: number;
@@ -48,14 +48,15 @@ export function breakdownRows(
 }
 
 /**
- * The rows of `page`. A page past the end (the range narrowed, or an address
- * kept from a busier week) answers the last one rather than nothing.
+ * The rows of `page`, from rows already in a stable order. A page past the
+ * end (the range narrowed, or an address kept from a busier week) answers the
+ * last one rather than nothing.
  */
-export function breakdownPage(
-  rows: readonly AnalyticsBreakdownRow[],
+export function breakdownPage<Row>(
+  rows: readonly Row[],
   page: number,
   limit: number,
-): AnalyticsBreakdownPage {
+): AnalyticsBreakdownPage<Row> {
   const last = Math.max(1, Math.ceil(rows.length / limit));
   const current = Math.min(page, last);
   const start = (current - 1) * limit;

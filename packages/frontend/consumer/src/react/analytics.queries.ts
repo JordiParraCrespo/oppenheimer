@@ -16,6 +16,8 @@ import type {
 import type { BotAnalytics, BotAnalyticsQuery } from '../modules/analytics/bot-analytics';
 import type {
   SessionAnalytics,
+  SessionAnalyticsBreakdown,
+  SessionAnalyticsBreakdownQuery,
   SessionAnalyticsQuery,
 } from '../modules/analytics/session-analytics';
 import { analyticsKeys } from './analytics.keys';
@@ -65,6 +67,21 @@ export function useSuspenseSessionAnalytics(query: SessionAnalyticsQuery) {
   return useSuspenseQuery<SessionAnalytics>({
     queryKey,
     queryFn: () => app.analytics.sessions(query),
+    ...usePollWhile('analytics', queryKey, true),
+  });
+}
+
+/**
+ * One page of the Sessions tab's table under a Suspense `QueryState`. Each
+ * grouping and page is its own read, polled with the rest of Analytics, since
+ * an agent still working keeps adding to today.
+ */
+export function useSuspenseSessionAnalyticsBreakdown(query: SessionAnalyticsBreakdownQuery) {
+  const app = useConsumerApp();
+  const queryKey = analyticsKeys.sessionsBreakdownOf(query);
+  return useSuspenseQuery<SessionAnalyticsBreakdown>({
+    queryKey,
+    queryFn: () => app.analytics.sessionsBreakdown(query),
     ...usePollWhile('analytics', queryKey, true),
   });
 }
