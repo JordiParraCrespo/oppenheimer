@@ -1,12 +1,16 @@
 'use client';
 
-import { useQuery, useSuspenseQuery, withCacheOnSuccess } from '@oppenheimer/frontend-core/react';
+import {
+  useQuery,
+  useSuspenseInfiniteQuery,
+  useSuspenseQuery,
+  withCacheOnSuccess,
+} from '@oppenheimer/frontend-core/react';
 import {
   type InfiniteData,
   type UseMutationOptions,
   useMutation,
   useQueryClient,
-  useSuspenseInfiniteQuery,
 } from '@tanstack/react-query';
 import type { ListPageOf } from '../modules/automations/automation.entity';
 import type { BotRoutineEntity, IssuedBotRoutineWebhook } from '../modules/bots/bot.entity';
@@ -40,7 +44,6 @@ export function useSuspenseBotRoutines(id: string) {
   const query = useSuspenseInfiniteQuery<
     ListPageOf<BotRoutineEntity>,
     Error,
-    InfiniteData<ListPageOf<BotRoutineEntity>, number>,
     ReturnType<typeof botsKeys.routineList>,
     number
   >({

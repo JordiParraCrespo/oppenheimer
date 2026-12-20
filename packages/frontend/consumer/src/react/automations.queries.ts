@@ -1,6 +1,10 @@
 'use client';
 
-import { useQuery, useSuspenseQuery } from '@oppenheimer/frontend-core/react';
+import {
+  useQuery,
+  useSuspenseInfiniteQuery,
+  useSuspenseQuery,
+} from '@oppenheimer/frontend-core/react';
 import {
   type InfiniteData,
   keepPreviousData,
@@ -8,7 +12,6 @@ import {
   type QueryKey,
   skipToken,
   useQueryClient,
-  useSuspenseInfiniteQuery,
 } from '@tanstack/react-query';
 import { CONSUMER_CONFIG } from '../config';
 import type {
@@ -95,7 +98,6 @@ export function useSuspenseAutomationFeed(q: string) {
   const query = useSuspenseInfiniteQuery<
     AutomationPage,
     Error,
-    InfiniteData<AutomationPage, number>,
     ReturnType<typeof automationsKeys.feed>,
     number
   >({
