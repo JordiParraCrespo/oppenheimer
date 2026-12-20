@@ -2,6 +2,7 @@
 
 import {
   shareEntities,
+  useQueries,
   useQuery,
   useSuspenseInfiniteQuery,
   useSuspenseQueries,
@@ -22,7 +23,6 @@ import {
   type UseQueryOptions,
   type UseQueryResult,
   useMutation,
-  useQueries,
   useQueryClient,
 } from '@tanstack/react-query';
 import {
