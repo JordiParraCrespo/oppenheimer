@@ -87,6 +87,8 @@ export interface RepositorySyncState {
   /** Null until GitHub answered for it whole. */
   syncedAt: Date | null;
   refusal: GithubRefusalCode | null;
+  /** GitHub listed a pull request whose reads kept failing, never stored: the queue is missing it. */
+  unread: boolean;
 }
 
 /** A repository one workspace watches, due to be reconciled. */

@@ -7,6 +7,7 @@ import type {
 import type { PullRequestListingPort } from '../../github/application/pull-request-listing.port';
 import { PULL_REQUEST_LISTINGS } from '../../github/github.di-tokens';
 import {
+  isGivenUp,
   isReadFresh,
   isWalkListed,
   type PendingPull,
@@ -53,17 +54,21 @@ export class RepositoryWalkResolver {
     const isRead = (number: number, updatedAt: string) =>
       isReadFresh(stored.get(number), updatedAt, walk.startedAt);
     const budget = this.listings.readBudget();
-    const pending = walk.pending.filter((pull) => !isRead(pull.number, pull.updatedAt));
-    if (pending.length > 0 || isWalkListed(walk.cursor)) {
-      const read = await this.listings.fillListed(scope, repository, pending, budget);
-      return this.after(walk, { ...read, listed: [], next: walk.cursor }, repository);
+    // One read since it was listed, by a webhook's refresh included, leaves.
+    const held = { ...walk, pending: walk.pending.filter((p) => !isRead(p.number, p.updatedAt)) };
+    const toRead = held.pending.filter((pull) => !isGivenUp(pull));
+    if (toRead.length > 0 || isWalkListed(walk.cursor)) {
+      const read = await this.listings.fillListed(scope, repository, toRead, budget);
+      return this.after(held, { ...read, listed: [], next: walk.cursor }, repository);
     }
+    // One given up on this walk is not read again when a stretch lists it.
+    const givenUp = new Set(held.pending.map((pull) => pull.number));
     const read = await this.listings.walkOpenPullRequests(scope, repository, {
       cursor: walk.cursor,
       budget,
-      isRead,
+      isRead: (number, updatedAt) => givenUp.has(number) || isRead(number, updatedAt),
     });
-    return this.after(walk, { ...read, next: read.next ?? WALK_LISTED }, repository);
+    return this.after(held, { ...read, next: read.next ?? WALK_LISTED }, repository);
   }
 
   private after(
@@ -74,12 +79,13 @@ export class RepositoryWalkResolver {
     const left = pendingAfter(walk.pending, unfilled, refused);
     if (left.givenUp.length > 0) {
       this.logger.warn({
-        message: 'Pull requests whose reads kept failing were stored as far as they were read',
+        message: 'Pull requests whose reads kept failing were given up on for this walk',
         githubRepoId: repository.githubRepoId,
         numbers: left.givenUp,
       });
     }
-    // One given up on is stored as far as it was read, its gaps saying the rest.
+    // One given up on is stored as far as it was read, its gaps saying the rest;
+    // one GitHub gave nothing of stays pending, given up (`pendingAfter`).
     const partly = refused.flatMap((pull) =>
       pull.snapshot && left.givenUp.includes(pull.number) ? [pull.snapshot] : [],
     );

@@ -1129,7 +1129,11 @@ the stored copy.
   files', checks' or reviews' included, stays to read and stops the walk,
   which keeps what it read and its place and tries again 15 minutes later;
   one that fails, in whole or in part, is tried 3 times, then stored as far
-  as it was read, its gaps saying the rest. Only a walk that has listed and read every open
+  as it was read, its gaps saying the rest. One GitHub gave nothing of
+  (Update 2026-12-20) is kept, given up on for the walk: the walk ends not
+  read whole (no `syncedAt`, nothing removed), the queue's `unreadable` says
+  `pull_requests` `failed` while it waits, and the next walk, 5 minutes on,
+  tries it first. Only a walk that has listed and read every open
   pull request removes the ones it did not list, and only then is the
   repository read whole (`syncedAt`). A walk whose listing resumed from a
   REST page removes nothing (Update 2026-12-20): a page is an offset, and

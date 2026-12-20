@@ -35,8 +35,8 @@ const tally = (over: Partial<PullRequestTally>): PullRequestTally => ({
 });
 
 const synced = [
-  { githubRepoId: 42, syncedAt: new Date('2026-12-19T11:58:00Z'), refusal: null },
-  { githubRepoId: 43, syncedAt: new Date('2026-12-19T11:50:00Z'), refusal: null },
+  { githubRepoId: 42, syncedAt: new Date('2026-12-19T11:58:00Z'), refusal: null, unread: false },
+  { githubRepoId: 43, syncedAt: new Date('2026-12-19T11:50:00Z'), refusal: null, unread: false },
 ];
 
 describe('a page of the stored queue', () => {
@@ -103,7 +103,12 @@ describe('a page of the stored queue', () => {
       },
       syncs: [
         synced[0] as (typeof synced)[number],
-        { githubRepoId: 43, syncedAt: new Date('2026-12-19T11:50:00Z'), refusal: 'rate_limited' },
+        {
+          githubRepoId: 43,
+          syncedAt: new Date('2026-12-19T11:50:00Z'),
+          refusal: 'rate_limited',
+          unread: false,
+        },
       ],
       filter: filter(),
       now: NOW,
@@ -116,6 +121,22 @@ describe('a page of the stored queue', () => {
       { what: 'checks', refusal: 'forbidden' },
       { what: 'files', refusal: 'failed' },
     ]);
+  });
+
+  it('says a pull request GitHub listed but whose reads kept failing was not read, though no row carries the gap', () => {
+    // Given up on with nothing stored, it left no trace: the queue drew a
+    // repository read whole and no warning while GitHub listed one it never read.
+    const queue = mapper.toQueue({
+      page: { rows: [], total: 0, tallies: [], gaps: [] },
+      syncs: [
+        synced[0] as (typeof synced)[number],
+        { ...(synced[1] as (typeof synced)[number]), unread: true },
+      ],
+      filter: filter(),
+      now: NOW,
+    });
+
+    expect(queue.unreadable).toEqual([{ what: 'pull_requests', refusal: 'failed' }]);
   });
 
   it('draws a stored row with its wait, its gaps and whose it is', () => {
