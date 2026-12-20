@@ -395,6 +395,7 @@ export {
   InboxMessageBody,
   InboxMessageChoices,
   InboxMessageFacts,
+  InboxPosition,
   InboxQuestion,
   InboxQuestionOption,
   InboxQuestionOptions,

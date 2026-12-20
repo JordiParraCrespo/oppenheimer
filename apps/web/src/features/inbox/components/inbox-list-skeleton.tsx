@@ -1,13 +1,15 @@
 import {
+  cn,
   IconButton,
   InboxItemSkeleton,
   InboxList,
-  InboxListHead,
+  useIsMobile,
 } from '@oppenheimer/design-system-web';
 import { SlidersVertical } from '@oppenheimer/design-system-web/icons';
 import { LoadingStatus, SidebarSearchField } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { InboxMenuToggle } from './inbox-menu-toggle';
+import { useInboxHeadControl } from '../hooks/use-inbox-head-control';
+import { InboxColumnHead } from './inbox-column-head';
 
 /**
  * The list column while the Inbox loads: its head written with no count and
@@ -16,16 +18,18 @@ import { InboxMenuToggle } from './inbox-menu-toggle';
  */
 export function InboxListSkeleton() {
   const { t } = useTranslation();
+  const phone = useIsMobile();
+  const control = useInboxHeadControl();
 
   return (
     <div aria-busy className="flex min-h-0 flex-1 flex-col">
       <LoadingStatus />
-      <InboxListHead leading={<InboxMenuToggle />} title={t('inbox.title')}>
-        <IconButton size="sm" variant="quiet" aria-label={t('inbox.filter.label')} disabled>
+      <InboxColumnHead>
+        <IconButton size={control} variant="quiet" aria-label={t('inbox.filter.label')} disabled>
           <SlidersVertical />
         </IconButton>
-      </InboxListHead>
-      <div inert className="shrink-0 border-b border-border-subtle pt-2.5 pb-0.5">
+      </InboxColumnHead>
+      <div inert className={cn('shrink-0 pb-1.5', phone && 'pt-2.5')}>
         <SidebarSearchField
           value=""
           onChange={() => {}}
@@ -33,7 +37,7 @@ export function InboxListSkeleton() {
           clearLabel={t('inbox.list.clearSearch')}
         />
       </div>
-      <InboxList>
+      <InboxList className="px-2">
         {[0, 1, 2, 3].map((index) => (
           <InboxItemSkeleton key={index} index={index} />
         ))}
