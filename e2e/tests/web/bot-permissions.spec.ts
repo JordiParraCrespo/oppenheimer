@@ -104,8 +104,9 @@ test('a bot’s tools set and reset, and its rules written and removed', async (
 /**
  * The three levels, the sessions' own: a new bot starts at Auto
  * (the reviewer), and each level says on Settings → Permissions how the
- * tools left on their default stand. Trashing mail, which always asks, runs
- * under Full access, which raises no card; sending mail still asks there.
+ * tools left on their default stand. Trashing and sending mail, which always
+ * ask, run under Full access, which raises no card the person did not set
+ * (#1352).
  */
 test('a bot’s three approval levels, each as Settings says it', async ({ page }) => {
   const owner = await provisionedUser('bot-levels');
@@ -127,15 +128,13 @@ test('a bot’s three approval levels, each as Settings says it', async ({ page 
     expect(changed.ok()).toBe(true);
     await page.goto(`/bots/${bot.id}/settings/permissions?q=mail`);
     await expect(page.getByText(says)).toBeVisible();
-    const trash = level === 'full' ? 'Allow' : 'Ask';
-    await expect(tool('trash_mail').getByRole('button', { name: trash })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await expect(tool('mail_send').getByRole('button', { name: 'Ask' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    const stands = level === 'full' ? 'Allow' : 'Ask';
+    for (const name of ['trash_mail', 'mail_send']) {
+      await expect(tool(name).getByRole('button', { name: stands })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+    }
   }
 
   await owner.api.dispose();

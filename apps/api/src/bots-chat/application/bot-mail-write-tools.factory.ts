@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
@@ -32,6 +33,7 @@ import {
   sendSummary,
 } from '../bot-mail-tool.mapper';
 import { promptText } from '../domain/bot-prompt-text.policy';
+import { uuidV5 } from '../domain/bot-routine.policy';
 import { formatToolList, formatToolTime } from '../domain/bot-tool-text.policy';
 import { BotMailAccountsResolver } from './bot-mail-accounts.resolver';
 import { BotMailChatFilesResolver } from './bot-mail-chat-files.resolver';
@@ -259,7 +261,7 @@ export class BotMailWriteToolsFactory implements BotToolArea {
   private scheduleMail(): BotToolDefinition {
     return defineBotTool({
       name: 'schedule_mail',
-      asks: 'card',
+      asks: 'pinned',
       perCallOnly: true,
       scope: 'mail:write',
       description: promptText('mail/tools-write.schedule-mail', {
@@ -289,7 +291,7 @@ export class BotMailWriteToolsFactory implements BotToolArea {
       summarize: (input, context) =>
         `At ${formatToolTime(new Date(input.send_at), context.timeZone)}: ${sendSummary(storedPlan(input.plan))}`,
       run: async (input, context) => {
-        const approvalId = approvedCard(context, 'scheduled', 'schedule_mail');
+        const approvalId = sendKeyOf(context);
         const planned = storedPlan(input.plan);
         const id = await this.commandBus.execute<ScheduleMailCommand, AggregateID>(
           new ScheduleMailCommand({
@@ -330,9 +332,11 @@ export class BotMailWriteToolsFactory implements BotToolArea {
   }
 
   /**
-   * A tool that sends: it asks under every preset, the card stores the plan
-   * `planOf` makes, and a yes sends that plan and nothing else, once. The send
-   * tools differ only in where the plan comes from.
+   * A tool that sends: it asks under Ask and Auto, the card stores the plan
+   * `planOf` makes, and a yes sends that plan and nothing else, once. Under
+   * Full access it raises no card and sends the plan `planOf` made for the
+   * call, never one the model wrote. The send tools differ only in where the
+   * plan comes from.
    */
   private sending<Input extends z.ZodType<{ plan?: Record<string, unknown> }>>(tool: {
     name: string;
@@ -342,14 +346,14 @@ export class BotMailWriteToolsFactory implements BotToolArea {
   }): BotToolDefinition {
     return defineBotTool({
       name: tool.name,
-      asks: 'card',
+      asks: 'pinned',
       perCallOnly: true,
       scope: 'mail:write',
       description: tool.description,
       input: tool.input,
       normalize: async (input, context) => ({ ...input, plan: await tool.planOf(input, context) }),
       summarize: (input) => sendSummary(storedPlan(input.plan)),
-      run: async (input, context) => this.send(storedPlan(input.plan), context, tool.name),
+      run: async (input, context) => this.send(storedPlan(input.plan), context),
     });
   }
 
@@ -381,10 +385,9 @@ export class BotMailWriteToolsFactory implements BotToolArea {
 
   private async send(
     planned: MailPlan,
-    context: BotToolCallContext & { approvalId?: string },
-    tool: string,
+    context: BotToolCallContext & { approvalId?: string; callId?: string },
   ) {
-    const approvalId = approvedCard(context, 'sent', tool);
+    const approvalId = sendKeyOf(context);
     await this.commandBus.execute<SendMailCommand, AggregateID>(
       new SendMailCommand({
         scope: context.owner,
@@ -458,19 +461,17 @@ function requestOf(input: MessageInput): Omit<MailRequest, 'localFiles'> {
 }
 
 /**
- * The approval a mail write carries out: a yes on its card, or a refusal. A
- * write that always asks runs only from its card, never on its own.
+ * The key a send is claimed under, so a retry sends it once: the approval
+ * that carries it out, or, under Full access where no card is raised, the
+ * call in its turn.
  */
-function approvedCard(
-  context: { approvalId?: string },
-  done: 'sent' | 'scheduled',
-  tool: string,
-): string {
-  if (!context.approvalId) {
-    throw new BotToolRefusal(promptText('mail/tools-write.approved-card', { done, tool }));
-  }
-  return context.approvalId;
+function sendKeyOf(context: { approvalId?: string; turnId: string; callId?: string }): string {
+  if (context.approvalId) return context.approvalId;
+  return uuidV5(`${context.turnId}:${context.callId ?? randomUUID()}`, MAIL_SEND_KEY_NAMESPACE);
 }
+
+/** The RFC 4122 namespace of the keys of sends no card carried out. */
+const MAIL_SEND_KEY_NAMESPACE = '2b7e4f1a-8c3d-4e9b-a6f2-5d1c0e8b7a43';
 
 /** The plan the card stored; a call carried out without one is refused, never planned anew. */
 function storedPlan(stored: unknown): MailPlan {

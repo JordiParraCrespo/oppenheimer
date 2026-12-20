@@ -12,7 +12,10 @@ const ON_THE_LINK = {
   text: 'text',
   keys: 'keys',
   seconds: 'seconds',
-} as const satisfies Record<keyof Omit<ComputerCall, 'action'>, keyof HostComputerRequest>;
+} as const satisfies Record<
+  keyof Omit<ComputerCall, 'action' | 'commits'>,
+  keyof HostComputerRequest
+>;
 
 /**
  * A `use_computer` call as the host is asked it: the action and only the

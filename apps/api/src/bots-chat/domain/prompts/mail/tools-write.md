@@ -141,10 +141,6 @@ Sent from {{email}} to {{value}}: "{{subject}}". It is in Gmail's Sent.
 
 A {{kind}} names the message it answers: give message_id.
 
-<!-- fragment: approved-card -->
-
-Mail is {{done}} only from an approved card. Call {{tool}} again to ask.
-
 <!-- fragment: stored-plan -->
 
 This send has no planned message. Call the tool again to ask.

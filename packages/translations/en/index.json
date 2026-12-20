@@ -2927,7 +2927,7 @@
         "preset": {
           "ask": "Tools you leave on their default follow Ask for approval: anything that reaches outside Oppenheimer asks first.",
           "auto": "Tools you leave on their default follow Auto: anything that reaches outside Oppenheimer goes to a reviewer first, which lets what you asked for run and leaves the rest to you. A tool you set to Ask always asks.",
-          "full": "Tools you leave on their default follow Full access: they run without asking, the ones that always ask included. Sending mail, and what you set to Ask or a rule asks for, still wait for your yes."
+          "full": "Tools you leave on their default follow Full access: they run without asking, sending mail and the ones that always ask included. Only what you set to Ask or a rule asks for still waits for your yes."
         },
         "decisions": {
           "allow": "Allow",
@@ -2936,7 +2936,7 @@
         },
         "decisionFor": "What {{tool}} does",
         "reset": "Default",
-        "perCall": "Every call asks: it is never allowed for good.",
+        "perCall": "Under Ask and Auto every call asks: it is never allowed for good.",
         "groups": {
           "self": "Itself",
           "sessions": "Sessions and hosts",

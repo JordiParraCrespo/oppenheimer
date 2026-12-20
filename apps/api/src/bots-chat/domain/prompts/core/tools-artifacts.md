@@ -40,7 +40,7 @@ Updated in Artifacts: "{{title}}" (artifact {{artifactId}}). Tell the person in 
 
 <!-- fragment: revised-unshared -->
 
-Updated in Artifacts: "{{title}}" (artifact {{artifactId}}). It was shared by a public link, and that link is now closed, so the new version is not public. Tell the person in one line; if they want it public again, call `share_artifact`, which asks them first and gives a new link.
+Updated in Artifacts: "{{title}}" (artifact {{artifactId}}). It was shared by a public link, and that link is now closed, so the new version is not public. Tell the person in one line; if they want it public again, call `share_artifact`, which gives a new link.
 
 <!-- fragment: not-found -->
 

@@ -54,6 +54,11 @@ For key: key presses in order, each optional modifiers (ctrl, alt, shift, cmd) t
 
 For wait: how many seconds to wait, at most {{maxSeconds}}.
 
+<!-- fragment: use-computer-commits -->
+<!-- Decided 2026-12-19 (#1352): under Ask and Auto a step that commits gets a card of its own, as a browser submit does. -->
+
+Only for a step that sends, buys, deletes or publishes something (clicking Send, Buy, Place order, Delete or Publish, or the key that does it): what it commits to, as the screen shows it, such as "Send the mail to ana@acme.test" or "Pay 42,10 EUR". The person approves that one step on a card first, unless they gave you full access. Leave it out of every other step, opening, typing, saving a draft and scrolling included.
+
 <!-- fragment: use-computer-host-id -->
 
 The host whose screen to use (from list_hosts). Default: your home host.

@@ -177,17 +177,18 @@ export class BotBrowserToolsFactory implements BotToolArea {
   /**
    * Submitting in the browser: what pays, books, sends or posts. Kept apart
    * from `use_browser`, so being let to browse a host is never being let to
-   * submit there: every call is a card of its own, under every preset, Full
-   * access included, and no "always" makes the next one run. The card shows
-   * the control and the details it commits to, and the host presses it only
-   * while the page still shows them, on the page state the bot read.
+   * submit there: under Ask and Auto every call is a card of its own, and no
+   * "always" makes the next one run; Full access runs it without one, as it
+   * runs every tool. The card shows the control and the details it commits
+   * to, and the host presses it only while the page still shows them, on the
+   * page state the bot read.
    */
   private submitInBrowser(): BotToolDefinition {
     const text = z.string().trim().min(1).max(BROWSER_SUBMIT_TEXT_MAX);
     return defineBotTool({
       name: 'submit_in_browser',
       scope: 'sessions:write',
-      asks: 'card',
+      asks: 'pinned',
       perCallOnly: true,
       description: promptText('browser/tools.submit-in-browser'),
       input: z.object({
@@ -215,10 +216,6 @@ export class BotBrowserToolsFactory implements BotToolArea {
           await this.hosts.name(context, this.hosts.idOf(input, context)),
         ),
       run: async (input, context) => {
-        // Only a yes on its card carries a submit out, never the tool on its own.
-        if (!context.approvalId) {
-          throw new BotToolRefusal(promptText('browser/tools.submit-needs-card'));
-        }
         const call: BrowserCall = { action: 'submit', ...input };
         const hostId = this.hosts.idOf(input, context);
         const outcome = await this.act(call, context, hostId, false);
