@@ -2,13 +2,18 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { None, type Option, Some } from 'oxide.ts';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, type EntityManager, Repository } from 'typeorm';
 import { BotSkillMapper } from '../bot-skill.mapper';
+import { BotSkillOriginMapper } from '../bot-skill-origin.mapper';
 import { BotResource } from '../bots.resource';
 import type { BotSkillEntity } from '../domain/bot-skill.entity';
+import type { SkillPackageFile } from '../domain/bot-skill-package.policy';
+import type { InstalledSkillOrigin } from '../domain/installed-skill.types';
 import { violated } from './bot.repository';
 import { BotSkillOrmEntity } from './bot-skill.orm-entity';
-import type { BotSkillRepositoryPort } from './bot-skill.repository.port';
+import type { BotSkillRepositoryPort, InstalledSkillRecord } from './bot-skill.repository.port';
+import { BotSkillFileOrmEntity } from './bot-skill-file.orm-entity';
+import { BotSkillOriginOrmEntity } from './bot-skill-origin.orm-entity';
 
 const UNIQUE_VIOLATION = '23505';
 const NAME_CONSTRAINT = 'UQ_bot_skill_name';
@@ -27,6 +32,7 @@ export class BotSkillRepository
     protected readonly repository: Repository<BotSkillOrmEntity>,
     private readonly dataSource: DataSource,
     private readonly mapper: BotSkillMapper,
+    private readonly originMapper: BotSkillOriginMapper,
   ) {
     super();
   }
@@ -69,9 +75,96 @@ export class BotSkillRepository
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async insert(
+  insert(skill: BotSkillEntity, max: number): Promise<'inserted' | 'full' | 'taken' | 'missing'> {
+    return this.insertWith(skill, max, async () => {});
+  }
+
+  insertInstalled(
+    skill: BotSkillEntity,
+    origin: InstalledSkillOrigin,
+    files: readonly SkillPackageFile[],
+    max: number,
+  ): Promise<'inserted' | 'full' | 'taken' | 'missing'> {
+    return this.insertWith(skill, max, async (manager) => {
+      await manager
+        .getRepository(BotSkillOriginOrmEntity)
+        .insert(this.originMapper.toPersistence(skill.organizationId, skill.id, origin));
+      if (files.length === 0) return;
+      await manager.getRepository(BotSkillFileOrmEntity).insert(
+        files.map((file) => {
+          const record = new BotSkillFileOrmEntity();
+          record.organizationId = skill.organizationId;
+          record.skillId = skill.id;
+          record.path = file.path;
+          record.content = file.content.replace(/\0/g, '');
+          record.size = file.size;
+          return record;
+        }),
+      );
+    });
+  }
+
+  async findInstalled(
+    organizationId: string,
+    botId: string,
+  ): Promise<Map<string, InstalledSkillRecord>> {
+    const origins = await this.dataSource
+      .getRepository(BotSkillOriginOrmEntity)
+      .createQueryBuilder('origin')
+      .innerJoin(
+        BotSkillOrmEntity,
+        'skill',
+        'skill.id = origin.skillId AND skill.organizationId = origin.organizationId',
+      )
+      .where('origin.organizationId = :organizationId AND skill.botId = :botId', {
+        organizationId,
+        botId,
+      })
+      .getMany();
+    const installed = new Map<string, InstalledSkillRecord>();
+    if (origins.length === 0) return installed;
+    for (const record of origins) {
+      installed.set(record.skillId, { origin: this.originMapper.toDomain(record), files: [] });
+    }
+    const files = await this.dataSource
+      .getRepository(BotSkillFileOrmEntity)
+      .createQueryBuilder('file')
+      .select(['file.skillId', 'file.path', 'file.size'])
+      .where('file.organizationId = :organizationId AND file.skillId IN (:...skillIds)', {
+        organizationId,
+        skillIds: [...installed.keys()],
+      })
+      .orderBy('file.path', 'ASC')
+      .getMany();
+    for (const file of files) {
+      installed.get(file.skillId)?.files.push({ path: file.path, size: file.size });
+    }
+    return installed;
+  }
+
+  async findOrigin(organizationId: string, skillId: string): Promise<InstalledSkillOrigin | null> {
+    const record = await this.dataSource
+      .getRepository(BotSkillOriginOrmEntity)
+      .findOne({ where: { organizationId, skillId } });
+    return record ? this.originMapper.toDomain(record) : null;
+  }
+
+  async findFile(
+    organizationId: string,
+    skillId: string,
+    path: string,
+  ): Promise<SkillPackageFile | null> {
+    const record = await this.dataSource
+      .getRepository(BotSkillFileOrmEntity)
+      .findOne({ where: { organizationId, skillId, path } });
+    return record ? { path: record.path, content: record.content, size: record.size } : null;
+  }
+
+  /** The cap's lock and count, the skill's insert, and whatever rides with it, in one transaction. */
+  private async insertWith(
     skill: BotSkillEntity,
     max: number,
+    alongside: (manager: EntityManager) => Promise<void>,
   ): Promise<'inserted' | 'full' | 'taken' | 'missing'> {
     try {
       return await this.dataSource.transaction(async (manager) => {
@@ -87,6 +180,7 @@ export class BotSkillRepository
         );
         if (count >= max) return 'full' as const;
         await manager.getRepository(BotSkillOrmEntity).insert(this.mapper.toPersistence(skill));
+        await alongside(manager);
         return 'inserted' as const;
       });
     } catch (error) {

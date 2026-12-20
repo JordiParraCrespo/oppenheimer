@@ -139,8 +139,9 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
             .insert(this.documents.revisionToRecord(revision));
         }
       }
-      for (const skill of skills) {
+      for (const { skill, copiedFrom } of skills) {
         await manager.getRepository(BotSkillOrmEntity).insert(this.skills.toPersistence(skill));
+        await copyInstalledSkill(manager, skill.organizationId, copiedFrom, skill.id);
       }
       if (copyOf) {
         await this.copies.copyWithin(manager, {
@@ -301,4 +302,34 @@ function constraintOf(error: unknown): string | null {
   const own = error as { constraint?: unknown; driverError?: { constraint?: unknown } };
   const name = own.driverError?.constraint ?? own.constraint;
   return typeof name === 'string' ? name : null;
+}
+
+/**
+ * An installed skill's origin and files, copied under its duplicate's id:
+ * the copy says where it came from and keeps what it brought. Nothing for a
+ * skill written here.
+ */
+async function copyInstalledSkill(
+  manager: EntityManager,
+  organizationId: string,
+  fromSkillId: string,
+  toSkillId: string,
+): Promise<void> {
+  await manager.query(
+    `INSERT INTO bot_skill_origin ("organizationId", "skillId", kind, "foundVia", "sourceUrl",
+       repository, path, ref, package, version, revision, "contentHash", "fileName", trust,
+       verdict, findings, "acceptedById", "installedById", "createdAt", "updatedAt",
+       "checkedAt", "latestRevision")
+     SELECT "organizationId", $3, kind, "foundVia", "sourceUrl", repository, path, ref, package,
+       version, revision, "contentHash", "fileName", trust, verdict, findings, "acceptedById",
+       "installedById", "createdAt", "updatedAt", "checkedAt", "latestRevision"
+     FROM bot_skill_origin WHERE "organizationId" = $1 AND "skillId" = $2`,
+    [organizationId, fromSkillId, toSkillId],
+  );
+  await manager.query(
+    `INSERT INTO bot_skill_file ("organizationId", "skillId", path, content, size)
+     SELECT "organizationId", $3, path, content, size
+     FROM bot_skill_file WHERE "organizationId" = $1 AND "skillId" = $2`,
+    [organizationId, fromSkillId, toSkillId],
+  );
 }

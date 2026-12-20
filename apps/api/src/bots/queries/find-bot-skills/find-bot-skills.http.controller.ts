@@ -18,8 +18,10 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { BotSkillMapper } from '../../bot-skill.mapper';
+import type { InstalledSkillRecord } from '../../database/bot-skill.repository.port';
 import type { BotSkillEntity } from '../../domain/bot-skill.entity';
 import { BotSkillResponseDto } from '../../dtos/bot-skill.response.dto';
+import { FindBotSkillOriginsQuery } from '../find-bot-skill-origins/find-bot-skill-origins.query';
 import { FindBotSkillsQuery } from './find-bot-skills.query';
 
 @ApiTags('Bots')
@@ -48,6 +50,10 @@ export class FindBotSkillsHttpController {
     const skills = await this.queryBus.execute<FindBotSkillsQuery, BotSkillEntity[]>(
       new FindBotSkillsQuery({ scope, botId }),
     );
-    return skills.map((skill) => this.mapper.toResponse(skill));
+    const installed = await this.queryBus.execute<
+      FindBotSkillOriginsQuery,
+      Map<string, InstalledSkillRecord>
+    >(new FindBotSkillOriginsQuery({ scope, botId }));
+    return skills.map((skill) => this.mapper.toResponse(skill, installed.get(skill.id) ?? null));
   }
 }

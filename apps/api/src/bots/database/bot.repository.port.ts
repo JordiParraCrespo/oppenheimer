@@ -24,8 +24,12 @@ export interface BotCreatorCheck {
 /** What a creation writes besides the bot and its documents. */
 export interface BotInsertOptions {
   creator?: BotCreatorCheck;
-  /** A duplicate's copies of its source's skills, already made for it. */
-  skills?: readonly BotSkillEntity[];
+  /**
+   * A duplicate's copies of its source's skills, already made for it, each
+   * with the id of the skill it copies: an installed one's origin and files
+   * are copied under the new id in the same transaction.
+   */
+  skills?: readonly { skill: BotSkillEntity; copiedFrom: string }[];
   /**
    * A duplicate's source, in the same workspace: what other modules keep for it
    * (the chat's tool decisions and approval rules) is copied through

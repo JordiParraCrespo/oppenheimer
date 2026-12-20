@@ -6,6 +6,7 @@ import {
   Entity,
   Index,
   PrimaryGeneratedColumn,
+  Unique,
   UpdateDateColumn,
 } from 'typeorm';
 
@@ -16,6 +17,7 @@ import {
  */
 @Entity('bot_skill')
 @Index('UQ_bot_skill_name', ['organizationId', 'botId', 'name'], { unique: true })
+@Unique('UQ_bot_skill_organization_id', ['organizationId', 'id'])
 @Check('CHK_bot_skill_name', `"name" ~ '^[a-z0-9][a-z0-9-]{0,31}$'`)
 @Check('CHK_bot_skill_description', `char_length(btrim("description")) > 0`)
 @Check('CHK_bot_skill_body', `char_length(btrim("body")) > 0 AND char_length("body") <= 10000`)

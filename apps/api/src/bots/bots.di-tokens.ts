@@ -23,3 +23,5 @@ export const UTILITY_ENGINE = Symbol('UTILITY_ENGINE');
 export const BOT_HOME_FILES = Symbol('BOT_HOME_FILES');
 /** Where a bot's home is kept off its host, to move with it (`BotHomeBundlesPort`). */
 export const BOT_HOME_BUNDLES = Symbol('BOT_HOME_BUNDLES');
+/** Reads a skill's folder from a public GitHub repository, for an install. */
+export const GITHUB_SKILL_SOURCE = Symbol('GITHUB_SKILL_SOURCE');

@@ -13,6 +13,7 @@ import { BotMapper } from '../../bots/bot.mapper';
 import { BotDocumentMapper } from '../../bots/bot-document.mapper';
 import { BotMemoryFactMapper } from '../../bots/bot-memory-fact.mapper';
 import { BotSkillMapper } from '../../bots/bot-skill.mapper';
+import { BotSkillOriginMapper } from '../../bots/bot-skill-origin.mapper';
 import { BotOrmEntity } from '../../bots/database/bot.orm-entity';
 import { BotRepository } from '../../bots/database/bot.repository';
 import { BotDocumentOrmEntity } from '../../bots/database/bot-document.orm-entity';
@@ -22,6 +23,8 @@ import { BotMemoryFactOrmEntity } from '../../bots/database/bot-memory-fact.orm-
 import { BotMemoryFactRepository } from '../../bots/database/bot-memory-fact.repository';
 import { BotSkillOrmEntity } from '../../bots/database/bot-skill.orm-entity';
 import { BotSkillRepository } from '../../bots/database/bot-skill.repository';
+import { BotSkillFileOrmEntity } from '../../bots/database/bot-skill-file.orm-entity';
+import { BotSkillOriginOrmEntity } from '../../bots/database/bot-skill-origin.orm-entity';
 import { ModelProviderCredentialOrmEntity } from '../../bots/database/model-provider-credential.orm-entity';
 import { ModelProviderCredentialRepository } from '../../bots/database/model-provider-credential.repository';
 import type { PersonMemoryRepositoryPort } from '../../bots/database/person-memory.repository.port';
@@ -193,6 +196,8 @@ describe('bots chat (integration)', () => {
         BotDocumentRevisionOrmEntity,
         BotMemoryFactOrmEntity,
         BotSkillOrmEntity,
+        BotSkillOriginOrmEntity,
+        BotSkillFileOrmEntity,
         ModelProviderCredentialOrmEntity,
         BotTurnOrmEntity,
         BotMessageOrmEntity,
@@ -215,7 +220,7 @@ describe('bots chat (integration)', () => {
       dataSource.getRepository(BotOrmEntity),
       new BotMapper(),
       documentMapper,
-      new BotSkillMapper(),
+      new BotSkillMapper(new BotSkillOriginMapper()),
       new BotCopyRegistry(),
       new OutboxService(dataSource),
     );
@@ -233,7 +238,8 @@ describe('bots chat (integration)', () => {
     skills = new BotSkillRepository(
       dataSource.getRepository(BotSkillOrmEntity),
       dataSource,
-      new BotSkillMapper(),
+      new BotSkillMapper(new BotSkillOriginMapper()),
+      new BotSkillOriginMapper(),
     );
     credentials = new ModelProviderCredentialRepository(
       dataSource.getRepository(ModelProviderCredentialOrmEntity),

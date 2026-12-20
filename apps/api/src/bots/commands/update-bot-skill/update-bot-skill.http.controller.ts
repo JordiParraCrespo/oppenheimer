@@ -19,9 +19,9 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { BotSkillMapper } from '../../bot-skill.mapper';
-import type { BotSkillEntity } from '../../domain/bot-skill.entity';
+import type { InstalledBotSkill } from '../../database/bot-skill.repository.port';
 import { BotSkillResponseDto } from '../../dtos/bot-skill.response.dto';
-import { FindBotSkillQuery } from '../../queries/find-bot-skill/find-bot-skill.query';
+import { FindInstalledBotSkillQuery } from '../../queries/find-installed-bot-skill/find-installed-bot-skill.query';
 import { UpdateBotSkillCommand } from './update-bot-skill.command';
 import { UpdateBotSkillRequest } from './update-bot-skill.request.dto';
 
@@ -55,9 +55,10 @@ export class UpdateBotSkillHttpController {
     await this.commandBus.execute<UpdateBotSkillCommand, string>(
       new UpdateBotSkillCommand({ scope, botId, skillId, change: body }),
     );
-    const skill = await this.queryBus.execute<FindBotSkillQuery, BotSkillEntity>(
-      new FindBotSkillQuery({ scope, botId, skill: { id: skillId } }),
-    );
-    return this.mapper.toResponse(skill);
+    const { skill, installed } = await this.queryBus.execute<
+      FindInstalledBotSkillQuery,
+      InstalledBotSkill
+    >(new FindInstalledBotSkillQuery({ scope, botId, skillId }));
+    return this.mapper.toResponse(skill, installed);
   }
 }

@@ -17,6 +17,7 @@ import { BotLookupResolver } from './application/bot-lookup.resolver';
 import { ChatgptCredentialResolver } from './application/chatgpt-credential.resolver';
 import { ModelProviderResolver } from './application/model-provider.resolver';
 import { NewBotProviderResolver } from './application/new-bot-provider.resolver';
+import { SkillInstallResolver } from './application/skill-install.resolver';
 import { TurnCredentialsResolver } from './application/turn-credentials.resolver';
 import { UtilityLlmResolver } from './application/utility-llm.resolver';
 import { BotMapper } from './bot.mapper';
@@ -24,6 +25,7 @@ import { BotDocumentMapper } from './bot-document.mapper';
 import { BotGroupMapper } from './bot-group.mapper';
 import { BotMemoryFactMapper } from './bot-memory-fact.mapper';
 import { BotSkillMapper } from './bot-skill.mapper';
+import { BotSkillOriginMapper } from './bot-skill-origin.mapper';
 import {
   BOT_DOCUMENT_REPOSITORY,
   BOT_GROUP_REPOSITORY,
@@ -33,6 +35,7 @@ import {
   BOT_REPOSITORY,
   BOT_SKILL_REPOSITORY,
   CHATGPT_AUTH,
+  GITHUB_SKILL_SOURCE,
   MODEL_PROVIDER_CREDENTIAL_REPOSITORY,
   PERSON_MEMORY_REPOSITORY,
   PROVIDER_KEY_SEALER,
@@ -71,6 +74,9 @@ import { DeleteModelProviderKeyCommandHandler } from './commands/delete-model-pr
 import { DeleteModelProviderKeyHttpController } from './commands/delete-model-provider-key/delete-model-provider-key.http.controller';
 import { DuplicateBotCommandHandler } from './commands/duplicate-bot/duplicate-bot.command-handler';
 import { DuplicateBotHttpController } from './commands/duplicate-bot/duplicate-bot.http.controller';
+import { InstallBotSkillCommandHandler } from './commands/install-bot-skill/install-bot-skill.command-handler';
+import { InstallBotSkillHttpController } from './commands/install-bot-skill/install-bot-skill.http.controller';
+import { InstallUploadedBotSkillHttpController } from './commands/install-uploaded-bot-skill/install-uploaded-bot-skill.http.controller';
 import { KeepBotHomeCommandHandler } from './commands/keep-bot-home/keep-bot-home.command-handler';
 import { KeepBotHomeHttpController } from './commands/keep-bot-home/keep-bot-home.http.controller';
 import { PollChatgptLoginCommandHandler } from './commands/poll-chatgpt-login/poll-chatgpt-login.command-handler';
@@ -112,12 +118,15 @@ import { BotMemoryFactOrmEntity } from './database/bot-memory-fact.orm-entity';
 import { BotMemoryFactRepository } from './database/bot-memory-fact.repository';
 import { BotSkillOrmEntity } from './database/bot-skill.orm-entity';
 import { BotSkillRepository } from './database/bot-skill.repository';
+import { BotSkillFileOrmEntity } from './database/bot-skill-file.orm-entity';
+import { BotSkillOriginOrmEntity } from './database/bot-skill-origin.orm-entity';
 import { ModelProviderCredentialOrmEntity } from './database/model-provider-credential.orm-entity';
 import { ModelProviderCredentialRepository } from './database/model-provider-credential.repository';
 import { PersonMemoryOrmEntity } from './database/person-memory.orm-entity';
 import { PersonMemoryRepository } from './database/person-memory.repository';
 import { UtilityModelSettingsOrmEntity } from './database/utility-model-settings.orm-entity';
 import { UtilityModelSettingsRepository } from './database/utility-model-settings.repository';
+import { GithubSkillSourceGateway } from './infrastructure/github-skill-source.gateway';
 import { OpenAiChatgptAuthAdapter } from './infrastructure/openai-chatgpt-auth.adapter';
 import { StorageBotHomeBundlesAdapter } from './infrastructure/storage-bot-home-bundles.adapter';
 import { ModelProviderCredentialMapper } from './model-provider-credential.mapper';
@@ -144,10 +153,14 @@ import { FindBotMemoryHttpController } from './queries/find-bot-memory/find-bot-
 import { FindBotMemoryQueryHandler } from './queries/find-bot-memory/find-bot-memory.query-handler';
 import { FindBotMemoryFactQueryHandler } from './queries/find-bot-memory-fact/find-bot-memory-fact.query-handler';
 import { FindBotSkillQueryHandler } from './queries/find-bot-skill/find-bot-skill.query-handler';
+import { FindBotSkillFileHttpController } from './queries/find-bot-skill-file/find-bot-skill-file.http.controller';
+import { FindBotSkillFileQueryHandler } from './queries/find-bot-skill-file/find-bot-skill-file.query-handler';
+import { FindBotSkillOriginsQueryHandler } from './queries/find-bot-skill-origins/find-bot-skill-origins.query-handler';
 import { FindBotSkillsHttpController } from './queries/find-bot-skills/find-bot-skills.http.controller';
 import { FindBotSkillsQueryHandler } from './queries/find-bot-skills/find-bot-skills.query-handler';
 import { FindBotsHttpController } from './queries/find-bots/find-bots.http.controller';
 import { FindBotsQueryHandler } from './queries/find-bots/find-bots.query-handler';
+import { FindInstalledBotSkillQueryHandler } from './queries/find-installed-bot-skill/find-installed-bot-skill.query-handler';
 import { FindModelProviderCredentialsHttpController } from './queries/find-model-provider-credentials/find-model-provider-credentials.http.controller';
 import { FindModelProviderCredentialsQueryHandler } from './queries/find-model-provider-credentials/find-model-provider-credentials.query-handler';
 import { FindPersonAboutHttpController } from './queries/find-person-about/find-person-about.http.controller';
@@ -156,6 +169,9 @@ import { FindPersonFactsHttpController } from './queries/find-person-facts/find-
 import { FindPersonFactsQueryHandler } from './queries/find-person-facts/find-person-facts.query-handler';
 import { FindUtilityModelHttpController } from './queries/find-utility-model/find-utility-model.http.controller';
 import { FindUtilityModelQueryHandler } from './queries/find-utility-model/find-utility-model.query-handler';
+import { PreviewBotSkillInstallHttpController } from './queries/preview-bot-skill-install/preview-bot-skill-install.http.controller';
+import { PreviewBotSkillInstallQueryHandler } from './queries/preview-bot-skill-install/preview-bot-skill-install.query-handler';
+import { PreviewUploadedBotSkillHttpController } from './queries/preview-uploaded-bot-skill/preview-uploaded-bot-skill.http.controller';
 
 const httpControllers = [
   KeepBotHomeHttpController,
@@ -184,6 +200,11 @@ const httpControllers = [
   FindBotComputerFileHttpController,
   FindBotJobLogHttpController,
   CreateBotSkillHttpController,
+  PreviewBotSkillInstallHttpController,
+  InstallBotSkillHttpController,
+  InstallUploadedBotSkillHttpController,
+  PreviewUploadedBotSkillHttpController,
+  FindBotSkillFileHttpController,
   UpdateBotSkillHttpController,
   DeleteBotSkillHttpController,
   FindBotGroupsHttpController,
@@ -248,6 +269,11 @@ const queryHandlers: Provider[] = [
   FindPersonAboutQueryHandler,
   FindPersonFactsQueryHandler,
   FindBotSkillsQueryHandler,
+  FindBotSkillOriginsQueryHandler,
+  FindInstalledBotSkillQueryHandler,
+  FindBotSkillFileQueryHandler,
+  PreviewBotSkillInstallQueryHandler,
+  InstallBotSkillCommandHandler,
   FindBotComputerQueryHandler,
   FindBotComputerFileQueryHandler,
   FindBotJobLogQueryHandler,
@@ -273,6 +299,8 @@ const queryHandlers: Provider[] = [
       BotMemoryFactOrmEntity,
       PersonMemoryOrmEntity,
       BotSkillOrmEntity,
+      BotSkillOriginOrmEntity,
+      BotSkillFileOrmEntity,
       ModelProviderCredentialOrmEntity,
       UtilityModelSettingsOrmEntity,
     ]),
@@ -292,6 +320,8 @@ const queryHandlers: Provider[] = [
     BotMemoryFactMapper,
     PersonMemoryMapper,
     BotSkillMapper,
+    BotSkillOriginMapper,
+    SkillInstallResolver,
     BotLookupResolver,
     BotHomeDocumentPolicy,
     BotComputerResolver,
@@ -322,6 +352,7 @@ const queryHandlers: Provider[] = [
     { provide: BOT_MEMORY_FACT_REPOSITORY, useClass: BotMemoryFactRepository },
     { provide: PERSON_MEMORY_REPOSITORY, useClass: PersonMemoryRepository },
     { provide: BOT_SKILL_REPOSITORY, useClass: BotSkillRepository },
+    { provide: GITHUB_SKILL_SOURCE, useClass: GithubSkillSourceGateway },
     { provide: BOT_LOOKUP, useExisting: BotLookupResolver },
     { provide: BOT_HOME_BUNDLES, useClass: StorageBotHomeBundlesAdapter },
     BotCopyRegistry,

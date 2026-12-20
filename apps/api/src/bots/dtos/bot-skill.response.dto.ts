@@ -1,5 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { BOT_AUTHORS, type BotAuthor } from '@oppenheimer/shared';
+import { BotSkillFileResponseDto } from './bot-skill-file.response.dto';
+import { BotSkillOriginResponseDto } from './bot-skill-origin.response.dto';
 
 export class BotSkillResponseDto {
   @ApiProperty({ format: 'uuid' })
@@ -30,6 +32,19 @@ export class BotSkillResponseDto {
 
   @ApiProperty({ enum: BOT_AUTHORS, description: 'Who wrote it last.' })
   source!: BotAuthor;
+
+  @ApiProperty({
+    type: BotSkillOriginResponseDto,
+    nullable: true,
+    description: 'Where it was installed from; null for a skill written here.',
+  })
+  origin!: BotSkillOriginResponseDto | null;
+
+  @ApiProperty({
+    type: [BotSkillFileResponseDto],
+    description: 'The files it brought when installed, by path; empty for a skill written here.',
+  })
+  files!: BotSkillFileResponseDto[];
 
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: string;

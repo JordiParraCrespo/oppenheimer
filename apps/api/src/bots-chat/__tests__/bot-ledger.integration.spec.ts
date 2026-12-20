@@ -7,6 +7,7 @@ import { BotCopyRegistry } from '../../bots/application/bot-copy.registry';
 import { BotMapper } from '../../bots/bot.mapper';
 import { BotDocumentMapper } from '../../bots/bot-document.mapper';
 import { BotSkillMapper } from '../../bots/bot-skill.mapper';
+import { BotSkillOriginMapper } from '../../bots/bot-skill-origin.mapper';
 import { BotOrmEntity } from '../../bots/database/bot.orm-entity';
 import { BotRepository } from '../../bots/database/bot.repository';
 import { BotDocumentOrmEntity } from '../../bots/database/bot-document.orm-entity';
@@ -109,7 +110,7 @@ describe('bot ledger (integration)', () => {
       dataSource.getRepository(BotOrmEntity),
       new BotMapper(),
       new BotDocumentMapper(),
-      new BotSkillMapper(),
+      new BotSkillMapper(new BotSkillOriginMapper()),
       new BotCopyRegistry(),
       outbox,
     );
