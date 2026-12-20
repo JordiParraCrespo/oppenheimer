@@ -9,8 +9,11 @@ import { projectsKeys } from '../projects.keys';
 import {
   useArchiveProject,
   useCreateProject,
+  useProject,
+  useProjectOptions,
   useProjects,
   useProjectsSnapshot,
+  useProjectsStoppedShort,
   useUpdateProject,
 } from '../projects.queries';
 import { fakeKernel } from './fake-kernel';
@@ -29,6 +32,10 @@ class Project {
   ) {}
 }
 const project = (id: string, name = id) => new Project(id, name) as unknown as ProjectEntity;
+const walkOf = (items: ProjectEntity[], stoppedShort: Error | null = null) => ({
+  items,
+  stoppedShort,
+});
 
 function setup(service: Record<string, unknown>) {
   const app = fakeKernel({ [TOKENS.ProjectsRepository]: service });
@@ -46,17 +53,24 @@ function setup(service: Record<string, unknown>) {
 describe('projectsKeys', () => {
   it('keeps the list under the root', () => {
     expect(projectsKeys.list().slice(0, 1)).toEqual(projectsKeys.all);
-    expect(projectsKeys.list()).toEqual(projectsKeys.lists());
+    // A write refreshes every read of the list by this one prefix.
+    for (const key of [
+      projectsKeys.list(),
+      projectsKeys.options({ term: 'web', unassigned: false }),
+      projectsKeys.feed({ term: '', unassigned: false }),
+    ]) {
+      expect(key.slice(0, 2)).toEqual(projectsKeys.lists());
+    }
   });
 });
 
 describe('useProjects', () => {
   it('keeps the rows of a refetch that changed nothing, and replaces only the one that did', async () => {
-    const findAll = vi
+    const findEvery = vi
       .fn()
-      .mockResolvedValueOnce([project('p-1'), project('p-2')])
-      .mockResolvedValue([project('p-1'), project('p-2', 'Renamed')]);
-    const { wrapper, queryClient } = setup({ findAll });
+      .mockResolvedValueOnce(walkOf([project('p-1'), project('p-2')]))
+      .mockResolvedValue(walkOf([project('p-1'), project('p-2', 'Renamed')]));
+    const { wrapper, queryClient } = setup({ findEvery });
     const { result } = renderHook(() => useProjects(), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     const first = result.current.data;
@@ -68,7 +82,7 @@ describe('useProjects', () => {
   });
 
   it('hands a narrowing select only what it picked', async () => {
-    const { wrapper } = setup({ findAll: vi.fn().mockResolvedValue([project('p-1')]) });
+    const { wrapper } = setup({ findEvery: vi.fn().mockResolvedValue(walkOf([project('p-1')])) });
     const { result } = renderHook(
       () => useProjects({ select: (rows) => rows.map((row) => row.id) }),
       { wrapper },
@@ -78,18 +92,91 @@ describe('useProjects', () => {
   });
 });
 
+describe('useProjectsStoppedShort', () => {
+  it('says the walk ended before the last page, keeping the projects it read', async () => {
+    const stopped = new Error('Not every project could be loaded');
+    const { wrapper } = setup({
+      findEvery: vi.fn().mockResolvedValue(walkOf([project('p-1')], stopped)),
+    });
+    const { result } = renderHook(
+      () => ({ short: useProjectsStoppedShort(), rows: useProjects() }),
+      {
+        wrapper,
+      },
+    );
+
+    await waitFor(() => expect(result.current.short).toBe(stopped));
+    expect(result.current.rows.data?.map((row) => row.id)).toEqual(['p-1']);
+  });
+});
+
+describe('useProjectOptions', () => {
+  it('asks the API for the first matches of the settled search, wildcards and all', async () => {
+    const findPage = vi.fn().mockResolvedValue({ items: [project('p-1')], total: 31, next: 'c' });
+    const { wrapper } = setup({ findPage });
+    const search = { term: '100%_😀', unassigned: true };
+    const { result } = renderHook(() => useProjectOptions(search), { wrapper });
+
+    await waitFor(() => expect(result.current.data?.total).toBe(31));
+    expect(findPage).toHaveBeenCalledWith({ q: '100%_😀', unassigned: true, limit: 20 });
+  });
+
+  it('says the read failed instead of drawing no projects', async () => {
+    const { wrapper } = setup({ findPage: vi.fn().mockRejectedValue(new Error('down')) });
+    const { result } = renderHook(() => useProjectOptions(), { wrapper });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.data).toBeUndefined();
+  });
+});
+
+describe('useProject', () => {
+  it('reads a pick no page holds by its id', async () => {
+    const findById = vi.fn().mockResolvedValue(project('p-9', 'Far down'));
+    const { wrapper } = setup({ findById });
+    const { result } = renderHook(() => useProject('p-9'), { wrapper });
+
+    await waitFor(() => expect(result.current.data?.name).toBe('Far down'));
+    expect(findById).toHaveBeenCalledWith('p-9');
+  });
+
+  it('names a pick a page already read without waiting on its own read', async () => {
+    const findPage = vi
+      .fn()
+      .mockResolvedValue({ items: [project('p-1', 'Web')], total: 1, next: null });
+    const findById = vi.fn(() => new Promise<never>(() => undefined));
+    const { wrapper } = setup({ findPage, findById });
+    const { result } = renderHook(
+      () => ({ options: useProjectOptions(), picked: useProject('p-1') }),
+      {
+        wrapper,
+      },
+    );
+
+    await waitFor(() => expect(result.current.picked.data?.name).toBe('Web'));
+  });
+
+  it('asks nothing while no project is picked', () => {
+    const findById = vi.fn();
+    const { wrapper } = setup({ findById });
+    renderHook(() => useProject(undefined), { wrapper });
+
+    expect(findById).not.toHaveBeenCalled();
+  });
+});
+
 describe('useProjectsSnapshot', () => {
   it('reads the cached list at call time, without fetching it', async () => {
-    const findAll = vi.fn();
-    const { wrapper, queryClient } = setup({ findAll });
+    const findEvery = vi.fn();
+    const { wrapper, queryClient } = setup({ findEvery });
     const { result } = renderHook(() => useProjectsSnapshot(), { wrapper });
 
     expect(result.current()).toBeUndefined();
 
     const rows = [project('p-1')];
-    queryClient.setQueryData(projectsKeys.list(), rows);
+    queryClient.setQueryData(projectsKeys.list(), walkOf(rows));
     expect(result.current()).toBe(rows);
-    expect(findAll).not.toHaveBeenCalled();
+    expect(findEvery).not.toHaveBeenCalled();
   });
 });
 
@@ -122,7 +209,7 @@ describe('project writes', () => {
     it(`${name} calls the repository, leaves the list stale, then runs the caller's onSuccess`, async () => {
       const service = { [method]: vi.fn().mockResolvedValue(project('p-1')) };
       const { wrapper, queryClient } = setup(service);
-      queryClient.setQueryData(projectsKeys.list(), [project('p-1')]);
+      queryClient.setQueryData(projectsKeys.list(), walkOf([project('p-1')]));
       let staleWhenCalled: boolean | undefined;
       const onSuccess = vi.fn(() => {
         staleWhenCalled = queryClient.getQueryState(projectsKeys.list())?.isInvalidated;
@@ -142,7 +229,7 @@ describe('project writes', () => {
 
   it('leaves the list alone when the write fails', async () => {
     const { wrapper, queryClient } = setup({ archive: vi.fn().mockRejectedValue(new Error('no')) });
-    queryClient.setQueryData(projectsKeys.list(), [project('p-1')]);
+    queryClient.setQueryData(projectsKeys.list(), walkOf([project('p-1')]));
     const onSuccess = vi.fn();
     const { result } = renderHook(() => useArchiveProject({ onSuccess }), { wrapper });
 

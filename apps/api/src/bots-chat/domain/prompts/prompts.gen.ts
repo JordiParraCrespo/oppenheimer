@@ -53,6 +53,9 @@ export type PromptId =
   | "bots/tools.update-plan-longer-one-workspaces"
   | "bots/tools.update-plan-workspace-has-bot"
   | "bots/tools.list-bots"
+  | "bots/tools.list-bots-query"
+  | "bots/tools.list-bots-hint"
+  | "bots/tools.list-bots-no-match"
   | "bots/tools.get-bot"
   | "bots/tools.get-bot-bot-runs-provider"
   | "bots/tools.peer-message-bot-id"
@@ -780,6 +783,9 @@ export type PromptId =
   | "plan/tools-watch.assert-room"
   | "plan/tools.list-projects"
   | "plan/tools.list-projects-include-archived"
+  | "plan/tools.list-projects-query"
+  | "plan/tools.list-projects-hint"
+  | "plan/tools.list-projects-no-match"
   | "plan/tools.list-projects-there-projects-task"
   | "plan/tools.get-project"
   | "plan/tools.get-project-project-id"
@@ -1551,6 +1557,7 @@ export interface PromptSlots {
   "bots/tools.send-sent-will-read": { botName: string; botId: string };
   "bots/tools.update-bot": { updateMax: string };
   "bots/tools.update-plan-workspace-has-bot": { unknown: string };
+  "bots/tools.list-bots": { botsLimitMax: string };
   "bots/tools.get-bot-bot-runs-provider": { id: string; name: string; id2: string; description: string; engineLabel: string; provider: string; model: string; effort: string; permission: string; permission2: string; groupLabel: string; homeHostId: string; formatToolTime: string };
   "bots/tools.update-looser-than-yours": { ceiling: string };
   "bots/tools.engine-update-for-refusal": { name: string; engineLabel: string; effort: string; levelsCount: string };
@@ -1863,6 +1870,7 @@ export interface PromptSlots {
   "plan/tools-watch.unwatch-description": { scope: string };
   "plan/tools-watch.watch": { scope: string; id: string };
   "plan/tools-watch.assert-room": { subscriptionsPerBot: string };
+  "plan/tools.list-projects": { projectsLimitMax: string };
   "plan/tools.list-tasks": { tasksLimitMax: string };
   "plan/tools.plan-summary-plan-tasks-done": { done: string; total: string; doing: string; needsInput: string; milestonesCompleted: string; milestones: string };
   "plan/tools.create-task": { taskTitleMax: string; taskNotesMax: string };
@@ -2247,7 +2255,10 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "bots/tools.update-bot-learn-automatically": "Whether what they decide to remember is saved without asking.",
   "bots/tools.update-plan-longer-one-workspaces": "You are no longer one of the workspace’s bots.",
   "bots/tools.update-plan-workspace-has-bot": "The workspace has no bot {{unknown}}. Use list_bots for their ids.",
-  "bots/tools.list-bots": "Lists the workspace's bots (you included, marked) with what each is for, its sidebar group, its provider and model, and its home host. Use get_bot for one bot's details.",
+  "bots/tools.list-bots": "Lists the workspace's bots (you included, marked) in the sidebar's order with what each is for, its sidebar group, its provider and model, and its home host: the first {{botsLimitMax}} at most, and how many there are in all. Use query to find a bot by name, and get_bot for one bot's details.",
+  "bots/tools.list-bots-query": "Only the bots whose name holds this text, case-insensitive.",
+  "bots/tools.list-bots-hint": "Narrow with query, or raise limit.",
+  "bots/tools.list-bots-no-match": "No bot matches.",
   "bots/tools.get-bot": "Reads one bot of the workspace: its name, what it is for, its provider and model, its home host and when its chat was last used. It does not read the bot's soul, instructions, memory or chat.",
   "bots/tools.get-bot-bot-runs-provider": "Bot {{id}} \"{{name}}\"{{id2}}\n- for: {{description}}\n- runs on: {{engineLabel}} (provider {{provider}}, model {{model}}, effort {{effort}})\n- permission: {{permission}} ({{permission2}})\n- group: {{groupLabel}}\n- home host: {{homeHostId}}\n- last message: {{formatToolTime}}",
   "bots/tools.peer-message-bot-id": "The other bot, from list_bots. Not yourself.",
@@ -2973,8 +2984,11 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "plan/tools-watch.unwatch-description": "Stops following a {{scope}}'s tasks: they will no longer wake you. The {{scope}} itself is untouched.",
   "plan/tools-watch.watch": "There is no {{scope}} {{id}} you can read: list_projects lists the projects, list_tasks names each task's milestone.",
   "plan/tools-watch.assert-room": "You already follow {{subscriptionsPerBot}} sessions, pull requests, projects and milestones. Unwatch one you no longer need (list_watches shows them) first.",
-  "plan/tools.list-projects": "Lists the workspace's projects with their ids, how many repositories each holds, and the host and agent a new session is offered. Archived projects are left out unless include_archived is true. Use get_project for one project's repositories.",
+  "plan/tools.list-projects": "Lists the workspace's projects, newest first, with their ids, how many repositories each holds, and the host and agent a new session is offered: the first {{projectsLimitMax}} at most, and how many there are in all. Archived projects are left out unless include_archived is true. Use query to find a project by name or repository, and get_project for one project's repositories.",
   "plan/tools.list-projects-include-archived": "Also list retired projects, marked archived.",
+  "plan/tools.list-projects-query": "Only the projects whose name, or one of whose repositories' owner/repo, holds this text, case-insensitive.",
+  "plan/tools.list-projects-hint": "Narrow with query, or raise limit.",
+  "plan/tools.list-projects-no-match": "No project matches.",
   "plan/tools.list-projects-there-projects-task": "There are no projects. A task with no project is filed under Unassigned.",
   "plan/tools.get-project": "Reads one project: its name, its repositories with their base branches (the default marked) and the installation_id and github_repo_id update_project takes back, and the host and agent a new session is offered. Use plan_summary for how its tasks stand, and list_sessions with project_id for the sessions in it.",
   "plan/tools.get-project-project-id": "A project id from list_projects.",

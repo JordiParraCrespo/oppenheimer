@@ -146,8 +146,13 @@ export {
   useBotComputerFile,
   useBotDocuments,
   useBotGroups,
+  useBotOptions,
+  useBotPicker,
   useBots,
+  /** @public The phone's Employees list. */
+  useBotsById,
   useBotsSnapshot,
+  useBotsStoppedShort,
   useClearBotMemory,
   useCreateBot,
   useCreateBotGroup,
@@ -256,6 +261,15 @@ export {
   useSuspenseScheduledMail,
 } from './mail.queries';
 export {
+  useMilestone,
+  useMilestoneOptions,
+  useMilestonePicker,
+  /** @public The phone's board and task screen. */
+  useMilestones,
+  /** @public The phone's board. */
+  useMilestonesStoppedShort,
+} from './milestones.queries';
+export {
   useAddModelProviderKey,
   useModelProviders,
   usePlacesUsage,
@@ -289,13 +303,23 @@ export {
   useUpdateMyProfile,
   useUploadAvatar,
 } from './profile.queries';
+export type { ProjectSearch } from './projects.keys';
 export {
   type UpdateProjectVariables,
   useArchiveProject,
   useCreateProject,
+  useProject,
+  useProjectGoneSnapshot,
+  useProjectOptions,
+  useProjectPicker,
   useProjects,
+  useProjectsByIds,
+  useProjectsBySlugs,
   useProjectsSnapshot,
+  useProjectsStoppedShort,
   useSuspenseNewAutomation,
+  useSuspenseProjectFeed,
+  useSuspenseProjectOrGone,
   useSuspenseProjects,
   useUpdateProject,
 } from './projects.queries';
@@ -395,7 +419,6 @@ export {
   useDeleteMilestone,
   useDeleteTask,
   useLinkTaskSession,
-  useMilestones,
   useMoveTask,
   useMoveTasks,
   useStartTaskSession,

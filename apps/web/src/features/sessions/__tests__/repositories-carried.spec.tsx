@@ -32,7 +32,12 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
     isPending: false,
     error: null,
   }),
-  useRepositoryBranchesFor: () => ({ byRepository: new Map(), isPending: false }),
+  useRepositoryBranchesFor: () => ({
+    byRepository: new Map(),
+    more: new Map(),
+    isPending: false,
+    searchBranches: () => {},
+  }),
   useStartInstallation: () => ({}),
   useRefreshInstallations: () => ({}),
 }));

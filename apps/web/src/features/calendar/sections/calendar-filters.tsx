@@ -1,6 +1,10 @@
 import { Button, FacetSelect, SearchableFacetMultiSelect } from '@oppenheimer/design-system-web';
 import { CircleCheck, Layers, UserRound } from '@oppenheimer/design-system-web/icons';
-import { useProjects } from '@oppenheimer/frontend-consumer/react';
+import {
+  useProjectPicker,
+  useProjects,
+  useProjectsBySlugs,
+} from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, ProjectFacet, projectParamOf } from '@oppenheimer/frontend-web';
 import { TASK_ORIGINS, TASK_STATUSES } from '@oppenheimer/shared/schemas/task';
 import { getRouteApi } from '@tanstack/react-router';
@@ -30,7 +34,14 @@ export function CalendarFilters() {
   const { t } = useTranslation();
   const { slugs, statuses, origin } = useCalendarScope();
   const off = calendar.useSearch({ select: (search) => search.off });
-  const { data: projects, error: projectsError } = useProjects();
+  const { data: walk } = useProjects();
+  // The picks by slug, so one past the walk is still named once the search clears.
+  const pickedRead = useProjectsBySlugs(slugs);
+  const picked = pickedRead.data;
+  // The calendar narrows by these ids, so a failed read is said, never drawn as nothing.
+  const pickedFailed = slugs.length > 0 && pickedRead.isError && picked === undefined;
+  const projects = walk || picked ? [...(picked ?? []), ...(walk ?? [])] : undefined;
+  const picker = useProjectPicker(t('common.projectFilter.none'));
   const navigate = calendar.useNavigate();
   const set = (next: Partial<CalendarSearch>) =>
     navigate({ search: (previous) => ({ ...previous, ...next }), replace: true });
@@ -58,6 +69,22 @@ export function CalendarFilters() {
         />
         <ProjectFacet
           projects={projects}
+          search={{
+            projects: picker.items,
+            query: picker.query,
+            onQueryChange: picker.search,
+            loading: picker.loading,
+            more:
+              picker.more > 0 ? t('common.projectPicker.more', { count: picker.more }) : undefined,
+            failed: picker.failed ? (
+              <>
+                {t('common.projectPicker.failed')}
+                <Button size="sm" variant="outline" onClick={picker.retry}>
+                  {t('common.retry')}
+                </Button>
+              </>
+            ) : undefined,
+          }}
           values={slugs}
           onValuesChange={(next) => set({ project: projectParamOf(next) })}
         />
@@ -101,9 +128,15 @@ export function CalendarFilters() {
           </Button>
         ) : null}
       </div>
-      {slugs.length ? (
-        <ErrorAlert error={projectsError} fallback={t('calendar.filters.projectsFailed')} />
-      ) : null}
+      <ErrorAlert
+        error={pickedFailed ? pickedRead.error : null}
+        fallback={t('calendar.filters.projectsFailed')}
+        action={
+          <Button variant="ghost" size="sm" onClick={() => void pickedRead.refetch()}>
+            {t('common.retry')}
+          </Button>
+        }
+      />
     </div>
   );
 }

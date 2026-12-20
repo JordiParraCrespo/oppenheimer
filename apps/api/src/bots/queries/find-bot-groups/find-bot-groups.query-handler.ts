@@ -5,16 +5,24 @@ import type { BotGroupRepositoryPort } from '../../database/bot-group.repository
 import type { BotGroupEntity } from '../../domain/bot-group.entity';
 import { FindBotGroupsQuery } from './find-bot-groups.query';
 
+/** One page of the workspace's bot groups in sidebar order, narrowed by name or id. */
 @QueryHandler(FindBotGroupsQuery)
 export class FindBotGroupsQueryHandler
-  implements IQueryHandler<FindBotGroupsQuery, BotGroupEntity[]>
+  implements IQueryHandler<FindBotGroupsQuery, { items: BotGroupEntity[]; total: number }>
 {
   constructor(
     @Inject(BOT_GROUP_REPOSITORY)
     private readonly groups: BotGroupRepositoryPort,
   ) {}
 
-  async execute({ scope }: FindBotGroupsQuery): Promise<BotGroupEntity[]> {
-    return this.groups.findAll(scope);
+  async execute({
+    scope,
+    q,
+    ids,
+    names,
+    page,
+    limit,
+  }: FindBotGroupsQuery): Promise<{ items: BotGroupEntity[]; total: number }> {
+    return this.groups.findPage(scope, { q, ids, names }, (page - 1) * limit, limit);
   }
 }

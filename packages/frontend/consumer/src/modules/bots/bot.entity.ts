@@ -461,3 +461,17 @@ export interface BotRevisionPage {
   /** The cursor of the older revisions; null on the last page. */
   nextCursor: string | null;
 }
+
+/** One page of the bots (or of the bot groups) a search keeps, and how many it keeps in all. */
+export interface BotListPage<TRow> {
+  items: TRow[];
+  total: number;
+  /** The next page's number; null on the last. */
+  next: number | null;
+}
+
+/** Every bot (or bot group) a walk read, and why it ended before the last page (`null` when it did not). */
+export interface BotListWalk<TRow> {
+  items: TRow[];
+  stoppedShort: Error | null;
+}

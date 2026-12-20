@@ -1,4 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { KeysetCursor } from '@oppenheimer/backend-ddd';
 import type { Option } from 'oxide.ts';
 import type { MilestoneEntity } from '../domain/milestone.entity';
 import type { MilestoneProgress } from '../milestone.mapper';
@@ -6,6 +7,21 @@ import type { MilestoneProgress } from '../milestone.mapper';
 export interface MilestoneWithProgress {
   milestone: MilestoneEntity;
   progress: MilestoneProgress;
+}
+
+/** What the milestones list narrows to: one project's or several's, and those whose name holds `q`. */
+export interface MilestoneListFilter {
+  projectId?: string;
+  projectIds?: readonly string[];
+  q?: string;
+}
+
+/** One page of the milestones, oldest first; `next` is where the following page starts. */
+export interface MilestoneListPage {
+  items: MilestoneWithProgress[];
+  /** How many the filter keeps in all. */
+  total: number;
+  next: KeysetCursor | null;
 }
 
 /** A create answered by the milestone an earlier request with the same idempotency key made. */
@@ -20,8 +36,18 @@ export type MilestoneWriteOutcome = 'saved' | 'version-conflict';
  * to `plan_event` and stages its events, in one transaction.
  */
 export interface MilestoneRepositoryPort {
-  /** The milestones of one project, or of the workspace, oldest first, with their progress. */
-  findAll(scope: AccessScope, filter: { projectId?: string }): Promise<MilestoneWithProgress[]>;
+  /**
+   * Every milestone of one project, or of the workspace, oldest first: what the
+   * plan summary counts, beside every task it counts. The HTTP list pages.
+   */
+  findAll(scope: AccessScope, filter: { projectId?: string }): Promise<MilestoneEntity[]>;
+  /** One page of the milestones the filter keeps, oldest first, with their progress. */
+  findPage(
+    scope: AccessScope,
+    filter: MilestoneListFilter,
+    limit: number,
+    after?: KeysetCursor,
+  ): Promise<MilestoneListPage>;
   findOneById(scope: AccessScope, id: string): Promise<Option<MilestoneEntity>>;
   progressOf(milestone: MilestoneEntity): Promise<MilestoneProgress>;
   insert(milestone: MilestoneEntity): Promise<MilestoneInsertOutcome>;

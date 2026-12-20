@@ -7,8 +7,14 @@ import {
   type RefreshInstallationProps,
   type RepositorySelection,
 } from './domain/github-installation.entity';
+import { defaultBranchFirst, listingPageOf } from './domain/listing-page.policy';
 import { InstallationResponseDto } from './dtos/installation.response.dto';
-import { RepositoryBranchResponseDto, RepositoryResponseDto } from './dtos/repository.response.dto';
+import {
+  RepositoryBranchPageResponseDto,
+  RepositoryBranchResponseDto,
+  RepositoryPageResponseDto,
+  RepositoryResponseDto,
+} from './dtos/repository.response.dto';
 import type {
   GithubBranch,
   GithubInstallationClaim,
@@ -123,4 +129,44 @@ export class GithubInstallationMapper
     dto.isDefault = branch.name === defaultBranch;
     return dto;
   }
+
+  /** The page `query` asks for of an installation's whole listing; `ids` keeps only those. */
+  toRepositoryPage(
+    repositories: readonly GithubRepository[],
+    query: { q?: string; ids?: readonly number[]; page: number; limit: number },
+  ): RepositoryPageResponseDto {
+    const named = query.ids
+      ? repositories.filter((repository) => query.ids?.includes(repository.githubRepoId))
+      : repositories;
+    const found = listingPageOf(named, (repository) => repository.fullName, query);
+    return {
+      data: found.items.map((repository) => this.toRepositoryResponse(repository)),
+      meta: listMetaOf(found.total, query),
+    };
+  }
+
+  /** The page `query` asks for of a repository's whole branch listing, the default first. */
+  toBranchPage(
+    listing: { branches: readonly GithubBranch[]; defaultBranch: string },
+    query: { q?: string; page: number; limit: number },
+  ): RepositoryBranchPageResponseDto {
+    const found = listingPageOf(
+      defaultBranchFirst(listing.branches, listing.defaultBranch),
+      (branch) => branch.name,
+      query,
+    );
+    return {
+      data: found.items.map((branch) => this.toBranchResponse(branch, listing.defaultBranch)),
+      meta: listMetaOf(found.total, query),
+    };
+  }
+}
+
+function listMetaOf(total: number, query: { page: number; limit: number }) {
+  return {
+    total,
+    page: query.page,
+    limit: query.limit,
+    totalPages: Math.ceil(total / query.limit),
+  };
 }

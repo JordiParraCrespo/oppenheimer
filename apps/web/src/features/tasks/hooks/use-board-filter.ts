@@ -1,5 +1,5 @@
 import { type BoardFilter } from '@oppenheimer/frontend-consumer';
-import { useProjects } from '@oppenheimer/frontend-consumer/react';
+import { useProjectsBySlugs } from '@oppenheimer/frontend-consumer/react';
 import { projectIdsOfSlugs, projectSlugsOf } from '@oppenheimer/frontend-web';
 import { getRouteApi } from '@tanstack/react-router';
 import { useMemo } from 'react';
@@ -15,7 +15,9 @@ const board = getRouteApi('/_authenticated/plan/');
 export function useBoardFilter(): BoardFilter {
   const { project, milestone } = board.useSearch();
   const slugs = projectSlugsOf(project);
-  const { data: projectIds } = useProjects({ select: (rows) => projectIdsOfSlugs(slugs, rows) });
+  const { data: projectIds } = useProjectsBySlugs(slugs, {
+    select: (rows) => projectIdsOfSlugs(slugs, rows),
+  });
   // Until the projects load, a narrowed board shows nothing rather than everything.
   const ids = slugs.length ? (projectIds ?? []).join(',') : undefined;
   return useMemo(

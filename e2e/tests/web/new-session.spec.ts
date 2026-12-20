@@ -133,10 +133,10 @@ test.describe('New session', () => {
 
     // The session is in the project the page made, which took its slug from
     // its name; a project names nothing on disk.
-    const projects = await owner.api.get('/api/v1/projects');
-    const project = ((await projects.json()) as { id: string; name: string; slug: string }[]).find(
-      (candidate) => candidate.name === 'XRP',
-    );
+    const projects = await owner.api.get('/api/v1/projects', { params: { q: 'XRP' } });
+    const project = (
+      (await projects.json()) as { data: { id: string; name: string; slug: string }[] }
+    ).data.find((candidate) => candidate.name === 'XRP');
     expect(project?.slug).toBe('xrp');
     expect(session.projectId).toBe(project?.id);
     expect(session.launch.permission, 'the foot row is what was sent').toBe('auto');

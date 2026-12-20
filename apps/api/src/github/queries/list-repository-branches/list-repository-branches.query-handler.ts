@@ -1,11 +1,18 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
+import { CacheService } from '@oppenheimer/backend-cache';
 import { AppError } from '@oppenheimer/backend-core';
 import type { GithubInstallationRepositoryPort } from '../../database/github-installation.repository.port';
 import { GithubErrors } from '../../domain/github.errors';
 import { GITHUB_APP, GITHUB_INSTALLATION_REPOSITORY } from '../../github.di-tokens';
 import type { GithubAppPort, GithubBranch } from '../../infrastructure/github-app.port';
 import { ListRepositoryBranchesQuery } from './list-repository-branches.query';
+
+/**
+ * How long a search or a later page reuses the listing the first page read:
+ * a search as typed reads GitHub once, not once a keystroke.
+ */
+const CACHE_TTL_SECONDS = 60;
 
 /**
  * Coverage is GitHub's answer, not ours. The installation is loaded here under
@@ -24,6 +31,7 @@ export class ListRepositoryBranchesQueryHandler
     private readonly installations: GithubInstallationRepositoryPort,
     @Inject(GITHUB_APP)
     private readonly github: GithubAppPort,
+    private readonly cache: CacheService,
   ) {}
 
   async execute(
@@ -43,9 +51,10 @@ export class ListRepositoryBranchesQueryHandler
       });
     }
 
-    return this.github.listRepositoryBranches(
-      installation.githubInstallationId,
-      query.githubRepoId,
+    const key = `github:branches:${installation.id}:${query.githubRepoId}`;
+    if (query.fresh) await this.cache.del(key);
+    return this.cache.getOrSet(key, CACHE_TTL_SECONDS, () =>
+      this.github.listRepositoryBranches(installation.githubInstallationId, query.githubRepoId),
     );
   }
 }

@@ -60,7 +60,7 @@ const idle = vi.hoisted(() => () => ({
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useSuspenseBotsAndGroups: () => {
     const bots = useSyncExternalStore(world.subscribe, () => world.get().bots);
-    return { bots, groups: GROUPS, error: null };
+    return { bots, groups: GROUPS, stoppedShort: null, error: null };
   },
   useUpdateBot: idle,
   useDuplicateBot: idle,

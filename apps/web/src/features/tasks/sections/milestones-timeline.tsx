@@ -1,4 +1,5 @@
 import {
+  Button,
   EmptyState,
   MilestoneTimeline,
   type MilestoneTimelineControls,
@@ -18,7 +19,8 @@ import { timelineRows } from '../lib/timeline';
  * every row, edge to edge. A milestone opens its edit dialog; a project's name
  * opens the board filtered to it. With none, an illustrated empty state says what a
  * milestone is; the header's New milestone makes one. It reads under Suspense, in the screen's `QueryState`; a
- * refetch that fails keeps the timeline and says so above it.
+ * refetch that fails keeps the timeline and says so above it, as a walk of the milestones that
+ * stopped short of the last page does.
  */
 export function MilestonesTimeline({
   controls,
@@ -32,8 +34,23 @@ export function MilestonesTimeline({
   const today = useToday();
   const navigate = useNavigate();
   const { projectIds } = useScopeProject();
-  const { projects, milestones, breakdown, error } = useSuspenseMilestonesTimeline();
-  const alert = <ErrorAlert error={error} fallback={t('tasks.milestones.loadFailed')} />;
+  const { projects, milestones, stoppedShort, breakdown, error, retry } =
+    useSuspenseMilestonesTimeline();
+  // A refetch that failed, or a walk of the projects or milestones that ended before its last page.
+  const alert = (
+    <>
+      <ErrorAlert
+        error={error}
+        fallback={t('tasks.milestones.loadFailed')}
+        action={
+          <Button variant="ghost" size="sm" onClick={retry}>
+            {t('common.retry')}
+          </Button>
+        }
+      />
+      <ErrorAlert error={stoppedShort} fallback={t('tasks.milestones.loadFailed')} />
+    </>
+  );
 
   const named = projects.map((row) => ({
     id: row.id,

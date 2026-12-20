@@ -2,11 +2,23 @@
 
 <!-- fragment: list-projects -->
 
-Lists the workspace's projects with their ids, how many repositories each holds, and the host and agent a new session is offered. Archived projects are left out unless include_archived is true. Use get_project for one project's repositories.
+Lists the workspace's projects, newest first, with their ids, how many repositories each holds, and the host and agent a new session is offered: the first {{projectsLimitMax}} at most, and how many there are in all. Archived projects are left out unless include_archived is true. Use query to find a project by name or repository, and get_project for one project's repositories.
 
 <!-- fragment: list-projects-include-archived -->
 
 Also list retired projects, marked archived.
+
+<!-- fragment: list-projects-query -->
+
+Only the projects whose name, or one of whose repositories' owner/repo, holds this text, case-insensitive.
+
+<!-- fragment: list-projects-hint -->
+
+Narrow with query, or raise limit.
+
+<!-- fragment: list-projects-no-match -->
+
+No project matches.
 
 <!-- fragment: list-projects-there-projects-task -->
 

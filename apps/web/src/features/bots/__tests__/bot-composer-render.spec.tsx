@@ -24,7 +24,7 @@ const idle = vi.hoisted(() => () => ({
 }));
 
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
-  useBots: () => ({ data: undefined }),
+  useBotOptions: () => ({ data: undefined }),
   useBotActiveTurn: () => null,
   useBotSuggestion: () => null,
   useBotWaitingMessages: () => [],

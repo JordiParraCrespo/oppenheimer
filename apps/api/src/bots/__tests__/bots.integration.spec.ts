@@ -366,6 +366,53 @@ describe('bots (integration)', () => {
     ]);
   });
 
+  it('pages the bots in the same order, searches their names literally and narrows by id and by name', async () => {
+    const ops = await addGroup('Ops_team');
+    const made = [
+      await create('50% off'),
+      await create('50x off'),
+      await create('snake_case', { groupId: ops.id }),
+      await create('snakeXcase'),
+      await create('Café ☕'),
+    ];
+    const everyName = (await bots.findAll(scope())).map((bot) => bot.name);
+
+    // Page after page, in the Employees order, each bot once.
+    const paged: string[] = [];
+    for (let offset = 0; offset < made.length; offset += 2) {
+      const page = await bots.findPage(scope(), {}, offset, 2);
+      expect(page.total).toBe(made.length);
+      paged.push(...page.items.map((bot) => bot.name));
+    }
+    expect(paged).toEqual(everyName);
+
+    const named = async (filter: { q?: string; ids?: string[]; names?: string[] }) =>
+      (await bots.findPage(scope(), filter, 0, 50)).items.map((bot) => bot.name);
+    // `%` and `_` are letters, not wildcards.
+    expect(await named({ q: '50%' })).toEqual(['50% off']);
+    expect(await named({ q: 'snake_' })).toEqual(['snake_case']);
+    expect(await named({ q: '☕' })).toEqual(['Café ☕']);
+    expect(await named({ q: 'CAFÉ' })).toEqual(['Café ☕']);
+    expect(await named({ ids: [made[1].id] })).toEqual(['50x off']);
+    expect(await named({ ids: [] })).toEqual([]);
+    // A name as people write it, whichever page the bot is on: case, ends and separators aside.
+    expect(await named({ names: [' SNAKE-case '] })).toEqual(['snake_case']);
+    expect(await named({ names: ['50%   OFF', 'café ☕'] })).toEqual(['50% off', 'Café ☕']);
+    expect(await named({ names: ['snake'] })).toEqual([]);
+    expect(await named({ names: [] })).toEqual([]);
+
+    const groupNames = async (q: string) =>
+      (await groups.findPage(scope(), { q }, 0, 50)).items.map((group) => group.name);
+    await addGroup('OpsXteam');
+    expect(await groupNames('ops_')).toEqual(['Ops_team']);
+    // A group by its id or its name in any case, as the unique index compares names.
+    const groupsBy = async (filter: { ids?: string[]; names?: string[] }) =>
+      (await groups.findPage(scope(), filter, 0, 50)).items.map((group) => group.name);
+    expect(await groupsBy({ names: ['OPS_TEAM'] })).toEqual(['Ops_team']);
+    expect(await groupsBy({ ids: [ops.id] })).toEqual(['Ops_team']);
+    expect(await groupsBy({ names: [] })).toEqual([]);
+  });
+
   it('lets one of two writers that read the same revision win, and records only its revision', async () => {
     const bot = await create('Ana');
     const first = (await documents.findOne(scope(), bot.id, 'instructions')).unwrap();

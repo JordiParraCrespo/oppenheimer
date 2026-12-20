@@ -74,6 +74,24 @@ export interface Project {
   isUnassigned: boolean;
 }
 
+/** One page of `GET /bots`, in the Employees order. */
+export interface BotPage {
+  data: Bot[];
+  meta: { total: number; page: number; limit: number; totalPages: number };
+}
+
+/** One page of `GET /installations/:id/repositories`, in GitHub's order. */
+export interface RepositoryPage {
+  data: Repository[];
+  meta: { total: number; page: number; limit: number; totalPages: number };
+}
+
+/** One page of `GET /projects`, newest first; `nextCursor` asks for the next. */
+export interface ProjectPage {
+  data: Project[];
+  meta: { total: number; limit: number; nextCursor: string | null };
+}
+
 export interface Installation {
   id: string;
   accountLogin: string;

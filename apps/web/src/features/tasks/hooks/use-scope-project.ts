@@ -1,4 +1,4 @@
-import { useProjects } from '@oppenheimer/frontend-consumer/react';
+import { useProjectsBySlugs } from '@oppenheimer/frontend-consumer/react';
 import { projectIdsOfSlugs, projectSlugsOf } from '@oppenheimer/frontend-web';
 import { useRouterState } from '@tanstack/react-router';
 
@@ -13,6 +13,8 @@ export function useScopeProject(): { slugs: string[]; projectIds?: readonly stri
     select: (state) => (state.location.search as { project?: unknown }).project,
   });
   const slugs = projectSlugsOf(typeof param === 'string' ? param : undefined);
-  const { data: projectIds } = useProjects({ select: (rows) => projectIdsOfSlugs(slugs, rows) });
+  const { data: projectIds } = useProjectsBySlugs(slugs, {
+    select: (rows) => projectIdsOfSlugs(slugs, rows),
+  });
   return { slugs, projectIds: slugs.length ? (projectIds ?? []) : undefined };
 }

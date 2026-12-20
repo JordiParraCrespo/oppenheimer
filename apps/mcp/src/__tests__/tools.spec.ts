@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { OppenheimerClient } from '../client';
 import { listAutomationsQuery } from '../tools/automations.tools';
-import { waitForTurn } from '../tools/bots.tools';
+import { listBotsQuery, waitForTurn } from '../tools/bots.tools';
+import { listProjectsQuery } from '../tools/hosts.tools';
 import { promptInput, sessionBody, waitForSession } from '../tools/sessions.tools';
 import { listTasksQuery } from '../tools/tasks.tools';
 
@@ -220,5 +221,47 @@ describe('listTasksQuery', () => {
       cursor: undefined,
       limit: 50,
     });
+  });
+});
+
+/**
+ * `list_projects` returned every project in one answer. The API now answers a
+ * page at a time and searches on its side: what breaks this is a tool that can
+ * only read the first page, or that drops the agent's search.
+ */
+describe('listProjectsQuery', () => {
+  it('asks the API for the search, the cursor and the size the agent named', () => {
+    expect(listProjectsQuery({ query: ' 50%_off ', cursor: 'next-1', limit: 100 })).toEqual({
+      q: '50%_off',
+      cursor: 'next-1',
+      limit: 100,
+    });
+  });
+
+  it('sends no search for a blank one', () => {
+    expect(listProjectsQuery({ query: '  ' })).toEqual({
+      q: undefined,
+      cursor: undefined,
+      limit: 50,
+    });
+  });
+});
+
+/**
+ * `list_bots` returned every bot in one answer. The API now answers a page at
+ * a time and searches on its side: what breaks this is a tool that can only
+ * read the first page, or that drops the agent's search.
+ */
+describe('listBotsQuery', () => {
+  it('asks the API for the search, the page and the size the agent named', () => {
+    expect(listBotsQuery({ query: ' 50%_off ', page: 3, limit: 100 })).toEqual({
+      q: '50%_off',
+      page: 3,
+      limit: 100,
+    });
+  });
+
+  it('starts on the first page at the API’s default size, with no search for a blank one', () => {
+    expect(listBotsQuery({ query: ' ' })).toEqual({ q: undefined, page: undefined, limit: 50 });
   });
 });

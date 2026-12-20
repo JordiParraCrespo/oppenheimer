@@ -29,7 +29,7 @@ export class FindPlanSummaryQueryHandler
     ]);
     return summarizePlan(
       tasks.map((task) => this.taskMapper.toSummaryTask(task)),
-      milestones.map(({ milestone }) => this.milestoneMapper.toSummaryMilestone(milestone)),
+      milestones.map((milestone) => this.milestoneMapper.toSummaryMilestone(milestone)),
       today,
     );
   }

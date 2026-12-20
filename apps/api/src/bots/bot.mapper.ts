@@ -15,6 +15,7 @@ import type { SessionEffort } from '@oppenheimer/shared/agents';
 import { BotOrmEntity } from './database/bot.orm-entity';
 import { BotEntity } from './domain/bot.entity';
 import { BotResponseDto } from './dtos/bot.response.dto';
+import { BotPageResponseDto, botListMetaOf } from './dtos/bot-page.response.dto';
 
 /** The `CHECK`s on `bot` hold the unions, so a stored value is read as one. */
 @Injectable()
@@ -75,6 +76,18 @@ export class BotMapper implements Mapper<BotEntity, BotOrmEntity, BotResponseDto
         acknowledgedAt: record.acknowledgedAt ?? null,
       },
     });
+  }
+
+  /** Page `page` of the list, `limit` rows each. */
+  toPageResponse(
+    found: { items: readonly BotEntity[]; total: number },
+    page: number,
+    limit: number,
+  ): BotPageResponseDto {
+    const dto = new BotPageResponseDto();
+    dto.data = found.items.map((row) => this.toResponse(row));
+    dto.meta = botListMetaOf(found.total, page, limit);
+    return dto;
   }
 
   toResponse(entity: BotEntity): BotResponseDto {

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
+import { likeContains } from '@oppenheimer/backend-core';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, Repository } from 'typeorm';
 import { BotGroupMapper } from '../bot-group.mapper';
@@ -8,9 +9,13 @@ import { BotResource } from '../bots.resource';
 import type { Placement } from '../domain/bot.types';
 import type { BotGroupEntity } from '../domain/bot-group.entity';
 import { placeInOrder } from '../domain/bot-order.policy';
-import { renumber, violated } from './bot.repository';
+import { NO_ID, renumber, violated } from './bot.repository';
 import { BotGroupOrmEntity } from './bot-group.orm-entity';
-import type { BotGroupRepositoryPort, BotGroupWriteOutcome } from './bot-group.repository.port';
+import type {
+  BotGroupListFilter,
+  BotGroupRepositoryPort,
+  BotGroupWriteOutcome,
+} from './bot-group.repository.port';
 
 const UNIQUE_VIOLATION = '23505';
 const NAME_CONSTRAINT = 'UQ_bot_group_name';
@@ -33,13 +38,39 @@ export class BotGroupRepository
   }
 
   async findAll(scope: AccessScope): Promise<BotGroupEntity[]> {
-    // IDX_bot_group_position_order.
-    const records = await this.scopedQuery(scope)
+    const records = await this.sidebarOrder(scope).getMany();
+    return records.map((record) => this.mapper.toDomain(record));
+  }
+
+  async findPage(
+    scope: AccessScope,
+    filter: BotGroupListFilter,
+    offset: number,
+    limit: number,
+  ): Promise<{ items: BotGroupEntity[]; total: number }> {
+    const query = this.sidebarOrder(scope);
+    if (filter.q) {
+      query.andWhere('botGroup.name ILIKE :pattern', { pattern: likeContains(filter.q) });
+    }
+    if (filter.ids) query.andWhere('botGroup.id IN (:...ids)', { ids: [...filter.ids, NO_ID] });
+    if (filter.names) {
+      // UQ_bot_group_name's own comparison; the empty name is no group's, so an empty list keeps none.
+      query.andWhere('LOWER(botGroup.name) IN (:...names)', {
+        names: [...filter.names.map((name) => name.toLowerCase()), ''],
+      });
+    }
+    // Plain OFFSET and LIMIT: the join adds no rows, so no TypeORM paging subquery is needed.
+    const total = await query.clone().getCount();
+    const records = await query.offset(offset).limit(limit).getMany();
+    return { items: records.map((record) => this.mapper.toDomain(record)), total };
+  }
+
+  /** Sidebar order; IDX_bot_group_position_order. */
+  private sidebarOrder(scope: AccessScope) {
+    return this.scopedQuery(scope)
       .orderBy('botGroup.position', 'ASC')
       .addOrderBy('botGroup.createdAt', 'ASC')
-      .addOrderBy('botGroup.id', 'ASC')
-      .getMany();
-    return records.map((record) => this.mapper.toDomain(record));
+      .addOrderBy('botGroup.id', 'ASC');
   }
 
   async findOneById(scope: AccessScope, id: string): Promise<Option<BotGroupEntity>> {

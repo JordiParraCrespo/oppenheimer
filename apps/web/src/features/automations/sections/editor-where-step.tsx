@@ -1,8 +1,10 @@
 import {
+  Button,
   FieldDescription,
   FieldSelect,
   FieldSelectGroup,
   FieldSelectRow,
+  Skeleton,
 } from '@oppenheimer/design-system-web';
 import { Bot, Boxes, Cloud, Cpu, GitBranch, Layers } from '@oppenheimer/design-system-web/icons';
 import { repositoryKey, shortName } from '@oppenheimer/frontend-consumer';
@@ -10,7 +12,8 @@ import {
   useCloudAgentModels,
   useCloudAgentStatus,
   useHosts,
-  useProjects,
+  useProject,
+  useProjectPicker,
 } from '@oppenheimer/frontend-consumer/react';
 import { CODING_AGENTS, type CodingAgentId } from '@oppenheimer/shared/agents';
 import {
@@ -45,7 +48,9 @@ function isAutomationPlace(value: string): value is AutomationPlace {
  * model, as far as that place has them), each a hairline card of rows with
  * the pick on the right. Cursor is offered once the reader has a key for it. A run clones only from
  * the project, so the repositories offered are the project's; a new project
- * starts with none picked.
+ * starts with none picked. The projects are the API's answer to what is
+ * typed, and the picked one is read by its id, so it is named whatever page
+ * it is on.
  */
 export function EditorWhereStep({
   draft,
@@ -55,11 +60,17 @@ export function EditorWhereStep({
   onChange: (patch: WherePatch) => void;
 }) {
   const { t } = useTranslation();
-  const { data: projects = [] } = useProjects({
-    select: (rows) => rows.filter((row) => !row.isUnassigned),
-  });
+  const picker = useProjectPicker(t('projects.unassigned'));
+  const projectRead = useProject(draft.projectId ?? undefined);
+  const project = projectRead.data;
+  // The picked project's read: until it answers the field cannot name it, and a failure is said.
+  const projectUnread = draft.projectId !== null && project === undefined;
+  // The picked project, read by its id, then the API's answer to what is typed.
+  const projects = [...(project ? [project] : []), ...picker.items].filter(
+    (row, index, all) =>
+      !row.isUnassigned && all.findIndex((other) => other.id === row.id) === index,
+  );
   const { data: hosts = [] } = useHosts();
-  const project = projects.find((row) => row.id === draft.projectId);
   const repositoryOptions = (project?.repositories ?? []).map((repository) => ({
     value: repositoryKey({
       installationId: repository.installationId,
@@ -95,10 +106,44 @@ export function EditorWhereStep({
             <FieldSelect
               variant="quiet"
               aria-label={t('automations.editor.project')}
-              placeholder={t('automations.editor.chooseProject')}
+              placeholder={
+                projectUnread && projectRead.isError ? (
+                  t('common.projectPicker.unread')
+                ) : projectUnread && projectRead.isPending ? (
+                  <Skeleton shape="sm" className="h-3 w-24" />
+                ) : (
+                  t('automations.editor.chooseProject')
+                )
+              }
               searchPlaceholder={t('automations.editor.searchProjects')}
               emptyText={(query) => t('automations.editor.noMatch', { query })}
               value={draft.projectId}
+              search={{
+                onQueryChange: picker.search,
+                loading: picker.loading || (projectUnread && projectRead.isPending),
+                loadingText: t('common.projectPicker.loading'),
+                more:
+                  picker.more > 0
+                    ? t('common.projectPicker.more', { count: picker.more })
+                    : undefined,
+              }}
+              failed={
+                picker.failed || (projectUnread && projectRead.isError) ? (
+                  <>
+                    {t('common.projectPicker.failed')}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        if (picker.failed) picker.retry();
+                        if (projectRead.isError) void projectRead.refetch();
+                      }}
+                    >
+                      {t('common.retry')}
+                    </Button>
+                  </>
+                ) : undefined
+              }
               meta={
                 project
                   ? t('automations.editor.repoCount', { count: project.repositories.length })

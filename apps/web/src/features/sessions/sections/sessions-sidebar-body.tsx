@@ -1,4 +1,5 @@
 import {
+  Button,
   DragProvider,
   EmptyState,
   SortableGroup,
@@ -11,6 +12,7 @@ import {
   sessionSearchOf,
 } from '@oppenheimer/frontend-consumer';
 import {
+  useProjectsStoppedShort,
   useSuspenseSessionsSidebar,
   useUnattendedSessionsShown,
 } from '@oppenheimer/frontend-consumer/react';
@@ -119,7 +121,9 @@ const DeleteSessionsDialog = lazy(() =>
 export function SessionsSidebarBody() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { sessions: all, projects, hosts: everyHost, error } = useSuspenseSessionsSidebar();
+  const { sessions: all, projects, hosts: everyHost, error, retry } = useSuspenseSessionsSidebar();
+  // More projects than the walk reads, or a page of it failed: the groups drawn are not all.
+  const projectsShort = useProjectsStoppedShort();
   const loadError = useOfflineOnce(error);
   const hosts = everyHost.map((host) => ({ id: host.id, name: host.name }));
   const [query, setQuery] = useState('');
@@ -253,7 +257,6 @@ export function SessionsSidebarBody() {
               selecting ? (
                 <SessionsSelectionBar
                   sessions={visible}
-                  projects={projects}
                   onDelete={setDeletingMany}
                   onWrite={setFailure}
                 />
@@ -264,6 +267,17 @@ export function SessionsSidebarBody() {
           <ErrorAlert
             error={loadError}
             fallback={t('sessions.sidebar.loadFailed')}
+            action={
+              <Button variant="ghost" size="sm" onClick={retry}>
+                {t('common.retry')}
+              </Button>
+            }
+            className="mx-3 mb-2"
+          />
+
+          <ErrorAlert
+            error={projectsShort}
+            fallback={t('common.projectPicker.failed')}
             className="mx-3 mb-2"
           />
 

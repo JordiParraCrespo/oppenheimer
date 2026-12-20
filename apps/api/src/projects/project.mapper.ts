@@ -1,9 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import type { Mapper } from '@oppenheimer/backend-ddd';
 import { ProjectOrmEntity } from './database/project.orm-entity';
+import type { ProjectListPage } from './database/project.repository.port';
 import { ProjectRepositoryOrmEntity } from './database/project-repository.orm-entity';
 import { ProjectEntity } from './domain/project.entity';
-import { ProjectRepositoryResponseDto, ProjectResponseDto } from './dtos/project.response.dto';
+import { encodeProjectListCursor } from './domain/project-list-cursor.policy';
+import {
+  ProjectPageResponseDto,
+  ProjectRepositoryResponseDto,
+  ProjectResponseDto,
+} from './dtos/project.response.dto';
 
 @Injectable()
 export class ProjectMapper implements Mapper<ProjectEntity, ProjectOrmEntity, ProjectResponseDto> {
@@ -92,6 +98,17 @@ export class ProjectMapper implements Mapper<ProjectEntity, ProjectOrmEntity, Pr
     dto.isUnassigned = entity.isUnassigned;
     dto.createdAt = entity.createdAt;
     dto.updatedAt = entity.updatedAt;
+    return dto;
+  }
+
+  toPageResponse(page: ProjectListPage, limit: number): ProjectPageResponseDto {
+    const dto = new ProjectPageResponseDto();
+    dto.data = page.items.map((project) => this.toResponse(project));
+    dto.meta = {
+      total: page.total,
+      limit,
+      nextCursor: page.next ? encodeProjectListCursor(page.next) : null,
+    };
     return dto;
   }
 }

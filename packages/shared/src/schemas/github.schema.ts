@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PAGINATION } from '../constants/index.js';
 import { githubInstallationIdSchema } from './primitives.js';
 
 /**
@@ -77,3 +78,58 @@ export type RenameGithubTokenDto = z.infer<typeof renameGithubTokenSchema>;
 /** `PUT /github/tokens/pins/:githubRepoId`: which of the caller's tokens reads the repository. */
 export const pinGithubTokenSchema = z.object({ tokenId: z.string().uuid() });
 export type PinGithubTokenDto = z.infer<typeof pinGithubTokenSchema>;
+
+/** A page of an installation's repositories when the reader asks for no other size. */
+export const INSTALLATION_REPOSITORIES_PAGE_SIZE = 50;
+/** A page of a repository's branches when the reader asks for no other size. */
+export const BRANCHES_PAGE_SIZE = 100;
+/** The longest `q` the repository and branch listings take: a full name is at most this long. */
+export const INSTALLATION_REPOSITORIES_QUERY_MAX = 200;
+/** The most repositories `ids` names in one read: the ones a picker already holds. */
+export const REPOSITORY_IDS_MAX = 50;
+
+const listingQ = z
+  .string()
+  .transform((value) => value.replaceAll('\u0000', ''))
+  .pipe(z.string().trim().max(INSTALLATION_REPOSITORIES_QUERY_MAX))
+  .optional();
+
+/**
+ * `GET /installations/:id/repositories`: one page of what the installation
+ * covers, in GitHub's order. `q` keeps the repositories whose full name holds
+ * the term, case-insensitive and literally; `ids` (GitHub's repository ids,
+ * comma-separated) keeps only those, for a picker that holds one off the page.
+ */
+export const listInstallationRepositoriesQuerySchema = z.object({
+  q: listingQ,
+  ids: z
+    .preprocess(
+      (value) => (typeof value === 'string' ? value.split(',').filter(Boolean) : value),
+      z.array(z.coerce.number().int().positive()).min(1).max(REPOSITORY_IDS_MAX),
+    )
+    .optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(PAGINATION.MAX_LIMIT)
+    .default(INSTALLATION_REPOSITORIES_PAGE_SIZE),
+});
+
+export type ListInstallationRepositoriesQueryDto = z.infer<
+  typeof listInstallationRepositoriesQuerySchema
+>;
+
+/**
+ * `GET /installations/:id/repositories/:githubRepoId/branches`: one page of
+ * the branches, the default first and the rest in GitHub's order. `q` keeps
+ * those whose name holds the term, case-insensitive and literally.
+ */
+export const listRepositoryBranchesQuerySchema = z.object({
+  q: listingQ,
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  limit: z.coerce.number().int().min(1).max(PAGINATION.MAX_LIMIT).default(BRANCHES_PAGE_SIZE),
+});
+
+export type ListRepositoryBranchesQueryDto = z.infer<typeof listRepositoryBranchesQuerySchema>;

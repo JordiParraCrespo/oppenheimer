@@ -22,6 +22,8 @@ const listed = vi.hoisted(() => ({
   bots: [] as unknown[],
   all: [] as unknown[] | undefined,
   allError: null as Error | null,
+  /** The walk of every bot stopped before its last page. */
+  stoppedShort: null as Error | null,
 }));
 
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
@@ -30,6 +32,7 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useDeleteBot: () => ({ mutate: vi.fn(), isPending: false, error: null }),
   useUpdateBot: () => ({ mutate: vi.fn(), error: null, reset: vi.fn() }),
   useBotsSnapshot: () => () => listed.bots,
+  useBotsStoppedShort: () => listed.stoppedShort,
   useBotWorking: () => false,
   useBotWaitingOnYou: () => false,
 }));
@@ -83,6 +86,7 @@ afterEach(() => {
   listed.bots = [];
   listed.all = [];
   listed.allError = null;
+  listed.stoppedShort = null;
 });
 
 describe('SectionBotsList', () => {
@@ -108,6 +112,14 @@ describe('SectionBotsList', () => {
     expect(screen.queryByRole('listitem')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'bots.section.add' }));
     expect(onAdd).toHaveBeenCalledOnce();
+  });
+
+  it('says the walk stopped short rather than that the section has no bot', () => {
+    // A regression said "no bot yet" while a bot placed here was past the walk.
+    listed.stoppedShort = new Error('stopped at a thousand');
+    render(<SectionBotsList section="plan" onAdd={() => {}} onHide={() => {}} {...heading} />);
+    expect(screen.queryByText(/bots\.section\.empty/)).toBeNull();
+    expect(screen.getByRole('alert')).toBeTruthy();
   });
 
   it('hands a row’s Hide to the heading with the bot it hides', async () => {

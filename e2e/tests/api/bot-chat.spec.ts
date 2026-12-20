@@ -90,10 +90,11 @@ test('a GLM bot answers a message, end to end', async () => {
   expect(conversation.messages[1].content.toLowerCase()).toContain('pineapple');
   expect(conversation.turns[0].outputTokens).toBeGreaterThan(0);
 
-  const listed = (await (await api.get('/api/v1/bots')).json()) as {
-    id: string;
-    lastMessagePreview: string | null;
-  }[];
+  const listed = (
+    (await (await api.get('/api/v1/bots')).json()) as {
+      data: { id: string; lastMessagePreview: string | null }[];
+    }
+  ).data;
   expect(listed.find((row) => row.id === bot.id)?.lastMessagePreview?.toLowerCase()).toContain(
     'pineapple',
   );

@@ -66,5 +66,5 @@ test('a bot dragged under a section’s Bots heading moves there and in Employee
   await page.goto('/sessions');
   await expect.poll(() => names(page)).toEqual(['Cy', 'Bea', 'Ada']);
   const listed = await (await owner.api.get('/api/v1/bots')).json();
-  expect(listed.map((bot: { name: string }) => bot.name)).toEqual(['Cy', 'Bea', 'Ada']);
+  expect(listed.data.map((bot: { name: string }) => bot.name)).toEqual(['Cy', 'Bea', 'Ada']);
 });

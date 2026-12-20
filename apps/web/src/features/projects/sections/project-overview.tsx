@@ -30,8 +30,7 @@ export function ProjectOverviewSection({ projectId }: { projectId: string }) {
   const { t } = useTranslation();
   const locale = useLocale();
   const read = useSuspenseProjectOverview(projectId);
-  const { tasks, projects, milestones, sessions, error } = read;
-  const project = projects.find((row) => row.id === projectId);
+  const { tasks, project, milestones, sessions, error } = read;
 
   if (!project) {
     return (

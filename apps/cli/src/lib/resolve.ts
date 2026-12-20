@@ -1,5 +1,14 @@
 import { type LaunchCheckout, pickProjectCheckout } from '@oppenheimer/shared/sessions';
-import type { Bot, Host, Installation, Project, Repository } from './api-types';
+import type {
+  Bot,
+  BotPage,
+  Host,
+  Installation,
+  Project,
+  ProjectPage,
+  Repository,
+  RepositoryPage,
+} from './api-types';
 import type { ApiClient } from './client';
 import { CliError, ExitCode } from './errors';
 
@@ -91,14 +100,144 @@ export async function resolveHost(client: ApiClient, needle: string): Promise<Ho
   return pickByNameOrId(hosts, needle, 'host', 'opp hosts list');
 }
 
-export async function resolveProject(client: ApiClient, needle: string): Promise<Project> {
-  const projects = await client.get<Project[]>('/projects');
-  return pickByNameOrId(projects, needle, 'project', 'opp projects list');
+/** The largest page `GET /projects` and `GET /bots` answer. */
+const PAGE_SIZE = 100;
+/** How far a walk of the projects goes: ten thousand, far past any workspace's. */
+const PROJECT_PAGES_MAX = 100;
+
+/** The projects a walk read, and how many the API holds for the same filter. */
+export interface ProjectWalk {
+  projects: Project[];
+  total: number;
 }
 
+/**
+ * Every project the filter keeps, newest first, read page after page up to
+ * {@link PROJECT_PAGES_MAX}: `total` above `projects.length` says the walk
+ * stopped short, which a caller that lists says out loud.
+ */
+export async function everyProject(
+  client: ApiClient,
+  query: { q?: string; includeArchived?: boolean } = {},
+): Promise<ProjectWalk> {
+  const projects: Project[] = [];
+  const seen = new Set<string>();
+  let total = 0;
+  let cursor: string | undefined;
+  for (let page = 0; page < PROJECT_PAGES_MAX; page += 1) {
+    const answer = await client.get<ProjectPage>('/projects', {
+      query: {
+        ...(query.q ? { q: query.q } : {}),
+        ...(query.includeArchived ? { includeArchived: 'true' } : {}),
+        limit: PAGE_SIZE,
+        ...(cursor ? { cursor } : {}),
+      },
+    });
+    total = answer.meta.total;
+    for (const project of answer.data) {
+      if (!seen.has(project.id)) {
+        seen.add(project.id);
+        projects.push(project);
+      }
+    }
+    if (!answer.meta.nextCursor) break;
+    cursor = answer.meta.nextCursor;
+  }
+  return { projects, total };
+}
+
+/**
+ * The project an id or a name names. An id is read by id; a name is searched
+ * for on the API (`q` matches inside names, so the exact one is among the
+ * answers) and then matched whole, so the workspace's size never hides it.
+ */
+export async function resolveProject(client: ApiClient, needle: string): Promise<Project> {
+  const wanted = needle.trim();
+  if (UUID.test(wanted)) {
+    try {
+      return await client.get<Project>(`/projects/${wanted}`);
+    } catch (error) {
+      if (!(error instanceof CliError) || error.exitCode !== ExitCode.NOT_FOUND) throw error;
+    }
+  }
+  const { projects } = await everyProject(client, { q: wanted });
+  return pickByNameOrId(projects, wanted, 'project', 'opp projects list');
+}
+
+/** How far a walk of the bots goes: ten thousand, far past any workspace's. */
+const BOT_PAGES_MAX = 100;
+
+/**
+ * Every bot whose name holds `q` (every bot without it), in the Employees
+ * order, page after page up to {@link BOT_PAGES_MAX}: `total` above
+ * `bots.length` says the walk stopped short, which a caller that lists says
+ * out loud. A reorder between two pages can push a bot onto the next: it is
+ * listed once.
+ */
+export async function everyBot(
+  client: ApiClient,
+  q?: string,
+): Promise<{ bots: Bot[]; total: number }> {
+  const bots: Bot[] = [];
+  const seen = new Set<string>();
+  let total = 0;
+  for (let page = 1; page <= BOT_PAGES_MAX; page += 1) {
+    const answer = await client.get<BotPage>('/bots', {
+      query: { ...(q ? { q } : {}), page, limit: PAGE_SIZE },
+    });
+    total = answer.meta.total;
+    for (const bot of answer.data) {
+      if (!seen.has(bot.id)) {
+        seen.add(bot.id);
+        bots.push(bot);
+      }
+    }
+    if (page >= answer.meta.totalPages) break;
+  }
+  return { bots, total };
+}
+
+/**
+ * The bot an id or a name names: the API is searched for the name (`q`
+ * matches inside names, so the exact one is among the answers), then it is
+ * matched whole, so the workspace's size never hides it.
+ */
 export async function resolveBot(client: ApiClient, needle: string): Promise<Bot> {
-  const bots = await client.get<Bot[]>('/bots');
-  return pickByNameOrId(bots, needle, 'bot', 'opp bots list');
+  const wanted = needle.trim();
+  if (UUID.test(wanted)) {
+    try {
+      return await client.get<Bot>(`/bots/${wanted}`);
+    } catch (error) {
+      if (!(error instanceof CliError) || error.exitCode !== ExitCode.NOT_FOUND) throw error;
+    }
+  }
+  const { bots } = await everyBot(client, wanted);
+  return pickByNameOrId(bots, wanted, 'bot', 'opp bots list');
+}
+
+/**
+ * How many pages of one installation's search for a full name are read: the
+ * search keeps the names that hold it, so the one that is it is almost always
+ * on the first.
+ */
+const REPOSITORY_PAGES_MAX = 10;
+
+/** The repository named exactly `fullName` among those one installation grants, searched on the API. */
+async function findInstallationRepository(
+  client: ApiClient,
+  installationId: string,
+  fullName: string,
+): Promise<Repository | undefined> {
+  const wanted = fullName.toLowerCase();
+  for (let page = 1; page <= REPOSITORY_PAGES_MAX; page += 1) {
+    const answer = await client.get<RepositoryPage>(
+      `/installations/${installationId}/repositories`,
+      { query: { q: fullName, page, limit: PAGE_SIZE } },
+    );
+    const found = answer.data.find((repository) => repository.fullName.toLowerCase() === wanted);
+    if (found || page >= answer.meta.totalPages) return found;
+  }
+  return undefined;
 }
 
 /**
@@ -114,7 +253,8 @@ export async function resolveRepository(
   if (!/^[\w.-]+\/[\w.-]+$/.test(fullName)) {
     throw new CliError(`"${fullName}" is not owner/name.`, ExitCode.USAGE);
   }
-  const projects = await client.get<Project[]>('/projects');
+  // `q` matches a project's repositories too, so this reads only their holders.
+  const { projects } = await everyProject(client, { q: fullName });
   const fromProject = findRepositoryInProjects(projects, fullName);
   if (fromProject) return { ...fromProject, baseBranch: base ?? fromProject.baseBranch };
 
@@ -129,12 +269,7 @@ export async function resolveRepository(
       Number(a.accountLogin.toLowerCase() === owner),
   );
   for (const installation of installations) {
-    const repositories = await client.get<Repository[]>(
-      `/installations/${installation.id}/repositories`,
-    );
-    const found = repositories.find(
-      (repository) => repository.fullName.toLowerCase() === fullName.toLowerCase(),
-    );
+    const found = await findInstallationRepository(client, installation.id, fullName);
     if (found) {
       return {
         installationId: installation.id,

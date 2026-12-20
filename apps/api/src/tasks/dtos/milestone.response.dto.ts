@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { PaginatedResponseDto } from '@oppenheimer/backend-core';
 
 export class MilestoneResponseDto {
   @ApiProperty({ format: 'uuid' })
@@ -44,3 +45,25 @@ export class MilestoneResponseDto {
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: string;
 }
+
+export class MilestonePageMetaDto {
+  @ApiProperty({ type: 'integer', description: 'How many milestones match the filters in all.' })
+  total!: number;
+
+  @ApiProperty({ type: 'integer', description: 'Milestones per page, as asked for.', example: 50 })
+  limit!: number;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Send it back as `cursor`, with the same filters, for the page after this one. Null on the last page.',
+  })
+  nextCursor!: string | null;
+}
+
+/** One page of the milestones, oldest first. */
+export class MilestonePageResponseDto extends PaginatedResponseDto(
+  MilestoneResponseDto,
+  MilestonePageMetaDto,
+) {}

@@ -9,7 +9,7 @@ import { TaskErrors } from '../../domain/tasks.errors';
 import { MILESTONE_REPOSITORY } from '../../tasks.di-tokens';
 import { FindMilestoneQuery } from './find-milestone.query';
 
-/** No route of its own: the milestone writes read their answer back through it. */
+/** `GET /milestones/:id`, and how the milestone writes read their answer back. */
 @QueryHandler(FindMilestoneQuery)
 export class FindMilestoneQueryHandler
   implements IQueryHandler<FindMilestoneQuery, MilestoneWithProgress>

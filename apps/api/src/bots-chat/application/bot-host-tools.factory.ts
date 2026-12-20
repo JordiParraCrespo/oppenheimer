@@ -14,8 +14,6 @@ import { z } from 'zod/v4';
 import { UpdateHostRunnerCommand } from '../../hosts/commands/update-host-runner/update-host-runner.command';
 import { FindHostQuery } from '../../hosts/queries/find-host/find-host.query';
 import { FindHostsQuery } from '../../hosts/queries/find-hosts/find-hosts.query';
-import type { ProjectEntity } from '../../projects/domain/project.entity';
-import { FindProjectsQuery } from '../../projects/queries/find-projects/find-projects.query';
 import type {
   SessionEventPage,
   SessionSearchMatch,
@@ -56,6 +54,7 @@ import {
   formatToolTime,
 } from '../domain/bot-tool-text.policy';
 import { describeCloudSession } from './bot-cloud-session.policy';
+import { projectsByIds } from './bot-project-reads.resolver';
 import { BotSessionLinkResolver } from './bot-session-link.resolver';
 import { describeSessionSearch } from './bot-session-search.policy';
 import {
@@ -231,23 +230,27 @@ export class BotHostToolsFactory implements BotToolArea {
         const now = new Date();
         const plan = groupScanOf(input.group, GROUP_SCAN);
         const scanning = plan !== null && 'scan' in plan;
-        const [page, projects] = await Promise.all([
-          this.queryBus.execute<FindSessionsQuery, { data: WorkSessionEntity[]; total?: number }>(
-            new FindSessionsQuery({
-              scope: context.owner,
-              page: 1,
-              limit: scanning ? plan.scan : input.limit,
-              projectId: input.project_id,
-              hostId: input.host_id,
-              state: plan && 'state' in plan ? plan.state : input.state,
-            }),
-          ),
-          this.projectNames(context),
-        ]);
+        const page = await this.queryBus.execute<
+          FindSessionsQuery,
+          { data: WorkSessionEntity[]; total?: number }
+        >(
+          new FindSessionsQuery({
+            scope: context.owner,
+            page: 1,
+            limit: scanning ? plan.scan : input.limit,
+            projectId: input.project_id,
+            hostId: input.host_id,
+            state: plan && 'state' in plan ? plan.state : input.state,
+          }),
+        );
         const matching = scanning
           ? page.data.filter((session) => session.group(now) === plan.group)
           : page.data;
         const shown = matching.slice(0, input.limit);
+        const projects = await this.projectNames(
+          context,
+          shown.map((session) => session.projectId),
+        );
         return formatToolList(
           'Sessions',
           shown.map((session) => describeSession(session, projects, context, now)),
@@ -277,12 +280,10 @@ export class BotHostToolsFactory implements BotToolArea {
         session_id: z.uuid().describe(promptText('sessions/tools-host.get-session-session-id')),
       }),
       run: async (input, context) => {
-        const [session, projects] = await Promise.all([
-          this.queryBus.execute<FindSessionQuery, WorkSessionEntity>(
-            new FindSessionQuery({ scope: context.owner, sessionId: input.session_id }),
-          ),
-          this.projectNames(context),
-        ]);
+        const session = await this.queryBus.execute<FindSessionQuery, WorkSessionEntity>(
+          new FindSessionQuery({ scope: context.owner, sessionId: input.session_id }),
+        );
+        const projects = await this.projectNames(context, [session.projectId]);
         const turn = session.latestTurn;
         const group = session.group();
         const lines = [
@@ -470,7 +471,7 @@ export class BotHostToolsFactory implements BotToolArea {
         limit: z.number().int().min(1).max(SESSION_SEARCH_LIMIT_MAX).default(10),
       }),
       run: async (input, context) => {
-        const [matches, projects, hosts] = await Promise.all([
+        const [matches, hosts] = await Promise.all([
           this.queryBus.execute<SearchSessionsQuery, SessionSearchMatch[]>(
             new SearchSessionsQuery({
               scope: context.owner,
@@ -481,9 +482,12 @@ export class BotHostToolsFactory implements BotToolArea {
               limit: input.limit,
             }),
           ),
-          this.projectNames(context),
           this.hostNames(context),
         ]);
+        const projects = await this.projectNames(
+          context,
+          matches.map((match) => match.session.projectId),
+        );
         return describeSessionSearch({
           query: input.query,
           matches,
@@ -595,13 +599,15 @@ export class BotHostToolsFactory implements BotToolArea {
     return overview ? `"${overview.host.name}"` : `host ${hostId}`;
   }
 
-  /** Every project the owner can read, archived ones too, by id. */
-  private async projectNames(context: BotToolCallContext): Promise<ProjectNames> {
-    const projects = await this.queryBus
-      .execute<FindProjectsQuery, ProjectEntity[]>(
-        new FindProjectsQuery({ scope: context.owner, includeArchived: true }),
-      )
-      .catch(() => []);
+  /**
+   * The names of the projects `ids` points at, archived ones too, by id; none
+   * when the read fails, and the answer names those projects by their ids.
+   */
+  private async projectNames(
+    context: BotToolCallContext,
+    ids: readonly string[],
+  ): Promise<ProjectNames> {
+    const projects = await projectsByIds(this.queryBus, context.owner, ids).catch(() => []);
     return new Map(projects.map((project) => [project.id, project.name]));
   }
 }

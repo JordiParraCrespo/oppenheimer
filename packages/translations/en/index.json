@@ -180,6 +180,35 @@
       "all": "All projects",
       "none": "No project"
     },
+    "projectPicker": {
+      "loading": "Loading projects…",
+      "failed": "Could not load your projects.",
+      "more_one": "{{count}} more: type to narrow",
+      "more_other": "{{count}} more: type to narrow",
+      "unread": "Project not loaded"
+    },
+    "milestonePicker": {
+      "loading": "Loading milestones…",
+      "failed": "Could not load your milestones.",
+      "more_one": "{{count}} more: type to narrow",
+      "more_other": "{{count}} more: type to narrow",
+      "unread": "Milestone not loaded"
+    },
+    "repositoryPicker": {
+      "failed": "Could not load your repositories.",
+      "more_one": "{{count}} more: type to narrow",
+      "more_other": "{{count}} more: type to narrow",
+      "branchesFailed": "Could not load the branches.",
+      "branchesMore_one": "{{count}} more branch: type to narrow",
+      "branchesMore_other": "{{count}} more branches: type to narrow"
+    },
+    "botPicker": {
+      "unread": "Bot not loaded",
+      "loading": "Loading bots…",
+      "failed": "Could not load your bots.",
+      "more_one": "{{count}} more: type to narrow",
+      "more_other": "{{count}} more: type to narrow"
+    },
     "visual": {
       "chart": "Chart",
       "table": "Table",
@@ -481,6 +510,8 @@
       "AUTOMATIONS_CLIENT_010": "Some failed runs could not be loaded. The Inbox shows the ones that were.",
       "AUTOMATIONS_CLIENT_011": "Some scheduled automations could not be loaded. The calendar shows the runs of the ones that were.",
       "TASKS_CLIENT_013": "Some tasks could not be loaded. The ones shown are those that were.",
+      "TASKS_CLIENT_014": "Some milestones could not be loaded. The ones shown are those that were.",
+      "TASKS_CLIENT_015": "The milestone could not be loaded.",
       "FLAG_001": "That feature flag does not exist.",
       "FLAG_002": "Those targeting rules are not valid for this flag.",
       "FLAG_003": "This feature is not available right now.",
@@ -732,7 +763,11 @@
       "BOTS_053": "The weather service is busy. Try again in a moment.",
       "BOTS_054": "The bot’s host could not take the change. Check that it is online and try again.",
       "BOTS_055": "The file is no longer in the bot’s home.",
-      "BOTS_056": "The bot’s host could not be read. Check that it is online and try again."
+      "BOTS_056": "The bot’s host could not be read. Check that it is online and try again.",
+      "PROJECTS_CLIENT_005": "Some projects could not be loaded. The ones shown are those that were.",
+      "PROJECTS_CLIENT_006": "Could not load that project.",
+      "BOTS_CLIENT_067": "Some bots could not be loaded. The ones shown are those that were.",
+      "BOTS_CLIENT_068": "Some bot groups could not be loaded. The ones shown are those that were."
     },
     "notFound": {
       "title": "That page does not exist",
@@ -954,7 +989,11 @@
         "needsInput": "Needs input",
         "running": "Running",
         "idle": "Idle"
-      }
+      },
+      "loadMore": "Load more projects",
+      "loadingMore": "Loading projects…",
+      "moreFailed": "Could not load more projects.",
+      "sessionsFailed": "Could not load your sessions, so no project says what it is running."
     },
     "detail": {
       "back": "Projects",
@@ -3789,6 +3828,7 @@
       "delete": "Delete milestone",
       "deleteTitle": "Delete “{{name}}”?",
       "deleteDescription": "Its tasks stay on the board without a milestone.",
+      "loadFailed": "Could not load this milestone.",
       "saveFailed": "Couldn’t save the milestone.",
       "deleteFailed": "Couldn’t delete the milestone.",
       "deleting": "Deleting…"
@@ -3878,6 +3918,7 @@
       "loadFailed": "Couldn’t load the task, its project or the hosts."
     },
     "filters": {
+      "projectsFailed": "Couldn’t load the projects this view is narrowed to, so it shows no tasks.",
       "milestone": "Milestone",
       "anyMilestone": "Any milestone",
       "project": "Project",

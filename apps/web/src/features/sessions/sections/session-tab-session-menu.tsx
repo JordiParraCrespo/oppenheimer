@@ -1,4 +1,4 @@
-import type { SessionEntity } from '@oppenheimer/frontend-consumer';
+import type { ProjectEntity, SessionEntity } from '@oppenheimer/frontend-consumer';
 import {
   useMoveSession,
   useProjectsSnapshot,
@@ -7,6 +7,7 @@ import {
   useSetSessionsMuted,
 } from '@oppenheimer/frontend-consumer/react';
 import { notifySuccess } from '@oppenheimer/frontend-web';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SessionMenuContent, type SessionMenuPane } from '../components/session-menu-content';
 import { SessionTabCloseItems } from '../components/session-tab-close-items';
@@ -15,6 +16,7 @@ import { useSessionPins } from '../hooks/use-session-pins';
 import { useSessionUnread } from '../hooks/use-session-unread';
 import type { CloseTabs } from '../lib/open-tabs';
 import { type TabMenuPoint, tabMenuAnchor } from '../lib/tab-menu-point';
+import { MoveProjectPicker } from './move-project-picker';
 
 /**
  * A session tab's right-click menu: the tab's closes, then what the session's
@@ -31,7 +33,6 @@ import { type TabMenuPoint, tabMenuAnchor } from '../lib/tab-menu-point';
  */
 export function SessionTabSessionMenu({
   sessionId,
-  open,
   pane,
   onPaneChange,
   at,
@@ -44,8 +45,6 @@ export function SessionTabSessionMenu({
   onWrite,
 }: {
   sessionId: string;
-  /** Whether the menu is up: the move pane reads the projects only then. */
-  open: boolean;
   pane: SessionMenuPane;
   onPaneChange: (pane: SessionMenuPane) => void;
   at: TabMenuPoint | null;
@@ -62,17 +61,21 @@ export function SessionTabSessionMenu({
   const { data: session } = useSession(sessionId);
   const { pins, setPinned } = useSessionPins();
   const unread = useSessionUnread(sessionId);
-  // Read, not subscribed to: only the move pane needs the projects, while the menu is up.
+  // Read, not subscribed to: only a move's toast names a project.
   const projectsSnapshot = useProjectsSnapshot();
   const mute = useSetSessionsMuted({
     onSuccess: ({ reason }) => onWrite(reason),
     onError: onWrite,
   });
   // The toasts say where it went: the session's row lands somewhere in the sidebar, out of sight.
+  const movedTo = useRef<ProjectEntity | null>(null);
   const move = useMoveSession({
     onSuccess: (moved, { projectId }) => {
       onWrite(null);
-      const target = projectsSnapshot()?.find((project) => project.id === projectId);
+      // The pick, which may be past the walk of every project; else the walk.
+      const target =
+        (movedTo.current?.id === projectId ? movedTo.current : undefined) ??
+        projectsSnapshot()?.find((project) => project.id === projectId);
       const project = target?.isUnassigned ? t('projects.unassigned') : (target?.name ?? '');
       notifySuccess('sessionMoved', { name: moved.name, project });
     },
@@ -108,12 +111,16 @@ export function SessionTabSessionMenu({
       onMove={(projectId) => move.mutate({ id: session.id, projectId })}
       onShare={session.isCloud ? undefined : () => onShare(session)}
       onDelete={() => onDelete(session)}
-      projects={(open ? (projectsSnapshot() ?? []) : []).map((target) => ({
-        id: target.id,
-        name: target.name,
-        isUnassigned: target.isUnassigned,
-      }))}
-      currentProjectId={session.projectId}
+      moveList={(onPick) => (
+        <MoveProjectPicker
+          size="sm"
+          current={session.projectId}
+          onPick={(project) => {
+            movedTo.current = project;
+            onPick(project.id);
+          }}
+        />
+      )}
     >
       <SessionTabCloseItems index={index} count={count} onClose={onClose} />
     </SessionMenuContent>

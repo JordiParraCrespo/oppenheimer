@@ -36,7 +36,9 @@ async function glmWorkspace(prefix: string, key: string) {
   const bot = (await (
     await api.post('/api/v1/bots', { data: { name: 'Maker', provider: 'glm' } })
   ).json()) as Bot;
-  const bots = async () => (await (await api.get('/api/v1/bots')).json()) as Bot[];
+  const bots = async () =>
+    ((await (await api.get('/api/v1/bots', { params: { limit: 100 } })).json()) as { data: Bot[] })
+      .data;
   return { api, bot, bots };
 }
 

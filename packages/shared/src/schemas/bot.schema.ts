@@ -15,6 +15,7 @@ import {
 } from '../agents/effort-levels.js';
 import type { GithubEventType } from '../automations/catalog.js';
 import { isValidTimeZone } from '../automations/schedule.js';
+import { PAGINATION } from '../constants/index.js';
 import { PLAN_TASK_CHANGE_KINDS, type PlanTaskEventKind, type TaskStatus } from './task.schema.js';
 
 /**
@@ -2290,3 +2291,28 @@ export const reactToBotMessageSchema = z.object({
   emoji: z.string().refine(isReactionEmoji, { message: 'A reaction is one emoji' }).nullable(),
 });
 export type ReactToBotMessageDto = z.infer<typeof reactToBotMessageSchema>;
+
+/** The page `GET /bots` and `GET /bot-groups` answer when asked for no size. */
+export const BOTS_PAGE_SIZE = 50;
+/** The longest `q` `GET /bots` and `GET /bot-groups` take: a name is at most this long. */
+export const BOTS_QUERY_MAX = 200;
+
+/**
+ * `GET /bots` and `GET /bot-groups`: one page of the workspace's bots in the
+ * Employees order (or of its groups, in sidebar order), by page number, as a
+ * reorder can move a row between pages. `q` keeps those whose name holds the
+ * term, case-insensitive and literally (`%` and `_` are letters, not
+ * wildcards).
+ */
+export const listBotsQuerySchema = z.object({
+  // A NUL can come in a query string and Postgres refuses it in a text parameter.
+  q: z
+    .string()
+    .transform((value) => value.replaceAll('\u0000', ''))
+    .pipe(z.string().trim().max(BOTS_QUERY_MAX))
+    .optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  limit: z.coerce.number().int().min(1).max(PAGINATION.MAX_LIMIT).default(BOTS_PAGE_SIZE),
+});
+
+export type ListBotsQueryDto = z.infer<typeof listBotsQuerySchema>;

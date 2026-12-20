@@ -60,5 +60,5 @@ test('Ungrouped dragged above a group stays there across a reload', async ({ pag
   await expect.poll(() => heads(page)).toEqual(['alpha', 'ungrouped', 'beta']);
   // The groups' own order on the server did not move.
   const groups = await (await owner.api.get('/api/v1/bot-groups')).json();
-  expect(groups.map((group: { name: string }) => group.name)).toEqual(['Alpha', 'Beta']);
+  expect(groups.data.map((group: { name: string }) => group.name)).toEqual(['Alpha', 'Beta']);
 });

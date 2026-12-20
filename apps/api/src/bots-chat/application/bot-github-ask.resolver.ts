@@ -1,7 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { BotListPage } from '../../bots/database/bot.repository.port';
 import type { BotEntity } from '../../bots/domain/bot.entity';
+import { BOTS_READ_MAX } from '../../bots/domain/bot-list.policy';
 import { FindBotsQuery } from '../../bots/queries/find-bots/find-bots.query';
 import type { GithubInstallationEntity } from '../../github/domain/github-installation.entity';
 import type { GithubRepository } from '../../github/infrastructure/github-app.port';
@@ -10,7 +12,11 @@ import { FindInstallationsQuery } from '../../github/queries/find-installations/
 import { ListInstallationRepositoriesQuery } from '../../github/queries/list-installation-repositories/list-installation-repositories.query';
 import type { WorkspaceLookupPort } from '../../organizations/application/workspace-lookup.port';
 import { WORKSPACE_LOOKUP } from '../../organizations/organizations.di-tokens';
+import { askedBotNames } from '../domain/bot-github-ask.policy';
 import { BotOwnerScopeResolver } from './bot-owner-scope.resolver';
+
+/** What of an ask names the bot asked: its label, or the comment that mentions one. */
+type GithubAskNaming = Parameters<typeof askedBotNames>[0];
 
 /** The workspace's owner, as an ask on GitHub is checked against them. */
 export interface GithubAskOwner {
@@ -44,12 +50,22 @@ export class BotGithubAskResolver {
     return { userId, scope, login };
   }
 
-  /** The bots the owner made: only those answer them. */
-  async ownBots(owner: GithubAskOwner): Promise<BotEntity[]> {
-    const bots = await this.queryBus.execute<FindBotsQuery, BotEntity[]>(
-      new FindBotsQuery({ scope: owner.scope }),
+  /**
+   * The bots the owner made whose names the ask could be naming
+   * (`askedBotNames`): only those answer them. Asked of the database by name,
+   * so a bot past any page of theirs is found.
+   */
+  async botsAsked(owner: GithubAskOwner, ask: GithubAskNaming): Promise<BotEntity[]> {
+    const names = askedBotNames(ask);
+    if (names.length === 0) return [];
+    const bots = await this.queryBus.execute<FindBotsQuery, BotListPage>(
+      new FindBotsQuery({
+        scope: owner.scope,
+        filter: { names, createdByUserId: owner.userId },
+        limit: BOTS_READ_MAX,
+      }),
     );
-    return bots.filter((bot) => bot.createdByUserId === owner.userId);
+    return bots.items;
   }
 
   /** The id of the usable installation that covers the repository, or null for none. */

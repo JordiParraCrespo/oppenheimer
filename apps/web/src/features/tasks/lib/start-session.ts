@@ -134,11 +134,14 @@ const REPOSITORIES_STATUS = 'repositories-status';
  */
 export function repositoryChipOptions({
   repositories,
+  term = '',
   status,
   hostRuns,
   t,
 }: {
   repositories: readonly StartRepository[];
+  /** The typed search: the chip hands it to the API, so the rows it keeps are narrowed here. */
+  term?: string;
   status: RepositoriesStatus;
   hostRuns: boolean;
   t: (key: RepositoryChipCopyKey) => string;
@@ -150,12 +153,14 @@ export function repositoryChipOptions({
       description: t('tasks.start.noRepositoryDesc'),
       disabled: !hostRuns,
     },
-    ...repositories.map((row) => ({
-      value: row.key,
-      label: shortName(row.fullName),
-      description: `${row.fullName} · ${row.baseBranch}`,
-      mono: true,
-    })),
+    ...repositories
+      .filter((row) => row.fullName.toLowerCase().includes(term.trim().toLowerCase()))
+      .map((row) => ({
+        value: row.key,
+        label: shortName(row.fullName),
+        description: `${row.fullName} · ${row.baseBranch}`,
+        mono: true,
+      })),
     ...(status
       ? [
           {

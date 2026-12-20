@@ -238,11 +238,9 @@ test.describe('Sessions', () => {
       .poll(async () => {
         const listed = await api.get('/api/v1/projects', { failOnStatusCode: false });
         const projects = (await listed.json()) as {
-          id: string;
-          name: string;
-          isUnassigned: boolean;
-        }[];
-        unassigned = projects.find((project) => project.isUnassigned);
+          data?: { id: string; name: string; isUnassigned: boolean }[];
+        };
+        unassigned = projects.data?.find((project) => project.isUnassigned);
         return unassigned?.name;
       })
       .toBe('Unassigned');

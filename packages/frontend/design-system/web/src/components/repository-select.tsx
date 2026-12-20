@@ -3,12 +3,14 @@
 import { ChevronRightIcon, FolderIcon } from 'lucide-react';
 import * as React from 'react';
 
+import { SelectFailed } from '../internal/select-failed';
 import { selectedFirst } from '../internal/selected-first';
 import { cn } from '../lib/utils';
 import {
   ChipSelectActionRow,
   ChipSelectBack,
   ChipSelectCombobox,
+  ChipSelectEmpty,
   ChipSelectItem,
   ChipSelectList,
   ChipSelectPopup,
@@ -83,6 +85,11 @@ function RepositorySelect({
   branchPaneTitle: branchPaneTitleProp,
   changeBranchLabel = 'Change branch',
   action,
+  onQueryChange,
+  onBranchQueryChange,
+  more,
+  branchesMore,
+  failed,
   variant,
   disabled,
   className,
@@ -110,6 +117,20 @@ function RepositorySelect({
   branchPaneTitle?: (repoName: string) => React.ReactNode;
   changeBranchLabel?: string;
   action?: ChipSelectAction;
+  /**
+   * Hands the repository search to the caller as it is typed, for a list the
+   * API pages: the caller answers with the rows that match, and the list still
+   * narrows what it holds until they arrive.
+   */
+  onQueryChange?: (query: string) => void;
+  /** The branch pane's search, with the repository whose pane it is; `null` when it closes. */
+  onBranchQueryChange?: (repositoryId: string | null, query: string) => void;
+  /** What the caller's page left out ("120 more: type to narrow"), under the rows. */
+  more?: React.ReactNode;
+  /** The same, for the branch pane that is open. */
+  branchesMore?: React.ReactNode;
+  /** The caller's read failed: what failed and the way to try again, under the rows. */
+  failed?: React.ReactNode;
   variant?: ChipSelectTriggerVariant;
   disabled?: boolean;
   className?: string;
@@ -166,11 +187,24 @@ function RepositorySelect({
     }
   }
 
+  function changeQuery(next: string) {
+    setQuery(next);
+    if (pane) onBranchQueryChange?.(pane, next);
+    else onQueryChange?.(next);
+  }
+
+  /** Opens a repository's branch pane, or with `null` goes back to the repositories. */
+  function openPane(next: string | null) {
+    if (query !== '' && !pane) onQueryChange?.('');
+    setPane(next);
+    setQuery('');
+    onBranchQueryChange?.(next, '');
+  }
+
   function chooseBranch(branch: string) {
     if (!pane) return;
     onValueChange(value.map((scope) => (scope.id === pane ? { ...scope, branch } : scope)));
-    setPane(null);
-    setQuery('');
+    openPane(null);
   }
 
   return (
@@ -180,6 +214,8 @@ function RepositorySelect({
         setOpen(next);
         if (next) setPinned(selectedIds);
         if (!next) {
+          if (pane) onBranchQueryChange?.(null, '');
+          else if (query !== '') onQueryChange?.('');
           setQuery('');
           setPane(null);
         }
@@ -203,15 +239,10 @@ function RepositorySelect({
       <ChipSelectPopup width={318} maxHeight={264}>
         {paneRepo ? (
           <>
-            <ChipSelectBack
-              onClick={() => {
-                setPane(null);
-                setQuery('');
-              }}
-            >
+            <ChipSelectBack onClick={() => openPane(null)}>
               {branchPaneTitle(paneRepo.name)}
             </ChipSelectBack>
-            <ChipSelectCombobox query={query} onQueryChange={setQuery}>
+            <ChipSelectCombobox query={query} onQueryChange={changeQuery}>
             <ChipSelectSearch placeholder={branchSearchPlaceholder} aria-label={branchSearchPlaceholder} />
             <ChipSelectList
               aria-label={String(branchPaneTitle(paneRepo.name))}
@@ -229,12 +260,15 @@ function RepositorySelect({
                   {branch.label ?? branch.value}
                 </ChipSelectItem>
               ))}
+              {branchesMore && visibleBranches.length ? (
+                <ChipSelectEmpty>{branchesMore}</ChipSelectEmpty>
+              ) : null}
             </ChipSelectList>
             </ChipSelectCombobox>
           </>
         ) : (
           <>
-            <ChipSelectCombobox query={query} onQueryChange={setQuery}>
+            <ChipSelectCombobox query={query} onQueryChange={changeQuery}>
             <ChipSelectSearch placeholder={searchPlaceholder} aria-label={searchPlaceholder} />
             <ChipSelectList
               aria-multiselectable
@@ -267,10 +301,7 @@ function RepositorySelect({
                           aria-label={`${changeBranchLabel}: ${repo.name}`}
                           title={changeBranchLabel}
                           data-slot="repository-branch-cell"
-                          onClick={() => {
-                            setPane(repo.id);
-                            setQuery('');
-                          }}
+                          onClick={() => openPane(repo.id)}
                           className={cn(
                             'flex w-[134px] shrink-0 items-center justify-between gap-1 border-l border-border-subtle px-2.5 text-[11px] tracking-[-0.004em] text-fg-subtle outline-none transition-colors duration-fast hover:bg-hover-surface hover:text-fg focus-visible:bg-hover-surface focus-visible:text-fg',
                           )}
@@ -282,7 +313,9 @@ function RepositorySelect({
                     </div>
                   );
                 })}
+              {more && visibleRepos.length ? <ChipSelectEmpty>{more}</ChipSelectEmpty> : null}
             </ChipSelectList>
+            {failed ? <SelectFailed>{failed}</SelectFailed> : null}
             </ChipSelectCombobox>
             {action ? (
               <ChipSelectActionRow action={action} onClose={() => setOpen(false)} />

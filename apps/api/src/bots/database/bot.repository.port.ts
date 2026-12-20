@@ -34,6 +34,21 @@ export interface BotInsertOptions {
   copyOf?: string;
 }
 
+/** What a list of bots narrows to: a name holding `q`, some ids, some names, one person's bots. */
+export interface BotListFilter {
+  q?: string;
+  ids?: readonly string[];
+  /** Bots whose name is one of these, compared as `comparableBotName` compares them. */
+  names?: readonly string[];
+  createdByUserId?: string;
+}
+
+/** One page of the bots, and how many the filter keeps in all. */
+export interface BotListPage {
+  items: BotEntity[];
+  total: number;
+}
+
 /**
  * Reads take an {@link AccessScope}; writes take a bot the caller already read
  * through one. A write that moves a bot renumbers its group in the same
@@ -45,6 +60,16 @@ export interface BotRepositoryPort {
    * draws: the groups by position, then Ungrouped; by position in each.
    */
   findAll(scope: AccessScope): Promise<BotEntity[]>;
+  /**
+   * One page of the bots `filter` keeps, in the same order, `offset` rows in:
+   * the Employees list, a picker's matches, the bots a tool names by id.
+   */
+  findPage(
+    scope: AccessScope,
+    filter: BotListFilter,
+    offset: number,
+    limit: number,
+  ): Promise<BotListPage>;
   /** `None` for a missing or out-of-scope bot. */
   findOneById(scope: AccessScope, id: string): Promise<Option<BotEntity>>;
   /**

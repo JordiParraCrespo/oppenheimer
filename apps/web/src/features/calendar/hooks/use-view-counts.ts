@@ -19,7 +19,8 @@ const calendar = getRouteApi('/_authenticated/plan/calendar');
  * the calendar shows them: a kind switched off counts nothing, and tasks and
  * runs are narrowed as the filter row narrows them. The same reads the view
  * draws from, so they cost nothing more. `dueShort` says the tasks' read
- * stopped before its last page, so the tasks due are at least `due` (the
+ * stopped before its last page, so the tasks due are at least `due`, and
+ * `runsShort` the same of the scheduled automations' read and `runs` (the
  * view says so above the grid). Undefined until the view's own events have
  * arrived.
  */
@@ -47,11 +48,12 @@ export function useViewCounts() {
       }),
     },
   );
-  const { data: runs } = useScheduledAutomations((walk) =>
-    automationItems(inProjects(walk.items, scope.projectIds), range.from, range.to).filter((item) =>
-      inView(item.day),
-    ),
-  );
+  const { data: runs } = useScheduledAutomations((walk) => ({
+    count: automationItems(inProjects(walk.items, scope.projectIds), range.from, range.to).filter(
+      (item) => inView(item.day),
+    ).length,
+    short: walk.stoppedShort !== null,
+  }));
   if (!events) return undefined;
   const meetings = [
     ...(hidden.has('events') ? [] : events),
@@ -61,6 +63,7 @@ export function useViewCounts() {
     meetings,
     due: hidden.has('tasks') ? 0 : (due?.count ?? 0),
     dueShort: !hidden.has('tasks') && Boolean(due?.short),
-    runs: hidden.has('automations') ? 0 : (runs?.length ?? 0),
+    runs: hidden.has('automations') ? 0 : (runs?.count ?? 0),
+    runsShort: !hidden.has('automations') && Boolean(runs?.short),
   };
 }

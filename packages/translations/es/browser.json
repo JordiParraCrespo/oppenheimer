@@ -183,6 +183,40 @@
       "all": "Todos los proyectos",
       "none": "Sin proyecto"
     },
+    "projectPicker": {
+      "loading": "Cargando proyectos…",
+      "failed": "No se han podido cargar tus proyectos.",
+      "more_one": "{{count}} más: escribe para acotar",
+      "more_many": "{{count}} más: escribe para acotar",
+      "more_other": "{{count}} más: escribe para acotar",
+      "unread": "Proyecto no cargado"
+    },
+    "milestonePicker": {
+      "loading": "Cargando hitos…",
+      "failed": "No se han podido cargar tus hitos.",
+      "more_one": "{{count}} más: escribe para acotar",
+      "more_many": "{{count}} más: escribe para acotar",
+      "more_other": "{{count}} más: escribe para acotar",
+      "unread": "Hito no cargado"
+    },
+    "repositoryPicker": {
+      "failed": "No se han podido cargar tus repositorios.",
+      "more_one": "{{count}} más: escribe para acotar",
+      "more_many": "{{count}} más: escribe para acotar",
+      "more_other": "{{count}} más: escribe para acotar",
+      "branchesFailed": "No se han podido cargar las ramas.",
+      "branchesMore_one": "{{count}} rama más: escribe para acotar",
+      "branchesMore_many": "{{count}} ramas más: escribe para acotar",
+      "branchesMore_other": "{{count}} ramas más: escribe para acotar"
+    },
+    "botPicker": {
+      "unread": "Bot no cargado",
+      "loading": "Cargando bots…",
+      "failed": "No se han podido cargar tus bots.",
+      "more_one": "{{count}} más: escribe para acotar",
+      "more_many": "{{count}} más: escribe para acotar",
+      "more_other": "{{count}} más: escribe para acotar"
+    },
     "visual": {
       "chart": "Gráfico",
       "table": "Tabla",
@@ -484,6 +518,8 @@
       "AUTOMATIONS_CLIENT_010": "No se han podido cargar algunas ejecuciones fallidas. La Bandeja muestra las que sí.",
       "AUTOMATIONS_CLIENT_011": "No se han podido cargar algunas automatizaciones programadas. El calendario muestra las ejecuciones de las que sí.",
       "TASKS_CLIENT_013": "No se han podido cargar algunas tareas. Se muestran las que sí.",
+      "TASKS_CLIENT_014": "No se han podido cargar algunos hitos. Se muestran los que sí.",
+      "TASKS_CLIENT_015": "No se ha podido cargar el hito.",
       "FLAG_001": "Ese feature flag no existe.",
       "FLAG_002": "Esas reglas de segmentación no son válidas para este flag.",
       "FLAG_003": "Esta funcionalidad no está disponible en este momento.",
@@ -735,7 +771,11 @@
       "BOTS_053": "El servicio del tiempo está ocupado. Inténtalo de nuevo en un momento.",
       "BOTS_054": "El host del bot no pudo aplicar el cambio. Comprueba que está en línea y vuelve a intentarlo.",
       "BOTS_055": "El archivo ya no está en la casa del bot.",
-      "BOTS_056": "No se pudo leer el host del bot. Comprueba que está en línea y vuelve a intentarlo."
+      "BOTS_056": "No se pudo leer el host del bot. Comprueba que está en línea y vuelve a intentarlo.",
+      "PROJECTS_CLIENT_005": "No se han podido cargar algunos proyectos. Se muestran los que sí.",
+      "PROJECTS_CLIENT_006": "No se ha podido cargar ese proyecto.",
+      "BOTS_CLIENT_067": "No se han podido cargar algunos bots. Se muestran los que sí.",
+      "BOTS_CLIENT_068": "No se han podido cargar algunos grupos de bots. Se muestran los que sí."
     },
     "notFound": {
       "title": "Esta página no existe",
@@ -959,7 +999,11 @@
         "needsInput": "Necesita tu respuesta",
         "running": "En marcha",
         "idle": "Inactivo"
-      }
+      },
+      "loadMore": "Cargar más proyectos",
+      "loadingMore": "Cargando proyectos…",
+      "moreFailed": "No se han podido cargar más proyectos.",
+      "sessionsFailed": "No se pudieron cargar tus sesiones, así que ningún proyecto dice qué tiene en marcha."
     },
     "detail": {
       "back": "Proyectos",
@@ -3886,6 +3930,7 @@
       "delete": "Eliminar hito",
       "deleteTitle": "¿Eliminar «{{name}}»?",
       "deleteDescription": "Sus tareas siguen en el tablero sin hito.",
+      "loadFailed": "No se pudo cargar este hito.",
       "saveFailed": "No se ha podido guardar el hito.",
       "deleteFailed": "No se ha podido eliminar el hito.",
       "deleting": "Eliminando…"
@@ -3975,6 +4020,7 @@
       "loadFailed": "No se han podido cargar la tarea, su proyecto o los hosts."
     },
     "filters": {
+      "projectsFailed": "No se pudieron cargar los proyectos por los que se filtra esta vista, así que no muestra tareas.",
       "milestone": "Hito",
       "anyMilestone": "Cualquier hito",
       "project": "Proyecto",

@@ -5,16 +5,17 @@ import {
   ProjectCard,
   ProjectCardGrid,
   StatusDot,
+  useDebouncedValue,
 } from '@oppenheimer/design-system-web';
-import type { ProjectEntity } from '@oppenheimer/frontend-consumer';
-import { useSuspenseSessionsSidebar } from '@oppenheimer/frontend-consumer/react';
-import { BulkDeleteBar, ErrorAlert, useMultiSelection } from '@oppenheimer/frontend-web';
+import { type ProjectEntity, sessionSearchOf } from '@oppenheimer/frontend-consumer';
+import { useSessions, useSuspenseProjectFeed } from '@oppenheimer/frontend-consumer/react';
+import { CORE_CONFIG } from '@oppenheimer/frontend-core/config';
+import { BulkDeleteBar, ErrorAlert, LoadMore, useMultiSelection } from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useDeferredValue, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DeleteProjectsDialog } from '../dialogs/delete-projects';
 import {
-  projectMatchesQuery,
   projectRepositoriesLine,
   projectStatusOf,
   projectsWithOpenSessions,
@@ -27,11 +28,13 @@ const STATUS_KEY = {
 } as const;
 
 /**
- * The workspace's projects as cards, in API order (newest first): each one's
- * name, its repositories, and whether one of its sessions needs you or is at
- * work. A card opens the project's page. Unassigned is listed under its
- * translated name. It reads under Suspense, in the screen's `QueryState`; a
- * refetch that fails keeps the cards and says so above them.
+ * The workspace's projects as cards, in API order (newest first), a page at a
+ * time with Load more under them: each one's name, its repositories, and
+ * whether one of its sessions needs you or is at work. A card opens the
+ * project's page. Unassigned is listed under its translated name. It reads
+ * under Suspense, in the screen's `QueryState`; a refetch that fails keeps the
+ * cards and says so above them, and a page that fails says so in place of
+ * Load more, with Try again.
  *
  * Each card's checkbox (on hover, or on every card once one is picked) picks
  * it for a bulk delete; while any is picked, a click on a card toggles it
@@ -39,32 +42,60 @@ const STATUS_KEY = {
  * Unassigned and a project with an open session take no checkbox: the API
  * refuses to delete either, as the project dialog's Delete is off for them.
  *
- * `query` narrows the cards to those whose name or a repository matches; a
- * card it hides leaves the selection, so Select all and Delete only reach the
- * cards in view.
+ * `query` narrows the cards to those whose name or a repository matches, on
+ * the API, once typing settles; the cards on screen stay until the answer
+ * comes. A card it hides leaves the selection, so Select all and Delete only
+ * reach the cards in view. The sessions behind each card's status are read on
+ * their own: a card says Idle, and takes no checkbox, until they answer; a
+ * read of them that failed is said above the cards with Retry, and the cards
+ * then say no status at all.
  */
 export function ProjectsList({ query = '', onNew }: { query?: string; onNew: () => void }) {
   const { t } = useTranslation();
-  const { projects: all, sessions, error } = useSuspenseSessionsSidebar();
+  const term = useDeferredValue(
+    useDebouncedValue(query.trim(), CORE_CONFIG.input.searchDebounceMs),
+  );
+  const list = useSuspenseProjectFeed(sessionSearchOf(term, t('projects.unassigned')));
+  const projects = list.rows;
+  const sessionsRead = useSessions();
+  const read = sessionsRead.data;
+  const sessions = read ?? [];
   const nameOf = (project: ProjectEntity) =>
     project.isUnassigned ? t('projects.unassigned') : project.name;
-  const projects = all.filter((project) => projectMatchesQuery(project, nameOf(project), query));
   const held = projectsWithOpenSessions(sessions);
-  const pickable = projects
-    .filter((project) => !project.isUnassigned && !held.has(project.id))
-    .map((project) => project.id);
+  // Until the sessions answer, no card can say whether one of its sessions holds it.
+  const pickable = read
+    ? projects
+        .filter((project) => !project.isUnassigned && !held.has(project.id))
+        .map((project) => project.id)
+    : [];
   const selection = useMultiSelection(pickable);
   const [deleting, setDeleting] = useState<ProjectEntity[] | null>(null);
-  const alert = <ErrorAlert error={error} fallback={t('projects.list.loadFailed')} />;
+  // A sessions read that failed is said with Retry, never drawn as every project Idle.
+  const sessionsFailed = sessionsRead.isError && read === undefined;
+  const alert = (
+    <>
+      <ErrorAlert error={list.error} fallback={t('projects.list.loadFailed')} />
+      <ErrorAlert
+        error={sessionsFailed ? sessionsRead.error : null}
+        fallback={t('projects.list.sessionsFailed')}
+        action={
+          <Button variant="ghost" size="sm" onClick={() => void sessionsRead.refetch()}>
+            {t('common.retry')}
+          </Button>
+        }
+      />
+    </>
+  );
 
-  if (all.length > 0 && projects.length === 0) {
+  if (term && projects.length === 0) {
     return (
       <>
         {alert}
         <EmptyState>
           <EmptyState.Header>
             <EmptyState.Description>
-              {t('common.search.noMatch', { query: query.trim() })}
+              {t('common.search.noMatch', { query: term })}
             </EmptyState.Description>
           </EmptyState.Header>
         </EmptyState>
@@ -105,9 +136,11 @@ export function ProjectsList({ query = '', onNew }: { query?: string; onNew: () 
               name={name}
               meta={projectRepositoriesLine(project) || t('projects.list.noRepositories')}
               status={
-                <StatusDot density="compact" state={status}>
-                  {t(STATUS_KEY[status])}
-                </StatusDot>
+                sessionsFailed ? undefined : (
+                  <StatusDot density="compact" state={status}>
+                    {t(STATUS_KEY[status])}
+                  </StatusDot>
+                )
               }
               selected={picked}
               selecting={selection.any}
@@ -129,6 +162,12 @@ export function ProjectsList({ query = '', onNew }: { query?: string; onNew: () 
           );
         })}
       </ProjectCardGrid>
+      <LoadMore
+        list={list}
+        label={t('projects.list.loadMore')}
+        pendingLabel={t('projects.list.loadingMore')}
+        failedFallback={t('projects.list.moreFailed')}
+      />
       <BulkDeleteBar
         selection={selection}
         label={t('projects.selection.label')}
