@@ -1121,7 +1121,11 @@ the stored copy.
   number from what was listed (`walkPending`), a minute apart, and the next
   stretch is listed only once none is left. A pull request is skipped only
   when it was read whole at its listed version (`readAt`) earlier in the
-  walk or within 15 minutes before it began (`READ_FRESH_MS`); past that
+  walk or within 15 minutes before it began (`READ_FRESH_MS`); one stored
+  with a part GitHub refused for its rate limit or failed to answer, by a
+  webhook's read or a walk that gave up on it, was not read whole and is
+  read again by the next walk (Update 2026-12-20), while a part GitHub
+  refused for good (no access to checks) counts as read. Past that window
   it is read again whatever its version, because GitHub moves no
   `updated_at` when checks finish or mergeability changes, and a
   repository read through a token gets no webhooks. Such a change shows

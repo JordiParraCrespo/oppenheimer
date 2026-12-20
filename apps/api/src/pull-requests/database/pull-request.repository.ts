@@ -168,12 +168,17 @@ export class PullRequestRepository
     githubRepoId: number,
   ): Promise<Map<number, StoredVersion>> {
     const rows: ({ number: number } & StoredVersion)[] = await this.repository.query(
-      `SELECT number, "githubUpdatedAt", "readAt" FROM pull_request
+      `SELECT number, "githubUpdatedAt", "readAt",
+              ARRAY(SELECT gap->>'refusal' FROM jsonb_array_elements(gaps) AS gap) AS "gapRefusals"
+         FROM pull_request
         WHERE "organizationId" = $1 AND "githubRepoId" = $2`,
       [organizationId, String(githubRepoId)],
     );
     return new Map(
-      rows.map((row) => [row.number, { githubUpdatedAt: row.githubUpdatedAt, readAt: row.readAt }]),
+      rows.map(({ number, githubUpdatedAt, readAt, gapRefusals }) => [
+        number,
+        { githubUpdatedAt, readAt, gapRefusals },
+      ]),
     );
   }
 
