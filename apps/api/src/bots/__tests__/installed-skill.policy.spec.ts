@@ -53,6 +53,7 @@ describe('parseGithubFolderAddress', () => {
     'https://github.com/a/b/issues/1',
     'https://github.com/a/b/blob/main/README.md',
     'https://github.com/a/b/tree/main/x%0Ay',
+    'https://github.com/a/b/tree/main/%E0%A4%A',
     'not a url',
   ])('refuses %s', (address) => {
     expect(parseGithubFolderAddress(address)).toBeNull();

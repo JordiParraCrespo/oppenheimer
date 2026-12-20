@@ -54,6 +54,33 @@ describe('readSkillArchive', () => {
     });
   });
 
+  it('stops inflating an entry that grows past the size its directory declared', () => {
+    const zip = zipSync(
+      { 'SKILL.md': strToU8(SKILL), 'bomb.md': new Uint8Array(4 * 1024 * 1024) },
+      { level: 9 },
+    );
+    const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
+    let at = zip.byteLength - 22;
+    while (view.getUint32(at, true) !== 0x06054b50) at -= 1;
+    let entry = view.getUint32(at + 16, true);
+    for (let i = 0; i < view.getUint16(at + 10, true); i += 1) {
+      const nameLength = view.getUint16(entry + 28, true);
+      const name = new TextDecoder().decode(zip.subarray(entry + 46, entry + 46 + nameLength));
+      if (name === 'bomb.md') view.setUint32(entry + 24, 100, true);
+      entry +=
+        46 + nameLength + view.getUint16(entry + 30, true) + view.getUint16(entry + 32, true);
+    }
+
+    const started = performance.now();
+    const read = readSkillArchive('bomb.zip', zip);
+
+    expect(read).toMatchObject({
+      ok: false,
+      refusal: { reason: 'file-too-large', path: 'bomb.md' },
+    });
+    expect(performance.now() - started).toBeLessThan(200);
+  });
+
   it('refuses bytes that are not a zip', () => {
     expect(readSkillArchive('s.zip', strToU8('hello'))).toEqual({
       ok: false,

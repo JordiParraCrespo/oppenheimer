@@ -36,7 +36,12 @@ export function parseGithubFolderAddress(address: string): GithubFolderAddress |
   if (url.protocol !== 'https:' || !['github.com', 'www.github.com'].includes(url.hostname)) {
     return null;
   }
-  const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+  let parts: string[];
+  try {
+    parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+  } catch {
+    return null;
+  }
   const [owner, rawRepo, kind, ref, ...rest] = parts;
   if (!owner || !rawRepo) return null;
   const repo = rawRepo.replace(/\.git$/, '');

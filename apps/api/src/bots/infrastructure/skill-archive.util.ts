@@ -3,7 +3,7 @@ import {
   BOT_SKILL_PACKAGE_FILE_BYTES_MAX,
   BOT_SKILL_PACKAGE_FILES_MAX,
 } from '@oppenheimer/shared';
-import { unzipSync } from 'fflate';
+import { Inflate } from 'fflate';
 import type { SkillPackageEntry, SkillPackageRefusal } from '../domain/bot-skill-package.policy';
 
 /** The most a skill's upload may weigh as sent: a zip of the 1 MB a skill holds, or one `SKILL.md`. */
@@ -16,9 +16,10 @@ export type SkillArchiveRead =
 /**
  * An upload's entries: a lone `SKILL.md` as it is, or a zip's files. The
  * zip's own directory is read first, so the file count and both byte limits
- * are held before anything is inflated (a zip bomb stops there), and each
- * entry's Unix mode says whether it is a symlink. An entry whose inflated
- * size is not the one its directory declared is refused as too large.
+ * are held on the sizes it declares, and each entry's Unix mode says whether
+ * it is a symlink. Each entry is then inflated a kilobyte of input at a time
+ * and stopped the moment its output passes the size it declared: a directory
+ * that understates a bomb's size stops it there, never inflating the rest.
  */
 export function readSkillArchive(fileName: string, bytes: Uint8Array): SkillArchiveRead {
   const base = fileName.replace(/^.*[\\/]/, '');
@@ -57,22 +58,17 @@ export function readSkillArchive(fileName: string, bytes: Uint8Array): SkillArch
     };
   }
 
-  let inflated: Record<string, Uint8Array>;
-  try {
-    inflated = unzipSync(bytes, { filter: (file) => !file.name.endsWith('/') });
-  } catch {
-    return { ok: false, refusal: { reason: 'not-an-archive' } };
-  }
   const entries: SkillPackageEntry[] = [];
   for (const entry of files) {
-    const content = inflated[entry.name] ?? new Uint8Array();
-    if (content.byteLength !== entry.size) {
+    const content = inflateEntry(bytes, entry);
+    if (content === 'not-an-archive') return { ok: false, refusal: { reason: 'not-an-archive' } };
+    if (content === null) {
       return {
         ok: false,
         refusal: {
           reason: 'file-too-large',
           path: entry.name,
-          size: content.byteLength,
+          size: entry.size + 1,
           max: BOT_SKILL_PACKAGE_FILE_BYTES_MAX,
         },
       };
@@ -86,7 +82,62 @@ interface ZipDirectoryEntry {
   name: string;
   /** Its size once inflated, as the directory declares it. */
   size: number;
+  compressedSize: number;
+  /** 0 stored, 8 deflated; nothing else is read. */
+  method: number;
+  /** Where its local header starts. */
+  offset: number;
   symlink: boolean;
+}
+
+const LOCAL_HEADER = 0x04034b50;
+const STORED = 0;
+const DEFLATED = 8;
+const CHUNK = 1024;
+
+/**
+ * One entry's bytes: stored as they are, or inflated a chunk at a time and
+ * abandoned as soon as the output passes the size the directory declared.
+ * Null for an entry larger than it said, `not-an-archive` for one that cannot
+ * be read (another method, a bad header, a stream that ends short).
+ */
+function inflateEntry(
+  bytes: Uint8Array,
+  entry: ZipDirectoryEntry,
+): Uint8Array | null | 'not-an-archive' {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const at = entry.offset;
+  if (at + 30 > bytes.byteLength || view.getUint32(at, true) !== LOCAL_HEADER)
+    return 'not-an-archive';
+  const start = at + 30 + view.getUint16(at + 26, true) + view.getUint16(at + 28, true);
+  const end = start + entry.compressedSize;
+  if (end > bytes.byteLength) return 'not-an-archive';
+  const data = bytes.subarray(start, end);
+  if (entry.method === STORED) return data.byteLength === entry.size ? data.slice() : null;
+  if (entry.method !== DEFLATED) return 'not-an-archive';
+
+  const out = new Uint8Array(entry.size);
+  let written = 0;
+  let over = false;
+  const inflate = new Inflate((chunk) => {
+    if (over) return;
+    if (written + chunk.byteLength > entry.size) {
+      over = true;
+      return;
+    }
+    out.set(chunk, written);
+    written += chunk.byteLength;
+  });
+  try {
+    for (let from = 0; from < data.byteLength && !over; from += CHUNK) {
+      const to = Math.min(from + CHUNK, data.byteLength);
+      inflate.push(data.subarray(from, to), to === data.byteLength);
+    }
+  } catch {
+    return 'not-an-archive';
+  }
+  if (over) return null;
+  return written === entry.size ? out : 'not-an-archive';
 }
 
 const END_OF_DIRECTORY = 0x06054b50;
@@ -114,14 +165,25 @@ function zipDirectory(bytes: Uint8Array): ZipDirectoryEntry[] | null {
   for (let index = 0; index < count; index += 1) {
     if (at + 46 > bytes.byteLength || view.getUint32(at, true) !== DIRECTORY_ENTRY) return null;
     const madeBy = view.getUint16(at + 4, true) >> 8;
+    const method = view.getUint16(at + 10, true);
+    const compressedSize = view.getUint32(at + 20, true);
     const size = view.getUint32(at + 24, true);
     const nameLength = view.getUint16(at + 28, true);
     const extraLength = view.getUint16(at + 30, true);
     const commentLength = view.getUint16(at + 32, true);
     const mode = view.getUint32(at + 38, true) >>> 16;
+    const offset = view.getUint32(at + 42, true);
+    if (size === 0xffffffff || compressedSize === 0xffffffff || offset === 0xffffffff) return null;
     if (at + 46 + nameLength > bytes.byteLength) return null;
     const name = decoder.decode(bytes.subarray(at + 46, at + 46 + nameLength));
-    entries.push({ name, size, symlink: madeBy === UNIX && (mode & FILE_TYPE) === SYMLINK });
+    entries.push({
+      name,
+      size,
+      compressedSize,
+      method,
+      offset,
+      symlink: madeBy === UNIX && (mode & FILE_TYPE) === SYMLINK,
+    });
     at += 46 + nameLength + extraLength + commentLength;
   }
   return entries;
