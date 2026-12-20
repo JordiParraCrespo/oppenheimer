@@ -40,7 +40,9 @@ first name is a placeholder: a name says who it is, the description says
 its job, and the bot writes both of those itself. While `INSTRUCTIONS.md` is empty
 its prompt carries a **Getting started** section instead (2026-10-16):
 work the first message asks for is just done, and that reply ends with
-one light line that it has no name of its own yet, once (2026-11-15);
+one short line that introduces the bot by name and asks what to take on,
+even when the answer is complete, unless its name or job already came up
+(2026-12-20; the line was skipped in two runs of three when it was "light");
 otherwise a welcome greets by the time of day, introduces the bot by the
 name it came with and says in a few words the person can call it
 something else, suggesting no other name (2026-12-20; it suggested one of
