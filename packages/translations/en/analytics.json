@@ -540,6 +540,7 @@
       "failuresNone": "No tool with enough calls reported a failure in this range.",
       "failedOf": "{{errors}} of {{calls}} calls failed",
       "tableTitle": "Every tool",
+      "tableLoadFailed": "Could not load the table.",
       "failedUnknown": "Not reported",
       "failedUnknownDetail": "The agents did not say which calls failed",
       "weekOf": "Week of {{date}}"

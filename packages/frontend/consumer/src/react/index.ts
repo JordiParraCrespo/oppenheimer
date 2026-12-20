@@ -6,6 +6,7 @@ export {
   useSuspenseSessionAnalytics,
   useSuspenseSessionAnalyticsBreakdown,
   useSuspenseToolAnalytics,
+  useSuspenseToolAnalyticsBreakdown,
 } from './analytics.queries';
 export {
   useArtifacts,

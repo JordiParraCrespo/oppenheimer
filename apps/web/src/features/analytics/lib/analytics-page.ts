@@ -12,31 +12,6 @@ export interface AnalyticsPage<T> {
   total: number;
 }
 
-/**
- * The rows of `page` in a list the API sends whole. A page past the end (the
- * range narrowed, or an address kept from a busier week) shows the last one
- * rather than nothing.
- */
-export function pageOf<T>(
-  rows: readonly T[],
-  page = 1,
-  size = ANALYTICS_PAGE_SIZE,
-): AnalyticsPage<T> {
-  const total = rows.length;
-  const pages = Math.max(1, Math.ceil(total / size));
-  const current = Math.min(Math.max(1, Math.floor(page)), pages);
-  const start = (current - 1) * size;
-  const shown = rows.slice(start, start + size);
-  return {
-    rows: shown,
-    page: current,
-    pages,
-    first: total ? start + 1 : 0,
-    last: start + shown.length,
-    total,
-  };
-}
-
 /** A page the API answered, as the pager reads it. */
 export function breakdownPageOf<Row>(breakdown: {
   rows: Row[];

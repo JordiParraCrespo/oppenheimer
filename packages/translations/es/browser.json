@@ -5182,6 +5182,7 @@
         "failuresNone": "Ninguna herramienta con suficientes llamadas informó de un fallo en este periodo.",
         "failedOf": "Fallaron {{errors}} de {{calls}} llamadas",
         "tableTitle": "Todas las herramientas",
+        "tableLoadFailed": "No se pudo cargar la tabla.",
         "failedUnknown": "Sin datos",
         "failedUnknownDetail": "Los agentes no dijeron qué llamadas fallaron",
         "weekOf": "Semana del {{date}}"
