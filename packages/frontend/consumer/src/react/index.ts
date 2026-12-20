@@ -196,7 +196,6 @@ export {
   useSuspenseGoogleCalendarConnections,
   useUpdateCalendarEvent,
 } from './calendar.queries';
-export { useClosedSessions } from './closed-sessions.queries';
 // The pairing flow, not its parts: a surface that read the token or the host
 // poll directly would be back to asking "is there a host?" instead of "was
 // this token spent?".

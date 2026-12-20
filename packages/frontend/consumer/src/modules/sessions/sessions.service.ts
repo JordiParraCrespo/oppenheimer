@@ -7,7 +7,6 @@ import type { CloudChatFeed, PendingCloudReply } from './chat/cloud-chat-feed';
 import type { SessionChat } from './chat/session-chat';
 import type {
   AttachTicket,
-  ClosedSessionsPage,
   CreateSessionInput,
   OpenedSessionWindow,
   OpenSessionWindowInput,
@@ -44,14 +43,6 @@ export class SessionsService {
 
   findAll(): Promise<SessionEntity[]> {
     return this.repository.findAll();
-  }
-
-  findClosedPage(filter: {
-    q?: string;
-    unassigned?: boolean;
-    cursor?: string;
-  }): Promise<ClosedSessionsPage> {
-    return this.repository.findClosedPage(filter);
   }
 
   findById(id: string): Promise<SessionEntity> {

@@ -3,13 +3,13 @@ import { getSession, signedUpContext } from '../../support/auth';
 import { insertClosedSessions } from '../../support/db';
 
 /**
- * The sidebar's two reads of `GET /sessions`, through the deployed API: the
- * live set whole (`resolved=false`), and the closed sessions a page at a
- * time by cursor (`resolved=true`), searched on the server (`q`). The live
- * read once walked every closed session too, which piled up with every
+ * Two reads of `GET /sessions`, through the deployed API: the live set whole
+ * (`resolved=false`), which the sidebar draws, and the closed sessions a page
+ * at a time by cursor (`resolved=true`), searched on the server (`q`). The
+ * live read once walked every closed session too, which piled up with every
  * delete; a closed walk that let a live one in, skipped one or repeated one
- * would draw a Deleted section that lies; a search that read `%` or `_` as a
- * wildcard matched sessions nobody typed, and a NUL in it was a 500.
+ * answered a list that lies; a search that read `%` or `_` as a wildcard
+ * matched sessions nobody typed, and a NUL in it was a 500.
  */
 
 interface SessionsPage {
