@@ -21,6 +21,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TaskEditorSkeleton } from '../components/task-editor-skeleton';
 import { TaskForm } from '../forms/task-form';
+import { useMilestoneFieldSearch } from '../hooks/use-milestone-field-search';
 import { useProjectFieldSearch } from '../hooks/use-project-field-search';
 import { useToday } from '../hooks/use-today';
 import { newTaskValues, type TaskFormOutput, taskValues } from '../lib/task-form';
@@ -58,9 +59,8 @@ export function TaskEditor({
   const walked = wanted !== undefined && milestones.some((row) => row.id === wanted);
   const offered = filedUnder.data && !walked ? [...milestones, filedUnder.data] : milestones;
   // The project the field starts on, read by id so it is named past the walk of every project.
-  const { data: filedIn } = useProject(
-    task?.projectId ?? filedUnder.data?.projectId ?? filter.projectIds?.[0],
-  );
+  const startsIn = task?.projectId ?? filedUnder.data?.projectId ?? filter.projectIds?.[0];
+  const { data: filedIn } = useProject(startsIn);
   // A new task with no filter files under Unassigned, the oldest project, so the walk of the
   // projects (newest first) may stop before it: read it by its address name then.
   const walkedUnassigned = projects.find((row) => row.isUnassigned);
@@ -69,6 +69,10 @@ export function TaskEditor({
   const readUnassigned = unassignedRead.isPlaceholderData
     ? undefined
     : unassignedRead.data?.find((row) => row.isUnassigned);
+  // The Milestone field searches the API within the project the form starts on.
+  const milestoneSearch = useMilestoneFieldSearch(
+    startsIn ?? (walkedUnassigned ?? readUnassigned)?.id,
+  );
   const [deleting, setDeleting] = useState(false);
   // Only Remove from TODO pressed in this dialog, not a copy of the task's flag, which another
   // writer may change while it is open: the row shows the live flag, and Save sends `offTodo`
@@ -138,6 +142,7 @@ export function TaskEditor({
         projects={choices}
         projectSearch={projectSearch}
         milestones={offered}
+        milestoneSearch={milestoneSearch}
         today={today}
         sessions={
           task ? (

@@ -10,7 +10,7 @@ import { ChoiceRowSkeleton } from './choice-row-skeleton';
  * the Title and Notes fields with their labels written and the controls at
  * their heights, the rows (Status, Project, Milestone, Sessions for a task
  * that exists, Due) with their labels written, the choices that need no data
- * (the four statuses, None) as unpicked pills and a bar for each other one,
+ * (the four statuses) as unpicked pills and a bar for each other one,
  * the Sessions row's Start session and Link existing, and the footer's
  * buttons (Delete among them for a task that exists), all drawn disabled.
  */
@@ -36,11 +36,9 @@ export function TaskEditorSkeleton({ existing }: { existing: boolean }) {
         <ChoiceRowSkeleton label={t('tasks.dialog.project')} align="center">
           <Skeleton className="h-(--control-h-md) w-full rounded-[10px]" />
         </ChoiceRowSkeleton>
-        <ChoiceRowSkeleton
-          label={t('tasks.dialog.milestone')}
-          written={[t('tasks.dialog.none')]}
-          widths={['w-26']}
-        />
+        <ChoiceRowSkeleton label={t('tasks.dialog.milestone')} align="center">
+          <Skeleton className="h-(--control-h-md) w-full rounded-[10px]" />
+        </ChoiceRowSkeleton>
         {existing ? (
           <div className="grid grid-cols-[96px_1fr] items-start gap-3">
             <span className="pt-1 text-sm text-fg-muted">{t('tasks.dialog.sessions')}</span>

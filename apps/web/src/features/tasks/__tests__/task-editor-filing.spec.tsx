@@ -20,12 +20,13 @@ vi.mock('@oppenheimer/frontend-core/react', () => ({
   useErrorMessage: () => (_error: unknown, fallback: string) => ({ message: fallback }),
 }));
 
-const { P_FAR, M_FAR, P_NEAR, M_NEAR, P_NONE } = vi.hoisted(() => ({
+const { P_FAR, M_FAR, P_NEAR, M_NEAR, P_NONE, M_PAST } = vi.hoisted(() => ({
   P_FAR: '00000000-0000-4000-8000-000000000001',
   M_FAR: '00000000-0000-4000-8000-000000000002',
   P_NEAR: '00000000-0000-4000-8000-000000000003',
   M_NEAR: '00000000-0000-4000-8000-000000000004',
   P_NONE: '00000000-0000-4000-8000-000000000005',
+  M_PAST: '00000000-0000-4000-8000-000000000006',
 }));
 
 const state = vi.hoisted(() => ({
@@ -36,6 +37,8 @@ const state = vi.hoisted(() => ({
   walkHasUnassigned: true,
   /** The read of Unassigned by its address name is still on its way. */
   unassignedPending: false,
+  /** The projects the milestone field's search was narrowed to. */
+  milestoneScopes: [] as (readonly string[] | undefined)[],
 }));
 
 const writer = () => ({ mutate: state.create, isPending: false, error: null });
@@ -69,6 +72,21 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
     id === M_FAR && !state.farPending
       ? { data: state.far, isPending: false }
       : { data: undefined, isPending: id !== undefined },
+  // The API's milestones of the project searched: one past the walk of the milestones.
+  useMilestonePicker: (projectIds?: readonly string[]) => {
+    state.milestoneScopes.push(projectIds);
+    return {
+      items: projectIds?.includes(P_NEAR)
+        ? [{ id: M_PAST, name: 'Past the walk', projectId: P_NEAR }]
+        : [],
+      search: vi.fn(),
+      query: '',
+      loading: false,
+      more: 0,
+      failed: null,
+      retry: vi.fn(),
+    };
+  },
   useProjectPicker: () => ({
     items: [],
     search: vi.fn(),
@@ -86,6 +104,7 @@ afterEach(() => {
   state.farPending = false;
   state.walkHasUnassigned = true;
   state.unassignedPending = false;
+  state.milestoneScopes = [];
 });
 
 function open() {
@@ -148,5 +167,31 @@ describe('TaskEditor: a new task on an unfiltered board', () => {
     state.unassignedPending = true;
     openUnfiltered();
     expect(screen.queryByLabelText('tasks.dialog.titleLabel')).toBeNull();
+  });
+});
+
+/**
+ * The Milestone field offered only the walk of the milestones, so a milestone
+ * past it (past a thousand, or a later page failed) could not be picked. It
+ * searches the API within the project picked above.
+ */
+describe('TaskEditor: the Milestone field', () => {
+  it('offers the API’s milestones of the project, and saves one past the walk', async () => {
+    render(
+      <TaskEditor filter={{ projectIds: [P_NEAR] }} onClose={vi.fn()} onStartSession={vi.fn()} />,
+    );
+    expect(state.milestoneScopes.at(-1)).toEqual([P_NEAR]);
+    fireEvent.change(screen.getByLabelText('tasks.dialog.titleLabel'), {
+      target: { value: 'Ship it' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'tasks.dialog.milestone' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Past the walk' }));
+    fireEvent.click(screen.getByRole('button', { name: 'tasks.dialog.add' }));
+
+    await waitFor(() => expect(state.create).toHaveBeenCalledOnce());
+    expect(state.create.mock.calls[0]?.[0]).toMatchObject({
+      projectId: P_NEAR,
+      milestoneId: M_PAST,
+    });
   });
 });

@@ -16,7 +16,7 @@ import {
   type VoiceInput,
 } from '@oppenheimer/frontend-web';
 import { createTaskSchema, TASK_PRIORITIES, TASK_STATUSES } from '@oppenheimer/shared/schemas/task';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ChoiceRow } from '../components/choice-row';
@@ -24,7 +24,7 @@ import { type ProjectFieldSearch, ProjectSelectRow } from '../components/project
 import type { TaskFormInput, TaskFormOutput, TaskFormValues } from '../lib/task-form';
 import { TaskDueRow } from './task-due-row';
 import { TaskFocusRow } from './task-focus-row';
-import { TaskMilestoneRow } from './task-milestone-row';
+import { type MilestoneFieldSearch, TaskMilestoneRow } from './task-milestone-row';
 
 /**
  * The task dialog's form: the title and notes as the design system's labelled fields, then the rows
@@ -36,6 +36,7 @@ export function TaskForm({
   projects,
   projectSearch,
   milestones,
+  milestoneSearch,
   today,
   sessions,
   voice,
@@ -52,6 +53,8 @@ export function TaskForm({
   /** The Project field searches the API with what is typed; `projects` names the pick. */
   projectSearch?: ProjectFieldSearch;
   milestones: readonly { id: string; name: string; projectId: string }[];
+  /** The Milestone field searches the API with what is typed; `milestones` names the pick. */
+  milestoneSearch?: MilestoneFieldSearch;
   today: string;
   /** The Sessions row, for a task that exists. */
   sessions: ReactNode;
@@ -74,6 +77,13 @@ export function TaskForm({
     resolver: useZodResolver(createTaskSchema),
     values,
   });
+  // The milestone picked from the search: named, and kept on a project pick, past `milestones`.
+  const [pickedMilestone, setPickedMilestone] = useState<{
+    id: string;
+    name: string;
+    projectId: string;
+  } | null>(null);
+  const knownMilestones = pickedMilestone ? [...milestones, pickedMilestone] : milestones;
 
   return (
     <form className="flex flex-col gap-5" onSubmit={handleSubmit(onSubmit)} noValidate>
@@ -142,11 +152,12 @@ export function TaskForm({
               value={field.value ?? null}
               onChange={(value) => {
                 field.onChange(value);
+                milestoneSearch?.onProjectChange(value);
                 // A milestone of another project goes with the change.
                 const milestoneId = getValues('milestoneId');
                 if (
                   milestoneId &&
-                  !milestones.some(
+                  !knownMilestones.some(
                     (milestone) => milestone.id === milestoneId && milestone.projectId === value,
                   )
                 ) {
@@ -156,7 +167,13 @@ export function TaskForm({
             />
           )}
         />
-        <TaskMilestoneRow control={control} milestones={milestones} />
+        <TaskMilestoneRow
+          control={control}
+          milestones={milestones}
+          search={milestoneSearch}
+          picked={pickedMilestone}
+          onPicked={setPickedMilestone}
+        />
         {sessions}
         <TaskFocusRow control={control} today={today} offTodo={offTodo} />
         <TaskDueRow control={control} today={today} />
