@@ -9,6 +9,7 @@ import type { HostsRepository } from '../../modules/hosts/hosts.repository';
 import { TaskEntity } from '../../modules/tasks/task.entity';
 import type { TaskWalk } from '../../modules/tasks/task-list';
 import type { TasksRepository } from '../../modules/tasks/tasks.repository';
+import { useMilestones } from '../milestones.queries';
 import { tasksKeys } from '../tasks.keys';
 import {
   HOST_HOME,
@@ -16,7 +17,6 @@ import {
   useBoardColumn,
   useCreateTask,
   useDeleteTask,
-  useMilestones,
   useMoveTask,
   useMoveTasks,
   useStartTaskSession,

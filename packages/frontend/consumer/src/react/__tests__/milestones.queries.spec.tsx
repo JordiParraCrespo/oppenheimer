@@ -10,7 +10,7 @@ import {
   useMilestoneOptions,
   useMilestones,
   useMilestonesStoppedShort,
-} from '../tasks.queries';
+} from '../milestones.queries';
 import { fakeKernel } from './fake-kernel';
 
 /**
