@@ -166,6 +166,18 @@
         "rename-leaves-a-caller",
         "cap-after-buffering"
       ]
+    },
+    {
+      "id": "api-c",
+      "task": "A week of API work on one branch:",
+      "commit": "feat(api): chat grants by bot name, routine excerpts, terminal tickets, schedule words, pull request owners",
+      "cases": [
+        "resolve-in-capped-list",
+        "surrogate-cut-ok",
+        "control-under-write-scope",
+        "cron-step-words",
+        "match-by-id-ok"
+      ]
     }
   ]
 }
