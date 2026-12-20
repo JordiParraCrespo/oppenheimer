@@ -168,7 +168,7 @@ describe('useWorkspaceEvents', () => {
     quiet();
     invalidated.length = 0;
     await send({ type: 'project.changed', id: 'pr-1' });
-    expect(invalidated).toEqual([projectsKeys.lists()]);
+    expect(invalidated).toEqual([projectsKeys.lists(), projectsKeys.detail('pr-1')]);
   });
 
   /**
