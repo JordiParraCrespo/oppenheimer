@@ -22,6 +22,7 @@ import { type BotPermissions, toolDecision } from '../domain/bot-tool-permission
 import { offeredWhereTurnRuns } from '../domain/bot-turn-runtime.policy';
 import { BotArtifactToolsFactory } from './bot-artifact-tools.factory';
 import { BotAutomationToolsFactory } from './bot-automation-tools.factory';
+import { BotAutomationWriteToolsFactory } from './bot-automation-write-tools.factory';
 import { BotPeerToolsFactory } from './bot-bots-tools.factory';
 import { BotBrowserToolsFactory } from './bot-browser-tools.factory';
 import { BotCheckBackToolsFactory } from './bot-check-back-tools.factory';
@@ -103,6 +104,7 @@ export class BotToolboxFactory implements BotToolCatalog {
     pullRequestWatches: BotPullRequestWatchToolsFactory,
     issues: BotIssueToolsFactory,
     automations: BotAutomationToolsFactory,
+    automationWrites: BotAutomationWriteToolsFactory,
     routines: BotRoutineToolsFactory,
     mail: BotMailToolsFactory,
     mailWrites: BotMailWriteToolsFactory,
@@ -155,6 +157,7 @@ export class BotToolboxFactory implements BotToolCatalog {
       pullRequestWatches,
       issues,
       automations,
+      automationWrites,
       routines,
       mail,
       mailWrites,

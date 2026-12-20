@@ -16,6 +16,7 @@ import { BotApprovedCallResolver } from './application/bot-approved-call.resolve
 import { BotArtifactToolsFactory } from './application/bot-artifact-tools.factory';
 import { BotAutoReviewerFactory } from './application/bot-auto-reviewer.factory';
 import { BotAutomationToolsFactory } from './application/bot-automation-tools.factory';
+import { BotAutomationWriteToolsFactory } from './application/bot-automation-write-tools.factory';
 import { BotPeerToolsFactory } from './application/bot-bots-tools.factory';
 import { BotBrowserToolsFactory } from './application/bot-browser-tools.factory';
 import { BotChannelAsItGoesFactory } from './application/bot-channel-as-it-goes.factory';
@@ -636,6 +637,7 @@ const queryHandlers: Provider[] = [
     BotPlanWatchToolsFactory,
     BotIssueToolsFactory,
     BotAutomationToolsFactory,
+    BotAutomationWriteToolsFactory,
     BotRoutineToolsFactory,
     BotPeerToolsFactory,
     BotWebToolsFactory,

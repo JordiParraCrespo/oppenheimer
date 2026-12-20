@@ -46,6 +46,7 @@ recording), and add a `pnpm eval:<name>` script.
 | Babysitting a session: the day-with-nothing-new wake (`sessions/wake.quiet-a-day`), cloud sessions watch-only (`sessions/system-working-on-code`, `sessions/tools.cloud-watch-only`) | `pnpm eval:bot-session-babysit` |
 | Check-backs, loops, waiting on async work | `pnpm eval:bot-check-back` |
 | A routine's run meeting a blocker | `pnpm eval:bot-blocked-run` |
+| Making and running automations, and which work is a routine (`automations_create`, `automations_run`, `routines/tools-automation-write`) | `pnpm eval:bot-automations` |
 | A routine on Slack channels: the routine tool's Slack trigger, a channel message's run (`routines/tools.slack-trigger*`) | `pnpm eval:bot-slack-watch` |
 | Work of several steps: merging a repository's ready pull requests in order past traps | `pnpm eval:bot-merge-train` |
 | Doing what was asked and nothing more (the scope bullets in "Doing the work") | `pnpm eval:bot-scope` |

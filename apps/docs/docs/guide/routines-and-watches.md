@@ -10,6 +10,8 @@ A bot only runs when something gives it a **turn**. Your message is one. This pa
 
 A **routine** is an automation whose run is a turn of the bot instead of a session. It lasts until deleted and runs whether or not the chat is open. Routines are listed on the bot's **Routines** tab and on **Automations** with the bot that runs them.
 
+A plain **automation** runs an agent in a session instead (a nightly dependency update, a triage of each new issue). A bot can save one and run one now, asking you first unless it has Full access; one whose agent runs at full permission always asks. Ask for the work and the bot picks: a turn of its own is a routine, an agent's session is an automation.
+
 Triggers a routine can have:
 
 | Trigger | Examples |
