@@ -186,6 +186,25 @@ export interface WatchedRepository {
   watching: boolean;
 }
 
+/** What a page of repositories is narrowed to; a default is left out. */
+export interface RepositoriesFilter {
+  /** Only the watched ones (`true`), only the others (`false`), or both. */
+  watching?: boolean;
+  /** Text in `owner/repo`. */
+  q?: string;
+  page?: number;
+  limit?: number;
+}
+
+/** One page of repositories, by full name, with where it sits in the whole. */
+export interface RepositoryPage {
+  items: WatchedRepository[];
+  total: number;
+  page: number;
+  limit: number;
+  pages: number;
+}
+
 /** A figure this period and the one before. */
 export interface AnalyticsFigure {
   value: number;
@@ -288,7 +307,6 @@ interface PullRequestAnalyticsReviews {
   open: number;
   medianHours: number | null;
   p75Hours: number | null;
-  /** False when more started than one read takes. */
-  complete: boolean;
+  /** The newest ten; `started` is how many there are in all. */
   latest: AnalyticsReviewSession[];
 }

@@ -73,7 +73,9 @@ function listCommand(): Command {
         query: {
           hostId: host?.id,
           projectId: project?.id,
-          state: options.all ? undefined : 'open',
+          // Every session not closed: a starting or failed one is open work too,
+          // which `state=open` (the stored lifecycle) left out.
+          resolved: options.all ? undefined : 'false',
           limit: options.limit,
           sort: 'recent',
         },

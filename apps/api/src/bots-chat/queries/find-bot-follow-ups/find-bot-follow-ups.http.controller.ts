@@ -3,14 +3,16 @@ import {
   Get,
   Param,
   ParseUUIDPipe,
+  Query,
   UseGuards,
   UseInterceptors,
   Version,
 } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
+import { BOT_FOLLOW_UP_STATUSES, BOT_FOLLOW_UPS_PAGE_MAX } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -18,9 +20,10 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { BotFollowUpMapper } from '../../bot-follow-up.mapper';
-import type { BotFollowUpEntity } from '../../domain/bot-follow-up.entity';
-import { BotFollowUpListResponseDto } from '../../dtos/bot-follow-up.response.dto';
+import type { BotFollowUpPage } from '../../database/bot-follow-up.repository.port';
+import { BotFollowUpPageResponseDto } from '../../dtos/bot-follow-up.response.dto';
 import { FindBotFollowUpsQuery } from './find-bot-follow-ups.query';
+import { FindBotFollowUpsRequest } from './find-bot-follow-ups.request.dto';
 
 @ApiTags('Bots')
 @ApiBearerAuth()
@@ -40,18 +43,21 @@ export class FindBotFollowUpsHttpController {
   @RequireScopes('bots:read')
   @ApiOperation({
     summary: "A bot's follow-ups",
-    description:
-      'What the bot promised to check back on: the active follow-ups first, then the 50 newest in all, each with its status (active, completed, cancelled, expired), the last state a check verified, and when the next check is due.',
+    description: `What the bot promised to check back on, one page at a time, newest first: every status unless \`status\` names one (\`?status=active\` is what it still watches). Each carries its status, the last state a check verified and when the next check is due; \`meta.total\` counts the follow-ups in that status. A page holds \`limit\` follow-ups (at most ${BOT_FOLLOW_UPS_PAGE_MAX}, which is also the default); send \`meta.nextCursor\` back as \`cursor\`, with the same \`status\`, for the next page, until it is null.`,
   })
-  @ApiResponse({ status: 200, type: BotFollowUpListResponseDto })
+  @ApiQuery({ name: 'status', required: false, enum: BOT_FOLLOW_UP_STATUSES })
+  @ApiQuery({ name: 'limit', required: false, type: Number, example: BOT_FOLLOW_UPS_PAGE_MAX })
+  @ApiQuery({ name: 'cursor', required: false, type: String })
+  @ApiResponse({ status: 200, type: BotFollowUpPageResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })
   async find(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: string,
-  ): Promise<BotFollowUpListResponseDto> {
-    const followUps = await this.queryBus.execute<FindBotFollowUpsQuery, BotFollowUpEntity[]>(
-      new FindBotFollowUpsQuery(scope, botId),
+    @Query() query: FindBotFollowUpsRequest,
+  ): Promise<BotFollowUpPageResponseDto> {
+    const page = await this.queryBus.execute<FindBotFollowUpsQuery, BotFollowUpPage>(
+      new FindBotFollowUpsQuery(scope, botId, query.status, query.limit, query.cursor),
     );
-    return this.mapper.toListResponse(followUps);
+    return this.mapper.toPageResponse(page, query.status, query.limit);
   }
 }

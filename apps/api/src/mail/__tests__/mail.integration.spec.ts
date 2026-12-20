@@ -236,7 +236,7 @@ describe('mail (integration)', () => {
     const found = (await sends.findDue(new Date(), 10)).filter((send) => send.id === due.id);
     expect(found).toHaveLength(1);
     expect(found[0].plan).toMatchObject({ subject: 'Invoice 42' });
-    await expect(sends.findScheduledOwn(scopeOf(ana), 10)).resolves.toHaveLength(1);
+    expect((await sends.findScheduledOwn(scopeOf(ana), 10)).items).toHaveLength(1);
 
     const day = new Date(Date.now() - 24 * 60 * 60 * 1000);
     const [claimed, cancelled] = await Promise.all([
@@ -244,8 +244,66 @@ describe('mail (integration)', () => {
       sends.cancelOwn(scopeOf(ana), due.id),
     ]);
     expect([claimed, cancelled].filter(Boolean)).toHaveLength(1);
-    await expect(sends.findScheduledOwn(scopeOf(ana), 10)).resolves.toEqual([]);
+    expect((await sends.findScheduledOwn(scopeOf(ana), 10)).items).toEqual([]);
     await expect(sends.cancelOwn(scopeOf(ben), due.id)).resolves.toBe(false);
+  });
+
+  // What breaks this: the list read as one capped page (the soonest 100, and
+  // nothing later reachable), a cursor that went through a `Date` and so
+  // re-reads or skips sends in the same millisecond, or a tie on the time
+  // broken by anything but the id, so a send is read twice or never.
+  it('walks the caller’s waiting sends past one page, soonest first, each once', async () => {
+    const account = connection(ana);
+    await connections.insert(account);
+    const schedule = async (userId: string, at: string, cancel = false) => {
+      const send = MailSendEntity.schedule(
+        {
+          organizationId,
+          userId,
+          connectionId: account.id,
+          botId: null,
+          approvalId: randomUUID(),
+          kind: 'new',
+          accountEmail: 'ana@gmail.test',
+          recipients: ['bo@client.test'],
+          subject: at,
+        },
+        PLAN(account.id),
+        new Date(Date.now() + 60_000),
+      );
+      await sends.claim(send);
+      // Microseconds, which no `Date` carries, set by hand.
+      await dataSource.query(`UPDATE mail_send SET "scheduledFor" = $2 WHERE id = $1`, [
+        send.id,
+        at,
+      ]);
+      if (cancel) await sends.cancelOwn(scopeOf(userId), send.id);
+      return send.id;
+    };
+    const later = await schedule(ana, '2027-01-03 08:00:00+00');
+    const tied = [
+      await schedule(ana, '2027-01-01 10:00:00+00'),
+      await schedule(ana, '2027-01-01 10:00:00+00'),
+    ].sort();
+    const second = await schedule(ana, '2027-01-01 09:00:00.0002+00');
+    const first = await schedule(ana, '2027-01-01 09:00:00.0001+00');
+    const next = await schedule(ana, '2027-01-02 08:00:00+00');
+    const soonest = await schedule(ana, '2027-01-01 08:00:00+00');
+    await schedule(ben, '2027-01-01 07:00:00+00');
+    await schedule(ana, '2027-01-01 07:30:00+00', true);
+
+    const walked: string[] = [];
+    const pages: number[] = [];
+    let after: Awaited<ReturnType<typeof sends.findScheduledOwn>>['next'] = null;
+    do {
+      const page = await sends.findScheduledOwn(scopeOf(ana), 2, after ?? undefined);
+      walked.push(...page.items.map((send) => send.id));
+      pages.push(page.items.length);
+      after = page.next;
+    } while (after && pages.length < 10);
+
+    expect(walked).toEqual([soonest, first, second, ...tied, next, later]);
+    expect(pages).toEqual([2, 2, 2, 1]);
   });
 
   it('refuses a scheduled row without its time or its plan', async () => {

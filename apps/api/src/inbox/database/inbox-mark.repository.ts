@@ -85,6 +85,26 @@ export class InboxMarkRepository implements InboxMarkRepositoryPort {
     return records.map((record) => this.mapper.toDomain(record));
   }
 
+  async findByKeys(
+    organizationId: string,
+    userId: string,
+    itemKeys: readonly string[],
+    now: Date,
+  ): Promise<InboxMarkEntity[]> {
+    if (itemKeys.length === 0) return [];
+    // UQ_inbox_mark_item, one probe per key.
+    const records = await this.repository
+      .createQueryBuilder('inbox')
+      .where('inbox.organizationId = :organizationId AND inbox.userId = :userId', {
+        organizationId,
+        userId,
+      })
+      .andWhere('inbox.itemKey IN (:...itemKeys)', { itemKeys: [...new Set(itemKeys)] })
+      .andWhere(`(inbox.mark <> 'snoozed' OR inbox.until > :now)`, { now })
+      .getMany();
+    return records.map((record) => this.mapper.toDomain(record));
+  }
+
   async delete(mark: InboxMarkEntity): Promise<boolean> {
     const deleted = await this.outbox.transaction(async (manager) => {
       const result = await manager.getRepository(InboxMarkOrmEntity).delete({

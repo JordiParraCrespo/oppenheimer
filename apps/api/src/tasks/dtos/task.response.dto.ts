@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { nullableEnum } from '@oppenheimer/backend-core';
+import { nullableEnum, PaginatedResponseDto } from '@oppenheimer/backend-core';
 import {
   TASK_ORIGINS,
   TASK_PRIORITIES,
@@ -152,4 +152,48 @@ export class StartTaskSessionResponseDto {
       'What the control plane could not do just now: `host_offline` when the session waits for its host.',
   })
   hints!: string[];
+}
+
+export class TaskColumnPageMetaDto {
+  @ApiProperty({
+    type: 'integer',
+    description:
+      'How many tasks the whole column holds under the same filters: the column’s count.',
+  })
+  total!: number;
+
+  @ApiProperty({ type: 'integer', description: 'Tasks per page, as asked for.', example: 50 })
+  limit!: number;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Send it back as `cursor`, for the same column, for the page after this one. Null on the last page.',
+  })
+  nextCursor!: string | null;
+}
+
+/** One page of a board column, in board order. */
+export class TaskColumnPageResponseDto extends PaginatedResponseDto(
+  TaskResponseDto,
+  TaskColumnPageMetaDto,
+) {}
+
+/** The board header's counts under the board's filter. */
+export class TaskCountsResponseDto {
+  @ApiProperty({ type: 'integer', description: 'Tasks not done: every column but Done.' })
+  open!: number;
+
+  @ApiProperty({ type: 'integer', description: 'Tasks in progress.' })
+  doing!: number;
+
+  @ApiProperty({ type: 'integer', description: 'Tasks done.' })
+  done!: number;
+
+  @ApiProperty({
+    type: 'integer',
+    description: 'Open tasks due before `today`. A task due on `today` is not overdue.',
+  })
+  overdue!: number;
 }

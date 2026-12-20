@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { PaginatedResponseDto } from '@oppenheimer/backend-core';
 import {
   BOT_CHECK_BACK_ABOUT_MAX,
   BOT_FOLLOW_UP_CONDITION_MAX,
@@ -11,6 +12,7 @@ import {
   type BotFollowUpOutcome,
   type BotFollowUpStatus,
 } from '@oppenheimer/shared';
+import { BotListPageMetaDto } from './bot-list-page-meta.response.dto';
 
 /** A follow-up a bot promised with `check_back`, and where its checks stand. */
 export class BotFollowUpResponseDto {
@@ -92,8 +94,18 @@ export class BotFollowUpResponseDto {
   endedAt!: string | null;
 }
 
-/** A bot's follow-ups, the active ones first, then the newest that ended. */
-export class BotFollowUpListResponseDto {
-  @ApiProperty({ type: [BotFollowUpResponseDto] })
-  items!: BotFollowUpResponseDto[];
+export class BotFollowUpPageMetaDto extends BotListPageMetaDto {
+  @ApiProperty({
+    type: 'integer',
+    description:
+      'How many follow-ups the bot has in the asked `status` (all of them when none is), on every page alike.',
+    example: 4,
+  })
+  total!: number;
 }
+
+/** One page of a bot's follow-ups, newest first. */
+export class BotFollowUpPageResponseDto extends PaginatedResponseDto(
+  BotFollowUpResponseDto,
+  BotFollowUpPageMetaDto,
+) {}

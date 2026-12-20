@@ -204,6 +204,8 @@ its pending approvals reached the Inbox.
 - **The read.** `GET /v1/bot-notices` (`bots:read`, `read Bot`): each
   bot's notice on the bots the caller may read, newest first, at most 50
   (`WORKSPACE_BOT_NOTICES_MAX`), each with `id, botId, botName, text, at`.
+  *Since 2026-12-19 without the cap: a bot has one notice, so the bots
+  bound the read (`../console/inbox.md`, "The Inbox reads past its caps").*
 - **The Inbox.** A `botNotice` item, keyed `botnotice:<bot>:<notice id>`,
   so marking one done never hides the next. It sorts with the waiting
   sessions and the session notices, by when it came, under no project; the

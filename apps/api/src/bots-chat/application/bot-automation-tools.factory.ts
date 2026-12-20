@@ -11,7 +11,7 @@ import type { AutomationEntity } from '../../automations/domain/automation.entit
 import type { AutomationTriggerProps } from '../../automations/domain/automation.types';
 import type {
   AutomationDetail,
-  AutomationListing,
+  AutomationPage,
   AutomationRunDigest,
   RunPage,
   RunReadModel,
@@ -69,10 +69,15 @@ export class BotAutomationToolsFactory implements BotToolArea {
         limit: z.number().int().min(1).max(AUTOMATIONS_LIMIT_MAX).default(25),
       }),
       run: async (input, context) => {
-        const listing = await this.queryBus.execute<FindAutomationsQuery, AutomationListing>(
-          new FindAutomationsQuery({ scope: context.owner, projectId: input.project_id }),
+        const listing = await this.queryBus.execute<FindAutomationsQuery, AutomationPage>(
+          new FindAutomationsQuery({
+            scope: context.owner,
+            filter: { projectId: input.project_id, status: 'all' },
+            page: 1,
+            limit: input.limit,
+          }),
         );
-        const shown = listing.automations.slice(0, input.limit);
+        const shown = listing.automations;
         return formatToolList(
           'Automations',
           shown.map((automation) =>
@@ -83,7 +88,7 @@ export class BotAutomationToolsFactory implements BotToolArea {
             : promptText('routines/tools-automation.list-none-in-workspace'),
           {
             shown: shown.length,
-            total: listing.automations.length,
+            total: listing.total,
             hint: promptText('routines/tools-automation.list-automations-hint'),
           },
         );

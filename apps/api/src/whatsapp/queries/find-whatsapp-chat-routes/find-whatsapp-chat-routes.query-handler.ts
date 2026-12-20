@@ -1,23 +1,24 @@
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { WhatsappChatRoutesResolver } from '../../application/whatsapp-chat-routes.resolver';
-import type { WhatsappChatRouteRow } from '../../domain/whatsapp-chat-route.policy';
+import type { WhatsappChatRoutePage } from '../../domain/whatsapp-chat-route.policy';
 import { FindWhatsappChatRoutesQuery } from './find-whatsapp-chat-routes.query';
 
 /**
- * The chats Settings lists for one of the caller's numbers: every chat it saw,
- * newest first, then those it allows with no message kept, each with who
- * answers it (`whatsappChatRoutes`).
+ * One page of the chats Settings lists for one of the caller's numbers, merged,
+ * narrowed, counted and cut in the database, with who answers each and how
+ * each allowed one stands.
  */
 @QueryHandler(FindWhatsappChatRoutesQuery)
 export class FindWhatsappChatRoutesQueryHandler
-  implements IQueryHandler<FindWhatsappChatRoutesQuery, WhatsappChatRouteRow[]>
+  implements IQueryHandler<FindWhatsappChatRoutesQuery, WhatsappChatRoutePage>
 {
   constructor(private readonly routes: WhatsappChatRoutesResolver) {}
 
-  async execute({
+  execute({
     scope,
     accountId,
-  }: FindWhatsappChatRoutesQuery): Promise<WhatsappChatRouteRow[]> {
-    return (await this.routes.of(scope, accountId)).rows;
+    request,
+  }: FindWhatsappChatRoutesQuery): Promise<WhatsappChatRoutePage> {
+    return this.routes.page(scope, accountId, request);
   }
 }

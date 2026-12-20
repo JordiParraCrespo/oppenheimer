@@ -3,7 +3,7 @@ import {
   useRevertBotDocument,
   useSuspenseBotRevisions,
 } from '@oppenheimer/frontend-consumer/react';
-import { ErrorAlert, formatDateTime, useLocale } from '@oppenheimer/frontend-web';
+import { ErrorAlert, formatDateTime, LoadMore, useLocale } from '@oppenheimer/frontend-web';
 import type { BotDocumentName } from '@oppenheimer/shared/schemas/bot';
 import { useTranslation } from 'react-i18next';
 import { DOCUMENT_FILE } from '@/features/bots/lib/document-files';
@@ -13,12 +13,17 @@ import { revisionNote } from '@/features/bots/lib/revision-note';
  * One document's revision history, newest first: who wrote each (you or the
  * bot), what it did, the file, its number and when; the newest is Current
  * and every other one has Revert, which writes its text as the next revision
- * so nothing is lost.
+ * so nothing is lost. It opens on the API's first page; Load older revisions
+ * reads the next one under it, and a page that fails says so there, with
+ * Try again, and keeps the rows already read.
  */
 export function BotRevisions({ botId, name }: { botId: string; name: BotDocumentName }) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { data: revisions, error } = useSuspenseBotRevisions(botId, name);
+  const { revisions, hasMore, loadMore, loadingMore, moreError, error } = useSuspenseBotRevisions(
+    botId,
+    name,
+  );
   const revert = useRevertBotDocument();
   const reverting = revert.isPending ? revert.variables.revision : null;
 
@@ -67,6 +72,12 @@ export function BotRevisions({ botId, name }: { botId: string; name: BotDocument
           </SettingsListRow>
         ))}
       </SettingsGroup>
+      <LoadMore
+        list={{ hasMore, loadMore, loadingMore, moreError }}
+        label={t('bots.settings.instructions.loadOlder')}
+        pendingLabel={t('bots.settings.instructions.loadingOlder')}
+        failedFallback={t('bots.settings.instructions.olderFailed')}
+      />
     </section>
   );
 }

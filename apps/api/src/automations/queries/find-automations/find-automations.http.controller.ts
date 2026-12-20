@@ -1,8 +1,8 @@
 import { Controller, Get, Query, UseGuards, UseInterceptors, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
-import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, toPageMeta } from '@oppenheimer/backend-core';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -10,8 +10,9 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { AutomationMapper } from '../../automation.mapper';
-import type { AutomationListing } from '../../domain/automation-read.types';
-import { AutomationResponseDto } from '../../dtos/automation.response.dto';
+import { ApiListFilterQueries } from '../../decorators/api-list-filter-queries.decorator';
+import type { AutomationPage } from '../../domain/automation-read.types';
+import { AutomationPageResponseDto } from '../../dtos/automation-page.response.dto';
 import { FindAutomationsQuery } from './find-automations.query';
 import { FindAutomationsRequest } from './find-automations.request.dto';
 
@@ -34,24 +35,25 @@ export class FindAutomationsHttpController {
   @ApiOperation({
     summary: 'List the workspace’s automations',
     description:
-      'Oldest first, as the sidebar groups them by project. Each carries its status (running while a run is live), its next run, its run count over the last 30 days and its last six runs.',
+      'One page, oldest first, narrowed to a project, a status, a trigger source and a search over the automation’s and its project’s names. Each carries its status (running while a run is live), its next run, its run count over the last 30 days and its last six runs. `counts` is what each status would hold under the other filters; `facets` the projects and trigger sources some live automation has.',
   })
-  @ApiQuery({
-    name: 'projectId',
-    required: false,
-    type: String,
-    description: 'One project’s automations',
-  })
-  @ApiResponse({ status: 200, type: [AutomationResponseDto] })
+  @ApiListFilterQueries('projectId', 'One project’s automations')
+  @ApiResponse({ status: 200, type: AutomationPageResponseDto })
   async list(
     @CurrentAccessScope() scope: AccessScope,
     @Query() query: FindAutomationsRequest,
-  ): Promise<AutomationResponseDto[]> {
-    const listing = await this.queryBus.execute<FindAutomationsQuery, AutomationListing>(
-      new FindAutomationsQuery({ scope, projectId: query.projectId }),
+  ): Promise<AutomationPageResponseDto> {
+    const { page, limit, projectId, status, trigger, q } = query;
+    const listing = await this.queryBus.execute<FindAutomationsQuery, AutomationPage>(
+      new FindAutomationsQuery({ scope, filter: { projectId, status, trigger, q }, page, limit }),
     );
-    return listing.automations.map((automation) =>
-      this.mapper.toResponse(automation, scope.userId, listing.digests.get(automation.id)),
-    );
+    return {
+      data: listing.automations.map((automation) =>
+        this.mapper.toResponse(automation, scope.userId, listing.digests.get(automation.id)),
+      ),
+      meta: toPageMeta({ count: listing.total, page, limit }),
+      counts: listing.counts,
+      facets: listing.facets,
+    };
   }
 }

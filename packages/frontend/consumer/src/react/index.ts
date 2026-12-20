@@ -23,16 +23,18 @@ export {
   type PauseAutomationVariables,
   type RunAutomationVariables,
   type UpdateAutomationVariables,
-  useAutomations,
+  useAutomation,
+  useAutomationOptions,
   useCreateAutomation,
   useDeleteAutomation,
   useDuplicateAutomation,
   useRunAutomation,
+  useScheduledAutomations,
   useSetAutomationPaused,
   useSuspenseAutomation,
+  useSuspenseAutomationFeed,
+  useSuspenseAutomationPage,
   useSuspenseAutomationRuns,
-  useSuspenseAutomations,
-  useSuspenseAutomationsByProject,
   useSuspenseRunHistory,
   useTriggerPreview,
   useUpdateAutomation,
@@ -107,7 +109,7 @@ export {
   type RunBotRoutineVariables,
   type SetBotRoutineEnabledVariables,
   type UpdateBotRoutineVariables,
-  useBotRoutines,
+  useBotNextRoutines,
   useDeleteBotRoutine,
   useIssueBotRoutineWebhook,
   useRevokeBotRoutineWebhook,
@@ -167,7 +169,8 @@ export {
   useSuspenseBotMemory,
   useSuspenseBotRevisions,
   useSuspenseBotsAndGroups,
-  useSuspensePersonMemory,
+  useSuspensePersonAbout,
+  useSuspensePersonFacts,
   useSuspenseSectionBots,
   useUpdateBot,
   useUpdateBotFact,
@@ -188,6 +191,7 @@ export {
   useSuspenseGoogleCalendarConnections,
   useUpdateCalendarEvent,
 } from './calendar.queries';
+export { useClosedSessions } from './closed-sessions.queries';
 // The pairing flow, not its parts: a surface that read the token or the host
 // poll directly would be back to asking "is there a host?" instead of "was
 // this token spent?".
@@ -240,6 +244,7 @@ export {
   useStartInstallation,
 } from './installations.queries';
 export { RESTART_WATCH_MS } from './live-poll';
+export type { LoadMore } from './load-more';
 export {
   useCancelScheduledMail,
   useConnectGmail,
@@ -298,10 +303,11 @@ export {
   type MergePullRequestVariables,
   type SetRepositoryWatchVariables,
   useMergePullRequest,
+  useRepositorySearch,
   useSetRepositoryWatch,
   useSuspensePullRequestAnalytics,
   useSuspenseWatchedRepositories,
-  useWatchedRepositories,
+  useWatchedRepositoryCount,
 } from './pull-requests.queries';
 export { useRegister } from './register.queries';
 export { useRecordSessionAttention } from './session-attention.queries';
@@ -374,6 +380,7 @@ export {
   useSuspenseBotSlack,
 } from './slack.queries';
 export {
+  type BoardColumnRead,
   HOST_HOME,
   type HostHomeSessionInput,
   type LinkTaskSessionVariables,
@@ -390,11 +397,14 @@ export {
   useMoveTask,
   useMoveTasks,
   useStartTaskSession,
+  useSuspenseBoardColumns,
   useSuspensePlan,
   useSuspensePlanStats,
   useSuspenseStartSession,
   useSuspenseTaskBoard,
   useSuspenseWorkAnalytics,
+  useSuspenseWorkMilestones,
+  useTaskCounts,
   useTasks,
   useTriageTask,
   useUnlinkTaskSession,
@@ -420,6 +430,7 @@ export {
   useLinkWhatsapp,
   useRequestWhatsappOwner,
   useRouteWhatsappChats,
+  useSuspenseWhatsappBotChats,
   useSuspenseWhatsappChats,
   useSuspenseWhatsappSettings,
   useTrustWhatsappOwner,

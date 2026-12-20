@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { storableJson, storableText } from '@oppenheimer/backend-core';
-import type { Mapper } from '@oppenheimer/backend-ddd';
+import type { KeysetPage, Mapper } from '@oppenheimer/backend-ddd';
 import {
   BOT_APPROVAL_REACHES,
   type BotApprovalReach,
@@ -10,7 +10,11 @@ import {
 } from '@oppenheimer/shared';
 import { BotApprovalOrmEntity } from './database/bot-approval.orm-entity';
 import { BotApprovalEntity } from './domain/bot-approval.entity';
-import { BotApprovalResponseDto } from './dtos/bot-approval.response.dto';
+import { botApprovalListCursor } from './domain/bot-list-cursor.policy';
+import {
+  type BotApprovalPageResponseDto,
+  BotApprovalResponseDto,
+} from './dtos/bot-approval.response.dto';
 import { WorkspaceBotApprovalResponseDto } from './dtos/workspace-bot-approval.response.dto';
 
 @Injectable()
@@ -95,6 +99,21 @@ export class BotApprovalMapper
     dto.decidedAt = entity.decidedAt?.toISOString() ?? null;
     dto.createdAt = entity.createdAt.toISOString();
     return dto;
+  }
+
+  /** A page of a bot's cards, its cursor issued for the status it was read in. */
+  toPageResponse(
+    page: KeysetPage<BotApprovalEntity>,
+    status: BotApprovalStatus | undefined,
+    limit: number,
+  ): BotApprovalPageResponseDto {
+    return {
+      data: page.items.map((approval) => this.toResponse(approval)),
+      meta: {
+        limit,
+        nextCursor: page.next ? botApprovalListCursor.encode(status, page.next) : null,
+      },
+    };
   }
 
   /** The card read across the workspace's bots, with the name of the bot that asked. */

@@ -13,3 +13,10 @@ export class ScheduledMailEntity {
     public readonly botId: string | null,
   ) {}
 }
+
+/** One page of the scheduled mail, soonest first, and where the next one starts. */
+export interface ScheduledMailPage {
+  sends: ScheduledMailEntity[];
+  /** The cursor of the later sends; null on the last page. */
+  nextCursor: string | null;
+}

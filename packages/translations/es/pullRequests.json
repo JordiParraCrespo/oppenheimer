@@ -24,7 +24,14 @@
     "private": "Privado",
     "failed": "No se pudieron actualizar los repositorios seguidos.",
     "empty": "Añade un repositorio para seguir sus pull requests.",
-    "loadFailed": "No se pudieron cargar los repositorios observados."
+    "loadFailed": "No se pudieron cargar los repositorios observados.",
+    "loadMore": "Cargar más repositorios",
+    "loadingMore": "Cargando repositorios…",
+    "moreFailed": "No se han podido cargar más repositorios.",
+    "more_one": "{{count}} más: escribe para acotar",
+    "more_other": "{{count}} más: escribe para acotar",
+    "more_many": "{{count}} más: escribe para acotar",
+    "searchFailed": "No se han podido buscar los repositorios."
   },
   "analytics": {
     "compared_one": "comparado con el día anterior · repositorios seguidos",
@@ -127,7 +134,9 @@
       "noneToMeasure": "Nada revisado que medir",
       "latest": "Últimas sesiones de revisión",
       "open": "Sigue abierta",
-      "capped": "Calculado con las {{count}} sesiones de revisión más recientes.",
+      "more_one": "Y {{count}} más en este periodo.",
+      "more_other": "Y {{count}} más en este periodo.",
+      "more_many": "Y {{count}} más en este periodo.",
       "empty": "No se revisó ninguna pull request en una sesión en este periodo. Inicia una desde la pestaña Chat de una pull request."
     }
   }

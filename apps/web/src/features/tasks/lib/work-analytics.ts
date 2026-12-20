@@ -1,5 +1,11 @@
 import type { WorkAnalytics, WorkTodoDay } from '@oppenheimer/frontend-consumer';
-import { addDays, type DayOrWeekBar, dayOrWeekBars } from '@oppenheimer/frontend-web';
+import { addDays, type DayOrWeekBar, dayOrWeekBars, searchPage } from '@oppenheimer/frontend-web';
+import { z } from 'zod';
+
+/** The Work tab's own address: the page of its open milestones. */
+export const workAnalyticsSearchSchema = z.object({
+  page: searchPage,
+});
 
 /** Analytics' shared ranges: how many days each counts, and how many days before today it ends. */
 const RANGE_SPAN = {
@@ -44,7 +50,7 @@ export function isWorkEmpty(data: WorkAnalytics): boolean {
   const { tiles } = data;
   return (
     tiles.completed + tiles.created + tiles.reopened + tiles.blockedNow === 0 &&
-    data.milestones.length === 0 &&
+    data.openMilestones === 0 &&
     data.projects.length === 0 &&
     data.todo.every((day) => !day.planned)
   );

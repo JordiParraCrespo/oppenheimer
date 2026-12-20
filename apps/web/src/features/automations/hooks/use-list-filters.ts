@@ -9,6 +9,7 @@ interface ListSearch {
   trigger?: TriggerSource;
   project?: string;
   bot?: string;
+  page?: number;
 }
 
 /**
@@ -16,8 +17,8 @@ interface ListSearch {
  * draws the list, as its search schema (`automationsSearchSchema`,
  * `routinesSearchSchema`) left them. The two differ only in the owner facet's
  * key. A default is written as no key, so an unfiltered list is a clean URL;
- * each change replaces the history entry, since a filter is not a page to go
- * Back to.
+ * each filter change replaces the history entry, since a filter is not a page
+ * to go Back to.
  */
 export function useListFilters(list: keyof typeof OWNER_KEY): ListFilters {
   const ownerKey = OWNER_KEY[list];
@@ -30,19 +31,22 @@ export function useListFilters(list: keyof typeof OWNER_KEY): ListFilters {
     trigger: search.trigger ?? null,
   };
 
+  // A new filter starts at its first page: the one on screen may not exist under it.
   const write = (patch: ListSearch) =>
     navigate({
       to: '.',
-      search: (previous: ListSearch) => ({ ...previous, ...patch }),
+      search: (previous: ListSearch) => ({ ...previous, page: undefined, ...patch }),
       replace: true,
     });
 
   return {
     state,
+    page: search.page ?? 1,
     dirty: state.status !== 'all' || state.owner !== null || state.trigger !== null,
     setStatus: (status) => write({ status: status === 'all' ? undefined : status }),
     setOwner: (owner) => write({ [ownerKey]: owner ?? undefined }),
     setTrigger: (trigger) => write({ trigger: trigger ?? undefined }),
+    setPage: (page) => write({ page: page > 1 ? page : undefined }),
     clear: () => write({ status: undefined, [ownerKey]: undefined, trigger: undefined }),
   };
 }

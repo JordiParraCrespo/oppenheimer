@@ -1,6 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
+import {
+  type KeysetCursor,
+  type KeysetOrder,
+  type KeysetPage,
+  keysetAfter,
+  keysetPage,
+} from '@oppenheimer/backend-ddd';
 import { Repository } from 'typeorm';
 import { PullRequestResource } from '../pull-requests.resource';
 import { ReviewSessionOrmEntity } from './review-session.orm-entity';
@@ -9,6 +16,15 @@ import type {
   ReviewSessionRepositoryPort,
   ReviewSessionStart,
 } from './review-session.repository.port';
+
+/** Newest first, the session's id breaking a tie: a batch resumes after the last one read. */
+const NEWEST_FIRST: KeysetOrder = {
+  key: '"review"."createdAt"',
+  keyType: 'timestamptz',
+  id: '"review"."sessionId"',
+  idType: 'uuid',
+  direction: 'DESC',
+};
 
 @Injectable()
 export class ReviewSessionRepository
@@ -47,10 +63,10 @@ export class ReviewSessionRepository
   async startedIn(
     scope: AccessScope,
     window: { from: Date; to: Date; githubRepoIds: readonly string[] },
-    limit: number,
-  ): Promise<ReviewSessionStart[]> {
-    if (window.githubRepoIds.length === 0) return [];
-    const rows = await this.scopedQuery(scope)
+    { limit, after }: { limit: number; after: KeysetCursor | null },
+  ): Promise<KeysetPage<ReviewSessionStart>> {
+    if (window.githubRepoIds.length === 0) return { items: [], next: null };
+    const query = this.scopedQuery(scope)
       .andWhere('review.userId = :userId', { userId: scope.userId })
       .andWhere('review.createdAt >= :from AND review.createdAt <= :to', {
         from: window.from,
@@ -59,19 +75,33 @@ export class ReviewSessionRepository
       .andWhere('review.githubRepoId IN (:...githubRepoIds)', {
         githubRepoIds: [...window.githubRepoIds],
       })
-      .orderBy('review.createdAt', 'DESC')
-      .addOrderBy('review.sessionId', 'ASC')
-      .take(limit)
-      .getMany();
-    return rows.map((row) => ({
-      sessionId: row.sessionId,
-      installationId: row.installationId,
-      githubRepoId: Number(row.githubRepoId),
-      number: row.number,
-      repository: row.repository,
-      title: row.title,
-      headRef: row.headRef,
-      createdAt: row.createdAt,
-    }));
+      .addSelect(`(${NEWEST_FIRST.key})::text`, 'sortKey')
+      .orderBy(NEWEST_FIRST.key, 'DESC')
+      .addOrderBy(NEWEST_FIRST.id, 'DESC')
+      // One more than asked for, so "is there another batch" needs no count.
+      .limit(limit + 1);
+    if (after) {
+      const predicate = keysetAfter(NEWEST_FIRST, after);
+      query.andWhere(predicate.sql, predicate.params);
+    }
+    const { entities, raw } = await query.getRawAndEntities<{ sortKey: string }>();
+    const page = keysetPage(
+      entities.map((row, index) => ({ row, sortKey: String(raw[index]?.sortKey) })),
+      limit,
+      ({ row, sortKey }) => ({ key: sortKey, id: row.sessionId }),
+    );
+    return {
+      items: page.items.map(({ row }) => ({
+        sessionId: row.sessionId,
+        installationId: row.installationId,
+        githubRepoId: Number(row.githubRepoId),
+        number: row.number,
+        repository: row.repository,
+        title: row.title,
+        headRef: row.headRef,
+        createdAt: row.createdAt,
+      })),
+      next: page.next,
+    };
   }
 }
