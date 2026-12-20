@@ -20,6 +20,7 @@ import { calendarBars } from '../lib/calendar-bars';
 import { TOOL_FIGURES as FIGURES, sumByDay } from '../lib/kpi-figures';
 import { AiPageMeta } from './ai-page-meta';
 import { AiToolLists } from './ai-tool-lists';
+import { AiToolsBreakdown } from './ai-tools-breakdown';
 
 /**
  * AI's Tools page: what the agents and the bots called, and what failed. The
@@ -170,6 +171,7 @@ export function AiTools() {
             </Panel>
           </PanelGrid>
           <AiToolLists data={data} locale={locale} />
+          <AiToolsBreakdown locale={locale} />
         </>
       )}
     </>

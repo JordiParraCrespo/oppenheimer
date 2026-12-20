@@ -1,4 +1,4 @@
-import { Callout, EmptyState, PageHeaderMeta } from '@oppenheimer/design-system-web';
+import { EmptyState, PageHeaderMeta } from '@oppenheimer/design-system-web';
 import { Terminal } from '@oppenheimer/design-system-web/icons';
 import { useSuspenseSessionAnalytics } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, formatCalendarDay, useLocale } from '@oppenheimer/frontend-web';
@@ -42,15 +42,12 @@ export function SessionsOverview() {
         <span className="figures">{meta}</span>
       </PageHeaderMeta>
       <ErrorAlert error={error} fallback={t('analytics.sessions.loadFailed')} />
-      {data.truncated ? (
-        <Callout>{t('analytics.sessions.truncated', { count: data.sessions.length })}</Callout>
-      ) : null}
       {anySessions(data) ? (
         <>
           <SessionsTiles data={data} locale={locale} />
           <SessionsCharts data={data} locale={locale} />
           <SessionsPlaces data={data} locale={locale} />
-          <SessionsBreakdown data={data} locale={locale} />
+          <SessionsBreakdown locale={locale} />
         </>
       ) : (
         <EmptyState>
