@@ -48,14 +48,18 @@ export function mentionRows<Bot extends MentionableBot>(
  * The draft once a bot is picked: the `@` being typed becomes `@<name> `.
  * Names are not unique, so when another bot shares the picked one's, its id
  * follows the name (`@Foo (bot <id>) `): the id the person chose, not a
- * name the bot would have to guess between.
+ * name the bot would have to guess between. `bots` proves a name unique only
+ * when `complete`, every match of the search the pick came from: a namesake
+ * matches it too, so it would be there. A page that left matches out proves
+ * nothing, and the id is written.
  */
 export function mentionedDraft(
   draft: string,
   bot: Pick<MentionableBot, 'id' | 'name'>,
   bots: readonly Pick<MentionableBot, 'id' | 'name'>[],
+  complete: boolean,
 ): string {
-  const shared = bots.some((other) => other.id !== bot.id && other.name === bot.name);
+  const shared = !complete || bots.some((other) => other.id !== bot.id && other.name === bot.name);
   const mention = shared ? `@${bot.name} (bot ${bot.id}) ` : `@${bot.name} `;
   // A function, so a `$&` or `$$` in a name is written as itself.
   return draft.replace(/@[^\s@]*$/u, () => mention);
