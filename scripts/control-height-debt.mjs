@@ -12,8 +12,7 @@ export const CONTROL_HEIGHT_DEBT = new Map([]);
 /**
  * What the scanner lists that is not a control standing in a row of
  * controls, so it is not debt: each file's count and why. A file here is
- * held to its count like the debt; a new entry needs the campaign's ledger
- * to say what it is ("Not a control").
+ * held to its count like the debt; a new entry says why beside it.
  */
 export const NOT_A_CONTROL = new Map([
   [

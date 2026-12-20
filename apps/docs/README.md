@@ -22,7 +22,7 @@ docs/
 ├── deployment/          # tier 1 (VPS) and tier 2 (Kubernetes)
 ├── tooling/             # CLI, MCP, permissions
 └── errors.md            # the RFC 7807 error catalog, one row per code
-sidebars.ts              # the navigation; wrap optional apps in oppenheimer markers
+sidebars.ts              # the navigation
 ```
 
 `docs/errors.md` is a contract: a new API error code needs a row here, and
