@@ -10,6 +10,10 @@ interface NamedProject {
 export interface ProjectFieldSearch {
   /** The first projects that match the settled search. */
   projects: readonly NamedProject[];
+  /** The project last picked from an answer, named once the search has moved on. */
+  picked: NamedProject | null;
+  /** A project was picked: the search remembers it by its row in the answer. */
+  onPicked: (projectId: string) => void;
   onQueryChange: (query: string) => void;
   loading: boolean;
   /** How many match past the ones offered. */
@@ -24,8 +28,9 @@ export interface ProjectFieldSearch {
  * workspace with many projects is one field rather than a wall of pills.
  *
  * With `search`, the API searches: the options are the picked project, named
- * from `projects`, then the answer to what is typed, with how many more match
- * under them and a read that failed said with Try again.
+ * from `projects` or the search's remembered pick, then the answer to what is
+ * typed, with how many more match under them and a read that failed said with
+ * Try again.
  */
 export function ProjectSelectRow({
   label,
@@ -41,7 +46,9 @@ export function ProjectSelectRow({
   onChange: (projectId: string) => void;
 }) {
   const { t } = useTranslation();
-  const picked = projects.find((project) => project.id === value);
+  const picked =
+    projects.find((project) => project.id === value) ??
+    (search?.picked?.id === value ? search.picked : undefined);
   const options = search
     ? [...(picked ? [picked] : []), ...search.projects].filter(
         (project, index, all) => all.findIndex((other) => other.id === project.id) === index,
@@ -57,7 +64,10 @@ export function ProjectSelectRow({
         emptyText={(query) => t('common.search.noMatch', { query })}
         value={value}
         options={options.map((project) => ({ value: project.id, label: project.name }))}
-        onValueChange={onChange}
+        onValueChange={(projectId) => {
+          search?.onPicked(projectId);
+          onChange(projectId);
+        }}
         search={
           search
             ? {

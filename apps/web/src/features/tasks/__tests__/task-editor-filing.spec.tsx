@@ -20,13 +20,14 @@ vi.mock('@oppenheimer/frontend-core/react', () => ({
   useErrorMessage: () => (_error: unknown, fallback: string) => ({ message: fallback }),
 }));
 
-const { P_FAR, M_FAR, P_NEAR, M_NEAR, P_NONE, M_PAST } = vi.hoisted(() => ({
+const { P_FAR, M_FAR, P_NEAR, M_NEAR, P_NONE, M_PAST, P_FOUND } = vi.hoisted(() => ({
   P_FAR: '00000000-0000-4000-8000-000000000001',
   M_FAR: '00000000-0000-4000-8000-000000000002',
   P_NEAR: '00000000-0000-4000-8000-000000000003',
   M_NEAR: '00000000-0000-4000-8000-000000000004',
   P_NONE: '00000000-0000-4000-8000-000000000005',
   M_PAST: '00000000-0000-4000-8000-000000000006',
+  P_FOUND: '00000000-0000-4000-8000-000000000007',
 }));
 
 const state = vi.hoisted(() => ({
@@ -49,77 +50,89 @@ const state = vi.hoisted(() => ({
 
 const writer = () => ({ mutate: state.create, isPending: false, error: null });
 
-vi.mock('@oppenheimer/frontend-consumer/react', () => ({
-  useCreateTask: () => writer(),
-  useUpdateTask: () => writer(),
-  useDeleteTask: () => writer(),
-  useVoiceDictation: () => ({ available: false, transcribe: async () => null }),
-  useSuspenseTaskDialog: () => ({
-    task: undefined,
-    projects: [
-      ...(state.walkHasUnassigned ? [{ id: P_NONE, name: 'Unassigned', isUnassigned: true }] : []),
-      { id: P_NEAR, name: 'Near', isUnassigned: false },
-    ] as unknown as ProjectEntity[],
-    milestones: [{ id: M_NEAR, name: 'Near milestone', projectId: P_NEAR }],
-    error: null,
-  }),
-  useProject: (id: string | undefined) => ({
-    data: id === P_FAR ? { id: P_FAR, name: 'Far project', isUnassigned: false } : undefined,
-  }),
-  useProjectsBySlugs: (slugs: string[]) =>
-    state.unassignedFailed && slugs.includes('unassigned')
-      ? {
-          data: undefined,
-          isPlaceholderData: false,
-          isFetching: false,
-          isError: true,
-          error: new Error('network down'),
-          refetch: state.refetchUnassigned,
-        }
-      : slugs.includes('unassigned') && !state.unassignedPending
+vi.mock('@oppenheimer/frontend-consumer/react', async () => {
+  const { useState } = await import('react');
+  return {
+    useCreateTask: () => writer(),
+    useUpdateTask: () => writer(),
+    useDeleteTask: () => writer(),
+    useVoiceDictation: () => ({ available: false, transcribe: async () => null }),
+    useSuspenseTaskDialog: () => ({
+      task: undefined,
+      projects: [
+        ...(state.walkHasUnassigned
+          ? [{ id: P_NONE, name: 'Unassigned', isUnassigned: true }]
+          : []),
+        { id: P_NEAR, name: 'Near', isUnassigned: false },
+      ] as unknown as ProjectEntity[],
+      milestones: [{ id: M_NEAR, name: 'Near milestone', projectId: P_NEAR }],
+      error: null,
+    }),
+    useProject: (id: string | undefined) => ({
+      data: id === P_FAR ? { id: P_FAR, name: 'Far project', isUnassigned: false } : undefined,
+    }),
+    useProjectsBySlugs: (slugs: string[]) =>
+      state.unassignedFailed && slugs.includes('unassigned')
         ? {
-            data: [{ id: P_NONE, name: 'Unassigned', isUnassigned: true }],
+            data: undefined,
             isPlaceholderData: false,
             isFetching: false,
+            isError: true,
+            error: new Error('network down'),
+            refetch: state.refetchUnassigned,
           }
-        : { data: undefined, isPlaceholderData: false, isFetching: slugs.length > 0 },
-  useMilestone: (id: string | undefined) =>
-    state.farFailed && id === M_FAR
-      ? {
-          data: undefined,
-          isPending: false,
-          isError: true,
-          error: new Error('network down'),
-          refetch: state.refetchMilestone,
-        }
-      : id === M_FAR && !state.farPending
-        ? { data: state.far, isPending: false }
-        : { data: undefined, isPending: id !== undefined },
-  // The API's milestones of the project searched: one past the walk of the milestones.
-  useMilestonePicker: (projectIds?: readonly string[]) => {
-    state.milestoneScopes.push(projectIds);
-    return {
-      items: projectIds?.includes(P_NEAR)
-        ? [{ id: M_PAST, name: 'Past the walk', projectId: P_NEAR }]
-        : [],
-      search: vi.fn(),
-      query: '',
-      loading: false,
-      more: 0,
-      failed: null,
-      retry: vi.fn(),
-    };
-  },
-  useProjectPicker: () => ({
-    items: [],
-    search: vi.fn(),
-    query: '',
-    loading: false,
-    more: 0,
-    failed: null,
-    retry: vi.fn(),
-  }),
-}));
+        : slugs.includes('unassigned') && !state.unassignedPending
+          ? {
+              data: [{ id: P_NONE, name: 'Unassigned', isUnassigned: true }],
+              isPlaceholderData: false,
+              isFetching: false,
+            }
+          : { data: undefined, isPlaceholderData: false, isFetching: slugs.length > 0 },
+    useMilestone: (id: string | undefined) =>
+      state.farFailed && id === M_FAR
+        ? {
+            data: undefined,
+            isPending: false,
+            isError: true,
+            error: new Error('network down'),
+            refetch: state.refetchMilestone,
+          }
+        : id === M_FAR && !state.farPending
+          ? { data: state.far, isPending: false }
+          : { data: undefined, isPending: id !== undefined },
+    // The API's milestones of the project searched: one past the walk of the milestones.
+    useMilestonePicker: (projectIds?: readonly string[]) => {
+      state.milestoneScopes.push(projectIds);
+      return {
+        items: projectIds?.includes(P_NEAR)
+          ? [{ id: M_PAST, name: 'Past the walk', projectId: P_NEAR }]
+          : [],
+        search: vi.fn(),
+        query: '',
+        loading: false,
+        more: 0,
+        failed: null,
+        retry: vi.fn(),
+      };
+    },
+    // The API's project search: with something typed, the one project past the walk that matches.
+    useProjectPicker: () => {
+      const [query, search] = useState('');
+      return {
+        items:
+          query && 'far found'.includes(query.toLowerCase())
+            ? [{ id: P_FOUND, name: 'Far found', isUnassigned: false }]
+            : [],
+        search,
+        query,
+        loading: false,
+        more: 0,
+        failed: null,
+        retry: vi.fn(),
+      };
+    },
+  };
+});
 
 afterEach(() => {
   cleanup();
@@ -234,5 +247,29 @@ describe('TaskEditor: the Milestone field', () => {
       projectId: P_NEAR,
       milestoneId: M_PAST,
     });
+  });
+});
+
+/**
+ * The Project field searches the API, so it can pick a project past the walk
+ * of every project. A regression named the field from the walk and the
+ * search's answer only: once the search cleared, the field said Choose
+ * project while the form still filed the task under the hidden pick.
+ */
+describe('TaskEditor: the Project field', () => {
+  it('keeps naming a project picked from the search once the search clears', async () => {
+    render(<TaskEditor onClose={vi.fn()} onStartSession={vi.fn()} />);
+    const field = screen.getByRole('button', { name: 'tasks.dialog.project' });
+    fireEvent.click(field);
+    fireEvent.change(await screen.findByPlaceholderText('common.search.projects'), {
+      target: { value: 'far' },
+    });
+    fireEvent.click(await screen.findByRole('option', { name: 'Far found' }));
+
+    fireEvent.click(field);
+    fireEvent.change(await screen.findByPlaceholderText('common.search.projects'), {
+      target: { value: '' },
+    });
+    await waitFor(() => expect(field.textContent).toContain('Far found'));
   });
 });
