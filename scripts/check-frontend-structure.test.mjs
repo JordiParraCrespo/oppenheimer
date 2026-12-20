@@ -32,6 +32,7 @@ function check(files, extra = {}) {
   mkdirSync(join(root, 'scripts'));
   for (const script of [
     'check-frontend-structure.mjs',
+    'list-reads.mjs',
     'query-state-slots.mjs',
     'skeleton-shape.mjs',
     'skeleton-slab-debt.mjs',
@@ -86,6 +87,26 @@ export function ThingList() {
   });
   assert.equal(status, 0, report);
   assert.match(report, /conform/);
+});
+
+// Two pickers sent `{ limit: 100 }` and could not reach the 101st project.
+test('a fixed limit in a client, the product package included, is reported unless a note bounds it', () => {
+  const capped = check(
+    { 'src/features/things/hooks/use-thing-names.ts': 'export const QUERY = { limit: 100 };\n' },
+    {
+      'packages/frontend/consumer/src/modules/things/things.repository.ts':
+        'export const FIRST = { limit: 50 };\n',
+    },
+  );
+  assert.equal(capped.status, 1);
+  assert.match(capped.report, /use-thing-names\.ts:1: a fixed `limit`/);
+  assert.match(capped.report, /things\.repository\.ts:1: a fixed `limit`/);
+
+  const bounded = check({
+    'src/features/things/hooks/use-thing-names.ts':
+      '// Bounded: three are named and the total counts the rest\nexport const QUERY = { limit: 3 };\n',
+  });
+  assert.equal(bounded.status, 0, bounded.report);
 });
 
 test('a screen that subscribes only to feed one section is reported', () => {
