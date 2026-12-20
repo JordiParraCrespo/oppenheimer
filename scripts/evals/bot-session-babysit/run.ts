@@ -80,7 +80,7 @@ function tools(item: Case): EvalTool[] {
   const nothing = null as never;
   const definitions: BotToolDefinition[] = [
     ...new BotHostToolsFactory(nothing, nothing, nothing).definitions(),
-    ...new BotSessionToolsFactory(nothing, nothing, nothing, nothing, nothing).definitions(),
+    ...new BotSessionToolsFactory(nothing, nothing, nothing, nothing).definitions(),
     ...new BotNoticeToolsFactory(nothing, nothing).definitions(),
   ];
   return TOOLS.map((name) => {

@@ -24,6 +24,7 @@ import { NO_PERMISSIONS, permissionsOf } from '../../domain/bot-tool-permission.
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
 import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
 import { BotSessionLinkResolver } from '../bot-session-link.resolver';
+import { BotSessionStartResolver } from '../bot-session-start.resolver';
 import { BotSessionToolsFactory } from '../bot-session-tools.factory';
 import { BotSessionWaitResolver } from '../bot-session-wait.resolver';
 import type { BotSessionWatchResolver } from '../bot-session-watch.resolver';
@@ -249,11 +250,16 @@ function setup(
     queryBus as unknown as QueryBus,
     commandBus as unknown as CommandBus,
     watches as unknown as BotSessionWatchResolver,
-    new BotSessionWaitResolver(queryBus as unknown as QueryBus),
-    new BotSessionLinkResolver({ getOrThrow: () => 'https://console.example' } as Pick<
-      ConfigService,
-      'getOrThrow'
-    > as ConfigService),
+    new BotSessionStartResolver(
+      queryBus as unknown as QueryBus,
+      commandBus as unknown as CommandBus,
+      watches as unknown as BotSessionWatchResolver,
+      new BotSessionWaitResolver(queryBus as unknown as QueryBus),
+      new BotSessionLinkResolver({ getOrThrow: () => 'https://console.example' } as Pick<
+        ConfigService,
+        'getOrThrow'
+      > as ConfigService),
+    ),
   );
   const call = (name: string, input: unknown) => {
     const definition = factory.definitions().find((candidate) => candidate.name === name);

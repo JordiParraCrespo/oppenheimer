@@ -13,6 +13,7 @@ import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { BotHostToolsFactory } from '../../apps/api/src/bots-chat/application/bot-host-tools.factory';
 import { BotPlanToolsFactory } from '../../apps/api/src/bots-chat/application/bot-plan-tools.factory';
 import { BotSessionLinkResolver } from '../../apps/api/src/bots-chat/application/bot-session-link.resolver';
+import { BotSessionStartResolver } from '../../apps/api/src/bots-chat/application/bot-session-start.resolver';
 import { BotSessionToolsFactory } from '../../apps/api/src/bots-chat/application/bot-session-tools.factory';
 import type {
   BotToolContext,
@@ -451,7 +452,12 @@ export function workspace(spec: WorkspaceSpec): Workspace {
   const areas = [
     new BotHostToolsFactory(queryBus, commandBus, links),
     new BotPlanToolsFactory(queryBus, commandBus),
-    new BotSessionToolsFactory(queryBus, commandBus, watches as never, {} as never, links),
+    new BotSessionToolsFactory(
+      queryBus,
+      commandBus,
+      watches as never,
+      new BotSessionStartResolver(queryBus, commandBus, watches as never, {} as never, links),
+    ),
   ];
   const definitions = areas.flatMap((area) =>
     area.definitions().map((definition) => ({ group: area.group, definition })),
