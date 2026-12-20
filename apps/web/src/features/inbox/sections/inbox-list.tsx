@@ -206,7 +206,7 @@ export function InboxList() {
               <Button
                 variant="ghost"
                 size="sm"
-                disabled={reload.refreshing}
+                pending={reload.refreshing}
                 onClick={reload.refresh}
               >
                 {t('common.retry')}
