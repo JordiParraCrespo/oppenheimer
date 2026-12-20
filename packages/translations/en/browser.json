@@ -991,7 +991,8 @@
       },
       "loadMore": "Load more projects",
       "loadingMore": "Loading projects…",
-      "moreFailed": "Could not load more projects."
+      "moreFailed": "Could not load more projects.",
+      "sessionsFailed": "Could not load your sessions, so no project says what it is running."
     },
     "detail": {
       "back": "Projects",

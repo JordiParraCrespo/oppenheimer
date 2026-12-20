@@ -46,7 +46,9 @@ const STATUS_KEY = {
  * the API, once typing settles; the cards on screen stay until the answer
  * comes. A card it hides leaves the selection, so Select all and Delete only
  * reach the cards in view. The sessions behind each card's status are read on
- * their own: a card says Idle, and takes no checkbox, until they answer.
+ * their own: a card says Idle, and takes no checkbox, until they answer; a
+ * read of them that failed is said above the cards with Retry, and the cards
+ * then say no status at all.
  */
 export function ProjectsList({ query = '', onNew }: { query?: string; onNew: () => void }) {
   const { t } = useTranslation();
@@ -55,7 +57,8 @@ export function ProjectsList({ query = '', onNew }: { query?: string; onNew: () 
   );
   const list = useSuspenseProjectFeed(sessionSearchOf(term, t('projects.unassigned')));
   const projects = list.rows;
-  const { data: read } = useSessions();
+  const sessionsRead = useSessions();
+  const read = sessionsRead.data;
   const sessions = read ?? [];
   const nameOf = (project: ProjectEntity) =>
     project.isUnassigned ? t('projects.unassigned') : project.name;
@@ -68,7 +71,22 @@ export function ProjectsList({ query = '', onNew }: { query?: string; onNew: () 
     : [];
   const selection = useMultiSelection(pickable);
   const [deleting, setDeleting] = useState<ProjectEntity[] | null>(null);
-  const alert = <ErrorAlert error={list.error} fallback={t('projects.list.loadFailed')} />;
+  // A sessions read that failed is said with Retry, never drawn as every project Idle.
+  const sessionsFailed = sessionsRead.isError && read === undefined;
+  const alert = (
+    <>
+      <ErrorAlert error={list.error} fallback={t('projects.list.loadFailed')} />
+      <ErrorAlert
+        error={sessionsFailed ? sessionsRead.error : null}
+        fallback={t('projects.list.sessionsFailed')}
+        action={
+          <Button variant="ghost" size="sm" onClick={() => void sessionsRead.refetch()}>
+            {t('common.retry')}
+          </Button>
+        }
+      />
+    </>
+  );
 
   if (term && projects.length === 0) {
     return (
@@ -118,9 +136,11 @@ export function ProjectsList({ query = '', onNew }: { query?: string; onNew: () 
               name={name}
               meta={projectRepositoriesLine(project) || t('projects.list.noRepositories')}
               status={
-                <StatusDot density="compact" state={status}>
-                  {t(STATUS_KEY[status])}
-                </StatusDot>
+                sessionsFailed ? undefined : (
+                  <StatusDot density="compact" state={status}>
+                    {t(STATUS_KEY[status])}
+                  </StatusDot>
+                )
               }
               selected={picked}
               selecting={selection.any}

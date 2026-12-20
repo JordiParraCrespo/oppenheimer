@@ -27,6 +27,9 @@ const api = vi.hoisted(() => ({
   searched: [] as unknown[],
   hasMore: false,
   moreError: null as Error | null,
+  /** The sessions read failed before it ever answered. */
+  sessionsError: null as Error | null,
+  refetchSessions: vi.fn(),
 }));
 
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
@@ -45,7 +48,15 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
       error: null,
     };
   },
-  useSessions: () => ({ data: api.sessions }),
+  useSessions: () =>
+    api.sessionsError
+      ? {
+          data: undefined,
+          isError: true,
+          error: api.sessionsError,
+          refetch: api.refetchSessions,
+        }
+      : { data: api.sessions, isError: false, error: null, refetch: api.refetchSessions },
   useArchiveProject: () => ({ mutateAsync: api.archive }),
 }));
 
@@ -71,6 +82,8 @@ beforeEach(() => {
   api.hasMore = false;
   api.moreError = null;
   api.loadMore.mockReset();
+  api.sessionsError = null;
+  api.refetchSessions.mockReset();
 });
 
 afterEach(cleanup);
@@ -155,5 +168,21 @@ describe('Projects bulk delete', () => {
     expect(screen.getByText('Atlas')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
     expect(api.loadMore).toHaveBeenCalledOnce();
+  });
+});
+
+/**
+ * Each card's status and checkbox come from the sessions, read apart from the
+ * projects. A regression drew a sessions read that failed as no sessions:
+ * every project Idle, no checkbox, nothing said and no way to ask again.
+ */
+describe('Projects when the sessions read failed', () => {
+  it('says so with Retry, and no card claims to be Idle', () => {
+    api.sessionsError = new Error('down');
+    render(<ProjectsList onNew={vi.fn()} />);
+
+    expect(screen.queryByText('projects.list.status.idle')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
+    expect(api.refetchSessions).toHaveBeenCalledOnce();
   });
 });

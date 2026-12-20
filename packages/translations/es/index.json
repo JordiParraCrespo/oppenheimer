@@ -1001,7 +1001,8 @@
       },
       "loadMore": "Cargar más proyectos",
       "loadingMore": "Cargando proyectos…",
-      "moreFailed": "No se han podido cargar más proyectos."
+      "moreFailed": "No se han podido cargar más proyectos.",
+      "sessionsFailed": "No se pudieron cargar tus sesiones, así que ningún proyecto dice qué tiene en marcha."
     },
     "detail": {
       "back": "Proyectos",
