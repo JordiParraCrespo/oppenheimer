@@ -81,7 +81,7 @@ The composer's **approval level** is a preset, as for sessions:
 
 - **Ask for approval**: what reaches outside Oppenheimer asks (sessions, GitHub writes, creating bots, sends).
 - **Auto** (the default): a reviewer reads each call that would ask against your own messages and instructions, never what the bot read. What you asked for runs ("Auto-approved: …"); anything risky or unasked asks, with its reason. A tool set to **Ask**, an ask rule, or a call that always asks or escalates still asks.
-- **Full access**: nothing asks but a tool set to **Ask** and an ask rule. Sending mail, submitting in a browser and sharing a page run without a card too.
+- **Full access**: nothing asks but a tool set to **Ask** and an ask rule.
 
 **Settings → Permissions** overrides any tool with **Allow**, **Ask** or **Off** (Off hides it from the bot).
 

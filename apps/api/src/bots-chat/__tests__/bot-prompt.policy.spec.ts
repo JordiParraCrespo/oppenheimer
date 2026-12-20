@@ -506,7 +506,7 @@ describe('composeBotSystemPrompt', () => {
       ...base,
       tools: [
         { name: 'remember', description: 'Saves one fact.' },
-        { name: 'start_session', description: 'Starts one.' },
+        { name: 'sessions_start', description: 'Starts one.' },
       ],
     });
     const headings = [

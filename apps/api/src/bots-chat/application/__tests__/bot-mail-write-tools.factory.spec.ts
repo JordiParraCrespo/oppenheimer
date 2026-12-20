@@ -150,7 +150,7 @@ describe('BotMailWriteToolsFactory', () => {
   // What breaks these: the one send tool losing either of its two sources,
   // a message written here or a draft already in Gmail.
   it('plans a draft as it stands when given its draft_id, without a body', async () => {
-    const { context, request, definition, queryBus } = setup('full');
+    const { context, request, definition, queryBus } = setup('auto');
     const execute = queryBus.execute as unknown as ReturnType<typeof vi.fn>;
     const answer = execute.getMockImplementation();
     execute.mockImplementation(async (query: unknown) =>
