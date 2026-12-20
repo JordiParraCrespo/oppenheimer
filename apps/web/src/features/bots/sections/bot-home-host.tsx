@@ -42,7 +42,7 @@ export function BotHomeHost({ botId }: { botId: string }) {
                 </EmptyState.Description>
               </EmptyState.Header>
               <EmptyState.Content>
-                <Button variant="secondary" size="sm" render={<Link to="/settings/hosts/new" />}>
+                <Button size="sm" render={<Link to="/settings/hosts/new" />}>
                   {t('bots.settings.homeHost.addHost')}
                 </Button>
               </EmptyState.Content>
