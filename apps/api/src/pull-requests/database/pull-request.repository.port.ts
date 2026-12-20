@@ -41,7 +41,7 @@ export interface StoredPullRequest {
   closedAt: Date | null;
   /** When GitHub last listed or answered for it. */
   syncedAt: Date;
-  /** When GitHub last answered for it whole, its parts read. */
+  /** When GitHub last answered for it, its parts read: whole only when `gaps` holds no "not now" (`isReadWhole`). */
   readAt: Date;
 }
 
@@ -126,7 +126,7 @@ export interface PullRequestRepositoryPort {
     writtenAt: Date;
     sweepBefore: Date | null;
   }): Promise<void>;
-  /** The version of GitHub's answer each stored pull request of the repository holds, and when it was read whole. */
+  /** The version of GitHub's answer each stored pull request of the repository holds, when it was read, and what of its parts GitHub refused then. */
   storedVersionsForSystem(
     organizationId: string,
     githubRepoId: number,

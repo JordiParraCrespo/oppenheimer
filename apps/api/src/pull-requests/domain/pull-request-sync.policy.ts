@@ -234,10 +234,21 @@ export function walkStepOf(input: {
   };
 }
 
-/** What a stored row holds of GitHub's answer: its version, and when it was last read whole. */
+/** What a stored row holds of GitHub's answer: its version, when it was last read, and what of its parts GitHub refused then. */
 export interface StoredVersion {
   githubUpdatedAt: Date;
   readAt: Date;
+  /** The refusals of the parts that read left unread (its `gaps`); none when it was read whole. */
+  gapRefusals: readonly GithubRefusalCode[];
+}
+
+/**
+ * Whether the row was read whole: GitHub said "not now" to none of its parts.
+ * A part it refused for good (no access to checks, say) is an answer, and
+ * reading it again gets the same one.
+ */
+export function isReadWhole(stored: StoredVersion): boolean {
+  return !stored.gapRefusals.some((refusal) => refusal === 'rate_limited' || refusal === 'failed');
 }
 
 /**
@@ -254,7 +265,8 @@ export const READ_FRESH_MS = 15 * MINUTE;
 /**
  * Whether the pull request was read whole at its listed version earlier in
  * this walk, or within `READ_FRESH_MS` before it began: one that was is not
- * read again.
+ * read again. One stored with a part GitHub said "not now" to (a webhook's
+ * refresh or a walk that gave up on it) is read again by the next walk.
  */
 export function isReadFresh(
   stored: StoredVersion | undefined,
@@ -263,6 +275,7 @@ export function isReadFresh(
 ): boolean {
   return (
     stored !== undefined &&
+    isReadWhole(stored) &&
     stored.readAt.getTime() >= walkStartedAt.getTime() - READ_FRESH_MS &&
     stored.githubUpdatedAt.getTime() >= Date.parse(listedUpdatedAt)
   );

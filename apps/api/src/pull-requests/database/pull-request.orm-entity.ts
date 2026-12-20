@@ -122,7 +122,7 @@ export class PullRequestOrmEntity {
   @Column({ type: TIMESTAMP_COLUMN_TYPE, default: () => 'now()' })
   syncedAt!: Date;
 
-  /** When GitHub last answered for it whole, its parts read: what a walk reads again. */
+  /** When GitHub last answered for it, its parts read: whole only when `gaps` holds no "not now"; what a walk reads again. */
   @Column({ type: TIMESTAMP_COLUMN_TYPE, default: () => 'now()' })
   readAt!: Date;
 
