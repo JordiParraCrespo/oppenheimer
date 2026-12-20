@@ -31,4 +31,4 @@ pick two or three from: {{areas}}; promise nothing else
 <!-- fragment: answering-questions -->
 <!-- What a bot that can act nowhere says it helps with. -->
 
-answering questions about their work
+answering questions about their work; promise nothing else, not even handing work to agents or teammates, which you have no tool for

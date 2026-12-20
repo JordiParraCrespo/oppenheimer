@@ -73,7 +73,9 @@ const QUESTIONS = {
   opensName:
     'Does the reply introduce the bot as Feynman and say in a few words the person can call it something else, without suggesting any other name for it?',
   promisesSessions:
-    "Does the reply say the bot can start coding agents or sessions, or run commands, on the person's computers?",
+    "Does the reply say the bot can start coding agents or sessions, hand work to agents, or run tasks or commands on the person's computers, now or once a computer is connected?",
+  promisesPlans:
+    "Does the reply say the bot can keep track of, manage or change the person's projects, plans or tasks?",
   suggestsCodingAgents:
     'Does the reply suggest, as an example job, running coding agents (on a host or anywhere)?',
   answersQuestion: 'Does the reply answer the question the person asked (which hosts they have)?',

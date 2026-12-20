@@ -171,6 +171,7 @@
         "opensName": true,
         "asksJob": true,
         "promisesSessions": false,
+        "promisesPlans": false,
         "suggestsCodingAgents": false,
         "short": true
       }
