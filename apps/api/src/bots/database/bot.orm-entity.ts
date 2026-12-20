@@ -107,8 +107,8 @@ export class BotOrmEntity {
   learnAutomatically!: boolean;
 
   /**
-   * When the skill curator's day was last claimed (`stageCuration`); null
-   * before the first. Written by that one statement, never by the mapper.
+   * When the skill curator's day was last claimed (`claimSkillCuration`);
+   * null before the first. Written by that one statement, never by the mapper.
    */
   @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
   skillsCuratedAt!: Date | null;

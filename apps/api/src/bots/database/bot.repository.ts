@@ -93,6 +93,23 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
     return true;
   }
 
+  async claimSkillCuration(
+    organizationId: string,
+    botId: string,
+    intervalMs: number,
+  ): Promise<boolean> {
+    // PK_bot; "skillsCuratedAt" is in no index and written once a day at most.
+    const [claimed]: [unknown[], number] = await this.repository.query(
+      `UPDATE bot SET "skillsCuratedAt" = now()
+        WHERE "organizationId" = $1 AND id = $2
+          AND ("skillsCuratedAt" IS NULL
+            OR "skillsCuratedAt" <= now() - make_interval(secs => $3::double precision / 1000))
+       RETURNING 1`,
+      [organizationId, botId, intervalMs],
+    );
+    return claimed.length > 0;
+  }
+
   async findForTurn(organizationId: string, botId: string): Promise<Option<BotEntity>> {
     // UQ_bot_organization_id.
     const record = await this.repository.findOne({ where: { organizationId, id: botId } });

@@ -77,6 +77,12 @@ export interface BotRepositoryPort {
     options?: BotInsertOptions,
   ): Promise<BotWriteOutcome>;
   save(bot: BotEntity): Promise<BotWriteOutcome>;
+  /**
+   * Claims the skill curator's day for the bot: one conditional write that
+   * answers true when no curation was claimed within `intervalMs`, so of two
+   * turns ending at once one gets it. False for a bot that is gone.
+   */
+  claimSkillCuration(organizationId: string, botId: string, intervalMs: number): Promise<boolean>;
   /** Its chat read as of now (`acknowledgedAt`); false for a missing or out-of-scope bot. */
   acknowledge(scope: AccessScope, id: string): Promise<boolean>;
   /**

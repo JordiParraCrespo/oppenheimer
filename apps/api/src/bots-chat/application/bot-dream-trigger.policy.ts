@@ -3,7 +3,7 @@ import { BOT_DREAM_INTERVAL_MS } from '@oppenheimer/shared';
 import { BOT_REPOSITORY, BOT_SKILL_REPOSITORY } from '../../bots/bots.di-tokens';
 import type { BotRepositoryPort } from '../../bots/database/bot.repository.port';
 import type { BotSkillRepositoryPort } from '../../bots/database/bot-skill.repository.port';
-import { BOT_MEMORY_DREAM_REPOSITORY } from '../bots-chat.di-tokens';
+import { BOT_MEMORY_DREAM_REPOSITORY, BOT_SKILL_CURATIONS } from '../bots-chat.di-tokens';
 import type { BotMemoryDreamRepositoryPort } from '../database/bot-memory-dream.repository.port';
 import { shouldDream } from '../domain/bot-dream.policy';
 import {
@@ -12,6 +12,7 @@ import {
   curationCandidates,
 } from '../domain/bot-skill-curation.policy';
 import type { BotTurnEntity } from '../domain/bot-turn.entity';
+import type { BotSkillCurationsPort } from '../infrastructure/bot-skill-curations.port';
 
 /**
  * After a turn ends: whether the bot has written enough to its memory since its
@@ -29,6 +30,7 @@ export class BotDreamTriggerPolicy {
     @Inject(BOT_REPOSITORY) private readonly bots: BotRepositoryPort,
     @Inject(BOT_MEMORY_DREAM_REPOSITORY) private readonly dreams: BotMemoryDreamRepositoryPort,
     @Inject(BOT_SKILL_REPOSITORY) private readonly skills: BotSkillRepositoryPort,
+    @Inject(BOT_SKILL_CURATIONS) private readonly curations: BotSkillCurationsPort,
   ) {}
 
   /** Whether a dream was staged; the skill curation, its second half, is asked about either way. */
@@ -68,7 +70,9 @@ export class BotDreamTriggerPolicy {
    * The dream's second half: once a day at most, and only for a bot that
    * learns on its own and keeps a skill of its own the person has not pinned,
    * a curation of its skills, staged to run once the bot has been idle a while
-   * (`BOT_SKILL_CURATE_DELAY_MS`). The day is claimed in the staging write.
+   * (`BOT_SKILL_CURATE_DELAY_MS`). The day is claimed on the bot first
+   * (`claimSkillCuration`): a staging that then fails loses that day's run,
+   * never runs it twice.
    */
   private async curateSkills(
     turn: BotTurnEntity,
@@ -78,11 +82,13 @@ export class BotDreamTriggerPolicy {
     if (!learns) return;
     const skills = await this.skills.findAllForTurn(turn.organizationId, turn.botId);
     if (curationCandidates(skills).length === 0) return;
-    await this.dreams.stageCuration(
-      turn.organizationId,
-      turn.botId,
-      { intervalMs: BOT_SKILL_CURATE_INTERVAL_MS, delayMs: BOT_SKILL_CURATE_DELAY_MS },
-      correlationId,
-    );
+    const { organizationId, botId } = turn;
+    if (
+      !(await this.bots.claimSkillCuration(organizationId, botId, BOT_SKILL_CURATE_INTERVAL_MS))
+    ) {
+      return;
+    }
+    const at = new Date(Date.now() + BOT_SKILL_CURATE_DELAY_MS);
+    await this.curations.stage({ organizationId, botId }, at, correlationId);
   }
 }

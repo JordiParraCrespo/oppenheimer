@@ -63,6 +63,14 @@ export class BotSkillOrmEntity {
   @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
   lastUsedAt!: Date | null;
 
+  /** When the person last ran it as `/<name>`: such a skill is never archived as unused. */
+  @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
+  commandRunAt!: Date | null;
+
+  /** The skill a merge archived it into; null otherwise. */
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  mergedInto!: string | null;
+
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;
 

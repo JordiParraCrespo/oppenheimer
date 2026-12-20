@@ -1,6 +1,6 @@
 ---
 title: Bot skills and commands
-description: A bot's skills (saved ways of doing a task, run as /<name>, saved by you or by the bot, which also fixes them with patch_skill), the built-in skills oppenheimer and /recap, and the built-in commands /goal /usage /loop /schedule.
+description: A bot's skills (saved ways of doing a task, run as /<name>, saved by you or by the bot, which also fixes them with patch_skill, reviews them after real work and tidies them, with pins and archived skills), the built-in skills oppenheimer and /recap, and the built-in commands /goal /usage /loop /schedule.
 sidebar_position: 5.5
 ---
 
@@ -9,6 +9,14 @@ A **skill** is a saved way of doing one task: when it applies, the steps, how to
 ## Skills the bot saves and fixes
 
 A bot also keeps its skills up to date on its own. After a task that took real work and is likely to come again, it may save how it did it as a skill without being asked, at most one a turn, never for a one-off or anything private, and it says so by name. When a step of a skill it followed turns out wrong or out of date, it fixes that step with `patch_skill` once the task is done and tells you. It changes a skill you wrote only when you ask it to; otherwise it proposes the change in its answer. Each save or fix shows as a line in the chat, and the skill is in **Settings → Skills**, marked as the bot's.
+
+After a turn with real work, or the turn after one that used a skill, the bot also rereads the conversation in the background (a few minutes later, on its own model) and may fix the skill it followed, extend one it has, or save a new one. It does this only when **Learn automatically** is on and its skill tools are allowed without asking, and it never changes a skill you wrote. Nothing is said in the chat; the change shows in **Settings → Skills** and in `/usage` as a skill review.
+
+## Tidying, pins and archived skills
+
+Once a day at most, while the bot is idle, it tidies its own skills: it archives the ones it saved that went unused for 90 days, and merges ones that do the same kind of task into one, archiving the others. It never deletes a skill, and never touches a skill you wrote, one you run with `/` and its name, or one you pinned. Pin a skill with the pin button on its row in **Settings → Skills** to keep it out of tidying.
+
+Archived skills are listed apart in **Settings → Skills**, with the skill each was merged into when there is one. The bot no longer sees them and you cannot run them; **Restore** brings one back. A bot keeps at most 50 skills in use; archived ones do not count, and restoring one needs a free place.
 
 ## Built-in skills
 

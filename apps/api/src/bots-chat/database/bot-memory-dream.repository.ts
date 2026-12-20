@@ -14,8 +14,6 @@ import type {
 
 /** The job that dreams a bot's memory; its payload is `{ organizationId, botId, force }`. */
 export const DREAM_BOT_MEMORY_JOB = 'dream-bot-memory';
-/** The skill curator's job, on the same queue: the dream's second half. */
-export const CURATE_BOT_SKILLS_JOB = 'curate-bot-skills';
 
 /** How long a Tidy now reads as under way without its job settling it: a lost job does not hold the row. */
 const PENDING_FOR = '10 minutes';
@@ -141,37 +139,6 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
       );
       if (claimed.length === 0) return false;
       await this.stageJob(manager, organizationId, botId, false, correlationId);
-      return true;
-    });
-  }
-
-  async stageCuration(
-    organizationId: string,
-    botId: string,
-    timing: { intervalMs: number; delayMs: number },
-    correlationId: string | null,
-  ): Promise<boolean> {
-    return this.outbox.transaction(async (manager) => {
-      // The curator's day, claimed in one conditional write on the bot: of
-      // two turns ending at once, one stages it.
-      const [claimed]: [unknown[], number] = await manager.query(
-        `UPDATE bot SET "skillsCuratedAt" = now()
-          WHERE "organizationId" = $1 AND id = $2
-            AND ("skillsCuratedAt" IS NULL
-              OR "skillsCuratedAt" <= now() - make_interval(secs => $3::double precision / 1000))
-         RETURNING 1`,
-        [organizationId, botId, timing.intervalMs],
-      );
-      if (claimed.length === 0) return false;
-      await this.outbox.stageJob(manager, {
-        queue: QUEUE_NAMES.BOT_DREAMS,
-        jobName: CURATE_BOT_SKILLS_JOB,
-        payload: { organizationId, botId },
-        reason: `bot ${botId}: a day since its skills were last tidied`,
-        aggregateId: botId,
-        correlationId,
-        availableAt: new Date(Date.now() + timing.delayMs),
-      });
       return true;
     });
   }

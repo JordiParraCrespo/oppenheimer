@@ -46,6 +46,11 @@ export class UpdateBotSkillHttpController {
   @ApiResponse({ status: 200, type: BotSkillResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Skill not found', code: 'BOTS_038' })
   @ApiProblemResponse({ status: 409, description: 'The name is taken', code: 'BOTS_039' })
+  @ApiProblemResponse({
+    status: 422,
+    description: 'Restoring it would pass the skills the bot can keep in use',
+    code: 'BOTS_040',
+  })
   async update(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: string,

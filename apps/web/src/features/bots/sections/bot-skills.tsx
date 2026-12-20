@@ -1,9 +1,10 @@
 import { Button, SettingsGroup, SettingsListRow } from '@oppenheimer/design-system-web';
 import type { BotSkillEntity } from '@oppenheimer/frontend-consumer';
-import { useSuspenseBotSkills, useUpdateBotSkill } from '@oppenheimer/frontend-consumer/react';
+import { useSuspenseBotSkills } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
 import {
   BOT_BUILT_IN_SKILL_TEXTS,
+  BOT_SKILLS_MAX,
   type BotBuiltInSkillText,
   builtInSkillsBeside,
 } from '@oppenheimer/shared/schemas/bot-skill';
@@ -33,8 +34,6 @@ export function BotSkills({ botId }: { botId: string }) {
   const archived = skills.filter((skill) => skill.archived);
   // The API reads an archived skill's name as the bot's no longer, so a built-in shows again.
   const builtIns = builtInSkillsBeside(BOT_BUILT_IN_SKILL_TEXTS, inUse);
-  const update = useUpdateBotSkill();
-  const updating = update.isPending ? update.variables?.skillId : undefined;
 
   return (
     <div className="flex flex-col gap-8">
@@ -48,7 +47,6 @@ export function BotSkills({ botId }: { botId: string }) {
           </Button>
         </div>
         <ErrorAlert error={error} fallback={t('bots.settings.skills.loadFailed')} />
-        <ErrorAlert error={update.error} fallback={t('bots.settings.skills.updateFailed')} />
         <SettingsGroup>
           {inUse.length === 0 ? (
             <SettingsListRow muted>
@@ -62,9 +60,8 @@ export function BotSkills({ botId }: { botId: string }) {
             inUse.map((skill) => (
               <BotSkillRow
                 key={skill.id}
+                botId={botId}
                 skill={skill}
-                pinning={updating === skill.id}
-                onPin={() => update.mutate({ id: botId, skillId: skill.id, pinned: !skill.pinned })}
                 onEdit={() => setEditing(skill)}
                 onDelete={() => setDeleting(skill)}
               />
@@ -79,16 +76,15 @@ export function BotSkills({ botId }: { botId: string }) {
               {t('bots.settings.skills.archived.count', { count: archived.length })}
             </h2>
             <p className="m-0 text-[12.5px] text-fg-subtle">
-              {t('bots.settings.skills.archived.hint')}
+              {t('bots.settings.skills.archived.hint', { max: BOT_SKILLS_MAX })}
             </p>
           </div>
           <SettingsGroup>
             {archived.map((skill) => (
               <BotArchivedSkillRow
                 key={skill.id}
+                botId={botId}
                 skill={skill}
-                restoring={updating === skill.id}
-                onRestore={() => update.mutate({ id: botId, skillId: skill.id, archived: false })}
                 onDelete={() => setDeleting(skill)}
               />
             ))}

@@ -35,6 +35,10 @@ export interface BotSkillProps {
   archivedAt: Date | null;
   /** When `use_skill` read it or a slash command ran it; null for never. */
   lastUsedAt: Date | null;
+  /** When the person last ran it as `/<name>`: never archived as unused. */
+  commandRunAt: Date | null;
+  /** The skill a merge archived it into; null otherwise. */
+  mergedInto: string | null;
 }
 
 export type BotSkillChange = Partial<
@@ -46,6 +50,8 @@ export type BotSkillChange = Partial<
   archived?: boolean;
   /** It was used at this time (a merge keeps the latest use of what it merged); never moves back. */
   usedAt?: Date;
+  /** Archived by a merge into this skill, for Settings to say so; only with `archived: true`. */
+  mergedInto?: string;
 };
 
 /**
@@ -82,6 +88,8 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
         pinned: false,
         archivedAt: null,
         lastUsedAt: null,
+        commandRunAt: null,
+        mergedInto: null,
       },
     });
     skill.refuseReservedName();
@@ -92,7 +100,7 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
   copyFor(botId: string): BotSkillEntity {
     return new BotSkillEntity({
       id: randomUUID(),
-      props: { ...this.props, botId, lastUsedAt: null },
+      props: { ...this.props, botId, lastUsedAt: null, commandRunAt: null },
     });
   }
 
@@ -132,12 +140,21 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
   get lastUsedAt(): Date | null {
     return this.props.lastUsedAt;
   }
+  get commandRunAt(): Date | null {
+    return this.props.commandRunAt;
+  }
+  get mergedInto(): string | null {
+    return this.props.mergedInto;
+  }
 
   /** Pinned: kept out of the curator. Pinning an archived skill brings it back. */
   pin(pinned: boolean): void {
     if (pinned && this.props.archivedAt) this.used(new Date());
     this.props.pinned = pinned;
-    if (pinned) this.props.archivedAt = null;
+    if (pinned) {
+      this.props.archivedAt = null;
+      this.props.mergedInto = null;
+    }
     this.setUpdatedAt(new Date());
   }
 
@@ -151,6 +168,7 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
     }
     if (!archived && this.props.archivedAt) this.used(now);
     this.props.archivedAt = archived ? (this.props.archivedAt ?? now) : null;
+    if (!archived) this.props.mergedInto = null;
     this.setUpdatedAt(now);
   }
 
@@ -174,6 +192,7 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
     if (change.usedAt) this.used(change.usedAt);
     if (change.pinned === false) this.pin(false);
     if (change.archived !== undefined) this.archive(change.archived, new Date());
+    if (change.archived && change.mergedInto) this.props.mergedInto = change.mergedInto;
     if (change.pinned === true) this.pin(true);
     if (
       change.name !== undefined ||

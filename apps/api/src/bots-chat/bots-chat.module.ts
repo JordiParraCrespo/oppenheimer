@@ -162,6 +162,7 @@ import {
   BOT_OPENING_MEDIA_READERS,
   BOT_PERMISSION_RULE_REPOSITORY,
   BOT_QUESTION_REPOSITORY,
+  BOT_SKILL_CURATIONS,
   BOT_SKILL_REVIEWS,
   BOT_STALL_CHECKS,
   BOT_STREAM,
@@ -308,6 +309,7 @@ import {
   INNER_BOT_ENGINE,
   MeteredBotEngine,
 } from './infrastructure/metered-bot-engine.adapter';
+import { OutboxBotSkillCurationsAdapter } from './infrastructure/outbox-bot-skill-curations.adapter';
 import { OutboxBotSkillReviewsAdapter } from './infrastructure/outbox-bot-skill-reviews.adapter';
 import { OutboxBotStallChecksAdapter } from './infrastructure/outbox-bot-stall-checks.adapter';
 import { QueryBusOwnerHostsAdapter } from './infrastructure/query-bus-owner-hosts.adapter';
@@ -715,6 +717,7 @@ const queryHandlers: Provider[] = [
     { provide: BOT_SUBSCRIPTION_REPOSITORY, useClass: BotSubscriptionRepository },
     { provide: BOT_STALL_CHECKS, useClass: OutboxBotStallChecksAdapter },
     { provide: BOT_SKILL_REVIEWS, useClass: OutboxBotSkillReviewsAdapter },
+    { provide: BOT_SKILL_CURATIONS, useClass: OutboxBotSkillCurationsAdapter },
     { provide: BOT_FOLLOW_UP_REPOSITORY, useClass: BotFollowUpRepository },
     { provide: BOT_GOAL_REPOSITORY, useClass: BotGoalRepository },
     { provide: BOT_LOOP_REPOSITORY, useClass: BotLoopRepository },

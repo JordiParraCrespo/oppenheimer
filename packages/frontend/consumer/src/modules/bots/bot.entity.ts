@@ -212,6 +212,8 @@ export class BotSkillEntity {
     public readonly pinned = false,
     /** When it was archived: not listed to the bot, not runnable; null while in use. */
     public readonly archivedAt: Date | null = null,
+    /** The skill a merge archived it into; null otherwise. */
+    public readonly mergedInto: string | null = null,
   ) {}
 
   /** Put away by the curator or the person: Settings lists it apart, with Restore. */

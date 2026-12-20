@@ -1,6 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
 import type { BotAuthor } from '@oppenheimer/shared';
+import type { SkillExpectation } from '../../database/bot-skill.repository.port';
 import type { BotSkillChange } from '../../domain/bot-skill.entity';
 
 export class UpdateBotSkillCommand extends CommandBase {
@@ -16,7 +17,7 @@ export class UpdateBotSkillCommand extends CommandBase {
    * gone). For a writer nobody watches, so it never writes over a person's
    * edit made since.
    */
-  readonly expected?: { body: string; source: BotAuthor; pinned?: boolean };
+  readonly expected?: SkillExpectation;
 
   constructor(props: CommandProps<UpdateBotSkillCommand>) {
     super(props);

@@ -38,7 +38,7 @@ export class CreateBotSkillCommandHandler
     const outcome = await this.skills.insert(skill, BOT_SKILLS_MAX);
     if (outcome === 'full') {
       throw new AppError(BotErrors.SKILLS_FULL, {
-        detail: `A bot keeps at most ${BOT_SKILLS_MAX} skills; delete one first`,
+        detail: `A bot keeps at most ${BOT_SKILLS_MAX} skills in use; archive or delete one first`,
       });
     }
     if (outcome === 'taken') {

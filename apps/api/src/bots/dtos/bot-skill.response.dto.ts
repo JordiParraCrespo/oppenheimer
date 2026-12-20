@@ -50,6 +50,14 @@ export class BotSkillResponseDto {
   })
   lastUsedAt!: string | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The skill a merge archived it into; null when archived as unused, by hand, or in use.',
+  })
+  mergedInto!: string | null;
+
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: string;
 

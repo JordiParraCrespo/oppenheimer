@@ -31,6 +31,8 @@ export const BOT_SUBSCRIPTION_REPOSITORY = Symbol('BOT_SUBSCRIPTION_REPOSITORY')
 export const BOT_STALL_CHECKS = Symbol('BOT_STALL_CHECKS');
 /** Where a turn that ended is owed its skill review. */
 export const BOT_SKILL_REVIEWS = Symbol('BOT_SKILL_REVIEWS');
+/** Where a bot is owed its daily skill curation. */
+export const BOT_SKILL_CURATIONS = Symbol('BOT_SKILL_CURATIONS');
 /** The follow-ups bots promised with `check_back`, and the jobs that check them. */
 export const BOT_FOLLOW_UP_REPOSITORY = Symbol('BOT_FOLLOW_UP_REPOSITORY');
 export const BOT_GOAL_REPOSITORY = Symbol('BOT_GOAL_REPOSITORY');

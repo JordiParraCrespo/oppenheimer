@@ -54,7 +54,8 @@ export class CurateBotSkillsCommandHandler
       if (!(await this.write(curation.owner, into, kept))) continue;
       for (const name of merge.from) {
         const from = byName.get(name);
-        if (from && (await this.write(curation.owner, from, { archived: true }))) merged += 1;
+        const change = { archived: true, mergedInto: into.name };
+        if (from && (await this.write(curation.owner, from, change))) merged += 1;
       }
     }
     this.logger.log({ message: "A bot's skills were curated", botId, archived, merged });
@@ -74,7 +75,13 @@ export class CurateBotSkillsCommandHandler
           skillId: skill.id,
           change,
           author: 'bot',
-          expected: { body: skill.body, source: 'bot', pinned: false },
+          // Still the bot's words, still unpinned, and not used since it was read.
+          expected: {
+            body: skill.body,
+            source: 'bot',
+            pinned: false,
+            lastUsedAt: skill.lastUsedAt,
+          },
         }),
       );
       return true;

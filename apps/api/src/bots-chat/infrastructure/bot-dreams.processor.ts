@@ -7,11 +7,9 @@ import { DelayedError, type Job } from 'bullmq';
 import { CurateBotSkillsCommand } from '../commands/curate-bot-skills/curate-bot-skills.command';
 import { DreamBotMemoryCommand } from '../commands/dream-bot-memory/dream-bot-memory.command';
 import { ReviewBotSkillsCommand } from '../commands/review-bot-skills/review-bot-skills.command';
-import {
-  CURATE_BOT_SKILLS_JOB,
-  DREAM_BOT_MEMORY_JOB,
-} from '../database/bot-memory-dream.repository';
+import { DREAM_BOT_MEMORY_JOB } from '../database/bot-memory-dream.repository';
 import { summaryRetryAt } from '../domain/bot-summary.policy';
+import { CURATE_BOT_SKILLS_JOB } from './outbox-bot-skill-curations.adapter';
 import { REVIEW_BOT_SKILLS_JOB } from './outbox-bot-skill-reviews.adapter';
 
 /**

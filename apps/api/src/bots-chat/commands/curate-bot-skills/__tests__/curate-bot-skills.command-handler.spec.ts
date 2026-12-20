@@ -30,6 +30,7 @@ function skill(name: string, lastUsedAt: Date | null = null): BotSkillEntity {
     body: `Steps for ${name}.`,
     lastUsedAt,
     createdAt: new Date('2026-09-01T00:00:00Z'),
+    updatedAt: new Date('2026-09-01T00:00:00Z'),
   } as unknown as BotSkillEntity;
 }
 
@@ -76,13 +77,14 @@ describe('CurateBotSkillsCommandHandler', () => {
         'id-deploy-web',
         { description: 'Deploys.', body: 'Both.', usedAt: new Date('2026-12-18T00:00:00Z') },
       ],
-      ['id-deploy-api', { archived: true }],
+      ['id-deploy-api', { archived: true, mergedInto: 'deploy-web' }],
     ]);
     expect(sent.every((each) => each.author === 'bot')).toBe(true);
     expect(sent[1].expected).toEqual({
       body: 'Steps for deploy-web.',
       source: 'bot',
       pinned: false,
+      lastUsedAt: new Date('2026-11-20T00:00:00Z'),
     });
   });
 

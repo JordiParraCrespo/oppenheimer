@@ -23,6 +23,8 @@ export class BotSkillMapper
     record.pinned = entity.pinned;
     record.archivedAt = entity.archivedAt;
     record.lastUsedAt = entity.lastUsedAt;
+    record.commandRunAt = entity.commandRunAt;
+    record.mergedInto = entity.mergedInto;
     return record;
   }
 
@@ -43,6 +45,8 @@ export class BotSkillMapper
         pinned: record.pinned,
         archivedAt: record.archivedAt,
         lastUsedAt: record.lastUsedAt,
+        commandRunAt: record.commandRunAt,
+        mergedInto: record.mergedInto,
       },
     });
   }
@@ -59,6 +63,7 @@ export class BotSkillMapper
     dto.pinned = entity.pinned;
     dto.archivedAt = entity.archivedAt?.toISOString() ?? null;
     dto.lastUsedAt = entity.lastUsedAt?.toISOString() ?? null;
+    dto.mergedInto = entity.mergedInto;
     dto.createdAt = entity.createdAt.toISOString();
     dto.updatedAt = entity.updatedAt.toISOString();
     return dto;

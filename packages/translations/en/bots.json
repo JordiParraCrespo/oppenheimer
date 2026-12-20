@@ -734,7 +734,9 @@
       "archived": {
         "count_one": "Archived · {{count}}",
         "count_other": "Archived · {{count}}",
-        "hint": "Put away because they went unused or were merged into another skill. The bot no longer sees them, and they still count toward its 50.",
+        "hint": "Put away because they went unused or were merged into another skill. The bot no longer sees them, and they do not count toward its {{max}}.",
+        "merged": "Merged into {{into}} · {{date}}",
+        "restoreFailed": "Could not restore the skill.",
         "meta": "Archived {{date}}",
         "restore": "Restore",
         "restoreNamed": "Restore {{name}}",

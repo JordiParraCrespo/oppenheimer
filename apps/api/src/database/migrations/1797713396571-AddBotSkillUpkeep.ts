@@ -3,7 +3,7 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
 /**
  * A bot's skills get a curator (issue #1342, "Skills: upkeep in the engine"):
  * while the bot is idle, once a day at most, it archives the bot's skills
- * that went unused and merges the ones that say the same thing, and never
+ * that went unused for 90 days and merges the ones that say the same thing, and never
  * deletes one. It spans two modules' tables, so it lives here.
  *
  * `bot_skill` (bots):
@@ -15,9 +15,15 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  *   what the person reads. It keeps its row and its name: restoring clears
  *   the column. Archived skills still count toward the bot's 50, so the table
  *   stays bounded; the person frees room by deleting one.
- * - `lastUsedAt`: when `use_skill` read it or a slash command ran it; null for
- *   a skill not used since this column came, which the curator measures from
- *   `createdAt`.
+ * - `lastUsedAt`: when `use_skill` read it, a slash command ran it, or it was
+ *   brought back. Backfilled to the deploy for every skill there is, so the
+ *   first curation archives nothing: a skill used the day before the deploy
+ *   has no record of it, and the curator waits its full window from here.
+ * - `commandRunAt`: when the person last ran it as `/<name>`. A skill the
+ *   person runs is theirs to keep, so the curator never archives it.
+ * - `mergedInto`: the skill a merge archived it into, for Settings to say so;
+ *   null for one archived as unused or by hand. A name, not a key: a rename
+ *   of the kept skill leaves it saying the old name, which is what it was.
  * - `CHK_bot_skill_pinned_not_archived`: a pinned skill is one the person
  *   keeps in use, so it is never archived; pinning an archived one restores it.
  *
@@ -48,6 +54,9 @@ export class AddBotSkillUpkeep1797713396571 implements MigrationInterface {
     await queryRunner.query(`ALTER TABLE "bot_skill" ADD "pinned" boolean NOT NULL DEFAULT false`);
     await queryRunner.query(`ALTER TABLE "bot_skill" ADD "archivedAt" TIMESTAMP WITH TIME ZONE`);
     await queryRunner.query(`ALTER TABLE "bot_skill" ADD "lastUsedAt" TIMESTAMP WITH TIME ZONE`);
+    await queryRunner.query(`UPDATE "bot_skill" SET "lastUsedAt" = now()`);
+    await queryRunner.query(`ALTER TABLE "bot_skill" ADD "commandRunAt" TIMESTAMP WITH TIME ZONE`);
+    await queryRunner.query(`ALTER TABLE "bot_skill" ADD "mergedInto" character varying(32)`);
     await queryRunner.query(
       `ALTER TABLE "bot_skill" ADD CONSTRAINT "CHK_bot_skill_pinned_not_archived" CHECK (NOT ("pinned" AND "archivedAt" IS NOT NULL))`,
     );
@@ -72,6 +81,8 @@ export class AddBotSkillUpkeep1797713396571 implements MigrationInterface {
     await queryRunner.query(
       `ALTER TABLE "bot_skill" DROP CONSTRAINT "CHK_bot_skill_pinned_not_archived"`,
     );
+    await queryRunner.query(`ALTER TABLE "bot_skill" DROP COLUMN "mergedInto"`);
+    await queryRunner.query(`ALTER TABLE "bot_skill" DROP COLUMN "commandRunAt"`);
     await queryRunner.query(`ALTER TABLE "bot_skill" DROP COLUMN "lastUsedAt"`);
     await queryRunner.query(`ALTER TABLE "bot_skill" DROP COLUMN "archivedAt"`);
     await queryRunner.query(`ALTER TABLE "bot_skill" DROP COLUMN "pinned"`);

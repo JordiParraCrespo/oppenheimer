@@ -829,6 +829,47 @@ describe('bots (integration)', () => {
       );
     });
 
+    it('claims the skill curator’s day once, and none for a bot that is gone', async () => {
+      const bot = await create('Ana');
+      const day = 24 * 60 * 60 * 1000;
+      expect(await bots.claimSkillCuration(organizationId, bot.id, day)).toBe(true);
+      expect(await bots.claimSkillCuration(organizationId, bot.id, day)).toBe(false);
+      expect(await bots.claimSkillCuration(organizationId, bot.id, 0)).toBe(true);
+      expect(await bots.claimSkillCuration(organizationId, randomUUID(), day)).toBe(false);
+    });
+
+    it('counts only skills in use toward the cap, on an add and on a restore', async () => {
+      const bot = await create('Ana');
+      const kept = skill(bot.id, 'triage');
+      const put = skill(bot.id, 'old-deploy');
+      await skills.insert(kept, 2);
+      await skills.insert(put, 2);
+      put.edit({ archived: true }, userActor(userId));
+      expect(await skills.save(put)).toBe('saved');
+      expect(await skills.insert(skill(bot.id, 'release'), 2)).toBe('inserted');
+      put.edit({ archived: false }, userActor(userId));
+      expect(await skills.save(put, undefined, { max: 2 })).toBe('full');
+      expect(await skills.save(put, undefined, { max: 3 })).toBe('saved');
+    });
+
+    it('archives over a skill only while its last use is the one read', async () => {
+      const bot = await create('Ana');
+      const read = skill(bot.id, 'deploy');
+      read.edit({ body: 'Pull, then deploy.' }, { kind: 'bot' });
+      await skills.insert(read, 10);
+      const asRead = (await skills.findOneById(scope(), bot.id, read.id)).unwrap();
+      await skills.markUsed(organizationId, bot.id, 'deploy', new Date('2027-01-01T00:00:00Z'));
+      asRead.edit({ archived: true }, { kind: 'bot' });
+      const expected = {
+        body: asRead.body,
+        source: 'bot' as const,
+        pinned: false,
+        lastUsedAt: asRead.lastUsedAt,
+      };
+      expect(await skills.save(asRead, expected)).toBe('missing');
+      expect((await skills.findOneById(scope(), bot.id, read.id)).unwrap().archived).toBe(false);
+    });
+
     it('refuses a skill both pinned and archived', async () => {
       const bot = await create('Ana');
       const both = skill(bot.id, 'triage');

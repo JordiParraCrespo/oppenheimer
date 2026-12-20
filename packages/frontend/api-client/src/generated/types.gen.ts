@@ -2919,6 +2919,10 @@ export type BotSkillResponseDto = {
      * When the bot read it or the person ran it last; null for never.
      */
     lastUsedAt: string | null;
+    /**
+     * The skill a merge archived it into; null when archived as unused, by hand, or in use.
+     */
+    mergedInto: string | null;
     createdAt: string;
     updatedAt: string;
 };
@@ -15630,6 +15634,10 @@ export type UpdateBotSkillErrors = {
      * BOTS_039 — The name is taken
      */
     409: ProblemDetailsDto;
+    /**
+     * BOTS_040 — Restoring it would pass the skills the bot can keep in use
+     */
+    422: ProblemDetailsDto;
 };
 
 export type UpdateBotSkillError = UpdateBotSkillErrors[keyof UpdateBotSkillErrors];

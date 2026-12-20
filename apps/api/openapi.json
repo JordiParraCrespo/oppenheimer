@@ -16367,6 +16367,16 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "BOTS_040 — Restoring it would pass the skills the bot can keep in use",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -39538,6 +39548,11 @@
             "nullable": true,
             "description": "When the bot read it or the person ran it last; null for never."
           },
+          "mergedInto": {
+            "type": "string",
+            "nullable": true,
+            "description": "The skill a merge archived it into; null when archived as unused, by hand, or in use."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -39558,6 +39573,7 @@
           "pinned",
           "archivedAt",
           "lastUsedAt",
+          "mergedInto",
           "createdAt",
           "updatedAt"
         ]

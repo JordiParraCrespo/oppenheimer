@@ -1007,7 +1007,8 @@ the bot first.
 own `save_skill` and `patch_skill`). `BOTS_038` is a skill that is not this bot's or not in the
 caller's workspace. `BOTS_039` is a name another of the bot's skills has: a
 skill's name is its slash command, so rename one of them. `BOTS_040` is a
-skill past the bot's fifty: delete one first.
+skill past the fifty a bot keeps in use, added or restored from the archived
+ones: archive or delete one first. Archived skills do not count.
 
 `BOTS_041` is an undo of a bot's dream (Settings → Memory) when its memory was
 never dreamed, or its latest dream was undone already: only the latest can be.

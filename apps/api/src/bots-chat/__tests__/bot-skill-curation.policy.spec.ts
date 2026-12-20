@@ -31,7 +31,9 @@ function skill(name: string, over: Partial<CurationSkill> = {}): CurationSkill {
     pinned: false,
     archivedAt: null,
     lastUsedAt: daysAgo(1),
-    createdAt: daysAgo(90),
+    commandRunAt: null,
+    createdAt: daysAgo(400),
+    updatedAt: daysAgo(400),
     ...over,
   };
 }
@@ -57,15 +59,28 @@ describe('curationCandidates', () => {
 });
 
 describe('unusedSkills', () => {
-  it('archives a skill unused for the whole window, measured from its save when never used', () => {
-    const window = BOT_SKILL_UNUSED_MS / (24 * 60 * 60_000);
+  const window = BOT_SKILL_UNUSED_MS / (24 * 60 * 60_000);
+
+  it('archives a skill not used, saved or fixed for the whole window', () => {
     const skills = [
       skill('used-lately', { lastUsedAt: daysAgo(window - 1) }),
       skill('stale', { lastUsedAt: daysAgo(window) }),
-      skill('never-used-new', { lastUsedAt: null, createdAt: daysAgo(3) }),
-      skill('never-used-old', { lastUsedAt: null, createdAt: daysAgo(window + 1) }),
+      skill('fixed-lately', { lastUsedAt: daysAgo(window + 10), updatedAt: daysAgo(2) }),
+      skill('saved-lately', { lastUsedAt: null, createdAt: daysAgo(3), updatedAt: daysAgo(3) }),
     ];
-    expect(unusedSkills(skills, now).map((each) => each.name)).toEqual(['stale', 'never-used-old']);
+    expect(unusedSkills(skills, now).map((each) => each.name)).toEqual(['stale']);
+  });
+
+  it('never archives a skill the person runs as a command, however long since', () => {
+    const run = skill('monthly-close', {
+      lastUsedAt: daysAgo(window + 30),
+      commandRunAt: daysAgo(window + 30),
+    });
+    expect(unusedSkills([run], now)).toEqual([]);
+  });
+
+  it('waits a quarter, so a monthly task keeps its skill between runs', () => {
+    expect(window).toBeGreaterThanOrEqual(90);
   });
 });
 
@@ -74,7 +89,7 @@ describe('mergedUsedAt', () => {
     const merged = [
       skill('old', { lastUsedAt: daysAgo(29) }),
       skill('fresh', { lastUsedAt: daysAgo(1) }),
-      skill('new', { lastUsedAt: null, createdAt: daysAgo(3) }),
+      skill('new', { lastUsedAt: null, createdAt: daysAgo(3), updatedAt: daysAgo(3) }),
     ];
     expect(mergedUsedAt(merged)).toEqual(daysAgo(1));
   });

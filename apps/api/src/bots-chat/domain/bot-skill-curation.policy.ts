@@ -28,7 +28,11 @@ export interface CurationSkill {
   pinned: boolean;
   archivedAt: Date | null;
   lastUsedAt: Date | null;
+  /** When the person last ran it as `/<name>`: such a skill is never archived as unused. */
+  commandRunAt: Date | null;
   createdAt: Date;
+  /** When its words were last written, by the person, the bot or the review: a save is a use. */
+  updatedAt: Date;
 }
 
 /** One merge the curator answered: `into` takes the words, `from` is archived. */
@@ -46,8 +50,13 @@ export const BOT_SKILL_CURATE_INTERVAL_MS = 24 * 60 * 60_000;
 /** How long after a turn the curation runs: the bot is idle by then, or nearly. */
 export const BOT_SKILL_CURATE_DELAY_MS = 30 * 60_000;
 
-/** A skill of the bot's not used (nor saved) for this long is archived. */
-export const BOT_SKILL_UNUSED_MS = 30 * 24 * 60 * 60_000;
+/**
+ * A skill of the bot's not used, saved or fixed for this long is archived:
+ * long enough that a task done once a month, or once a quarter, keeps its
+ * skill between runs.
+ */
+export const BOT_SKILL_UNUSED_DAYS = 90;
+export const BOT_SKILL_UNUSED_MS = BOT_SKILL_UNUSED_DAYS * 24 * 60 * 60_000;
 
 /** The most merges one curation makes: a bad answer changes little. */
 export const BOT_SKILL_MERGES_MAX = 3;
@@ -69,16 +78,24 @@ export function curationCandidates<Skill extends CurationSkill>(skills: readonly
 
 /**
  * Of the candidates, the ones to archive as unused: not used (by
- * `use_skill` or a command) for `BOT_SKILL_UNUSED_MS`, or, never used,
- * not saved for as long.
+ * `use_skill` or a command), saved or fixed for `BOT_SKILL_UNUSED_MS`. A skill
+ * the person has run as `/<name>` is theirs to keep, and never archived here.
  */
 export function unusedSkills<Skill extends CurationSkill>(
   candidates: readonly Skill[],
   now: Date,
 ): Skill[] {
   return candidates.filter(
-    (skill) =>
-      now.getTime() - (skill.lastUsedAt ?? skill.createdAt).getTime() >= BOT_SKILL_UNUSED_MS,
+    (skill) => !skill.commandRunAt && now.getTime() - lastTouched(skill) >= BOT_SKILL_UNUSED_MS,
+  );
+}
+
+/** The latest of a skill's last use, its save and its last edit, in ms. */
+function lastTouched(skill: CurationSkill): number {
+  return Math.max(
+    skill.lastUsedAt?.getTime() ?? 0,
+    skill.createdAt.getTime(),
+    skill.updatedAt.getTime(),
   );
 }
 
@@ -88,8 +105,7 @@ export function unusedSkills<Skill extends CurationSkill>(
  * archived as unused for the merge's own sake.
  */
 export function mergedUsedAt(skills: readonly CurationSkill[]): Date | null {
-  const times = skills.map((skill) => (skill.lastUsedAt ?? skill.createdAt).getTime());
-  return times.length ? new Date(Math.max(...times)) : null;
+  return skills.length ? new Date(Math.max(...skills.map(lastTouched))) : null;
 }
 
 /** The candidates sent whole, by name, while `BOT_SKILL_CURATE_SKILL_TOKENS` lasts. */
