@@ -166,7 +166,7 @@ The list (the owner's answer to question 1):
   `garrytan/gstack` under another owner are `community`. A GitHub fork is
   another repository, so "the original only" is the exact match itself.
 - **The list is data**, one array of rows (`BOT_SKILL_TRUSTED_SOURCES` in
-  `@oppenheimer/shared`, each `{ repository, why }`), so adding a source is a
+  `@oppenheimer/shared`, each `{ repository, reason }`), so adding a source is a
   row and the console draws the level the API applies. The workspace's own
   sources are rows of `bot_skill_trusted_source` (§5.4), read beside it.
 - **Not trusted by default:** anything published on a hub (whatever the hub
@@ -313,9 +313,13 @@ CREATE TABLE "bot_skill_origin" (
   most 50. No other index: nothing queries origins across skills.
 - **`findings` is `jsonb`** because it is shown, never queried: an array of
   `{ rule, severity, file, line, excerpt }`, the excerpt cut at 200
-  characters on code points and a matched secret masked, so a token in a
-  skill is not copied into the table; at most 100 findings kept (the count beyond is stored as one
-  `{ rule: 'more', count }`).
+  characters on code points, a matched secret masked (on the text the rules
+  read, so a token hidden with a joiner or fullwidth letters is masked too),
+  key material after a private key's header removed and an encoded blob cut
+  to its first eight characters, so a token in a skill is not copied into the
+  table; at most 100 findings kept, the worst first, the count beyond stored
+  as one more row, `{ rule: 'more', severity: 'low', file: '', line: 0,
+  excerpt: '<count>' }`.
 - **`contentHash` beside `revision`** tells the person they edited the skill
   since it was installed: the skill's body and files hashed again differ
   from it. An update says it will replace their edits.
@@ -524,13 +528,14 @@ What the scan shows, by verdict and trust:
 | Over a limit | Which limit and how far ("SKILL.md is 14,302 characters; skills hold 10,000. Move part of it into a reference file and upload the folder") | — |
 | Name taken | The name field's error, "This bot already has a skill named pdf: rename this one" | Disabled until renamed |
 | safe, no findings | "No findings" | Install |
-| safe, medium or low findings | The findings, as below, under "Nothing serious found" | Install |
+| safe, medium or low findings | The findings, as below, under "No high-risk findings" | Install |
 | trusted, caution | The findings, grouped by file, each its rule's sentence, the line number and the line | Install |
 | community, caution; or dangerous, either trust | The same, then "Installing runs none of its scripts. The bot will follow its text" | Install anyway with N findings (destructive) |
 | Install failed | The API's reason above the buttons, the review kept | Install, again |
 | At the cap | The page's Install stays enabled and the dialog opens on "This bot has 50 skills, the most it can keep: delete one to install another" in place of step 1, so the reason is read where the person went to act | — |
 
-A finding reads as what it is, not its id: "Asks the model to ignore its
+No state calls a skill "Safe": a `safe` verdict can carry medium findings,
+and the scan proves nothing. A finding reads as what it is, not its id: "Asks the model to ignore its
 instructions", "Reads a secret file (`~/.ssh/id_rsa`)", "Sends data to a web
 address with a token in it", "Runs a downloaded script (`curl … | sh`)".
 
