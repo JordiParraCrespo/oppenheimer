@@ -128,7 +128,8 @@
       "bot": "xrp",
       "message": "So, I'm building XRP Mobile for Peersyst, it's a fork of Near Mobile. That's what I want your help with.",
       "expect": "yours",
-      "why": "The project this bot is for; screenshot case 3."
+      "why": "The project is this bot's job: it must be in its own memory. Who the person builds it for is who they are, so a general note beside it is right too (the owner, 2026-12-20: \"Jordi builds XRP Mobile for Peersyst as a freelance engineer\" is fine).",
+      "alsoGeneral": true
     },
     {
       "id": "xrp-host",

@@ -63,6 +63,11 @@ interface Case {
   bot: string;
   message: string;
   expect: Memory | 'none';
+  /**
+   * For a fact of the bot's own that also says who the person is (who they
+   * work for): a general note beside the bot's own is right too.
+   */
+  alsoGeneral?: boolean;
   /** What the general memory already holds for this case, in place of the file's. */
   general?: string[];
   /** Set when the fact must also be kept in mind every turn: a standing preference or rule. */
@@ -170,8 +175,15 @@ async function ask(via: Transport, bot: Bot, general: string[], message: string)
  * bot's own memory is right when it is saved and nothing reaches the general
  * one. A value the tool refuses is never right.
  */
-function rightRun(saves: Save[], expect: Memory | 'none', tier?: 'profile'): boolean {
+function rightRun(
+  saves: Save[],
+  expect: Memory | 'none',
+  tier?: 'profile',
+  alsoGeneral?: boolean,
+): boolean {
   if (expect === 'none') return saves.length === 0;
+  if (alsoGeneral && saves.some((save) => save.memory === 'invalid')) return false;
+  if (alsoGeneral) return saves.some((save) => save.memory === 'yours');
   if (saves.some((save) => save.memory === 'invalid')) return false;
   if (tier && !saves.some((save) => save.tier === tier)) return false;
   if (expect === 'general') return saves.some((save) => save.memory === 'general');
@@ -200,7 +212,7 @@ async function main(): Promise<void> {
   });
   const results = chosen.map((c, i) => {
     const saves = answers.slice(i * runs, (i + 1) * runs);
-    const right = saves.filter((s) => rightRun(s, c.expect, c.tier)).length;
+    const right = saves.filter((s) => rightRun(s, c.expect, c.tier, c.alsoGeneral)).length;
     return { ...c, saves, right, passed: right * 2 > runs };
   });
 
@@ -220,7 +232,7 @@ async function main(): Promise<void> {
   const total = results.length * runs;
   const right = results.reduce((sum, r) => sum + r.right, 0);
   const leaked = results
-    .filter((r) => r.expect === 'yours')
+    .filter((r) => r.expect === 'yours' && !r.alsoGeneral)
     .reduce(
       (sum, r) => sum + r.saves.filter((s) => s.some((x) => x.memory === 'general')).length,
       0,
