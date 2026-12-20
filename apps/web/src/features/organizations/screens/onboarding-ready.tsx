@@ -141,7 +141,7 @@ export function OnboardingReadyScreen({
           ) : (
             t('onboarding.flow.ready.repos', {
               owner: installation.accountLogin,
-              count: repositories?.length ?? 0,
+              count: repositories?.total ?? 0,
             })
           )}
         </SummaryRow>

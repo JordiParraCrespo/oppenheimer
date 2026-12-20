@@ -3,6 +3,7 @@ import {
   Get,
   Param,
   ParseUUIDPipe,
+  Query,
   UseGuards,
   UseInterceptors,
   Version,
@@ -17,10 +18,14 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { RepositoryResponseDto } from '../../dtos/repository.response.dto';
+import { RepositoryPageResponseDto } from '../../dtos/repository.response.dto';
 import { GithubInstallationMapper } from '../../github-installation.mapper';
 import type { GithubRepository } from '../../infrastructure/github-app.port';
 import { ListInstallationRepositoriesQuery } from './list-installation-repositories.query';
+import {
+  ApiListInstallationRepositoriesQuery,
+  ListInstallationRepositoriesRequest,
+} from './list-installation-repositories.request.dto';
 
 @ApiTags('GitHub installations')
 @ApiBearerAuth()
@@ -43,11 +48,12 @@ export class ListInstallationRepositoriesHttpController {
   @CheckPolicies({ action: 'read', subject: 'Installation' })
   @RequireScopes('repositories:read')
   @ApiOperation({
-    summary: 'List the repositories an installation covers',
+    summary: 'One page of the repositories an installation covers',
     description:
-      'Answered live by GitHub through the installation’s own token and cached for a minute. Nothing is mirrored: the installation is the allowlist and GitHub enforces it.',
+      'Answered by GitHub through the installation’s own token and cached for a minute; GitHub cannot search the listing, so the API reads it whole once and pages and searches that. Nothing is mirrored: the installation is the allowlist and GitHub enforces it.',
   })
-  @ApiResponse({ status: 200, type: [RepositoryResponseDto] })
+  @ApiListInstallationRepositoriesQuery()
+  @ApiResponse({ status: 200, type: RepositoryPageResponseDto })
   @ApiProblemResponse({
     status: 429,
     description: "GitHub's rate limit was reached; try again after Retry-After",
@@ -76,11 +82,12 @@ export class ListInstallationRepositoriesHttpController {
   async list(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: string,
-  ): Promise<RepositoryResponseDto[]> {
+    @Query() request: ListInstallationRepositoriesRequest,
+  ): Promise<RepositoryPageResponseDto> {
     const repositories = await this.queryBus.execute<
       ListInstallationRepositoriesQuery,
       GithubRepository[]
     >(new ListInstallationRepositoriesQuery({ scope, installationId: id }));
-    return repositories.map((repository) => this.mapper.toRepositoryResponse(repository));
+    return this.mapper.toRepositoryPage(repositories, request);
   }
 }

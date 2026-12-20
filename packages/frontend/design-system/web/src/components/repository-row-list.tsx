@@ -63,6 +63,8 @@ function RepositoryRowList({
   branchSearchPlaceholder = 'Search branches',
   branchEmptyText: branchEmptyTextProp,
   branchLabel: branchLabelProp,
+  onBranchQueryChange,
+  branchesMore,
   className,
   ...props
 }: Omit<React.ComponentProps<'div'>, 'onChange'> & {
@@ -73,6 +75,13 @@ function RepositoryRowList({
   branchSearchPlaceholder?: string;
   branchEmptyText?: (query: string) => React.ReactNode;
   branchLabel?: (name: string) => string;
+  /**
+   * A row's branch search, as it is typed, with the repository it is for, for
+   * branches the API pages; `null` when the pane closes.
+   */
+  onBranchQueryChange?: (repositoryId: string | null, query: string) => void;
+  /** What the caller's page of a repository's branches left out, under its rows. */
+  branchesMore?: (repositoryId: string) => React.ReactNode;
 }) {
   // Not a default parameter: the React Compiler skips a function-valued one.
   const branchEmptyText = branchEmptyTextProp ?? defaultBranchEmptyText;
@@ -103,6 +112,8 @@ function RepositoryRowList({
             branchSearchPlaceholder={branchSearchPlaceholder}
             branchEmptyText={branchEmptyText}
             branchLabel={branchLabel(repo.name)}
+            onBranchQueryChange={onBranchQueryChange}
+            more={branchesMore?.(row.id)}
           />
         );
       })}
@@ -119,6 +130,8 @@ function RepositoryRow({
   branchSearchPlaceholder,
   branchEmptyText,
   branchLabel,
+  onBranchQueryChange,
+  more,
 }: {
   repository: RepositoryRowOption;
   row: RepositoryRowValue;
@@ -128,6 +141,8 @@ function RepositoryRow({
   branchSearchPlaceholder: string;
   branchEmptyText: (query: string) => React.ReactNode;
   branchLabel: string;
+  onBranchQueryChange?: (repositoryId: string | null, query: string) => void;
+  more?: React.ReactNode;
 }) {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState('');
@@ -162,7 +177,11 @@ function RepositoryRow({
           open={open}
           onOpenChange={(next) => {
             setOpen(next);
-            if (!next) setQuery('');
+            if (next) onBranchQueryChange?.(repository.id, '');
+            if (!next) {
+              setQuery('');
+              onBranchQueryChange?.(null, '');
+            }
           }}
         >
           <PopoverTrigger
@@ -183,7 +202,14 @@ function RepositoryRow({
             <ChevronDownIcon className="size-3 shrink-0" aria-hidden />
           </PopoverTrigger>
           <ChipSelectPopup width={260} side="bottom" align="start">
-            <ChipSelectCombobox query={query} onQueryChange={setQuery} autoHighlight="always">
+            <ChipSelectCombobox
+              query={query}
+              onQueryChange={(next) => {
+                setQuery(next);
+                onBranchQueryChange?.(repository.id, next);
+              }}
+              autoHighlight="always"
+            >
             <ChipSelectSearch
               placeholder={branchSearchPlaceholder}
               aria-label={branchSearchPlaceholder}
@@ -200,6 +226,7 @@ function RepositoryRow({
                       onBranchChange(branch.value);
                       setOpen(false);
                       setQuery('');
+                      onBranchQueryChange?.(null, '');
                     }}
                   >
                     {branch.label ?? branch.value}
@@ -208,6 +235,7 @@ function RepositoryRow({
               ) : (
                 <ChipSelectEmpty className="text-left text-fg-subtle">{branchEmptyText(query)}</ChipSelectEmpty>
               )}
+              {more && branches.length > 0 ? <ChipSelectEmpty>{more}</ChipSelectEmpty> : null}
             </ChipSelectList>
             </ChipSelectCombobox>
           </ChipSelectPopup>

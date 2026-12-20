@@ -188,7 +188,12 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useHostsSnapshot: () => () => reads.get().hosts,
   useInstallations: () => ({ data: [], isPending: false }),
   useInstallationRepositoriesFor: () => ({ repositories: [], isPending: false }),
-  useRepositoryBranchesFor: () => ({ byRepository: new Map(), isPending: false }),
+  useRepositoryBranchesFor: () => ({
+    byRepository: new Map(),
+    more: new Map(),
+    isPending: false,
+    searchBranches: () => {},
+  }),
   useStartInstallation: () => ({ mutate: vi.fn(), isPending: false, error: null, reset: vi.fn() }),
   useRefreshInstallations: () => vi.fn(),
   usePrepareSession: () => ({ mutate: prepared }),

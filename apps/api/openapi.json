@@ -5231,7 +5231,7 @@
     },
     "/api/v1/installations/{id}/repositories": {
       "get": {
-        "description": "Answered live by GitHub through the installation’s own token and cached for a minute. Nothing is mirrored: the installation is the allowlist and GitHub enforces it.",
+        "description": "Answered by GitHub through the installation’s own token and cached for a minute; GitHub cannot search the listing, so the API reads it whole once and pages and searches that. Nothing is mirrored: the installation is the allowlist and GitHub enforces it.",
         "operationId": "listInstallationRepositories",
         "parameters": [
           {
@@ -5241,6 +5241,42 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Only the repositories whose full name (`owner/name`) holds this, case-insensitive and literally. At most 200 characters.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ids",
+            "required": false,
+            "in": "query",
+            "description": "Only these repositories, by GitHub’s ids, comma-separated: at most 50. One the installation does not cover is left out.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "1-based; 1 unless asked.",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Repositories per page: 50 unless asked, at most 100.",
+            "schema": {
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -5249,10 +5285,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/RepositoryResponseDto"
-                  }
+                  "$ref": "#/components/schemas/RepositoryPageResponseDto"
                 }
               }
             }
@@ -5333,7 +5366,7 @@
             "bearer": []
           }
         ],
-        "summary": "List the repositories an installation covers",
+        "summary": "One page of the repositories an installation covers",
         "tags": [
           "GitHub installations"
         ]
@@ -5341,7 +5374,7 @@
     },
     "/api/v1/installations/{id}/repositories/{githubRepoId}/branches": {
       "get": {
-        "description": "Answered live by GitHub, uncached: this is read once while a checkout is being created, and the branch someone just pushed is the one they are looking for. Each branch is offered as a base; the working branch is always the session’s.",
+        "description": "The default branch first, then GitHub’s order. GitHub cannot search a repository’s branches, so the API reads them whole and pages and searches that: the first page with no `q` (a picker opening) is read live, since the branch someone just pushed is the one they are looking for; a search or a later page reuses that read for a minute. Each branch is offered as a base; the working branch is always the session’s.",
         "operationId": "listRepositoryBranches",
         "parameters": [
           {
@@ -5359,6 +5392,33 @@
             "schema": {
               "type": "number"
             }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Only the branches whose name holds this, case-insensitive and literally. At most 200 characters.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "1-based; 1 unless asked.",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Branches per page: 100 unless asked, at most 100.",
+            "schema": {
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -5367,10 +5427,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/RepositoryBranchResponseDto"
-                  }
+                  "$ref": "#/components/schemas/RepositoryBranchPageResponseDto"
                 }
               }
             }
@@ -5451,7 +5508,7 @@
             "bearer": []
           }
         ],
-        "summary": "List a repository’s branches",
+        "summary": "One page of a repository’s branches",
         "tags": [
           "GitHub installations"
         ]
@@ -33889,6 +33946,52 @@
           "pushedAt"
         ]
       },
+      "RepositoryListMetaDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "description": "Rows `q` keeps, across every page."
+          },
+          "page": {
+            "type": "integer",
+            "example": 1
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Rows per page, as asked for.",
+            "example": 50
+          },
+          "totalPages": {
+            "type": "integer",
+            "description": "Pages `q` fills at this `limit`."
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "limit",
+          "totalPages"
+        ]
+      },
+      "RepositoryPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RepositoryResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/RepositoryListMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
       "RepositoryBranchResponseDto": {
         "type": "object",
         "properties": {
@@ -33914,6 +34017,24 @@
           "commitSha",
           "protected",
           "isDefault"
+        ]
+      },
+      "RepositoryBranchPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RepositoryBranchResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/RepositoryListMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "GithubTokenRepositoryDto": {

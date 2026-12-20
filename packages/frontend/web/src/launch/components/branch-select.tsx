@@ -23,6 +23,8 @@ export function BranchSelect({
   loading,
   failed,
   onRetry,
+  onQueryChange,
+  more,
   disabled,
   variant,
 }: {
@@ -33,16 +35,27 @@ export function BranchSelect({
   /** The branches could not be read: the popup says so, with a row that asks again. */
   failed?: boolean;
   onRetry?: () => void;
+  /** Hands the typed search to the caller, for branches the API pages and searches. */
+  onQueryChange?: (query: string) => void;
+  /** How many branches the caller's page left out; said under the rows. */
+  more?: number;
   disabled?: boolean;
   variant?: ChipSelectTriggerVariant;
 }) {
   const { t } = useTranslation();
+  // The branch picked stays named when the page the API answered does not hold it.
+  const options =
+    value && !failed && !branches.some((branch) => branch.value === value)
+      ? [{ value, label: value }, ...branches]
+      : branches;
 
   return (
     <ChipSelect
       value={value ?? ''}
       onValueChange={onValueChange}
-      options={branches}
+      options={options}
+      onQueryChange={onQueryChange}
+      more={more ? t('common.repositoryPicker.branchesMore', { count: more }) : undefined}
       icon={<GitBranch />}
       loading={loading}
       loadingText={t('common.launch.branch.loading')}

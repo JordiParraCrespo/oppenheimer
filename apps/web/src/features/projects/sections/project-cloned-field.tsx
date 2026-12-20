@@ -13,7 +13,7 @@ export function ProjectClonedField({ control }: { control: Control<ProjectFormVa
   const { t } = useTranslation();
   const { field } = useController({ control, name: 'rows' });
   const rows = field.value;
-  const { options } = useProjectRepositoryOptions(rows);
+  const { options, searchBranches, branchesMore } = useProjectRepositoryOptions(rows);
 
   return (
     <div className="flex flex-col gap-2">
@@ -29,6 +29,11 @@ export function ProjectClonedField({ control }: { control: Control<ProjectFormVa
           branchSearchPlaceholder={t('sessions.new.repository.branchSearch')}
           branchEmptyText={(query) => t('projects.dialog.branchEmpty', { query })}
           branchLabel={(name) => t('sessions.new.repository.branchPane', { name })}
+          onBranchQueryChange={searchBranches}
+          branchesMore={(id) => {
+            const count = branchesMore(id);
+            return count ? t('common.repositoryPicker.branchesMore', { count }) : undefined;
+          }}
         />
       )}
     </div>

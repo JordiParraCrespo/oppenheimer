@@ -194,6 +194,14 @@
       "more_other": "{{count}} more: type to narrow",
       "unread": "Milestone not loaded"
     },
+    "repositoryPicker": {
+      "failed": "Could not load your repositories.",
+      "more_one": "{{count}} more: type to narrow",
+      "more_other": "{{count}} more: type to narrow",
+      "branchesFailed": "Could not load the branches.",
+      "branchesMore_one": "{{count}} more branch: type to narrow",
+      "branchesMore_other": "{{count}} more branches: type to narrow"
+    },
     "botPicker": {
       "loading": "Loading bots…",
       "failed": "Could not load your bots.",

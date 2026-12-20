@@ -108,9 +108,13 @@ describe('resolveRepository', () => {
         { id: 'inst-other', accountLogin: 'someone' },
         { id: 'inst-acme', accountLogin: 'acme' },
       ],
-      '/installations/inst-acme/repositories': [
-        { githubRepoId: 99, fullName: 'acme/api', defaultBranch: 'trunk' },
-      ],
+      '/installations/inst-acme/repositories': {
+        data: [
+          { githubRepoId: 98, fullName: 'acme/api-docs', defaultBranch: 'main' },
+          { githubRepoId: 99, fullName: 'acme/api', defaultBranch: 'trunk' },
+        ],
+        meta: { total: 2, page: 1, limit: 100, totalPages: 1 },
+      },
     });
     const client = new ApiClient({ apiUrl: 'https://api.example.com', token: 't', fetchImpl });
 
@@ -122,8 +126,13 @@ describe('resolveRepository', () => {
       baseBranch: 'trunk',
       fullName: 'acme/api',
     });
-    const asked = fetchImpl.mock.calls.map(([url]) => new URL(url).pathname);
-    expect(asked).not.toContain('/api/v1/installations/inst-other/repositories');
+    const asked = fetchImpl.mock.calls.map(([url]) => new URL(url));
+    expect(asked.map((url) => url.pathname)).not.toContain(
+      '/api/v1/installations/inst-other/repositories',
+    );
+    // Searched on the API, not read whole.
+    const read = asked.find((url) => url.pathname.endsWith('/repositories'));
+    expect(read?.searchParams.get('q')).toBe('acme/api');
   });
 
   it('refuses something that is not owner/name before asking the API', async () => {

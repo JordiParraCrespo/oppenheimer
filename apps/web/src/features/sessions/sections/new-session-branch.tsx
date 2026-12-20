@@ -11,7 +11,8 @@ import { parseRepositoryKey } from '../lib/session-options';
  * It tells the truth only while exactly one repository is selected; with two
  * there are two base branches and one chip cannot say so, so it draws nothing.
  * Its branch read is the same query the repository picker already made for
- * that row, so it costs no second request.
+ * that row, so it costs no second request; a search asks the API for the
+ * branches past that first page.
  */
 export function NewSessionBranch() {
   const { t } = useTranslation();
@@ -38,6 +39,8 @@ export function NewSessionBranch() {
       loading={branches.isPending}
       failed={branches.error !== null}
       onRetry={branches.retry}
+      onQueryChange={(query) => branches.searchBranches(ref?.githubRepoId ?? null, query)}
+      more={ref ? branches.more.get(ref.githubRepoId) : undefined}
       variant="tab"
     />
   );

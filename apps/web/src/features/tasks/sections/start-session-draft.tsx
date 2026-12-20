@@ -1,4 +1,5 @@
 import { Callout, DialogDescription, FieldDescription } from '@oppenheimer/design-system-web';
+import { parseRepositoryKey } from '@oppenheimer/frontend-consumer';
 import {
   useCloudAgentStatus,
   useInstallationRepositoriesFor,
@@ -50,8 +51,12 @@ export function StartSessionDraft({ taskId, onClose }: { taskId: string; onClose
   const { data: cloudStatus } = useCloudAgentStatus();
   const project = projects.find((row) => row.id === task?.projectId);
   const installations = useInstallations();
+  // The repository picked from a search, read by id once the search moves on.
+  const [pickedKey, setPickedKey] = useState<string | null>(null);
+  const pickedRef = pickedKey ? parseRepositoryKey(pickedKey) : null;
   const reachable = useInstallationRepositoriesFor(
     (installations.data ?? []).map((installation) => installation.id),
+    pickedRef ? [pickedRef] : [],
   );
   const manageAccess = useManageRepositoryAccess(useStartInstallation(), useRefreshInstallations());
   const [idempotencyKey] = useState(() => crypto.randomUUID());
@@ -97,6 +102,9 @@ export function StartSessionDraft({ taskId, onClose }: { taskId: string; onClose
         onFavouritesChange={setFavourites}
         repositories={repositories}
         repositoriesStatus={repositoriesStatusOf([installations, reachable])}
+        repositoriesMore={reachable.more}
+        onRepositoriesSearch={reachable.search}
+        onRepositoryPicked={setPickedKey}
         onManageRepositories={manageAccess.onManage}
         hosts={found.hosts.map((host) => ({
           value: host.id,

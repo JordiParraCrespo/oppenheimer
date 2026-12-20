@@ -8,6 +8,7 @@ import {
 } from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import { ErrorAlert, useManageRepositoryAccess } from '@oppenheimer/frontend-web';
+import { useState } from 'react';
 import { useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { RepositoryBranchSelect } from '../components/repository-branch-select';
@@ -39,15 +40,16 @@ export function NewSessionRepositories() {
   const resolveError = useErrorMessage();
   const installations = useInstallations();
   const manageAccess = useManageRepositoryAccess(useStartInstallation(), useRefreshInstallations());
+  const picked = field.value.flatMap((scope) => {
+    const ref = parseRepositoryKey(scope.id);
+    return ref ? [ref] : [];
+  });
   const repositories = useInstallationRepositoriesFor(
     (installations.data ?? []).map((installation) => installation.id),
+    picked,
   );
-  const branches = useRepositoryBranchesFor(
-    field.value.flatMap((scope) => {
-      const ref = parseRepositoryKey(scope.id);
-      return ref ? [ref] : [];
-    }),
-  );
+  const branches = useRepositoryBranchesFor(picked);
+  const [pane, setPane] = useState<number | null>(null);
 
   return (
     <>
@@ -60,6 +62,15 @@ export function NewSessionRepositories() {
         onManage={manageAccess.onManage}
         loading={installations.isPending || repositories.isPending || manageAccess.isPending}
         branchesLoading={branches.isPending}
+        onQueryChange={repositories.search}
+        onBranchQueryChange={(id, query) => {
+          const ref = id ? parseRepositoryKey(id) : null;
+          setPane(ref?.githubRepoId ?? null);
+          branches.searchBranches(ref?.githubRepoId ?? null, query);
+        }}
+        more={repositories.more}
+        branchesMore={pane === null ? 0 : (branches.more.get(pane) ?? 0)}
+        onRetry={installations.error ? () => void installations.refetch() : repositories.retry}
         failure={
           (installations.error ?? repositories.error)
             ? resolveError(

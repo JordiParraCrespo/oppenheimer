@@ -3,6 +3,7 @@
 import { ArrowUpRightIcon, SearchIcon, XIcon } from 'lucide-react';
 import * as React from 'react';
 
+import { SelectFailed } from '../internal/select-failed';
 import { cn } from '../lib/utils';
 import { BrandGlyph } from './brand-glyph';
 import {
@@ -59,6 +60,9 @@ function RepositoryAddField({
   removeLabel: removeLabelProp,
   onManage,
   manageLabel = 'Manage repository access',
+  onQueryChange,
+  more,
+  failed,
   className,
   ...props
 }: Omit<React.ComponentProps<'div'>, 'onChange'> & {
@@ -71,6 +75,15 @@ function RepositoryAddField({
   /** Opens the App's install page; absent when the deployment has no App. */
   onManage?: () => void;
   manageLabel?: string;
+  /**
+   * Hands the search to the caller as it is typed, for a list the API pages;
+   * the pane still narrows what it holds until the answer arrives.
+   */
+  onQueryChange?: (query: string) => void;
+  /** What the caller's page left out ("120 more: type to narrow"), under the rows. */
+  more?: React.ReactNode;
+  /** The caller's read failed: what failed and the way to try again, under the rows. */
+  failed?: React.ReactNode;
 }) {
   // Not a default parameter: the React Compiler skips a function-valued one.
   const emptyText = emptyTextProp ?? defaultEmptyText;
@@ -83,6 +96,10 @@ function RepositoryAddField({
     const repo = byId.get(id);
     return repo ? [repo] : [];
   });
+  function changeQuery(next: string) {
+    setQuery(next);
+    onQueryChange?.(next);
+  }
   const options = repositories.filter(
     (repo) => !value.includes(repo.id) && (term ? repo.name.toLowerCase().includes(term) : true),
   );
@@ -93,7 +110,10 @@ function RepositoryAddField({
         open={open}
         onOpenChange={(next) => {
           setOpen(next);
-          if (!next) setQuery('');
+          if (!next && query !== '') {
+            setQuery('');
+            onQueryChange?.('');
+          }
         }}
       >
         <PopoverTrigger
@@ -111,7 +131,7 @@ function RepositoryAddField({
           {placeholder}
         </PopoverTrigger>
         <ChipSelectPopup width={320} side="bottom" align="start">
-          <ChipSelectCombobox query={query} onQueryChange={setQuery}>
+          <ChipSelectCombobox query={query} onQueryChange={changeQuery}>
           <ChipSelectSearch
             placeholder={placeholder}
             aria-label={placeholder}
@@ -125,7 +145,7 @@ function RepositoryAddField({
                   description={repo.description}
                   onClick={() => {
                     onValueChange([...value, repo.id]);
-                    setQuery('');
+                    changeQuery('');
                   }}
                 >
                   {repo.name}
@@ -134,7 +154,9 @@ function RepositoryAddField({
             ) : (
               <ChipSelectEmpty>{emptyText(query)}</ChipSelectEmpty>
             )}
+            {more && options.length > 0 ? <ChipSelectEmpty>{more}</ChipSelectEmpty> : null}
           </ChipSelectList>
+          {failed ? <SelectFailed>{failed}</SelectFailed> : null}
           </ChipSelectCombobox>
           {onManage ? (
             <ChipSelectActionRow

@@ -727,6 +727,27 @@ export type RepositoryResponseDto = {
     pushedAt: string | null;
 };
 
+export type RepositoryListMetaDto = {
+    /**
+     * Rows `q` keeps, across every page.
+     */
+    total: number;
+    page: number;
+    /**
+     * Rows per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Pages `q` fills at this `limit`.
+     */
+    totalPages: number;
+};
+
+export type RepositoryPageResponseDto = {
+    data: Array<RepositoryResponseDto>;
+    meta: RepositoryListMetaDto;
+};
+
 export type RepositoryBranchResponseDto = {
     name: string;
     commitSha: string;
@@ -738,6 +759,11 @@ export type RepositoryBranchResponseDto = {
      * Whether this is the repository’s default branch.
      */
     isDefault: boolean;
+};
+
+export type RepositoryBranchPageResponseDto = {
+    data: Array<RepositoryBranchResponseDto>;
+    meta: RepositoryListMetaDto;
 };
 
 export type GithubTokenRepositoryDto = {
@@ -10545,7 +10571,24 @@ export type ListInstallationRepositoriesData = {
     path: {
         id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Only the repositories whose full name (`owner/name`) holds this, case-insensitive and literally. At most 200 characters.
+         */
+        q?: string;
+        /**
+         * Only these repositories, by GitHub’s ids, comma-separated: at most 50. One the installation does not cover is left out.
+         */
+        ids?: string;
+        /**
+         * 1-based; 1 unless asked.
+         */
+        page?: number;
+        /**
+         * Repositories per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+    };
     url: '/api/v1/installations/{id}/repositories';
 };
 
@@ -10583,7 +10626,7 @@ export type ListInstallationRepositoriesErrors = {
 export type ListInstallationRepositoriesError = ListInstallationRepositoriesErrors[keyof ListInstallationRepositoriesErrors];
 
 export type ListInstallationRepositoriesResponses = {
-    200: Array<RepositoryResponseDto>;
+    200: RepositoryPageResponseDto;
 };
 
 export type ListInstallationRepositoriesResponse = ListInstallationRepositoriesResponses[keyof ListInstallationRepositoriesResponses];
@@ -10594,7 +10637,20 @@ export type ListRepositoryBranchesData = {
         id: string;
         githubRepoId: number;
     };
-    query?: never;
+    query?: {
+        /**
+         * Only the branches whose name holds this, case-insensitive and literally. At most 200 characters.
+         */
+        q?: string;
+        /**
+         * 1-based; 1 unless asked.
+         */
+        page?: number;
+        /**
+         * Branches per page: 100 unless asked, at most 100.
+         */
+        limit?: number;
+    };
     url: '/api/v1/installations/{id}/repositories/{githubRepoId}/branches';
 };
 
@@ -10632,7 +10688,7 @@ export type ListRepositoryBranchesErrors = {
 export type ListRepositoryBranchesError = ListRepositoryBranchesErrors[keyof ListRepositoryBranchesErrors];
 
 export type ListRepositoryBranchesResponses = {
-    200: Array<RepositoryBranchResponseDto>;
+    200: RepositoryBranchPageResponseDto;
 };
 
 export type ListRepositoryBranchesResponse = ListRepositoryBranchesResponses[keyof ListRepositoryBranchesResponses];

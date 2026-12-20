@@ -7,6 +7,7 @@ import type {
   Project,
   ProjectPage,
   Repository,
+  RepositoryPage,
 } from './api-types';
 import type { ApiClient } from './client';
 import { CliError, ExitCode } from './errors';
@@ -215,6 +216,31 @@ export async function resolveBot(client: ApiClient, needle: string): Promise<Bot
 }
 
 /**
+ * How many pages of one installation's search for a full name are read: the
+ * search keeps the names that hold it, so the one that is it is almost always
+ * on the first.
+ */
+const REPOSITORY_PAGES_MAX = 10;
+
+/** The repository named exactly `fullName` among those one installation grants, searched on the API. */
+async function findInstallationRepository(
+  client: ApiClient,
+  installationId: string,
+  fullName: string,
+): Promise<Repository | undefined> {
+  const wanted = fullName.toLowerCase();
+  for (let page = 1; page <= REPOSITORY_PAGES_MAX; page += 1) {
+    const answer = await client.get<RepositoryPage>(
+      `/installations/${installationId}/repositories`,
+      { query: { q: fullName, page, limit: PAGE_SIZE } },
+    );
+    const found = answer.data.find((repository) => repository.fullName.toLowerCase() === wanted);
+    if (found || page >= answer.meta.totalPages) return found;
+  }
+  return undefined;
+}
+
+/**
  * Where `owner/name` comes from: a project that holds it, else any connected
  * GitHub App installation that grants it (asked of GitHub live, so it is the
  * slower path and only taken when no project knows the repository).
@@ -243,12 +269,7 @@ export async function resolveRepository(
       Number(a.accountLogin.toLowerCase() === owner),
   );
   for (const installation of installations) {
-    const repositories = await client.get<Repository[]>(
-      `/installations/${installation.id}/repositories`,
-    );
-    const found = repositories.find(
-      (repository) => repository.fullName.toLowerCase() === fullName.toLowerCase(),
-    );
+    const found = await findInstallationRepository(client, installation.id, fullName);
     if (found) {
       return {
         installationId: installation.id,

@@ -198,6 +198,16 @@
     "more_other": "{{count}} más: escribe para acotar",
     "unread": "Hito no cargado"
   },
+  "repositoryPicker": {
+    "failed": "No se han podido cargar tus repositorios.",
+    "more_one": "{{count}} más: escribe para acotar",
+    "more_many": "{{count}} más: escribe para acotar",
+    "more_other": "{{count}} más: escribe para acotar",
+    "branchesFailed": "No se han podido cargar las ramas.",
+    "branchesMore_one": "{{count}} rama más: escribe para acotar",
+    "branchesMore_many": "{{count}} ramas más: escribe para acotar",
+    "branchesMore_other": "{{count}} ramas más: escribe para acotar"
+  },
   "botPicker": {
     "loading": "Cargando bots…",
     "failed": "No se han podido cargar tus bots.",

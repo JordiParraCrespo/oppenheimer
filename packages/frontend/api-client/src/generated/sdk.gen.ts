@@ -814,9 +814,9 @@ export const startInstallation = <ThrowOnError extends boolean = false>(options?
 });
 
 /**
- * List the repositories an installation covers
+ * One page of the repositories an installation covers
  *
- * Answered live by GitHub through the installation’s own token and cached for a minute. Nothing is mirrored: the installation is the allowlist and GitHub enforces it.
+ * Answered by GitHub through the installation’s own token and cached for a minute; GitHub cannot search the listing, so the API reads it whole once and pages and searches that. Nothing is mirrored: the installation is the allowlist and GitHub enforces it.
  */
 export const listInstallationRepositories = <ThrowOnError extends boolean = false>(options: Options<ListInstallationRepositoriesData, ThrowOnError>): RequestResult<ListInstallationRepositoriesResponses, ListInstallationRepositoriesErrors, ThrowOnError> => (options.client ?? client).get<ListInstallationRepositoriesResponses, ListInstallationRepositoriesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -825,9 +825,9 @@ export const listInstallationRepositories = <ThrowOnError extends boolean = fals
 });
 
 /**
- * List a repository’s branches
+ * One page of a repository’s branches
  *
- * Answered live by GitHub, uncached: this is read once while a checkout is being created, and the branch someone just pushed is the one they are looking for. Each branch is offered as a base; the working branch is always the session’s.
+ * The default branch first, then GitHub’s order. GitHub cannot search a repository’s branches, so the API reads them whole and pages and searches that: the first page with no `q` (a picker opening) is read live, since the branch someone just pushed is the one they are looking for; a search or a later page reuses that read for a minute. Each branch is offered as a base; the working branch is always the session’s.
  */
 export const listRepositoryBranches = <ThrowOnError extends boolean = false>(options: Options<ListRepositoryBranchesData, ThrowOnError>): RequestResult<ListRepositoryBranchesResponses, ListRepositoryBranchesErrors, ThrowOnError> => (options.client ?? client).get<ListRepositoryBranchesResponses, ListRepositoryBranchesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
