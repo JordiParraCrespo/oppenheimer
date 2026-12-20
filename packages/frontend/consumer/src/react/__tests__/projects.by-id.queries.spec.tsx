@@ -13,7 +13,11 @@ import {
   useSuspenseProjectOrGone,
 } from '../projects.queries';
 import { useSuspenseSessionsSidebar } from '../sessions.queries';
-import { useSuspenseMilestonesTimeline, useSuspenseProjectOverview } from '../tasks.queries';
+import {
+  useSuspenseAddToDay,
+  useSuspenseMilestonesTimeline,
+  useSuspenseProjectOverview,
+} from '../tasks.queries';
 import { fakeKernel } from './fake-kernel';
 
 /**
@@ -28,9 +32,10 @@ function setup(
   projects: Record<string, unknown>,
   milestones: unknown[] = [],
   listed: unknown[] = [],
+  walked: unknown[] = [],
 ) {
   const tasks = {
-    findEvery: vi.fn().mockResolvedValue({ items: [], stoppedShort: null }),
+    findEvery: vi.fn().mockResolvedValue({ tasks: walked, stoppedShort: null }),
     findEveryMilestone: vi.fn().mockResolvedValue({ items: milestones, stoppedShort: null }),
     findBreakdown: vi.fn().mockResolvedValue({ byProject: {} }),
   };
@@ -234,6 +239,40 @@ describe('the sessions sidebar', () => {
       ],
     );
     const { result } = renderHook(() => useSuspenseSessionsSidebar(), { wrapper });
+
+    await waitFor(() =>
+      expect(result.current?.projects.map((row) => row.id)).toEqual(['p-1', 'p-far']),
+    );
+    expect(findByIds).toHaveBeenCalledWith(['p-far']);
+  });
+});
+
+/**
+ * Add tasks' Project facet offers the projects of the open tasks. A task's
+ * project can be past the walk of the projects: a regression offered the
+ * walk's alone, so such a task could not be narrowed to by its project.
+ */
+describe('Add tasks', () => {
+  it('reads an open task’s project past the walk by id', async () => {
+    const findByIds = vi.fn().mockResolvedValue([project('p-far')]);
+    const { wrapper } = setup(
+      {
+        findEvery: vi.fn().mockResolvedValue({
+          items: [project('p-1')],
+          stoppedShort: new Error('stopped at a thousand'),
+        }),
+        findByIds,
+      },
+      [],
+      [],
+      [
+        { id: 't-1', projectId: 'p-1' },
+        { id: 't-far', projectId: 'p-far' },
+      ],
+    );
+    const { result } = renderHook(() => useSuspenseAddToDay('2026-12-20', '2026-12-20'), {
+      wrapper,
+    });
 
     await waitFor(() =>
       expect(result.current?.projects.map((row) => row.id)).toEqual(['p-1', 'p-far']),

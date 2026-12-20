@@ -274,12 +274,19 @@ export function useSuspenseAddToDay(day: string, today: string) {
       useProjectListQuery(),
     ],
   });
+  // An open task's project past the walk is read by id, so the Project facet offers it.
+  const far = useProjectsByIds(
+    missingProjectIds(
+      open.data.tasks.map((task) => task.projectId),
+      projects.data.items,
+    ),
+  );
   return {
     onDay: onDay.data.tasks,
     open: open.data.tasks,
     stoppedShort: onDay.data.stoppedShort ?? open.data.stoppedShort,
-    projects: projects.data.items,
-    error: onDay.error ?? open.error ?? projects.error,
+    projects: [...projects.data.items, ...(far.data ?? [])],
+    error: onDay.error ?? open.error ?? projects.error ?? far.error,
   };
 }
 
