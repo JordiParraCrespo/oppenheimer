@@ -8,7 +8,6 @@
  *
  * The fixtures build `apps/web`, so the suite goes when that app does.
  */
-// oppenheimer:begin web
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -482,4 +481,3 @@ export function ThingRows() {
   assert.doesNotMatch(report, /sections\/thing-rows\.tsx/);
   assert.doesNotMatch(report, /sections\/snapshot-rows\.tsx/);
 });
-// oppenheimer:end web

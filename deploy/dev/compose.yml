@@ -164,7 +164,6 @@ services:
       retries: 5
       start_period: 120s
 
-  # oppenheimer:begin web
   web:
     image: ${WEB_IMAGE:?release.env names the web image}
     restart: unless-stopped
@@ -185,7 +184,6 @@ services:
       interval: 15s
       timeout: 5s
       retries: 3
-  # oppenheimer:end web
 
   # The runner's releases, for hosts to install and update from: the signed
   # manifest, the binaries and the installer. Built and signed off this server
@@ -217,10 +215,8 @@ services:
       - ./cloudflared.yml:/etc/cloudflared/config.yml:ro
       - ${OPP_CONFIG:?oppctl sets OPP_CONFIG}/tunnel-credentials.json:/etc/cloudflared/credentials.json:ro
     depends_on:
-      # oppenheimer:begin web
       web:
         condition: service_healthy
-      # oppenheimer:end web
       api:
         condition: service_healthy
     # /ready answers 200 only once the tunnel holds a connection to Cloudflare's

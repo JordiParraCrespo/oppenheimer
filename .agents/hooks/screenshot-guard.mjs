@@ -115,7 +115,7 @@ export function publishes(toolName, toolInput, cwd = process.cwd()) {
 
 /** The message that refuses the call, or null when the branch is covered. */
 export function verdict(root, options) {
-  // A checkout pruned of the camera (`/starter-init` without e2e) has nothing to ask for.
+  // A checkout without the camera has nothing to ask for.
   if (!existsSync(join(root, 'scripts/stack/screens.mjs'))) return null;
   const change = visualChange(root, options);
   if (!change) return null;
@@ -127,10 +127,8 @@ export function verdict(root, options) {
   const more = change.files.length > 8 ? ` and ${change.files.length - 8} more` : '';
   return [
     `This branch changes what the console looks like (${listed}${more}) and has no screenshots of it as it is now.`,
-    // oppenheimer:begin e2e
     'Before you push it or open or update its pull request: follow the `local-stack` skill\'s "Show a visual change" step (`node scripts/stack/stack.mjs up --web`, then `pnpm screens <route>...`), look at every picture, show them to the user, and give the pull request its `## Screenshots` section.',
     'If the change is not visual after all, run `pnpm screens --not-visual "<why>"` and say the same in the pull request.',
-    // oppenheimer:end e2e
   ].join(' ');
 }
 

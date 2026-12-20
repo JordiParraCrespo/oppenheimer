@@ -32,10 +32,8 @@ export const GLOBAL_PATHS = [
   /^biome-plugins\//,
   /^tsconfig\.base\.json$/,
   /^scripts\//,
-  // oppenheimer:begin runner
   /^go\.work/,
   /^\.golangci\.yml$/,
-  // oppenheimer:end runner
 ];
 
 /**
@@ -45,19 +43,15 @@ export const GLOBAL_PATHS = [
  */
 export const LINT_ONLY_PATHS = [
   /^scripts\/check-(api-structure|feature-flags|product-sync|prompt-strings)(\.test)?\.mjs$/,
-  // oppenheimer:begin web
   /^scripts\/check-(frontend-structure|react-compiler|singletons)(\.test)?\.mjs$/,
   /^scripts\/(query-state-slots|skeleton-shape|skeleton-slab-debt|ui-catalog)(\.test)?\.mjs$/,
-  // oppenheimer:end web
   /^scripts\/evals\//,
 ];
 
 /** Root scripts that one package's step runs, and that package. */
 export const OWNED_PATHS = [
-  // oppenheimer:begin web
   // `First-load budgets`, a step of the web app's.
   [/^scripts\/check-bundle-size\.mjs$/, '@oppenheimer/web'],
-  // oppenheimer:end web
 ];
 
 /**

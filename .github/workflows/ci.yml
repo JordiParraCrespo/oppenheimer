@@ -67,7 +67,6 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      # oppenheimer:begin runner
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.work
@@ -76,7 +75,6 @@ jobs:
             packages/go/*/go.sum
       # ci:local expects golangci-lint on PATH, as a contributor has it.
       - run: curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh | sh -s -- -b "$(go env GOPATH)/bin" v2.15.0
-      # oppenheimer:end runner
       - run: pnpm install --frozen-lockfile
       - id: images
         run: node scripts/ci/affected.mjs
@@ -84,12 +82,10 @@ jobs:
       # unit tests' first queries and lost its runner (main-red #595).
       - name: pnpm ci:local --all
         run: pnpm ci:local --all --max-parallel 1
-        # oppenheimer:begin extension
         # The runner lacks Chromium's system libraries and the sudo to install
         # them, so the extension's suite runs in Playwright's image.
         env:
           CI_EXTENSION_IN_DOCKER: '1'
-        # oppenheimer:end extension
       - name: Report
         if: ${{ !cancelled() }}
         run: cat .ci-local/report.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true

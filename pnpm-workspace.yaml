@@ -1,12 +1,8 @@
 packages:
-  # oppenheimer:begin e2e
   - "e2e"
-  # oppenheimer:end e2e
   - "apps/*"
   - "packages/*"
-  # oppenheimer:begin runner
   - "packages/go/*"
-  # oppenheimer:end runner
   - "packages/backend/*"
   - "packages/frontend/*"
   - "packages/frontend/design-system/*"

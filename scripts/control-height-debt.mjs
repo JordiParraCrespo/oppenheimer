@@ -1,6 +1,6 @@
 /**
  * The controls `control-heights.mjs` found standing off the 28 / 34 / 42
- * ramp when the campaign started (`.agents/skills/control-height-campaign/`):
+ * ramp when the check started:
  * each file that held some, with how many. Debt, paid off by moving the
  * control onto `--control-h-*` or a component's `size`. The check holds each
  * file to its count: one more fails, and one fewer fails until the count here

@@ -27,7 +27,6 @@ test('a repo check the lint job runs, or its test, selects nothing', () => {
   assert.deepEqual(classify(files), { global: [], lintOnly: files, owners: [] });
 });
 
-// oppenheimer:begin web
 test("the frontend's checks and their helpers select nothing", () => {
   const files = [
     'scripts/check-frontend-structure.mjs',
@@ -39,14 +38,12 @@ test("the frontend's checks and their helpers select nothing", () => {
   ];
   assert.deepEqual(classify(files), { global: [], lintOnly: files, owners: [] });
 });
-// oppenheimer:end web
 
 test("an eval's cases select nothing", () => {
   const file = 'scripts/evals/frontend-audit/cases/u7-slab/case.json';
   assert.deepEqual(classify([file]), { global: [], lintOnly: [file], owners: [] });
 });
 
-// oppenheimer:begin web
 test('the bundle check selects the app it weighs, not everything', () => {
   assert.deepEqual(classify(['scripts/check-bundle-size.mjs']), {
     global: [],
@@ -54,7 +51,6 @@ test('the bundle check selects the app it weighs, not everything', () => {
     owners: ['@oppenheimer/web'],
   });
 });
-// oppenheimer:end web
 
 test('a check the test job runs is not taken for a lint-only one', () => {
   // `check:public-api` runs in the test job, so its edit must still run it.

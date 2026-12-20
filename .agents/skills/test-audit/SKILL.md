@@ -1,6 +1,6 @@
 ---
 name: test-audit
-description: "Audit tests in this repo for low value: specs that re-assert source, duplicate stronger proof, couple to implementation, or keep test-only production seams alive. Use when asked to audit, sweep, prune or review a set of tests (Vitest in apps/* and packages/*, Go tests in apps/runner and packages/go, the e2e suites). A whole-subsystem pruning is `test-audit-campaign`."
+description: "Audit tests in this repo for low value: specs that re-assert source, duplicate stronger proof, couple to implementation, or keep test-only production seams alive. Use when asked to audit, sweep, prune or review a set of tests (Vitest in apps/* and packages/*, Go tests in apps/runner and packages/go, the e2e suites)."
 ---
 
 # Test Audit
@@ -11,9 +11,7 @@ Adapted from OpenClaw's `test-audit` skill (MIT, `openclaw/openclaw` at
 A targeted sweep: find the tests that do not earn their maintenance cost,
 prove each one with evidence, and remove or repair a coherent batch. Optimize
 for confidence, not deletion count; continue a broad audit as separate
-follow-up pull requests. Pruning every test a subsystem owns is
-[`test-audit-campaign`](../test-audit-campaign/SKILL.md), which uses this
-file's bar.
+follow-up pull requests.
 
 ## Value bar
 

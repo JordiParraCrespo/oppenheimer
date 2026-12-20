@@ -38,9 +38,7 @@ SELF="$(readlink -f "${BASH_SOURCE[0]}")"
 HERE="$(cd "$(dirname "$SELF")/.." && pwd)"
 APPS=(
   api
-  # oppenheimer:begin web
   web
-  # oppenheimer:end web
   backup
 )
 # The services a deploy, a rollback and a reload swap without a gap, in this
@@ -48,9 +46,7 @@ APPS=(
 # compose, which leaves a container already on the release's config alone.
 ROLLED=(
   api
-  # oppenheimer:begin web
   web
-  # oppenheimer:end web
   cloudflared
 )
 
@@ -258,12 +254,10 @@ start_release() {
 verify_release() {
   local rel="$1"
   wait_healthy "$rel" api || return 1
-  # oppenheimer:begin web
   wait_healthy "$rel" web || return 1
   compose "$rel" exec -T web wget -qO- http://127.0.0.1:3000/api/v1/ready >/dev/null \
     || { warn "GET /api/v1/ready through nginx failed"; return 1; }
   ok "console → API → database and Redis answer"
-  # oppenheimer:end web
   wait_healthy "$rel" cloudflared || return 1
 }
 
@@ -517,9 +511,7 @@ cmd_restore() {
   compose "$rel" exec -T postgres pg_restore -l /tmp/restore.pgc >/dev/null \
     || die "stdin is not a pg_dump custom-format archive"
   compose "$rel" stop cloudflared
-  # oppenheimer:begin web
   compose "$rel" stop web
-  # oppenheimer:end web
   compose "$rel" stop api
   compose "$rel" exec -T postgres psql -q -U oppenheimer -d postgres -v ON_ERROR_STOP=1 \
     -c 'DROP DATABASE IF EXISTS oppenheimer WITH (FORCE)' -c 'CREATE DATABASE oppenheimer OWNER oppenheimer'
@@ -610,11 +602,9 @@ cmd_setup() {
   # and outside every release.
   install -d -m 0755 -o root -g root "$LIBEXEC"
   install -m 0755 -o root -g root "$HERE/bin/oppctl" "$HERE/bin/deploy-gate" "$LIBEXEC/"
-  # oppenheimer:begin runner
   # publish-release, and the one signature check it shares with release.sh.
   install -m 0644 -o root -g root "$HERE/bin/publish-release.sh" "$LIBEXEC/"
   install -m 0755 -o root -g root "$HERE/../../scripts/runner/sign-release.sh" "$LIBEXEC/"
-  # oppenheimer:end runner
   ln -sfn "$LIBEXEC/oppctl" /usr/local/bin/oppctl
   if [ -n "$ci_key" ]; then
     install -d -o deploy -g deploy -m 0700 ~deploy/.ssh
@@ -638,13 +628,11 @@ case "${1:-}" in
   reload)   shift; cmd_reload "$@" ;;
   backup)   shift; cmd_backup "$@" ;;
   restore)  cmd_restore ;;
-  # oppenheimer:begin runner
   publish-release)
     shift
     # shellcheck source=deploy/dev/bin/publish-release.sh
     . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/publish-release.sh"
     cmd_publish_release "$@" ;;
-  # oppenheimer:end runner
   status)   cmd_status ;;
   logs)     shift; load_host_env; compose "$(need_current)" logs --tail 200 "$@" ;;
   psql)     load_host_env; compose "$(need_current)" exec postgres psql -U oppenheimer oppenheimer ;;

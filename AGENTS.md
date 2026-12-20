@@ -80,17 +80,6 @@ Each app and package has a `README.md` (purpose, exports, usage) and an
 `AGENTS.md` (the rules an agent needs there). Every `CLAUDE.md` in the repo is
 a symlink to the `AGENTS.md` beside it: edit the `AGENTS.md`, never the link.
 
-<!-- oppenheimer:begin starter -->
-Every app above except `api` is optional. `scripts/starter/features.json`
-lists them with the paths and marked config blocks that go with each one, and
-`/starter-init` is the skill that turns the starter into a project: a short
-dialog about what the user is building, a proposal of what to keep, then
-`scripts/starter/prune.mjs` removes the rest and the skill rewrites the prose.
-When you add a file that mentions an optional app (CI, compose,
-`.env.example`, a sidebar), wrap the lines in `# oppenheimer:begin <id>` /
-`# oppenheimer:end <id>`; `pnpm starter:check` fails otherwise.
-<!-- oppenheimer:end starter -->
-
 ## Hard rules
 
 - **CI is local.** No git hooks and no CI on pull requests. The pipeline is
@@ -150,10 +139,8 @@ When you add a file that mentions an optional app (CI, compose,
   `apps/docs/docs/errors.md`. New copy goes in `packages/translations`.
 - A test names the behavior it protects and the regression that breaks it,
   lives at the owner boundary, and needs no test-only production seam.
-<!-- oppenheimer:begin web -->
 - A library that holds module state installs once for `apps/web`: the list
   is `singletons` in `apps/web/package.json`, held by `pnpm check:singletons`.
-<!-- oppenheimer:end web -->
 
 ## Where to read more
 
@@ -213,18 +200,12 @@ pnpm arch                 # Architecture boundaries (dependency-cruiser), API an
 pnpm check:structure      # Frontend layout contract
 pnpm check:flags          # Feature flags: none past expiry, none declared but unread
 pnpm check:duplication    # Copied code under its budget (scripts/duplication-budget.json)
-# oppenheimer:begin web
 pnpm check:singletons     # One installed copy of each React singleton for apps/web (pnpm-lock.yaml)
-# oppenheimer:end web
 pnpm docker:dev           # Start Postgres + Redis
 pnpm ci:local             # CI, locally: what the branch touches (--all for everything, --dirty to lint uncommitted work)
-# oppenheimer:begin e2e
 node scripts/stack/stack.mjs up [--web]  # The stack the e2e suites run against (e2e/README.md)
-# oppenheimer:end e2e
 pnpm generate:api-client  # Regenerate the typed API client (no database needed)
-# oppenheimer:begin docs
 pnpm generate:guide       # Bundle the docs site's user guide for the bots, after editing apps/docs/docs/guide
-# oppenheimer:end docs
 ```
 
 `package.json` lists the rest (`check:compiler`, `check:unused`,

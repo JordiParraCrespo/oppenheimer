@@ -20,14 +20,12 @@ import { join } from 'node:path';
 
 /** Paths whose change shows on screen: the console, the platform kit, the design system, the copy. */
 export const VISUAL = [
-  // oppenheimer:begin web
   /^apps\/web\/src\//,
   /^apps\/web\/public\//,
   /^apps\/web\/index\.html$/,
   /^packages\/frontend\/web\/src\//,
   /^packages\/frontend\/design-system\/web\/src\//,
   /^packages\/translations\/(?!scripts\/)/,
-  // oppenheimer:end web
 ];
 /** Beside them, but never on screen: tests, stories, docs. */
 export const NOT_VISUAL = [/\/__tests__\//, /\.(spec|test|stories)\.[cm]?[jt]sx?$/, /\.md$/];
