@@ -4709,7 +4709,8 @@
       "unnamedProject": "Proyecto no encontrado",
       "unnamedSession": "Sesión sin nombre",
       "noTasks": "Ninguna sesión de este periodo pertenece a una tarea.",
-      "truncated": "Se muestran las {{count}} sesiones más atendidas. Los totales de arriba las cuentan todas."
+      "loadFailed": "No se pudo cargar la tabla.",
+      "namesFailed": "No se pudieron cargar los nombres de los proyectos."
     },
     "activity": {
       "title": "Actividad",
@@ -4740,7 +4741,6 @@
     "sessions": {
       "loadFailed": "No se pudieron cargar las cifras de las sesiones.",
       "periodNote": "El tiempo de los agentes sale de los estados que informan.",
-      "truncated": "Hubo más de {{count}} sesiones activas en este periodo. Estas cifras cuentan las {{count}} activas más recientes.",
       "notMeasured": "Sin datos",
       "empty": {
         "title": "No hay sesiones en este periodo",
@@ -4821,6 +4821,7 @@
         "tasks": "Tareas",
         "projects": "Proyectos",
         "noTasks": "Ninguna sesión de este periodo pertenece a una tarea.",
+        "loadFailed": "No se pudo cargar la tabla.",
         "unnamedSession": "Sesión sin nombre",
         "unnamedProject": "Proyecto no encontrado"
       }
@@ -5184,6 +5185,7 @@
         "failuresNone": "Ninguna herramienta con suficientes llamadas informó de un fallo en este periodo.",
         "failedOf": "Fallaron {{errors}} de {{calls}} llamadas",
         "tableTitle": "Todas las herramientas",
+        "tableLoadFailed": "No se pudo cargar la tabla.",
         "failedUnknown": "Sin datos",
         "failedUnknownDetail": "Los agentes no dijeron qué llamadas fallaron",
         "weekOf": "Semana del {{date}}"
