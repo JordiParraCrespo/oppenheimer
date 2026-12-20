@@ -12,14 +12,21 @@ import {
  * Agent Skills layout, `SKILL.md` with YAML front matter, then any other
  * files. Checks the limits before anything is parsed, and refuses rather
  * than trims: a package that does not fit is never installed in part.
+ *
+ * What the source readers that feed it owe (the install's adapters): a zip
+ * reader enforces the file count and both byte limits while it inflates, so
+ * a zip bomb stops at the limit instead of filling memory first; every reader
+ * says of each entry whether it is a symlink; and the repository passed on
+ * to `botSkillTrustOf` is the one the files were fetched from, never a field
+ * a hub's listing or the package's own manifest claims.
  */
 
 /** One entry of the folder as the source gave it: a GitHub archive's, or an upload's. */
 export interface SkillPackageEntry {
   path: string;
   bytes: Uint8Array;
-  /** A symbolic link, which a skill may not carry wherever it points. */
-  symlink?: boolean;
+  /** A symbolic link, which a skill may not carry wherever it points. Every reader sets it. */
+  symlink: boolean;
 }
 
 export interface SkillPackageFile {
@@ -52,6 +59,7 @@ export type SkillPackageRefusal =
   | { reason: 'symlink'; path: string }
   | { reason: 'unsafe-path'; path: string }
   | { reason: 'duplicate-path'; path: string }
+  | { reason: 'path-too-long'; path: string; max: number }
   | { reason: 'binary'; path: string }
   | { reason: 'front-matter' }
   | { reason: 'no-name' }
@@ -65,7 +73,9 @@ export type SkillPackageResult =
 
 const SKILL_FILE = 'SKILL.md';
 const BINARY_EXTENSIONS = /\.(exe|dll|so|dylib|bin|o|a|class|jar|pyc|wasm)$/i;
-const FRONT_MATTER = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
+const FRONT_MATTER = /^---[ \t]*\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(?:\r?\n|$)/;
+/** A path's longest, as `bot_skill_file.path` holds it. */
+const PATH_MAX = 512;
 const utf8 = new TextDecoder('utf-8', { fatal: true });
 
 /** Parses YAML front matter: the API's `yaml`, which the domain does not import. Throws on bad YAML. */
@@ -90,8 +100,12 @@ export function readSkillPackage(
   const cleaned = files.map((entry) => ({ ...entry, path: clean(entry.path) }));
   const seen = new Set<string>();
   for (const entry of cleaned) {
-    if (seen.has(entry.path)) return refuse({ reason: 'duplicate-path', path: entry.path });
-    seen.add(entry.path);
+    if (Array.from(entry.path).length > PATH_MAX) {
+      return refuse({ reason: 'path-too-long', path: entry.path, max: PATH_MAX });
+    }
+    const key = entry.path.normalize('NFC').toLowerCase();
+    if (seen.has(key)) return refuse({ reason: 'duplicate-path', path: entry.path });
+    seen.add(key);
   }
   const rooted = rootAtSkillFile(cleaned);
   if (!rooted) return refuse({ reason: 'no-skill-file' });
@@ -193,8 +207,13 @@ function refuse(refusal: SkillPackageRefusal): SkillPackageResult {
   return { ok: false, refusal };
 }
 
-/** Relative, forward slashes, no `..`, no drive or root: what stays inside the folder. */
+/**
+ * Relative, forward slashes, no `..`, no drive or root, and no control
+ * character (a NUL or a newline in a name): what stays inside the folder and
+ * can be stored and written to disk as it is.
+ */
 function safePath(path: string): boolean {
+  if (/\p{Cc}/u.test(path)) return false;
   const normalised = path.replace(/\\/g, '/');
   if (!normalised || normalised.startsWith('/') || /^[a-z]:/i.test(normalised)) return false;
   return !normalised.split('/').some((part) => part === '..');

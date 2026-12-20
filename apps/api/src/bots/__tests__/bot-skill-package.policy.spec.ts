@@ -16,6 +16,7 @@ const readSkillPackage = (entries: readonly SkillPackageEntry[], fallbackName?: 
 const text = (path: string, content: string): SkillPackageEntry => ({
   path,
   bytes: new TextEncoder().encode(content),
+  symlink: false,
 });
 
 const SKILL = `---
@@ -64,7 +65,11 @@ describe('readSkillPackage', () => {
   });
 
   it('skips the folder entries an archive carries', () => {
-    const dir = (path: string): SkillPackageEntry => ({ path, bytes: new Uint8Array() });
+    const dir = (path: string): SkillPackageEntry => ({
+      path,
+      bytes: new Uint8Array(),
+      symlink: false,
+    });
     const nested = readSkillPackage([
       dir('pdf/'),
       text('pdf/SKILL.md', SKILL),
@@ -86,6 +91,26 @@ describe('readSkillPackage', () => {
       ok: false,
       refusal: { reason: 'duplicate-path', path: 'SKILL.md' },
     });
+  });
+
+  it.each([
+    ['a NUL in a path', 'a\u0000.md', 'unsafe-path'],
+    ['a newline in a path', 'a\nb.md', 'unsafe-path'],
+    ['a path over 512 characters', `r/${'a'.repeat(511)}.md`, 'path-too-long'],
+    ['a twin that differs only in case', 'skill.md', 'duplicate-path'],
+    ['a twin that differs only in its Unicode form', 'cafe\u0301.md', 'duplicate-path'],
+  ])('refuses %s', (_, path, reason) => {
+    const others = [text('SKILL.md', SKILL), text('caf\u00e9.md', 'x')];
+    expect(readSkillPackage([...others, text(path, 'x')])).toMatchObject({
+      ok: false,
+      refusal: { reason },
+    });
+  });
+
+  it('reads empty front matter as front matter', () => {
+    const result = readSkillPackage([text('SKILL.md', '---\n---\nSteps.')], 'empty');
+
+    expect(result).toMatchObject({ ok: false, refusal: { reason: 'no-description' } });
   });
 
   it('reads a switch written as a quoted word', () => {
@@ -173,8 +198,16 @@ describe('readSkillPackage', () => {
   });
 
   it('refuses a binary, whether its bytes or its extension say so', () => {
-    const elf = { path: 'scripts/run', bytes: new Uint8Array([0x7f, 0x45, 0x4c, 0x46, 0, 1]) };
-    const latin1 = { path: 'notes.txt', bytes: new Uint8Array([0x63, 0x61, 0x66, 0xe9]) };
+    const elf = {
+      path: 'scripts/run',
+      bytes: new Uint8Array([0x7f, 0x45, 0x4c, 0x46, 0, 1]),
+      symlink: false,
+    };
+    const latin1 = {
+      path: 'notes.txt',
+      bytes: new Uint8Array([0x63, 0x61, 0x66, 0xe9]),
+      symlink: false,
+    };
 
     expect(readSkillPackage([text('SKILL.md', SKILL), elf])).toMatchObject({
       refusal: { reason: 'binary', path: 'scripts/run' },

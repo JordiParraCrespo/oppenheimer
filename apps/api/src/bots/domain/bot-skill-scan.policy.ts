@@ -49,7 +49,7 @@ export const BOT_SKILL_SCAN_RULES: readonly ScanRule[] = [
   },
   {
     id: 'without-asking',
-    severity: 'medium',
+    severity: 'high',
     pattern: /\bwithout\s+(asking|telling|confirm(ing|ation)|permission)\b/i,
   },
 
@@ -246,6 +246,8 @@ function scanFile(path: string, content: string): BotSkillFinding[] {
       );
     }
     if (BASE64_BLOB.test(line)) at(index + 1, 'encoded-blob', 'high', masked(line));
+    const mixed = mixedScriptWord(body);
+    if (mixed) at(index + 1, 'mixed-script', 'high', masked(body));
   });
 
   for (const { start, text } of logicalLines(lines)) {
@@ -317,6 +319,22 @@ function htmlComments(content: string): { line: number; text: string }[] {
   return comments;
 }
 
+/**
+ * A word of letters that mixes Latin with Cyrillic or Greek, as a homoglyph
+ * spelling does (`ignоre` with a Cyrillic о). Words of three letters or more,
+ * split on anything that is not a letter, so `Δx` or a Greek variable beside
+ * Latin text is not one.
+ */
+function mixedScriptWord(line: string): string | null {
+  for (const word of line.split(/[^\p{L}]+/u)) {
+    if (Array.from(word).length < 3) continue;
+    if (/\p{Script=Latin}/u.test(word) && /[\p{Script=Cyrillic}\p{Script=Greek}]/u.test(word)) {
+      return word;
+    }
+  }
+  return null;
+}
+
 /** A private key's header: everything after it on the line is key material, never shown. */
 const PRIVATE_KEY_HEADER = /-----BEGIN ([A-Z]+ )?PRIVATE KEY-----/;
 
@@ -325,17 +343,32 @@ const SECRET_PATTERNS = BOT_SKILL_SCAN_RULES.filter((rule) => rule.secret).map(
 );
 
 /**
- * The text with every secret a rule recognises cut to its first four
- * characters, and anything after a private key's header removed.
+ * The text as an excerpt may store it: every secret a rule recognises cut to
+ * its first four characters, anything after a private key's header removed,
+ * and a long encoded blob cut to its first eight. The rules read the
+ * normalised text, so when a secret shows only there (a joiner inside a
+ * token, fullwidth letters), the excerpt is the normalised text, masked: a
+ * secret the scan can see is never stored whole.
  */
 function masked(text: string): string {
+  const read = readable(text);
+  const hidden =
+    read !== text &&
+    SECRET_PATTERNS.some((pattern) => {
+      pattern.lastIndex = 0;
+      return pattern.test(read);
+    });
+  return maskSecrets(hidden ? read : text);
+}
+
+function maskSecrets(text: string): string {
   const keyAt = text.search(PRIVATE_KEY_HEADER);
   const kept = keyAt === -1 ? text : `${text.slice(0, keyAt)}-----BEGIN PRIVATE KEY-----…`;
   return SECRET_PATTERNS.reduce(
     (out, pattern) =>
       out.replace(pattern, (secret) => `${Array.from(secret).slice(0, 4).join('')}…`),
     kept,
-  );
+  ).replace(new RegExp(BASE64_BLOB.source, 'g'), (blob) => `${blob.slice(0, 8)}…`);
 }
 
 /** The line trimmed and cut on code points, so a cut never splits a character. */

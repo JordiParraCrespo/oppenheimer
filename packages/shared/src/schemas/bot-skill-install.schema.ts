@@ -78,7 +78,9 @@ export const BOT_SKILL_FINDING_EXCERPT_MAX = 200;
 /**
  * How far a source is trusted: a GitHub repository on the built-in list or
  * under one of the workspace's own sources is trusted; anything else (a hub's
- * package, an upload, which pass no repository) is community.
+ * package, an upload, which pass no repository) is community. The repository
+ * is the one the files were fetched from, never one a hub's listing or a
+ * package's manifest names.
  */
 export function botSkillTrustOf(
   repository: string | null,
