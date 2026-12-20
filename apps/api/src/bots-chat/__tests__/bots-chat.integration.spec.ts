@@ -3291,6 +3291,28 @@ describe('bots chat (integration)', () => {
       expect(await subscriptions.findForWake(stored.id)).toBeNull();
     });
 
+    // What breaks this: two chains of looks on one task both waking the bot
+    // (the review of #1374), an old chain's stop clearing the chain that
+    // replaced it, or a wake's write putting back a chain since replaced.
+    it('names one chain of looks per subscription, which only that chain clears', async () => {
+      const bot = await create('Looker');
+      const stored = await subscriptions.subscribe(watching(bot));
+      expect(await subscriptions.lookChainOf(stored.id)).toBeNull();
+      const first = randomUUID();
+      const second = randomUUID();
+      await subscriptions.startLookChain(stored.id, first);
+      const loaded = (await subscriptions.findForWake(stored.id)) as BotSubscriptionEntity;
+      await subscriptions.startLookChain(stored.id, second);
+      loaded.recordWake(1, 'requires_action');
+      expect(await subscriptions.recordWake(loaded)).toBe(true);
+      expect(await subscriptions.lookChainOf(stored.id)).toBe(second);
+
+      await subscriptions.endLookChain(stored.id, first);
+      expect(await subscriptions.lookChainOf(stored.id)).toBe(second);
+      await subscriptions.endLookChain(stored.id, second);
+      expect(await subscriptions.lookChainOf(stored.id)).toBeNull();
+    });
+
     // What breaks this: a second watch of one pull request holding two
     // rows (two wakes per event), a watch again resetting the wake limit, the
     // webhook's read finding another pull request's or another workspace's
