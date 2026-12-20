@@ -24,19 +24,12 @@ import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import { CheckStalledSessionCommand } from './check-stalled-session.command';
 
 /**
- * One check of a task a bot handed off: the session read again as the bot's
- * owner, held against what the last check saw (`readLook`), and `checkFor`
- * deciding. A task stuck short of every state that wakes the bot wakes it as
- * a stall, once per task; a task that moved since the last check wakes it for
- * a look at its progress, which it ends with `nothing_to_report` when all is
- * well; one with nothing new runs no turn. A day with nothing new wakes it
- * once to tell the person, and the looks stop. While the task is live the
- * next check is staged after the next gap (`nextLookOf`). Each wake is keyed by the
- * subscription, the task and what it is, so a retried job tells the bot once,
- * and none records anything on the subscription: the task's own end still wakes
- * the bot as before. A subscription gone, or a session the owner can no longer
- * read, is the wake path's to end; the check only stays quiet and stages no
- * more.
+ * One check of a task a bot handed off, held against what the last saw
+ * (`readLook`), `checkFor` deciding: a stall once, a look when it moved, no
+ * turn when nothing is new, one wake after a quiet day; while the task is live
+ * the next check follows the next gap (`nextLookOf`). Wakes are keyed so a
+ * retried job tells the bot once. A subscription gone or a session unreadable
+ * is the wake path's to end; the check stays quiet and stages no more.
  */
 @CommandHandler(CheckStalledSessionCommand)
 export class CheckStalledSessionCommandHandler
