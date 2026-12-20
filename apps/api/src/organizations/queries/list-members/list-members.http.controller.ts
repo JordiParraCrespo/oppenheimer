@@ -42,6 +42,7 @@ export class ListMembersHttpController {
     description:
       'Role facet: keep members holding any of these assigned roles; repeat the parameter to select several',
   })
+  // Bounded: Better Auth's membershipLimit, 100 members per organization
   @ApiResponse({ status: 200, type: [MemberResponseDto] })
   list(
     @Param('orgId', ParseUUIDPipe) orgId: string,

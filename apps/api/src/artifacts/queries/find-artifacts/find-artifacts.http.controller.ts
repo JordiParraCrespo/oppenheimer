@@ -34,6 +34,7 @@ export class FindArtifactsHttpController {
     description:
       'The pages the workspace’s bots published, last changed first, without their content. A workspace keeps at most 200, so this is all of them.',
   })
+  // Bounded: publishing refuses past ARTIFACTS_PER_WORKSPACE_MAX (200)
   @ApiResponse({ status: 200, type: ArtifactSummaryResponseDto, isArray: true })
   @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
   async find(@Req() request: ScopedRequest): Promise<ArtifactSummaryResponseDto[]> {

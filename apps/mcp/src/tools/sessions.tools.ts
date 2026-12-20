@@ -124,6 +124,7 @@ export async function waitForSession(
       if (isSessionSettled(session)) return { settled: true, session };
     } else {
       while (!tookWork) {
+        // Bounded: one page of the log at a time; the loop reads on from its cursor to the end
         const page = await client.get<LogPage>(`/sessions/${id}/events`, {
           afterSeq: cursor,
           limit: 100,

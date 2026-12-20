@@ -37,6 +37,7 @@ export class FindWhatsappAccountsHttpController {
     description:
       'Every number the caller linked as a WhatsApp device on one of their hosts, oldest first: its name, how its device stands, whether its host is online, and while it pairs, the QR code to scan.',
   })
+  // Bounded: at most WHATSAPP_ACCOUNTS_MAX (3) per person, checked on link
   @ApiResponse({ status: 200, type: [WhatsappAccountResponseDto] })
   async find(@CurrentAccessScope() scope: AccessScope): Promise<WhatsappAccountResponseDto[]> {
     const views = await this.queryBus.execute<FindWhatsappAccountsQuery, WhatsappAccountView[]>(

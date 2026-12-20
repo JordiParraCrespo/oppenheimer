@@ -70,6 +70,33 @@ A size cap on a stream is enforced while reading it, not after buffering it
 all. A walk over pages keeps what it has read when a later page fails,
 and says it stopped short.
 
+## A list is read past its cap
+
+Every list a person or an agent keeps adding to grows past any number a
+local stack holds. A list that worked with ten rows is tested with one more
+than its page and one more than its cap.
+
+- **The API pages it.** A limit and a page or cursor in, one page and the
+  total out (`api-config.md`). A bare array answers only a list something
+  keeps small, and says what (`pnpm check:api-structure`).
+- **A client asks for a page, never a fixed slice.** No `limit: 100` that
+  hides the 101st, no pager drawn over a list sent whole (`pnpm
+  check:structure`, `scripts/list-reads.mjs`).
+- **An id or a name is resolved by the API, never looked up in a list that
+  stops.** A walk capped at a thousand, or one page of a hundred, answers
+  "not found" for the row past it, and a name counted in it misses the
+  namesake past it. Read by id (`GET /things/:id`, `?ids=`) or count the exact
+  name on the server and let its total decide. This was the bug the
+  pagination campaign's reviews found most (#1382: a WhatsApp chat granted
+  by a bot's name read from the first page of bots).
+- **A walk that stopped says so.** A walk past its bound, or one whose later
+  page failed, keeps what it read and answers `stoppedShort`; the screen
+  that draws it says the list is partial, never that it is all there is.
+- **A failed read of a list is never drawn as an empty one** (`client-state.md`).
+- **Prove it with the large workspace.** The e2e suite's large-workspace
+  seed (`e2e/support/large-workspace.ts`) puts more rows than the caps in
+  one workspace; a change to a list or a picker runs against it.
+
 ## Identity is an id
 
 - **Match on an id, never on a name, a branch name, a label or the content.**

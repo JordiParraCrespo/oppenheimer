@@ -952,6 +952,7 @@ export class BotsRepository {
   /** The card the bot waits on, if any: at most one is pending. */
   findPendingApproval(id: string): Promise<BotApprovalEntity | null> {
     return callApi(BotsErrors.FETCH_APPROVALS_FAILED, async (api) => {
+      // Bounded: at most one approval is pending at a time, so the first page of one answers
       const { data } = await api.body(
         heyApiSdk.findBotApprovals({ path: { id }, query: { status: 'pending', limit: 1 } }),
       );

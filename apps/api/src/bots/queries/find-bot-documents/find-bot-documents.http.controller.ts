@@ -42,6 +42,7 @@ export class FindBotDocumentsHttpController {
     summary: 'Read a bot’s soul and instructions',
     description: 'Both documents, soul first, each with the revision a save sends back.',
   })
+  // Bounded: at most two, one per BOT_DOCUMENT_NAMES; the name is part of the key
   @ApiResponse({ status: 200, type: [BotDocumentResponseDto] })
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })
   async list(

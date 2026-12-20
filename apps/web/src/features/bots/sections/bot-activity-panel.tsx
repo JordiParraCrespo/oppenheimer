@@ -67,6 +67,7 @@ const SUMMARY_ICONS = {
 const SUMMARY_ROWS = 3;
 
 /** The newest active follow-ups the Watching section names; it counts the rest. */
+// Bounded: three are named and the API's total counts the rest, which the feed lists
 const WATCHED = { status: 'active', limit: 3 } as const;
 
 /**
