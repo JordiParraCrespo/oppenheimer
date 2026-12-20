@@ -14,20 +14,28 @@ const LIST_PAGES_MAX = 10;
 /**
  * The tasks the filter keeps, in board order, read page after page by the
  * cursor each page hands back, up to `LIST_PAGES_MAX` pages: `total` is how
- * many the API holds, so a walk that stopped there can say so.
+ * many the API holds, so a walk that stopped there can say so. A page after
+ * the first that fails ends the walk with what it read and the error, rather
+ * than dropping those tasks; the first page failing fails the command.
  */
 async function walkTasks(
   client: ApiClient,
   query: { projectId?: string; status?: string },
-): Promise<{ tasks: Task[]; total: number }> {
+): Promise<{ tasks: Task[]; total: number; failure?: unknown }> {
   const tasks: Task[] = [];
   const seen = new Set<string>();
   let total = 0;
   let cursor: string | undefined;
   for (let page = 0; page < LIST_PAGES_MAX; page += 1) {
-    const answer = await client.get<TaskPage>('/tasks', {
-      query: { ...query, limit: LIST_PAGE_SIZE, cursor },
-    });
+    let answer: TaskPage;
+    try {
+      answer = await client.get<TaskPage>('/tasks', {
+        query: { ...query, limit: LIST_PAGE_SIZE, cursor },
+      });
+    } catch (failure) {
+      if (page === 0) throw failure;
+      return { tasks, total, failure };
+    }
     total = answer.meta.total;
     // A task a move pushed onto the next page is listed once.
     for (const task of answer.data) {
@@ -60,11 +68,18 @@ export function tasksCommand(): Command {
         const projectId = options.project
           ? (await resolveProject(context.client, options.project)).id
           : undefined;
-        const { tasks: list, total } = await walkTasks(context.client, {
+        const {
+          tasks: list,
+          total,
+          failure,
+        } = await walkTasks(context.client, {
           projectId,
           status: options.status,
         });
-        if (list.length < total) {
+        if (failure) {
+          const reason = failure instanceof Error ? failure.message : String(failure);
+          warn(`Listed ${list.length} of ${total} tasks; reading the next page failed: ${reason}`);
+        } else if (list.length < total) {
           warn(`Listed ${list.length} of ${total} tasks; narrow with --project or --status.`);
         }
         render(context.json, list, () =>
