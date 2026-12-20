@@ -14,6 +14,9 @@ import { PlanEventOrmEntity } from './plan-event.orm-entity';
 import { TaskOrmEntity } from './task.orm-entity';
 import type {
   TaskAttachOutcome,
+  TaskColumnFilter,
+  TaskColumnPage,
+  TaskCounts,
   TaskInsertOutcome,
   TaskListFilter,
   TaskMoveOutcome,
@@ -72,6 +75,70 @@ export class TaskRepository
     const records = await query.getMany();
     const links = await this.linksOf(records.map((record) => record.id));
     return records.map((record) => this.mapper.toDomain(record, links.get(record.id)));
+  }
+
+  async findColumnPage(
+    scope: AccessScope,
+    status: TaskStatus,
+    filter: TaskColumnFilter,
+    limit: number,
+    afterRank?: string,
+  ): Promise<TaskColumnPage> {
+    // UQ_task_rank ("organizationId", status, rank) is the column in board
+    // order; narrowed to projects, IDX_task_project_column adds the project
+    // ahead of it. The rank is unique in an organization's column, so it is the
+    // whole keyset.
+    const column = () =>
+      this.filteredQuery(scope, filter).andWhere('task.status = :status', { status });
+    const page = column()
+      .orderBy('task.rank', 'ASC')
+      .limit(limit + 1);
+    if (afterRank) page.andWhere('task.rank > :afterRank', { afterRank });
+    const [records, total] = await Promise.all([page.getMany(), column().getCount()]);
+    const items = records.slice(0, limit);
+    const links = await this.linksOf(items.map((record) => record.id));
+    const last = items[items.length - 1];
+    return {
+      items: items.map((record) => this.mapper.toDomain(record, links.get(record.id))),
+      total,
+      nextRank: records.length > limit && last ? last.rank : null,
+    };
+  }
+
+  async findCounts(
+    scope: AccessScope,
+    filter: TaskColumnFilter,
+    today: string,
+  ): Promise<TaskCounts> {
+    const query = this.filteredQuery(scope, filter)
+      .select(`count(*) FILTER (WHERE task.status <> 'done')::int`, 'open')
+      .addSelect(`count(*) FILTER (WHERE task.status = 'doing')::int`, 'doing')
+      .addSelect(`count(*) FILTER (WHERE task.status = 'done')::int`, 'done')
+      // A date column compared with the reader's day: due that day is not overdue.
+      .addSelect(
+        `count(*) FILTER (WHERE task.status <> 'done' AND task.dueDate < CAST(:today AS date))::int`,
+        'overdue',
+      )
+      .setParameter('today', today);
+    const row = await query.getRawOne<TaskCounts>();
+    return {
+      open: row?.open ?? 0,
+      doing: row?.doing ?? 0,
+      done: row?.done ?? 0,
+      overdue: row?.overdue ?? 0,
+    };
+  }
+
+  /** The caller's tasks narrowed as the board is: to its projects and its milestone, when set. */
+  private filteredQuery(scope: AccessScope, filter: TaskColumnFilter) {
+    const query = this.scopedQuery(scope);
+    if (filter.projectIds) {
+      query.andWhere('task.projectId IN (:...projectIds)', { projectIds: filter.projectIds });
+    }
+    if (filter.milestoneId) {
+      query.andWhere('task.milestoneId = :milestoneId', { milestoneId: filter.milestoneId });
+    }
+    return query;
   }
 
   async findOneById(scope: AccessScope, id: string): Promise<Option<TaskEntity>> {

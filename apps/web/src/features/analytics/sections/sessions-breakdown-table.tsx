@@ -9,15 +9,20 @@ import {
   useProjects,
   useSuspenseSessionAnalyticsBreakdown,
 } from '@oppenheimer/frontend-consumer/react';
-import { ErrorAlert, formatPoints, formatUsd, formatWorkTime } from '@oppenheimer/frontend-web';
+import {
+  ErrorAlert,
+  formatPoints,
+  formatUsd,
+  formatWorkTime,
+  ListPager,
+  listPageOf,
+  useSearchPage,
+} from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
 import { useDeferredValue } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AnalyticsPager } from '../components/analytics-pager';
 import { SessionsBreakdownHead } from '../components/sessions-breakdown-head';
-import { useAnalyticsPage } from '../hooks/use-analytics-page';
 import { useSessionAnalyticsBreakdownQuery } from '../hooks/use-session-analytics-breakdown-query';
-import { breakdownPageOf } from '../lib/analytics-page';
 
 /**
  * One page of the Sessions tab's table, as the API answered it: how long each
@@ -31,7 +36,7 @@ export function SessionsBreakdownTable({ locale }: { locale: string }) {
   const { t } = useTranslation();
   const query = useDeferredValue(useSessionAnalyticsBreakdownQuery());
   const { data, error } = useSuspenseSessionAnalyticsBreakdown(query);
-  const { setPage } = useAnalyticsPage();
+  const { setPage } = useSearchPage();
   // Names in rows: blank until the list answers, unnamed if it never names one.
   const projects = useProjects({
     select: (list) => new Map(list.map((project) => [project.id, project.name])),
@@ -106,7 +111,7 @@ export function SessionsBreakdownTable({ locale }: { locale: string }) {
             <FigureTableCell from="4xl">{count(row.pullsFollowed)}</FigureTableCell>
           </FigureTableRow>
         ))}
-        <AnalyticsPager page={breakdownPageOf(data)} onPage={setPage} />
+        <ListPager page={listPageOf(data)} onPage={setPage} />
       </FigureTable>
     </>
   );

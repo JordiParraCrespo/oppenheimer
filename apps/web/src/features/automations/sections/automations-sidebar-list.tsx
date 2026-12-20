@@ -6,10 +6,13 @@ import {
 } from '@oppenheimer/design-system-web';
 import { AlarmClock } from '@oppenheimer/design-system-web/icons';
 import type { AutomationEntity } from '@oppenheimer/frontend-consumer';
-import { useSuspenseAutomationsByProject } from '@oppenheimer/frontend-consumer/react';
-import { ErrorAlert, SidebarSearchField } from '@oppenheimer/frontend-web';
+import {
+  useSuspenseAutomationFeed,
+  useSuspenseProjects,
+} from '@oppenheimer/frontend-consumer/react';
+import { ErrorAlert, LoadMore, SidebarSearchField } from '@oppenheimer/frontend-web';
 import { Link, useRouterState } from '@tanstack/react-router';
-import { useState } from 'react';
+import { startTransition, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleDialog } from '@/lib/console';
 import { overviewTabOf } from '../lib/overview-tabs';
@@ -18,67 +21,66 @@ import { AutomationGroup } from './automation-group';
 /**
  * The automations sidebar below New automation, in `AutomationsSidebar`'s
  * `QueryState.Data`: the projects head, the search, All, and a group per
- * project. It reads the projects and the automations under Suspense, side by
- * side, and holds what the groups share (the settled search, the folded
- * groups); the half-typed search, the minute clock and each row's route
- * subscription live lower, so a keystroke, a tick or a navigation does not
- * redraw the list. Only a project with an automation has a group, and the
- * head counts those; the workspace's Unassigned project never does, since an
- * automation is always set up for a named one.
- * A refetch that fails keeps the groups and says so above them.
+ * project. It reads the projects and the automations under Suspense, and
+ * holds what the groups share (the settled search, the folded groups); the
+ * half-typed search, the minute clock and each row's route subscription live
+ * lower, so a keystroke, a tick or a navigation does not redraw the list.
+ *
+ * The API searches and pages: the automations come a page at a time, oldest
+ * first, and Load more under the groups reads the next. All counts every
+ * automation the search keeps and the head every project with one, from the
+ * API's answer; a group counts its own once every page is read. The search
+ * is set in a transition, so the groups on screen stay while its answer loads.
+ * Only a project with an automation has a group; the workspace's Unassigned
+ * project never does, since an automation is always set up for a named one.
+ * A refetch that fails keeps the groups and says so above them; a page that
+ * fails says so under them, with Try again.
  */
 export function AutomationsSidebarList() {
   const { t } = useTranslation();
-  const { automations, projects: everyProject, error } = useSuspenseAutomationsByProject();
+  const [query, setQuery] = useState('');
+  const term = query.trim();
+  const feed = useSuspenseAutomationFeed(term);
+  const { data: everyProject } = useSuspenseProjects();
   const named = everyProject.filter((row) => !row.isUnassigned);
   const owned = new Map<string, AutomationEntity[]>();
-  for (const automation of automations) {
+  for (const automation of feed.rows) {
     const items = owned.get(automation.projectId);
     if (items) items.push(automation);
     else owned.set(automation.projectId, [automation]);
   }
-  const projects = named.filter((project) => owned.has(project.id));
+  const groups = named
+    .filter((project) => owned.has(project.id))
+    .map((project) => ({ project, items: owned.get(project.id) ?? [] }));
   const [closed, setClosed] = useState<string[]>([]);
-  const [query, setQuery] = useState('');
   const dialogs = useConsoleDialog();
   const all = useRouterState({
     select: (state) => overviewTabOf(state.location.pathname) !== undefined,
   });
 
-  const term = query.trim().toLowerCase();
-  const groups = projects.map((project) => ({
-    project,
-    items: (owned.get(project.id) ?? []).filter(
-      (automation) =>
-        !term ||
-        automation.name.toLowerCase().includes(term) ||
-        project.name.toLowerCase().includes(term),
-    ),
-  }));
-  const shown = term ? groups.filter((group) => group.items.length) : groups;
-
   return (
     <>
-      <SidebarListHead label={t('automations.sidebar.projects')} count={projects.length} />
+      <SidebarListHead label={t('automations.sidebar.projects')} count={feed.owners} />
 
-      {automations.length ? (
+      {feed.total || term ? (
         <SidebarSearchField
-          onChange={setQuery}
+          // A transition: the groups on screen stay while the search's answer loads.
+          onChange={(next) => startTransition(() => setQuery(next))}
           label={t('automations.sidebar.search')}
           clearLabel={t('automations.sidebar.clearSearch')}
         />
       ) : null}
 
       <ErrorAlert
-        error={error}
+        error={feed.error}
         fallback={t('automations.sidebar.loadFailed')}
         className="mx-3 mb-2"
       />
 
       <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto pb-5">
-        {term && !shown.length ? (
+        {term && !feed.total ? (
           <SidebarEmptyRow className="mt-2 ml-3.5">
-            {t('automations.sidebar.noMatch', { query: query.trim() })}
+            {t('automations.sidebar.noMatch', { query: term })}
           </SidebarEmptyRow>
         ) : null}
         {/* All is navigation, like New automation above it: the boundary's
@@ -87,14 +89,14 @@ export function AutomationsSidebarList() {
           <RoutineItem
             name={t('automations.sidebar.all')}
             icon={<AlarmClock />}
-            meta={String(automations.length)}
+            meta={String(feed.total)}
             active={all}
             className="mb-1.5"
             render={<Link to="/automations" />}
           />
         </div>
 
-        {projects.length === 0 ? (
+        {!term && feed.total === 0 ? (
           <div className="px-3 pt-2">
             <EmptyState compact>
               <EmptyState.Header>
@@ -109,11 +111,12 @@ export function AutomationsSidebarList() {
             </EmptyState>
           </div>
         ) : (
-          shown.map(({ project, items }) => (
+          groups.map(({ project, items }) => (
             <AutomationGroup
               key={project.id}
               project={project}
               items={items}
+              complete={!feed.hasMore}
               open={Boolean(term) || !closed.includes(project.id)}
               onOpenChange={(next) =>
                 setClosed((current) =>
@@ -124,6 +127,14 @@ export function AutomationsSidebarList() {
             />
           ))
         )}
+        <div className="flex flex-col px-3 pt-1">
+          <LoadMore
+            list={feed}
+            label={t('automations.sidebar.loadMore', { count: feed.total - feed.rows.length })}
+            pendingLabel={t('automations.sidebar.loadingMore')}
+            failedFallback={t('automations.sidebar.moreFailed')}
+          />
+        </div>
       </div>
     </>
   );

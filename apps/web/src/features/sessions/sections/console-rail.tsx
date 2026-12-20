@@ -12,10 +12,10 @@ import {
   useAnyBotNeedsInput,
   useInboxCount,
   useSessions,
-  useTasks,
+  useTaskCounts,
 } from '@oppenheimer/frontend-consumer/react';
 import { useFeatureFlag } from '@oppenheimer/frontend-core/react';
-import { useDragLabels } from '@oppenheimer/frontend-web';
+import { todayIn, useDragLabels } from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -46,16 +46,18 @@ import { PHONE_TABS, type RailEntry, railEntry, railItemShown } from '../lib/rai
 export function ConsoleRail() {
   const { t } = useTranslation();
   const { data: sessionCount } = useSessions({ select: (rows) => rows.length });
-  const { data: openTasks } = useTasks({
-    select: (rows) => rows.filter((row) => !row.isDone).length,
+  // A minute tick: a snooze that ends brings its item back into the count, and
+  // the day the task counts are asked for turns at midnight.
+  const now = useNow(60_000);
+  const { data: openTasks } = useTaskCounts({}, todayIn(now), {
+    select: (counts) => counts.open,
   });
   const botsNeedYou = useAnyBotNeedsInput();
   const list = useConsoleList();
   const dragLabels = useDragLabels();
   const { order, handlers } = useRailOrder();
   const inboxOn = useFeatureFlag('inbox');
-  // A minute tick: a snooze that ends brings its item back into the count.
-  const needsYou = useInboxCount(useNow(60_000));
+  const needsYou = useInboxCount(now);
   const counts: Partial<Record<RailItemId, ReactNode>> = {
     inbox: needsYou,
     sessions: sessionCount,

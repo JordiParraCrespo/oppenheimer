@@ -120,11 +120,13 @@ export function AnalyticsSessionsFollowed({
         ) : (
           <p className="m-0 text-sm text-fg-muted">{t('pullRequests.analytics.reviews.empty')}</p>
         )}
-        {reviews.complete ? null : (
+        {reviews.started > reviews.latest.length && reviews.latest.length ? (
           <p className="m-0 text-xs text-fg-muted">
-            {t('pullRequests.analytics.reviews.capped', { count: reviews.started })}
+            {t('pullRequests.analytics.reviews.more', {
+              count: reviews.started - reviews.latest.length,
+            })}
           </p>
-        )}
+        ) : null}
       </Panel>
     </PanelGrid>
   );

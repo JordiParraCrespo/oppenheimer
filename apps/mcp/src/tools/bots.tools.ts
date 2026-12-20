@@ -36,14 +36,15 @@ export async function waitForTurn(
   for (;;) {
     const [conversation, approvals] = await Promise.all([
       client.get<ConversationView>(`/bots/${botId}/conversation`),
-      client.get<ApprovalView[]>(`/bots/${botId}/approvals`),
+      // A bot holds one pending card at most, so the first page is all of them.
+      client.get<{ data: ApprovalView[] }>(`/bots/${botId}/approvals?status=pending`),
     ]);
     const turn = conversation.turns.find((candidate) => candidate.id === turnId);
     const replies = conversation.messages
       .filter((message) => message.turnId === turnId && message.role === 'assistant')
       .map((message) => message.content)
       .filter((content) => content.trim() !== '');
-    const waitingOnApproval = approvals
+    const waitingOnApproval = approvals.data
       .filter((approval) => approval.turnId === turnId && approval.status === 'pending')
       .map((approval) => approval.summary);
     const over = turn ? ['completed', 'failed', 'cancelled'].includes(turn.status) : false;

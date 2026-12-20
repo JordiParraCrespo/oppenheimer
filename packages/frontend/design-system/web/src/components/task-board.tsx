@@ -1,9 +1,10 @@
 'use client';
 
-import { ChevronDownIcon, ChevronUpIcon, FolderIcon, LayersIcon, PlayIcon, PlusIcon, TerminalIcon } from 'lucide-react';
+import { ArrowDownIcon, FolderIcon, LayersIcon, PlayIcon, PlusIcon, TerminalIcon } from 'lucide-react';
 import type * as React from 'react';
 
 import { cn } from '../lib/utils';
+import { Button } from './button';
 import { Checkbox } from './checkbox';
 import { dragIgnore, SortableGroup } from './drag';
 import { Kbd } from './kbd';
@@ -27,9 +28,10 @@ import { variedWidth } from '../internal/varied-width';
  * - `TaskColumn`: the head (the status on `StatusDot`, the count in mono, a
  *   + to add)
  *   over a tray on the hover wash, 12px round, that tints toward the
- *   selected wash while a card would land in it. Its `foot` is the
- *   `TaskColumnAdd` button or a `TaskComposer`, and under it, in a column
- *   that folds some of its cards away (Done's older ones), `TaskColumnMore`.
+ *   selected wash while a card would land in it. Its `foot` follows the
+ *   cards: `TaskColumnLoadMore` while the column has cards not read yet (or
+ *   the failure of that read in its place), then `TaskColumnDivider`, then the
+ *   `TaskColumnAdd` button or a `TaskComposer`.
  * - `TaskCard`: the card in the tray — a round `Checkbox` (green when
  *   done, the title then struck and muted), the title, two lines of notes,
  *   the project and milestone, the due date in mono (red when overdue, full ink
@@ -135,7 +137,7 @@ function TaskColumn({
   );
 }
 
-/** A quiet row at a column's foot, under its cards: Add task, and the fold. */
+/** A quiet row at a column's foot, under its cards: Add task. */
 const COLUMN_FOOT_ROW =
   'flex h-(--control-h-md) items-center gap-2 rounded-sm px-2.5 text-sm text-fg-subtle outline-none transition-colors duration-fast ease-standard hover:bg-control-hover hover:text-fg-muted focus-visible:outline-2 focus-visible:outline-ring [&_svg]:size-3.5';
 
@@ -158,32 +160,42 @@ function TaskColumnAdd({ className, children, ...props }: React.ComponentProps<'
 }
 
 /**
- * The column's fold: "Show 52 older" while cards are folded away, "Hide
- * older" once they show, in the same quiet ink as "Add task" with a chevron
- * that points where the cards go. `expanded` says which, to the eye and to
- * assistive technology.
+ * The column's next page: "Load more" right after the last card read, on the
+ * card's own frame (its width, radius and padding) in a quiet ink, with an
+ * arrow down to where the cards will come. It is a `Button`, so `pending` and
+ * `pendingLabel` say a page is on its way.
  */
-function TaskColumnMore({
-  expanded = false,
+function TaskColumnLoadMore({
   className,
   children,
   ...props
-}: React.ComponentProps<'button'> & { expanded?: boolean }) {
-  const Icon = expanded ? ChevronUpIcon : ChevronDownIcon;
+}: Omit<React.ComponentProps<typeof Button>, 'variant' | 'size' | 'block'>) {
   return (
-    <button
-      type="button"
-      data-slot="task-column-more"
-      aria-expanded={expanded}
+    <Button
+      data-slot="task-column-load-more"
+      variant="ghost"
+      block
       className={cn(
-        COLUMN_FOOT_ROW,
+        'h-auto justify-start gap-2 rounded-md border-border-subtle py-3 pr-3 pl-2.5 font-normal text-fg-muted transition-colors hover:border-border hover:text-fg focus-visible:outline-2 focus-visible:outline-ring active:scale-100 [&_svg]:size-3.5',
         className,
       )}
       {...props}
     >
-      <Icon aria-hidden />
+      <ArrowDownIcon aria-hidden />
       {children}
-    </button>
+    </Button>
+  );
+}
+
+/** The hairline between a column's cards (and Load more) and its Add task. */
+function TaskColumnDivider({ className, ...props }: React.ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="task-column-divider"
+      role="none"
+      className={cn('mx-1 h-px shrink-0 bg-border-subtle', className)}
+      {...props}
+    />
   );
 }
 
@@ -566,5 +578,5 @@ function TaskMarquee({
   );
 }
 
-export { TASK_STATUS_STATE, TaskBoard, TaskCard, TaskCardSkeleton, TaskColumn, TaskColumnAdd, TaskColumnMore, TaskComposer, TaskMarquee, TaskPriorityIcon, TaskSelectionBar, TaskSessionChip };
+export { TASK_STATUS_STATE, TaskBoard, TaskCard, TaskCardSkeleton, TaskColumn, TaskColumnAdd, TaskColumnDivider, TaskColumnLoadMore, TaskComposer, TaskMarquee, TaskPriorityIcon, TaskSelectionBar, TaskSessionChip };
 export type { TaskDueTone, TaskPriority, TaskStatus };

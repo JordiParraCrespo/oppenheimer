@@ -442,6 +442,15 @@ a hand edit of the routine's name and prompt (changed 2026-11-21, below).
   revision with the editing credential's scopes, as `update_routine` does.
 - **Delete** confirms: "This deletes the routine and stops its future
   runs. This can't be undone."
+- **Changed 2026-12-19: the tab reads a page at a time.** `GET
+  /v1/bots/:id/routines` answers `{ data, meta: { total, page, limit,
+  totalPages } }`, 25 oldest first unless asked, up to 100; **Load more
+  routines** under the cards reads the next, a page that fails saying so
+  with Try again. With `order=next` it lists only the routines with a run
+  coming or paused, the soonest first and the paused ones after, which is
+  what the chat's activity panel reads (its two, and "*n* more" from the
+  total) instead of sorting and cutting the whole list in the browser. The
+  bot's own chat tools still read every routine it has.
 - **Opening a row** shows its instruction (the prompt, as Markdown), *when
   to run* (one line per trigger, with its mark), and its last runs.
 - **Empty**: "Routines are tasks this bot runs on a schedule or when

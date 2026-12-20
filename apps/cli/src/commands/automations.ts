@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { CODING_AGENT_IDS, type CodingAgentId } from '@oppenheimer/shared/agents';
 import { Command, Option } from 'commander';
-import type { Automation, Project } from '../lib/api-types';
+import type { Automation, AutomationPage, Project } from '../lib/api-types';
+import type { ApiClient } from '../lib/client';
 import { contextFor } from '../lib/context';
 import { CliError, ExitCode } from '../lib/errors';
-import { formatDate, render, style, success, table } from '../lib/output';
+import { formatDate, render, style, success, table, warn } from '../lib/output';
 import { confirm } from '../lib/prompt';
 import {
   type CheckoutRef,
@@ -34,18 +35,68 @@ export function automationsCommand(): Command {
   return automations;
 }
 
+/** The largest page `GET /automations` answers: the list reads as few as it can. */
+const LIST_PAGE_SIZE = 100;
+/** How far `list` walks: ten thousand automations, far past any workspace's. */
+const LIST_PAGES_MAX = 100;
+
+/**
+ * Every automation the filter keeps, oldest first, read page after page: the
+ * API answers a page at a time, and a list that printed only the first would
+ * leave the rest out without a word.
+ */
+async function everyAutomation(
+  client: ApiClient,
+  query: { projectId?: string; status?: string; q?: string },
+): Promise<{ automations: Automation[]; total: number }> {
+  const automations: Automation[] = [];
+  const seen = new Set<string>();
+  let total = 0;
+  for (let page = 1; page <= LIST_PAGES_MAX; page += 1) {
+    const answer = await client.get<AutomationPage>('/automations', {
+      query: { ...query, page, limit: LIST_PAGE_SIZE },
+    });
+    total = answer.meta.total;
+    // A row a delete pushed back onto this page is listed once.
+    for (const automation of answer.data) {
+      if (!seen.has(automation.id)) {
+        seen.add(automation.id);
+        automations.push(automation);
+      }
+    }
+    if (page >= answer.meta.totalPages) break;
+  }
+  return { automations, total };
+}
+
 function listCommand(): Command {
   return new Command('list')
     .alias('ls')
-    .description('List automations')
+    .description('List automations, oldest first')
     .option('--project <project>', 'Only this project’s (name or id)')
+    .addOption(
+      new Option('--status <status>', 'Only the active or the paused ones').choices([
+        'active',
+        'paused',
+      ]),
+    )
+    .option('--search <text>', 'Only those whose name, or project’s, holds this text')
     .action(async function (this: Command) {
-      const { project } = this.opts<{ project?: string }>();
+      const { project, status, search } = this.opts<{
+        project?: string;
+        status?: string;
+        search?: string;
+      }>();
       const context = contextFor(this);
       const projectId = project ? (await resolveProject(context.client, project)).id : undefined;
-      const list = await context.client.get<Automation[]>('/automations', {
-        query: { projectId },
+      const { automations: list, total } = await everyAutomation(context.client, {
+        projectId,
+        status,
+        q: search,
       });
+      if (list.length < total) {
+        warn(`Listed ${list.length} of ${total} automations; narrow with --project or --search.`);
+      }
       render(context.json, list, () =>
         table(
           list,

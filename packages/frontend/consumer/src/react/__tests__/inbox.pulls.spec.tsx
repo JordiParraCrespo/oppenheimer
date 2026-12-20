@@ -40,10 +40,12 @@ function setup() {
       findWorkspacePendingApprovals: vi.fn().mockResolvedValue([]),
       findWorkspaceNotices: vi.fn().mockResolvedValue([]),
     },
-    [TOKENS.AutomationsRepository]: { findRuns: vi.fn().mockResolvedValue({ items: [] }) },
+    [TOKENS.AutomationsRepository]: {
+      findEveryRun: vi.fn().mockResolvedValue({ items: [], stoppedShort: null }),
+    },
     [TOKENS.InboxRepository]: {
-      findMarks: vi.fn().mockResolvedValue([]),
-      findReports: vi.fn().mockResolvedValue([]),
+      lookupMarks: vi.fn().mockResolvedValue([]),
+      findOpenReports: vi.fn().mockResolvedValue({ reports: [], stoppedShort: null }),
     },
     [TOKENS.ProjectsRepository]: { findAll: vi.fn().mockResolvedValue([]) },
     [TOKENS.TasksRepository]: { findAll: vi.fn().mockResolvedValue([]) },

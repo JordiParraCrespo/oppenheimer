@@ -11,18 +11,18 @@ import {
   toast,
 } from '@oppenheimer/design-system-web';
 import { Search } from '@oppenheimer/design-system-web/icons';
-import {
-  useSetRepositoryWatch,
-  useWatchedRepositories,
-} from '@oppenheimer/frontend-consumer/react';
+import { useRepositorySearch, useSetRepositoryWatch } from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
+import { useSearchDraft } from '@oppenheimer/frontend-web';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /**
- * Search repositories to watch: every repository the installations reach, in
- * name order, a check on the watched ones. Picking a row toggles it and the
- * list stays open, so several are chosen in one visit, the way a multi-select
+ * Search repositories to watch: the repositories the installations reach, in
+ * name order, a check on the watched ones. The API searches: the pane shows
+ * its first matches for what was typed, once typing settles, and says how
+ * many more there are to narrow down. Picking a row toggles it and the list
+ * stays open, so several are chosen in one visit, the way a multi-select
  * quick pick works. A pick shows at once and holds until the refetch lands, so
  * a second click on the same row asks for the opposite of what it shows.
  */
@@ -30,9 +30,10 @@ export function WatchRepositorySearch() {
   const { t } = useTranslation();
   const resolveError = useErrorMessage();
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
+  const [settled, setSettled] = useState('');
+  const { draft, type } = useSearchDraft({ value: settled, onChange: setSettled });
   const [picks, setPicks] = useState<ReadonlyMap<string, boolean>>(new Map());
-  const { data: repositories, isPending } = useWatchedRepositories();
+  const search = useRepositorySearch(settled.trim());
   const watch = useSetRepositoryWatch({
     onError: (error) => toast.error(resolveError(error, t('pullRequests.watch.failed')).message),
     onSettled: (_data, _error, { repository }) =>
@@ -42,10 +43,9 @@ export function WatchRepositorySearch() {
         return next;
       }),
   });
-  const term = query.trim().toLowerCase();
-  const options = (repositories ?? []).filter(
-    (row) => !term || row.fullName.toLowerCase().includes(term),
-  );
+  const options = search.data?.items ?? [];
+  const more = (search.data?.total ?? 0) - options.length;
+  const term = settled.trim();
   const label = t('pullRequests.watch.search');
 
   return (
@@ -53,7 +53,7 @@ export function WatchRepositorySearch() {
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (!next) setQuery('');
+        if (!next) setSettled('');
       }}
     >
       <PopoverTrigger render={<Button variant="outline" size="sm" />}>
@@ -61,35 +61,44 @@ export function WatchRepositorySearch() {
         {t('pullRequests.watch.add')}
       </PopoverTrigger>
       <ChipSelectPopup width={320} maxHeight={320} side="bottom" align="start">
-        <ChipSelectCombobox query={query} onQueryChange={setQuery}>
+        <ChipSelectCombobox query={draft} onQueryChange={type}>
           <ChipSelectSearch placeholder={label} aria-label={label} />
           <ChipSelectList aria-label={label} aria-multiselectable>
             {options.length ? (
-              options.map((repository) => {
-                const key = keyOf(repository);
-                const watching = picks.get(key) ?? repository.watching;
-                return (
-                  <ChipSelectItem
-                    key={key}
-                    mono
-                    density="menu"
-                    selected={watching}
-                    description={repository.isPrivate ? t('pullRequests.watch.private') : undefined}
-                    onClick={() => {
-                      setPicks((current) => new Map(current).set(key, !watching));
-                      watch.mutate({ repository, watching: !watching });
-                    }}
-                  >
-                    {repository.fullName}
-                  </ChipSelectItem>
-                );
-              })
+              <>
+                {options.map((repository) => {
+                  const key = keyOf(repository);
+                  const watching = picks.get(key) ?? repository.watching;
+                  return (
+                    <ChipSelectItem
+                      key={key}
+                      mono
+                      density="menu"
+                      selected={watching}
+                      description={
+                        repository.isPrivate ? t('pullRequests.watch.private') : undefined
+                      }
+                      onClick={() => {
+                        setPicks((current) => new Map(current).set(key, !watching));
+                        watch.mutate({ repository, watching: !watching });
+                      }}
+                    >
+                      {repository.fullName}
+                    </ChipSelectItem>
+                  );
+                })}
+                {more > 0 ? (
+                  <ChipSelectEmpty>{t('pullRequests.watch.more', { count: more })}</ChipSelectEmpty>
+                ) : null}
+              </>
+            ) : search.isError ? (
+              <ChipSelectEmpty>{t('pullRequests.watch.searchFailed')}</ChipSelectEmpty>
             ) : (
-              <ChipSelectEmpty live={isPending}>
-                {isPending
+              <ChipSelectEmpty live={search.isPending}>
+                {search.isPending
                   ? t('pullRequests.watch.loading')
                   : term
-                    ? t('pullRequests.watch.noMatch', { query: query.trim() })
+                    ? t('pullRequests.watch.noMatch', { query: term })
                     : t('pullRequests.watch.none')}
               </ChipSelectEmpty>
             )}

@@ -10,7 +10,8 @@ import { AutomationsSidebar } from '../sections/automations-sidebar';
  * The automations sidebar's render budget, one assertion per clock: the
  * automations query (a refetch on focus and after every write), the route
  * (which automation is selected), the minute its ages move by, and the search
- * box.
+ * box. And the list is the API's pages: what it has not read yet is said, and
+ * read on Load more.
  *
  * The rows are counted at `RoutineItem`, the design system's row.
  */
@@ -28,7 +29,13 @@ const renders = vi.hoisted(() => new Map<string, number>());
 /** What the sidebar reads, from one store the test drives. */
 const world = vi.hoisted(() => {
   const listeners = new Set<() => void>();
-  let state = { automations: [] as unknown[], pathname: '/automations', now: 0 };
+  let state = {
+    automations: [] as unknown[],
+    pathname: '/automations',
+    now: 0,
+    // Past the rows read: how many the API holds in all, 0 for "just these".
+    total: 0,
+  };
   return {
     get: () => state,
     set(patch: Partial<typeof state>) {
@@ -60,11 +67,26 @@ const PROJECTS = [
   { id: 'project-2', name: 'Docs', isUnassigned: false },
 ] as ProjectEntity[];
 
+const loadMore = vi.hoisted(() => vi.fn());
+
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
-  useSuspenseAutomationsByProject: () => {
+  // The API's search: a name that holds the settled text.
+  useSuspenseAutomationFeed: (q: string) => {
     const automations = useSyncExternalStore(world.subscribe, () => world.get().automations);
-    return { automations, projects: PROJECTS, error: null };
+    const total = useSyncExternalStore(world.subscribe, () => world.get().total);
+    const rows = (automations as AutomationEntity[]).filter((row) => row.name.includes(q));
+    return {
+      rows,
+      total: Math.max(total, rows.length),
+      owners: 1,
+      hasMore: total > rows.length,
+      loadMore,
+      loadingMore: false,
+      moreError: null,
+      error: null,
+    };
   },
+  useSuspenseProjects: () => ({ data: PROJECTS }),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -109,7 +131,8 @@ function rendered(): string[] {
 }
 
 beforeEach(() => {
-  world.set({ automations: ROWS, pathname: '/automations/alpha', now: START });
+  world.set({ automations: ROWS, pathname: '/automations/alpha', now: START, total: 0 });
+  loadMore.mockClear();
   render(
     <ConsoleDialogProvider>
       <AutomationsSidebar />
@@ -124,6 +147,20 @@ describe('AutomationsSidebar', () => {
   it('lists only the projects that have an automation', () => {
     expect(screen.getByText('Web')).toBeTruthy();
     expect(screen.queryByText('Docs')).toBeNull();
+  });
+
+  it('counts every automation the API holds, says how many are not read yet, and reads them on Load more', () => {
+    act(() => world.set({ total: 10 }));
+
+    // All is the API's total, not the four rows read.
+    expect(screen.getByText(/automations\.sidebar\.all 10/)).toBeTruthy();
+    const more = screen.getByRole('button', { name: /automations\.sidebar\.loadMore.*"count":6/ });
+    fireEvent.click(more);
+    expect(loadMore).toHaveBeenCalledTimes(1);
+  });
+
+  it('draws no Load more once every automation is read', () => {
+    expect(screen.queryByRole('button', { name: /automations\.sidebar\.loadMore/ })).toBeNull();
   });
 
   it('renders no row when a refetch returns the same automations', () => {

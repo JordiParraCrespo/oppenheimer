@@ -39,7 +39,7 @@ export class PullRequestKeptAnalyticsMapper {
     return {
       ci: this.toCi([], [], []),
       agentFunnel: { followed: 0, merged: 0, closed: 0, notClosed: 0, mergedShare: null },
-      reviewSessions: this.toReviewSessions([], [], true),
+      reviewSessions: this.toReviewSessions([], []),
     };
   }
 
@@ -50,12 +50,11 @@ export class PullRequestKeptAnalyticsMapper {
     funnel: AgentFunnel;
     reviews: readonly ReviewSessionStart[];
     endings: readonly SessionEndingFact[];
-    reviewsComplete: boolean;
   }): KeptPullRequestAnalytics {
     return {
       ci: this.toCi(input.tallies, input.latestFindings, input.repositories),
       agentFunnel: input.funnel,
-      reviewSessions: this.toReviewSessions(input.reviews, input.endings, input.reviewsComplete),
+      reviewSessions: this.toReviewSessions(input.reviews, input.endings),
     };
   }
 
@@ -98,7 +97,6 @@ export class PullRequestKeptAnalyticsMapper {
   private toReviewSessions(
     reviews: readonly ReviewSessionStart[],
     endings: readonly SessionEndingFact[],
-    complete: boolean,
   ): AnalyticsReviewSessionsDto {
     const { summary, hours } = reviewSessionSummaryOf(
       reviews.map((review) => ({ sessionId: review.sessionId, startedAt: review.createdAt })),
@@ -106,7 +104,6 @@ export class PullRequestKeptAnalyticsMapper {
     );
     return {
       ...(summary satisfies ReviewSessionSummary),
-      complete,
       latest: reviews.slice(0, KEPT_LATEST).map((review) => ({
         sessionId: review.sessionId,
         installationId: review.installationId,

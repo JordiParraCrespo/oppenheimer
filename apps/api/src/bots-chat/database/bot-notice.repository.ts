@@ -42,7 +42,7 @@ export class BotNoticeRepository
     notice.clearEvents();
   }
 
-  async findInWorkspace(scope: AccessScope, limit: number): Promise<NamedBotNotice[]> {
+  async findInWorkspace(scope: AccessScope): Promise<NamedBotNotice[]> {
     // IDX_bot_notice_org_updated, read backwards; the bot's name by PK_bot,
     // the composite key the notice already holds (and a notice whose bot is
     // gone is gone with it).
@@ -55,7 +55,6 @@ export class BotNoticeRepository
       .addSelect('bot.name', 'botName')
       .orderBy('notice.updatedAt', 'DESC')
       .addOrderBy('notice.id', 'DESC')
-      .limit(limit)
       .getRawAndEntities<{ botName: string }>();
     return entities.map((record, index) => ({
       notice: this.mapper.toDomain(record),

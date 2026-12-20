@@ -1,4 +1,4 @@
-import { ArgumentInvalidException, CursorCodec } from '@oppenheimer/backend-ddd';
+import { keysetCursorOf } from '@oppenheimer/backend-ddd';
 import { SESSION_SORTS, type SessionSortDto } from '@oppenheimer/shared';
 
 /**
@@ -11,8 +11,7 @@ export interface SessionListCursor {
   id: string;
 }
 
-/** What `decodeSessionListCursor` accepts as a session id, before Postgres casts it. */
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const cursor = keysetCursorOf(SESSION_SORTS, 'sort');
 
 /**
  * The list's cursor as the client holds it: opaque, base64url JSON of the sort
@@ -21,8 +20,8 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
  * milliseconds and a `timestamptz` keeps microseconds — a truncated key would
  * skip the rows that share its millisecond.
  */
-export function encodeSessionListCursor(cursor: SessionListCursor): string {
-  return CursorCodec.encode({ s: cursor.sort, k: cursor.key, i: cursor.id });
+export function encodeSessionListCursor(after: SessionListCursor): string {
+  return cursor.encode(after.sort, after);
 }
 
 /**
@@ -31,18 +30,5 @@ export function encodeSessionListCursor(cursor: SessionListCursor): string {
  * for `recent` compared against `name` keys would page through nonsense.
  */
 export function decodeSessionListCursor(text: string, sort: SessionSortDto): SessionListCursor {
-  const invalid = () =>
-    new ArgumentInvalidException('`cursor` is not a cursor this list issued for this sort');
-  const fields = CursorCodec.decode(text, ['s', 'k', 'i']);
-  if (!fields) throw invalid();
-  const { s, k, i } = fields;
-  if (!(SESSION_SORTS as readonly string[]).includes(s) || !UUID_PATTERN.test(i)) {
-    throw invalid();
-  }
-  if (s !== sort) {
-    throw new ArgumentInvalidException(
-      `\`cursor\` was issued for sort \`${s}\`; this request sorts by \`${sort}\``,
-    );
-  }
-  return { sort, key: k, id: i };
+  return { sort, ...cursor.decode(text, sort) };
 }
