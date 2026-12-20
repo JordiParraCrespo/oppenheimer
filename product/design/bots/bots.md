@@ -1104,10 +1104,85 @@ one row of `bot_skill`, the bot's own, at most 50 a bot.
   - *What the person sees.* Each save, fix or delete is a line in the
     chat's activity like any other call ("Save skill", "Patch skill" and
     the name), and the skill shows in Settings → Skills as the bot's.
+  - *Broad skills first* (2026-12-19, issue #1342). Before saving a new
+    skill the bot checks whether one it has could grow to cover the case,
+    and prefers one broad skill (deploying to staging) over a narrow one
+    per case (deploying project A); when a skill it followed turned out
+    wrong, or the person corrects how it did the work, it fixes that skill
+    with `patch_skill`. The two sentences are the owner's, word for word.
+  - *Reviewed after a turn* (2026-12-19, issue #1342, Hermes Agent's
+    background review; the design, not the code). After a turn the
+    person was waiting on, of the owner's (never a contact's), that
+    completed, of a bot that learns on its own (a turn of words alone
+    too: a correction often calls no tool), a job on
+    the `bot-dreams` queue reads the conversation back (its last 200
+    messages, 16k tokens, each tool call a line with its input cut to 400
+    characters) and decides whether the turn is worth a model call
+    (`shouldReviewSkills`): 6 tool calls or more (the nudge's count), or a
+    skill used in this turn or the one before, since a correction of a
+    skill's work comes in the turn after it; never a turn that already
+    saved, fixed or deleted a skill. The job waits five minutes and goes on
+    only for the conversation's newest turn, so a run of quick turns pays
+    one review once the chat is quiet, and a bot is reviewed at most every
+    30 minutes but for a turn after a skill was used (a correction is
+    never waited out). The request carries the skills used whole and the
+    rest while 12k tokens last, the others by name and when to use them,
+    and it says which of fix and save the owner allows; a call the
+    provider refuses for its size, its content or the account is not
+    retried. Then one tool-less call of the bot's
+    own model (`skills/job-review`, purpose `skill_review` in the usage
+    card), off the conversation, so the chat and its prompt cache are
+    untouched, answers one change or none, in this order: fix the skill
+    followed (a correction is the strongest reason), extend one that could
+    grow to cover it, and only then save a new one; nothing for a one-off.
+    A skill never names one conversation's things (a pull request's
+    number, a branch). The code holds the rules again whatever the answer
+    says (`skillReviewChange`): only a skill the bot wrote last changes
+    (the person's never, since nobody is there to say they asked: the bot
+    asks in the chat), never one of Oppenheimer's names, never a name
+    taken, never text with a secret in it, and only through a tool the
+    owner lets run without asking (`save_skill`, `patch_skill` on Allow).
+    The skills are read again once the model has answered, and a fix is
+    written only while the skill still holds the body it was made on and
+    is still the bot's, so a person's edit since is never written over. The review writes as the
+    bot, and says nothing in the chat: the skill shows in Settings →
+    Skills as the bot's. `scripts/evals/bot-skill-review` holds it to
+    saving when it should, extending instead of creating, fixing on a
+    correction and leaving a person's skill alone.
+  - *Curated while idle* (2026-12-19, issue #1342, Hermes Agent's
+    curator; the dream's second half). After a turn of a bot that learns on
+    its own and keeps a skill of its own the person has not pinned, the
+    dream's trigger claims the curator's day (`bot."skillsCuratedAt"`, one
+    conditional `UPDATE`, at most once a day) and stages a job on the
+    `bot-dreams` queue for 30 minutes later, when the bot is idle or nearly.
+    It touches only skills the bot wrote last and the person has not
+    pinned, and only for a bot whose `patch_skill` is on Allow. First, by
+    rule, it archives the ones not used for 30 days (`lastUsedAt`, set when
+    `use_skill` reads a skill or a command runs it; the save's day when
+    never used). Then, when two or more remain, one tool-less call of the
+    bot's own model (`skills/job-curate`, purpose `skill_curation`, "skill
+    tidy" in the usage card) is sent them whole while 24k tokens last, and
+    every other skill by name. It answers at most three merges of skills
+    that do the same kind of task: the kept skill gets the merged words,
+    and the others are archived. The code holds the rules again
+    (`readCuration`): only skills it was sent whole, at least two a merge,
+    one merge a skill, no secret. Each write is made only over the skill as
+    it was read, so a person's edit or pin since is never written over; a
+    merged-away skill is archived only once the kept one was written. It
+    never deletes. `scripts/evals/bot-skill-curation` holds it to merging
+    duplicates and leaving distinct, pinned and person's skills alone.
+  - *Pinned and archived.* Settings → Skills has a pin on each skill
+    (tidying never archives or merges a pinned one) and lists the archived
+    ones apart, each with Restore and delete. An archived skill keeps its
+    row and its name, is not listed to the model, cannot be run as a
+    command (the `/` menu leaves it out, and a built-in it shadowed runs
+    again), and `use_skill` answers that it is archived; `save_skill` under
+    its name brings it back. It still counts toward the 50. Pinning an
+    archived skill restores it.
 - **Not built.** Grok Bot's library shared by all of a person's bots, a
   registry like OpenClaw's ClawHub, and skills that dispatch straight to a
-  tool; Hermes Agent's review pass after a turn, with a model call of its
-  own, and a skill's history to undo a fix.
+  tool; a skill's history to undo a fix, and a line in the chat when the
+  review or the curator changed a skill.
 
 **Oppenheimer's own guide** (2026-11-07, from how Claude Code knows Claude
 Code: its docs are published, with an `llms.txt`, and it reads them before

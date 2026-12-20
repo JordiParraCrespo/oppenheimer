@@ -55,7 +55,7 @@ const BUILT_IN_DESCRIPTIONS = {
 type SlashDescriptionKey = (typeof BUILT_IN_DESCRIPTIONS)[keyof typeof BUILT_IN_DESCRIPTIONS];
 
 /** A skill of the bot's own, as the menu reads it. */
-type OwnSkill = SlashCommand & { userInvocable: boolean };
+type OwnSkill = SlashCommand & { userInvocable: boolean; archived?: boolean };
 
 /**
  * What each `/<name>` runs for a bot, uncapped and in the menu's order, the
@@ -63,7 +63,8 @@ type OwnSkill = SlashCommand & { userInvocable: boolean };
  * skills the person may run (`/recap`), then the bot's own that they may run.
  * A skill of the bot's saved under a built-in skill's name before it was
  * reserved is the one `/<name>` means, so the built-in gives way to it, even
- * when only the bot may use it and neither is offered; and until the bot's
+ * when only the bot may use it and neither is offered. An archived skill is
+ * not offered and shadows nothing. Until the bot's
  * skills are read (`undefined`: loading, or the read failed) that cannot be
  * told, so no skill is offered yet.
  */
@@ -79,12 +80,14 @@ function runnableCommands(
   });
   const builtIns = BOT_BUILT_IN_COMMANDS.map((name) => row('built-in', name));
   if (!own) return { builtIns, skills: [] };
-  const shadowed = new Set(own.map((skill) => skill.name));
+  // An archived skill runs nothing, and the API no longer reads its name as the bot's.
+  const inUse = own.filter((skill) => !skill.archived);
+  const shadowed = new Set(inUse.map((skill) => skill.name));
   const skills = [
     ...BOT_RUNNABLE_BUILT_IN_SKILL_NAMES.filter((name) => !shadowed.has(name)).map((name) =>
       row('built-in-skill', name),
     ),
-    ...own.filter((skill) => skill.userInvocable),
+    ...inUse.filter((skill) => skill.userInvocable),
   ];
   return { builtIns, skills };
 }

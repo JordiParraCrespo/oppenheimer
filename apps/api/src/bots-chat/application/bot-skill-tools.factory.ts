@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import {
   BOT_SKILL_BODY_MAX,
@@ -8,9 +8,11 @@ import {
   BOT_SKILLS_MAX,
 } from '@oppenheimer/shared';
 import { z } from 'zod/v4';
+import { BOT_SKILL_REPOSITORY } from '../../bots/bots.di-tokens';
 import { CreateBotSkillCommand } from '../../bots/commands/create-bot-skill/create-bot-skill.command';
 import { DeleteBotSkillCommand } from '../../bots/commands/delete-bot-skill/delete-bot-skill.command';
 import { UpdateBotSkillCommand } from '../../bots/commands/update-bot-skill/update-bot-skill.command';
+import type { BotSkillRepositoryPort } from '../../bots/database/bot-skill.repository.port';
 import type { BotSkillEntity } from '../../bots/domain/bot-skill.entity';
 import { FindBotSkillQuery } from '../../bots/queries/find-bot-skill/find-bot-skill.query';
 import { FindBotSkillsQuery } from '../../bots/queries/find-bot-skills/find-bot-skills.query';
@@ -61,6 +63,7 @@ export class BotSkillToolsFactory implements BotToolArea {
   constructor(
     private readonly queryBus: QueryBus,
     private readonly commandBus: CommandBus,
+    @Inject(BOT_SKILL_REPOSITORY) private readonly skillRows: BotSkillRepositoryPort,
   ) {}
 
   definitions(): readonly BotToolDefinition[] {
@@ -76,8 +79,19 @@ export class BotSkillToolsFactory implements BotToolArea {
       input: z.strictObject({ name: skillName }),
       run: async (input, context) => {
         const skill = await this.skillToUse(context, input.name);
+        if (!isBuiltInSkill(skill) && skill.archived) {
+          return promptText('skills/tools.use-skill-archived', { name: skill.name });
+        }
         if (!skill.modelInvocable) {
           return promptText('skills/tools.use-skill-read-skill-only', { name: skill.name });
+        }
+        if (!isBuiltInSkill(skill)) {
+          await this.skillRows.markUsed(
+            context.organizationId,
+            context.botId,
+            skill.name,
+            new Date(),
+          );
         }
         const read = `${describeSkillUse(skill)}\n\n${skillBlock(skill)}`;
         // Oppenheimer's own skills are product text: nothing for the bot to fix.
@@ -150,7 +164,8 @@ export class BotSkillToolsFactory implements BotToolArea {
               scope: context.owner,
               botId: context.botId,
               skillId: existing.id,
-              change,
+              // Saved again, an archived skill is in use again.
+              change: existing.archived ? { ...change, archived: false } : change,
               author: 'bot',
             }),
           );

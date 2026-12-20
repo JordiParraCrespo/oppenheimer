@@ -9,6 +9,7 @@ import {
 import { CreateBotSkillCommand } from '../../../bots/commands/create-bot-skill/create-bot-skill.command';
 import { DeleteBotSkillCommand } from '../../../bots/commands/delete-bot-skill/delete-bot-skill.command';
 import { UpdateBotSkillCommand } from '../../../bots/commands/update-bot-skill/update-bot-skill.command';
+import type { BotSkillRepositoryPort } from '../../../bots/database/bot-skill.repository.port';
 import { BotSkillEntity } from '../../../bots/domain/bot-skill.entity';
 import { BotErrors } from '../../../bots/domain/bots.errors';
 import { FindBotSkillQuery } from '../../../bots/queries/find-bot-skill/find-bot-skill.query';
@@ -89,6 +90,7 @@ function setup(kept: BotSkillEntity[]) {
   const factory = new BotSkillToolsFactory(
     queryBus as unknown as QueryBus,
     commandBus as unknown as CommandBus,
+    { markUsed: vi.fn(async () => undefined) } as unknown as BotSkillRepositoryPort,
   );
   const call = (name: string, input: unknown) => {
     const found = factory.definitions().find((definition) => definition.name === name);

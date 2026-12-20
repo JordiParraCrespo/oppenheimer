@@ -48,7 +48,7 @@ import {
   composeBotSystemPrompt,
   composeBotUserFile,
 } from '../domain/bot-prompt.policy';
-import { composeTurnMessage, withBuiltInSkills } from '../domain/bot-skill.policy';
+import { composeTurnMessage, invokedSkill, withBuiltInSkills } from '../domain/bot-skill.policy';
 import type { BotTurnEntity } from '../domain/bot-turn.entity';
 import { BotTurnBudget } from '../domain/bot-turn-budget.policy';
 import { composeTurnContext, withTurnContext } from '../domain/bot-turn-context.policy';
@@ -168,6 +168,9 @@ export class BotTurnContextResolver {
         this.settings.forBot(turn.organizationId, bot.id),
         this.aboutOf(turn.organizationId, bot.createdByUserId),
       ]);
+    // A skill the person ran as a command is used now: what the curator reads as unused.
+    const ran = reach.skills && command ? invokedSkill(command, skills) : null;
+    if (ran) await this.skills.markUsed(turn.organizationId, bot.id, ran.name, new Date());
     const voiceReplyMaxChars = await this.voiceReplies.maxChars(turn, {
       preset: bot.permission,
       permissions,

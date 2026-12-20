@@ -81,6 +81,9 @@ import { BotSessionToolsFactory } from './application/bot-session-tools.factory'
 import { BotSessionWaitResolver } from './application/bot-session-wait.resolver';
 import { BotSessionWakeResolver } from './application/bot-session-wake.resolver';
 import { BotSessionWatchResolver } from './application/bot-session-watch.resolver';
+import { BotSkillCurationResolver } from './application/bot-skill-curation.resolver';
+import { BotSkillReviewResolver } from './application/bot-skill-review.resolver';
+import { BotSkillReviewTriggerPolicy } from './application/bot-skill-review-trigger.policy';
 import { BotSkillToolsFactory } from './application/bot-skill-tools.factory';
 import { BotSlackImagesResolver } from './application/bot-slack-images.resolver';
 import { BotSteeringFactory } from './application/bot-steering.factory';
@@ -92,6 +95,7 @@ import { BotSummaryTriggerPolicy } from './application/bot-summary-trigger.polic
 import { BotTelegramToolsFactory } from './application/bot-telegram-tools.factory';
 import { BotTerminalToolsFactory } from './application/bot-terminal-tools.factory';
 import { BotToolboxFactory } from './application/bot-toolbox.factory';
+import { BotTurnAftermathPolicy } from './application/bot-turn-aftermath.policy';
 import { BotTurnChannelPolicy } from './application/bot-turn-channel.policy';
 import { BotTurnContextResolver } from './application/bot-turn-context.resolver';
 import { BotTurnFailureReportPolicy } from './application/bot-turn-failure-report.policy';
@@ -159,6 +163,7 @@ import {
   BOT_OPENING_MEDIA_READERS,
   BOT_PERMISSION_RULE_REPOSITORY,
   BOT_QUESTION_REPOSITORY,
+  BOT_SKILL_REVIEWS,
   BOT_STALL_CHECKS,
   BOT_STREAM,
   BOT_SUBSCRIPTION_REPOSITORY,
@@ -190,6 +195,7 @@ import { ClearBotLoopHttpController } from './commands/clear-bot-loop/clear-bot-
 import { ContinueBotGoalCommandHandler } from './commands/continue-bot-goal/continue-bot-goal.command-handler';
 import { CreateBotPermissionRuleCommandHandler } from './commands/create-bot-permission-rule/create-bot-permission-rule.command-handler';
 import { CreateBotPermissionRuleHttpController } from './commands/create-bot-permission-rule/create-bot-permission-rule.http.controller';
+import { CurateBotSkillsCommandHandler } from './commands/curate-bot-skills/curate-bot-skills.command-handler';
 import { DecideBotApprovalCommandHandler } from './commands/decide-bot-approval/decide-bot-approval.command-handler';
 import { DecideBotApprovalHttpController } from './commands/decide-bot-approval/decide-bot-approval.http.controller';
 import { DeleteBotPermissionRuleCommandHandler } from './commands/delete-bot-permission-rule/delete-bot-permission-rule.command-handler';
@@ -212,6 +218,7 @@ import { RequestBotMemoryDreamCommandHandler } from './commands/request-bot-memo
 import { RequestBotMemoryDreamHttpController } from './commands/request-bot-memory-dream/request-bot-memory-dream.http.controller';
 import { ResumeBotGoalCommandHandler } from './commands/resume-bot-goal/resume-bot-goal.command-handler';
 import { ResumeBotGoalHttpController } from './commands/resume-bot-goal/resume-bot-goal.http.controller';
+import { ReviewBotSkillsCommandHandler } from './commands/review-bot-skills/review-bot-skills.command-handler';
 import { RunApprovedCallCommandHandler } from './commands/run-approved-call/run-approved-call.command-handler';
 import { RunBotLoopCommandHandler } from './commands/run-bot-loop/run-bot-loop.command-handler';
 import { RunBotTurnCommandHandler } from './commands/run-bot-turn/run-bot-turn.command-handler';
@@ -302,6 +309,7 @@ import {
   INNER_BOT_ENGINE,
   MeteredBotEngine,
 } from './infrastructure/metered-bot-engine.adapter';
+import { OutboxBotSkillReviewsAdapter } from './infrastructure/outbox-bot-skill-reviews.adapter';
 import { OutboxBotStallChecksAdapter } from './infrastructure/outbox-bot-stall-checks.adapter';
 import { QueryBusOwnerHostsAdapter } from './infrastructure/query-bus-owner-hosts.adapter';
 import { RedisBotStreamAdapter } from './infrastructure/redis-bot-stream.adapter';
@@ -412,6 +420,8 @@ const commandHandlers: Provider[] = [
   RunApprovedCallCommandHandler,
   SummarizeBotConversationCommandHandler,
   DreamBotMemoryCommandHandler,
+  ReviewBotSkillsCommandHandler,
+  CurateBotSkillsCommandHandler,
   RequestBotMemoryDreamCommandHandler,
   UndoBotMemoryDreamCommandHandler,
   WakeSubscribedBotCommandHandler,
@@ -576,6 +586,10 @@ const queryHandlers: Provider[] = [
     BotSummaryTriggerPolicy,
     BotDreamTriggerPolicy,
     BotDreamResolver,
+    BotSkillReviewTriggerPolicy,
+    BotSkillReviewResolver,
+    BotSkillCurationResolver,
+    BotTurnAftermathPolicy,
     BotModelAccessResolver,
     BotTurnChannelPolicy,
     BotChannelReplyResolver,
@@ -702,6 +716,7 @@ const queryHandlers: Provider[] = [
     { provide: BOT_ATTACHMENT_REPOSITORY, useClass: BotAttachmentRepository },
     { provide: BOT_SUBSCRIPTION_REPOSITORY, useClass: BotSubscriptionRepository },
     { provide: BOT_STALL_CHECKS, useClass: OutboxBotStallChecksAdapter },
+    { provide: BOT_SKILL_REVIEWS, useClass: OutboxBotSkillReviewsAdapter },
     { provide: BOT_FOLLOW_UP_REPOSITORY, useClass: BotFollowUpRepository },
     { provide: BOT_GOAL_REPOSITORY, useClass: BotGoalRepository },
     { provide: BOT_LOOP_REPOSITORY, useClass: BotLoopRepository },

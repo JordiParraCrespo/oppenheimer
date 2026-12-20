@@ -380,7 +380,11 @@ export type BotSkillDto = z.infer<typeof botSkillSchema>;
  */
 export const editBotSkillSchema = botSkillSchema.extend({ name: skillNameShapeSchema });
 
-/** `PATCH /bots/:id/skills/:skillId`: any of its parts, at least one. */
+/**
+ * `PATCH /bots/:id/skills/:skillId`: any of its parts, at least one. `pinned`
+ * keeps it out of the curator; `archived` puts it away or brings it back.
+ * Neither changes who wrote it.
+ */
 export const updateBotSkillSchema = z
   .object({
     name: skillNameShapeSchema.optional(),
@@ -388,6 +392,8 @@ export const updateBotSkillSchema = z
     body: skillBodySchema.optional(),
     userInvocable: z.boolean().optional(),
     modelInvocable: z.boolean().optional(),
+    pinned: z.boolean().optional(),
+    archived: z.boolean().optional(),
   })
   .refine((change) => Object.values(change).some((value) => value !== undefined), {
     params: { i18nKey: 'validation.required' },

@@ -39,6 +39,8 @@ recording), and add a `pnpm eval:<name>` script.
 | Memory: `remember`, the memory sections, `bot-memory.policy.ts` | `pnpm eval:bot-memory` |
 | Whether and at what scope a correction is saved, and the dream (`core/system-memory`, `memory/tools`, `memory/job-dream`) | `pnpm eval:bot-memory-scope` |
 | Skills: saving, fixing, reading them, `bot-skill-tools.factory.ts` | `pnpm eval:bot-skills`, `pnpm eval:bot-capability-skills` |
+| The skill review after a turn: `skills/job-review`, `bot-skill-review.policy.ts` | `pnpm eval:bot-skill-review` |
+| The skill curator while idle: `skills/job-curate`, `bot-skill-curation.policy.ts` | `pnpm eval:bot-skill-curation` |
 | Starting a session: `sessions_start`, its model, host, repository | `node scripts/evals/bot-session-launch/run.mjs` (its README) |
 | Starting several cloud sessions at once: `sessions_start` with `sessions`, and one staying a single start | `pnpm eval:bot-cloud-batch` |
 | Closing the sessions a bot started once done (`sessions/wake.md`'s `ask-completed`, "Working with sessions"'s "Closing it"), `close_session` | `pnpm eval:bot-session-housekeeping` |

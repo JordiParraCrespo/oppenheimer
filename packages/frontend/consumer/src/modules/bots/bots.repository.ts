@@ -291,6 +291,8 @@ function toSkill(dto: BotSkillResponseDto): BotSkillEntity {
     dto.source,
     new Date(dto.createdAt),
     new Date(dto.updatedAt),
+    dto.pinned,
+    dto.archivedAt ? new Date(dto.archivedAt) : null,
   );
 }
 

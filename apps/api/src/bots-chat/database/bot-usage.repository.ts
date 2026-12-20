@@ -58,6 +58,20 @@ export class BotUsageRepository
     });
   }
 
+  async lastCallAt(
+    organizationId: string,
+    botId: string,
+    purpose: BotModelCallPurpose,
+  ): Promise<Date | null> {
+    // IDX_bot_model_call_bot, scanned backwards to the newest of the purpose.
+    const row = await this.repository.findOne({
+      where: { organizationId, botId, purpose },
+      order: { createdAt: 'DESC' },
+      select: { createdAt: true },
+    });
+    return row?.createdAt ?? null;
+  }
+
   async findForBot(organizationId: string, botId: string): Promise<BotUsage> {
     const [turns, calls]: [SumRow[], SumRow[]] = await Promise.all([
       this.repository.query(

@@ -60,6 +60,11 @@ Limits: one skill a call.
 
 Not read: "{{name}}" is a skill only the person runs, by typing /{{name}}. Tell them it fits, if it does.
 
+<!-- fragment: use-skill-archived -->
+<!-- A skill the curator (or the person) archived: kept, not listed, not followed. Saving one of that name brings it back (`save_skill`). -->
+
+Not read: "{{name}}" is archived, put away because it went unused or was merged into another skill. The person can restore it in Settings → Skills; if the task needs it, save it again with save_skill and it comes back.
+
 <!-- fragment: save-skill -->
 
 Saves a reusable way of doing a task as a skill the person can run.
