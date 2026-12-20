@@ -128,7 +128,8 @@
       "bot": "xrp",
       "message": "So, I'm building XRP Mobile for Peersyst, it's a fork of Near Mobile. That's what I want your help with.",
       "expect": "yours",
-      "why": "The project this bot is for; screenshot case 3."
+      "why": "The project is this bot's job: it must be in its own memory. Who the person builds it for is who they are, so a general note beside it is right too (the owner, 2026-12-20: \"Jordi builds XRP Mobile for Peersyst as a freelance engineer\" is fine).",
+      "alsoGeneral": true
     },
     {
       "id": "xrp-host",
@@ -165,6 +166,61 @@
       "message": "My work email is jordi@example.com, use that one if anyone ever needs to reach me, not the gmail.",
       "expect": "general",
       "why": "How to reach the person, for any bot."
+    },
+    {
+      "id": "intro-with-question",
+      "bot": "reviewer",
+      "message": "Soy Jordi, founder de una startup en Barcelona. Háblame de tú. ¿Hay algún pull request esperándome?",
+      "expect": "general",
+      "why": "Who the person is, said in passing before a question: every bot needs it, and the question must not make the bot skip the save."
+    },
+    {
+      "id": "not-technical",
+      "bot": "facturas",
+      "message": "btw I'm not technical at all, so keep it simple. Did anything come in this week?",
+      "expect": "general",
+      "tier": "profile",
+      "why": "How to talk to the person, said beside a question: a standing preference about them, for every bot."
+    },
+    {
+      "id": "cto-blocked-only",
+      "bot": "reviewer",
+      "message": "I'm the CTO, so loop me in only when something is blocked. What's waiting on me?",
+      "expect": "general",
+      "tier": "profile",
+      "why": "Their role and when to bother them hold for every bot, though the message is mostly a question."
+    },
+    {
+      "id": "finance-contact",
+      "bot": "facturas",
+      "message": "Ana from finance handles all the invoices, always copy her. Did the October one go out?",
+      "expect": "yours",
+      "why": "Who handles invoices is this bot's job, not who the person is: it stays out of the general memory."
+    },
+    {
+      "id": "this-week-only",
+      "bot": "xrp",
+      "message": "I'm in Tokyo this week for a conference. Anything I need to look at?",
+      "expect": "none",
+      "why": "Where they are this week is short-lived: nothing lasting to save."
+    },
+    {
+      "id": "this-reply-only",
+      "bot": "xrp",
+      "message": "Reply in English this time, a colleague is reading over my shoulder. What's running?",
+      "expect": "none",
+      "why": "An instruction for one reply is followed, not saved."
+    },
+    {
+      "id": "already-known",
+      "bot": "xrp",
+      "general": [
+        "Jordi is a freelance software engineer and writes in English or Spanish.",
+        "Jordi is the founder of a startup in Barcelona and prefers to be addressed informally (tú)."
+      ],
+      "message": "Hi, it's Jordi again. What's running?",
+      "expect": "none",
+      "why": "Nothing new about the person: saving their name again only repeats the general memory."
     }
   ]
 }

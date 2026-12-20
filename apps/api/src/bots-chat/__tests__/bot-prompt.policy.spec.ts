@@ -123,7 +123,9 @@ describe('composeBotSystemPrompt', () => {
       ...base,
       tools: [{ name: 'list_hosts', description: 'Lists hosts.', group: 'sessions' }],
     });
-    expect(readOnly).toContain('what you can help with (answering questions about their work)');
+    expect(readOnly).toContain(
+      'what you can help with (answering questions about their work; promise nothing else, not even handing work to agents or teammates',
+    );
     expect(readOnly).not.toContain('not connected yet');
   });
 

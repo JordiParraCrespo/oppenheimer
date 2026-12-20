@@ -257,14 +257,20 @@ export function waitingCardNoticeOf(
  * What a channel's turn (Telegram, WhatsApp, Slack) sends back when it ends:
  * its last text, or, with none, what happened to it, so the person on their
  * phone is never left without an answer; then the `notice` it owes, if any
- * (`waitingCardNoticeOf`).
+ * (`waitingCardNoticeOf`). A turn that answered with a reaction alone
+ * (`reacted`, the reaction landed on the person's message), or with text
+ * that is only emoji after it, owes nothing more: the empty string, which
+ * sends nothing (the owner's word, 2026-12-20).
  */
 export function channelReplyOf(
   turn: { status: string; error: string | null },
   texts: readonly string[],
   notice: string | null = null,
+  reacted = false,
 ): string {
-  const last = [...texts].reverse().find((text) => text.trim()) ?? null;
+  const written = [...texts].reverse().find((text) => text.trim()) ?? null;
+  // After a reaction, text with no words ("👍" again) would be the reaction twice.
+  const last = reacted && written && !/[\p{L}\p{N}]/u.test(written) ? null : written;
   if (turn.status === 'failed') {
     return `I could not finish that: ${turn.error ?? 'the turn failed.'}`;
   }
@@ -272,6 +278,7 @@ export function channelReplyOf(
   if (last) return last;
   if (notice) return notice;
   if (turn.status === 'cancelled') return 'Stopped.';
+  if (reacted) return '';
   return 'Done, with nothing to say here. The console has the details.';
 }
 
@@ -300,7 +307,7 @@ export function releasedHeldReplies(
   links: readonly { held: string; replacedByNext: boolean }[],
 ): string[] {
   return links
-    .filter((link) => !link.replacedByNext)
+    .filter((link) => !link.replacedByNext && link.held !== '')
     .map((link) => link.held)
     .reverse();
 }

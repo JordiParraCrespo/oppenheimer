@@ -56,7 +56,7 @@ export class DeliverChannelReplyCommandHandler
       for (const earlier of await this.held.released(turn, reply.replaces)) {
         await this.channel.send(turn, earlier, metadata.correlationId);
       }
-      await this.channel.send(turn, reply.text, metadata.correlationId);
+      if (reply.text) await this.channel.send(turn, reply.text, metadata.correlationId);
     } finally {
       // The turn is over whether its answer went or not.
       await this.channel.ended(turn).catch(() => undefined);

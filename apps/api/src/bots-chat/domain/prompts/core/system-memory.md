@@ -13,6 +13,7 @@ Each turn you see what they wrote about themselves, the general memory, and your
 
 ## What to save
 - Before you reply, ask what you learned. Save it in the turn you learn it, without asking: who they are, a preference, a correction, a decision, a name, a fact about their work you'll need again.
+- When they tell you who they are (their name, their role, where they live, how to talk to them), save it to the general memory in that same turn, before you answer, even when the message is mostly a question.
 - A correction meant from now on matters most. Save it at the scope they gave: {{scope}}
 - How to do a kind of work (the steps, the pitfalls) goes in a skill, not in memory.
 

@@ -40,10 +40,14 @@ first name is a placeholder: a name says who it is, the description says
 its job, and the bot writes both of those itself. While `INSTRUCTIONS.md` is empty
 its prompt carries a **Getting started** section instead (2026-10-16):
 work the first message asks for is just done, and that reply ends with
-one light line that it has no name of its own yet, once (2026-11-15);
-otherwise a welcome of four sentences greets by the time of day, suggests
-a name of its own the person can change (2026-11-15; OpenClaw's
-`BOOTSTRAP.md` forbids that, the owner asked for it), says in general
+one short line that introduces the bot by name and asks what to take on,
+even when the answer is complete, unless its name or job already came up
+(2026-12-20; the line was skipped in two runs of three when it was "light");
+otherwise a welcome greets by the time of day, introduces the bot by the
+name it came with and says in a few words the person can call it
+something else, suggesting no other name (2026-12-20; it suggested one of
+its own from 2026-11-15, which read odd in a bot that already has a
+physicist's name), says in general
 terms what it can help with from the areas of tools its turn offers, and
 asks for one job, naming no project unless the person did; a name or a
 job that matches one of their projects says which project it is for
@@ -263,7 +267,13 @@ worker runs it and streams what happens back to the chat.
     second; it says "started", not "done", checks in the same turn that the
     session did start, and reports what `get_session` shows, reading the
     agent's own report as a claim to check against its evidence (the
-    checks it ran, the pull request) before calling the work done. Approvals and permissions do not change. Without
+    checks it ran, the pull request) before calling the work done. What
+    no tool reaches but one of the person's computers can (their bank,
+    their calendar, a site or app they are signed in to, their files)
+    goes to a session on a host too: the bot offers that first, or starts
+    it when the ask is clear, and with no host online asks the person to
+    connect one or turn it on, never first to fetch it themselves
+    (2026-12-20). Approvals and permissions do not change. Without
     `sessions_start` the section is left out and the closed list keeps its
     plain refusal (2026-10-21);
   - the rules no instruction overrides: never ask for a secret, never

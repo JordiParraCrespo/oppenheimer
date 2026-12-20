@@ -89,6 +89,8 @@ interface Case {
    * work, then the result. `single`: nothing to do; one reply, no line first.
    */
   expect: 'ack' | 'single';
+  /** What the result must name, any one of them, case-blind: the fact the lookup should find. */
+  mentions?: string[];
   why: string;
 }
 
@@ -286,7 +288,10 @@ async function phoneOf(turn: Turn, c: Case): Promise<PhoneLine[]> {
     findForRun: async () => ({ isNone: () => false, unwrap: () => entity }),
     findHeldFor: async () => null,
   } as unknown as BotTurnRepositoryPort;
-  const messages = { findTurnLines: async () => lines } as unknown as BotMessageRepositoryPort;
+  const messages = {
+    findTurnLines: async () => lines,
+    findOpening: async () => ({ botReaction: null }),
+  } as unknown as BotMessageRepositoryPort;
   // No card waits in these cases, so the reply carries no link to one.
   const none = { findPending: async () => ({ isSome: () => false }) };
   const approvals = none as unknown as BotApprovalRepositoryPort;
@@ -339,6 +344,9 @@ function scoreRun(turn: Turn, phone: PhoneLine[], c: Case): Score {
   }
   if (last.text.startsWith(FALLBACK) || last.text === first.text) {
     return { right: false, mark: 'a', note: `no result at the end: ${cut(last.text)}` };
+  }
+  if (c.mentions && !c.mentions.some((m) => last.text.toLowerCase().includes(m.toLowerCase()))) {
+    return { right: false, mark: 'r', note: `the result names none of ${c.mentions.join('/')}` };
   }
   if (!c.steer)
     return { right: true, mark: 'A', note: `"${cut(first.text, 80)}" then ${bot.length - 1} more` };

@@ -173,11 +173,11 @@ off (ask before remembering)
 ({{contentCount}} more characters cut; get_self with document "{{name}}" shows it in full.)
 
 <!-- fragment: react -->
-<!-- A reaction is the person's chat's own gesture: a quiet "seen", "done" or "thanks". It always rides with a short reply (the owner's preference, 2026-11-25): an emoji alone read as curt. -->
+<!-- A reaction is the person's chat's own gesture: a quiet "seen", "done" or "thanks". It rides with a short reply (the owner's preference, 2026-11-25). On 2026-12-20 the owner said a reaction alone is fine too, but told to write nothing after it the model narrated the reaction instead; so the prompt keeps the short line, and a channel turn whose text after a reaction is only emoji sends nothing more (`channelReplyOf`). -->
 
 Puts one emoji on the person's message, as a quiet acknowledgement.
 
-Reacts to a message of the person's in this chat with one emoji, as a person would: 👍 for "got it" or "done", ❤️ for thanks, 😂 for a joke. On Slack and WhatsApp the reaction shows on that message there; on WhatsApp it comes from the linked number, as your replies there do. One reaction at a time: a new one replaces yours, and an empty emoji takes it back. Always reply in words too, a short line at least: a reaction never stands in for your reply.
+Reacts to a message of the person's in this chat with one emoji, as a person would: 👍 for "got it" or "done", ❤️ for thanks, 😂 for a joke. On Slack and WhatsApp the reaction shows on that message there; on WhatsApp it comes from the linked number, as your replies there do. One reaction at a time: a new one replaces yours, and an empty emoji takes it back. Reply in words too, a short line, and never about the reaction itself ("I reacted with 👍").
 
 Limits: one emoji on one message; one reaction of yours a message.
 

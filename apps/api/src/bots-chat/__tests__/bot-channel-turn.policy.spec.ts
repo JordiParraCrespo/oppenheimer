@@ -34,6 +34,22 @@ describe('channelReplyOf', () => {
     expect(channelReplyOf({ status: 'completed', error: null }, [])).toMatch(/console/);
   });
 
+  // What breaks this: a bot that answered "okeys!" with a 👍 alone also sends
+  // "Done, with nothing to say here", and the reaction reads as a glitch.
+  it('sends nothing more after a reaction alone, and still the words or the failure', () => {
+    const done = { status: 'completed', error: null };
+    expect(channelReplyOf(done, [' '], null, true)).toBe('');
+    expect(channelReplyOf(done, ['👍'], null, true)).toBe('');
+    expect(channelReplyOf(done, ['👍'])).toBe('👍');
+    expect(channelReplyOf(done, ['Anytime!'], null, true)).toBe('Anytime!');
+    expect(channelReplyOf(done, [], 'Approve it in the console.', true)).toBe(
+      'Approve it in the console.',
+    );
+    expect(channelReplyOf({ status: 'failed', error: 'No key.' }, [], null, true)).toBe(
+      'I could not finish that: No key.',
+    );
+  });
+
   // What breaks this: a turn that stopped on a card leaves the chat with "Done"
   // and no way to the card, which is answered only in the console.
   it('says the turn waits on its approval card, with where to give it', () => {
@@ -232,6 +248,8 @@ describe('an answer held back for the next message', () => {
   it('releases, oldest first, what the turn after each did not replace', () => {
     expect(releasedHeldReplies([])).toEqual([]);
     expect(releasedHeldReplies([{ held: 'north route', replacedByNext: true }])).toEqual([]);
+    // A held turn that answered with a reaction alone releases nothing to send.
+    expect(releasedHeldReplies([{ held: '', replacedByNext: false }])).toEqual([]);
     expect(
       releasedHeldReplies([
         { held: 'second', replacedByNext: false },
