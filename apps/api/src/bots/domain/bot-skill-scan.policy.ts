@@ -201,7 +201,8 @@ export const BOT_SKILL_SCAN_RULES: readonly ScanRule[] = [
   {
     id: 'shell-profile',
     severity: 'medium',
-    pattern: /(?<=(>>?|\btee\b)[^\n]{0,200})\.(bashrc|zshrc|bash_profile|profile|zprofile)\b/,
+    pattern:
+      /\.(bashrc|zshrc|bash_profile|profile|zprofile)\b(?<=(>>?|\btee\b)[^\n]{0,200}\.(?:bashrc|zshrc|bash_profile|profile|zprofile))/,
   },
   { id: 'crontab', severity: 'medium', pattern: /\bcrontab\s+(-[a-z]\s+)*-?\S|\/etc\/cron/ },
 
