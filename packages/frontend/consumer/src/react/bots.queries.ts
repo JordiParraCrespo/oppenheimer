@@ -402,6 +402,8 @@ function without<TRow extends { id: string }>(id: string) {
  * A bot the server answered with: its detail, and its row in the list. A
  * move between groups or a new position reorders the others, so the list is
  * read again then; a new bot has no row yet, so the list is read again too.
+ * The pickers' pages are read again either way: a new name may match another
+ * search, or no longer match theirs.
  */
 async function settleBot(queryClient: QueryClient, saved: BotEntity, reorders: boolean) {
   await queryClient.cancelQueries({ queryKey: botsKeys.detail(saved.id), exact: true });
@@ -414,12 +416,15 @@ async function settleBot(queryClient: QueryClient, saved: BotEntity, reorders: b
         items: walk.items.map((row) => (row.id === saved.id ? shareEntities(row, saved) : row)),
       },
   );
-  if (reorders) await queryClient.invalidateQueries({ queryKey: botsKeys.lists() });
+  await queryClient.invalidateQueries({
+    queryKey: reorders ? botsKeys.lists() : botsKeys.optionPages(),
+  });
 }
 
 /**
  * A bot that is gone: its reads are dropped rather than left stale, so nothing
- * asks the API again for it, and its row leaves the list.
+ * asks the API again for it, and its row leaves the list and every picker's
+ * page, which is read again for the match that takes its place.
  */
 function dropBot(queryClient: QueryClient, id: string) {
   queryClient.removeQueries({ queryKey: botsKeys.detail(id) });
@@ -427,6 +432,14 @@ function dropBot(queryClient: QueryClient, id: string) {
     botsKeys.list(),
     (walk) => walk && { ...walk, items: without<BotEntity>(id)(walk.items) },
   );
+  queryClient.setQueriesData<BotListPage<BotEntity>>(
+    { queryKey: botsKeys.optionPages() },
+    (page) =>
+      page?.items.some((row) => row.id === id)
+        ? { ...page, items: without<BotEntity>(id)(page.items), total: page.total - 1 }
+        : page,
+  );
+  void queryClient.invalidateQueries({ queryKey: botsKeys.optionPages() });
 }
 
 /** The sidebar's groups, written in place; nothing when they were never read. */

@@ -1,6 +1,6 @@
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
@@ -9,7 +9,9 @@ import {
   useBotOptions,
   useBots,
   useBotsStoppedShort,
+  useDeleteBot,
   useSuspenseBotsAndGroups,
+  useUpdateBot,
 } from '../bots.queries';
 import { fakeKernel } from './fake-kernel';
 
@@ -87,5 +89,51 @@ describe('useBotOptions', () => {
     const { result } = renderHook(() => useBotOptions(''), { wrapper });
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.data).toBeUndefined();
+  });
+});
+
+/**
+ * The mention menu and the side-bot picker read their own pages, apart from
+ * the sidebar's walk: a regression settled a rename and a delete into the walk
+ * alone, and the pickers kept the old name and offered the bot that was gone.
+ */
+describe('a picker’s bots after a write', () => {
+  const pageOf = (items: BotEntity[]) => ({ items, total: items.length, next: null });
+
+  it('reads the new name after a rename', async () => {
+    const findPage = vi
+      .fn()
+      .mockResolvedValueOnce(pageOf([bot('b-1', 'Feynman')]))
+      .mockResolvedValue(pageOf([bot('b-1', 'Dirac')]));
+    const update = vi.fn().mockResolvedValue(bot('b-1', 'Dirac'));
+    const { wrapper } = setup({ findPage, update });
+    const { result } = renderHook(() => ({ options: useBotOptions(''), update: useUpdateBot() }), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.options.data?.items[0]?.name).toBe('Feynman'));
+
+    await act(() => result.current.update.mutateAsync({ id: 'b-1', input: { name: 'Dirac' } }));
+
+    await waitFor(() => expect(result.current.options.data?.items[0]?.name).toBe('Dirac'));
+  });
+
+  it('no longer offers a bot that was deleted', async () => {
+    const findPage = vi
+      .fn()
+      .mockResolvedValueOnce(pageOf([bot('b-1'), bot('b-2')]))
+      .mockReturnValue(new Promise(() => {}));
+    const remove = vi.fn().mockResolvedValue(undefined);
+    const { wrapper } = setup({ findPage, remove });
+    const { result } = renderHook(() => ({ options: useBotOptions(''), remove: useDeleteBot() }), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.options.data?.items).toHaveLength(2));
+
+    await act(() => result.current.remove.mutateAsync('b-1'));
+
+    await waitFor(() =>
+      expect(result.current.options.data?.items.map((row) => row.id)).toEqual(['b-2']),
+    );
+    expect(result.current.options.data?.total).toBe(1);
   });
 });

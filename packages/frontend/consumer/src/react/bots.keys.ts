@@ -14,7 +14,9 @@ export const botsKeys = {
   all: ['bots'] as const,
   lists: () => [...botsKeys.all, 'list'] as const,
   list: () => [...botsKeys.lists()] as const,
-  options: (term: string) => [...botsKeys.lists(), 'options', term] as const,
+  /** Every picker's first matches (the mention menu, the side-bot picker). */
+  optionPages: () => [...botsKeys.lists(), 'options'] as const,
+  options: (term: string) => [...botsKeys.optionPages(), term] as const,
   details: () => [...botsKeys.all, 'detail'] as const,
   detail: (id: string) => [...botsKeys.details(), id] as const,
   documents: (id: string) => [...botsKeys.detail(id), 'documents'] as const,
