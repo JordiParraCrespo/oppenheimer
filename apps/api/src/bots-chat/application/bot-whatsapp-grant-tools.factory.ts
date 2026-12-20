@@ -3,9 +3,8 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { z } from 'zod/v4';
-import type { BotListPage } from '../../bots/database/bot.repository.port';
+import type { BotListFilter, BotListPage } from '../../bots/database/bot.repository.port';
 import type { BotEntity } from '../../bots/domain/bot.entity';
-import { BOTS_READ_MAX } from '../../bots/domain/bot-list.policy';
 import { FindBotsQuery } from '../../bots/queries/find-bots/find-bots.query';
 import { AllowWhatsappChatCommand } from '../../whatsapp/commands/allow-whatsapp-chat/allow-whatsapp-chat.command';
 import { RevokeWhatsappChatCommand } from '../../whatsapp/commands/revoke-whatsapp-chat/revoke-whatsapp-chat.command';
@@ -75,7 +74,7 @@ export class BotWhatsappGrantToolsFactory implements BotToolArea {
         const header = describeWhatsappAccount(chosen.account, chosen.hostOnline);
         if (grants.length === 0)
           return promptText('whatsapp/tools-grants.list-whatsapp-allowed-chats-none', { header });
-        const names = await this.botNames(context.owner);
+        const names = await this.botNames(context.owner, grants);
         return [
           `${header}, ${grants.length} allowed chat(s). ${WHATSAPP_UNTRUSTED_NOTE}`,
           fenceWhatsapp(grants.map((grant) => describeWhatsappGrant(grant, names)).join('\n')),
@@ -124,7 +123,7 @@ export class BotWhatsappGrantToolsFactory implements BotToolArea {
           throw new BotToolRefusal(
             promptText('whatsapp/tools-grants.allow-whatsapp-chat-not-read-back'),
           );
-        const names = await this.botNames(context.owner);
+        const names = await this.botNames(context.owner, [grant]);
         return `Allowed on "${chosen.account.label}": ${describeWhatsappGrant(grant, names)}.`;
       },
     });
@@ -162,20 +161,20 @@ export class BotWhatsappGrantToolsFactory implements BotToolArea {
     );
   }
 
-  /** The bots the person made in this workspace: only those answer on their numbers. */
-  private async ownBots(owner: AccessScope): Promise<BotEntity[]> {
-    const bots = await this.queryBus.execute<FindBotsQuery, BotListPage>(
-      new FindBotsQuery({
-        scope: owner,
-        filter: { createdByUserId: owner.userId },
-        limit: BOTS_READ_MAX,
-      }),
+  /**
+   * The person's bots of these ids, read by id: the names a grant's line puts
+   * beside the bot that answers it and the one that allowed it.
+   */
+  private async botNames(
+    owner: AccessScope,
+    grants: readonly WhatsappChatGrantEntity[],
+  ): Promise<ReadonlyMap<string, string>> {
+    const ids = [...new Set(grants.flatMap((grant) => [grant.botId, grant.grantedByBotId]))].filter(
+      (id): id is string => typeof id === 'string',
     );
-    return bots.items;
-  }
-
-  private async botNames(owner: AccessScope): Promise<ReadonlyMap<string, string>> {
-    return new Map((await this.ownBots(owner)).map((bot) => [bot.id, bot.name]));
+    if (ids.length === 0) return new Map();
+    const bots = await this.ownBots(owner, { ids }, ids.length);
+    return new Map(bots.items.map((bot) => [bot.id, bot.name]));
   }
 
   /** The bot a call named: undefined when none, null for the number's default, else its id. */
@@ -185,22 +184,50 @@ export class BotWhatsappGrantToolsFactory implements BotToolArea {
     return (await this.ownBot(owner, wanted)).id;
   }
 
-  /** One of the person's bots by its id or name, ignoring case. */
+  /**
+   * One of the person's bots by its id, or by its name as `comparableBotName`
+   * compares it. Both are asked of the database, never of a capped list: a
+   * bot past any page is found, and two bots of one name are always seen as two.
+   */
   private async ownBot(owner: AccessScope, wanted: string): Promise<BotEntity> {
-    const bots = await this.ownBots(owner);
-    const needle = wanted.trim().toLowerCase();
-    const byId = bots.find((bot) => bot.id === wanted.trim());
-    if (byId) return byId;
-    const named = bots.filter((bot) => bot.name.trim().toLowerCase() === needle);
-    if (named.length === 1 && named[0]) return named[0];
-    const listed = bots.map((bot) => `"${bot.name}"`).join(', ') || 'none';
+    const trimmed = wanted.trim();
+    if (z.uuid().safeParse(trimmed).success) {
+      const byId = await this.ownBots(owner, { ids: [trimmed] }, 1);
+      if (byId.items[0]) return byId.items[0];
+    }
+    const named = await this.ownBots(owner, { names: [trimmed] }, 2);
+    if (named.total === 1 && named.items[0]) return named.items[0];
+    if (named.total > 1)
+      throw new BotToolRefusal(promptText('whatsapp/tools-grants.bot-name-ambiguous', { wanted }));
+    const some = await this.ownBots(owner, {}, BOTS_NAMED_MAX);
+    const listed = some.items.map((bot) => `"${bot.name}"`);
+    const more = some.total - some.items.length;
     throw new BotToolRefusal(
-      named.length > 1
-        ? promptText('whatsapp/tools-grants.bot-name-ambiguous', { wanted })
-        : promptText('whatsapp/tools-grants.bot-not-found', { wanted, listed }),
+      promptText('whatsapp/tools-grants.bot-not-found', {
+        wanted,
+        listed: [...listed, ...(more > 0 ? [`and ${more} more`] : [])].join(', ') || 'none',
+      }),
+    );
+  }
+
+  /** The bots the person made in this workspace that `filter` keeps: only those answer on their numbers. */
+  private ownBots(
+    owner: AccessScope,
+    filter: Pick<BotListFilter, 'ids' | 'names'>,
+    limit: number,
+  ): Promise<BotListPage> {
+    return this.queryBus.execute<FindBotsQuery, BotListPage>(
+      new FindBotsQuery({
+        scope: owner,
+        filter: { ...filter, createdByUserId: owner.userId },
+        limit,
+      }),
     );
   }
 }
+
+/** How many of the person's bots a refusal names when the bot asked for is none of them. */
+const BOTS_NAMED_MAX = 25;
 
 /** An allowed chat by its chat id or its name, ignoring case. */
 function pickGrant(

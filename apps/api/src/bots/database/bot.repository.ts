@@ -13,6 +13,7 @@ import { BotResource } from '../bots.resource';
 import type { BotEntity } from '../domain/bot.entity';
 import type { Placement } from '../domain/bot.types';
 import type { BotDocumentEntity } from '../domain/bot-document.entity';
+import { comparableBotName } from '../domain/bot-list.policy';
 import { placeInOrder } from '../domain/bot-order.policy';
 import { BotOrmEntity } from './bot.orm-entity';
 import type {
@@ -32,7 +33,7 @@ const FOREIGN_KEY_VIOLATION = '23503';
 const UNIQUE_VIOLATION = '23505';
 
 /** Matches no row: what an empty `ids` filter asks for. */
-const NO_ID = '00000000-0000-0000-0000-000000000000';
+export const NO_ID = '00000000-0000-0000-0000-000000000000';
 
 @Injectable()
 export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements BotRepositoryPort {
@@ -65,6 +66,14 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
     const query = this.employeesOrder(scope);
     if (filter.q) query.andWhere('bot.name ILIKE :pattern', { pattern: likeContains(filter.q) });
     if (filter.ids) query.andWhere('bot.id IN (:...ids)', { ids: [...filter.ids, NO_ID] });
+    if (filter.names) {
+      // `comparableBotName` in SQL; the empty name is no bot's, so an empty list keeps none.
+      query.andWhere(
+        `REGEXP_REPLACE(REGEXP_REPLACE(LOWER(bot.name), '^[[:space:]]+|[[:space:]]+$', '', 'g'),
+          '[[:space:]_-]+', ' ', 'g') IN (:...names)`,
+        { names: [...filter.names.map(comparableBotName), ''] },
+      );
+    }
     if (filter.createdByUserId) {
       query.andWhere('bot.createdByUserId = :createdBy', { createdBy: filter.createdByUserId });
     }

@@ -5,6 +5,7 @@ import {
   WHATSAPP_LATE_LINE,
   WHATSAPP_OWNER_MOVED_LINE,
   WHATSAPP_STOPPED_LINE,
+  whatsappHelpLine,
 } from '../domain/whatsapp-inbound.policy';
 import 'reflect-metadata';
 import type { QueryBus } from '@nestjs/cqrs';
@@ -14,6 +15,7 @@ import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { botPageOf } from '../../bots/__tests__/bot-page.spec-support';
 import type { BotEntity } from '../../bots/domain/bot.entity';
+import { BOTS_READ_MAX } from '../../bots/domain/bot-list.policy';
 import type { FindBotsQuery } from '../../bots/queries/find-bots/find-bots.query';
 import type { HostAccessPort } from '../../hosts/application/host-access.port';
 import { WhatsappAnswerResolver } from '../application/whatsapp-answer.resolver';
@@ -758,6 +760,34 @@ describe('ReceiveWhatsappMessagesCommandHandler, the owner’s messages', () => 
     );
     expect(drafts[0]?.switchesToBotId).toBeNull();
     expect(staged[0]).toMatchObject({ botId: DEFAULT_BOT, text: 'Shop: what sold?' });
+  });
+
+  // What breaks this: "Name:" looked up among the first thousand of the
+  // owner's bots, so a bot past them is no one's, a name two bots share across
+  // that line switches to the one the list held, and /help names no bot.
+  it('switches to a bot and names the chat’s bot past any list, and to neither of two across it', async () => {
+    const fillers = Array.from({ length: BOTS_READ_MAX }, (_, at) => ({
+      id: `filler-${at}`,
+      name: `Filler ${at}`,
+    }));
+    const late = await receive(
+      bots(...fillers, SHOP, { id: DEFAULT_BOT, name: 'Desk' }),
+      'Shop: what sold?',
+      '/help',
+    );
+    expect(late.drafts[0]?.switchesToBotId).toBe(SHOP.id);
+    await vi.waitFor(() =>
+      expect(late.device.send).toHaveBeenCalledWith(HOST, OWNER, whatsappHelpLine('Desk'), {
+        id: 'M1',
+        senderId: OWNER,
+      }),
+    );
+
+    const shared = await receive(
+      bots(SHOP, ...fillers, { id: 'bot-shop-2', name: 'shop' }),
+      'Shop: what sold?',
+    );
+    expect(shared.drafts[0]?.switchesToBotId).toBeNull();
   });
 
   // What breaks this: a phone back online after an hour replays the owner's

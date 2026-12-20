@@ -219,6 +219,14 @@ export class ProjectRepository
     if (!filter.includeArchived) query.andWhere('project.archivedAt IS NULL');
     if (filter.unassignedOnly) query.andWhere('project.isUnassigned = true');
     if (filter.ids) query.andWhere('project.id IN (:...ids)', { ids: [...filter.ids, NO_ID] });
+    if (filter.names) {
+      // The empty name is no project's, so an empty list keeps none.
+      query.andWhere(
+        `REGEXP_REPLACE(REGEXP_REPLACE(LOWER(project.name), '^[[:space:]]+|[[:space:]]+$', '', 'g'),
+          '[[:space:]]+', ' ', 'g') IN (:...names)`,
+        { names: [...filter.names.map(readProjectName), ''] },
+      );
+    }
     if (filter.slugs) {
       // The console names the Unassigned project `unassigned` whatever its slug.
       const unassigned = filter.slugs.includes(UNASSIGNED_PROJECT_SLUG);
@@ -346,4 +354,9 @@ export class ProjectRepository
 function isSlugConflict(error: unknown): boolean {
   const driver = error as { code?: string; constraint?: string };
   return driver?.code === UNIQUE_VIOLATION && driver?.constraint === SLUG_CONSTRAINT;
+}
+
+/** A project's name as the `names` filter compares it: any case, ends trimmed, runs of spaces as one. */
+function readProjectName(name: string): string {
+  return name.trim().replace(/\s+/g, ' ').toLowerCase();
 }

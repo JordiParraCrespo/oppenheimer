@@ -6,6 +6,7 @@ import { CreateBotCommand } from '../../../bots/commands/create-bot/create-bot.c
 import { UpdateBotCommand } from '../../../bots/commands/update-bot/update-bot.command';
 import { BotEntity } from '../../../bots/domain/bot.entity';
 import { BotGroupEntity } from '../../../bots/domain/bot-group.entity';
+import { BOTS_READ_MAX } from '../../../bots/domain/bot-list.policy';
 import { FindBotQuery } from '../../../bots/queries/find-bot/find-bot.query';
 import { FindBotGroupsQuery } from '../../../bots/queries/find-bot-groups/find-bot-groups.query';
 import { FindBotsQuery } from '../../../bots/queries/find-bots/find-bots.query';
@@ -205,7 +206,11 @@ describe('create_bot', () => {
 
   function creating(
     permission: BotToolContext['permission'],
-    options: { keyed?: string[]; creatorPermission?: BotEntity['permission'] } = {},
+    options: {
+      keyed?: string[];
+      creatorPermission?: BotEntity['permission'];
+      groups?: BotGroupEntity[];
+    } = {},
   ) {
     let last: CreateBotCommand | undefined;
     const queryBus = {
@@ -213,7 +218,9 @@ describe('create_bot', () => {
         if (query instanceof FindModelProviderCredentialsQuery) {
           return (options.keyed ?? ['glm', 'anthropic']).map((provider) => ({ provider }));
         }
-        if (query instanceof FindBotGroupsQuery) return botGroupPageOf([research], query);
+        if (query instanceof FindBotGroupsQuery) {
+          return botGroupPageOf(options.groups ?? [research], query);
+        }
         if (query instanceof FindBotQuery) {
           return query.botId === SELF_ID
             ? creator(options.creatorPermission ?? permission)
@@ -371,6 +378,19 @@ describe('create_bot', () => {
     const { command, call } = creating('full');
     await call({ name: 'Scout', group: research.id });
     await call({ name: 'Scout', group: 'RESEARCH' });
+    expect(command(0).input.groupId).toBe(research.id);
+    expect(command(1).input.groupId).toBe(research.id);
+  });
+
+  // What breaks this: the group looked up among the first thousand of the
+  // owner's groups, so one past them is refused as not theirs.
+  it('finds the group by id or name past any list of the owner’s groups', async () => {
+    const fillers = Array.from({ length: BOTS_READ_MAX }, (_, at) =>
+      BotGroupEntity.createNew({ organizationId: 'org-1', name: `Filler ${at}` }),
+    );
+    const { command, call } = creating('full', { groups: [...fillers, research] });
+    await call({ name: 'Scout', group: research.id });
+    await call({ name: 'Scout', group: 'research' });
     expect(command(0).input.groupId).toBe(research.id);
     expect(command(1).input.groupId).toBe(research.id);
   });

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   askedBot,
+  askedBotNames,
   GITHUB_ANSWER_MAX,
   githubAnswerOf,
   githubAskEventOf,
@@ -73,6 +74,38 @@ describe('askedBot', () => {
     expect(askedBot(bots, { via: 'label', label: 'bot:release-juno' })?.id).toBe('juno');
     expect(askedBot(bots, { via: 'label', label: 'BOT: Feynman 2' })?.id).toBe('feynman-2');
     expect(askedBot(bots, { via: 'label', label: 'bot:nobody' })).toBeNull();
+  });
+});
+
+describe('askedBotNames', () => {
+  // Breaks if a name the ask does name is not among those the database is
+  // asked for, so the bot it names, past any list, is never found.
+  it('names every bot a mention or a label picks, and none it cannot', () => {
+    const picked = (ask: Parameters<typeof askedBot>[1]) => {
+      const names = askedBotNames(ask);
+      const found = bots.filter((bot) =>
+        names.includes(bot.name.toLowerCase().replace(/[\s_-]+/g, ' ')),
+      );
+      return askedBot(found, ask)?.id ?? null;
+    };
+    for (const body of [
+      '@oppenheimer Feynman 2, why red?',
+      'cc @Oppenheimer feynman: look',
+      '@oppenheimer release-juno ship?',
+      '@oppenheimer  Release__Juno',
+      'first @oppenheimer nobody, then @oppenheimer Feynman 2',
+      '@oppenheimer Feynmanx',
+      'x/@oppenheimer Feynman',
+    ]) {
+      expect(picked({ via: 'mention', body })).toBe(
+        askedBot(bots, { via: 'mention', body })?.id ?? null,
+      );
+    }
+    expect(askedBotNames({ via: 'mention', body: '@oppenheimer Feynmanx' })).not.toContain(
+      'feynman',
+    );
+    expect(askedBotNames({ via: 'label', label: 'BOT: Release-Juno' })).toEqual(['release juno']);
+    expect(askedBotNames({ via: 'label', label: 'enhancement' })).toEqual([]);
   });
 });
 

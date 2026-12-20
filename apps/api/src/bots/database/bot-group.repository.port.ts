@@ -5,13 +5,23 @@ import type { BotGroupEntity } from '../domain/bot-group.entity';
 /** `name-taken`: another group of the workspace has that name, whatever its case. */
 export type BotGroupWriteOutcome = 'saved' | 'name-taken' | 'missing';
 
+/**
+ * What a list of groups narrows to: a name holding `q`, some ids, some names
+ * (in any case, as `UQ_bot_group_name` compares them).
+ */
+export interface BotGroupListFilter {
+  q?: string;
+  ids?: readonly string[];
+  names?: readonly string[];
+}
+
 export interface BotGroupRepositoryPort {
   /** The workspace's groups in sidebar order. */
   findAll(scope: AccessScope): Promise<BotGroupEntity[]>;
-  /** One page of the groups whose name holds `q`, in sidebar order, `offset` rows in. */
+  /** One page of the groups `filter` keeps, in sidebar order, `offset` rows in. */
   findPage(
     scope: AccessScope,
-    filter: { q?: string },
+    filter: BotGroupListFilter,
     offset: number,
     limit: number,
   ): Promise<{ items: BotGroupEntity[]; total: number }>;

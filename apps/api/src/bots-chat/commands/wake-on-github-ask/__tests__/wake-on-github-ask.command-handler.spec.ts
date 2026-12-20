@@ -67,7 +67,7 @@ function setup(event: StoredExternalEvent | null, covering: string | null = inst
   const stream = { publish: vi.fn(async () => undefined) } satisfies Partial<BotStreamPort>;
   const asks = {
     owner: vi.fn(async () => ({ userId: ownerUserId, scope: {} as never, login: 'OctoCat' })),
-    ownBots: vi.fn(async () => [bot]),
+    botsAsked: vi.fn(async () => [bot]),
     installationCovering: vi.fn(async () => covering),
   } satisfies Partial<Record<keyof BotGithubAskResolver, unknown>>;
   const handler = new WakeOnGithubAskCommandHandler(
@@ -119,7 +119,7 @@ describe('WakeOnGithubAskCommandHandler', () => {
       storedMention({ actor: { login: 'mallory', isOwnApp: false } }),
     );
     await wake();
-    expect(asks.ownBots).not.toHaveBeenCalled();
+    expect(asks.botsAsked).not.toHaveBeenCalled();
     expect(turns.enqueueOnce).not.toHaveBeenCalled();
   });
 

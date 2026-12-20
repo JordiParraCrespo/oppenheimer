@@ -21,7 +21,6 @@ import { UpdateBotCommand } from '../../bots/commands/update-bot/update-bot.comm
 import type { BotListPage } from '../../bots/database/bot.repository.port';
 import type { BotEntity } from '../../bots/domain/bot.entity';
 import type { BotGroupEntity } from '../../bots/domain/bot-group.entity';
-import { BOTS_READ_MAX } from '../../bots/domain/bot-list.policy';
 import type { ModelProviderCredentialEntity } from '../../bots/domain/model-provider-credential.entity';
 import { FindBotQuery } from '../../bots/queries/find-bot/find-bot.query';
 import { FindBotGroupsQuery } from '../../bots/queries/find-bot-groups/find-bot-groups.query';
@@ -246,7 +245,7 @@ export class BotPeerToolsFactory implements BotToolArea {
       this.queryBus.execute<FindModelProviderCredentialsQuery, ModelProviderCredentialEntity[]>(
         new FindModelProviderCredentialsQuery(context.owner),
       ),
-      input.group ? this.groups(context) : Promise.resolve([]),
+      input.group ? this.groupsNamed(context, input.group) : Promise.resolve([]),
     ]);
     const keyed = botProvidersOf(credentials.map((credential) => credential.provider));
     const plan = planBotCreation(input, creator, keyed, groups);
@@ -374,7 +373,7 @@ export class BotPeerToolsFactory implements BotToolArea {
             new FindModelProviderCredentialsQuery(context.owner),
           )
         : Promise.resolve([]),
-      input.group ? this.groups(context) : Promise.resolve([]),
+      input.group ? this.groupsNamed(context, input.group) : Promise.resolve([]),
     ]);
     const all = listed.items;
     const caller = all.find((bot) => bot.id === context.botId);
@@ -395,13 +394,45 @@ export class BotPeerToolsFactory implements BotToolArea {
     return plan;
   }
 
-  /** The owner's bot groups, which name the group each bot is in. */
-  private async groups(context: BotToolCallContext): Promise<BotGroupEntity[]> {
-    const page = await this.queryBus.execute<
-      FindBotGroupsQuery,
-      { items: BotGroupEntity[]; total: number }
-    >(new FindBotGroupsQuery({ scope: context.owner, limit: BOTS_READ_MAX }));
-    return page.items;
+  /** The groups these bots are in, read by id: what names the group each is in. */
+  private async groupsOf(
+    context: BotToolCallContext,
+    bots: readonly BotEntity[],
+  ): Promise<BotGroupEntity[]> {
+    const ids = [...new Set(bots.flatMap((bot) => (bot.groupId ? [bot.groupId] : [])))];
+    if (ids.length === 0) return [];
+    return (await this.groupPage(context, { ids }, ids.length)).items;
+  }
+
+  /**
+   * The group a call names, by its id or its name, asked of the database so a
+   * group past any page is found; when it is neither, the first of the
+   * owner's groups, which the refusal names.
+   */
+  private async groupsNamed(
+    context: BotToolCallContext,
+    wanted: string,
+  ): Promise<BotGroupEntity[]> {
+    const trimmed = wanted.trim();
+    const [byId, byName] = await Promise.all([
+      z.uuid().safeParse(trimmed).success
+        ? this.groupPage(context, { ids: [trimmed] }, 1)
+        : Promise.resolve({ items: [] }),
+      this.groupPage(context, { names: [trimmed] }, 1),
+    ]);
+    const found = [...byId.items, ...byName.items];
+    if (found.length > 0) return found;
+    return (await this.groupPage(context, {}, GROUPS_NAMED_MAX)).items;
+  }
+
+  private groupPage(
+    context: BotToolCallContext,
+    filter: { ids?: readonly string[]; names?: readonly string[] },
+    limit: number,
+  ): Promise<{ items: BotGroupEntity[]; total: number }> {
+    return this.queryBus.execute<FindBotGroupsQuery, { items: BotGroupEntity[]; total: number }>(
+      new FindBotGroupsQuery({ scope: context.owner, ...filter, limit }),
+    );
   }
 
   private listBots(): BotToolDefinition {
@@ -423,16 +454,14 @@ export class BotPeerToolsFactory implements BotToolArea {
       }),
       run: async (input, context) => {
         // The first page, at the limit asked: the database searches and counts.
-        const [page, groups] = await Promise.all([
-          this.queryBus.execute<FindBotsQuery, BotListPage>(
-            new FindBotsQuery({
-              scope: context.owner,
-              filter: input.query ? { q: input.query } : {},
-              limit: input.limit,
-            }),
-          ),
-          this.groups(context),
-        ]);
+        const page = await this.queryBus.execute<FindBotsQuery, BotListPage>(
+          new FindBotsQuery({
+            scope: context.owner,
+            filter: input.query ? { q: input.query } : {},
+            limit: input.limit,
+          }),
+        );
+        const groups = await this.groupsOf(context, page.items);
         return formatToolList(
           'Bots',
           page.items.map((bot) => summarizeBot(bot, context, groups)),
@@ -455,12 +484,10 @@ export class BotPeerToolsFactory implements BotToolArea {
       description: promptText('bots/tools.get-bot'),
       input: z.strictObject({ bot_id: z.uuid().describe('A bot id from list_bots.') }),
       run: async (input, context) => {
-        const [bot, groups] = await Promise.all([
-          this.queryBus.execute<FindBotQuery, BotEntity>(
-            new FindBotQuery({ scope: context.owner, botId: input.bot_id }),
-          ),
-          this.groups(context),
-        ]);
+        const bot = await this.queryBus.execute<FindBotQuery, BotEntity>(
+          new FindBotQuery({ scope: context.owner, botId: input.bot_id }),
+        );
+        const groups = await this.groupsOf(context, [bot]);
         return promptText('bots/tools.get-bot-bot-runs-provider', {
           id: bot.id,
           name: bot.name,
@@ -483,6 +510,9 @@ export class BotPeerToolsFactory implements BotToolArea {
 
 /** How many bots one `update_bot` call may change. */
 const BOT_UPDATE_MAX = 25;
+
+/** How many of the owner's groups a refusal names when the group asked for is none of them. */
+const GROUPS_NAMED_MAX = 25;
 
 /** The bots `list_bots` shows unless asked for more. */
 const BOTS_LIMIT_DEFAULT = 25;

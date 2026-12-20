@@ -1,6 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { PAGINATION } from '@oppenheimer/shared';
 import { ArchiveProjectCommand } from '../../../projects/commands/archive-project/archive-project.command';
 import { CreateProjectCommand } from '../../../projects/commands/create-project/create-project.command';
 import { RestoreProjectCommand } from '../../../projects/commands/restore-project/restore-project.command';
@@ -17,6 +19,7 @@ import { FindSessionsQuery } from '../../../sessions/queries/find-sessions/find-
 import { projectPageOf } from '../../__tests__/project-page.spec-support';
 import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
+import { PROJECT_WALK_PAGES_MAX } from '../bot-project-reads.resolver';
 import { BotProjectToolsFactory } from '../bot-project-tools.factory';
 import type { BotToolContext } from '../bot-tool.factory';
 
@@ -173,6 +176,25 @@ describe('BotProjectToolsFactory', () => {
 
       expect(result.isError).toBe(true);
       expect(result.content).toContain(`A project named "website" already exists: ${WEBSITE_ID}`);
+      expect(commandBus.execute).not.toHaveBeenCalled();
+    });
+
+    // What breaks this: the namesake looked for in a walk over the projects whose
+    // name holds its longest word, which stops after a thousand: a namesake past
+    // them is missed and a second "Website" is made.
+    it('finds a namesake past any walk of the projects, and creates nothing', async () => {
+      const drafts = Array.from(
+        { length: PROJECT_WALK_PAGES_MAX * PAGINATION.MAX_LIMIT },
+        (_, at) => project(randomUUID(), `Website draft ${at}`),
+      );
+      const { commandBus, call } = setup({
+        query: (query) => projectPageOf([...drafts, ...WORKSPACE], query as FindProjectsQuery),
+      });
+
+      const result = await call('create_project', { name: 'Website' });
+
+      expect(result.isError).toBe(true);
+      expect(result.content).toContain(`A project named "Website" already exists: ${WEBSITE_ID}`);
       expect(commandBus.execute).not.toHaveBeenCalled();
     });
 

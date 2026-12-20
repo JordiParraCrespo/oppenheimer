@@ -19,7 +19,7 @@ import { FindSessionQuery } from '../../sessions/queries/find-session/find-sessi
 import { FindSessionsQuery } from '../../sessions/queries/find-sessions/find-sessions.query';
 import { describeProjectInFull } from '../bot-plan-tool.mapper';
 import { createProjectBody, type ProjectBody, updateProjectBody } from '../bot-project-tool.mapper';
-import { namesakeRefusal, namesakesOf, projectNameKey } from '../domain/bot-project.policy';
+import { namesakeRefusal, namesakesOf } from '../domain/bot-project.policy';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import { projectsByIds, walkProjects } from './bot-project-reads.resolver';
 import {
@@ -339,20 +339,17 @@ export class BotProjectToolsFactory implements BotToolArea {
   }
 
   /**
-   * The projects the owner can read, archived ones too, whose name holds the
-   * longest word of `name`: every namesake does, however its spaces or case
-   * differ, so the database narrows and `namesakesOf` decides.
+   * The projects the owner can read, archived ones too, called `name` as a
+   * person reads it: asked of the database by that name, so a namesake past
+   * any page is found, and `namesakesOf` decides.
    */
   private async projectsNamedLike(
     context: BotToolCallContext,
     name: string,
   ): Promise<ProjectEntity[]> {
-    const word = projectNameKey(name)
-      .split(' ')
-      .reduce((longest, part) => (part.length > longest.length ? part : longest), '');
     const walk = await walkProjects(this.queryBus, context.owner, {
       includeArchived: true,
-      ...(word ? { q: word } : {}),
+      names: [name],
     });
     return walk.projects;
   }

@@ -2,9 +2,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { SCOPE_RESOLVER, type ScopeResolverPort } from '@oppenheimer/backend-authz';
 import { isLateChannelMessage } from '@oppenheimer/shared';
-import type { BotListPage } from '../../bots/database/bot.repository.port';
+import type { BotListFilter, BotListPage } from '../../bots/database/bot.repository.port';
 import type { BotEntity } from '../../bots/domain/bot.entity';
-import { BOTS_READ_MAX } from '../../bots/domain/bot-list.policy';
 import { FindBotsQuery } from '../../bots/queries/find-bots/find-bots.query';
 import type { WhatsappAccountRepositoryPort } from '../database/whatsapp-account.repository.port';
 import type { WhatsappChatGrantRepositoryPort } from '../database/whatsapp-chat-grant.repository.port';
@@ -72,8 +71,6 @@ export type WhatsappDecidedAction =
 export interface WhatsappDecidedBatch {
   drafts: WhatsappMessageDraft[];
   actionOf: (message: Pick<WhatsappMessageDraft, 'chatId' | 'externalId'>) => WhatsappDecidedAction;
-  /** The owner's bots by id, read when a line has to name one. */
-  botNames: ReadonlyMap<string, string>;
 }
 
 /**
@@ -82,7 +79,7 @@ export interface WhatsappDecidedBatch {
  * number allows, a contact's that speaks to it (`whatsappContactAction`),
  * which wakes the chat's bot and is answered by nothing else. A
  * "Name: …" switches the chat to the one bot of the owner's with that name
- * (ignoring case), resolved now so a later rename changes nothing; a name
+ * (as `comparableBotName` compares names), resolved now so a later rename changes nothing; a name
  * that is no bot's, or several bots', leaves the message as written. The
  * owner's `/help`, `/new`, `/stop`, a bare "Name:" and a message while no
  * bot answers get a fixed line, quoting what they answer. A message that
@@ -115,10 +112,12 @@ export class WhatsappAnswerResolver {
   ): Promise<WhatsappDecidedBatch> {
     const now = new Date();
     const raw = drafts.map((draft) => whatsappInboundAction(account, draft));
-    const needsBots = raw.some(
-      (action) => action.kind === 'owner' && (action.switchName || action.command === 'help'),
+    const switchedTo = await this.botsNamed(
+      account,
+      raw.flatMap((action) =>
+        action.kind === 'owner' && action.switchName ? [action.switchName] : [],
+      ),
     );
-    const bots = needsBots ? await this.ownBots(account) : [];
     const { answerFor, grants } = await this.contactBots(account, drafts, raw);
     // A message the store already holds (a replay after a lost ack) changes no
     // chat's stop: only what is new may stop or resume it.
@@ -151,9 +150,7 @@ export class WhatsappAnswerResolver {
         actions.set(keyOf(draft), quiet ? { kind: 'ignore' } : action);
         return draft;
       }
-      const wanted = action.switchName?.toLowerCase();
-      const named = wanted ? bots.filter((bot) => bot.name.trim().toLowerCase() === wanted) : [];
-      const bot = named.length === 1 ? named[0] : undefined;
+      const bot = action.switchName ? switchedTo.get(action.switchName) : undefined;
       actions.set(keyOf(draft), {
         kind: 'owner',
         command: action.command,
@@ -170,7 +167,6 @@ export class WhatsappAnswerResolver {
     return {
       drafts: decided,
       actionOf: (message) => actions.get(keyOf(message)) ?? { kind: 'ignore' },
-      botNames: new Map(bots.map((bot) => [bot.id, bot.name])),
     };
   }
 
@@ -250,6 +246,14 @@ export class WhatsappAnswerResolver {
   ): Promise<void> {
     let late: WhatsappStoredMessage | null = null;
     let held: WhatsappStoredMessage | null = null;
+    const botNames = await this.botNames(
+      account,
+      stored.flatMap((message) => {
+        const action = batch.actionOf(message);
+        const botId = message.place?.botId;
+        return action.kind === 'owner' && action.command === 'help' && botId ? [botId] : [];
+      }),
+    );
     for (const message of stored) {
       const action = batch.actionOf(message);
       if (action.kind === 'held') {
@@ -270,7 +274,7 @@ export class WhatsappAnswerResolver {
         late = message;
         continue;
       }
-      const line = fixedLineOf(action, message.place, batch.botNames);
+      const line = fixedLineOf(action, message.place, botNames);
       if (!line) continue;
       await this.replies.send(
         account,
@@ -331,22 +335,54 @@ export class WhatsappAnswerResolver {
     };
   }
 
-  /** The bots the number's owner made in its workspace, read as the owner. */
-  private async ownBots(account: WhatsappAccountEntity): Promise<BotEntity[]> {
+  /**
+   * The one bot of the owner's each "Name:" names, asked of the database by
+   * name (`comparableBotName`), so a bot past any page is found and two bots
+   * of one name are always seen as two: a name that is no bot's, or several
+   * bots', is left out.
+   */
+  private async botsNamed(
+    account: WhatsappAccountEntity,
+    names: readonly string[],
+  ): Promise<ReadonlyMap<string, BotEntity>> {
+    const found = new Map<string, BotEntity>();
+    for (const name of new Set(names)) {
+      const page = await this.ownBots(account, { names: [name] }, 2);
+      if (page.total === 1 && page.items[0]) found.set(name, page.items[0]);
+    }
+    return found;
+  }
+
+  /** The names of the owner's bots of these ids, read by id: the lines that name a chat's bot. */
+  private async botNames(
+    account: WhatsappAccountEntity,
+    ids: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    const wanted = [...new Set(ids)];
+    if (wanted.length === 0) return new Map();
+    const page = await this.ownBots(account, { ids: wanted }, wanted.length);
+    return new Map(page.items.map((bot) => [bot.id, bot.name]));
+  }
+
+  /** The bots the number's owner made in its workspace that `filter` keeps, read as the owner. */
+  private async ownBots(
+    account: WhatsappAccountEntity,
+    filter: Pick<BotListFilter, 'ids' | 'names'>,
+    limit: number,
+  ): Promise<BotListPage> {
     const scope = await this.scopes.resolve({
       userId: account.userId,
       organizationId: account.organizationId,
       isPlatformAdmin: false,
       hasFullAccess: false,
     });
-    const bots = await this.queryBus.execute<FindBotsQuery, BotListPage>(
+    return this.queryBus.execute<FindBotsQuery, BotListPage>(
       new FindBotsQuery({
         scope,
-        filter: { createdByUserId: account.userId },
-        limit: BOTS_READ_MAX,
+        filter: { ...filter, createdByUserId: account.userId },
+        limit,
       }),
     );
-    return bots.items;
   }
 }
 

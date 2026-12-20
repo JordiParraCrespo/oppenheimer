@@ -202,6 +202,18 @@ describe('projects: the saved scope (integration)', () => {
       expect((await repository.findPage(caller, { q: '%' }, 50)).total).toBe(1);
     });
 
+    it('reads the projects of a name as a person reads it, whatever their case and spaces', async () => {
+      const caller = scope();
+      await make(['Local  SEO', 'local seo', 'Local SEO audit', 'Café ☕']);
+      const named = async (names: string[]) =>
+        (await repository.findPage(caller, { names }, 50)).items.map((project) => project.name);
+
+      expect((await named([' LOCAL seo '])).sort()).toEqual(['Local  SEO', 'local seo']);
+      expect(await named(['café ☕'])).toEqual(['Café ☕']);
+      expect(await named(['local'])).toEqual([]);
+      expect(await named([])).toEqual([]);
+    });
+
     it('keeps Unassigned in a search only when the reader’s label for it matched', async () => {
       const caller = scope();
       await repository.provisionUnassigned(organizationId);

@@ -34,10 +34,12 @@ export interface BotInsertOptions {
   copyOf?: string;
 }
 
-/** What a list of bots narrows to: a name holding `q`, some ids, one person's bots. */
+/** What a list of bots narrows to: a name holding `q`, some ids, some names, one person's bots. */
 export interface BotListFilter {
   q?: string;
   ids?: readonly string[];
+  /** Bots whose name is one of these, compared as `comparableBotName` compares them. */
+  names?: readonly string[];
   createdByUserId?: string;
 }
 

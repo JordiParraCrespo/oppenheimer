@@ -9,9 +9,13 @@ import { BotResource } from '../bots.resource';
 import type { Placement } from '../domain/bot.types';
 import type { BotGroupEntity } from '../domain/bot-group.entity';
 import { placeInOrder } from '../domain/bot-order.policy';
-import { renumber, violated } from './bot.repository';
+import { NO_ID, renumber, violated } from './bot.repository';
 import { BotGroupOrmEntity } from './bot-group.orm-entity';
-import type { BotGroupRepositoryPort, BotGroupWriteOutcome } from './bot-group.repository.port';
+import type {
+  BotGroupListFilter,
+  BotGroupRepositoryPort,
+  BotGroupWriteOutcome,
+} from './bot-group.repository.port';
 
 const UNIQUE_VIOLATION = '23505';
 const NAME_CONSTRAINT = 'UQ_bot_group_name';
@@ -40,13 +44,20 @@ export class BotGroupRepository
 
   async findPage(
     scope: AccessScope,
-    filter: { q?: string },
+    filter: BotGroupListFilter,
     offset: number,
     limit: number,
   ): Promise<{ items: BotGroupEntity[]; total: number }> {
     const query = this.sidebarOrder(scope);
     if (filter.q) {
       query.andWhere('botGroup.name ILIKE :pattern', { pattern: likeContains(filter.q) });
+    }
+    if (filter.ids) query.andWhere('botGroup.id IN (:...ids)', { ids: [...filter.ids, NO_ID] });
+    if (filter.names) {
+      // UQ_bot_group_name's own comparison; the empty name is no group's, so an empty list keeps none.
+      query.andWhere('LOWER(botGroup.name) IN (:...names)', {
+        names: [...filter.names.map((name) => name.toLowerCase()), ''],
+      });
     }
     // Plain OFFSET and LIMIT: the join adds no rows, so no TypeORM paging subquery is needed.
     const total = await query.clone().getCount();

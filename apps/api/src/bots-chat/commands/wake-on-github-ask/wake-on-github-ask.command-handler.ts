@@ -43,11 +43,12 @@ export class WakeOnGithubAskCommandHandler
     if (!owner || !mayAskOnGithub(event.actor.login, owner.login)) {
       return this.ignored(command, 'not_the_owner');
     }
-    const bot = askedBot(await this.asks.ownBots(owner), {
+    const naming = {
       via: command.via,
       label: event.attributes.label,
       body: event.context.body,
-    });
+    };
+    const bot = askedBot(await this.asks.botsAsked(owner, naming), naming);
     if (!bot) return this.ignored(command, 'no_bot_named');
     const githubRepoId = Number(event.subject.ref);
     const installationId = Number.isSafeInteger(githubRepoId)

@@ -3,6 +3,7 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { botPageOf } from '../../../bots/__tests__/bot-page.spec-support';
 import type { BotEntity } from '../../../bots/domain/bot.entity';
+import { BOTS_READ_MAX } from '../../../bots/domain/bot-list.policy';
 import { FindBotsQuery } from '../../../bots/queries/find-bots/find-bots.query';
 import { SynthesizeSpeechCommand } from '../../../voice/commands/synthesize-speech/synthesize-speech.command';
 import { VoiceErrors } from '../../../voice/domain/voice.errors';
@@ -107,7 +108,13 @@ const FAMILY = WhatsappChatGrantEntity.allow({
 /** What the text-to-speech server hands back, as the voice module judged it. */
 const SPOKEN = { data: Buffer.from('OggS-spoken'), mimetype: 'audio/ogg; codecs=opus', seconds: 4 };
 
-function setup({ speaks = true }: { speaks?: boolean } = {}) {
+function setup({
+  speaks = true,
+  bots = OWN_BOTS,
+}: {
+  speaks?: boolean;
+  bots?: readonly BotEntity[];
+} = {}) {
   const query = vi.fn(async (asked: unknown) => {
     if (asked instanceof FindSpeechSynthesisQuery) return speaks;
     if (asked instanceof FindWhatsappAccountsQuery) return [{ account: SPARE, hostOnline: true }];
@@ -119,7 +126,7 @@ function setup({ speaks = true }: { speaks?: boolean } = {}) {
       };
     }
     if (asked instanceof FindWhatsappChatGrantsQuery) return [FAMILY];
-    if (asked instanceof FindBotsQuery) return botPageOf(OWN_BOTS, asked);
+    if (asked instanceof FindBotsQuery) return botPageOf(bots, asked);
     throw new Error('unexpected query');
   });
   const command = vi.fn(async (sent: unknown): Promise<unknown> => {
@@ -232,6 +239,38 @@ describe('BotWhatsappToolsFactory', () => {
       .run({ chat: 'Family', bot: 'Nova' }, { signal });
     expect(isError).toBe(true);
     expect(content).toContain('"Juno", "Shop"');
+    expect(command).not.toHaveBeenCalled();
+  });
+
+  // What breaks this: the bot named looked up among the first thousand of the
+  // owner's bots, so one past them is "not found", and a name two bots share
+  // across that line grants the chat to the one the list happened to hold.
+  it('finds the owner’s bot by id or name past any list, and refuses a name two bots share', async () => {
+    const late = '0d5f8a52-3c1e-4a8b-9a54-6f1f0b2f6a11';
+    const bots = [
+      OWN_BOTS[0],
+      ...Array.from({ length: BOTS_READ_MAX }, (_, at) => ({
+        id: `filler-${at}`,
+        name: `Filler ${at}`,
+        createdByUserId: 'owner-1',
+      })),
+      { id: late, name: 'Late', createdByUserId: 'owner-1' },
+      { id: 'bot-9', name: 'juno', createdByUserId: 'owner-1' },
+    ] as unknown as BotEntity[];
+    const { command, tool } = setup({ bots });
+
+    const byId = await tool('allow_whatsapp_chat')
+      .bind(context())
+      .run({ chat: 'Family', bot: late }, { signal });
+    expect(byId.isError).toBeFalsy();
+    expect(command).toHaveBeenCalledWith(expect.objectContaining({ botId: late }));
+
+    command.mockClear();
+    const shared = await tool('allow_whatsapp_chat')
+      .bind(context())
+      .run({ chat: 'Family', bot: 'Juno' }, { signal });
+    expect(shared.isError).toBe(true);
+    expect(shared.content).toContain('use its id');
     expect(command).not.toHaveBeenCalled();
   });
 
