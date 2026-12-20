@@ -96,7 +96,11 @@ test('under Ask for approval the creation waits on a card, and approving it crea
   const sent = await api.post(`/api/v1/bots/${bot.id}/messages`, { data: { content: ASK } });
   expect(sent.status(), await sent.text()).toBe(202);
   const pending = async () =>
-    (await (await api.get(`/api/v1/bots/${bot.id}/approvals?status=pending`)).json()) as Approval[];
+    (
+      (await (await api.get(`/api/v1/bots/${bot.id}/approvals?status=pending`)).json()) as {
+        data: Approval[];
+      }
+    ).data;
   await expect
     .poll(async () => (await pending()).length, { timeout: 150_000, intervals: [1_000] })
     .toBe(1);
@@ -112,9 +116,11 @@ test('under Ask for approval the creation waits on a card, and approving it crea
   await expect
     .poll(
       async () => {
-        const all = (await (
-          await api.get(`/api/v1/bots/${bot.id}/approvals`)
-        ).json()) as Approval[];
+        const all = (
+          (await (await api.get(`/api/v1/bots/${bot.id}/approvals`)).json()) as {
+            data: Approval[];
+          }
+        ).data;
         return all.find((row) => row.id === card.id)?.result ?? null;
       },
       { timeout: 60_000, intervals: [500] },

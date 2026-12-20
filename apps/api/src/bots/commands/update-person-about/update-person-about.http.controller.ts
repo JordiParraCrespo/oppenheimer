@@ -9,12 +9,10 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import type { PersonAbout } from '../../domain/bot.types';
 import { PersonAboutResponseDto } from '../../dtos/person-memory.response.dto';
 import { PersonMemoryMapper } from '../../person-memory.mapper';
-import {
-  FindPersonMemoryQuery,
-  type PersonMemory,
-} from '../../queries/find-person-memory/find-person-memory.query';
+import { FindPersonAboutQuery } from '../../queries/find-person-about/find-person-about.query';
 import { UpdatePersonAboutCommand } from './update-person-about.command';
 import { UpdatePersonAboutRequest } from './update-person-about.request.dto';
 
@@ -48,9 +46,9 @@ export class UpdatePersonAboutHttpController {
     await this.commandBus.execute<UpdatePersonAboutCommand, string>(
       new UpdatePersonAboutCommand({ scope, about: body.about }),
     );
-    const memory = await this.queryBus.execute<FindPersonMemoryQuery, PersonMemory>(
-      new FindPersonMemoryQuery({ scope }),
+    const about = await this.queryBus.execute<FindPersonAboutQuery, PersonAbout>(
+      new FindPersonAboutQuery({ scope }),
     );
-    return this.mapper.toResponse(memory.about);
+    return this.mapper.toResponse(about);
   }
 }

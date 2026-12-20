@@ -2795,6 +2795,22 @@ export type BotDocumentRevisionResponseDto = {
     createdAt: string;
 };
 
+export type BotDocumentRevisionPageMetaDto = {
+    /**
+     * Revisions per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor`, for the same document, for the older revisions after this page. Null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+export type BotDocumentRevisionPageResponseDto = {
+    data: Array<BotDocumentRevisionResponseDto>;
+    meta: BotDocumentRevisionPageMetaDto;
+};
+
 export type BotMemoryFactResponseDto = {
     id: string;
     content: string;
@@ -2829,15 +2845,24 @@ export type PersonAboutResponseDto = {
     updatedAt: string | null;
 };
 
-export type PersonMemoryResponseDto = {
+export type PersonFactPageMetaDto = {
     /**
-     * In every one of the person's bots' system prompt; the bots never change it.
+     * Facts per page, as asked for.
      */
-    about: PersonAboutResponseDto;
+    limit: number;
     /**
-     * Every fact about the person (`scope: person`) that any of their bots keeps, newest first. Each is changed on the bot that keeps it (`botId`).
+     * Send it back as `cursor` for the older facts after this page. Null on the last page.
      */
-    facts: Array<BotMemoryFactResponseDto>;
+    nextCursor: string | null;
+    /**
+     * How many facts about you your bots keep in all, on every page alike.
+     */
+    total: number;
+};
+
+export type PersonFactPageResponseDto = {
+    data: Array<BotMemoryFactResponseDto>;
+    meta: PersonFactPageMetaDto;
 };
 
 export type UpdatePersonAboutRequest = {
@@ -3326,6 +3351,49 @@ export type AutomationResponseDto = {
     updatedAt: string;
 };
 
+export type AutomationListMetaDto = {
+    /**
+     * Rows the filters keep, status included, across every page.
+     */
+    total: number;
+    /**
+     * 1-based page answered.
+     */
+    page: number;
+    /**
+     * Rows per page.
+     */
+    limit: number;
+    totalPages: number;
+};
+
+export type AutomationStatusCountsDto = {
+    all: number;
+    /**
+     * Not paused: their triggers fire.
+     */
+    active: number;
+    paused: number;
+};
+
+export type AutomationFacetsDto = {
+    /**
+     * The projects (automations) or bots (routines) some live row belongs to.
+     */
+    owners: Array<string>;
+    /**
+     * The trigger sources some live row uses, in the catalog’s order.
+     */
+    sources: Array<'schedule' | 'github' | 'gmail' | 'webhook' | 'slack'>;
+};
+
+export type AutomationPageResponseDto = {
+    data: Array<AutomationResponseDto>;
+    meta: AutomationListMetaDto;
+    counts: AutomationStatusCountsDto;
+    facets: AutomationFacetsDto;
+};
+
 export type BotRoutineRunResponseDto = {
     id: string;
     status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'skipped' | 'expired';
@@ -3393,6 +3461,13 @@ export type BotRoutineResponseDto = {
     webhook?: RoutineWebhookResponseDto | null;
     createdAt: string;
     updatedAt: string;
+};
+
+export type RoutinePageResponseDto = {
+    data: Array<BotRoutineResponseDto>;
+    meta: AutomationListMetaDto;
+    counts: AutomationStatusCountsDto;
+    facets: AutomationFacetsDto;
 };
 
 export type CreateAutomationRequest = {
@@ -3697,6 +3772,11 @@ export type UpdateAutomationSettingsRequest = {
     maxRunSeconds?: number | null;
 };
 
+export type BotRoutinePageResponseDto = {
+    data: Array<BotRoutineResponseDto>;
+    meta: AutomationListMetaDto;
+};
+
 export type UpdateBotRoutineRequest = {
     name?: string;
     prompt?: string;
@@ -3834,7 +3914,8 @@ export type UpdateTaskRequest = {
 
 export type MoveTaskRequest = {
     status: 'todo' | 'doing' | 'review' | 'done';
-    afterTaskId: string | null;
+    afterTaskId?: string | null;
+    position?: 'end';
     expectedVersion?: number;
 };
 
@@ -4094,27 +4175,6 @@ export type WorkStageWeekDto = {
     moves: number;
 };
 
-export type WorkMilestoneDto = {
-    milestoneId: string;
-    name: string;
-    projectId: string;
-    done: number;
-    total: number;
-    targetDate?: string | null;
-    /**
-     * When it reaches 100% at the last four weeks’ pace; null with no pace.
-     */
-    projectedDate?: string | null;
-    /**
-     * Projected past its target, or its target passed with work left.
-     */
-    late: boolean;
-    /**
-     * Tasks completed per week over the last four weeks.
-     */
-    pacePerWeek: number;
-};
-
 export type WorkTodoDayDto = {
     day: string;
     /**
@@ -4175,10 +4235,6 @@ export type WorkAnalyticsResponseDto = {
      * The Mondays of the weeks the range touches.
      */
     weeks: Array<string>;
-    /**
-     * More tasks qualified than one read follows; the figures are of the first ones only.
-     */
-    truncated: boolean;
     tiles: WorkTilesDto;
     /**
      * Per day, in the order of `days`.
@@ -4191,10 +4247,9 @@ export type WorkAnalyticsResponseDto = {
      */
     stages: Array<WorkStageWeekDto>;
     /**
-     * Open milestones, late ones first.
+     * Milestones with tasks not all done, whatever the range; `GET /plan/analytics/milestones` lists them a page at a time.
      */
-    milestones: Array<WorkMilestoneDto>;
-    milestonesTruncated: boolean;
+    openMilestones: number;
     /**
      * The first day TODO days were logged in the workspace; null for none yet.
      */
@@ -4202,6 +4257,159 @@ export type WorkAnalyticsResponseDto = {
     todo: Array<WorkTodoDayDto>;
     projects: Array<WorkRowDto>;
     milestoneRows: Array<WorkRowDto>;
+};
+
+export type WorkMilestoneDto = {
+    milestoneId: string;
+    name: string;
+    projectId: string;
+    done: number;
+    total: number;
+    targetDate?: string | null;
+    /**
+     * When it reaches 100% at the last four weeks’ pace; null with no pace.
+     */
+    projectedDate?: string | null;
+    /**
+     * Projected past its target, or its target passed with work left.
+     */
+    late: boolean;
+    /**
+     * Tasks completed per week over the last four weeks.
+     */
+    pacePerWeek: number;
+};
+
+export type WorkMilestonesMetaDto = {
+    /**
+     * Open milestones in all, across every page.
+     */
+    total: number;
+    /**
+     * 1-based page answered; the last one when the one asked for is past the end.
+     */
+    page: number;
+    /**
+     * Milestones per page.
+     */
+    limit: number;
+    totalPages: number;
+};
+
+export type WorkMilestonesResponseDto = {
+    data: Array<WorkMilestoneDto>;
+    meta: WorkMilestonesMetaDto;
+};
+
+export type TaskColumnPageMetaDto = {
+    /**
+     * How many tasks the whole column holds under the same filters: the column’s count.
+     */
+    total: number;
+    /**
+     * Tasks per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor`, for the same column, for the page after this one. Null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+export type TaskColumnPageResponseDto = {
+    data: Array<TaskResponseDto>;
+    meta: TaskColumnPageMetaDto;
+};
+
+export type TaskCountsResponseDto = {
+    /**
+     * Tasks not done: every column but Done.
+     */
+    open: number;
+    /**
+     * Tasks in progress.
+     */
+    doing: number;
+    /**
+     * Tasks done.
+     */
+    done: number;
+    /**
+     * Open tasks due before `today`. A task due on `today` is not overdue.
+     */
+    overdue: number;
+};
+
+export type AnalyticsBreakdownRowDto = {
+    /**
+     * Seconds the tab was in front, focused, with input within your idle threshold.
+     */
+    attendedSeconds: number;
+    /**
+     * Seconds a session’s tab was in front.
+     */
+    openSeconds: number;
+    /**
+     * Input plus output tokens the agents spent, and on the range’s totals the bots too (see `bySource`).
+     */
+    tokens: number;
+    /**
+     * What those tokens would cost at API list prices, in US dollars; null when there were tokens and none of their models has a price.
+     */
+    costUsd?: number | null;
+    /**
+     * Input plus output tokens of models the price table has no row for.
+     */
+    unpricedTokens: number;
+    /**
+     * Percentage points of a 5-hour plan window spent; null when no account behind the row reports its limits.
+     */
+    fiveHourPercent?: number | null;
+    /**
+     * Percentage points of the weekly plan window spent; null when no account behind the row reports its limits.
+     */
+    sevenDayPercent?: number | null;
+    /**
+     * Tool calls the agents made, and on the range’s totals the bots’.
+     */
+    toolCalls: number;
+    /**
+     * The session, task or project.
+     */
+    id: string;
+    /**
+     * A session's name or a task's title; null for a project, which clients name.
+     */
+    name?: string | null;
+    /**
+     * The project a session or a project row is; null for a task, which spans them.
+     */
+    projectId?: string | null;
+    /**
+     * Sessions counted; 1 for a session.
+     */
+    sessions: number;
+};
+
+export type AnalyticsBreakdownMetaDto = {
+    /**
+     * Rows in the whole breakdown, across all pages.
+     */
+    total: number;
+    /**
+     * 1-based page answered; the last one when the one asked for is past the end.
+     */
+    page: number;
+    /**
+     * Rows per page.
+     */
+    limit: number;
+    totalPages: number;
+};
+
+export type AnalyticsBreakdownResponseDto = {
+    data: Array<AnalyticsBreakdownRowDto>;
+    meta: AnalyticsBreakdownMetaDto;
 };
 
 export type AnalyticsTotalsDto = {
@@ -4377,130 +4585,6 @@ export type AnalyticsToolDto = {
     previousCalls?: number | null;
 };
 
-export type AnalyticsSessionDto = {
-    /**
-     * Seconds the tab was in front, focused, with input within your idle threshold.
-     */
-    attendedSeconds: number;
-    /**
-     * Seconds a session’s tab was in front.
-     */
-    openSeconds: number;
-    /**
-     * Input plus output tokens the agents spent, and on the range’s totals the bots too (see `bySource`).
-     */
-    tokens: number;
-    /**
-     * What those tokens would cost at API list prices, in US dollars; null when there were tokens and none of their models has a price.
-     */
-    costUsd?: number | null;
-    /**
-     * Input plus output tokens of models the price table has no row for.
-     */
-    unpricedTokens: number;
-    /**
-     * Percentage points of a 5-hour plan window spent; null when no account behind the row reports its limits.
-     */
-    fiveHourPercent?: number | null;
-    /**
-     * Percentage points of the weekly plan window spent; null when no account behind the row reports its limits.
-     */
-    sevenDayPercent?: number | null;
-    /**
-     * Tool calls the agents made, and on the range’s totals the bots’.
-     */
-    toolCalls: number;
-    sessionId: string;
-    name: string;
-    projectId: string;
-    agent: string;
-    /**
-     * The tasks that hold the session.
-     */
-    taskIds: Array<string>;
-};
-
-export type AnalyticsProjectDto = {
-    /**
-     * Seconds the tab was in front, focused, with input within your idle threshold.
-     */
-    attendedSeconds: number;
-    /**
-     * Seconds a session’s tab was in front.
-     */
-    openSeconds: number;
-    /**
-     * Input plus output tokens the agents spent, and on the range’s totals the bots too (see `bySource`).
-     */
-    tokens: number;
-    /**
-     * What those tokens would cost at API list prices, in US dollars; null when there were tokens and none of their models has a price.
-     */
-    costUsd?: number | null;
-    /**
-     * Input plus output tokens of models the price table has no row for.
-     */
-    unpricedTokens: number;
-    /**
-     * Percentage points of a 5-hour plan window spent; null when no account behind the row reports its limits.
-     */
-    fiveHourPercent?: number | null;
-    /**
-     * Percentage points of the weekly plan window spent; null when no account behind the row reports its limits.
-     */
-    sevenDayPercent?: number | null;
-    /**
-     * Tool calls the agents made, and on the range’s totals the bots’.
-     */
-    toolCalls: number;
-    projectId: string;
-    /**
-     * Sessions counted.
-     */
-    sessions: number;
-};
-
-export type AnalyticsTaskDto = {
-    /**
-     * Seconds the tab was in front, focused, with input within your idle threshold.
-     */
-    attendedSeconds: number;
-    /**
-     * Seconds a session’s tab was in front.
-     */
-    openSeconds: number;
-    /**
-     * Input plus output tokens the agents spent, and on the range’s totals the bots too (see `bySource`).
-     */
-    tokens: number;
-    /**
-     * What those tokens would cost at API list prices, in US dollars; null when there were tokens and none of their models has a price.
-     */
-    costUsd?: number | null;
-    /**
-     * Input plus output tokens of models the price table has no row for.
-     */
-    unpricedTokens: number;
-    /**
-     * Percentage points of a 5-hour plan window spent; null when no account behind the row reports its limits.
-     */
-    fiveHourPercent?: number | null;
-    /**
-     * Percentage points of the weekly plan window spent; null when no account behind the row reports its limits.
-     */
-    sevenDayPercent?: number | null;
-    /**
-     * Tool calls the agents made, and on the range’s totals the bots’.
-     */
-    toolCalls: number;
-    taskId: string;
-    title: string;
-    /**
-     * Sessions counted.
-     */
-    sessions: number;
-};
-
 export type AnalyticsResponseDto = {
     from: string;
     to: string;
@@ -4543,27 +4627,57 @@ export type AnalyticsResponseDto = {
      */
     tools: Array<AnalyticsToolDto>;
     /**
-     * Most attended first, then most expensive; at most 500.
-     */
-    sessions: Array<AnalyticsSessionDto>;
-    /**
-     * Whether more sessions counted than `sessions` lists.
-     */
-    sessionsTruncated: boolean;
-    /**
-     * Most attended first.
-     */
-    projects: Array<AnalyticsProjectDto>;
-    /**
-     * Most attended first.
-     */
-    tasks: Array<AnalyticsTaskDto>;
-    /**
      * The range before; null without `compare=true`.
      */
     previous?: AnalyticsTotalsDto | null;
     previousFrom?: string | null;
     previousTo?: string | null;
+};
+
+export type SessionAnalyticsBreakdownRowDto = {
+    /**
+     * Seconds of the range from the request (or the range’s start) to the close, the range’s end or now.
+     */
+    durationSeconds: number;
+    /**
+     * Null when not measured.
+     */
+    workingSeconds?: number | null;
+    /**
+     * Null when not measured.
+     */
+    blockedSeconds?: number | null;
+    restarts: number;
+    pullsFollowed: number;
+    /**
+     * Your attended seconds on it.
+     */
+    attendedSeconds: number;
+    /**
+     * At API list prices, US dollars; null when no tokens were reported or none has a price.
+     */
+    costUsd?: number | null;
+    /**
+     * The session, task or project.
+     */
+    id: string;
+    /**
+     * A session's name or a task's title; null for a project, which clients name.
+     */
+    name?: string | null;
+    /**
+     * The project a session or a project row is; null for a task, which spans them.
+     */
+    projectId?: string | null;
+    /**
+     * Sessions counted; 1 for a session.
+     */
+    sessions: number;
+};
+
+export type SessionAnalyticsBreakdownResponseDto = {
+    data: Array<SessionAnalyticsBreakdownRowDto>;
+    meta: AnalyticsBreakdownMetaDto;
 };
 
 export type SessionAnalyticsTotalsDto = {
@@ -4674,95 +4788,6 @@ export type SessionHostCountDto = {
     workingSeconds: number;
 };
 
-export type SessionAnalyticsSessionDto = {
-    /**
-     * Seconds of the range from the request (or the range’s start) to the close, the range’s end or now.
-     */
-    durationSeconds: number;
-    /**
-     * Null when not measured.
-     */
-    workingSeconds?: number | null;
-    /**
-     * Null when not measured.
-     */
-    blockedSeconds?: number | null;
-    restarts: number;
-    pullsFollowed: number;
-    /**
-     * Your attended seconds on it.
-     */
-    attendedSeconds: number;
-    /**
-     * At API list prices, US dollars; null when no tokens were reported or none has a price.
-     */
-    costUsd?: number | null;
-    sessionId: string;
-    name: string;
-    projectId: string;
-    hostId?: string | null;
-    agent: string;
-    place: 'worktree' | 'folder' | 'cloud';
-    origin: 'person' | 'automation' | 'review' | 'bot';
-    taskIds: Array<string>;
-    failedStarts: number;
-};
-
-export type SessionAnalyticsProjectDto = {
-    /**
-     * Seconds of the range from the request (or the range’s start) to the close, the range’s end or now.
-     */
-    durationSeconds: number;
-    /**
-     * Null when not measured.
-     */
-    workingSeconds?: number | null;
-    /**
-     * Null when not measured.
-     */
-    blockedSeconds?: number | null;
-    restarts: number;
-    pullsFollowed: number;
-    /**
-     * Your attended seconds on it.
-     */
-    attendedSeconds: number;
-    /**
-     * At API list prices, US dollars; null when no tokens were reported or none has a price.
-     */
-    costUsd?: number | null;
-    projectId: string;
-    sessions: number;
-};
-
-export type SessionAnalyticsTaskDto = {
-    /**
-     * Seconds of the range from the request (or the range’s start) to the close, the range’s end or now.
-     */
-    durationSeconds: number;
-    /**
-     * Null when not measured.
-     */
-    workingSeconds?: number | null;
-    /**
-     * Null when not measured.
-     */
-    blockedSeconds?: number | null;
-    restarts: number;
-    pullsFollowed: number;
-    /**
-     * Your attended seconds on it.
-     */
-    attendedSeconds: number;
-    /**
-     * At API list prices, US dollars; null when no tokens were reported or none has a price.
-     */
-    costUsd?: number | null;
-    taskId: string;
-    title: string;
-    sessions: number;
-};
-
 export type SessionAnalyticsResponseDto = {
     from: string;
     to: string;
@@ -4772,10 +4797,6 @@ export type SessionAnalyticsResponseDto = {
      * Every day of the range, `YYYY-MM-DD`; every `…ByDay` follows it.
      */
     days: Array<string>;
-    /**
-     * More sessions lived in the range than one read takes; the figures cover the most recently active.
-     */
-    truncated: boolean;
     totals: SessionAnalyticsTotalsDto;
     /**
      * Seconds working per day.
@@ -4804,9 +4825,39 @@ export type SessionAnalyticsResponseDto = {
      * Cloud sessions run on no host and are not here.
      */
     hosts: Array<SessionHostCountDto>;
-    sessions: Array<SessionAnalyticsSessionDto>;
-    projects: Array<SessionAnalyticsProjectDto>;
-    tasks: Array<SessionAnalyticsTaskDto>;
+};
+
+export type ToolAnalyticsToolDto = {
+    calls: number;
+    /**
+     * Calls whose result was an error; null when no agent behind them said.
+     */
+    errors?: number | null;
+    /**
+     * Calls whose agent said whether they failed: what a failure rate divides by.
+     */
+    measuredCalls: number;
+    /**
+     * An agent’s tool in a session, or a bot’s own.
+     */
+    source: 'sessions' | 'bots';
+    /**
+     * As called; an agent’s MCP tool keeps `mcp__server__tool`.
+     */
+    tool: string;
+    /**
+     * The MCP server of an agent’s MCP tool; null for an agent’s own tools and every bot’s.
+     */
+    server?: string | null;
+    /**
+     * Calls in the range before; 0 for a tool that appeared.
+     */
+    previousCalls: number;
+};
+
+export type ToolAnalyticsBreakdownResponseDto = {
+    data: Array<ToolAnalyticsToolDto>;
+    meta: AnalyticsBreakdownMetaDto;
 };
 
 export type ToolAnalyticsTotalsDto = {
@@ -4858,7 +4909,7 @@ export type ToolCallsByDayDto = {
     bots?: Array<number> | null;
 };
 
-export type ToolAnalyticsToolDto = {
+export type ToolAnalyticsFailingToolDto = {
     calls: number;
     /**
      * Calls whose result was an error; null when no agent behind them said.
@@ -4881,17 +4932,13 @@ export type ToolAnalyticsToolDto = {
      */
     server?: string | null;
     /**
-     * In the order of `days`.
-     */
-    callsByDay: Array<number>;
-    /**
-     * Reported failures, in the order of `days`.
-     */
-    errorsByDay: Array<number>;
-    /**
      * Calls in the range before; 0 for a tool that appeared.
      */
     previousCalls: number;
+    /**
+     * Failures over the calls whose agent reported them, 0 to 1.
+     */
+    rate: number;
 };
 
 export type ToolAnalyticsServerDto = {
@@ -4938,9 +4985,13 @@ export type ToolAnalyticsResponseDto = {
      */
     errorsByDay: Array<number>;
     /**
-     * Most calls first.
+     * At most 8 tools whose calls grew most against the range before, a tool that appeared by all its calls. Every tool is `GET /analytics/tools/breakdown`.
      */
-    tools: Array<ToolAnalyticsToolDto>;
+    grown: Array<ToolAnalyticsToolDto>;
+    /**
+     * At most 8 tools by the share of their reported calls that failed, of those with at least 5 reported calls and a failure.
+     */
+    failing: Array<ToolAnalyticsFailingToolDto>;
     /**
      * Most calls first.
      */
@@ -5871,8 +5922,24 @@ export type BotFollowUpResponseDto = {
     endedAt: string | null;
 };
 
-export type BotFollowUpListResponseDto = {
-    items: Array<BotFollowUpResponseDto>;
+export type BotFollowUpPageMetaDto = {
+    /**
+     * Rows per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor`, with the same `status`, for the page after this one. Null on the last page.
+     */
+    nextCursor: string | null;
+    /**
+     * How many follow-ups the bot has in the asked `status` (all of them when none is), on every page alike.
+     */
+    total: number;
+};
+
+export type BotFollowUpPageResponseDto = {
+    data: Array<BotFollowUpResponseDto>;
+    meta: BotFollowUpPageMetaDto;
 };
 
 export type BotGoalPauseReason = 'blocked' | 'usage_limit' | 'no_progress' | 'budget' | 'stopped' | 'failed';
@@ -6149,6 +6216,22 @@ export type BotApprovalResponseDto = {
     decidedByUserId: string | null;
     decidedAt: string | null;
     createdAt: string;
+};
+
+export type BotListPageMetaDto = {
+    /**
+     * Rows per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor`, with the same `status`, for the page after this one. Null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+export type BotApprovalPageResponseDto = {
+    data: Array<BotApprovalResponseDto>;
+    meta: BotListPageMetaDto;
 };
 
 export type WorkspaceBotApprovalResponseDto = {
@@ -6771,6 +6854,22 @@ export type ScheduledMailResponseDto = {
     botId: string | null;
 };
 
+export type ScheduledMailPageMetaDto = {
+    /**
+     * Sends per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor` for the later sends after this page. Null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+export type ScheduledMailPageResponseDto = {
+    data: Array<ScheduledMailResponseDto>;
+    meta: ScheduledMailPageMetaDto;
+};
+
 export type WhatsappAccountResponseDto = {
     id: string;
     /**
@@ -6901,6 +7000,72 @@ export type WhatsappChatRouteResponseDto = {
      * How an allowed chat stands: `stopped` while the person’s request to stop holds, `unanswered` when the number’s last three messages there went unanswered, else `ok`.
      */
     health: 'ok' | 'unanswered' | 'stopped';
+    /**
+     * The owner’s own chat with the number, listed first among people: always answered by the number’s default bot, never routed (`grant` is null).
+     */
+    isOwner: boolean;
+};
+
+export type WhatsappChatTabCountsDto = {
+    group: number;
+    person: number;
+};
+
+export type WhatsappChatBotCountDto = {
+    botId: string;
+    count: number;
+};
+
+export type WhatsappChatByCountsDto = {
+    all: number;
+    /**
+     * Answered by a bot of their own, or by the default while the number has one.
+     */
+    answered: number;
+    none: number;
+    /**
+     * Answered by the number’s default bot.
+     */
+    default: number;
+    /**
+     * Each bot that answers at least one by name; a bot not listed answers none.
+     */
+    bots: Array<WhatsappChatBotCountDto>;
+};
+
+export type WhatsappChatFacetsDto = {
+    tabCounts: WhatsappChatTabCountsDto;
+    byCounts: WhatsappChatByCountsDto;
+    /**
+     * Every chat of the number, nothing narrowed.
+     */
+    count: number;
+    /**
+     * Of `count`, those answered at all.
+     */
+    answeredCount: number;
+};
+
+export type WhatsappChatRoutesMetaDto = {
+    /**
+     * The narrowed chats in all, across every page.
+     */
+    total: number;
+    /**
+     * 1-based page answered; the last one when the one asked for is past the end.
+     */
+    page: number;
+    /**
+     * Chats per page.
+     */
+    limit: number;
+    totalPages: number;
+    facets: WhatsappChatFacetsDto;
+};
+
+export type WhatsappChatRoutesResponseDto = {
+    data: Array<WhatsappChatRouteResponseDto>;
+    meta: WhatsappChatRoutesMetaDto;
 };
 
 export type RouteWhatsappChatsRequest = {
@@ -7356,11 +7521,7 @@ export type AnalyticsReviewSessionsDto = {
      */
     p75Hours?: number | null;
     /**
-     * False when more started than one read takes; the figures count the newest.
-     */
-    complete: boolean;
-    /**
-     * The newest ten.
+     * The newest ten; `started` says how many there are in all.
      */
     latest: Array<AnalyticsReviewSessionDto>;
 };
@@ -7430,6 +7591,21 @@ export type WatchedRepositoryDto = {
      * Not watched until the caller switches it on.
      */
     watching: boolean;
+};
+
+export type WatchedRepositoryPageMetaDto = {
+    /**
+     * Repositories the filter keeps, across every page.
+     */
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+};
+
+export type WatchedRepositoryPageDto = {
+    data: Array<WatchedRepositoryDto>;
+    meta: WatchedRepositoryPageMetaDto;
 };
 
 export type SetRepositoryWatchRequest = {
@@ -7513,6 +7689,10 @@ export type InboxMarkResponseDto = {
     updatedAt: string;
 };
 
+export type LookupInboxMarksRequest = {
+    itemKeys: Array<string>;
+};
+
 export type PutInboxMarkRequest = {
     mark: 'done' | 'low' | 'snoozed' | 'deleted';
     until?: string;
@@ -7560,6 +7740,22 @@ export type InboxReportResponseDto = {
     answer: string | null;
     answeredAt: string | null;
     createdAt: string;
+};
+
+export type InboxReportPageMetaDto = {
+    /**
+     * Reports per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor`, with the same `status`, for the page after this one. Null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+export type InboxReportPageResponseDto = {
+    data: Array<InboxReportResponseDto>;
+    meta: InboxReportPageMetaDto;
 };
 
 export type AnswerInboxReportRequest = {
@@ -12466,9 +12662,17 @@ export type FindSessionsData = {
         sort?: 'recent' | 'oldest' | 'name';
         agent?: 'claude-code' | 'codex' | 'opencode' | 'grok' | 'pi' | 'omp' | 'antigravity' | 'zcode' | 'fx' | 'hermes' | 'muse' | 'qwen' | 'shell';
         /**
-         * `false` leaves resolved sessions out (the console’s list, which draws only the open ones), `true` keeps only them. Absent, both.
+         * `false` keeps the live set, every session not closed (the console’s sidebar reads it whole); `true` keeps only the closed ones, which the sidebar reads a page at a time by `cursor`. Absent, both.
          */
         resolved?: 'true' | 'false';
+        /**
+         * Only the sessions whose name, project name or a checkout’s `owner/repo` holds it, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
+         */
+        q?: string;
+        /**
+         * With `q`: `true` when the term matches the label the reader sees for the Unassigned project, so its sessions match too. That label is in the reader’s language, which only the client knows.
+         */
+        unassigned?: 'true' | 'false';
         /**
          * A live checkout of it
          */
@@ -14836,9 +15040,7 @@ export type FindBotDocumentRevisionsData = {
         name: 'soul' | 'instructions';
     };
     query?: {
-        /**
-         * At most 100; 50 unless asked.
-         */
+        cursor?: string;
         limit?: number;
     };
     url: '/api/v1/bots/{id}/documents/{name}/revisions';
@@ -14864,7 +15066,7 @@ export type FindBotDocumentRevisionsErrors = {
 export type FindBotDocumentRevisionsError = FindBotDocumentRevisionsErrors[keyof FindBotDocumentRevisionsErrors];
 
 export type FindBotDocumentRevisionsResponses = {
-    200: Array<BotDocumentRevisionResponseDto>;
+    200: BotDocumentRevisionPageResponseDto;
 };
 
 export type FindBotDocumentRevisionsResponse = FindBotDocumentRevisionsResponses[keyof FindBotDocumentRevisionsResponses];
@@ -15011,14 +15213,14 @@ export type CreateBotMemoryFactResponses = {
 
 export type CreateBotMemoryFactResponse = CreateBotMemoryFactResponses[keyof CreateBotMemoryFactResponses];
 
-export type FindPersonMemoryData = {
+export type FindPersonAboutData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/v1/bot-memory/person';
+    url: '/api/v1/bot-memory/person/about';
 };
 
-export type FindPersonMemoryErrors = {
+export type FindPersonAboutErrors = {
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -15029,13 +15231,13 @@ export type FindPersonMemoryErrors = {
     403: ProblemDetailsDto;
 };
 
-export type FindPersonMemoryError = FindPersonMemoryErrors[keyof FindPersonMemoryErrors];
+export type FindPersonAboutError = FindPersonAboutErrors[keyof FindPersonAboutErrors];
 
-export type FindPersonMemoryResponses = {
-    200: PersonMemoryResponseDto;
+export type FindPersonAboutResponses = {
+    200: PersonAboutResponseDto;
 };
 
-export type FindPersonMemoryResponse = FindPersonMemoryResponses[keyof FindPersonMemoryResponses];
+export type FindPersonAboutResponse = FindPersonAboutResponses[keyof FindPersonAboutResponses];
 
 export type UpdatePersonAboutData = {
     body: UpdatePersonAboutRequest;
@@ -15062,6 +15264,35 @@ export type UpdatePersonAboutResponses = {
 };
 
 export type UpdatePersonAboutResponse = UpdatePersonAboutResponses[keyof UpdatePersonAboutResponses];
+
+export type FindPersonFactsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/bot-memory/person/facts';
+};
+
+export type FindPersonFactsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindPersonFactsError = FindPersonFactsErrors[keyof FindPersonFactsErrors];
+
+export type FindPersonFactsResponses = {
+    200: PersonFactPageResponseDto;
+};
+
+export type FindPersonFactsResponse = FindPersonFactsResponses[keyof FindPersonFactsResponses];
 
 export type DeleteBotMemoryFactData = {
     body?: never;
@@ -16171,6 +16402,26 @@ export type FindAutomationsData = {
          * One project’s automations
          */
         projectId?: string;
+        /**
+         * `active` is not paused. Default `all`
+         */
+        status?: 'all' | 'active' | 'paused';
+        /**
+         * Only the ones with a trigger of this source
+         */
+        trigger?: 'schedule' | 'github' | 'gmail' | 'webhook' | 'slack';
+        /**
+         * Text in the name (or, for an automation, its project’s), case-insensitive; at most 200 characters
+         */
+        q?: string;
+        /**
+         * From 1
+         */
+        page?: number;
+        /**
+         * Default 25, at most 100
+         */
+        limit?: number;
     };
     url: '/api/v1/automations';
 };
@@ -16189,7 +16440,7 @@ export type FindAutomationsErrors = {
 export type FindAutomationsError = FindAutomationsErrors[keyof FindAutomationsErrors];
 
 export type FindAutomationsResponses = {
-    200: Array<AutomationResponseDto>;
+    200: AutomationPageResponseDto;
 };
 
 export type FindAutomationsResponse = FindAutomationsResponses[keyof FindAutomationsResponses];
@@ -16239,7 +16490,32 @@ export type CreateAutomationResponse = CreateAutomationResponses[keyof CreateAut
 export type FindRoutinesData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * One bot’s routines
+         */
+        botId?: string;
+        /**
+         * `active` is not paused. Default `all`
+         */
+        status?: 'all' | 'active' | 'paused';
+        /**
+         * Only the ones with a trigger of this source
+         */
+        trigger?: 'schedule' | 'github' | 'gmail' | 'webhook' | 'slack';
+        /**
+         * Text in the name (or, for an automation, its project’s), case-insensitive; at most 200 characters
+         */
+        q?: string;
+        /**
+         * From 1
+         */
+        page?: number;
+        /**
+         * Default 25, at most 100
+         */
+        limit?: number;
+    };
     url: '/api/v1/automations/routines';
 };
 
@@ -16257,7 +16533,7 @@ export type FindRoutinesErrors = {
 export type FindRoutinesError = FindRoutinesErrors[keyof FindRoutinesErrors];
 
 export type FindRoutinesResponses = {
-    200: Array<BotRoutineResponseDto>;
+    200: RoutinePageResponseDto;
 };
 
 export type FindRoutinesResponse = FindRoutinesResponses[keyof FindRoutinesResponses];
@@ -16733,7 +17009,20 @@ export type FindBotRoutinesData = {
     path: {
         id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Default 25, at most 100
+         */
+        limit?: number;
+        /**
+         * From 1
+         */
+        page?: number;
+        /**
+         * `created` (default): oldest first. `next`: only the ones with a run coming or paused, the soonest run first, the paused last
+         */
+        order?: 'created' | 'next';
+    };
     url: '/api/v1/bots/{id}/routines';
 };
 
@@ -16751,7 +17040,7 @@ export type FindBotRoutinesErrors = {
 export type FindBotRoutinesError = FindBotRoutinesErrors[keyof FindBotRoutinesErrors];
 
 export type FindBotRoutinesResponses = {
-    200: Array<BotRoutineResponseDto>;
+    200: BotRoutinePageResponseDto;
 };
 
 export type FindBotRoutinesResponse = FindBotRoutinesResponses[keyof FindBotRoutinesResponses];
@@ -17677,6 +17966,156 @@ export type FindWorkAnalyticsResponses = {
 
 export type FindWorkAnalyticsResponse = FindWorkAnalyticsResponses[keyof FindWorkAnalyticsResponses];
 
+export type FindWorkMilestonesData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * At most 50.
+         */
+        limit?: number;
+        page?: number;
+        projectId?: string;
+        timeZone: string;
+        to: string;
+        from: string;
+    };
+    url: '/api/v1/plan/analytics/milestones';
+};
+
+export type FindWorkMilestonesErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindWorkMilestonesError = FindWorkMilestonesErrors[keyof FindWorkMilestonesErrors];
+
+export type FindWorkMilestonesResponses = {
+    200: WorkMilestonesResponseDto;
+};
+
+export type FindWorkMilestonesResponse = FindWorkMilestonesResponses[keyof FindWorkMilestonesResponses];
+
+export type FindTaskColumnData = {
+    body?: never;
+    path: {
+        status: 'todo' | 'doing' | 'review' | 'done';
+    };
+    query?: {
+        cursor?: string;
+        limit?: number;
+        /**
+         * Only this milestone’s tasks.
+         */
+        milestoneId?: string;
+        /**
+         * Only these projects’ tasks: ids separated by commas, at most 50. Absent is every project.
+         */
+        projectIds?: string;
+    };
+    url: '/api/v1/plan/columns/{status}';
+};
+
+export type FindTaskColumnErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindTaskColumnError = FindTaskColumnErrors[keyof FindTaskColumnErrors];
+
+export type FindTaskColumnResponses = {
+    200: TaskColumnPageResponseDto;
+};
+
+export type FindTaskColumnResponse = FindTaskColumnResponses[keyof FindTaskColumnResponses];
+
+export type FindTaskCountsData = {
+    body?: never;
+    path?: never;
+    query: {
+        today: string;
+        milestoneId?: string;
+        /**
+         * Only these projects’ tasks: ids separated by commas, at most 50. Absent is every project.
+         */
+        projectIds?: string;
+    };
+    url: '/api/v1/plan/counts';
+};
+
+export type FindTaskCountsErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindTaskCountsError = FindTaskCountsErrors[keyof FindTaskCountsErrors];
+
+export type FindTaskCountsResponses = {
+    200: TaskCountsResponseDto;
+};
+
+export type FindTaskCountsResponse = FindTaskCountsResponses[keyof FindTaskCountsResponses];
+
+export type FindAnalyticsBreakdownData = {
+    body?: never;
+    path?: never;
+    query: {
+        limit?: number;
+        page?: number;
+        group: 'sessions' | 'tasks' | 'projects';
+        projectId?: string;
+        timeZone: string;
+        to: string;
+        from: string;
+    };
+    url: '/api/v1/analytics/breakdown';
+};
+
+export type FindAnalyticsBreakdownErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindAnalyticsBreakdownError = FindAnalyticsBreakdownErrors[keyof FindAnalyticsBreakdownErrors];
+
+export type FindAnalyticsBreakdownResponses = {
+    200: AnalyticsBreakdownResponseDto;
+};
+
+export type FindAnalyticsBreakdownResponse = FindAnalyticsBreakdownResponses[keyof FindAnalyticsBreakdownResponses];
+
 export type FindAnalyticsData = {
     body?: never;
     path?: never;
@@ -17713,6 +18152,44 @@ export type FindAnalyticsResponses = {
 
 export type FindAnalyticsResponse = FindAnalyticsResponses[keyof FindAnalyticsResponses];
 
+export type FindSessionAnalyticsBreakdownData = {
+    body?: never;
+    path?: never;
+    query: {
+        limit?: number;
+        page?: number;
+        group: 'sessions' | 'tasks' | 'projects';
+        projectId?: string;
+        timeZone: string;
+        to: string;
+        from: string;
+    };
+    url: '/api/v1/analytics/sessions/breakdown';
+};
+
+export type FindSessionAnalyticsBreakdownErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindSessionAnalyticsBreakdownError = FindSessionAnalyticsBreakdownErrors[keyof FindSessionAnalyticsBreakdownErrors];
+
+export type FindSessionAnalyticsBreakdownResponses = {
+    200: SessionAnalyticsBreakdownResponseDto;
+};
+
+export type FindSessionAnalyticsBreakdownResponse = FindSessionAnalyticsBreakdownResponses[keyof FindSessionAnalyticsBreakdownResponses];
+
 export type FindSessionAnalyticsData = {
     body?: never;
     path?: never;
@@ -17747,6 +18224,43 @@ export type FindSessionAnalyticsResponses = {
 };
 
 export type FindSessionAnalyticsResponse = FindSessionAnalyticsResponses[keyof FindSessionAnalyticsResponses];
+
+export type FindToolAnalyticsBreakdownData = {
+    body?: never;
+    path?: never;
+    query: {
+        limit?: number;
+        page?: number;
+        projectId?: string;
+        timeZone: string;
+        to: string;
+        from: string;
+    };
+    url: '/api/v1/analytics/tools/breakdown';
+};
+
+export type FindToolAnalyticsBreakdownErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindToolAnalyticsBreakdownError = FindToolAnalyticsBreakdownErrors[keyof FindToolAnalyticsBreakdownErrors];
+
+export type FindToolAnalyticsBreakdownResponses = {
+    200: ToolAnalyticsBreakdownResponseDto;
+};
+
+export type FindToolAnalyticsBreakdownResponse = FindToolAnalyticsBreakdownResponses[keyof FindToolAnalyticsBreakdownResponses];
 
 export type FindToolAnalyticsData = {
     body?: never;
@@ -18273,7 +18787,11 @@ export type FindBotFollowUpsData = {
     path: {
         id: string;
     };
-    query?: never;
+    query?: {
+        cursor?: string;
+        limit?: number;
+        status?: 'active' | 'completed' | 'cancelled' | 'expired';
+    };
     url: '/api/v1/bots/{id}/follow-ups';
 };
 
@@ -18295,7 +18813,7 @@ export type FindBotFollowUpsErrors = {
 export type FindBotFollowUpsError = FindBotFollowUpsErrors[keyof FindBotFollowUpsErrors];
 
 export type FindBotFollowUpsResponses = {
-    200: BotFollowUpListResponseDto;
+    200: BotFollowUpPageResponseDto;
 };
 
 export type FindBotFollowUpsResponse = FindBotFollowUpsResponses[keyof FindBotFollowUpsResponses];
@@ -18596,6 +19114,8 @@ export type FindBotApprovalsData = {
         id: string;
     };
     query?: {
+        cursor?: string;
+        limit?: number;
         status?: 'pending' | 'approved' | 'denied' | 'expired' | 'failed';
     };
     url: '/api/v1/bots/{id}/approvals';
@@ -18619,7 +19139,7 @@ export type FindBotApprovalsErrors = {
 export type FindBotApprovalsError = FindBotApprovalsErrors[keyof FindBotApprovalsErrors];
 
 export type FindBotApprovalsResponses = {
-    200: Array<BotApprovalResponseDto>;
+    200: BotApprovalPageResponseDto;
 };
 
 export type FindBotApprovalsResponse = FindBotApprovalsResponses[keyof FindBotApprovalsResponses];
@@ -19893,7 +20413,10 @@ export type UpdateGmailConnectionResponse = UpdateGmailConnectionResponses[keyof
 export type FindScheduledMailData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        cursor?: string;
+        limit?: number;
+    };
     url: '/api/v1/mail/scheduled';
 };
 
@@ -19911,7 +20434,7 @@ export type FindScheduledMailErrors = {
 export type FindScheduledMailError = FindScheduledMailErrors[keyof FindScheduledMailErrors];
 
 export type FindScheduledMailResponses = {
-    200: Array<ScheduledMailResponseDto>;
+    200: ScheduledMailPageResponseDto;
 };
 
 export type FindScheduledMailResponse = FindScheduledMailResponses[keyof FindScheduledMailResponses];
@@ -20314,7 +20837,26 @@ export type FindWhatsappChatRoutesData = {
          */
         id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * At most 100.
+         */
+        limit?: number;
+        page?: number;
+        /**
+         * A bot whose chats, and the owner’s own, are left out, counts and all.
+         */
+        except?: string;
+        /**
+         * Words, each to be found, case aside; at most 200 characters.
+         */
+        q?: string;
+        /**
+         * `all` (the default), `answered`, `none`, `default`, or a bot’s id.
+         */
+        by?: string;
+        tab?: 'group' | 'person';
+    };
     url: '/api/v1/whatsapp/accounts/{id}/chats';
 };
 
@@ -20336,7 +20878,7 @@ export type FindWhatsappChatRoutesErrors = {
 export type FindWhatsappChatRoutesError = FindWhatsappChatRoutesErrors[keyof FindWhatsappChatRoutesErrors];
 
 export type FindWhatsappChatRoutesResponses = {
-    200: Array<WhatsappChatRouteResponseDto>;
+    200: WhatsappChatRoutesResponseDto;
 };
 
 export type FindWhatsappChatRoutesResponse = FindWhatsappChatRoutesResponses[keyof FindWhatsappChatRoutesResponses];
@@ -20957,7 +21499,24 @@ export type FindPullRequestAnalyticsResponse = FindPullRequestAnalyticsResponses
 export type FindWatchedRepositoriesData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Default 25, at most 100
+         */
+        limit?: number;
+        /**
+         * From 1
+         */
+        page?: number;
+        /**
+         * Text in `owner/repo`
+         */
+        q?: string;
+        /**
+         * Only the watched repositories, or only the others
+         */
+        watching?: 'true' | 'false';
+    };
     url: '/api/v1/pulls/repositories';
 };
 
@@ -21001,7 +21560,7 @@ export type FindWatchedRepositoriesErrors = {
 export type FindWatchedRepositoriesError = FindWatchedRepositoriesErrors[keyof FindWatchedRepositoriesErrors];
 
 export type FindWatchedRepositoriesResponses = {
-    200: Array<WatchedRepositoryDto>;
+    200: WatchedRepositoryPageDto;
 };
 
 export type FindWatchedRepositoriesResponse = FindWatchedRepositoriesResponses[keyof FindWatchedRepositoriesResponses];
@@ -21303,6 +21862,36 @@ export type FindInboxMarksResponses = {
 
 export type FindInboxMarksResponse = FindInboxMarksResponses[keyof FindInboxMarksResponses];
 
+export type LookupInboxMarksData = {
+    body: LookupInboxMarksRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/inbox/marks/lookup';
+};
+
+export type LookupInboxMarksErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * FLAG_003 — The "inbox" feature is switched off for the caller
+     */
+    403: ProblemDetailsDto;
+};
+
+export type LookupInboxMarksError = LookupInboxMarksErrors[keyof LookupInboxMarksErrors];
+
+export type LookupInboxMarksResponses = {
+    200: Array<InboxMarkResponseDto>;
+};
+
+export type LookupInboxMarksResponse = LookupInboxMarksResponses[keyof LookupInboxMarksResponses];
+
 export type DeleteInboxMarkData = {
     body?: never;
     path: {
@@ -21424,6 +22013,8 @@ export type FindInboxReportsData = {
     body?: never;
     path?: never;
     query?: {
+        cursor?: string;
+        limit?: number;
         status?: 'open' | 'answered';
     };
     url: '/api/v1/inbox/reports';
@@ -21447,7 +22038,7 @@ export type FindInboxReportsErrors = {
 export type FindInboxReportsError = FindInboxReportsErrors[keyof FindInboxReportsErrors];
 
 export type FindInboxReportsResponses = {
-    200: Array<InboxReportResponseDto>;
+    200: InboxReportPageResponseDto;
 };
 
 export type FindInboxReportsResponse = FindInboxReportsResponses[keyof FindInboxReportsResponses];

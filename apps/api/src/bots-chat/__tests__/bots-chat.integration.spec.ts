@@ -97,6 +97,7 @@ import { BotConversationSummaryEntity } from '../domain/bot-conversation-summary
 import { BotFormEntity } from '../domain/bot-form.entity';
 import { BotGoalEntity } from '../domain/bot-goal.entity';
 import { goalContinuationTurn, goalEndLine, goalPauseLine } from '../domain/bot-goal.policy';
+import { botApprovalListCursor } from '../domain/bot-list-cursor.policy';
 import { BotLoopEntity } from '../domain/bot-loop.entity';
 import { loopEndLine, loopRunTurn } from '../domain/bot-loop-message.factory';
 import { BotMessageEntity } from '../domain/bot-message.entity';
@@ -2112,12 +2113,63 @@ describe('bots chat (integration)', () => {
     expect((await approvals.findPending(organizationId, bot.id)).isNone()).toBe(true);
     expect(await approvals.insertPending(await asked(bot, 'Third'))).toBe('inserted');
     const listed = await approvals.findForBot(scope(), bot.id, undefined, 50);
-    expect(listed.map((approval) => approval.status)).toEqual(['pending', 'denied']);
-    expect(await approvals.findForBot(scope(), bot.id, 'denied', 50)).toHaveLength(1);
+    expect(listed.items.map((approval) => approval.status)).toEqual(['pending', 'denied']);
+    expect((await approvals.findForBot(scope(), bot.id, 'denied', 50)).items).toHaveLength(1);
     // Another workspace sees none of them.
     expect(
-      await approvals.findForBot(scopeOf(await insertOrganization()), bot.id, undefined, 50),
+      (await approvals.findForBot(scopeOf(await insertOrganization()), bot.id, undefined, 50))
+        .items,
     ).toEqual([]);
+  });
+
+  // What breaks this: the list read as one page of the newest 50, so the
+  // older cards are out of reach, or a cursor that skips or repeats the cards
+  // that share a `createdAt` (the tie the id breaks).
+  it("walks a bot's cards past one page, each once, newest first, in one status or all", async () => {
+    const bot = await create('Many cards');
+    const first = await asked(bot, 'Card 0');
+    expect(await approvals.insertPending(first)).toBe('inserted');
+    const decided = (await approvals.findPending(organizationId, bot.id)).unwrap();
+    decided.deny(userId, new Date(), 'no');
+    expect(await approvals.saveTransition(decided)).toBe(true);
+    const stored = await dataSource
+      .getRepository(BotApprovalOrmEntity)
+      .findOneByOrFail({ id: decided.id });
+    // Two cards to a millisecond, so the id has to break the tie.
+    const copies = Array.from({ length: 56 }, (_, index) => ({
+      ...stored,
+      id: randomUUID(),
+      summary: `Card ${index + 1}`,
+      createdAt: new Date(Date.UTC(2026, 10, 1, 9, 0, 0, Math.floor(index / 2))),
+    }));
+    await dataSource.getRepository(BotApprovalOrmEntity).insert(copies);
+    expect(await approvals.insertPending(await asked(bot, 'Waiting'))).toBe('inserted');
+
+    const walk = async (status: 'denied' | undefined) => {
+      const seen: string[] = [];
+      const sizes: number[] = [];
+      let after: ReturnType<typeof botApprovalListCursor.decode> | undefined;
+      do {
+        const page = await approvals.findForBot(scope(), bot.id, status, 50, after);
+        seen.push(...page.items.map((approval) => approval.id));
+        sizes.push(page.items.length);
+        after = page.next
+          ? botApprovalListCursor.decode(botApprovalListCursor.encode(status, page.next), status)
+          : undefined;
+      } while (after && sizes.length < 5);
+      return { seen, sizes };
+    };
+
+    const rows = await dataSource
+      .getRepository(BotApprovalOrmEntity)
+      .find({ where: { botId: bot.id }, order: { createdAt: 'DESC', id: 'DESC' } });
+    const all = await walk(undefined);
+    expect(all.sizes).toEqual([50, 8]);
+    expect(all.seen).toEqual(rows.map((row) => row.id));
+    const denied = await walk('denied');
+    expect(denied.sizes).toEqual([50, 7]);
+    expect(denied.seen).toEqual(rows.filter((row) => row.status === 'denied').map((row) => row.id));
+    expect(new Set(denied.seen).size).toBe(57);
   });
 
   it("reads the workspace's cards in one status across its bots, newest first, and stages each move's event", async () => {
@@ -2131,7 +2183,7 @@ describe('bots chat (integration)', () => {
     const foreign = await asked(await create('Theirs', { organization: elsewhere }));
     expect(await approvals.insertPending(foreign)).toBe('inserted');
 
-    const pendingIds = async (limit = 100) =>
+    const pendingIds = async (limit: number | null = null) =>
       (await approvals.findInWorkspace(scope(), 'pending', limit)).map((card) => card.id);
     expect(await pendingIds()).toEqual([second.id, first.id]);
     expect(await pendingIds(1)).toEqual([second.id]);

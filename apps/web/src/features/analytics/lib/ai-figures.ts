@@ -1,9 +1,5 @@
 import type { LinePoint } from '@oppenheimer/design-system-web';
-import type {
-  AnalyticsSourceFigures,
-  LimitPace,
-  ToolAnalyticsTool,
-} from '@oppenheimer/frontend-consumer';
+import type { AnalyticsSourceFigures, LimitPace } from '@oppenheimer/frontend-consumer';
 
 type TokenFigures = Pick<
   AnalyticsSourceFigures,
@@ -38,32 +34,6 @@ export function tokensPerMessage(sessions: TokenFigures & { messages: number }):
 /** A share as a whole percent, for a figure ("82%"). */
 export function percentOf(share: number): number {
   return Math.round(share * 100);
-}
-
-/** The tools whose calls grew most against the range before, the new ones among them. */
-export function grownTools(tools: readonly ToolAnalyticsTool[], limit: number) {
-  return tools
-    .filter((tool) => tool.calls > tool.previousCalls)
-    .sort(
-      (a, b) =>
-        b.calls - b.previousCalls - (a.calls - a.previousCalls) || a.tool.localeCompare(b.tool),
-    )
-    .slice(0, limit);
-}
-
-/** The fewest calls a tool needs before its failure rate is ranked: one failed call of two is noise. */
-export const FAILURE_RATE_MIN_CALLS = 5;
-
-/** Tools by the share of their calls that failed, those with too few calls or no report left out. */
-export function failingTools(tools: readonly ToolAnalyticsTool[], limit: number) {
-  return tools
-    .flatMap((tool) =>
-      tool.errors !== null && tool.errors > 0 && tool.measuredCalls >= FAILURE_RATE_MIN_CALLS
-        ? [{ tool, rate: tool.errors / tool.measuredCalls }]
-        : [],
-    )
-    .sort((a, b) => b.rate - a.rate || b.tool.calls - a.tool.calls)
-    .slice(0, limit);
 }
 
 /**

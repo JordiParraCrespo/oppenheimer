@@ -15,6 +15,8 @@ import {
   PullRequestEntity,
   type PullRequestQueue,
   type PullRequestQueueName,
+  type RepositoriesFilter,
+  type RepositoryPage,
   sourceOf,
   type WatchedRepository,
 } from './pull-request.entity';
@@ -134,7 +136,6 @@ function toAnalytics(dto: PullRequestAnalyticsResponseDto): PullRequestAnalytics
       open: dto.reviewSessions.open,
       medianHours: dto.reviewSessions.medianHours ?? null,
       p75Hours: dto.reviewSessions.p75Hours ?? null,
-      complete: dto.reviewSessions.complete,
       latest: dto.reviewSessions.latest.map((review) => ({
         sessionId: review.sessionId,
         installationId: review.installationId,
@@ -170,16 +171,37 @@ export class PullRequestsRepository {
     });
   }
 
-  repositories(): Promise<WatchedRepository[]> {
+  /**
+   * One page of the repositories the installations and the caller's tokens
+   * reach, by full name: the watched ones, the others or both, under a search.
+   */
+  repositories(filter: RepositoriesFilter = {}): Promise<RepositoryPage> {
     return callApi(PullRequestsErrors.FETCH_REPOSITORIES_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findWatchedRepositories());
-      return data.map((repository) => ({
-        installationId: sourceOf(repository.installationId),
-        githubRepoId: repository.githubRepoId,
-        fullName: repository.fullName,
-        isPrivate: repository.private,
-        watching: repository.watching,
-      }));
+      const data = await api.body(
+        heyApiSdk.findWatchedRepositories({
+          query: {
+            ...(filter.watching === undefined
+              ? {}
+              : { watching: String(filter.watching) as 'true' | 'false' }),
+            ...(filter.q ? { q: filter.q } : {}),
+            ...(filter.page ? { page: filter.page } : {}),
+            ...(filter.limit ? { limit: filter.limit } : {}),
+          },
+        }),
+      );
+      return {
+        items: data.data.map((repository) => ({
+          installationId: sourceOf(repository.installationId),
+          githubRepoId: repository.githubRepoId,
+          fullName: repository.fullName,
+          isPrivate: repository.private,
+          watching: repository.watching,
+        })),
+        total: data.meta.total,
+        page: data.meta.page,
+        limit: data.meta.limit,
+        pages: data.meta.totalPages,
+      };
     });
   }
 

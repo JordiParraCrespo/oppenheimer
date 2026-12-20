@@ -38,6 +38,22 @@ export function filingOf(
   };
 }
 
+/**
+ * One page of a board column as the API answers it: its cards in board order,
+ * how many the whole column holds under the same filter, and the cursor for
+ * the next page (null on the last).
+ */
+export interface TaskColumnPage {
+  tasks: TaskEntity[];
+  total: number;
+  nextCursor: string | null;
+}
+
+/** Whether `task` is a card of the `status` column of a board narrowed by `filter`. */
+export function isInColumn(task: TaskEntity, status: TaskStatus, filter: BoardFilter): boolean {
+  return task.status === status && passes(task, filter);
+}
+
 function passes(task: TaskEntity, filter: BoardFilter): boolean {
   return (
     (!filter.projectIds || filter.projectIds.includes(task.projectId)) &&
@@ -100,8 +116,20 @@ export function boardColumnsOf(
   return { columns, folded };
 }
 
+/** The board header's counts: open, in progress, done and overdue, under the board's filter. */
+export interface BoardCounts {
+  open: number;
+  doing: number;
+  done: number;
+  overdue: number;
+}
+
 /** The header's counts: open, in progress, done and overdue, on what the filter shows. */
-export function boardCounts(tasks: readonly TaskEntity[], filter: BoardFilter, today: string) {
+export function boardCounts(
+  tasks: readonly TaskEntity[],
+  filter: BoardFilter,
+  today: string,
+): BoardCounts {
   const shown = tasks.filter((task) => passes(task, filter));
   return {
     open: shown.filter((task) => !task.isDone).length,

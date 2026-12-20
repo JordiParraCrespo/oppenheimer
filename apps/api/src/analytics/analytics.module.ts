@@ -7,16 +7,26 @@ import { BotsChatModule } from '../bots-chat/bots-chat.module';
 import { SessionsModule } from '../sessions/sessions.module';
 import { TasksModule } from '../tasks/tasks.module';
 import { AnalyticsMapper } from './analytics.mapper';
+import { AnalyticsSourcesResolver } from './application/analytics-sources.resolver';
+import { SessionTabSourcesResolver } from './application/session-tab-sources.resolver';
+import { ToolSourcesResolver } from './application/tool-sources.resolver';
 import { FindAnalyticsHttpController } from './queries/find-analytics/find-analytics.http.controller';
 import { FindAnalyticsQueryHandler } from './queries/find-analytics/find-analytics.query-handler';
+import { FindAnalyticsBreakdownHttpController } from './queries/find-analytics-breakdown/find-analytics-breakdown.http.controller';
+import { FindAnalyticsBreakdownQueryHandler } from './queries/find-analytics-breakdown/find-analytics-breakdown.query-handler';
 import { FindBotAnalyticsHttpController } from './queries/find-bot-analytics/find-bot-analytics.http.controller';
 import { FindBotAnalyticsQueryHandler } from './queries/find-bot-analytics/find-bot-analytics.query-handler';
 import { FindLimitAnalyticsHttpController } from './queries/find-limit-analytics/find-limit-analytics.http.controller';
 import { FindLimitAnalyticsQueryHandler } from './queries/find-limit-analytics/find-limit-analytics.query-handler';
 import { FindSessionAnalyticsHttpController } from './queries/find-session-analytics/find-session-analytics.http.controller';
 import { FindSessionAnalyticsQueryHandler } from './queries/find-session-analytics/find-session-analytics.query-handler';
+import { FindSessionAnalyticsBreakdownHttpController } from './queries/find-session-analytics-breakdown/find-session-analytics-breakdown.http.controller';
+import { FindSessionAnalyticsBreakdownQueryHandler } from './queries/find-session-analytics-breakdown/find-session-analytics-breakdown.query-handler';
 import { FindToolAnalyticsHttpController } from './queries/find-tool-analytics/find-tool-analytics.http.controller';
 import { FindToolAnalyticsQueryHandler } from './queries/find-tool-analytics/find-tool-analytics.query-handler';
+import { FindToolAnalyticsBreakdownHttpController } from './queries/find-tool-analytics-breakdown/find-tool-analytics-breakdown.http.controller';
+import { FindToolAnalyticsBreakdownQueryHandler } from './queries/find-tool-analytics-breakdown/find-tool-analytics-breakdown.query-handler';
+import { ToolAnalyticsMapper } from './tool-analytics.mapper';
 
 /**
  * Analytics: a person's time on sessions, the agents' and the bots' tokens,
@@ -38,19 +48,29 @@ import { FindToolAnalyticsQueryHandler } from './queries/find-tool-analytics/fin
     ArtifactsModule,
   ],
   controllers: [
+    FindAnalyticsBreakdownHttpController,
     FindAnalyticsHttpController,
+    FindSessionAnalyticsBreakdownHttpController,
     FindSessionAnalyticsHttpController,
+    FindToolAnalyticsBreakdownHttpController,
     FindToolAnalyticsHttpController,
     FindLimitAnalyticsHttpController,
     FindBotAnalyticsHttpController,
   ],
   providers: [
     FindAnalyticsQueryHandler,
+    FindAnalyticsBreakdownQueryHandler,
+    AnalyticsSourcesResolver,
     FindSessionAnalyticsQueryHandler,
+    FindSessionAnalyticsBreakdownQueryHandler,
+    SessionTabSourcesResolver,
     FindToolAnalyticsQueryHandler,
+    FindToolAnalyticsBreakdownQueryHandler,
+    ToolSourcesResolver,
     FindLimitAnalyticsQueryHandler,
     FindBotAnalyticsQueryHandler,
     AnalyticsMapper,
+    ToolAnalyticsMapper,
   ],
 })
 export class AnalyticsModule {}

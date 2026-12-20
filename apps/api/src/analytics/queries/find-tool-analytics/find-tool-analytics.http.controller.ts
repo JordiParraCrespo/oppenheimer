@@ -30,7 +30,7 @@ export class FindToolAnalyticsHttpController {
   @ApiOperation({
     summary: 'Tool analytics for a range',
     description:
-      'The tools the agents in sessions and the bots called from `from` to `to` (included, at most 366 days) in `timeZone`: calls and failures per tool, per MCP server and per day, split by source, each tool against the range of the same length before it. A bot’s tools are its own, under no MCP server. A bot has no project, so with `projectId` the bots are left out and `botsLeftOut` says so.',
+      'The tools the agents in sessions and the bots called from `from` to `to` (included, at most 366 days) in `timeZone`: calls and failures per MCP server and per day, split by source, against the range of the same length before it, with the tools that grew most and the ones that failed most often. Every tool, one page at a time, is `GET /analytics/tools/breakdown`. A bot’s tools are its own, under no MCP server. A bot has no project, so with `projectId` the bots are left out and `botsLeftOut` says so.',
   })
   @ApiQuery({ name: 'from', required: true, type: String, format: 'date', example: '2026-11-05' })
   @ApiQuery({ name: 'to', required: true, type: String, format: 'date', example: '2026-12-04' })

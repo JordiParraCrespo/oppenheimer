@@ -161,7 +161,8 @@ export const sessionTools = [
       client.get('/sessions', {
         hostId: args.host_id,
         projectId: args.project_id,
-        state: args.include_closed ? undefined : 'open',
+        // Every session not closed, starting and failed ones included.
+        resolved: args.include_closed ? undefined : 'false',
         limit: args.limit ?? 25,
         sort: 'recent',
       }),

@@ -1,3 +1,5 @@
+import type { AnalyticsBreakdownGroup } from '@oppenheimer/shared';
+
 /** What a Sessions tab read asks for: days in the reader's calendar, their zone, and maybe one project. */
 export interface SessionAnalyticsQuery {
   from: string;
@@ -42,27 +44,32 @@ export interface SessionAnalyticsFigures {
   costUsd: number | null;
 }
 
-export interface SessionAnalyticsSession extends SessionAnalyticsFigures {
-  sessionId: string;
-  name: string;
-  projectId: string;
-  hostId: string | null;
-  agent: string;
-  place: SessionAnalyticsPlace;
-  origin: SessionAnalyticsOrigin;
-  taskIds: string[];
-  failedStarts: number;
+/** One page of the Sessions tab's table: the range, the grouping, and which page of how many rows. */
+export interface SessionAnalyticsBreakdownQuery extends SessionAnalyticsQuery {
+  group: AnalyticsBreakdownGroup;
+  page: number;
+  limit: number;
 }
 
-export interface SessionAnalyticsProject extends SessionAnalyticsFigures {
-  projectId: string;
+/** A session's, task's or project's row of the Sessions tab's table. */
+export interface SessionAnalyticsBreakdownRow extends SessionAnalyticsFigures {
+  id: string;
+  /** A session's name or a task's title; `null` for a project, which the reader names. */
+  name: string | null;
+  /** The session's project or the project the row is; `null` for a task. */
+  projectId: string | null;
   sessions: number;
 }
 
-export interface SessionAnalyticsTask extends SessionAnalyticsFigures {
-  taskId: string;
-  title: string;
-  sessions: number;
+/** One page of the Sessions tab's table, with where it sits in the whole. */
+export interface SessionAnalyticsBreakdown {
+  rows: SessionAnalyticsBreakdownRow[];
+  /** Rows in the whole table, every page. */
+  total: number;
+  /** The page answered: the last one when the page asked for is past the end. */
+  page: number;
+  limit: number;
+  pages: number;
 }
 
 export interface SessionWaitingDay {
@@ -74,9 +81,9 @@ export interface SessionWaitingDay {
 /**
  * What the sessions did over a range, by day (in the order of `days`) in the
  * reader's zone: the agents' working, waiting-on-you and idle seconds, how
- * long the person took to answer, starts by origin and agent, where they ran,
- * and by session, project and task. `truncated` says the read took only the
- * most recently active sessions.
+ * long the person took to answer, starts by origin and agent, and where they
+ * ran, over every session that lived in the range. The same sessions by
+ * session, task or project are `SessionAnalyticsBreakdown`, a page at a time.
  */
 export interface SessionAnalytics {
   from: string;
@@ -84,7 +91,6 @@ export interface SessionAnalytics {
   timeZone: string;
   projectId: string | null;
   days: string[];
-  truncated: boolean;
   totals: SessionAnalyticsTotals;
   workingByDay: number[];
   blockedByDay: number[];
@@ -96,7 +102,4 @@ export interface SessionAnalytics {
   agents: { agent: string; started: number; failed: number }[];
   places: { place: SessionAnalyticsPlace; sessions: number }[];
   hosts: { hostId: string; sessions: number; workingSeconds: number }[];
-  sessions: SessionAnalyticsSession[];
-  projects: SessionAnalyticsProject[];
-  tasks: SessionAnalyticsTask[];
 }

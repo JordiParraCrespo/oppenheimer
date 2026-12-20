@@ -1,4 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { KeysetCursor, KeysetPage } from '@oppenheimer/backend-ddd';
 import type { BotApprovalStatus } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
 import type { BotApprovalEntity } from '../domain/bot-approval.entity';
@@ -40,22 +41,28 @@ export interface BotApprovalRepositoryPort {
   findForRun(approvalId: string): Promise<Option<BotApprovalEntity>>;
   /** The bot's waiting approval, read by its workspace (a turn's tools, a new message). */
   findPending(organizationId: string, botId: string): Promise<Option<BotApprovalEntity>>;
-  /** A bot's approvals in the caller's workspace, newest first, at most `limit`. */
+  /**
+   * One page of a bot's approvals in the caller's workspace, newest first, at
+   * most `limit`, after `after` when it is given.
+   */
   findForBot(
     scope: AccessScope,
     botId: string,
     status: BotApprovalStatus | undefined,
     limit: number,
-  ): Promise<BotApprovalEntity[]>;
+    after?: KeysetCursor,
+  ): Promise<KeysetPage<BotApprovalEntity>>;
 
   /**
    * The caller's workspace's approvals in one status, across its bots, newest
-   * first, at most `limit` (the Inbox's pending approvals).
+   * first, at most `limit`; every one when `limit` is null, which only a
+   * status bounded by the bots may ask (`pending`: one per bot at most,
+   * `UQ_bot_approval_pending`).
    */
   findInWorkspace(
     scope: AccessScope,
     status: BotApprovalStatus,
-    limit: number,
+    limit: number | null,
   ): Promise<BotApprovalEntity[]>;
 
   /**

@@ -13,7 +13,8 @@ import type {
  *
  * ```
  * ['pullRequests', 'queue', scope]
- * ['pullRequests', 'repositories']
+ * ['pullRequests', 'repositories', 'watched']
+ * ['pullRequests', 'repositories', 'search', q]
  * ['pullRequests', 'analytics', range, timeZone, day]
  * ```
  */
@@ -22,6 +23,10 @@ export const pullRequestsKeys = {
   queues: () => [...pullRequestsKeys.all, 'queue'] as const,
   queue: (scope: PullRequestQueueName) => [...pullRequestsKeys.queues(), scope] as const,
   repositories: () => [...pullRequestsKeys.all, 'repositories'] as const,
+  /** The watched ones, a page at a time: Settings → Watched repositories, and its count. */
+  watchedRepositories: () => [...pullRequestsKeys.repositories(), 'watched'] as const,
+  /** The picker's first matches for what was typed, watched or not. */
+  repositorySearch: (q: string) => [...pullRequestsKeys.repositories(), 'search', q] as const,
   analytics: () => [...pullRequestsKeys.all, 'analytics'] as const,
   analyticsRange: (
     range: PullRequestAnalyticsRange,

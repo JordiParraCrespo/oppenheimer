@@ -477,6 +477,9 @@
       "PROFILE_CLIENT_013": "We could not delete your account. Nothing was removed.",
       "PROFILE_CLIENT_014": "We could not change Show sessions in the Claude app. It is as it was.",
       "PROFILE_CLIENT_015": "We could not change the idle threshold. It is as it was.",
+      "INBOX_CLIENT_007": "Some reports could not be loaded. The Inbox shows the ones that were.",
+      "AUTOMATIONS_CLIENT_010": "Some failed runs could not be loaded. The Inbox shows the ones that were.",
+      "AUTOMATIONS_CLIENT_011": "Some scheduled automations could not be loaded. The calendar shows the runs of the ones that were.",
       "FLAG_001": "That feature flag does not exist.",
       "FLAG_002": "Those targeting rules are not valid for this flag.",
       "FLAG_003": "This feature is not available right now.",
@@ -1275,7 +1278,7 @@
       "sessions": "Sessions",
       "search": "Search sessions",
       "clearSearch": "Clear search",
-      "noMatches": "No sessions match “{{query}}”.",
+      "noMatches": "No open sessions match “{{query}}”.",
       "empty": "No projects yet. The first one you create appears here with its sessions.",
       "emptyProject": "No sessions yet.",
       "startOne": "Start one",
@@ -1319,7 +1322,17 @@
       "allHidden": "Every project is hidden. Show them again from the filter menu.",
       "noSessions": "No sessions yet. Start one with New session above.",
       "noPinned": "No pinned sessions. Pin one from its menu, or turn off Pinned only in the filter menu.",
-      "noSessionsPhone": "No sessions yet. Start one from the console on your computer; it shows up here."
+      "noSessionsPhone": "No sessions yet. Start one from the console on your computer; it shows up here.",
+      "deleted": {
+        "title": "Deleted",
+        "empty": "No deleted sessions.",
+        "noMatches": "No deleted sessions match “{{query}}”.",
+        "loadFailed": "Could not load your deleted sessions.",
+        "searchFailed": "Could not search your deleted sessions.",
+        "loadMore": "Load more deleted sessions",
+        "loadingMore": "Loading deleted sessions…",
+        "moreFailed": "Could not load more deleted sessions."
+      }
     },
     "deleteSession": {
       "title": "Delete “{{name}}”?",
@@ -2452,7 +2465,11 @@
         "other_one": "{{count}} other update",
         "other_other": "{{count}} other updates",
         "watching": "Watching",
+        "watchingMore_one": "{{count}} more",
+        "watchingMore_other": "{{count}} more",
         "routines": "Routines",
+        "routinesMore_one": "{{count}} more",
+        "routinesMore_other": "{{count}} more",
         "paused": "Paused",
         "feed": {
           "title": "Activity",
@@ -2589,6 +2606,9 @@
         "reload": "Reload",
         "history": "Revision history",
         "historyFailed": "Could not load the revision history.",
+        "loadOlder": "Load older revisions",
+        "loadingOlder": "Loading…",
+        "olderFailed": "Could not load the older revisions.",
         "loadFailed": "Could not load the instructions.",
         "you": "You",
         "bot": "Bot",
@@ -2705,6 +2725,9 @@
         "title": "Routines",
         "empty": "Routines are tasks this bot runs on a schedule or when something happens. Ask it in chat to set one up.",
         "askInChat": "Ask in chat",
+        "loadMore": "Load more routines",
+        "loadingMore": "Loading routines…",
+        "moreFailed": "Could not load more routines.",
         "schedule": "Schedule · {{when}}",
         "github": "GitHub · {{when}}",
         "gmail": "Gmail · {{when}}",
@@ -2930,6 +2953,8 @@
         "numberSettings": "Number settings",
         "add": "Add chats",
         "noneHere": "This bot answers no chat by name on this number yet.",
+        "more_one": "{{count}} more on the number’s page",
+        "more_other": "{{count}} more on the number’s page",
         "group": "Group",
         "person": "Person",
         "remove": "Remove",
@@ -2946,6 +2971,7 @@
         "nowNone": "not answered",
         "anotherBot": "another bot",
         "noCandidates": "No chat matches.",
+        "firstOnly": "Showing the first {{shown}} of {{total}}. Search by name or number to find the rest.",
         "addCount_one": "Add {{count}} chat",
         "addCount_other": "Add {{count}} chats",
         "telegramTitle": "Telegram · {{name}}",
@@ -3102,7 +3128,11 @@
       "noRuns": "No runs yet.",
       "running": "Running",
       "paused": "Paused",
-      "loadFailed": "Could not load your automations."
+      "loadFailed": "Could not load your automations.",
+      "loadMore_one": "Load {{count}} more",
+      "loadMore_other": "Load {{count}} more",
+      "loadingMore": "Loading automations…",
+      "moreFailed": "Could not load more automations."
     },
     "page": {
       "tabs": {
@@ -3334,6 +3364,12 @@
       "automation": "Automation",
       "time": "Time",
       "allAutomations": "All automations",
+      "automationsLoading": "Loading automations…",
+      "automationsFailed": "Could not load the automations.",
+      "projectsFailed": "Could not load your projects.",
+      "automationUnread": "Automation not loaded",
+      "moreAutomations_one": "{{count}} more: type to narrow",
+      "moreAutomations_other": "{{count}} more: type to narrow",
       "allProjects": "All projects",
       "period": {
         "label": "Period",
@@ -3543,7 +3579,13 @@
       "private": "Private",
       "failed": "Could not update the watched repositories.",
       "empty": "Add a repository to start tracking its pull requests.",
-      "loadFailed": "Could not load the watched repositories."
+      "loadFailed": "Could not load the watched repositories.",
+      "loadMore": "Load more repositories",
+      "loadingMore": "Loading repositories…",
+      "moreFailed": "Could not load more repositories.",
+      "more_one": "{{count}} more: type to narrow",
+      "more_other": "{{count}} more: type to narrow",
+      "searchFailed": "Could not search the repositories."
     },
     "analytics": {
       "compared_one": "compared with the day before · watched repositories",
@@ -3646,7 +3688,8 @@
         "noneToMeasure": "Nothing reviewed to measure",
         "latest": "Latest review sessions",
         "open": "Still open",
-        "capped": "Counted from the {{count}} newest review sessions.",
+        "more_one": "And {{count}} more in this period.",
+        "more_other": "And {{count}} more in this period.",
         "empty": "No pull request was reviewed in a session in this period. Start one from a pull request's Chat tab."
       }
     }
@@ -3671,6 +3714,9 @@
       "showOlder_one": "Show {{count}} older",
       "showOlder_other": "Show {{count}} older",
       "hideOlder": "Hide older",
+      "loadMore": "Load more",
+      "loadingMore": "Loading…",
+      "moreFailed": "Couldn’t load more tasks.",
       "addTo": "Add a task to {{column}}",
       "quickPlaceholder": "Task title",
       "filedUnder": "In {{name}}",
@@ -4592,7 +4638,8 @@
       "unnamedProject": "Project not found",
       "unnamedSession": "Unnamed session",
       "noTasks": "No session in this range belongs to a task.",
-      "truncated": "Showing the {{count}} most attended sessions. The totals above count them all."
+      "loadFailed": "Could not load the table.",
+      "namesFailed": "Could not load the project names."
     },
     "activity": {
       "title": "Activity",
@@ -4621,7 +4668,6 @@
     "sessions": {
       "loadFailed": "Could not load the sessions' numbers.",
       "periodNote": "Agents' time comes from the states they report.",
-      "truncated": "More than {{count}} sessions were active in this range. These numbers count the {{count}} most recently active.",
       "notMeasured": "Not reported",
       "empty": {
         "title": "No sessions in this range",
@@ -4698,6 +4744,7 @@
         "tasks": "Tasks",
         "projects": "Projects",
         "noTasks": "No session in this range belongs to a task.",
+        "loadFailed": "Could not load the table.",
         "unnamedSession": "Unnamed session",
         "unnamedProject": "Project not found"
       }
@@ -4727,7 +4774,6 @@
     "work": {
       "loadFailed": "Could not load the work analytics. Reload the page to try again.",
       "period": "{{from}} to {{to}}",
-      "capped": "More than {{count}} tasks moved in these days. The figures count the first {{count}}.",
       "empty": {
         "title": "No task moved in these days",
         "description": "Tasks you create, move, plan and finish on Plan show here. Pick a longer range to see earlier work.",
@@ -4788,7 +4834,7 @@
         "target": "target {{date}}",
         "noTarget": "no target",
         "noPace": "Nothing completed in the last four weeks",
-        "truncated": "Showing the first {{count}}, late ones first."
+        "loadFailed": "Could not load the milestones."
       },
       "todo": {
         "title": "The To do list",
@@ -5049,6 +5095,7 @@
         "failuresNone": "No tool with enough calls reported a failure in this range.",
         "failedOf": "{{errors}} of {{calls}} calls failed",
         "tableTitle": "Every tool",
+        "tableLoadFailed": "Could not load the table.",
         "failedUnknown": "Not reported",
         "failedUnknownDetail": "The agents did not say which calls failed",
         "weekOf": "Week of {{date}}"
@@ -5245,6 +5292,9 @@
       "learnedHint": "Facts about you a bot saved in a chat. Each stays with the bot that learned it: change or forget it here, and every bot reads the change.",
       "learnedEmpty": "Your bots haven’t learned anything about you yet.",
       "loadFailed": "Couldn’t load what your bots know about you.",
+      "loadOlder": "Load older facts",
+      "loadingOlder": "Loading…",
+      "olderFailed": "Couldn’t load the older facts.",
       "aBot": "a bot"
     },
     "deleteAccount": {
@@ -5465,7 +5515,10 @@
       "cancelScheduled": "Cancel",
       "cancelScheduledLabel": "Cancel “{{subject}}”",
       "cancellingScheduled": "Cancelling…",
-      "cancelScheduledFailed": "Couldn’t cancel it. It may have been sent already."
+      "cancelScheduledFailed": "Couldn’t cancel it. It may have been sent already.",
+      "loadLater": "Load later sends",
+      "loadingLater": "Loading…",
+      "laterFailed": "Couldn’t load the later sends."
     },
     "whatsapp": {
       "title": "WhatsApp",
@@ -5598,6 +5651,7 @@
         "emptyTitle": "This number hasn’t seen any chat yet",
         "emptyDescription": "Groups and people appear here once the number connects and reads its groups and contacts, or once someone writes to it.",
         "noMatch": "No chat matches",
+        "clearFilters": "Clear search and filter",
         "range_one": "{{from}}–{{to}} of {{count}}",
         "range_other": "{{from}}–{{to}} of {{count}}",
         "previous": "Previous",

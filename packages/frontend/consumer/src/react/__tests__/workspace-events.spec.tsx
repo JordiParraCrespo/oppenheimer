@@ -112,6 +112,8 @@ describe('useWorkspaceEvents', () => {
     expect(invalidated).toEqual([
       sessionsKeys.detail('s-1'),
       sessionsKeys.lists(),
+      // A close moves the row into the sidebar's closed pages.
+      sessionsKeys.closedLists(),
       hostsKeys.lists(),
     ]);
 

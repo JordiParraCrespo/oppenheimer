@@ -4,8 +4,11 @@ export {
   BotDocumentRevisionEntity,
   BotEntity,
   type BotFollowUp,
+  type BotFollowUpPage,
+  type BotFollowUpsQuery,
   BotGroupEntity,
   BotMemoryFactEntity,
+  type BotRevisionPage,
   BotRoutineEntity,
   type BotRoutineLastRun,
   type BotRoutineRun,
@@ -16,6 +19,8 @@ export {
   type CreateBotSkillInput,
   documentConflictRevision,
   type IssuedBotRoutineWebhook,
+  type PersonAbout,
+  type PersonFactPage,
   type SaveBotDocumentInput,
   type UpdateBotFactInput,
   type UpdateBotInput,
@@ -50,6 +55,6 @@ export type {
   BotToolSetting,
 } from './bot-permissions.entity';
 export { BotsModule } from './bots.module';
-export { BotsRepository } from './bots.repository';
+export { BotsRepository, type RoutinePage, type RoutinesFilter } from './bots.repository';
 export { type BotSending, isSendingBotTurn } from './sending';
 export type { BotStreamStatus } from './stream/bot-stream';

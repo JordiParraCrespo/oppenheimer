@@ -259,7 +259,7 @@
     "sessions": "Sessions",
     "search": "Search sessions",
     "clearSearch": "Clear search",
-    "noMatches": "No sessions match “{{query}}”.",
+    "noMatches": "No open sessions match “{{query}}”.",
     "empty": "No projects yet. The first one you create appears here with its sessions.",
     "emptyProject": "No sessions yet.",
     "startOne": "Start one",
@@ -303,7 +303,17 @@
     "allHidden": "Every project is hidden. Show them again from the filter menu.",
     "noSessions": "No sessions yet. Start one with New session above.",
     "noPinned": "No pinned sessions. Pin one from its menu, or turn off Pinned only in the filter menu.",
-    "noSessionsPhone": "No sessions yet. Start one from the console on your computer; it shows up here."
+    "noSessionsPhone": "No sessions yet. Start one from the console on your computer; it shows up here.",
+    "deleted": {
+      "title": "Deleted",
+      "empty": "No deleted sessions.",
+      "noMatches": "No deleted sessions match “{{query}}”.",
+      "loadFailed": "Could not load your deleted sessions.",
+      "searchFailed": "Could not search your deleted sessions.",
+      "loadMore": "Load more deleted sessions",
+      "loadingMore": "Loading deleted sessions…",
+      "moreFailed": "Could not load more deleted sessions."
+    }
   },
   "deleteSession": {
     "title": "Delete “{{name}}”?",

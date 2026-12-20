@@ -5,11 +5,13 @@ import {
   useSuspenseQuery,
   withCacheOnSuccess,
 } from '@oppenheimer/frontend-core/react';
+import { WHATSAPP_CHATS_MAX_LIMIT } from '@oppenheimer/shared/schemas/whatsapp';
 import { type UseMutationOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import type {
   WhatsappAccountEntity,
   WhatsappChatAnswer,
   WhatsappChatRouteEntity,
+  WhatsappChatsQuery,
 } from '../modules/whatsapp';
 import { useBotListQuery } from './bots.queries';
 import { useConsumerApp } from './context';
@@ -19,7 +21,10 @@ import { usePollWhile } from './live-poll';
 const whatsappKeys = {
   all: ['whatsapp'] as const,
   accounts: () => [...whatsappKeys.all, 'accounts'] as const,
+  /** Every page of a number's chats, whatever the narrowing: what a change of who answers refreshes. */
   chats: (accountId: string) => [...whatsappKeys.all, 'chats', accountId] as const,
+  chatsPage: (accountId: string, query: WhatsappChatsQuery) =>
+    [...whatsappKeys.chats(accountId), query] as const,
 };
 
 /**
@@ -92,13 +97,19 @@ export function useUnlinkWhatsapp(options?: UseMutationOptions<void, Error, stri
   });
 }
 
-/** Writes the row the server answered over the one in the list. */
+/**
+ * Writes the row the server answered over the one in the list, and reads the
+ * number's chats again: its default bot decides which of them count as
+ * answered, and its confirmed owner is the first of its people.
+ */
 function useWriteWhatsappRow() {
   const queryClient = useQueryClient();
-  return (updated: WhatsappAccountEntity) =>
+  return (updated: WhatsappAccountEntity) => {
     queryClient.setQueryData<WhatsappAccountEntity[]>(whatsappKeys.accounts(), (rows) =>
       rows?.map((row) => (row.id === updated.id ? updated : row)),
     );
+    void queryClient.invalidateQueries({ queryKey: whatsappKeys.chats(updated.id) });
+  };
 }
 
 type AnswerWhatsappAsVariables = { id: string; answeringBotId: string | null };
@@ -163,16 +174,40 @@ export function useTrustWhatsappOwner(
 }
 
 /**
- * Every chat one of the reader's numbers has seen (newest first) or allows,
- * with who answers each, under a Suspense `QueryState`: a number's chats page
- * filters and pages it, a bot's Gateways page picks out its own.
+ * One page of one of the reader's numbers' chats, narrowed by `query`, with
+ * who answers each and the counts each narrowing leaves, under a Suspense
+ * `QueryState`. Each narrowing is its own entry; a caller that defers its
+ * query keeps the page on screen while the next one loads.
  */
-export function useSuspenseWhatsappChats(accountId: string) {
+export function useSuspenseWhatsappChats(accountId: string, query: WhatsappChatsQuery) {
   const app = useConsumerApp();
   return useSuspenseQuery({
-    queryKey: whatsappKeys.chats(accountId),
-    queryFn: () => app.whatsapp.findChats(accountId),
+    queryKey: whatsappKeys.chatsPage(accountId, query),
+    queryFn: () => app.whatsapp.findChats(accountId, query),
   });
+}
+
+/**
+ * The chats one bot answers by name on one of the reader's numbers, groups
+ * and people side by side, the first `WHATSAPP_CHATS_MAX_LIMIT` of each,
+ * with how many there are in all: a bot's Gateways page.
+ */
+export function useSuspenseWhatsappBotChats(accountId: string, botId: string) {
+  const app = useConsumerApp();
+  const of = (tab: 'group' | 'person'): WhatsappChatsQuery => ({
+    tab,
+    by: botId,
+    q: '',
+    page: 1,
+    limit: WHATSAPP_CHATS_MAX_LIMIT,
+  });
+  const [groups, people] = useSuspenseQueries({
+    queries: (['group', 'person'] as const).map((tab) => ({
+      queryKey: whatsappKeys.chatsPage(accountId, of(tab)),
+      queryFn: () => app.whatsapp.findChats(accountId, of(tab)),
+    })),
+  });
+  return { groups: groups.data, people: people.data, error: groups.error ?? people.error };
 }
 
 type RouteWhatsappChatsVariables = {
@@ -183,8 +218,10 @@ type RouteWhatsappChatsVariables = {
 
 /**
  * Who answers a set of a number's chats from now on: no one, the number's
- * default, or one of the reader's bots. The number's chats the server
- * answered are written in; on a failure they are read again.
+ * default, or one of the reader's bots. Every page of the number's chats is
+ * read again after it, whether it went through or failed partway (a
+ * selection past one call goes in turns, and the turns before a refusal are
+ * saved): who answers moves chats between filters and counts.
  */
 export function useRouteWhatsappChats(
   options?: UseMutationOptions<WhatsappChatRouteEntity[], Error, RouteWhatsappChatsVariables>,
@@ -194,11 +231,9 @@ export function useRouteWhatsappChats(
   return useMutation({
     mutationFn: ({ accountId, chatIds, answer }: RouteWhatsappChatsVariables) =>
       app.whatsapp.routeChats(accountId, chatIds, answer),
-    ...withCacheOnSuccess(options, (rows, { accountId }) => {
-      queryClient.setQueryData(whatsappKeys.chats(accountId), rows);
-    }),
-    // A selection past one call goes in turns, and the turns before a refusal
-    // are saved: the list is read again so it shows them.
+    ...withCacheOnSuccess(options, (_rows, { accountId }) =>
+      queryClient.invalidateQueries({ queryKey: whatsappKeys.chats(accountId) }),
+    ),
     onError: (error, variables, context, mutation) => {
       void queryClient.invalidateQueries({ queryKey: whatsappKeys.chats(variables.accountId) });
       return options?.onError?.(error, variables, context, mutation);

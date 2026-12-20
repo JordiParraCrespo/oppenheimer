@@ -35,3 +35,13 @@ export class InboxReportEntity {
     return this.status === 'open';
   }
 }
+
+/**
+ * The open reports, walked page by page. `stoppedShort` is why the walk ended
+ * before the last page (a page after the first failed, or the walk reached
+ * its bound); `reports` are the ones read until then.
+ */
+export interface InboxReportWalk {
+  reports: InboxReportEntity[];
+  stoppedShort: Error | null;
+}

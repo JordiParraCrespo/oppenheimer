@@ -30,6 +30,19 @@ export interface InboxMarkRepositoryPort {
     limit: number,
   ): Promise<InboxMarkEntity[]>;
 
+  /**
+   * The person's marks on these occurrences that still hold at `now`, in no
+   * particular order; an occurrence with no mark is not in the answer. Read by
+   * `UQ_inbox_mark_item`, so how many marks the person has elsewhere does not
+   * matter.
+   */
+  findByKeys(
+    organizationId: string,
+    userId: string,
+    itemKeys: readonly string[],
+    now: Date,
+  ): Promise<InboxMarkEntity[]>;
+
   /** Removes the mark, with its event; whether there was one to remove. */
   delete(mark: InboxMarkEntity): Promise<boolean>;
 
