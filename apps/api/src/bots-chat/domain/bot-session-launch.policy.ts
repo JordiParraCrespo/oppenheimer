@@ -100,7 +100,7 @@ export function modelChoices(agent: CodingAgentId): string {
   return `${listed.join(', ')}${more}`;
 }
 
-/** Every agent's models, one sentence each, for `start_session`'s `model` field. */
+/** Every agent's models, one sentence each, for `sessions_start`'s `model` field. */
 export function modelChoicesByAgent(): string {
   return (Object.keys(CODING_AGENTS) as CodingAgentId[])
     .filter((agent) => CODING_AGENTS[agent].models.length > 0)

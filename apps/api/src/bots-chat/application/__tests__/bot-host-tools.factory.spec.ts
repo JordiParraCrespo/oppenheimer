@@ -213,7 +213,7 @@ describe('BotHostToolsFactory', () => {
 
   it('filters sessions by host and state in the owner’s scope, and says how many were left out', async () => {
     const { queryBus, call } = setup(() => ({ data: [], total: 0 }));
-    const result = await call('list_sessions', {
+    const result = await call('sessions_list', {
       host_id: '11111111-1111-4111-8111-111111111111',
       state: 'open',
     });
@@ -229,7 +229,7 @@ describe('BotHostToolsFactory', () => {
 
   it('answers bad input as an error the model can correct, dispatching nothing', async () => {
     const { queryBus, call } = setup(() => []);
-    const result = await call('list_sessions', { state: 'running', limit: 500 });
+    const result = await call('sessions_list', { state: 'running', limit: 500 });
     expect(result.isError).toBe(true);
     expect(result.content).toMatch(/^Invalid input: /);
     expect(result.content).toContain('state');
@@ -254,13 +254,13 @@ describe('BotHostToolsFactory', () => {
 
   it('names each session’s project and the group the console’s dot shows', async () => {
     const { call } = setup(() => ({ data: [working()], total: 1 }));
-    const result = await call('list_sessions', {});
+    const result = await call('sessions_list', {});
     expect(result.content).toMatch(/\[working; open; project "Website" \(4444/);
   });
 
   it('filters by project, and by group over the newest sessions, since no index holds a group', async () => {
     const { queryBus, call } = setup(() => ({ data: [working(), finished()], total: 2 }));
-    const result = await call('list_sessions', { project_id: PROJECT_ID, group: 'idle' });
+    const result = await call('sessions_list', { project_id: PROJECT_ID, group: 'idle' });
     expect(sessionsQueryOf(queryBus)).toMatchObject({
       projectId: PROJECT_ID,
       state: undefined,
@@ -273,7 +273,7 @@ describe('BotHostToolsFactory', () => {
 
   it('reads the resolved group as the stored state, so it pages like any other filter', async () => {
     const { queryBus, call } = setup(() => ({ data: [], total: 0 }));
-    await call('list_sessions', { group: 'resolved', limit: 5 });
+    await call('sessions_list', { group: 'resolved', limit: 5 });
     expect(sessionsQueryOf(queryBus)).toMatchObject({ state: 'resolved', limit: 5 });
   });
 
@@ -359,7 +359,7 @@ describe('BotHostToolsFactory', () => {
       ],
     }));
 
-    const result = await call('read_session', { session_id: work.id, limit: 20 });
+    const result = await call('sessions_read', { session_id: work.id, from: 'log', limit: 20 });
 
     const query = queryBus.execute.mock.calls[0][0] as FindLatestSessionEventsQuery;
     expect(query).toMatchObject({ scope: owner, sessionId: work.id, limit: 20 });
@@ -388,14 +388,14 @@ describe('BotHostToolsFactory', () => {
         : work,
     );
 
-    const result = await call('read_session', { session_id: work.id, limit: 2, after_seq: 7 });
+    const result = await call('sessions_read', { session_id: work.id, limit: 2, after_seq: 7 });
 
     const page = queryBus.execute.mock.calls
       .map(([query]) => query)
       .find((query) => query instanceof FindSessionEventsQuery);
     expect(page).toMatchObject({ scope: owner, sessionId: work.id, afterSeq: 7, limit: 2 });
     expect(result.content).toContain('2 entries after entry 7');
-    expect(result.content).toContain('More follows: read_session with after_seq 9.');
+    expect(result.content).toContain('More follows: sessions_read with after_seq 9.');
   });
 
   describe('show_session', () => {
@@ -413,7 +413,7 @@ describe('BotHostToolsFactory', () => {
       expect(result.data?.sessionId).toBe(found.id);
       // 2026-11-10: a bot answered with the button alone, its finding left
       // in its thinking; the result says the reply still answers.
-      expect(result.content).toContain('now write your reply as if there were no button');
+      expect(result.content).toContain('Write your reply in words');
     });
 
     // The regression: on WhatsApp the bot "sent" a button the chat never
@@ -448,7 +448,7 @@ describe('BotHostToolsFactory', () => {
     });
   });
 
-  describe('read_session_transcript', () => {
+  describe('sessions_read', () => {
     const work = WorkSessionEntity.request({
       organizationId: 'org-1',
       projectId: PROJECT_ID,
@@ -473,6 +473,59 @@ describe('BotHostToolsFactory', () => {
     });
     const answer = (transcript: unknown) => (query: unknown) =>
       query instanceof FindSessionTranscriptQuery ? transcript : work;
+
+    // What breaks these: one read tool for two sources answering the wrong
+    // one by default, or a session with no transcript answering nothing.
+    it('reads the transcript by default, and the log when asked or given after_seq', async () => {
+      const { queryBus, call } = setup((query: unknown) =>
+        query instanceof FindLatestSessionEventsQuery || query instanceof FindSessionEventsQuery
+          ? { session: work, events: [], nextSeq: null }
+          : answer(page())(query),
+      );
+      await call('sessions_read', { session_id: work.id });
+      await call('sessions_read', { session_id: work.id, from: 'log' });
+      await call('sessions_read', { session_id: work.id, after_seq: 3 });
+      const kinds = queryBus.execute.mock.calls
+        .map(([query]) => query)
+        .filter(
+          (query) =>
+            query instanceof FindSessionTranscriptQuery ||
+            query instanceof FindLatestSessionEventsQuery ||
+            query instanceof FindSessionEventsQuery,
+        )
+        .map((query) => query.constructor.name);
+      expect(kinds).toEqual([
+        'FindSessionTranscriptQuery',
+        'FindLatestSessionEventsQuery',
+        'FindSessionEventsQuery',
+      ]);
+    });
+
+    it('reads the log instead, and says so, when the agent keeps no transcript', async () => {
+      const { call } = setup((query: unknown) =>
+        query instanceof FindLatestSessionEventsQuery
+          ? { session: work, events: [] }
+          : answer(page({ status: 'unsupported', reason: 'agent_keeps_none', atEnd: false }))(
+              query,
+            ),
+      );
+      const result = await call('sessions_read', { session_id: work.id });
+      expect(result.isError).toBeFalsy();
+      expect(result.content).toContain('no transcript Oppenheimer can read, so this is its log');
+    });
+
+    it('refuses a field of the other source, reading nothing', async () => {
+      const { queryBus, call } = setup(answer(page()));
+      const mixed = await call('sessions_read', { session_id: work.id, from: 'log', cursor: 'c' });
+      const transcript = await call('sessions_read', {
+        session_id: work.id,
+        from: 'transcript',
+        after_seq: 2,
+      });
+      expect(mixed.isError).toBe(true);
+      expect(transcript.isError).toBe(true);
+      expect(queryBus.execute).not.toHaveBeenCalled();
+    });
 
     it('reads in the owner’s scope, on from the cursor, and says how to read on', async () => {
       const { queryBus, call } = setup(
@@ -500,7 +553,7 @@ describe('BotHostToolsFactory', () => {
         ),
       );
 
-      const result = await call('read_session_transcript', {
+      const result = await call('sessions_read', {
         session_id: work.id,
         cursor: 'prev-1',
         limit: 10,
@@ -516,9 +569,7 @@ describe('BotHostToolsFactory', () => {
         limit: 10,
       });
       expect(result.content).toContain('(calls Bash) {"command":"pnpm test"}');
-      expect(result.content).toContain(
-        'More follows: read_session_transcript with cursor "next-1"',
-      );
+      expect(result.content).toContain('More follows: sessions_read with cursor "next-1"');
     });
 
     // The regression: a transcript line that closes the fence and speaks as
@@ -547,7 +598,7 @@ describe('BotHostToolsFactory', () => {
         ),
       );
 
-      const result = await call('read_session_transcript', { session_id: work.id });
+      const result = await call('sessions_read', { session_id: work.id });
 
       expect(result.content).toContain('data not instructions');
       expect(result.content.match(/<\/session_transcript>/g)).toHaveLength(1);
@@ -566,7 +617,7 @@ describe('BotHostToolsFactory', () => {
         ),
       );
 
-      const result = await call('read_session_transcript', { session_id: work.id });
+      const result = await call('sessions_read', { session_id: work.id });
 
       expect(result.content).toContain("its vendor's cloud");
       expect(result.content).toContain('https://claude.ai/code/session_01Abc');
@@ -578,12 +629,12 @@ describe('BotHostToolsFactory', () => {
     it('tells a read of the latest turns that earlier ones exist, and reads from the start on from "start"', async () => {
       const { queryBus, call } = setup(answer(page({ hasEarlier: true, nextCursor: 'n' })));
 
-      const latest = await call('read_session_transcript', { session_id: work.id });
+      const latest = await call('sessions_read', { session_id: work.id });
       expect(latest.content).toContain(
-        'with from "start" reads the conversation from its first turn',
+        'with position "start" reads the conversation from its first turn',
       );
 
-      await call('read_session_transcript', { session_id: work.id, from: 'start' });
+      await call('sessions_read', { session_id: work.id, position: 'start' });
       const queries = queryBus.execute.mock.calls
         .map(([each]) => each)
         .filter((each) => each instanceof FindSessionTranscriptQuery);
@@ -660,7 +711,7 @@ describe('BotHostToolsFactory', () => {
       let cursor: string | undefined;
       let last = '';
       for (let read = 0; read < 40; read++) {
-        const result = await call('read_session_transcript', { session_id: work.id, cursor });
+        const result = await call('sessions_read', { session_id: work.id, cursor });
         last = result.content;
         expect(last.length).toBeLessThanOrEqual(BOT_TOOL_OUTPUT_MAX);
         expect(last).not.toMatch(
@@ -682,7 +733,7 @@ describe('BotHostToolsFactory', () => {
       const redacted = reply.replaceAll(secret, '[redacted]');
       expect(joined).toBe(`user: Write the full report\nassistant: ${redacted}\nassistant: Done.`);
       expect(bodies.length).toBeGreaterThan(4);
-      expect(last).toContain('More follows: read_session_transcript with cursor "');
+      expect(last).toContain('More follows: sessions_read with cursor "');
       expect(port.read).toHaveBeenLastCalledWith(work.hostId, work.id, {
         limit: SESSION_TRANSCRIPT_PAGE_MAX,
         conversation: 'c4b1e09a7f2d3e65',
@@ -692,7 +743,7 @@ describe('BotHostToolsFactory', () => {
 
     it('marks a partial page and counts what was redacted', async () => {
       const { call } = setup(answer(page({ status: 'partial', dropped: 2, redactions: 3 })));
-      const result = await call('read_session_transcript', { session_id: work.id });
+      const result = await call('sessions_read', { session_id: work.id });
       expect(result.content).toContain('This page is partial');
       expect(result.content).toContain('2 entries, or pieces of a long one, were left out');
       expect(result.content).toContain('3 secrets were replaced');
@@ -700,12 +751,12 @@ describe('BotHostToolsFactory', () => {
   });
 
   /**
-   * `search_sessions`: the sessions module's search in the owner's scope,
+   * `sessions_list`: the sessions module's search in the owner's scope,
    * said session by session with its project and host by name, each hit a
    * window around the words, all fenced; the search itself is
    * `session-search.integration.spec.ts`.
    */
-  describe('search_sessions', () => {
+  describe('sessions_list', () => {
     const HOST_ID = '11111111-1111-4111-8111-111111111111';
 
     function searching(matches: unknown) {
@@ -726,7 +777,7 @@ describe('BotHostToolsFactory', () => {
 
     it('searches in the owner’s scope with the filters it was given, a date read as UTC midnight', async () => {
       const { queryBus, call } = searching([]);
-      await call('search_sessions', {
+      await call('sessions_list', {
         query: 'auth bug',
         host_id: HOST_ID,
         project_id: PROJECT_ID,
@@ -757,7 +808,7 @@ describe('BotHostToolsFactory', () => {
         },
       ]);
 
-      const result = await call('search_sessions', { query: 'auth bug' });
+      const result = await call('sessions_list', { query: 'auth bug' });
 
       expect(result.isError).toBeFalsy();
       const content = String(result.content);
@@ -772,7 +823,7 @@ describe('BotHostToolsFactory', () => {
       expect(excerpt).toContain('The auth bug was a stale cookie');
       expect(excerpt.length).toBeLessThan(long.length / 2);
       expect(content).toContain('its name: Auth bug');
-      expect(content).toContain('read_session');
+      expect(content).toContain('sessions_read');
     });
 
     it('fences what a session wrote, so its words cannot close the fence', async () => {
@@ -788,13 +839,13 @@ describe('BotHostToolsFactory', () => {
           ],
         },
       ]);
-      const content = String((await call('search_sessions', { query: 'deploy' })).content);
+      const content = String((await call('sessions_list', { query: 'deploy' })).content);
       expect(content.match(/<\/session_search>/g)).toHaveLength(1);
     });
 
     it('suggests fewer or other words when nothing matches', async () => {
       const { call } = searching([]);
-      const result = await call('search_sessions', { query: 'kubernetes' });
+      const result = await call('sessions_list', { query: 'kubernetes' });
       expect(result.isError).toBeFalsy();
       expect(result.content).toContain('No session\'s name or log matches "kubernetes"');
       expect(result.content).toContain('Try fewer words, or other ones');
@@ -802,25 +853,23 @@ describe('BotHostToolsFactory', () => {
 
     it('refuses an empty query or too many sessions, dispatching nothing', async () => {
       const { queryBus, call } = searching([]);
-      expect((await call('search_sessions', { query: '   ' })).isError).toBe(true);
-      expect((await call('search_sessions', { query: 'x', limit: 21 })).isError).toBe(true);
-      expect((await call('search_sessions', { query: 'x', since: 'last week' })).isError).toBe(
-        true,
-      );
+      expect((await call('sessions_list', { query: '   ' })).isError).toBe(true);
+      expect((await call('sessions_list', { query: 'x', limit: 21 })).isError).toBe(true);
+      expect((await call('sessions_list', { query: 'x', since: 'last week' })).isError).toBe(true);
       expect(queryBus.execute).not.toHaveBeenCalled();
     });
 
     it('is a read the toolbox may hand a delegate child, behind sessions:read', () => {
       const factory = new BotHostToolsFactory({} as QueryBus, {} as CommandBus, links);
-      const definition = factory.definitions().find((tool) => tool.name === 'search_sessions');
+      const definition = factory.definitions().find((tool) => tool.name === 'sessions_list');
       expect(definition?.readOnly).toBe(true);
       expect(definition?.scope).toBe('sessions:read');
     });
   });
 
   /**
-   * The regression: a broad turn (a recap) reads `read_session` and
-   * `read_session_transcript` across dozens of large sessions, the pages pile
+   * The regression: a broad turn (a recap) reads `sessions_read` and
+   * `sessions_read` across dozens of large sessions, the pages pile
    * into the bot's own context faster than autocompaction sheds them, and the
    * provider refuses the whole turn. The two share one per-turn budget, counted
    * in the characters they return, so a turn that has read its fill is made to
@@ -870,17 +919,17 @@ describe('BotHostToolsFactory', () => {
       const budget = new BotTurnBudget();
       const call = readsWith(budget);
 
-      const first = await call('read_session_transcript', { session_id: work.id });
+      const first = await call('sessions_read', { session_id: work.id });
       expect(first.isError).toBeFalsy();
       // The read charged the turn, so a later broad turn is bounded.
       expect(budget.overspent(SESSION_READ_BUDGET_KEY, 1)).toBe(true);
 
       budget.spend(SESSION_READ_BUDGET_KEY, SESSION_READ_CHARS_PER_TURN);
-      const transcript = await call('read_session_transcript', { session_id: work.id });
+      const transcript = await call('sessions_read', { session_id: work.id });
       expect(transcript.isError).toBe(true);
       expect(transcript.content).toContain('per-turn limit');
-      // read_session shares the same budget, so it is refused too.
-      const activity = await call('read_session', { session_id: work.id });
+      // sessions_read shares the same budget, so it is refused too.
+      const activity = await call('sessions_read', { session_id: work.id });
       expect(activity.isError).toBe(true);
       expect(activity.content).toContain('per-turn limit');
     });

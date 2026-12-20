@@ -323,7 +323,7 @@ describe('bot ledger (integration)', () => {
       organizationId,
       botId: bot.id,
       turnId: asking.id,
-      tool: 'start_session',
+      tool: 'sessions_start',
       input: {},
       summary: 'Start a session',
     });
@@ -374,7 +374,7 @@ describe('bot ledger (integration)', () => {
       [bot.id],
     );
     expect(decisions).toEqual([
-      { id: approval.id, kind: 'approval', tool: 'start_session', outcome: 'failed' },
+      { id: approval.id, kind: 'approval', tool: 'sessions_start', outcome: 'failed' },
       { id: form.id, kind: 'form', tool: 'ask_form', outcome: 'cleared' },
       { id: question.id, kind: 'question', tool: 'ask_user', outcome: 'answered' },
     ]);

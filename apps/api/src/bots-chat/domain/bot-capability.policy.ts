@@ -1,6 +1,5 @@
 import type { BotToolGroup } from '@oppenheimer/shared';
 import { type PlainPromptId, promptText } from './bot-prompt-text.policy';
-import { hostCases } from './bot-recovery.policy';
 import type { BotBuiltInSkill } from './bot-skill.types';
 
 /**
@@ -24,13 +23,11 @@ export interface AreaIntro {
   doneBy: readonly string[];
   /** What the person may still have to connect for it, named in the offer to help. */
   connects?: PlainPromptId;
-  /** A job this area makes possible, among the examples Getting started offers. */
-  example?: PlainPromptId;
 }
 
 /**
  * One thing a bot can do, and everything the prompt says about it: the
- * prompt's core (who the bot is, how a turn goes, the
+ * prompt's core (who the bot is, how it does the work, the
  * rules) names no capability; it reads this list. A capability's words are
  * the folder of its `name` under `prompts/`, and a new one is a row here and
  * a folder there.
@@ -42,6 +39,12 @@ export interface BotCapability {
   lists?: { group: Exclude<BotToolGroup, 'self'>; label: string };
   /** What a new bot's hello says of it, keyed by the tools that act. */
   intros: readonly AreaIntro[];
+  /**
+   * Its section of the orchestrator's loop, sent right after "How you
+   * delegate" (core/system-delegate.md) to a turn offering its tools: how
+   * the bot works with what it hands work to. Null leaves it out.
+   */
+  delegation?: (facts: CapabilityFacts) => string | null;
   /** The system prompt's sections that hold on every turn offering its tools, in order; null leaves one out. */
   sections: readonly ((facts: CapabilityFacts) => string | null)[];
   /** Its how-to that only some turns need, read with `use_skill` when the work comes up. */
@@ -106,7 +109,7 @@ export const ARTIFACT_DESIGN_SKILL = capabilitySkill(
 /**
  * Every capability, in the order the prompt lists them: "What you can do"
  * lists their tool groups in it (after the bot's own, `self`), the sections
- * come in it, and so do a new bot's hello and its job examples.
+ * come in it, and so does a new bot's hello.
  */
 export const BOT_CAPABILITIES: readonly BotCapability[] = [
   {
@@ -115,15 +118,14 @@ export const BOT_CAPABILITIES: readonly BotCapability[] = [
     intros: [
       {
         does: 'sessions/system-intro.hosts-does',
-        doneBy: ['start_session', 'start_cloud_session', 'start_cloud_sessions'],
+        doneBy: ['sessions_start'],
         connects: 'sessions/system-intro.hosts-connects',
-        example: 'sessions/system-intro.hosts-example',
       },
       { does: 'sessions/system-intro.commands-does', doneBy: ['run_command'] },
     ],
+    delegation: ({ sessions, commands, terminals }) =>
+      sessions ? workingWithSessions(commands, terminals.size > 0) : null,
     sections: [
-      ({ sessions, commands, terminals }) =>
-        sessions ? workingOnCode(commands, terminals.size > 0) : null,
       ({ commands }) => (commands ? promptText('sessions/system-commands-on-a-host') : null),
       ({ commands, terminals }) =>
         terminals.size > 0 ? drivingATerminal(commands, terminals) : null,
@@ -160,7 +162,6 @@ export const BOT_CAPABILITIES: readonly BotCapability[] = [
       {
         does: 'plan/system-intro.does',
         doneBy: ['create_task', 'update_task'],
-        example: 'plan/system-intro.example',
       },
     ],
     sections: [],
@@ -174,7 +175,6 @@ export const BOT_CAPABILITIES: readonly BotCapability[] = [
         does: 'github/system-intro.does',
         doneBy: ['review_pull_request', 'comment_on_pull_request', 'create_issue'],
         connects: 'github/system-intro.connects',
-        example: 'github/system-intro.example',
       },
     ],
     sections: [],
@@ -187,7 +187,6 @@ export const BOT_CAPABILITIES: readonly BotCapability[] = [
       {
         does: 'routines/system-intro.does',
         doneBy: ['update_routine'],
-        example: 'routines/system-intro.example',
       },
     ],
     sections: [],
@@ -199,9 +198,8 @@ export const BOT_CAPABILITIES: readonly BotCapability[] = [
     intros: [
       {
         does: 'mail/system-intro.does',
-        doneBy: ['send_mail', 'send_draft'],
+        doneBy: ['mail_send'],
         connects: 'mail/system-intro.connects',
-        example: 'mail/system-intro.example',
       },
     ],
     sections: [],
@@ -245,9 +243,7 @@ export const BOT_CAPABILITIES: readonly BotCapability[] = [
   {
     name: 'web',
     lists: { group: 'web', label: 'The web and subagents' },
-    intros: [
-      { does: 'web/system-intro.does', doneBy: ['web_fetch'], example: 'web/system-intro.example' },
-    ],
+    intros: [{ does: 'web/system-intro.does', doneBy: ['web_fetch'] }],
     sections: [
       ({ offered }) => (offered.includes('web_fetch') ? promptText('web/system.body') : null),
     ],
@@ -273,38 +269,19 @@ function usingABrowser(computer: boolean): string {
 }
 
 /**
- * The rest of the delegate bullet, by what the bot has: a bot with no way to
- * run anything is told it never does; one with `run_command` where the line
- * with a session falls; one with a terminal, nothing that says it never sees
- * one.
+ * Working with sessions, for a bot that can start one: how it starts,
+ * follows and closes them. The line after "Starting one" says what is not a
+ * session, one part per tool the bot has (`run_command`, the terminal tools),
+ * so a bot is never pointed at a tool it lacks. Static per tool set, so the
+ * prompt stays the same bytes; the hosts of the moment are the turn context's.
  */
-function delegateTail(commands: boolean, terminals: boolean): string {
-  if (commands) {
-    return ` ${promptText(
-      terminals
-        ? 'sessions/system-working-on-code.run-command-or-session-with-terminal'
-        : 'sessions/system-working-on-code.run-command-or-session',
-    )}`;
-  }
-  return terminals ? '' : ` ${promptText('sessions/system-working-on-code.never-runs-commands')}`;
-}
-
-/**
- * Real work on code is a session on a host: every
- * bot that may start one is told so here, once, rather than each owner
- * writing it into INSTRUCTIONS.md. The host order is `sessionHostId`'s.
- * Static per tool set, so the prompt stays the same bytes; the hosts of the moment are
- * the turn context's.
- */
-function workingOnCode(commands: boolean, terminals: boolean): string {
-  const opening = promptText(
-    terminals
-      ? 'sessions/system-working-on-code.delegates-code-work'
-      : 'sessions/system-working-on-code.delegates-not-a-terminal',
-  );
-  return promptText('sessions/system-working-on-code.body', {
-    delegate: `${opening}${delegateTail(commands, terminals)}`,
-    hostCases: hostCases(),
+function workingWithSessions(commands: boolean, terminals: boolean): string {
+  const parts = [
+    ...(commands ? [promptText('sessions/system-working-with-sessions.commands')] : []),
+    ...(terminals ? [promptText('sessions/system-working-with-sessions.terminals')] : []),
+  ];
+  return promptText('sessions/system-working-with-sessions.body', {
+    terminalLine: parts.length ? `\n\n${parts.join(' ')}` : '',
   });
 }
 

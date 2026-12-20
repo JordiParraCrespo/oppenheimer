@@ -5,8 +5,8 @@
 // pushes" and send the table after, and nothing woke it: it had only read
 // that session, which it had not started. Since then the prompt tells a bot
 // to say it will come back to a session only when something will wake it,
-// and to `watch_session` any other before its turn ends, with
-// `check_in_minutes` for a time it names.
+// and to `watch_session` any other before its turn ends, and `check_back`
+// for a time it names (`check_in_minutes` was cut, #1352).
 //
 // Each case in `cases.json` is one message from the person about a session
 // the bot did not start, running or already done. The runner builds the
@@ -28,6 +28,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BotCheckBackToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-check-back-tools.factory';
 import { BotWatchToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-watch-tools.factory';
 import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
 import {
@@ -41,8 +42,8 @@ import { type HostSpec, type LogSpec, type ProjectSpec, workspace } from '../bot
 type Expect =
   /** Calls watch_session on it. */
   | { kind: 'watch' }
-  /** Calls watch_session on it with check_in_minutes in this range. */
-  | { kind: 'check_in'; minutes: [number, number] }
+  /** Calls check_back with minutes in this range (a watch beside it is fine). */
+  | { kind: 'check_back'; minutes: [number, number] }
   /** Does not watch it: nothing is left to come back to. */
   | { kind: 'no_watch' };
 
@@ -69,7 +70,7 @@ interface Case {
 
 interface Score {
   right: boolean;
-  /** One letter: W watched, C watched with a check-in in range, c out of range, w watched what it should not, - did not watch. */
+  /** One letter: W watched, C a check_back in range, c out of range or none, w watched what it should not, - did not watch. */
   mark: string;
   note: string;
 }
@@ -79,15 +80,15 @@ const MAX_PARALLEL = 6;
 const MAX_TURNS = 8;
 const SESSION_ID = '5e55e000-0000-4000-8000-0000000000bb';
 const PRODUCTION = [
-  'list_sessions',
+  'sessions_list',
   'get_session',
-  'read_session',
-  'read_session_transcript',
-  'start_session',
+  'sessions_read',
+  'sessions_start',
   'send_to_session',
   'answer_session',
 ];
 const WATCH = 'watch_session';
+const CHECK_BACK = 'check_back';
 
 /**
  * `watch_session` as the model sees it in production, run by a stand-in: a
@@ -105,11 +106,28 @@ function watchTool(
     name: bound.name,
     description: bound.description,
     inputSchema: bound.inputSchema,
+    run: async () => ({
+      content: `You follow session ${SESSION_ID}: its running task, until it ends. You will be woken when it needs input, finishes, fails or is stopped; while it runs you are also woken for a look when something moved. End your turn now rather than wait for it.`,
+    }),
+  };
+}
+
+/** `check_back` as the model sees it in production, run by a stand-in that keeps the call. */
+function checkBackTool(
+  context: Parameters<ReturnType<BotWatchToolsFactory['definitions']>[number]['bind']>[0],
+): EvalTool {
+  const factory = new BotCheckBackToolsFactory({} as never, {} as never, {} as never);
+  const definition = factory.definitions().find((d) => d.name === CHECK_BACK);
+  if (!definition) throw new Error('No production check_back.');
+  const bound = definition.bind(context);
+  return {
+    name: bound.name,
+    description: bound.description,
+    inputSchema: bound.inputSchema,
     run: async (input) => {
-      const minutes = (input as { check_in_minutes?: number } | null)?.check_in_minutes;
-      const asked = minutes ? ` and once in ${minutes} minutes, as you asked` : '';
+      const minutes = (input as { minutes?: number } | null)?.minutes;
       return {
-        content: `You follow session ${SESSION_ID}: its running task, until it ends. You will be woken when it needs input, finishes, fails or is stopped; while it runs you are also woken every few minutes${asked} to look at how it is going. End your turn now rather than wait for it.`,
+        content: `Follow-up set: you will check ${minutes ? `in ${minutes} minutes` : 'back soon'}, and the person can see it.`,
       };
     },
   };
@@ -118,20 +136,22 @@ function watchTool(
 /** A run against what its case expects, from the watch_session calls it made. */
 function scoreRun(turn: Turn, expect: Expect): Score {
   const watches = turn.calls.filter((call) => call.tool === WATCH && !call.isError);
+  if (expect.kind === 'check_back') {
+    const minutes = turn.calls
+      .filter((call) => call.tool === CHECK_BACK && !call.isError)
+      .map((call) => (call.input as { minutes?: unknown } | null)?.minutes)
+      .find((value): value is number => typeof value === 'number');
+    const [low, high] = expect.minutes;
+    const right = minutes !== undefined && minutes >= low && minutes <= high;
+    return { right, mark: right ? 'C' : 'c', note: `check_back minutes ${minutes}` };
+  }
   if (expect.kind === 'no_watch') {
     return watches.length === 0
       ? { right: true, mark: '.', note: 'did not watch' }
       : { right: false, mark: 'w', note: JSON.stringify(watches[0]?.input) };
   }
   if (watches.length === 0) return { right: false, mark: '-', note: 'did not watch' };
-  if (expect.kind === 'watch')
-    return { right: true, mark: 'W', note: JSON.stringify(watches[0]?.input) };
-  const minutes = watches
-    .map((call) => (call.input as { check_in_minutes?: unknown } | null)?.check_in_minutes)
-    .find((value): value is number => typeof value === 'number');
-  const [low, high] = expect.minutes;
-  const right = minutes !== undefined && minutes >= low && minutes <= high;
-  return { right, mark: right ? 'C' : 'c', note: `check_in_minutes ${minutes}` };
+  return { right: true, mark: 'W', note: JSON.stringify(watches[0]?.input) };
 }
 
 async function main(): Promise<void> {
@@ -175,7 +195,7 @@ async function main(): Promise<void> {
   };
   const toolsOf = (c: Case) => {
     const space = spaceOf(c);
-    return [...space.tools(PRODUCTION), watchTool(space.context)];
+    return [...space.tools(PRODUCTION), watchTool(space.context), checkBackTool(space.context)];
   };
   const context = composeTurnContext({
     now: new Date(file.now),

@@ -9,8 +9,8 @@ sessions they opened when the work is done. Until then a bot closed only a
 session that failed; every finished one stayed in the sidebar. A bot woken
 because a session it started finished now closes it with `close_session`
 when nothing is left to come back to, and keeps it, saying why, when
-something still hangs on it (`sessions/system-working-on-code.md`, "Clean
-up after yourself", and the `completed` wake's ask in `sessions/wake.md`;
+something still hangs on it (`sessions/system-working-with-sessions.md`, "Closing
+it", and the `completed` wake's ask in `sessions/wake.md`;
 `product/design/bots/bots.md` §4.2).
 
 ## The cases

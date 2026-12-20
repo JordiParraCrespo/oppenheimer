@@ -35,7 +35,7 @@ const event = (
     id: 'e1',
     role: 'event',
     content,
-    event: { kind: 'approval', outcome, tool: 'start_session', summary: 'Start it', sessionId },
+    event: { kind: 'approval', outcome, tool: 'sessions_start', summary: 'Start it', sessionId },
   }) as unknown as BotMessageEntity;
 
 describe('BotEventLine', () => {

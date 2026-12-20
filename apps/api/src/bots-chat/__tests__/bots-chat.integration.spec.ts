@@ -32,6 +32,7 @@ import { BotSkillEntity } from '../../bots/domain/bot-skill.entity';
 import { ModelProviderCredentialEntity } from '../../bots/domain/model-provider-credential.entity';
 import type { ProviderKeySealerPort } from '../../bots/infrastructure/provider-key-sealer.port';
 import { ModelProviderCredentialMapper } from '../../bots/model-provider-credential.mapper';
+import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-evaluator.port';
 import type { BotApprovalRequestFactory } from '../application/bot-approval-request.factory';
 import { BotApprovalStartedPolicy } from '../application/bot-approval-started.policy';
 import type { BotAutoReviewerFactory } from '../application/bot-auto-reviewer.factory';
@@ -1807,6 +1808,8 @@ describe('bots chat (integration)', () => {
       { before: async () => null } as unknown as BotHeldReplyResolver,
       // No bot here runs on its host.
       { find: async () => null, remember: async () => {} },
+      // Every turn here runs on the agent SDK, `bot_engine`'s default.
+      { valueOf: () => 'sdk' } as unknown as FlagEvaluatorPort,
     );
   }
 
@@ -1894,7 +1897,7 @@ describe('bots chat (integration)', () => {
       organizationId: bot.organizationId,
       botId: bot.id,
       turnId: turn.id,
-      tool: 'start_session',
+      tool: 'sessions_start',
       input: { task: 'Fix it', project_id: randomUUID(), nested: { b: 1, a: [1, 2] } },
       summary,
     });
@@ -2273,7 +2276,7 @@ describe('bots chat (integration)', () => {
       event: {
         kind: 'approval',
         outcome: 'approved',
-        tool: 'start_session',
+        tool: 'sessions_start',
         summary: 'Start it',
         sessionId: null,
       },
@@ -2283,7 +2286,7 @@ describe('bots chat (integration)', () => {
     expect(await turns.enqueue(next, event, null)).toBe('waiting');
     expect(await messages.findOpening(organizationId, next.id)).toMatchObject({
       role: 'event',
-      event: { kind: 'approval', outcome: 'approved', tool: 'start_session', summary: 'Start it' },
+      event: { kind: 'approval', outcome: 'approved', tool: 'sessions_start', summary: 'Start it' },
       content: event.content,
     });
     const [{ lastMessagePreview }] = await dataSource.query(
@@ -2366,7 +2369,7 @@ describe('bots chat (integration)', () => {
         event: {
           kind: 'approval',
           outcome: 'approved',
-          tool: 'start_session',
+          tool: 'sessions_start',
           summary: 'x',
           sessionId: null,
         },
@@ -2705,7 +2708,7 @@ describe('bots chat (integration)', () => {
       organizationId: bot.organizationId,
       botId: bot.id,
       turnId: turn.id,
-      tool: 'start_session',
+      tool: 'sessions_start',
       input: { task: 'Fix it' },
       summary: 'Start Claude Code',
     });

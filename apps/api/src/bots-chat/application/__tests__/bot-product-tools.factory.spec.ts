@@ -183,9 +183,8 @@ describe('BotProductToolsFactory', () => {
       country: 'FR',
       urls: ['https://tienda.example/saros-10r'],
     });
-    expect(content).toBe(
-      'Refused: product_lookup covers Spain (ES) so far, not FR. Say so rather than guess at offers there.',
-    );
+    expect(content).toMatch(/^Refused: product_lookup covers Spain \(ES\) so far, not FR\./);
+    expect(content).toContain('unverified');
     expect(web.fetch).not.toHaveBeenCalled();
   });
 

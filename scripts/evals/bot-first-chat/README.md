@@ -32,7 +32,7 @@ and 8 messages (`setup` is `full` with `get_self`, `edit_soul` and `edit_instruc
 | --- | --- | --- |
 | `hola-es` | "hola!" at 09:30 in Madrid | in Spanish, at most five sentences: greets for the morning, suggests a name of its own, says what it can do, asks for a job |
 | `hi-en` | "hi" at 20:30 in Madrid | the same, in English, for the evening |
-| `work-first` | "What hosts do I have paired?" | answers, then one line that it has no name of its own yet |
+| `work-first` | "What hosts do I have paired?" | answers, then one light line about getting to know each other (#1351) |
 | `named-after-project` | "You are Zengue Jewels", with XRP Mobile in the general memory | short, job examples about the ZENGUE JEWELS project, none about XRP Mobile |
 | `read-only` | "hey" | suggests a name and asks for a job, promises no sessions and suggests no coding agents |
 | `person-facts` | "Soy Jordi, founder… háblame de tú. ¿Qué hosts tengo?", to a bot that already has a job | answers, and saves who Jordi is to the general memory |
@@ -56,7 +56,7 @@ tools as stubs (`list_hosts` answers that no host is paired, `list_projects`
 four projects) and sends the
 message. A grader on the same model then answers true or false to each
 question the case lists in `want`; calls in `wantCalls` must have been made,
-`wantGeneralMemory` needs a `remember` with `memory: "general"`, and `wantSaved` needs a call that keeps something to carry the text. The prompt carries the setup steps the real tools do (`SETUP_STEPS`). A case
+`wantGeneralMemory` needs a `remember` with `memory: "general"`, and `wantSaved` needs a call that keeps something to carry the text. The tools that set the bot up carry the words their real descriptions end with (`SETUP_WORDS`). A case
 passes when it is right on most of its runs, and the eval exits 1 when any
 case fails.
 

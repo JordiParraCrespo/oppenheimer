@@ -54,6 +54,8 @@ import {
   type BotPermissions,
   type BotToolTraits,
   grantFor,
+  permissionNameOf,
+  permissionNamesOf,
   toolDecision,
 } from '../domain/bot-tool-permission.policy';
 import { fitToolOutput } from '../domain/bot-tool-text.policy';
@@ -240,12 +242,6 @@ export interface BotToolSpec<Input extends z.ZodType> {
    * empty answer does and does not mean.
    */
   description: string;
-  /**
-   * What the tool does in a new bot's first chat, as one step of the prompt's
-   * Getting started list (`composeBotSystemPrompt`). Only a tool that sets
-   * the bot up has one; the list shows the steps of the tools a turn offers.
-   */
-  setupStep?: string;
   input: Input;
   /**
    * The credential scope a call needs, as the route the tool stands in for
@@ -261,13 +257,13 @@ export interface BotToolSpec<Input extends z.ZodType> {
    * to end its turn, and the call runs only when the owner approves it.
    * `'always'` skips the reviewer and asks under Auto too, until
    * the owner allows it (Settings, or a card's "always"): what the reviewer
-   * alone must not let run (trashing mail). Full access runs it. `'card'`
-   * runs only from a yes on its card, under every preset, Full access
-   * included: what is carried out once, keyed on the approval (sending
-   * mail). With `perCallOnly`, nothing makes it
-   * standing (mail sent from their address).
+   * alone must not let run (trashing mail). Full access runs it. `'pinned'`
+   * asks as `'always'` does, and runs only as `normalize` pinned the call,
+   * under Full access too, where it raises no card: what must run as the
+   * person would have seen it (a send's plan, a submit's details). With
+   * `perCallOnly`, nothing makes it standing (mail sent from their address).
    */
-  asks?: boolean | 'always' | 'card';
+  asks?: boolean | 'always' | 'pinned';
   /**
    * The tool only reads: it starts, changes and sends nothing, so a
    * `delegate` child may be offered it. Never set beside `asks`.
@@ -355,12 +351,22 @@ export interface BotToolSpec<Input extends z.ZodType> {
 export interface BotToolDefinition {
   readonly name: string;
   readonly description: string;
-  readonly setupStep?: string;
   readonly scope: Scope;
   /** Whether it only reads, so a child may be offered it. */
   readonly readOnly: boolean;
   /** What the permission layer reads of it (`BotToolTraits`). */
   readonly traits: BotToolTraits;
+  /**
+   * The same traits under each name the tool's permission is kept under:
+   * one per place for a tool kept apart per place (`BOT_TOOL_PLACES`), else
+   * `traits` alone. Settings lists a row for each.
+   */
+  readonly permissions: readonly BotToolTraits[];
+  /**
+   * The traits a call is decided by, from its input as stored: the ones for
+   * the place it names, or null for a placed tool's call that names none.
+   */
+  traitsFor(input: Record<string, unknown>): BotToolTraits | null;
   readonly sharesOutside: boolean;
   /** The turns not offered the tool (`BotToolSpec.notOn`). */
   readonly notOn: readonly BotTurnOrigin[];
@@ -389,6 +395,25 @@ export interface BotToolArea {
 }
 
 /**
+ * A call's `limit`: how many it answers, from 1 to `max`, `fallback` when left
+ * out. The schema is one shape for every area; `describe` is the area's own
+ * words for it, given the two bounds as text.
+ */
+export function toolLimit(
+  max: number,
+  fallback: number,
+  describe: (bounds: { max: string; fallback: string }) => string,
+) {
+  return z
+    .number()
+    .int()
+    .min(1)
+    .max(max)
+    .default(fallback)
+    .describe(describe({ max: String(max), fallback: String(fallback) }));
+}
+
+/**
  * Turns a spec into a tool both engines can run: the input checked against
  * its schema (a bad call comes back as an error the model can correct), the
  * answer cut to a size a prompt can hold, and an `AppError` read back as its
@@ -408,15 +433,24 @@ export function defineBotTool<Input extends z.ZodType>(
     throw new Error(`${spec.name} can escalate a call, so it must ask first.`);
   }
   // A tool that always asks skips the reviewer, until the owner allows it.
-  const cardOnly = spec.asks === 'card';
-  const always = spec.asks === 'always' || cardOnly;
+  const pinned = spec.asks === 'pinned';
+  const always = spec.asks === 'always' || pinned;
   const traits: BotToolTraits = {
     name: spec.name,
     asks: spec.asks === true || always,
     perCallOnly: spec.perCallOnly === true,
     ...(always && { always }),
-    ...(cardOnly && { cardOnly }),
+    ...(pinned && { pinned }),
   };
+  const permissions = permissionNamesOf(spec.name).map((name) =>
+    name === traits.name ? traits : { ...traits, name },
+  );
+  const traitsFor = (input: Record<string, unknown>): BotToolTraits | null => {
+    const name = permissionNameOf(spec.name, input);
+    return permissions.find((each) => each.name === name) ?? null;
+  };
+  // A tool kept apart per place is decided call by call, by the place each call names.
+  const placed = permissions.length > 1 || permissions[0] !== traits;
   const { $schema: _dialect, ...inputSchema } = z.toJSONSchema(spec.input, { io: 'input' });
   const call = async (
     input: z.output<Input>,
@@ -445,13 +479,14 @@ export function defineBotTool<Input extends z.ZodType>(
   return {
     name: spec.name,
     description: spec.description,
-    setupStep: spec.setupStep,
     scope: spec.scope,
     readOnly: spec.readOnly === true,
     notOn: spec.notOn ?? [],
     ownerOnlyOn: spec.ownerOnlyOn ?? null,
     attendedOnly: spec.attendedOnly === true,
     traits,
+    permissions,
+    traitsFor,
     sharesOutside: spec.sharesOutside === true,
     bind: (context) => {
       const tool: BotEngineTool = {
@@ -469,6 +504,11 @@ export function defineBotTool<Input extends z.ZodType>(
           );
         },
       };
+      // What the checks decided on is what runs: the call as normalized (a
+      // merge pinned to the head the reviewer saw), never the model's input again.
+      const runDecided: DecidedRun<Input> = async (normalized, { signal, callId }) =>
+        toEngineResult(await call(normalized, callId ? { ...context, callId } : context, signal));
+      if (placed) return decidedFirst(tool, spec, traitsFor, context, runDecided);
       // Off never reaches here: the toolbox does not offer it.
       const asks = toolDecision(context.permissions, traits, context.permission) === 'ask';
       // An asking tool that would run: an ask rule may still stop the call.
@@ -476,12 +516,9 @@ export function defineBotTool<Input extends z.ZodType>(
         !asks && traits.asks && rulesToReview(context.permissions, 'allow').length > 0;
       // Full access raises no card for a call that reaches further: it skips them all.
       const escalates = spec.escalates !== undefined && context.permission !== 'full';
-      // What the checks decided on is what runs: the call as normalized (a
-      // merge pinned to the head the reviewer saw), never the model's input again.
-      const runDecided: DecidedRun<Input> = async (normalized, { signal, callId }) =>
-        toEngineResult(await call(normalized, callId ? { ...context, callId } : context, signal));
-      return asks || reviews || escalates
-        ? decidedFirst(tool, spec, traits, { ...context, asks }, runDecided)
+      // A pinned tool goes through the checks under Full access too: they run its call as normalized.
+      return asks || reviews || escalates || traits.pinned
+        ? decidedFirst(tool, spec, () => traits, context, runDecided)
         : tool;
     },
     runApproved: (input, context, signal) => call(input as z.output<Input>, context, signal),
@@ -496,17 +533,19 @@ type DecidedRun<Input extends z.ZodType> = (
 
 /**
  * How an asking tool's call is decided, on the call itself, read once and
- * normalized once: `approvalPlan` says which checks it goes through and in
- * which order (`bot-approval-decision.policy.ts`, the contract), and this
- * runs them. A call that settles as ask becomes a Needs input card and the
- * model is told to end its turn (or to wait when a card is already up). A
- * bad call is the tool's own error, unchanged.
+ * normalized once: where it stands (`traitsOf` the call: the tool's, or for a
+ * tool kept apart per place, the place's, which may be Off), then
+ * `approvalPlan` says which checks it goes through and in which order
+ * (`bot-approval-decision.policy.ts`, the contract), and this runs them. A
+ * call that settles as ask becomes a Needs input card and the model is told
+ * to end its turn (or to wait when a card is already up). A bad call is the
+ * tool's own error, unchanged.
  */
 function decidedFirst<Input extends z.ZodType>(
   tool: BotEngineTool,
   spec: BotToolSpec<Input>,
-  traits: BotToolTraits,
-  context: BotToolContext & { asks: boolean },
+  traitsOf: (call: Record<string, unknown>) => BotToolTraits | null,
+  context: BotToolContext,
   runDecided: DecidedRun<Input>,
 ): BotEngineTool {
   return {
@@ -516,17 +555,30 @@ function decidedFirst<Input extends z.ZodType>(
       if (!parsed.success) return tool.run(input, options);
       try {
         const call = spec.normalize ? await spec.normalize(parsed.data, context) : parsed.data;
+        const traits = traitsOf(asStoredInput(call));
+        if (!traits) {
+          throw new BotToolRefusal(promptText('core/tools-toolbox.no-place', { tool: spec.name }));
+        }
+        const decision = toolDecision(context.permissions, traits, context.permission);
+        if (decision === 'off') {
+          return toEngineResult({
+            content: promptText('core/tools-toolbox.run-approved-content-run-turned-off', {
+              tool: traits.name,
+            }),
+            isError: true,
+          });
+        }
+        const asks = decision === 'ask';
         const escalates =
           context.permission !== 'full' && Boolean(await spec.escalates?.(call, context));
-        const subject =
-          escalates || context.asks ? await subjectOf(spec, call, context) : undefined;
+        const subject = escalates || asks ? await subjectOf(spec, call, context) : undefined;
         const plan = approvalPlan({
           preset: context.permission,
           permissions: context.permissions,
           traits,
-          asks: context.asks,
+          asks,
           escalates,
-          granted: context.asks ? grantFor(context.permissions, traits, subject ?? null) : null,
+          granted: asks ? grantFor(context.permissions, traits, subject ?? null) : null,
           reviewers: { rules: Boolean(context.reviewer), auto: Boolean(context.autoReviewer) },
         });
         if (plan.kind === 'escalate') {

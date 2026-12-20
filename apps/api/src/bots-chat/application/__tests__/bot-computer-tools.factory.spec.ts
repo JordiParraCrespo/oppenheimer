@@ -78,6 +78,35 @@ describe('use_computer', () => {
     expect(commandBus.execute).not.toHaveBeenCalled();
   });
 
+  // What breaks this: a Send or Buy click riding the screen's "always" grant
+  // under Ask or Auto (#1352), or Full access raising a card for it.
+  it('asks for a step that commits on a card of its own under Ask and Auto, past the screen’s grant', async () => {
+    const grant = {
+      tool: 'use_computer',
+      subject: { kind: 'host_screen', key: HOST, label: 'the screen of studio' },
+    };
+    const step = { action: 'click', x: 980, y: 742, commits: 'Pay 42,10 EUR' };
+    for (const permission of ['ask', 'auto'] as const) {
+      const { call, request, commandBus } = setup({
+        permission,
+        permissions: { ...NO_PERMISSIONS, grants: [grant] },
+      });
+      await call(step);
+      const asked = request.mock.calls[0]?.[0];
+      expect(asked.summary).toBe('Click at (980, 742) on the screen of studio: Pay 42,10 EUR');
+      expect(asked.perCallOnly).toBe(true);
+      expect(commandBus.execute).not.toHaveBeenCalled();
+    }
+    const full = setup({ permission: 'full' });
+    await full.call(step);
+    expect(full.request).not.toHaveBeenCalled();
+    expect(full.commandBus.execute.mock.calls[0]?.[0].request).toEqual({
+      action: 'click',
+      x: 980,
+      y: 742,
+    });
+  });
+
   // A model that cannot read the screenshot would click blind: it is told
   // so before any card is raised or anything moves.
   it('refuses a model that reads no images, before a card or an action', async () => {
@@ -123,5 +152,14 @@ describe('use_computer', () => {
     expect(result.content).toContain('Nothing was done.');
     expect(result.content).toContain('set_host_settings');
     expect(result.images).toBeUndefined();
+  });
+
+  // The next step follows the runner's detail, so it is not read as part of
+  // what the refusal means (it was inside the parenthesis before).
+  it('puts an out-of-screen action’s next step after the host’s detail', async () => {
+    const { call } = setup({}, { kind: 'failed', code: 'COMPUTER_003', detail: 'x past 1440' });
+    const { content } = await call({ action: 'screenshot' });
+    expect(content).toContain('x past 1440');
+    expect(content.indexOf('Take a screenshot')).toBeGreaterThan(content.indexOf('x past 1440'));
   });
 });

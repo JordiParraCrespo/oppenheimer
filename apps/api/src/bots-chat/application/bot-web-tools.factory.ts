@@ -100,7 +100,15 @@ export class BotWebToolsFactory implements BotToolArea {
           shownImagesPerTurn: String(SHOWN_IMAGES_PER_TURN),
         }),
         input: z.object({
-          images: z.array(shownImageInput).min(1).max(BOT_MESSAGE_IMAGES_MAX),
+          images: z
+            .array(shownImageInput)
+            .min(1)
+            .max(BOT_MESSAGE_IMAGES_MAX)
+            .describe(
+              promptText('web/tools.show-image-images', {
+                messageImagesMax: String(BOT_MESSAGE_IMAGES_MAX),
+              }),
+            ),
         }),
         run: async (input, context, signal) => {
           const shown: BotAttachment[] = [];

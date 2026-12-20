@@ -75,7 +75,7 @@ describe('FakeBotEngine', () => {
 
   it('hands back what the tool said its call made, beside the output', async () => {
     const start: BotEngineTool = {
-      name: 'start_session',
+      name: 'sessions_start',
       description: '',
       inputSchema: {},
       run: async () => ({
@@ -84,13 +84,13 @@ describe('FakeBotEngine', () => {
       }),
     };
     const engine = new FakeBotEngine(() => [
-      { type: 'tool.started', callId: 'c1', name: 'start_session', input: {} },
+      { type: 'tool.started', callId: 'c1', name: 'sessions_start', input: {} },
     ]);
 
     expect(await collect(engine.run(request({ tools: [start] })))).toContainEqual({
       type: 'tool.finished',
       callId: 'c1',
-      name: 'start_session',
+      name: 'sessions_start',
       output: 'Started it.',
       isError: false,
       data: { sessionId: 's-1' },

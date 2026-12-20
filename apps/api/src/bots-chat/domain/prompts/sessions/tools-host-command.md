@@ -2,23 +2,27 @@
 
 <!-- fragment: run-command -->
 
-Runs one program on one of the person's hosts and returns its exit code, stdout and stderr, for a quick command or a script: `python3 report.py`, `node build.js`, `git status`, `ls -la`. argv is the program and its arguments, run directly with no shell, so pipes, `&&`, redirects and `$VAR` are plain text unless the program is a shell (`bash -c "…"`), which the host must allow like any other. It starts in your own folder on that host, kept between calls, unless cwd names another; stdin is empty, so write a script there with one call (`python3 -c` code that writes the file) and run it with the next. The host's exec policy decides what may run, by default nothing (set_host_settings says when you may change it); never try another program to get around a refusal. Each call lasts at most {{runCommandMaxTimeoutSeconds}} s; longer work, or changing code in a repository, is a session (start_session). Output keeps the last 32 KB of each stream. The host defaults to your home host.
+Runs one program on a host and returns its exit code and output.
+
+Runs one program on one of the person's hosts, for a quick command or script: `python3 report.py`, `git status`, `ls -la`. It returns the exit code, stdout and stderr. argv is the program and its arguments, run directly with no shell: pipes, `&&`, redirects and `$VAR` are plain text unless the program is a shell (`bash -c "…"`), which the host must allow. It starts in your own folder on that host, kept between calls, unless cwd names another. stdin is empty, so to run a script you write, write it in one call (`python3 -c` code that writes the file) and run it in the next. The host's exec policy decides what may run; by default nothing. Change it with set_host_settings only when the person has asked for the work. Never try another program to get around a refusal. Longer work, or changing code in a repository, is a session: sessions_start.
+
+Limits: each call lasts at most {{runCommandMaxTimeoutSeconds}} s. Output keeps the last 32 KB of each stream.
 
 <!-- fragment: run-command-argv -->
 
-The program, then its arguments, each one element: ["python3", "report.py", "--since", "7d"].
+The program, then its arguments, each one element: ["python3", "report.py", "--since", "7d"]. Required.
 
 <!-- fragment: run-command-host-id -->
 
-The host to run on (from list_hosts); your home host when omitted.
+The host to run on (from list_hosts). Default: your home host.
 
 <!-- fragment: run-command-cwd -->
 
-An absolute folder on the host to run in; your own folder there when omitted.
+An absolute folder on the host to run in. Default: your own folder there.
 
 <!-- fragment: run-command-timeout-seconds -->
 
-How long it may run before it is stopped; {{hostExecDefaultTimeoutSeconds}} when omitted.
+How long it may run before it is stopped. Default {{hostExecDefaultTimeoutSeconds}} s.
 
 <!-- fragment: refusals-exec-001 -->
 
@@ -40,6 +44,30 @@ the program could not be started, or the host is already running 8 commands
 
 the host’s own exec policy file cannot be read
 
+<!-- fragment: refusals-exec-001-advice -->
+
+If the person asked for the work, turn it on with set_host_settings (exec_mode) and try again; otherwise tell them.
+
+<!-- fragment: refusals-exec-002-advice -->
+
+If the person asked for it, add it with set_host_settings (exec_allow) and try again; otherwise tell them.
+
+<!-- fragment: refusals-exec-003-advice -->
+
+Pass cwd as an absolute folder on the host, or leave it out.
+
+<!-- fragment: refusals-exec-004-advice -->
+
+Check the program's name and path; if the host is busy, wait and try again.
+
+<!-- fragment: refusals-exec-005-advice -->
+
+Tell the person: it needs a look on the host.
+
+<!-- fragment: refusal-advice-other -->
+
+If it is the host's policy, see set_host_settings.
+
 <!-- fragment: stopped-at-timeout -->
 
 Stopped at its timeout, before it finished.
@@ -50,7 +78,7 @@ Stopped at its timeout, before it finished.
 
 <!-- fragment: describe-host-command-runner-too-old -->
 
-The runner on {{host}} is too old to run commands: nothing ran. The person can update it from the host's page.
+The runner on {{host}} is too old to run commands: nothing ran. Update it with update_host_runner, then try again.
 
 <!-- fragment: describe-host-command-did-answer-time -->
 
@@ -58,4 +86,4 @@ The runner on {{host}} is too old to run commands: nothing ran. The person can u
 
 <!-- fragment: host-refused -->
 
-{{host}} refused ({{code}}{{meaning}}): {{detail}}. Nothing ran. If it is the host's policy, see set_host_settings.
+{{host}} refused ({{code}}{{meaning}}): {{detail}}. Nothing ran. {{advice}}

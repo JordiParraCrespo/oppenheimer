@@ -4,6 +4,8 @@ import {
   decisionsFor,
   grantFor,
   NO_PERMISSIONS,
+  permissionNameOf,
+  permissionNamesOf,
   permissionsOf,
   reachesFor,
   toolDecision,
@@ -122,6 +124,53 @@ describe('permissionsOf', () => {
     expect(permissions.rules.map((rule) => [rule.effect, rule.text])).toEqual([
       ['ask', 'Ask before payments'],
     ]);
+  });
+
+  // What breaks this: a setting saved under a tool's old name (#1352) that
+  // stops holding, so a tool the owner turned Off is offered again.
+  it('holds a setting or grant saved under a tool’s old name for the tool that does its work now, at its place', () => {
+    const permissions = permissionsOf(
+      [
+        BotToolPermissionEntity.decide({ ...base, tool: 'start_cloud_session', decision: 'off' }),
+        BotToolPermissionEntity.decide({ ...base, tool: 'start_session', decision: 'allow' }),
+        BotToolPermissionEntity.grant({ ...base, tool: 'send_draft', subject: repo('acme/docs') }),
+      ],
+      [],
+    );
+    expect([...permissions.decisions]).toEqual([
+      ['sessions_start:cloud', 'off'],
+      ['sessions_start:host', 'allow'],
+    ]);
+    expect(permissions.grants).toEqual([{ tool: 'mail_send', subject: repo('acme/docs') }]);
+  });
+
+  // What breaks this: a setting written under sessions_start's bare name
+  // (before its places were kept apart) that allows both places at once.
+  it('holds a bare sessions_start Off or Ask for every place, and its Allow for none', () => {
+    const closed = permissionsOf(
+      [BotToolPermissionEntity.decide({ ...base, tool: 'sessions_start', decision: 'off' })],
+      [],
+    );
+    expect([...closed.decisions]).toEqual([
+      ['sessions_start:cloud', 'off'],
+      ['sessions_start:host', 'off'],
+    ]);
+    const open = permissionsOf(
+      [BotToolPermissionEntity.decide({ ...base, tool: 'sessions_start', decision: 'allow' })],
+      [],
+    );
+    expect([...open.decisions]).toEqual([]);
+  });
+
+  it('names a call’s permission by the place it runs, and none when it names no place', () => {
+    expect(permissionNamesOf('sessions_start')).toEqual([
+      'sessions_start:cloud',
+      'sessions_start:host',
+    ]);
+    expect(permissionNameOf('sessions_start', { where: 'host' })).toBe('sessions_start:host');
+    expect(permissionNameOf('sessions_start', { where: 'moon' })).toBeNull();
+    expect(permissionNameOf('sessions_start', {})).toBeNull();
+    expect(permissionNameOf('mail_send', {})).toBe('mail_send');
   });
 
   it('refuses a grant that is not an allow, and a rule with no words', () => {

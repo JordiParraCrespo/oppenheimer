@@ -24,7 +24,7 @@ const SESSION = '0b6c3f0e-5a7d-4c1e-9f2a-1d2e3f4a5b6c';
 
 const step = (callId: string, overrides: Partial<BotToolStep> = {}): BotToolStep => ({
   callId,
-  name: 'start_session',
+  name: 'sessions_start',
   input: {},
   output: 'The agent is on it.',
   isError: false,
@@ -120,7 +120,7 @@ describe('BotTrace', () => {
           step('b', { name: 'list_hosts' }),
           step('c', { name: 'get_session', input: { sessionId: 's2' } }),
           step('d', { name: 'search_mail', input: { query: 'invoice' } }),
-          step('e', { name: 'start_session' }),
+          step('e', { name: 'sessions_start' }),
         ]}
       />,
     );

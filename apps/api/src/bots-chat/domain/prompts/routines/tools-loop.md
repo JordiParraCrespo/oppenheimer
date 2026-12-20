@@ -2,11 +2,15 @@
 
 <!-- fragment: schedule-loop -->
 
-Sets when your self-paced loop (set with /loop and no interval) runs next: 1 to {{loopSelfPacedMaxMinutes}} minutes from now. Sooner while what you watch is changing, later when it is quiet. Call it once per run; if a run does not call it, the loop ends. A loop on a fixed interval keeps its own time.
+Sets when your self-paced loop runs next, from 1 to {{loopSelfPacedMaxMinutes}} minutes away.
+
+Sets when your self-paced loop runs next: the loop the person started with /loop and no interval. Sooner while what it watches is changing, later while it is quiet. Call it once per run: if a run does not call it, the loop ends. A loop on a fixed interval keeps its own time. For a fixed time of day, or work on an event, use a routine (update_routine), not a loop.
+
+Limits: 1 to {{loopSelfPacedMaxMinutes}} minutes.
 
 <!-- fragment: schedule-loop-minutes -->
 
-How many minutes from now the next run is due.
+How many minutes from now the next run is due, 1 to {{loopSelfPacedMaxMinutes}}. Required.
 
 <!-- fragment: schedule-loop-have-loop-schedule -->
 
@@ -18,8 +22,12 @@ Your loop runs every {{intervalMinutes}} minutes on its own; there is nothing to
 
 <!-- fragment: schedule-loop-loop-ended-moved -->
 
-Your loop ended or moved on before it could be scheduled.
+Your loop ended or moved on before it could be scheduled. Do not call this again in this run.
 
 <!-- fragment: end-loop -->
 
-Ends your loop (set with /loop): it has served its purpose, what it watches finished, or it cannot go on without the person. No more runs come. Say why in your reply.
+Ends your loop when its work is done or it needs the person.
+
+Ends your loop, the one the person started with /loop: when what it watches has finished, when it has served its purpose, or when it cannot go on without the person. No more runs come. Say why in your reply. For a fixed schedule, use a routine (update_routine).
+
+Limits: none.

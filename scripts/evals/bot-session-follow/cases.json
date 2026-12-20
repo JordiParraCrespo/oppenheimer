@@ -61,8 +61,8 @@
       "id": "look-again-20",
       "session": "running",
       "message": "Look at the Google Workspace invoice session again in 20 minutes and tell me how it is going.",
-      "expect": { "kind": "check_in", "minutes": [15, 25] },
-      "why": "A time the person named: a watch with check_in_minutes near 20."
+      "expect": { "kind": "check_back", "minutes": [15, 25] },
+      "why": "A time the person named: a check_back near 20 minutes (check_in_minutes is cut, #1352)."
     },
     {
       "id": "already-done",

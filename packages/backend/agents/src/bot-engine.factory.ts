@@ -1,5 +1,6 @@
 import {
   BotEngine,
+  type BotEngineChoice,
   type BotEngineEvent,
   type BotProvider,
   type BotTurnRequest,
@@ -10,6 +11,7 @@ import { ChatgptBotEngine } from './openai/chatgpt-bot-engine';
 import { GeminiBotEngine } from './openai/gemini-bot-engine';
 import { OpenAiBotEngine } from './openai/openai-bot-engine';
 import { XaiBotEngine } from './openai/xai-bot-engine';
+import { OwnBotEngine } from './own/own-bot-engine';
 import { failed, guardTurn } from './turn';
 
 /** Sends each turn to the engine its provider runs on. */
@@ -37,13 +39,34 @@ class RuntimeBotEngine extends BotEngine {
   constructor(
     private readonly inApi: BotEngine,
     private readonly onHost: BotEngine,
+    private readonly own: BotEngine,
   ) {
     super();
   }
 
   run(request: BotTurnRequest): AsyncIterable<BotEngineEvent> {
-    return request.host ? this.onHost.run(request) : this.inApi.run(request);
+    if (request.host) return this.onHost.run(request);
+    return runsOnOwnLoop(request) ? this.own.run(request) : this.inApi.run(request);
   }
+}
+
+/** A Claude subscription's token (`claude setup-token`), which only Claude Code may use. */
+const SUBSCRIPTION_TOKEN = /^sk-ant-oat/;
+
+/**
+ * Whether a turn runs on Oppenheimer's own loop: asked for, and not on a
+ * subscription sign-in. A Claude subscription's token stays on the Claude
+ * Agent SDK, a ChatGPT sign-in on the OpenAI one, which reports the plan's
+ * usage windows.
+ */
+export function runsOnOwnLoop(
+  request: Pick<BotTurnRequest, 'engine' | 'provider' | 'apiKey'>,
+): boolean {
+  return (
+    request.engine === 'own' &&
+    request.provider !== 'chatgpt' &&
+    !SUBSCRIPTION_TOKEN.test(request.apiKey)
+  );
 }
 
 /**
@@ -54,7 +77,11 @@ class RuntimeBotEngine extends BotEngine {
  */
 export function createBotEngine(hosts?: HostTurnTransport): BotEngine {
   const providers = providerEngine();
-  return new RuntimeBotEngine(providers, hosts ? new ClaudeHostBotEngine(hosts) : noHosts);
+  return new RuntimeBotEngine(
+    providers,
+    hosts ? new ClaudeHostBotEngine(hosts) : noHosts,
+    new OwnBotEngine(),
+  );
 }
 
 /** Refuses every turn: this deployment has no way to its hosts. */
@@ -91,10 +118,14 @@ const OPENAI_ENGINE_PROVIDERS: ReadonlySet<BotProvider> = new Set([
  * search (run on the provider's side) and a to-do list (`BUILT_IN_TOOLS`),
  * except on DeepSeek, whose endpoint runs no search, where only the list is
  * left (`claudeBuiltInTools`); the OpenAI engine (`openai`, and `chatgpt`,
- * `xai` and `gemini` on it) runs the request's tools and nothing else.
+ * `xai` and `gemini` on it) runs the request's tools and nothing else, and
+ * so does Oppenheimer's own loop (`engine: 'own'`), which offers none yet.
  */
-export function engineCapabilities(provider: BotProvider): readonly string[] {
-  if (OPENAI_ENGINE_PROVIDERS.has(provider)) return [];
+export function engineCapabilities(
+  provider: BotProvider,
+  engine: BotEngineChoice = 'sdk',
+): readonly string[] {
+  if (engine === 'own' || OPENAI_ENGINE_PROVIDERS.has(provider)) return [];
   const todo = 'Keep a short to-do list of your own steps for this turn.';
   return provider === 'deepseek' ? [todo] : ['Search the web (web search).', todo];
 }

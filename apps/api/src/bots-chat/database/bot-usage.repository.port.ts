@@ -1,4 +1,4 @@
-import type { BotUsage } from '@oppenheimer/shared';
+import type { BotModelCallPurpose, BotUsage } from '@oppenheimer/shared';
 import type { BotModelCall } from '../domain/bot-usage.policy';
 
 export interface BotUsageRepositoryPort {
@@ -6,4 +6,10 @@ export interface BotUsageRepositoryPort {
   recordCall(call: BotModelCall): Promise<void>;
   /** What the bot's chat has spent: its turns that ran, by model, and its other calls by purpose. */
   findForBot(organizationId: string, botId: string): Promise<BotUsage>;
+  /** When the bot last made a call for `purpose`, among those its chat still counts; null for none. */
+  lastCallAt(
+    organizationId: string,
+    botId: string,
+    purpose: BotModelCallPurpose,
+  ): Promise<Date | null>;
 }

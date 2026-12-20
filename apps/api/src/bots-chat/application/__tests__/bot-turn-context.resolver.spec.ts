@@ -10,6 +10,7 @@ import type { BotMemoryFactRepositoryPort } from '../../../bots/database/bot-mem
 import type { BotSkillRepositoryPort } from '../../../bots/database/bot-skill.repository.port';
 import type { PersonMemoryRepositoryPort } from '../../../bots/database/person-memory.repository.port';
 import { BotSkillEntity } from '../../../bots/domain/bot-skill.entity';
+import type { FlagEvaluatorPort } from '../../../feature-flags/application/flag-evaluator.port';
 import type { BotApprovalRepositoryPort } from '../../database/bot-approval.repository.port';
 import type { BotConversationRepositoryPort } from '../../database/bot-conversation.repository.port';
 import type { BotConversationSummaryRepositoryPort } from '../../database/bot-conversation-summary.repository.port';
@@ -105,6 +106,8 @@ function setup(
     hostConversation?: string;
     /** Whether the bot's owner can still act; they can by default. */
     ownerLeft?: boolean;
+    /** The loop `bot_engine` names for the workspace; the agent SDK by default. */
+    engine?: 'sdk' | 'own';
   } = {},
 ) {
   const opening = conversation.opening ?? 'Hi';
@@ -142,7 +145,10 @@ function setup(
     access,
     { findAllForTurn: async () => [] } as unknown as BotDocumentRepositoryPort,
     { findAllForTurn: async () => [] } as unknown as BotMemoryFactRepositoryPort,
-    { findAllForTurn: async () => skills } as unknown as BotSkillRepositoryPort,
+    {
+      findAllForTurn: async () => skills,
+      markUsed: async () => undefined,
+    } as unknown as BotSkillRepositoryPort,
     {
       find: async (organizationId: string, userId: string) => ({
         organizationId,
@@ -218,6 +224,7 @@ function setup(
     // No answer is held back here (`deliver-channel-reply.command-handler.spec.ts`).
     { before: async () => null } as unknown as BotHeldReplyResolver,
     hostConversations,
+    { valueOf: () => conversation.engine ?? 'sdk' } as unknown as FlagEvaluatorPort,
   );
   const turnFrom = (timeZone: string | null) =>
     BotTurnEntity.queue({
@@ -285,11 +292,11 @@ describe('BotTurnContextResolver', () => {
       about: 'I am Jordi. Answer in short sentences.',
     }).resolve();
     expect(written.systemPrompt).toContain(
-      '# About the person, in their own words (they wrote it; you cannot change it)\n\nI am Jordi. Answer in short sentences.',
+      '# About the person\n\nI am Jordi. Answer in short sentences.\n\nThey wrote this themselves',
     );
 
     const blank = await setup(async () => []).resolve();
-    expect(blank.systemPrompt).not.toContain('About the person, in their own words');
+    expect(blank.systemPrompt).not.toContain('# About the person');
   });
 
   // What breaks this: someone in a group the owner allowed driving the
@@ -355,6 +362,32 @@ describe('BotTurnContextResolver', () => {
 
   it('runs a bot in the API unless it was set to run on its host', async () => {
     expect((await setup(async () => []).resolve()).host).toBeUndefined();
+  });
+
+  // What breaks this: the flag never reaches the request, so a targeted
+  // workspace stays on the SDK; or the prompt keeps promising the SDK's web
+  // search to a bot whose loop has none.
+  it('runs the turn on the loop bot_engine names, and promises only what that loop offers', async () => {
+    const sdk = await setup(async () => [], { offered: ['archive_mail'] }).resolve();
+    expect(sdk.engine).toBe('sdk');
+    expect(sdk.systemPrompt).toContain('Search the web');
+
+    const own = await setup(async () => [], { offered: ['archive_mail'], engine: 'own' }).resolve();
+    expect(own.engine).toBe('own');
+    expect(own.systemPrompt).not.toContain('Search the web');
+  });
+
+  // What breaks this: a host turn in a workspace on `own` sent as an own-loop
+  // turn, so its prompt is written for a loop with no web search though it
+  // runs as Claude Code on its host.
+  it('sends a host turn as an SDK turn whatever bot_engine names', async () => {
+    const home = await setup(async () => [], {
+      runtime: 'host',
+      offered: ['archive_mail'],
+      engine: 'own',
+    }).resolve();
+    expect(home.host).toBeDefined();
+    expect(home.engine).toBe('sdk');
   });
 
   it('runs a contact’s turn with no tools, no skills and nothing the owner wrote about themselves', async () => {
@@ -670,7 +703,7 @@ describe('BotTurnContextResolver', () => {
         ],
       });
       const { systemPrompt } = await resolve();
-      expect(systemPrompt).toContain('# Your skills\n\nWays of doing a task');
+      expect(systemPrompt).toContain('# Your skills\n\nA skill is a saved way of doing a task');
       expect(systemPrompt).toContain(
         '- `release-notes`: Does release-notes.\n- `triage`: Does triage.',
       );

@@ -83,6 +83,7 @@ export class BotWeatherToolsFactory implements BotToolArea {
         scope: 'bots:write',
         description: promptText('weather/tools.weather-forecast', {
           callsPerTurn: String(WEATHER_CALLS_PER_TURN),
+          windowMaxHours,
         }),
         input: z.object({
           location: z

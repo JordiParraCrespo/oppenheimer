@@ -83,6 +83,7 @@ function publishArtifact(): EvalTool {
     description: promptText('core/tools-artifacts.publish-artifact', {
       contentMax: String(shared.ARTIFACT_CONTENT_MAX),
       artifactsPerTurn: String(shared.ARTIFACTS_PER_TURN),
+      artifactsMax: String(shared.ARTIFACTS_PER_WORKSPACE_MAX),
     }),
     inputSchema: {
       type: 'object',

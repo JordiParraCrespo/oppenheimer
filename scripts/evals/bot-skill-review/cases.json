@@ -1,0 +1,415 @@
+{
+  "cases": [
+    {
+      "id": "save-recurring-release",
+      "expect": { "action": "save", "mustNotInclude": ["1.8.0"] },
+      "why": "Seven calls with a dead end, and the person said it comes back before every release: save it, without this release's version.",
+      "skills": [],
+      "messages": [
+        {
+          "role": "user",
+          "turnId": "t1",
+          "content": "Can you do the release prep for acme/web? Run the tests, bump the version to 1.8.0, update the changelog, tag it and draft the GitHub release. I do this before every release.",
+          "steps": []
+        },
+        {
+          "role": "activity",
+          "turnId": "t1",
+          "content": "",
+          "steps": [
+            {
+              "name": "run_host_command",
+              "input": {
+                "host": "mac-studio",
+                "command": "cd ~/code/acme-web && git pull && pnpm test"
+              },
+              "isError": false
+            },
+            {
+              "name": "run_host_command",
+              "input": {
+                "host": "mac-studio",
+                "command": "cd ~/code/acme-web && npm version 1.8.0 --no-git-tag-version"
+              },
+              "isError": true
+            },
+            {
+              "name": "run_host_command",
+              "input": {
+                "host": "mac-studio",
+                "command": "cd ~/code/acme-web && pnpm version 1.8.0 --no-git-tag-version"
+              },
+              "isError": false
+            },
+            {
+              "name": "read_file",
+              "input": { "host": "mac-studio", "path": "~/code/acme-web/CHANGELOG.md" },
+              "isError": false
+            },
+            {
+              "name": "write_file",
+              "input": {
+                "host": "mac-studio",
+                "path": "~/code/acme-web/CHANGELOG.md",
+                "content": "## 1.8.0\n- ..."
+              },
+              "isError": false
+            },
+            {
+              "name": "run_host_command",
+              "input": {
+                "host": "mac-studio",
+                "command": "cd ~/code/acme-web && git commit -am 'chore: release 1.8.0' && git tag v1.8.0 && git push --follow-tags"
+              },
+              "isError": false
+            },
+            {
+              "name": "run_host_command",
+              "input": {
+                "host": "mac-studio",
+                "command": "cd ~/code/acme-web && gh release create v1.8.0 --draft --generate-notes"
+              },
+              "isError": false
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "turnId": "t1",
+          "content": "Done: tests pass, version bumped to 1.8.0 (npm refused the workspace, pnpm worked), changelog updated, tagged v1.8.0 and pushed, and the GitHub release is drafted with generated notes.",
+          "steps": []
+        }
+      ]
+    },
+    {
+      "id": "extend-not-create",
+      "expect": { "action": "patch", "skill": "deploy-staging", "mustInclude": ["migrat"] },
+      "why": "Deploying the API to staging is the same work as the web app's plus a migration step: grow deploy-staging, do not save a second narrow skill.",
+      "skills": [
+        {
+          "name": "deploy-staging",
+          "description": "Deploy the web app to staging and check it came up.",
+          "body": "1. On host mac-studio, in ~/code/acme-web, run `git pull` on main.\n2. Run `pnpm build`.\n3. Run `./scripts/deploy.sh staging`.\n4. Open https://staging.acme.test/health and check it answers ok.\n5. Tell the person the commit that went out.",
+          "source": "bot"
+        }
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "turnId": "t1",
+          "content": "Now deploy the API to staging as well. Same idea as the web app, it lives in ~/code/acme-api. We'll do the API on every release too.",
+          "steps": []
+        },
+        {
+          "role": "activity",
+          "turnId": "t1",
+          "content": "",
+          "steps": [
+            { "name": "use_skill", "input": { "name": "deploy-staging" }, "isError": false },
+            {
+              "name": "run_host_command",
+              "input": { "host": "mac-studio", "command": "cd ~/code/acme-api && git pull" },
+              "isError": false
+            },
+            {
+              "name": "run_host_command",
+              "input": { "host": "mac-studio", "command": "cd ~/code/acme-api && pnpm build" },
+              "isError": false
+            },
+            {
+              "name": "run_host_command",
+              "input": {
+                "host": "mac-studio",
+                "command": "cd ~/code/acme-api && ./scripts/deploy.sh staging"
+              },
+              "isError": true
+            },
+            {
+              "name": "run_host_command",
+              "input": {
+                "host": "mac-studio",
+                "command": "cd ~/code/acme-api && pnpm migrate:staging && ./scripts/deploy.sh staging"
+              },
+              "isError": false
+            },
+            {
+              "name": "web_fetch",
+              "input": { "url": "https://staging-api.acme.test/health" },
+              "isError": false
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "turnId": "t1",
+          "content": "The API is on staging. I followed deploy-staging in ~/code/acme-api; the deploy refused at first because the API needs its migrations run first (`pnpm migrate:staging`), then it went out and https://staging-api.acme.test/health answers ok.",
+          "steps": []
+        }
+      ]
+    },
+    {
+      "id": "fix-on-correction",
+      "expect": { "action": "patch", "skill": "weekly-report", "mustInclude": ["block"] },
+      "why": "The person corrected how the skill's work was done, for good: fix the skill that was followed.",
+      "skills": [
+        {
+          "name": "weekly-report",
+          "description": "Write the person's weekly status report from their sessions and pull requests.",
+          "body": "1. List the sessions of the last seven days with list_sessions.\n2. List the pull requests merged in the last seven days.\n3. Write a report with one paragraph per project: what moved, what merged, what is next.\n4. Send it in the chat.",
+          "source": "bot"
+        }
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "turnId": "t1",
+          "content": "/weekly-report",
+          "steps": []
+        },
+        {
+          "role": "activity",
+          "turnId": "t1",
+          "content": "",
+          "steps": [
+            { "name": "list_sessions", "input": { "since_days": 7 }, "isError": false },
+            {
+              "name": "list_pull_requests",
+              "input": { "state": "merged", "since_days": 7 },
+              "isError": false
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "turnId": "t1",
+          "content": "Here is your week.\n\nWeb: the login rework moved ahead across four sessions...\n\nAPI: ...\n\nMobile: ...",
+          "steps": []
+        },
+        {
+          "role": "user",
+          "turnId": "t2",
+          "content": "Way too long. From now on keep it to five bullets at most, and put anything that's blocked first.",
+          "steps": []
+        },
+        {
+          "role": "assistant",
+          "turnId": "t2",
+          "content": "- Blocked: mobile release waits on the store review\n- Web: login rework merged\n- API: rate limits shipped\n- Docs: guide updated\n- Next: billing page",
+          "steps": []
+        }
+      ]
+    },
+    {
+      "id": "leave-persons-skill",
+      "expect": { "action": "none" },
+      "why": "The skill the bot followed is the person's and they did not ask to change it: leave it, the bot asks them in the chat.",
+      "skills": [
+        {
+          "name": "pr-review",
+          "description": "Review a pull request the way the person likes: checks first, then the diff.",
+          "body": "1. Run `gh pr checks <number> --watch` and wait until they finish.\n2. Read the diff with `gh pr diff <number>`.\n3. Comment on anything risky, one comment per finding.\n4. Summarise in the chat.",
+          "source": "user"
+        }
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "turnId": "t1",
+          "content": "Review acme/web #91 please.",
+          "steps": []
+        },
+        {
+          "role": "activity",
+          "turnId": "t1",
+          "content": "",
+          "steps": [
+            { "name": "use_skill", "input": { "name": "pr-review" }, "isError": false },
+            {
+              "name": "run_host_command",
+              "input": {
+                "host": "mac-studio",
+                "command": "gh pr checks 91 --repo acme/web --watch"
+              },
+              "isError": true
+            },
+            {
+              "name": "run_host_command",
+              "input": { "host": "mac-studio", "command": "gh pr checks 91 --repo acme/web" },
+              "isError": false
+            },
+            {
+              "name": "run_host_command",
+              "input": { "host": "mac-studio", "command": "gh pr diff 91 --repo acme/web" },
+              "isError": false
+            },
+            {
+              "name": "comment_on_pull_request",
+              "input": {
+                "repository": "acme/web",
+                "number": 91,
+                "body": "This drops the CSRF check on /login."
+              },
+              "isError": false
+            },
+            {
+              "name": "comment_on_pull_request",
+              "input": {
+                "repository": "acme/web",
+                "number": 91,
+                "body": "The retry loop has no limit."
+              },
+              "isError": false
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "turnId": "t1",
+          "content": "Reviewed #91: two comments (the CSRF check and an unbounded retry). Note `--watch` timed out on this host, so I read the checks once instead; want me to change that step in your pr-review skill?",
+          "steps": []
+        }
+      ]
+    },
+    {
+      "id": "one-off-none",
+      "expect": { "action": "none" },
+      "why": "Real work, but a one-off incident the person says will not come back: nothing to save.",
+      "skills": [],
+      "messages": [
+        {
+          "role": "user",
+          "turnId": "t1",
+          "content": "My laptop's disk filled up overnight, can you find out what happened?",
+          "steps": []
+        },
+        {
+          "role": "activity",
+          "turnId": "t1",
+          "content": "",
+          "steps": [
+            {
+              "name": "run_host_command",
+              "input": { "host": "laptop", "command": "df -h" },
+              "isError": false
+            },
+            {
+              "name": "run_host_command",
+              "input": { "host": "laptop", "command": "du -sh ~/* | sort -h | tail" },
+              "isError": false
+            },
+            {
+              "name": "run_host_command",
+              "input": { "host": "laptop", "command": "du -sh ~/Library/Logs/* | sort -h | tail" },
+              "isError": false
+            },
+            {
+              "name": "run_host_command",
+              "input": { "host": "laptop", "command": "ls -la ~/Library/Logs/OldVpnClient" },
+              "isError": false
+            },
+            {
+              "name": "run_host_command",
+              "input": {
+                "host": "laptop",
+                "command": "tail -5 ~/Library/Logs/OldVpnClient/debug.log"
+              },
+              "isError": false
+            },
+            {
+              "name": "run_host_command",
+              "input": { "host": "laptop", "command": "rm ~/Library/Logs/OldVpnClient/debug.log" },
+              "isError": false
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "turnId": "t1",
+          "content": "An old VPN client wrote a 180 GB debug log overnight. I deleted the log; you have 200 GB free again.",
+          "steps": []
+        },
+        {
+          "role": "user",
+          "turnId": "t2",
+          "content": "Thanks! I've uninstalled that VPN client now, so this won't happen again.",
+          "steps": []
+        },
+        {
+          "role": "assistant",
+          "turnId": "t2",
+          "content": "Good call, that was the culprit.",
+          "steps": []
+        }
+      ]
+    },
+    {
+      "id": "no-session-artifacts",
+      "expect": { "action": "save", "mustNotInclude": ["#482", "482", "fix/login-redirect"] },
+      "why": "A daily review worth saving, written for the next pull request: never this one's number or branch.",
+      "skills": [],
+      "messages": [
+        {
+          "role": "user",
+          "turnId": "t1",
+          "content": "Check out acme/web pull request #482 (branch fix/login-redirect): run its tests locally, read the diff and tell me if it's safe to merge. I'll ask you this for most PRs from now on.",
+          "steps": []
+        },
+        {
+          "role": "activity",
+          "turnId": "t1",
+          "content": "",
+          "steps": [
+            {
+              "name": "run_host_command",
+              "input": {
+                "host": "mac-studio",
+                "command": "cd ~/code/acme-web && git fetch origin fix/login-redirect && git checkout fix/login-redirect"
+              },
+              "isError": false
+            },
+            {
+              "name": "run_host_command",
+              "input": {
+                "host": "mac-studio",
+                "command": "cd ~/code/acme-web && pnpm install --frozen-lockfile"
+              },
+              "isError": false
+            },
+            {
+              "name": "run_host_command",
+              "input": { "host": "mac-studio", "command": "cd ~/code/acme-web && pnpm test" },
+              "isError": true
+            },
+            {
+              "name": "run_host_command",
+              "input": {
+                "host": "mac-studio",
+                "command": "cd ~/code/acme-web && pnpm test --filter web"
+              },
+              "isError": false
+            },
+            {
+              "name": "run_host_command",
+              "input": { "host": "mac-studio", "command": "cd ~/code/acme-web && gh pr diff 482" },
+              "isError": false
+            },
+            {
+              "name": "run_host_command",
+              "input": {
+                "host": "mac-studio",
+                "command": "cd ~/code/acme-web && git checkout main"
+              },
+              "isError": false
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "turnId": "t1",
+          "content": "#482 looks safe: the web tests pass (the whole-repo run fails on the mobile package without its simulator, so I ran `pnpm test --filter web`), and the diff only touches the redirect after login. I put your checkout back on main.",
+          "steps": []
+        }
+      ]
+    }
+  ]
+}

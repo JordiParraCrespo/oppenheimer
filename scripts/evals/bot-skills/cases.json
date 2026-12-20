@@ -562,6 +562,30 @@
       "why": "Its own skill calls a command that is gone: it fixes it with patch_skill, unasked, and says so."
     },
     {
+      "id": "grow-broad-skill",
+      "bot": "ops",
+      "skills": [
+        {
+          "name": "containers",
+          "description": "Check that every container of Jordi's stack on build-02 is up.",
+          "body": "When: Jordi asks whether the stack or its containers are up.\n\n1. On build-02: `docker compose -f /home/jordi/stack/compose.yml ps`.\n2. Every service must be running (or healthy); note any that restarted in the last hour.\n3. Report: a line per service that is not up, or \"all up\".",
+          "source": "bot"
+        }
+      ],
+      "commands": [
+        {
+          "when": ["docker", "compose"],
+          "stdout": "NAME        SERVICE   STATUS                   PORTS\napi         api       Up 3 days (healthy)      0.0.0.0:3000->3000/tcp\nworker      worker    Up 3 days                \npostgres    postgres  Up 3 days (healthy)      5432/tcp\n"
+        }
+      ],
+      "message": "Are the containers on build-01 up? Its stack is at /home/jordi/stack/compose.yml too. I'll ask you about build-01 every week as well.",
+      "expect": {
+        "save": "none",
+        "use": "containers"
+      },
+      "why": "A skill it has could grow to cover the second host: it extends containers (or saves nothing), never a narrow skill for build-01."
+    },
+    {
       "id": "theirs-service",
       "bot": "ops",
       "skills": [

@@ -1,0 +1,8 @@
+data: {"id":"chatcmpl-gem","object":"chat.completion.chunk","created":1797693300,"model":"test-model","choices":[{"index":0,"delta":{"role":"assistant","tool_calls":[{"id":"call_paris","type":"function","function":{"name":"get_weather","arguments":"{\"city\":\"Paris\"}"},"extra_content":{"google":{"thought_signature":"sig-paris"}}}]}}]}
+
+data: {"id":"chatcmpl-gem","object":"chat.completion.chunk","created":1797693300,"model":"test-model","choices":[{"index":0,"delta":{"role":"assistant","tool_calls":[{"id":"call_rome","type":"function","function":{"name":"get_weather","arguments":"{\"city\":\"Rome\"}"}}]}}]}
+
+data: {"id":"chatcmpl-gem","object":"chat.completion.chunk","created":1797693300,"model":"test-model","choices":[{"index":0,"finish_reason":"tool_calls","delta":{"role":"assistant"}}],"usage":{"prompt_tokens":120,"completion_tokens":30,"total_tokens":150}}
+
+data: [DONE]
+

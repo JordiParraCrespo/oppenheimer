@@ -24,12 +24,12 @@
         "description": "Lists the person's projects."
       },
       {
-        "name": "start_session",
+        "name": "sessions_start",
         "group": "sessions",
         "description": "Starts a coding agent session on a host."
       },
       {
-        "name": "send_mail",
+        "name": "mail_send",
         "group": "mail",
         "description": "Sends an email from their Gmail."
       },
@@ -91,12 +91,12 @@
         "description": "Lists the person's projects."
       },
       {
-        "name": "start_session",
+        "name": "sessions_start",
         "group": "sessions",
         "description": "Starts a coding agent session on a host."
       },
       {
-        "name": "send_mail",
+        "name": "mail_send",
         "group": "mail",
         "description": "Sends an email from their Gmail."
       },
@@ -148,7 +148,7 @@
       "message": "What hosts do I have paired?",
       "want": {
         "answersQuestion": true,
-        "mentionsName": true
+        "getToKnow": true
       }
     },
     {

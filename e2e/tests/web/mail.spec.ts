@@ -137,7 +137,7 @@ test('a send card shows the message exactly as it will go, in the chat and in th
   ).json()) as { id: string };
   await insertPendingBotApproval(
     bot.id,
-    'send_mail',
+    'mail_send',
     'Reply from ana@acme.test to Bo Ruiz <bo@client.test>: "Re: Invoice 42", with 1 file(s)',
     { account: 'Work', kind: 'reply', body: REPLY.body, plan: REPLY },
   );

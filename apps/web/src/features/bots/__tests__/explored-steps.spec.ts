@@ -5,7 +5,7 @@ import { stepExplore, traceRuns } from '../lib/explored-steps';
 /**
  * Which of a bot's calls fold into its Explored line, and the runs its
  * trace draws. What breaks this: a call that changes something
- * (`start_session`, `send_mail`) folded in as though it only read; a run
+ * (`sessions_start`, `mail_send`) folded in as though it only read; a run
  * carried past a call that acts; the same thing read twice named twice; a
  * run still Exploring once the turn has ended, or when the call in flight
  * is not a read.
@@ -52,8 +52,8 @@ describe('stepExplore', () => {
   });
 
   it.each([
-    'start_session',
-    'send_mail',
+    'sessions_start',
+    'mail_send',
     'update_task',
     'remember',
     'delegate',
@@ -70,7 +70,7 @@ describe('traceRuns', () => {
       [
         step('a', 'get_session'),
         step('b', 'list_hosts'),
-        step('c', 'start_session'),
+        step('c', 'sessions_start'),
         step('d', 'send_to_session'),
         step('e', 'get_session'),
       ],
@@ -104,7 +104,7 @@ describe('traceRuns', () => {
     const reading = [step('a', 'get_session'), step('b', 'list_hosts', {}, null)];
     expect(traceRuns(reading, true)).toMatchObject([{ kind: 'explored', exploring: true }]);
     expect(traceRuns(reading, false)).toMatchObject([{ kind: 'explored', exploring: false }]);
-    const acting = [step('a', 'get_session'), step('b', 'start_session', {}, null)];
+    const acting = [step('a', 'get_session'), step('b', 'sessions_start', {}, null)];
     expect(traceRuns(acting, true)).toEqual([
       expect.objectContaining({ kind: 'explored', exploring: false }),
     ]);

@@ -52,7 +52,9 @@ import type {
   BotChannelChat,
   BotConversationRepositoryPort,
 } from '../../../apps/api/src/bots-chat/database/bot-conversation.repository.port';
+import type { BotFormRepositoryPort } from '../../../apps/api/src/bots-chat/database/bot-form.repository.port';
 import type { BotMessageRepositoryPort } from '../../../apps/api/src/bots-chat/database/bot-message.repository.port';
+import type { BotQuestionRepositoryPort } from '../../../apps/api/src/bots-chat/database/bot-question.repository.port';
 import type { BotTurnRepositoryPort } from '../../../apps/api/src/bots-chat/database/bot-turn.repository.port';
 import {
   type ChannelTurnLine,
@@ -109,7 +111,7 @@ const MAX_PARALLEL = 4;
 const MAX_TURNS = 10;
 const ACK_MAX = 280;
 const FALLBACK = 'Done, with nothing to say here.';
-const TOOLS = ['list_hosts', 'list_sessions', 'get_session', 'read_session', 'search_sessions'];
+const TOOLS = ['list_hosts', 'sessions_list', 'get_session', 'sessions_read'];
 const IDS = {
   organizationId: 'a0000000-0000-4000-8000-000000000001',
   botId: 'b0000000-0000-4000-8000-000000000001',
@@ -285,10 +287,11 @@ async function phoneOf(turn: Turn, c: Case): Promise<PhoneLine[]> {
     findHeldFor: async () => null,
   } as unknown as BotTurnRepositoryPort;
   const messages = { findTurnLines: async () => lines } as unknown as BotMessageRepositoryPort;
-  // No approval card waits in these cases, so the reply carries no link to one.
-  const approvals = {
-    findPending: async () => ({ isSome: () => false }),
-  } as unknown as BotApprovalRepositoryPort;
+  // No card waits in these cases, so the reply carries no link to one.
+  const none = { findPending: async () => ({ isSome: () => false }) };
+  const approvals = none as unknown as BotApprovalRepositoryPort;
+  const forms = none as unknown as BotFormRepositoryPort;
+  const questions = none as unknown as BotQuestionRepositoryPort;
   const config = { get: () => undefined } as unknown as ConfigService;
   // Every case is the owner's own chat, which never answers by voice.
   const voiceReplies = {
@@ -298,7 +301,7 @@ async function phoneOf(turn: Turn, c: Case): Promise<PhoneLine[]> {
     turns,
     messages,
     channel,
-    new BotHeldReplyResolver(turns, messages, approvals, config),
+    new BotHeldReplyResolver(turns, messages, approvals, forms, questions, config),
     voiceReplies,
   ).execute(new DeliverChannelReplyCommand({ turnId: entity.id }));
   return phone;

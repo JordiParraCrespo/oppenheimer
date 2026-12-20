@@ -24,7 +24,7 @@ Open a terminal, then wait for its prompt (`wait_for` on your first `type_in_ter
 
 <!-- fragment: cannot-open -->
 
-You cannot open a terminal: use one the person (or an earlier turn) opened, by its session id from list_sessions.
+You cannot open a terminal: use one the person (or an earlier turn) opened, by its session id from sessions_list.
 
 <!-- fragment: type-a-command -->
 

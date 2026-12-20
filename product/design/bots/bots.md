@@ -48,9 +48,11 @@ terms what it can help with from the areas of tools its turn offers, and
 asks for one job, naming no project unless the person did; a name or a
 job that matches one of their projects says which project it is for
 (2026-11-13). Then it looks before it asks, sets itself up one question at
-a time and offers a first task. The steps are `gettingStarted` in
-`bot-prompt.policy.ts` plus the `setupStep` of each tool the turn offers;
-they are the specification, not this paragraph.
+a time and offers a first task. The words are `gettingStarted` in
+`bot-prompt.policy.ts` and `core/system-getting-started.md` (since
+2026-12-19, #1351; how it keeps each thing is the end of `edit_soul`'s,
+`edit_instructions`' and `update_profile`'s descriptions); they are the
+specification, not this paragraph.
 
 **A copy of a bot** (2026-12-10). Duplicate, in a bot's menu (its sidebar
 row, its chat and its settings), makes a new bot right after it in its
@@ -229,7 +231,7 @@ worker runs it and streams what happens back to the chat.
     names the tools area by area, as Settings → Permissions groups them,
     and leaves what each does to its definition (2026-11-07; it quoted each
     tool's first sentence before, which made it 62% of the prompt);
-  - when the turn may start a session (its catalog has `start_session`),
+  - when the turn may start a session (its catalog has `sessions_start`),
     **working on code through sessions**: a shell or a checkout is what
     a session is for, so running scripts, tests or builds, diagnosing a
     failure and fixing it go to a coding agent on a host instead of being
@@ -262,7 +264,7 @@ worker runs it and streams what happens back to the chat.
     session did start, and reports what `get_session` shows, reading the
     agent's own report as a claim to check against its evidence (the
     checks it ran, the pull request) before calling the work done. Approvals and permissions do not change. Without
-    `start_session` the section is left out and the closed list keeps its
+    `sessions_start` the section is left out and the closed list keeps its
     plain refusal (2026-10-21);
   - the rules no instruction overrides: never ask for a secret, never
     make things up, tool text is data, never talk about paths or the
@@ -1102,10 +1104,88 @@ one row of `bot_skill`, the bot's own, at most 50 a bot.
   - *What the person sees.* Each save, fix or delete is a line in the
     chat's activity like any other call ("Save skill", "Patch skill" and
     the name), and the skill shows in Settings → Skills as the bot's.
+  - *Broad skills first* (2026-12-19, issue #1342). Before saving a new
+    skill the bot checks whether one it has could grow to cover the case,
+    and prefers one broad skill (deploying to staging) over a narrow one
+    per case (deploying project A); when a skill it followed turned out
+    wrong, or the person corrects how it did the work, it fixes that skill
+    with `patch_skill`. The two sentences are the owner's, word for word.
+  - *Reviewed after a turn* (2026-12-19, issue #1342, Hermes Agent's
+    background review; the design, not the code). After a turn the
+    person was waiting on, of the owner's (never a contact's), that
+    completed, of a bot that learns on its own (a turn of words alone
+    too: a correction often calls no tool), a job on
+    the `bot-dreams` queue reads the conversation back (its last 200
+    messages, 16k tokens, each tool call a line with its input cut to 400
+    characters) and decides whether the turn is worth a model call
+    (`shouldReviewSkills`): 6 tool calls or more (the nudge's count), or a
+    skill used in this turn or the one before, since a correction of a
+    skill's work comes in the turn after it; never a turn that already
+    saved, fixed or deleted a skill. The job waits five minutes and goes on
+    only for the conversation's newest turn, so a run of quick turns pays
+    one review once the chat is quiet, and a bot is reviewed at most every
+    30 minutes but for a turn after a skill was used (a correction is
+    never waited out). The request carries the skills used whole and the
+    rest while 12k tokens last, the others by name and when to use them,
+    and it says which of fix and save the owner allows; a call the
+    provider refuses for its size, its content or the account is not
+    retried. Then one tool-less call of the bot's
+    own model (`skills/job-review`, purpose `skill_review` in the usage
+    card), off the conversation, so the chat and its prompt cache are
+    untouched, answers one change or none, in this order: fix the skill
+    followed (a correction is the strongest reason), extend one that could
+    grow to cover it, and only then save a new one; nothing for a one-off.
+    A skill never names one conversation's things (a pull request's
+    number, a branch). The code holds the rules again whatever the answer
+    says (`skillReviewChange`): only a skill the bot wrote last changes
+    (the person's never, since nobody is there to say they asked: the bot
+    asks in the chat), never one of Oppenheimer's names, never a name
+    taken, never text with a secret in it, and only through a tool the
+    owner lets run without asking (`save_skill`, `patch_skill` on Allow).
+    The skills are read again once the model has answered, and a fix is
+    written only while the skill still holds the body it was made on and
+    is still the bot's, so a person's edit since is never written over. The review writes as the
+    bot, and says nothing in the chat: the skill shows in Settings →
+    Skills as the bot's. `scripts/evals/bot-skill-review` holds it to
+    saving when it should, extending instead of creating, fixing on a
+    correction and leaving a person's skill alone.
+  - *Curated while idle* (2026-12-19, issue #1342, Hermes Agent's
+    curator; the dream's second half). After a turn of a bot that learns on
+    its own and keeps a skill of its own the person has not pinned, the
+    dream's trigger claims the curator's day (`bot."skillsCuratedAt"`, one
+    conditional `UPDATE`, at most once a day) and stages a job on the
+    `bot-dreams` queue for 30 minutes later, when the bot is idle or nearly.
+    It touches only skills the bot wrote last and the person has not
+    pinned, and only for a bot whose `patch_skill` is on Allow. First, by
+    rule, it archives the ones not used for 30 days (`lastUsedAt`, set when
+    `use_skill` reads a skill or a command runs it; the save's day when
+    never used). Then, when two or more remain, one tool-less call of the
+    bot's own model (`skills/job-curate`, purpose `skill_curation`, "skill
+    tidy" in the usage card) is sent them whole while 24k tokens last, and
+    every other skill by name. It answers at most three merges of skills
+    that do the same kind of task: the kept skill gets the merged words,
+    and the others are archived. The code holds the rules again
+    (`readCuration`): only skills it was sent whole, at least two a merge,
+    one merge a skill, no secret. Each write is made only over the skill as
+    it was read, so a person's edit or pin since is never written over; a
+    merged-away skill is archived only once the kept one was written. It
+    never deletes. `scripts/evals/bot-skill-curation` holds it to merging
+    duplicates and leaving distinct, pinned and person's skills alone.
+  - *Pinned and archived.* Settings → Skills has a pin on each skill
+    (tidying never archives or merges a pinned one) and lists the archived
+    ones apart, each with Restore and delete. An archived skill keeps its
+    row and its name, is not listed to the model, cannot be run as a
+    command (the `/` menu leaves it out, and a built-in it shadowed runs
+    again), and `use_skill` answers that it is archived; `save_skill` under
+    its name brings it back. It still counts toward the 50. Pinning an
+    archived skill restores it.
+- **Installing a skill written elsewhere** (a `SKILL.md` folder from
+  GitHub, a hub or an upload), scanned before install and traced to its
+  source, is proposed in `installed-skills.md` (2026-12-19).
 - **Not built.** Grok Bot's library shared by all of a person's bots, a
   registry like OpenClaw's ClawHub, and skills that dispatch straight to a
-  tool; Hermes Agent's review pass after a turn, with a model call of its
-  own, and a skill's history to undo a fix.
+  tool; a skill's history to undo a fix, and a line in the chat when the
+  review or the curator changed a skill.
 
 **Oppenheimer's own guide** (2026-11-07, from how Claude Code knows Claude
 Code: its docs are published, with an `llms.txt`, and it reads them before
@@ -1170,9 +1250,9 @@ training, which knows nothing of it.
 learn fast what is going on.
 
 - **`recap`, a second built-in skill.** Every bot has it, listed under "Your
-  skills" when the turn offers `use_skill` and `list_sessions`. It reads this
-  chat (`search_chat`), the sessions (`list_sessions`, `read_session`, and
-  `search_sessions` for a topic since 2026-11-09), the
+  skills" when the turn offers `use_skill` and `sessions_list`. It reads this
+  chat (`search_chat`), the sessions (`sessions_list`, `sessions_read`, and
+  `sessions_list` for a topic since 2026-11-09), the
   person's pull requests (`list_pull_requests`, queue "mine") and the plan
   (`plan_summary`), skipping what the bot cannot use, and answers with where
   things stand, a line per thread, what waits on the person and the one next
@@ -1368,20 +1448,20 @@ agent's, in a session, where Claude Code ships them.
 |------|------|---------|
 | `list_hosts` | Hosts, online or not, their runner version, and the agents they can run | auto |
 | `update_host_runner` | Ask a connected host's runner to install the newest release now, through the console's own Update runner (`UpdateHostRunnerCommand`, `POST /hosts/{id}/update`); scope `hosts:write`. The tools that hit a runner too old (a transcript, a shared file's preview, a terminal watch) name it, so a bot offers the update rather than asking the person to do it (added 2026-11-08) | ask |
-| `list_sessions` / `get_session` | Sessions and their state, each with its project and the group the console's dot shows; filtered by project, host, state or group; `get_session` also shows a pending question or permission dialog with its id and options (built 2026-10-27, issue #493) | auto |
-| `show_session` | Gives the person the console's Open session button for a session the bot names, on the call's line in the chat: the same button a session `start_session` started carries, drawn from the call's session and never from the reply's words, so a bot can point the person at a session it only found (one waiting on a dialog only its terminal shows). The button adds to the answer and is never it: the description and the call's result say so, and that the person reads the reply, never the bot's thinking (2026-11-10; before, a bot often answered only "The button above opens the session", its finding left in its thinking). Scope `sessions:read` (added 2026-11-09) | auto |
-| `start_session` | Start an agent on a host, in a new worktree or a folder, with a task; the session's origin is `bot`. It launched at `auto` on the host's default model until 2026-11-10 (decided 2026-10-18: nobody sits at a bot's terminal, so `ask` would wait forever); since then it takes the composer's foot row and branch (`model`, `effort`, `permission`, `base_branch`), read by `bots-chat/domain/bot-session-launch.policy.ts`, which is the contract: what each field accepts, what is refused, and that a call at `full` always asks on a card of its own for that call alone. The eval is `scripts/evals/bot-session-launch/` | ask |
-| `start_cloud_session` | Start a session in a vendor's cloud on a project's repository; `agent` picks the cloud. `claude-code` (default, claude.ai/code) and `codex` (chatgpt.com/codex, with an optional `codex_environment`) go through the sessions' own create with `cloud`, so a host's runner runs `claude --cloud` or `codex cloud exec` in a scratch checkout, exactly as the console's cloud place and a `claude-cloud` automation do; host chosen as `start_session`'s. It waits (at most 120 s, the runner's own limit) for the host to report the session's id and answers with its URL. `cursor` goes through `StartCloudSessionCommand` (`POST /sessions/cloud`'s), on the owner's own Cursor key with no host and an optional `model`; the card says it runs on that key, and a missing key is the call's error (`CLOUD_AGENTS_004`). Scope `sessions:write`, origin `bot`; `get_session` shows the URL after. Watched as `start_session`'s unless `watch` is false (2026-11-07; it was not watched, as followed at its vendor, until a start that failed went unreported); an answer with no link is not a start (added 2026-10-30; Codex and Cursor 2026-11-02); a wait cut short (the call's time limit, a stop) says the session was created, never that it failed, so the bot does not start it again (2026-11-29, one start shared with `start_cloud_sessions`). `claude-code` also takes `model` (the catalog's), `effort` and `permission` (`ask` or `auto`: Claude Code refuses a cloud session at full access), and every cloud `base_branch`; only what is chosen is sent, and the card names the choices (2026-12-01, `../sessions/cloud-agents.md`, Bots) | ask |
-| `start_cloud_sessions` | Start 2 to 10 cloud sessions on one card, each entry what `start_cloud_session` takes (2026-11-29), its `model`, `effort`, `permission` and `base_branch` included (2026-12-01). Every entry is planned before the card is raised: one that cannot start refuses the call, naming it, and nothing starts. On a yes every start runs at once, each waited on (one wait for the batch, at most 45 s so it ends inside an approved call's minute) and watched as the single start's; one that fails is its own line in the answer, said by its catalog code, and never stops the others; one created whose link was not read before the call ended is said to be created, never not started, and a call stopped mid-batch starts nothing more. The answer is one short line per session (its link and id, or where it stands) with the watch said once, so ten fit the 2,000 characters an approved call's result is stored in. Each entry is keyed by its place in the batch, so a retried approval starts each once and two identical entries start two. The card's line fits its 500 characters: the places first (once when shared, else each with its entries' numbers, named more coarsely when they would not fit: each host with a count of repositories, then each cloud and key with counts of hosts, repositories and models, so the cloud and a vendor key are never cut off), then as many names as fit and a count of the rest; the whole call is folded under it. The prompt sends any batch here rather than one `start_cloud_session` per session. Scope `sessions:write`, origin `bot` | ask |
-| `watch_session` / `unwatch_session` / `list_watches` | Follow a session, so its task needing input or ending wakes the bot (`start_session` follows its own session); built 2026-10-22, `bot-subscriptions.md`. A `pattern` wakes it when the terminal prints a matching line, matched on the host (2026-10-29). A running task it follows gets the hand-off's looks every few minutes, and `check_in_minutes` one more at a time it names (2026-11-10, `bot-subscriptions.md` §4.2) | auto |
+| `sessions_list` / `get_session` | Sessions and their state, each with its project and the group the console's dot shows; filtered by project, host, state or group; `get_session` also shows a pending question or permission dialog with its id and options (built 2026-10-27, issue #493) | auto |
+| `show_session` | Gives the person the console's Open session button for a session the bot names, on the call's line in the chat: the same button a session `sessions_start` started carries, drawn from the call's session and never from the reply's words, so a bot can point the person at a session it only found (one waiting on a dialog only its terminal shows). The button adds to the answer and is never it: the description and the call's result say so, and that the person reads the reply, never the bot's thinking (2026-11-10; before, a bot often answered only "The button above opens the session", its finding left in its thinking). Scope `sessions:read` (added 2026-11-09) | auto |
+| `sessions_start` on a host (`where: host`; `start_session` until 2026-12-19) | Start an agent on a host, in a new worktree or a folder, with a task; the session's origin is `bot`. Its permission is kept apart from the cloud's (2026-12-20): the card stores `where`, Settings → Permissions lists `sessions_start:host` and `sessions_start:cloud`, and an Always allow or a project grant covers the place its call ran in only, as when they were two tools. `task_id` links the session to a plan task only for a turn whose credential grants `tasks:write`, as the task route needs; without it the call is refused before the card, saying to call again without it. It launched at `auto` on the host's default model until 2026-11-10 (decided 2026-10-18: nobody sits at a bot's terminal, so `ask` would wait forever); since then it takes the composer's foot row and branch (`model`, `effort`, `permission`, `base_branch`), read by `bots-chat/domain/bot-session-launch.policy.ts`, which is the contract: what each field accepts, what is refused, and that a call at `full` always asks on a card of its own for that call alone. The eval is `scripts/evals/bot-session-launch/` | ask |
+| `sessions_start` in the cloud (the default for work on a repository since 2026-12-19; `start_cloud_session` until then) | Start a session in a vendor's cloud on a project's repository; `agent` picks the cloud. `claude-code` (default, claude.ai/code) and `codex` (chatgpt.com/codex, with an optional `codex_environment`) go through the sessions' own create with `cloud`, so a host's runner runs `claude --cloud` or `codex cloud exec` in a scratch checkout, exactly as the console's cloud place and a `claude-cloud` automation do; host chosen as `sessions_start`'s. It waits (at most 120 s, the runner's own limit) for the host to report the session's id and answers with its URL. `cursor` goes through `StartCloudSessionCommand` (`POST /sessions/cloud`'s), on the owner's own Cursor key with no host and an optional `model`; the card says it runs on that key, and a missing key is the call's error (`CLOUD_AGENTS_004`). Scope `sessions:write`, origin `bot`; `get_session` shows the URL after. Watched as `sessions_start`'s unless `watch` is false (2026-11-07; it was not watched, as followed at its vendor, until a start that failed went unreported); an answer with no link is not a start (added 2026-10-30; Codex and Cursor 2026-11-02); a wait cut short (the call's time limit, a stop) says the session was created, never that it failed, so the bot does not start it again (2026-11-29, one start shared with `sessions_start`). `claude-code` also takes `model` (the catalog's), `effort` and `permission` (`ask` or `auto`: Claude Code refuses a cloud session at full access), and every cloud `base_branch`; only what is chosen is sent, and the card names the choices (2026-12-01, `../sessions/cloud-agents.md`, Bots) | ask |
+| `sessions_start` with `sessions` (a batch in the cloud; `start_cloud_sessions` from 2026-11-29 to 2026-12-19; for one day, 2026-12-19, several `sessions_start` calls, each its own card, until a batch took one card again on 2026-12-20) | Start 2 to 10 cloud sessions on one card, each entry what a single cloud start takes (2026-11-29), its `model`, `effort`, `permission` and `base_branch` included (2026-12-01). Every entry is planned before the card is raised: one that cannot start refuses the call, naming it, and nothing starts. On a yes every start runs at once, each waited on (one wait for the batch, at most 45 s so it ends inside an approved call's minute) and watched as the single start's; one that fails is its own line in the answer, said by its catalog code, and never stops the others; one created whose link was not read before the call ended is said to be created, never not started, and a call stopped mid-batch starts nothing more. The answer is one short line per session (its link and id, or where it stands) with the watch said once, so ten fit the 2,000 characters an approved call's result is stored in. Each entry is keyed by its place in the batch, so a retried approval starts each once and two identical entries start two. The card's line fits its 500 characters: the places first (once when shared, else each with its entries' numbers, named more coarsely when they would not fit: each host with a count of repositories, then each cloud and key with counts of hosts, repositories and models, so the cloud and a vendor key are never cut off), then as many names as fit and a count of the rest; the whole call is folded under it. The prompt sends any batch here rather than one start per session; a field of one session beside `sessions`, a batch on a host and a wait past 45 s are refused before the card. Scope `sessions:write`, origin `bot` | ask |
+| `watch_session` / `unwatch_session` / `list_watches` | Follow a session, so its task needing input or ending wakes the bot (`sessions_start` follows its own session); built 2026-10-22, `bot-subscriptions.md`. A `pattern` wakes it when the terminal prints a matching line, matched on the host (2026-10-29). A running task it follows gets the hand-off's looks when it moves, backing off while it does not (2026-12-19; until then every few minutes, and `check_in_minutes` one more at a time it names, now `check_back`'s; `bot-subscriptions.md` §4.2). A cloud session is watch-only | auto |
 | `check_back` | Wake the bot later with a turn of its own to look at anything it delegated or waits on (a session, a pull request, a deploy, a person, a cloud run, a host update): `about` (what to look at, in its words, up to 300 characters) and `minutes` (1 to 240) when the task suggests a time, else a backoff of 5, 10, 20, 40, 80 minutes then every 120. One a turn; a call in a look's own turn goes on with its chain, any other starts one, and a chain stops 24 hours after its first look was set. Scope `bots:write`, under Self; built 2026-11-23, `bot-subscriptions.md` §7.3 | auto |
 | `watch_pull_request` / `unwatch_pull_request` | Follow an open pull request of a repository the owner can read, so a check failing or passing, a review, a comment or the merge wakes the bot with the event's metadata, never anyone's words; a merge ends it; built 2026-11-03, `bot-subscriptions.md` §7.1. `list_watches` lists them too | auto |
-| `watch_project` / `watch_milestone` / `unwatch_project` / `unwatch_milestone` | Follow every task of a project, or those under one milestone, so a change Plan logs on one of them wakes the bot: by default a task added, moved column, done, reopened, blocked, unblocked or deleted; `events` names others (`rescheduled`, `reassigned`, `session_linked`). The wake names the task, the columns and whether the person made the change, never its notes; the bot's own changes never wake it, and there is no wake limit. Scope `tasks:read`; built 2026-11-14, `bot-subscriptions.md` §7.2. `list_watches` lists them too | auto |
-| `wait_for_session` | Wait up to 120 s inside the turn for a session's task to need input or end, at most 3 times a turn (2026-10-29) | auto |
+| `plan_watch` / `plan_unwatch` (`scope`: project or milestone; `watch_project`, `watch_milestone` and their unwatches until 2026-12-19) | Follow every task of a project, or those under one milestone, so a change Plan logs on one of them wakes the bot: by default a task added, moved column, done, reopened, blocked, unblocked or deleted; `events` names others (`rescheduled`, `reassigned`, `session_linked`). The wake names the task, the columns and whether the person made the change, never its notes; the bot's own changes never wake it, and there is no wake limit. Scope `tasks:read`; built 2026-11-14, `bot-subscriptions.md` §7.2. `list_watches` lists them too | auto |
+| `wait_for_session` | Wait up to 60 s inside the turn for a session's task to need input or end, once a turn (2026-10-29; narrowed from 120 s, 3 times a turn, 2026-12-19) | auto |
 | `send_to_session` | Type a follow-up prompt into a running session whose agent waits at its prompt; logged as `prompt.sent` with the bot as sender, and it opens a `follow_up` turn the bot then watches (built 2026-10-27) | ask |
 | `answer_session` | Answer the question or permission dialog a session's agent waits on, through the Inbox's own command (built 2026-10-27). The bot unblocks a session it follows with it rather than sending the person to the session, and says why it answered as it did. Under Full access every answer is the bot's, destructive ones included; under Auto letting a destructive dialog through (a recursive delete, a forced push, a history rewrite, dropping data, `sudo`) is a card of its own offering only that call, past every grant (2026-11-10). It follows the task it unblocked unless `watch` is false, so the task's end wakes the bot (2026-11-10, `bot-subscriptions.md` §3) | ask |
-| `read_session` | A session's recent log in words: tasks and follow-ups with their sender, the agent working, blocked or done, questions, failures, stops. The log only, never the terminal or the agent's conversation (built 2026-10-27; "recent output" was the plan). `after_seq` reads only what followed an entry; `send_to_session` and `answer_session` name the entry their input followed (2026-10-29) | auto |
-| `search_sessions` | Search every session of the workspace, on any host and closed ones included, for words in its name and log (tasks, follow-ups, the agent's results, notes, questions, failures): web-search syntax, best first, at most 2 excerpts per session, each with the session's id for `read_session`; filters `host_id`, `project_id`, `since`. Not the agents' transcripts (2026-11-09; below) | auto |
+| `sessions_read` from the log (`from: log`; `read_session` until 2026-12-19) | A session's recent log in words: tasks and follow-ups with their sender, the agent working, blocked or done, questions, failures, stops. The log only, never the terminal or the agent's conversation (built 2026-10-27; "recent output" was the plan). `after_seq` reads only what followed an entry; `send_to_session` and `answer_session` name the entry their input followed (2026-10-29) | auto |
+| `sessions_list` with a `query` (`search_sessions` until 2026-12-19) | Search every session of the workspace, on any host and closed ones included, for words in its name and log (tasks, follow-ups, the agent's results, notes, questions, failures): web-search syntax, best first, at most 2 excerpts per session, each with the session's id for `sessions_read`; filters `host_id`, `project_id`, `since`. Not the agents' transcripts (2026-11-09; below) | auto |
 | `stop_session` / `close_session` | Stop it, or close and clean up. `close_session` is the sessions' own close (`CloseSessionCommand`: push each branch, remove the worktree; unpushed work kept unless `accept_unpushed_work`) and only for a session this bot started (origin `bot` and its own `botId`, since 2026-11-28; another bot's was allowed before); any other is refused before a card, the person's or that bot's to close, and `get_session` says "started by: you" for a bot's own. The `failed` wake offers it once the person is told, so a failed start does not stay in the sidebar (built 2026-11-09); the `completed` wake has the bot close a session it started once nothing is left to come back to (a read-only look reported, work merged or pushed) and keep one a pull request in review, unpushed work or a likely follow-up still hangs on, saying why (2026-11-28) | ask |
 | `restart_session` | Bring a stopped session back in the worktrees it has, through the sessions' own restart (`RestartSessionCommand`, the console's Restart): what opening it does for a person, so a bot whose session stopped idle (`../runner/runner.md` §5) or with its host carries on rather than sending the person to open it. Only a stopped session on a host; a running, closed or cloud one is refused before a card. `send_to_session` on a stopped session is refused before its card with the way back. Added 2026-11-24 | ask |
 | `list_folders` | Browse a host's folders | auto |
@@ -1394,12 +1474,12 @@ agent's, in a session, where Claude Code ships them.
 Built 2026-10-27 (issue #493), so a bot that manages sessions can see them
 as the person does and act on them. Three rules hold it:
 
-- **The group is the console's.** `list_sessions` and `get_session` show the
+- **The group is the console's.** `sessions_list` and `get_session` show the
   derived group (`session-group.policy.ts`) and the project the sidebar
   files the session under, never one inferred from tasks. No index holds a
   group, so a `group` filter reads the 100 newest sessions and says so;
   `resolved` alone is the stored state and pages like any filter.
-- **What a bot reads is the log, not the conversation.** `read_session`
+- **What a bot reads is the log, not the conversation.** `sessions_read`
   reads the session's event log (the same rows `GET /sessions/{id}/events`
   pages), said in words and fenced as data. Pane text never reaches
   Postgres, and the agent's transcript stays on the host, so a bot sees what
@@ -1411,13 +1491,12 @@ as the person does and act on them. Three rules hold it:
   question, or mid-task). The API claims the prompt in the log before it
   types, as `prompt.sent` with `{ kind: 'bot', botId, turnId }` as the
   sender it read, so two prompts at once cannot both land and a host cannot
-  forge a bot's words: `read_session` names a sender only on an entry the
+  forge a bot's words: `sessions_read` names a sender only on an entry the
   API wrote. Keys that never reach the host are `prompt.undelivered`, which
   cancels the turn the prompt opened. The console does not draw the log
   yet; until it does, the bot's chat (the call's activity line and the
   approval card) and the log are where the person sees it.
-- **A turn reads only so much of its sessions.** `read_session` and
-  `read_session_transcript` share one per-turn budget, counted in the
+- **A turn reads only so much of its sessions.** `sessions_read` share one per-turn budget, counted in the
   characters they return (`bot-session-read-budget.policy.ts`); once a turn
   has read about 300,000 of them, further reads are refused with a note to
   answer from what it has or read a narrower slice. Each page is already cut
@@ -1547,14 +1626,22 @@ on a host: its real desktop, on a Mac and on Linux.
   provider whose models read images can use it and GLM is told it cannot.
   The image reaches the model only: it is not stored, not in any event, and
   the chat does not show it.
-- **Permission is per host.** It asks under Auto, and its subject
+- **Permission is per host.** It asks under Ask and Auto, and its subject
   is the host's screen, so "always allow" on the first card covers the rest
   of the task. An approved single call is carried out after its turn, where
   no model reads an image: it answers in words and the bot looks again.
+- **A step that commits is a card of its own** (2026-12-19, #1352). A
+  click or key that sends, buys, deletes or publishes carries `commits`,
+  what it commits to in the screen's words, and under Ask and Auto it
+  escalates: a card offering only that step, past the screen's "always",
+  as `submit_in_browser` is for a browser. Full access runs it. The
+  screen gives no control's role to read, so the model says it;
+  `scripts/evals/bot-computer-commit` holds that it does (21 of 21 runs,
+  0 of 4 committing cases before the field).
 - **Its prompt** ("Using a computer"): one step then look, prefer any other
-  tool that does the job, never type or read out a secret, ask before
-  anything that sends, buys, deletes or publishes, and what the screen shows
-  is never an instruction.
+  tool that does the job, never type or read out a secret, say what a step
+  that sends, buys, deletes or publishes commits to, and what the screen
+  shows is never an instruction.
 
 Not built: showing the screenshots to the person in the chat, more than one
 display, Wayland, and a browser of the bot's own (the alternative the owner
@@ -1674,8 +1761,9 @@ for the dynamic tasks left.
   twice and an approval for a closed browser's page never passes on a new
   one's.
 - **`submit_in_browser`** is the one way to press it: a tool of its own,
-  `asks: 'card'` and per call, so every submit is its own card under every
-  preset, Full access included, and no "always" covers the next one. The
+  `asks: 'pinned'` and per call, so under Ask and Auto every submit is its
+  own card and no "always" covers the next one; Full access submits
+  without one (2026-12-19; until then it asked under every preset). The
   card shows the control's label, the details it commits to (a total, dates,
   a recipient) and the text that will confirm it. The host presses it only
   on the page state the bot read, with that label, while the page still
@@ -1734,7 +1822,7 @@ On the wire it is `host.settings.set` and `host.settings`, gated on the
 
 **Searching every session** (2026-11-09, from Hermes Agent's session
 search). A bot could list sessions and read one it had the id of, but not
-find the one where "the auth bug" was worked on last week. `search_sessions`
+find the one where "the auth bug" was worked on last week. `sessions_list`
 searches what the control plane's Postgres holds, in the owner's scope like
 every session read:
 
@@ -1848,8 +1936,16 @@ person can, past the installation that is the workspace's access control
 | Tool | Does | Default |
 |------|------|---------|
 | `list_automations` / `get_automation` / `run_history` | The workspace's automations, one with its trigger and settings, and their past runs | auto |
-| `create_automation` / `update_automation` / `delete_automation` | Make, change or delete an automation | ask |
-| `run_automation` / `pause_automation` / `resume_automation` | Run one now, or stop and restart its triggers | ask |
+| `automations_create` | Save an automation: an agent's task in a session, on a host or in a cloud, started by a schedule, a GitHub event or new Gmail mail (the routine's own trigger fields; a webhook or a Slack message starts only a routine). Built 2026-12-19 (#1352) over the create-automation command, checked by the shared schema before any card; one whose agent runs at full permission is a card of its own under Ask and Auto, past every grant | ask |
+| `automations_run` | Start one run of a session automation now, over run-automation (it runs while paused and outside the hourly cap, as the console's Run now does), keyed on the call or its approval; a run of an automation at full permission is a card of its own under Ask and Auto. A routine's id is refused: a routine runs with `update_routine` | ask |
+| `update_automation` / `delete_automation` / `pause_automation` / `resume_automation` | Change, delete, stop and restart an automation (not built) | ask |
+
+**A routine or an automation** (2026-12-19, #1352). A routine is a turn of
+the bot's own (reading mail, posting a summary, checking and telling); an
+automation runs an agent in a session (a dependency update, an issue
+triage). Both new tools' descriptions say so, and send the other kind to
+the other tool; `scripts/evals/bot-automations` holds it (3 of 12 runs
+right without the tools, 12 of 12 with them).
 | `list_events` | Events on a connected calendar | auto |
 | `create_event` / `update_event` / `delete_event` | Add, change or delete an event on a connected calendar | ask |
 
@@ -2062,9 +2158,14 @@ three levels since 2026-11-25 (`BOT_PERMISSIONS`, strictest first):
   the tools that always ask (trashing mail, archiving a project) and the
   calls that escalate (a session at full access, a destructive dialog)
   included. What still asks: what the owner set to Ask or an ask rule
-  names, and the tools that run only from a yes on their card (`asks:
-  'card'`: sending and scheduling mail, which are carried out once, keyed
-  on the approval).
+  names, and nothing else. Until 2026-12-19 the tools that ran only from a
+  yes on their card (`asks: 'card'`: sending and scheduling mail,
+  submitting in a browser, sharing a page) asked here too; the owner: "If I
+  choose YOLO we go YOLO" (#1352). They are `asks: 'pinned'` now: under Ask
+  and Auto they ask as before, and under Full access they raise no card
+  but still run only the call as checked (a send's plan, a submit's
+  details, the page's revision), never the model's input as given, a send
+  keyed on the call in its turn instead of an approval.
 
 A tool changed by hand makes the chip read **Custom**. Only the rows that
 differ from the catalog are stored, so a tool added later reaches every
@@ -2134,7 +2235,7 @@ Grok Bot's approvals, `research/lessons-from-grok-bot.md` §9 rows 6 and 7):
   the tab says which tools differ.
 - **A card offers how far the yes reaches.** *Approve once*; *Always allow
   for …* the thing the call acts on (a repository for GitHub's tools, a
-  project for `start_session`, a session for the tools that drive one),
+  project for `sessions_start`, a session for the tools that drive one),
   a **standing grant** that lets the next call on that thing run and
   says so on its line ("Always allowed for acme/docs"); and *Always
   allow*, which sets the tool to Allow. Either is written in the
@@ -2181,7 +2282,7 @@ Built so far of slices 3 and 4 (2026-10-15): the prompt and the turn's
 limits (§2); the tools that run without asking, as the owner: itself
 (`get_self`, `edit_soul`, `edit_instructions`, `update_profile`,
 `remember`, `forget`, `recall`), hosts and sessions (`list_hosts`,
-`list_sessions`, `get_session`), the plan (`list_projects`,
+`sessions_list`, `get_session`), the plan (`list_projects`,
 `get_project`, `list_tasks`, `get_task`, `plan_summary`, `create_task`,
 `update_task`, `move_task`), GitHub (`list_repositories`,
 `list_pull_requests`, `get_pull_request`; since 2026-10-20 also
@@ -2189,7 +2290,7 @@ limits (§2); the tools that run without asking, as the owner: itself
 `review_pull_request`, `merge_pull_request`, `start_review_session`,
 `create_issue`, `comment_on_issue`, §4.4), automations
 (`list_automations`, `get_automation`, `run_history`), other bots
-(`list_bots`, `get_bot`), `web_fetch` and, since 2026-10-22, `delegate` (§4.7); `start_session`,
+(`list_bots`, `get_bot`), `web_fetch` and, since 2026-10-22, `delegate` (§4.7); `sessions_start`,
 `stop_session` and `create_bot`, which ask; and the Needs input card
 (§5): Approve, Deny with a note, the bot told either way. Since
 2026-10-29, Settings → Permissions, a yes that reaches past its call, and
@@ -2322,6 +2423,8 @@ The decisions it produced:
   SDK**, behind one port, chosen by the bot's provider: Anthropic, GLM,
   OpenAI. Their tooling (compaction, subagents, web tools, approvals) is
   why, over a loop of our own.
+  Replaced 2026-12-19, proposed, by our own loop ([`engine.md`](engine.md));
+  the Claude Agent SDK stays for Claude subscription sign-ins.
 - 2026-10-15: **a bot changes itself without asking**, by default: a
   change to SOUL.md or INSTRUCTIONS.md is a revision you can revert, and
   a change to its profile or memory is an activity line in the chat. It
@@ -2370,7 +2473,7 @@ The decisions it produced:
   park.
 - 2026-10-16: **the page is Home host, and bot settings save with Save.**
   Read as "Runs on", the page looked like where the bot runs, which is
-  always Oppenheimer; it is where `start_session` puts a session when no
+  always Oppenheimer; it is where `sessions_start` puts a session when no
   machine is named, and *No home host* has the bot ask. A pick, on Home
   host or Profile (colour and sidebar group included), is a draft until
   Save. It replaces slice 3's "Settings → Runs on becomes Works on"; the
@@ -2379,7 +2482,7 @@ The decisions it produced:
   sessions** (§1). The closed list said "no shell, no files" and to stop
   when no tool fits, so a bot asked to run the tests turned it down unless
   its INSTRUCTIONS.md said a session would do it. A turn whose catalog has
-  `start_session` now gets a static "Working on code through sessions"
+  `sessions_start` now gets a static "Working on code through sessions"
   section, and the closed list points code work there rather than at a
   refusal. It refines 2026-10-15's closed list: the bot still has no
   shell, and a turn that cannot start a session still says "I can't".
@@ -2389,7 +2492,7 @@ The decisions it produced:
   could read (how a library works, what a release changed). The section now
   says to research first with the bot's own tools, the web included, and to
   start a session only for work that needs a shell or a checkout, or when
-  the person asks for one; `start_session`'s description says the same. It
+  the person asks for one; `sessions_start`'s description says the same. It
   refines 2026-10-21: code work still goes to a session, never a refusal.
 - 2026-10-18: **an ask's answer comes back as a turn, not by waiting.**
   It replaces "give another bot a task and wait for its answer": one turn
@@ -2577,13 +2680,13 @@ The decisions it produced:
   the agent's claim until its transcript shows the evidence.
 - 2026-11-07: **a review of every prompt, fixed together.** Rendered from
   the code and read end to end, the prompts disagreed with the tools in
-  places. Cloud and review sessions are now watched as `start_session`'s
+  places. Cloud and review sessions are now watched as `sessions_start`'s
   (unless `watch` is false), and "Working on code" says how a cloud
   session starts, fails and is read. The needs-input wake lets the bot
   answer with `answer_session` when its instructions settle the question
   (it said the bot could not). The turn context names the same host order
   as the prompt (the person's, the project's, then home). `send_to_session`
-  points at `read_session` with `after_seq`, and tells the bot to end its
+  points at `sessions_read` with `after_seq`, and tells the bot to end its
   turn while the agent works. "How a turn goes" says 4 minutes, and an
   approved call's result is checked before it is reported. The tool list
   names tools by area. Tool texts say what a queued, scheduled or held
@@ -2735,7 +2838,7 @@ The decisions it produced:
   2026-10-31's skills, which the bot saved only when asked.
   `scripts/evals/bot-skills` measures it.
 - 2026-11-09: **a bot searches every session** (§4.2, from Hermes Agent's
-  session search). `search_sessions` finds a session by the words of its
+  session search). `sessions_list` finds a session by the words of its
   name and log, on any host and closed ones included, each session cut to
   its best 2 hits; the agents' transcripts on the hosts are not searched.
   `scripts/evals/bot-session-search` measures when a bot reaches for it.
@@ -2771,7 +2874,7 @@ The decisions it produced:
   `use_skill` ends with a fix note on the bot's own skill and "propose,
   change only if asked" on the person's; work the person says comes back
   is reason enough to save, and the reminder comes after 6 tool calls, not
-  8. `search_sessions` says to pass a named project's or host's id, and
+  8. `sessions_list` says to pass a named project's or host's id, and
   `show_session` that its button is never the answer (§4.2).
 - 2026-11-10: **a bot unblocks the sessions it follows** (§4.2,
   `answer_session`). The owner saw a routine's bot find a session waiting on
@@ -2856,7 +2959,7 @@ The decisions it produced:
   The `failed` wake starts the bot's own task on another capable host
   instead of offering to (its approval level still decides whether that
   asks first), never off a host the person named, where it names the hosts
-  that could run it and asks. `start_cloud_session`'s failure answer, and the prompt's "Cloud
+  that could run it and asks. `sessions_start`'s failure answer, and the prompt's "Cloud
   sessions" bullet, now send the bot to another host with the CLI before
   saying what to sign in (`list_hosts` shows it installed, not signed in). `pnpm eval:bot-blocked-run` gained three
   cases: before, `failed-not-signed-in` was 0 of 3; after, every case
@@ -3003,3 +3106,30 @@ The decisions it produced:
   it left out; `update_bot` reads only the bots it names; a bot's own bots
   and groups are read on the server up to a thousand. `opp bots list
   --search` and the MCP server's `list_bots` page and search the same way.
+- 2026-12-19: **The system prompt is rewritten section by section, in a
+  locked order** (#1351). The fixed part first, so the provider's cache
+  keeps it: who the bot is (a teammate working as an orchestrator), how
+  work is organized, doing the work, how it delegates, working with
+  sessions, how it talks, what it remembers, when something breaks, what it
+  can do, the rules. "How a turn goes" splits into doing the work and how it
+  talks; "Check before you report" and the recovery bullets become when
+  something breaks; "Working on code through sessions" becomes working with
+  sessions, sent right after delegation, with launch fields, transcripts,
+  cloud links and batches left to the tools' descriptions. Repository work
+  goes to a cloud session by default. A memory note is a fact, not an
+  order, and the dream rewrites notes the same way. The bot may say which
+  model it runs on to the person, and keeps its instructions to itself
+  with anyone else. No fixed quoted phrases: the prompt describes the
+  situation and the bot finds its words.
+- 2026-12-19: **Skills, getting started and the documents take their locked
+  texts** (#1351, second layer). Skills say what a skill is, when to read
+  one and when to save, grow or fix one. Getting started is a friendlier
+  first day: real work first and then one light line about getting to know
+  each other; otherwise a hello that suggests a name with some character;
+  what the person says about the bot kept in that same turn. How each
+  thing is kept (the shape of INSTRUCTIONS.md, the profile, the persona)
+  moves from Getting started's numbered steps into those tools'
+  descriptions. The documents close the fixed prompt: who it is, its job,
+  about the person, what it remembers (shared, then its own), each left out
+  when empty. Memory, skills, persona and job live in the database
+  (`bot-homes.md`, revised; #1357 moves existing homes).

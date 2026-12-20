@@ -26,7 +26,7 @@ function tool(over: Partial<BotToolSetting> & { name: string }): BotToolSetting 
 
 const editSoul = tool({ name: 'edit_soul', description: 'Rewrites your SOUL.md.' });
 const sendMail = tool({
-  name: 'send_mail',
+  name: 'mail_send',
   group: 'mail',
   description: 'Sends an email.',
   decision: 'ask',

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   classifyTool,
   fieldOf,
+  humaniseBotToolName,
   humaniseToolName,
   todosOf,
   toolIcon,
@@ -160,5 +161,25 @@ describe('the origin’s reading of a tool the table does not know', () => {
       target: 'q',
     });
     expect(classifyTool('mcp__oppenheimer__x', {}, 'agent').kind).toBe('mcp');
+  });
+});
+
+// What breaks this: a bot's area-first tool names (#1352) drawn as
+// "Sessions start" in the chat, its words in the name's order.
+describe('humaniseBotToolName', () => {
+  it('puts a bot tool’s verb first, its area after, singular unless it lists', () => {
+    expect(humaniseBotToolName('sessions_start')).toBe('Start session');
+    expect(humaniseBotToolName('sessions_list')).toBe('List sessions');
+    expect(humaniseBotToolName('mail_send')).toBe('Send mail');
+    expect(humaniseBotToolName('github_get_pull_request')).toBe('Get GitHub pull request');
+    expect(humaniseBotToolName('plan_create_task')).toBe('Create task');
+    expect(humaniseBotToolName('mcp__oppenheimer__sessions_read')).toBe('Read session');
+  });
+
+  it('words the names the rule would garble as the chat says them, and any other name as it is', () => {
+    expect(humaniseBotToolName('watch_stop')).toBe('Stop watching');
+    expect(humaniseBotToolName('web_fetch')).toBe('Fetch page');
+    expect(humaniseBotToolName('get_session')).toBe('Get session');
+    expect(humaniseBotToolName('read_document')).toBe('Read document');
   });
 });

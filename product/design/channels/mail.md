@@ -159,15 +159,15 @@ it from your phone. Writing one sends nothing.
   appears under the conversation in Gmail.
 - The bot's chat shows the draft as a card: from, to, subject, the body,
   attachments, and **Open in Gmail**. "Send it" in the chat is an ask for
-  `send_draft` (§3.4), never a send by itself.
+  `mail_send` (§3.4), never a send by itself.
 - **A draft never grants a send** (Grok Bot's and dots' rule).
 
 ### 3.4 Sending
 
 | Tool | Does | Default |
 |------|------|---------|
-| `send_mail` | Send a new message, a reply, a reply-all or a forward | ask, always |
-| `send_draft` | Send one of the account's drafts as it stands | ask, always |
+| `mail_send` (`send_mail` until 2026-12-19) | Send a new message, a reply, a reply-all or a forward | ask, always |
+| `mail_send` with `draft_id` (`send_draft` until 2026-12-19) | Send one of the account's drafts as it stands | ask, always |
 | `schedule_mail` | Send a message or a draft at a time you give | ask, always |
 | `cancel_scheduled_mail` | Cancel one the bot scheduled, before it goes | auto |
 
@@ -315,7 +315,7 @@ message's id and a summary; the bot reads it with the tools above.
    `list_mail_labels`, `list_mail_drafts`, `read_mail_attachment`). The connection, several accounts, the read
    tools and attachments (§3.1, §3.2), the Settings page.
 2. **Drafts and sending** (built 2026-10-29: `create_draft`,
-   `update_draft`, `delete_draft`, `send_mail`, `send_draft`,
+   `update_draft`, `delete_draft`, `mail_send`,
    `list_sent_mail`, and the send card's message). §3.3 and §3.4 with the
    cards, aliases, signatures, attachments, threading and the limits.
 3. **Organizing** (built 2026-10-29: `mark_mail`, `label_mail`,
@@ -346,7 +346,7 @@ as a channel (`channels.md` §7.3).
   connector, read-only, on the calendar connection's pattern, with Gmail
   and IMAP adapters.
 - 2026-10-29, the same day: sending is in the first version too. One
-  `send_mail` tool, from your own mailboxes, asked every time, plain text,
+  `mail_send` tool, from your own mailboxes, asked every time, plain text,
   replies in the thread; `gmail.send` beside `gmail.readonly`, SMTP beside
   IMAP.
 - 2026-10-29, the same day: **Gmail only**, with as many of its features

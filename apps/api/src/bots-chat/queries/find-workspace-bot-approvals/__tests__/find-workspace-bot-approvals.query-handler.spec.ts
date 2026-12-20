@@ -20,7 +20,7 @@ function approval(botId: string) {
     organizationId: 'org-1',
     botId,
     turnId: 'turn-1',
-    tool: 'start_session',
+    tool: 'sessions_start',
     input: {},
     summary: 'Start a session',
   });

@@ -40,6 +40,17 @@ export interface BotMemoryDreamRepositoryPort {
    */
   undo(organizationId: string, botId: string, max: number): Promise<StoredDream | null>;
   /**
+   * Stages the skill curator's run, `delayMs` from now so the bot is idle by
+   * then, unless one was staged within `intervalMs`: the day is claimed in the
+   * bot's upkeep row's own write, as the dream's is. Whether this call staged it.
+   */
+  stageCuration(
+    organizationId: string,
+    botId: string,
+    timing: { intervalMs: number; delayMs: number },
+    correlationId: string | null,
+  ): Promise<boolean>;
+  /**
    * Stages a dream the trigger owes the bot, unless one was staged or asked
    * for within `intervalMs`: the slot is claimed in the same write, so a job
    * that fails and is retried still runs, and two turns ending at once stage

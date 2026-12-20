@@ -1,41 +1,45 @@
-<!-- What the tools tell a model about web: answers, refusals and the wording of descriptions, from `web-address.policy.ts`. The code reads each fragment by id and decides when it is said; the comment there says why. -->
+<!-- What `web_fetch` and `show_image` tell a model: their descriptions (the first line is the tool's one-line summary), their fields, answers and refusals, from `bot-web-tools.factory.ts`, `web-address.policy.ts`, `web-page-find.policy.ts` and `guarded-web-page.adapter.ts`. The code reads each fragment by id and decides when it is said; the comment there says why. -->
 
 <!-- fragment: refused-not-http -->
 
-Only http and https pages can be fetched, not {{protocol}}
+Only http and https pages can be fetched, not {{protocol}}. Give the page's https:// address.
 
 <!-- fragment: refused-has-credentials -->
 
-A URL with a user name or password is refused.
+A URL with a user name or password is refused. Give the same address without them, or ask the person for a public one.
 
 <!-- fragment: refused-not-public -->
 
-That address is not on the public internet.
+That address is not on the public internet. Find the page with web search, or ask the person for a public address.
 
 <!-- fragment: shown-image-url -->
 
-The image's own address (a PNG, JPEG, GIF or WebP), with https://.
+The image's own address, with https://: a PNG, JPEG, GIF or WebP file, not the page it is on. Required.
 
 <!-- fragment: shown-image-caption -->
 
-What it shows, in a few words; its title in the chat. Defaults to its file name.
+What it shows, in a few words; it becomes the picture's title in the chat. Default: the file's name.
 
 <!-- fragment: web-fetch -->
 
-Reads a public web page (http or https) and returns its text: the start of the page, or with `find`, the passages of the whole page that contain it. Use it after web search to read a result, or on a link the person gave. At most {{webFetchesPerTurn}} pages per turn; addresses on private networks or the machine itself are refused. A 403 or 404 is the site's answer, not proof the page does not exist.
+Reads one public web page and returns its text, or the passages that match a word.
+
+Reads a public web page (http or https) and returns its text: the start of the page, or with `find`, the passages of the whole page that contain it. Use it to read a web search result or a link the person gave; on a long page, use `find`. Only text pages are read: a file or an image comes back as not read. A 403 or 404 is the site's answer, not proof the page does not exist. It only reads: nothing changes on the page.
+
+Limits: {{webFetchesPerTurn}} pages a turn. Addresses on private networks or the machine itself are refused.
 
 <!-- fragment: web-fetch-find -->
 <!-- 2026-11-28: a bot opened the right timetable and missed the row, which sat past the start the tool shows. -->
 
-Optional. A word, name, number or short phrase the detail you need contains (a place, an id, a date), matched as written, any case. Returns up to {{passagesMax}} passages of the whole page around it, each with the heading above it, instead of the page's start. Use it on a long page (a timetable, a list of places, a changelog, a tracking history) where the detail may be past the start.
+A word, name, number or short phrase the detail you need contains (a place, an id, a date), matched as written, any case. Returns up to {{passagesMax}} passages of the whole page around it, each with the heading above it, instead of the page's start. Use it on a long page (a timetable, a list of places, a changelog, a tracking history) where the detail may be past the start. Default: none, the page's start.
 
 <!-- fragment: web-fetch-url -->
 
-The full URL, with https://.
+The page's full address, with https://. Required.
 
 <!-- fragment: web-fetch-refused-turn-has -->
 
-Refused: this turn has already fetched {{webFetchesPerTurn}} pages, the limit. Answer with what you have.
+Refused: this turn has already fetched {{webFetchesPerTurn}} pages, the limit. Answer with what you have, and say which pages you did not read.
 
 <!-- fragment: web-fetch-page-below-data -->
 
@@ -71,11 +75,19 @@ Little text came out of this page ({{length}} characters): it may build its cont
 
 <!-- fragment: show-image -->
 
-Shows the person images from the web, under your reply, as pictures they can open: a chart, a diagram, a screenshot, a photo you found. Give each image's own address (PNG, JPEG, GIF or WebP, at most {{imageMaxBytes}} MB), not the page it is on: find it with web search or web_fetch first. Up to {{messageImagesMax}} a call and {{shownImagesPerTurn}} a turn; addresses on private networks or the machine itself are refused. You do not see the images; say in your reply what they are.
+Shows the person pictures from the web, under your reply.
+
+Shows the person one or more web images under your reply, as pictures they can open: a chart, a diagram, a screenshot, a photo you found. Give each image's own address, not the page it is on: find it with web search or web_fetch first. You do not see the images, so say in your reply what they show. Use it when the picture helps the person; otherwise a link to the page is enough.
+
+Limits: up to {{messageImagesMax}} images a call and {{shownImagesPerTurn}} a turn, each at most {{imageMaxBytes}} MB. Addresses on private networks or the machine itself are refused.
+
+<!-- fragment: show-image-images -->
+
+The images to show, in order, each with its own address and an optional caption: one to {{messageImagesMax}}. Required.
 
 <!-- fragment: show-image-refused-turn-has -->
 
-{{url}}: refused, this turn has already shown {{shownImagesPerTurn}} images, the limit.
+{{url}}: refused, this turn has already shown {{shownImagesPerTurn}} images, the limit. Say where the rest can be found.
 
 <!-- fragment: show-image-shown-person-under -->
 
@@ -83,20 +95,20 @@ Shown to the person under your reply: {{shownCount}} of {{imagesCount}}.
 
 <!-- fragment: show -->
 
-refused, that is not a PNG, JPEG, GIF or WebP image.
+refused, that is not a PNG, JPEG, GIF or WebP image. Find that picture's own PNG, JPEG, GIF or WebP address, or give the page instead.
 
 <!-- fragment: fetch-image-reason -->
 
-The image is larger than {{maxBytes}} bytes.
+The image is larger than {{maxBytes}} bytes. Find a smaller copy, or give the page instead.
 
 <!-- fragment: resolve-reason-name-does-resolve -->
 
-The name {{host}} does not resolve.
+The name {{host}} does not resolve. Check the address, or find the page with web search.
 
 <!-- fragment: resolve-reason-address-public-internet -->
 
-That address is not on the public internet.
+That address is not on the public internet. Find the page with web search, or ask the person for a public address.
 
 <!-- fragment: page-reason -->
 
-Not a text page ({{contentType}}); it was not read.
+Not a text page ({{contentType}}); it was not read. Say so, and look for the same detail on a text page.

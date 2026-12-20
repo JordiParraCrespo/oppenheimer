@@ -69,7 +69,7 @@ describe('BotFormToolsFactory', () => {
       formId: form.id,
       status: 'pending',
     });
-    expect(JSON.stringify(result)).toContain('your form (3 fields) is now on a card');
+    expect(JSON.stringify(result)).toContain('your form (3 fields) is on a card');
   });
 
   it('tells the bot to wait when a card already waits, of any kind, announcing nothing', async () => {

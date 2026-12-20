@@ -31,6 +31,25 @@ export class BotSkillResponseDto {
   @ApiProperty({ enum: BOT_AUTHORS, description: 'Who wrote it last.' })
   source!: BotAuthor;
 
+  @ApiProperty({ description: "The person keeps it out of the curator's merges and archiving." })
+  pinned!: boolean;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'When it was archived: not listed to the bot, not runnable. Null while in use.',
+  })
+  archivedAt!: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'When the bot read it or the person ran it last; null for never.',
+  })
+  lastUsedAt!: string | null;
+
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: string;
 

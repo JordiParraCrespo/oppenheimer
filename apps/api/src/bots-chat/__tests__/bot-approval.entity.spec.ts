@@ -25,8 +25,8 @@ function pending(
     organizationId: 'org-1',
     botId: 'bot-1',
     turnId: 'turn-1',
-    tool: 'start_session',
-    input: { task: 'Fix it' },
+    tool: 'sessions_start',
+    input: { task: 'Fix it', where: 'host' },
     summary,
     ...extra,
   });
@@ -239,7 +239,7 @@ describe('approvalResolved', () => {
       type: 'approval_resolved',
       approvalId: approval.id,
       outcome: 'approved',
-      tool: 'start_session',
+      tool: 'sessions_start',
       summary: 'Start Claude Code on build-02',
     });
     expect([of('approve_always'), of('deny'), of('stop'), of('expired')]).toEqual([
@@ -248,5 +248,39 @@ describe('approvalResolved', () => {
       'stopped',
       'expired',
     ]);
+  });
+  // What breaks this: "Always allow" on a card raised under a tool's old name
+  // (#1352) saving a setting no tool reads any more.
+  it('leaves an Always allow on a card raised under a tool’s old name on the tool that does its work now, at its place', () => {
+    const approval = pending('Start a cloud session', {
+      tool: 'start_cloud_session',
+      input: { task: 'Fix it', project_id: 'p-1' },
+    });
+    approval.approve('user-1', NOW, null, 'tool');
+    expect(approval.standing()?.getProps()).toMatchObject({
+      tool: 'sessions_start:cloud',
+      decision: 'allow',
+    });
+  });
+
+  // What breaks this: "Always allow" or "Always allow for …" on a cloud
+  // start that also lets host starts run unasked, as one sessions_start row.
+  it('leaves a yes that stands on sessions_start at the place its call runs only', () => {
+    const subject = { kind: 'project', key: 'p-1', label: 'XRP' };
+    const cloud = pending('Start a cloud session', {
+      input: { task: 'Fix it', project_id: 'p-1', where: 'cloud' },
+      subject,
+    });
+    cloud.approve('user-1', NOW, null, 'subject');
+    expect(cloud.standing()?.getProps()).toMatchObject({ tool: 'sessions_start:cloud', subject });
+    const host = pending();
+    host.approve('user-1', NOW, null, 'tool');
+    expect(host.standing()?.getProps()).toMatchObject({ tool: 'sessions_start:host' });
+  });
+
+  it('leaves nothing standing for a sessions_start card that names no place', () => {
+    const approval = pending('Start', { input: { task: 'Fix it' } });
+    approval.approve('user-1', NOW, null, 'tool');
+    expect(approval.standing()).toBeNull();
   });
 });

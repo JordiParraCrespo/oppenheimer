@@ -106,12 +106,20 @@ export class BotProjectToolsFactory implements BotToolArea {
     return defineBotTool({
       name: 'create_project',
       scope: 'projects:write',
-      description: promptText('plan/tools-projects.create-project'),
+      description: promptText('plan/tools-projects.create-project', {
+        maxProjectRepositories: String(MAX_PROJECT_REPOSITORIES),
+      }),
       input: z.object({
         name: nameInput.describe(promptText('plan/tools-projects.create-project-name')),
         repositories: repositoriesInput.default([]),
-        default_host_id: z.uuid().optional().describe('A host from list_hosts.'),
-        default_agent: z.enum(CODING_AGENT_IDS).optional(),
+        default_host_id: z
+          .uuid()
+          .optional()
+          .describe(promptText('plan/tools-projects.create-project-default-host-id')),
+        default_agent: z
+          .enum(CODING_AGENT_IDS)
+          .optional()
+          .describe(promptText('plan/tools-projects.create-project-default-agent')),
         allow_same_name: allowSameNameInput,
       }),
       run: async (input, context) => {
@@ -130,16 +138,28 @@ export class BotProjectToolsFactory implements BotToolArea {
     return defineBotTool({
       name: 'update_project',
       scope: 'projects:write',
-      description: promptText('plan/tools-projects.update-project'),
+      description: promptText('plan/tools-projects.update-project', {
+        maxProjectRepositories: String(MAX_PROJECT_REPOSITORIES),
+      }),
       input: z
         .object({
           project_id: z
             .uuid()
             .describe(promptText('plan/tools-projects.update-project-project-id')),
-          name: nameInput.optional(),
+          name: nameInput
+            .optional()
+            .describe(promptText('plan/tools-projects.update-project-name')),
           repositories: repositoriesInput.optional(),
-          default_host_id: z.uuid().nullable().optional().describe('A host, or null to clear.'),
-          default_agent: z.enum(CODING_AGENT_IDS).nullable().optional(),
+          default_host_id: z
+            .uuid()
+            .nullable()
+            .optional()
+            .describe(promptText('plan/tools-projects.update-project-default-host-id')),
+          default_agent: z
+            .enum(CODING_AGENT_IDS)
+            .nullable()
+            .optional()
+            .describe(promptText('plan/tools-projects.update-project-default-agent')),
           allow_same_name: allowSameNameInput,
         })
         .refine(
@@ -175,7 +195,7 @@ export class BotProjectToolsFactory implements BotToolArea {
       perCallOnly: true,
       description: promptText('plan/tools-projects.archive-project'),
       input: z.object({
-        project_id: z.uuid().describe(promptText('plan/tools-projects.update-project-project-id')),
+        project_id: z.uuid().describe(promptText('plan/tools-projects.archive-project-project-id')),
       }),
       normalize: async (input, context) => {
         const project = await this.project(context, input.project_id);

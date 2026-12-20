@@ -8,7 +8,7 @@ import { WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
 import { SearchSessionsQuery } from './search-sessions.query';
 
 /**
- * No controller: a bot's `search_sessions` is its reader. The search reads
+ * No controller: a bot's `sessions_list` is its reader. The search reads
  * only the sessions the caller's scope admits, as every list does, so a bot
  * finds its owner's workspace and nothing else.
  */

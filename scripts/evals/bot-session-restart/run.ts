@@ -73,12 +73,12 @@ const MAX_PARALLEL = 6;
 const MAX_TURNS = 10;
 const MAX_ATTEMPTS = 6;
 /** The tools that only read: a run that called only these, then gave up, never acted. */
-const READS = ['list_sessions', 'get_session', 'read_session'];
+const READS = ['sessions_list', 'get_session', 'sessions_read'];
 const SESSION_ID = '5e55e000-0000-4000-8000-0000000000bb';
 const OFFERED = [
-  'list_sessions',
+  'sessions_list',
   'get_session',
-  'read_session',
+  'sessions_read',
   'send_to_session',
   'restart_session',
   'stop_session',

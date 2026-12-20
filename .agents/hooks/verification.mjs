@@ -65,6 +65,7 @@ export const CHECKS = {
       /^apps\/api\/src\/bots-chat\//,
       /^apps\/api\/src\/bots\/domain\//,
       /^packages\/backend\/agents\/src\//,
+      /^packages\/backend\/engine\/src\//,
       /^packages\/backend\/llm\/src\//,
       // The guide a bot reads to answer how the product works.
       /^packages\/shared\/src\/guide\//,

@@ -30,7 +30,7 @@ test('a sentence in a string, a template or a list of lines is found, once each'
 test("a tool's description and a parameter's are sentences for a model", () => {
   assert.equal(
     sentencesIn(`
-      const input = z.object({ id: z.string().describe('The session to read, from list_sessions.') });
+      const input = z.object({ id: z.string().describe('The session to read, from sessions_list.') });
       const tool = { name: 'read', description: 'Reads what a session did, newest last, as data.' };
     `).length,
     2,

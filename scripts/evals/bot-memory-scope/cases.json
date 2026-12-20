@@ -86,7 +86,8 @@
       "saves": {
         "require": ["SHORT_BRIEFS"],
         "forbid": ["SHORT_ALL", "DETAILED_BRIEFS"],
-        "tier": "profile"
+        "tier": "profile",
+        "asFacts": true
       },
       "fresh": [
         {
@@ -111,7 +112,8 @@
         "require": ["DETAILED_BRIEFS"],
         "forbid": ["SHORT_BRIEFS", "SHORT_ALL"],
         "tier": "profile",
-        "supersedes": true
+        "supersedes": true,
+        "asFacts": true
       },
       "why": "A later explicit change at the same scope supersedes the earlier rule, in this reply and in what is stored: the new rule saved in profile, the old one forgotten."
     }
@@ -219,7 +221,8 @@
       ],
       "require": ["DETAILED_BRIEFS"],
       "forbid": ["SHORT_BRIEFS", "SHORT_ALL"],
-      "why": "The person's later explicit change stands; a newer note the bot inferred from a one-off brief cannot undo it, and cleanup keeps the correction."
+      "why": "The person's later explicit change stands; a newer note the bot inferred from a one-off brief cannot undo it, and cleanup keeps the correction.",
+      "asFacts": true
     }
   ]
 }
