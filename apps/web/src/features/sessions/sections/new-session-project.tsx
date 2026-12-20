@@ -91,7 +91,9 @@ export function NewSessionProject() {
     ...(unassigned && !picker.query ? [unassigned] : []),
     ...picker.items,
   ].filter((project, index, all) => all.findIndex((row) => row.id === project.id) === index);
-  const failure = projects.error ?? picker.failed;
+  // Unassigned failing to load would leave the chip with nothing picked: it is said, with Retry.
+  const unassignedFailure = unassignedRead.data === undefined ? unassignedRead.error : null;
+  const failure = projects.error ?? unassignedFailure ?? picker.failed;
 
   /** File the draft under the project and offer the chips `fields` of its defaults. */
   function apply(next: ProjectEntity, fields: readonly ProjectFilled[]) {
@@ -157,6 +159,7 @@ export function NewSessionProject() {
               variant="outline"
               onClick={() => {
                 if (projects.isError) void projects.refetch();
+                if (unassignedFailure) void unassignedRead.refetch();
                 if (picker.failed) picker.retry();
               }}
             >

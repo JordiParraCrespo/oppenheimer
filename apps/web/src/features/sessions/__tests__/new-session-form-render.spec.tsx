@@ -161,6 +161,12 @@ const reads = vi.hoisted(() => {
   };
 });
 
+/** The read of Unassigned by its address name, which the walk here does not hold. */
+const unassignedRead = vi.hoisted(() => {
+  const none = { data: undefined, error: null as Error | null, refetch: vi.fn() };
+  return { none, current: none };
+});
+
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   // Each hook subscribes to its own slice, as a query observer subscribes to
   // its own key: settling the hosts must not look like a change to the projects.
@@ -171,11 +177,8 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
     return { data, isPending: false };
   },
   useProjectsSnapshot: () => () => reads.get().projects,
-  // The walk holds Unassigned: nothing is read by its address name, and the answer is one object.
-  useProjectsBySlugs: (() => {
-    const none = { data: undefined };
-    return () => none;
-  })(),
+  // Unassigned read by its address name: no answer yet, the same object each render.
+  useProjectsBySlugs: () => unassignedRead.current,
   useProjectsStoppedShort: () =>
     useSyncExternalStore(reads.subscribe, () => reads.get().stoppedShort),
   // What the consumer's snapshot answers: gone only once the walk answered whole.
@@ -273,10 +276,17 @@ const PROJECTS = [
  * `others` is one more button, named `<name>:<key>`, that picks its value.
  */
 function chip(name: string, pick: unknown, others: Record<string, unknown> = {}) {
-  return function Chip({ onValueChange }: { onValueChange: (value: unknown) => void }) {
+  return function Chip({
+    onValueChange,
+    failure,
+  }: {
+    onValueChange: (value: unknown) => void;
+    failure?: ReactNode;
+  }) {
     renders.set(name, (renders.get(name) ?? 0) + 1);
     return (
       <>
+        {failure}
         <button type="button" onClick={() => onValueChange(pick)}>
           {name}
         </button>
@@ -319,7 +329,10 @@ function renderForm() {
   );
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  unassignedRead.current = unassignedRead.none;
+});
 
 /** The task's box: the one text area, beside the name field's input. */
 function taskField(): HTMLTextAreaElement {
@@ -693,5 +706,21 @@ describe('NewSessionForm', () => {
       expect(newSessionTask()).toBe('');
       expect(accountStorage.getItem('oppenheimer.new-session.task')).toBeNull();
     });
+  });
+});
+
+/**
+ * The chip starts on Unassigned, read by its address name when the walk of
+ * the projects stopped before it. A regression drew that read's failure as a
+ * chip with nothing picked, with nothing said and no way to ask again.
+ */
+describe('NewSessionForm when Unassigned cannot be read', () => {
+  it('says so on the project chip and asks again on Retry', () => {
+    cleanup();
+    unassignedRead.current = { ...unassignedRead.none, error: new Error('network down') };
+    renderForm();
+
+    fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
+    expect(unassignedRead.none.refetch).toHaveBeenCalled();
   });
 });
