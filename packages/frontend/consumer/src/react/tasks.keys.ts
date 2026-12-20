@@ -50,6 +50,9 @@ export const tasksKeys = {
     [...tasksKeys.placed(), status, filter] as const,
   milestones: () => [...tasksKeys.all, 'milestones'] as const,
   milestoneList: () => [...tasksKeys.milestones(), 'list'] as const,
+  /** One project's milestones, walked on the API by its id. */
+  projectMilestones: (projectId: string) =>
+    [...tasksKeys.milestones(), 'project', projectId] as const,
   milestoneOptions: (search: MilestoneSearch) =>
     [...tasksKeys.milestones(), 'options', search] as const,
   milestoneDetails: () => [...tasksKeys.milestones(), 'detail'] as const,

@@ -396,12 +396,17 @@ export class TasksRepository {
    * the largest page the API allows, up to {@link MILESTONE_WALK_PAGES_MAX}
    * pages: what the board, the timeline and a task's card look a milestone up
    * in. The first page failing is the read failing; a later one, or reaching
-   * the bound, keeps what was read and says it stopped short.
+   * the bound, keeps what was read and says it stopped short. `projectId`
+   * walks one project's, asked of the API, for a page that shows only those.
    */
-  findEveryMilestone(): Promise<MilestoneWalk> {
+  findEveryMilestone(filter: Pick<MilestoneListFilter, 'projectId'> = {}): Promise<MilestoneWalk> {
     return walkPages({
       readPage: async (cursor?: string) => {
-        const page = await this.findMilestonePage({ cursor, limit: PAGINATION.MAX_LIMIT });
+        const page = await this.findMilestonePage({
+          ...filter,
+          cursor,
+          limit: PAGINATION.MAX_LIMIT,
+        });
         return { items: page.items, next: page.next };
       },
       maxPages: MILESTONE_WALK_PAGES_MAX,

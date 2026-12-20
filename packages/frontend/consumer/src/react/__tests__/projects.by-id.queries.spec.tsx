@@ -28,15 +28,24 @@ import { fakeKernel } from './fake-kernel';
 
 const project = (id: string) => ({ id, name: id }) as unknown as ProjectEntity;
 
+/** Set by a case whose workspace walk of the milestones stopped before its last page. */
+let milestonesShort: Error | null = null;
+
 function setup(
   projects: Record<string, unknown>,
   milestones: unknown[] = [],
   listed: unknown[] = [],
   walked: unknown[] = [],
+  /** A project's own milestones, read on the API by its id; else the workspace's walk answers. */
+  projectMilestones?: unknown[],
 ) {
   const tasks = {
     findEvery: vi.fn().mockResolvedValue({ tasks: walked, stoppedShort: null }),
-    findEveryMilestone: vi.fn().mockResolvedValue({ items: milestones, stoppedShort: null }),
+    findEveryMilestone: vi.fn(async (filter?: { projectId?: string }) =>
+      filter?.projectId && projectMilestones
+        ? { items: projectMilestones, stoppedShort: null }
+        : { items: milestones, stoppedShort: milestonesShort },
+    ),
     findBreakdown: vi.fn().mockResolvedValue({ byProject: {} }),
   };
   const sessions = { findAll: vi.fn().mockResolvedValue(listed) };
@@ -103,6 +112,31 @@ describe("a project's page", () => {
     const gone = renderHook(() => useSuspenseProjectOverview('p-gone'), { wrapper });
     await waitFor(() => expect(gone.result.current).not.toBeNull());
     expect(gone.result.current.project).toBeNull();
+  });
+  /**
+   * The workspace's walk of the milestones stops at a thousand: a regression
+   * filtered it by the project, so a project whose milestones were past it
+   * said it had none, with nothing to say the walk stopped short.
+   */
+  it('reads its milestones on the API by the project, not from the workspace walk', async () => {
+    milestonesShort = new Error('stopped at a thousand');
+    try {
+      const { wrapper } = setup(
+        { findById: vi.fn(async () => project('p-far')), findEvery: vi.fn() },
+        [],
+        [],
+        [],
+        [{ id: 'm-far', projectId: 'p-far' }],
+      );
+      const { result } = renderHook(() => useSuspenseProjectOverview('p-far'), { wrapper });
+
+      await waitFor(() =>
+        expect(result.current?.milestones.map((row) => row.id)).toEqual(['m-far']),
+      );
+      expect(result.current.stoppedShort).toBeNull();
+    } finally {
+      milestonesShort = null;
+    }
   });
 });
 

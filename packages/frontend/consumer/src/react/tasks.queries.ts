@@ -302,23 +302,25 @@ export function useSuspenseAddToDay(day: string, today: string) {
 /**
  * A project's page under a Suspense `QueryState`: its tasks that wait on a
  * person or are in progress, in one walk asked of the API, the project
- * itself by its id (`null` once it is gone), and the milestones and sessions
- * the page names, fetched side by side.
- * `stoppedShort` says the walk ended before its last page; `error` is the
- * first refetch that failed over data already drawn.
+ * itself by its id (`null` once it is gone), its own milestones, walked on the
+ * API by the project rather than picked out of the workspace's walk, and the
+ * sessions the page names, fetched side by side.
+ * `stoppedShort` says a walk of the tasks or of the milestones ended before
+ * its last page; `error` is the first refetch that failed over data already
+ * drawn.
  */
 export function useSuspenseProjectOverview(projectId: string) {
   const [tasks, project, milestones, sessions] = useSuspenseQueries({
     queries: [
       useTaskWalkQuery({ projectId, blockedOrDoing: true }),
       useProjectOrGoneQuery(projectId),
-      useMilestoneListQuery(),
+      useProjectMilestonesQuery(projectId),
       { ...useSessionListQuery(), ...useSessionListPoll() },
     ],
   });
   return {
     tasks: tasks.data.tasks,
-    stoppedShort: tasks.data.stoppedShort,
+    stoppedShort: tasks.data.stoppedShort ?? milestones.data.stoppedShort,
     project: project.data,
     milestones: milestones.data.items,
     sessions: sessions.data,
@@ -527,6 +529,21 @@ export function useSuspenseWorkMilestones(query: WorkMilestonesQuery) {
     queryFn: () => app.tasks.findWorkMilestones(query),
     ...usePollWhile('analytics', queryKey, true),
   });
+}
+
+/** One project's milestones, walked on the API by its id, each written to its detail. */
+function useProjectMilestonesQuery(projectId: string) {
+  const app = useConsumerApp();
+  const queryClient = useQueryClient();
+  return {
+    queryKey: tasksKeys.projectMilestones(projectId),
+    queryFn: async () => {
+      const askedAt = Date.now();
+      const walk = await app.tasks.findEveryMilestone({ projectId });
+      seedDetails(queryClient, walk.items, tasksKeys.milestoneDetail, askedAt);
+      return walk;
+    },
+  };
 }
 
 /** The milestones read, for every hook over it: the key and the walk, once, each written to its detail. */
