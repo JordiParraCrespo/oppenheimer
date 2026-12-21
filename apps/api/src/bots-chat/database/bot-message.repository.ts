@@ -356,6 +356,7 @@ export class BotMessageRepository
     const records = await after(query, afterMessageId)
       .orderBy('message.createdAt', 'DESC')
       .addOrderBy('message.position', 'DESC')
+      .addOrderBy('message.id', 'DESC')
       .take(limit)
       .getMany();
     return records.reverse().map((record) => this.mapper.toDomain(record));
@@ -421,19 +422,23 @@ export class BotMessageRepository
 }
 
 /**
- * Only the messages stored after `afterMessageId`, compared on the stored
- * time itself so the cutoff keeps the database's microseconds; every message
- * when there is no cutoff.
+ * Only the messages after `afterMessageId` in the order the chat is read,
+ * `(createdAt, position, id)`, compared on the stored row itself so the cutoff
+ * keeps the database's microseconds and a message sharing its instant is not
+ * taken for covered; every message when there is no cutoff, none past a
+ * cutoff that is gone. The time alone bounds the index range.
  */
 function after(
   query: SelectQueryBuilder<BotMessageOrmEntity>,
   afterMessageId: string | null,
 ): SelectQueryBuilder<BotMessageOrmEntity> {
   if (!afterMessageId) return query;
-  return query.andWhere(
-    `message.createdAt > (SELECT c."createdAt" FROM bot_message c WHERE c."organizationId" = :organizationId AND c.id = :afterMessageId)`,
-    { afterMessageId },
-  );
+  const cutoff = `FROM bot_message c WHERE c."organizationId" = :organizationId AND c.id = :afterMessageId`;
+  return query
+    .andWhere(`message.createdAt >= (SELECT c."createdAt" ${cutoff})`, { afterMessageId })
+    .andWhere(
+      `(message.createdAt, message.position, message.id) > (SELECT c."createdAt", c."position", c.id ${cutoff})`,
+    );
 }
 
 /**
