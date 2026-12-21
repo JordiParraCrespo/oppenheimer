@@ -135,7 +135,9 @@ afterAll(() => {
   if (scratch) rmSync(scratch, { recursive: true, force: true });
 });
 
-describe('@oppenheimer/backend-authz/testing, built', () => {
+// Each case spawns `node` or `tsc`: a few seconds alone, past the default
+// five while the rest of CI builds and tests beside it.
+describe('@oppenheimer/backend-authz/testing, built', { timeout: 60_000 }, () => {
   it('is required from CommonJS, as the same harness the root exports', () => {
     expect(node('consumer.cjs')).toEqual(expected);
   });
