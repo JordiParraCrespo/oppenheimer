@@ -161,3 +161,98 @@ describe('a pull request read in part', () => {
     ]);
   });
 });
+
+/**
+ * Who the briefing names as reviewers, and in what state. Characterizes the
+ * precedence the reviewer policy owns, read through the mapper that draws it.
+ */
+describe('the reviewers a briefing names', () => {
+  const mapper = new PullRequestMapper();
+  const open = (
+    reviews: { login: string; state: string }[] | null,
+    requestedReviewers: string[] = [],
+  ): PullRequestSnapshot => {
+    const base = snapshot(reviews === null ? ['reviews'] : []);
+    return {
+      ...base,
+      pull: { ...base.pull, state: 'open', merged: false, mergedAt: null, requestedReviewers },
+      reviews:
+        reviews === null
+          ? base.reviews
+          : {
+              value: reviews.map((review, index) => ({
+                id: index + 1,
+                ...review,
+                submittedAt: '2026-10-05T00:00:00Z',
+              })),
+              refusal: null,
+            },
+    };
+  };
+  const reviewersOf = (s: PullRequestSnapshot) => mapper.toDetail(s, 'ana', NOW).reviewers;
+
+  it('keeps each reviewer’s last approval or change request, and a later comment never undoes it', () => {
+    const detail = mapper.toDetail(
+      open([
+        { login: 'ana', state: 'APPROVED' },
+        { login: 'ana', state: 'COMMENTED' },
+        { login: 'cy', state: 'COMMENTED' },
+        { login: 'cy', state: 'CHANGES_REQUESTED' },
+        { login: 'cy', state: 'COMMENTED' },
+        { login: 'dee', state: 'CHANGES_REQUESTED' },
+        { login: 'dee', state: 'APPROVED' },
+        { login: 'eve', state: 'COMMENTED' },
+        { login: 'eve', state: 'COMMENTED' },
+      ]),
+      'ana',
+      NOW,
+    );
+    expect(detail.reviewers).toEqual([
+      { login: 'ana', state: 'approved' },
+      { login: 'cy', state: 'changes_requested' },
+      { login: 'dee', state: 'approved' },
+      { login: 'eve', state: 'commented' },
+    ]);
+    // The queue reads the same verdicts: cy's change request still holds the merge.
+    expect(detail.blocker).toBe('changes_requested');
+  });
+
+  it('leaves out the author’s own reviews, dismissals and pending drafts', () => {
+    expect(
+      reviewersOf(
+        open([
+          { login: 'bo', state: 'APPROVED' },
+          { login: 'cy', state: 'DISMISSED' },
+          { login: 'dee', state: 'PENDING' },
+          { login: 'eve', state: 'COMMENTED' },
+        ]),
+      ),
+    ).toEqual([{ login: 'eve', state: 'commented' }]);
+  });
+
+  it('names an outstanding request over an earlier review, in the place that review took', () => {
+    expect(
+      reviewersOf(
+        open(
+          [
+            { login: 'ana', state: 'CHANGES_REQUESTED' },
+            { login: 'cy', state: 'APPROVED' },
+          ],
+          ['zed', 'ana'],
+        ),
+      ),
+    ).toEqual([
+      { login: 'ana', state: 'requested' },
+      { login: 'cy', state: 'approved' },
+      { login: 'zed', state: 'requested' },
+    ]);
+  });
+
+  it('names no one when nobody reviewed and nobody was asked', () => {
+    expect(reviewersOf(open([]))).toEqual([]);
+  });
+
+  it('names only the requests when GitHub refused the reviews', () => {
+    expect(reviewersOf(open(null, ['cy']))).toEqual([{ login: 'cy', state: 'requested' }]);
+  });
+});
