@@ -64,6 +64,9 @@ export function toDecimal(value: unknown): Decimal {
 
 /** Fixed notation, no exponent, no trailing fraction zeros, and never `-0`. */
 export function fromDecimal(value: Decimal, minScale = 0): string {
+  if (!value.isFinite()) {
+    throw new MathError('out_of_range', 'The result is too large to represent');
+  }
   const scale = Math.max(minScale, value.decimalPlaces() ?? 0);
   return (value.isZero() ? value.abs() : value).toFixed(scale);
 }

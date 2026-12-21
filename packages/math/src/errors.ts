@@ -4,7 +4,8 @@ export type MathErrorReason =
   | 'invalid_rounding'
   | 'division_by_zero'
   | 'unknown_currency'
-  | 'currency_mismatch';
+  | 'currency_mismatch'
+  | 'out_of_range';
 
 /** Every rejection this package makes. `reason` is stable; the message is for a log. */
 export class MathError extends Error {

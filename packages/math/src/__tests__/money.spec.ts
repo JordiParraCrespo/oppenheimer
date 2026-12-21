@@ -96,6 +96,31 @@ describe('Money adds and multiplies exactly', () => {
   });
 });
 
+describe('Money refuses a result BigNumber cannot hold', () => {
+  // BigNumber keeps `1e1000000` as one digit and an exponent, so a thousand
+  // products reach its exponent limit of 1e9 without a billion-digit string.
+  const MILLION_ZEROS = '0'.repeat(1_000_000);
+
+  it('throws out_of_range rather than an amount of "Infinity"', () => {
+    const factor = `1${MILLION_ZEROS}`;
+    let money = Money.of('1', 'EUR');
+    const run = () => {
+      for (let i = 0; i < 1001; i++) money = money.multiply(factor);
+    };
+    expect(reasonOf(run)).toBe('out_of_range');
+    expect(money.isZero()).toBe(false);
+  });
+
+  it('throws out_of_range rather than a product silently zero', () => {
+    const factor = `0.${MILLION_ZEROS}1`;
+    let money = Money.of('1', 'EUR');
+    const run = () => {
+      for (let i = 0; i < 1001; i++) money = money.multiply(factor);
+    };
+    expect(reasonOf(run)).toBe('out_of_range');
+  });
+});
+
 describe('Money divides only with an explicit rounding, to its minor unit', () => {
   it.each([
     ['JPY', '100', '3', '33'],

@@ -55,7 +55,12 @@ export class Money {
 
   /** Exact: `"0.07"` × `"19.99"` EUR is `"1.3993"` EUR until it is rounded. */
   multiply(factor: string): Money {
-    return this.with(this.value.times(toDecimal(factor)));
+    const by = toDecimal(factor);
+    const product = this.value.times(by);
+    if (product.isZero() && !this.value.isZero() && !by.isZero()) {
+      throw new MathError('out_of_range', 'The product is too small to represent');
+    }
+    return this.with(product);
   }
 
   /** Rounded to the currency's minor unit with `rounding`; rejects a zero divisor. */
@@ -107,6 +112,9 @@ export class Money {
   }
 
   private with(value: BigNumber): Money {
+    if (!value.isFinite()) {
+      throw new MathError('out_of_range', 'The amount is too large to represent');
+    }
     return new Money(value, this.currency, this.scale);
   }
 
