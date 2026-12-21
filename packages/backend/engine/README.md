@@ -65,7 +65,7 @@ the turn. The model, the tools and the person's new messages are ports
   batch of results.
 - **One `end`, last**, carrying what the turn added to the conversation.
 
-Not yet: compaction, retries, the inbox's modes, notes from Oppenheimer,
+Not yet: compaction, the inbox's modes, notes from Oppenheimer,
 Code Mode (`product/design/bots/engine.md` §9).
 
 ## The stream contract
@@ -114,6 +114,14 @@ turn with it, so the caller waits instead. It is not
 `backend-llm`'s `LlmRateLimitError`, the one type the API handles today:
 the layer that plugs this package in behind `BotEngine` turns a
 `rate_limited` `ModelError` into one (`integrations.md` says so).
+
+## The contract a host relies on
+
+[`CONTRACT.md`](./CONTRACT.md): the order of the events, how each
+outcome maps across this package, `backend-agents` and `backend-llm`, what
+no adapter supports yet, what the host owes, and what a portable SDK must
+keep. `src/__tests__/portable-turn.contract.spec.ts` pins it through the
+public entry, over an in-memory `Transport`.
 
 ## Tests
 

@@ -222,6 +222,11 @@ describe('OwnBotEngine', () => {
       { type: 'error', error: { type: 'invalid_request_error', message: 'prompt is too long' } },
       'context',
     ],
+    [
+      400,
+      { type: 'error', error: { type: 'invalid_request_error', message: 'unknown field' } },
+      'refused',
+    ],
   ] as const)(
     'reads a %i as the failure kind the chat explains (%#)',
     async (status, body, failure) => {
@@ -276,6 +281,69 @@ describe('OwnBotEngine', () => {
     const done = (await run(request())).at(-1);
     expect(done).toMatchObject({ type: 'done', reason: 'failed', failure: 'other' });
     expect(done?.type === 'done' && done.error).toContain('output limit');
+  });
+
+  // What breaks this: a provider's refusal read as an answer, or as a fault
+  // worth retrying, where the chat should say it was declined.
+  it('fails a refusal as refused, after the words the model wrote', async () => {
+    const refusal =
+      sse({ type: 'message_start', message: { usage: { input_tokens: 30, output_tokens: 0 } } }) +
+      sse({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }) +
+      sse({
+        type: 'content_block_delta',
+        index: 0,
+        delta: { type: 'text_delta', text: 'I can’t help with that.' },
+      }) +
+      sse({ type: 'content_block_stop', index: 0 }) +
+      sse({
+        type: 'message_delta',
+        delta: { stop_reason: 'refusal' },
+        usage: { output_tokens: 6 },
+      }) +
+      sse({ type: 'message_stop' });
+    sent.length = 0;
+    replies = [{ body: refusal }];
+    const events = (await run(request())).filter((event) => event.type !== 'text.delta');
+    expect(events).toEqual([
+      { type: 'text.done', text: 'I can’t help with that.' },
+      {
+        type: 'usage',
+        inputTokens: 30,
+        outputTokens: 6,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        context: { tokens: 30, window: null },
+      },
+      {
+        type: 'done',
+        reason: 'failed',
+        error: 'The provider declined to answer this request.',
+        failure: 'refused',
+      },
+    ]);
+    expect(sent).toHaveLength(1);
+  });
+
+  it('ends cancelled when Stop comes during a tool, reporting no usage and asking the model no more', async () => {
+    sent.length = 0;
+    replies = [
+      { body: answer('', [{ id: 'call_1', name: 'get_weather', input: { city: 'Paris' } }]) },
+    ];
+    const controller = new AbortController();
+    const stopping: BotEngineTool = {
+      ...weather,
+      run: async () => {
+        controller.abort();
+        return { content: 'ran' };
+      },
+    };
+    const events = await run(request({ tools: [stopping], signal: controller.signal }));
+    // The port cuts the stream at Stop: the call that started gets no tool.finished.
+    expect(events.filter((event) => event.type !== 'working')).toEqual([
+      { type: 'tool.started', callId: 'call_1', name: 'get_weather', input: { city: 'Paris' } },
+      { type: 'done', reason: 'cancelled' },
+    ]);
+    expect(sent).toHaveLength(1);
   });
 
   it('refuses a Claude subscription token as a credential failure, never calling a model', async () => {

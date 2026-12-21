@@ -340,6 +340,52 @@ describe('AnthropicLlmService', () => {
   });
 });
 
+// What breaks this: a caller treating every completion as the model's
+// answer, when `complete` hands a refusal or a cut-off back as one: only
+// `finishReason`, verbatim per provider, says which it was.
+describe('a completion that did not finish', () => {
+  it.each([
+    [
+      'anthropic',
+      { content: [{ type: 'text', text: 'I can’t.' }], stop_reason: 'refusal' },
+      'refusal',
+    ],
+    [
+      'openai-compatible',
+      { choices: [{ message: { content: 'I can’t.' }, finish_reason: 'content_filter' }] },
+      'content_filter',
+    ],
+    [
+      'openai-compatible',
+      { choices: [{ message: { content: 'I can’t.' }, finish_reason: 'length' }] },
+      'length',
+    ],
+  ] as const)('answers %s’s %o as a completion, not an error', async (provider, body, reason) => {
+    reply.body = body;
+    const llm = createLlmService({ provider, apiKey: 'sk', baseUrl, model: 'm' });
+    const completion = await llm.complete({ messages: [{ role: 'user', content: 'Hi' }] });
+    expect(completion).toMatchObject({ text: 'I can’t.', finishReason: reason });
+  });
+
+  // What breaks this: a caller reading every refusal as a `finishReason`,
+  // when the OpenAI shape's refusal with no content throws instead.
+  it('rejects an OpenAI-shaped refusal that has no content as invalid_response', async () => {
+    reply.body = {
+      choices: [
+        { message: { content: null, refusal: 'I can’t.' }, finish_reason: 'content_filter' },
+      ],
+    };
+    const llm = createLlmService({
+      provider: 'openai-compatible',
+      apiKey: 'sk',
+      baseUrl,
+      model: 'm',
+    });
+    const error = await failure(llm.complete({ messages: [{ role: 'user', content: 'Hi' }] }));
+    expect(error.code).toBe('invalid_response');
+  });
+});
+
 describe('NoopLlmService', () => {
   it('refuses every call without touching the network', async () => {
     const error = await failure(new NoopLlmService().complete());
