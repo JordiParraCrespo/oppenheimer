@@ -25,6 +25,12 @@ describe('Formatter', () => {
       expect(normalize(formatter.currency('es', 1234, 'KWD'))).toBe('1,234 KWD');
     });
 
+    it('scales by the ISO 4217 minor unit even where Intl displays fewer digits', () => {
+      expect(normalize(formatter.currency('en', 123_456, 'HUF'))).toBe('HUF 1,235');
+      expect(normalize(formatter.currency('en', 123_456, 'IDR'))).toBe('IDR 1,235');
+      expect(normalize(formatter.currency('en', 12_345, 'IQD'))).toBe('IQD 12');
+    });
+
     it('keeps every cent of the largest safe integer rather than rounding through a float', () => {
       expect(normalize(formatter.currency('en', Number.MAX_SAFE_INTEGER, 'USD'))).toBe(
         '$90,071,992,547,409.91',
