@@ -3,6 +3,7 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Duration, Time } from '@oppenheimer/backend-core';
 import { TELEGRAM_MESSAGES_KEPT_MAX, TELEGRAM_RETENTION_DAYS } from '@oppenheimer/shared';
 import { TelegramAnswerResolver } from '../../application/telegram-answer.resolver';
+import { telegramAnsweringFailedLog } from '../../application/telegram-delivery-log.factory';
 import type { TelegramAccountRepositoryPort } from '../../database/telegram-account.repository.port';
 import type { TelegramMessageRepositoryPort } from '../../database/telegram-message.repository.port';
 import { TelegramOwnerWroteDomainEvent } from '../../domain/events/telegram-owner-wrote.domain-event';
@@ -72,7 +73,7 @@ export class ReceiveTelegramMessagesCommandHandler
         .answer(account, inserted, actionOf)
         .catch((error: unknown) =>
           this.logger.error(
-            { message: 'Answering Telegram messages failed', accountId: account.id },
+            telegramAnsweringFailedLog({ accountId: account.id }),
             error instanceof Error ? error.stack : String(error),
           ),
         );
