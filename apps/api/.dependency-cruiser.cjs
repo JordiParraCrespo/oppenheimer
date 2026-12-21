@@ -64,6 +64,14 @@ module.exports = {
       to: { circular: true },
     },
     {
+      name: 'production-imports-no-tests',
+      comment:
+        'Production code imports no test code (TESTS: a spec, or a file under a module’s or src’s own __tests__/, where the spec helpers live), type-only and re-exports included. tsconfig.build.json leaves them out of the build, so such an import ships test code in the app or names a module the built app cannot find. A test may import whatever it likes.',
+      severity: 'error',
+      from: { path: '^src/', pathNot: TESTS },
+      to: { path: TESTS },
+    },
+    {
       name: 'domain-stays-pure',
       comment:
         'The domain layer may only depend on @oppenheimer/backend-ddd, @oppenheimer/backend-authz, @oppenheimer/shared and node core. No NestJS, TypeORM, oxide.ts, @oppenheimer/backend-core, or any other infrastructure.',
