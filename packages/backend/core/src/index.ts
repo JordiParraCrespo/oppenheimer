@@ -53,6 +53,9 @@ export {
   CapabilitiesService,
   type CapabilityMap,
 } from './services/capabilities.service';
+export { Clock, FakeClock, systemClock } from './time/clock';
+export { Duration } from './time/duration';
+export { Time } from './time/time';
 export {
   type GoogleAccessToken,
   type GoogleBucket,
