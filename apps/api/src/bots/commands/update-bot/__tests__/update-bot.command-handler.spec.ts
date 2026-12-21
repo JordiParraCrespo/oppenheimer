@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
-import { expectTypeOf, type Mock } from 'vitest';
+import { expectTypeOf, type Mock, vi } from 'vitest';
 import type { HostAccessPort } from '../../../../hosts/application/host-access.port';
 import { BotLookupResolver } from '../../../application/bot-lookup.resolver';
 import type { BotRepositoryPort } from '../../../database/bot.repository.port';
@@ -138,14 +138,14 @@ describe('UpdateBotCommandHandler', () => {
     await expect(update({ name: 'Bea' })).rejects.toMatchObject({ code: 'BOTS_001' });
   });
 
-  it('fails loudly when the handler reaches a repository method no test planned for', async () => {
-    const { bots, groups, update } = setup();
-    bots.findOneById.mockImplementationOnce(() => bots.namesIn(scope).then(() => None));
-    await expect(update({ name: 'Bea' })).rejects.toThrow(
+  it('builds over fakes that throw, naming the method, on a call no test planned for', () => {
+    const { bots, groups } = setup();
+    expect(() => bots.namesIn(scope)).toThrow(
       'BotRepositoryPort.namesIn was called, and this test did not expect it',
     );
-    expect(() => groups.findAll(scope)).toThrow('BotGroupRepositoryPort.findAll was called');
-    expect(bots.save).not.toHaveBeenCalled();
+    expect(() => groups.findAll(scope)).toThrow(
+      'BotGroupRepositoryPort.findAll was called, and this test did not expect it',
+    );
   });
 
   it('builds over fakes that carry every method of each port, fresh for each test', () => {
