@@ -544,16 +544,32 @@ describe('GmailGateway', () => {
     expect(narrowed).toEqual(['((q) newer_than:2d) after:1792999999 before:1793000001']);
   });
 
-  it('refuses rather than answer no match when more are unsettled than a poll reads', async () => {
-    const fetch = fullPages([]);
-    vi.stubGlobal('fetch', fetch);
+  // One history entry can add several messages, so a read can hand over more
+  // than its cap; a settle cap below that would fail the account every minute.
+  it('settles every unseen id it was asked about, two calls each, however many one read handed over', async () => {
     const ids = Array.from({ length: 51 }, (_, i) => `m${i}`);
+    const fetch = fullPages(ids);
+    vi.stubGlobal('fetch', fetch);
 
-    await expect(new GmailGateway(config).matchingIds(ANA, 'q', ids)).rejects.toBeInstanceOf(
+    await expect(new GmailGateway(config).matchingIds(ANA, 'q', ids)).resolves.toEqual([]);
+    // A token, ten pages, then a read and a narrowed search per id.
+    expect(fetch).toHaveBeenCalledTimes(1 + 10 + 2 * 51);
+  });
+
+  it('refuses rather than answer no match when a narrowed search still does not end', async () => {
+    const fetch = vi.fn(async (input: string) => {
+      const url = new URL(input);
+      if (url.hostname.startsWith('oauth2')) return TOKEN();
+      if (url.pathname.endsWith('/messages')) {
+        return json(200, { messages: [{ id: 'other' }], nextPageToken: 'more' });
+      }
+      return json(200, { id: 'm1', internalDate: '1793000000000' });
+    });
+    vi.stubGlobal('fetch', fetch);
+
+    await expect(new GmailGateway(config).matchingIds(ANA, 'q', ['m1'])).rejects.toBeInstanceOf(
       GmailMatchIncompleteError,
     );
-    // Ten pages and a token, nothing settled one by one.
-    expect(fetch).toHaveBeenCalledTimes(11);
   });
 
   it('reads a poll’s summaries a few at a time, never more at once than the limiter lets run', async () => {

@@ -264,7 +264,10 @@ describe('a watched query whose match is past the page budget', () => {
   });
 
   it('leaves a tracked watch’s ledger where it was when its match cannot be settled', async () => {
-    const { poll, gmail, delivered, ledger, failures } = setup({ filters: [], tracked: [TRACKED] });
+    const { poll, gmail, delivered, ledger, failures, marks } = setup({
+      filters: [],
+      tracked: [TRACKED],
+    });
     gmail.sameSecond = 600;
     const before: MailWatchState = {
       triggerId: TRACKED.triggerId,
@@ -280,5 +283,7 @@ describe('a watched query whose match is past the page budget', () => {
     expect(delivered).toEqual([]);
     expect(ledger.get(TRACKED.triggerId)).toEqual(before);
     expect(failures).toEqual(['unavailable']);
+    // The account's mark moves on regardless: the watch's next read is a catch-up over its window.
+    expect(marks).toEqual(['200']);
   });
 });

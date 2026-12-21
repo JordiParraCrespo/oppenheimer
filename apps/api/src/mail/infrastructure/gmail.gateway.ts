@@ -67,11 +67,6 @@ const LIMITS = {
 };
 /** The most result pages a watched query is read for: 5,000 messages of two days. */
 const MATCH_PAGES_MAX = 10;
-/**
- * The most messages a match settles one by one once its pages run out, each
- * for two calls (ten units): every message one poll reads, and no more.
- */
-const MATCH_SETTLE_MAX = 50;
 
 /** Messages added to the mailbox that are not mail arriving: what the account wrote, spam, trash, chats. */
 const NOT_ARRIVALS = new Set(['DRAFT', 'SENT', 'SPAM', 'TRASH', 'CHAT']);
@@ -472,11 +467,8 @@ export class GmailGateway implements GmailProviderPort {
       // The results ended: what was not in them is not a match.
       if (!pageToken) return found;
     }
-    if (wanted.size === 0) return found;
-    // The pages ran out first: an unseen message is unsettled, never "no match".
-    if (wanted.size > MATCH_SETTLE_MAX) {
-      throw new GmailMatchIncompleteError(`${wanted.size} messages left past the query's pages`);
-    }
+    // The pages ran out first: an unseen message is unsettled, never "no match". Each is
+    // settled for two calls (ten units), so the work is bounded by `among`, one poll's read.
     for (const id of wanted) {
       if (await this.matchesNear(session, query, id)) found.push(id);
     }
