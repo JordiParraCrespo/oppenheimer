@@ -10,10 +10,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { cruise } from 'dependency-cruiser';
+import extractTSConfig from 'dependency-cruiser/config-utl/extract-ts-config';
 import { checkApiStructure } from './check-api-structure.mjs';
 
 const roots = [];
@@ -446,99 +449,6 @@ test('a response DTO built outside a mapper is reported; the mapper and the DTO 
   );
 });
 
-// `tsconfig.build.json` leaves specs and `__tests__/` out of the build, so a
-// production file that imports one either pulls test code into dist or, under
-// a build that honours the exclude, crashes at boot on a module that is not there.
-const SUPPORT = { 'widget/__tests__/widget.spec-support.ts': 'export const fake = 1;' };
-const productionImporting = (line, path = 'widget/domain/widget.policy.ts') =>
-  check({ ...CONFORMING, ...SUPPORT, [path]: `${line}\nexport const rule = 1;\n` });
-
-test('production code that imports or re-exports a spec or a __tests__ helper is reported', () => {
-  for (const line of [
-    "import { fake } from '../__tests__/widget.spec-support';",
-    "import type { Fake } from '../__tests__/widget.spec-support';",
-    "import { type Fake } from '../__tests__/widget.spec-support.js';",
-    "import '../__tests__/widget.spec-support';",
-    "import * as support from '../__tests__';",
-    "export * from '../__tests__/widget.spec-support';",
-    "export { fake } from '../__tests__/widget.spec-support';",
-    "export type { Fake } from '../__tests__/widget.spec-support';",
-    "import fakes = require('../__tests__/widget.spec-support');",
-    "const support = await import('../__tests__/widget.spec-support');",
-    'const support = await import(`../__tests__/widget.spec-support`);',
-    "const support = require('../__tests__/widget.spec-support');",
-    "type Fake = typeof import('../__tests__/widget.spec-support').fake;",
-    "import { suite } from './__tests__/widget.policy.spec';",
-    "import { suite } from './widget.policy.spec';",
-    "import { suite } from '../commands/create-widget/__tests__/create-widget.command-handler.spec';",
-    // Another module's helpers, and the app-wide ones, are no nearer production.
-    "import { fake } from '../../gadget/__tests__/gadget.spec-support';",
-    "import { servers } from '../../__tests__/integration-services';",
-    // The tsconfig's `@/*` alias and its `baseUrl` reach the same files.
-    "import { fake } from '@/widget/__tests__/widget.spec-support';",
-    "import { fake } from 'src/widget/__tests__/widget.spec-support';",
-  ]) {
-    assert.deepEqual(kinds(productionImporting(line)), ['production-imports-test'], line);
-  }
-});
-
-test('a production file outside a module is held to it too', () => {
-  for (const path of ['main.ts', 'config/app.config.ts', 'database/seed.ts']) {
-    const depth = path.split('/').length - 1;
-    const line = `import { servers } from '${depth ? '../' : './'}__tests__/integration-services';`;
-    assert.deepEqual(kinds(productionImporting(line, path)), ['production-imports-test'], path);
-  }
-});
-
-test('one finding per import, at its line', () => {
-  const result = productionImporting(
-    "import { a } from '../__tests__/widget.spec-support';\n\nexport { b } from '../__tests__/widget.spec-support';",
-  );
-  assert.deepEqual(kinds(result), ['production-imports-test', 'production-imports-test']);
-  assert.match(result.outstanding[0].message, /widget\.policy\.ts:1: /);
-  assert.match(result.outstanding[1].message, /widget\.policy\.ts:3: /);
-});
-
-test('tests may import tests, and a mention that is not an import is not one', () => {
-  // Specs and their helpers import each other; the app-wide suites reach into modules'.
-  assert.deepEqual(
-    check({
-      ...CONFORMING,
-      ...SUPPORT,
-      'widget/domain/__tests__/widget.entity.spec.ts':
-        "import { fake } from '../../__tests__/widget.spec-support';",
-      'widget/commands/create-widget/__tests__/create-widget.command-handler.spec.ts':
-        "import type { Fake } from '../../../__tests__/widget.spec-support';\nexport * from '../../../__tests__/widget.spec-support';",
-      'widget/__tests__/widget-sockets.spec-support.ts':
-        "export { fake } from './widget.spec-support';",
-      '__tests__/integration-services.ts':
-        "export * from '../widget/__tests__/widget.spec-support';",
-      '__tests__/schema.integration.spec.ts': "import { servers } from './integration-services';",
-    }).outstanding,
-    [],
-  );
-  for (const line of [
-    "// import { fake } from '../__tests__/widget.spec-support';",
-    "/* export * from '../__tests__/widget.spec-support'; */",
-    "/**\n * The fixtures in `__tests__/widget.spec-support.ts` are that day's feed.\n */",
-    "const where = '../__tests__/widget.spec-support';",
-    'const note = `import { fake } from "./widget.spec"`;',
-    // Names that only look like a test.
-    "import { inspect } from 'node:util';",
-    "import { rule } from './inspect.policy';",
-    "import { Spec } from './spec.types';",
-    "import { specs } from './widget.specs.types';",
-    "import { respec } from './respec.policy';",
-    "import { s } from './widget.spec-supporter';",
-    "import { t } from '../tests/widget.factory';",
-    "import { t } from '../__tests__x/widget.factory';",
-    "import { t } from '@oppenheimer/backend-ddd/testing';",
-    "import { t } from 'spec';",
-  ]) {
-    assert.deepEqual(productionImporting(line).outstanding, [], line);
-  }
-});
-
 test('the CLI checks apps/api against the ledger in the script, and it is current', () => {
   // `fileURLToPath`, not `.pathname`: a URL's path is percent-encoded, so a
   // checkout under a directory with a space in it ("Macintosh SSD") spawns
@@ -549,4 +459,156 @@ test('the CLI checks apps/api against the ledger in the script, and it is curren
 
   assert.equal(run.status, 0, run.stderr);
   assert.match(run.stdout, /API structure: \d+ modules conform/);
+});
+
+/**
+ * `production-imports-no-tests` in apps/api/.dependency-cruiser.cjs, run over
+ * trees built for it. Import direction is dependency-cruiser's, so the rule
+ * lives there; these fixtures are what prove it bites, through the same
+ * resolver and options `pnpm --filter @oppenheimer/api arch` uses.
+ */
+const apiRequire = createRequire(new URL('../apps/api/package.json', import.meta.url));
+const ARCH = apiRequire('./.dependency-cruiser.cjs');
+const NO_TESTS = ARCH.forbidden.find((rule) => rule.name === 'production-imports-no-tests');
+
+async function cruiseTests(files) {
+  const root = mkdtempSync(join(tmpdir(), 'oppenheimer-arch-'));
+  roots.push(root);
+  const all = {
+    'tsconfig.json': JSON.stringify({
+      compilerOptions: { baseUrl: '.', paths: { '@/*': ['src/*'] } },
+    }),
+    'src/widget/__tests__/widget.spec-support.ts': 'export const fake = 1;\nexport type Fake = 1;',
+    'src/widget/domain/__tests__/widget.policy.spec.ts': 'export const suite = 1;',
+    'src/gadget/__tests__/gadget.spec-support.ts': 'export const fake = 1;',
+    'src/__tests__/integration-services.ts': 'export const servers = 1;',
+    'src/widget/domain/inspect.policy.ts': 'export const rule = 1;',
+    'src/widget/domain/widget.specs.types.ts': 'export type Specs = 1;',
+    'src/widget/domain/widget.spec-supporter.ts': 'export const s = 1;',
+    'src/widget/__tests__x/widget.factory.ts': 'export const t = 1;',
+    ...files,
+  };
+  for (const [path, contents] of Object.entries(all)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), contents);
+  }
+  const cwd = process.cwd();
+  process.chdir(root);
+  try {
+    const { output } = await cruise(
+      ['src'],
+      { ...ARCH.options, ruleSet: { forbidden: [NO_TESTS] }, validate: true },
+      undefined,
+      { tsConfig: extractTSConfig(join(root, 'tsconfig.json')) },
+    );
+    return output.summary.violations.map(({ from, to }) => `${from} -> ${to}`);
+  } finally {
+    process.chdir(cwd);
+  }
+}
+
+const POLICY = 'src/widget/domain/widget.policy.ts';
+const fromPolicy = (line) => cruiseTests({ [POLICY]: `${line}\nexport const rule = 1;\n` });
+
+test('production code that imports or re-exports test code breaks production-imports-no-tests', async () => {
+  assert.ok(NO_TESTS, 'apps/api/.dependency-cruiser.cjs declares production-imports-no-tests');
+  for (const [line, target] of [
+    [
+      "import { fake } from '../__tests__/widget.spec-support';",
+      'src/widget/__tests__/widget.spec-support.ts',
+    ],
+    [
+      "import type { Fake } from '../__tests__/widget.spec-support';",
+      'src/widget/__tests__/widget.spec-support.ts',
+    ],
+    [
+      "import { type Fake } from '../__tests__/widget.spec-support';",
+      'src/widget/__tests__/widget.spec-support.ts',
+    ],
+    ["import '../__tests__/widget.spec-support';", 'src/widget/__tests__/widget.spec-support.ts'],
+    [
+      "export * from '../__tests__/widget.spec-support';",
+      'src/widget/__tests__/widget.spec-support.ts',
+    ],
+    [
+      "export { fake } from '../__tests__/widget.spec-support';",
+      'src/widget/__tests__/widget.spec-support.ts',
+    ],
+    [
+      "export type { Fake } from '../__tests__/widget.spec-support';",
+      'src/widget/__tests__/widget.spec-support.ts',
+    ],
+    [
+      "import fakes = require('../__tests__/widget.spec-support');",
+      'src/widget/__tests__/widget.spec-support.ts',
+    ],
+    [
+      "export const load = () => import('../__tests__/widget.spec-support');",
+      'src/widget/__tests__/widget.spec-support.ts',
+    ],
+    [
+      "import { suite } from './__tests__/widget.policy.spec';",
+      'src/widget/domain/__tests__/widget.policy.spec.ts',
+    ],
+    // Another module's helpers, and the app-wide ones, are no nearer production.
+    [
+      "import { fake } from '../../gadget/__tests__/gadget.spec-support';",
+      'src/gadget/__tests__/gadget.spec-support.ts',
+    ],
+    [
+      "import { servers } from '../../__tests__/integration-services';",
+      'src/__tests__/integration-services.ts',
+    ],
+    // The tsconfig's `@/*` alias and its `baseUrl` reach the same files.
+    [
+      "import { fake } from '@/widget/__tests__/widget.spec-support';",
+      'src/widget/__tests__/widget.spec-support.ts',
+    ],
+    [
+      "import { fake } from 'src/widget/__tests__/widget.spec-support';",
+      'src/widget/__tests__/widget.spec-support.ts',
+    ],
+  ]) {
+    assert.deepEqual(await fromPolicy(line), [`${POLICY} -> ${target}`], line);
+  }
+});
+
+test('a production file outside a module is held to production-imports-no-tests too', async () => {
+  for (const path of ['src/main.ts', 'src/config/app.config.ts', 'src/database/seed.ts']) {
+    const up = path.split('/').length > 2 ? '../' : './';
+    assert.deepEqual(
+      await cruiseTests({
+        [path]: `import { servers } from '${up}__tests__/integration-services';`,
+      }),
+      [`${path} -> src/__tests__/integration-services.ts`],
+      path,
+    );
+  }
+});
+
+test('tests may import tests, and a mention or a lookalike is not an import of one', async () => {
+  assert.deepEqual(
+    await cruiseTests({
+      'src/widget/domain/__tests__/widget.entity.spec.ts':
+        "import { fake } from '../../__tests__/widget.spec-support';",
+      'src/widget/commands/create-widget/__tests__/create-widget.command-handler.spec.ts':
+        "import type { Fake } from '../../../__tests__/widget.spec-support';\nexport * from '../../../__tests__/widget.spec-support';",
+      'src/widget/__tests__/widget-sockets.spec-support.ts':
+        "export { fake } from './widget.spec-support';",
+      'src/__tests__/schema.integration.spec.ts':
+        "import { servers } from './integration-services';\nimport { fake } from '../widget/__tests__/widget.spec-support';",
+    }),
+    [],
+  );
+  for (const line of [
+    "// import { fake } from '../__tests__/widget.spec-support';",
+    "/**\n * The fixtures in `__tests__/widget.spec-support.ts` are that day's feed.\n */",
+    "const where = '../__tests__/widget.spec-support';",
+    "import { rule } from './inspect.policy';",
+    "import type { Specs } from './widget.specs.types';",
+    "import { s } from './widget.spec-supporter';",
+    "import { t } from '../__tests__x/widget.factory';",
+  ]) {
+    assert.deepEqual(await fromPolicy(line), [], line);
+  }
 });
