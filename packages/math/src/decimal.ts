@@ -2,16 +2,16 @@ import BigNumber from 'bignumber.js';
 import { MathError } from './errors';
 
 /**
- * Our own constructor, so no other caller of `BigNumber.config` can change how
- * this package rounds or prints. Division and rounding pass their mode and
- * scale on every call; nothing here relies on a default.
- */
-/**
  * The largest power of ten a value or a result may reach, either way: far past
  * any amount, and small enough that crossing it is a refusal, not a slow path.
  */
 const MAX_EXPONENT = 1_000_000;
 
+/**
+ * Our own constructor, so no other caller of `BigNumber.config` can change how
+ * this package rounds or prints. Division and rounding pass their mode and
+ * scale on every call; nothing here relies on a default.
+ */
 const Decimal = BigNumber.clone({
   DECIMAL_PLACES: 0,
   ROUNDING_MODE: BigNumber.ROUND_DOWN,
