@@ -86,3 +86,4 @@ this file holds how the work is done.
 | 2026-12-20 | Show the deleted sessions in the sessions sidebar (a folded Deleted section, or behind a filter)? | No. Deleted sessions are deleted and are not shown anywhere in the sidebar. | this file's pull request |
 | 2026-12-20 | In a bot eval, should a good reply also be checked for the extra options it gives (e.g. "or export the file yourself" after offering a session)? | No: that is up to the model. Check the first way forward; what it adds after is its call. | JordiParraCrespo/oppenheimer#1391 |
 | 2026-12-21 | Which branch should the API refactor skill and campaign PRs target? | Use api-arch-refactor as the shared base for all of them. | JordiParraCrespo/oppenheimer#1393 |
+| 2026-12-21 | How many Claude Code Cloud sessions may the refactor coordinator run concurrently? | Set the limit to 20 for now. | User in the API refactor session |

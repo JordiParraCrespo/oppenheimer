@@ -8,6 +8,7 @@ const read = (name) =>
 const jobs = JSON.parse(read('work.json'));
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const repo = 'JordiParraCrespo/oppenheimer';
+const MAX_ACTIVE_SESSIONS = 20;
 const target = 'api-arch-refactor';
 const remoteBase = 'origin/' + target;
 const dir = resolve(git('rev-parse', '--git-common-dir'), 'refactor');
@@ -41,7 +42,7 @@ function blocked(job) {
       active(other) && (job.scope.startsWith(other.scope) || other.scope.startsWith(job.scope)),
   );
   if (conflict) return 'overlap with ' + conflict.id;
-  return jobs.filter(active).length >= 3 ? 'at capacity' : null;
+  return jobs.filter(active).length >= MAX_ACTIVE_SESSIONS ? 'at capacity' : null;
 }
 function prompt(job, base) {
   return [

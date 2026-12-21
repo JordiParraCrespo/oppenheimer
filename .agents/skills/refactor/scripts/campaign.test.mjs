@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -42,8 +42,21 @@ test('dispatch reserves uncertain starts, caps capacity and unlocks dependencies
  *) exec "${realGit}" "$@";;
  esac`,
   );
+  mkdirSync(join(cwd, 'scripts'));
+  mkdirSync(join(cwd, 'references'));
+  const fixture = join(cwd, 'scripts/campaign.mjs');
+  copyFileSync(cli, fixture);
+  copyFileSync(new URL('../references/brief.md', import.meta.url), join(cwd, 'references/brief.md'));
+  const jobs = JSON.parse(readFileSync(new URL('../references/work.json', import.meta.url), 'utf8'));
+  const extraJobs = Array.from({ length: 17 }, (_, index) => ({
+    id: 'REF-' + (800 + index),
+    title: 'Independent fixture ' + index,
+    task: 'Offline capacity test',
+    scope: 'fixtures/' + index + '/',
+  }));
+  writeFileSync(join(cwd, 'references/work.json'), JSON.stringify([...jobs, ...extraJobs]));
   const run = (...args) =>
-    spawnSync(process.execPath, [cli, ...args], {
+    spawnSync(process.execPath, [fixture, ...args], {
       cwd,
       encoding: 'utf8',
       env: { ...process.env, PATH: bin + ':' + process.env.PATH },
@@ -78,6 +91,12 @@ test('dispatch reserves uncertain starts, caps capacity and unlocks dependencies
   fake('script', 'exit 1');
   assert.notEqual(run('launch', 'REF-002').status, 0);
   assert.match(readFileSync(join(cwd, '.git/refactor/REF-002.json'), 'utf8'), /unknown/);
+  for (const job of extraJobs.slice(0, 16)) {
+    assert.equal(run('reserve', job.id).status, 0);
+  }
+  fake('script', 'echo https://claude.ai/code/session_twenty');
+  assert.equal(run('launch', 'REF-816').status, 0);
   assert.match(run('launch', 'REF-005').stderr, /at capacity/);
+  assert.match(run('reserve', 'REF-005').stderr, /at capacity/);
   assert.match(run('launch', 'REF-002').stderr, /Already recorded/);
 });
