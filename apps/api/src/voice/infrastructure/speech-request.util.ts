@@ -102,7 +102,7 @@ export async function exchangeSpeech(
     unavailable: VoiceErrors.PROVIDER_UNAVAILABLE,
     kindOf: answerKind,
   });
-  const text = bytes === null ? null : transcriptOf(bytes.toString('utf8'));
+  const text = bytes === null ? null : transcriptOf(new TextDecoder().decode(bytes));
   if (text === null) {
     throw new AppError(VoiceErrors.PROVIDER_UNAVAILABLE, {
       // A challenge page can come back as a 200, so this says as what, too.

@@ -270,3 +270,23 @@ describe.each([
     await expect(queued).resolves.toEqual(direction.accepted(64));
   });
 });
+
+describe('transcription answer decoding', () => {
+  // What breaks this: decoding the capped bytes differently from `response.text()`, which drops a UTF-8 BOM.
+  it('reads a transcript a server sends behind a byte-order mark', async () => {
+    const direction = transcription();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            new Uint8Array([0xef, 0xbb, 0xbf, ...new TextEncoder().encode('{"text":"hi"}')]),
+            {
+              headers: { 'content-type': 'application/json' },
+            },
+          ),
+      ),
+    );
+    await expect(direction.call()).resolves.toBe('hi');
+  });
+});
