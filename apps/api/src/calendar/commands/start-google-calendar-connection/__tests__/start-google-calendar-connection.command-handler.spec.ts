@@ -51,7 +51,7 @@ function build({
   providerReady = true,
   sealerReady = true,
   rows = [] as CalendarConnectionEntity[],
-  stored = true,
+  cache = new ScriptedStateCache({ stored: true }),
 } = {}) {
   const provider = calendarProviderFake({
     isConfigured: () => providerReady,
@@ -68,7 +68,7 @@ function build({
     provider,
     tokenSealerFake({ isConfigured: () => sealerReady }),
     connections,
-    new GoogleConnectStateResolver(new ScriptedStateCache({ stored })),
+    new GoogleConnectStateResolver(cache),
   );
   const start = (connectionId?: string) =>
     handler.execute(new StartGoogleCalendarConnectionCommand({ scope, input: { connectionId } }));
@@ -117,8 +117,11 @@ describe('StartGoogleCalendarConnectionCommandHandler', () => {
   });
 
   it('refuses a sixth account with CALENDAR_011 before a state is minted', async () => {
-    // The cache double throws on any write it was not told of, so reaching `mint` fails.
-    const { provider, start } = build({ rows: [0, 1, 2, 3, 4].map(held), stored: undefined });
+    // A cache told nothing throws on every call, so a handler that minted first fails here.
+    const { provider, start } = build({
+      rows: [0, 1, 2, 3, 4].map(held),
+      cache: new ScriptedStateCache(),
+    });
 
     const error = await calendarRejectionOf(start());
 
