@@ -153,7 +153,7 @@ export class BotAttachmentRepository
     limit: number,
     after?: KeysetCursor,
   ): Promise<KeysetPage<BotAttachmentEntity>> {
-    // IDX_bot_attachment_unclaimed, read from the cursor's createdAt.
+    // IDX_bot_attachment_unclaimed, read from the cursor in index order.
     const query = this.repository
       .createQueryBuilder('attachment')
       .where('attachment.messageId IS NULL')
