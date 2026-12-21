@@ -4,6 +4,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { StopSessionCommand } from '../../../sessions/commands/stop-session/stop-session.command';
 import { AutomationLimitsResolver } from '../../application/automation-limits.resolver';
+import { runLimitStopFailedLog } from '../../application/automation-run-log.factory';
 import { OwnerScopeResolver } from '../../application/owner-scope.resolver';
 import { AUTOMATION_REPOSITORY, AUTOMATION_RUN_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
@@ -79,11 +80,7 @@ export class EnforceRunLimitsCommandHandler
       } catch (error) {
         // Already closed, or no longer the owner's: nothing left to stop.
         if (!(error instanceof AppError)) throw error;
-        this.logger.warn({
-          message: 'A run past its limit could not be stopped',
-          runId: run.runId,
-          code: error.code,
-        });
+        this.logger.warn(runLimitStopFailedLog({ runId: run.runId, code: error.code }));
       }
     }
     return stopped;

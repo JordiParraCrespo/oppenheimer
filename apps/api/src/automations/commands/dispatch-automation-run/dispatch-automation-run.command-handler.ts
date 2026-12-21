@@ -1,5 +1,6 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { runRefusedAtDispatchLog } from '../../application/automation-run-log.factory';
 import {
   type DispatchDecision,
   RunDispatchResolver,
@@ -78,12 +79,13 @@ export class DispatchAutomationRunCommandHandler
     } catch (error) {
       const refusal = refusalOf(error);
       if (!refusal) throw error; // a fault, not a refusal: the queue retries it
-      this.logger.warn({
-        message: 'An automation run was refused at dispatch',
-        runId: run.id,
-        target,
-        code: (error as { code?: string }).code,
-      });
+      this.logger.warn(
+        runRefusedAtDispatchLog({
+          runId: run.id,
+          target,
+          code: (error as { code?: string }).code,
+        }),
+      );
       run.skip(refusal.reason);
       await this.runs.save(run, correlationId);
       if (refusal.pause) await this.pause(automation, refusal.pause, now);
