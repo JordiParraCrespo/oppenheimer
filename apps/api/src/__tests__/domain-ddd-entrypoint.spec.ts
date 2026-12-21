@@ -11,7 +11,8 @@
  * that is not one of its cursor policies. It also runs the rule over every
  * real `src/<module>/domain`, which must find files and no violation, and
  * holds the ledger to what it says: each entry an existing file that still
- * needs the root, and only for the paging helpers `./domain` does not export.
+ * needs the root, and imports or re-exports nothing from the root or
+ * `./persistence` but the paging helpers `./domain` does not export.
  * That the bindings are the root's own is the behavioral specs beside each
  * domain (`calendar-domain.entrypoint.spec.ts`, `user-domain-entrypoint.spec.ts`).
  */
@@ -107,14 +108,23 @@ async function cruiseDomains(baseDir: string): Promise<{ files: string[]; refuse
   };
 }
 
-/** The names a file imports at runtime or as types from the ddd root. */
+/**
+ * The names a file imports or re-exports from the ddd root or `./persistence`,
+ * the two entrypoints that load TypeORM. A namespace, a side-effect import or
+ * an `export *` names nothing to check, so it answers a marker that no ledger
+ * entry may hold.
+ */
 function rootImports(file: string): string[] {
   const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest);
   return source.statements.flatMap((statement) => {
-    if (!ts.isImportDeclaration(statement)) return [];
-    if ((statement.moduleSpecifier as ts.StringLiteral).text !== ROOT) return [];
-    const bindings = statement.importClause?.namedBindings;
-    if (!bindings || !ts.isNamedImports(bindings)) return ['<not a named import>'];
+    const isImport = ts.isImportDeclaration(statement);
+    if (!isImport && !ts.isExportDeclaration(statement)) return [];
+    const specifier = statement.moduleSpecifier;
+    if (!specifier || !ts.isStringLiteral(specifier)) return [];
+    if (specifier.text !== ROOT && specifier.text !== `${ROOT}/persistence`) return [];
+    const bindings = isImport ? statement.importClause?.namedBindings : statement.exportClause;
+    if (!bindings || !(ts.isNamedImports(bindings) || ts.isNamedExports(bindings)))
+      return [`<not a named list from ${specifier.text}>`];
     return bindings.elements.map((element) => (element.propertyName ?? element.name).text);
   });
 }
