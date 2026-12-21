@@ -232,7 +232,11 @@ async function collect(stream: AsyncIterable<TurnEvent>): Promise<TurnEvent[]> {
   return events;
 }
 
-const endOf = (events: TurnEvent[]) => events.at(-1) as Extract<TurnEvent, { type: 'end' }>;
+function endOf(events: TurnEvent[]): Extract<TurnEvent, { type: 'end' }> {
+  const last = events.at(-1);
+  if (last?.type !== 'end') throw new Error(`the turn did not end last: ${JSON.stringify(last)}`);
+  return last;
+}
 
 describe('a turn through the public entry, over an in-memory transport', () => {
   it('orders a tool call and its result as: deltas, usage, text.done, tool.started, tool.finished, continue', async () => {
@@ -499,6 +503,28 @@ describe('a turn through the public entry, over an in-memory transport', () => {
     expect(retrying).toMatchObject({ type: 'retrying', attempt: 1, afterMs: 0 });
     expect(retrying?.type === 'retrying' && retrying.error.kind).toBe('network');
     expect(endOf(events).reason).toBe('answered');
+  });
+
+  // What breaks this: an answer whose calls came with end_turn ending the
+  // turn with its calls unanswered.
+  it('runs the calls of an answer that stopped as end_turn, and goes on', async () => {
+    const transport = new MemoryTransport([
+      {
+        events: answer({
+          calls: [{ id: 'c1', name: 'weather', input: { city: 'Paris' } }],
+          stop: 'end_turn',
+        }),
+      },
+      { events: answer({ text: '18°C.' }) },
+    ]);
+    const weather = tools({ weather: async () => said('18°C') });
+    const events = await collect(
+      runTurn(INPUT, { model: provider(transport), tools: weather }, new AbortController().signal),
+    );
+    expect(weather.calls).toEqual(['c1']);
+    expect(events).toContainEqual({ type: 'continue', reason: 'tool_results', step: 1 });
+    expect(endOf(events).reason).toBe('answered');
+    expect(transport.sent).toHaveLength(2);
   });
 
   // What breaks this: a host that sums the `usage` events for billing would

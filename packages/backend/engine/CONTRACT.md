@@ -10,8 +10,8 @@ backend-agents  BotEngine (OwnBotEngine, the SDK engines, FakeBotEngine)
 backend-llm     LlmService (engineLlm in agents)   BotEngineEvent → LlmCompletion | throw
 ```
 
-§1 to §4 describe the packages. Apart from the three things listed after
-the specs, every ordering, mapping and capability they state is pinned by
+§1 to §4 describe the packages. Apart from what is listed after the
+specs as not pinned, every ordering, mapping and capability they state is pinned by
 one of these specs, and a change to it fails one. §6 lists what a portable
 SDK must keep of them:
 
@@ -33,7 +33,9 @@ SDK must keep of them:
 These are read from the source and not pinned:
 - the mapping of `overloaded` and `network` to `unavailable` (§2): a turn
   retries those first, so no fast test reaches the end that maps them;
-- the `working` throttle's interval;
+- the `working` throttle's interval, and that a `retrying` becomes a
+  `working` without passing through it (the one retry pinned would pass
+  the throttle too);
 - `guardTurn` dropping what an engine yields after `done` (§1): every
   engine here already stops at `done`, and `guardTurn` is not exported;
 - how `OwnBotEngine` flattens a tool result whose text has several parts,
@@ -110,7 +112,7 @@ Anything after `done` is dropped. `OwnBotEngine` maps the turn as follows:
 | Model `StopReason` | Turn `EndReason` | Port `done`                                             | `complete` / `engineLlm`                     |
 | ------------------ | ---------------- | ------------------------------------------------------- | -------------------------------------------- |
 | `end_turn`, `tool_use` with no call | `answered` | `completed`                                  | resolves with the text                       |
-| `tool_use`         | goes on          |                                                         |                                              |
+| `tool_use` or `end_turn`, with calls | goes on |                                                         |                                              |
 | —                  | `max_steps`      | `max_steps`                                             | `BotCompletionError`, `failure: null`        |
 | `max_tokens`       | `max_tokens`     | `failed`, `failure: other`, "…cut off…"                 | `BotCompletionError`, `other`                |
 | `refused`          | `refused`, no `error` | `failed`, `failure: refused`                       | `BotCompletionError`, `refused`              |
@@ -134,8 +136,9 @@ is an OpenAI-shaped refusal with `content: null`, which rejects as
 - Mid-stream, the turn ends `stopped`, keeping the partial text, and the
   transport sends nothing more.
 - During tools, the call that ran keeps its result, and every call not run
-  is answered as an error ("Not run: …"). The turn ends `stopped` without
-  calling the model again.
+  is answered as an error ("Not run: …"). A call in a later batch that
+  never started gets that `tool.finished` with no `tool.started` before
+  it. The turn ends `stopped` without calling the model again.
 - Through the port, `guardTurn` ends the stream with `cancelled` at once.
   A `tool.started` may then have no `tool.finished`, and the `usage` that
   `OwnBotEngine` sends before `done` never comes. A host must not assume
@@ -219,6 +222,9 @@ Today the host is the API.
   across delta boundaries.
 - **Billing.** The host reads the turn's total (§3). A cancelled turn
   reports none through the port, so what it spent is not billed today.
+- **Retries.** `OwnBotEngine` sends a retry as `working`, never as the
+  port's `retrying`, so a host that counts retries from `retrying` counts
+  none on the own loop.
 
 ## 6. What a portable SDK must keep
 

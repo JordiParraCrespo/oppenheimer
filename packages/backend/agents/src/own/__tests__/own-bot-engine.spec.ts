@@ -380,8 +380,10 @@ describe('OwnBotEngine', () => {
 
   it('refuses a Claude subscription token as a credential failure, never calling a model', async () => {
     const before = sent.length;
-    const done = (await run(request({ provider: 'anthropic', apiKey: 'sk-ant-oat01-abc' }))).at(-1);
-    expect(done).toMatchObject({ type: 'done', reason: 'failed', failure: 'credential' });
+    const events = await run(request({ provider: 'anthropic', apiKey: 'sk-ant-oat01-abc' }));
+    // No usage: nothing was spent, and a zero would read as a call that was.
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ type: 'done', reason: 'failed', failure: 'credential' });
     expect(sent.length).toBe(before);
   });
 });
