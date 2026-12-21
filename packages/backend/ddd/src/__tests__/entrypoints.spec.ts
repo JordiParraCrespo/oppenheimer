@@ -111,11 +111,9 @@ describe('the root barrel', () => {
   });
 
   it('hands out the same binding as the subpaths, so instanceof holds across them', () => {
-    for (const [name, value] of Object.entries(domain)) {
-      expect(root[name as keyof typeof root], name).toBe(value);
-    }
-    for (const [name, value] of Object.entries(persistence)) {
-      expect(root[name as keyof typeof root], name).toBe(value);
+    const rootByName = new Map<string, unknown>(Object.entries(root));
+    for (const [name, value] of [...Object.entries(domain), ...Object.entries(persistence)]) {
+      expect(rootByName.get(name), name).toBe(value);
     }
   });
 });
