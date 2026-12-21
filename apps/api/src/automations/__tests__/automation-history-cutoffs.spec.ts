@@ -17,13 +17,14 @@ import { PreviewTriggerQueryHandler } from '../queries/preview-trigger/preview-t
 /**
  * How far back the retention purge, the run-history digests and the trigger
  * preview reach: the configured number of days, each 24 elapsed hours, read
- * from one sample of the clock per operation. The clock is frozen the day
- * after Madrid moved to summer time, so every window crosses a DST change and
- * a calendar-day cutoff in the local zone would land an hour off. What breaks
+ * from one sample of the clock per operation. The clock is frozen at noon on
+ * the day Madrid moved to summer time, and every window crosses that one
+ * change, so a cutoff counted in calendar days in the local zone would land an
+ * hour off (13:00Z instead of 12:00Z). What breaks
  * this: a cutoff counted in calendar days, a days setting read wrong, or a
  * purge that samples the clock per batch and moves its cutoff mid-run.
  */
-const NOW = '2026-03-30T12:00:00.000Z';
+const NOW = '2026-03-29T12:00:00.000Z';
 const scope = emptyScope('owner-1', 'org-1');
 
 beforeEach(() => {
@@ -54,10 +55,10 @@ describe('the automation retention purge', () => {
   }
 
   it('deletes runs older than the configured days, counted in elapsed hours across DST', async () => {
-    const { runs, purge } = processor(180, () => 0);
+    const { runs, purge } = processor(60, () => 0);
     await purge.process();
     expect(vi.mocked(runs.deleteBefore).mock.calls[0]?.[0].toISOString()).toBe(
-      '2025-10-01T12:00:00.000Z',
+      '2026-01-28T12:00:00.000Z',
     );
   });
 
@@ -71,9 +72,9 @@ describe('the automation retention purge', () => {
     expect(await purge.process()).toBe(5);
     const cutoffs = vi.mocked(runs.deleteBefore).mock.calls.map(([cutoff]) => cutoff.toISOString());
     expect(cutoffs).toEqual([
-      '2026-02-13T12:00:00.000Z',
-      '2026-02-13T12:00:00.000Z',
-      '2026-02-13T12:00:00.000Z',
+      '2026-02-12T12:00:00.000Z',
+      '2026-02-12T12:00:00.000Z',
+      '2026-02-12T12:00:00.000Z',
     ]);
   });
 });
@@ -90,7 +91,7 @@ describe('the run-history window', () => {
       new FindAutomationQuery({ scope, automationId: 'auto-1' }),
     );
     expect(vi.mocked(runs.digests).mock.calls[0]?.[2].toISOString()).toBe(
-      '2026-02-28T12:00:00.000Z',
+      '2026-02-27T12:00:00.000Z',
     );
   });
 
@@ -107,7 +108,7 @@ describe('the run-history window', () => {
     );
     await resolver.page(scope, {} as never, { page: 1, limit: 20 });
     expect(vi.mocked(runs.digests).mock.calls[0]?.[2].toISOString()).toBe(
-      '2026-02-28T12:00:00.000Z',
+      '2026-02-27T12:00:00.000Z',
     );
   });
 });
@@ -135,8 +136,8 @@ describe('the trigger preview window', () => {
   }
 
   it('looks back the asked days, each 24 elapsed hours, across a DST change', async () => {
-    expect(await previewSince(7)).toBe('2026-03-23T12:00:00.000Z');
-    expect(await previewSince(1)).toBe('2026-03-29T12:00:00.000Z');
-    expect(await previewSince(30)).toBe('2026-02-28T12:00:00.000Z');
+    expect(await previewSince(7)).toBe('2026-03-22T12:00:00.000Z');
+    expect(await previewSince(1)).toBe('2026-03-28T12:00:00.000Z');
+    expect(await previewSince(30)).toBe('2026-02-27T12:00:00.000Z');
   });
 });
