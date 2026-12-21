@@ -1,7 +1,8 @@
+import { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import { AppError } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HostErrors } from '../../hosts/domain/hosts.errors';
 import type { InboundEventLookupPort } from '../../inbound-events/application/inbound-event-lookup.port';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
@@ -200,6 +201,65 @@ describe('dispatching a run through its target', () => {
 
     expect(run.isPending).toBe(true);
     expect(save).not.toHaveBeenCalled();
+  });
+});
+
+function spyOnLogs() {
+  return {
+    log: vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined),
+    warn: vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined),
+    error: vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined),
+  };
+}
+
+describe('what dispatching a run logs', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('warns once with the run, the target and the refusal code when the target refuses, and nothing more', async () => {
+    const logs = spyOnLogs();
+    const entity = automation();
+    const run = pendingRun(entity.id);
+    const refused = new AppError(HostErrors.NOT_FOUND, { detail: 'secret detail' });
+    const { dispatch } = setup(
+      entity,
+      run,
+      stubTarget({ launch: vi.fn(async () => Promise.reject(refused)) }),
+    );
+
+    await dispatch();
+
+    // The record is exactly these fields: not the error, its detail or the prompt.
+    expect(logs.warn).toHaveBeenCalledTimes(1);
+    expect(logs.warn.mock.calls[0]).toStrictEqual([
+      {
+        message: 'An automation run was refused at dispatch',
+        runId: run.id,
+        target: 'session',
+        code: 'HOSTS_001',
+      },
+    ]);
+    expect(logs.log).not.toHaveBeenCalled();
+    expect(logs.error).not.toHaveBeenCalled();
+  });
+
+  it('logs nothing for a run it launched, skipped or left to the queue to retry', async () => {
+    const logs = spyOnLogs();
+    const launched = automation();
+    await setup(launched, pendingRun(launched.id)).dispatch();
+    const paused = automation(false);
+    await setup(paused, pendingRun(paused.id)).dispatch();
+    const faulted = automation();
+    await expect(
+      setup(
+        faulted,
+        pendingRun(faulted.id),
+        stubTarget({ launch: vi.fn(async () => Promise.reject(new Error('relay down'))) }),
+      ).dispatch(),
+    ).rejects.toThrow('relay down');
+
+    expect(logs.log).not.toHaveBeenCalled();
+    expect(logs.warn).not.toHaveBeenCalled();
+    expect(logs.error).not.toHaveBeenCalled();
   });
 });
 

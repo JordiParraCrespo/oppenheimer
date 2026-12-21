@@ -1,7 +1,10 @@
+import { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { CommandBus } from '@nestjs/cqrs';
+import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SessionErrors } from '../../sessions/domain/sessions.errors';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
 import type { OwnerScopeResolver } from '../application/owner-scope.resolver';
 import { EnforceRunLimitsCommand } from '../commands/enforce-run-limits/enforce-run-limits.command';
@@ -79,5 +82,56 @@ describe('EnforceRunLimitsCommandHandler', () => {
     expect(findOneByIdForSystem).toHaveBeenCalledTimes(2);
     expect(resolve).toHaveBeenCalledTimes(1);
     expect(execute).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('what enforcing run limits logs', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  function spyOnLogs() {
+    return {
+      log: vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined),
+      warn: vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined),
+      error: vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined),
+    };
+  }
+
+  it('warns once per run the stop refused, with only the run and the code', async () => {
+    const logs = spyOnLogs();
+    const { handler, execute } = setup([
+      live('run-1', 'automation-1', 2),
+      live('run-2', 'automation-1', 3),
+    ]);
+    execute
+      .mockRejectedValueOnce(new AppError(SessionErrors.NOT_FOUND, { detail: 'secret detail' }))
+      .mockResolvedValueOnce(undefined);
+
+    expect(await handler.execute(new EnforceRunLimitsCommand({ now }))).toBe(1);
+
+    expect(logs.warn).toHaveBeenCalledTimes(1);
+    expect(logs.warn.mock.calls[0]).toStrictEqual([
+      {
+        message: 'A run past its limit could not be stopped',
+        runId: 'run-1',
+        code: SessionErrors.NOT_FOUND.code,
+      },
+    ]);
+    expect(logs.log).not.toHaveBeenCalled();
+    expect(logs.error).not.toHaveBeenCalled();
+  });
+
+  it('logs nothing for runs it stopped or did not weigh', async () => {
+    const logs = spyOnLogs();
+    const { handler } = setup([
+      live('run-1', 'automation-1', 2),
+      live('run-2', 'gone', 2),
+      live('run-3', 'automation-1', 0.5),
+    ]);
+
+    expect(await handler.execute(new EnforceRunLimitsCommand({ now }))).toBe(1);
+
+    expect(logs.log).not.toHaveBeenCalled();
+    expect(logs.warn).not.toHaveBeenCalled();
+    expect(logs.error).not.toHaveBeenCalled();
   });
 });
