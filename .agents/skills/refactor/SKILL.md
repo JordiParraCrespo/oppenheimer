@@ -13,7 +13,7 @@ Use `node .agents/skills/refactor/scripts/campaign.mjs` as the command prefix be
 
 - **status** or no argument runs `status`. Read the local receipts and query GitHub for matching open and merged PRs. Distinguish a submitted session, active work confirmed by Claude, a blocked session, a proposed change and a verified merge. A URL confirms creation only.
 - **plan** shows the next wave, its evidence, dependencies and pending decisions. **next** recommends the first ready non-overlapping job and runs `preview REF-nnn`. Neither starts work.
-- **run REF-nnn** dispatches that specific assignment after the checks below. For an explicit batch, repeat sequentially up to three concurrent jobs. Do not start a batch from a request for advice or status.
+- **run REF-nnn** dispatches that specific assignment after the checks below. For an explicit batch, dispatch sequentially up to 20 concurrent sessions. Pending reservations and uncertain launches count toward that limit. Do not start a batch from a request for advice or status.
 - **review REF-nnn** inspects the PR against the brief using /autoreview. **verify REF-nnn** obtains a fresh independent verdict per /propose. Inspect the diff, specific acceptance evidence, actual head and CI report. Never infer approval from a review.
 - **resume** reconciles receipts, outstanding decisions and PRs. Record verified merges using `merged REF-nnn NUMBER`. Continue monitoring the current wave and report ready jobs. Resume does not relaunch or imply approval to merge.
 - **audit** runs the offline tests and remeasures the baseline in the plan. Report verified changes and gaps by owner.
