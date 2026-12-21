@@ -1,0 +1,95 @@
+[
+  {
+    "id": "REF-001",
+    "title": "Stable user pages",
+    "scope": "apps/api/src/users/",
+    "task": "In UserRepository.findAndCount ordering, add a unique descending id tie-breaker after createdAt DESC. Preserve offsets, total counts, filters, search and response shape. No schema or API changes. First show a regression test for the order. Include a PostgreSQL traversal with 1,000 users at the same timestamp and pages of 50. Assert exact membership once across all pages and check filtered traversal. Avoid depending on the planner accidentally producing overlap. Do not touch Roles or Feature Flags."
+  },
+  {
+    "id": "REF-002",
+    "title": "Preserve messages at a chat summary boundary",
+    "scope": "apps/api/src/bots-chat/",
+    "task": "Reproduce a message omitted after a summary when timestamps tie. Inspect bot-message.repository.ts after(), bot-conversation-summary.repository.ts writeVersioned and summary entity monotonicity. Align summary tail, coverage count and advancement with the canonical history tuple (createdAt, position, id) preserving database precision, scoping and optimistic concurrency. Prove behavior when positions change, when cutoff row is missing, for racing writers and under replay. Use a new focused spec, avoiding existing integration files in PR 1385. Run relevant bot evals if model-visible context changes. If a durable schema change, different product semantics or another owner is necessary, stop after the repro and propose options."
+  },
+  {
+    "id": "REF-003",
+    "title": "Use the task link composite key",
+    "scope": "apps/api/src/tasks/",
+    "task": "Inspect the batched task_session link query in task.repository.ts. Where one organization is already known, include organizationId alongside task IDs to use the existing leading key. Preserve multi-organization reads, scope, empty input, ordering, and response semantics. No new indexes, summary rewrite or API changes. Verify list, detail and column paths against PostgreSQL. Compare identical returned IDs and EXPLAIN (ANALYZE, BUFFERS) for sparse and dense inputs with representative volume. Include the query count, plan and fixture size. If there is no benefit, report evidence instead of forcing a change."
+  },
+  {
+    "id": "REF-004",
+    "title": "Flag history ties",
+    "scope": "apps/api/src/feature-flags/",
+    "task": "Add a unique descending ID after createdAt in flag-change.repository.ts. Pin ordering and test complete traversal on tied timestamps with filtering. Preserve totals and public shape."
+  },
+  {
+    "id": "REF-005",
+    "title": "Bound retry jitter",
+    "scope": "packages/backend/engine/",
+    "task": "Reproduce 1196ms from a 1000ms exponential cap with random returning 0.99. Apply the hard cap to the final jittered backoff. Preserve explicit provider reset waits, retry counts and cancellation. Verify boundary inputs and relevant evals."
+  },
+  {
+    "id": "REF-006",
+    "title": "Refresh GitHub branch lists",
+    "scope": "apps/api/src/github/queries/list-repository-branches/",
+    "task": "Pin the race between a slow in-flight branch load and a fresh request following deletion. Investigate joined requests and late writeback across replicas. Design a minimal refresh guarantee with a deterministic barrier test. Stop at characterization if the cache port must change. Avoid a local-only workaround that misrepresents cross-process behavior."
+  },
+  {
+    "id": "REF-007",
+    "title": "Task summary projection",
+    "scope": "apps/api/src/tasks/",
+    "task": "Replace unused task and session link hydration in plan summary with a narrow read. Preserve complete totals, scope, empty input, unassigned tasks and archived semantics. Show response equivalence and zero link hydration for that path. Revert by restoring the prior read.",
+    "after": ["REF-003"]
+  },
+  {
+    "id": "REF-008",
+    "title": "Mail query completeness",
+    "scope": "apps/api/src/mail/",
+    "task": "Reproduce the only requested Gmail ID appearing on page 11 while matchingIds returns empty at page 10. Cover mail-watch and mail-track, end-of-results, resume, duplicates and checkpoint advancement. Keep the bounded work budget. If persistence or queue contracts must change, stop with failing evidence and a rollout design. Never silently treat unfinished work as empty."
+  },
+  {
+    "id": "REF-009",
+    "title": "Attachment cleanup progress",
+    "scope": "apps/api/src/bots-chat/",
+    "task": "Exercise a full batch with a persistent object deletion failure at the front. Make later rows reachable with bounded work, preserve retryable failed records and avoid spinning. Test all-failure, final partial batch and already-removed files. Keep ownership and retention dates unchanged.",
+    "after": ["REF-002"]
+  },
+  {
+    "id": "REF-010",
+    "title": "Local storage deletion parity",
+    "scope": "packages/backend/storage/",
+    "task": "Define deletion of an already absent object as a successful no-op. Test local repeated deletion, preserve all other I/O errors and document adapter parity. Do not remove consumer fallbacks in this PR. No live bucket writes."
+  },
+  {
+    "id": "REF-011",
+    "title": "Protect entity timestamps",
+    "scope": "packages/backend/ddd/",
+    "task": "Reproduce shared mutable Date values for createdAt and updatedAt. Defend constructor inputs, mutation time, accessors and snapshots against external mutation. Preserve Date values and equality by time. Verify serialization and version tests. No package extraction."
+  },
+  {
+    "id": "REF-012",
+    "title": "Currency formatting parity",
+    "scope": "packages/backend/i18n/",
+    "task": "Test 1234 minor units in JPY, KWD and EUR plus 9007199254740991 USD cents. Use currency-specific fraction digits and avoid lossy division. Preserve existing public types, locale formatting and standard EUR cases. Stop if a broader representation change is needed."
+  },
+  {
+    "id": "REF-013",
+    "title": "Inbound insert batching",
+    "scope": "apps/api/src/inbound-events/",
+    "task": "Measure recordProcessed with 3 organizations and 200 events. Reduce statements using bounded batches only if equivalent. Map inserted business keys to events, preserve duplicate behavior and order. Verify existing rows, failed middle chunk rollback, concurrent duplicate deliveries and outbox counts. No schema change."
+  },
+  {
+    "id": "REF-014",
+    "title": "Bound calendar day expansion",
+    "scope": "apps/api/src/calendar/",
+    "task": "Intersect all-day event dates with the requested interval before iterating. Preserve exclusive event end and inclusive requested dates. Verify a multi-year event queried for a week, leap day, timezone boundaries and recurring events with stable IDs."
+  },
+  {
+    "id": "REF-015",
+    "title": "Roles history reconciliation",
+    "scope": "apps/api/src/roles/",
+    "task": "Review #1210 against name ties across scopes. Only if still outstanding add a stable unique tie-breaker with fixed-data traversal tests. Preserve public paging.",
+    "hold": "Reconcile PR #1210 first"
+  }
+]

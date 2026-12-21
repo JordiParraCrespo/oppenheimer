@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const cli = fileURLToPath(new URL('./campaign.mjs', import.meta.url));
+test('dispatch reserves uncertain starts, caps capacity and unlocks dependencies on a matching merge', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'campaign-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd, stdio: 'ignore' });
+  git('init', '-b', 'main');
+  git(
+    '-c',
+    'user.name=fixture',
+    '-c',
+    'user.email=test@example.com',
+    'commit',
+    '--allow-empty',
+    '-m',
+    'test',
+  );
+  git('update-ref', 'refs/remotes/origin/api-arch-refactor', 'HEAD');
+  const bin = join(cwd, 'bin');
+  mkdirSync(bin);
+  const fake = (name, text) =>
+    writeFileSync(join(bin, name), '#!/bin/sh\n' + text, { mode: 0o755 });
+  const mockMerge = (target) =>
+    fake(
+      'gh',
+      `echo '{"state":"MERGED","baseRefName":"${target}","title":"REF-003 test","files":[{"path":"apps/api/src/tasks/a.ts"}],"mergeCommit":{"oid":"abc"},"url":"test-pr"}'`,
+    );
+  fake('script', 'echo https://claude.ai/code/session_test');
+  const realGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
+  fake(
+    'git',
+    `case "$1" in
+ remote) echo git@github.com:JordiParraCrespo/oppenheimer.git;;
+ fetch) "${realGit}" rev-parse HEAD >.git/FETCH_HEAD;;
+ *) exec "${realGit}" "$@";;
+ esac`,
+  );
+  const run = (...args) =>
+    spawnSync(process.execPath, [cli, ...args], {
+      cwd,
+      encoding: 'utf8',
+      env: { ...process.env, PATH: bin + ':' + process.env.PATH },
+    });
+  assert.match(run('preview', 'REF-001').stdout, /Stable user pages/);
+  assert.match(run('preview', 'REF-001').stdout, /Base origin\/api-arch-refactor /);
+  assert.match(run('launch', 'REF-003').stderr, /api-arch-refactor checkout/);
+  git('switch', '-c', 'api-arch-refactor');
+  assert.notEqual(run('launch', 'REF-015').status, 0);
+  assert.equal(run('launch', 'REF-003').status, 0);
+  assert.notEqual(run('launch', 'REF-003').status, 0);
+  assert.match(run('launch', 'REF-007').stderr, /waiting for/);
+  mockMerge('main');
+  assert.notEqual(run('merged', 'REF-003', '12').status, 0);
+  assert.match(run('launch', 'REF-007').stderr, /waiting for/);
+  mockMerge('api-arch-refactor');
+  assert.notEqual(run('merged', 'REF-001', '12').status, 0);
+  assert.equal(run('merged', 'REF-003', '12').status, 0);
+  assert.equal(run('launch', 'REF-007').status, 0);
+  assert.match(run('reserve', 'REF-001').stdout, /PR against api-arch-refactor/);
+  assert.match(run('launch', 'REF-001').stderr, /Already recorded/);
+  for (const [question, message] of [
+    ['Yes, I trust this folder', /Folder trust prompt/],
+    ['Yes, send my settings', /Cloud settings prompt/],
+  ]) {
+    fake('script', 'echo "' + question + '"');
+    assert.match(run('launch', 'REF-002').stderr, message);
+    const receipt = join(cwd, '.git/refactor/REF-002.json');
+    assert.match(readFileSync(receipt, 'utf8'), /unknown/);
+    rmSync(receipt);
+  }
+  fake('script', 'exit 1');
+  assert.notEqual(run('launch', 'REF-002').status, 0);
+  assert.match(readFileSync(join(cwd, '.git/refactor/REF-002.json'), 'utf8'), /unknown/);
+  assert.match(run('launch', 'REF-005').stderr, /at capacity/);
+  assert.match(run('launch', 'REF-002').stderr, /Already recorded/);
+});
