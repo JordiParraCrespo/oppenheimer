@@ -97,6 +97,15 @@ export function assertRounding(options: RoundingOptions): void {
   }
 }
 
+/** `a + b`, refusing a nonzero sum BigNumber would round to zero. Subtract by negating `b`. */
+export function addDecimal(a: Decimal, b: Decimal): Decimal {
+  const sum = a.plus(b);
+  if (sum.isZero() && !a.isEqualTo(b.negated())) {
+    throw new MathError('out_of_range', `The sum is smaller than 10^-${MAX_EXPONENT}`);
+  }
+  return sum;
+}
+
 export function multiplyDecimal(a: Decimal, b: Decimal): Decimal {
   const product = a.times(b);
   if (product.isZero() && !a.isZero() && !b.isZero()) {

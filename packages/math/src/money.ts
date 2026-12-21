@@ -1,6 +1,7 @@
 import BigNumber from 'bignumber.js';
 import { minorUnits } from './currency';
 import {
+  addDecimal,
   divideDecimal,
   fromDecimal,
   multiplyDecimal,
@@ -53,11 +54,11 @@ export class Money {
   }
 
   add(other: Money): Money {
-    return this.with(this.value.plus(this.same(other).value));
+    return this.with(addDecimal(this.value, this.same(other).value));
   }
 
   subtract(other: Money): Money {
-    return this.with(this.value.minus(this.same(other).value));
+    return this.with(addDecimal(this.value, this.same(other).value.negated()));
   }
 
   /** Exact: `"0.07"` × `"19.99"` EUR is `"1.3993"` EUR until it is rounded. */

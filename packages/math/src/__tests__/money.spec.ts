@@ -117,6 +117,14 @@ describe('Money refuses a result BigNumber cannot hold', () => {
     };
     expect(reasonOf(run)).toBe('out_of_range');
   });
+
+  it('throws out_of_range rather than a difference silently zero', () => {
+    const edge = `0.${'0'.repeat(999_999)}1`;
+    const near = Money.of(`${edge}1`, 'EUR');
+    expect(reasonOf(() => near.subtract(Money.of(edge, 'EUR')))).toBe('out_of_range');
+    expect(reasonOf(() => near.add(Money.of(`-${edge}`, 'EUR')))).toBe('out_of_range');
+    expect(near.subtract(near).isZero()).toBe(true);
+  });
 });
 
 describe('Money divides only with an explicit rounding, to its minor unit', () => {

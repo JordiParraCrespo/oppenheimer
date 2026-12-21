@@ -1,4 +1,5 @@
 import {
+  addDecimal,
   divideDecimal,
   fromDecimal,
   isDecimal,
@@ -24,11 +25,11 @@ export const SafeMath = Object.freeze({
   },
 
   add(a: string, b: string): string {
-    return fromDecimal(toDecimal(a).plus(toDecimal(b)));
+    return fromDecimal(addDecimal(toDecimal(a), toDecimal(b)));
   },
 
   subtract(a: string, b: string): string {
-    return fromDecimal(toDecimal(a).minus(toDecimal(b)));
+    return fromDecimal(addDecimal(toDecimal(a), toDecimal(b).negated()));
   },
 
   multiply(a: string, b: string): string {

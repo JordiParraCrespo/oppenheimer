@@ -76,6 +76,15 @@ describe('SafeMath refuses a value past 10^±1000000', () => {
     const tiny = `0.${'0'.repeat(600_000)}1`;
     expect(reasonOf(() => SafeMath.multiply(tiny, tiny))).toBe('out_of_range');
   });
+
+  it('rejects a difference smaller than 10^-1000000 rather than a silent zero', () => {
+    const edge = `0.${'0'.repeat(999_999)}1`;
+    const near = `${edge}1`;
+    expect(reasonOf(() => SafeMath.subtract(near, edge))).toBe('out_of_range');
+    expect(reasonOf(() => SafeMath.add(near, `-${edge}`))).toBe('out_of_range');
+    expect(SafeMath.subtract(edge, edge)).toBe('0');
+    expect(SafeMath.add(edge, `-${edge}`)).toBe('0');
+  });
 });
 
 describe('SafeMath emits canonical decimal strings', () => {
