@@ -40,4 +40,29 @@ describe('HostMapper timeline', () => {
     same.rename('optimus');
     expect(mapper.toTimelineEntries(same.domainEvents)).toEqual([]);
   });
+
+  it('describes the machine as it paired', () => {
+    const paired = HostEntity.register({
+      id: 'host-1',
+      ownerUserId: 'jordi',
+      name: 'optimus',
+      publicKey: 'a'.repeat(44),
+      publicKeyFingerprint: 'f'.repeat(64),
+      hostname: 'optimus.local',
+      os: 'ubuntu 24.04',
+      pairingTokenId: 'token-1',
+      issuedVerified: true,
+    });
+    expect(mapper.toTimelineEntries(paired.domainEvents)).toEqual([
+      {
+        kind: 'paired',
+        payload: {
+          name: 'optimus',
+          hostname: 'optimus.local',
+          os: 'ubuntu 24.04',
+          fingerprint: 'f'.repeat(64),
+        },
+      },
+    ]);
+  });
 });

@@ -162,6 +162,280 @@ describe('a pull request read in part', () => {
   });
 });
 
+/** The whole answer as the wire carries it, so a figure that moves owner keeps its value. */
+describe('the JSON the console reads', () => {
+  const mapper = new PullRequestMapper();
+  const pullOf = (number: number, over: Partial<PullRequestSnapshot['pull']>) => ({
+    ...snapshot([]).pull,
+    number,
+    htmlUrl: `https://github.com/acme/xrp/pull/${number}`,
+    ...over,
+  });
+  const open = (number: number, over: Partial<PullRequestSnapshot['pull']>) => ({
+    ...snapshot([]),
+    pull: pullOf(number, { state: 'open', merged: false, mergedAt: null, closedAt: null, ...over }),
+    reviews: {
+      value: [{ id: 1, login: 'ana', state: 'APPROVED', submittedAt: '2026-10-06T11:00:00Z' }],
+      refusal: null,
+    },
+  });
+
+  it('draws a quarter by the week, each pull request counted once', () => {
+    const merged = { ...snapshot([]), pull: pullOf(7, { headRef: 'oppenheimer/tidy' }) };
+    const earlier = {
+      ...snapshot(['files']),
+      pull: pullOf(8, { createdAt: '2026-06-01T00:00:00Z', mergedAt: '2026-06-02T00:00:00Z' }),
+    };
+    // Opened in the first bar's week but before the period: in no bar.
+    const beforeFrom = pullOf(9, { createdAt: '2026-07-07T00:00:00Z', mergedAt: null });
+    const analytics = mapper.toAnalytics({
+      range: 'quarter',
+      window: analyticsWindow('quarter', NOW),
+      open: [
+        open(1, { draft: true, createdAt: '2026-10-06T06:00:00Z' }),
+        open(2, { mergeable: false, createdAt: '2026-10-06T10:00:00Z' }),
+        open(3, { mergeableState: 'dirty', createdAt: '2026-10-06T08:00:00Z' }),
+        open(4, {}),
+      ],
+      closed: [merged, earlier, merged],
+      counted: [merged.pull, beforeFrom],
+      viewerLogin: 'ana',
+      now: NOW,
+      complete: false,
+      unreadable: [{ what: 'files', refusal: 'forbidden' }],
+    });
+    expect(JSON.parse(JSON.stringify(analytics))).toMatchInlineSnapshot(`
+      {
+        "bucket": "week",
+        "complete": false,
+        "created": {
+          "previous": 2,
+          "value": 5,
+        },
+        "days": [
+          {
+            "created": 0,
+            "date": "2026-07-06",
+            "merged": 0,
+          },
+          {
+            "created": 0,
+            "date": "2026-07-13",
+            "merged": 0,
+          },
+          {
+            "created": 0,
+            "date": "2026-07-20",
+            "merged": 0,
+          },
+          {
+            "created": 0,
+            "date": "2026-07-27",
+            "merged": 0,
+          },
+          {
+            "created": 0,
+            "date": "2026-08-03",
+            "merged": 0,
+          },
+          {
+            "created": 0,
+            "date": "2026-08-10",
+            "merged": 0,
+          },
+          {
+            "created": 0,
+            "date": "2026-08-17",
+            "merged": 0,
+          },
+          {
+            "created": 0,
+            "date": "2026-08-24",
+            "merged": 0,
+          },
+          {
+            "created": 0,
+            "date": "2026-08-31",
+            "merged": 0,
+          },
+          {
+            "created": 0,
+            "date": "2026-09-07",
+            "merged": 0,
+          },
+          {
+            "created": 0,
+            "date": "2026-09-14",
+            "merged": 0,
+          },
+          {
+            "created": 0,
+            "date": "2026-09-21",
+            "merged": 0,
+          },
+          {
+            "created": 2,
+            "date": "2026-09-28",
+            "merged": 0,
+          },
+          {
+            "created": 3,
+            "date": "2026-10-05",
+            "merged": 1,
+          },
+        ],
+        "from": "2026-07-08T12:00:00.000Z",
+        "lanes": [
+          {
+            "lane": "deep",
+            "previous": 0,
+            "value": 0,
+          },
+          {
+            "lane": "medium",
+            "previous": 0,
+            "value": 0,
+          },
+          {
+            "lane": "quick",
+            "previous": 0,
+            "value": 1,
+          },
+        ],
+        "merged": {
+          "previous": 1,
+          "value": 1,
+        },
+        "project": null,
+        "range": "quarter",
+        "reviewedByYou": {
+          "previous": 0,
+          "value": 6,
+        },
+        "timeToMerge": {
+          "previous": 24,
+          "value": 24,
+        },
+        "to": "2026-10-06T12:00:00.000Z",
+        "unreadable": [
+          {
+            "refusal": "forbidden",
+            "what": "files",
+          },
+        ],
+        "waitForReview": {
+          "previous": 3024,
+          "value": 5,
+        },
+        "waitForReviewAgents": {
+          "previous": null,
+          "value": 12,
+        },
+        "waitForReviewPeople": {
+          "previous": 3024,
+          "value": 4,
+        },
+        "waiting": [
+          {
+            "medianHours": 3,
+            "reason": "conflicts",
+            "value": 2,
+          },
+          {
+            "medianHours": 6,
+            "reason": "draft",
+            "value": 1,
+          },
+        ],
+      }
+    `);
+  });
+
+  it('details a pull request with its folders most-touched first', () => {
+    const detail = mapper.toDetail(
+      {
+        ...open(5, { headRef: 'oppenheimer/tidy', mergeable: null, requestedReviewers: ['cy'] }),
+        files: { value: ['README.md', 'src/a.ts', 'docs/a.md', 'src/b/c.ts'], refusal: null },
+      },
+      'ana',
+      NOW,
+    );
+    expect(JSON.parse(JSON.stringify(detail))).toMatchInlineSnapshot(`
+      {
+        "additions": 3,
+        "author": "bo",
+        "authorKind": "session",
+        "baseRef": "main",
+        "blocker": null,
+        "body": "",
+        "changedFiles": 1,
+        "checkCounts": {
+          "failed": 0,
+          "failing": [],
+          "passed": 1,
+          "pending": 0,
+          "state": "passing",
+          "total": 1,
+        },
+        "checks": "passing",
+        "checksRefusal": null,
+        "deletions": 1,
+        "draft": false,
+        "folders": [
+          "src/",
+          "/",
+          "docs/",
+        ],
+        "fromFork": false,
+        "gates": [
+          {
+            "id": "checks",
+            "state": "done",
+          },
+          {
+            "id": "conflicts",
+            "state": "pending",
+          },
+          {
+            "id": "merge",
+            "state": "pending",
+          },
+        ],
+        "githubRepoId": 1,
+        "headRef": "oppenheimer/tidy",
+        "headSha": "abc",
+        "htmlUrl": "https://github.com/acme/xrp/pull/5",
+        "installationId": null,
+        "lane": "quick",
+        "laneReason": {
+          "code": "small_change",
+          "files": 4,
+          "lines": 4,
+        },
+        "mergeable": true,
+        "number": 5,
+        "repository": "acme/xrp",
+        "reviewers": [
+          {
+            "login": "ana",
+            "state": "approved",
+          },
+          {
+            "login": "cy",
+            "state": "requested",
+          },
+        ],
+        "scope": "mine",
+        "state": "open",
+        "title": "Tidy the auth guard",
+        "unread": [],
+        "viewerLogin": "ana",
+        "waitingSeconds": 172800,
+      }
+    `);
+  });
+});
+
 /**
  * Who the briefing names as reviewers, and in what state. Characterizes the
  * precedence the reviewer policy owns, read through the mapper that draws it.
