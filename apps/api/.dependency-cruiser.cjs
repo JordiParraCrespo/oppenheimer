@@ -66,7 +66,7 @@ module.exports = {
     {
       name: 'production-imports-no-tests',
       comment:
-        'Production code imports no spec, spec helper or anything under __tests__/, type-only and re-exports included. tsconfig.build.json leaves them out of the build, so such an import ships test code in the app or names a module the built app cannot find. A test may import whatever it likes.',
+        'Production code imports no test code (TESTS: a spec, or a file under a module’s or src’s own __tests__/, where the spec helpers live), type-only and re-exports included. tsconfig.build.json leaves them out of the build, so such an import ships test code in the app or names a module the built app cannot find. A test may import whatever it likes.',
       severity: 'error',
       from: { path: '^src/', pathNot: TESTS },
       to: { path: TESTS },
