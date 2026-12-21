@@ -21,9 +21,9 @@ Money.of('1', 'EUR').add(Money.of('1', 'USD')); // throws MathError currency_mis
 | Export | What it does |
 | --- | --- |
 | `SafeMath` | `add`, `subtract`, `multiply` (exact); `divide(a, b, { scale, rounding })` and `round`/`toFixed(value, { scale, rounding })`; `normalize`, `negate`, `abs`, `compare`, `equals`, `isZero`, `isNegative`, `isDecimal`. Every result is canonical: fixed notation, no trailing fraction zeros, never `-0`. |
-| `Money` | One amount in one currency. `Money.of(amount, currency)`, `zero`, `fromJSON`; `add`, `subtract`, `multiply(factor)` stay exact; `divide(divisor, { rounding })` and `round({ rounding })` land on the currency's minor unit; `isRounded`, `compare`, `equals`, `negate`, `isZero`, `isNegative`; `amount` and `toJSON()` write at least the minor-unit digits (`'1.50'` EUR, `'100'` JPY, `'1.500'` KWD). |
+| `Money` | One amount in one currency. `Money.of(amount, currency)`, `zero`, `fromJSON`, `fromMinorUnits(minor, currency)`; `add`, `subtract`, `multiply(factor)` stay exact; `divide(divisor, { rounding })` and `round({ rounding })` land on the currency's minor unit; `isRounded`, `compare`, `equals`, `negate`, `isZero`, `isNegative`; `amount` and `toJSON()` write at least the minor-unit digits (`'1.50'` EUR, `'100'` JPY, `'1.500'` KWD); `toMinorUnits()` writes an integer string of minor units. |
 | `minorUnits`, `isCurrency`, `CURRENCY_MINOR_UNITS` | The ISO 4217 codes with a minor unit and its digits (0, 2, 3 or 4). |
-| `MathError` | Every rejection, with a stable `reason`: `invalid_decimal`, `invalid_scale`, `invalid_rounding`, `division_by_zero`, `unknown_currency`, `currency_mismatch`, `out_of_range` (a nonzero value or result outside 10^-1000000 ≤ \|x\| < 10^1000001). |
+| `MathError` | Every rejection, with a stable `reason`: `invalid_decimal`, `invalid_scale`, `invalid_rounding`, `division_by_zero`, `unknown_currency`, `currency_mismatch`, `fractional_minor_units` (minor units that are not whole, given or asked for), `out_of_range` (a nonzero value or result outside 10^-1000000 ≤ \|x\| < 10^1000001). |
 | `RoundingMode`, `ROUNDING_MODE_NAMES`, `MAX_SCALE` | `up`, `down` (away from and towards zero), `ceil`, `floor`, `half-up`, `half-down`, `half-even`; a scale is an integer from 0 to 1000. |
 
 ## What a decimal string is
@@ -42,6 +42,36 @@ Nothing rounds on its own. `SafeMath.divide` and `SafeMath.round` take both a
 scale and a mode; `Money.divide` and `Money.round` take a mode and use the
 currency's minor unit as the scale. A zero divisor, however it is written
 (`'0'`, `'-0'`, `'0.00'`), throws `division_by_zero`.
+
+## Minor units
+
+An amount stored or sent as an integer count of the currency's smallest unit
+(cents, fils, a payment provider's `amount`, a `bigint` column) converts
+exactly, as strings both ways, with no JavaScript `number` in between:
+
+```ts
+Money.fromMinorUnits('1234', 'EUR').amount; // '12.34'
+Money.fromMinorUnits('1234', 'KWD').amount; // '1.234'
+Money.fromMinorUnits('1234', 'JPY').amount; // '1234'
+Money.fromMinorUnits('9007199254740993', 'USD').toMinorUnits(); // '9007199254740993', past 2^53
+
+Money.of('19.99', 'EUR').toMinorUnits(); // '1999'
+Money.fromMinorUnits('12.5', 'EUR'); // throws MathError fractional_minor_units
+Money.of('19.99', 'EUR').multiply('0.07').toMinorUnits(); // throws fractional_minor_units: 1.3993 EUR
+Money.of('19.99', 'EUR').multiply('0.07').round({ rounding: 'half-even' }).toMinorUnits(); // '140'
+```
+
+`fromMinorUnits` takes an integer string only (`-?(0|[1-9][0-9]*)`); a
+fraction, even `'1.0'`, is `fractional_minor_units` and anything else that is
+not a decimal string (a number, a bigint, `'1e3'`) is `invalid_decimal`.
+`toMinorUnits` never rounds: an amount finer than the minor unit is refused,
+so the caller picks the rounding with `round` first. Its result is canonical
+(`'-0'` is `'0'`, no leading zeros).
+
+For a formatter: read an amount in minor units with `fromMinorUnits` and
+pass `money.amount` (already at the currency's digits) and `money.currency`
+on as strings. `Intl.NumberFormat.prototype.format` takes the decimal string
+exactly (ES2023); converting it to a `number` first loses digits past 2^53.
 
 ## The currency table
 

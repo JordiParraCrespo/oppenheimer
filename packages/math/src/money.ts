@@ -49,6 +49,23 @@ export class Money {
     return Money.of(json?.amount, json?.currency);
   }
 
+  /**
+   * `minor` is an integer string counted in the currency's minor unit:
+   * `"1234"` EUR is `"12.34"` EUR, `"1234"` KWD is `"1.234"` KWD. A fraction,
+   * even `"1.0"`, is refused rather than rounded.
+   */
+  static fromMinorUnits(minor: string, currency: string): Money {
+    const scale = minorUnits(currency);
+    const value = toDecimal(minor);
+    if (minor.includes('.')) {
+      throw new MathError(
+        'fractional_minor_units',
+        `Minor units must be an integer string: ${JSON.stringify(minor.slice(0, 64))}`,
+      );
+    }
+    return new Money(multiplyDecimal(value, toDecimal(tenToThe(-scale))), currency, scale);
+  }
+
   /** At least the currency's minor-unit digits (`"1.50"` EUR, `"100"` JPY), more if it is unrounded. */
   get amount(): string {
     return fromDecimal(this.value, this.scale);
@@ -85,6 +102,21 @@ export class Money {
   /** Whether the amount needs no rounding to be paid in the currency's minor unit. */
   isRounded(): boolean {
     return (this.value.decimalPlaces() ?? 0) <= this.scale;
+  }
+
+  /**
+   * The amount as an integer string of minor units (`"12.34"` EUR is
+   * `"1234"`). An amount finer than the minor unit is refused, not rounded:
+   * `round` it first.
+   */
+  toMinorUnits(): string {
+    if (!this.isRounded()) {
+      throw new MathError(
+        'fractional_minor_units',
+        `An amount finer than one ${this.currency} minor unit; round it first`,
+      );
+    }
+    return fromDecimal(multiplyDecimal(this.value, toDecimal(tenToThe(this.scale))));
   }
 
   negate(): Money {
@@ -131,4 +163,9 @@ export class Money {
     }
     return other;
   }
+}
+
+/** `10^exponent` as a decimal string, for an exponent within a minor unit's digits. */
+function tenToThe(exponent: number): string {
+  return exponent < 0 ? `0.${'0'.repeat(-exponent - 1)}1` : `1${'0'.repeat(exponent)}`;
 }
