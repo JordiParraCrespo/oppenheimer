@@ -163,8 +163,9 @@ export interface FirstReviewFacts {
 export function firstReviewHoursOf(pull: FirstReviewFacts): number | null {
   if (!pull.reviews) return null;
   const first = pull.reviews
-    .filter((review) => review.login !== pull.authorLogin && review.submittedAt)
-    .map((review) => review.submittedAt as string)
+    .flatMap((review) =>
+      review.login !== pull.authorLogin && review.submittedAt ? [review.submittedAt] : [],
+    )
     .sort()[0];
   return first ? hoursBetween(pull.createdAt, first) : null;
 }
@@ -192,6 +193,30 @@ export function reviewWaitOf(
       .filter((pull) => isInAudience(pull, audience) && periodOf(pull.createdAt, window) === period)
       .map(firstReviewHoursOf)
       .filter((value): value is number => value !== null);
+  return { value: median(hours('current')), previous: median(hours('previous')) };
+}
+
+/** What a pull request's time to merge is measured from: its opening and, once merged, its merge. */
+export interface MergeFacts {
+  createdAt: string;
+  mergedAt: string | null;
+}
+
+/**
+ * The median hours from opening to merge over the pull requests merged in
+ * each period: placed by when they merged, not when they opened. One not
+ * merged is in neither median, so a period with none has no median.
+ */
+export function timeToMergeOf(
+  pulls: readonly MergeFacts[],
+  window: AnalyticsWindow,
+): { value: number | null; previous: number | null } {
+  const hours = (period: 'current' | 'previous') =>
+    pulls.flatMap(({ createdAt, mergedAt }) =>
+      mergedAt !== null && periodOf(mergedAt, window) === period
+        ? [hoursBetween(createdAt, mergedAt)]
+        : [],
+    );
   return { value: median(hours('current')), previous: median(hours('previous')) };
 }
 

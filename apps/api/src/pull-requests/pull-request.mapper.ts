@@ -23,6 +23,7 @@ import {
   median,
   periodOf,
   reviewWaitOf,
+  timeToMergeOf,
 } from './domain/pull-request-analytics.policy';
 import { decideLane } from './domain/pull-request-lane.policy';
 import {
@@ -254,10 +255,6 @@ export class PullRequestMapper {
       headRef: s.pull.headRef,
       reviews: s.reviews.value,
     }));
-    const mergeHours = (period: 'current' | 'previous') =>
-      all
-        .filter((s) => s.pull.mergedAt !== null && periodOf(s.pull.mergedAt, window) === period)
-        .map((s) => hoursBetween(s.pull.createdAt, s.pull.mergedAt as string));
     const created = (pull: GithubPullRequestSummary) => pull.createdAt;
     const merged = (pull: GithubPullRequestSummary) => pull.mergedAt;
     // One bar per day, or per week over a quarter, as the artboard draws it.
@@ -299,10 +296,10 @@ export class PullRequestMapper {
       waitForReview: reviewWaitOf(reviewFacts, window, 'all'),
       waitForReviewAgents: reviewWaitOf(reviewFacts, window, 'agents'),
       waitForReviewPeople: reviewWaitOf(reviewFacts, window, 'people'),
-      timeToMerge: {
-        value: median(mergeHours('current')),
-        previous: median(mergeHours('previous')),
-      },
+      timeToMerge: timeToMergeOf(
+        all.map((s) => ({ createdAt: s.pull.createdAt, mergedAt: s.pull.mergedAt })),
+        window,
+      ),
       days,
       bucket,
       lanes: LANES.map((lane) => ({

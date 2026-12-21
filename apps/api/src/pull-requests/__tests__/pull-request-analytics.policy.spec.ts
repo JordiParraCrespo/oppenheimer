@@ -14,6 +14,7 @@ import {
   reviewHoursOf,
   reviewSessionSummaryOf,
   reviewWaitOf,
+  timeToMergeOf,
 } from '../domain/pull-request-analytics.policy';
 
 const NOW = new Date('2026-10-06T12:00:00.000Z');
@@ -300,6 +301,36 @@ describe('the wait for a first review', () => {
 
   it('has no median over a period with no measured wait, rather than zero', () => {
     expect(reviewWaitOf([pull({ reviews: null })], window, 'all')).toEqual({
+      value: null,
+      previous: null,
+    });
+  });
+});
+
+describe('the time to merge', () => {
+  const window = analyticsWindow('week', NOW);
+  const pull = (createdAt: string, mergedAt: string | null) => ({ createdAt, mergedAt });
+
+  it('is the median from opening to merge, placed in the period it merged in', () => {
+    expect(
+      timeToMergeOf(
+        [
+          // This week: 2h and 6h, the second opened in the week before.
+          pull('2026-10-04T10:00:00Z', '2026-10-04T12:00:00Z'),
+          pull('2026-09-29T06:00:00Z', '2026-09-29T12:00:00Z'),
+          // The week before: 10h.
+          pull('2026-09-28T00:00:00Z', '2026-09-28T10:00:00Z'),
+          // Not merged, or merged before both periods: in neither median.
+          pull('2026-10-04T00:00:00Z', null),
+          pull('2026-09-01T00:00:00Z', '2026-09-01T05:00:00Z'),
+        ],
+        window,
+      ),
+    ).toEqual({ value: 4, previous: 10 });
+  });
+
+  it('has no median over a period with nothing merged, rather than zero', () => {
+    expect(timeToMergeOf([pull('2026-10-04T00:00:00Z', null)], window)).toEqual({
       value: null,
       previous: null,
     });
