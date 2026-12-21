@@ -65,4 +65,6 @@ Madrid reader and "yesterday" to a UTC one.
 says `12min` without a code change.
 
 **Money is minor units.** `currency(locale, 3_140_000, 'EUR')` → `€31,400.00`
-or `31.400,00 €`. No float ever holds a price.
+or `31.400,00 €`. The scale is the currency's ISO 4217 minor unit: `1234` is
+`¥1,234`, `€12.34` and `KWD 1.234`; how many digits show is the locale's. No
+float ever holds a price.

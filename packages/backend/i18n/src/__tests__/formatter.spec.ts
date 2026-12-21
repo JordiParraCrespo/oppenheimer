@@ -17,6 +17,33 @@ describe('Formatter', () => {
     it('places the symbol where the locale puts it', () => {
       expect(normalize(formatter.currency('es', 3_140_000, 'EUR'))).toBe('31.400,00 €');
     });
+
+    it('scales minor units by the currency’s own fraction digits, not a fixed hundred', () => {
+      expect(normalize(formatter.currency('en', 1234, 'JPY'))).toBe('¥1,234');
+      expect(normalize(formatter.currency('en', 1234, 'KWD'))).toBe('KWD 1.234');
+      expect(normalize(formatter.currency('en', 1234, 'EUR'))).toBe('€12.34');
+      expect(normalize(formatter.currency('es', 1234, 'KWD'))).toBe('1,234 KWD');
+    });
+
+    it('scales by the ISO 4217 minor unit even where Intl displays fewer digits', () => {
+      expect(normalize(formatter.currency('en', 123_456, 'HUF'))).toBe('HUF 1,235');
+      expect(normalize(formatter.currency('en', 123_456, 'IDR'))).toBe('IDR 1,235');
+      expect(normalize(formatter.currency('en', 12_345, 'IQD'))).toBe('IQD 12');
+    });
+
+    it('keeps every cent of the largest safe integer rather than rounding through a float', () => {
+      expect(normalize(formatter.currency('en', Number.MAX_SAFE_INTEGER, 'USD'))).toBe(
+        '$90,071,992,547,409.91',
+      );
+      expect(normalize(formatter.currency('en', -Number.MAX_SAFE_INTEGER, 'USD'))).toBe(
+        '-$90,071,992,547,409.91',
+      );
+    });
+
+    it('keeps a sub-unit amount and its sign', () => {
+      expect(normalize(formatter.currency('en', -5, 'EUR'))).toBe('-€0.05');
+      expect(normalize(formatter.currency('en', 7, 'KWD'))).toBe('KWD 0.007');
+    });
   });
 
   describe('numbers', () => {

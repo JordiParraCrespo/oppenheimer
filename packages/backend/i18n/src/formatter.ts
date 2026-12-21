@@ -8,6 +8,61 @@ const MONTH = 30 * DAY;
 const YEAR = 365 * DAY;
 
 /**
+ * ISO 4217 minor units for the currencies whose exponent is not 2; every other
+ * code, including the funds and metals with none, scales by 100. This is how
+ * an amount is stored, so it is not read from `Intl`: its
+ * `maximumFractionDigits` is CLDR's display precision (HUF, IDR, COP and IQD
+ * resolve to 0), and it moves with the runtime's ICU version.
+ */
+const ISO_4217_MINOR_UNITS: Readonly<Record<string, number>> = {
+  BIF: 0,
+  CLP: 0,
+  DJF: 0,
+  GNF: 0,
+  ISK: 0,
+  JPY: 0,
+  KMF: 0,
+  KRW: 0,
+  PYG: 0,
+  RWF: 0,
+  UGX: 0,
+  UYI: 0,
+  VND: 0,
+  VUV: 0,
+  XAF: 0,
+  XOF: 0,
+  XPF: 0,
+  BHD: 3,
+  IQD: 3,
+  JOD: 3,
+  KWD: 3,
+  LYD: 3,
+  OMR: 3,
+  TND: 3,
+  CLF: 4,
+  UYW: 4,
+};
+
+/**
+ * `Intl.NumberFormat.format` takes an exact decimal string since ES2023
+ * (Node 20+); the ES2022 lib this package compiles against only types numbers.
+ */
+type ExactDecimalFormat = { format(value: number | string): string };
+
+/**
+ * Minor units as the major-unit amount `Intl` should print. A safe integer
+ * becomes an exact decimal string; anything else (a fraction, NaN, an integer
+ * already past float precision) is divided, as it was before.
+ */
+function toMajorUnits(minorUnits: number, digits: number): number | string {
+  if (!Number.isSafeInteger(minorUnits)) return minorUnits / 10 ** digits;
+  if (digits === 0) return minorUnits;
+  const sign = minorUnits < 0 ? '-' : '';
+  const magnitude = String(Math.abs(minorUnits)).padStart(digits + 1, '0');
+  return `${sign}${magnitude.slice(0, -digits)}.${magnitude.slice(-digits)}`;
+}
+
+/**
  * Locale- and timezone-aware value formatting, built on `Intl`.
  *
  * Everything shown that is not a plain string goes through here: money,
@@ -58,13 +113,19 @@ export class Formatter {
   /**
    * Money, from **minor units**. The database stores 3140000 and the reader
    * sees €31,400.00 — nothing between the two ever holds a float.
+   *
+   * How many minor units make a major one is the currency's ISO 4217 exponent
+   * (JPY 0, EUR 2, KWD 3); how many digits are shown is still the locale's. A
+   * safe integer is handed to `Intl` as an exact decimal string, because
+   * dividing it as a float drops the last cent of amounts past about 2^46.
    */
   currency(locale: string, minorUnits: number, currency: string): string {
     const formatter = this.numberFormat(locale, {
       style: 'currency',
       currency,
     });
-    return formatter.format(minorUnits / 100);
+    const digits = ISO_4217_MINOR_UNITS[currency.toUpperCase()] ?? 2;
+    return (formatter as ExactDecimalFormat).format(toMajorUnits(minorUnits, digits));
   }
 
   number(locale: string, value: number): string {
