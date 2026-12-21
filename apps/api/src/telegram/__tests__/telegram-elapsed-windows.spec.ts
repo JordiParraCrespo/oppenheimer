@@ -19,8 +19,9 @@ import { TelegramMessageMapper } from '../telegram-message.mapper';
  * The two elapsed windows the Telegram handlers draw from the clock: a bot's
  * sends are counted over the last 24 elapsed hours, and intake prunes what is
  * older than `TELEGRAM_RETENTION_DAYS` × 24 elapsed hours. The clock is frozen
- * on a DST change, where a calendar-day subtraction would land an hour off, and
- * the cutoffs are compared to the millisecond. The doubles hold rows in memory
+ * on a DST change and the process put in that zone, where a calendar-day
+ * subtraction (`setDate`) would land an hour off, and the cutoffs are compared
+ * to the millisecond. The doubles hold rows in memory
  * and keep the repository's own comparisons (`sentAt >= since` for the count,
  * `sentAt < before` for the prune), so the rows either side of each cutoff show
  * where the boundary falls; the SQL itself is `telegram.integration.spec.ts`.
@@ -43,8 +44,13 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** Stops the system clock at `iso`, as `Date.now()` reads it. */
-function freezeAt(iso: string): void {
+/**
+ * Stops the system clock at `iso`, as `Date.now()` reads it, with the process
+ * in `timeZone`: in UTC a calendar day is always 24 hours, so a DST zone is
+ * what tells elapsed days from calendar ones.
+ */
+function freezeAt(iso: string, timeZone: string): void {
+  vi.stubEnv('TZ', timeZone);
   vi.useFakeTimers({ now: new Date(iso), toFake: ['Date'] });
 }
 
@@ -103,6 +109,7 @@ async function codeOf(promise: Promise<unknown>): Promise<string | undefined> {
 
 describe('SendTelegramMessageCommandHandler: the 24-hour send window', () => {
   // New York springs forward at 2026-03-08T07:00Z, so the window spans 23 local hours.
+  const ZONE = 'America/New_York';
   const NOW = '2026-03-08T16:30:00.000Z';
   const CUTOFF = '2026-03-07T16:30:00.000Z';
 
@@ -139,7 +146,7 @@ describe('SendTelegramMessageCommandHandler: the 24-hour send window', () => {
     Array.from({ length: count }, (_, index) => shift(CUTOFF, index * 1000));
 
   it('counts from exactly 24 elapsed hours back across a DST start, not the calendar day', async () => {
-    freezeAt(NOW);
+    freezeAt(NOW, ZONE);
     const { run, messages } = send([]);
 
     await run;
@@ -150,7 +157,7 @@ describe('SendTelegramMessageCommandHandler: the 24-hour send window', () => {
   });
 
   it(`sends at ${TELEGRAM_SENDS_PER_DAY - 1} sends in the window, and the one a millisecond older does not count`, async () => {
-    freezeAt(NOW);
+    freezeAt(NOW, ZONE);
     const { run, messages, device } = send([
       shift(CUTOFF, -1),
       ...inWindow(TELEGRAM_SENDS_PER_DAY - 1),
@@ -162,7 +169,7 @@ describe('SendTelegramMessageCommandHandler: the 24-hour send window', () => {
   });
 
   it(`refuses with TELEGRAM_009 at ${TELEGRAM_SENDS_PER_DAY}, the oldest sitting on the cutoff, and sends nothing`, async () => {
-    freezeAt(NOW);
+    freezeAt(NOW, ZONE);
     const { run, messages, device } = send(inWindow(TELEGRAM_SENDS_PER_DAY));
 
     expect(await codeOf(run)).toBe('TELEGRAM_009');
@@ -171,7 +178,7 @@ describe('SendTelegramMessageCommandHandler: the 24-hour send window', () => {
   });
 
   it(`refuses with TELEGRAM_009 above ${TELEGRAM_SENDS_PER_DAY} and sends nothing`, async () => {
-    freezeAt(NOW);
+    freezeAt(NOW, ZONE);
     const { run, messages, device } = send(inWindow(TELEGRAM_SENDS_PER_DAY + 1));
 
     expect(await codeOf(run)).toBe('TELEGRAM_009');
@@ -181,7 +188,8 @@ describe('SendTelegramMessageCommandHandler: the 24-hour send window', () => {
 });
 
 describe('ReceiveTelegramMessagesCommandHandler: the retention cutoff', () => {
-  // Ninety 24-hour days back from here crosses both the US (03-08) and EU (03-29) DST starts.
+  // Ninety 24-hour days back from here crosses Madrid's DST start (2026-03-29).
+  const ZONE = 'Europe/Madrid';
   const NOW = '2026-04-01T09:00:00.000Z';
   const CUTOFF = '2026-01-01T09:00:00.000Z';
 
@@ -203,7 +211,7 @@ describe('ReceiveTelegramMessagesCommandHandler: the retention cutoff', () => {
   }
 
   it(`prunes from exactly ${TELEGRAM_RETENTION_DAYS} × 24 elapsed hours back across DST`, async () => {
-    freezeAt(NOW);
+    freezeAt(NOW, ZONE);
 
     const messages = await receive([]);
 
@@ -213,7 +221,7 @@ describe('ReceiveTelegramMessagesCommandHandler: the retention cutoff', () => {
   });
 
   it('deletes the message a millisecond past retention and keeps the one exactly on the cutoff', async () => {
-    freezeAt(NOW);
+    freezeAt(NOW, ZONE);
     const older = shift(CUTOFF, -1);
     const onCutoff = shift(CUTOFF, 0);
     const newer = shift(CUTOFF, 1);
