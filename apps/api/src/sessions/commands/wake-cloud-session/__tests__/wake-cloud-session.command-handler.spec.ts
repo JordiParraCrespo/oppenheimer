@@ -2,6 +2,7 @@ import { CLOUD_REPLY_PREAMBLE } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import type { HostClaudeAccountsPort } from '../../../../hosts/application/host-claude-accounts.port';
+import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import type {
   CloudSessionReplyOutcome,
   CloudSessionReplyPort,
@@ -10,7 +11,6 @@ import type {
   CloudChatReply,
   SessionCloudChatRepositoryPort,
 } from '../../../database/session-cloud-chat.repository.port';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { WakeCloudSessionCommand } from '../wake-cloud-session.command';
@@ -64,9 +64,9 @@ function harness(
     outcome = { kind: 'sent', hostId: 'host-1' } as CloudSessionReplyOutcome,
   } = {},
 ) {
-  const sessions = {
-    findOneByIdForMachine: vi.fn().mockResolvedValue(found ? Some(found) : None),
-  } satisfies Pick<WorkSessionRepositoryPort, 'findOneByIdForMachine'>;
+  const sessions = workSessionRepositoryFake({
+    findOneByIdForMachine: async () => (found ? Some(found) : None),
+  });
   const chat = {
     claimReplyForHost: vi.fn().mockResolvedValue(claimed),
     releaseHostClaim: vi.fn().mockResolvedValue(undefined),
@@ -80,7 +80,7 @@ function harness(
   } satisfies HostClaudeAccountsPort;
   const replies = { send: vi.fn().mockResolvedValue(outcome) } satisfies CloudSessionReplyPort;
   const handler = new WakeCloudSessionCommandHandler(
-    sessions as unknown as WorkSessionRepositoryPort,
+    sessions,
     chat as unknown as SessionCloudChatRepositoryPort,
     accounts,
     replies,

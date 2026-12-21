@@ -1,12 +1,12 @@
 import { Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HostAccessPort } from '../../../../hosts/application/host-access.port';
+import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
 import type {
   SessionPortsOutcome,
   SessionPortsPort,
 } from '../../../application/session-ports.port';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { FindSessionPortsQuery } from '../find-session-ports.query';
 import { FindSessionPortsQueryHandler } from '../find-session-ports.query-handler';
@@ -41,9 +41,7 @@ describe('FindSessionPortsQueryHandler', () => {
       slug: 'bold-otter-3f9a7k',
       agent: 'claude-code',
     });
-    const sessions = {
-      findOneById: vi.fn().mockResolvedValue(Some(work)),
-    } as unknown as WorkSessionRepositoryPort;
+    const sessions = workSessionRepositoryFake({ findOneById: async () => Some(work) });
     ports = { list: vi.fn(async () => outcome) };
     handler = new FindSessionPortsQueryHandler(
       new SessionLoaderResolver(sessions),

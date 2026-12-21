@@ -1,5 +1,6 @@
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import type { SessionNamingResolver } from '../../../application/session-naming.resolver';
 import type { SessionMeterRepositoryPort } from '../../../database/session-meter.repository.port';
 import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
@@ -27,15 +28,12 @@ function setup(
   batch: typeof events = events,
   hostHoldsSession = true,
 ) {
-  const sessions = {
-    appendEventsForHost: vi.fn().mockResolvedValue(appended),
-    findOneByIdForMachine: vi.fn(),
-    appendEvents: vi.fn(),
-  };
+  // Only the host path answers: a read before it, or a scoped append, throws here.
+  const sessions = workSessionRepositoryFake({ appendEventsForHost: async () => appended });
   const naming = { nameFromBatch: vi.fn().mockResolvedValue(undefined) };
   const meter = { recordForHost: vi.fn().mockResolvedValue(hostHoldsSession) };
   const handler = new RecordSessionEventsCommandHandler(
-    sessions as unknown as WorkSessionRepositoryPort,
+    sessions,
     naming as unknown as SessionNamingResolver,
     meter as SessionMeterRepositoryPort,
   );

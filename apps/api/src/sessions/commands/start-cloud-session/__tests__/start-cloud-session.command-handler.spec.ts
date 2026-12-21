@@ -4,9 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 import type { CloudRunsPort } from '../../../../cloud-agents/application/cloud-runs.port';
 import { CloudAgentErrors } from '../../../../cloud-agents/domain/cloud-agents.errors';
 import { ProjectEntity } from '../../../../projects/domain/project.entity';
+import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import type { SessionNamingResolver } from '../../../application/session-naming.resolver';
 import type { SessionPlanFactory } from '../../../application/session-plan.factory';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import type { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { StartCloudSessionCommand } from '../start-cloud-session.command';
@@ -44,15 +44,10 @@ const project = ProjectEntity.createNew({
 });
 
 function setup(launch: CloudRunsPort['launch'], existing?: WorkSessionEntity) {
-  const sessions: Pick<WorkSessionRepositoryPort, 'findOneByIdempotencyKey' | 'createIfUnclaimed'> =
-    {
-      findOneByIdempotencyKey: vi.fn().mockResolvedValue(existing ? Some(existing) : None),
-      createIfUnclaimed: vi.fn(async (session: WorkSessionEntity) => ({
-        session,
-        created: true,
-        refused: null,
-      })),
-    };
+  const sessions = workSessionRepositoryFake({
+    findOneByIdempotencyKey: async () => (existing ? Some(existing) : None),
+    createIfUnclaimed: async (session) => ({ session, created: true, refused: null }),
+  });
   const runs: CloudRunsPort = { launch: vi.fn(launch), read: vi.fn() };
   const plan = {
     resolveProject: vi.fn().mockResolvedValue(project),
@@ -65,12 +60,7 @@ function setup(launch: CloudRunsPort['launch'], existing?: WorkSessionEntity) {
     propose: vi.fn().mockResolvedValue(null),
     record: vi.fn(),
   } as unknown as SessionNamingResolver;
-  const handler = new StartCloudSessionCommandHandler(
-    sessions as WorkSessionRepositoryPort,
-    runs,
-    plan,
-    naming,
-  );
+  const handler = new StartCloudSessionCommandHandler(sessions, runs, plan, naming);
   return { handler, sessions, runs };
 }
 
@@ -105,7 +95,7 @@ describe('StartCloudSessionCommandHandler', () => {
         model: 'grok-4.7',
       },
     );
-    const [stored, events] = vi.mocked(sessions.createIfUnclaimed).mock.calls[0];
+    const [stored, events] = sessions.createIfUnclaimed.mock.calls[0];
     expect(stored).toMatchObject({ id: sessionId, place: 'cloud', hostId: null, agent: 'cursor' });
     expect(stored.cloudRun).toMatchObject({ externalId: `bc-${sessionId}`, status: 'running' });
     expect(events.map((event) => event.kind)).toEqual([

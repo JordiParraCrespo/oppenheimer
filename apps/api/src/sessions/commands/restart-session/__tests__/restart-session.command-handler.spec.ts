@@ -5,10 +5,13 @@ import type { HostAccessPort } from '../../../../hosts/application/host-access.p
 import { HostErrors } from '../../../../hosts/domain/hosts.errors';
 import type { ProjectLookupPort } from '../../../../projects/application/project-lookup.port';
 import { ProjectEntity } from '../../../../projects/domain/project.entity';
+import {
+  type WorkSessionRepositoryFake,
+  workSessionRepositoryFake,
+} from '../../../__tests__/session-repository.spec-support';
 import type { SessionDispatchPort } from '../../../application/session-dispatch.port';
 import type { SessionLaunchSpecFactory } from '../../../application/session-launch.factory';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { RestartSessionCommand } from '../restart-session.command';
@@ -56,7 +59,7 @@ function project() {
 }
 
 describe('RestartSessionCommandHandler', () => {
-  let sessions: { findOneById: ReturnType<typeof vi.fn>; appendEvents: ReturnType<typeof vi.fn> };
+  let sessions: WorkSessionRepositoryFake;
   let hosts: { assertUsable: ReturnType<typeof vi.fn> };
   let dispatch: { restart: ReturnType<typeof vi.fn> };
   let handler: RestartSessionCommandHandler;
@@ -64,10 +67,10 @@ describe('RestartSessionCommandHandler', () => {
 
   beforeEach(() => {
     work = session();
-    sessions = {
-      findOneById: vi.fn().mockResolvedValue(Some(work)),
-      appendEvents: vi.fn().mockResolvedValue(undefined),
-    };
+    sessions = workSessionRepositoryFake({
+      findOneById: async () => Some(work),
+      appendEvents: async () => ({ accepted: [], rejected: [], appended: [] }),
+    });
     const projects = {
       findOneById: vi.fn().mockResolvedValue(Some(project())),
     } as unknown as ProjectLookupPort;
@@ -75,8 +78,8 @@ describe('RestartSessionCommandHandler', () => {
     dispatch = { restart: vi.fn().mockResolvedValue({ delivered: true, hints: [] }) };
     const launches = { build: vi.fn().mockResolvedValue({}) };
     handler = new RestartSessionCommandHandler(
-      new SessionLoaderResolver(sessions as unknown as WorkSessionRepositoryPort),
-      sessions as unknown as WorkSessionRepositoryPort,
+      new SessionLoaderResolver(sessions),
+      sessions,
       projects,
       hosts as unknown as HostAccessPort,
       dispatch as unknown as SessionDispatchPort,
