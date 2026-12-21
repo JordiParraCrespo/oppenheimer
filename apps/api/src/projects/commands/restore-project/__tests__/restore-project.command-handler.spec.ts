@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
-import type { ProjectRepositoryPort } from '../../../database/project.repository.port';
+import { describe, expect, it } from 'vitest';
+import { projectRepositoryFake } from '../../../__tests__/project-repository.spec-support';
+import type { RestoreOutcome } from '../../../database/project.repository.port';
 import { ProjectEntity } from '../../../domain/project.entity';
 import { RestoreProjectCommand } from '../restore-project.command';
 import { RestoreProjectCommandHandler } from '../restore-project.command-handler';
@@ -26,16 +27,9 @@ const project = () =>
     repositories: [],
   });
 
-function handlerAnswering(
-  outcome: Awaited<ReturnType<ProjectRepositoryPort['restoreIfArchived']>>,
-) {
-  const projects: Pick<ProjectRepositoryPort, 'restoreIfArchived'> = {
-    restoreIfArchived: vi.fn(async () => outcome),
-  };
-  return {
-    projects,
-    handler: new RestoreProjectCommandHandler(projects as ProjectRepositoryPort),
-  };
+function handlerAnswering(outcome: RestoreOutcome) {
+  const projects = projectRepositoryFake({ restoreIfArchived: async () => outcome });
+  return { projects, handler: new RestoreProjectCommandHandler(projects) };
 }
 
 describe('RestoreProjectCommandHandler', () => {

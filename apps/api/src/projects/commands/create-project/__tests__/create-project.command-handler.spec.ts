@@ -1,12 +1,11 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { ProjectRepositoryInputDto } from '@oppenheimer/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  type ProjectRepositoryFake,
+  projectRepositoryFake,
+} from '../../../__tests__/project-repository.spec-support';
 import type { ProjectSettingsResolver } from '../../../application/project-settings.resolver';
-import type {
-  ProjectInsertOutcome,
-  ProjectRepositoryPort,
-} from '../../../database/project.repository.port';
-import type { ProjectEntity } from '../../../domain/project.entity';
 import { CreateProjectCommand } from '../create-project.command';
 import { CreateProjectCommandHandler } from '../create-project.command-handler';
 
@@ -31,19 +30,19 @@ const INPUT = {
 
 describe('CreateProjectCommandHandler', () => {
   let taken: Set<string>;
-  let projects: Pick<ProjectRepositoryPort, 'insert'>;
+  let projects: ProjectRepositoryFake;
   let settings: Pick<ProjectSettingsResolver, 'repositories' | 'assertUsableHost'>;
   let handler: CreateProjectCommandHandler;
 
   beforeEach(() => {
     taken = new Set();
-    projects = {
-      insert: vi.fn(async (entity: ProjectEntity): Promise<ProjectInsertOutcome> => {
+    projects = projectRepositoryFake({
+      insert: async (entity) => {
         if (taken.has(entity.slug)) return 'slug-taken';
         taken.add(entity.slug);
         return 'inserted';
-      }),
-    };
+      },
+    });
     settings = {
       repositories: vi.fn(
         async (_scope: AccessScope, inputs: readonly ProjectRepositoryInputDto[]) =>
@@ -57,10 +56,7 @@ describe('CreateProjectCommandHandler', () => {
       ),
       assertUsableHost: vi.fn(async () => undefined),
     };
-    handler = new CreateProjectCommandHandler(
-      projects as ProjectRepositoryPort,
-      settings as ProjectSettingsResolver,
-    );
+    handler = new CreateProjectCommandHandler(projects, settings as ProjectSettingsResolver);
   });
 
   it('creates the project with its repositories and defaults', async () => {

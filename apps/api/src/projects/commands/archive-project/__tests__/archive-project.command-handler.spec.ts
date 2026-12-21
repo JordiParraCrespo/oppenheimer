@@ -1,7 +1,10 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
+import {
+  type ProjectRepositoryFake,
+  projectRepositoryFake,
+} from '../../../__tests__/project-repository.spec-support';
 import { ProjectUsageRegistry } from '../../../application/project-usage.registry';
-import type { ProjectRepositoryPort } from '../../../database/project.repository.port';
 import { ProjectEntity } from '../../../domain/project.entity';
 import { ArchiveProjectCommand } from '../archive-project.command';
 import { ArchiveProjectCommandHandler } from '../archive-project.command-handler';
@@ -39,7 +42,7 @@ function project() {
 }
 
 describe('ArchiveProjectCommandHandler', () => {
-  let projects: ProjectRepositoryPort;
+  let projects: ProjectRepositoryFake;
   let usage: ProjectUsageRegistry;
   let hasUnresolvedSessions: Mock<(scope: AccessScope, projectId: string) => Promise<boolean>>;
   let handler: ArchiveProjectCommandHandler;
@@ -48,16 +51,14 @@ describe('ArchiveProjectCommandHandler', () => {
     // The repository's contract is "lock, ask, write": the double honours it by
     // calling the question the handler passed in, so a handler that stopped asking
     // would fail here.
-    projects = {
-      archiveIfUnused: vi
-        .fn()
-        .mockImplementation(async (_scope, _id, stillInUse: () => Promise<boolean>) => {
-          const entity = project();
-          if (await stillInUse()) return { result: 'in-use', project: entity };
-          entity.archive(new Date());
-          return { result: 'archived', project: entity };
-        }),
-    } as unknown as ProjectRepositoryPort;
+    projects = projectRepositoryFake({
+      archiveIfUnused: async (_scope, _id, stillInUse) => {
+        const entity = project();
+        if (await stillInUse()) return { result: 'in-use', project: entity };
+        entity.archive(new Date());
+        return { result: 'archived', project: entity };
+      },
+    });
 
     hasUnresolvedSessions = vi.fn().mockResolvedValue(false);
     usage = new ProjectUsageRegistry();
