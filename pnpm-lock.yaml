@@ -1922,7 +1922,11 @@ importers:
 
   packages/translations: {}
 
-  packages/tsconfig: {}
+  packages/tsconfig:
+    devDependencies:
+      dependency-cruiser:
+        specifier: ^18.1.0
+        version: 18.1.0
 
 packages:
 
