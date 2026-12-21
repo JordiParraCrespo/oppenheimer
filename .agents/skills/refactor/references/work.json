@@ -322,5 +322,226 @@
     "scope": "apps/api/src/mail/",
     "task": "Apply the merged automation logging pattern to send-due-mail warnings. Use typed owner-local builders for existing structured events. Confirm severity, event fields and one warning per failure. Keep success quiet. No message bodies or credentials in logs. Keep retry and delivery behavior unchanged.",
     "after": ["REF-026"]
+  },
+  {
+    "id": "REF-051",
+    "title": "Finish domain import separation",
+    "scope": "apps/api/src/admin/domain/",
+    "also": [
+      "apps/api/src/api-tokens/domain/",
+      "apps/api/src/artifacts/domain/",
+      "apps/api/src/auth/domain/",
+      "apps/api/src/authz/domain/",
+      "apps/api/src/automations/domain/",
+      "apps/api/src/bots/domain/",
+      "apps/api/src/bots-chat/domain/",
+      "apps/api/src/calendar/domain/",
+      "apps/api/src/cloud-agents/domain/",
+      "apps/api/src/feature-flags/domain/",
+      "apps/api/src/github/domain/",
+      "apps/api/src/hosts/domain/",
+      "apps/api/src/inbound-events/domain/",
+      "apps/api/src/inbox/domain/",
+      "apps/api/src/mail/domain/",
+      "apps/api/src/organizations/domain/",
+      "apps/api/src/profile/domain/",
+      "apps/api/src/projects/domain/",
+      "apps/api/src/pull-requests/domain/",
+      "apps/api/src/roles/domain/",
+      "apps/api/src/sessions/domain/",
+      "apps/api/src/slack/domain/",
+      "apps/api/src/tasks/domain/",
+      "apps/api/src/telegram/domain/",
+      "apps/api/src/throttling/domain/",
+      "apps/api/src/users/domain/",
+      "apps/api/src/voice/domain/",
+      "apps/api/src/whatsapp/domain/",
+      "apps/api/.dependency-cruiser.cjs",
+      "apps/api/src/__tests__/domain-ddd-entrypoint.spec.ts",
+      "apps/api/src/users/__tests__/user-domain-entrypoint.spec.ts",
+      "apps/api/src/calendar/__tests__/calendar-domain.entrypoint.spec.ts"
+    ],
+    "task": "Migrate every remaining API domain runtime import of the DDD barrel to /domain. Preserve constructors, type behavior, event identity and public exports. Expand Calendar dependency-cruiser enforcement to all API domains with positive, negative, type-only and real-workspace fixtures. Retire the duplicate Users test walker, keep behavioral identity tests. Report before/after counts, run architecture and owner tests. Skip unrelated edits from #1385. No widening the dependency allowlist."
+  },
+  {
+    "id": "REF-052",
+    "title": "Session repository test fixtures",
+    "scope": "apps/api/src/sessions/__tests__/",
+    "also": [
+      "apps/api/src/sessions/application/__tests__/",
+      "apps/api/src/sessions/commands/",
+      "apps/api/src/sessions/queries/"
+    ],
+    "task": "Unify session repository doubles in owner spec-support using the existing reconciliation suite and sessions test helpers. Replace unsafe repository casts across commands, queries and application specs. Reuse typed fail-loud defaults, isolate calls per test and remove copied factory method lists. Test files only. Prove compile coverage, negative calls and unchanged reconciliation, launch and history assertions. Report remaining casts with reasons."
+  },
+  {
+    "id": "REF-053",
+    "title": "Bot turn and delivery test fixtures",
+    "scope": "apps/api/src/bots-chat/application/__tests__/",
+    "also": [
+      "apps/api/src/bots-chat/commands/",
+      "apps/api/src/bots-chat/queries/",
+      "apps/api/src/bots-chat/__tests__/",
+      "apps/api/src/bots/commands/",
+      "apps/api/src/bots/__tests__/"
+    ],
+    "task": "Consolidate repeated typed turn, conversation, message and bot repository doubles across bot context, delivery, wake and approval suites. Use existing owner spec-support conventions and fresh per-test fixtures. Keep separate owners independent. Test files only. Avoid every file under active change by #1385 including integration suites and duplicate-bot. Compare cast and duplication counts, run affected suites, preserve all behavioral assertions."
+  },
+  {
+    "id": "REF-054",
+    "title": "Portable bot engine contract suite",
+    "scope": "packages/backend/engine/",
+    "also": [
+      "packages/backend/agents/",
+      "packages/backend/llm/"
+    ],
+    "task": "Characterize existing turn and model provider contracts across Engine, Agents and LLM with deterministic offline tests. Drive in-memory tool call and result, streaming completion, usage, refusal, cancellation and error propagation through existing public boundaries. Document concrete event ordering, unsupported capabilities, current host responsibilities and compatibility requirements for a portable SDK. No live providers or prompt or SDK behavior changes. Run relevant evals."
+  },
+  {
+    "id": "REF-055",
+    "title": "Consistent catalog errors in API commands",
+    "scope": "apps/api/src/projects/commands/",
+    "also": [
+      "apps/api/src/projects/application/",
+      "apps/api/src/projects/queries/",
+      "apps/api/src/voice/commands/",
+      "apps/api/src/voice/application/",
+      "apps/api/src/calendar/commands/",
+      "apps/api/src/calendar/application/"
+    ],
+    "task": "Use the shared namedErrorClass factory and existing catalogs in Projects, Voice and Calendar. Finish remaining project command and lookup throws, then standardize repeated voice and calendar failures without changing codes, cause, context, status or problem payloads. Keep cross-module callers using catalog codes. Characterize each migrated failure, avoid redundant wrappers, preserve existing application factory exports. No public catalog expansion."
+  },
+  {
+    "id": "REF-056",
+    "title": "Typed delivery and polling logs",
+    "scope": "apps/api/src/telegram/commands/",
+    "also": [
+      "apps/api/src/telegram/application/",
+      "apps/api/src/whatsapp/commands/",
+      "apps/api/src/whatsapp/application/",
+      "apps/api/src/mail/commands/",
+      "apps/api/src/mail/application/"
+    ],
+    "task": "Extend scheduled-mail log conventions across send, receive and polling warnings in the three messaging owners. Reuse existing logging infrastructure, keep severity, event names, field meanings, retry and delivery behavior stable. Avoid payloads, private content and new high-cardinality labels. Verify exactly one report per existing failure and quiet successes with offline provider doubles. No new service."
+  },
+  {
+    "id": "REF-057",
+    "title": "Inventory and characterize unbounded list contracts",
+    "scope": "apps/api/src/inbox/__tests__/",
+    "also": [
+      "apps/api/ARCHITECTURE.md",
+      "apps/api/src/hosts/__tests__/",
+      "apps/api/src/cloud-agents/__tests__/",
+      "apps/api/src/api-tokens/__tests__/"
+    ],
+    "task": "Produce a tested migration inventory for all 22 list-route-unbounded ledger entries. Trace actual filters, ordering, counts, limits, repository query costs, client walkers, generated and CLI consumers. Document paging options using existing pagination primitives in ARCHITECTURE.md. Add executable API characterization tests for representative tied rows, older than cap, scoped lists and legacy array shapes. Cover a growable list, history cutoff and external provider. Keep runtime and public contracts untouched. Distinguish proven bounds from arbitrary truncation. No duplicate checker."
+  },
+  {
+    "id": "REF-058",
+    "title": "Host and pull request mapper boundaries",
+    "scope": "apps/api/src/hosts/",
+    "also": [
+      "apps/api/src/pull-requests/",
+      "scripts/check-api-structure.mjs"
+    ],
+    "task": "Finish both mapper extractions. Move host timeline event interpretation to its true owner, separate remaining read projections by responsibility, and keep cursor bytes stable. In pull requests separate remaining decision and analytics logic from DTO construction. Bring oversized mappers under existing caps without mechanical file splits. Keep current tests for timestamps, ordering, unavailable reads and response JSON. Retire only the resolved Hosts and Pull Requests ledger entries. Correct stale reasons for residual entries.",
+    "after": [
+      "REF-051"
+    ]
+  },
+  {
+    "id": "REF-059",
+    "title": "Automation mapper boundaries",
+    "scope": "apps/api/src/automations/",
+    "also": [
+      "scripts/check-api-structure.mjs"
+    ],
+    "task": "Close both automation mapper size exceptions by moving subject and workspace-limit rules, launch construction and remaining decisions to appropriate owner policies and factories. Preserve the existing extracted cause policy and time behavior. Compare trigger previews, history, session launch arguments and DTO snapshots. Remove only resolved automation ledger entries and correct any stale rationale.",
+    "after": [
+      "REF-058"
+    ]
+  },
+  {
+    "id": "REF-060",
+    "title": "Bot message and tool mapper boundaries",
+    "scope": "apps/api/src/bots-chat/",
+    "also": [
+      "scripts/check-api-structure.mjs"
+    ],
+    "task": "Separate bot GitHub rendering, session planning and decisions, and persisted bot-message readers from DTO translation. Preserve byte-identical tool text, limits, ordering and JSON compatibility. Move the four listed bot goal, loop, suggestion and question response constructions into owner mappers. Use existing layers and avoid #1385 files. Require representative golden fixtures, relevant evals and no changed model behavior. Remove only resolved Bots Chat ledger rows.",
+    "after": [
+      "REF-053",
+      "REF-059"
+    ]
+  },
+  {
+    "id": "REF-061",
+    "title": "Provider response mapping",
+    "scope": "apps/api/src/github/",
+    "also": [
+      "apps/api/src/telegram/",
+      "scripts/check-api-structure.mjs"
+    ],
+    "task": "Move add, check and rename GitHub token and Telegram owner-link response construction into owner mappers. Keep controllers thin, preserve Swagger metadata, error codes, transport contracts and response omission behavior. Verify all four with offline fixtures and HTTP assertions. Retire corresponding ledger entries only after the actual paths pass the checker.",
+    "after": [
+      "REF-056",
+      "REF-060"
+    ]
+  },
+  {
+    "id": "REF-062",
+    "title": "Compatible paging for growing lists",
+    "scope": "apps/api/src/",
+    "also": [
+      "packages/shared/src/",
+      "packages/frontend/api-client/",
+      "packages/frontend/consumer/",
+      "apps/api/ARCHITECTURE.md",
+      "scripts/check-api-structure.mjs"
+    ],
+    "task": "Use the REF-057 inventory. Implement compatible opt-in paged reads for Hosts and pairing tokens, inbox marks and bot notices or approvals using the repository pagination and composition conventions. Bound queries at the source, retain scope predicates and stable unique ordering. Preserve existing legacy routes and array clients without silent truncation. Migrate appropriate existing consumer data access, regenerate API client, verify tied-page traversal, beyond-cap access, counts and rollback. Never drop a legacy ledger row while that path remains unbounded. Document residual contracts and migration order. Do not silently change other lists or UI.",
+    "after": [
+      "REF-051",
+      "REF-052",
+      "REF-053",
+      "REF-055",
+      "REF-056",
+      "REF-057",
+      "REF-061"
+    ]
+  },
+  {
+    "id": "REF-063",
+    "title": "Reusable Bots SDK and Nest adapter",
+    "scope": "packages/backend/engine/",
+    "also": [
+      "packages/backend/agents/",
+      "packages/backend/bots/",
+      "apps/api/src/bots-chat/",
+      "apps/api/src/bots/",
+      "apps/api/package.json",
+      "pnpm-lock.yaml"
+    ],
+    "task": "Use REF-054 contract evidence to expose a reusable in-process bot turn SDK backed by the existing Engine, with typed host ports and one Nest adapter for the existing own-engine path. Prefer a coherent subpath when sufficient. A private backend/bots package and matching dependency files are assigned if needed. No duplicate loop, vendor SDK leakage, service, CLI, persistence migration or publication. Keep provider accounts, storage, policy and execution host-owned. Prove identical ordered events, cancellation, usage, errors and tool outcomes in a standalone Node in-memory consumer and the API. Run relevant evals. Avoid #1385 files and document rollback.",
+    "after": [
+      "REF-054",
+      "REF-060"
+    ]
+  },
+  {
+    "id": "REF-064",
+    "title": "Integration verification and contributor guide",
+    "scope": "apps/api/",
+    "also": [
+      "packages/backend/README.md",
+      ".agents/rules/nestjs-architecture.md",
+      ".agents/rules/testing-backend.md",
+      "scripts/check-api-structure.mjs"
+    ],
+    "task": "Verify the combined branch against all completed campaign outcomes. Write a detailed contributor guide linked from API architecture and update affected owner rules with actual examples. Document module ownership, query and pagination patterns, mapper placement, typed fixtures, time, money, logs, catalog errors, SDK ports, tests and rollback. Reconcile stale exception reasons without hiding debt. Recount against the original 38 entries and name every residual item and dependency. No new behavior. Run full local CI against the integration base, architecture, duplication and relevant evals. Report actual results.",
+    "after": [
+      "REF-062",
+      "REF-063"
+    ]
   }
 ]
