@@ -2,7 +2,7 @@ import {
   ArgumentInvalidException,
   ArgumentOutOfRangeException,
   ValueObject,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import type { Clock } from './clock';
 import { checkedMilliseconds, Duration } from './duration';
 

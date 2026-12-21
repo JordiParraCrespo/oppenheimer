@@ -2,7 +2,7 @@ import {
   ArgumentInvalidException,
   ArgumentOutOfRangeException,
   ValueObject,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 
 const MS_PER_SECOND = 1_000;
 const MS_PER_MINUTE = 60 * MS_PER_SECOND;

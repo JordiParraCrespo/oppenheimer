@@ -1,4 +1,4 @@
-import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
+import { ArgumentInvalidException } from '@oppenheimer/backend-ddd/domain';
 import { Duration } from './duration';
 import { Time } from './time';
 
