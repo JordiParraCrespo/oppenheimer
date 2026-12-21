@@ -1,6 +1,15 @@
+/**
+ * The nightly outbox purge: one cutoff per run, `retention.outboxDays` of
+ * elapsed 24-hour days before the run started, held across every batch even
+ * while the clock moves; batches of `retention.batchSize` until one comes back
+ * short; the rows summed and logged; a failed batch failing the run. Which
+ * rows a cutoff deletes (delivered only, never `pending` or `failed`) is
+ * `outbox.integration.spec.ts`.
+ */
+import { Logger } from '@nestjs/common';
 import type { OutboxService } from '@oppenheimer/backend-ddd';
 import type { Queue } from 'bullmq';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { configDefaults, configStub } from '../../config/__tests__/config-stub';
 import { OutboxRetentionProcessor } from '../infrastructure/outbox-retention.processor';
 
@@ -8,6 +17,13 @@ const { retention } = configDefaults();
 const OUTBOX_RETENTION_DAYS = retention.outboxDays;
 const OUTBOX_RETENTION_BATCH = retention.batchSize;
 const config = configStub();
+
+// 00:30 UTC on 29 March 2026: half an hour before Europe's clocks go forward,
+// so the retention window spans the change. A calendar-day cutoff would land
+// an hour off the elapsed one in a zone that observes it.
+const RUN_STARTED = new Date('2026-03-29T00:30:00.000Z');
+const DAY_MS = 86_400_000;
+const EXPECTED_CUTOFF = new Date(RUN_STARTED.getTime() - OUTBOX_RETENTION_DAYS * DAY_MS);
 
 function processor() {
   const outbox = {
@@ -17,24 +33,64 @@ function processor() {
   return { outbox, queue, subject: new OutboxRetentionProcessor(outbox, queue, config) };
 }
 
+/** A batch that takes an hour of wall clock, then deletes `rows`. */
+function slowBatch(rows: number) {
+  return async () => {
+    vi.setSystemTime(Date.now() + 3_600_000);
+    return rows;
+  };
+}
+
 describe('OutboxRetentionProcessor', () => {
-  it('cuts at retention.outboxDays, in batches of the retention size, until a batch comes back short', async () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(RUN_STARTED);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('keeps the cutoff it took at the start across batches while the clock moves, and logs the total', async () => {
+    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     const { subject, outbox } = processor();
-    // A full batch, then an empty one: the batch loop (`purgeInBatches`) runs a
-    // second statement, and a single delete would stop after the first.
+    // A full batch, then a short one: `purgeInBatches` runs a second
+    // statement. A cutoff read per batch would move an hour between them.
     vi.mocked(outbox.deleteProcessedBefore)
-      .mockResolvedValueOnce(OUTBOX_RETENTION_BATCH)
-      .mockResolvedValueOnce(0);
-    const before = Date.now();
+      .mockImplementationOnce(slowBatch(OUTBOX_RETENTION_BATCH))
+      .mockImplementationOnce(slowBatch(3));
+
     const rows = await subject.process();
 
     const calls = vi.mocked(outbox.deleteProcessedBefore).mock.calls;
-    expect(calls).toHaveLength(2);
-    const [cutoff, batch] = calls[0];
-    expect(Math.round((before - cutoff.getTime()) / 86_400_000)).toBe(OUTBOX_RETENTION_DAYS);
-    expect(batch).toBe(OUTBOX_RETENTION_BATCH);
-    expect(calls[1]).toEqual([cutoff, OUTBOX_RETENTION_BATCH]);
-    expect(rows).toBe(OUTBOX_RETENTION_BATCH);
+    expect(calls).toEqual([
+      [EXPECTED_CUTOFF, OUTBOX_RETENTION_BATCH],
+      [EXPECTED_CUTOFF, OUTBOX_RETENTION_BATCH],
+    ]);
+    expect(calls[0][0].toISOString()).toBe('2026-03-22T00:30:00.000Z');
+    expect(rows).toBe(OUTBOX_RETENTION_BATCH + 3);
+    expect(log).toHaveBeenCalledWith({
+      message: 'outbox retention ran',
+      rows: OUTBOX_RETENTION_BATCH + 3,
+    });
+  });
+
+  it('fails the run with the batch error, after the batches before it, and logs no total', async () => {
+    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    const { subject, outbox } = processor();
+    const failure = new Error('deadlock detected');
+    vi.mocked(outbox.deleteProcessedBefore)
+      .mockImplementationOnce(slowBatch(OUTBOX_RETENTION_BATCH))
+      .mockRejectedValueOnce(failure);
+
+    await expect(subject.process()).rejects.toBe(failure);
+
+    expect(vi.mocked(outbox.deleteProcessedBefore).mock.calls).toEqual([
+      [EXPECTED_CUTOFF, OUTBOX_RETENTION_BATCH],
+      [EXPECTED_CUTOFF, OUTBOX_RETENTION_BATCH],
+    ]);
+    expect(log).not.toHaveBeenCalled();
   });
 
   it('schedules itself once, by id, so every replica upserts the same entry', async () => {
