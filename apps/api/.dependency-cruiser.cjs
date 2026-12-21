@@ -83,6 +83,17 @@ module.exports = {
       },
     },
     {
+      name: 'calendar-domain-loads-ddd-domain',
+      comment:
+        'A migrated domain loads @oppenheimer/backend-ddd/domain, the pure building blocks. The package root re-exports ./persistence, which loads TypeORM, so a runtime import of the root or of ./persistence brings TypeORM into the domain; a type-only import loads nothing and is allowed. Scoped to the modules already moved (REF-047); the rest still import the root and join this list as they move.',
+      severity: 'error',
+      from: { path: '^src/calendar/domain/' },
+      to: {
+        path: 'packages/backend/ddd/(dist|src)/(index|persistence)(\\.d)?\\.(js|ts)$',
+        dependencyTypesNot: ['type-only'],
+      },
+    },
+    {
       name: 'domain-no-outward-imports',
       comment:
         'The domain must not depend on its own outer layers. It is the centre: everything else may look in, it looks at nothing.',
