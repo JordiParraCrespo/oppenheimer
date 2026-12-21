@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
+import { Duration, requireFound, Time } from '@oppenheimer/backend-core';
 import { RUN_HISTORY_DAYS } from '@oppenheimer/shared/automations';
 import { sessionTargetOf } from '../../application/session-target.policy';
 import { AUTOMATION_REPOSITORY, AUTOMATION_RUN_REPOSITORY } from '../../automations.di-tokens';
@@ -31,7 +31,7 @@ export class FindAutomationQueryHandler
     const digests = await this.runs.digests(
       query.scope,
       [automation.id],
-      new Date(Date.now() - RUN_HISTORY_DAYS * 86_400_000),
+      Time.now().subtract(Duration.days(RUN_HISTORY_DAYS)).toDate(),
     );
     return { automation, digest: digests.get(automation.id) };
   }
