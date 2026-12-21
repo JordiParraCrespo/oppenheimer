@@ -1,40 +1,18 @@
 /**
- * Keeps the users domain on `@oppenheimer/backend-ddd/domain`, the entrypoint
- * that loads neither Nest nor TypeORM. The regression it catches is a domain
- * file importing the `@oppenheimer/backend-ddd` root again, which brings
- * TypeORM in with `AggregateRoot` or `ValueObject`. It also proves the switch
- * changed no identity: the events, value objects and errors the domain builds
- * are the very classes the root exports, so the outbox, the event handlers
- * and the exception filter, which import from the root, still recognise them.
+ * Proves the users domain, built on `@oppenheimer/backend-ddd/domain`, changed
+ * no identity: the events, value objects and errors it builds are the very
+ * classes the ddd root exports, so the outbox, the event handlers and the
+ * exception filter, which import from the root, still recognise them. That the
+ * domain loads that entrypoint and not the root is `domain-loads-ddd-domain`
+ * in `.dependency-cruiser.cjs`, proved by `src/__tests__/domain-ddd-entrypoint.spec.ts`.
  */
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
 import * as dddRoot from '@oppenheimer/backend-ddd';
-import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { UserDeactivatedDomainEvent } from '../domain/events/user-deactivated.domain-event';
 import { UserDeletedDomainEvent } from '../domain/events/user-deleted.domain-event';
 import { UserEntity } from '../domain/user.entity';
 import { Email } from '../domain/value-objects/email.value-object';
 import { Username } from '../domain/value-objects/username.value-object';
-
-const DOMAIN_DIR = resolve(__dirname, '../domain');
-const ALLOWED_PACKAGES = ['@oppenheimer/backend-ddd/domain', '@oppenheimer/shared'];
-
-function domainSources(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) return domainSources(path);
-    return entry.name.endsWith('.ts') ? [path] : [];
-  });
-}
-
-function packageImports(file: string): string[] {
-  return ts
-    .preProcessFile(readFileSync(file, 'utf8'), true, false)
-    .importedFiles.map((imported) => imported.fileName)
-    .filter((specifier) => !specifier.startsWith('.') && !specifier.startsWith('node:'));
-}
 
 function makeUser(isActive = true): UserEntity {
   return UserEntity.create({
@@ -57,26 +35,6 @@ function makeUser(isActive = true): UserEntity {
 }
 
 describe('the users domain', () => {
-  const sources = domainSources(DOMAIN_DIR).map((file) => [relative(DOMAIN_DIR, file), file]);
-
-  it('is read from every file under domain/', () => {
-    expect(sources.map(([name]) => name).sort()).toEqual([
-      'events/user-deactivated.domain-event.ts',
-      'events/user-deleted.domain-event.ts',
-      'user.entity.ts',
-      'user.errors.ts',
-      'value-objects/email.value-object.ts',
-      'value-objects/username.value-object.ts',
-    ]);
-  });
-
-  it.each(sources)(
-    '%s imports no package but @oppenheimer/backend-ddd/domain and @oppenheimer/shared',
-    (_name, file) => {
-      expect(packageImports(file).filter((name) => !ALLOWED_PACKAGES.includes(name))).toEqual([]);
-    },
-  );
-
   it('raises events that are the root DomainEvent, named for the handlers that subscribe', () => {
     const user = makeUser();
     user.updateProfile({ isActive: false });

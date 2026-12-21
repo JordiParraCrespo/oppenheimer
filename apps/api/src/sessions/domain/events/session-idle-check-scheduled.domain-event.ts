@@ -1,4 +1,4 @@
-import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd';
+import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
 
 /** The threshold the previous release hard-coded, which its replicas still apply. */
 const PREVIOUS_RELEASE_UNATTENDED_AFTER_MS = 30 * 60_000;

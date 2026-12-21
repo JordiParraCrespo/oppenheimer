@@ -3,7 +3,7 @@ import {
   AggregateRoot,
   ArgumentNotProvidedException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import { InstallationConnectedDomainEvent } from './events/installation-connected.domain-event';
 
 /** What the installation dialog granted: every repository, or a chosen set. */

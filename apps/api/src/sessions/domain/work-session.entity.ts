@@ -5,7 +5,7 @@ import {
   ArgumentNotProvidedException,
   type CreateEntityProps,
   type ErrorDefinition,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import type {
   SessionAgentReport,
   SessionDecision,

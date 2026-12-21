@@ -3,7 +3,7 @@ import {
   AggregateRoot,
   ArgumentInvalidException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import { TELEGRAM_LABEL_MAX, type TelegramAccountStatus } from '@oppenheimer/shared';
 import { type TelegramTokenRefusal, telegramTokenRefusal } from './telegram-token.policy';
 

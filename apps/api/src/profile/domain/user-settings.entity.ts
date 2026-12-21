@@ -2,7 +2,7 @@ import {
   AggregateRoot,
   ArgumentInvalidException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import {
   ATTENTION_IDLE_SECONDS,
   DEFAULT_USER_SETTINGS,

@@ -4,7 +4,7 @@ import {
   ArgumentNotProvidedException,
   type CreateVersionedEntityProps,
   VersionedAggregateRoot,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import {
   BOT_CHECK_BACK_ABOUT_MAX,
   BOT_FOLLOW_UP_CONDITION_MAX,
