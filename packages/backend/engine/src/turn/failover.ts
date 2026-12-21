@@ -19,6 +19,7 @@ export interface RetryLimits {
   retries: Partial<Record<ModelErrorKind, number>>;
   /** The first wait; each next one doubles, up to `maxDelayMs`. */
   baseDelayMs: number;
+  /** The longest backoff, spread included. A dated rate limit is bounded by `maxWaitMs` instead. */
   maxDelayMs: number;
   /**
    * The longest wait for a rate limit the provider dated. Past it the turn
@@ -65,6 +66,7 @@ export class RetryFailoverPolicy implements FailoverPolicy {
       if (wait > 0) return { do: 'retry', afterMs: wait };
     }
     const backoff = Math.min(this.limits.baseDelayMs * 2 ** (attempt - 1), this.limits.maxDelayMs);
-    return { do: 'retry', afterMs: Math.round(backoff * (0.8 + 0.4 * this.limits.random())) };
+    const jittered = Math.round(backoff * (0.8 + 0.4 * this.limits.random()));
+    return { do: 'retry', afterMs: Math.min(jittered, this.limits.maxDelayMs) };
   }
 }
