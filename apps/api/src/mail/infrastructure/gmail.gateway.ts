@@ -32,6 +32,7 @@ import {
   GmailGrantRevokedError,
   type GmailLabel,
   type GmailLabelChange,
+  GmailMatchIncompleteError,
   type GmailMessage,
   type GmailMessageSummary,
   type GmailNewMail,
@@ -463,9 +464,51 @@ export class GmailGateway implements GmailProviderPort {
         if (typeof id === 'string' && wanted.delete(id)) found.push(id);
       }
       pageToken = typeof answer.nextPageToken === 'string' ? answer.nextPageToken : null;
-      if (!pageToken) break;
+      // The results ended: what was not in them is not a match.
+      if (!pageToken) return found;
+    }
+    // The pages ran out first: an unseen message is unsettled, never "no match". Each is
+    // settled for two calls (ten units), so the work is bounded by `among`, one poll's read.
+    for (const id of wanted) {
+      if (await this.matchesNear(session, query, id)) found.push(id);
     }
     return found;
+  }
+
+  /**
+   * Whether `query` matches one message, asked of the seconds around when
+   * Gmail received it, where the newer mail that filled the pages is not: one
+   * read of its time, one page of the narrowed search. A message Gmail no
+   * longer has matches nothing; a narrowed answer that still does not end
+   * leaves it unsettled.
+   */
+  private async matchesNear(session: GmailSession, query: string, id: string): Promise<boolean> {
+    let message: Record<string, unknown>;
+    try {
+      message = await session.get(`messages/${encodeURIComponent(id)}`, {
+        format: 'minimal',
+        fields: 'id,internalDate',
+      });
+    } catch (error) {
+      if (error instanceof GmailNotFoundError) return false;
+      throw error;
+    }
+    const receivedAt = Number(message.internalDate);
+    if (!Number.isFinite(receivedAt) || receivedAt <= 0) {
+      throw new GmailMatchIncompleteError(`Gmail gave no time for message ${id}`);
+    }
+    // Epoch seconds either side, so the match holds whether Gmail counts the ends in or out;
+    // the query in brackets, so an `OR` in it cannot reach past the window.
+    const second = Math.floor(receivedAt / 1000);
+    const answer = await session.get('messages', {
+      q: `(${query}) after:${second - 1} before:${second + 1}`,
+      maxResults: '500',
+    });
+    if (list(answer.messages).some((entry) => record(entry).id === id)) return true;
+    if (typeof answer.nextPageToken === 'string') {
+      throw new GmailMatchIncompleteError(`message ${id} left past a narrowed page`);
+    }
+    return false;
   }
 
   async revoke(grant: GmailCallGrant): Promise<void> {

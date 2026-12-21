@@ -1,7 +1,11 @@
 import type { ConfigService } from '@nestjs/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GmailGateway, gmailUnitsOf } from '../infrastructure/gmail.gateway';
-import { GmailGrantRevokedError, GmailNotFoundError } from '../infrastructure/gmail-provider.port';
+import {
+  GmailGrantRevokedError,
+  GmailMatchIncompleteError,
+  GmailNotFoundError,
+} from '../infrastructure/gmail-provider.port';
 
 /**
  * Gmail is the one system the mail tools read, at the moment a bot asks.
@@ -491,6 +495,81 @@ describe('GmailGateway', () => {
     expect(found.sort()).toEqual(['m1', 'm2']);
     expect(fetch).toHaveBeenCalledTimes(3);
     expect(new URL(fetch.mock.calls[2][0]).searchParams.get('pageToken')).toBe('p2');
+  });
+
+  // The page budget itself, end to end through the poll, is
+  // poll-watched-mail.match-budget.spec.ts; these are the gateway's edges.
+  const fullPages = (ids: string[]) =>
+    vi.fn(async (input: string) => {
+      const url = new URL(input);
+      if (url.hostname.startsWith('oauth2')) return TOKEN();
+      const path = url.pathname.split('/users/me/')[1];
+      if (path === 'messages' && !url.searchParams.get('q')?.includes('after:')) {
+        const at = Number(url.searchParams.get('pageToken') ?? 0);
+        return json(200, { messages: [{ id: `busy-${at}` }], nextPageToken: String(at + 1) });
+      }
+      if (path === 'messages') return json(200, { messages: [] });
+      const id = path.split('/')[1];
+      return ids.includes(id)
+        ? json(200, { id, internalDate: '1793000000000' })
+        : json(404, { error: { code: 404 } });
+    });
+
+  it('reads each id once however often it is asked or listed, and stops where the results end', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(TOKEN())
+      .mockResolvedValueOnce(json(200, { messages: [{ id: 'm1' }, { id: 'm1' }, { id: 'm9' }] }));
+    vi.stubGlobal('fetch', fetch);
+
+    const found = await new GmailGateway(config).matchingIds(ANA, 'q', ['m1', 'm1', 'm2']);
+
+    expect(found).toEqual(['m1']);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('settles a message unseen after its pages by the seconds it arrived in, and a deleted one as no match', async () => {
+    const fetch = fullPages(['kept']);
+    vi.stubGlobal('fetch', fetch);
+
+    const found = await new GmailGateway(config).matchingIds(ANA, '(q) newer_than:2d', [
+      'kept',
+      'gone',
+    ]);
+
+    expect(found).toEqual([]);
+    const narrowed = fetch.mock.calls
+      .map(([url]) => new URL(url).searchParams.get('q'))
+      .filter((q) => q?.includes('after:'));
+    expect(narrowed).toEqual(['((q) newer_than:2d) after:1792999999 before:1793000001']);
+  });
+
+  // One history entry can add several messages, so a read can hand over more
+  // than its cap; a settle cap below that would fail the account every minute.
+  it('settles every unseen id it was asked about, two calls each, however many one read handed over', async () => {
+    const ids = Array.from({ length: 51 }, (_, i) => `m${i}`);
+    const fetch = fullPages(ids);
+    vi.stubGlobal('fetch', fetch);
+
+    await expect(new GmailGateway(config).matchingIds(ANA, 'q', ids)).resolves.toEqual([]);
+    // A token, ten pages, then a read and a narrowed search per id.
+    expect(fetch).toHaveBeenCalledTimes(1 + 10 + 2 * 51);
+  });
+
+  it('refuses rather than answer no match when a narrowed search still does not end', async () => {
+    const fetch = vi.fn(async (input: string) => {
+      const url = new URL(input);
+      if (url.hostname.startsWith('oauth2')) return TOKEN();
+      if (url.pathname.endsWith('/messages')) {
+        return json(200, { messages: [{ id: 'other' }], nextPageToken: 'more' });
+      }
+      return json(200, { id: 'm1', internalDate: '1793000000000' });
+    });
+    vi.stubGlobal('fetch', fetch);
+
+    await expect(new GmailGateway(config).matchingIds(ANA, 'q', ['m1'])).rejects.toBeInstanceOf(
+      GmailMatchIncompleteError,
+    );
   });
 
   it('reads a poll’s summaries a few at a time, never more at once than the limiter lets run', async () => {
