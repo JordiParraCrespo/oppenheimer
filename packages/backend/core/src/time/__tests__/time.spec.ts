@@ -83,6 +83,20 @@ describe('a day is 24 elapsed hours', () => {
     expect(Duration.seconds(1).equals(Duration.milliseconds(1_000))).toBe(true);
     expect(Duration.days(0.5).toMilliseconds()).toBe(DAY_MS / 2);
   });
+
+  it('takes a fractional count that makes whole milliseconds, whatever the float product rounds to', () => {
+    expect(Duration.hours(1.1).toMilliseconds()).toBe(3_960_000);
+    expect(Duration.days(0.7).toMilliseconds()).toBe(60_480_000);
+    expect(Duration.days(1.1).toMilliseconds()).toBe(95_040_000);
+    expect(Duration.minutes(4.1).toMilliseconds()).toBe(246_000);
+    expect(Duration.seconds(1.001).toMilliseconds()).toBe(1_001);
+    for (let tenths = 1; tenths < 100; tenths += 1) {
+      expect(Duration.days(tenths / 10).toMilliseconds()).toBe(tenths * 8_640_000);
+    }
+    for (let ms = 1; ms < 10_000; ms += 1) {
+      expect(Duration.seconds(ms / 1_000).toMilliseconds()).toBe(ms);
+    }
+  });
 });
 
 describe('Date crosses the boundary as a copy', () => {
@@ -130,6 +144,9 @@ describe('invalid input is refused', () => {
     ['an infinite count of days', () => Duration.days(Number.NEGATIVE_INFINITY)],
     ['a string count', () => Duration.hours('3' as unknown as number)],
     ['a fraction of a millisecond', () => Duration.milliseconds(0.5)],
+    ['a large count with a fraction of a millisecond', () => Duration.milliseconds(1e15 + 0.5)],
+    ['seconds that leave half a millisecond', () => Duration.seconds(1.0005)],
+    ['hours that leave a fraction of a millisecond', () => Duration.hours(1 / 7)],
     ['a number for a Duration', () => Time.now().add(1_000 as unknown as Duration)],
     ['a Date for a Time', () => Time.now().since(new Date() as unknown as Time)],
     ['a Date for a fake clock', () => new FakeClock(new Date() as unknown as Time)],
