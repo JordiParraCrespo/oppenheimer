@@ -144,10 +144,29 @@ describe('LocalStorageService', () => {
       await expect(readFile(join(uploadDir, 'k.txt'), 'utf8')).rejects.toThrow();
     });
 
-    it('surfaces a missing file rather than swallowing it', async () => {
-      // The caller decides whether a missing file is fine. Silently succeeding
-      // would hide a key mismatch between the database and the disk.
-      await expect(storage().delete('never-existed.txt')).rejects.toThrow();
+    it('treats a key with nothing under it as already deleted, as S3 does', async () => {
+      // A retried sweep deletes the same key twice. S3's DeleteObject succeeds
+      // on an absent key, so a local delete that threw ENOENT made the same
+      // retry fail in development and pass in production.
+      const subject = storage();
+      await subject.upload(Buffer.from('x'), 'k.txt', 'text/plain');
+
+      await subject.delete('k.txt');
+      await expect(subject.delete('k.txt')).resolves.toBeUndefined();
+      await expect(subject.delete('never-existed/k.txt')).resolves.toBeUndefined();
+    });
+
+    it('still surfaces every other I/O error', async () => {
+      // Only absence is success. A key that names a directory cannot be
+      // unlinked (EISDIR on Linux, EPERM on macOS), and swallowing that would
+      // report a file gone that is still there.
+      const subject = storage();
+      await subject.upload(Buffer.from('x'), 'dir/k.txt', 'text/plain');
+
+      const failure = await subject.delete('dir').catch((error: unknown) => error);
+
+      expect(failure).toMatchObject({ code: expect.not.stringMatching(/^ENOENT$/) });
+      await expect(readFile(join(uploadDir, 'dir/k.txt'), 'utf8')).resolves.toBe('x');
     });
   });
 

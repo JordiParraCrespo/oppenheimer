@@ -24,6 +24,9 @@ src/
 - **`upload` resolves to the key on every back-end**, and `getUrl` is the only
   way to a URL. Callers persist keys; a URL (signed and expiring on S3) is
   derived at read time.
+- **`delete` of an absent key resolves on every back-end.** S3's DeleteObject
+  already does; the local driver treats `ENOENT` the same and rethrows every
+  other error. A new back-end keeps that parity and has a test for it.
 - Ships **CommonJS**.
 
 ## Commands

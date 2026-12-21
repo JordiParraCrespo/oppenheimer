@@ -50,7 +50,11 @@ export class LocalStorageService extends StorageService {
 
   async delete(key: string): Promise<void> {
     const filePath = this.resolveKeyPath(key);
-    await unlink(filePath);
+    try {
+      await unlink(filePath);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
   }
 
   async download(key: string): Promise<Buffer> {
