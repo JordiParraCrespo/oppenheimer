@@ -4,6 +4,7 @@ import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
 import { APIError } from 'better-auth/api';
 import { describe, expect, it, vi } from 'vitest';
 import { AdminErrors } from '../../domain/admin.errors';
+import * as adminErrorUtil from '../admin-error.util';
 import {
   ADMIN_ERROR_CLASSES,
   AdminBannedUserError,
@@ -193,6 +194,24 @@ describe('invokeAdminApi', () => {
 });
 
 describe('the named admin errors', () => {
+  // HttpException copies the constructor's name onto each error, and every
+  // class the factory builds is the same anonymous expression: without its own
+  // name, each would log under one shared name rather than as the error it is.
+  it('carry the name they are exported under, and catch only their own entry', () => {
+    const exported = Object.entries(adminErrorUtil).filter(([name]) =>
+      /^Admin\w+Error$/.test(name),
+    );
+    expect(exported.map(([, Named]) => Named).sort()).toEqual(
+      Object.values(ADMIN_ERROR_CLASSES).sort(),
+    );
+    for (const [exportName, Named] of exported) {
+      const error = new (Named as typeof AdminNotAllowedError)();
+      expect(Named.name).toBe(exportName);
+      expect(error.name).toBe(exportName);
+    }
+    expect(new AdminNotAllowedError()).not.toBeInstanceOf(AdminUserNotFoundError);
+  });
+
   it('give every catalog entry a class that raises exactly that entry', () => {
     expect(Object.keys(ADMIN_ERROR_CLASSES).sort()).toEqual(Object.keys(AdminErrors).sort());
     for (const [key, Named] of Object.entries(ADMIN_ERROR_CLASSES)) {
