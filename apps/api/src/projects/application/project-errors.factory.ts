@@ -1,34 +1,20 @@
-import { AppError, type AppErrorOptions } from '@oppenheimer/backend-core';
+import { namedErrorClass } from '@oppenheimer/backend-core';
 import { ProjectErrors } from '../domain/projects.errors';
 
-type ProjectErrorKey = keyof typeof ProjectErrors;
-type ProjectErrorClass = new (options?: AppErrorOptions) => AppError;
-
-/** `HAS_OPEN_SESSIONS` → `ProjectHasOpenSessionsError`: the name logs and `error.name` carry. */
-function classNameOf(key: ProjectErrorKey): string {
-  const words = key.split('_').map((word) => word[0] + word.slice(1).toLowerCase());
-  return `Project${words.join('')}Error`;
-}
+const projectErrorClass = (key: keyof typeof ProjectErrors) =>
+  namedErrorClass('Project', key, ProjectErrors[key]);
 
 /**
- * The named class of one `ProjectErrors` entry, built from the entry so the catalog stays
- * the one definition of its code, status and title: code that throws or catches it names
- * it (`instanceof ProjectNotFoundError`) instead of comparing codes, and a client reads
- * the problem document a plain `AppError` of the entry renders.
+ * The named classes of the `ProjectErrors` entries the create and archive slices raise,
+ * and only those slices construct them. Each is an `AppError` of its entry and nothing
+ * more, so its problem document is the one a plain `AppError` of the entry renders.
+ *
+ * `instanceof` holds only for an error one of those two slices raised. The same codes
+ * are still raised as a plain `AppError` elsewhere (restore, update and the lookups in
+ * this module; sessions, pull requests and bots outside it), so code that handles a
+ * project failure it did not raise itself compares `error.code` with the catalog entry's
+ * code, which stays the discriminator across modules.
  */
-function projectErrorClass(key: ProjectErrorKey): ProjectErrorClass {
-  const definition = ProjectErrors[key];
-  const Named = class extends AppError {
-    constructor(options?: AppErrorOptions) {
-      super(definition, options);
-    }
-  };
-  // Every class this builds would otherwise be called `Named`, and
-  // `HttpException` copies the constructor's name onto every error it builds.
-  Object.defineProperty(Named, 'name', { value: classNameOf(key) });
-  return Named;
-}
-
 export const ProjectNotFoundError = projectErrorClass('NOT_FOUND');
 export const ProjectArchiveUnavailableError = projectErrorClass('ARCHIVE_UNAVAILABLE');
 export const ProjectHasOpenSessionsError = projectErrorClass('HAS_OPEN_SESSIONS');

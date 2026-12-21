@@ -43,10 +43,21 @@ const BEFORE_TIME = [
   'upstreamRateLimitOf',
 ];
 
+/** Runtime exports added after the time primitives, each named here when it lands. */
+const AFTER_TIME = ['namedErrorClass'];
+
 describe('the package surface', () => {
-  it('keeps every earlier export and adds only the time primitives', () => {
+  it('keeps every earlier export and adds only the time primitives and those after them', () => {
     expect(Object.keys(core).sort()).toEqual(
-      [...BEFORE_TIME, 'Clock', 'Duration', 'FakeClock', 'Time', 'systemClock'].sort(),
+      [
+        ...BEFORE_TIME,
+        'Clock',
+        'Duration',
+        'FakeClock',
+        'Time',
+        'systemClock',
+        ...AFTER_TIME,
+      ].sort(),
     );
   });
 });

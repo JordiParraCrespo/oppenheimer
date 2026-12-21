@@ -7,9 +7,10 @@ import { ProjectHasOpenSessionsError, ProjectNotFoundError } from '../project-er
 
 /**
  * The named project errors are `AppError`s of their `ProjectErrors` entry and nothing
- * more: the catalog stays the one definition of each code, and the class only gives
- * code that throws or catches it a name. The handlers' specs prove each path raises
- * its class; this proves every class the module exports.
+ * more: the catalog stays the one definition of each code. Only the create and archive
+ * slices construct them, which their handler specs prove path by path; every other
+ * path raises the same codes as a plain `AppError`, so this also proves the two are
+ * told apart by code and read the same by a client.
  */
 
 const NAMED = Object.entries(factory).filter(([name]) => /^Project\w+Error$/.test(name));
@@ -60,5 +61,19 @@ describe('the named project errors', () => {
       instance: '/api/v1/projects',
       code: 'PROJECTS_001',
     });
+  });
+
+  // Restore, update, the lookups and the sessions, pull-request and bot modules still
+  // raise these codes as a plain `AppError`: a class check misses them, the code does not,
+  // and a client cannot tell which of the two raised the problem it reads.
+  it('leaves a plain AppError of the same entry, as unconverted paths raise it, matched by code alone', () => {
+    const options = { detail: 'No project with id project-1' };
+    const plain = new AppError(ProjectErrors.NOT_FOUND, options);
+    const named = new ProjectNotFoundError(options);
+
+    expect(plain).not.toBeInstanceOf(ProjectNotFoundError);
+    expect(plain.code).toBe(named.code);
+    expect(plain.getStatus()).toBe(named.getStatus());
+    expect(problemOf(plain)).toEqual(problemOf(named));
   });
 });

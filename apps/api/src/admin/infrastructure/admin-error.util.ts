@@ -1,4 +1,9 @@
-import { AppError, type AppErrorOptions } from '@oppenheimer/backend-core';
+import {
+  AppError,
+  type AppErrorOptions,
+  type NamedAppErrorClass,
+  namedErrorClass,
+} from '@oppenheimer/backend-core';
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
 import {
   type BetterAuthFailure,
@@ -52,26 +57,6 @@ export function mapAdminError({ upstreamCode, status }: BetterAuthFailure): Erro
 }
 
 type AdminErrorKey = keyof typeof AdminErrors;
-type AdminErrorClass = new (options?: AppErrorOptions) => AppError;
-
-/** `USER_NOT_FOUND` → `AdminUserNotFoundError`: the name logs and `error.name` carry. */
-function classNameOf(key: AdminErrorKey): string {
-  const words = key.split('_').map((word) => word[0] + word.slice(1).toLowerCase());
-  return `Admin${words.join('')}Error`;
-}
-
-function adminErrorClass(key: AdminErrorKey): AdminErrorClass {
-  const definition = AdminErrors[key];
-  const Named = class extends AppError {
-    constructor(options?: AppErrorOptions) {
-      super(definition, options);
-    }
-  };
-  // Every class this builds would otherwise be called `Named`, and
-  // `HttpException` copies the constructor's name onto every error it builds.
-  Object.defineProperty(Named, 'name', { value: classNameOf(key) });
-  return Named;
-}
 
 /**
  * One class per `AdminErrors` entry, built from the catalog so none can drift
@@ -81,8 +66,11 @@ function adminErrorClass(key: AdminErrorKey): AdminErrorClass {
  * reads is the one a plain `AppError` of the entry renders.
  */
 export const ADMIN_ERROR_CLASSES = Object.fromEntries(
-  (Object.keys(AdminErrors) as AdminErrorKey[]).map((key) => [key, adminErrorClass(key)]),
-) as Readonly<Record<AdminErrorKey, AdminErrorClass>>;
+  (Object.keys(AdminErrors) as AdminErrorKey[]).map((key) => [
+    key,
+    namedErrorClass('Admin', key, AdminErrors[key]),
+  ]),
+) as Readonly<Record<AdminErrorKey, NamedAppErrorClass>>;
 
 export const AdminUserNotFoundError = ADMIN_ERROR_CLASSES.USER_NOT_FOUND;
 export const AdminUserAlreadyExistsError = ADMIN_ERROR_CLASSES.USER_ALREADY_EXISTS;
@@ -94,7 +82,7 @@ export const AdminRequestRejectedError = ADMIN_ERROR_CLASSES.REQUEST_REJECTED;
 export const AdminUpstreamFailedError = ADMIN_ERROR_CLASSES.UPSTREAM_FAILED;
 export const AdminSessionNotFoundError = ADMIN_ERROR_CLASSES.SESSION_NOT_FOUND;
 
-const CLASS_BY_CODE: ReadonlyMap<string, AdminErrorClass> = new Map(
+const CLASS_BY_CODE: ReadonlyMap<string, NamedAppErrorClass> = new Map(
   (Object.keys(AdminErrors) as AdminErrorKey[]).map((key) => [
     AdminErrors[key].code,
     ADMIN_ERROR_CLASSES[key],
