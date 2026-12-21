@@ -50,6 +50,7 @@
     "@oppenheimer/backend-llm": "workspace:*",
     "@oppenheimer/backend-storage": "workspace:*",
     "@oppenheimer/env": "workspace:*",
+    "@oppenheimer/math": "workspace:*",
     "@oppenheimer/shared": "workspace:*",
     "@oppenheimer/translations": "workspace:*",
     "@thallesp/nestjs-better-auth": "^2.7.0",

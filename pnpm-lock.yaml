@@ -142,6 +142,9 @@ importers:
       '@oppenheimer/env':
         specifier: workspace:*
         version: link:../../packages/env
+      '@oppenheimer/math':
+        specifier: workspace:*
+        version: link:../../packages/math
       '@oppenheimer/shared':
         specifier: workspace:*
         version: link:../../packages/shared
