@@ -69,7 +69,7 @@ module.exports = function backendPackage({ name }) {
       comment:
         'Production code that loads a devDependency works here and fails where only dependencies are installed. A type-only import is erased at build and may name one.',
       severity: 'error',
-      from: { pathNot: '\\.(spec|test)\\.ts$|/__tests__/|/testing/' },
+      from: { pathNot: `${TEST_CODE}|/testing/` },
       to: { dependencyTypes: ['npm-dev'], dependencyTypesNot: ['type-only', 'npm-peer'] },
     },
     {
