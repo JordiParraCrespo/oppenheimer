@@ -64,9 +64,10 @@ A request may name its own `model` over the configured default, and pass a
 `signal` to cancel. Every failure throws: whether to fall back is the caller's
 decision, because only the caller knows what the fallback is. A refusal or a
 cut-off is not a failure: it resolves with the provider's own `finishReason`
-(`refusal`, `content_filter`, `length`), which the caller reads. A bot
-engine behind this contract (`engineLlm`) differs; `../engine/CONTRACT.md`
-says how.
+(`refusal`, `content_filter`, `length`), which the caller reads. An
+OpenAI-shaped refusal that carries no content rejects as `invalid_response`.
+A bot engine behind this contract (`engineLlm`) differs;
+`../engine/CONTRACT.md` says how.
 
 In `apps/api` the settings come from `LLM_PROVIDER`, `LLM_API_KEY`,
 `LLM_BASE_URL`, `LLM_MODEL` and `LLM_TIMEOUT_MS` (`src/config/llm.config.ts`).

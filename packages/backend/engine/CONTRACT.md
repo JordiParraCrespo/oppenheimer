@@ -56,8 +56,9 @@ end { reason: answered, messages, usage }
 - `thinking.delta` streams, and thinking never becomes a `text.done`.
 - `tool.started` comes for every call of a batch before any of them
   runs. The `tool.finished` events follow in call order.
-- `steered` follows the batch's last `tool.finished`, before `continue`,
-  whose reason is then `steered`.
+- `steered` comes at most once per answer, after the `tool.finished` of
+  its last call, once every batch has run. It precedes `continue`, whose
+  reason is then `steered`. `afterCallId` names that last call.
 - `retrying { attempt, afterMs, error }` replaces a failed call that showed
   no text. It has no `usage` event of its own.
 - `end` is last, exactly once.
@@ -101,7 +102,9 @@ with `rateLimit.resetAt`, or `usage_limit` when `outOfCredit`;
 turn's `messages` and as `text.done`. The answer's tool calls are dropped
 and never run. In `backend-llm`, a refusal is not an error at all: it
 resolves as a completion whose `finishReason` is the provider's own word
-(`refusal`, `content_filter`), as a cut-off does (`length`).
+(`refusal`, `content_filter`), as a cut-off does (`length`). The exception
+is an OpenAI-shaped refusal with `content: null`, which rejects as
+`LlmError` `invalid_response`.
 
 **Cancellation.**
 - Mid-stream, the turn ends `stopped`, keeping the partial text, and the
@@ -110,16 +113,22 @@ resolves as a completion whose `finishReason` is the provider's own word
   is answered as an error ("Not run: …"). The turn ends `stopped` without
   calling the model again.
 - Through the port, `guardTurn` ends the stream with `cancelled` at once.
-  A `tool.started` may then have no `tool.finished`, so a host must not
-  assume the two come in pairs after a cancel.
+  A `tool.started` may then have no `tool.finished`, and the `usage` that
+  `OwnBotEngine` sends before `done` never comes. A host must not assume
+  started and finished come in pairs after a cancel, nor that a cancelled
+  turn reported what it spent.
 
 **Errors.**
 - A provider's refusal arrives as `end.error`, a `ModelError` whose
   message has the key replaced.
 - A transport that never answered is `network`. It is retried while no
   text was shown, and never once text was shown.
-- A port that throws, against its promise, ends the turn `failed` with
-  **no** `error` and zero usage. The cause is lost.
+- A tool port that throws is caught: the call's result is an error
+  carrying the thrown message, and the turn goes on. A steering port that
+  throws delivers nothing, and the turn goes on.
+- A model port that throws, against its promise, ends the turn `failed`
+  with **no** `error`. The cause is lost. `messages` and `usage` keep what
+  the turn had before the throw.
 
 ## 3. Usage
 
@@ -128,8 +137,10 @@ resolves as a completion whose `finishReason` is the provider's own word
   **including attempts that failed and were retried**, which have no
   `usage` event. A host that bills by adding up the `usage.step` events
   undercounts. It should read the total instead.
-- Through the port, `usage` comes once, with the total and
-  `context: { tokens: <the last call's input>, window: request.contextWindow }`.
+- Through the port, `OwnBotEngine` sends `usage` once, with the total and
+  `context: { tokens: <the last call's input>, window: request.contextWindow }`,
+  just before `done`. A turn that is cancelled, or that fails before any
+  model call, sends none (§2).
 - `completeWithUsage` hands it back. **`engineLlm` drops it**:
   `LlmCompletion.usage` and `finishReason` are always `null` there, while
   `backend-llm`'s own services fill both.
@@ -169,8 +180,9 @@ Today the host is the API.
   `maxWaitMs`, 60 s. A longer one ends the turn with `resetAt`, and the
   host must not call that key again before then. A queued job is delayed,
   not retried.
-- **Ports that never throw.** A tool port and a steering port that throw
-  are caught, but the turn loses the cause (§2).
+- **Ports that never throw.** A throwing tool or steering port is caught
+  and the turn goes on. A throwing model port ends the turn without its
+  cause (§2).
 - **Steering.** The host hands each message over once, from `take()`. A
   failed `take` delivers nothing, and the messages wait for the next
   turn. With no step left, `take` is not called.
@@ -179,7 +191,8 @@ Today the host is the API.
 - **The scratch directory.** The host creates and deletes it. `guardTurn`
   replaces its path, and the key, in every text, input, output and error,
   across delta boundaries.
-- **Billing.** The host reads the turn's total (§3).
+- **Billing.** The host reads the turn's total (§3). A cancelled turn
+  reports none through the port, so what it spent is not billed today.
 
 ## 6. What a portable SDK must keep
 

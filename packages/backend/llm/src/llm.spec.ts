@@ -366,6 +366,24 @@ describe('a completion that did not finish', () => {
     const completion = await llm.complete({ messages: [{ role: 'user', content: 'Hi' }] });
     expect(completion).toMatchObject({ text: 'I can’t.', finishReason: reason });
   });
+
+  // What breaks this: a caller reading every refusal as a `finishReason`,
+  // when the OpenAI shape's refusal with no content throws instead.
+  it('rejects an OpenAI-shaped refusal that has no content as invalid_response', async () => {
+    reply.body = {
+      choices: [
+        { message: { content: null, refusal: 'I can’t.' }, finish_reason: 'content_filter' },
+      ],
+    };
+    const llm = createLlmService({
+      provider: 'openai-compatible',
+      apiKey: 'sk',
+      baseUrl,
+      model: 'm',
+    });
+    const error = await failure(llm.complete({ messages: [{ role: 'user', content: 'Hi' }] }));
+    expect(error.code).toBe('invalid_response');
+  });
 });
 
 describe('NoopLlmService', () => {

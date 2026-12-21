@@ -7,7 +7,7 @@
  * `models/__tests__/` against `RecordedServer`, the decision table is
  * `turn/__tests__/turn.spec.ts`.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import {
   AnthropicMessagesProvider,
   createModelProvider,
@@ -178,12 +178,19 @@ function provider(transport: Transport): AnthropicMessagesProvider {
   );
 }
 
-/** In-memory tools: each name answers with a function; a call to any other name fails the test. */
+/**
+ * In-memory tools: each name answers with a function. A call the turn hands
+ * to `run` for a name with none fails the test when it ends (the turn turns a
+ * throw from `run` into an error result, so throwing would hide it). A call
+ * to a name not listed never reaches `run`: the turn answers it itself.
+ */
 function tools(
   handlers: Record<string, (call: ToolCallPart, signal: AbortSignal) => Promise<TurnToolResult>>,
   readOnly: readonly string[] = [],
 ): TurnPorts['tools'] & { calls: string[] } {
   const calls: string[] = [];
+  const unexpected: string[] = [];
+  onTestFinished(() => expect(unexpected).toEqual([]));
   return {
     calls,
     list: Object.keys(handlers).map((name) => ({
@@ -193,7 +200,10 @@ function tools(
     run: async (call, signal) => {
       calls.push(call.id);
       const handler = handlers[call.name];
-      if (!handler) throw new Error(`Unexpected tool call ${call.name}`);
+      if (!handler) {
+        unexpected.push(call.name);
+        return { content: [], isError: true };
+      }
       return handler(call, signal);
     },
   };
@@ -500,10 +510,11 @@ describe('a turn through the public entry, over an in-memory transport', () => {
       },
     ]);
     const controller = new AbortController();
+    const seen: boolean[] = [];
     const box = tools({
       write: async (_call, signal) => {
         controller.abort();
-        expect(signal.aborted).toBe(true);
+        seen.push(signal.aborted);
         return said('written');
       },
     });
@@ -522,17 +533,28 @@ describe('a turn through the public entry, over an in-memory transport', () => {
         ),
     ).toEqual(['started a', 'finished a ok', 'finished b error', 'end stopped']);
     expect(box.calls).toEqual(['a']);
+    // The tool's own signal is the turn's: it sees the Stop it caused.
+    expect(seen).toEqual([true]);
     expect(transport.sent).toHaveLength(1);
   });
 
-  it('ends failed with no error when a port breaks its promise and throws', async () => {
-    const throwing: ModelProvider = {
-      id: 'broken',
+  // What breaks this: a host reading `end.error` for the cause of every
+  // failed turn, when a throwing model port leaves none.
+  it('ends failed with no error when the model port throws, keeping what the turn had before', async () => {
+    const transport = new MemoryTransport([
+      { events: answer({ calls: [{ id: 'c1', name: 'weather', input: {} }] }) },
+    ]);
+    const real = provider(transport);
+    let streams = 0;
+    const breaking: ModelProvider = {
+      id: 'breaking',
       wire: 'anthropic-messages',
       capabilities: () => {
         throw new Error('Unexpected capabilities call');
       },
-      stream(_request: ModelRequest): AsyncIterable<ModelEvent> {
+      stream(request: ModelRequest, signal: AbortSignal): AsyncIterable<ModelEvent> {
+        streams += 1;
+        if (streams === 1) return real.stream(request, signal);
         return {
           [Symbol.asyncIterator]: () => ({
             next: () => Promise.reject(new Error('port broke')),
@@ -541,17 +563,53 @@ describe('a turn through the public entry, over an in-memory transport', () => {
       },
     };
     const events = await collect(
-      runTurn(INPUT, { model: throwing, tools: tools({}) }, new AbortController().signal),
+      runTurn(
+        INPUT,
+        { model: breaking, tools: tools({ weather: async () => said('18°C') }) },
+        new AbortController().signal,
+      ),
     );
-    // The cause is not carried: a host that needs it must keep its ports from throwing.
-    expect(events).toEqual([
-      {
-        type: 'end',
-        reason: 'failed',
-        messages: [],
-        usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
-      },
+    const call: ToolCallPart = { type: 'tool_call', id: 'c1', name: 'weather', input: {} };
+    expect(events.at(-1)).toEqual({
+      type: 'end',
+      reason: 'failed',
+      messages: [
+        { role: 'assistant', content: [call] },
+        { role: 'tool', callId: 'c1', name: 'weather', content: [{ type: 'text', text: '18°C' }] },
+      ],
+      usage: { inputTokens: 30, outputTokens: 7, cacheReadTokens: 0, cacheWriteTokens: 0 },
+    });
+    expect(streams).toBe(2);
+  });
+
+  it('answers a throwing tool port with an error result carrying its message, and goes on', async () => {
+    const transport = new MemoryTransport([
+      { events: answer({ calls: [{ id: 'c1', name: 'weather', input: {} }] }) },
+      { events: answer({ text: 'It failed.' }) },
     ]);
+    const box = tools({
+      weather: async () => {
+        throw new Error('forecast service down');
+      },
+    });
+    const steering = {
+      take: async (): Promise<never> => {
+        throw new Error('queue down');
+      },
+    };
+    const events = await collect(
+      runTurn(
+        INPUT,
+        { model: provider(transport), tools: box, steering },
+        new AbortController().signal,
+      ),
+    );
+    expect(events.find((event) => event.type === 'tool.finished')).toMatchObject({
+      result: { content: [{ type: 'text', text: 'forecast service down' }], isError: true },
+    });
+    // A throwing steering port delivers nothing and the turn goes on.
+    expect(events.some((event) => event.type === 'steered')).toBe(false);
+    expect(endOf(events).reason).toBe('answered');
   });
 });
 
