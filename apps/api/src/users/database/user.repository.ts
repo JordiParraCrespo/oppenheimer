@@ -66,7 +66,9 @@ export class UserRepository
       where,
       skip,
       take: limit,
-      order: { createdAt: 'DESC' },
+      // The id breaks ties on createdAt, so pages walk a total order: without
+      // it, users created in the same instant can repeat or vanish across pages.
+      order: { createdAt: 'DESC', id: 'DESC' },
     });
 
     return new Paginated({

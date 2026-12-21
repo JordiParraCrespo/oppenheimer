@@ -52,4 +52,16 @@ describe('UserRepository.findUsers search', () => {
       expect.objectContaining({ where: {}, skip: 10, take: 10 }),
     );
   });
+
+  it('orders newest first with the id as a tie-breaker, so a page is a slice of a total order', async () => {
+    const { repository, findAndCount } = repositoryWith();
+
+    await repository.findUsers({ page: 1, limit: 20, role: 'admin', search: 'ada' });
+
+    const [{ order }] = findAndCount.mock.calls[0] as [{ order: Record<string, string> }];
+    expect(Object.entries(order)).toEqual([
+      ['createdAt', 'DESC'],
+      ['id', 'DESC'],
+    ]);
+  });
 });
