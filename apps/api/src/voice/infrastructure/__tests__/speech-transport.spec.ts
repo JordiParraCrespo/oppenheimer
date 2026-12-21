@@ -204,7 +204,12 @@ describe.each([
           }),
       ),
     );
-    await expect(direction.call()).resolves.toEqual(direction.accepted(direction.maxBytes));
+    const answer = await direction.call();
+    const expected = direction.accepted(direction.maxBytes);
+    // A megabyte compared with `equals`, not `toEqual`'s element walk, which outlasts the timeout under load.
+    expect(
+      Buffer.from(answer as string | Buffer).equals(Buffer.from(expected as string | Buffer)),
+    ).toBe(true);
     await expect(direction.call()).rejects.toMatchObject({ code: direction.unavailable });
   });
 
