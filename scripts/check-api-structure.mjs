@@ -705,8 +705,8 @@ function checkMapper(file) {
 }
 
 /**
- * Test code, by the path the build leaves out (`tsconfig.build.json`): a spec,
- * a spec's helper, or anything under a `__tests__/` directory.
+ * Test code: a spec, a spec's helper (`*.spec-support.ts`, which the contract
+ * admits only under `__tests__/`), or anything under a `__tests__/` directory.
  */
 const isTestPath = (path) =>
   path.split('/').includes('__tests__') ||
