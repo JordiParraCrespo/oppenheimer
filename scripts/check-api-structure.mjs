@@ -24,12 +24,14 @@
  *    casts a value into one
  *  - a GET that answers a bare array names what keeps it small; a list the
  *    workspace grows is paged
+ *  - production code imports no spec and nothing under __tests__/
  *
  * Run: pnpm check:api-structure
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { dirname, join, posix, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 
 // `fileURLToPath`, not `new URL(...).pathname`: a pathname is URL-encoded, so a
 // checkout under a directory with a space in it resolves to `/Macintosh%20SSD/...`
@@ -702,6 +704,91 @@ function checkMapper(file) {
   }
 }
 
+/**
+ * Test code, by the path the build leaves out (`tsconfig.build.json`): a spec,
+ * a spec's helper, or anything under a `__tests__/` directory.
+ */
+const isTestPath = (path) =>
+  path.split('/').includes('__tests__') ||
+  /\.spec(?:-support)?$/.test(path.replace(/\.(?:d\.ts|[cm]?[jt]s)$/, ''));
+
+/**
+ * Every module specifier `source` names, with its line: imports and re-exports
+ * (`import type` and `export type` included), `import x = require()`, dynamic
+ * `import()`, `require()` and `typeof import()`. Read from the syntax tree, so
+ * a path in a comment or a plain string is not an import.
+ */
+function moduleSpecifiers(file, source) {
+  const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const found = [];
+  const add = (node) => {
+    if (node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))) {
+      found.push({
+        specifier: node.text,
+        line: tree.getLineAndCharacterOfPosition(node.getStart()).line + 1,
+      });
+    }
+  };
+  const visit = (node) => {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) add(node.moduleSpecifier);
+    else if (ts.isExternalModuleReference(node)) add(node.expression);
+    else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument))
+      add(node.argument.literal);
+    else if (
+      ts.isCallExpression(node) &&
+      (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        (ts.isIdentifier(node.expression) && node.expression.text === 'require'))
+    ) {
+      add(node.arguments[0]);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return found;
+}
+
+/**
+ * Where `specifier`, imported from `file`, lands under `src`, as a path
+ * relative to it: a relative path, the tsconfig's `@/*` alias, or a `src/…`
+ * path through its `baseUrl`. A package is not the API's, and answers null.
+ */
+function resolveInSrc(file, specifier) {
+  const fromSrc = (path) => relative(srcDir, path).split(sep).join('/');
+  if (
+    specifier.startsWith('./') ||
+    specifier.startsWith('../') ||
+    specifier === '.' ||
+    specifier === '..'
+  ) {
+    return fromSrc(join(dirname(file), specifier));
+  }
+  if (specifier.startsWith('@/')) return posix.normalize(specifier.slice(2));
+  if (specifier.startsWith('src/')) return posix.normalize(specifier.slice(4));
+  return null;
+}
+
+/**
+ * Production code imports no test code. The build leaves specs and
+ * `__tests__/` out, so an import of one is test code shipped in the app, or a
+ * module the built app cannot find. Every file under `src` is held to it, the
+ * ones outside a module (`main.ts`, `config/`, `database/`) included; a test
+ * may import whatever it likes.
+ */
+function checkProductionImports() {
+  for (const file of walk(srcDir)) {
+    if (!file.endsWith('.ts') || isTestPath(relative(srcDir, file).split(sep).join('/'))) continue;
+    for (const { specifier, line } of moduleSpecifiers(file, readFileSync(file, 'utf8'))) {
+      const target = resolveInSrc(file, specifier);
+      if (target === null || !isTestPath(target)) continue;
+      fail(
+        rel(file),
+        'production-imports-test',
+        `${rel(file)}:${line}: imports test code ('${specifier}'). Specs and __tests__/ are left out of the build; move what production needs out of the test, into the layer that owns it`,
+      );
+    }
+  }
+}
+
 function checkModule(name) {
   const moduleDir = join(srcDir, name);
   const label = `${relative(reportRoot, srcDir)}/${name}`;
@@ -847,6 +934,7 @@ export function checkApiStructure(dir, options = {}) {
     .map((e) => e.name)
     .sort();
   for (const name of modules) checkModule(name);
+  checkProductionImports();
 
   // Subtract the ledger, and hold the ledger to being current: an entry that no
   // longer describes a real violation is debt that has been paid and not
