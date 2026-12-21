@@ -1237,4 +1237,57 @@ describe('tasks: the board (integration)', () => {
     expect(held).toHaveLength(2);
     await expect(taskSessions.tasksOfSessions(randomUUID(), [shared])).resolves.toEqual([]);
   });
+
+  // The links are read by ("organizationId", "taskId"), grouped per workspace:
+  // a group keyed to the wrong workspace, or a read across workspaces that
+  // kept only one group, drops a task's sessions here.
+  it('reads each task’s own sessions on the list, the column and the detail, in one workspace and across workspaces', async () => {
+    const link = (sessionId: string) => ({
+      sessionId,
+      origin: 'started' as const,
+      linkedByUserId: userId,
+      linkedAt: new Date(),
+    });
+    const busy = await add('busy');
+    const idle = await add('idle');
+    const first = await insertSession();
+    const second = await insertSession();
+    await tasks.attach(busy, link(first), 'todo');
+    await tasks.attach(await reload(busy.id), link(second), 'doing');
+    const home = { organizationId, projectId, scope: scope() };
+
+    // A second workspace with a linked task of its own.
+    organizationId = randomUUID();
+    await dataSource.query(
+      `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Globex', $2)`,
+      [organizationId, `globex-${organizationId.slice(0, 8)}`],
+    );
+    projectId = await insertProject('beacon');
+    const elsewhere = await add('elsewhere');
+    const theirs = await insertSession();
+    await tasks.attach(elsewhere, link(theirs), 'todo');
+    const away = { organizationId, projectId };
+
+    const sessionsOf = (read: TaskEntity[]) =>
+      Object.fromEntries(read.map((task) => [task.title, task.sessions.map((s) => s.sessionId)]));
+    const mine = { busy: [first, second], idle: [] };
+
+    expect(sessionsOf(await listed({ projectId: home.projectId }, home.scope))).toEqual(mine);
+    expect(sessionsOf((await tasks.findColumnPage(home.scope, 'doing', {}, 50)).items)).toEqual({
+      busy: [first, second],
+    });
+    expect((await tasks.findOneById(home.scope, busy.id)).unwrap().sessions).toHaveLength(2);
+    expect((await tasks.findOneById(home.scope, idle.id)).unwrap().sessions).toEqual([]);
+    expect((await tasks.findOneById(home.scope, elsewhere.id)).isNone()).toBe(true);
+
+    const everywhere: AccessScope = { ...home.scope, organizationId: null, bypass: true };
+    const across = await tasks.findColumnPage(
+      everywhere,
+      'doing',
+      { projectIds: [home.projectId, away.projectId] },
+      50,
+    );
+    expect(sessionsOf(across.items)).toEqual({ busy: [first, second], elsewhere: [theirs] });
+    expect((await tasks.findOneById(everywhere, elsewhere.id)).unwrap().sessions).toHaveLength(1);
+  });
 });
