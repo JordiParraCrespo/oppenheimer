@@ -129,15 +129,15 @@ ${fixtures(`console.log(JSON.stringify(${report}));`)}`,
     'consumer.ts': consumerTs,
     'consumer.mts': consumerTs,
   });
-}, 120_000);
+}, 300_000);
 
 afterAll(() => {
   if (scratch) rmSync(scratch, { recursive: true, force: true });
 });
 
-// Each case spawns `node` or `tsc`: a few seconds alone, past the default
-// five while the rest of CI builds and tests beside it.
-describe('@oppenheimer/backend-authz/testing, built', { timeout: 60_000 }, () => {
+// Each case spawns `node` or `tsc`: under two seconds alone, but a `tsc` took 91s
+// beside `turbo run test` over every package on four cores, so a minute is short.
+describe('@oppenheimer/backend-authz/testing, built', { timeout: 180_000 }, () => {
   it('is required from CommonJS, as the same harness the root exports', () => {
     expect(node('consumer.cjs')).toEqual(expected);
   });
