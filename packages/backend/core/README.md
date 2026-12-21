@@ -27,6 +27,8 @@ wired into the API.
 | `MetricsModule.forRoot`, `METRICS_REGISTRY`               | The application's own Prometheus registry (global), with process metrics |
 | `createMetricsProvider`, `InjectMetric`, `ModuleMetrics`  | Declare a module's counters, gauges and histograms; inject them by name |
 | `HttpMetricsModule.register`, `httpMetricRoute`           | `http_requests_total` / `http_request_duration_seconds` by route group  |
+| `Time`, `Duration`                                        | Immutable instants and elapsed spans in checked whole milliseconds; a day is 24 elapsed hours |
+| `Clock`, `systemClock`, `FakeClock`                       | Where now comes from: `Clock` is the injection token, `FakeClock` moves only when told |
 
 ## Usage
 
@@ -44,6 +46,30 @@ const user = requireFound(await repo.findOneById(id), UserErrors.NOT_FOUND, {
 // A list response's meta from the repository's page.
 return { data: page.data.map(toResponse), meta: toPageMeta(page) };
 ```
+
+Time is read from a clock, so a test can pin it:
+
+```ts
+import { Clock, Duration, FakeClock, systemClock, Time } from "@oppenheimer/backend-core";
+
+const cutoff = Time.now().subtract(Duration.days(30)); // 30 × 24 elapsed hours, not calendar days
+const since = cutoff.toDate(); // a fresh Date; Time.fromDate(d) copies on the way in
+
+// a module binds the token; a handler takes `private readonly clock: Clock`
+@Module({ providers: [{ provide: Clock, useValue: systemClock }] })
+export class SomeModule {}
+
+// its spec passes a clock that moves only when told
+const clock = new FakeClock(Time.fromDate(new Date("2026-01-01T00:00:00Z")));
+clock.advance(Duration.hours(1));
+Time.now(clock); // 2026-01-01T01:00:00.000Z
+```
+
+A `Time` stays inside the `Date` range and a `Duration` inside
+`Number.MAX_SAFE_INTEGER` milliseconds; anything outside throws
+`ArgumentOutOfRangeException`, and a non-finite or fractional-millisecond input
+`ArgumentInvalidException` (both from `@oppenheimer/backend-ddd`), never a
+wrapped or clamped value.
 
 Metrics are declared next to what they measure and registered on the one
 registry `MetricsModule.forRoot` binds:
