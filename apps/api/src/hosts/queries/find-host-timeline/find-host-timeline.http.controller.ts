@@ -19,6 +19,10 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { TimelinePage } from '../../database/host-metadata.repository.port';
+import {
+  decodeTimelineCursor,
+  encodeTimelineCursor,
+} from '../../domain/host-timeline-cursor.policy';
 import { HostTimelinePageResponseDto } from '../../dtos/host-metadata.response.dto';
 import { HostMapper } from '../../host.mapper';
 import { FindHostTimelineQuery } from './find-host-timeline.query';
@@ -56,13 +60,13 @@ export class FindHostTimelineHttpController {
       new FindHostTimelineQuery({
         scope,
         hostId: id,
-        before: this.mapper.decodeTimelineCursor(query.before),
+        before: decodeTimelineCursor(query.before),
         limit: query.limit,
       }),
     );
     return {
       entries: page.entries.map((entry) => this.mapper.toTimelineResponse(entry)),
-      next: this.mapper.encodeTimelineCursor(page.next),
+      next: encodeTimelineCursor(page.next),
     };
   }
 }
