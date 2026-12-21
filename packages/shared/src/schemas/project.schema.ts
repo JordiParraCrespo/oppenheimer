@@ -81,15 +81,11 @@ export const createProjectSchema = z.object({
 export type CreateProjectDto = z.infer<typeof createProjectSchema>;
 
 /**
- * `PATCH /projects/{id}`. Every field optional, so a name-only caller keeps
- * working; an absent field is left as it is, and `null` clears a default.
+ * `PATCH /projects/{id}`: the create body with every field optional, so a
+ * name-only caller keeps working; an absent field is left as it is, and `null`
+ * clears a default.
  */
-export const updateProjectSchema = z.object({
-  name: projectFields.name.optional(),
-  repositories: projectFields.repositories.optional(),
-  defaultHostId: projectFields.defaultHostId.optional(),
-  defaultAgent: projectFields.defaultAgent.optional(),
-});
+export const updateProjectSchema = createProjectSchema.partial();
 
 export type UpdateProjectDto = z.infer<typeof updateProjectSchema>;
 
