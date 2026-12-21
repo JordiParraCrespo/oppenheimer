@@ -16,6 +16,7 @@ import {
   type BotEngineEvent,
   type BotEngineTool,
   type BotTurnRequest,
+  engineCapabilities,
   engineLlm,
   FakeBotEngine,
   type FakeScriptEvent,
@@ -54,7 +55,7 @@ const weather: BotEngineTool = {
 };
 
 describe('a turn’s stream through the port', () => {
-  it('orders a tool round as tool.started, tool.finished, steered, then usage and one done last', async () => {
+  it('passes a tool round through the guard as tool.started, tool.finished, steered, usage and one done last, dropping what follows', async () => {
     const steers = [[{ id: 'm1', text: 'Rome instead.' }]];
     const engine = new FakeBotEngine(() => [
       { type: 'text.done', text: 'Checking.' },
@@ -151,6 +152,17 @@ class BareEngine extends BotEngine {
     yield* this.events;
   }
 }
+
+describe('what the own loop offers beside the request’s tools', () => {
+  // What breaks this: a bot on the own loop promised web search or a
+  // to-do list in its prompt, which that loop does not run.
+  it.each(['anthropic', 'glm', 'deepseek', 'openai', 'xai', 'gemini'] as const)(
+    'offers nothing of its own on %s',
+    (provider) => {
+      expect(engineCapabilities(provider, 'own')).toEqual([]);
+    },
+  );
+});
 
 describe('BotEngine.complete', () => {
   // What breaks this: a portable SDK assuming an outside engine can wrap

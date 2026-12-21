@@ -10,9 +10,10 @@ backend-agents  BotEngine (OwnBotEngine, the SDK engines, FakeBotEngine)
 backend-llm     LlmService (engineLlm in agents)   BotEngineEvent → LlmCompletion | throw
 ```
 
-§1 to §4 describe the packages, and these specs pin them. A change to an
-ordering, a mapping or a capability row fails one of them. §6 lists what a
-portable SDK must keep of them:
+§1 to §4 describe the packages. Apart from the three things listed after
+the specs, every ordering, mapping and capability they state is pinned by
+one of these specs, and a change to it fails one. §6 lists what a portable
+SDK must keep of them:
 
 - `engine/src/__tests__/portable-turn.contract.spec.ts`: the public entry,
   over an in-memory `Transport` and in-memory tools.
@@ -23,11 +24,18 @@ portable SDK must keep of them:
 - `llm/src/llm.spec.ts`, "a completion that did not finish".
 - `engine/src/turn/__tests__/turn.spec.ts`: the decision table, read-only
   batches, and steering when no step is left.
+- `agents/src/__tests__/engine-llm.spec.ts`: what `engineLlm` refuses
+  before calling.
 
-Two mappings are read from the source but not pinned end to end, because a
-turn retries them first: `overloaded` and `network` failing as
-`unavailable` (§2). §5 describes the host as the API is today. These specs
-do not test the API, so §5 is not pinned by them.
+Three things are read from the source and not pinned:
+- the mapping of `overloaded` and `network` to `unavailable` (§2): a turn
+  retries those first, so no fast test reaches the end that maps them;
+- the `working` throttle's interval;
+- the absences in §4's "Not on the own loop yet" list, apart from
+  `engineCapabilities`. A test cannot pin a feature that is not there.
+
+§5 describes the host as the API is today. These specs do not test the
+API, so §5 is not pinned by them.
 
 It describes the code as it stands at REF-054. It decides nothing:
 `product/design/bots/engine.md` is where the engine's design is decided.

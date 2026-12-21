@@ -164,7 +164,10 @@ function answer(options: {
   return events;
 }
 
-function provider(transport: Transport): AnthropicMessagesProvider {
+function provider(
+  transport: Transport,
+  effort: readonly ('low' | 'medium' | 'high' | 'xhigh' | 'max')[] = [],
+): AnthropicMessagesProvider {
   return new AnthropicMessagesProvider(
     {
       id: 'memory',
@@ -172,7 +175,7 @@ function provider(transport: Transport): AnthropicMessagesProvider {
       baseUrl: 'https://model.invalid',
       auth: 'x-api-key',
       images: true,
-      effort: [],
+      effort,
       defaultMaxOutputTokens: 1024,
     },
     transport,
@@ -299,6 +302,101 @@ describe('a turn through the public entry, over an in-memory transport', () => {
         cache_control: { type: 'ephemeral' },
       },
     ]);
+  });
+
+  // What breaks this: a host drawing a call's result before every call of
+  // its batch has started, or reading the person's message before the
+  // results it was sent after.
+  it('starts every call of a read-only batch before finishing any, then steers once, then continues', async () => {
+    const transport = new MemoryTransport([
+      {
+        events: answer({
+          calls: [
+            { id: 'a', name: 'read', input: {} },
+            { id: 'b', name: 'read', input: {} },
+            { id: 'c', name: 'write', input: {} },
+          ],
+        }),
+      },
+      { events: answer({ text: 'Rome then.' }) },
+    ]);
+    const steers = [[{ id: 'm1', text: 'Rome, not Paris.' }]];
+    const events = await collect(
+      runTurn(
+        INPUT,
+        {
+          model: provider(transport),
+          tools: tools({ read: async () => said('r'), write: async () => said('w') }, ['read']),
+          steering: { take: async () => steers.shift() ?? [] },
+        },
+        new AbortController().signal,
+      ),
+    );
+    expect(
+      events.flatMap((event) => {
+        if (event.type === 'tool.started') return [`started ${event.call.id}`];
+        if (event.type === 'tool.finished') return [`finished ${event.call.id}`];
+        if (event.type === 'steered') return [`steered after ${event.afterCallId}`];
+        if (event.type === 'continue') return [`continue ${event.reason}`];
+        return [];
+      }),
+    ).toEqual([
+      'started a',
+      'started b',
+      'finished a',
+      'finished b',
+      'started c',
+      'finished c',
+      'steered after c',
+      'continue steered',
+    ]);
+  });
+
+  it('sends the highest effort the provider takes at or below the one asked', async () => {
+    const transport = new MemoryTransport([{ events: answer({ text: 'ok' }) }]);
+    await collect(
+      runTurn(
+        { ...INPUT, effort: 'xhigh' },
+        { model: provider(transport, ['low', 'medium', 'high']), tools: tools({}) },
+        new AbortController().signal,
+      ),
+    );
+    expect(transport.sent[0]?.body).toMatchObject({ output_config: { effort: 'high' } });
+  });
+
+  it('counts cached input inside inputTokens, and reports the cache’s share apart', async () => {
+    const transport = new MemoryTransport([
+      {
+        events: [
+          {
+            type: 'message_start',
+            message: {
+              usage: {
+                input_tokens: 10,
+                cache_read_input_tokens: 90,
+                cache_creation_input_tokens: 5,
+              },
+            },
+          },
+          ...answer({ text: 'ok', input: 0 }).slice(1),
+        ],
+      },
+    ]);
+    const end = endOf(
+      await collect(
+        runTurn(
+          INPUT,
+          { model: provider(transport), tools: tools({}) },
+          new AbortController().signal,
+        ),
+      ),
+    );
+    expect(end.usage).toEqual({
+      inputTokens: 105,
+      outputTokens: 7,
+      cacheReadTokens: 90,
+      cacheWriteTokens: 5,
+    });
   });
 
   it('streams thinking as thinking.delta and never as text.done', async () => {
