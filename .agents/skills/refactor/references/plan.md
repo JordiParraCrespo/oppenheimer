@@ -58,3 +58,18 @@ The original 5,844 API unit tests passed using temporary source aliases. Engine 
 For SQL compare identical results before timing warm and cold plans, buffers, loops and query counts. Evaluate inserts with replay, contention and a failed middle chunk. Keep existing indexes until representative read and write plans justify changes. The historical PostgreSQL 16 run covered 163 migrations and 121 tables. Treat the measurements as fixtures, never production service targets.
 
 Publish each PR with its base, scope, verified head, test results, CI report, known gaps and rollback. Revert isolated logic changes by PR. Use expand, backfill, switch and contract for persistent formats. Stop for contract changes, data deletion, new deployment boundaries or incompatible consumer requirements. Preserve all working branches until review. Never raise a quality budget to finish a campaign.
+
+## Parallel architecture pilots
+
+REF-016 through REF-029 can run alongside REF-015. Each starts from the same integration branch and must work without another pilot landing. These are isolated trials within waves 3–9. The sequence above still governs adoption across modules.
+
+| Assignments | Independent work | Wait before wider adoption |
+| --- | --- | --- |
+| 016–018 | API import checks, backend dependency checks and scaffold examples | Compare fixtures with current source and the architecture guide before extending rules. |
+| 019–020 | Authorization testing entrypoint and Projects test doubles | Verify built consumers and isolated fixtures before moving callers. |
+| 021–022 | Elapsed time in core and exact arithmetic in a private math package | Confirm units, currency scales and rounding before replacing call sites. Only 022 may update the root lockfile for its package. |
+| 023–024 | DDD entrypoints and Tasks list query construction | Prove clean domain imports and equivalent scoped SQL before migrating other owners. |
+| 025–027 | Admin errors, Automations logs and Voice transport | Compare wire responses, log fields and provider behavior before generalizing. |
+| 028–029 | Hosts cursor codec and pull request reviewer decisions | Recheck mapper sizes and remove resolved exceptions separately after integration. |
+
+Keep package consumers on existing exports during these trials. If a pilot would need another owner's files or a simultaneous checker exception change, report the dependency and hold that change for coordination. Recheck the combined branch before scheduling migrations.
