@@ -2,8 +2,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import type { HostRepositoryPort } from '../database/host.repository.port';
+import { probedToolsOf } from '../domain/host-tools.policy';
 import { HostErrors } from '../domain/hosts.errors';
-import { HostMapper } from '../host.mapper';
 import { HOST_REPOSITORY } from '../hosts.di-tokens';
 import type { HostAccessPort, UsableHost } from './host-access.port';
 
@@ -16,7 +16,6 @@ export class HostAccessResolver implements HostAccessPort {
   constructor(
     @Inject(HOST_REPOSITORY)
     private readonly hosts: HostRepositoryPort,
-    private readonly mapper: HostMapper,
   ) {}
 
   async assertUsable(scope: AccessScope, hostId: string): Promise<UsableHost> {
@@ -24,6 +23,6 @@ export class HostAccessResolver implements HostAccessPort {
     if (found.isNone() || found.unwrap().isUnpaired) {
       throw new AppError(HostErrors.NOT_FOUND, { detail: `No usable host with id ${hostId}` });
     }
-    return { probedTools: this.mapper.toProbedTools(found.unwrap().capabilities) };
+    return { probedTools: probedToolsOf(found.unwrap().capabilities) };
   }
 }
