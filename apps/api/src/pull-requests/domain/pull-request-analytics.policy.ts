@@ -197,7 +197,7 @@ export function reviewWaitOf(
 }
 
 /** What a pull request's time to merge is measured from: its opening and, once merged, its merge. */
-export interface MergeFacts {
+export interface MergeTimingFacts {
   createdAt: string;
   mergedAt: string | null;
 }
@@ -208,7 +208,7 @@ export interface MergeFacts {
  * merged is in neither median, so a period with none has no median.
  */
 export function timeToMergeOf(
-  pulls: readonly MergeFacts[],
+  pulls: readonly MergeTimingFacts[],
   window: AnalyticsWindow,
 ): { value: number | null; previous: number | null } {
   const hours = (period: 'current' | 'previous') =>
