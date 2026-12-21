@@ -4,7 +4,7 @@ import {
   ArgumentInvalidException,
   ArgumentNotProvidedException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import { MILESTONE_NAME_MAX, type PlanMilestoneEventKind } from '@oppenheimer/shared';
 import { MilestoneChangedDomainEvent } from './events/milestone-changed.domain-event';
 import type { PlanActor, PlanChange, PlanWriteKind } from './plan-change.types';

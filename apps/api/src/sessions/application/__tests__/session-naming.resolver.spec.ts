@@ -2,6 +2,10 @@ import type { ConfigService } from '@nestjs/config';
 import { LlmError, type LlmService } from '@oppenheimer/backend-llm';
 import { describe, expect, it, vi } from 'vitest';
 import type { UtilityLlm, UtilityLlmPort } from '../../../bots/application/utility-llm.port';
+import {
+  type WorkSessionRepositoryFake,
+  workSessionRepositoryFake,
+} from '../../__tests__/session-repository.spec-support';
 import type {
   CloudChatLine,
   SessionCloudChatRepositoryPort,
@@ -68,13 +72,14 @@ function config(values: Record<string, unknown> = {}): ConfigService {
   return { get: (key: string) => all[key] } as ConfigService;
 }
 
-function repository(lastMark: ConversationMark | null = null): WorkSessionRepositoryPort {
-  return {
-    appendEvents: vi.fn().mockResolvedValue({}),
-    appendEventsIf: vi.fn().mockResolvedValue({}),
-    appendConversationName: vi.fn().mockResolvedValue(true),
-    findConversationNameMark: vi.fn().mockResolvedValue(lastMark),
-  } as unknown as WorkSessionRepositoryPort;
+function repository(lastMark: ConversationMark | null = null): WorkSessionRepositoryFake {
+  const appended = { accepted: [], rejected: [], appended: [] };
+  return workSessionRepositoryFake({
+    appendEvents: async () => appended,
+    appendEventsIf: async () => appended,
+    appendConversationName: async () => true,
+    findConversationNameMark: async () => lastMark,
+  });
 }
 
 /** Claude Code's transcript lines, as the runner hands them over. */

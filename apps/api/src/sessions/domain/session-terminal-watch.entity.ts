@@ -3,7 +3,7 @@ import {
   AggregateRoot,
   ArgumentInvalidException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import { TERMINAL_WATCH_PATTERN_MAX } from '@oppenheimer/shared/protocol';
 
 /** The watches one session may hold at once. */

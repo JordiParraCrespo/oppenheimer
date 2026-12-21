@@ -4,7 +4,7 @@ import {
   ArgumentInvalidException,
   ArgumentNotProvidedException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import {
   BOT_SKILL_BODY_MAX,
   BOT_SKILL_DESCRIPTION_MAX,

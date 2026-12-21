@@ -12,20 +12,24 @@ import { AppError } from '@oppenheimer/backend-core';
 import type { BotEntity } from '../../../../bots/domain/bot.entity';
 import { SessionErrors } from '../../../../sessions/domain/sessions.errors';
 import type { WorkSessionEntity } from '../../../../sessions/domain/work-session.entity';
+import {
+  botStreamFake,
+  botSubscriptionRepositoryFake,
+  botTurnRepositoryFake,
+  watchUnexpectedCalls,
+} from '../../../__tests__/bot-chat-ports.spec-support';
 import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
 import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
 import { BotSubscriptionSubjectResolver } from '../../../application/bot-subscription-subject.resolver';
 import { BotSubscriptionMapper } from '../../../bot-subscription.mapper';
-import type { BotSubscriptionRepositoryPort } from '../../../database/bot-subscription.repository.port';
-import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
 import { activityMarkOf, type LookState } from '../../../domain/bot-session-look.policy';
 import { BotSubscriptionEntity } from '../../../domain/bot-subscription.entity';
 import type { BotStallChecksPort } from '../../../infrastructure/bot-stall-checks.port';
-import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
 import { CheckStalledSessionCommand } from '../check-stalled-session.command';
 import { CheckStalledSessionCommandHandler } from '../check-stalled-session.command-handler';
 
 const owner = emptyScope('owner-1', 'org-1');
+const watched = watchUnexpectedCalls();
 
 function subscription(): BotSubscriptionEntity {
   return BotSubscriptionEntity.create({
@@ -78,18 +82,19 @@ function setup(options: {
   look?: LookState | null;
 }) {
   const stored = options.stored === undefined ? subscription() : options.stored;
-  const subscriptions = {
-    findForWake: vi.fn<BotSubscriptionRepositoryPort['findForWake']>(async () => stored),
-    recordWake: vi.fn<BotSubscriptionRepositoryPort['recordWake']>(async () => true),
-    end: vi.fn<BotSubscriptionRepositoryPort['end']>(async () => true),
-  } satisfies Partial<BotSubscriptionRepositoryPort>;
-  const turns = {
-    enqueueOnce: vi.fn<BotTurnRepositoryPort['enqueueOnce']>(async (turn) => ({
-      outcome: options.queued ?? 'staged',
-      turnId: turn.id,
-    })),
-  } satisfies Partial<BotTurnRepositoryPort>;
-  const stream = { publish: vi.fn<BotStreamPort['publish']>(async () => undefined) };
+  const subscriptions = watched(
+    botSubscriptionRepositoryFake({
+      findForWake: async () => stored,
+      recordWake: async () => true,
+      end: async () => true,
+    }),
+  );
+  const turns = watched(
+    botTurnRepositoryFake({
+      enqueueOnce: async (turn) => ({ outcome: options.queued ?? 'staged', turnId: turn.id }),
+    }),
+  );
+  const stream = watched(botStreamFake({ publish: async () => undefined }));
   const checks = { schedule: vi.fn<BotStallChecksPort['schedule']>(async () => undefined) };
   const bot = {
     id: 'bot-1',
@@ -110,8 +115,8 @@ function setup(options: {
     }),
   };
   const handler = new CheckStalledSessionCommandHandler(
-    subscriptions as unknown as BotSubscriptionRepositoryPort,
-    turns as unknown as BotTurnRepositoryPort,
+    subscriptions,
+    turns,
     stream,
     new BotSubscriptionSubjectResolver(
       access as unknown as BotModelAccessResolver,

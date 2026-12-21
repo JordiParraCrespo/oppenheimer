@@ -4,7 +4,7 @@ import {
   ArgumentInvalidException,
   ArgumentNotProvidedException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import type { Visual } from '@oppenheimer/shared';
 import {
   BOT_MESSAGE_IMAGES_MAX,

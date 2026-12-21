@@ -7,9 +7,9 @@ import { ProjectHasOpenSessionsError, ProjectNotFoundError } from '../project-er
 
 /**
  * The named project errors are `AppError`s of their `ProjectErrors` entry and nothing
- * more: the catalog stays the one definition of each code. Only the create and archive
- * slices construct them, which their handler specs prove path by path; every other
- * path raises the same codes as a plain `AppError`, so this also proves the two are
+ * more: the catalog stays the one definition of each code. Every command, lookup and
+ * query in this module constructs them, which their specs prove path by path; other
+ * modules raise the same codes as a plain `AppError`, so this also proves the two are
  * told apart by code and read the same by a client.
  */
 
@@ -18,7 +18,7 @@ const ENTRIES = Object.values(ProjectErrors);
 
 describe('the named project errors', () => {
   it('are found, so the checks below cannot pass by matching nothing', () => {
-    expect(NAMED.length).toBeGreaterThanOrEqual(6);
+    expect(NAMED.length).toBeGreaterThanOrEqual(7);
   });
 
   // HttpException copies the constructor's name onto the error, and every class is
@@ -63,10 +63,10 @@ describe('the named project errors', () => {
     });
   });
 
-  // Restore, update, the lookups and the sessions, pull-request and bot modules still
-  // raise these codes as a plain `AppError`: a class check misses them, the code does not,
-  // and a client cannot tell which of the two raised the problem it reads.
-  it('leaves a plain AppError of the same entry, as unconverted paths raise it, matched by code alone', () => {
+  // The sessions, pull-request and bot modules raise these codes as a plain `AppError`:
+  // a class check misses them, the code does not, and a client cannot tell which of the
+  // two raised the problem it reads.
+  it('leaves a plain AppError of the same entry, as other modules raise it, matched by code alone', () => {
     const options = { detail: 'No project with id project-1' };
     const plain = new AppError(ProjectErrors.NOT_FOUND, options);
     const named = new ProjectNotFoundError(options);

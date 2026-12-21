@@ -4,7 +4,7 @@ import {
   ArgumentInvalidException,
   ArgumentNotProvidedException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import {
   BOT_LOOP_INTERVAL_MAX_MINUTES,
   BOT_LOOP_INTERVAL_MIN_MINUTES,

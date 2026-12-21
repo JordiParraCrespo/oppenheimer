@@ -4,7 +4,7 @@ import {
   ArgumentNotProvidedException,
   ArgumentOutOfRangeException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import { type ResourceScope, type Scope, sortScopes, toResourceScope } from '@oppenheimer/shared';
 import { generateApiTokenSecret } from './api-token-secret.factory';
 import { ApiTokenRevokedDomainEvent } from './events/api-token-revoked.domain-event';

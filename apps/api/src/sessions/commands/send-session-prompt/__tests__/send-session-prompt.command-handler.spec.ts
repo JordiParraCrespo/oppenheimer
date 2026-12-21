@@ -3,14 +3,16 @@ import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import type { CloudRunsPort } from '../../../../cloud-agents/application/cloud-runs.port';
 import { CloudAgentErrors } from '../../../../cloud-agents/domain/cloud-agents.errors';
+import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import { CloudFollowUpResolver } from '../../../application/cloud-follow-up.resolver';
 import type { SessionDispatchPort } from '../../../application/session-dispatch.port';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
 import { SessionPromptTyperResolver } from '../../../application/session-prompt-typer.resolver';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
+import type { SessionAppendOutcome } from '../../../database/work-session.repository.port';
 import { SessionCloudRunEntity } from '../../../domain/session-cloud-run.entity';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
+import { WorkSessionEventEntity } from '../../../domain/work-session-event.entity';
 import { SendSessionPromptCommand } from '../../send-session-prompt/send-session-prompt.command';
 import { SendSessionPromptCommandHandler } from '../send-session-prompt.command-handler';
 
@@ -63,7 +65,21 @@ function sessionAt(observed: string | null) {
 }
 
 /** A claim that won: the `prompt.sent` row it appended. */
-const APPENDED = { accepted: [], rejected: [], appended: [{ seq: 3 }] };
+function appended(session: WorkSessionEntity): SessionAppendOutcome {
+  return {
+    accepted: [],
+    rejected: [],
+    appended: [
+      WorkSessionEventEntity.createNew({
+        sessionId: session.id,
+        seq: 3,
+        idempotencyKey: 'prompt-sent',
+        source: 'api',
+        kind: SESSION_EVENT_KINDS.PROMPT_SENT,
+      }),
+    ],
+  };
+}
 
 /** `claims` is whether the conditional append wins the row (another prompt may have first). */
 function harness(
@@ -78,17 +94,13 @@ function harness(
     summary: null,
   }),
 ) {
-  const sessions = {
-    findOneById: vi.fn().mockResolvedValue(Some(session)),
-    appendEvents: vi.fn().mockResolvedValue(APPENDED),
-    saveCloudRunIf: vi.fn().mockResolvedValue(true),
-    appendEventsIf: vi
-      .fn()
-      .mockImplementation(
-        async (_session, _events, holds: (fold: unknown, turn: unknown) => boolean) =>
-          claims && holds(session.fold, session.latestTurn) ? APPENDED : null,
-      ),
-  } as unknown as WorkSessionRepositoryPort;
+  const sessions = workSessionRepositoryFake({
+    findOneById: async () => Some(session),
+    appendEvents: async () => appended(session),
+    saveCloudRunIf: async () => true,
+    appendEventsIf: async (_session, _events, holds) =>
+      claims && holds(session.fold, session.latestTurn) ? appended(session) : null,
+  });
   const dispatch = {
     typeKeys: vi
       .fn()

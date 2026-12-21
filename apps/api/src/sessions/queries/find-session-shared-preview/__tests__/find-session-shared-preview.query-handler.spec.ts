@@ -1,11 +1,11 @@
 import { Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
 import type {
   SessionSharedFilesPort,
   SessionSharedPreviewOutcome,
 } from '../../../application/session-shared-files.port';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { FindSessionSharedPreviewQuery } from '../find-session-shared-preview.query';
@@ -69,9 +69,7 @@ describe('FindSessionSharedPreviewQueryHandler', () => {
         occurredAt: at,
       },
     ]);
-    const sessions = {
-      findOneById: vi.fn().mockResolvedValue(Some(work)),
-    } as unknown as WorkSessionRepositoryPort;
+    const sessions = workSessionRepositoryFake({ findOneById: async () => Some(work) });
     shared = { preview: vi.fn(async () => outcome) };
     handler = new FindSessionSharedPreviewQueryHandler(
       new SessionLoaderResolver(sessions),

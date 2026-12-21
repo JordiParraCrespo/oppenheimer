@@ -9,7 +9,11 @@ import type {
 import type { ParkedFilePort, StagedFile } from '../../../../links/application/parked-file.port';
 import type { StagedFileReaderPort } from '../../../../links/application/staged-file-reader.port';
 import { ProjectEntity } from '../../../../projects/domain/project.entity';
-import type { UserRepositoryPort } from '../../../../users/database/user.repository.port';
+import {
+  userRepositoryFake,
+  type WorkSessionRepositoryFake,
+  workSessionRepositoryFake,
+} from '../../../__tests__/session-repository.spec-support';
 import { CloudAttachmentsResolver } from '../../../application/cloud-attachments.resolver';
 import type { CloudFilesPort } from '../../../application/cloud-files.port';
 import { CloudTaskFactory } from '../../../application/cloud-task.factory';
@@ -19,7 +23,6 @@ import { SessionLaunchSpecFactory } from '../../../application/session-launch.fa
 import type { SessionLaunchCredentials } from '../../../application/session-launch-credentials.resolver';
 import type { SessionNamingResolver } from '../../../application/session-naming.resolver';
 import { SessionPlanFactory } from '../../../application/session-plan.factory';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { CreateSessionCommand } from '../create-session.command';
 import { CreateSessionCommandHandler } from '../create-session.command-handler';
@@ -71,7 +74,7 @@ function launches(cloudFiles: CloudFilesPort): SessionLaunchSpecFactory {
     },
     { for: vi.fn().mockResolvedValue({}) } as unknown as SessionLaunchCredentials,
     new CloudTaskFactory(cloudFiles),
-    { findOneById: vi.fn().mockResolvedValue(None) } as unknown as UserRepositoryPort,
+    userRepositoryFake({ findOneById: async () => None }),
   );
 }
 
@@ -125,7 +128,7 @@ function linksWith(capabilities: RunnerLink['capabilities'] | null): LinkRegistr
 }
 
 describe('CreateSessionCommandHandler', () => {
-  let sessions: WorkSessionRepositoryPort;
+  let sessions: WorkSessionRepositoryFake;
   let hosts: { assertUsable: ReturnType<typeof vi.fn> };
   let dispatch: SessionDispatchPort;
   let plan: SessionPlanFactory;
@@ -139,14 +142,10 @@ describe('CreateSessionCommandHandler', () => {
     store = imageStore();
     cloudFiles = cloudStore();
     links = linksWith(['session.image', 'session.create.images']);
-    sessions = {
-      findOneByIdempotencyKey: vi.fn().mockResolvedValue(None),
-      createIfUnclaimed: vi.fn().mockImplementation(async (session: WorkSessionEntity) => ({
-        session,
-        created: true,
-        refused: null,
-      })),
-    } as unknown as WorkSessionRepositoryPort;
+    sessions = workSessionRepositoryFake({
+      findOneByIdempotencyKey: async () => None,
+      createIfUnclaimed: async (session) => ({ session, created: true, refused: null }),
+    });
     hosts = {
       assertUsable: vi.fn().mockResolvedValue({ probedTools: null }),
     };

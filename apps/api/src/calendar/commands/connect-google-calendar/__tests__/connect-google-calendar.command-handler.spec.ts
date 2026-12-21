@@ -1,8 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
+import {
+  calendarRejectionOf,
+  expectCalendarError,
+} from '../../../__tests__/calendar-errors.spec-support';
+import {
+  CalendarGoogleAccountLimitReachedError,
+  CalendarGoogleGrantRefusedError,
+  CalendarGoogleNotConfiguredError,
+} from '../../../application/calendar-errors.factory';
 import type { GoogleConnectStateResolver } from '../../../application/google-connect-state.resolver';
 import type { CalendarConnectionRepositoryPort } from '../../../database/calendar-connection.repository.port';
+import { CalendarErrors } from '../../../domain/calendar.errors';
 import { CalendarConnectionEntity } from '../../../domain/calendar-connection.entity';
 import {
   type CalendarGrant,
@@ -51,15 +61,22 @@ function held(
   });
 }
 
-function build(rows: CalendarConnectionEntity[], grant: CalendarGrant = GRANT) {
+function build(
+  rows: CalendarConnectionEntity[],
+  grant: CalendarGrant | Error = GRANT,
+  { configured = true } = {},
+) {
   const connections: Pick<CalendarConnectionRepositoryPort, 'findAllOwn' | 'insert' | 'save'> = {
     findAllOwn: vi.fn(async () => rows),
     insert: vi.fn(async () => undefined),
     save: vi.fn(async () => undefined),
   };
   const provider: Pick<CalendarProviderPort, 'isConfigured' | 'exchange'> = {
-    isConfigured: () => true,
-    exchange: vi.fn(async () => grant),
+    isConfigured: () => configured,
+    exchange: vi.fn(async () => {
+      if (grant instanceof Error) throw grant;
+      return grant;
+    }),
   };
   const sealer: Pick<TokenSealerPort, 'isConfigured' | 'seal'> = {
     isConfigured: () => true,
@@ -76,7 +93,7 @@ function build(rows: CalendarConnectionEntity[], grant: CalendarGrant = GRANT) {
   );
   const connect = () =>
     handler.execute(new ConnectGoogleCalendarCommand({ scope, input: { code: 'c', state: 's' } }));
-  return { connections, connect };
+  return { connections, states, connect };
 }
 
 describe('ConnectGoogleCalendarCommandHandler', () => {
@@ -132,9 +149,62 @@ describe('ConnectGoogleCalendarCommandHandler', () => {
   it('refuses a grant with no ID token with CALENDAR_006 and writes nothing', async () => {
     const { connections, connect } = build([], { ...GRANT, account: null });
 
-    await expect(connect()).rejects.toMatchObject({ code: 'CALENDAR_006' });
+    const error = await calendarRejectionOf(connect());
+
+    expect(error).toMatchObject({ code: 'CALENDAR_006' });
+    expectCalendarError(
+      error,
+      CalendarGoogleGrantRefusedError,
+      CalendarErrors.GOOGLE_GRANT_REFUSED,
+      {
+        detail: 'Google returned no ID token naming the account',
+      },
+    );
     expect(connections.insert).not.toHaveBeenCalled();
     expect(connections.save).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['no refresh token', { ...GRANT, refreshToken: null }, 'Google returned no refresh token'],
+    [
+      'the calendar permission unticked',
+      { ...GRANT, scopes: ['openid', 'email'] },
+      'The calendar permission was not granted',
+    ],
+    ['a code Google refused', new Error('invalid_grant'), 'Google refused the authorization code'],
+  ])(
+    'refuses a grant with %s with CALENDAR_006 and writes nothing',
+    async (_case, grant, detail) => {
+      const { connections, connect } = build([], grant);
+
+      const error = await calendarRejectionOf(connect());
+
+      expect(error).toMatchObject({ code: 'CALENDAR_006' });
+      expectCalendarError(
+        error,
+        CalendarGoogleGrantRefusedError,
+        CalendarErrors.GOOGLE_GRANT_REFUSED,
+        {
+          detail,
+        },
+      );
+      expect(connections.insert).not.toHaveBeenCalled();
+      expect(connections.save).not.toHaveBeenCalled();
+    },
+  );
+
+  it('refuses on a server without Google with CALENDAR_004, before the state is spent', async () => {
+    const { states, connect } = build([], GRANT, { configured: false });
+
+    const error = await calendarRejectionOf(connect());
+
+    expect(error).toMatchObject({ code: 'CALENDAR_004' });
+    expectCalendarError(
+      error,
+      CalendarGoogleNotConfiguredError,
+      CalendarErrors.GOOGLE_NOT_CONFIGURED,
+    );
+    expect(states.redeem).not.toHaveBeenCalled();
   });
 
   it('refuses a sixth account with CALENDAR_011, but still reconnects one of the five', async () => {
@@ -142,7 +212,13 @@ describe('ConnectGoogleCalendarCommandHandler', () => {
       held({ accountSubject: `sub-${colorIndex}`, colorIndex }),
     );
     const sixth = build(five);
-    await expect(sixth.connect()).rejects.toMatchObject({ code: 'CALENDAR_011' });
+    const error = await calendarRejectionOf(sixth.connect());
+    expect(error).toMatchObject({ code: 'CALENDAR_011' });
+    expectCalendarError(
+      error,
+      CalendarGoogleAccountLimitReachedError,
+      CalendarErrors.GOOGLE_ACCOUNT_LIMIT_REACHED,
+    );
     expect(sixth.connections.insert).not.toHaveBeenCalled();
 
     const again = build(five, {

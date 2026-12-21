@@ -6,6 +6,7 @@ import { FindWatchedSubjectsQuery } from '../../../automations/queries/find-watc
 import { ReceiveInboundDeliveryCommand } from '../../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
 import { MailTrackResolver } from '../../application/mail-track.resolver';
 import { MailWatchResolver } from '../../application/mail-watch.resolver';
+import { watchedMailUnreadableLog } from '../../application/watched-mail-log.factory';
 import type { GmailConnectionRepositoryPort } from '../../database/gmail-connection.repository.port';
 import type { GmailConnectionEntity } from '../../domain/gmail-connection.entity';
 import { watchedConnections, watchFailureOf } from '../../domain/mail-watch.policy';
@@ -66,11 +67,12 @@ export class PollWatchedMailCommandHandler
         try {
           return await this.poll(connection, subject, command.now);
         } catch (error) {
-          this.logger.warn({
-            message: 'A watched Gmail account could not be read',
-            connectionId: connection.id,
-            error: error instanceof Error ? error.message : String(error),
-          });
+          this.logger.warn(
+            watchedMailUnreadableLog({
+              connectionId: connection.id,
+              error: error instanceof Error ? error.message : String(error),
+            }),
+          );
           // Best effort: the next minute's read records the account again.
           await this.connections
             .recordWatchFailure(connection.id, command.now, watchFailureOf(error))

@@ -96,3 +96,21 @@ REF-037 through REF-050 build on the first 36 merged assignments. Each brief inc
 | 049–050 | Project errors and Mail warnings | Compare public problems, event counts and field sets. Preserve the existing catalogs and logging sinks. |
 
 Revert individual PRs independently. Keep the API math dependency while any consumer still imports it. No assignment authorizes a release to main.
+
+## Coordinated owner migrations
+
+Start from the 50 merged assignments. Use the current integration branch for each dispatch. This batch groups changes by outcome and reserves all shared paths. Every owner reports affected behavior, evidence, before and after counts when relevant, and a rollback path.
+
+| Assignments | Outcome | Gate |
+| --- | --- | --- |
+| 051 | Finish domain import separation across the API | Check the actual module graph and constructor identity before extending the rule. |
+| 052–053 | Session and bot test fixtures | Compare unsafe casts, duplication and negative calls with the baseline. |
+| 054 | Portable turn contracts | Demonstrate provider, stream and cancellation behavior offline before SDK work. |
+| 055–056 | Errors and delivery logs across related owners | Keep stable problem payloads, log fields and retry behavior. |
+| 057 | Inventory the 22 unbounded list exceptions | Verify actual legacy consumers and characterize representative reads before migration. |
+| 058–061 | Mapper and response construction cleanup | Serialize changes to the checker ledger. Remove resolved rows and keep real debt visible. |
+| 062 | Compatible paging across related consumers | Protect legacy clients, scope, ties and older records. Breaking changes require an explicit decision. |
+| 063 | Reusable SDK with a Nest adapter | Compare standalone and hosted traces using the contract suite. No release or deployment. |
+| 064 | Combined verification and contributor guide | Wait for both final integrations. Publish measured remaining work, never a claim based on session counts. |
+
+A conflict on an additional path defers dispatch even when the dependency list is satisfied. Review each change independently and recheck the combined result. Revert consumers before shared interfaces. Keep the existing transport and storage contracts available throughout rollback.

@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  type WorkSessionRepositoryFake,
+  workSessionRepositoryFake,
+} from '../../../__tests__/session-repository.spec-support';
 import type { SessionNamingResolver } from '../../../application/session-naming.resolver';
 import type { SessionPlanFactory } from '../../../application/session-plan.factory';
 import type { SessionCloudChatRepositoryPort } from '../../../database/session-cloud-chat.repository.port';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { RecordCloudEventsCommand } from '../record-cloud-events.command';
@@ -44,10 +47,7 @@ function cloudSession(agent: 'claude-code' | 'codex' = 'claude-code'): WorkSessi
 }
 
 describe('RecordCloudEventsCommandHandler', () => {
-  let sessions: {
-    findCloudByCloudIds: ReturnType<typeof vi.fn>;
-    createIfUnclaimed: ReturnType<typeof vi.fn>;
-  };
+  let sessions: WorkSessionRepositoryFake;
   let chat: { appendEvents: ReturnType<typeof vi.fn> };
   let naming: { renameFromConversation: ReturnType<typeof vi.fn> };
   let handler: RecordCloudEventsCommandHandler;
@@ -64,22 +64,18 @@ describe('RecordCloudEventsCommandHandler', () => {
     );
 
   beforeEach(() => {
-    sessions = {
-      findCloudByCloudIds: vi.fn().mockResolvedValue([]),
-      hasCloudSessionFor: vi.fn().mockResolvedValue(false),
-      createIfUnclaimed: vi.fn().mockImplementation(async (session: WorkSessionEntity) => ({
-        session,
-        created: true,
-        refused: null,
-      })),
-    };
+    sessions = workSessionRepositoryFake({
+      findCloudByCloudIds: async () => [],
+      hasCloudSessionFor: async () => false,
+      createIfUnclaimed: async (session) => ({ session, created: true, refused: null }),
+    });
     chat = { appendEvents: vi.fn().mockResolvedValue(1) };
     const plan = {
       resolveProject: vi.fn().mockResolvedValue({ id: 'unassigned-1', slug: 'unassigned' }),
     };
     naming = { renameFromConversation: vi.fn().mockResolvedValue(undefined) };
     handler = new RecordCloudEventsCommandHandler(
-      sessions as unknown as WorkSessionRepositoryPort,
+      sessions,
       chat as unknown as SessionCloudChatRepositoryPort,
       plan as unknown as SessionPlanFactory,
       naming as unknown as SessionNamingResolver,
@@ -106,10 +102,7 @@ describe('RecordCloudEventsCommandHandler', () => {
 
   it('adopts a session started on claude.ai: hostless, claude-code, named after its title, keyed on its id', async () => {
     const result = await record('Fix the login page');
-    const [adopted, entries] = sessions.createIfUnclaimed.mock.calls[0] as [
-      WorkSessionEntity,
-      { kind: string; payload: Record<string, unknown> }[],
-    ];
+    const [adopted, entries] = sessions.createIfUnclaimed.mock.calls[0];
     // Breaks if an adopted session is filed under a host, as another agent,
     // under a generated name, or without the key that adopts it once.
     expect(adopted).toMatchObject({
