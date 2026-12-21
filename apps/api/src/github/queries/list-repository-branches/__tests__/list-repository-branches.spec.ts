@@ -5,7 +5,7 @@ import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import type { GithubInstallationRepositoryPort } from '../../../database/github-installation.repository.port';
 import { GithubInstallationEntity } from '../../../domain/github-installation.entity';
-import type { GithubAppPort } from '../../../infrastructure/github-app.port';
+import type { GithubAppPort, GithubBranch } from '../../../infrastructure/github-app.port';
 import { ListRepositoryBranchesQuery } from '../list-repository-branches.query';
 import { ListRepositoryBranchesQueryHandler } from '../list-repository-branches.query-handler';
 
@@ -13,12 +13,28 @@ import { ListRepositoryBranchesQueryHandler } from '../list-repository-branches.
  * A picker opening reads the branches live (the one just pushed is the one
  * wanted); the search typed after it, and a later page, reuse that read, so
  * typing does not spend the installation's GitHub budget a keystroke at a time.
+ *
+ * The refresh guarantee, on any number of replicas sharing one Redis: a picker
+ * opening answers a GitHub read that started after it arrived, and a search
+ * after it never answers a read older than that one.
  */
 
-const LISTING = {
+type Listing = { defaultBranch: string; branches: GithubBranch[] };
+
+const LISTING: Listing = {
   defaultBranch: 'main',
   branches: [{ name: 'main', commitSha: 'abc', protected: true }],
 };
+/** What GitHub answered before `feature/old` was deleted. */
+const BEFORE_DELETE: Listing = {
+  defaultBranch: 'main',
+  branches: [
+    { name: 'main', commitSha: 'abc', protected: true },
+    { name: 'feature/old', commitSha: 'def', protected: false },
+  ],
+};
+/** What GitHub answers after. */
+const AFTER_DELETE: Listing = LISTING;
 
 const scope: AccessScope = {
   userId: 'ana',
@@ -28,66 +44,185 @@ const scope: AccessScope = {
   bypass: false,
 };
 
-function build() {
-  const installation = GithubInstallationEntity.connect({
-    organizationId: 'org-acme',
-    githubInstallationId: 45678901,
-    accountLogin: 'acme-labs',
-    accountType: 'Organization',
-    repositorySelection: 'selected',
-    installedByUserId: 'ana',
-    suspendedAt: null,
+const installation = GithubInstallationEntity.connect({
+  organizationId: 'org-acme',
+  githubInstallationId: 45678901,
+  accountLogin: 'acme-labs',
+  accountType: 'Organization',
+  repositorySelection: 'selected',
+  installedByUserId: 'ana',
+  suspendedAt: null,
+});
+
+/** A promise the test resolves when it chooses: the barrier a GitHub read waits on. */
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((res) => {
+    resolve = res;
   });
-  const installations = {
-    findOneById: vi.fn(async (_scope: AccessScope, id: string) =>
-      id === installation.id ? Some(installation) : None,
-    ),
-  } satisfies Pick<GithubInstallationRepositoryPort, 'findOneById'>;
-  const github = {
-    listRepositoryBranches: vi.fn().mockResolvedValue(LISTING),
-  } satisfies Pick<GithubAppPort, 'listRepositoryBranches'>;
+  return { promise, resolve };
+}
+
+/** One Redis every replica shares: GET, SET (with EX and NX) and DEL over a map. */
+function sharedRedis() {
   const store = new Map<string, string>();
-  const redis = {
+  return {
+    store,
     get: vi.fn(async (key: string) => store.get(key) ?? null),
-    set: vi.fn(async (key: string, value: string) => {
+    set: vi.fn(async (key: string, value: string, ...options: unknown[]) => {
+      if (options.includes('NX') && store.has(key)) return null;
       store.set(key, value);
       return 'OK';
     }),
     del: vi.fn(async (key: string) => (store.delete(key) ? 1 : 0)),
   };
-  const handler = new ListRepositoryBranchesQueryHandler(
+}
+
+/** A Redis that is down: every command fails. */
+function downRedis() {
+  const fail = vi.fn(async () => {
+    throw new Error('connect ECONNREFUSED');
+  });
+  return { get: fail, set: fail, del: fail };
+}
+
+/** GitHub, shared by every replica; `listRepositoryBranches` is set per test. */
+function fakeGithub() {
+  return {
+    listRepositoryBranches: vi.fn<GithubAppPort['listRepositoryBranches']>(),
+  };
+}
+
+/** One API replica: its own handler and its own in-process single-flight, over the given Redis. */
+function replica(redis: object, github: ReturnType<typeof fakeGithub>) {
+  const installations = {
+    findOneById: vi.fn(async (_scope: AccessScope, id: string) =>
+      id === installation.id ? Some(installation) : None,
+    ),
+  } satisfies Pick<GithubInstallationRepositoryPort, 'findOneById'>;
+  return new ListRepositoryBranchesQueryHandler(
     installations as unknown as GithubInstallationRepositoryPort,
     github as unknown as GithubAppPort,
     new RedisCacheService(redis as unknown as Redis) as unknown as CacheService,
   );
-  const query = (fresh: boolean) =>
-    new ListRepositoryBranchesQuery({
-      scope,
-      installationId: installation.id,
-      githubRepoId: 42,
-      fresh,
-    });
-  return { handler, github, query };
+}
+
+const opening = () =>
+  new ListRepositoryBranchesQuery({
+    scope,
+    installationId: installation.id,
+    githubRepoId: 42,
+    fresh: true,
+  });
+const search = () =>
+  new ListRepositoryBranchesQuery({
+    scope,
+    installationId: installation.id,
+    githubRepoId: 42,
+    fresh: false,
+  });
+
+/** Lets every pending promise callback run, so a request reaches its next await. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** GitHub held: the first read answers `BEFORE_DELETE` when the test releases it; every later read answers `AFTER_DELETE`. */
+function slowFirstRead(github: ReturnType<typeof fakeGithub>) {
+  const firstRead = deferred<Listing>();
+  github.listRepositoryBranches
+    .mockImplementationOnce(() => firstRead.promise)
+    .mockResolvedValue(AFTER_DELETE);
+  return firstRead;
 }
 
 describe('list repository branches', () => {
   it('reuses the opening read for the search typed after it', async () => {
-    const subject = build();
+    const github = fakeGithub();
+    github.listRepositoryBranches.mockResolvedValue(LISTING);
+    const handler = replica(sharedRedis(), github);
 
-    expect(await subject.handler.execute(subject.query(true))).toEqual(LISTING);
-    expect(await subject.handler.execute(subject.query(false))).toEqual(LISTING);
-    expect(await subject.handler.execute(subject.query(false))).toEqual(LISTING);
+    expect(await handler.execute(opening())).toEqual(LISTING);
+    expect(await handler.execute(search())).toEqual(LISTING);
+    expect(await handler.execute(search())).toEqual(LISTING);
 
-    expect(subject.github.listRepositoryBranches).toHaveBeenCalledTimes(1);
-    expect(subject.github.listRepositoryBranches).toHaveBeenCalledWith(45678901, 42);
+    expect(github.listRepositoryBranches).toHaveBeenCalledTimes(1);
+    expect(github.listRepositoryBranches).toHaveBeenCalledWith(45678901, 42);
+  });
+
+  it('shares one read between the searches that arrive while it runs', async () => {
+    const github = fakeGithub();
+    const read = deferred<Listing>();
+    github.listRepositoryBranches.mockImplementation(() => read.promise);
+    const handler = replica(sharedRedis(), github);
+
+    const searches = [handler.execute(search()), handler.execute(search())];
+    await settle();
+    read.resolve(LISTING);
+
+    expect(await Promise.all(searches)).toEqual([LISTING, LISTING]);
+    expect(github.listRepositoryBranches).toHaveBeenCalledTimes(1);
   });
 
   it('reads GitHub again each time the picker opens', async () => {
-    const subject = build();
+    const github = fakeGithub();
+    github.listRepositoryBranches.mockResolvedValue(LISTING);
+    const handler = replica(sharedRedis(), github);
 
-    await subject.handler.execute(subject.query(true));
-    await subject.handler.execute(subject.query(true));
+    await handler.execute(opening());
+    await handler.execute(opening());
 
-    expect(subject.github.listRepositoryBranches).toHaveBeenCalledTimes(2);
+    expect(github.listRepositoryBranches).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not join a read that started before the picker opened, on the same replica', async () => {
+    const github = fakeGithub();
+    const firstRead = slowFirstRead(github);
+    const handler = replica(sharedRedis(), github);
+
+    // A search is reading GitHub, slowly, when the branch is deleted.
+    const staleSearch = handler.execute(search());
+    await settle();
+    expect(github.listRepositoryBranches).toHaveBeenCalledTimes(1);
+
+    // The picker opens after the deletion, while that read is still running.
+    const reopened = handler.execute(opening());
+    await settle();
+    firstRead.resolve(BEFORE_DELETE);
+
+    expect(await reopened).toEqual(AFTER_DELETE);
+    expect(await staleSearch).toEqual(BEFORE_DELETE);
+    expect(await handler.execute(search())).toEqual(AFTER_DELETE);
+  });
+
+  it('keeps a slow read on another replica from writing over the picker’s fresh read', async () => {
+    const redis = sharedRedis();
+    const github = fakeGithub();
+    const firstRead = slowFirstRead(github);
+    const a = replica(redis, github);
+    const b = replica(redis, github);
+
+    // Replica A is reading GitHub, slowly, when the branch is deleted.
+    const staleSearch = a.execute(search());
+    await settle();
+
+    // Replica B serves the picker opening after the deletion, and answers.
+    expect(await b.execute(opening())).toEqual(AFTER_DELETE);
+
+    // Then A's read lands, with the listing from before the deletion.
+    firstRead.resolve(BEFORE_DELETE);
+    expect(await staleSearch).toEqual(BEFORE_DELETE);
+
+    // The search typed next, on either replica, reuses B's read, not A's.
+    expect(await a.execute(search())).toEqual(AFTER_DELETE);
+    expect(await b.execute(search())).toEqual(AFTER_DELETE);
+    expect(github.listRepositoryBranches).toHaveBeenCalledTimes(2);
+  });
+
+  it('answers from GitHub when Redis is down', async () => {
+    const github = fakeGithub();
+    github.listRepositoryBranches.mockResolvedValue(LISTING);
+    const handler = replica(downRedis(), github);
+
+    expect(await handler.execute(opening())).toEqual(LISTING);
+    expect(await handler.execute(search())).toEqual(LISTING);
   });
 });

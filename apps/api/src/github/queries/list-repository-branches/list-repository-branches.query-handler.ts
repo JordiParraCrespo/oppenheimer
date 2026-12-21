@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { CacheService } from '@oppenheimer/backend-cache';
@@ -51,10 +52,43 @@ export class ListRepositoryBranchesQueryHandler
       });
     }
 
-    const key = `github:branches:${installation.id}:${query.githubRepoId}`;
-    if (query.fresh) await this.cache.del(key);
-    return this.cache.getOrSet(key, CACHE_TTL_SECONDS, () =>
-      this.github.listRepositoryBranches(installation.githubInstallationId, query.githubRepoId),
+    const repository = `${installation.id}:${query.githubRepoId}`;
+    const generation = await this.generation(repository, query.fresh);
+    return this.cache.getOrSet(
+      `github:branches:${repository}:${generation}`,
+      CACHE_TTL_SECONDS,
+      () =>
+        this.github.listRepositoryBranches(installation.githubInstallationId, query.githubRepoId),
     );
+  }
+
+  /**
+   * Which listing this request reads: a token in Redis, shared by every
+   * replica, that names the current one.
+   *
+   * A picker opening writes a new token, so its listing has a key no read
+   * that started before it can join (the single-flight is per key) or write
+   * (a slow read on any replica lands under the old token, which nobody reads
+   * again). A search reads the token and joins the opening's listing. A token
+   * is never reused, so one that expires costs a GitHub read and never brings
+   * back an old listing; with no token, the first search mints one and the
+   * searches beside it take the same. A cache that is down never fails the
+   * request: it reads GitHub under a token of its own.
+   */
+  private async generation(repository: string, fresh: boolean): Promise<string> {
+    const key = `github:branches-generation:${repository}`;
+    const minted = randomUUID();
+    try {
+      if (fresh) {
+        await this.cache.set(key, minted, CACHE_TTL_SECONDS);
+        return minted;
+      }
+      const current = await this.cache.get<string>(key);
+      if (current) return current;
+      if (await this.cache.setIfAbsent(key, minted, CACHE_TTL_SECONDS)) return minted;
+      return (await this.cache.get<string>(key)) ?? minted;
+    } catch {
+      return minted;
+    }
   }
 }
