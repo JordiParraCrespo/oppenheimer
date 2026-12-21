@@ -1,5 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { TaskStatus } from '@oppenheimer/shared';
+import type { PlanSummaryTask } from '@oppenheimer/shared/plan';
 import type { Option } from 'oxide.ts';
 import type { TaskEntity, TaskSessionLink } from '../domain/task.entity';
 
@@ -121,11 +122,12 @@ export type TaskAttachOutcome = 'attached' | 'session-not-found';
  */
 export interface TaskRepositoryPort {
   /**
-   * Every task matching the filter, in board order, with its links: for the
-   * plan summary, which the API computes over a project's whole board. No
-   * HTTP list reads it; those read `findPage`.
+   * What `summarizePlan` reads of every task matching the filter, in board
+   * order: for the plan summary, which the API computes over a project's
+   * whole board. One statement of those columns alone, so a board's links and
+   * notes are never read for it. No HTTP list reads it; those read `findPage`.
    */
-  findAll(scope: AccessScope, filter: TaskListFilter): Promise<TaskEntity[]>;
+  findSummaryTasks(scope: AccessScope, filter: TaskListFilter): Promise<PlanSummaryTask[]>;
   /**
    * One page of the tasks matching the filter, in board order (status, then
    * rank), after `after` (from the start when absent), at most `limit`, with
