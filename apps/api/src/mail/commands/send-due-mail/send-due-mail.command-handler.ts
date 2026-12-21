@@ -5,6 +5,10 @@ import { AppError } from '@oppenheimer/backend-core';
 import { MAIL_SENDS_PER_DAY } from '@oppenheimer/shared';
 import { GmailCallResolver } from '../../application/gmail-call.resolver';
 import { MailComposeResolver } from '../../application/mail-compose.resolver';
+import {
+  scheduledMailFailedLog,
+  scheduledMailOverCapLog,
+} from '../../application/scheduled-mail-log.factory';
 import type { MailSendRepositoryPort } from '../../database/mail-send.repository.port';
 import { MailErrors } from '../../domain/mail.errors';
 import type { MailSendEntity } from '../../domain/mail-send.entity';
@@ -53,11 +57,9 @@ export class SendDueMailCommandHandler implements ICommandHandler<SendDueMailCom
     const claim = await this.sends.claimDueUnderCap(send, dayBefore(now), MAIL_SENDS_PER_DAY);
     if (claim.outcome === 'taken') return 0;
     if (claim.outcome === 'over_cap') {
-      this.logger.warn({
-        message: 'A scheduled mail was not sent: the account is at its daily limit',
-        sendId: send.id,
-        sentInWindow: claim.sentInWindow,
-      });
+      this.logger.warn(
+        scheduledMailOverCapLog({ sendId: send.id, sentInWindow: claim.sentInWindow }),
+      );
       return 0;
     }
     try {
@@ -66,12 +68,13 @@ export class SendDueMailCommandHandler implements ICommandHandler<SendDueMailCom
     } catch (error) {
       send.failed(new Date());
       await this.sends.save(send);
-      this.logger.warn({
-        message: 'A scheduled mail was not sent',
-        sendId: send.id,
-        code: error instanceof AppError ? error.code : undefined,
-        error: error instanceof Error ? error.message : String(error),
-      });
+      this.logger.warn(
+        scheduledMailFailedLog({
+          sendId: send.id,
+          code: error instanceof AppError ? error.code : undefined,
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      );
       return 0;
     }
   }
