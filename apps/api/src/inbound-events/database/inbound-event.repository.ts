@@ -11,13 +11,37 @@ import type {
   InboundDelivery,
   StoredExternalEvent,
 } from '../domain/external-event.types';
-import { InboundEventMapper } from '../inbound-event.mapper';
+import { INBOUND_EVENT_INSERT_COLUMNS, InboundEventMapper } from '../inbound-event.mapper';
 import { InboundDeliveryOrmEntity } from './inbound-delivery.orm-entity';
 import { InboundEventOrmEntity } from './inbound-event.orm-entity';
 import type { InboundEventRepositoryPort, NewDelivery } from './inbound-event.repository.port';
 
 /** The job name the hub's worker runs a stored delivery under. */
 export const PROCESS_DELIVERY_JOB = 'process';
+
+/**
+ * Rows per `INSERT` in `recordProcessed`: 500 × 14 parameters stays far
+ * under Postgres's 65 535 per statement, and keeps one statement's work
+ * bounded however many workspaces a delivery fans out to.
+ */
+export const INBOUND_EVENT_INSERT_BATCH = 500;
+
+const INSERT_COLUMN_LIST = INBOUND_EVENT_INSERT_COLUMNS.map((column) => `"${column}"`).join(', ');
+
+/** `($1,…,$14),($15,…,$28),…` for `rows` rows. */
+function insertPlaceholders(rows: number): string {
+  const width = INBOUND_EVENT_INSERT_COLUMNS.length;
+  return Array.from(
+    { length: rows },
+    (_, row) =>
+      `(${Array.from({ length: width }, (_, column) => `$${row * width + column + 1}`).join(',')})`,
+  ).join(',');
+}
+
+/** The unique `UQ_inbound_event_organization_external` holds, as a map key. */
+function businessKey(organizationId: string, source: string, externalId: string): string {
+  return JSON.stringify([organizationId, source, externalId]);
+}
 
 /**
  * The hub's store. Every write that owes work stages it on the outbox in the
@@ -103,53 +127,63 @@ export class InboundEventRepository implements InboundEventRepositoryPort {
     events: readonly ExternalEvent[],
   ): Promise<number> {
     return this.outbox.transaction(async (manager) => {
-      const notifications: ExternalEventReceivedDomainEvent[] = [];
-      for (const organizationId of organizationIds) {
-        for (const event of events) {
-          const inserted: { id: string }[] = await manager.query(
-            `INSERT INTO "inbound_event"
-               ("organizationId", "inboundDeliveryId", "source", "externalId", "eventType",
-                "subjectKind", "subjectRef", "actorLogin", "actorIsOwnApp", "attributes",
-                "context", "schemaVersion", "occurredAt", "actorId")
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
-             ON CONFLICT ("organizationId", "source", "externalId") DO NOTHING
-             RETURNING "id"`,
-            [
-              organizationId,
-              delivery.id,
-              event.source,
-              event.externalId,
-              event.type,
-              event.subject.kind,
-              event.subject.ref,
-              event.actor.login,
-              event.actor.isOwnApp,
-              event.attributes,
-              { ...event.context, subjectName: event.subject.name },
-              event.schemaVersion,
-              event.occurredAt,
-              event.actor.id ?? null,
-            ],
-          );
-          if (inserted.length === 0) continue;
-          notifications.push(
-            new ExternalEventReceivedDomainEvent({
-              aggregateId: inserted[0].id,
-              reason: `a ${event.source} ${event.type} on ${event.subject.name} was stored and its consumers are owed it`,
-              organizationId,
-              source: event.source,
-              eventType: event.type,
-              subjectKind: event.subject.kind,
-              subjectRef: event.subject.ref,
-              actorLogin: event.actor.login,
-              actorIsOwnApp: event.actor.isOwnApp,
-              actorId: event.actor.id ?? null,
-              attributes: event.attributes,
-              externalId: event.externalId,
-              occurredAt: event.occurredAt.toISOString(),
-            }),
-          );
+      // Workspace by workspace, each in the delivery's order, and only the
+      // first occurrence of a key: the one that is stored and notified. This
+      // is the order the rows are inserted, and so the order their keys are
+      // locked, and the order the notifications are staged in.
+      const seen = new Set<string>();
+      const rows = organizationIds.flatMap((organizationId) =>
+        events.flatMap((event) => {
+          const key = businessKey(organizationId, event.source, event.externalId);
+          if (seen.has(key)) return [];
+          seen.add(key);
+          return [{ key, organizationId, event }];
+        }),
+      );
+      // A row comes back only when it was inserted; one already stored does
+      // not. So the ids are matched back by business key, never by position.
+      const landed = new Map<string, string>();
+      for (let start = 0; start < rows.length; start += INBOUND_EVENT_INSERT_BATCH) {
+        const batch = rows.slice(start, start + INBOUND_EVENT_INSERT_BATCH);
+        const inserted: {
+          id: string;
+          organizationId: string;
+          source: string;
+          externalId: string;
+        }[] = await manager.query(
+          `INSERT INTO "inbound_event" (${INSERT_COLUMN_LIST})
+           VALUES ${insertPlaceholders(batch.length)}
+           ON CONFLICT ("organizationId", "source", "externalId") DO NOTHING
+           RETURNING "id", "organizationId", "source", "externalId"`,
+          batch.flatMap(({ organizationId, event }) =>
+            this.mapper.eventToInsertValues(organizationId, delivery.id, event),
+          ),
+        );
+        for (const row of inserted) {
+          landed.set(businessKey(row.organizationId, row.source, row.externalId), row.id);
         }
+      }
+      const notifications: ExternalEventReceivedDomainEvent[] = [];
+      for (const { key, organizationId, event } of rows) {
+        const id = landed.get(key);
+        if (id === undefined) continue;
+        notifications.push(
+          new ExternalEventReceivedDomainEvent({
+            aggregateId: id,
+            reason: `a ${event.source} ${event.type} on ${event.subject.name} was stored and its consumers are owed it`,
+            organizationId,
+            source: event.source,
+            eventType: event.type,
+            subjectKind: event.subject.kind,
+            subjectRef: event.subject.ref,
+            actorLogin: event.actor.login,
+            actorIsOwnApp: event.actor.isOwnApp,
+            actorId: event.actor.id ?? null,
+            attributes: event.attributes,
+            externalId: event.externalId,
+            occurredAt: event.occurredAt.toISOString(),
+          }),
+        );
       }
       // Served by IDX_inbound_event_delivery, in this transaction, so the count
       // sees this run's rows too.

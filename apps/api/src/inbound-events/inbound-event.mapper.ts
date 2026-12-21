@@ -3,10 +3,29 @@ import { isExternalTriggerSource, TRIGGER_SUBJECT_KINDS } from '@oppenheimer/sha
 import type { InboundDeliveryOrmEntity } from './database/inbound-delivery.orm-entity';
 import type { InboundEventOrmEntity } from './database/inbound-event.orm-entity';
 import type {
+  ExternalEvent,
   ExternalEventContext,
   InboundDelivery,
   StoredExternalEvent,
 } from './domain/external-event.types';
+
+/** The `inbound_event` columns a stored event is written with, in order. */
+export const INBOUND_EVENT_INSERT_COLUMNS = [
+  'organizationId',
+  'inboundDeliveryId',
+  'source',
+  'externalId',
+  'eventType',
+  'subjectKind',
+  'subjectRef',
+  'actorLogin',
+  'actorIsOwnApp',
+  'attributes',
+  'context',
+  'schemaVersion',
+  'occurredAt',
+  'actorId',
+] as const;
 
 @Injectable()
 export class InboundEventMapper {
@@ -22,6 +41,30 @@ export class InboundEventMapper {
       payload: record.payload,
       receivedAt: new Date(record.receivedAt),
     };
+  }
+
+  /** One event's values for one workspace, in `INBOUND_EVENT_INSERT_COLUMNS` order. */
+  eventToInsertValues(
+    organizationId: string,
+    inboundDeliveryId: string,
+    event: ExternalEvent,
+  ): unknown[] {
+    return [
+      organizationId,
+      inboundDeliveryId,
+      event.source,
+      event.externalId,
+      event.type,
+      event.subject.kind,
+      event.subject.ref,
+      event.actor.login,
+      event.actor.isOwnApp,
+      event.attributes,
+      { ...event.context, subjectName: event.subject.name },
+      event.schemaVersion,
+      event.occurredAt,
+      event.actor.id ?? null,
+    ];
   }
 
   eventToDomain(record: InboundEventOrmEntity): StoredExternalEvent {
