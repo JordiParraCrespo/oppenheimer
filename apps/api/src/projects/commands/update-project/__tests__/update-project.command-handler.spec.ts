@@ -2,8 +2,11 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { ProjectRepositoryInputDto } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  type ProjectRepositoryFake,
+  projectRepositoryFake,
+} from '../../../__tests__/project-repository.spec-support';
 import type { ProjectSettingsResolver } from '../../../application/project-settings.resolver';
-import type { ProjectRepositoryPort } from '../../../database/project.repository.port';
 import { ProjectEntity } from '../../../domain/project.entity';
 import { UpdateProjectCommand } from '../update-project.command';
 import { UpdateProjectCommandHandler } from '../update-project.command-handler';
@@ -25,7 +28,7 @@ const XRP = {
 };
 
 describe('UpdateProjectCommandHandler', () => {
-  let projects: Pick<ProjectRepositoryPort, 'findOneById' | 'saveSettingsIfActive'>;
+  let projects: ProjectRepositoryFake;
   let settings: Pick<ProjectSettingsResolver, 'repositories' | 'assertUsableHost'>;
   let handler: UpdateProjectCommandHandler;
   let project: ProjectEntity;
@@ -37,12 +40,10 @@ describe('UpdateProjectCommandHandler', () => {
       slug: 'xrp-mobile',
       repositories: [XRP],
     });
-    projects = {
-      findOneById: vi.fn().mockResolvedValue(Some(project)),
-      saveSettingsIfActive: vi.fn(async (_scope: AccessScope, entity: ProjectEntity) =>
-        Some(entity),
-      ),
-    };
+    projects = projectRepositoryFake({
+      findOneById: async () => Some(project),
+      saveSettingsIfActive: async (_scope, entity) => Some(entity),
+    });
     settings = {
       repositories: vi.fn(
         async (_scope: AccessScope, inputs: readonly ProjectRepositoryInputDto[]) =>
@@ -56,10 +57,7 @@ describe('UpdateProjectCommandHandler', () => {
       ),
       assertUsableHost: vi.fn(async () => undefined),
     };
-    handler = new UpdateProjectCommandHandler(
-      projects as ProjectRepositoryPort,
-      settings as ProjectSettingsResolver,
-    );
+    handler = new UpdateProjectCommandHandler(projects, settings as ProjectSettingsResolver);
   });
 
   const command = (changes: UpdateProjectCommand['changes'] = { name: 'XRP Mobile' }) =>
