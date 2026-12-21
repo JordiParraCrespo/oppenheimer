@@ -127,16 +127,21 @@ export class InboundEventRepository implements InboundEventRepositoryPort {
     events: readonly ExternalEvent[],
   ): Promise<number> {
     return this.outbox.transaction(async (manager) => {
-      // Workspace by workspace, each in the delivery's order: the order the
-      // rows are inserted, and so the order their keys are locked, and the
-      // order the notifications are staged in.
+      // Workspace by workspace, each in the delivery's order, and only the
+      // first occurrence of a key: the one that is stored and notified. This
+      // is the order the rows are inserted, and so the order their keys are
+      // locked, and the order the notifications are staged in.
+      const seen = new Set<string>();
       const rows = organizationIds.flatMap((organizationId) =>
-        events.map((event) => ({ organizationId, event })),
+        events.flatMap((event) => {
+          const key = businessKey(organizationId, event.source, event.externalId);
+          if (seen.has(key)) return [];
+          seen.add(key);
+          return [{ key, organizationId, event }];
+        }),
       );
-      // A row comes back only when it was inserted; one skipped by the
-      // unique (stored before, or earlier in this call, even in this same
-      // statement) does not. So the ids are matched back by business key,
-      // never by position.
+      // A row comes back only when it was inserted; one already stored does
+      // not. So the ids are matched back by business key, never by position.
       const landed = new Map<string, string>();
       for (let start = 0; start < rows.length; start += INBOUND_EVENT_INSERT_BATCH) {
         const batch = rows.slice(start, start + INBOUND_EVENT_INSERT_BATCH);
@@ -159,13 +164,9 @@ export class InboundEventRepository implements InboundEventRepositoryPort {
         }
       }
       const notifications: ExternalEventReceivedDomainEvent[] = [];
-      for (const { organizationId, event } of rows) {
-        const key = businessKey(organizationId, event.source, event.externalId);
+      for (const { key, organizationId, event } of rows) {
         const id = landed.get(key);
         if (id === undefined) continue;
-        // The first occurrence of a key is the one that was stored; a repeat
-        // later in the delivery was skipped by the unique, as is its notification.
-        landed.delete(key);
         notifications.push(
           new ExternalEventReceivedDomainEvent({
             aggregateId: id,

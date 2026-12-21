@@ -184,8 +184,8 @@ describe('inbound events recordProcessed (integration)', () => {
     expect(run).toMatchObject({ value: newlyStored, rows: newlyStored });
     // Regression: one INSERT per workspace and event (603 here, 607 statements
     // in all) is what this replaced; the rest is the transaction, the
-    // delivery's update and the outbox's one insert.
-    expect(run.inserts).toBe(Math.ceil((3 * withRepeat.length) / INBOUND_EVENT_INSERT_BATCH));
+    // delivery's update and the outbox's one insert. The repeat is not sent.
+    expect(run.inserts).toBe(Math.ceil((3 * events.length) / INBOUND_EVENT_INSERT_BATCH));
     expect(run.statements).toHaveLength(run.inserts + 4);
 
     const expected: { organizationId: string; externalId: string }[] = [];
@@ -258,9 +258,9 @@ describe('inbound events recordProcessed (integration)', () => {
   it('rolls back every batch, the delivery and the notifications when a middle batch fails', async () => {
     const delivery = await newDelivery('rollback-1');
     // Rows are laid out workspace by workspace: the first two workspaces fill
-    // the first batch, the missing one fills the second, two more the third.
+    // the first batch, the missing one opens the second, one more the third.
     const perOrg = INBOUND_EVENT_INSERT_BATCH / 2;
-    const orgs = [ORGS[0], ORGS[1], MISSING_ORG, MISSING_ORG, ORGS[2], ORGS[3]];
+    const orgs = [ORGS[0], ORGS[1], MISSING_ORG, ORGS[2], ORGS[3]];
     const events = eventsFor('rollback', perOrg);
 
     const run = await staging(() => store.recordProcessed(delivery, orgs, events));
