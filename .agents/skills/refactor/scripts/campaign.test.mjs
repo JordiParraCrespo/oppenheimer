@@ -55,7 +55,18 @@ test('dispatch reserves uncertain starts, caps capacity and unlocks dependencies
   assert.notEqual(run('merged', 'REF-001', '12').status, 0);
   assert.equal(run('merged', 'REF-003', '12').status, 0);
   assert.equal(run('launch', 'REF-007').status, 0);
-  assert.equal(run('launch', 'REF-001').status, 0);
+  assert.match(run('reserve', 'REF-001').stdout, /Stable user pages/);
+  assert.match(run('launch', 'REF-001').stderr, /Already recorded/);
+  for (const [question, message] of [
+    ['Yes, I trust this folder', /Folder trust prompt/],
+    ['Yes, send my settings', /Cloud settings prompt/],
+  ]) {
+    fake('script', 'echo "' + question + '"');
+    assert.match(run('launch', 'REF-002').stderr, message);
+    const receipt = join(cwd, '.git/refactor/REF-002.json');
+    assert.match(readFileSync(receipt, 'utf8'), /unknown/);
+    rmSync(receipt);
+  }
   fake('script', 'exit 1');
   assert.notEqual(run('launch', 'REF-002').status, 0);
   assert.match(readFileSync(join(cwd, '.git/refactor/REF-002.json'), 'utf8'), /unknown/);

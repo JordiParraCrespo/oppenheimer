@@ -73,6 +73,10 @@ function launch(job) {
   );
   const record = { id: job.id, base, created: new Date().toISOString(), status: 'pending' };
   writeFileSync(file(job), JSON.stringify(record), { flag: 'wx' });
+  if (action === 'reserve') {
+    console.log(prompt(job, base));
+    return;
+  }
   const result = spawnSync(
     'script',
     [
@@ -96,7 +100,14 @@ function launch(job) {
   renameSync(file(job) + '.tmp', file(job));
   console.log(updated);
   if (!url) {
-    console.error(result.error?.message, output.slice(-800));
+    if (/trust this folder/i.test(output)) {
+      console.error('Folder trust prompt. Open Claude interactively in this checkout to review it.');
+    } else if (/send my settings|settings in cloud sessions/i.test(output)) {
+      console.error('Cloud settings prompt. Review settings interactively in Claude Code.');
+    } else {
+      console.error(result.error?.message ?? 'Claude returned no session URL', output.slice(-800));
+    }
+    console.error('Reservation retained. Check Claude Code Cloud before retrying.');
     process.exitCode = 1;
   }
 }
@@ -156,7 +167,7 @@ if (action === 'status' && !id) {
   check(job, 'Expected status, preview REF-nnn or launch REF-nnn');
   if (action === 'preview') console.log(prompt(job, git('rev-parse', 'origin/main')));
   else {
-    check(action === 'launch' || action === 'merged', 'Unknown operation');
+    check(['launch', 'reserve', 'merged'].includes(action), 'Unknown operation');
     mkdirSync(dir, { recursive: true });
     const lock = join(dir, 'dispatch.lock');
     mkdirSync(lock);
