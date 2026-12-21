@@ -33,6 +33,7 @@ import {
   mergeGates,
   scopeOf,
 } from './domain/pull-request-merge.policy';
+import { reviewerStates } from './domain/pull-request-reviewer.policy';
 import type {
   PullRequestActivityItemDto,
   PullRequestCommentDto,
@@ -356,22 +357,12 @@ export class PullRequestMapper {
   }
 
   private reviewersOf(snapshot: PullRequestSnapshot): PullRequestReviewerDto[] {
-    const reviewed = new Map<string, PullRequestReviewerDto['state']>();
-    for (const review of snapshot.reviews.value ?? []) {
-      if (review.login === snapshot.pull.authorLogin) continue;
-      const state =
-        review.state === 'APPROVED'
-          ? 'approved'
-          : review.state === 'CHANGES_REQUESTED'
-            ? 'changes_requested'
-            : review.state === 'COMMENTED'
-              ? 'commented'
-              : null;
-      if (state && !(state === 'commented' && reviewed.has(review.login)))
-        reviewed.set(review.login, state);
-    }
-    for (const login of snapshot.pull.requestedReviewers) reviewed.set(login, 'requested');
-    return [...reviewed.entries()].map(([login, state]) => ({ login, state }));
+    const { pull } = snapshot;
+    return reviewerStates(
+      snapshot.reviews.value ?? [],
+      pull.authorLogin,
+      pull.requestedReviewers,
+    ).map(({ login, state }) => ({ login, state }));
   }
 }
 
