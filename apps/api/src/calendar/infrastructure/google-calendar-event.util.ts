@@ -145,9 +145,15 @@ export function googleEventsToProvider(
       meetingUrl: meetingUrlOf(event),
     };
     if (event.start.date) {
+      // Walk only the days the event and the range share: an event spanning
+      // years would otherwise cost a step per day of its life on every read.
+      // Dates are `YYYY-MM-DD`, so they compare as strings; the event's end is
+      // exclusive and the range's `to` inclusive.
       const end = event.end?.date ?? nextDay(event.start.date);
-      for (let day = event.start.date; day < end; day = nextDay(day)) {
-        if (day < range.from || day > range.to) continue;
+      const afterRange = nextDay(range.to);
+      const first = event.start.date > range.from ? event.start.date : range.from;
+      const stop = end < afterRange ? end : afterRange;
+      for (let day = first; day < stop; day = nextDay(day)) {
         out.push({
           ...base,
           id: `${event.id}:${day}`,
