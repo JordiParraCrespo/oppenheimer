@@ -3,6 +3,7 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Duration, Time } from '@oppenheimer/backend-core';
 import { WHATSAPP_MESSAGES_KEPT_MAX, WHATSAPP_RETENTION_DAYS } from '@oppenheimer/shared';
 import { WhatsappAnswerResolver } from '../../application/whatsapp-answer.resolver';
+import { whatsappAnsweringFailedLog } from '../../application/whatsapp-delivery-log.factory';
 import type { WhatsappAccountRepositoryPort } from '../../database/whatsapp-account.repository.port';
 import type { WhatsappMessageRepositoryPort } from '../../database/whatsapp-message.repository.port';
 import { WHATSAPP_ACCOUNT_REPOSITORY, WHATSAPP_MESSAGE_REPOSITORY } from '../../whatsapp.di-tokens';
@@ -67,7 +68,7 @@ export class ReceiveWhatsappMessagesCommandHandler
         .answer(account, stored, batch)
         .catch((error: unknown) =>
           this.logger.error(
-            { message: 'Answering WhatsApp messages failed', accountId: account.id },
+            whatsappAnsweringFailedLog({ accountId: account.id }),
             error instanceof Error ? error.stack : String(error),
           ),
         );
