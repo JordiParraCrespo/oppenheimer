@@ -10,8 +10,9 @@ backend-agents  BotEngine (OwnBotEngine, the SDK engines, FakeBotEngine)
 backend-llm     LlmService (engineLlm in agents)   BotEngineEvent → LlmCompletion | throw
 ```
 
-The tests below are the authority. Each sentence here points at one, and a
-change that makes this document wrong fails it:
+§1 to §4 describe the packages, and these specs pin them. A change to an
+ordering, a mapping or a capability row fails one of them. §6 lists what a
+portable SDK must keep of them:
 
 - `engine/src/__tests__/portable-turn.contract.spec.ts`: the public entry,
   over an in-memory `Transport` and in-memory tools.
@@ -20,6 +21,13 @@ change that makes this document wrong fails it:
 - `agents/src/own/__tests__/own-bot-engine.spec.ts`: the own loop behind
   the port, against a model on localhost.
 - `llm/src/llm.spec.ts`, "a completion that did not finish".
+- `engine/src/turn/__tests__/turn.spec.ts`: the decision table, read-only
+  batches, and steering when no step is left.
+
+Two mappings are read from the source but not pinned end to end, because a
+turn retries them first: `overloaded` and `network` failing as
+`unavailable` (§2). §5 describes the host as the API is today. These specs
+do not test the API, so §5 is not pinned by them.
 
 It describes the code as it stands at REF-054. It decides nothing:
 `product/design/bots/engine.md` is where the engine's design is decided.
@@ -119,8 +127,8 @@ is an OpenAI-shaped refusal with `content: null`, which rejects as
   turn reported what it spent.
 
 **Errors.**
-- A provider's refusal arrives as `end.error`, a `ModelError` whose
-  message has the key replaced.
+- A provider's error answer (a refused key, a bad request) arrives as
+  `end.error`, a `ModelError` whose message has the key replaced.
 - A transport that never answered is `network`. It is retried while no
   text was shown, and never once text was shown.
 - A tool port that throws is caught: the call's result is an error

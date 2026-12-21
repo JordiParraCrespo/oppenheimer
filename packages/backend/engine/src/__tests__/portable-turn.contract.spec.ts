@@ -41,7 +41,8 @@ type Reply =
 
 /**
  * A `Transport` held in memory: each `send` takes the next reply, in order,
- * and one more than scripted fails the test rather than answering something.
+ * and one more than scripted throws, which the turn reads as a `network`
+ * failure the test's assertions on `sent`, the end and the events then see.
  */
 class MemoryTransport implements Transport {
   readonly kind = 'http' as const;

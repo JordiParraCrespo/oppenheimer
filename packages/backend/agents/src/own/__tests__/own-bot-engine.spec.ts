@@ -222,6 +222,11 @@ describe('OwnBotEngine', () => {
       { type: 'error', error: { type: 'invalid_request_error', message: 'prompt is too long' } },
       'context',
     ],
+    [
+      400,
+      { type: 'error', error: { type: 'invalid_request_error', message: 'unknown field' } },
+      'refused',
+    ],
   ] as const)(
     'reads a %i as the failure kind the chat explains (%#)',
     async (status, body, failure) => {

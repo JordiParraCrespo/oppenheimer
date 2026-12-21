@@ -9,6 +9,7 @@
  */
 import { LlmError, LlmRateLimitError } from '@oppenheimer/backend-llm';
 import { describe, expect, it } from 'vitest';
+import * as agents from '../index';
 import {
   BotCompletionError,
   BotEngine,
@@ -152,6 +153,12 @@ class BareEngine extends BotEngine {
 }
 
 describe('BotEngine.complete', () => {
+  // What breaks this: a portable SDK assuming an outside engine can wrap
+  // itself in the stream guard, which only this package's engines reach.
+  it('offers no stream guard to an engine outside the package', () => {
+    expect(Object.keys(agents)).not.toContain('guardTurn');
+  });
+
   it('answers the text.done blocks joined by a blank line, and ignores deltas', async () => {
     const engine = new FakeBotEngine(() => [
       { type: 'text.delta', text: 'streamed only' },
