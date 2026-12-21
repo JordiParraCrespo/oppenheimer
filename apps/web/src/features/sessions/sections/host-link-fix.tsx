@@ -27,30 +27,24 @@ export function HostLinkFix({ host }: { host: string }) {
   return (
     <>
       <CommandRowList>
-        {
-          // oppenheimer:begin runner
-          <>
-            <CommandRow
-              surface="terminal"
-              lead={t('sessions.session.hostLink.statusCommand')}
-              command="~/.local/bin/oppenheimer-runner status"
-              {...copy}
-            />
-            <CommandRow
-              surface="terminal"
-              lead={t('sessions.session.hostLink.logCommand')}
-              command="tail -n 50 ~/.oppenheimer/log/runner.log"
-              {...copy}
-            />
-            <CommandRow
-              surface="terminal"
-              lead={t('sessions.session.hostLink.install')}
-              command="~/.local/bin/oppenheimer-runner install"
-              {...copy}
-            />
-          </>
-          // oppenheimer:end runner
-        }
+        <CommandRow
+          surface="terminal"
+          lead={t('sessions.session.hostLink.statusCommand')}
+          command="~/.local/bin/oppenheimer-runner status"
+          {...copy}
+        />
+        <CommandRow
+          surface="terminal"
+          lead={t('sessions.session.hostLink.logCommand')}
+          command="tail -n 50 ~/.oppenheimer/log/runner.log"
+          {...copy}
+        />
+        <CommandRow
+          surface="terminal"
+          lead={t('sessions.session.hostLink.install')}
+          command="~/.local/bin/oppenheimer-runner install"
+          {...copy}
+        />
       </CommandRowList>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
         <Button type="button" variant="secondary" size="sm" onClick={prompt.copy}>

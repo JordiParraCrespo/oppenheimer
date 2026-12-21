@@ -62,7 +62,6 @@ describe('publishes', () => {
   });
 });
 
-// oppenheimer:begin web
 describe('isVisual', () => {
   for (const path of [
     'apps/web/src/features/hosts/sections/host-list.tsx',
@@ -312,4 +311,3 @@ describe('the hook', () => {
     assert.equal(push(), null);
   });
 });
-// oppenheimer:end web

@@ -23,7 +23,6 @@ const chromium = {
   ...devices['Desktop Chrome'],
   launchOptions: CHROMIUM_PATH ? { executablePath: CHROMIUM_PATH } : undefined,
 };
-// oppenheimer:begin runner
 /**
  * Real runners in containers, paired with the API under test. Opt-in with
  * `E2E_FLEET=1` (what `e2e:fleet` sets): it needs Docker and Go on the machine
@@ -68,7 +67,6 @@ function fleetProjects() {
       : []),
   ];
 }
-// oppenheimer:end runner
 
 export default defineConfig({
   testDir: './tests',
@@ -102,10 +100,7 @@ export default defineConfig({
       testDir: './tests/api',
       use: { baseURL: API_URL },
     },
-    // oppenheimer:begin runner
     ...(FLEET ? fleetProjects() : []),
-    // oppenheimer:end runner
-    // oppenheimer:begin web
     // The session terminal alone, on a fake host (`tests/terminal`): Chromium
     // and nothing else, no API.
     {
@@ -143,6 +138,5 @@ export default defineConfig({
           },
         ]
       : []),
-    // oppenheimer:end web
   ],
 });

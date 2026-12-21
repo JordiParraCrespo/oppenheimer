@@ -312,13 +312,11 @@ async function startApi() {
   log(`API on ${API_URL} (log: ${out})`);
 }
 
-// oppenheimer:begin web
 async function startWeb() {
   const out = daemon('web', 'pnpm', ['--filter', '@oppenheimer/web', 'dev']);
   await waitFor('the console', () => httpOk(WEB_URL), { timeout: 120_000, logFile: out });
   log(`console on ${WEB_URL} (log: ${out})`);
 }
-// oppenheimer:end web
 
 // commands
 
@@ -408,10 +406,8 @@ async function up(flags) {
   // `dist/`, so it needs its dependencies built as much as the API does.
   const startsApi = !flags.has('--no-api') && !(await httpOk(API_HEALTH));
   const filters = startsApi ? ['--filter=@oppenheimer/api...'] : [];
-  // oppenheimer:begin web
   const startsWeb = flags.has('--web') && !(await httpOk(WEB_URL));
   if (startsWeb) filters.push('--filter=@oppenheimer/web^...');
-  // oppenheimer:end web
   // Taken before the build: an edit made while it builds is not in what runs.
   // With `--no-build` the `dist/` it starts is of unknown code: no fingerprint.
   const builds = filters.length > 0 && !flags.has('--no-build');
@@ -422,12 +418,10 @@ async function up(flags) {
     writeState({ ...readState(), apiFingerprint: built });
   } else if (flags.has('--no-api')) log('services up; the API is not started (--no-api)');
   else log(`the API is already answering on ${API_URL}; leaving it`);
-  // oppenheimer:begin web
   if (startsWeb) {
     await startWeb();
     writeState({ ...readState(), webFingerprint: built });
   }
-  // oppenheimer:end web
   log(`up. The API's log is ${join(STATE, 'api.log')}, where the suites read it`);
 }
 

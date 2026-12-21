@@ -43,13 +43,9 @@ export const CHECKS = {
     title: 'on the local stack',
     paths: [
       /^apps\/api\/src\//,
-      // oppenheimer:begin runner
       /^apps\/runner\/(?!docs\/)/,
       /^packages\/go\//,
-      // oppenheimer:end runner
-      // oppenheimer:begin web
       /^apps\/web\/src\//,
-      // oppenheimer:end web
       /^packages\/shared\/src\//,
       /^packages\/backend\/[^/]+\/src\//,
       /^packages\/frontend\/[^/]+\/src\//,

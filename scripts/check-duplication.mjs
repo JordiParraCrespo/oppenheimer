@@ -23,8 +23,8 @@
  *   node scripts/check-duplication.mjs --rebaseline     set the ceilings to the shares now
  *
  * `--rebaseline` is for a tree that lost code, not one that gained copies:
- * `scripts/starter/prune.mjs` runs it after removing an app, since a share is
- * over all lines and an app with few copies leaves a higher one behind.
+ * a share is over all lines, so removing an app with few copies leaves a
+ * higher one behind.
  *
  * A share over its ceiling fails, naming the largest copies. Raising a ceiling
  * is the user's call, in its own commit, with the share it replaces; a share

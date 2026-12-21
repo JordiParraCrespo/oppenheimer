@@ -206,25 +206,6 @@ and `main` runs everything on a schedule. Commits are conventional, versions
 are Changesets. Agents working here read [`AGENTS.md`](AGENTS.md) first; people
 can too.
 
-<!-- oppenheimer:begin starter -->
-<details>
-<summary><strong>Adapting the monorepo</strong></summary>
-
-Oppenheimer started from the Flama full-stack starter. Every app except the
-API is optional and can be removed cleanly:
-
-```bash
-pnpm starter:prune --list
-pnpm starter:prune --without web-showcase,docs
-```
-
-Or ask a coding agent to run the `/starter-init` skill. Optional-app references
-are tracked in `scripts/starter/features.json`, and `pnpm starter:check` makes
-sure pruning leaves no dead configuration or documentation behind.
-
-</details>
-<!-- oppenheimer:end starter -->
-
 ## License
 
 MIT

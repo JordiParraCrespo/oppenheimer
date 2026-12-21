@@ -38,9 +38,7 @@ sentence still holds:
   SegmentedControl's track. The composer keeps its own sizes, the user's
   call (`.agents/answers.md`). **A row of controls
   stands on one rung**, which the caller picks through each one's `size`; a
-  height written by hand on a control fails `pnpm check:control-heights`,
-  and the controls still off the ramp are the `control-height-campaign`
-  skill's ledger.
+  height written by hand on a control fails `pnpm check:control-heights`.
   **A form's fields stand at 34px**: `Input`, `DatePicker` and
   `FieldSelect`'s field look default to the `md` rung, and a `Chip` that is a
   field takes `size="md"`, so a label column of mixed controls reads as one

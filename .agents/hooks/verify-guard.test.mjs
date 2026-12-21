@@ -20,21 +20,15 @@ describe('what each check covers', () => {
     'apps/api/src/hosts/hosts.module.ts',
     'packages/shared/src/link/protocol.ts',
     'packages/backend/queue/src/index.ts',
-    // oppenheimer:begin runner
     'apps/runner/internal/link/link.go',
     'packages/go/ws/conn.go',
-    // oppenheimer:end runner
-    // oppenheimer:begin web
     'apps/web/src/features/sessions/list.tsx',
-    // oppenheimer:end web
   ])
     it(`runs ${path} on the stack`, () => assert.equal(stack(path), true));
   for (const path of [
     'apps/api/src/hosts/__tests__/hosts.spec.ts',
-    // oppenheimer:begin runner
     'apps/runner/internal/link/link_test.go',
     'apps/runner/README.md',
-    // oppenheimer:end runner
     'AGENTS.md',
     '.agents/skills/local-stack/SKILL.md',
   ])

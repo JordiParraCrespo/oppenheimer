@@ -33,7 +33,6 @@ added there and then given a page here.
 ## Depends on / used by
 
 Depends on `@oppenheimer/design-system-web` and, for the agent catalog,
-`@oppenheimer/shared`. Nothing depends on it; it is an
-optional app the starter prunes with `scripts/starter/features.json`.
+`@oppenheimer/shared`. Nothing depends on it.
 
 See [`AGENTS.md`](./AGENTS.md) for the conventions.

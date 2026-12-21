@@ -25,7 +25,6 @@ const args = Object.fromEntries(
     .filter((pair) => pair.length),
 );
 const APPS = {
-  // oppenheimer:begin web
   web: {
     dir: 'apps/web',
     features: 'src/features',
@@ -34,7 +33,6 @@ const APPS = {
     allow: ['public'],
     platform: 'web',
   },
-  // oppenheimer:end web
 };
 const app = APPS[args.app];
 if (!app || !args.module) {
@@ -92,10 +90,8 @@ for (const [kind, note] of Object.entries(KINDS)) {
 }
 const screen = args.screen ?? args.module;
 const component = screen.replace(/(^|-)([a-z])/g, (_, __, c) => c.toUpperCase());
-// oppenheimer:begin web
 const WEB_SCREEN = `import { PageHead } from '@oppenheimer/frontend-web';\nimport { useTranslation } from 'react-i18next';\nimport { ${component}Panel } from '@/features/${args.module}/sections/${screen}-panel';\n\n/** The ${screen} screen. Mount it from a route: \`component: () => <${component}Screen />\`. It composes; the section below fetches. */\nexport function ${component}Screen() {\n  const { t } = useTranslation();\n\n  return (\n    <>\n      <PageHead title={t('common.appName')} />\n      <${component}Panel />\n    </>\n  );\n}\n`;
 const WEB_SECTION = `import { useTranslation } from 'react-i18next';\n\n/**\n * The ${screen} pane.\n *\n * A query belongs to whatever draws its result, and that is not automatically\n * this file. Call it here when this pane renders the result; when one child\n * does — a cell waiting on its own row, a dialog that needs a list only while\n * it is open — the query goes in that child, not here with the value threaded\n * down. \`pnpm check:structure\` catches the single-consumer case; the rest is\n * judgement. See .agents/rules/frontend-architecture.md.\n */\nexport function ${component}Panel() {\n  const { t } = useTranslation();\n\n  return <p>{t('common.appName')}</p>;\n}\n`;
-// oppenheimer:end web
 writeFileSync(join(featureDir, 'screens', `${screen}.tsx`), WEB_SCREEN);
 writeFileSync(join(featureDir, 'sections', `${screen}-panel.tsx`), WEB_SECTION);
 console.log(

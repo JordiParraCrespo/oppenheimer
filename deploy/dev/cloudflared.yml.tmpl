@@ -18,12 +18,10 @@ ingress:
   - hostname: "*.${PREVIEW_HOSTNAME}"
     service: http://api:3011
   # previews:end
-  # oppenheimer:begin web
   # One origin: nginx serves the console and proxies /api (and its WebSockets:
   # the terminal relay and the runners' link) to the API.
   - hostname: ${DEV_HOSTNAME}
     service: http://web:3000
-  # oppenheimer:end web
   - hostname: ${DEV_HOSTNAME}
     service: http://api:3001
   - service: http_status:404

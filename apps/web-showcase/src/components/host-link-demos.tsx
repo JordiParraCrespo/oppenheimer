@@ -57,10 +57,8 @@ function Scrollback() {
  */
 export function fixCommands(host: string): [string, string][] {
   return [
-    // oppenheimer:begin runner
     [`If it stays offline, reinstall and start the runner on ${host}:`, 'oppenheimer-runner install'],
     ['To see what went wrong:', 'oppenheimer-runner status'],
-    // oppenheimer:end runner
   ];
 }
 

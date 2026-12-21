@@ -3,7 +3,6 @@
  * that today's call sites conform; these are the shapes that must fail and
  * the ones that must not.
  */
-// oppenheimer:begin web
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { skeletonSlabProblems } from './skeleton-shape.mjs';
@@ -125,4 +124,3 @@ test('a slab in a comment is not read', () => {
     [],
   );
 });
-// oppenheimer:end web

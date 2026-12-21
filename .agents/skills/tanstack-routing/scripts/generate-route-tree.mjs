@@ -20,9 +20,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
-// oppenheimer:begin web
 const appDir = resolve(repoRoot, process.argv[2] ?? 'apps/web');
-// oppenheimer:end web
 
 /** Pull one string/boolean option out of the app's TanStackRouterVite block. */
 const readOption = (source, key, fallback) => {

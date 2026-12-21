@@ -781,7 +781,6 @@ tombstone exists to prevent, so the answer is a refusal.
 An oversized event payload is **not** an error code: the append reports it per row,
 in the acknowledgement the runner reads, so one bad entry does not refuse a batch.
 
-<!-- oppenheimer:begin runner -->
 ## Automations
 
 An automation is a saved prompt, where it runs, and the triggers — a schedule or a
@@ -1722,7 +1721,6 @@ the host then waits Telegram's `retry_after`), or a send the host's pacing
 would hold more than five seconds (one a second to a chat, twenty a minute
 to a group); the detail says which.
 
-<!-- oppenheimer:end runner -->
 ## Domain invariants
 
 Exceptions raised by the DDD building blocks in `@oppenheimer/backend-ddd` surface
