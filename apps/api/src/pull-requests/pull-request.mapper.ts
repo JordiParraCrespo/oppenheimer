@@ -22,6 +22,8 @@ import {
   hoursBetween,
   median,
   periodOf,
+  reviewWaitOf,
+  timeToMergeOf,
 } from './domain/pull-request-analytics.policy';
 import { decideLane } from './domain/pull-request-lane.policy';
 import {
@@ -247,30 +249,14 @@ export class PullRequestMapper {
         ? (s.reviews.value?.find((r) => r.login === viewerLogin && r.submittedAt)?.submittedAt ??
           null)
         : null;
-    const firstReviewHours = (s: PullRequestRead) => {
-      if (!s.reviews.value) return null;
-      const first = s.reviews.value
-        .filter((r) => r.login !== s.pull.authorLogin && r.submittedAt)
-        .map((r) => r.submittedAt as string)
-        .sort()[0];
-      return first ? hoursBetween(s.pull.createdAt, first) : null;
-    };
-    const medianOf = (
-      filter: (s: PullRequestRead) => boolean,
-      measure: (s: PullRequestRead) => number | null,
-      at: (s: PullRequestRead) => string | null,
-    ) => {
-      const values = (period: 'current' | 'previous') =>
-        all
-          .filter((s) => filter(s) && periodOf(at(s), window) === period)
-          .map(measure)
-          .filter((v): v is number => v !== null);
-      return { value: median(values('current')), previous: median(values('previous')) };
-    };
+    const reviewFacts = all.map((s) => ({
+      createdAt: s.pull.createdAt,
+      authorLogin: s.pull.authorLogin,
+      headRef: s.pull.headRef,
+      reviews: s.reviews.value,
+    }));
     const created = (pull: GithubPullRequestSummary) => pull.createdAt;
     const merged = (pull: GithubPullRequestSummary) => pull.mergedAt;
-    const createdOf = (s: PullRequestRead) => s.pull.createdAt;
-    const mergedOf = (s: PullRequestRead) => s.pull.mergedAt;
     // One bar per day, or per week over a quarter, as the artboard draws it.
     const bucket = bucketOf(input.range);
     const barOfMoment = (at: string) => barOf(at, window, bucket);
@@ -307,21 +293,12 @@ export class PullRequestMapper {
       created: figure(created),
       merged: figure(merged),
       reviewedByYou: readFigure(reviewedAt),
-      waitForReview: medianOf(() => true, firstReviewHours, createdOf),
-      waitForReviewAgents: medianOf(
-        (s) => isSessionBranch(s.pull.headRef),
-        firstReviewHours,
-        createdOf,
-      ),
-      waitForReviewPeople: medianOf(
-        (s) => !isSessionBranch(s.pull.headRef),
-        firstReviewHours,
-        createdOf,
-      ),
-      timeToMerge: medianOf(
-        (s) => s.pull.mergedAt !== null,
-        (s) => hoursBetween(s.pull.createdAt, s.pull.mergedAt as string),
-        mergedOf,
+      waitForReview: reviewWaitOf(reviewFacts, window, 'all'),
+      waitForReviewAgents: reviewWaitOf(reviewFacts, window, 'agents'),
+      waitForReviewPeople: reviewWaitOf(reviewFacts, window, 'people'),
+      timeToMerge: timeToMergeOf(
+        all.map((s) => ({ createdAt: s.pull.createdAt, mergedAt: s.pull.mergedAt })),
+        window,
       ),
       days,
       bucket,
