@@ -1,0 +1,204 @@
+# The turn and model contracts, for a portable SDK
+
+What a host of the bots' loop reads and owes today, across the three
+packages that carry a turn:
+
+```
+backend-engine  ModelProvider → runTurn            ModelEvent → TurnEvent
+backend-agents  BotEngine (OwnBotEngine, the SDK engines, FakeBotEngine)
+                                                   TurnEvent → BotEngineEvent
+backend-llm     LlmService (engineLlm in agents)   BotEngineEvent → LlmCompletion | throw
+```
+
+The tests below are the authority. Each sentence here points at one, and a
+change that makes this document wrong fails it:
+
+- `engine/src/__tests__/portable-turn.contract.spec.ts`: the public entry,
+  over an in-memory `Transport` and in-memory tools.
+- `agents/src/__tests__/portable-contract.spec.ts`: the `BotEngine` port,
+  `complete` and `engineLlm`, in memory.
+- `agents/src/own/__tests__/own-bot-engine.spec.ts`: the own loop behind
+  the port, against a model on localhost.
+- `llm/src/llm.spec.ts`, "a completion that did not finish".
+
+It describes the code as it stands at REF-054. It decides nothing:
+`product/design/bots/engine.md` is where the engine's design is decided.
+
+## 1. Event ordering
+
+### One model call (`ModelProvider.stream`)
+
+Deltas come as the wire sends them: `text.delta`, `thinking.delta`,
+`tool_call.start`, `tool_call.delta`, `tool_call.end`. Then exactly one
+`done` comes last, carrying `reason`, the assistant `message` (complete
+parts only), the call's `usage` and, on `error`, a `ModelError`. Nothing
+throws (`runModelStream`).
+
+### One turn (`runTurn`)
+
+For a model call that writes text and calls a tool, then answers:
+
+```
+text.delta "Checking."
+writing                      ← tool_call.start
+writing                      ← tool_call.delta   (tool_call.end is not surfaced)
+usage { step, total }        ← the call's done
+text.done "Checking."        ← after usage, one per non-blank text part
+tool.started  c1
+tool.finished c1
+continue { reason: tool_results, step: 1 }
+text.delta "18°C."
+usage { step, total }
+text.done "18°C."
+end { reason: answered, messages, usage }
+```
+
+- `thinking.delta` streams, and thinking never becomes a `text.done`.
+- `tool.started` comes for every call of a batch before any of them
+  runs. The `tool.finished` events follow in call order.
+- `steered` follows the batch's last `tool.finished`, before `continue`,
+  whose reason is then `steered`.
+- `retrying { attempt, afterMs, error }` replaces a failed call that showed
+  no text. It has no `usage` event of its own.
+- `end` is last, exactly once.
+
+### One turn through the port (`BotEngine.run`, via `guardTurn`)
+
+`text.delta`, `text.done`, `tool.started`, `tool.finished`, `steered`
+(after its call's `tool.finished`), `retrying`, `compacted`, `working`, and
+then `usage` and `done`, in that order, with `done` exactly once and last.
+Anything after `done` is dropped. `OwnBotEngine` maps the turn as follows:
+
+| `TurnEvent`                         | `BotEngineEvent`                                        |
+| ----------------------------------- | ------------------------------------------------------- |
+| `text.delta`, `text.done`           | the same                                                |
+| `thinking.delta`, `writing`         | `working`, at most once per `BOT_ENGINE_WORKING_EVERY_MS` |
+| `retrying`                          | `working`, always                                       |
+| `tool.started`, `tool.finished`     | flattened to `callId`, `name`; output is the text parts joined by `\n`, `data` once |
+| `steered`                           | `steered { callId: afterCallId }`                       |
+| `usage` (per step)                  | dropped; one `usage` with the turn's total just before `done` |
+| `continue`                          | dropped                                                 |
+| `end`                               | `done`, mapped as in §2                                 |
+
+## 2. Outcomes
+
+| Model `StopReason` | Turn `EndReason` | Port `done`                                             | `complete` / `engineLlm`                     |
+| ------------------ | ---------------- | ------------------------------------------------------- | -------------------------------------------- |
+| `end_turn`, `tool_use` with no call | `answered` | `completed`                                  | resolves with the text                       |
+| `tool_use`         | goes on          |                                                         |                                              |
+| —                  | `max_steps`      | `max_steps`                                             | `BotCompletionError`, `failure: null`        |
+| `max_tokens`       | `max_tokens`     | `failed`, `failure: other`, "…cut off…"                 | `BotCompletionError`, `other`                |
+| `refused`          | `refused`, no `error` | `failed`, `failure: refused`                       | `BotCompletionError`, `refused`              |
+| `aborted`          | `stopped`        | `cancelled`                                             | `BotCompletionError`, `failure: null`        |
+| `error`            | `failed`, `error: ModelError` | `failed`, the kind's failure (below)       | `LlmRateLimitError` for `rate_limit`, else `BotCompletionError` |
+
+`ModelErrorKind` → `BotEngineFailure`: `rate_limited` → `rate_limit`
+with `rateLimit.resetAt`, or `usage_limit` when `outOfCredit`;
+`overloaded` and `network` → `unavailable`; `auth` → `credential`;
+`bad_request` → `refused`; `context_too_long` → `context`.
+
+**Refusal.** The words written before the refusal are kept, both in the
+turn's `messages` and as `text.done`. The answer's tool calls are dropped
+and never run. In `backend-llm`, a refusal is not an error at all: it
+resolves as a completion whose `finishReason` is the provider's own word
+(`refusal`, `content_filter`), as a cut-off does (`length`).
+
+**Cancellation.**
+- Mid-stream, the turn ends `stopped`, keeping the partial text, and the
+  transport sends nothing more.
+- During tools, the call that ran keeps its result, and every call not run
+  is answered as an error ("Not run: …"). The turn ends `stopped` without
+  calling the model again.
+- Through the port, `guardTurn` ends the stream with `cancelled` at once.
+  A `tool.started` may then have no `tool.finished`, so a host must not
+  assume the two come in pairs after a cancel.
+
+**Errors.**
+- A provider's refusal arrives as `end.error`, a `ModelError` whose
+  message has the key replaced.
+- A transport that never answered is `network`. It is retried while no
+  text was shown, and never once text was shown.
+- A port that throws, against its promise, ends the turn `failed` with
+  **no** `error` and zero usage. The cause is lost.
+
+## 3. Usage
+
+- A model call's `usage` counts cached input inside `inputTokens`.
+- A turn's `end.usage` and the last `usage.total` sum every call,
+  **including attempts that failed and were retried**, which have no
+  `usage` event. A host that bills by adding up the `usage.step` events
+  undercounts. It should read the total instead.
+- Through the port, `usage` comes once, with the total and
+  `context: { tokens: <the last call's input>, window: request.contextWindow }`.
+- `completeWithUsage` hands it back. **`engineLlm` drops it**:
+  `LlmCompletion.usage` and `finishReason` are always `null` there, while
+  `backend-llm`'s own services fill both.
+
+## 4. What is not supported
+
+- **Transports.** Every adapter declares `transports: ['http']`. The
+  `Transport` port takes `websocket`, but no adapter offers it yet.
+- **Context window.** `capabilities().contextWindow` is `null` for every
+  provider. The caller's catalog knows the window (`BotTurnRequest.contextWindow`).
+- **Images.** `glm` and `deepseek` read none. The caller must not send
+  them.
+- **Effort.** Each provider takes a subset (`effortFor` sends the highest
+  level at or below the one asked): `glm` low/medium/high, `deepseek`
+  low/high/max, `xai` and `gemini` up to xhigh, the rest all five.
+- **Prompt cache.** The Anthropic wire marks what to cache (`explicit`).
+  The OpenAI wires cache by themselves (`automatic`).
+- **Not on the own loop yet:** compaction (`compacted` never comes), the
+  engine's own tools (web search, a to-do list; `engineCapabilities(…, 'own')`
+  is empty), the next key or a fallback model, a Claude subscription's
+  token and a ChatGPT sign-in (`runsOnOwnLoop` sends those to the SDKs),
+  and a turn on a host.
+- **`complete` streams nothing.** It reads `text.done` only. An engine
+  that only sends deltas completes empty.
+- **`LlmService`** takes no tools and no stream, and `engineLlm` takes one
+  user message: no history, no `temperature`, no `maxTokens` (refused with
+  a `TypeError`).
+
+## 5. What the host is responsible for
+
+Today the host is the API.
+
+- **Credentials and endpoints.** It passes the key on every request
+  (never `process.env`). It checks a `baseUrl` a workspace can set before
+  passing it on (https, not private or loopback).
+- **Rate limits beyond a minute.** The turn waits out a dated limit within
+  `maxWaitMs`, 60 s. A longer one ends the turn with `resetAt`, and the
+  host must not call that key again before then. A queued job is delayed,
+  not retried.
+- **Ports that never throw.** A tool port and a steering port that throw
+  are caught, but the turn loses the cause (§2).
+- **Steering.** The host hands each message over once, from `take()`. A
+  failed `take` delivers nothing, and the messages wait for the next
+  turn. With no step left, `take` is not called.
+- **What a call made.** `tool.finished.data` reaches only the caller; the
+  model never sees it.
+- **The scratch directory.** The host creates and deletes it. `guardTurn`
+  replaces its path, and the key, in every text, input, output and error,
+  across delta boundaries.
+- **Billing.** The host reads the turn's total (§3).
+
+## 6. What a portable SDK must keep
+
+1. **One terminal event, last, and no throw**, at every layer: `done` per
+   model call, `end` per turn, `done` per port turn. A consumer needs no
+   `try`.
+2. **Every tool call kept in the conversation has exactly one result**,
+   in call order. An answer that ends the turn keeps none of its calls.
+3. **No retry once text was shown, or after a complete tool call**
+   (`ModelError.afterToolCall`).
+4. **The key never leaves in an event or an error**, including split
+   across deltas, nor the scratch path.
+5. **The `Transport` port is the seam.** Adapters never call `fetch`, so
+   a host's WebSocket or relay is a `Transport`, not a new adapter.
+6. **The mappings in §1 and §2 hold**, or change on purpose with their
+   tests. The `usage` and error gaps in §2 and §3 are today's behaviour,
+   not promises: closing one is a decision, with its test changed in the
+   same diff.
+7. **`guardTurn` is not exported.** An engine written against the bare
+   `BotEngine` class gets none of 1 or 4, and `complete` then trusts its
+   stream: one with no `done` resolves with whatever text came. A portable
+   SDK either exports the guard or applies it in the base class.

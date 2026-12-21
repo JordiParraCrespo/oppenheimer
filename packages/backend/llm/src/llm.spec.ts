@@ -340,6 +340,34 @@ describe('AnthropicLlmService', () => {
   });
 });
 
+// What breaks this: a caller treating every completion as the model's
+// answer, when `complete` hands a refusal or a cut-off back as one: only
+// `finishReason`, verbatim per provider, says which it was.
+describe('a completion that did not finish', () => {
+  it.each([
+    [
+      'anthropic',
+      { content: [{ type: 'text', text: 'I can’t.' }], stop_reason: 'refusal' },
+      'refusal',
+    ],
+    [
+      'openai-compatible',
+      { choices: [{ message: { content: 'I can’t.' }, finish_reason: 'content_filter' }] },
+      'content_filter',
+    ],
+    [
+      'openai-compatible',
+      { choices: [{ message: { content: 'I can’t.' }, finish_reason: 'length' }] },
+      'length',
+    ],
+  ] as const)('answers %s’s %o as a completion, not an error', async (provider, body, reason) => {
+    reply.body = body;
+    const llm = createLlmService({ provider, apiKey: 'sk', baseUrl, model: 'm' });
+    const completion = await llm.complete({ messages: [{ role: 'user', content: 'Hi' }] });
+    expect(completion).toMatchObject({ text: 'I can’t.', finishReason: reason });
+  });
+});
+
 describe('NoopLlmService', () => {
   it('refuses every call without touching the network', async () => {
     const error = await failure(new NoopLlmService().complete());

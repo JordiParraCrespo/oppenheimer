@@ -131,6 +131,11 @@ before the model reads it.
   error result's `data` carries `LOOP_GUARD_DATA_KEY: 'refused'`, so the
   caller can stop a turn that keeps running into it.
 
+How these events line up with the turn's and with `LlmService`, and the
+gaps between them (usage `engineLlm` drops, failures it throws outside
+`LlmError`), is `../engine/CONTRACT.md`, pinned by
+`src/__tests__/portable-contract.spec.ts`.
+
 ## The Claude engine
 
 Claude Code runs as a subprocess per turn, with:
