@@ -11,10 +11,10 @@ import { CloseSessionWindowCommand } from '../commands/close-session-window/clos
 import { CloseSessionWindowCommandHandler } from '../commands/close-session-window/close-session-window.command-handler';
 import { OpenSessionWindowCommand } from '../commands/open-session-window/open-session-window.command';
 import { OpenSessionWindowCommandHandler } from '../commands/open-session-window/open-session-window.command-handler';
-import type { WorkSessionRepositoryPort } from '../database/work-session.repository.port';
 import { WorkSessionEntity } from '../domain/work-session.entity';
 import { FindSessionWindowsQuery } from '../queries/find-session-windows/find-session-windows.query';
 import { FindSessionWindowsQueryHandler } from '../queries/find-session-windows/find-session-windows.query-handler';
+import { workSessionRepositoryFake } from './session-repository.spec-support';
 
 /**
  * The Terminal tab's three calls, at the handlers: each asks the session's own
@@ -52,9 +52,7 @@ describe('session window handlers', () => {
       slug: 'bold-otter-3f9a7k',
       agent: 'claude-code',
     });
-    const sessions = {
-      findOneById: vi.fn().mockResolvedValue(Some(work)),
-    } as unknown as WorkSessionRepositoryPort;
+    const sessions = workSessionRepositoryFake({ findOneById: async () => Some(work) });
     windows = {
       list: vi.fn(async () => outcome),
       open: vi.fn(async () => outcome),

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
+import { workSessionRepositoryFake } from '../../__tests__/session-repository.spec-support';
 import type { WorkSessionEntity } from '../../domain/work-session.entity';
 import { GithubPullWakesDomainEventHandler } from '../event-handlers/github-pull-wakes.domain-event-handler';
 import type { SessionOwnerGithubResolver } from '../session-owner-github.resolver';
@@ -12,8 +12,8 @@ import type { SessionWakesPort } from '../session-wakes.port';
  */
 
 function harness(watching: string[], ownerIds: string[] = ['5101']) {
-  const sessions = {
-    findWatchingPullForSystem: vi.fn().mockResolvedValue(
+  const sessions = workSessionRepositoryFake({
+    findWatchingPullForSystem: async () =>
       watching.map(
         (id) =>
           ({
@@ -22,8 +22,7 @@ function harness(watching: string[], ownerIds: string[] = ['5101']) {
             checkouts: [{ githubRepoId: '821374923', repositoryFullName: 'acme-labs/xrp-mobile' }],
           }) as unknown as WorkSessionEntity,
       ),
-    ),
-  } as unknown as WorkSessionRepositoryPort;
+  });
   const wakes = { schedule: vi.fn().mockResolvedValue(undefined) } as unknown as SessionWakesPort;
   const owners = {
     idsOf: vi.fn().mockResolvedValue(ownerIds),

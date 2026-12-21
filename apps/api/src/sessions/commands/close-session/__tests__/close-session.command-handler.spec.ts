@@ -1,8 +1,11 @@
 import { Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  type WorkSessionRepositoryFake,
+  workSessionRepositoryFake,
+} from '../../../__tests__/session-repository.spec-support';
 import type { SessionDispatchPort } from '../../../application/session-dispatch.port';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { CloseSessionCommand } from '../close-session.command';
@@ -20,9 +23,10 @@ const SCOPE = {
   grants: new Map(),
   bypass: false,
 };
+const APPENDED = { accepted: [], rejected: [], appended: [] };
 
 describe('CloseSessionCommandHandler', () => {
-  let sessions: { findOneById: ReturnType<typeof vi.fn>; appendEvents: ReturnType<typeof vi.fn> };
+  let sessions: WorkSessionRepositoryFake;
   let dispatch: { close: ReturnType<typeof vi.fn> };
   let handler: CloseSessionCommandHandler;
   let work: WorkSessionEntity;
@@ -36,15 +40,14 @@ describe('CloseSessionCommandHandler', () => {
       slug: 'bold-otter-3f9a7k',
       agent: 'claude-code',
     });
-    sessions = {
-      findOneById: vi.fn().mockResolvedValue(Some(work)),
-      appendEvents: vi.fn().mockResolvedValue(undefined),
-    };
+    sessions = workSessionRepositoryFake({
+      findOneById: async () => Some(work),
+      appendEvents: async () => APPENDED,
+    });
     dispatch = { close: vi.fn().mockResolvedValue({ delivered: true, hints: [] }) };
-    const repository = sessions as unknown as WorkSessionRepositoryPort;
     handler = new CloseSessionCommandHandler(
-      new SessionLoaderResolver(repository),
-      repository,
+      new SessionLoaderResolver(sessions),
+      sessions,
       dispatch as unknown as SessionDispatchPort,
     );
   });
@@ -76,7 +79,7 @@ describe('CloseSessionCommandHandler', () => {
       place: 'cloud',
     });
     sessions.findOneById.mockResolvedValue(Some(cloud));
-    sessions.appendEvents.mockImplementation(async (target: WorkSessionEntity, events) => {
+    sessions.appendEvents.mockImplementation(async (target, events) => {
       for (const [index, event] of events.entries()) {
         target.recordEvent({
           seq: index + 1,
@@ -85,6 +88,7 @@ describe('CloseSessionCommandHandler', () => {
           occurredAt: new Date(),
         });
       }
+      return APPENDED;
     });
 
     await expect(

@@ -5,9 +5,9 @@ import { Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HostAccessPort } from '../../../../hosts/application/host-access.port';
 import { HostErrors } from '../../../../hosts/domain/hosts.errors';
+import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import { AttachTicketFactory } from '../../../application/attach-ticket.factory';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
 import { previewAddressOf } from '../../../domain/session-preview.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { IssueSessionPreviewCommand } from '../issue-session-preview.command';
@@ -45,9 +45,7 @@ describe('IssueSessionPreviewCommandHandler', () => {
       slug: 'bold-otter-3f9a7k',
       agent: 'claude-code',
     });
-    const sessions = {
-      findOneById: vi.fn().mockResolvedValue(Some(work)),
-    } as unknown as WorkSessionRepositoryPort;
+    const sessions = workSessionRepositoryFake({ findOneById: async () => Some(work) });
     hosts = { assertUsable: vi.fn().mockResolvedValue({ probedTools: null }) };
     cache = { setIfAbsent: vi.fn().mockResolvedValue(true) };
     settings = { 'relay.previewBaseUrl': BASE };

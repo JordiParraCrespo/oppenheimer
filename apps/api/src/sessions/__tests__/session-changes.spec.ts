@@ -9,10 +9,10 @@ import type {
   SessionChangesPort,
 } from '../application/session-changes.port';
 import { SessionLoaderResolver } from '../application/session-loader.resolver';
-import type { WorkSessionRepositoryPort } from '../database/work-session.repository.port';
 import { WorkSessionEntity } from '../domain/work-session.entity';
 import { FindSessionChangesQuery } from '../queries/find-session-changes/find-session-changes.query';
 import { FindSessionChangesQueryHandler } from '../queries/find-session-changes/find-session-changes.query-handler';
+import { workSessionRepositoryFake } from './session-repository.spec-support';
 
 /**
  * The Review's read of a session's changes: asked of the session's own host
@@ -46,9 +46,7 @@ describe('reading a session’s changes', () => {
       slug: 'bold-otter-3f9a7k',
       agent: 'claude-code',
     });
-    const sessions = {
-      findOneById: vi.fn().mockResolvedValue(Some(work)),
-    } as unknown as WorkSessionRepositoryPort;
+    const sessions = workSessionRepositoryFake({ findOneById: async () => Some(work) });
     read = vi.fn(async () => outcome);
     loader = new SessionLoaderResolver(sessions);
     hosts = { assertUsable: vi.fn().mockResolvedValue({}) } as unknown as HostAccessPort;

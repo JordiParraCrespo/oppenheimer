@@ -2,7 +2,7 @@ import { AppError } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
 import type { CloudRunsPort } from '../../../cloud-agents/application/cloud-runs.port';
 import { CloudAgentErrors } from '../../../cloud-agents/domain/cloud-agents.errors';
-import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
+import { workSessionRepositoryFake } from '../../__tests__/session-repository.spec-support';
 import { SessionCloudRunEntity } from '../../domain/session-cloud-run.entity';
 import { mintSessionSlug } from '../../domain/session-slug.policy';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
@@ -43,11 +43,11 @@ function cloudSession(minutesAgo: number, status: 'running' | 'finished' = 'runn
 
 function setup(read: CloudRunsPort['read']) {
   const runs: CloudRunsPort = { launch: vi.fn(), read: vi.fn(read) };
-  const sessions: Pick<WorkSessionRepositoryPort, 'saveCloudRunIf' | 'appendEvents'> = {
-    saveCloudRunIf: vi.fn().mockResolvedValue(true),
-    appendEvents: vi.fn(),
-  };
-  const resolver = new CloudSessionSyncResolver(runs, sessions as WorkSessionRepositoryPort);
+  const sessions = workSessionRepositoryFake({
+    saveCloudRunIf: async () => true,
+    appendEvents: async () => ({ accepted: [], rejected: [], appended: [] }),
+  });
+  const resolver = new CloudSessionSyncResolver(runs, sessions);
   return { resolver, runs, sessions };
 }
 
@@ -85,7 +85,7 @@ describe('CloudSessionSyncResolver', () => {
 
     expect(sessions.saveCloudRunIf).toHaveBeenCalledWith(session.cloudRun, 'run-1');
     expect(session.cloudRun).toMatchObject({ status: 'finished', branch: 'cursor/fix' });
-    expect(vi.mocked(sessions.appendEvents).mock.calls[0][1].map((e) => e.idempotencyKey)).toEqual([
+    expect(sessions.appendEvents.mock.calls[0][1].map((e) => e.idempotencyKey)).toEqual([
       'cloud:run-1:started',
       'cloud:run-1:observed:done',
     ]);

@@ -1,10 +1,13 @@
 import type { CacheService } from '@oppenheimer/backend-cache';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  type WorkSessionRepositoryFake,
+  workSessionRepositoryFake,
+} from '../../../__tests__/session-repository.spec-support';
 import { AttachTicketFactory } from '../../../application/attach-ticket.factory';
 import { SessionShareAccessResolver } from '../../../application/session-share-access.resolver';
 import type { SessionShareRepositoryPort } from '../../../database/session-share.repository.port';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
 import { SessionShareEntity } from '../../../domain/session-share.entity';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { IssueSharedAttachTicketCommand } from '../issue-shared-attach-ticket.command';
@@ -33,7 +36,7 @@ describe('IssueSharedAttachTicketCommandHandler', () => {
   let work: WorkSessionEntity;
   let share: SessionShareEntity;
   let shares: { findOneBySlug: ReturnType<typeof vi.fn> };
-  let sessions: { findOneByIdForMachine: ReturnType<typeof vi.fn> };
+  let sessions: WorkSessionRepositoryFake;
   let cache: { setIfAbsent: ReturnType<typeof vi.fn> };
   let handler: IssueSharedAttachTicketCommandHandler;
 
@@ -46,13 +49,10 @@ describe('IssueSharedAttachTicketCommandHandler', () => {
       settings: { audience: 'link', access: 'read', lifetime: '24h' },
     });
     shares = { findOneBySlug: vi.fn().mockResolvedValue(Some(share)) };
-    sessions = { findOneByIdForMachine: vi.fn().mockResolvedValue(Some(work)) };
+    sessions = workSessionRepositoryFake({ findOneByIdForMachine: async () => Some(work) });
     cache = { setIfAbsent: vi.fn().mockResolvedValue(true) };
     handler = new IssueSharedAttachTicketCommandHandler(
-      new SessionShareAccessResolver(
-        shares as unknown as SessionShareRepositoryPort,
-        sessions as unknown as WorkSessionRepositoryPort,
-      ),
+      new SessionShareAccessResolver(shares as unknown as SessionShareRepositoryPort, sessions),
       new AttachTicketFactory(cache as unknown as CacheService),
     );
   });

@@ -4,9 +4,9 @@ import { Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HostAccessPort } from '../../../../hosts/application/host-access.port';
 import { HostErrors } from '../../../../hosts/domain/hosts.errors';
+import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import { AttachTicketFactory } from '../../../application/attach-ticket.factory';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { IssueAttachTicketCommand } from '../issue-attach-ticket.command';
 import { IssueAttachTicketCommandHandler } from '../issue-attach-ticket.command-handler';
@@ -44,9 +44,7 @@ describe('IssueAttachTicketCommandHandler', () => {
 
   beforeEach(() => {
     work = session();
-    const sessions = {
-      findOneById: vi.fn().mockResolvedValue(Some(work)),
-    } as unknown as WorkSessionRepositoryPort;
+    const sessions = workSessionRepositoryFake({ findOneById: async () => Some(work) });
     hosts = { assertUsable: vi.fn().mockResolvedValue({ probedTools: null }) };
     cache = { setIfAbsent: vi.fn().mockResolvedValue(true) };
     handler = new IssueAttachTicketCommandHandler(

@@ -5,14 +5,14 @@
  * so a read or write the resolver did not make before fails here by name.
  */
 import { None } from 'oxide.ts';
-import type { UserRepositoryPort } from '../../../users/database/user.repository.port';
 import 'reflect-metadata';
-import { describe, expect, it, type Mock, vi } from 'vitest';
-import type { SessionTerminalWatchRepositoryPort } from '../../database/session-terminal-watch.repository.port';
-import type {
-  HostSessionRow,
-  WorkSessionRepositoryPort,
-} from '../../database/work-session.repository.port';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  sessionTerminalWatchRepositoryFake,
+  userRepositoryFake,
+  workSessionRepositoryFake,
+} from '../../__tests__/session-repository.spec-support';
+import type { HostSessionRow } from '../../database/work-session.repository.port';
 import { SessionTerminalWatchEntity } from '../../domain/session-terminal-watch.entity';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
 import type { CloudFilesPort } from '../cloud-files.port';
@@ -54,107 +54,6 @@ function deleting(state: 'starting' | 'open', acceptUnpushedWork: boolean): Work
   return entity;
 }
 
-/** A port whose every method is a `vi.fn` of its own signature. */
-type Fake<Port> = {
-  [K in keyof Port]: Port[K] extends (...args: infer A) => infer R
-    ? Mock<(...args: A) => R>
-    : never;
-};
-
-/** Throws for a method the test gave no answer, naming the port and the method. */
-function unexpected(port: string, method: string) {
-  return (): never => {
-    throw new Error(`${port}.${method} was called, and this test did not expect it`);
-  };
-}
-
-/**
- * Every method of the port is listed, so one added there does not compile here
- * until it is; only those a test answers do anything.
- */
-function workSessionRepositoryFake(
-  answers: Partial<WorkSessionRepositoryPort>,
-): Fake<WorkSessionRepositoryPort> {
-  const none = (method: keyof WorkSessionRepositoryPort) =>
-    unexpected('WorkSessionRepositoryPort', method);
-  return {
-    findUnresolvedForHostForMachine: vi.fn(
-      answers.findUnresolvedForHostForMachine ?? none('findUnresolvedForHostForMachine'),
-    ),
-    findRunningOnHostForSystem: vi.fn(
-      answers.findRunningOnHostForSystem ?? none('findRunningOnHostForSystem'),
-    ),
-    findUnresolvedOnHostForSystem: vi.fn(
-      answers.findUnresolvedOnHostForSystem ?? none('findUnresolvedOnHostForSystem'),
-    ),
-    findWatchingPullForSystem: vi.fn(
-      answers.findWatchingPullForSystem ?? none('findWatchingPullForSystem'),
-    ),
-    findBotsOnBranchForSystem: vi.fn(
-      answers.findBotsOnBranchForSystem ?? none('findBotsOnBranchForSystem'),
-    ),
-    countRunningByHost: vi.fn(answers.countRunningByHost ?? none('countRunningByHost')),
-    countRunningChildrenForMachine: vi.fn(
-      answers.countRunningChildrenForMachine ?? none('countRunningChildrenForMachine'),
-    ),
-    eraseWorkspace: vi.fn(answers.eraseWorkspace ?? none('eraseWorkspace')),
-    createIfUnclaimed: vi.fn(answers.createIfUnclaimed ?? none('createIfUnclaimed')),
-    saveCloudRunIf: vi.fn(answers.saveCloudRunIf ?? none('saveCloudRunIf')),
-    appendEvents: vi.fn(answers.appendEvents ?? none('appendEvents')),
-    appendEventsIf: vi.fn(answers.appendEventsIf ?? none('appendEventsIf')),
-    appendConversationName: vi.fn(answers.appendConversationName ?? none('appendConversationName')),
-    appendEventsForHost: vi.fn(answers.appendEventsForHost ?? none('appendEventsForHost')),
-    appendMove: vi.fn(answers.appendMove ?? none('appendMove')),
-    insertCheckout: vi.fn(answers.insertCheckout ?? none('insertCheckout')),
-    retireCheckout: vi.fn(answers.retireCheckout ?? none('retireCheckout')),
-    findAllPaginated: vi.fn(answers.findAllPaginated ?? none('findAllPaginated')),
-    search: vi.fn(answers.search ?? none('search')),
-    findOneById: vi.fn(answers.findOneById ?? none('findOneById')),
-    hasCloudSessionFor: vi.fn(answers.hasCloudSessionFor ?? none('hasCloudSessionFor')),
-    findCloudByCloudIds: vi.fn(answers.findCloudByCloudIds ?? none('findCloudByCloudIds')),
-    findOneByIdempotencyKey: vi.fn(
-      answers.findOneByIdempotencyKey ?? none('findOneByIdempotencyKey'),
-    ),
-    findOneByIdForMachine: vi.fn(answers.findOneByIdForMachine ?? none('findOneByIdForMachine')),
-    findFirstPrompt: vi.fn(answers.findFirstPrompt ?? none('findFirstPrompt')),
-    findConversationNameMark: vi.fn(
-      answers.findConversationNameMark ?? none('findConversationNameMark'),
-    ),
-    findEvents: vi.fn(answers.findEvents ?? none('findEvents')),
-    findLatestEvents: vi.fn(answers.findLatestEvents ?? none('findLatestEvents')),
-    countUnresolvedForProject: vi.fn(
-      answers.countUnresolvedForProject ?? none('countUnresolvedForProject'),
-    ),
-    findRecentFolders: vi.fn(answers.findRecentFolders ?? none('findRecentFolders')),
-  };
-}
-
-function terminalWatchRepositoryFake(
-  answers: Partial<SessionTerminalWatchRepositoryPort>,
-): Fake<SessionTerminalWatchRepositoryPort> {
-  const none = (method: keyof SessionTerminalWatchRepositoryPort) =>
-    unexpected('SessionTerminalWatchRepositoryPort', method);
-  return {
-    insert: vi.fn(answers.insert ?? none('insert')),
-    findForSessions: vi.fn(answers.findForSessions ?? none('findForSessions')),
-    findOne: vi.fn(answers.findOne ?? none('findOne')),
-    recordMatches: vi.fn(answers.recordMatches ?? none('recordMatches')),
-    delete: vi.fn(answers.delete ?? none('delete')),
-  };
-}
-
-function userRepositoryFake(answers: Partial<UserRepositoryPort>): Fake<UserRepositoryPort> {
-  const none = (method: keyof UserRepositoryPort) => unexpected('UserRepositoryPort', method);
-  return {
-    insert: vi.fn(answers.insert ?? none('insert')),
-    save: vi.fn(answers.save ?? none('save')),
-    findOneById: vi.fn(answers.findOneById ?? none('findOneById')),
-    delete: vi.fn(answers.delete ?? none('delete')),
-    findOneByEmail: vi.fn(answers.findOneByEmail ?? none('findOneByEmail')),
-    findUsers: vi.fn(answers.findUsers ?? none('findUsers')),
-  };
-}
-
 function harness(rows: HostSessionRow[], watches: SessionTerminalWatchEntity[] = []) {
   let minted = 0;
   const cloudFiles = {
@@ -176,7 +75,9 @@ function harness(rows: HostSessionRow[], watches: SessionTerminalWatchEntity[] =
     close: vi.fn().mockResolvedValue({ delivered: true, hints: [] }),
     watchTerminal: vi.fn().mockResolvedValue({ delivered: true, hints: [] }),
   } as unknown as SessionDispatchPort;
-  const terminalWatches = terminalWatchRepositoryFake({ findForSessions: async () => watches });
+  const terminalWatches = sessionTerminalWatchRepositoryFake({
+    findForSessions: async () => watches,
+  });
   const launches = new SessionLaunchSpecFactory(
     {
       slugOf: vi.fn().mockResolvedValue('jordi'),

@@ -6,8 +6,8 @@ import type { SessionSpawnMessage } from '@oppenheimer/shared/protocol';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import type { WorkspaceLookupPort } from '../../../organizations/application/workspace-lookup.port';
+import { workSessionRepositoryFake } from '../../__tests__/session-repository.spec-support';
 import type { CreateSessionCommand } from '../../commands/create-session/create-session.command';
-import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
 import { SessionCheckoutEntity } from '../../domain/session-checkout.entity';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
 import { SessionSpawnResolver } from '../session-spawn.resolver';
@@ -61,13 +61,13 @@ function ask(overrides: Partial<SessionSpawnMessage> = {}): SessionSpawnMessage 
 
 function harness(rows: WorkSessionEntity[], runningChildren = 0) {
   const byId = new Map(rows.map((row) => [row.id, row]));
-  const sessions = {
-    findOneByIdForMachine: vi.fn(async (id: string) => {
+  const sessions = workSessionRepositoryFake({
+    findOneByIdForMachine: async (id) => {
       const row = byId.get(id);
       return row ? Some(row) : None;
-    }),
-    countRunningChildrenForMachine: vi.fn(async () => runningChildren),
-  } as unknown as WorkSessionRepositoryPort;
+    },
+    countRunningChildrenForMachine: async () => runningChildren,
+  });
   const scopes = {
     resolve: vi.fn(async () => ({ userId: 'owner', organizationId: 'org' })),
   } as unknown as ScopeResolverPort;

@@ -1,8 +1,8 @@
 import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import type { SessionDispatchPort } from '../../../application/session-dispatch.port';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { PasteSessionImageCommand } from '../paste-session-image.command';
@@ -39,9 +39,7 @@ function harness(
   session: WorkSessionEntity,
   outcome: { delivered: boolean; hints: string[] } = { delivered: true, hints: [] },
 ) {
-  const sessions = {
-    findOneById: vi.fn().mockResolvedValue(Some(session)),
-  } as unknown as WorkSessionRepositoryPort;
+  const sessions = workSessionRepositoryFake({ findOneById: async () => Some(session) });
   const dispatch = {
     pasteFile: vi.fn().mockResolvedValue(outcome),
   } as unknown as SessionDispatchPort;

@@ -2,11 +2,11 @@ import { MAX_SESSION_CHECKOUTS } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import type { ProjectLookupPort } from '../../../../projects/application/project-lookup.port';
+import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import type { SessionDispatchPort } from '../../../application/session-dispatch.port';
 import type { SessionLaunchSpecFactory } from '../../../application/session-launch.factory';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
 import type { SessionPlanFactory } from '../../../application/session-plan.factory';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
 import { SessionCheckoutEntity } from '../../../domain/session-checkout.entity';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { AddCheckoutCommand } from '../add-checkout.command';
@@ -54,10 +54,9 @@ function sessionWithRepositories(count: number) {
 }
 
 function harness(work: WorkSessionEntity) {
-  const sessions = {
-    findOneById: vi.fn().mockResolvedValue(Some(work)),
-    insertCheckout: vi.fn().mockResolvedValue(undefined),
-  } as unknown as WorkSessionRepositoryPort;
+  // A refused add writes nothing, so `insertCheckout` is left unanswered: reaching
+  // it throws, naming itself.
+  const sessions = workSessionRepositoryFake({ findOneById: async () => Some(work) });
   const added = checkoutOf(work, 99);
   const plan = {
     attachCheckout: vi.fn().mockResolvedValue(added),
