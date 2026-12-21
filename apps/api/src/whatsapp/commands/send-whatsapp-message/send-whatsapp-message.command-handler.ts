@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Duration, Time } from '@oppenheimer/backend-core';
 import { WHATSAPP_SENDS_PER_DAY } from '@oppenheimer/shared';
 import type { WhatsappDevicePort } from '../../application/whatsapp-device.port';
 import { WhatsappSendGuardResolver } from '../../application/whatsapp-send-guard.resolver';
@@ -16,8 +16,6 @@ import {
 } from '../../whatsapp.di-tokens';
 import { WhatsappMessageMapper } from '../../whatsapp-message.mapper';
 import { SendWhatsappMessageCommand } from './send-whatsapp-message.command';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Sends a bot's message from one of its owner's numbers: only while the device
@@ -50,7 +48,8 @@ export class SendWhatsappMessageCommandHandler
     if (found.isNone()) throw new AppError(WhatsappErrors.ACCOUNT_NOT_FOUND);
     const account = found.unwrap();
     const ref = { organizationId: account.organizationId, accountId: account.id };
-    const sentToday = await this.messages.countBotSendsSince(ref, new Date(Date.now() - DAY_MS));
+    const since = Time.now().subtract(Duration.days(1)).toDate();
+    const sentToday = await this.messages.countBotSendsSince(ref, since);
     const refusal = whatsappSendRefusal(account.status, sentToday, WHATSAPP_SENDS_PER_DAY);
     if (refusal === 'not_connected') {
       throw new AppError(WhatsappErrors.NOT_CONNECTED, {
