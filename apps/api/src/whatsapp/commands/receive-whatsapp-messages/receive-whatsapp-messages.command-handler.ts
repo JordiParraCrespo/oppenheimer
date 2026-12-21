@@ -1,5 +1,6 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { WHATSAPP_MESSAGES_KEPT_MAX, WHATSAPP_RETENTION_DAYS } from '@oppenheimer/shared';
 import { WhatsappAnswerResolver } from '../../application/whatsapp-answer.resolver';
 import type { WhatsappAccountRepositoryPort } from '../../database/whatsapp-account.repository.port';
@@ -10,8 +11,6 @@ import { ReceiveWhatsappMessagesCommand } from './receive-whatsapp-messages.comm
 
 /** Old messages one intake deletes at most, so a batch never waits on a long purge. */
 export const WHATSAPP_PRUNE_BATCH = 500;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Keeps what a host's number saw, and answers the outbox keys the host may
@@ -58,7 +57,7 @@ export class ReceiveWhatsappMessagesCommandHandler
     const ref = { organizationId: account.organizationId, accountId: account.id };
     await this.messages.pruneBefore(
       ref,
-      new Date(Date.now() - WHATSAPP_RETENTION_DAYS * DAY_MS),
+      Time.now().subtract(Duration.days(WHATSAPP_RETENTION_DAYS)).toDate(),
       WHATSAPP_PRUNE_BATCH,
     );
     await this.messages.pruneBeyond(ref, WHATSAPP_MESSAGES_KEPT_MAX, WHATSAPP_PRUNE_BATCH);
