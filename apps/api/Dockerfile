@@ -13,6 +13,7 @@ COPY packages/auth/package.json ./packages/auth/
 COPY packages/shared/package.json ./packages/shared/
 COPY packages/tsconfig/package.json ./packages/tsconfig/
 COPY packages/env/package.json ./packages/env/
+COPY packages/math/package.json ./packages/math/
 COPY packages/translations/package.json ./packages/translations/
 COPY packages/backend/authz/package.json ./packages/backend/authz/
 COPY packages/backend/core/package.json ./packages/backend/core/
