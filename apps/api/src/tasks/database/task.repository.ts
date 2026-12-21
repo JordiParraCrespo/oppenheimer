@@ -3,12 +3,13 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import type { TaskStatus } from '@oppenheimer/shared';
+import type { PlanSummaryTask } from '@oppenheimer/shared/plan';
 import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, In, Repository, type SelectQueryBuilder } from 'typeorm';
 import type { TaskEntity, TaskSessionLink } from '../domain/task.entity';
 import { rankBetween } from '../domain/task-rank.policy';
 import { PlanEventMapper } from '../plan-event.mapper';
-import { TaskMapper } from '../task.mapper';
+import { SUMMARY_COLUMNS, TaskMapper } from '../task.mapper';
 import { TaskResource } from '../tasks.resource';
 import { PlanEventOrmEntity } from './plan-event.orm-entity';
 import { TaskOrmEntity } from './task.orm-entity';
@@ -62,13 +63,13 @@ export class TaskRepository
     super();
   }
 
-  async findAll(scope: AccessScope, filter: TaskListFilter): Promise<TaskEntity[]> {
+  async findSummaryTasks(scope: AccessScope, filter: TaskListFilter): Promise<PlanSummaryTask[]> {
     const records = await this.listQuery(scope, filter)
+      .select(SUMMARY_COLUMNS.map((column) => `task.${column}`))
       .orderBy('task.status', 'ASC')
       .addOrderBy('task.rank', 'ASC')
       .getMany();
-    const links = await this.linksOf(records);
-    return records.map((record) => this.mapper.toDomain(record, links.get(record.id)));
+    return records.map((record) => this.mapper.toSummaryTask(record));
   }
 
   async findPage(

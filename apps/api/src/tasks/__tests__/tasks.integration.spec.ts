@@ -5,8 +5,8 @@ import {
   OutboxMessageSchema,
   OutboxService,
 } from '@oppenheimer/backend-ddd';
-import { type TodoDayTask, todoReasonsOf } from '@oppenheimer/shared/plan';
-import { DataSource } from 'typeorm';
+import { summarizePlan, type TodoDayTask, todoReasonsOf } from '@oppenheimer/shared/plan';
+import { DataSource, type Logger } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { MilestoneOrmEntity } from '../database/milestone.orm-entity';
 import { MilestoneRepository } from '../database/milestone.repository';
@@ -41,6 +41,8 @@ describe('tasks: the board (integration)', () => {
   let userId: string;
   let projectId: string;
   let otherProjectId: string;
+  /** The SQL statements sent while set; see `statementsOf`. */
+  let recording: string[] | null = null;
 
   const scope = (): AccessScope => ({
     userId,
@@ -64,6 +66,14 @@ describe('tasks: the board (integration)', () => {
         OutboxMessageSchema,
       ],
       synchronize: false,
+      logger: {
+        logQuery: (query) => recording?.push(query),
+        logQueryError: () => {},
+        logQuerySlow: () => {},
+        logSchemaBuild: () => {},
+        logMigration: () => {},
+        log: () => {},
+      } satisfies Logger,
     });
     await dataSource.initialize();
     const outbox = new OutboxService(dataSource);
@@ -170,6 +180,17 @@ describe('tasks: the board (integration)', () => {
   /** Every task the filter keeps, as one page as large as the API allows. */
   const listed = async (filter: TaskListFilter, within = scope()) =>
     (await tasks.findPage(within, filter, 200)).items;
+
+  /** What `run` answers, and every SQL statement it sent. */
+  async function statementsOf<T>(run: () => Promise<T>): Promise<{ result: T; sql: string[] }> {
+    recording = [];
+    try {
+      const result = await run();
+      return { result, sql: recording };
+    } finally {
+      recording = null;
+    }
+  }
 
   const column = async (status: TaskEntity['status']) =>
     (await listed({ statuses: [status] })).map((t) => t.title);
@@ -1289,5 +1310,97 @@ describe('tasks: the board (integration)', () => {
     );
     expect(sessionsOf(across.items)).toEqual({ busy: [first, second], elsewhere: [theirs] });
     expect((await tasks.findOneById(everywhere, elsewhere.id)).unwrap().sessions).toHaveLength(1);
+  });
+  it('reads the plan summary’s tasks in one statement, without their sessions, as the full read gives them', async () => {
+    const goal = MilestoneEntity.createNew({
+      organizationId,
+      projectId,
+      name: 'Beta',
+      startDate: null,
+      targetDate: '2026-12-20',
+      createdByUserId: userId,
+      actor: userActor(userId),
+    });
+    await milestones.insert(goal);
+    await add('in the milestone', 'done', goal.id);
+    const doing = await add('started', 'todo', goal.id);
+    await tasks.attach(
+      doing,
+      {
+        sessionId: await insertSession(),
+        origin: 'started',
+        linkedByUserId: userId,
+        linkedAt: new Date(),
+      },
+      'todo',
+    );
+    const blocked = await add('waiting', 'review');
+    blocked.block('Which logo?');
+    blocked.edit({ dueDate: '2026-12-01' });
+    await tasks.saveFields(blocked);
+    const late = await add('late');
+    late.edit({ dueDate: '2026-12-02' });
+    await tasks.saveFields(late);
+    await add('unassigned and done', 'done');
+    const archived = TaskEntity.createNew({
+      organizationId,
+      projectId: otherProjectId,
+      milestoneId: null,
+      status: 'todo',
+      title: 'in an archived project',
+      createdByUserId: userId,
+      actor: userActor(userId),
+      origin: 'person',
+    });
+    await tasks.insert(archived, { status: 'todo', after: { kind: 'last' } });
+    await dataSource.query(`UPDATE project SET "archivedAt" = now() WHERE id = $1`, [
+      otherProjectId,
+    ]);
+    const home = { organizationId, scope: scope() };
+
+    // Another workspace's task, which no read of this one may count.
+    organizationId = randomUUID();
+    await dataSource.query(
+      `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Globex', $2)`,
+      [organizationId, `globex-${organizationId.slice(0, 8)}`],
+    );
+    projectId = await insertProject('beacon');
+    await add('theirs');
+    const empty: AccessScope = { ...home.scope, organizationId: randomUUID() };
+
+    const asSummary = (read: TaskEntity[]) =>
+      read.map(({ id, projectId, milestoneId, status, title, dueDate, blockedReason }) => ({
+        id,
+        projectId,
+        milestoneId,
+        status,
+        title,
+        dueDate,
+        blockedReason,
+      }));
+    const today = '2026-12-10';
+    for (const filter of [{}, { projectId: otherProjectId }]) {
+      const full = asSummary(await listed(filter, home.scope));
+      const { result, sql } = await statementsOf(() => tasks.findSummaryTasks(home.scope, filter));
+      expect(result).toEqual(full);
+      expect(sql).toHaveLength(1);
+      expect(sql[0]).not.toContain('task_session');
+      expect(summarizePlan(result, [], today)).toEqual(summarizePlan(full, [], today));
+    }
+    const everything = await tasks.findSummaryTasks(home.scope, {});
+    expect(everything.map((task) => task.title)).toEqual([
+      'started',
+      'in the milestone',
+      'unassigned and done',
+      'waiting',
+      'late',
+      'in an archived project',
+    ]);
+    expect(everything.find((task) => task.title === 'waiting')).toMatchObject({
+      milestoneId: null,
+      blockedReason: 'Which logo?',
+      dueDate: '2026-12-01',
+    });
+    expect(await tasks.findSummaryTasks(empty, {})).toEqual([]);
   });
 });
