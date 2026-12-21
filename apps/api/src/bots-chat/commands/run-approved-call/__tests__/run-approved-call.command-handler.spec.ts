@@ -4,21 +4,22 @@ import { None, Some } from 'oxide.ts';
 import { z } from 'zod/v4';
 import type { BotRepositoryPort } from '../../../../bots/database/bot.repository.port';
 import { BotEntity } from '../../../../bots/domain/bot.entity';
+import {
+  botApprovalRepositoryFake,
+  botStreamFake,
+  botTurnRepositoryFake,
+  watchUnexpectedCalls,
+} from '../../../__tests__/bot-chat-ports.spec-support';
 import { BotApprovedCallResolver } from '../../../application/bot-approved-call.resolver';
 import type { BotOwnerPermissionsResolver } from '../../../application/bot-owner-permissions.resolver';
 import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
 import { BotPermissionsResolver } from '../../../application/bot-permissions.resolver';
 import { type BotToolArea, defineBotTool } from '../../../application/bot-tool.factory';
 import { BotToolboxFactory } from '../../../application/bot-toolbox.factory';
-import type {
-  BotApprovalEffects,
-  BotApprovalRepositoryPort,
-} from '../../../database/bot-approval.repository.port';
-import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
+import type { BotApprovalEffects } from '../../../database/bot-approval.repository.port';
 import { BotApprovalEntity } from '../../../domain/bot-approval.entity';
 import { NO_PERMISSIONS } from '../../../domain/bot-tool-permission.policy';
 import { BotTurnEntity } from '../../../domain/bot-turn.entity';
-import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
 import { RunApprovedCallCommand } from '../run-approved-call.command';
 import { RunApprovedCallCommandHandler } from '../run-approved-call.command-handler';
 
@@ -34,6 +35,8 @@ import { RunApprovedCallCommandHandler } from '../run-approved-call.command-hand
  */
 const OWNER = 'owner-1';
 const SESSION = '0b6c3f0e-5a7d-4c1e-9f2a-1d2e3f4a5b6c';
+
+const watched = watchUnexpectedCalls();
 
 function setup(
   options: {
@@ -103,21 +106,19 @@ function setup(
     resolve: vi.fn(async () => emptyScope(OWNER, 'org-1')),
   } as unknown as BotOwnerScopeResolver;
 
-  const approvals = {
-    findForRun: vi.fn(async () => Some(approval)),
-    saveTransition: vi.fn(
-      async (_approval: BotApprovalEntity, _effects?: BotApprovalEffects) => true,
-    ),
-  } satisfies Partial<BotApprovalRepositoryPort>;
+  const approvals = watched(
+    botApprovalRepositoryFake({
+      findForRun: async () => Some(approval),
+      saveTransition: async () => true,
+    }),
+  );
   const bots = { findForTurn: vi.fn(async () => Some(bot)) } satisfies Partial<BotRepositoryPort>;
-  const turns = {
-    findForRun: vi.fn(async () => Some(asked)),
-  } satisfies Partial<BotTurnRepositoryPort>;
-  const stream: BotStreamPort = { publish: vi.fn(async () => undefined), subscribe: vi.fn() };
+  const turns = watched(botTurnRepositoryFake({ findForRun: async () => Some(asked) }));
+  const stream = watched(botStreamFake({ publish: async () => undefined }));
   const handler = new RunApprovedCallCommandHandler(
-    approvals as unknown as BotApprovalRepositoryPort,
+    approvals,
     bots as unknown as BotRepositoryPort,
-    turns as unknown as BotTurnRepositoryPort,
+    turns,
     stream,
     new BotApprovedCallResolver(
       owners,

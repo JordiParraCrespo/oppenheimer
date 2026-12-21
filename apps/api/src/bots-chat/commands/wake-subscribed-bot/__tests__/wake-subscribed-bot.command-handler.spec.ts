@@ -13,25 +13,28 @@ import type { BotEntity } from '../../../../bots/domain/bot.entity';
 import { SessionErrors } from '../../../../sessions/domain/sessions.errors';
 import type { WorkSessionEntity } from '../../../../sessions/domain/work-session.entity';
 import { FindSessionQuery } from '../../../../sessions/queries/find-session/find-session.query';
+import {
+  botStreamFake,
+  botSubscriptionRepositoryFake,
+  botTurnRepositoryFake,
+  watchUnexpectedCalls,
+} from '../../../__tests__/bot-chat-ports.spec-support';
 import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
 import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
 import { BotSessionWakeResolver } from '../../../application/bot-session-wake.resolver';
 import type { BotSessionWatchResolver } from '../../../application/bot-session-watch.resolver';
 import { BotSubscriptionSubjectResolver } from '../../../application/bot-subscription-subject.resolver';
 import { BotSubscriptionMapper } from '../../../bot-subscription.mapper';
-import type { BotSubscriptionRepositoryPort } from '../../../database/bot-subscription.repository.port';
-import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
 import {
   BotSubscriptionEntity,
   type BotSubscriptionProps,
 } from '../../../domain/bot-subscription.entity';
 import { BOT_SUBSCRIPTION_WAKE_LIMIT } from '../../../domain/bot-subscription.policy';
-import type { BotTurnEntity } from '../../../domain/bot-turn.entity';
-import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
 import { WakeSubscribedBotCommand } from '../wake-subscribed-bot.command';
 import { WakeSubscribedBotCommandHandler } from '../wake-subscribed-bot.command-handler';
 
 const owner = emptyScope('owner-1', 'org-1');
+const watched = watchUnexpectedCalls();
 
 function subscription(overrides: Partial<BotSubscriptionProps> = {}): BotSubscriptionEntity {
   return BotSubscriptionEntity.create({
@@ -79,18 +82,19 @@ function setup(options: {
   queued?: 'staged' | 'waiting' | 'existing' | 'missing';
 }) {
   const stored = options.stored === undefined ? subscription() : options.stored;
-  const subscriptions = {
-    findForWake: vi.fn<BotSubscriptionRepositoryPort['findForWake']>(async () => stored),
-    recordWake: vi.fn<BotSubscriptionRepositoryPort['recordWake']>(async () => true),
-    end: vi.fn<BotSubscriptionRepositoryPort['end']>(async () => true),
-  } satisfies Partial<BotSubscriptionRepositoryPort>;
-  const turns = {
-    enqueueOnce: vi.fn<BotTurnRepositoryPort['enqueueOnce']>(async (turn) => ({
-      outcome: options.queued ?? 'staged',
-      turnId: turn.id,
-    })),
-  } satisfies Partial<BotTurnRepositoryPort>;
-  const stream = { publish: vi.fn<BotStreamPort['publish']>(async () => undefined) };
+  const subscriptions = watched(
+    botSubscriptionRepositoryFake({
+      findForWake: async () => stored,
+      recordWake: async () => true,
+      end: async () => true,
+    }),
+  );
+  const turns = watched(
+    botTurnRepositoryFake({
+      enqueueOnce: async (turn) => ({ outcome: options.queued ?? 'staged', turnId: turn.id }),
+    }),
+  );
+  const stream = watched(botStreamFake({ publish: async () => undefined }));
   const bot =
     options.bot !== undefined
       ? options.bot
@@ -117,7 +121,7 @@ function setup(options: {
   };
   const watches = { release: vi.fn(async () => undefined) };
   const handler = new WakeSubscribedBotCommandHandler(
-    subscriptions as unknown as BotSubscriptionRepositoryPort,
+    subscriptions,
     new BotSubscriptionSubjectResolver(
       access as unknown as BotModelAccessResolver,
       owners as unknown as BotOwnerScopeResolver,
@@ -125,8 +129,8 @@ function setup(options: {
     ),
     new BotSubscriptionMapper(),
     new BotSessionWakeResolver(
-      subscriptions as unknown as BotSubscriptionRepositoryPort,
-      turns as unknown as BotTurnRepositoryPort,
+      subscriptions,
+      turns,
       stream,
       new BotSubscriptionMapper(),
       watches as unknown as BotSessionWatchResolver,
@@ -156,7 +160,7 @@ describe('WakeSubscribedBotCommandHandler', () => {
     expect(opening.event).toMatchObject({ kind: 'session', state: 'completed', turn: 1 });
     expect(stream.publish).toHaveBeenCalledWith('bot-1', {
       type: 'turn',
-      turnId: (turn as BotTurnEntity).id,
+      turnId: turn.id,
       status: 'queued',
     });
     // The task it followed ended: the subscription goes with this wake.

@@ -4,14 +4,15 @@ import type { BotApprovalDecision, BotStreamEvent, Scope } from '@oppenheimer/sh
 import { None, Some } from 'oxide.ts';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
 import { BotEntity } from '../../../../bots/domain/bot.entity';
-import type {
-  BotApprovalEffects,
-  BotApprovalRepositoryPort,
-} from '../../../database/bot-approval.repository.port';
-import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
+import {
+  botApprovalRepositoryFake,
+  botStreamFake,
+  botTurnRepositoryFake,
+  watchUnexpectedCalls,
+} from '../../../__tests__/bot-chat-ports.spec-support';
+import type { BotApprovalEffects } from '../../../database/bot-approval.repository.port';
 import { BotApprovalEntity } from '../../../domain/bot-approval.entity';
 import { BotTurnEntity } from '../../../domain/bot-turn.entity';
-import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
 import { DecideBotApprovalCommand } from '../decide-bot-approval.command';
 import { DecideBotApprovalCommandHandler } from '../decide-bot-approval.command-handler';
 
@@ -32,6 +33,8 @@ const scope: AccessScope = {
   grants: new Map(),
   bypass: false,
 };
+
+const watched = watchUnexpectedCalls();
 
 function setup(
   options: {
@@ -74,21 +77,23 @@ function setup(
   });
   if (options.askingRuns) asked.start(new Date());
   if (options.decided) approval.expire(new Date());
-  const approvals = {
-    findOne: vi.fn(async () => Some(approval)),
-    saveTransition: vi.fn(
-      async (_approval: BotApprovalEntity, _effects?: BotApprovalEffects) => !options.loses,
-    ),
-  } satisfies Partial<BotApprovalRepositoryPort>;
-  const turns = {
-    findOne: vi.fn(async () => Some(asked)),
-    requestCancel: vi.fn(async () => true),
-  } satisfies Partial<BotTurnRepositoryPort>;
-  const stream: BotStreamPort = { publish: vi.fn(async () => undefined), subscribe: vi.fn() };
+  const approvals = watched(
+    botApprovalRepositoryFake({
+      findOne: async () => Some(approval),
+      saveTransition: async () => !options.loses,
+    }),
+  );
+  const turns = watched(
+    botTurnRepositoryFake({
+      findOne: async () => Some(asked),
+      requestCancel: async () => true,
+    }),
+  );
+  const stream = watched(botStreamFake({ publish: async () => undefined }));
   const handler = new DecideBotApprovalCommandHandler(
     { bot: async () => bot } as BotLookupPort,
-    approvals as unknown as BotApprovalRepositoryPort,
-    turns as unknown as BotTurnRepositoryPort,
+    approvals,
+    turns,
     stream,
   );
   const decide = (

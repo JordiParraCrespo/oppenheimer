@@ -14,25 +14,30 @@ import type { BotEntity } from '../../../../bots/domain/bot.entity';
 import { SESSION_EVENT_KINDS } from '../../../../sessions/domain/session-state.policy';
 import { SessionErrors } from '../../../../sessions/domain/sessions.errors';
 import { WorkSessionEntity } from '../../../../sessions/domain/work-session.entity';
+import {
+  botStreamFake,
+  botSubscriptionRepositoryFake,
+  botTurnRepositoryFake,
+  watchUnexpectedCalls,
+} from '../../../__tests__/bot-chat-ports.spec-support';
 import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
 import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
 import { BotSessionWakeResolver } from '../../../application/bot-session-wake.resolver';
 import type { BotSessionWatchResolver } from '../../../application/bot-session-watch.resolver';
 import { BotSubscriptionSubjectResolver } from '../../../application/bot-subscription-subject.resolver';
 import { BotSubscriptionMapper } from '../../../bot-subscription.mapper';
-import type { BotSubscriptionRepositoryPort } from '../../../database/bot-subscription.repository.port';
-import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
 import type { BotMessageEntity } from '../../../domain/bot-message.entity';
 import {
   BotSubscriptionEntity,
   type BotSubscriptionProps,
 } from '../../../domain/bot-subscription.entity';
 import { BOT_SUBSCRIPTION_WAKE_LIMIT } from '../../../domain/bot-subscription.policy';
-import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
+import type { BotTurnEntity } from '../../../domain/bot-turn.entity';
 import { WakeOnAgentNoticeCommand } from '../wake-on-agent-notice.command';
 import { WakeOnAgentNoticeCommandHandler } from '../wake-on-agent-notice.command-handler';
 
 const owner = emptyScope('owner-1', 'org-1');
+const watched = watchUnexpectedCalls();
 
 function session(noticeId: string | null): WorkSessionEntity {
   const work = WorkSessionEntity.request({
@@ -97,22 +102,24 @@ function setup(
   } = {},
 ) {
   const stored = options.stored ?? subscription();
-  const subscriptions = {
-    findForWake: vi.fn<BotSubscriptionRepositoryPort['findForWake']>(async () => stored),
-    claimWake: vi.fn<BotSubscriptionRepositoryPort['claimWake']>(async (_id, limit) =>
-      stored.wakes < limit ? stored.wakes + 1 : null,
-    ),
-    releaseWake: vi.fn<BotSubscriptionRepositoryPort['releaseWake']>(async () => undefined),
-    end: vi.fn<BotSubscriptionRepositoryPort['end']>(async () => true),
-  } satisfies Partial<BotSubscriptionRepositoryPort>;
-  const queued: { turn: { sourceKey: string | null }; opening: BotMessageEntity }[] = [];
-  const turns = {
-    enqueueOnce: vi.fn<BotTurnRepositoryPort['enqueueOnce']>(async (turn, opening) => {
-      queued.push({ turn: turn as never, opening });
-      return { outcome: options.outcome ?? 'staged', turnId: turn.id };
+  const subscriptions = watched(
+    botSubscriptionRepositoryFake({
+      findForWake: async () => stored,
+      claimWake: async (_id, limit) => (stored.wakes < limit ? stored.wakes + 1 : null),
+      releaseWake: async () => undefined,
+      end: async () => true,
     }),
-  } satisfies Partial<BotTurnRepositoryPort>;
-  const stream = { publish: vi.fn<BotStreamPort['publish']>(async () => undefined) };
+  );
+  const queued: { turn: BotTurnEntity; opening: BotMessageEntity }[] = [];
+  const turns = watched(
+    botTurnRepositoryFake({
+      enqueueOnce: async (turn, opening) => {
+        queued.push({ turn, opening });
+        return { outcome: options.outcome ?? 'staged', turnId: turn.id };
+      },
+    }),
+  );
+  const stream = watched(botStreamFake({ publish: async () => undefined }));
   const bot = {
     id: 'bot-1',
     createdByUserId: 'owner-1',
@@ -133,16 +140,12 @@ function setup(
     queries as unknown as QueryBus,
   );
   const handler = new WakeOnAgentNoticeCommandHandler(
-    subscriptions as unknown as BotSubscriptionRepositoryPort,
+    subscriptions,
     subjects,
     new BotSubscriptionMapper(),
-    new BotSessionWakeResolver(
-      subscriptions as unknown as BotSubscriptionRepositoryPort,
-      turns as unknown as BotTurnRepositoryPort,
-      stream,
-      new BotSubscriptionMapper(),
-      { release: vi.fn(async () => undefined) } as unknown as BotSessionWatchResolver,
-    ),
+    new BotSessionWakeResolver(subscriptions, turns, stream, new BotSubscriptionMapper(), {
+      release: vi.fn(async () => undefined),
+    } as unknown as BotSessionWatchResolver),
   );
   const run = (noticeId = 'n-1') =>
     handler.execute(new WakeOnAgentNoticeCommand({ subscriptionId: 'sub-1', noticeId }));

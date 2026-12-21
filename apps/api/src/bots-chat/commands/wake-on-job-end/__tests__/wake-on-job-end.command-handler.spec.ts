@@ -9,13 +9,18 @@ import type { BotJobEndedMessage } from '@oppenheimer/shared/protocol';
 import { None, Some } from 'oxide.ts';
 import type { BotRepositoryPort } from '../../../../bots/database/bot.repository.port';
 import type { BotEntity } from '../../../../bots/domain/bot.entity';
+import {
+  botStreamFake,
+  botTurnRepositoryFake,
+  watchUnexpectedCalls,
+} from '../../../__tests__/bot-chat-ports.spec-support';
 import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
 import { BotTurnMapper } from '../../../bot-turn.mapper';
-import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
 import type { BotTurnEntity } from '../../../domain/bot-turn.entity';
-import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
 import { WakeOnJobEndCommand } from '../wake-on-job-end.command';
 import { WakeOnJobEndCommandHandler } from '../wake-on-job-end.command-handler';
+
+const watched = watchUnexpectedCalls();
 
 const ENDED: BotJobEndedMessage = {
   type: 'bot.job.ended',
@@ -63,18 +68,16 @@ function setup(options: {
       options.home === false ? None : Some(BOT as unknown as BotEntity),
     ),
   };
-  const turns = {
-    findForRun: vi.fn(async () =>
-      options.startedBy === null
-        ? None
-        : Some({ ...STARTED_BY, ...options.startedBy } as unknown as BotTurnEntity),
-    ),
-    enqueueOnce: vi.fn<BotTurnRepositoryPort['enqueueOnce']>(async (turn) => ({
-      outcome: options.queued ?? 'staged',
-      turnId: turn.id,
-    })),
-  };
-  const stream = { publish: vi.fn<BotStreamPort['publish']>(async () => undefined) };
+  const turns = watched(
+    botTurnRepositoryFake({
+      findForRun: async () =>
+        options.startedBy === null
+          ? None
+          : Some({ ...STARTED_BY, ...options.startedBy } as unknown as BotTurnEntity),
+      enqueueOnce: async (turn) => ({ outcome: options.queued ?? 'staged', turnId: turn.id }),
+    }),
+  );
+  const stream = watched(botStreamFake({ publish: async () => undefined }));
   const owners = {
     resolve: vi.fn<BotOwnerScopeResolver['resolve']>(async () =>
       options.member === false ? null : emptyScope('owner-1', 'org-1'),
@@ -82,7 +85,7 @@ function setup(options: {
   };
   const handler = new WakeOnJobEndCommandHandler(
     bots as unknown as BotRepositoryPort,
-    turns as unknown as BotTurnRepositoryPort,
+    turns,
     stream,
     owners as unknown as BotOwnerScopeResolver,
     new BotTurnMapper(),

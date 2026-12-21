@@ -11,6 +11,12 @@ import { AppError } from '@oppenheimer/backend-core';
 import { BOT_TASK_WAKE_DEFAULT } from '@oppenheimer/shared';
 import type { BotEntity } from '../../../../bots/domain/bot.entity';
 import { ProjectErrors } from '../../../../projects/domain/projects.errors';
+import {
+  botStreamFake,
+  botSubscriptionRepositoryFake,
+  botTurnRepositoryFake,
+  watchUnexpectedCalls,
+} from '../../../__tests__/bot-chat-ports.spec-support';
 import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
 import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
 import { BotPlanWatchResolver } from '../../../application/bot-plan-watch.resolver';
@@ -18,15 +24,13 @@ import { BotSessionWakeResolver } from '../../../application/bot-session-wake.re
 import type { BotSessionWatchResolver } from '../../../application/bot-session-watch.resolver';
 import { BotSubscriptionSubjectResolver } from '../../../application/bot-subscription-subject.resolver';
 import { BotSubscriptionMapper } from '../../../bot-subscription.mapper';
-import type { BotSubscriptionRepositoryPort } from '../../../database/bot-subscription.repository.port';
-import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
 import { BotSubscriptionEntity } from '../../../domain/bot-subscription.entity';
 import type { TaskActivityFields } from '../../../domain/bot-task-wake.policy';
-import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
 import { WakeOnTaskActivityCommand } from '../wake-on-task-activity.command';
 import { WakeOnTaskActivityCommandHandler } from '../wake-on-task-activity.command-handler';
 
 const owner = emptyScope('owner-1', 'org-1');
+const watched = watchUnexpectedCalls();
 
 function following(): BotSubscriptionEntity {
   return BotSubscriptionEntity.subscribeToPlan({
@@ -65,17 +69,18 @@ function setup(
   } = {},
 ) {
   const stored = options.stored === undefined ? following() : options.stored;
-  const subscriptions = {
-    findForWake: vi.fn<BotSubscriptionRepositoryPort['findForWake']>(async () => stored),
-    countWake: vi.fn<BotSubscriptionRepositoryPort['countWake']>(async () => undefined),
-    end: vi.fn<BotSubscriptionRepositoryPort['end']>(async () => true),
-  } satisfies Partial<BotSubscriptionRepositoryPort>;
-  const turns = {
-    enqueueOnce: vi.fn<BotTurnRepositoryPort['enqueueOnce']>(async (turn) => ({
-      outcome: options.outcome ?? 'staged',
-      turnId: turn.id,
-    })),
-  } satisfies Partial<BotTurnRepositoryPort>;
+  const subscriptions = watched(
+    botSubscriptionRepositoryFake({
+      findForWake: async () => stored,
+      countWake: async () => undefined,
+      end: async () => true,
+    }),
+  );
+  const turns = watched(
+    botTurnRepositoryFake({
+      enqueueOnce: async (turn) => ({ outcome: options.outcome ?? 'staged', turnId: turn.id }),
+    }),
+  );
   const bot = {
     id: 'bot-1',
     createdByUserId: 'owner-1',
@@ -95,17 +100,14 @@ function setup(
     queries as unknown as QueryBus,
   );
   const handler = new WakeOnTaskActivityCommandHandler(
-    subscriptions as unknown as BotSubscriptionRepositoryPort,
+    subscriptions,
     subjects,
-    new BotPlanWatchResolver(
-      subscriptions as unknown as BotSubscriptionRepositoryPort,
-      queries as unknown as QueryBus,
-    ),
+    new BotPlanWatchResolver(subscriptions, queries as unknown as QueryBus),
     new BotSubscriptionMapper(),
     new BotSessionWakeResolver(
-      subscriptions as unknown as BotSubscriptionRepositoryPort,
-      turns as unknown as BotTurnRepositoryPort,
-      { publish: vi.fn<BotStreamPort['publish']>(async () => undefined) },
+      subscriptions,
+      turns,
+      watched(botStreamFake({ publish: async () => undefined })),
       new BotSubscriptionMapper(),
       { release: vi.fn(async () => undefined) } as unknown as BotSessionWatchResolver,
     ),
