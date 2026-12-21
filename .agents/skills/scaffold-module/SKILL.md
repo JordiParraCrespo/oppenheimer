@@ -175,9 +175,9 @@ there; do not lean on the check to catch it.
 ├── application/event-handlers/        # <event>.domain-event-handler.ts (only if there are any)
 ├── dtos/<module>.response.dto.ts      # @ApiProperty fields, and the PaginatedResponseDto subclass a list answers; never expose sensitive data
 ├── <module>.mapper.ts                 # implements Mapper<Entity, OrmEntity, ResponseDto>; translation only
-├── <module>.resource.ts               # tenant-scoped only: defineResource({ subject, keys, scopes, … })
+├── <module>.resource.ts               # tenant-scoped only: defineResource({ subject, keys, scopes, … }), registered by the module
 ├── <module>.di-tokens.ts              # export const <MODULE>_REPOSITORY = Symbol('<MODULE>_REPOSITORY')
-└── <module>.module.ts                 # CqrsModule + TypeOrmModule.forFeature([OrmEntity]); register handlers; bind the port
+└── <module>.module.ts                 # CqrsModule + TypeOrmModule.forFeature([OrmEntity]) (+ AuthzKernelModule.forFeature([Resource]) when tenant-scoped); register handlers; bind the port
 ```
 
 Every file inside a slice is named after the slice: `commands/update-user/`
@@ -219,7 +219,11 @@ reason to have a port, not a reason to skip the contract.
 
 ```typescript
 @Module({
-  imports: [CqrsModule, TypeOrmModule.forFeature([<Module>OrmEntity])],
+  imports: [
+    CqrsModule,
+    TypeOrmModule.forFeature([<Module>OrmEntity]),
+    AuthzKernelModule.forFeature([<Module>Resource]), // tenant-scoped only
+  ],
   controllers: [/* static routes (e.g. me) before parameterized (:id) */],
   providers: [
     ...commandHandlers, ...queryHandlers, ...eventHandlers,

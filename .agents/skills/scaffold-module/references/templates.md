@@ -746,14 +746,16 @@ export class RenameBookmarkHttpController {
 
 ## Wiring: `bookmarks.module.ts`
 
-Handlers, the mapper, and the port bound to its adapter. `exports` lists what another module injects, and that is only what a module publishes (its ports by their tokens), never the adapter class.
+Handlers, the mapper, and the port bound to its adapter. A tenant-scoped module registers its resource with the authorization kernel (`AuthzKernelModule.forFeature`, as `projects` and `hosts` do); without it the resource is missing from the authorization catalog. `exports` lists what another module injects, and that is only what a module publishes (its ports by their tokens), never the adapter class.
 
 ```typescript
 import { Module, type Provider } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuthzModule as AuthzKernelModule } from '@oppenheimer/backend-authz';
 import { BookmarkMapper } from './bookmark.mapper';
 import { BOOKMARK_REPOSITORY } from './bookmarks.di-tokens';
+import { BookmarkResource } from './bookmarks.resource';
 import { RenameBookmarkCommandHandler } from './commands/rename-bookmark/rename-bookmark.command-handler';
 import { RenameBookmarkHttpController } from './commands/rename-bookmark/rename-bookmark.http.controller';
 import { BookmarkOrmEntity } from './database/bookmark.orm-entity';
@@ -766,7 +768,11 @@ const commandHandlers: Provider[] = [RenameBookmarkCommandHandler];
 const queryHandlers: Provider[] = [FindBookmarksQueryHandler, FindBookmarkQueryHandler];
 
 @Module({
-  imports: [CqrsModule, TypeOrmModule.forFeature([BookmarkOrmEntity])],
+  imports: [
+    CqrsModule,
+    TypeOrmModule.forFeature([BookmarkOrmEntity]),
+    AuthzKernelModule.forFeature([BookmarkResource]),
+  ],
   controllers: [FindBookmarksHttpController, RenameBookmarkHttpController],
   providers: [
     ...commandHandlers,
