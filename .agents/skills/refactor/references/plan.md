@@ -81,3 +81,18 @@ REF-030 through REF-033 apply elapsed days separately in Automations, Outbox, Te
 REF-034 checks that the time implementation can use the domain entrypoint from REF-023 without changing the existing core API. The four consumers depend only on the already merged time API. REF-035 and REF-036 use the testing export and typed doubles from REF-019 and REF-020 in Hosts and Sessions. Keep root exports until all consumers have migrated.
 
 Each owner can revert its own PR independently. Check the combined branch before widening adoption. Keep decimal consumers deferred until REF-022 passes CI and merges.
+
+## Consumer and mapper wave
+
+REF-037 through REF-050 build on the first 36 merged assignments. Each brief includes shared execution constraints from brief.md. The queue names the actual prerequisite for each task. All fourteen can run from the same integration revision.
+
+| Assignments | Scope | Integration check |
+| --- | --- | --- |
+| 037–038 | Tool failure rates and Money minor units | Only 037 may add the API math dependency and regenerate the lockfile. It uses existing SafeMath exports. Compare response rounding, ordering and currency round trips before migrating other amounts. |
+| 039–041 | Automation causes, review timing and host tool detection | Retain DTOs in mappers. Compare legacy inputs and results. Recount checker exceptions centrally after integration. |
+| 042–045 | Bots, two separate Bots Chat suites and Sessions | Inspect remaining port casts and duplication. Hold off on shared test infrastructure until the owner fixtures demonstrate a common need. |
+| 046–047 | Users and Calendar domain imports | Verify runtime identity and dependency direction before moving other consumers. |
+| 048 | Project schema composition | Compare parse outcomes, inferred types and generated contracts on the installed version before a Zod upgrade. |
+| 049–050 | Project errors and Mail warnings | Compare public problems, event counts and field sets. Preserve the existing catalogs and logging sinks. |
+
+Revert individual PRs independently. Keep the API math dependency while any consumer still imports it. No assignment authorizes a release to main.

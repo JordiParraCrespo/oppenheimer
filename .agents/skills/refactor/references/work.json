@@ -224,5 +224,103 @@
     "scope": "apps/api/src/sessions/__tests__/",
     "task": "Consume expectAbility via @oppenheimer/backend-authz/testing in session-scoping.spec.ts. Replace the repeated UserRepositoryPort double casts in session-launch.factory.spec.ts with a typed per-test fake using the Projects example. Cover found and absent users, unexpected calls and independent test state. Preserve all scoping assertions. Test files only. No dependency or lockfile changes. If integration setup fails check Docker availability in your cloud environment and retry local CI. Do not push red.",
     "after": ["REF-019", "REF-020"]
+  },
+  {
+    "id": "REF-037",
+    "title": "Exact tool failure rates",
+    "scope": "apps/api/src/analytics/",
+    "task": "Use SafeMath.divide on the original integer errors and measuredCalls for the tool analytics response. Use four decimal places and half-up for nonnegative rates. Preserve ranking based on unrounded values, minimum sample filtering and numeric DTOs. Compare old and new results including exact half ties, a zero denominator and large counts. Report any changed values. Do not import math in domain code. Additional assigned files are apps/api/package.json and pnpm-lock.yaml solely to add @oppenheimer/math via workspace dependency. Preserve other importers and run frozen install.",
+    "after": ["REF-022"]
+  },
+  {
+    "id": "REF-038",
+    "title": "Money minor-unit conversion",
+    "scope": "packages/math/",
+    "task": "Add exact Money.fromMinorUnits and toMinorUnits for integer strings using existing currency metadata and SafeMath. Reject fractional minor input and unrounded output without silent rounding. No number intermediates for amounts. Test round trips for 0, 2, 3 and 4 digit currencies, negative values, zero, past 2^53 and invalid codes. Document usage for future formatting consumers. Keep existing APIs unchanged.",
+    "after": ["REF-022"]
+  },
+  {
+    "id": "REF-039",
+    "title": "Separate automation run cause decisions",
+    "scope": "apps/api/src/automations/",
+    "task": "Extract causeSummaryOf decision logic from AutomationRunMapper into a pure owner policy. Keep DTO construction in the mapper. Compare persisted causes including absent and malformed legacy values, webhook and event cases, titles and summary output. No launch or scheduling changes.",
+    "after": ["REF-030"]
+  },
+  {
+    "id": "REF-040",
+    "title": "Separate pull request analytics decisions",
+    "scope": "apps/api/src/pull-requests/",
+    "task": "Move first-review timing and eligibility decisions out of PullRequestMapper.toAnalytics into a pure owner policy using the existing domain inputs. Keep DTO creation in the mapper and avoid a second policy if one exists. Prove unread, missing, tied, bot and human review behavior including median outputs.",
+    "after": ["REF-029"]
+  },
+  {
+    "id": "REF-041",
+    "title": "Separate host tool probing",
+    "scope": "apps/api/src/hosts/",
+    "task": "Extract duplicated capability decoding decisions around HostMapper.toProbedTools and toInstalledTools into a pure owner function. Preserve distinct unknown, null and empty semantics, order, malformed entries and existing response shapes. Characterize before moving. Leave timeline and events alone.",
+    "after": ["REF-028"]
+  },
+  {
+    "id": "REF-042",
+    "title": "Typed update bot handler doubles",
+    "scope": "apps/api/src/bots/commands/update-bot/__tests__/",
+    "task": "In update-bot.command-handler.spec.ts replace repeated repository double casts with isolated typed fakes following the Projects pattern. Preserve exact update, missing and rejected paths. Do not touch update-bot-skill.",
+    "after": ["REF-020"]
+  },
+  {
+    "id": "REF-043",
+    "title": "Typed channel reply doubles",
+    "scope": "apps/api/src/bots-chat/commands/deliver-channel-reply/__tests__/",
+    "task": "In deliver-channel-reply.command-handler.spec.ts consolidate repeated repository setups into typed per-case doubles. Prioritize repeated ports, preserve delivery, retry and deduplication assertions. No network calls. Report any remaining casts by port.",
+    "after": ["REF-020"]
+  },
+  {
+    "id": "REF-044",
+    "title": "Typed turn context doubles",
+    "scope": "apps/api/src/bots-chat/application/__tests__/",
+    "task": "In bot-turn-context.resolver.spec.ts address repeated conversation repository double casts and reuse existing typed support for other ports where available. Preserve context ordering, absent state and approval fixtures exactly. Avoid a general mock framework or large speculative stubs.",
+    "after": ["REF-020"]
+  },
+  {
+    "id": "REF-045",
+    "title": "Typed session reconciliation doubles",
+    "scope": "apps/api/src/sessions/application/__tests__/",
+    "task": "In session-reconciliation.resolver.spec.ts replace the WorkSessionRepositoryPort, SessionTerminalWatchRepositoryPort and UserRepositoryPort double casts using the existing session fixtures where possible. Preserve reconciliation, no-op and failure behavior. Keep the tests focused on observable effects.",
+    "after": ["REF-036"]
+  },
+  {
+    "id": "REF-046",
+    "title": "Users domain entrypoint",
+    "scope": "apps/api/src/users/",
+    "task": "Move only pure DDD imports under domain/ to @oppenheimer/backend-ddd/domain. Verify domain event class identity, value object validation and user behavior. Run API architecture checks and compare runtime dependencies before and after. No changes to the authentication flow or storage.",
+    "after": ["REF-023"]
+  },
+  {
+    "id": "REF-047",
+    "title": "Calendar domain entrypoint",
+    "scope": "apps/api/src/calendar/",
+    "task": "Use @oppenheimer/backend-ddd/domain for pure entity and catalog dependencies under domain/. Confirm constructor identity, independent domain loading and existing all-day, recurrence and timezone tests. No changes to event expansion, time calculations or storage.",
+    "after": ["REF-023"]
+  },
+  {
+    "id": "REF-048",
+    "title": "Compose Project input schemas",
+    "scope": "packages/shared/src/schemas/",
+    "task": "In project.schema.ts derive the update contract from createProjectSchema with Zod partial composition if equivalent. Preserve optional vs nullable defaults, array constraints, field order, error paths, stripping and inferred input/output types. Add before/after fixtures in existing schema test locations within scope. Compare installed Zod behavior and generated API contracts. No dependency upgrade, index or generated changes. Document any Zod 4 risks in the PR.",
+    "after": ["REF-018"]
+  },
+  {
+    "id": "REF-049",
+    "title": "Named Project command errors",
+    "scope": "apps/api/src/projects/",
+    "task": "Adopt the merged Admin catalog pattern for ProjectErrors construction in create and archive commands. Keep one definition per code. Avoid parallel catalogs and redundant wrapping. Assert instanceof AppError, code, cause, context, HTTP status and existing problem details for each changed path. No new public codes.",
+    "after": ["REF-025"]
+  },
+  {
+    "id": "REF-050",
+    "title": "Typed mail delivery warnings",
+    "scope": "apps/api/src/mail/",
+    "task": "Apply the merged automation logging pattern to send-due-mail warnings. Use typed owner-local builders for existing structured events. Confirm severity, event fields and one warning per failure. Keep success quiet. No message bodies or credentials in logs. Keep retry and delivery behavior unchanged.",
+    "after": ["REF-026"]
   }
 ]
