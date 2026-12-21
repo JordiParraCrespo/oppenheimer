@@ -56,6 +56,11 @@ run arch`). A package:
 - declares in its `package.json` every package it imports, and loads no
   devDependency at runtime (a type-only import may name one);
 - imports nothing from `apps/*` or `packages/frontend/*`, and no import cycle;
+- ships no test code: production code never reaches a spec or a `__tests__`
+  file, not even through another file. A helper other packages' tests use is
+  a `testing/` entrypoint (`backend-authz`'s `expectAbility`), which is
+  production code like the rest. The rule's fixtures are
+  `packages/tsconfig/depcruise/__fixtures__/backend-package/`;
 - `ddd` imports no workspace package at all: it is the bottom of the stack;
 - only `agents` imports an agent SDK. The list of SDKs is
   `agentSdksLiveInAgents` in that file, which the API's rules use too.
