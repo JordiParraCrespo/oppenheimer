@@ -91,6 +91,10 @@ Every other nested directory is one level deep and nests nothing
 (`domain/value-objects/<x>/` fails). There are no barrels: an `index.ts`
 anywhere in a module fails.
 
+The checker does not yet hold a slice's `__tests__/` to the rest of the
+rule: an empty one, or a folder inside one, passes. The rule is the same
+there; do not lean on the check to catch it.
+
 ## Layer rules (the Stop hook + CI enforce these)
 
 - `domain/` imports **only** `@oppenheimer/backend-ddd`, `@oppenheimer/backend-authz` and
@@ -126,7 +130,7 @@ anywhere in a module fails.
 - **The repository port and adapter.** `database/<module>.repository.port.ts`
   and `database/<module>.repository.ts`. Non-tenant: the port extends
   `RepositoryPort<Entity>` and the adapter `TypeOrmRepositoryBase`.
-  Tenant-scoped: every port method takes an `AccessScope`, the port does not
+  Tenant-scoped: every read takes an `AccessScope`, the port does not
   extend `RepositoryPort`, and the adapter extends `ScopedRepositoryBase` with
   the module's `*.resource.ts`. Finders answer `Option<T>`. An existing
   aggregate is written at the version it was loaded at (`writeVersioned` /
@@ -155,7 +159,7 @@ anywhere in a module fails.
 │   └── <module>.errors.ts             # AppError catalog: { code: '<MOD>_001', message, httpStatus }
 ├── database/
 │   ├── <module>.orm-entity.ts         # @Entity TypeORM persistence model; dates are TIMESTAMP_COLUMN_TYPE
-│   ├── <module>.repository.port.ts    # non-tenant: extends RepositoryPort<Entity>; tenant: every method takes an AccessScope. Finds return Option<T>; a list is declared here, bounded
+│   ├── <module>.repository.port.ts    # non-tenant: extends RepositoryPort<Entity>; tenant: every read takes an AccessScope. Finds return Option<T>; a list is declared here, bounded
 │   ├── <module>.repository.ts         # @Injectable adapter: extends TypeOrmRepositoryBase (non-tenant) or ScopedRepositoryBase (tenant); multi-statement writes use outbox.transaction
 │   └── migrations/                    # pnpm migration:new <module> <PascalName>
 ├── commands/<use-case>/
