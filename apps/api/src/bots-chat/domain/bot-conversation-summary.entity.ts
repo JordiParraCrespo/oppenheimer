@@ -3,7 +3,7 @@ import {
   ArgumentInvalidException,
   ArgumentNotProvidedException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import { BOT_SUMMARY_MAX, summaryContent } from './bot-summary.policy';
 
 export interface BotConversationSummaryProps {

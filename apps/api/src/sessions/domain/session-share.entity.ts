@@ -5,7 +5,7 @@ import {
   ArgumentNotProvidedException,
   ArgumentOutOfRangeException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import {
   SESSION_SHARE_LIFETIME_MS,
   type SessionShareAccess,

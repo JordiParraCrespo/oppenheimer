@@ -4,7 +4,7 @@ import {
   ArgumentInvalidException,
   ArgumentNotProvidedException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import {
   BOT_GOAL_IDLE_TURNS,
   BOT_GOAL_OBJECTIVE_MAX,

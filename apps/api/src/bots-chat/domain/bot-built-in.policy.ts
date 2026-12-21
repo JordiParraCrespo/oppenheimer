@@ -1,4 +1,4 @@
-import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
+import { ArgumentInvalidException } from '@oppenheimer/backend-ddd/domain';
 import {
   type BotBuiltInCommand,
   isBotConsoleCommand,

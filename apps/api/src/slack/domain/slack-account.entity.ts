@@ -3,7 +3,7 @@ import {
   AggregateRoot,
   ArgumentInvalidException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import type { SlackAccountStatus } from '@oppenheimer/shared';
 import { SlackAccessLostDomainEvent } from './events/slack-access-lost.domain-event';
 

@@ -1,4 +1,4 @@
-import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd';
+import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
 
 /** Raised when a token is revoked, so the session cached for it can be dropped. */
 export class ApiTokenRevokedDomainEvent extends DomainEvent {

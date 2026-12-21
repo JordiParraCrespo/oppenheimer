@@ -3,7 +3,7 @@ import {
   ArgumentNotProvidedException,
   type CreateEntityProps,
   Entity,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 
 export type CheckoutMode = 'worktree' | 'clone';
 

@@ -3,7 +3,7 @@
  * are the very classes the ddd root exports, and so are the errors they throw:
  * `instanceof` and the exception filter's mapping hold whichever entrypoint
  * the rest of the module imports from. That the domain loads that entrypoint
- * and not the root is `calendar-domain-loads-ddd-domain` in
+ * and not the root is `domain-loads-ddd-domain` in
  * `.dependency-cruiser.cjs`, proved by `src/__tests__/domain-ddd-entrypoint.spec.ts`.
  */
 import * as dddRoot from '@oppenheimer/backend-ddd';

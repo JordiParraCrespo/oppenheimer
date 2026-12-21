@@ -1,4 +1,5 @@
-import { ArgumentInvalidException, CursorCodec } from '@oppenheimer/backend-ddd';
+import { CursorCodec } from '@oppenheimer/backend-ddd';
+import { ArgumentInvalidException } from '@oppenheimer/backend-ddd/domain';
 import { TASK_STATUSES, type TaskStatus } from '@oppenheimer/shared';
 import { isRank } from './task-rank.policy';
 

@@ -4,7 +4,7 @@ import {
   ArgumentInvalidException,
   ArgumentNotProvidedException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import { BOT_TOOL_DECISIONS, type BotToolDecision } from '@oppenheimer/shared';
 
 /** The one thing a call acts on, when its tool names one: a repository, a session. */

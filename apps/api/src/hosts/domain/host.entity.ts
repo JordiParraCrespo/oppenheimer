@@ -3,7 +3,7 @@ import {
   ArgumentNotProvidedException,
   type CreateVersionedEntityProps,
   VersionedAggregateRoot,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import type { HostFactsDto } from '@oppenheimer/shared';
 import { HostRegisteredDomainEvent } from './events/host-registered.domain-event';
 import { HostRenamedDomainEvent } from './events/host-renamed.domain-event';
