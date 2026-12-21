@@ -73,3 +73,11 @@ REF-016 through REF-029 can run alongside REF-015. Each starts from the same int
 | 028–029 | Hosts cursor codec and pull request reviewer decisions | Recheck mapper sizes and remove resolved exceptions separately after integration. |
 
 Keep package consumers on existing exports during these trials. If a pilot would need another owner's files or a simultaneous checker exception change, report the dependency and hold that change for coordination. Recheck the combined branch before scheduling migrations.
+
+## First consumers of the merged primitives
+
+REF-030 through REF-033 apply elapsed days separately in Automations, Outbox, Telegram and WhatsApp. Each depends on REF-021. Preserve exact instants, including across daylight saving transitions. Keep one cutoff across purge batches. Leave calendar arithmetic alone.
+
+REF-034 checks that the time implementation can use the domain entrypoint from REF-023 without changing the existing core API. The four consumers depend only on the already merged time API. REF-035 and REF-036 use the testing export and typed doubles from REF-019 and REF-020 in Hosts and Sessions. Keep root exports until all consumers have migrated.
+
+Each owner can revert its own PR independently. Check the combined branch before widening adoption. Keep decimal consumers deferred until REF-022 passes CI and merges.

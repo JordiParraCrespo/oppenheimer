@@ -175,5 +175,54 @@
     "title": "Separate pull request reviewer policy",
     "scope": "apps/api/src/pull-requests/",
     "task": "Move reviewer state precedence from PullRequestMapper.reviewersOf into a pure domain policy using domain inputs without DTOs or infrastructure imports. Keep DTO construction in the mapper. Characterize repeated reviews, outstanding requests, missing reviews, refused reads and result order before moving logic. Preserve queue semantics, avoid duplicating existing policy and leave the checker ledger untouched."
+  },
+  {
+    "id": "REF-030",
+    "title": "Automation retention and history cutoffs",
+    "scope": "apps/api/src/automations/",
+    "task": "Migrate elapsed-day arithmetic in automation-retention.processor, preview-trigger, find-automation and automation-listing.resolver. Preserve configured days, inclusive/exclusive boundaries and identical retention cutoff across batches. Use the merged core Time.now().subtract(Duration.days(n)).toDate() API. Sample once per operation, freeze time across DST in tests and compare exact timestamps. No calendar or policy changes. No dependency or lockfile changes. If integration setup fails check Docker availability in your cloud environment and retry local CI. Do not push red.",
+    "after": ["REF-021"]
+  },
+  {
+    "id": "REF-031",
+    "title": "Outbox purge cutoff",
+    "scope": "apps/api/src/outbox/",
+    "task": "Migrate the outbox-retention processor cutoff. Exercise two batches with a moving test clock and assert the same cutoff, batch size, row total and error propagation. Preserve scheduling, logging and processed-row filtering. Use the merged core Time.now().subtract(Duration.days(n)).toDate() API. Sample once per operation, freeze time across DST in tests and compare exact timestamps. No calendar or policy changes. No dependency or lockfile changes. If integration setup fails check Docker availability in your cloud environment and retry local CI. Do not push red.",
+    "after": ["REF-021"]
+  },
+  {
+    "id": "REF-032",
+    "title": "Telegram elapsed windows",
+    "scope": "apps/api/src/telegram/",
+    "task": "Migrate send-telegram-message rolling send limits and receive-telegram-messages retention. Keep the existing 24-hour window and configured retention days. Check just below, at and above the limit, no provider send on refusal and the exact cleanup boundary using offline doubles. Use the merged core Time.now().subtract(Duration.days(n)).toDate() API. Sample once per operation, freeze time across DST in tests and compare exact timestamps. No calendar or policy changes. No dependency or lockfile changes. If integration setup fails check Docker availability in your cloud environment and retry local CI. Do not push red.",
+    "after": ["REF-021"]
+  },
+  {
+    "id": "REF-033",
+    "title": "WhatsApp elapsed windows",
+    "scope": "apps/api/src/whatsapp/",
+    "task": "Migrate the send limit, inbound message retention and record-whatsapp-chats stale cutoff. Check limit, cleanup and known-chat boundaries with offline doubles. Preserve scheduling, repository filters and provider calls. Use the merged core Time.now().subtract(Duration.days(n)).toDate() API. Sample once per operation, freeze time across DST in tests and compare exact timestamps. No calendar or policy changes. No dependency or lockfile changes. If integration setup fails check Docker availability in your cloud environment and retry local CI. Do not push red.",
+    "after": ["REF-021"]
+  },
+  {
+    "id": "REF-034",
+    "title": "Keep core time imports domain-only",
+    "scope": "packages/backend/core/",
+    "task": "Import pure primitives in src/time from @oppenheimer/backend-ddd/domain. Preserve core public exports and exception identity. Verify the built time module directly in a fresh process loads neither Nest nor TypeORM. Test clock, duration and time behavior. Keep the root barrel and unrelated modules unchanged. No dependency or lockfile changes. If integration setup fails check Docker availability in your cloud environment and retry local CI. Do not push red.",
+    "after": ["REF-021", "REF-023"]
+  },
+  {
+    "id": "REF-035",
+    "title": "Hosts test helper adoption",
+    "scope": "apps/api/src/hosts/__tests__/",
+    "task": "Move expectAbility in host-scoping.spec.ts to @oppenheimer/backend-authz/testing while keeping production types and functions on the root export. Replace the HostMetadataRepositoryPort double cast in host-retention.processor.spec.ts with a complete typed per-test fake following Projects. Preserve scoping and retention assertions and fail loudly on unexpected calls. Test files only. No dependency or lockfile changes. If integration setup fails check Docker availability in your cloud environment and retry local CI. Do not push red.",
+    "after": ["REF-019", "REF-020"]
+  },
+  {
+    "id": "REF-036",
+    "title": "Sessions test helper adoption",
+    "scope": "apps/api/src/sessions/__tests__/",
+    "task": "Consume expectAbility via @oppenheimer/backend-authz/testing in session-scoping.spec.ts. Replace the repeated UserRepositoryPort double casts in session-launch.factory.spec.ts with a typed per-test fake using the Projects example. Cover found and absent users, unexpected calls and independent test state. Preserve all scoping assertions. Test files only. No dependency or lockfile changes. If integration setup fails check Docker availability in your cloud environment and retry local CI. Do not push red.",
+    "after": ["REF-019", "REF-020"]
   }
 ]
