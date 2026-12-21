@@ -3,6 +3,7 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { parseBotSlashCommand } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
+import type { Mock } from 'vitest';
 import type { TurnCredentialsPort } from '../../../bots/application/turn-credentials.port';
 import type { BotRepositoryPort } from '../../../bots/database/bot.repository.port';
 import type { BotDocumentRepositoryPort } from '../../../bots/database/bot-document.repository.port';
@@ -12,7 +13,10 @@ import type { PersonMemoryRepositoryPort } from '../../../bots/database/person-m
 import { BotSkillEntity } from '../../../bots/domain/bot-skill.entity';
 import type { FlagEvaluatorPort } from '../../../feature-flags/application/flag-evaluator.port';
 import type { BotApprovalRepositoryPort } from '../../database/bot-approval.repository.port';
-import type { BotConversationRepositoryPort } from '../../database/bot-conversation.repository.port';
+import type {
+  BotChannelChat,
+  BotConversationRepositoryPort,
+} from '../../database/bot-conversation.repository.port';
 import type { BotConversationSummaryRepositoryPort } from '../../database/bot-conversation-summary.repository.port';
 import type { BotHostConversationRepositoryPort } from '../../database/bot-host-conversation.repository.port';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
@@ -58,6 +62,42 @@ import { BotVoiceReplyResolver } from '../bot-voice-reply.resolver';
  */
 const HOME = '11111111-1111-4111-8111-111111111111';
 
+/**
+ * A `BotConversationRepositoryPort` whose every method is a `vi.fn` of that
+ * method's own signature. The type names every method of the port, so one
+ * added there does not compile here until it is listed.
+ */
+type BotConversationRepositoryFake = {
+  [K in keyof BotConversationRepositoryPort]: Mock<BotConversationRepositoryPort[K]>;
+};
+
+/** A fresh fake for one setup: a method it was not given throws, naming itself. */
+function conversationRepositoryFake(
+  answers: Partial<BotConversationRepositoryPort> = {},
+): BotConversationRepositoryFake {
+  return {
+    deleteWithin: vi.fn(answers.deleteWithin ?? unexpected('deleteWithin')),
+    conversationAt: vi.fn(answers.conversationAt ?? unexpected('conversationAt')),
+    findChannelChat: vi.fn(answers.findChannelChat ?? unexpected('findChannelChat')),
+  };
+}
+
+function unexpected(method: keyof BotConversationRepositoryPort) {
+  return (): never => {
+    throw new Error(
+      `BotConversationRepositoryPort.${method} was called, and this test did not expect it`,
+    );
+  };
+}
+
+/** The WhatsApp chat a contact's turn answers in, on the linked number the contact turns name. */
+function whatsappChat(
+  chatId: string,
+  whatsappAccountId = '0b3e2a1c-6666-4c5d-8e6f-70819203b4c5',
+): BotChannelChat {
+  return { kind: 'whatsapp', organizationId: 'org-1', botId: 'bot-1', whatsappAccountId, chatId };
+}
+
 function skill(
   name: string,
   invocable: { userInvocable?: boolean; modelInvocable?: boolean } = {},
@@ -93,7 +133,7 @@ function setup(
     /** The bot's last turn that reached the provider or failed. */
     lastOnProvider?: BotTurnEntity;
     /** The channel chat a channel's turn answers in; none by default. */
-    channelChat?: { chatId: string; kind?: 'whatsapp'; whatsappAccountId?: string };
+    channelChat?: BotChannelChat;
     /** What the owner set for the bot's tools; nothing by default. */
     permissions?: BotPermissions;
     /** The GLM model the turn runs on; one the catalog does not list by default. */
@@ -127,6 +167,9 @@ function setup(
     find: vi.fn(async () => conversation.hostConversation ?? null),
     remember: vi.fn(async () => {}),
   } satisfies BotHostConversationRepositoryPort;
+  const conversations = conversationRepositoryFake({
+    findChannelChat: async () => conversation.channelChat ?? null,
+  });
   const access = new BotModelAccessResolver(
     { findForTurn: async () => Some(bot) } as unknown as BotRepositoryPort,
     {
@@ -168,9 +211,7 @@ function setup(
     } as unknown as BotOwnerScopeResolver,
     { hostsOf: vi.fn(hostsOf) },
     turns,
-    new BotTurnChannelPolicy({
-      findChannelChat: async () => conversation.channelChat ?? null,
-    } as unknown as BotConversationRepositoryPort),
+    new BotTurnChannelPolicy(conversations),
     {
       tools: () => [
         {
@@ -213,9 +254,7 @@ function setup(
       keyLeftAfter: async () => false,
     } as unknown as TurnCredentialsPort),
     new BotVoiceReplyResolver(
-      {
-        findChannelChat: async () => conversation.channelChat ?? null,
-      } as unknown as BotConversationRepositoryPort,
+      conversations,
       {} as BotPermissionsResolver,
       access,
       { execute: async () => true } as unknown as QueryBus,
@@ -242,6 +281,7 @@ function setup(
     shape,
     resolver,
     hostConversations,
+    conversations,
     /** What the engine is sent, for a turn that runs. */
     resolve: async (at?: Date, timeZone: string | null = null) => {
       const shaped = await shape(at, timeZone);
@@ -397,7 +437,7 @@ describe('BotTurnContextResolver', () => {
       skills: [skill('triage', { userInvocable: true })],
       offered: ['archive_mail'],
       opening: '/triage',
-      channelChat: { chatId: '120363000000000001@g.us' },
+      channelChat: whatsappChat('120363000000000001@g.us'),
       findHistory,
     });
     const { turn } = whatsappContactTurn(
@@ -444,7 +484,7 @@ describe('BotTurnContextResolver', () => {
   it('runs a contact’s turn of a host bot on the host as a guest: no home, no tools, no manual of the owner’s, no conversation of the home’s', async () => {
     const { resolver, hostConversations } = setup(async () => [], {
       runtime: 'host',
-      channelChat: { chatId: '120363000000000001@g.us' },
+      channelChat: whatsappChat('120363000000000001@g.us'),
       hostConversation: '5f0c6f3e-1111-4c5d-8e6f-70819203b4c5',
     });
     const { turn } = whatsappContactTurn(
@@ -497,7 +537,7 @@ describe('BotTurnContextResolver', () => {
     });
     const greeting = (permissions: BotPermissions) => {
       const { resolver } = setup(async () => [], {
-        channelChat: { kind: 'whatsapp', whatsappAccountId: accountId, chatId: groupId },
+        channelChat: whatsappChat(groupId, accountId),
         permissions,
       });
       const { turn } = whatsappContactTurn(
@@ -534,7 +574,7 @@ describe('BotTurnContextResolver', () => {
   // What breaks this: a Telegram turn queued before its Telegram bot was
   // disconnected running anyway, with the owner's tools, for nobody.
   it('ends a Telegram turn at once when its Telegram bot was disconnected', async () => {
-    const { resolver } = setup(async () => []);
+    const { resolver, conversations } = setup(async () => []);
     const { turn } = telegramTurn(
       {
         organizationId: 'org-1',
@@ -553,6 +593,10 @@ describe('BotTurnContextResolver', () => {
       },
     );
     expect(await resolver.resolve(turn, new Date())).toBeNull();
+    expect(conversations.findChannelChat).toHaveBeenCalledWith(
+      'org-1',
+      '0b3e2a1c-5555-4c5d-8e6f-70819203b4c5',
+    );
   });
 
   // What breaks this: a routine run or a wake reaching a provider that just
