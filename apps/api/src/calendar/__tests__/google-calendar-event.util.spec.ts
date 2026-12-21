@@ -134,10 +134,7 @@ describe('googleEventsToProvider', () => {
       ).toEqual([['leap:2028-02-29', '2028-02-29']]);
     });
 
-    it('reads a date as the calendar day it names, whatever zone the range was asked in', () => {
-      // Google writes an all-day event as dates with no zone; the range is the
-      // caller's local days. The year's last day and the next one's first are
-      // two days, both drawn.
+    it('draws both sides of a year boundary', () => {
       expect(
         days([allDay('new-year', '2026-12-31', '2027-01-02')], {
           from: '2026-12-31',
