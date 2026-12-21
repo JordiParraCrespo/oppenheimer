@@ -90,6 +90,8 @@ describe('a day is 24 elapsed hours', () => {
     expect(Duration.days(1.1).toMilliseconds()).toBe(95_040_000);
     expect(Duration.minutes(4.1).toMilliseconds()).toBe(246_000);
     expect(Duration.seconds(1.001).toMilliseconds()).toBe(1_001);
+    expect(Duration.hours(-1.1).equals(Duration.hours(1.1).negated())).toBe(true);
+    expect(Duration.days(-0.7).equals(Duration.days(0.7).negated())).toBe(true);
     for (let tenths = 1; tenths < 100; tenths += 1) {
       expect(Duration.days(tenths / 10).toMilliseconds()).toBe(tenths * 8_640_000);
     }
@@ -147,6 +149,8 @@ describe('invalid input is refused', () => {
     ['a large count with a fraction of a millisecond', () => Duration.milliseconds(1e15 + 0.5)],
     ['seconds that leave half a millisecond', () => Duration.seconds(1.0005)],
     ['hours that leave a fraction of a millisecond', () => Duration.hours(1 / 7)],
+    ['a large count of seconds with half a millisecond', () => Duration.seconds(2e12 + 0.0005)],
+    ['the same count, negative', () => Duration.seconds(-(2e12 + 0.0005))],
     ['a number for a Duration', () => Time.now().add(1_000 as unknown as Duration)],
     ['a Date for a Time', () => Time.now().since(new Date() as unknown as Time)],
     ['a Date for a fake clock', () => new FakeClock(new Date() as unknown as Time)],

@@ -11,18 +11,16 @@ const MS_PER_HOUR = 60 * MS_PER_MINUTE;
 const MS_PER_DAY = 24 * MS_PER_HOUR;
 
 /**
- * How far a scaled count may land from a whole millisecond and still be one,
- * relative to its size: `1.1 * 86_400_000` is `95040000.00000001`, under an
- * ulp off, while a real fraction (`0.5` ms) is off by far more. A count of
- * milliseconds is not scaled, so it gets no slack at all.
- */
-const ROUNDING_SLACK = 2 * Number.EPSILON;
-
-/**
  * The milliseconds `count` units make, or the argument exception that says why
- * they cannot: a count that is not a finite number is invalid, a product that is
- * not a whole number of milliseconds (beyond float rounding) is invalid, and one
- * past `Number.MAX_SAFE_INTEGER` is out of range.
+ * they cannot: a count that is not a finite number is invalid, a count that does
+ * not name a whole number of milliseconds is invalid, and one past
+ * `Number.MAX_SAFE_INTEGER` is out of range.
+ *
+ * `1.1 * 3_600_000` lands a hair off `3960000`, so a product that is not whole
+ * still counts when its nearest millisecond, divided back, is exactly `count`:
+ * the count named that millisecond. A real fraction (`0.5` ms, or half a
+ * millisecond on a count of seconds near 2e12) does not divide back, at any
+ * size and either sign.
  */
 export function checkedMilliseconds(count: unknown, unit: number, what: string): number {
   if (typeof count !== 'number' || !Number.isFinite(count)) {
@@ -33,8 +31,7 @@ export function checkedMilliseconds(count: unknown, unit: number, what: string):
     throw new ArgumentOutOfRangeException(`${what} is past the safe millisecond range`);
   }
   const ms = Math.round(product);
-  const slack = unit === 1 ? 0 : Math.abs(product) * ROUNDING_SLACK;
-  if (Math.abs(product - ms) > slack) {
+  if (ms !== product && ms / unit !== count) {
     throw new ArgumentInvalidException(`${what} must be a whole number of milliseconds`);
   }
   return ms + 0;
