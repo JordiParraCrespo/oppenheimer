@@ -6,11 +6,17 @@ import { MathError } from './errors';
  * this package rounds or prints. Division and rounding pass their mode and
  * scale on every call; nothing here relies on a default.
  */
+/**
+ * The largest power of ten a value or a result may reach, either way: far past
+ * any amount, and small enough that crossing it is a refusal, not a slow path.
+ */
+const MAX_EXPONENT = 1_000_000;
+
 const Decimal = BigNumber.clone({
   DECIMAL_PLACES: 0,
   ROUNDING_MODE: BigNumber.ROUND_DOWN,
   EXPONENTIAL_AT: [-1e9, 1e9],
-  RANGE: [-1e9, 1e9],
+  RANGE: [-MAX_EXPONENT, MAX_EXPONENT],
   POW_PRECISION: 0,
   MODULO_MODE: BigNumber.ROUND_DOWN,
   CRYPTO: false,
@@ -59,7 +65,11 @@ export function toDecimal(value: unknown): Decimal {
   if (!isDecimal(value)) {
     throw new MathError('invalid_decimal', `Not a decimal string: ${describe(value)}`);
   }
-  return new Decimal(value);
+  const decimal = new Decimal(value);
+  if (!decimal.isFinite() || (decimal.isZero() && /[1-9]/.test(value))) {
+    throw new MathError('out_of_range', `Past 10^±${MAX_EXPONENT}: ${describe(value)}`);
+  }
+  return decimal;
 }
 
 /** Fixed notation, no exponent, no trailing fraction zeros, and never `-0`. */
@@ -87,6 +97,14 @@ export function assertRounding(options: RoundingOptions): void {
   }
 }
 
+export function multiplyDecimal(a: Decimal, b: Decimal): Decimal {
+  const product = a.times(b);
+  if (product.isZero() && !a.isZero() && !b.isZero()) {
+    throw new MathError('out_of_range', `The product is smaller than 10^-${MAX_EXPONENT}`);
+  }
+  return product;
+}
+
 export function roundDecimal(value: Decimal, options: RoundingOptions): Decimal {
   assertRounding(options);
   return value.decimalPlaces(options.scale, ROUNDING_MODES[options.rounding]);
@@ -112,7 +130,11 @@ function dividerFor({ scale, rounding }: RoundingOptions): typeof Decimal {
   const key = `${scale}:${rounding}`;
   let divider = dividers.get(key);
   if (!divider) {
-    divider = Decimal.clone({ DECIMAL_PLACES: scale, ROUNDING_MODE: ROUNDING_MODES[rounding] });
+    divider = Decimal.clone({
+      DECIMAL_PLACES: scale,
+      ROUNDING_MODE: ROUNDING_MODES[rounding],
+      RANGE: [-MAX_EXPONENT, MAX_EXPONENT],
+    });
     dividers.set(key, divider);
   }
   return divider;

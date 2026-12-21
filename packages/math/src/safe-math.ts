@@ -2,6 +2,7 @@ import {
   divideDecimal,
   fromDecimal,
   isDecimal,
+  multiplyDecimal,
   type RoundingOptions,
   roundDecimal,
   toDecimal,
@@ -31,7 +32,7 @@ export const SafeMath = Object.freeze({
   },
 
   multiply(a: string, b: string): string {
-    return fromDecimal(toDecimal(a).times(toDecimal(b)));
+    return fromDecimal(multiplyDecimal(toDecimal(a), toDecimal(b)));
   },
 
   /** Rejects a zero divisor. The quotient is rounded to `scale` digits. */

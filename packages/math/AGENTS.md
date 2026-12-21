@@ -19,8 +19,9 @@ and [`README.md`](./README.md) for the exports.
   not API error codes: an API caller maps them onto its own problem document.
 - **Money never combines across currencies**, and a currency is a code in
   `src/currency.ts`, nothing else.
-- **The length cap is the boundary's.** This package takes a decimal of any
-  length; whatever accepts one from outside caps it first
+- **The length cap is the boundary's.** This package refuses only a value
+  past 10^±1000000 (`out_of_range`, never `Infinity` or a silent zero);
+  whatever accepts a decimal from outside caps its length far below that
   ([`edge-cases.md`](../../.agents/rules/edge-cases.md), on input and limits).
   How an amount is stored (`numeric`, or `bigint` minor units beside a
   `char(3)` currency) is

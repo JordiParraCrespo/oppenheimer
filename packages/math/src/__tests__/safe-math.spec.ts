@@ -65,6 +65,19 @@ describe('SafeMath accepts only plain decimal strings', () => {
   );
 });
 
+describe('SafeMath refuses a value past 10^±1000000', () => {
+  it('rejects an input it would round to Infinity or to zero', () => {
+    expect(SafeMath.isDecimal(`1${'0'.repeat(1_000_000)}`)).toBe(true);
+    expect(reasonOf(() => SafeMath.normalize(`1${'0'.repeat(1_000_001)}`))).toBe('out_of_range');
+    expect(reasonOf(() => SafeMath.normalize(`0.${'0'.repeat(1_000_000)}1`))).toBe('out_of_range');
+    expect(
+      reasonOf(() => SafeMath.multiply(`1${'0'.repeat(600_000)}`, `1${'0'.repeat(600_000)}`)),
+    ).toBe('out_of_range');
+    const tiny = `0.${'0'.repeat(600_000)}1`;
+    expect(reasonOf(() => SafeMath.multiply(tiny, tiny))).toBe('out_of_range');
+  });
+});
+
 describe('SafeMath emits canonical decimal strings', () => {
   it('drops trailing zeros and never writes -0 or an exponent', () => {
     expect(SafeMath.normalize('1.500')).toBe('1.5');

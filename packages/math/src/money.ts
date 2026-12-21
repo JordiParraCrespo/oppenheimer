@@ -1,6 +1,13 @@
 import BigNumber from 'bignumber.js';
 import { minorUnits } from './currency';
-import { divideDecimal, fromDecimal, type RoundingMode, roundDecimal, toDecimal } from './decimal';
+import {
+  divideDecimal,
+  fromDecimal,
+  multiplyDecimal,
+  type RoundingMode,
+  roundDecimal,
+  toDecimal,
+} from './decimal';
 import { MathError } from './errors';
 
 export interface MoneyJson {
@@ -55,12 +62,7 @@ export class Money {
 
   /** Exact: `"0.07"` × `"19.99"` EUR is `"1.3993"` EUR until it is rounded. */
   multiply(factor: string): Money {
-    const by = toDecimal(factor);
-    const product = this.value.times(by);
-    if (product.isZero() && !this.value.isZero() && !by.isZero()) {
-      throw new MathError('out_of_range', 'The product is too small to represent');
-    }
-    return this.with(product);
+    return this.with(multiplyDecimal(this.value, toDecimal(factor)));
   }
 
   /** Rounded to the currency's minor unit with `rounding`; rejects a zero divisor. */
