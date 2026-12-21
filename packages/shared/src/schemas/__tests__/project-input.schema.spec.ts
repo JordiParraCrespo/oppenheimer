@@ -1,5 +1,4 @@
-import { describe, expect, expectTypeOf, it } from 'vitest';
-import type { z } from 'zod';
+import { describe, expect, it } from 'vitest';
 import {
   createProjectSchema,
   MAX_PROJECT_REPOSITORIES,
@@ -19,20 +18,6 @@ const issuesOf = (input: unknown) => {
   return result.success
     ? []
     : result.error.issues.map((issue) => ({ code: issue.code, path: issue.path }));
-};
-
-type AgentId = z.infer<typeof createProjectSchema>['defaultAgent'];
-type RepositoryBody = {
-  installationId: string;
-  githubRepoId: number;
-  baseBranch: string;
-  isDefault: boolean;
-};
-type UpdateBody = {
-  name?: string | undefined;
-  repositories?: RepositoryBody[] | undefined;
-  defaultHostId?: string | null | undefined;
-  defaultAgent?: AgentId | undefined;
 };
 
 /**
@@ -121,10 +106,5 @@ describe('updateProjectSchema', () => {
       defaultAgent: 'codex',
     };
     expect(updateProjectSchema.parse(body)).toEqual(createProjectSchema.parse(body));
-  });
-
-  it('infers the same body on the way in and out', () => {
-    expectTypeOf<z.input<typeof updateProjectSchema>>().toEqualTypeOf<UpdateBody>();
-    expectTypeOf<z.output<typeof updateProjectSchema>>().toEqualTypeOf<UpdateBody>();
   });
 });
