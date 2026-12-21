@@ -67,6 +67,124 @@ describe('googleEventsToProvider', () => {
     ]);
   });
 
+  /**
+   * Days are walked only where the event and the asked range overlap. What
+   * breaks if this regresses: an all-day event spanning years (a "Sabbatical"
+   * or a calendar's "Working from home" with no real end) costs one step per
+   * day of its life on every week's read, seconds for one event.
+   */
+  describe('an all-day event, bounded by the range asked for', () => {
+    const week = { from: '2026-10-05', to: '2026-10-11' };
+    const allDay = (id: string, start: string, end?: string) => ({
+      id,
+      start: { date: start },
+      ...(end ? { end: { date: end } } : {}),
+    });
+    const days = (items: object[], range: { from: string; to: string }) =>
+      googleEventsToProvider({ items }, range).map((e) => [e.id, e.date]);
+
+    it('draws a centuries-long event on the week only, without walking its other days', () => {
+      const started = performance.now();
+      const events = days([allDay('forever', '1000-01-01', '9999-12-31')], week);
+      const elapsed = performance.now() - started;
+      expect(events).toEqual([
+        ['forever:2026-10-05', '2026-10-05'],
+        ['forever:2026-10-06', '2026-10-06'],
+        ['forever:2026-10-07', '2026-10-07'],
+        ['forever:2026-10-08', '2026-10-08'],
+        ['forever:2026-10-09', '2026-10-09'],
+        ['forever:2026-10-10', '2026-10-10'],
+        ['forever:2026-10-11', '2026-10-11'],
+      ]);
+      expect(elapsed).toBeLessThan(100);
+    });
+
+    it('keeps the event’s end exclusive and both ends of the range inclusive', () => {
+      expect(
+        days(
+          [
+            allDay('ends-on-first-day', '2026-09-28', '2026-10-05'),
+            allDay('one-day-at-start', '2026-10-05', '2026-10-06'),
+            allDay('one-day-at-end', '2026-10-11', '2026-10-12'),
+            allDay('starts-after', '2026-10-12', '2026-10-20'),
+            allDay('no-end', '2026-10-08'),
+          ],
+          week,
+        ),
+      ).toEqual([
+        ['one-day-at-start:2026-10-05', '2026-10-05'],
+        ['one-day-at-end:2026-10-11', '2026-10-11'],
+        ['no-end:2026-10-08', '2026-10-08'],
+      ]);
+    });
+
+    it('walks across a leap day, and a range of one day draws that day', () => {
+      const leapWeek = { from: '2028-02-27', to: '2028-03-01' };
+      expect(days([allDay('leap', '2020-01-01', '2030-01-01')], leapWeek)).toEqual([
+        ['leap:2028-02-27', '2028-02-27'],
+        ['leap:2028-02-28', '2028-02-28'],
+        ['leap:2028-02-29', '2028-02-29'],
+        ['leap:2028-03-01', '2028-03-01'],
+      ]);
+      expect(
+        days([allDay('leap', '2020-01-01', '2030-01-01')], {
+          from: '2028-02-29',
+          to: '2028-02-29',
+        }),
+      ).toEqual([['leap:2028-02-29', '2028-02-29']]);
+    });
+
+    it('draws both sides of a year boundary', () => {
+      expect(
+        days([allDay('new-year', '2026-12-31', '2027-01-02')], {
+          from: '2026-12-31',
+          to: '2027-01-01',
+        }),
+      ).toEqual([
+        ['new-year:2026-12-31', '2026-12-31'],
+        ['new-year:2027-01-01', '2027-01-01'],
+      ]);
+    });
+
+    it('gives each day of a recurring all-day instance the same id whichever range asked', () => {
+      const instance = {
+        ...allDay('offsite_20261005', '2026-10-05', '2026-10-08'),
+        iCalUID: 'offsite@acme',
+        originalStartTime: { date: '2026-10-05' },
+      };
+      const asked = (range: { from: string; to: string }) =>
+        googleEventsToProvider({ items: [instance] }, range).map((e) => [e.id, e.dedupeKey]);
+      const wholeMonth = asked(range);
+      expect(wholeMonth).toEqual([
+        ['offsite_20261005:2026-10-05', 'offsite@acme|2026-10-05|2026-10-05'],
+        ['offsite_20261005:2026-10-06', 'offsite@acme|2026-10-05|2026-10-06'],
+        ['offsite_20261005:2026-10-07', 'offsite@acme|2026-10-05|2026-10-07'],
+      ]);
+      expect(asked({ from: '2026-10-06', to: '2026-10-06' })).toEqual([wholeMonth[1]]);
+    });
+  });
+
+  it('draws a timed event on the local day of its offset, either side of midnight UTC', () => {
+    const [tokyo, honolulu] = googleEventsToProvider(
+      {
+        items: [
+          {
+            id: 'tokyo',
+            start: { dateTime: '2026-10-01T08:00:00+09:00' },
+            end: { dateTime: '2026-10-01T09:00:00+09:00' },
+          },
+          {
+            id: 'honolulu',
+            start: { dateTime: '2026-10-31T20:00:00-10:00' },
+            end: { dateTime: '2026-10-31T21:00:00-10:00' },
+          },
+        ],
+      },
+      range,
+    );
+    expect([tokyo.date, honolulu.date]).toEqual(['2026-10-01', '2026-10-31']);
+  });
+
   it('ends an event that runs past midnight at the end of its first day', () => {
     const [late] = googleEventsToProvider(
       {
