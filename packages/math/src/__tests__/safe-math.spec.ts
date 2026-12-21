@@ -65,7 +65,7 @@ describe('SafeMath accepts only plain decimal strings', () => {
   );
 });
 
-describe('SafeMath refuses a value past 10^±1000000', () => {
+describe('SafeMath refuses a value outside 10^-1000000 ≤ |x| < 10^1000001', () => {
   it('rejects an input it would round to Infinity or to zero', () => {
     expect(SafeMath.isDecimal(`1${'0'.repeat(1_000_000)}`)).toBe(true);
     expect(reasonOf(() => SafeMath.normalize(`1${'0'.repeat(1_000_001)}`))).toBe('out_of_range');

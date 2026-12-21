@@ -20,7 +20,7 @@ and [`README.md`](./README.md) for the exports.
 - **Money never combines across currencies**, and a currency is a code in
   `src/currency.ts`, nothing else.
 - **The length cap is the boundary's.** This package refuses only a value
-  past 10^±1000000 (`out_of_range`, never `Infinity` or a silent zero);
+  whose magnitude is outside 10^-1000000 ≤ |x| < 10^1000001 (`out_of_range`, never `Infinity` or a silent zero);
   whatever accepts a decimal from outside caps its length far below that
   ([`edge-cases.md`](../../.agents/rules/edge-cases.md), on input and limits).
   How an amount is stored (`numeric`, or `bigint` minor units beside a

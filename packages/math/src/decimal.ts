@@ -67,7 +67,10 @@ export function toDecimal(value: unknown): Decimal {
   }
   const decimal = new Decimal(value);
   if (!decimal.isFinite() || (decimal.isZero() && /[1-9]/.test(value))) {
-    throw new MathError('out_of_range', `Past 10^±${MAX_EXPONENT}: ${describe(value)}`);
+    throw new MathError(
+      'out_of_range',
+      `Outside 10^-${MAX_EXPONENT} ≤ |x| < 10^${MAX_EXPONENT + 1}: ${describe(value)}`,
+    );
   }
   return decimal;
 }
