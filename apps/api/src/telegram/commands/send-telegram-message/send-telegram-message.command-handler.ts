@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Duration, Time } from '@oppenheimer/backend-core';
 import {
   CHANNEL_UNANSWERED_AFTER,
   isChannelUnanswered,
@@ -21,8 +21,6 @@ import {
 } from '../../telegram.di-tokens';
 import { TelegramMessageMapper } from '../../telegram-message.mapper';
 import { SendTelegramMessageCommand } from './send-telegram-message.command';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Sends a bot's message through one of its owner's Telegram bots: only while
@@ -51,7 +49,10 @@ export class SendTelegramMessageCommandHandler
     if (found.isNone()) throw new AppError(TelegramErrors.ACCOUNT_NOT_FOUND);
     const account = found.unwrap();
     const ref = { organizationId: account.organizationId, accountId: account.id };
-    const sentToday = await this.messages.countBotSendsSince(ref, new Date(Date.now() - DAY_MS));
+    const sentToday = await this.messages.countBotSendsSince(
+      ref,
+      Time.now().subtract(Duration.days(1)).toDate(),
+    );
     const refusal = telegramSendRefusal(account.status, sentToday, TELEGRAM_SENDS_PER_DAY);
     if (refusal === 'not_connected') {
       throw new AppError(TelegramErrors.NOT_CONNECTED, {
