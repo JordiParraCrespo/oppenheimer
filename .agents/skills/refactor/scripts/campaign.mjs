@@ -1,0 +1,170 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+
+import { join, resolve } from 'node:path';
+
+const read = (name) =>
+  readFileSync(new URL('../references/' + name, import.meta.url), 'utf8').trim();
+const jobs = JSON.parse(read('work.json'));
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+const repo = 'JordiParraCrespo/oppenheimer';
+const dir = resolve(git('rev-parse', '--git-common-dir'), 'refactor');
+const [action = 'status', id, ...extra] = process.argv.slice(2);
+const file = (job) => join(dir, job.id + '.json');
+const state = (job) =>
+  existsSync(file(job)) ? JSON.parse(readFileSync(file(job), 'utf8')) : { status: 'planned' };
+const active = (job) => ['pending', 'submitted', 'unknown'].includes(state(job).status);
+function check(ok, message) {
+  if (!ok) throw new Error(message);
+}
+const known = new Set();
+for (const job of jobs) {
+  check(
+    /^REF-\d{3}$/.test(job.id) &&
+      !known.has(job.id) &&
+      job.task &&
+      job.title &&
+      job.scope?.endsWith('/'),
+    'Invalid job ' + job.id,
+  );
+  for (const dep of job.after ?? []) check(known.has(dep), 'List prerequisite first ' + dep);
+  known.add(job.id);
+}
+function blocked(job) {
+  if (job.hold) return job.hold;
+  const dep = job.after?.find((key) => state({ id: key }).status !== 'merged');
+  if (dep) return 'waiting for ' + dep;
+  const conflict = jobs.find(
+    (other) =>
+      active(other) && (job.scope.startsWith(other.scope) || other.scope.startsWith(job.scope)),
+  );
+  if (conflict) return 'overlap with ' + conflict.id;
+  return jobs.filter(active).length >= 3 ? 'at capacity' : null;
+}
+function prompt(job, base) {
+  return [
+    job.id + ' ' + job.title,
+    'Base origin/main ' + base,
+    'Owner path ' + job.scope,
+    job.task,
+    read('brief.md'),
+  ].join('\n\n');
+}
+function launch(job) {
+  check(state(job).status === 'planned', 'Already recorded. Inspect status before retrying.');
+  const reason = blocked(job);
+  check(!reason, reason);
+  const remote = git('remote', 'get-url', 'origin');
+  check(
+    [
+      'git@github.com:' + repo + '.git',
+      'https://github.com/' + repo + '.git',
+      'https://github.com/' + repo,
+    ].includes(remote),
+    'Unexpected origin',
+  );
+  git('fetch', '--quiet', 'origin', 'main');
+  const base = git('rev-parse', 'refs/remotes/origin/main');
+  check(base === git('rev-parse', 'FETCH_HEAD'), 'Refresh origin/main');
+  const cwd = git('rev-parse', '--show-toplevel');
+  check(
+    git('branch', '--show-current') === 'main' && git('rev-parse', 'HEAD') === base,
+    'Launch from the trusted, current main checkout',
+  );
+  const record = { id: job.id, base, created: new Date().toISOString(), status: 'pending' };
+  writeFileSync(file(job), JSON.stringify(record), { flag: 'wx' });
+  const result = spawnSync(
+    'script',
+    [
+      '-qec',
+      'stty cols 200 rows 50 && exec claude --name "$REF_NAME" --cloud "$REF_PROMPT"',
+      '/dev/null',
+    ],
+    {
+      cwd,
+      env: { ...process.env, REF_NAME: job.id + ' ' + job.title, REF_PROMPT: prompt(job, base) },
+      encoding: 'utf8',
+      input: '',
+      timeout: 45000,
+      killSignal: 'SIGTERM',
+    },
+  );
+  const output = [result.stdout, result.stderr].join('\n');
+  const url = output.match(/https:\/\/claude\.ai\/code\/session_[a-zA-Z0-9]+/)?.[0];
+  const updated = { ...record, status: url ? 'submitted' : 'unknown', url };
+  writeFileSync(file(job) + '.tmp', JSON.stringify(updated));
+  renameSync(file(job) + '.tmp', file(job));
+  console.log(updated);
+  if (!url) {
+    console.error(result.error?.message, output.slice(-800));
+    process.exitCode = 1;
+  }
+}
+function merged(job, number) {
+  check(/^[1-9]\d*$/.test(number), 'Expected PR number');
+  const pr = JSON.parse(
+    execFileSync(
+      'gh',
+      [
+        'pr',
+        'view',
+        number,
+        '--repo',
+        repo,
+        '--json',
+        'state,title,baseRefName,url,mergeCommit,files',
+      ],
+      { encoding: 'utf8' },
+    ),
+  );
+  check(
+    pr.state === 'MERGED' &&
+      pr.baseRefName === 'main' &&
+      pr.title.split(/[^A-Z0-9-]+/).includes(job.id) &&
+      pr.files.some((f) => f.path.startsWith(job.scope)),
+    'Expected matching merged PR on main',
+  );
+  const current = state(job);
+  check(current.status !== 'merged' || current.pr === pr.url, 'Already merged under another PR');
+  writeFileSync(
+    file(job) + '.tmp',
+    JSON.stringify({
+      ...current,
+      id: job.id,
+      status: 'merged',
+      pr: pr.url,
+      sha: pr.mergeCommit.oid,
+    }),
+  );
+  renameSync(file(job) + '.tmp', file(job));
+  console.log(job.id, pr.url, pr.mergeCommit.oid);
+}
+check(extra.length === (action === 'merged' ? 1 : 0), 'One assignment or merge receipt at a time');
+if (action === 'status' && !id) {
+  console.log(dir);
+  for (const job of jobs) {
+    const row = state(job);
+    console.log(
+      job.id,
+      job.title,
+      row.status === 'planned' ? (blocked(job) ?? 'ready') : row.status,
+      row.pr ?? row.url ?? '',
+    );
+  }
+} else {
+  const job = jobs.find((item) => item.id === id);
+  check(job, 'Expected status, preview REF-nnn or launch REF-nnn');
+  if (action === 'preview') console.log(prompt(job, git('rev-parse', 'origin/main')));
+  else {
+    check(action === 'launch' || action === 'merged', 'Unknown operation');
+    mkdirSync(dir, { recursive: true });
+    const lock = join(dir, 'dispatch.lock');
+    mkdirSync(lock);
+    try {
+      if (action === 'merged') merged(job, extra[0]);
+      else launch(job);
+    } finally {
+      rmSync(lock, { recursive: true });
+    }
+  }
+}
