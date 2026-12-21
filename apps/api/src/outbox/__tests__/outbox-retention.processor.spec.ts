@@ -18,10 +18,12 @@ const OUTBOX_RETENTION_DAYS = retention.outboxDays;
 const OUTBOX_RETENTION_BATCH = retention.batchSize;
 const config = configStub();
 
-// 00:30 UTC on 29 March 2026: half an hour before Europe's clocks go forward,
-// so the retention window spans the change. A calendar-day cutoff would land
-// an hour off the elapsed one in a zone that observes it.
-const RUN_STARTED = new Date('2026-03-29T00:30:00.000Z');
+// Madrid's clocks go forward at 01:00 UTC on 29 March 2026, so a run at 02:30
+// UTC that day has the change inside its 7-day window. Run in that zone, a
+// cutoff counted in calendar days lands at 03:30 UTC, an hour after the
+// elapsed one.
+const ZONE = 'Europe/Madrid';
+const RUN_STARTED = new Date('2026-03-29T02:30:00.000Z');
 const DAY_MS = 86_400_000;
 const EXPECTED_CUTOFF = new Date(RUN_STARTED.getTime() - OUTBOX_RETENTION_DAYS * DAY_MS);
 
@@ -43,6 +45,7 @@ function slowBatch(rows: number) {
 
 describe('OutboxRetentionProcessor', () => {
   beforeEach(() => {
+    vi.stubEnv('TZ', ZONE);
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(RUN_STARTED);
   });
@@ -50,6 +53,7 @@ describe('OutboxRetentionProcessor', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   it('keeps the cutoff it took at the start across batches while the clock moves, and logs the total', async () => {
@@ -68,7 +72,7 @@ describe('OutboxRetentionProcessor', () => {
       [EXPECTED_CUTOFF, OUTBOX_RETENTION_BATCH],
       [EXPECTED_CUTOFF, OUTBOX_RETENTION_BATCH],
     ]);
-    expect(calls[0][0].toISOString()).toBe('2026-03-22T00:30:00.000Z');
+    expect(calls[0][0].toISOString()).toBe('2026-03-22T02:30:00.000Z');
     expect(rows).toBe(OUTBOX_RETENTION_BATCH + 3);
     expect(log).toHaveBeenCalledWith({
       message: 'outbox retention ran',
