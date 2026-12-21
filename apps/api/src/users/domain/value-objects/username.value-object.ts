@@ -2,7 +2,7 @@ import {
   ArgumentInvalidException,
   type DomainPrimitive,
   ValueObject,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import { USERNAME_MAX_LENGTH, USERNAME_PATTERN } from '@oppenheimer/shared';
 
 /**
