@@ -1,8 +1,14 @@
 import { DEFAULT_VOICE_SETTINGS, type VoiceSettings } from '@oppenheimer/shared';
+import { expectVoiceError, voiceRejectionOf } from '../../../__tests__/voice-errors.spec-support';
 import type { PolishModelResolver, PolishTarget } from '../../../application/polish-model.resolver';
+import {
+  VoiceAudioMissingError,
+  VoiceUnsupportedAudioError,
+} from '../../../application/voice-errors.factory';
 import type { VoicePolishResolver } from '../../../application/voice-polish.resolver';
 import type { VoiceTranscriptionResolver } from '../../../application/voice-transcription.resolver';
 import type { VoiceSettingsRepositoryPort } from '../../../database/voice-settings.repository.port';
+import { VoiceErrors } from '../../../domain/voice.errors';
 import { TranscribeVoiceCommand } from '../transcribe-voice.command';
 import { TranscribeVoiceCommandHandler } from '../transcribe-voice.command-handler';
 
@@ -152,14 +158,20 @@ describe('TranscribeVoiceCommandHandler', () => {
   it('refuses what is not a WAV, and a request with no audio or no workspace, before anyone hears it', async () => {
     const { handler, transcription } = setup(null);
 
-    await expect(
+    const notWav = await voiceRejectionOf(
       handler.execute(
         command({ audio: Buffer.from('OggS not a wav at all, long enough to judge') }),
       ),
-    ).rejects.toMatchObject({ code: 'VOICE_004' });
-    await expect(handler.execute(command({ audio: undefined }))).rejects.toMatchObject({
-      code: 'VOICE_002',
+    );
+    expect(notWav).toMatchObject({ code: 'VOICE_004' });
+    expectVoiceError(notWav, VoiceUnsupportedAudioError, VoiceErrors.UNSUPPORTED_AUDIO, {
+      detail: 'Send the recording as a WAV file of 16-bit PCM, mono or stereo.',
     });
+    for (const audio of [undefined, Buffer.alloc(0)]) {
+      const missing = await voiceRejectionOf(handler.execute(command({ audio })));
+      expect(missing).toMatchObject({ code: 'VOICE_002' });
+      expectVoiceError(missing, VoiceAudioMissingError, VoiceErrors.AUDIO_MISSING);
+    }
     await expect(handler.execute(command({ organizationId: null }))).rejects.toMatchObject({
       code: 'TENANT_001',
     });
