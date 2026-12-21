@@ -109,7 +109,7 @@ describe('what enforcing run limits logs', () => {
     expect(await handler.execute(new EnforceRunLimitsCommand({ now }))).toBe(1);
 
     expect(logs.warn).toHaveBeenCalledTimes(1);
-    expect(logs.warn.mock.calls[0]).toEqual([
+    expect(logs.warn.mock.calls[0]).toStrictEqual([
       {
         message: 'A run past its limit could not be stopped',
         runId: 'run-1',

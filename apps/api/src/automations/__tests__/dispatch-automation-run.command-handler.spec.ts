@@ -230,7 +230,7 @@ describe('what dispatching a run logs', () => {
 
     // The record is exactly these fields: not the error, its detail or the prompt.
     expect(logs.warn).toHaveBeenCalledTimes(1);
-    expect(logs.warn.mock.calls[0]).toEqual([
+    expect(logs.warn.mock.calls[0]).toStrictEqual([
       {
         message: 'An automation run was refused at dispatch',
         runId: run.id,
