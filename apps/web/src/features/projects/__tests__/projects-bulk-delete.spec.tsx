@@ -48,7 +48,7 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
       error: null,
     };
   },
-  useSessions: () =>
+  useSessions: ({ select }: { select: (rows: unknown) => unknown }) =>
     api.sessionsError
       ? {
           data: undefined,
@@ -56,7 +56,13 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
           error: api.sessionsError,
           refetch: api.refetchSessions,
         }
-      : { data: api.sessions, isError: false, error: null, refetch: api.refetchSessions },
+      : {
+          // As TanStack does, `select` runs only on an answer.
+          data: api.sessions && select(api.sessions),
+          isError: false,
+          error: null,
+          refetch: api.refetchSessions,
+        },
   useArchiveProject: () => ({ mutateAsync: api.archive }),
 }));
 

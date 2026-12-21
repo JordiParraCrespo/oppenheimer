@@ -15,11 +15,7 @@ import { Link } from '@tanstack/react-router';
 import { useDeferredValue, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DeleteProjectsDialog } from '../dialogs/delete-projects';
-import {
-  projectRepositoriesLine,
-  projectStatusOf,
-  projectsWithOpenSessions,
-} from '../lib/project-list';
+import { projectRepositoriesLine, projectSessionStates } from '../lib/project-list';
 
 const STATUS_KEY = {
   'needs-input': 'projects.list.status.needsInput',
@@ -57,16 +53,15 @@ export function ProjectsList({ query = '', onNew }: { query?: string; onNew: () 
   );
   const list = useSuspenseProjectFeed(sessionSearchOf(term, t('projects.unassigned')));
   const projects = list.rows;
-  const sessionsRead = useSessions();
+  // Narrowed to each project's status, so a poll that moves no card's status draws nothing.
+  const sessionsRead = useSessions({ select: projectSessionStates });
   const read = sessionsRead.data;
-  const sessions = read ?? [];
   const nameOf = (project: ProjectEntity) =>
     project.isUnassigned ? t('projects.unassigned') : project.name;
-  const held = projectsWithOpenSessions(sessions);
   // Until the sessions answer, no card can say whether one of its sessions holds it.
   const pickable = read
     ? projects
-        .filter((project) => !project.isUnassigned && !held.has(project.id))
+        .filter((project) => !project.isUnassigned && !(project.id in read))
         .map((project) => project.id)
     : [];
   const selection = useMultiSelection(pickable);
@@ -126,7 +121,7 @@ export function ProjectsList({ query = '', onNew }: { query?: string; onNew: () 
       {alert}
       <ProjectCardGrid>
         {projects.map((project) => {
-          const status = projectStatusOf(project.id, sessions);
+          const status = read?.[project.id] ?? 'idle';
           const name = nameOf(project);
           const canPick = pickable.includes(project.id);
           const picked = selection.has(project.id);
