@@ -326,6 +326,92 @@ Read:   HTTP → Controller → new Query → QueryBus → QueryHandler
         → port read → mapper.toResponse → ResponseDto
 ```
 
+## Lists
+
+A list the workspace grows is paged (`.agents/rules/api-config.md`,
+`.agents/rules/edge-cases.md`, "A list is read past its cap"). A `GET`
+that answers a bare array either names what keeps it small on a
+`// Bounded: <why>` line or fails `pnpm check:api-structure` as
+`list-route-unbounded`; the routes still owed a page are in that check's
+`LEDGER`, inventoried below.
+
+### The paging primitives
+
+| Shape | In | Out | Built from | Model |
+| --- | --- | --- | --- | --- |
+| Offset page | `paginationSchema` (`page` up to `PAGINATION.MAX_PAGE`, `limit` up to `PAGINATION.MAX_LIMIT`, 100) | `{ data, meta: { total, page, limit, totalPages } }` | a port answering `Paginated<T>` (`@oppenheimer/backend-ddd`), `toPageMeta` and `PaginatedResponseDto(Item, Meta)` (`@oppenheimer/backend-core`) | `users/queries/find-users` |
+| Keyset page | `limit`, `cursor` | `{ data, meta: { limit, nextCursor, total? } }` | `keysetAfter` and `keysetPage` on a unique `(key, id)` order (`@oppenheimer/backend-ddd`, `paging/keyset.ts`), the cursor text from `listCursorOf(name)` or `keysetCursorOf(scopes, label)` in a `domain/*-cursor.policy.ts`, with `isPrintedTimestamptz` for a key that is an instant | `inbox/queries/find-inbox-reports` with `inbox/domain/inbox-report-cursor.policy.ts` |
+| A vendor's list, paged by us | `page`, `limit` | an offset page | our cached copy of the vendor's whole answer, cut by the API | `github/queries/list-installation-repositories` |
+
+A keyset page fits a history ordered by time, where rows arrive at the top
+while someone pages; an offset page fits a list whose order rows rarely move
+in and whose total the reader shows. The client side is one walk,
+`walkPages` (`@oppenheimer/shared/paging`), bounded and answering
+`stoppedShort`; a row is read by its id (`GET /things/:id`, `?ids=`), never
+found in a walk.
+
+### Moving a bare array to a page
+
+1. **Make the order total first.** A keyset needs a unique `(key, id)`, and
+   so does an offset page, or a tie on the key repeats or skips a row at a
+   page edge. Adding `id` as the last sort key changes no contract: a tie has
+   no promised order today.
+2. **The wire changes in place**, as the pagination campaign changed it
+   (`product/decisions.md`, 2026-12-19 and 2026-12-20): the route answers
+   the page, `pnpm generate:api-client` regenerates the client, and every
+   consumer listed below moves in the same change. A reader of the whole
+   list walks; a reader that looks a row up by id or name reads it by id or
+   counts the name on the server. `opp` and the MCP server are consumers
+   like the console.
+3. **A history cut becomes a page with no cap.** The constant it was cut at
+   is removed with it; a reader that needs an old row asks for it by key, as
+   the Inbox does with `POST /v1/inbox/marks/lookup`.
+4. **A Better Auth list is not paged through `auth.api.*`.** Better Auth
+   1.6 reads at most `advanced.database.defaultFindManyLimit` rows, 100 when
+   unset as here, with no `ORDER BY` (`@better-auth/core`'s adapter factory),
+   so its organization lists are cut at 100 rows in no defined order, before
+   any filter of ours. Page them with a repository port that reads Better
+   Auth's tables directly, as `profile`'s `SessionRepository` does; the
+   admin gateway's `listSessions` stays off `auth.api.*` too, through Better
+   Auth's adapter with its own limit, order and offset.
+5. **A bound proven on write keeps the array.** When a cap enforced in the
+   insert's transaction bounds the whole list (a count under an advisory
+   lock, a unique index), the route says so on a `// Bounded:` line and
+   leaves the ledger instead of being paged.
+
+### Lists that are not paged yet
+
+Each row says what the route reads today. **Bound** separates a bound that
+is proven (enforced on write, a window checked in the handler) from an
+arbitrary cut (a constant, older rows unreachable) and from none.
+"Characterized" names the spec that pins today's answer, so a migration
+shows what it changed.
+
+| Route (operation) | Read today: filter · order · cut · cost | Bound | Consumers | Paging |
+| --- | --- | --- | --- | --- |
+| `GET /v1/bot-approvals` (`findWorkspaceBotApprovals`) | workspace and `status` (default `pending`) · `createdAt, id` desc · `WORKSPACE_BOT_APPROVALS_MAX` (100) unless pending · two statements, plus every bot of the workspace read to drop orphans | pending: one per bot (`UQ_bot_approval_pending`), bots uncapped. Other statuses: arbitrary cut at 100 | console Inbox and rail (pending only, whole list), e2e `fleet/inbox-stress` | keyset on `(createdAt, id)`, index `IDX_bot_approval_org_status` already matches |
+| `GET /v1/bot-notices` (`findWorkspaceBotNotices`) | workspace · `updatedAt, id` desc · none · one statement joined to `bot` | one per bot (upsert on `UQ_bot_notice_bot`), bots uncapped | console Inbox, whole list | keyset on `(updatedAt, id)`, `IDX_bot_notice_org_updated` |
+| `GET /v1/inbox/marks` (`findInboxMarks`) | the caller in the workspace, ended snoozes dropped before the cut · `updatedAt, id` desc · `INBOX_MARKS_MAX` (1,000) · one statement, sorts the caller's rows (no index on `updatedAt`) | arbitrary cut; older marks found only by key. Characterized: `inbox/__tests__/inbox-mark-list-contract.integration.spec.ts` | e2e only (`api/inbox-marks`, `web/inbox`, `fleet/inbox-stress`); the console uses the lookup | keyset on `(updatedAt, id)`, cap removed; wants `(organizationId, userId, updatedAt, id)` |
+| `GET /v1/bots/:id/memory` (`findBotMemory`) | the bot's facts and the person facts of every bot its owner made · `createdAt, id` desc · none · two statements, nested subqueries on `bot` | a bot's own facts: 500 (`BOT_MEMORY_FACTS_MAX`, counted under the bot's row lock). The shared person facts: none, bots uncapped | console bot Memory and keepsakes (whole list, count, by id), e2e `api/bots` | keyset on `(createdAt, id)` with `total`, as `GET /v1/bot-memory/person/facts` |
+| `GET /v1/slack/accounts` (`findSlackAccounts`) | the caller in the workspace · `createdAt, id` asc · none · one statement | one per bot (`UQ_slack_account_bot`), bots uncapped | console bot Slack, looked up by `botId` | a read by bot (`?botId=`) replaces the lookup; keyset for the rest |
+| `GET /v1/calendar/events` (`findCalendarEvents`) | workspace and a `from`–`to` window · `date, startTime` asc, no tie-breaker · none · one statement | the window: 62 days (`CALENDAR_RANGE_MAX_DAYS`, `CALENDAR_003`). The events in it: none | console Calendar, view counts, today's count, the saved event (by id) | add `id` to the order; keyset on `(date, startTime, id)` or a per-day count with a page |
+| `GET /v1/admin/users/:id/sessions` (`listUserSessions`) | the user's unexpired sessions, delegated ones included · `createdAt` desc, no tie-breaker · none · Better Auth's adapter read by offset, 500 a read, until a short read | sessions expire after 7 days; nothing caps sign-ins | generated client only | keyset on `(createdAt, id)` over a port on the `session` table |
+| `GET /v1/profile/sessions` (`findProfileSessions`) | the caller's unexpired, not delegated sessions · `updatedAt` desc, no tie-breaker · none · one statement | expiry only | console Profile devices (whole list) | stays whole by the 2026-12-20 decision ("the reader's devices"); else keyset on `(updatedAt, id)` |
+| `GET /v1/invitations` (`listMyInvitations`) | Better Auth: the caller's email, every status, then pending kept · no order · Better Auth's 100 before the pending filter | arbitrary cut at 100, in no order | generated client only | a port on `invitation`, keyset on `(createdAt, id)` |
+| `GET /v1/workspaces/mine` (`listMyWorkspaces`) | Better Auth: the caller's team memberships, then the credential's scope · no order · 100 before our filter, one query per row for the team | arbitrary cut at 100 | generated client only | a port on `teamMember`/`team` |
+| `GET /v1/organizations/:orgId/invitations` (`listOrganizationInvitations`) | Better Auth: the organization's invitations, every status, then pending kept · no order · 100 | arbitrary: `invitationLimit` (100) counts live pending ones, while the read's 100 also counts accepted, canceled and expired rows | generated client only | a port on `invitation`, keyset on `(createdAt, id)` |
+| `GET /v1/organizations` (`listOrganizations`) | Better Auth: the caller's memberships, then the credential's scope, the active one moved first · no order · 100, one query per row | arbitrary cut at 100; no `organizationLimit` | console and phone workspace gate and onboarding (`[0]`, by slug, by id), e2e `web/accounts` | a port on `member`/`organization`; the gate reads the active one by id |
+| `GET /v1/workspaces` (`listWorkspaces`) | Better Auth: the organization's teams · no order · 100 | arbitrary cut at 100; no `maximumTeams` | generated client only | a port on `team`, offset page |
+| `GET /v1/tokens` (`findApiTokens`) | the caller · usable ones unordered, spent ones `createdAt, id` desc, merged on `createdAt` alone · spent cut at `INACTIVE_TOKENS_LISTED` (50) · two statements | usable: 50 (`MAX_ACTIVE_TOKENS_PER_USER`, counted under an advisory lock). Spent: arbitrary cut at 50. Characterized: `api-tokens/__tests__/api-tokens.integration.spec.ts`, "the token list, before it is paged" | `opp tokens list` (filters usable unless `--all`), e2e `api/api-tokens` | keyset on `(createdAt, id)` with a `state` filter; usable could stay whole with a `// Bounded:` line |
+| `GET /v1/cloud-agents/providers/:provider/repositories` (`findCloudAgentRepositories`) | one `GET /v1/repositories` to Cursor, cached ten minutes a bucket · Cursor's order · none, no vendor page followed · one vendor call | none of ours; the vendor's one answer. Characterized: `cloud-agents/__tests__/cursor-repositories-list-contract.spec.ts` | e2e `api/cloud-agents` only | a page cut from the cached answer, as an installation's repositories |
+| `GET /v1/feature-flags/segments` (`findFlagSegments`) | global · `key` asc (unique) · none · two statements, `usedBy` in memory over every flag | none; operators write segments | generated client only | offset page on `key`; or a `// Bounded:` cap on write |
+| `GET /v1/github/tokens/repositories` (`findGithubTokenReads`) | the caller's tokens' stored repositories, deduplicated, sorted by name in memory · none · two statements | each token's list cut at `MAX_TOKEN_REPOSITORIES` (1,000) when it was read from GitHub (least recently pushed dropped); tokens uncapped | generated client only | offset page on `fullName` from a stored per-token table |
+| `GET /v1/github/tokens` (`findGithubTokens`) | the caller · `createdAt` asc, no tie-breaker · none, each row embeds up to 1,000 repositories · one statement | none on tokens | generated client; `POST /v1/github/tokens` reads it back | keyset on `(createdAt, id)`, repositories left to the route above |
+| `GET /v1/installations` (`findInstallations`) | workspace, not deleted · `createdAt` desc, no tie-breaker · none · one statement | none: no cap on a workspace's installations. `UQ_github_installation_live_github_id` only keeps one GitHub installation from serving two workspaces | console pickers (every id), onboarding (by id, `[0]`), `opp` repository resolve | add `id` to the order; keyset |
+| `GET /v1/hosts` (`findHosts`) | own or granted by id, in every workspace; unpaired unless `include=unpaired` · `createdAt` desc, no tie-breaker · none · four or five statements, each over every host id | none: hosts uncapped, an unpaired row is never deleted. Characterized: `hosts/__tests__/host-list-contract.integration.spec.ts` | console (whole list, many lookups by id), phone (by id), `opp hosts list` and resolve by name or id, `opp sessions list` and `opp projects list` (an id-to-name map), MCP `list_hosts`, e2e | stays whole by the 2026-12-20 decision ("The hosts"); a page needs `id` in the order, a read by id for each lookup and a server-side name match for `opp` |
+| `GET /v1/hosts/pairing` (`findPairingTokens`) | own (the grant clause matches Host ids, not token ids) · `createdAt` desc, no tie-breaker · none · one statement | unspent: 5 (`HOSTS_MAX_UNSPENT_PAIRING_TOKENS`, under an advisory lock). Spent, revoked, expired: none, never purged. Characterized: as `GET /v1/hosts` | console pairing flow, which finds its own token by id (`GET /v1/hosts/pairing/:id` exists) | keyset on `(createdAt, id)`; or list unspent only, bounded by the cap |
+| `GET /v1/users/:userId/roles` (`findUserRoles`) | the user's global assignments and the tenant's · `name` asc (a global and an org role may share one) · none · two statements | none enforced; small in practice | generated client only | add `id` to the order; offset page, or a cap on assignment |
+
 ## Naming conventions
 
 | Artifact           | File                            |

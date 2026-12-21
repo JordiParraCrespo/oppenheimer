@@ -592,6 +592,67 @@ describe('API tokens & scopes (integration)', () => {
     });
   });
 
+  // What `GET /v1/tokens` answers until it is paged, pinned so the change
+  // that pages it shows what it changed: a bare array, every usable token (the
+  // mint cap bounds those), then the newest 50 spent ones cut by
+  // `(createdAt, id)` descending, the older ones unreachable.
+  describe('the token list, before it is paged', () => {
+    it('answers a bare array: every usable token, and the spent ones cut at 50 newest first, ties by id', async () => {
+      const owner = await signUp('list-contract@example.com');
+      const mint = async (name: string) => {
+        const created = await call('/api/v1/tokens', {
+          method: 'POST',
+          token: owner.sessionToken,
+          body: { name, scopes: ['tokens:read'] },
+        });
+        expect(created.status).toBe(201);
+        return (created.body as { id: string }).id;
+      };
+      const usable = await mint('older than every spent one');
+      const oldestSpent = await mint('spent before the cut');
+      await call(`/api/v1/tokens/${oldestSpent}`, {
+        method: 'DELETE',
+        token: owner.sessionToken,
+      });
+      // Fifty-one more spent tokens, all minted in the same instant.
+      await dataSource.query(
+        `INSERT INTO "api_token"
+         SELECT (jsonb_populate_record(NULL::"api_token", to_jsonb(t) || jsonb_build_object(
+           'id', gen_random_uuid(),
+           'tokenHash', md5(random()::text) || md5(random()::text)))).*
+           FROM "api_token" t, generate_series(1, 51) WHERE t.id = $1`,
+        [oldestSpent],
+      );
+      await dataSource.query(
+        `UPDATE "api_token" SET "createdAt" = '2026-01-01T00:00:00Z'
+          WHERE "userId" = $1 AND "revokedAt" IS NOT NULL AND id <> $2`,
+        [owner.id, oldestSpent],
+      );
+      await dataSource.query(
+        `UPDATE "api_token" SET "createdAt" = '2025-01-01T00:00:00Z' WHERE id = $1`,
+        [oldestSpent],
+      );
+      await dataSource.query(
+        `UPDATE "api_token" SET "createdAt" = '2020-01-01T00:00:00Z' WHERE id = $1`,
+        [usable],
+      );
+      const tied: { id: string }[] = await dataSource.query(
+        `SELECT id FROM "api_token"
+          WHERE "userId" = $1 AND "createdAt" = '2026-01-01T00:00:00Z' ORDER BY id DESC`,
+        [owner.id],
+      );
+
+      const listed = await call('/api/v1/tokens', { token: owner.sessionToken });
+
+      expect(listed.status).toBe(200);
+      expect(Array.isArray(listed.body)).toBe(true);
+      const ids = (listed.body as unknown as { id: string }[]).map((token) => token.id);
+      expect(ids).toEqual([...tied.slice(0, 50).map((row) => row.id), usable]);
+      expect(ids).not.toContain(tied[50].id);
+      expect(ids).not.toContain(oldestSpent);
+    });
+  });
+
   describe('owner standing', () => {
     /** A fresh account, so its ban or deactivation touches no other test. */
     let owner: { id: string; email: string; sessionToken: string };
