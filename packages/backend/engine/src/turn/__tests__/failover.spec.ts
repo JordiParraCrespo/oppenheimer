@@ -100,4 +100,36 @@ describe('RetryFailoverPolicy', () => {
     expect(low).toEqual({ do: 'retry', afterMs: 800 });
     expect(high).toEqual({ do: 'retry', afterMs: 1_200 });
   });
+
+  // Regression: the jitter was applied after the cap, so a 1 000 ms cap
+  // with random 0.99 waited 1 196 ms.
+  it.each([
+    ['at the cap, the highest spread', 1_000, 1, 0.99, 1_000],
+    ['at the cap, random just under 1', 1_000, 1, 0.999_999, 1_000],
+    ['at the cap, the midpoint', 1_000, 1, 0.5, 1_000],
+    ['at the cap, the lowest spread', 1_000, 1, 0, 800],
+    ['past the cap by doubling, the highest spread', 1_000, 4, 0.99, 1_000],
+    ['under the cap, a spread that would cross it', 1_100, 1, 0.99, 1_100],
+    ['under the cap, a spread that stays below it', 2_000, 1, 0.99, 1_196],
+  ] as const)(
+    'the jittered wait never passes maxDelayMs: %s',
+    (_name, maxDelayMs, attempt, random, afterMs) => {
+      const policy = new RetryFailoverPolicy({
+        retries: { network: 10 },
+        baseDelayMs: 1_000,
+        maxDelayMs,
+        random: () => random,
+      });
+      expect(policy.decide(new ModelError('network', 'p', 'x'), attempt, NOW)).toEqual({
+        do: 'retry',
+        afterMs,
+      });
+    },
+  );
+
+  it('waits for a dated rate limit past maxDelayMs, up to maxWaitMs', () => {
+    const policy = new RetryFailoverPolicy({ maxDelayMs: 1_000, random: () => 0.99 });
+    const error = new ModelError('rate_limited', 'p', 'slow', { resetAt: later(45_000) });
+    expect(policy.decide(error, 1, NOW)).toEqual({ do: 'retry', afterMs: 45_000 });
+  });
 });
