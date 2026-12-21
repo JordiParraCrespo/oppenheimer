@@ -26,13 +26,10 @@ import type { RunFilters } from './database/automation-run.repository.port';
 import type { AutomationEntity } from './domain/automation.entity';
 import type { RunSessionLaunch } from './domain/automation.types';
 import type { RunReadModel } from './domain/automation-read.types';
-import {
-  AutomationRunEntity,
-  type RunCauseSummary,
-  type RunWebhookPayload,
-} from './domain/automation-run.entity';
+import { AutomationRunEntity, type RunWebhookPayload } from './domain/automation-run.entity';
 import { AutomationErrors } from './domain/automations.errors';
 import { routineRunReportOf } from './domain/routine-run-report.policy';
+import { persistedCauseSummaryOf } from './domain/run-cause.policy';
 import { pickedDayBounds } from './domain/run-history.policy';
 import type { RunCheckout, RunEventView } from './domain/run-launch.policy';
 import { AutomationRunSummaryResponseDto } from './dtos/automation.response.dto';
@@ -106,7 +103,7 @@ export class AutomationRunMapper {
         triggerId: record.triggerId,
         cause: known<AutomationRunCause>(AUTOMATION_RUN_CAUSES, record.cause, 'cause'),
         causeKey: record.causeKey,
-        causeSummary: this.causeSummaryOf(record.causeSummary),
+        causeSummary: persistedCauseSummaryOf(record.causeSummary),
         inboundEventId: record.inboundEventId,
         webhookPayload: this.webhookPayloadOf(record.webhookPayload),
         scheduledFor: date(record.scheduledFor),
@@ -278,18 +275,6 @@ export class AutomationRunMapper {
     };
   }
 
-  causeSummaryOf(value: unknown): RunCauseSummary {
-    const summary = asRecord(value);
-    return {
-      label: optionalText(summary.label) ?? 'Run',
-      text: optionalText(summary.text) ?? '',
-      ref: optionalText(summary.ref),
-      actor: optionalText(summary.actor),
-      url: optionalText(summary.url),
-      eventType: optionalText(summary.eventType) ?? 'manual',
-    };
-  }
-
   /**
    * A raw row of the runs read model (`AutomationRunRepository`'s one select)
    * into its typed shape. The status is already derived in SQL.
@@ -308,7 +293,7 @@ export class AutomationRunMapper {
         ? known<AutomationSkipReason>(AUTOMATION_SKIP_REASONS, row.skipReason, 'skip reason')
         : null,
       cause: known<AutomationRunCause>(AUTOMATION_RUN_CAUSES, row.cause, 'cause'),
-      causeSummary: this.causeSummaryOf(row.causeSummary),
+      causeSummary: persistedCauseSummaryOf(row.causeSummary),
       sessionId: optionalText(row.sessionId) ?? null,
       sessionName: optionalText(row.sessionName) ?? null,
       sessionNamed: row.sessionNameSource !== null && row.sessionNameSource !== undefined,
