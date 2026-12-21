@@ -49,10 +49,11 @@ export function viewerReviewedAt(
 
 /**
  * What each bar of the chart holds: the pull requests opened and merged in it.
- * A bar counts this period only, the same test the headline figures use, so
- * the bars sum to them. Over a quarter the first bar is the Monday of the week
- * the window opens in, usually before `from`, and what was opened in that tail
- * is the previous period's.
+ * A bar counts this period only, the same test the headline figures use: over a
+ * quarter the first bar is the Monday of the week the window opens in, usually
+ * before `from`, and what was opened in that tail is the previous period's.
+ * Over a week or a month the part of a day the window opens in has no bar, so
+ * the bars can sum to less than the figure.
  */
 export function chartBarsOf(
   pulls: readonly MergeTimingFacts[],
