@@ -40,14 +40,4 @@ describe('HostMapper timeline', () => {
     same.rename('optimus');
     expect(mapper.toTimelineEntries(same.domainEvents)).toEqual([]);
   });
-
-  it('round-trips its own cursor and treats anything else as the first page', () => {
-    const cursor = { occurredAt: new Date('2026-09-26T10:00:00.000Z'), id: '42' };
-    expect(mapper.decodeTimelineCursor(mapper.encodeTimelineCursor(cursor) ?? undefined)).toEqual(
-      cursor,
-    );
-    expect(mapper.decodeTimelineCursor('not-a-cursor')).toBeNull();
-    expect(mapper.decodeTimelineCursor(undefined)).toBeNull();
-    expect(mapper.encodeTimelineCursor(null)).toBeNull();
-  });
 });

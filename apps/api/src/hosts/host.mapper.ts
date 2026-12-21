@@ -10,7 +10,7 @@ import type { RunnerCapability } from '@oppenheimer/shared/protocol';
 import { HostOrmEntity } from './database/host.orm-entity';
 import type { HostEventOrmEntity } from './database/host-event.orm-entity';
 import type { HostInventoryOrmEntity } from './database/host-inventory.orm-entity';
-import type { HostMetadata, TimelineCursor } from './database/host-metadata.repository.port';
+import type { HostMetadata } from './database/host-metadata.repository.port';
 import type { HostNetworkOrmEntity } from './database/host-network.orm-entity';
 import type { HostPresenceOrmEntity } from './database/host-presence.orm-entity';
 import { HostRegisteredDomainEvent } from './domain/events/host-registered.domain-event';
@@ -348,21 +348,6 @@ export class HostMapper implements Mapper<HostEntity, HostOrmEntity, HostRespons
       firstSeenAt: network.firstSeenAt,
       lastSeenAt: network.lastSeenAt,
     };
-  }
-
-  /** `next` on the wire: opaque, so the cursor's shape can change without a client noticing. */
-  encodeTimelineCursor(cursor: TimelineCursor | null): string | null {
-    if (!cursor) return null;
-    return Buffer.from(`${cursor.occurredAt.toISOString()}|${cursor.id}`).toString('base64url');
-  }
-
-  /** A cursor this API minted, or null for anything else — a bad cursor is the first page. */
-  decodeTimelineCursor(raw: string | undefined): TimelineCursor | null {
-    if (!raw) return null;
-    const [at, id] = Buffer.from(raw, 'base64url').toString('utf8').split('|');
-    const occurredAt = new Date(at ?? '');
-    if (Number.isNaN(occurredAt.getTime()) || !/^\d{1,19}$/.test(id ?? '')) return null;
-    return { occurredAt, id: id as string };
   }
 
   toTimelineResponse(entry: StoredHostTimelineEntry): HostTimelineEntryResponseDto {

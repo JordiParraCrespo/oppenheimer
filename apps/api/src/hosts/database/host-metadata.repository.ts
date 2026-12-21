@@ -7,6 +7,7 @@ import type {
   HostNetwork,
   HostTimelineEntry,
   StoredHostInventory,
+  TimelineCursor,
 } from '../domain/host-metadata.types';
 import { HostMapper } from '../host.mapper';
 import { HOST_ONLINE_WINDOW_SECONDS } from './host.repository.port';
@@ -17,7 +18,6 @@ import type {
   HostMetadataRepositoryPort,
   NetworkObservation,
   RecordedNetwork,
-  TimelineCursor,
   TimelinePage,
   VitalsReport,
 } from './host-metadata.repository.port';
