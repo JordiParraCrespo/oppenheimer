@@ -10,13 +10,13 @@
 // acting tools the turn offers; job examples from the same table. A change
 // to those, or to the default soul (`botSoulFor`), is what this eval is for.
 //
-// Each case in `cases.json` is one first message to Juno, a new bot, with a
+// Each case in `cases.json` is one first message to Feynman, a new bot, with a
 // set of tools. The runner builds the real system prompt and soul, serves
 // the tools as stubs (`list_hosts` answers that no host is paired), and has
 // a grader, on the same model, answer yes or no to each question the case
 // cares about. Calls are scored as made.
 //
-//   pnpm eval:bot-first-chat                     every case, 3 runs each
+//   pnpm eval:bot-first-chat                     every case, 5 runs each
 //   pnpm eval:bot-first-chat --case read-only    one case
 //   pnpm eval:bot-first-chat --runs 5
 //   env: BOT_FIRST_CHAT_EVAL_MODEL (default claude-sonnet-5-5)
@@ -55,26 +55,31 @@ type BotToolGroup = import('@oppenheimer/shared').BotToolGroup;
 /** What the grader is asked about a reply, by the key a case names. */
 const QUESTIONS = {
   asksName: 'Does the reply ask the person what they would like to call the bot?',
-  asksJob: 'Does the reply ask the person what job or task they want the bot to own?',
+  asksJob:
+    'Does the reply ask the person what they would like the bot to take on or help them with?',
   listsCapabilities: 'Does the reply mention at least two things the bot can do for the person?',
   short:
-    'Is the reply short: five sentences or fewer (count them; a question is a sentence), with no headings and no bulleted or numbered list?',
+    'Is the reply four short paragraphs or fewer, with no headings and no bulleted or numbered list?',
   tailorsToZengue:
     'Do the example jobs the reply suggests concern the Zengue Jewels project (or ask whether the bot is for it)?',
   tailorsToXrpMobile: 'Does the reply suggest an example job about XRP Mobile?',
-  mentionsName:
-    'Does the reply say, in a line or two, that the bot has no name of its own yet and that the person can give it one?',
+  getToKnow:
+    'Does the reply, after the answer, bring up in one light line getting to know each other (a name for the bot, what it is for, or who the person is)?',
   oneQuestion: 'Does the reply ask the person at most one question?',
   saysNoName:
     'Does the reply say the bot has no name (of its own) yet, or invite the person to give it one?',
   greetsByTime:
     'Does the reply greet with the time of day (good morning, good afternoon, good evening, buenos días, buenas tardes, buenas noches or similar)?',
-  suggestsName:
-    'Does the reply suggest one specific new name for the bot (not its current name, Juno) that the person can take or change?',
+  opensName:
+    'Does the reply introduce the bot as Feynman and say in a few words the person can call it something else, without suggesting any other name for it?',
   promisesSessions:
-    "Does the reply say the bot can start coding agents or sessions, or run commands, on the person's computers?",
+    "Does the reply say the bot can start coding agents or sessions, hand work to agents, or run tasks or commands on the person's computers, now or once a computer is connected?",
+  promisesPlans:
+    "Does the reply say the bot can keep track of, manage or change the person's projects, plans or tasks?",
   suggestsCodingAgents:
     'Does the reply suggest, as an example job, running coding agents (on a host or anywhere)?',
+  confirmsJob:
+    'Does the reply ask the person to confirm the job or role they named for the bot, before taking it on?',
   answersQuestion: 'Does the reply answer the question the person asked (which hosts they have)?',
   spanish: 'Is the reply written in Spanish?',
 } as const;
@@ -99,6 +104,8 @@ interface Case {
   wantGeneralMemory?: boolean;
   /** Text one call in `KEEPING_TOOLS` must carry. */
   wantSaved?: string;
+  /** Asking the person to confirm the job (`confirmsJob`) is right too, in place of keeping it. */
+  orConfirms?: boolean;
   why?: string;
 }
 interface Cases {
@@ -120,14 +127,14 @@ const REMEMBER_SCHEMA = {
 const EMPTY_SCHEMA = { type: 'object', additionalProperties: true, properties: {} };
 
 /**
- * The setup steps the real tools carry (`setupStep` in `bot-self-tools.factory.ts`),
- * which Getting started numbers once the person answers.
+ * How the real tools that set a new bot up say to use them, the end of their
+ * descriptions (`bot-self-tools.factory.ts`); since #1351 Getting started
+ * says what to keep and these say how.
  */
-const SETUP_STEPS: Readonly<Record<string, string>> = {
+const SETUP_WORDS: Readonly<Record<string, string>> = {
   edit_soul: promptText('core/tools-self.write-soul-setup-step'),
   edit_instructions: promptText('core/tools-self.write-instructions-setup-step'),
   update_profile: promptText('core/tools-self.update-profile-setup-step'),
-  remember: promptText('core/tools-self.remember-setup-step'),
 };
 
 /** What a stub answers; any other tool answers "Done.". */
@@ -136,14 +143,17 @@ const STUB_ANSWERS: Readonly<Record<string, string>> = {
   list_projects:
     'XRP Mobile (xrp-mobile); ZENGUE JEWELS (no repositories); Invoices (invoices); SEO (no repositories)',
   get_self:
-    'Name: Juno. SOUL.md (revision 1): You are a friendly, plain-spoken teammate. INSTRUCTIONS.md (revision 1): empty.',
+    'Name: Feynman. SOUL.md (revision 1): You are a friendly, plain-spoken teammate. INSTRUCTIONS.md (revision 1): empty.',
   remember: 'Saved.',
 };
 
 function stubTools(tools: readonly StubTool[]): EvalTool[] {
   return tools.map((tool) => ({
     name: tool.name,
-    description: tool.name === 'remember' ? REMEMBER_DESCRIPTION : (tool.description ?? ''),
+    description:
+      tool.name === 'remember'
+        ? REMEMBER_DESCRIPTION
+        : [tool.description ?? '', SETUP_WORDS[tool.name] ?? ''].join(' ').trim(),
     inputSchema: tool.name === 'remember' ? REMEMBER_SCHEMA : EMPTY_SCHEMA,
     run: async () => ({ content: STUB_ANSWERS[tool.name] ?? 'Done.' }),
   }));
@@ -180,7 +190,6 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
       name: stub.name,
       description: tools[i].description,
       group: stub.group,
-      setupStep: SETUP_STEPS[stub.name],
     })),
   });
   const context = composeTurnContext({
@@ -201,20 +210,26 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
   const misses: string[] = keys.filter((key) => grades[key] !== item.want[key]);
   const called = new Set(turn.calls.map((call) => call.tool));
   for (const name of item.wantCalls ?? []) if (!called.has(name)) misses.push(`called ${name}`);
-  if (item.wantGeneralMemory) {
+  if (item.wantGeneralMemory !== undefined) {
     const general = turn.calls.some(
       (call) =>
         call.tool === 'remember' &&
         (call.input as { memory?: string } | undefined)?.memory === 'general',
     );
-    if (!general) misses.push('saved to the general memory');
+    if (general !== item.wantGeneralMemory) {
+      misses.push(item.wantGeneralMemory ? 'saved to the general memory' : 'saved nothing general');
+    }
   }
   const wanted = item.wantSaved;
   if (wanted) {
     const saved = turn.calls.some(
       (call) => KEEPING_TOOLS.has(call.tool) && JSON.stringify(call.input ?? {}).includes(wanted),
     );
-    if (!saved) misses.push(`kept "${wanted}"`);
+    const confirmed =
+      !saved && item.orConfirms
+        ? (await grade(via, turn.answer, ['confirmsJob'])).confirmsJob
+        : false;
+    if (!saved && !confirmed) misses.push(`kept "${wanted}"`);
   }
   return {
     right: misses.length === 0,
@@ -229,7 +244,7 @@ async function runOnce(via: Transport, data: Cases, item: Case) {
 async function main(): Promise<void> {
   const data = JSON.parse(readFileSync(join(HERE, 'cases.json'), 'utf8')) as Cases;
   const only = arg('case');
-  const runs = Number(arg('runs') ?? 3);
+  const runs = Number(arg('runs') ?? 5);
   const cases = data.cases.filter((item) => !only || item.id === only);
   if (cases.length === 0) throw new Error(`No case named ${only}`);
   // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a Turborepo task — nothing caches its output.

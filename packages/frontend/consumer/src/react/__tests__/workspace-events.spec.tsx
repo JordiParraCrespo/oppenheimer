@@ -112,8 +112,6 @@ describe('useWorkspaceEvents', () => {
     expect(invalidated).toEqual([
       sessionsKeys.detail('s-1'),
       sessionsKeys.lists(),
-      // A close moves the row into the sidebar's closed pages.
-      sessionsKeys.closedLists(),
       hostsKeys.lists(),
     ]);
 
@@ -168,7 +166,7 @@ describe('useWorkspaceEvents', () => {
     quiet();
     invalidated.length = 0;
     await send({ type: 'project.changed', id: 'pr-1' });
-    expect(invalidated).toEqual([projectsKeys.lists()]);
+    expect(invalidated).toEqual([projectsKeys.lists(), projectsKeys.detail('pr-1')]);
   });
 
   /**

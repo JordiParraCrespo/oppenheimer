@@ -93,6 +93,7 @@
     "delete": "Eliminar hito",
     "deleteTitle": "¿Eliminar «{{name}}»?",
     "deleteDescription": "Sus tareas siguen en el tablero sin hito.",
+    "loadFailed": "No se pudo cargar este hito.",
     "saveFailed": "No se ha podido guardar el hito.",
     "deleteFailed": "No se ha podido eliminar el hito.",
     "deleting": "Eliminando…"
@@ -182,6 +183,7 @@
     "loadFailed": "No se han podido cargar la tarea, su proyecto o los hosts."
   },
   "filters": {
+    "projectsFailed": "No se pudieron cargar los proyectos por los que se filtra esta vista, así que no muestra tareas.",
     "milestone": "Hito",
     "anyMilestone": "Cualquier hito",
     "project": "Proyecto",

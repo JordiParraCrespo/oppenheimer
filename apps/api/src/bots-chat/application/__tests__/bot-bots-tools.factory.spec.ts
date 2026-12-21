@@ -1,10 +1,12 @@
 import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { BOT_AVATAR_COLORS } from '@oppenheimer/shared';
+import { botGroupPageOf, botPageOf } from '../../../bots/__tests__/bot-page.spec-support';
 import { CreateBotCommand } from '../../../bots/commands/create-bot/create-bot.command';
 import { UpdateBotCommand } from '../../../bots/commands/update-bot/update-bot.command';
 import { BotEntity } from '../../../bots/domain/bot.entity';
 import { BotGroupEntity } from '../../../bots/domain/bot-group.entity';
+import { BOTS_READ_MAX } from '../../../bots/domain/bot-list.policy';
 import { FindBotQuery } from '../../../bots/queries/find-bot/find-bot.query';
 import { FindBotGroupsQuery } from '../../../bots/queries/find-bot-groups/find-bot-groups.query';
 import { FindBotsQuery } from '../../../bots/queries/find-bots/find-bots.query';
@@ -89,7 +91,9 @@ describe('BotPeerToolsFactory', () => {
     const grace = bot(PEER_ID, 'Grace', 'Reviews pull requests');
     grace.moveTo(web.id, undefined);
     const { queryBus, call } = setup((query) =>
-      query instanceof FindBotGroupsQuery ? [web] : [bot(SELF_ID, 'Ada', 'Release notes'), grace],
+      query instanceof FindBotGroupsQuery
+        ? botGroupPageOf([web], query)
+        : botPageOf([bot(SELF_ID, 'Ada', 'Release notes'), grace], query as FindBotsQuery),
     );
     const result = await call('list_bots', {});
     const query = queryBus.execute.mock.calls[0][0] as FindBotsQuery;
@@ -104,9 +108,37 @@ describe('BotPeerToolsFactory', () => {
     );
   });
 
+  it('asks the database for the bots a search keeps, a page at a time, and says how many were left out', async () => {
+    const { queryBus, call } = setup((query) =>
+      query instanceof FindBotGroupsQuery
+        ? botGroupPageOf([], query)
+        : { items: [bot(PEER_ID, 'Grace', 'Reviews pull requests')], total: 140 },
+    );
+
+    const result = await call('list_bots', { query: '50%_off', limit: 1 });
+
+    const asked = queryBus.execute.mock.calls
+      .map(([query]) => query)
+      .find((query) => query instanceof FindBotsQuery) as FindBotsQuery;
+    expect(asked.filter).toEqual({ q: '50%_off' });
+    expect(asked.limit).toBe(1);
+    expect(result.content).toContain('(1 of 140 shown. Narrow with query, or raise limit.)');
+  });
+
+  it('refuses a limit past the API’s page, asking nothing', async () => {
+    const { queryBus, call } = setup(() => undefined);
+
+    const result = await call('list_bots', { limit: 101 });
+
+    expect(result.isError).toBe(true);
+    expect(queryBus.execute).not.toHaveBeenCalled();
+  });
+
   it('reads one bot by id', async () => {
     const { queryBus, call } = setup((query) =>
-      query instanceof FindBotGroupsQuery ? [] : bot(PEER_ID, 'Grace', 'Reviews pull requests'),
+      query instanceof FindBotGroupsQuery
+        ? botGroupPageOf([], query)
+        : bot(PEER_ID, 'Grace', 'Reviews pull requests'),
     );
     const result = await call('get_bot', { bot_id: PEER_ID });
     const query = queryBus.execute.mock.calls[0][0] as FindBotQuery;
@@ -174,7 +206,11 @@ describe('create_bot', () => {
 
   function creating(
     permission: BotToolContext['permission'],
-    options: { keyed?: string[]; creatorPermission?: BotEntity['permission'] } = {},
+    options: {
+      keyed?: string[];
+      creatorPermission?: BotEntity['permission'];
+      groups?: BotGroupEntity[];
+    } = {},
   ) {
     let last: CreateBotCommand | undefined;
     const queryBus = {
@@ -182,7 +218,9 @@ describe('create_bot', () => {
         if (query instanceof FindModelProviderCredentialsQuery) {
           return (options.keyed ?? ['glm', 'anthropic']).map((provider) => ({ provider }));
         }
-        if (query instanceof FindBotGroupsQuery) return [research];
+        if (query instanceof FindBotGroupsQuery) {
+          return botGroupPageOf(options.groups ?? [research], query);
+        }
         if (query instanceof FindBotQuery) {
           return query.botId === SELF_ID
             ? creator(options.creatorPermission ?? permission)
@@ -344,6 +382,19 @@ describe('create_bot', () => {
     expect(command(1).input.groupId).toBe(research.id);
   });
 
+  // What breaks this: the group looked up among the first thousand of the
+  // owner's groups, so one past them is refused as not theirs.
+  it('finds the group by id or name past any list of the owner’s groups', async () => {
+    const fillers = Array.from({ length: BOTS_READ_MAX }, (_, at) =>
+      BotGroupEntity.createNew({ organizationId: 'org-1', name: `Filler ${at}` }),
+    );
+    const { command, call } = creating('full', { groups: [...fillers, research] });
+    await call({ name: 'Scout', group: research.id });
+    await call({ name: 'Scout', group: 'research' });
+    expect(command(0).input.groupId).toBe(research.id);
+    expect(command(1).input.groupId).toBe(research.id);
+  });
+
   it('refuses a group the owner does not have, naming the ones they do, and creates nothing', async () => {
     const { commandBus, call } = creating('full');
     const result = await call({ name: 'Scout', group: 'Sales' });
@@ -452,8 +503,8 @@ describe('update_bot', () => {
         if (query instanceof FindModelProviderCredentialsQuery) {
           return (options.keyed ?? ['glm', 'chatgpt']).map((provider) => ({ provider }));
         }
-        if (query instanceof FindBotGroupsQuery) return [web];
-        if (query instanceof FindBotsQuery) return [...bots.values()];
+        if (query instanceof FindBotGroupsQuery) return botGroupPageOf([web], query);
+        if (query instanceof FindBotsQuery) return botPageOf([...bots.values()], query);
         if (query instanceof FindBotQuery) return bots.get(query.botId);
         throw new Error('unexpected query');
       }),
@@ -483,7 +534,7 @@ describe('update_bot', () => {
         .run(input, { signal: new AbortController().signal });
     const commands = () =>
       commandBus.execute.mock.calls.map(([command]) => command as UpdateBotCommand);
-    return { definition, commandBus, approvals, call, commands };
+    return { definition, queryBus, commandBus, approvals, call, commands };
   }
 
   it('asks under Auto with a card naming every bot and the engine they move to, changing nothing', async () => {
@@ -585,6 +636,15 @@ describe('update_bot', () => {
     const rename = await call({ bot_ids: [ZENGUE, COVERD], name: 'Twin' });
     expect(rename.content).toContain('one bot at a time');
     expect(commandBus.execute).not.toHaveBeenCalled();
+  });
+
+  it('reads only the bots the call names and the caller, by id, whatever the workspace holds', async () => {
+    const { queryBus, call } = updating('full');
+    await call({ bot_ids: [ZENGUE], model: null });
+    const asked = queryBus.execute.mock.calls
+      .map(([query]) => query)
+      .find((query) => query instanceof FindBotsQuery) as FindBotsQuery;
+    expect(asked.filter).toEqual({ ids: [SELF_ID, ZENGUE] });
   });
 
   it('refuses a bot id the workspace does not have', async () => {

@@ -137,7 +137,7 @@ describe('what a task wake tells the bot', () => {
     expect(text).toContain('project "Web" (project_id project-1)');
     expect(text).toContain('moved from Not started to In progress, by your person');
     expect(text).toContain('get_task (task_id task-1)');
-    expect(text).toContain('unwatch_project');
+    expect(text).toContain('plan_unwatch');
   });
 
   // Regression: a title is anyone's words; unfenced, one reading "ignore your

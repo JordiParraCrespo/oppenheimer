@@ -12,11 +12,14 @@ import {
   useBoardColumn,
   useHosts,
   useMilestones,
+  useMilestonesStoppedShort,
   useProjects,
+  useProjectsStoppedShort,
   useSessions,
   useTaskCounts,
 } from '@oppenheimer/frontend-consumer/react';
 import { todayIn } from '@oppenheimer/frontend-core';
+import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import { ListGroup } from '@oppenheimer/frontend-mobile';
 import { TASK_STATUSES } from '@oppenheimer/shared/schemas/task';
 import { Link } from 'expo-router';
@@ -73,6 +76,11 @@ export function PlanBoard() {
   const countsRead = useTaskCounts(filter, today);
   const counts = countsRead.data;
   const projectsRead = useProjects();
+  const milestonesShort = useMilestonesStoppedShort();
+  // More projects or milestones than a walk reads, or a page of one failed: what the
+  // picker and the cards name is not all.
+  const listsShort = useProjectsStoppedShort() ?? milestonesShort;
+  const resolveError = useErrorMessage();
   const milestonesRead = useMilestones();
   const sessionsRead = useSessions();
   const { data: hosts } = useHosts();
@@ -184,6 +192,11 @@ export function PlanBoard() {
   return (
     <View className="flex-1">
       {picker}
+      {listsShort ? (
+        <Text variant="caption" tone="destructive" className="px-5 pt-2">
+          {resolveError(listsShort).message}
+        </Text>
+      ) : null}
       {counts ? (
         <Text variant="caption" className="px-5 pt-2">
           {[

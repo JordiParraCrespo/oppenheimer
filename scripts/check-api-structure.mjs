@@ -22,6 +22,8 @@
  *    it imports no domain event, and it has a cap too
  *  - a response DTO is built in a mapper: nowhere else constructs one or
  *    casts a value into one
+ *  - a GET that answers a bare array names what keeps it small; a list the
+ *    workspace grows is paged
  *
  * Run: pnpm check:api-structure
  */
@@ -202,6 +204,73 @@ const DISSOLVED_DIRS = {
 
 const HTTP_METHOD = /^\s*@(Get|Post|Put|Patch|Delete|All|Head|Options)\s*\(/m;
 
+/** A response declared as a bare array: `type: [FooResponseDto]`. */
+const RESPONSE_DECORATOR = /@Api(?:Ok)?Response\s*\(/g;
+const DECLARES_ARRAY = /\btype:\s*\[|\bisArray:\s*true\b|\btype:\s*['"]array['"]/;
+/** What a list route says when it answers a bare array: what keeps the array small. */
+const BOUNDED_NOTE = /^\s*\/\/\s*Bounded:\s*(.*)$/;
+
+/**
+ * A `@Get` route that answers a bare array, and does not say why it cannot grow.
+ *
+ * A list the workspace grows is paged by the API (`PaginatedResponseDto`: a
+ * limit and a page or cursor in, `meta.total` out). A bare array is right only
+ * when something keeps it small, and the route names it on a
+ * `// Bounded: <why>` line among its decorators: a cap enforced on write, a
+ * catalog in code, a vendor's own page. Why: the Analytics sessions table drew
+ * a pager over a list the API sent whole and capped at 500, so it looked paged
+ * and was not, and nothing said so until a person counted the rows.
+ *
+ * Returns one problem per route, as `{ line, reason }`; a note with no reason
+ * is a problem too.
+ */
+export function unboundedListRoutes(source) {
+  const lines = source.split('\n');
+  const found = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^\s*@Get\s*\(/.test(lines[i])) continue;
+    // The route's decorators: up to the member above (its closing brace) or the
+    // class line, and down to the method they decorate.
+    let start = i;
+    while (start > 0 && !/^\s{0,2}\}\s*$|^\s*(export\s+)?class\s/.test(lines[start - 1])) start--;
+    let end = i;
+    while (
+      end < lines.length - 1 &&
+      !/^\s{0,2}(?:(?:public|async)\s+)*[A-Za-z_]\w*\s*\(/.test(lines[end + 1])
+    )
+      end++;
+    const block = lines.slice(start, end + 1).join('\n');
+    const array = arrayResponseAt(block);
+    if (array === -1) continue;
+    const line = start + 1 + block.slice(0, array).split('\n').length - 1;
+    const note = lines
+      .slice(start, end + 1)
+      .map((text) => BOUNDED_NOTE.exec(text))
+      .find(Boolean);
+    if (!note) found.push({ line, reason: null });
+    else if (note[1].trim().length < 12) found.push({ line, reason: note[1].trim() });
+  }
+  return found;
+}
+
+/** Where in `block` a response decorator declares an array (`type: [X]`, `isArray: true`), or -1. */
+function arrayResponseAt(block) {
+  for (const match of block.matchAll(RESPONSE_DECORATOR)) {
+    let depth = 1;
+    let j = match.index + match[0].length;
+    while (j < block.length && depth > 0) {
+      if (block[j] === '(') depth++;
+      else if (block[j] === ')') depth--;
+      j++;
+    }
+    if (DECLARES_ARRAY.test(block.slice(match.index, j))) return match.index;
+  }
+  return -1;
+}
+
+/** Where the unbounded list routes the check found when it landed wait to be paged. */
+const LIST_DEBT = '; waiting to be paged (JordiParraCrespo/oppenheimer#1383)';
+
 /**
  * Known violations, waiting on a refactor. Each entry names one file, one
  * *kind* of breach (see `errors` above), and the reason it is still owed: what
@@ -214,6 +283,126 @@ const HTTP_METHOD = /^\s*@(Get|Post|Put|Patch|Delete|All|Head|Options)\s*\(/m;
  * deleting a rule.
  */
 const LEDGER = [
+  {
+    path: 'apps/api/src/bots-chat/queries/find-workspace-bot-approvals/find-workspace-bot-approvals.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `pending cards are one per bot, but any other status is a history cut at WORKSPACE_BOT_APPROVALS_MAX and the older ones cannot be listed${LIST_DEBT}`,
+  },
+  {
+    path: 'apps/api/src/bots-chat/queries/find-workspace-bot-notices/find-workspace-bot-notices.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `one notice per bot, and a workspace's bots are not capped${LIST_DEBT}`,
+  },
+  {
+    path: 'apps/api/src/inbox/queries/find-inbox-marks/find-inbox-marks.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `cut at the newest INBOX_MARKS_MAX (1,000); an older mark is reached only by key${LIST_DEBT}`,
+  },
+  {
+    path: 'apps/api/src/admin/queries/list-user-sessions/list-user-sessions.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `every sign-in adds a session row, limited only by its expiry${LIST_DEBT}`,
+  },
+  {
+    path: 'apps/api/src/api-tokens/queries/find-api-tokens/find-api-tokens.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason:
+      'active tokens are capped at 50 on write, but spent ones are cut at 50 (INACTIVE_TOKENS_LISTED) and the older ones cannot be listed' +
+      LIST_DEBT,
+  },
+  {
+    path: 'apps/api/src/bots/queries/find-bot-memory/find-bot-memory.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason:
+      "a bot's own facts stop at 500, but the list adds the person facts of every bot the owner made, and bots are not capped" +
+      LIST_DEBT,
+  },
+  {
+    path: 'apps/api/src/calendar/queries/find-calendar-events/find-calendar-events.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `the window is at most 62 days, but nothing caps the events in it${LIST_DEBT}`,
+  },
+  {
+    path: 'apps/api/src/cloud-agents/queries/find-cloud-agent-repositories/find-cloud-agent-repositories.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason:
+      "the vendor's repository list grows with the person's GitHub, and whether it caps its answer is unknown" +
+      LIST_DEBT,
+  },
+  {
+    path: 'apps/api/src/feature-flags/queries/find-flag-segments/find-flag-segments.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `operators create segments with no cap${LIST_DEBT}`,
+  },
+  {
+    path: 'apps/api/src/github/queries/find-github-token-reads/find-github-token-reads.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason:
+      "the repositories of every token a person added, tokens uncapped, each token's list cut at 1,000" +
+      LIST_DEBT,
+  },
+  {
+    path: 'apps/api/src/github/queries/find-github-tokens/find-github-tokens.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `no cap on the GitHub tokens a person adds${LIST_DEBT}`,
+  },
+  {
+    path: 'apps/api/src/github/queries/find-installations/find-installations.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `no cap on GitHub App installations per workspace${LIST_DEBT}`,
+  },
+  {
+    path: 'apps/api/src/hosts/queries/find-hosts/find-hosts.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `no cap on paired hosts, and include=unpaired adds every unpaired one${LIST_DEBT}`,
+  },
+  {
+    path: 'apps/api/src/hosts/queries/find-pairing-tokens/find-pairing-tokens.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason:
+      'the cap counts unspent tokens only; spent, expired and revoked ones are listed and never purged' +
+      LIST_DEBT,
+  },
+  {
+    path: 'apps/api/src/organizations/queries/list-my-invitations/list-my-invitations.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `pending invitations from any number of organizations, and anyone can create one${LIST_DEBT}`,
+  },
+  {
+    path: 'apps/api/src/organizations/queries/list-my-workspaces/list-my-workspaces.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `the caller's teams across every organization they belong to${LIST_DEBT}`,
+  },
+  {
+    path: 'apps/api/src/organizations/queries/list-organization-invitations/list-organization-invitations.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `no invitationLimit is set, and Better Auth's default was not confirmed${LIST_DEBT}`,
+  },
+  {
+    path: 'apps/api/src/organizations/queries/list-organizations/list-organizations.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `allowUserToCreateOrganization with no organizationLimit${LIST_DEBT}`,
+  },
+  {
+    path: 'apps/api/src/organizations/queries/list-workspaces/list-workspaces.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `teams are enabled with no maximumTeams${LIST_DEBT}`,
+  },
+  {
+    path: 'apps/api/src/profile/queries/find-sessions/find-sessions.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `every unexpired session of the person, no cap${LIST_DEBT}`,
+  },
+  {
+    path: 'apps/api/src/roles/queries/find-user-roles/find-user-roles.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `custom roles have no cap and an assignment has no maximum${LIST_DEBT}`,
+  },
+  {
+    path: 'apps/api/src/slack/queries/find-slack-accounts/find-slack-accounts.http.controller.ts',
+    kind: 'list-route-unbounded',
+    reason: `one Slack account per bot, and bots are not capped${LIST_DEBT}`,
+  },
   {
     path: 'apps/api/src/pull-requests/pull-request.mapper.ts',
     kind: 'mapper-over-cap',
@@ -596,6 +785,17 @@ function checkModule(name) {
       );
     }
     const inSlice = /\/(commands|queries)\/[^/]+\/[^/]+\.http\.controller\.ts$/.test(file);
+    if (inSlice) {
+      for (const route of unboundedListRoutes(source)) {
+        fail(
+          rel(file),
+          'list-route-unbounded',
+          route.reason === null
+            ? `${rel(file)}:${route.line}: a GET answers a bare array. Page it (PaginatedResponseDto: a limit and a page or cursor in, meta.total out), or name what keeps it small on a \`// Bounded: <why>\` line among its decorators (a cap enforced on write, a catalog, a vendor's page)`
+            : `${rel(file)}:${route.line}: \`// Bounded: ${route.reason}\` names no reason; say what keeps the array small`,
+        );
+      }
+    }
     // A probe is not a use case. `/health` and `/ready` report on the process,
     // have no command or query behind them and never will, so the contract
     // gives them a shape of their own rather than pretending they owe a slice.

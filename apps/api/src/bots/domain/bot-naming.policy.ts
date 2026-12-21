@@ -11,7 +11,7 @@ import {
  * with the same initial, so neighbours in the sidebar read and draw apart, and
  * none that is also a product or a company. A name says who the bot is; its
  * description says the job, which it writes itself in its first chat, and it
- * offers a name of its own there too.
+ * says there that the person can call it something else.
  */
 export const BOT_FIRST_NAMES = [
   'Alvarez',

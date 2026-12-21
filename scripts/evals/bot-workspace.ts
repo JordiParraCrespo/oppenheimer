@@ -13,6 +13,7 @@ import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { BotHostToolsFactory } from '../../apps/api/src/bots-chat/application/bot-host-tools.factory';
 import { BotPlanToolsFactory } from '../../apps/api/src/bots-chat/application/bot-plan-tools.factory';
 import { BotSessionLinkResolver } from '../../apps/api/src/bots-chat/application/bot-session-link.resolver';
+import { BotSessionStartResolver } from '../../apps/api/src/bots-chat/application/bot-session-start.resolver';
 import { BotSessionToolsFactory } from '../../apps/api/src/bots-chat/application/bot-session-tools.factory';
 import type {
   BotToolContext,
@@ -92,7 +93,7 @@ export interface SessionSpec {
   botId?: string;
   log: LogSpec[];
   /**
-   * What `read_session_transcript` reads: the agent's conversation, by role.
+   * What `sessions_read` reads: the agent's conversation, by role.
    * `filler` puts that many characters of numbered, unremarkable findings
    * before an entry's text, for a reply too long for one answer.
    */
@@ -343,7 +344,21 @@ export function workspace(spec: WorkspaceSpec): Workspace {
       if (!host) throw new Error('No such host');
       return hostView(host);
     }
-    if (query instanceof FindProjectsQuery) return spec.projects.map(projectView);
+    if (query instanceof FindProjectsQuery) {
+      // The list as the repository answers it: narrowed by ids, Unassigned
+      // only and the search, one page, so a tool that forgot to narrow shows.
+      const { filter } = query;
+      const q = filter.q?.toLocaleLowerCase();
+      const kept = spec.projects
+        .map(projectView)
+        .filter(
+          (project) =>
+            (!filter.ids || filter.ids.includes(project.id)) &&
+            (!filter.unassignedOnly || project.isUnassigned) &&
+            (!q || project.name.toLocaleLowerCase().includes(q)),
+        );
+      return { items: kept.slice(0, query.limit), total: kept.length, next: null };
+    }
     if (query instanceof FindSessionsQuery) {
       const listed = newestFirst(sessions)
         .filter((session) => !query.projectId || session.projectId === query.projectId)
@@ -437,7 +452,12 @@ export function workspace(spec: WorkspaceSpec): Workspace {
   const areas = [
     new BotHostToolsFactory(queryBus, commandBus, links),
     new BotPlanToolsFactory(queryBus, commandBus),
-    new BotSessionToolsFactory(queryBus, commandBus, watches as never, {} as never, links),
+    new BotSessionToolsFactory(
+      queryBus,
+      commandBus,
+      watches as never,
+      new BotSessionStartResolver(queryBus, commandBus, watches as never, {} as never, links),
+    ),
   ];
   const definitions = areas.flatMap((area) =>
     area.definitions().map((definition) => ({ group: area.group, definition })),

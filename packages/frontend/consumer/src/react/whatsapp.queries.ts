@@ -58,7 +58,7 @@ export function useSuspenseWhatsappSettings() {
   return {
     accounts: accounts.data,
     hosts: hosts.data,
-    bots: bots.data,
+    bots: bots.data.items,
     error: accounts.error ?? hosts.error ?? bots.error,
   };
 }

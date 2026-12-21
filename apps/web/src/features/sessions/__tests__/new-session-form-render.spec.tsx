@@ -44,7 +44,7 @@ type CreateOptions = {
 const createOptions = vi.hoisted(() => ({ current: null }) as { current: null | CreateOptions });
 
 vi.mock('../components/project-select', () => ({
-  ProjectSelect: chip('project', 'project-1'),
+  ProjectSelect: chip('project', 'project-1', { far: 'project-far' }),
 }));
 // The place chip holds the host and where on it: `host` picks one, `where` a folder.
 vi.mock('../components/place-select', () => ({
@@ -122,6 +122,19 @@ vi.mock('../sections/new-session-folder-browser', () => ({
  * TanStack Query's own observers use, so a settle here re-renders exactly the
  * components that called the hook, as a real one would.
  */
+const { SETTLED_PICKER, UNREAD_PROJECT } = vi.hoisted(() => ({
+  SETTLED_PICKER: {
+    search: () => undefined,
+    query: '',
+    items: [],
+    more: 0,
+    loading: false,
+    failed: null,
+    retry: () => undefined,
+  },
+  UNREAD_PROJECT: { data: undefined, isError: false },
+}));
+
 const reads = vi.hoisted(() => {
   const listeners = new Set<() => void>();
   let state = {
@@ -130,6 +143,10 @@ const reads = vi.hoisted(() => {
       details?: { startsCloud: { 'claude-code': boolean | null; codex: boolean | null } };
     }[],
     projects: [] as unknown[],
+    /** Why the walk of every project ended before its last page, or null. */
+    stoppedShort: null as Error | null,
+    /** The picker's answer to what is typed. */
+    picked: [] as unknown[],
   };
   return {
     get: () => state,
@@ -144,6 +161,24 @@ const reads = vi.hoisted(() => {
   };
 });
 
+/** A project read by id that fails: the one `failing` names, the same object each render. */
+const projectRead = vi.hoisted(() => ({
+  failing: undefined as string | undefined,
+  failed: {
+    data: undefined,
+    isError: true,
+    isPending: false,
+    error: new Error('network down'),
+    refetch: vi.fn(),
+  },
+}));
+
+/** The read of Unassigned by its address name, which the walk here does not hold. */
+const unassignedRead = vi.hoisted(() => {
+  const none = { data: undefined, error: null as Error | null, refetch: vi.fn() };
+  return { none, current: none };
+});
+
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   // Each hook subscribes to its own slice, as a query observer subscribes to
   // its own key: settling the hosts must not look like a change to the projects.
@@ -154,6 +189,21 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
     return { data, isPending: false };
   },
   useProjectsSnapshot: () => () => reads.get().projects,
+  // Unassigned read by its address name: no answer yet, the same object each render.
+  useProjectsBySlugs: () => unassignedRead.current,
+  useProjectsStoppedShort: () =>
+    useSyncExternalStore(reads.subscribe, () => reads.get().stoppedShort),
+  // What the consumer's snapshot answers: gone only once the walk answered whole.
+  useProjectGoneSnapshot: () => (id: string) =>
+    reads.get().stoppedShort === null &&
+    !reads.get().projects.some((project) => (project as { id: string }).id === id),
+  // The chip's search answers once, with nothing typed: the same object each render.
+  useProjectPicker: () => {
+    const picked = useSyncExternalStore(reads.subscribe, () => reads.get().picked);
+    return picked.length ? { ...SETTLED_PICKER, items: picked } : SETTLED_PICKER;
+  },
+  useProject: (id: string | undefined) =>
+    id !== undefined && id === projectRead.failing ? projectRead.failed : UNREAD_PROJECT,
   // Applies `select` inside the subscription, as a query observer does, so a
   // reader that selects a boolean re-renders only when the boolean flips.
   useHosts: (options?: {
@@ -172,7 +222,12 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useHostsSnapshot: () => () => reads.get().hosts,
   useInstallations: () => ({ data: [], isPending: false }),
   useInstallationRepositoriesFor: () => ({ repositories: [], isPending: false }),
-  useRepositoryBranchesFor: () => ({ byRepository: new Map(), isPending: false }),
+  useRepositoryBranchesFor: () => ({
+    byRepository: new Map(),
+    more: new Map(),
+    isPending: false,
+    searchBranches: () => {},
+  }),
   useStartInstallation: () => ({ mutate: vi.fn(), isPending: false, error: null, reset: vi.fn() }),
   useRefreshInstallations: () => vi.fn(),
   usePrepareSession: () => ({ mutate: prepared }),
@@ -234,10 +289,17 @@ const PROJECTS = [
  * `others` is one more button, named `<name>:<key>`, that picks its value.
  */
 function chip(name: string, pick: unknown, others: Record<string, unknown> = {}) {
-  return function Chip({ onValueChange }: { onValueChange: (value: unknown) => void }) {
+  return function Chip({
+    onValueChange,
+    failure,
+  }: {
+    onValueChange: (value: unknown) => void;
+    failure?: ReactNode;
+  }) {
     renders.set(name, (renders.get(name) ?? 0) + 1);
     return (
       <>
+        {failure}
         <button type="button" onClick={() => onValueChange(pick)}>
           {name}
         </button>
@@ -262,7 +324,7 @@ beforeEach(() => {
   window.localStorage.clear();
   setNewSessionTask('');
   setNewSessionName('');
-  reads.set({ hosts: [], projects: PROJECTS });
+  reads.set({ hosts: [], projects: PROJECTS, stoppedShort: null, picked: [] });
   renderForm();
   rendered();
 });
@@ -280,7 +342,12 @@ function renderForm() {
   );
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  unassignedRead.current = unassignedRead.none;
+  projectRead.failing = undefined;
+  projectRead.failed.refetch.mockClear();
+});
 
 /** The task's box: the one text area, beside the name field's input. */
 function taskField(): HTMLTextAreaElement {
@@ -554,6 +621,33 @@ describe('NewSessionForm', () => {
     });
 
     /**
+     * The walk of every project stops at a thousand: a project the picker
+     * found past it is still the workspace's, so the session is filed under
+     * it, not under Unassigned.
+     */
+    it('files the session under a project picked past the walk of every project', async () => {
+      act(() =>
+        reads.set({
+          ...reads.get(),
+          stoppedShort: new Error('stopped at a thousand'),
+          picked: [{ ...PROJECTS[0], id: 'project-far', name: 'Far away' }],
+        }),
+      );
+      created.mockClear();
+      fireEvent.click(screen.getByRole('button', { name: 'project:far' }));
+      fireEvent.click(screen.getByRole('button', { name: 'where' }));
+      fireEvent.click(screen.getByRole('button', { name: 'host' }));
+      fireEvent.click(screen.getByRole('button', { name: 'folder:use' }));
+      fireEvent.click(screen.getByRole('button', { name: 'agent:shell' }));
+      await act(async () =>
+        fireEvent.click(screen.getByRole('button', { name: 'sessions.new.composer.send' })),
+      );
+
+      expect(created).toHaveBeenCalledTimes(1);
+      expect(created.mock.calls[0]?.[0].input).toMatchObject({ projectId: 'project-far' });
+    });
+
+    /**
      * Open terminal on another screen starts a blank terminal through New
      * session (`?start=true`). The name held for the session being written is
      * not that terminal's: it is not sent, and it is still held afterwards.
@@ -627,5 +721,58 @@ describe('NewSessionForm', () => {
       expect(newSessionTask()).toBe('');
       expect(accountStorage.getItem('oppenheimer.new-session.task')).toBeNull();
     });
+  });
+});
+
+/**
+ * The chip starts on Unassigned, read by its address name when the walk of
+ * the projects stopped before it. A regression drew that read's failure as a
+ * chip with nothing picked, with nothing said and no way to ask again.
+ */
+describe('NewSessionForm when Unassigned cannot be read', () => {
+  it('says so on the project chip and asks again on Retry', () => {
+    cleanup();
+    unassignedRead.current = { ...unassignedRead.none, error: new Error('network down') };
+    renderForm();
+
+    fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
+    expect(unassignedRead.none.refetch).toHaveBeenCalled();
+  });
+});
+
+/**
+ * A project past the walk of every project is read by its id: the one the
+ * chip remembers, and the one the address names. A regression drew a failed
+ * read as the chip's placeholder while the draft still filed under that id,
+ * and left the address's project silently unpicked, with no way to ask again.
+ */
+describe('NewSessionForm when a project past the walk cannot be read', () => {
+  it('says so for the remembered project and asks again on Retry', () => {
+    cleanup();
+    accountStorage.setItem(
+      'oppenheimer.new-session.draft',
+      JSON.stringify({ projectId: 'project-far' }),
+    );
+    reads.set({
+      hosts: [],
+      projects: PROJECTS,
+      stoppedShort: new Error('stopped at a thousand'),
+      picked: [],
+    });
+    projectRead.failing = 'project-far';
+    renderForm();
+
+    fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
+    expect(projectRead.failed.refetch).toHaveBeenCalled();
+  });
+
+  it('says so for the project the address names and asks again on Retry', () => {
+    cleanup();
+    search.value = { project: 'project-named' };
+    projectRead.failing = 'project-named';
+    renderForm();
+
+    fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
+    expect(projectRead.failed.refetch).toHaveBeenCalled();
   });
 });

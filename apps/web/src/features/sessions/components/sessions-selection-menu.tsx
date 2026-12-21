@@ -7,12 +7,10 @@ import {
   DropdownMenuLabel,
   DropdownMenuPaneItem,
   DropdownMenuSeparator,
-  type SearchListOption,
 } from '@oppenheimer/design-system-web';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MenuPoint } from '../hooks/use-session-selection';
-import { MoveProjectList } from './move-project-list';
 
 /**
  * The picked rows' right-click menu, opened at the pointer: the selection
@@ -33,9 +31,7 @@ export function SessionsSelectionMenu({
   onUnreadChange,
   allMuted,
   onMutedChange,
-  moveOptions,
-  currentProjectId,
-  onMove,
+  moveList,
   moveDisabled,
   onDelete,
   onClear,
@@ -51,10 +47,8 @@ export function SessionsSelectionMenu({
   /** Whether every picked row's notifications are muted on this device. */
   allMuted: boolean;
   onMutedChange: (muted: boolean) => void;
-  moveOptions: SearchListOption[];
-  /** The project every picked row shares: shown ticked, and not a target. */
-  currentProjectId: string | null;
-  onMove: (projectId: string) => void;
+  /** The move pane's list of projects, drawn while the pane is up; `onPicked` shuts the menu. */
+  moveList: (onPicked: () => void) => ReactNode;
   moveDisabled: boolean;
   onDelete: () => void;
   onClear: () => void;
@@ -112,16 +106,10 @@ export function SessionsSelectionMenu({
               {t('sessions.sidebar.moveTitle')}
             </DropdownMenuBack>
             <DropdownMenuSeparator />
-            <MoveProjectList
-              size="sm"
-              options={moveOptions}
-              value={currentProjectId}
-              onPick={(projectId) => {
-                onClose();
-                setPane('root');
-                onMove(projectId);
-              }}
-            />
+            {moveList(() => {
+              onClose();
+              setPane('root');
+            })}
           </>
         )}
       </DropdownMenuContent>

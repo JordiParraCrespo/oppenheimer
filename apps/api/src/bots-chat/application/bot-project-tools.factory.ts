@@ -12,7 +12,6 @@ import {
 import { UpdateProjectCommand } from '../../projects/commands/update-project/update-project.command';
 import type { ProjectEntity } from '../../projects/domain/project.entity';
 import { FindProjectQuery } from '../../projects/queries/find-project/find-project.query';
-import { FindProjectsQuery } from '../../projects/queries/find-projects/find-projects.query';
 import { MoveSessionCommand } from '../../sessions/commands/move-session/move-session.command';
 import type { SessionCommandResult } from '../../sessions/domain/session-command.types';
 import type { WorkSessionEntity } from '../../sessions/domain/work-session.entity';
@@ -22,6 +21,7 @@ import { describeProjectInFull } from '../bot-plan-tool.mapper';
 import { createProjectBody, type ProjectBody, updateProjectBody } from '../bot-project-tool.mapper';
 import { namesakeRefusal, namesakesOf } from '../domain/bot-project.policy';
 import { promptText } from '../domain/bot-prompt-text.policy';
+import { projectsByIds, walkProjects } from './bot-project-reads.resolver';
 import {
   type BotToolArea,
   type BotToolCallContext,
@@ -106,12 +106,20 @@ export class BotProjectToolsFactory implements BotToolArea {
     return defineBotTool({
       name: 'create_project',
       scope: 'projects:write',
-      description: promptText('plan/tools-projects.create-project'),
+      description: promptText('plan/tools-projects.create-project', {
+        maxProjectRepositories: String(MAX_PROJECT_REPOSITORIES),
+      }),
       input: z.object({
         name: nameInput.describe(promptText('plan/tools-projects.create-project-name')),
         repositories: repositoriesInput.default([]),
-        default_host_id: z.uuid().optional().describe('A host from list_hosts.'),
-        default_agent: z.enum(CODING_AGENT_IDS).optional(),
+        default_host_id: z
+          .uuid()
+          .optional()
+          .describe(promptText('plan/tools-projects.create-project-default-host-id')),
+        default_agent: z
+          .enum(CODING_AGENT_IDS)
+          .optional()
+          .describe(promptText('plan/tools-projects.create-project-default-agent')),
         allow_same_name: allowSameNameInput,
       }),
       run: async (input, context) => {
@@ -130,16 +138,28 @@ export class BotProjectToolsFactory implements BotToolArea {
     return defineBotTool({
       name: 'update_project',
       scope: 'projects:write',
-      description: promptText('plan/tools-projects.update-project'),
+      description: promptText('plan/tools-projects.update-project', {
+        maxProjectRepositories: String(MAX_PROJECT_REPOSITORIES),
+      }),
       input: z
         .object({
           project_id: z
             .uuid()
             .describe(promptText('plan/tools-projects.update-project-project-id')),
-          name: nameInput.optional(),
+          name: nameInput
+            .optional()
+            .describe(promptText('plan/tools-projects.update-project-name')),
           repositories: repositoriesInput.optional(),
-          default_host_id: z.uuid().nullable().optional().describe('A host, or null to clear.'),
-          default_agent: z.enum(CODING_AGENT_IDS).nullable().optional(),
+          default_host_id: z
+            .uuid()
+            .nullable()
+            .optional()
+            .describe(promptText('plan/tools-projects.update-project-default-host-id')),
+          default_agent: z
+            .enum(CODING_AGENT_IDS)
+            .nullable()
+            .optional()
+            .describe(promptText('plan/tools-projects.update-project-default-agent')),
           allow_same_name: allowSameNameInput,
         })
         .refine(
@@ -175,7 +195,7 @@ export class BotProjectToolsFactory implements BotToolArea {
       perCallOnly: true,
       description: promptText('plan/tools-projects.archive-project'),
       input: z.object({
-        project_id: z.uuid().describe(promptText('plan/tools-projects.update-project-project-id')),
+        project_id: z.uuid().describe(promptText('plan/tools-projects.archive-project-project-id')),
       }),
       normalize: async (input, context) => {
         const project = await this.project(context, input.project_id);
@@ -260,12 +280,21 @@ export class BotProjectToolsFactory implements BotToolArea {
           .describe(promptText('plan/tools-projects.move-session-project-id')),
       }),
       run: async (input, context) => {
-        const [session, projects] = await Promise.all([
-          this.queryBus.execute<FindSessionQuery, WorkSessionEntity>(
-            new FindSessionQuery({ scope: context.owner, sessionId: input.session_id }),
-          ),
-          this.projects(context),
+        const session = await this.queryBus.execute<FindSessionQuery, WorkSessionEntity>(
+          new FindSessionQuery({ scope: context.owner, sessionId: input.session_id }),
+        );
+        // The two projects the move is between, read by id: Unassigned when the
+        // model named none.
+        const [projects, unassigned] = await Promise.all([
+          projectsByIds(this.queryBus, context.owner, [
+            session.projectId,
+            ...(input.project_id ? [input.project_id] : []),
+          ]),
+          input.project_id === null
+            ? walkProjects(this.queryBus, context.owner, { unassignedOnly: true })
+            : null,
         ]);
+        projects.push(...(unassigned?.projects ?? []));
         const target =
           input.project_id === null
             ? projects.find((project) => project.isUnassigned)
@@ -324,16 +353,25 @@ export class BotProjectToolsFactory implements BotToolArea {
     if (allowed) return;
     const refusal = namesakeRefusal(
       name,
-      namesakesOf(await this.projects(context), name, exceptId),
+      namesakesOf(await this.projectsNamedLike(context, name), name, exceptId),
     );
     if (refusal) throw new BotToolRefusal(`${refusal} Nothing was changed.`);
   }
 
-  /** Every project the owner can read, archived ones too. */
-  private projects(context: BotToolCallContext): Promise<ProjectEntity[]> {
-    return this.queryBus.execute<FindProjectsQuery, ProjectEntity[]>(
-      new FindProjectsQuery({ scope: context.owner, includeArchived: true }),
-    );
+  /**
+   * The projects the owner can read, archived ones too, called `name` as a
+   * person reads it: asked of the database by that name, so a namesake past
+   * any page is found, and `namesakesOf` decides.
+   */
+  private async projectsNamedLike(
+    context: BotToolCallContext,
+    name: string,
+  ): Promise<ProjectEntity[]> {
+    const walk = await walkProjects(this.queryBus, context.owner, {
+      includeArchived: true,
+      names: [name],
+    });
+    return walk.projects;
   }
 
   private project(context: BotToolCallContext, projectId: string): Promise<ProjectEntity> {

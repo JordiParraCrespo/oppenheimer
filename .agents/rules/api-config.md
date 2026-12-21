@@ -180,6 +180,11 @@ needs a name no other module uses (`FindThingsHttpController`, never
 - Paginated list queries extend `paginationSchema` from `@oppenheimer/shared` (its bounds are
   `PAGINATION`); the controller builds the response `meta` with `toPageMeta` from
   `@oppenheimer/backend-core`
+- A list the workspace grows is paged: a `GET` that answers a bare array
+  (`type: [FooResponseDto]`) names what keeps it small on a
+  `// Bounded: <why>` line among its decorators (a cap enforced on write, a
+  catalog in code, a vendor's own page). `pnpm check:api-structure` fails one
+  that does not; its `LEDGER` holds the routes still owed a page
 
 ## Rate limiting
 

@@ -16,6 +16,8 @@ export interface ComputerCall {
   text?: string;
   keys?: readonly string[];
   seconds?: number;
+  /** What a step that sends, buys, deletes or publishes commits to; the card says it. */
+  commits?: string;
 }
 
 /**
@@ -31,7 +33,10 @@ const REFUSALS: Readonly<Record<string, { meaning: string; advice?: string }>> =
     meaning: promptText('computer/tools.refusals-computer-002'),
     advice: promptText('computer/tools.refusals-computer-002-advice'),
   },
-  COMPUTER_003: { meaning: promptText('computer/tools.refusals-computer-003') },
+  COMPUTER_003: {
+    meaning: promptText('computer/tools.refusals-computer-003'),
+    advice: promptText('computer/tools.refusals-computer-003-advice'),
+  },
   COMPUTER_005: {
     meaning: promptText('computer/tools.refusals-computer-005'),
     advice: promptText('computer/tools.refusals-computer-005-advice'),
@@ -44,7 +49,7 @@ const REFUSALS: Readonly<Record<string, { meaning: string; advice?: string }>> =
  */
 const MAYBE_DONE = promptText('computer/tools.may-have-happened');
 
-type Field = keyof Omit<ComputerCall, 'action'>;
+type Field = keyof Omit<ComputerCall, 'action' | 'commits'>;
 
 /** One action of `use_computer`: what a call of it must carry, and how a card says it. */
 interface ComputerActionSpec {
@@ -123,9 +128,10 @@ export function computerCallFields(call: ComputerCall): readonly Field[] {
   return [...spec.needs, ...(spec.needsOneOf ?? []), ...(spec.carries ?? [])];
 }
 
-/** The Needs input card's line: "Click at (640, 412) on the screen of build-02". */
+/** The Needs input card's line: "Click at (640, 412) on the screen of build-02", and what a committing step commits to. */
 export function computerSummary(call: ComputerCall, host: string): string {
-  return `${COMPUTER_ACTION_SPECS[call.action].says(call)} the screen of ${host}`;
+  const step = `${COMPUTER_ACTION_SPECS[call.action].says(call)} the screen of ${host}`;
+  return call.commits ? `${step}: ${cut(call.commits, 200)}` : step;
 }
 
 /**

@@ -69,7 +69,7 @@ Text written for a model to read (a system prompt's sections, what a wake
 asks) is Markdown in the module's `domain/prompts/`, never a string in
 a `*.policy.ts`. A folder, one level deep, is a capability: what the bot
 can do in one area, and every word about it (`core/` for the bot itself:
-who it is, how a turn goes, the rules, what every turn carries; then
+who it is, how it does the work, the rules, what every turn carries; then
 `mail/`, `sessions/`, `github/`, `whatsapp/`…). A file's name says where its
 words are sent, by its first word: `system` for a section of the system
 prompt, `turn` for what a turn carries besides its opening (its context,

@@ -1,4 +1,5 @@
 import {
+  BOT_NAME_MAX,
   type BotGithubAskEvent,
   type BotGithubAskVia,
   type BotProvider,
@@ -7,6 +8,7 @@ import {
 } from '@oppenheimer/shared';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
 import { composeRunPrompt } from '../../automations/domain/run-launch.policy';
+import { comparableBotName } from '../../bots/domain/bot-list.policy';
 import {
   GITHUB_MENTION_HANDLE,
   githubLogin,
@@ -78,12 +80,7 @@ export function mayAskOnGithub(actorLogin: string | null, ownerLogin: string | n
 }
 
 /** A bot's name as an ask compares it: no case, and spaces, `-` and `_` alike. */
-function comparable(name: string): string {
-  return name
-    .trim()
-    .toLowerCase()
-    .replace(/[\s_-]+/g, ' ');
-}
+const comparable = comparableBotName;
 
 /** The bot a `bot:` label names, as written after the prefix; null for any other label. */
 function labelBotName(label: unknown): string | null {
@@ -99,6 +96,43 @@ function namePattern(name: string): string {
     .split(' ')
     .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
     .join('[\\s_-]+');
+}
+
+/** The mentions of Oppenheimer an ask reads names after: past these, a comment asks no one more. */
+const MENTIONS_READ_MAX = 20;
+
+/**
+ * Every name an ask could be naming a bot by, for the database to find the
+ * owner's bots of those names (`askedBot` then picks among them): a label's
+ * name, or, after each `@oppenheimer` of a comment, each run of its next words
+ * that ends where a name may end and is no longer than a bot's name.
+ */
+export function askedBotNames(ask: {
+  via: BotGithubAskVia;
+  label?: unknown;
+  body?: unknown;
+}): string[] {
+  if (ask.via === 'label') {
+    const wanted = labelBotName(ask.label);
+    return wanted ? [comparable(wanted)] : [];
+  }
+  if (typeof ask.body !== 'string') return [];
+  const names = new Set<string>();
+  const mentions = ask.body.matchAll(
+    new RegExp(`(?:^|[^\\w/])@${GITHUB_MENTION_HANDLE}\\s+`, 'gi'),
+  );
+  let read = 0;
+  for (const mention of mentions) {
+    if (read++ >= MENTIONS_READ_MAX) break;
+    // Separators may run long between words: read well past a name's length.
+    const after = ask.body.slice(mention.index + mention[0].length).slice(0, BOT_NAME_MAX * 4);
+    for (let end = 1; end <= after.length; end += 1) {
+      if (/[\w-]/.test(after[end] ?? '')) continue;
+      const name = comparable(after.slice(0, end));
+      if (name && name.length <= BOT_NAME_MAX) names.add(name);
+    }
+  }
+  return [...names];
 }
 
 /**

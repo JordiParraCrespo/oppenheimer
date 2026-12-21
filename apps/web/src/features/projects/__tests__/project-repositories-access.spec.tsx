@@ -24,7 +24,12 @@ const hasApp = vi.hoisted(() => ({ current: false }));
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useInstallations: () => ({ data: [], isPending: false, error: null }),
   useInstallationRepositoriesFor: () => ({ repositories: [], isPending: false, error: null }),
-  useRepositoryBranchesFor: () => ({ byRepository: new Map(), isPending: false }),
+  useRepositoryBranchesFor: () => ({
+    byRepository: new Map(),
+    more: new Map(),
+    isPending: false,
+    searchBranches: () => {},
+  }),
   useStartInstallation: () => ({ mutate, isPending: false, error: null, reset: vi.fn() }),
   useRefreshInstallations: () => vi.fn(),
 }));

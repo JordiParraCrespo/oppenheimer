@@ -98,6 +98,28 @@ through the installation's own token (one Redis key per installation, a
 minute), branches are read live, and a repository is remembered only by the
 checkout that took it.
 
+Since 2026-12-20 the two listings are paged and searched on the API.
+GitHub searches neither an installation's repositories nor a
+repository's branches, so the API reads each listing whole and cuts the
+page itself: `GET /installations/{id}/repositories` takes `q` (the full
+name holds it, case-insensitive and literal), `ids` (GitHub's ids, up to
+50, for the ones a picker already holds) and `page`/`limit` (50 unless
+asked), over the same one-minute listing, so a search as typed reads
+GitHub once a minute at most; `…/branches` takes `q` and `page`/`limit`
+(100 unless asked), the default branch first, read live when a picker
+opens (no `q`, first page) and reused for a minute by its search and later
+pages. Both answer `{ data, meta: { total, page, limit, totalPages } }`.
+The repository chip, Start session and the project dialog search as
+typed, say how many more there are and when the read failed, and read a
+picked repository off the page by id; a branch picked off the page keeps
+its name on the chip; the onboarding counts are the totals; `opp` finds a
+repository by searching. The listing itself stays bounded at 100 GitHub
+pages, ten thousand rows.
+
+Left whole on purpose, as small or bounded by what they are: the hosts, a
+bot's two documents, the reader's devices, the analytics breakdowns' own
+pages, and the fixed lists (agents, models, places, scopes).
+
 **The install redirect must carry a state this console minted.** The
 redirect's OAuth `code` proves which GitHub account can see an installation,
 not which console user's browser posts it, so a callback someone stopped
@@ -157,6 +179,16 @@ Four routes:
   a whole set in one transaction with the project row, and a save that
   loaded before an archive landed finds nothing to update.
 - `GET /projects`, `GET /projects/{id}` — with the repositories embedded.
+  Since 2026-12-20 `GET /projects` answers one page, `{ data, meta: {
+  total, limit, nextCursor } }` (50 unless asked, 100 at most), newest
+  first by a keyset cursor, with `includeArchived` and `unassigned`, and
+  `q` searching the name and the repositories' full names (`%` and `_`
+  literal, 200 characters at most). The pickers ask the API as the name is
+  typed, say how many more match and when the read failed, and show a
+  project picked off the page by its id; the projects list has Load more;
+  the sidebars walk up to a thousand projects and say when they stopped
+  short; `opp`, the MCP server's `list_projects` and the bots'
+  `list_projects` page and search the same way.
 - `DELETE /projects/{id}` — archives; refuses while sessions nobody has
   closed are listed in it, and fails closed when nothing can answer that.
 

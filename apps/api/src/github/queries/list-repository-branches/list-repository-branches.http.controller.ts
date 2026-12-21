@@ -4,6 +4,7 @@ import {
   Param,
   ParseIntPipe,
   ParseUUIDPipe,
+  Query,
   UseGuards,
   UseInterceptors,
   Version,
@@ -18,10 +19,14 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { RepositoryBranchResponseDto } from '../../dtos/repository.response.dto';
+import { RepositoryBranchPageResponseDto } from '../../dtos/repository.response.dto';
 import { GithubInstallationMapper } from '../../github-installation.mapper';
 import type { GithubBranch } from '../../infrastructure/github-app.port';
 import { ListRepositoryBranchesQuery } from './list-repository-branches.query';
+import {
+  ApiListRepositoryBranchesQuery,
+  ListRepositoryBranchesRequest,
+} from './list-repository-branches.request.dto';
 
 type BranchListing = { branches: GithubBranch[]; defaultBranch: string };
 
@@ -42,11 +47,12 @@ export class ListRepositoryBranchesHttpController {
   @CheckPolicies({ action: 'read', subject: 'Installation' })
   @RequireScopes('repositories:read')
   @ApiOperation({
-    summary: 'List a repository’s branches',
+    summary: 'One page of a repository’s branches',
     description:
-      'Answered live by GitHub, uncached: this is read once while a checkout is being created, and the branch someone just pushed is the one they are looking for. Each branch is offered as a base; the working branch is always the session’s.',
+      'The default branch first, then GitHub’s order. GitHub cannot search a repository’s branches, so the API reads them whole and pages and searches that: the first page with no `q` (a picker opening) is read live, since the branch someone just pushed is the one they are looking for; a search or a later page reuses that read for a minute. Each branch is offered as a base; the working branch is always the session’s.',
   })
-  @ApiResponse({ status: 200, type: [RepositoryBranchResponseDto] })
+  @ApiListRepositoryBranchesQuery()
+  @ApiResponse({ status: 200, type: RepositoryBranchPageResponseDto })
   @ApiProblemResponse({
     status: 429,
     description: "GitHub's rate limit was reached; try again after Retry-After",
@@ -76,12 +82,16 @@ export class ListRepositoryBranchesHttpController {
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: string,
     @Param('githubRepoId', ParseIntPipe) githubRepoId: number,
-  ): Promise<RepositoryBranchResponseDto[]> {
+    @Query() request: ListRepositoryBranchesRequest,
+  ): Promise<RepositoryBranchPageResponseDto> {
     const listing = await this.queryBus.execute<ListRepositoryBranchesQuery, BranchListing>(
-      new ListRepositoryBranchesQuery({ scope, installationId: id, githubRepoId }),
+      new ListRepositoryBranchesQuery({
+        scope,
+        installationId: id,
+        githubRepoId,
+        fresh: !request.q && request.page === 1,
+      }),
     );
-    return listing.branches.map((branch) =>
-      this.mapper.toBranchResponse(branch, listing.defaultBranch),
-    );
+    return this.mapper.toBranchPage(listing, request);
   }
 }

@@ -17,7 +17,7 @@ import {
   type VoiceInput,
 } from '@oppenheimer/frontend-web';
 import { AUTOMATION_PLACE_RULES, isVendorPlace } from '@oppenheimer/shared/automations';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { defaultModelFor } from '../lib/agent-options';
@@ -61,6 +61,9 @@ export function StartSessionForm({
   values,
   repositories,
   repositoriesStatus,
+  repositoriesMore,
+  onRepositoriesSearch,
+  onRepositoryPicked,
   onManageRepositories,
   hosts,
   cloudHosts,
@@ -84,6 +87,12 @@ export function StartSessionForm({
   repositories: readonly StartRepository[];
   /** Whether the rest are still being read, or a read failed (`repositoriesStatusOf`). */
   repositoriesStatus: RepositoriesStatus;
+  /** How many reachable repositories the page left out. */
+  repositoriesMore?: number;
+  /** The typed repository search, for the API to answer. */
+  onRepositoriesSearch?: (query: string) => void;
+  /** The repository picked, so one found by a search stays read once the search moves on. */
+  onRepositoryPicked?: (key: string | null) => void;
   /** Opens GitHub to grant the app more repositories; absent on a deployment with no app. */
   onManageRepositories?: () => void;
   hosts: ChipSelectOption[];
@@ -142,8 +151,10 @@ export function StartSessionForm({
     hostOnline: hostId && rule.host !== null ? online(hostId) : null,
   });
   const whereOptions = whereChipOptions({ places, hosts, cloudHosts });
+  const [repositoryQuery, setRepositoryQuery] = useState('');
   const repositoryOptions = repositoryChipOptions({
     repositories,
+    term: repositoryQuery,
     status: repositoriesStatus,
     hostRuns: rule.host === 'runs',
     t,
@@ -206,10 +217,20 @@ export function StartSessionForm({
               value={field.value ?? NO_REPOSITORY}
               onValueChange={(value) => {
                 field.onChange(value === NO_REPOSITORY ? null : value);
+                onRepositoryPicked?.(value === NO_REPOSITORY ? null : value);
                 // A branch belongs to one repository.
                 setValue('branch', null);
               }}
               options={repositoryOptions}
+              onQueryChange={(query) => {
+                setRepositoryQuery(query);
+                onRepositoriesSearch?.(query);
+              }}
+              more={
+                repositoriesMore
+                  ? t('common.repositoryPicker.more', { count: repositoriesMore })
+                  : undefined
+              }
               icon={<Folder />}
               variant="tab"
               aria-label={t('tasks.start.repository')}

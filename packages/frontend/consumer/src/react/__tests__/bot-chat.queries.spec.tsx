@@ -280,14 +280,22 @@ describe('useBotLive', () => {
 
     it('takes down a card another tab decided at once, and draws its line until the stored one lands', async () => {
       const chat = setup();
-      const card = new BotApprovalEntity('a1', 't1', 'start_session', 'Start', 'pending', null, at);
+      const card = new BotApprovalEntity(
+        'a1',
+        't1',
+        'sessions_start',
+        'Start',
+        'pending',
+        null,
+        at,
+      );
       chat.queryClient.setQueryData(PENDING, card);
       const { result } = renderHook(() => useBotLive('bot-1'), { wrapper: chat.wrapper });
       await chat.send({
         type: 'approval_resolved',
         approvalId: 'a1',
         outcome: 'stopped',
-        tool: 'start_session',
+        tool: 'sessions_start',
         summary: 'Start',
       });
       expect(chat.queryClient.getQueryData(PENDING)).toBeNull();
@@ -295,7 +303,7 @@ describe('useBotLive', () => {
       const line = new BotMessageEntity('m9', null, 'event', 'You stopped', [], at, {
         kind: 'approval',
         outcome: 'stopped',
-        tool: 'start_session',
+        tool: 'sessions_start',
         summary: 'Start',
         sessionId: null,
         approvalId: 'a1',

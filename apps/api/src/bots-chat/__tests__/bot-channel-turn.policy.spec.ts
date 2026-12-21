@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
-  approvalNoticeOf,
   channelConversationFor,
   channelReplyOf,
   releasedHeldReplies,
   replacesHeld,
   sendsAsItGoes,
+  waitingCardNoticeOf,
   withoutHeldMark,
 } from '../domain/bot-channel-turn.policy';
 import { BotTurnEntity } from '../domain/bot-turn.entity';
@@ -34,16 +34,60 @@ describe('channelReplyOf', () => {
     expect(channelReplyOf({ status: 'completed', error: null }, [])).toMatch(/console/);
   });
 
+  // What breaks this: a bot that answered "okeys!" with a 👍 alone also sends
+  // "Done, with nothing to say here", and the reaction reads as a glitch.
+  it('sends nothing more after a reaction alone, and still the words or the failure', () => {
+    const done = { status: 'completed', error: null };
+    expect(channelReplyOf(done, [' '], null, true)).toBe('');
+    expect(channelReplyOf(done, ['👍'], null, true)).toBe('');
+    expect(channelReplyOf(done, ['👍'])).toBe('👍');
+    expect(channelReplyOf(done, ['Anytime!'], null, true)).toBe('Anytime!');
+    expect(channelReplyOf(done, [], 'Approve it in the console.', true)).toBe(
+      'Approve it in the console.',
+    );
+    expect(channelReplyOf({ status: 'failed', error: 'No key.' }, [], null, true)).toBe(
+      'I could not finish that: No key.',
+    );
+  });
+
   // What breaks this: a turn that stopped on a card leaves the chat with "Done"
   // and no way to the card, which is answered only in the console.
   it('says the turn waits on its approval card, with where to give it', () => {
     const turn = { id: 't1', botId: 'b1' };
-    const notice = approvalNoticeOf(turn, { turnId: 't1' }, 'https://console.example/');
+    const origin = 'https://console.example/';
+    const notice = waitingCardNoticeOf(
+      turn,
+      { approval: { turnId: 't1' }, form: null, questions: null },
+      origin,
+    );
     expect(notice).toBe(
       'Waiting for your approval in Oppenheimer: https://console.example/bots/b1',
     );
-    expect(approvalNoticeOf(turn, { turnId: 'another' }, 'https://console.example')).toBeNull();
-    expect(approvalNoticeOf(turn, null, 'https://console.example')).toBeNull();
+    expect(
+      waitingCardNoticeOf(
+        turn,
+        { approval: { turnId: 'another' }, form: null, questions: null },
+        origin,
+      ),
+    ).toBeNull();
+    expect(
+      waitingCardNoticeOf(turn, { approval: null, form: null, questions: null }, origin),
+    ).toBeNull();
+    // A form is answered in the console too (#1352).
+    expect(
+      waitingCardNoticeOf(
+        turn,
+        { approval: null, form: { turnId: 't1', questions: null } },
+        origin,
+      ),
+    ).toBe('Waiting for your answers in Oppenheimer: https://console.example/bots/b1');
+    expect(
+      waitingCardNoticeOf(
+        turn,
+        { approval: null, form: { turnId: 'another', questions: null } },
+        origin,
+      ),
+    ).toBeNull();
     expect(channelReplyOf({ status: 'completed', error: null }, ['I will merge it.'], notice)).toBe(
       `I will merge it.\n\n${notice}`,
     );
@@ -204,6 +248,8 @@ describe('an answer held back for the next message', () => {
   it('releases, oldest first, what the turn after each did not replace', () => {
     expect(releasedHeldReplies([])).toEqual([]);
     expect(releasedHeldReplies([{ held: 'north route', replacedByNext: true }])).toEqual([]);
+    // A held turn that answered with a reaction alone releases nothing to send.
+    expect(releasedHeldReplies([{ held: '', replacedByNext: false }])).toEqual([]);
     expect(
       releasedHeldReplies([
         { held: 'second', replacedByNext: false },

@@ -1,7 +1,7 @@
 # Bot subscriptions: a bot hears back from the work it delegated
 
 **Decided 2026-10-22 (issue #445); slice A built.** A bot can hand work to
-a coding session (`start_session`, `bots.md` §4.2), but until now it could only
+a coding session (`sessions_start`, `bots.md` §4.2), but until now it could only
 learn the outcome when somebody asked it, or from a routine that polled.
 That breaks the promise of `bots.md` §1: a bot owns what it delegates, end to
 end. This note gives a bot a **subscription** to a session: the session's
@@ -87,16 +87,17 @@ lookaround, backreferences, unknown escapes and repeats past 1000. The subscript
 the task ends and its pattern never matched, the wake says so: "it never
 printed a line matching …".
 
-**Waiting inside a turn.** `wait_for_session` blocks, for at most 120
+**Waiting inside a turn.** `wait_for_session` blocks, for at most 60
 seconds, until the session's task stops for something a watch wakes for,
-or the session is closed. It does this at most 3 times a turn, because a
-turn stops after 4 minutes. A longer wait is a watch.
+or the session is closed, once a turn (2026-12-19, #1352; it was 120
+seconds, 3 times a turn): it is for a task about to end that the bot wants
+to report on in the same reply. A longer wait is a watch.
 
 ## 3. Subscribing
 
 | How | Watches | Ends |
 |---|---|---|
-| `start_session` (subscribes by default; `watch: false` opts out) | the session's first task, even one that ended before the watch was stored: the wake is asked for once at once, so a launch that failed straight away is told | when that task ends |
+| `sessions_start` (subscribes by default; `watch: false` opts out) | the session's first task, even one that ended before the watch was stored: the wake is asked for once at once, so a launch that failed straight away is told | when that task ends |
 | `send_to_session` (subscribes by default; `watch: false` opts out) | the task its prompt opened, by number | when that task ends |
 | `answer_session` (subscribes by default; `watch: false` opts out; 2026-11-10) | the task it unblocked, by the number read before the answer went: the input it answered counts as known, so what follows wakes it, an end that came before the watch was stored included | when that task ends |
 | `watch_session` with `until: "task"` (the default) | the live task, or the next one if none is live | when that task ends |
@@ -110,9 +111,9 @@ turn stops after 4 minutes. A longer wait is a watch.
   GitHub"). That is the correlation the issue asks for: bot, conversation
   (a bot has one), session, and the turn that delegated the task.
 - **One per bot and session.** Subscribing again updates the active row
-  (`UQ_bot_subscription_active`), so an approved `start_session` retried by
+  (`UQ_bot_subscription_active`), so an approved `sessions_start` retried by
   its job, or a bot that watches twice, holds one subscription.
-- **Consent.** `start_session` already asks under Auto; its card
+- **Consent.** `sessions_start` already asks under Auto; its card
   says the bot will hear back. `watch_session`, `unwatch_session` and
   `list_watches` do not ask. A watch costs a turn per wake, but it is
   bounded (one task, or the wake limit), it can be undone, and a wake can
@@ -177,7 +178,7 @@ Claude Code send no progress updates either; what Claude Code and
 OpenClaw do have is a quiet check that speaks only when something is wrong.
 This is that check, for one task:
 
-- **When.** `start_session` and `send_to_session` stage a job on the outbox
+- **When.** `sessions_start` and `send_to_session` stage a job on the outbox
   (`bot-stall-checks`) for five minutes later (`BOT_STALL_CHECK_DELAY_MS`),
   naming the subscription and the task handed off. `watch_session` stages
   none: a session the bot did not start is not its launch to vouch for.
@@ -200,7 +201,7 @@ This is that check, for one task:
   records nothing on the subscription, so the task's end still wakes the bot.
 - **Cost.** One read per task handed off, and a turn only when it is stuck.
 
-### 4.2 Looking at the work, every few minutes
+### 4.2 Looking at the work, when it moves
 
 The wakes and the stall check speak for a task that changed state or never
 got going. A task that got going and then drifts (the agent idle at its
@@ -210,18 +211,35 @@ nothing, and the owner had to say "you should be babysitting this"
 (Facturas, 2026-11-10). A person who delegates does not wait to be told it is
 done: they look over the work every so often. So does a bot now:
 
-- **When.** The stall check is the first of up to six checks of the task
-  (`BOT_PROGRESS_CHECKS_PER_TASK`): at five minutes, then every ten
-  (`BOT_PROGRESS_CHECK_INTERVAL_MS`), the last at 55. Each stages the next
-  while the task is live. Past that the bot's hourly heartbeat
-  (`bot-routines.md` §6) covers it with everything else it looks after.
+- **When** (2026-12-19, #1342 "babysitting"; it was six checks, at five
+  minutes then every ten, the last at 55). The stall check runs at five
+  minutes; after it the checks back off while nothing new is seen, 10, 20,
+  40, then every 60 minutes (`BOT_LOOK_GAPS_MS`), and any new activity
+  starts them over at 10. Each stages the next while the task is live,
+  carrying in its job what it saw (`LookState`), so nothing is stored for it.
+- **No look without new activity.** A check compares the session with what
+  the last one saw (`activityMarkOf`: the task and its state, the session's
+  state, the agent starting or stopping work, and what it reports doing; a
+  heartbeat of the same state is not news). Nothing new is no turn at all:
+  zero tokens. Events (input needed, an end, a failure, a match, a notice)
+  stay the main signal, unchanged.
+- **A ceiling.** After a day with nothing new (`BOT_QUIET_CEILING_MS`), the
+  check wakes the bot once (`subscription:<id>:<seq>:quiet-day`, drawn as a
+  stall), which tells the person, with `notify`, and the regular looks stop;
+  events still wake it. The numbers are a starting point to tune against
+  real use. The day applies whatever the task waits on (a person who never
+  answers, a host that stays offline): the looks stop quietly there, since
+  that wake already told the person. Two chains of looks on one task (a
+  second follow, a watch) wake the bot once for one change: a look is keyed
+  by the activity it saw, not by its number.
 - **What it decides** (`checkFor`, pure). A stall, as §4.1, first, once. A
-  task still `queued` or `in_progress` otherwise wakes the bot for a look,
-  once per check (`subscription:<id>:<seq>:progress:<n>`), whatever its drive
-  or place: what the agent has done is in its transcript, not its state. A
-  task waiting on a person, or whose stall was told, is looked at again later
-  without a wake. A task over, superseded or a session closed ends the checks.
-- **What the bot does.** Reads what the agent did (`read_session_transcript`,
+  task still `queued` or `in_progress` that moved since the last check wakes
+  the bot for a look (`subscription:<id>:<seq>:progress:<n>`), whatever its
+  drive or place: what the agent has done is in its transcript, not its
+  state. A task waiting on a person, or whose stall was told, or with
+  nothing new, is looked at again later without a wake. A task over,
+  superseded or a session closed ends the checks.
+- **What the bot does.** Reads what the agent did (`sessions_read`,
   else `get_session`) against the task. Moved on since its last line about it:
   one line under "Checked on session *name*" saying where it stands, what the
   agent is on and what is left, with no `notify`; nothing moved and nothing
@@ -233,19 +251,23 @@ done: they look over the work every so often. So does a bot now:
 - **Asked.** "Monitor it" or "how is it going" is a look now, not "I already
   follow it": the prompt no longer says checking adds nothing.
 - **Which tasks** (2026-11-10). Every task the bot followed while it runs:
-  one it handed off (`start_session`, `send_to_session`), one it unblocked
+  one it handed off (`sessions_start`, `send_to_session`), one it unblocked
   (`answer_session`), and one it chose to `watch_session` while that task is
   queued or running (`liveTaskOf`). Until then a watched task was looked at
   only at its end, so a bot that read a session it had not started and
   told the owner it would check once the agent pushed was never woken for
   it (Facturas, the same evening).
-- **A look the bot asks for** (2026-11-10). `watch_session` takes
-  `check_in_minutes` (1 to 60): one more look at the running task at that
-  time, for when it told the person it would check back then. It is a
-  check like the others, numbered by the minute it is due
-  (`requestedCheckNumber`), so it never shares a key with a regular check
-  already delivered and stages none after it. A task not running sets
-  none, and the answer says so: its end, or the next task, wakes the bot.
+- **A look the bot asks for** (2026-11-10, cut 2026-12-19). `watch_session`
+  took `check_in_minutes` (1 to 60) for one more look at a time the bot
+  named. It is cut (#1352): `check_back` does timed looks, with a deadline
+  and a condition, for a session as for anything else. A look already
+  queued that way (numbered by the minute it was due, past
+  `BOT_REGULAR_CHECKS_MAX`) still runs once and stages nothing after it.
+- **Cloud sessions are watch-only** (2026-12-19, #1342). A bot starts, reads
+  and follows a cloud session, but never writes to it: `send_to_session` and
+  `answer_session` refuse one before any card, with its link, and when one
+  needs input the bot tells the person and gives the link to answer it at
+  its vendor.
 - **Promises** (2026-11-10). The prompt says never to tell the person the
   bot will check back, report or carry on once something finishes unless
   something will wake it for it: the sessions it started, prompted or
@@ -438,8 +460,8 @@ blocked, and so on. The table above had no row for Plan; this is it.
   the columns it moved between, and who made it. Never its notes.
   `BotTaskWakeDomainEventHandler` finds the subscriptions to its project or
   milestone and dispatches `WakeOnTaskActivityCommand` per subscription.
-- **The tools.** `watch_project { project_id, events?, purpose? }`,
-  `watch_milestone { milestone_id, events?, purpose? }`, and their
+- **The tools.** `plan_watch { project_id, events?, purpose? }`,
+  `plan_watch { milestone_id, events?, purpose? }`, and their
   `unwatch_` pairs, listed under Plan in Settings, Permissions
   (`tasks:read`). A watch reads the project or milestone as the owner and
   refuses one the owner cannot read. Neither asks. `list_watches` lists
@@ -596,7 +618,7 @@ the outbox: no scheduler of its own, no heartbeat.
 
 - **A. Session subscriptions**, built: the table, the listener and the
   wake command, the `session` event and its line in the chat, the
-  `subscription` turn origin, `start_session`'s `watch`, `watch_session`,
+  `subscription` turn origin, `sessions_start`'s `watch`, `watch_session`,
   `unwatch_session` and `list_watches`.
 - **B. Visibility in the console**: the subscriptions list on the bot's
   settings, with Unwatch.
@@ -615,7 +637,7 @@ the outbox: no scheduler of its own, no heartbeat.
 - 2026-10-22: **the event is thin**: the wake re-reads the session as the
   owner, so a late or reordered event wakes for the state that holds now,
   and only once per task and state.
-- 2026-10-22: **watching does not ask**, `start_session` subscribes by
+- 2026-10-22: **watching does not ask**, `sessions_start` subscribes by
   default, and a subscription stops after 20 wakes.
 - 2026-10-29: **a task the bot hands off gets one silent stall check**, five
   minutes later, that wakes it only when the task never started or its agent

@@ -1,17 +1,26 @@
-import { Callout, DialogDescription, FieldDescription } from '@oppenheimer/design-system-web';
+import {
+  Button,
+  Callout,
+  DialogDescription,
+  FieldDescription,
+} from '@oppenheimer/design-system-web';
+import { parseRepositoryKey } from '@oppenheimer/frontend-consumer';
 import {
   useCloudAgentStatus,
   useInstallationRepositoriesFor,
   useInstallations,
+  useProject,
   useRefreshInstallations,
   useStartInstallation,
   useStartTaskSession,
   useSuspenseStartSession,
   useVoiceDictation,
 } from '@oppenheimer/frontend-consumer/react';
+import { AppError } from '@oppenheimer/frontend-core';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import {
   ErrorAlert,
+  LoadingStatus,
   notifySuccess,
   RelativeTime,
   useManageRepositoryAccess,
@@ -48,10 +57,18 @@ export function StartSessionDraft({ taskId, onClose }: { taskId: string; onClose
   const resolveError = useErrorMessage();
   const { task, projects, hosts, error } = useSuspenseStartSession(taskId);
   const { data: cloudStatus } = useCloudAgentStatus();
-  const project = projects.find((row) => row.id === task?.projectId);
+  // The task's project is in the walk of every project, or read by its id: a
+  // walk that stopped short says nothing of a project past it.
+  const inWalk = projects.find((row) => row.id === task?.projectId);
+  const read = useProject(inWalk ? undefined : task?.projectId);
+  const project = inWalk ?? read.data;
   const installations = useInstallations();
+  // The repository picked from a search, read by id once the search moves on.
+  const [pickedKey, setPickedKey] = useState<string | null>(null);
+  const pickedRef = pickedKey ? parseRepositoryKey(pickedKey) : null;
   const reachable = useInstallationRepositoriesFor(
     (installations.data ?? []).map((installation) => installation.id),
+    pickedRef ? [pickedRef] : [],
   );
   const manageAccess = useManageRepositoryAccess(useStartInstallation(), useRefreshInstallations());
   const [idempotencyKey] = useState(() => crypto.randomUUID());
@@ -65,6 +82,19 @@ export function StartSessionDraft({ taskId, onClose }: { taskId: string; onClose
       onClose();
     },
   });
+  if (task && !project && read.isPending) return <LoadingStatus />;
+  if (task && !project && read.error && !isNotFound(read.error))
+    return (
+      <ErrorAlert
+        error={read.error}
+        fallback={t('tasks.start.loadFailed')}
+        action={
+          <Button size="sm" variant="outline" onClick={() => void read.refetch()}>
+            {t('common.retry')}
+          </Button>
+        }
+      />
+    );
   if (!task || !project)
     return (
       <>
@@ -97,6 +127,9 @@ export function StartSessionDraft({ taskId, onClose }: { taskId: string; onClose
         onFavouritesChange={setFavourites}
         repositories={repositories}
         repositoriesStatus={repositoriesStatusOf([installations, reachable])}
+        repositoriesMore={reachable.more}
+        onRepositoriesSearch={reachable.search}
+        onRepositoryPicked={setPickedKey}
         onManageRepositories={manageAccess.onManage}
         hosts={found.hosts.map((host) => ({
           value: host.id,
@@ -177,4 +210,9 @@ export function StartSessionDraft({ taskId, onClose }: { taskId: string; onClose
       />
     </div>
   );
+}
+
+/** A read the API answered with 404: the project is gone, not unread. */
+function isNotFound(error: Error): boolean {
+  return error instanceof AppError && error.status === 404;
 }

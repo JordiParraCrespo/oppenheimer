@@ -30,11 +30,11 @@ A **folder session** works in your own folder, on whatever branch it is on, with
 
 ## The sidebar
 
-The Sessions sidebar lists sessions under their projects, with **Pinned** at the top, a search by name, project or repository, filters (project, repository, agent, host) and a sort. The repository and host filters each take several values at once, a session matching any pick, and each pick shows as its own chip. A session is named from its first task, and named once more after the agent has answered your second prompt, when the conversation says more about what it is for. Renaming it yourself keeps your name for good. A row's menu has **Rename**, **Hide**, **Move to project…**, **Pin**, **Share…** and **Delete**; Select acts on several rows at once.
+The Sessions sidebar lists sessions under their projects, with **Pinned** at the top, a search by name, project or repository, filters (project, repository, agent, host) and a sort. The repository and host filters each take several values at once, a session matching any pick, and each pick shows as its own chip. A session is named from its first task, and named once more after the agent has answered your second prompt, which says more about what it is for. Renaming it yourself keeps your name for good. A row's menu has **Rename**, **Hide**, **Move to project…**, **Pin**, **Share…** and **Delete**; Select acts on several rows at once.
 
 ### Hidden sessions
 
-A hidden session keeps running but stays out of the sidebar. You hide one from its row's menu. A bot, a script or an agent can also start one hidden: `start_session` with `hidden` for a bot or over MCP, `opp sessions run --hidden` from the CLI. To see hidden sessions, turn on **Show hidden sessions** in the filter menu, which also counts them. They are listed with an eye-off icon, and **Show** in a row's menu brings that session back for good. Every device sees the same hidden sessions, and the toggle is kept per device.
+A hidden session keeps running but stays out of the sidebar. You hide one from its row's menu. A bot, a script or an agent can also start one hidden: `hidden` on a bot's `sessions_start` or on MCP's `start_session`, or `opp sessions run --hidden`. To see hidden sessions, turn on **Show hidden sessions** in the filter menu, which also counts them. They are listed with an eye-off icon, and **Show** in a row's menu brings that session back for good. Every device sees the same hidden sessions, and the toggle is kept per device.
 
 ## The state dot
 

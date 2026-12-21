@@ -58,7 +58,12 @@ export class BotSubagentToolsFactory implements BotToolArea {
               }),
             )
             .min(1)
-            .max(SUBAGENT_TASKS_MAX),
+            .max(SUBAGENT_TASKS_MAX)
+            .describe(
+              promptText('web/tools-subagents.delegate-tasks', {
+                subagentTasksMax: String(SUBAGENT_TASKS_MAX),
+              }),
+            ),
         }),
         run: async (input, context, signal) => {
           if (!context.subagents) {

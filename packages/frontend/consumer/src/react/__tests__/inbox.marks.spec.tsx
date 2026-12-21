@@ -57,7 +57,9 @@ function harness(
       findOpenReports: vi.fn().mockResolvedValue({ reports: [], stoppedShort: null }),
       ...inbox,
     },
-    [TOKENS.ProjectsRepository]: { findAll: vi.fn().mockResolvedValue([]) },
+    [TOKENS.ProjectsRepository]: {
+      findEvery: vi.fn().mockResolvedValue({ items: [], stoppedShort: null }),
+    },
     [TOKENS.TasksRepository]: { findEvery },
     [TOKENS.PullRequestsRepository]: { queue: vi.fn() },
   });

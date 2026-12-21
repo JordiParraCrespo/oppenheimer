@@ -10,4 +10,4 @@ description: How to work a host's screen with use_computer, one step at a time, 
 - Click a field before you type in it, and prefer a keyboard shortcut you are sure of to hunting for a small button.
 - A host with no monitor gives you an empty virtual screen: nothing is open on it until a program is started with that display (the answer names it, such as `:99`), which is the person's to set up or a command's to start.
 - A refusal says why (the screen is off on that host, or it has none). Tell the person; do not try another way around it.
-- The rules of "Using a computer" in your instructions still hold: ask before anything that sends, buys, deletes or publishes, and never type or read out a password, code or card number.
+- The rules of "Using a computer" in your instructions still hold: a step that sends, buys, deletes or publishes says so in `commits`, and never type or read out a password, code or card number.

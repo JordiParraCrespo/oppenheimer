@@ -134,8 +134,8 @@ test.describe('Bots', () => {
       await api.patch(`/api/v1/bot-groups/${group.id}`, { data: { name: 'Platform' } }),
     );
     expect(renamedGroup.name).toBe('Platform');
-    const listedGroups = await ok<{ id: string }[]>(await api.get('/api/v1/bot-groups'));
-    expect(listedGroups.map((g) => g.id)).toEqual([group.id]);
+    const listedGroups = await ok<{ data: { id: string }[] }>(await api.get('/api/v1/bot-groups'));
+    expect(listedGroups.data.map((g) => g.id)).toEqual([group.id]);
 
     // Instructions: saved over the revision read, refused over a stale one, reverted.
     const saved = await ok<BotDocument>(
@@ -242,7 +242,7 @@ test.describe('Bots', () => {
       status: 404,
       code: 'BOTS_001',
     });
-    expect(await ok<Bot[]>(await stranger.get('/api/v1/bots'))).toEqual([]);
+    expect((await ok<{ data: Bot[] }>(await stranger.get('/api/v1/bots'))).data).toEqual([]);
     await stranger.dispose();
 
     // Deleting the group ungroups its bot; deleting a bot removes it.
@@ -254,8 +254,13 @@ test.describe('Bots', () => {
       status: 404,
       code: 'BOTS_001',
     });
-    const remaining = await ok<Bot[]>(await api.get('/api/v1/bots'));
-    expect(remaining.map((bot) => bot.id)).toEqual([second.id]);
+    const remaining = await ok<{ data: Bot[] }>(await api.get('/api/v1/bots'));
+    expect(remaining.data.map((bot) => bot.id)).toEqual([second.id]);
+    // A search reads the name literally: `%` is a letter, not a wildcard.
+    const searched = await ok<{ data: Bot[]; meta: { total: number } }>(
+      await api.get('/api/v1/bots', { params: { q: '%' } }),
+    );
+    expect(searched.meta.total).toBe(remaining.data.filter((bot) => bot.name.includes('%')).length);
     await api.dispose();
   });
 

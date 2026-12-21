@@ -74,4 +74,36 @@ describe('BotSkillEntity', () => {
     saved.edit({ body: 'New steps.' }, owner);
     expect(saved).toMatchObject({ body: 'New steps.', source: 'user' });
   });
+
+  it('archives and restores, never a pinned skill, and pinning brings an archived one back', () => {
+    const now = new Date('2026-12-19T10:00:00Z');
+    const kept = skill();
+    kept.archive(true, now);
+    expect(kept.archivedAt).toEqual(now);
+    kept.pin(true);
+    expect(kept).toMatchObject({ pinned: true, archivedAt: null });
+    expect(() => kept.archive(true, now)).toThrow();
+    kept.pin(false);
+    kept.archive(true, now);
+    kept.archive(false, now);
+    expect(kept.archived).toBe(false);
+  });
+
+  it('pins and archives without changing who wrote it', () => {
+    const own = skill({ actor: { kind: 'bot' } });
+    own.edit({ pinned: true }, owner);
+    own.edit({ pinned: false, archived: true }, owner);
+    expect(own).toMatchObject({ source: 'bot', pinned: false });
+    expect(own.archived).toBe(true);
+  });
+
+  it('counts bringing a skill back as a use, so tidying does not put it away again', () => {
+    const now = new Date('2026-12-19T10:00:00Z');
+    const restored = skill();
+    restored.archive(true, new Date('2026-11-01T10:00:00Z'));
+    restored.archive(false, now);
+    expect(restored.lastUsedAt).toEqual(now);
+    restored.edit({ usedAt: new Date('2026-12-01T10:00:00Z') }, owner);
+    expect(restored.lastUsedAt).toEqual(now);
+  });
 });

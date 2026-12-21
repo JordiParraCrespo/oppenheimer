@@ -5,8 +5,7 @@ import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { BotEngineEvent } from '@oppenheimer/backend-agents';
 import { BotChannelAsItGoesFactory } from '../../application/bot-channel-as-it-goes.factory';
-import { BotDreamTriggerPolicy } from '../../application/bot-dream-trigger.policy';
-import { BotSummaryTriggerPolicy } from '../../application/bot-summary-trigger.policy';
+import { BotTurnAftermathPolicy } from '../../application/bot-turn-aftermath.policy';
 import { BotTurnContextResolver } from '../../application/bot-turn-context.resolver';
 import { BotTurnFailureReportPolicy } from '../../application/bot-turn-failure-report.policy';
 import { BotTurnKeyFailoverResolver } from '../../application/bot-turn-key-failover.resolver';
@@ -27,7 +26,7 @@ import { RunBotTurnCommand } from './run-bot-turn.command';
  * hands what the transcript writes to the turn's writer (`TurnWriteFactory`,
  * which on a channel also sends as it goes: `BotChannelAsItGoesFactory`),
  * then records how it ended, makes the bot's next queued turn due and asks
- * whether the conversation needs summarizing. A turn found running was a
+ * what the bot's upkeep is owed (`BotTurnAftermathPolicy`). A turn found running was a
  * worker that died under it, and fails rather than running twice. A failure
  * that is ours to fix is reported (`BotTurnFailureReportPolicy`).
  */
@@ -40,8 +39,7 @@ export class RunBotTurnCommandHandler implements ICommandHandler<RunBotTurnComma
     @Inject(BOT_STREAM) private readonly stream: BotStreamPort,
     private readonly context: BotTurnContextResolver,
     private readonly cancelWatch: TurnCancelWatchFactory,
-    private readonly summaries: BotSummaryTriggerPolicy,
-    private readonly dreams: BotDreamTriggerPolicy,
+    private readonly aftermath: BotTurnAftermathPolicy,
     private readonly keys: BotTurnKeyFailoverResolver,
     private readonly writes: TurnWriteFactory,
     private readonly failures: BotTurnFailureReportPolicy,
@@ -113,7 +111,6 @@ export class RunBotTurnCommandHandler implements ICommandHandler<RunBotTurnComma
     await this.stream.forget(turn.botId, turn.id);
     if (!(await this.turns.finish(turn, correlationId))) return;
     await this.writes.announce(turn);
-    await this.summaries.afterTurn(turn, correlationId);
-    await this.dreams.afterTurn(turn, correlationId);
+    await this.aftermath.afterTurn(turn, correlationId);
   }
 }

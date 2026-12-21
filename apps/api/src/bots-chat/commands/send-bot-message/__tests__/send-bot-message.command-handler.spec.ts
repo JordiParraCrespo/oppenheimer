@@ -98,7 +98,7 @@ function setup(
     organizationId: bot.organizationId,
     botId: bot.id,
     turnId: randomUUID(),
-    tool: 'start_session',
+    tool: 'sessions_start',
     input: { task: 'x' },
     summary: 'Start Claude Code on build-02',
   });

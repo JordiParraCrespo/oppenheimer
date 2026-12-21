@@ -1,5 +1,5 @@
 import { DialogBody, DialogHeader, DialogTitle } from '@oppenheimer/design-system-web';
-import { useProjects, useVoiceDictation } from '@oppenheimer/frontend-consumer/react';
+import { useProject, useVoiceDictation } from '@oppenheimer/frontend-consumer/react';
 import {
   dictateIntoField,
   ErrorAlert,
@@ -49,9 +49,8 @@ export function AutomationEditor({
   const { t } = useTranslation();
   const [step, setStep] = useState<EditorStep>('task');
   const [draft, setDraft] = useState(initialDraft);
-  const { data: project } = useProjects({
-    select: (rows) => rows.find((row) => row.id === draft.projectId),
-  });
+  // Read by id: the Where step's picker can pick a project past the walk of every project.
+  const { data: project } = useProject(draft.projectId ?? undefined);
   const form = useForm<AutomationTaskDto>({
     resolver: useZodResolver(automationTaskSchema),
     defaultValues: initialTask,

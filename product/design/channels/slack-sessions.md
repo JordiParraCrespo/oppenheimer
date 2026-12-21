@@ -24,4 +24,4 @@ same app and its install rather than a second one.
    a thread)?
 2. One Slack thread per session, with replies sent into the session?
 3. Is a session started from Slack always started by a bot (the channel's
-   bot, with `start_session`), or does Slack also start sessions directly?
+   bot, with `sessions_start`), or does Slack also start sessions directly?

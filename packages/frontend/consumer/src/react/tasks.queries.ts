@@ -23,6 +23,7 @@ import {
   usePrefetchInfiniteQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { missingProjectIds } from '../modules/projects/project.entity';
 import type { BoardCounts, BoardFilter, TaskColumnPage } from '../modules/tasks/board';
 import type { PlanStats, PlanStatsQuery } from '../modules/tasks/plan-stats';
 import {
@@ -45,7 +46,8 @@ import { useConsumerApp } from './context';
 import { useHostListQuery, useHostPresencePoll } from './hosts.queries';
 import { usePollWhile } from './live-poll';
 import { mutation } from './mutation';
-import { useProjectListQuery } from './projects.queries';
+import { useProjectListQuery, useProjectOrGoneQuery, useProjectsByIds } from './projects.queries';
+import { seedDetails } from './seed-details';
 import { sessionsKeys } from './sessions.keys';
 import { useSessionListPoll, useSessionListQuery } from './sessions.queries';
 import {
@@ -151,7 +153,7 @@ export function useSuspenseStartSession(taskId: string) {
   });
   return {
     task: task.data,
-    projects: projects.data,
+    projects: projects.data.items,
     hosts: hosts.data,
     error: task.error ?? projects.error ?? hosts.error,
   };
@@ -176,13 +178,6 @@ export function useTaskCounts<TData = BoardCounts>(
   });
 }
 
-/** The milestones of the workspace, with their progress. */
-export function useMilestones<TData = MilestoneEntity[]>(
-  options?: Omit<UseQueryOptions<MilestoneEntity[], Error, TData>, 'queryKey' | 'queryFn'>,
-) {
-  return useQuery<MilestoneEntity[], Error, TData>({ ...useMilestoneListQuery(), ...options });
-}
-
 /**
  * The task dialog's reads under a Suspense `QueryState`: the task (when it
  * edits one; `null` once it is gone), the projects it is filed under and the
@@ -195,8 +190,8 @@ export function useSuspenseTaskDialog(taskId: string | undefined) {
   });
   return {
     task: task.data,
-    projects: projects.data,
-    milestones: milestones.data,
+    projects: projects.data.items,
+    milestones: milestones.data.items,
     error: projects.error ?? milestones.error ?? task.error,
   };
 }
@@ -204,17 +199,35 @@ export function useSuspenseTaskDialog(taskId: string | undefined) {
 /**
  * The milestones timeline's reads under a Suspense `QueryState`: the
  * projects, the milestones and the tasks counted per project, fetched side
- * by side. `error` is the first refetch that failed over data already drawn.
+ * by side. A milestone's project the walk of the projects did not reach is
+ * read by id after (without suspending), so its milestones keep their row. `error` is the first
+ * refetch that failed over data already drawn.
  */
 export function useSuspenseMilestonesTimeline() {
   const [projects, milestones, breakdown] = useSuspenseQueries({
     queries: [useProjectListQuery(), useMilestoneListQuery(), useTaskBreakdownQuery()],
   });
+  const far = useProjectsByIds(
+    missingProjectIds(
+      milestones.data.items.map((row) => row.projectId),
+      projects.data.items,
+    ),
+  );
   return {
-    projects: projects.data,
-    milestones: milestones.data,
+    projects: [...projects.data.items, ...(far.data ?? [])],
+    milestones: milestones.data.items,
+    /**
+     * A walk of the projects or of the milestones ended before its last
+     * page: the timeline is not all of them.
+     */
+    stoppedShort: projects.data.stoppedShort ?? milestones.data.stoppedShort,
     breakdown: breakdown.data,
-    error: projects.error ?? milestones.error ?? breakdown.error,
+    error: projects.error ?? milestones.error ?? breakdown.error ?? far.error,
+    /** Asks again for each read that failed, the projects past the walk included. */
+    retry: () => {
+      for (const read of [projects, milestones, breakdown, far])
+        if (read.isError) void read.refetch();
+    },
   };
 }
 
@@ -239,8 +252,8 @@ export function useSuspenseTodo(day: string, today: string) {
   return {
     tasks: tasks.data.tasks,
     stoppedShort: tasks.data.stoppedShort,
-    projects: projects.data,
-    milestones: milestones.data,
+    projects: projects.data.items,
+    milestones: milestones.data.items,
     sessions: sessions.data,
     hosts: hosts.data,
     error: tasks.error ?? projects.error ?? milestones.error ?? sessions.error ?? hosts.error,
@@ -266,38 +279,52 @@ export function useSuspenseAddToDay(day: string, today: string) {
       useProjectListQuery(),
     ],
   });
+  // An open task's project past the walk is read by id, so the Project facet offers it.
+  const far = useProjectsByIds(
+    missingProjectIds(
+      open.data.tasks.map((task) => task.projectId),
+      projects.data.items,
+    ),
+  );
   return {
     onDay: onDay.data.tasks,
     open: open.data.tasks,
     stoppedShort: onDay.data.stoppedShort ?? open.data.stoppedShort,
-    projects: projects.data,
-    error: onDay.error ?? open.error ?? projects.error,
+    projects: [...projects.data.items, ...(far.data ?? [])],
+    error: onDay.error ?? open.error ?? projects.error ?? far.error,
+    /** Asks again for each read that failed, the projects past the walk included. */
+    retry: () => {
+      for (const read of [onDay, open, projects, far]) if (read.isError) void read.refetch();
+    },
   };
 }
 
 /**
  * A project's page under a Suspense `QueryState`: its tasks that wait on a
- * person or are in progress, in one walk asked of the API, and the projects,
- * milestones and sessions the page names, fetched side by side.
- * `stoppedShort` says the walk ended before its last page; `error` is the
- * first refetch that failed over data already drawn.
+ * person or are in progress, in one walk asked of the API, the project
+ * itself by its id (`null` once it is gone), its own milestones, walked on the
+ * API by the project rather than picked out of the workspace's walk, and the
+ * sessions the page names, fetched side by side.
+ * `stoppedShort` says a walk of the tasks or of the milestones ended before
+ * its last page; `error` is the first refetch that failed over data already
+ * drawn.
  */
 export function useSuspenseProjectOverview(projectId: string) {
-  const [tasks, projects, milestones, sessions] = useSuspenseQueries({
+  const [tasks, project, milestones, sessions] = useSuspenseQueries({
     queries: [
       useTaskWalkQuery({ projectId, blockedOrDoing: true }),
-      useProjectListQuery(),
-      useMilestoneListQuery(),
+      useProjectOrGoneQuery(projectId),
+      useProjectMilestonesQuery(projectId),
       { ...useSessionListQuery(), ...useSessionListPoll() },
     ],
   });
   return {
     tasks: tasks.data.tasks,
-    stoppedShort: tasks.data.stoppedShort,
-    projects: projects.data,
-    milestones: milestones.data,
+    stoppedShort: tasks.data.stoppedShort ?? milestones.data.stoppedShort,
+    project: project.data,
+    milestones: milestones.data.items,
     sessions: sessions.data,
-    error: tasks.error ?? projects.error ?? milestones.error ?? sessions.error,
+    error: tasks.error ?? project.error ?? milestones.error ?? sessions.error,
   };
 }
 
@@ -418,8 +445,8 @@ export function useSuspenseBoardColumns(filter: BoardFilter) {
   const refetchError = [todo, doing, review, done].find((query) => query.isRefetchError)?.error;
   return {
     columns,
-    projects: projects.data,
-    milestones: milestones.data,
+    projects: projects.data.items,
+    milestones: milestones.data.items,
     sessions: sessions.data,
     hosts: hosts.data,
     error:
@@ -504,10 +531,34 @@ export function useSuspenseWorkMilestones(query: WorkMilestonesQuery) {
   });
 }
 
-/** The milestones read, for every hook over it: the key and the fetch, once. */
-function useMilestoneListQuery() {
+/** One project's milestones, walked on the API by its id, each written to its detail. */
+function useProjectMilestonesQuery(projectId: string) {
   const app = useConsumerApp();
-  return { queryKey: tasksKeys.milestoneList(), queryFn: () => app.tasks.findMilestones() };
+  const queryClient = useQueryClient();
+  return {
+    queryKey: tasksKeys.projectMilestones(projectId),
+    queryFn: async () => {
+      const askedAt = Date.now();
+      const walk = await app.tasks.findEveryMilestone({ projectId });
+      seedDetails(queryClient, walk.items, tasksKeys.milestoneDetail, askedAt);
+      return walk;
+    },
+  };
+}
+
+/** The milestones read, for every hook over it: the key and the walk, once, each written to its detail. */
+export function useMilestoneListQuery() {
+  const app = useConsumerApp();
+  const queryClient = useQueryClient();
+  return {
+    queryKey: tasksKeys.milestoneList(),
+    queryFn: async () => {
+      const askedAt = Date.now();
+      const walk = await app.tasks.findEveryMilestone();
+      seedDetails(queryClient, walk.items, tasksKeys.milestoneDetail, askedAt);
+      return walk;
+    },
+  };
 }
 
 /**

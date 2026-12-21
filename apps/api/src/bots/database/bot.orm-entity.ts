@@ -106,6 +106,13 @@ export class BotOrmEntity {
   @Column({ type: 'boolean', default: true })
   learnAutomatically!: boolean;
 
+  /**
+   * When the skill curator's day was last claimed (`stageCuration`); null
+   * before the first. Written by that one statement, never by the mapper.
+   */
+  @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
+  skillsCuratedAt!: Date | null;
+
   /** Where its owner turns run (`AddBotRuntime`): `oppenheimer` or `host`. */
   @Column({ type: 'varchar', length: 16, default: 'oppenheimer' })
   runtime!: string;

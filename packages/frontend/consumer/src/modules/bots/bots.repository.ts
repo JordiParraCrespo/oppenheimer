@@ -26,7 +26,14 @@ import {
   type WorkspaceBotApprovalResponseDto,
   type WorkspaceBotNoticeResponseDto,
 } from '@oppenheimer/api-client';
-import { AppError, callApi, type EventSourceFactory } from '@oppenheimer/frontend-core';
+import {
+  AppError,
+  callApi,
+  type EventSourceFactory,
+  searchQueryOf,
+  walkPages,
+} from '@oppenheimer/frontend-core';
+import { PAGINATION } from '@oppenheimer/shared/constants';
 import type { BotRoutineOrder } from '@oppenheimer/shared/schemas/automation';
 import {
   BOT_APPROVAL_DECISIONS,
@@ -42,6 +49,7 @@ import {
   BOT_REPLY_OUTCOMES,
   BOT_SESSION_EVENT_STATES,
   BOT_TASK_WAKE_EVENTS,
+  BOTS_QUERY_MAX,
   type BotApprovalDecision,
   type BotAttachment,
   type BotDocumentName,
@@ -91,6 +99,8 @@ import {
   type BotFollowUpPage,
   type BotFollowUpsQuery,
   BotGroupEntity,
+  type BotListPage,
+  type BotListWalk,
   BotMemoryFactEntity,
   type BotRevisionPage,
   BotRoutineEntity,
@@ -281,6 +291,8 @@ function toSkill(dto: BotSkillResponseDto): BotSkillEntity {
     dto.source,
     new Date(dto.createdAt),
     new Date(dto.updatedAt),
+    dto.pinned,
+    dto.archivedAt ? new Date(dto.archivedAt) : null,
   );
 }
 
@@ -646,8 +658,8 @@ function visualOf(raw: unknown): Visual | null {
   return parsed.ok ? parsed.visual : null;
 }
 
-/** The tools whose card stores the message it sends, as `input.plan`. */
-const SENDING_TOOLS = new Set(['send_mail', 'send_draft']);
+/** The tools whose card stores the message it sends, as `input.plan`: `mail_send`, and its names before it was one tool. */
+const SENDING_TOOLS = new Set(['mail_send', 'send_mail', 'send_draft']);
 
 /** A send card's message; a plan that does not read as one draws the card's words alone. */
 function mailOf(tool: string, input: Record<string, unknown>): MailPlan | null {
@@ -696,6 +708,33 @@ export interface RoutinesFilter extends AutomationListFilter {
 
 /** One page of every bot's routines, with the pills' counts and the facets. */
 export type RoutinePage = Omit<AutomationPage, 'items'> & { items: BotRoutineEntity[] };
+
+/** How far {@link BotsRepository.findEvery} walks: a thousand bots, and as many groups. */
+const WALK_PAGES_MAX = 10;
+
+/** What a list of bots, or of their groups, is narrowed to and which page of it is read. */
+export interface BotListFilter {
+  q?: string;
+  /** 1-based; the first without it. */
+  page?: number;
+  limit?: number;
+}
+
+function botListQueryOf(filter: BotListFilter) {
+  const q = filter.q ? searchQueryOf(filter.q, BOTS_QUERY_MAX) : '';
+  return {
+    ...(q ? { q } : {}),
+    ...(filter.page ? { page: filter.page } : {}),
+    ...(filter.limit ? { limit: filter.limit } : {}),
+  };
+}
+
+function pageOf<TRow>(
+  items: TRow[],
+  meta: { total: number; page: number; totalPages: number },
+): BotListPage<TRow> {
+  return { items, total: meta.total, next: meta.page < meta.totalPages ? meta.page + 1 : null };
+}
 
 /**
  * The workspace's bots, their sidebar groups, their two documents and what they
@@ -915,6 +954,7 @@ export class BotsRepository {
   /** The card the bot waits on, if any: at most one is pending. */
   findPendingApproval(id: string): Promise<BotApprovalEntity | null> {
     return callApi(BotsErrors.FETCH_APPROVALS_FAILED, async (api) => {
+      // Bounded: at most one approval is pending at a time, so the first page of one answers
       const { data } = await api.body(
         heyApiSdk.findBotApprovals({ path: { id }, query: { status: 'pending', limit: 1 } }),
       );
@@ -1029,10 +1069,33 @@ export class BotsRepository {
     });
   }
 
-  findAll(): Promise<BotEntity[]> {
+  /**
+   * One page of the bots in the Employees order, narrowed to names holding
+   * `q` (as the API matches it). The first page without `page`.
+   */
+  findPage(filter: BotListFilter = {}): Promise<BotListPage<BotEntity>> {
     return callApi(BotsErrors.FETCH_LIST_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findBots());
-      return data.map(toBot);
+      const data = await api.body(heyApiSdk.findBots({ query: botListQueryOf(filter) }), (body) =>
+        Array.isArray(body.data),
+      );
+      return pageOf(data.data.map(toBot), data.meta);
+    });
+  }
+
+  /**
+   * Every bot of the workspace in the Employees order, page after page at the
+   * largest page the API allows, up to {@link WALK_PAGES_MAX} pages: what the
+   * sidebar draws and a row names a bot from. The first page failing is the
+   * read failing; a later one, or reaching the bound, keeps what was read and
+   * says it stopped short.
+   */
+  findEvery(): Promise<BotListWalk<BotEntity>> {
+    return walkPages({
+      readPage: (page?: number) => this.findPage({ page, limit: PAGINATION.MAX_LIMIT }),
+      maxPages: WALK_PAGES_MAX,
+      stoppedShort: BotsErrors.LIST_STOPPED_SHORT,
+      // A reorder between two pages can push a bot onto the next: it is listed once.
+      keyOf: (bot) => bot.id,
     });
   }
 
@@ -1078,10 +1141,24 @@ export class BotsRepository {
     });
   }
 
-  findGroups(): Promise<BotGroupEntity[]> {
+  /** One page of the sidebar's groups, in their order, narrowed to names holding `q`. */
+  findGroupPage(filter: BotListFilter = {}): Promise<BotListPage<BotGroupEntity>> {
     return callApi(BotsErrors.FETCH_GROUPS_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findBotGroups());
-      return data.map(toGroup);
+      const data = await api.body(
+        heyApiSdk.findBotGroups({ query: botListQueryOf(filter) }),
+        (body) => Array.isArray(body.data),
+      );
+      return pageOf(data.data.map(toGroup), data.meta);
+    });
+  }
+
+  /** Every group of the sidebar, walked as {@link findEvery} walks the bots. */
+  findEveryGroup(): Promise<BotListWalk<BotGroupEntity>> {
+    return walkPages({
+      readPage: (page?: number) => this.findGroupPage({ page, limit: PAGINATION.MAX_LIMIT }),
+      maxPages: WALK_PAGES_MAX,
+      stoppedShort: BotsErrors.GROUPS_STOPPED_SHORT,
+      keyOf: (group) => group.id,
     });
   }
 

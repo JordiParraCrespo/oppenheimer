@@ -1,4 +1,5 @@
 import {
+  Button,
   Field,
   FieldDescription,
   FieldLabel,
@@ -28,7 +29,7 @@ export function ProjectRepositoriesField({ control }: { control: Control<Project
   const { t } = useTranslation();
   const { field } = useController({ control, name: 'rows' });
   const rows = field.value;
-  const { options, loading } = useProjectRepositoryOptions(rows);
+  const { options, loading, error, retry, search, more } = useProjectRepositoryOptions(rows);
   const manageAccess = useManageRepositoryAccess(useStartInstallation(), useRefreshInstallations());
 
   /**
@@ -93,6 +94,18 @@ export function ProjectRepositoriesField({ control }: { control: Control<Project
           removeLabel={(name) => t('projects.dialog.remove', { name })}
           onManage={manageAccess.onManage}
           manageLabel={t('common.repositoryAccess.manage')}
+          onQueryChange={search}
+          more={more ? t('common.repositoryPicker.more', { count: more }) : undefined}
+          failed={
+            error ? (
+              <>
+                {t('common.repositoryPicker.failed')}
+                <Button size="sm" variant="outline" onClick={retry}>
+                  {t('common.retry')}
+                </Button>
+              </>
+            ) : undefined
+          }
         />
       )}
       <ErrorAlert

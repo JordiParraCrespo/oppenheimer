@@ -5,7 +5,11 @@ import {
   SortableGroup,
 } from '@oppenheimer/design-system-web';
 import { type BotEntity, botMatchesQuery } from '@oppenheimer/frontend-consumer';
-import { useBots, useSuspenseSectionBots } from '@oppenheimer/frontend-consumer/react';
+import {
+  useBots,
+  useBotsStoppedShort,
+  useSuspenseSectionBots,
+} from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, useDragLabels, useOfflineOnce } from '@oppenheimer/frontend-web';
 import type { BotSection } from '@oppenheimer/shared/schemas/bot';
 import { useTranslation } from 'react-i18next';
@@ -57,6 +61,9 @@ export function SectionBotsList({
 }) {
   const { t } = useTranslation();
   const { data: listed, error } = useSuspenseSectionBots(section);
+  // The section's bots are picked out of the walk of every bot: when it stopped short, a bot
+  // placed here may be past it, so the list says so and never that the section has none.
+  const stoppedShort = useBotsStoppedShort();
   const loadError = useOfflineOnce(error);
   const { bots, group, handlers, error: moveError, reset } = useSectionBotOrder(section, listed);
   const dragLabels = useDragLabels();
@@ -76,6 +83,11 @@ export function SectionBotsList({
     <>
       <ErrorAlert error={loadError} fallback={t('bots.sidebar.loadFailed')} className="mx-3 mb-2" />
       <ErrorAlert
+        error={stoppedShort}
+        fallback={t('bots.sidebar.loadFailed')}
+        className="mx-3 mb-2"
+      />
+      <ErrorAlert
         error={moveError}
         fallback={t('bots.sidebar.moveFailed')}
         onDismiss={reset}
@@ -86,7 +98,7 @@ export function SectionBotsList({
         fallback={t('bots.sidebar.loadFailed')}
         className="mx-3 mb-2"
       />
-      {!term && bots.length === 0 ? (
+      {!term && bots.length === 0 && !stoppedShort ? (
         <SidebarEmptyRow className="ml-3.5">
           {t('bots.section.empty')}{' '}
           <button type="button" onClick={onAdd}>

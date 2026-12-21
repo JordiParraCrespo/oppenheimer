@@ -44,6 +44,7 @@ export class FindWhatsappChatGrantsHttpController {
       'The groups and people besides the owner who may talk to the number’s bots, the oldest first, each with the bot that answers there (null for the number’s default) and the bot that allowed it, if one did.',
   })
   @ApiParam({ name: 'id', format: 'uuid', description: 'The linked number.' })
+  // Bounded: at most WHATSAPP_CHAT_GRANTS_MAX (1,000) per number, checked on write
   @ApiResponse({ status: 200, type: [WhatsappChatGrantResponseDto] })
   @ApiProblemResponse({ status: 404, description: 'No such linked number', code: 'WHATSAPP_001' })
   async list(

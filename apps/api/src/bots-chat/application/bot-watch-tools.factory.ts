@@ -10,11 +10,12 @@ import { BOT_SUBSCRIPTION_REPOSITORY } from '../bots-chat.di-tokens';
 import type { BotSubscriptionRepositoryPort } from '../database/bot-subscription.repository.port';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import {
+  BOT_SESSION_WAIT_DEFAULT_SECONDS,
   BOT_SESSION_WAIT_MAX_SECONDS,
+  BOT_SESSION_WAIT_MIN_SECONDS,
   BOT_SESSION_WAITS_PER_TURN,
 } from '../domain/bot-session-wait.policy';
 import {
-  BOT_CHECK_IN_MINUTES,
   BOT_SUBSCRIPTION_PURPOSE_MAX,
   BOT_SUBSCRIPTION_WAKE_LIMIT,
   BOT_SUBSCRIPTIONS_PER_BOT,
@@ -35,7 +36,7 @@ import {
  * wait on one inside the turn, a bounded `wait_for_session`. None asks: a watch
  * only wakes the bot when a session a person or an approved call started moves,
  * it is bounded by its task or the wake limit, and it can be undone.
- * `start_session` subscribes on its own.
+ * `sessions_start` subscribes on its own.
  */
 @Injectable()
 export class BotWatchToolsFactory implements BotToolArea {
@@ -79,13 +80,6 @@ export class BotWatchToolsFactory implements BotToolArea {
           .max(TERMINAL_WATCH_PATTERN_MAX)
           .optional()
           .describe(promptText('sessions/tools-watch.watch-session-pattern')),
-        check_in_minutes: z
-          .number()
-          .int()
-          .min(BOT_CHECK_IN_MINUTES.min)
-          .max(BOT_CHECK_IN_MINUTES.max)
-          .optional()
-          .describe(promptText('sessions/tools-watch.watch-session-check-in-minutes')),
       }),
       run: async (input, context) => {
         const { subscription, session } = await this.watches.watch(context, input.session_id, {
@@ -95,17 +89,9 @@ export class BotWatchToolsFactory implements BotToolArea {
         });
         const live = liveTaskOf(subscription.watchedTurn, session.latestTurn);
         if (live !== null) {
-          await this.watches.stageLooks(
-            subscription,
-            session.id,
-            live,
-            input.check_in_minutes ?? null,
-          );
+          await this.watches.stageLooks(subscription, session, live);
         }
-        const answer = [
-          describeWatchStarted(subscription, session),
-          checkInAnswer(live !== null, input.check_in_minutes ?? null),
-        ]
+        const answer = [describeWatchStarted(subscription, session), checkInAnswer(live !== null)]
           .filter(Boolean)
           .join(' ');
         if (!input.pattern) return answer;
@@ -119,7 +105,9 @@ export class BotWatchToolsFactory implements BotToolArea {
     return defineBotTool({
       name: 'unwatch_session',
       scope: 'sessions:read',
-      description: promptText('sessions/tools-watch.unwatch-session'),
+      description: promptText('sessions/tools-watch.unwatch-session', {
+        subscriptionsPerBot: String(BOT_SUBSCRIPTIONS_PER_BOT),
+      }),
       input: z.object({
         session_id: z
           .uuid()
@@ -179,7 +167,6 @@ export class BotWatchToolsFactory implements BotToolArea {
       scope: 'sessions:read',
       description: promptText('sessions/tools-watch.wait-for-session', {
         sessionWaitMaxSeconds: String(BOT_SESSION_WAIT_MAX_SECONDS),
-        sessionWaitsPerTurn: String(BOT_SESSION_WAITS_PER_TURN),
       }),
       input: z.object({
         session_id: z
@@ -188,17 +175,21 @@ export class BotWatchToolsFactory implements BotToolArea {
         seconds: z
           .number()
           .int()
-          .min(5)
+          .min(BOT_SESSION_WAIT_MIN_SECONDS)
           .max(BOT_SESSION_WAIT_MAX_SECONDS)
-          .default(60)
-          .describe('How long to wait at most.'),
+          .default(BOT_SESSION_WAIT_DEFAULT_SECONDS)
+          .describe(
+            promptText('sessions/tools-watch.wait-for-session-seconds', {
+              sessionWaitMinSeconds: String(BOT_SESSION_WAIT_MIN_SECONDS),
+              sessionWaitDefaultSeconds: String(BOT_SESSION_WAIT_DEFAULT_SECONDS),
+              sessionWaitMaxSeconds: String(BOT_SESSION_WAIT_MAX_SECONDS),
+            }),
+          ),
       }),
       run: async (input, context, signal) => {
         if (!context.budget.take('wait_for_session', BOT_SESSION_WAITS_PER_TURN)) {
           throw new BotToolRefusal(
-            promptText('sessions/tools-watch.wait-for-session-have-waited-times', {
-              sessionWaitsPerTurn: String(BOT_SESSION_WAITS_PER_TURN),
-            }),
+            promptText('sessions/tools-watch.wait-for-session-have-waited-times'),
           );
         }
         return this.waits.wait(context, input.session_id, input.seconds, signal);

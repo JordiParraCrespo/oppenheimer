@@ -165,6 +165,17 @@ describe('use_browser', () => {
     expect(result.content).not.toContain('only they can');
   });
 
+  // The next step follows the runner's detail, so it is not read as part of
+  // what the refusal means (it was inside the parenthesis before).
+  it('puts a stale action’s next step after the host’s detail', async () => {
+    const { call } = setup({}, { kind: 'failed', code: 'BROWSER_003', detail: 'no element e9' });
+    const { content } = await call({ action: 'click', ref: 'e9', snapshot: 'p3' });
+    expect(content).toContain('no element e9');
+    expect(content.indexOf('Read the page again')).toBeGreaterThan(
+      content.indexOf('no element e9'),
+    );
+  });
+
   // A purchase is never a click here: the action is not offered, and the
   // host is not asked.
   it('offers no submit, so browsing a host never submits on it', async () => {
@@ -250,11 +261,11 @@ describe('submit_in_browser', () => {
     };
   }
 
-  // Browsing permission is not submit permission: even at Full access a
+  // Browsing permission is not submit permission: under Ask and Auto a
   // submit is a card of its own, showing what it commits to, and the host is
   // not asked until the person says yes.
-  it('asks on a card of its own under every preset, with what it commits to', async () => {
-    for (const permission of ['full', 'auto'] as const) {
+  it('asks on a card of its own under Ask and Auto, with what it commits to', async () => {
+    for (const permission of ['ask', 'auto'] as const) {
       const { call, request, commandBus } = setup({ permission }, undefined, 'submit_in_browser');
       await call(SUBMIT);
       expect(request.mock.calls[0]?.[0].summary).toBe(
@@ -262,6 +273,23 @@ describe('submit_in_browser', () => {
       );
       expect(commandBus.execute).not.toHaveBeenCalled();
     }
+  });
+
+  // What breaks this: Full access raising a card the person did not ask for
+  // (#1352, "if I choose YOLO we go YOLO").
+  it('submits under Full access without a card', async () => {
+    const { call, request, commandBus } = setup(
+      { permission: 'full' },
+      undefined,
+      'submit_in_browser',
+    );
+    await call(SUBMIT);
+    expect(request).not.toHaveBeenCalled();
+    expect(commandBus.execute.mock.calls[0]?.[0].request).toEqual({
+      browser: BOT.toLowerCase(),
+      action: 'submit',
+      ...SUBMIT,
+    });
   });
 
   // What the person approved is what the host checks before it presses:
@@ -311,17 +339,5 @@ describe('submit_in_browser', () => {
     }).run();
     expect(content).toContain('Nothing was submitted on studio (BROWSER_007');
     expect(content).toContain('Read the page again');
-  });
-
-  it('refuses to submit without a yes on its card', async () => {
-    const { tool, commandBus, context } = setup({}, undefined, 'submit_in_browser');
-    const { approvals: _approvals, permissions: _permissions, ...rest } = context;
-    const result = await tool.runApproved(
-      { ...SUBMIT, host_id: HOST },
-      rest,
-      new AbortController().signal,
-    );
-    expect(result.isError).toBe(true);
-    expect(commandBus.execute).not.toHaveBeenCalled();
   });
 });

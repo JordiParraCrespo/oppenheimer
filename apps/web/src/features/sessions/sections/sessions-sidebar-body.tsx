@@ -1,4 +1,5 @@
 import {
+  Button,
   DragProvider,
   EmptyState,
   SortableGroup,
@@ -11,6 +12,7 @@ import {
   sessionSearchOf,
 } from '@oppenheimer/frontend-consumer';
 import {
+  useProjectsStoppedShort,
   useSuspenseSessionsSidebar,
   useUnattendedSessionsShown,
 } from '@oppenheimer/frontend-consumer/react';
@@ -53,7 +55,6 @@ import {
 import { sidebarList } from '../lib/session-groups';
 import { splitPinned } from '../lib/session-pins';
 import { drawnSessions } from '../lib/session-tree';
-import { DeletedSessions } from './deleted-sessions';
 import { PinnedGroup } from './pinned-group';
 import { ProjectGroup } from './project-group';
 import { SessionsSelectionBar } from './sessions-selection-bar';
@@ -110,16 +111,14 @@ const DeleteSessionsDialog = lazy(() =>
  * a section's Bots heading; the folds of the groups inside it are kept.
  *
  * All of the above is the live set, every session not closed, read whole:
- * it is bounded by what is running. The closed ones pile up with every
- * delete, so they are the API's to page and to search, in `DeletedSessions`
- * below the projects, which the search reaches too. It is not drawn under
- * Pinned only or while a facet is picked, since the filters do not narrow
- * it.
+ * it is bounded by what is running. A deleted session is not drawn.
  */
 export function SessionsSidebarBody() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { sessions: all, projects, hosts: everyHost, error } = useSuspenseSessionsSidebar();
+  const { sessions: all, projects, hosts: everyHost, error, retry } = useSuspenseSessionsSidebar();
+  // More projects than the walk reads, or a page of it failed: the groups drawn are not all.
+  const projectsShort = useProjectsStoppedShort();
   const loadError = useOfflineOnce(error);
   const hosts = everyHost.map((host) => ({ id: host.id, name: host.name }));
   const [query, setQuery] = useState('');
@@ -253,7 +252,6 @@ export function SessionsSidebarBody() {
               selecting ? (
                 <SessionsSelectionBar
                   sessions={visible}
-                  projects={projects}
                   onDelete={setDeletingMany}
                   onWrite={setFailure}
                 />
@@ -264,6 +262,17 @@ export function SessionsSidebarBody() {
           <ErrorAlert
             error={loadError}
             fallback={t('sessions.sidebar.loadFailed')}
+            action={
+              <Button variant="ghost" size="sm" onClick={retry}>
+                {t('common.retry')}
+              </Button>
+            }
+            className="mx-3 mb-2"
+          />
+
+          <ErrorAlert
+            error={projectsShort}
+            fallback={t('common.projectPicker.failed')}
             className="mx-3 mb-2"
           />
 
@@ -337,9 +346,6 @@ export function SessionsSidebarBody() {
                   </SortableGroup>
                 </DragProvider>
               )}
-              {projects.length > 0 && !pinnedOnly && !dirty ? (
-                <DeletedSessions query={query} />
-              ) : null}
             </div>
           ) : null}
 

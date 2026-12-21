@@ -4,12 +4,12 @@ import { sharedFileLine } from './bot-shared-file.policy';
 import { cut, formatToolTime } from './bot-tool-text.policy';
 
 /**
- * A session's log as `read_session` says it to the model (issue #493): each
+ * A session's log as `sessions_read` says it to the model (issue #493): each
  * entry in words, oldest first. Pure; the reading is the sessions module's
  * `FindLatestSessionEventsQuery`.
  */
 
-/** One log entry as `read_session` shows it; what the log records, never more. */
+/** One log entry as `sessions_read` shows it; what the log records, never more. */
 export interface SessionActivityEntry {
   kind: string;
   source: string;
@@ -21,7 +21,7 @@ export interface SessionActivityEntry {
 const ACTIVITY_TEXT_MAX = 600;
 
 /**
- * A session's recent log as lines, oldest first (`read_session`). Each entry
+ * A session's recent log as lines, oldest first (`sessions_read`). Each entry
  * is said in words; repeated reports of the same agent state fold into one;
  * the sender of a follow-up is named only when the API wrote the entry, so a
  * host cannot put words in a bot's mouth. Kinds it does not know are named,

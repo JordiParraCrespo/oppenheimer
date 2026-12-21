@@ -92,6 +92,7 @@
     "delete": "Delete milestone",
     "deleteTitle": "Delete “{{name}}”?",
     "deleteDescription": "Its tasks stay on the board without a milestone.",
+    "loadFailed": "Could not load this milestone.",
     "saveFailed": "Couldn’t save the milestone.",
     "deleteFailed": "Couldn’t delete the milestone.",
     "deleting": "Deleting…"
@@ -181,6 +182,7 @@
     "loadFailed": "Couldn’t load the task, its project or the hosts."
   },
   "filters": {
+    "projectsFailed": "Couldn’t load the projects this view is narrowed to, so it shows no tasks.",
     "milestone": "Milestone",
     "anyMilestone": "Any milestone",
     "project": "Project",

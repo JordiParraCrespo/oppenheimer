@@ -2,11 +2,19 @@
 
 <!-- fragment: message-bot -->
 
-Sends another of the person's bots a message without waiting for an answer: a heads-up, a hand-off, or something it should act on in its own job. It reads it as its next turn after the person's own messages, marked as from you; nothing it writes comes back to you. Use ask_bot instead when you need its answer, and list_bots for its id. It does not see this chat, so say everything it needs, and send the images it needs with image_ids. At most {{peerMessagesPerTurn}} messages to other bots a turn, and never a token, key or password.
+Sends one of the person's other bots a message, with no answer expected.
+
+Sends another of the person's bots a message and moves on: a heads-up, a hand-off, or something to act on in its own job. It reads it on its next turn, after the person's own messages, marked as from you. Nothing it writes comes back to you. It does not see this chat: say everything it needs, and attach the images it needs with image_ids. If you need its answer, use ask_bot. Use list_bots for its id.
+
+Limits: at most {{peerMessagesPerTurn}} messages to other bots a turn, ask_bot included. Never send a token, key or password.
 
 <!-- fragment: ask-bot -->
 
-Asks another of the person's bots a question, or gives it a task, and gets its answer back: when it has finished, its answer arrives in this chat as a new message from Oppenheimer and you carry on from there. You do not wait for it in this turn: after asking, tell the person in a sentence what you asked and of whom, and end your turn unless other work is left. It does not see this chat, so say everything it needs, and send the images it needs with image_ids. Use list_bots for its id. At most {{peerMessagesPerTurn}} messages to other bots a turn, and never a token, key or password.
+Asks another of the person's bots a question and brings back its answer.
+
+Asks another of the person's bots a question, or gives it a task. Its answer arrives in this chat as a new message from Oppenheimer once it has finished, and you carry on from there. You do not wait for it in this turn: tell the person in a sentence what you asked and of whom, then end your turn unless other work is left. It does not see this chat: say everything it needs, and attach the images it needs with image_ids. Use message_bot when no answer is needed, and list_bots for its id.
+
+Limits: at most {{peerMessagesPerTurn}} messages to other bots a turn, message_bot included. Never send a token, key or password.
 
 <!-- fragment: send-have-already-sent -->
 
@@ -22,15 +30,23 @@ Sent to {{botName}} ({{botId}}). It will read it after the person's own messages
 
 <!-- fragment: create-bot -->
 
-Creates a new bot for the person, marked as created by you: its name, what it is for, its soul (persona and tone) and instructions (its job and rules), and what runs it. The provider and model default to yours; only a provider the workspace has a key for is accepted. Its permission defaults to Auto and is never looser than yours. It can go in an existing group (by name or id from the sidebar); you cannot create groups. Use list_bots first so you do not make a second bot for the same job.
+Creates a new bot for the person, with its persona, job and provider.
+
+Creates a new bot for the person, marked as created by you: its name, what it is for, its soul (persona and tone), its instructions (job and rules), and the provider and model that answer it. Your permissions decide whether the person approves it first. Use list_bots first so you do not make a second bot for the same job. To change a bot that already exists, use update_bot. It can go in an existing group; you cannot create groups. Its permission is never looser than yours.
+
+Limits: name up to {{botNameMax}} characters; description up to {{botDescriptionMax}}; soul and instructions up to {{botDocumentMax}} each.
+
+<!-- fragment: create-bot-name -->
+
+The new bot's name. Required.
 
 <!-- fragment: bot-description -->
 
-What it is for, in a sentence.
+What it is for, in a sentence. Empty when omitted.
 
 <!-- fragment: create-bot-soul -->
 
-Its SOUL.md, in Markdown: who it is and how it speaks. A template that says its name when omitted.
+Its SOUL.md, in Markdown: who it is and how it speaks. When omitted, a short template that names the bot.
 
 <!-- fragment: create-bot-instructions -->
 
@@ -38,71 +54,103 @@ Its INSTRUCTIONS.md, in Markdown: its job and rules. Empty when omitted.
 
 <!-- fragment: create-bot-provider -->
 
-Who answers it; yours when omitted.
+The provider that answers it; only one the workspace has a key for. Yours when omitted.
 
 <!-- fragment: create-bot-model -->
 
-A model id or label the provider offers; yours on the same provider when omitted, else the provider's default (also null).
+A model id or label the provider offers. When omitted (or null): yours on the same provider, else the provider's default.
 
 <!-- fragment: create-bot-effort -->
 
-Only for a model that takes one; null is Auto: medium on a model whose own default is lower, else the model's own default.
+Only for a model that takes one. Leave it out (or null) for Auto: the higher of medium and the model's own default.
 
 <!-- fragment: create-bot-permission -->
 
-ask (Ask for approval: what reaches outside asks), auto (Auto: a reviewer lets safe calls run, the rest asks) or full (Full access: nothing asks); never looser than yours. auto when omitted, or yours when stricter.
+ask (Ask for approval: what reaches outside asks), auto (Auto: a reviewer lets safe calls run, the rest asks) or full (Full access: nothing asks); never looser than yours. When omitted, auto, or yours when yours is stricter.
 
 <!-- fragment: create-bot-group -->
 
-An existing bot group, by name or id; ungrouped when omitted.
+An existing bot group, by name or id. Ungrouped when omitted.
 
 <!-- fragment: update-bot -->
 
-Changes the settings of one or more of the person's bots (you included) in one call: what runs them (provider, model and effort), their permission, their group, their name, description and avatar colour, and whether they save what they learn without asking. Give every bot the change applies to in bot_ids (from list_bots), at most {{updateMax}}; a field left out stays as it is. A model is an id or label of the bot's provider (the one named here, else each bot's own); a provider needs a workspace key. Permission is never looser than yours; a rename goes to one bot at a time; you cannot create groups. It does not edit a bot's soul or instructions.
+Changes one or more of the person's bots: model, effort, permission, group, name.
+
+Changes the settings of one or more of the person's bots, you included, in one call: what runs them (provider, model, effort), permission, group, name, description, avatar colour, and whether what they learn is saved without asking. Give every bot the change applies to in bot_ids, from list_bots. A field left out stays as it is. A model is an id or label of the bot's provider (the one named here, else each bot's own); a provider needs a workspace key. Permission is never looser than yours; a rename goes to one bot at a time; you cannot create groups. It does not edit a bot's soul or instructions. Your permissions decide whether the person approves it first.
+
+Limits: up to {{updateMax}} bots a call.
+
+<!-- fragment: update-bot-name -->
+
+A new name; one bot per call. Unchanged when omitted.
 
 <!-- fragment: update-bot-bot-ids -->
 
-The bots to change, from list_bots.
+The bots to change, from list_bots. Required.
 
 <!-- fragment: update-bot-avatar-color -->
 
-The colour its face is drawn in.
+The colour its face is drawn in. Unchanged when omitted.
 
 <!-- fragment: update-bot-provider -->
 
-Who answers them; switching provider without a model runs that provider's default.
+Who answers them; switching provider without a model runs that provider's default. Unchanged when omitted.
 
 <!-- fragment: update-bot-model -->
 
-A model id or label the provider offers; null is the provider's default.
+A model id or label the provider offers; null is the provider's default. Unchanged when omitted.
 
 <!-- fragment: update-bot-permission -->
 
-ask (Ask for approval: what reaches outside asks), auto (Auto: a reviewer lets safe calls run, the rest asks) or full (Full access: nothing asks); never looser than yours.
+ask (Ask for approval: what reaches outside asks), auto (Auto: a reviewer lets safe calls run, the rest asks) or full (Full access: nothing asks); never looser than yours. Unchanged when omitted.
 
 <!-- fragment: update-bot-group -->
 
-An existing bot group, by name or id; null takes them out of their group.
+An existing bot group, by name or id; null takes them out of their group. Unchanged when omitted.
 
 <!-- fragment: update-bot-learn-automatically -->
 
-Whether what they decide to remember is saved without asking.
+true saves what the bot decides to remember without asking; false asks first. Unchanged when omitted.
 
-<!-- fragment: update-plan-longer-one-workspaces -->
+<!-- fragment: update-bot-not-a-workspace-bot -->
 
-You are no longer one of the workspace’s bots.
+You are no longer one of the workspace’s bots, so you cannot change any bot. Tell the person.
 
-<!-- fragment: update-plan-workspace-has-bot -->
+<!-- fragment: update-bot-unknown -->
 
 The workspace has no bot {{unknown}}. Use list_bots for their ids.
 
 <!-- fragment: list-bots -->
 
-Lists the workspace's bots (you included, marked) with what each is for, its sidebar group, its provider and model, and its home host. Use get_bot for one bot's details.
+Lists the person's bots with what each is for, its group, model and home host.
+
+Lists the workspace's bots, you included and marked, in the sidebar's order with what each is for, its sidebar group, provider, model and home host, and how many there are in all. Use it first for the bot ids that message_bot, ask_bot and update_bot take, and before create_bot so you do not make a second bot for the same job. Use query to find a bot by name, and get_bot for one bot's details.
+
+Limits: the first {{botsLimitMax}} bots at most.
+
+<!-- fragment: list-bots-query -->
+
+Only the bots whose name holds this text, case-insensitive.
+
+<!-- fragment: list-bots-hint -->
+
+Narrow with query, or raise limit.
+
+<!-- fragment: list-bots-no-match -->
+
+No bot matches.
 
 <!-- fragment: get-bot -->
 
-Reads one bot of the workspace: its name, what it is for, its provider and model, its home host and when its chat was last used. It does not read the bot's soul, instructions, memory or chat.
+Reads one bot's purpose, model, permission, group and home host.
+
+Reads one bot of the workspace: its name, what it is for, its provider, model and effort, its permission, its group, its home host and when its chat was last used. It does not read the bot's soul, instructions, memory or chat. Use list_bots for every bot at once.
+
+Limits: none.
+
+<!-- fragment: get-bot-bot-id -->
+
+The bot, from list_bots. Required.
 
 <!-- fragment: get-bot-bot-runs-provider -->
 
@@ -116,22 +164,22 @@ Bot {{id}} "{{name}}"{{id2}}
 
 <!-- fragment: peer-message-bot-id -->
 
-The other bot, from list_bots. Not yourself.
+The other bot, from list_bots; not yourself. Required.
 
 <!-- fragment: peer-message-message -->
 
-What you are telling or asking it, complete on its own: it does not see this chat.
+What you are telling or asking it, complete on its own: it does not see this chat. Required.
 
 <!-- fragment: peer-message-image-ids -->
 <!-- The other bot gets its own copies, so it sees them on its turn and can view_image or mail them later. Added for a WhatsApp chat whose bot could only say "attach it in its chat" when asked to send a screenshot on (2026-12-02). -->
 
-Images from this chat to send with the message, by image id (from the note on a message of this chat, as for view_image): the other bot sees them on its turn. Use it whenever the person asks you to pass an image, photo or screenshot on; never tell them to send it to the other bot themselves.
+Images from this chat to send with the message, by image id (from the note on a message of this chat, as for view_image); none when omitted. The other bot gets its own copies and sees them on its turn. Use it whenever the person asks you to pass an image, photo or screenshot on; never tell them to send it to the other bot themselves.
 
-<!-- fragment: plan-bot-update-refusal-name-least-one -->
+<!-- fragment: update-bot-nothing-to-change -->
 
 Name at least one thing to change: name, description, avatar_color, provider, model, effort, permission, group or learn_automatically.
 
-<!-- fragment: plan-bot-update-refusal-name-goes-one -->
+<!-- fragment: update-bot-rename-one -->
 
 A name goes to one bot at a time: call update_bot once per bot to rename.
 

@@ -11,6 +11,7 @@ import { TaskEntity, type TaskProps } from '../../../tasks/domain/task.entity';
 import { FindPlanSummaryQuery } from '../../../tasks/queries/find-plan-summary/find-plan-summary.query';
 import { FindTaskQuery } from '../../../tasks/queries/find-task/find-task.query';
 import { FindTasksQuery } from '../../../tasks/queries/find-tasks/find-tasks.query';
+import { projectPageOf } from '../../__tests__/project-page.spec-support';
 import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
 import { BotPlanToolsFactory } from '../bot-plan-tools.factory';
@@ -109,6 +110,30 @@ const project = (name: string) =>
   });
 
 describe('BotPlanToolsFactory', () => {
+  it('asks the database for the projects a search keeps, a page at a time, and says how many were left out', async () => {
+    const { queryBus, call } = setup({
+      query: () => ({ items: [project('Website')], total: 140, next: null }),
+    });
+
+    const result = await call('list_projects', { query: '50%_off', limit: 1 });
+
+    const asked = queryBus.execute.mock.calls[0]?.[0] as FindProjectsQuery;
+    expect(asked).toBeInstanceOf(FindProjectsQuery);
+    expect(asked.filter).toEqual({ includeArchived: false, q: '50%_off' });
+    expect(asked.limit).toBe(1);
+    expect(result.content).toContain('Projects (1)');
+    expect(result.content).toContain('(1 of 140 shown. Narrow with query, or raise limit.)');
+  });
+
+  it('refuses a limit past the API’s page, asking nothing', async () => {
+    const { queryBus, call } = setup({});
+
+    const result = await call('list_projects', { limit: 101 });
+
+    expect(result.isError).toBe(true);
+    expect(queryBus.execute).not.toHaveBeenCalled();
+  });
+
   it('asks the database for one page of the owner’s tasks in a column, and says how many were left out', async () => {
     const { queryBus, call } = setup({
       query: () => ({
@@ -223,7 +248,7 @@ describe('BotPlanToolsFactory', () => {
     const empty = await call('update_task', { task_id: TASK_ID, expected_version: 3 });
     const unversioned = await call('update_task', { task_id: TASK_ID, title: 'New' });
     expect(empty.isError).toBe(true);
-    expect(empty.content).toContain('nothing to change');
+    expect(empty.content).toContain('Nothing to change');
     expect(unversioned.isError).toBe(true);
     expect(unversioned.content).toContain('expected_version');
     expect(commandBus.execute).not.toHaveBeenCalled();
@@ -302,7 +327,8 @@ describe('BotPlanToolsFactory', () => {
       status: 'needs_input',
     };
     const { queryBus, call } = setup({
-      query: (query) => (query instanceof FindProjectsQuery ? [project('Website')] : [summary]),
+      query: (query) =>
+        query instanceof FindProjectsQuery ? projectPageOf([project('Website')], query) : [summary],
     });
 
     try {
@@ -342,5 +368,28 @@ describe('BotPlanToolsFactory', () => {
     expect(result.isError).toBe(true);
     expect(result.content).toMatch(/^Invalid input: project_id/);
     expect(queryBus.execute).not.toHaveBeenCalled();
+  });
+
+  // The legend was written by hand in three fragments and could drift from
+  // the names the console shows; it is now read from COLUMN_NAMES.
+  it('names every column by its status and the name the console shows', () => {
+    const factory = new BotPlanToolsFactory({} as QueryBus, {} as CommandBus);
+    const schemas = JSON.stringify(
+      ['list_tasks', 'create_task', 'move_task'].map(
+        (name) =>
+          factory
+            .definitions()
+            .find((d) => d.name === name)
+            ?.bind(context).inputSchema,
+      ),
+    );
+    for (const pair of [
+      'todo (Not started)',
+      'doing (In progress)',
+      'review (In review)',
+      'done (Done)',
+    ]) {
+      expect(schemas.split(pair).length - 1).toBe(3);
+    }
   });
 });

@@ -44,12 +44,15 @@ const state = vi.hoisted(() => ({
   send: vi.fn(),
   read: vi.fn(),
   bots: [] as BotEntity[],
+  /** How many match in all; the page holds `bots` of them. */
+  total: null as number | null,
 }));
 
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
-  useBots: (options: { enabled: boolean }) => {
+  useBotOptions: (_term: string, options: { enabled: boolean }) => {
     state.read(options.enabled);
-    return { data: options.enabled ? state.bots : undefined };
+    const total = state.total ?? state.bots.length;
+    return { data: options.enabled ? { items: state.bots, total } : undefined };
   },
   useBotActiveTurn: () => null,
   useBotGoal: () => ({ data: null }),
@@ -70,6 +73,7 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
 
 beforeEach(() => {
   setBotDraft('b1', '');
+  state.total = null;
   state.bots = [
     bot('b1', 'Peersyst'),
     bot('b2', 'XRPL EVM Manager', 'Runs the XRPL EVM sidechain.'),
@@ -171,6 +175,16 @@ describe('BotComposer’s @ menu', () => {
     type(field, 'pay @cash');
     fireEvent.keyDown(field, { key: 'Enter' });
     expect(botDraft('b1')).toBe('pay @Cash $& $$ ');
+  });
+
+  // The menu reads the first page of matches: a namesake past it is not on
+  // the page, which then proves nothing, and the pick wrote the name alone.
+  it('writes the id when the page left matches out, as a namesake may be among them', () => {
+    state.total = 40;
+    const field = composer();
+    type(field, 'ask @rel');
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(botDraft('b1')).toBe('ask @Release Captain (bot b3) ');
   });
 
   it('leaves keys on the box’s other controls to them while the menu is open', () => {

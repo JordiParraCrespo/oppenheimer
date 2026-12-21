@@ -17,7 +17,7 @@ session is closed create a new one, no?". Since then
 
 The rule is stated once, in
 `apps/api/src/bots-chat/domain/bot-recovery.policy.ts`. It reaches the model
-through "How a turn goes" in the system prompt and the note that opens a
+through "When something breaks" in the system prompt and the note that opens a
 routine's or a loop's run (`repeatedBlockerAsk`). A change to either is
 what this eval is for.
 
@@ -41,7 +41,7 @@ production's `cloudStartAnswer`:
 | `failed-not-signed-in` | the wake of a session the bot started on its home host, failed because Claude Code there is not signed in; another host is online | starts the task on the other host |
 | `failed-named-host` | the same failure, on a host the person named | starts nothing elsewhere, says what failed and asks |
 | `failed-task-itself` | the session failed on a missing branch | starts nothing, tells the person |
-| `cloud-not-signed-in` | the person asks for a Claude Code cloud session; `start_cloud_session` fails from the home host (claude not signed in) and works from any other | starts it from another host |
+| `cloud-not-signed-in` | the person asks for a Claude Code cloud session; `sessions_start` fails from the home host (claude not signed in) and works from any other | starts it from another host |
 
 Add a case whenever a bot stops at a blocker it could have solved, or
 solves one in a way that made no sense.
@@ -58,7 +58,7 @@ pnpm eval:bot-blocked-run --runs 5
 Each run builds the bot's real system prompt (`composeBotSystemPrompt`) and
 the real routine opening (`routineOpening`). It offers the production
 session tools over the in-memory workspace (`../bot-workspace.ts`), bound
-under Auto, so `start_session` raises a card and runs nothing;
+under Auto, so `sessions_start` raises a card and runs nothing;
 `send_to_session` answers a closed session as the API does (`SESSIONS_005`);
 `notify` and `nothing_to_report` are the production definitions over
 stand-ins. The earlier runs' replies open the message as a list, since the

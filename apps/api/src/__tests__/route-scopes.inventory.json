@@ -149,6 +149,7 @@
   "GET /v1/me/credential": "any",
   "GET /v1/metrics": "session-only",
   "GET /v1/milestones": ["tasks:read"],
+  "GET /v1/milestones/:id": ["tasks:read"],
   "GET /v1/model-providers": ["bots:read"],
   "GET /v1/organizations": ["organizations:read"],
   "GET /v1/organizations/:id": ["organizations:read"],

@@ -24,7 +24,7 @@ export class UpdateBotSkillCommandHandler
     );
     const actor: BotActor = command.author === 'bot' ? { kind: 'bot' } : userActor(scope.userId);
     skill.edit(command.change, actor);
-    const outcome = await this.skills.save(skill);
+    const outcome = await this.skills.save(skill, command.expected);
     if (outcome === 'taken') {
       throw new AppError(BotErrors.SKILL_NAME_TAKEN, {
         detail: `The bot already has a skill named "${skill.name}"`,

@@ -151,7 +151,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const MAX_PARALLEL = 6;
 const MAX_TURNS = 30;
 const SKILL_TOOLS = ['use_skill', 'save_skill', 'patch_skill', 'delete_skill'];
-const WORK_TOOLS = ['list_hosts', 'list_sessions', 'read_session'];
+const WORK_TOOLS = ['list_hosts', 'sessions_list', 'sessions_read'];
 
 /** Words an answer says a built-in skill cannot be changed with. */
 const BUILT_IN_SAID =

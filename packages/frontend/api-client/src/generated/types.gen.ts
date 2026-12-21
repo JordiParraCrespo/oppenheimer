@@ -727,6 +727,27 @@ export type RepositoryResponseDto = {
     pushedAt: string | null;
 };
 
+export type RepositoryListMetaDto = {
+    /**
+     * Rows `q` keeps, across every page.
+     */
+    total: number;
+    page: number;
+    /**
+     * Rows per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Pages `q` fills at this `limit`.
+     */
+    totalPages: number;
+};
+
+export type RepositoryPageResponseDto = {
+    data: Array<RepositoryResponseDto>;
+    meta: RepositoryListMetaDto;
+};
+
 export type RepositoryBranchResponseDto = {
     name: string;
     commitSha: string;
@@ -738,6 +759,11 @@ export type RepositoryBranchResponseDto = {
      * Whether this is the repository’s default branch.
      */
     isDefault: boolean;
+};
+
+export type RepositoryBranchPageResponseDto = {
+    data: Array<RepositoryBranchResponseDto>;
+    meta: RepositoryListMetaDto;
 };
 
 export type GithubTokenRepositoryDto = {
@@ -1476,6 +1502,26 @@ export type ProjectResponseDto = {
     isUnassigned: boolean;
     createdAt: string;
     updatedAt: string;
+};
+
+export type ProjectPageMetaDto = {
+    /**
+     * How many projects match the filters in all.
+     */
+    total: number;
+    /**
+     * Projects per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor`, with the same filters, for the page after this one. Null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+export type ProjectPageResponseDto = {
+    data: Array<ProjectResponseDto>;
+    meta: ProjectPageMetaDto;
 };
 
 export type CreateProjectRequest = {
@@ -2721,6 +2767,27 @@ export type BotResponseDto = {
     unread: boolean;
 };
 
+export type BotListMetaDto = {
+    /**
+     * Rows `q` keeps, across every page.
+     */
+    total: number;
+    page: number;
+    /**
+     * Rows per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Pages `q` fills at this `limit`.
+     */
+    totalPages: number;
+};
+
+export type BotPageResponseDto = {
+    data: Array<BotResponseDto>;
+    meta: BotListMetaDto;
+};
+
 export type CreateBotRequest = {
     name?: string;
     description?: string;
@@ -2907,6 +2974,18 @@ export type BotSkillResponseDto = {
      * Who wrote it last.
      */
     source: 'user' | 'bot';
+    /**
+     * The person keeps it out of the curator's merges and archiving.
+     */
+    pinned: boolean;
+    /**
+     * When it was archived: not listed to the bot, not runnable. Null while in use.
+     */
+    archivedAt: string | null;
+    /**
+     * When the bot read it or the person ran it last; null for never.
+     */
+    lastUsedAt: string | null;
     createdAt: string;
     updatedAt: string;
 };
@@ -2993,6 +3072,8 @@ export type UpdateBotSkillRequest = {
     body?: string;
     userInvocable?: boolean;
     modelInvocable?: boolean;
+    pinned?: boolean;
+    archived?: boolean;
 };
 
 export type BotGroupResponseDto = {
@@ -3004,6 +3085,11 @@ export type BotGroupResponseDto = {
     position: number;
     createdAt: string;
     updatedAt: string;
+};
+
+export type BotGroupPageResponseDto = {
+    data: Array<BotGroupResponseDto>;
+    meta: BotListMetaDto;
 };
 
 export type CreateBotGroupRequest = {
@@ -4022,6 +4108,26 @@ export type MilestoneResponseDto = {
      */
     version: number;
     createdAt: string;
+};
+
+export type MilestonePageMetaDto = {
+    /**
+     * How many milestones match the filters in all.
+     */
+    total: number;
+    /**
+     * Milestones per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor`, with the same filters, for the page after this one. Null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+export type MilestonePageResponseDto = {
+    data: Array<MilestoneResponseDto>;
+    meta: MilestonePageMetaDto;
 };
 
 export type CreateMilestoneRequest = {
@@ -5758,7 +5864,7 @@ export type BotToolStepResponseDto = {
     output: string | null;
     isError: boolean;
     /**
-     * The session the call started (`start_session`); null for any other call.
+     * The session the call started (`sessions_start`); null for any other call.
      */
     sessionId: string | null;
     /**
@@ -6121,7 +6227,7 @@ export type BotUsageBackgroundResponseDto = {
     /**
      * Why the bot called its model outside a turn: a goal's review, the conversation's summary, a review of the owner's rules, or a dream of its memory.
      */
-    purpose: 'goal_review' | 'summary' | 'rule_review' | 'dream' | 'suggestion' | 'auto_review';
+    purpose: 'goal_review' | 'summary' | 'rule_review' | 'dream' | 'suggestion' | 'auto_review' | 'skill_review' | 'skill_curation';
     calls: number;
 };
 
@@ -6208,7 +6314,7 @@ export type BotApprovalResponseDto = {
      */
     turnId: string;
     /**
-     * The tool, as the bot knows it (`start_session`).
+     * The tool, as the bot knows it (`sessions_start`).
      */
     tool: string;
     /**
@@ -6286,7 +6392,7 @@ export type WorkspaceBotApprovalResponseDto = {
      */
     turnId: string;
     /**
-     * The tool, as the bot knows it (`start_session`).
+     * The tool, as the bot knows it (`sessions_start`).
      */
     tool: string;
     /**
@@ -10477,7 +10583,24 @@ export type ListInstallationRepositoriesData = {
     path: {
         id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Only the repositories whose full name (`owner/name`) holds this, case-insensitive and literally. At most 200 characters.
+         */
+        q?: string;
+        /**
+         * Only these repositories, by GitHub’s ids, comma-separated: at most 50. One the installation does not cover is left out.
+         */
+        ids?: string;
+        /**
+         * 1-based; 1 unless asked.
+         */
+        page?: number;
+        /**
+         * Repositories per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+    };
     url: '/api/v1/installations/{id}/repositories';
 };
 
@@ -10515,7 +10638,7 @@ export type ListInstallationRepositoriesErrors = {
 export type ListInstallationRepositoriesError = ListInstallationRepositoriesErrors[keyof ListInstallationRepositoriesErrors];
 
 export type ListInstallationRepositoriesResponses = {
-    200: Array<RepositoryResponseDto>;
+    200: RepositoryPageResponseDto;
 };
 
 export type ListInstallationRepositoriesResponse = ListInstallationRepositoriesResponses[keyof ListInstallationRepositoriesResponses];
@@ -10526,7 +10649,20 @@ export type ListRepositoryBranchesData = {
         id: string;
         githubRepoId: number;
     };
-    query?: never;
+    query?: {
+        /**
+         * Only the branches whose name holds this, case-insensitive and literally. At most 200 characters.
+         */
+        q?: string;
+        /**
+         * 1-based; 1 unless asked.
+         */
+        page?: number;
+        /**
+         * Branches per page: 100 unless asked, at most 100.
+         */
+        limit?: number;
+    };
     url: '/api/v1/installations/{id}/repositories/{githubRepoId}/branches';
 };
 
@@ -10564,7 +10700,7 @@ export type ListRepositoryBranchesErrors = {
 export type ListRepositoryBranchesError = ListRepositoryBranchesErrors[keyof ListRepositoryBranchesErrors];
 
 export type ListRepositoryBranchesResponses = {
-    200: Array<RepositoryBranchResponseDto>;
+    200: RepositoryBranchPageResponseDto;
 };
 
 export type ListRepositoryBranchesResponse = ListRepositoryBranchesResponses[keyof ListRepositoryBranchesResponses];
@@ -12420,9 +12556,33 @@ export type FindProjectsData = {
     path?: never;
     query?: {
         /**
+         * The previous page’s `meta.nextCursor`.
+         */
+        cursor?: string;
+        /**
+         * Projects per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * Only the projects with these ids, comma-separated, 100 at most.
+         */
+        ids?: string;
+        /**
+         * Only the projects with these slugs, comma-separated, 50 at most; `unassigned` also names the workspace’s Unassigned project, whatever its slug. What a view whose address picks projects by slug reads them by.
+         */
+        slugs?: string;
+        /**
+         * With `q`: the term matched the reader’s own label for the Unassigned project, which the API does not know, so keep that project too.
+         */
+        unassigned?: 'true' | 'false';
+        /**
+         * Only the projects whose name, or one of whose repositories’ `owner/repo`, holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
+         */
+        q?: string;
+        /**
          * Include retired projects. They are left out by default: a retired project keeps its slug for ever, so the listing would otherwise fill with rows nobody can put work in.
          */
-        includeArchived?: boolean;
+        includeArchived?: 'true' | 'false';
     };
     url: '/api/v1/projects';
 };
@@ -12441,7 +12601,7 @@ export type FindProjectsErrors = {
 export type FindProjectsError = FindProjectsErrors[keyof FindProjectsErrors];
 
 export type FindProjectsResponses = {
-    200: Array<ProjectResponseDto>;
+    200: ProjectPageResponseDto;
 };
 
 export type FindProjectsResponse = FindProjectsResponses[keyof FindProjectsResponses];
@@ -14780,7 +14940,20 @@ export type KeepBotHomeResponse = KeepBotHomeResponses[keyof KeepBotHomeResponse
 export type FindBotsData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Bots per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * 1-based; 1 unless asked.
+         */
+        page?: number;
+        /**
+         * Only the bots whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
+         */
+        q?: string;
+    };
     url: '/api/v1/bots';
 };
 
@@ -14798,7 +14971,7 @@ export type FindBotsErrors = {
 export type FindBotsError = FindBotsErrors[keyof FindBotsErrors];
 
 export type FindBotsResponses = {
-    200: Array<BotResponseDto>;
+    200: BotPageResponseDto;
 };
 
 export type FindBotsResponse = FindBotsResponses[keyof FindBotsResponses];
@@ -15689,7 +15862,20 @@ export type UpdateBotSkillResponse = UpdateBotSkillResponses[keyof UpdateBotSkil
 export type FindBotGroupsData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Groups per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * 1-based; 1 unless asked.
+         */
+        page?: number;
+        /**
+         * Only the groups whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
+         */
+        q?: string;
+    };
     url: '/api/v1/bot-groups';
 };
 
@@ -15707,7 +15893,7 @@ export type FindBotGroupsErrors = {
 export type FindBotGroupsError = FindBotGroupsErrors[keyof FindBotGroupsErrors];
 
 export type FindBotGroupsResponses = {
-    200: Array<BotGroupResponseDto>;
+    200: BotGroupPageResponseDto;
 };
 
 export type FindBotGroupsResponse = FindBotGroupsResponses[keyof FindBotGroupsResponses];
@@ -17849,6 +18035,22 @@ export type FindMilestonesData = {
     path?: never;
     query?: {
         /**
+         * The previous page’s `meta.nextCursor`.
+         */
+        cursor?: string;
+        /**
+         * Milestones per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * Only the milestones whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
+         */
+        q?: string;
+        /**
+         * Only these projects’ milestones: a comma-separated list of ids, at most 50.
+         */
+        projectIds?: string;
+        /**
          * Only this project’s milestones.
          */
         projectId?: string;
@@ -17870,7 +18072,7 @@ export type FindMilestonesErrors = {
 export type FindMilestonesError = FindMilestonesErrors[keyof FindMilestonesErrors];
 
 export type FindMilestonesResponses = {
-    200: Array<MilestoneResponseDto>;
+    200: MilestonePageResponseDto;
 };
 
 export type FindMilestonesResponse = FindMilestonesResponses[keyof FindMilestonesResponses];
@@ -17952,6 +18154,38 @@ export type DeleteMilestoneResponses = {
 };
 
 export type DeleteMilestoneResponse = DeleteMilestoneResponses[keyof DeleteMilestoneResponses];
+
+export type FindMilestoneData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/milestones/{id}';
+};
+
+export type FindMilestoneErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * TASKS_002 — Milestone not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type FindMilestoneError = FindMilestoneErrors[keyof FindMilestoneErrors];
+
+export type FindMilestoneResponses = {
+    200: MilestoneResponseDto;
+};
+
+export type FindMilestoneResponse = FindMilestoneResponses[keyof FindMilestoneResponses];
 
 export type UpdateMilestoneData = {
     body: UpdateMilestoneRequest;

@@ -19,6 +19,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { useRef } from 'react';
+import { missingProjectIds } from '../modules/projects/project.entity';
 import type {
   CreateSessionInput,
   OpenedSessionWindow,
@@ -49,7 +50,7 @@ import {
   usePollWhile,
 } from './live-poll';
 import { mutation } from './mutation';
-import { useProjectListQuery } from './projects.queries';
+import { useProjectListQuery, useProjectsByIds } from './projects.queries';
 import { seedDetails } from './seed-details';
 import { sessionsKeys } from './sessions.keys';
 
@@ -172,11 +173,22 @@ export function useSuspenseSessionsSidebar() {
       useHostListQuery(),
     ],
   });
+  // A session filed under a project past the walk of every project keeps its group.
+  const far = useProjectsByIds(
+    missingProjectIds(
+      sessions.data.map((session) => session.projectId),
+      projects.data.items,
+    ),
+  );
   return {
     sessions: sessions.data,
-    projects: projects.data,
+    projects: [...projects.data.items, ...(far.data ?? [])],
     hosts: hosts.data,
-    error: sessions.error ?? projects.error ?? hosts.error,
+    error: sessions.error ?? projects.error ?? hosts.error ?? far.error,
+    /** Asks again for each read that failed, the projects past the walk included. */
+    retry: () => {
+      for (const read of [sessions, projects, hosts, far]) if (read.isError) void read.refetch();
+    },
   };
 }
 
@@ -198,8 +210,6 @@ export function useSessionListQuery() {
         if (!row || row.closeRefusal) unwatchClose(queryClient, id);
         if (!row) {
           void queryClient.invalidateQueries({ queryKey: sessionsKeys.detail(id) });
-          // Resolved: it is one of the closed sessions now.
-          void queryClient.invalidateQueries({ queryKey: sessionsKeys.closedLists() });
         }
       }
       return sessions.filter((session) => !closing.has(session.id));

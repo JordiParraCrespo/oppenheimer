@@ -139,7 +139,7 @@ export function OnboardingGithubScreen({
         </Card>
       ) : installation ? (
         <div className="flex flex-col gap-5">
-          <InstallationCard installation={installation} repositoryCount={repositories?.length} />
+          <InstallationCard installation={installation} repositoryCount={repositories?.total} />
           <Button size="lg" block render={next(installation.id)}>
             {t('onboarding.flow.continue')}
           </Button>

@@ -107,7 +107,7 @@ export function promptByteLength(value: string): number {
 
 /**
  * Whether a prompt fits the bound the log keeps. The one statement of the
- * rule: the DTO, the wire and the bots' `start_session` tool are built on
+ * rule: the DTO, the wire and the bots' `sessions_start` tool are built on
  * different Zod entry points, so they share this rather than a schema.
  */
 export function fitsPromptBound(value: string): boolean {

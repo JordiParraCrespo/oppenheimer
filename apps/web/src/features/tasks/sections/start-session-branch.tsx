@@ -33,6 +33,8 @@ export function StartSessionBranch({
       loading={branches.isPending}
       failed={branches.error !== null}
       onRetry={branches.retry}
+      onQueryChange={(query) => branches.searchBranches(repository.githubRepoId, query)}
+      more={branches.more.get(repository.githubRepoId)}
       variant="tab"
     />
   );

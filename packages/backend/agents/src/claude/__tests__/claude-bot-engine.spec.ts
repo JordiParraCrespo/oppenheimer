@@ -301,7 +301,7 @@ describe('ClaudeBotEngine', () => {
 
   it('hands back what a call made on its own end, matched by the tool use Claude Code names, never to the model', async () => {
     const start: BotEngineTool = {
-      name: 'start_session',
+      name: 'sessions_start',
       description: 'Starts a session',
       inputSchema: { type: 'object', properties: {} },
       run: async (input) => ({
@@ -319,12 +319,12 @@ describe('ClaudeBotEngine', () => {
       await client.connect(clientSide);
       // Two calls of one tool, answered out of order.
       const first = await client.callTool({
-        name: 'start_session',
+        name: 'sessions_start',
         arguments: { id: 's-2' },
         _meta: { 'claudecode/toolUseId': 'toolu_2' },
       });
       const second = await client.callTool({
-        name: 'start_session',
+        name: 'sessions_start',
         arguments: { id: 's-1' },
         _meta: { 'claudecode/toolUseId': 'toolu_1' },
       });

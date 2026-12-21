@@ -4,6 +4,7 @@ import { CommandBus } from '@nestjs/cqrs';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import type { Job } from 'bullmq';
 import { CheckStalledSessionCommand } from '../commands/check-stalled-session/check-stalled-session.command';
+import { lookStateOf } from '../domain/bot-session-look.policy';
 import { CHECK_STALLED_SESSION_JOB } from './outbox-bot-stall-checks.adapter';
 
 /**
@@ -21,7 +22,7 @@ export class BotStallChecksProcessor extends WorkerHost {
   }
 
   async process(
-    job: Job<{ subscriptionId?: string; turn?: number; check?: number }>,
+    job: Job<{ subscriptionId?: string; turn?: number; check?: number; look?: unknown }>,
   ): Promise<void> {
     const { subscriptionId, turn } = job.data;
     // A job staged before checks repeated carries no number: it is the first.
@@ -35,7 +36,12 @@ export class BotStallChecksProcessor extends WorkerHost {
       return;
     }
     await this.commandBus.execute(
-      new CheckStalledSessionCommand({ subscriptionId, turn: turn as number, check }),
+      new CheckStalledSessionCommand({
+        subscriptionId,
+        turn: turn as number,
+        check,
+        look: lookStateOf(job.data.look),
+      }),
     );
   }
 }

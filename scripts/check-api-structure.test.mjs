@@ -113,6 +113,118 @@ test('a route outside a use-case controller is reported, a probe is not', () => 
   );
 });
 
+/** A list controller: `decorators` above the method, and a sibling route above it when `prior`. */
+const listController = (decorators, prior = '') => `@Controller('widgets')
+export class FindWidgetsHttpController {
+${prior}  @Get()
+  @Version('1')
+  @ApiQuery({
+    name: 'q',
+    required: false,
+  })
+${decorators}
+  async list(): Promise<WidgetResponseDto[]> {
+    return [];
+  }
+}
+`;
+const LIST_PATH = 'widget/queries/find-widgets/find-widgets.http.controller.ts';
+
+// The Analytics sessions table drew a pager over a list the API sent whole and
+// capped at 500; nothing failed. A list route pages, or says why it cannot grow.
+test('a GET answering a bare array says what keeps it small, or it is reported', () => {
+  const bare = '  @ApiResponse({ status: 200, type: [WidgetResponseDto] })';
+  assert.deepEqual(kinds(check({ ...CONFORMING, [LIST_PATH]: listController(bare) })), [
+    'list-route-unbounded',
+  ]);
+  // `@ApiOkResponse` is the same declaration.
+  assert.deepEqual(
+    kinds(
+      check({
+        ...CONFORMING,
+        [LIST_PATH]: listController('  @ApiOkResponse({ type: [WidgetResponseDto] })'),
+      }),
+    ),
+    ['list-route-unbounded'],
+  );
+  // Every way Nest declares an array, the decorator's layout aside. The first
+  // version matched `type: [` on the decorator's first line only, and five
+  // capped routes answering `isArray: true` went through it.
+  for (const shape of [
+    '  @ApiResponse({ status: 200, type: WidgetResponseDto, isArray: true })',
+    '  @ApiOkResponse({\n    description: "Widgets",\n    type: [WidgetResponseDto],\n  })',
+    "  @ApiResponse({ status: 200, schema: { type: 'array' } })",
+    '  @ApiResponse({ status: 200, links: { a: {} }, type: [WidgetResponseDto] })',
+  ]) {
+    assert.deepEqual(
+      kinds(check({ ...CONFORMING, [LIST_PATH]: listController(shape) })),
+      ['list-route-unbounded'],
+      shape,
+    );
+  }
+  // The response may sit above `@Get` and a multi-line decorator.
+  const above = `@Controller('widgets')
+export class FindWidgetsHttpController {
+  @ApiResponse({ status: 200, type: [WidgetResponseDto] })
+  @ApiQuery({
+    name: 'q',
+  })
+  @Get()
+  list() {
+    return [];
+  }
+}
+`;
+  assert.deepEqual(kinds(check({ ...CONFORMING, [LIST_PATH]: above })), ['list-route-unbounded']);
+  // The note may sit anywhere among the route's decorators, above an object one included.
+  assert.deepEqual(
+    check({
+      ...CONFORMING,
+      [LIST_PATH]:
+        listController(`  // Bounded: one row per connected account, at most five (WIDGET_ACCOUNTS_MAX)
+${bare}`),
+    }).outstanding,
+    [],
+  );
+  // A note that names no reason is not a reason.
+  assert.deepEqual(
+    kinds(
+      check({
+        ...CONFORMING,
+        [LIST_PATH]: listController(`  // Bounded: small
+${bare}`),
+      }),
+    ),
+    ['list-route-unbounded'],
+  );
+  // A note on the route above does not cover this one.
+  const prior = `  // Bounded: the catalog in code, WIDGET_KINDS (four entries)
+  @Get('kinds')
+  @ApiResponse({ status: 200, type: [WidgetKindResponseDto] })
+  kinds() {
+    return [];
+  }
+
+`;
+  assert.deepEqual(kinds(check({ ...CONFORMING, [LIST_PATH]: listController(bare, prior) })), [
+    'list-route-unbounded',
+  ]);
+});
+
+test('a paged list route, and a write answering an array, are not list routes', () => {
+  assert.deepEqual(
+    check({
+      ...CONFORMING,
+      [LIST_PATH]: listController(
+        '  @ApiResponse({ status: 200, type: PaginatedWidgetsResponseDto })',
+      ),
+      'widget/commands/create-widget/create-widget.http.controller.ts':
+        '  @Post()\n  @ApiResponse({ status: 200, type: [WidgetResponseDto] })\n  create() {}\n',
+    }).outstanding,
+    [],
+  );
+});
+
 test('a slice is named after itself, and its message and handler come as a pair', () => {
   const base = { ...CONFORMING };
   delete base['widget/commands/create-widget/create-widget.command-handler.ts'];

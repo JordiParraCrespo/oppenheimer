@@ -226,7 +226,16 @@ export class BotSkillEntity {
     public readonly source: BotAuthor,
     public readonly createdAt: Date,
     public readonly updatedAt: Date,
+    /** The person keeps it out of the curator's merges and archiving. */
+    public readonly pinned = false,
+    /** When it was archived: not listed to the bot, not runnable; null while in use. */
+    public readonly archivedAt: Date | null = null,
   ) {}
+
+  /** Put away by the curator or the person: Settings lists it apart, with Restore. */
+  get archived(): boolean {
+    return this.archivedAt !== null;
+  }
 
   /** What the composer's `/` menu inserts. */
   get command(): string {
@@ -243,8 +252,14 @@ export interface CreateBotSkillInput {
   modelInvocable?: boolean;
 }
 
-/** A change to a skill; what is left out stays. */
-export type UpdateBotSkillInput = Partial<CreateBotSkillInput>;
+/**
+ * A change to a skill; what is left out stays. `pinned` keeps it out of the
+ * curator; `archived` puts it away or brings it back.
+ */
+export type UpdateBotSkillInput = Partial<CreateBotSkillInput> & {
+  pinned?: boolean;
+  archived?: boolean;
+};
 
 /** A change to a fact: its words, its tier or its scope; what is left out stays. */
 export interface UpdateBotFactInput {
@@ -478,4 +493,18 @@ export interface BotRevisionPage {
   revisions: BotDocumentRevisionEntity[];
   /** The cursor of the older revisions; null on the last page. */
   nextCursor: string | null;
+}
+
+/** One page of the bots (or of the bot groups) a search keeps, and how many it keeps in all. */
+export interface BotListPage<TRow> {
+  items: TRow[];
+  total: number;
+  /** The next page's number; null on the last. */
+  next: number | null;
+}
+
+/** Every bot (or bot group) a walk read, and why it ended before the last page (`null` when it did not). */
+export interface BotListWalk<TRow> {
+  items: TRow[];
+  stoppedShort: Error | null;
 }

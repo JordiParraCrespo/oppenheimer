@@ -2,7 +2,15 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Project } from '../lib/api-types';
 import { ApiClient } from '../lib/client';
 import { type CliError, ExitCode } from '../lib/errors';
-import { findRepositoryInProjects, pickByNameOrId, resolveRepository } from '../lib/resolve';
+import {
+  everyBot,
+  everyProject,
+  findRepositoryInProjects,
+  pickByNameOrId,
+  resolveBot,
+  resolveProject,
+  resolveRepository,
+} from '../lib/resolve';
 
 /**
  * A person names a host, a project or a repository the way they think of it;
@@ -95,14 +103,18 @@ describe('resolveRepository', () => {
 
   it('falls back to the installations when no project holds it, asking the owner’s first', async () => {
     const fetchImpl = respond({
-      '/projects': [],
+      '/projects': { data: [], meta: { total: 0, limit: 100, nextCursor: null } },
       '/installations': [
         { id: 'inst-other', accountLogin: 'someone' },
         { id: 'inst-acme', accountLogin: 'acme' },
       ],
-      '/installations/inst-acme/repositories': [
-        { githubRepoId: 99, fullName: 'acme/api', defaultBranch: 'trunk' },
-      ],
+      '/installations/inst-acme/repositories': {
+        data: [
+          { githubRepoId: 98, fullName: 'acme/api-docs', defaultBranch: 'main' },
+          { githubRepoId: 99, fullName: 'acme/api', defaultBranch: 'trunk' },
+        ],
+        meta: { total: 2, page: 1, limit: 100, totalPages: 1 },
+      },
     });
     const client = new ApiClient({ apiUrl: 'https://api.example.com', token: 't', fetchImpl });
 
@@ -114,8 +126,13 @@ describe('resolveRepository', () => {
       baseBranch: 'trunk',
       fullName: 'acme/api',
     });
-    const asked = fetchImpl.mock.calls.map(([url]) => new URL(url).pathname);
-    expect(asked).not.toContain('/api/v1/installations/inst-other/repositories');
+    const asked = fetchImpl.mock.calls.map(([url]) => new URL(url));
+    expect(asked.map((url) => url.pathname)).not.toContain(
+      '/api/v1/installations/inst-other/repositories',
+    );
+    // Searched on the API, not read whole.
+    const read = asked.find((url) => url.pathname.endsWith('/repositories'));
+    expect(read?.searchParams.get('q')).toBe('acme/api');
   });
 
   it('refuses something that is not owner/name before asking the API', async () => {
@@ -126,5 +143,89 @@ describe('resolveRepository', () => {
       exitCode: ExitCode.USAGE,
     });
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+describe('the projects, read a page at a time', () => {
+  const pageOf = (projects: Project[], nextCursor: string | null, total: number) =>
+    new Response(JSON.stringify({ data: projects, meta: { total, limit: 100, nextCursor } }), {
+      status: 200,
+    });
+
+  it('finds a project by name past the first page by searching for it on the API', async () => {
+    const wanted = project({ id: 'p-9', name: 'Juno' });
+    const fetchImpl = vi.fn(async (url: string) => {
+      const query = new URL(url).searchParams;
+      if (query.get('cursor') === 'c-1') return pageOf([wanted], null, 2);
+      return pageOf([project({ id: 'p-1', name: 'Juno old' })], 'c-1', 2);
+    });
+    const client = new ApiClient({ apiUrl: 'https://api.example.com', token: 't', fetchImpl });
+
+    await expect(resolveProject(client, 'juno')).resolves.toMatchObject({ id: 'p-9' });
+    expect(new URL(fetchImpl.mock.calls[0][0]).searchParams.get('q')).toBe('juno');
+  });
+
+  it('reads an id by id, never by name', async () => {
+    const id = '0b5d0c7e-1111-4a5b-8c9d-000000000009';
+    const fetchImpl = vi.fn(
+      async () => new Response(JSON.stringify(project({ id, name: 'Juno' })), { status: 200 }),
+    );
+    const client = new ApiClient({ apiUrl: 'https://api.example.com', token: 't', fetchImpl });
+
+    await expect(resolveProject(client, id)).resolves.toMatchObject({ id });
+    expect(new URL(fetchImpl.mock.calls[0][0]).pathname).toBe(`/api/v1/projects/${id}`);
+  });
+
+  it('stops at its bound and says how many the API holds, so a list can warn', async () => {
+    let served = 0;
+    const fetchImpl = vi.fn(async () => {
+      served += 1;
+      return pageOf([project({ id: `p-${served}`, name: `P${served}` })], `c-${served}`, 100_000);
+    });
+    const client = new ApiClient({ apiUrl: 'https://api.example.com', token: 't', fetchImpl });
+
+    const walk = await everyProject(client);
+
+    expect(fetchImpl).toHaveBeenCalledTimes(100);
+    expect(walk.projects.length).toBeLessThan(walk.total);
+  });
+});
+
+describe('the bots, read a page at a time', () => {
+  const pageOf = (
+    bots: { id: string; name: string }[],
+    page: number,
+    totalPages: number,
+    total: number,
+  ) =>
+    new Response(JSON.stringify({ data: bots, meta: { total, page, limit: 100, totalPages } }), {
+      status: 200,
+    });
+
+  it('finds a bot by name by searching for it on the API, past the first page', async () => {
+    const fetchImpl = vi.fn(async (url: string) => {
+      const page = Number(new URL(url).searchParams.get('page'));
+      return page === 2
+        ? pageOf([{ id: 'b-2', name: 'Juno' }], 2, 2, 2)
+        : pageOf([{ id: 'b-1', name: 'Juno old' }], 1, 2, 2);
+    });
+    const client = new ApiClient({ apiUrl: 'https://api.example.com', token: 't', fetchImpl });
+
+    await expect(resolveBot(client, 'juno')).resolves.toMatchObject({ id: 'b-2' });
+    expect(new URL(fetchImpl.mock.calls[0][0]).searchParams.get('q')).toBe('juno');
+  });
+
+  it('stops at its bound and says how many the API holds, so a list can warn', async () => {
+    let served = 0;
+    const fetchImpl = vi.fn(async () => {
+      served += 1;
+      return pageOf([{ id: `b-${served}`, name: `B${served}` }], served, 100_000, 100_000);
+    });
+    const client = new ApiClient({ apiUrl: 'https://api.example.com', token: 't', fetchImpl });
+
+    const walk = await everyBot(client);
+
+    expect(fetchImpl).toHaveBeenCalledTimes(100);
+    expect(walk.bots.length).toBeLessThan(walk.total);
   });
 });

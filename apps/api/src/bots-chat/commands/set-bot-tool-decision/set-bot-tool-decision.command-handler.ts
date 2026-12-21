@@ -29,13 +29,17 @@ export class SetBotToolDecisionCommandHandler
 
   async execute({ scope, botId, tool, decision }: SetBotToolDecisionCommand): Promise<string> {
     const bot = await this.lookup.bot(scope, botId);
-    const listed = this.toolbox.listed().find(({ definition }) => definition.name === tool);
+    // A tool kept apart per place is set per place, by the name Settings lists it under.
+    const listed = this.toolbox
+      .listed()
+      .flatMap(({ definition }) => definition.permissions)
+      .find((traits) => traits.name === tool);
     if (!listed) throw new AppError(BotErrors.TOOL_UNKNOWN, { detail: `No tool named ${tool}` });
     if (decision === 'default') {
       await this.settings.clearDecision(bot.organizationId, bot.id, tool);
       return bot.id;
     }
-    if (decision === 'allow' && listed.definition.traits.perCallOnly) {
+    if (decision === 'allow' && listed.perCallOnly) {
       throw new AppError(BotErrors.TOOL_PER_CALL, { detail: `${tool} asks on every call` });
     }
     const permission = BotToolPermissionEntity.decide({

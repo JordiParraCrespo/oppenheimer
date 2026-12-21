@@ -4,14 +4,18 @@ import {
   type RepositoryBranchResponseDto,
   type RepositoryResponseDto,
 } from '@oppenheimer/api-client';
-import { callApi } from '@oppenheimer/frontend-core';
+import { callApi, searchQueryOf } from '@oppenheimer/frontend-core';
+import { INSTALLATION_REPOSITORIES_QUERY_MAX } from '@oppenheimer/shared/schemas/github';
 import { injectable } from 'inversify';
 import {
   BranchEntity,
+  type BranchListFilter,
   type InstallationCallback,
   InstallationEntity,
+  type InstallationListPage,
   type InstallationStart,
   RepositoryEntity,
+  type RepositoryListFilter,
 } from './installation.entity';
 import { InstallationsErrors } from './installations.errors';
 
@@ -87,28 +91,55 @@ export class InstallationsRepository {
     });
   }
 
-  repositories(installationId: string): Promise<RepositoryEntity[]> {
+  /**
+   * One page of the repositories an installation covers, searched on the API
+   * (`q`) or narrowed to the ones a picker holds (`ids`), with how many the
+   * search kept in all.
+   */
+  repositories(
+    installationId: string,
+    filter: RepositoryListFilter = {},
+  ): Promise<InstallationListPage<RepositoryEntity>> {
+    const q = filter.q ? searchQueryOf(filter.q, INSTALLATION_REPOSITORIES_QUERY_MAX) : '';
     return callApi(InstallationsErrors.FETCH_REPOSITORIES_FAILED, async (api) => {
-      const data = await api.body(
-        heyApiSdk.listInstallationRepositories({ path: { id: installationId } }),
+      const page = await api.body(
+        heyApiSdk.listInstallationRepositories({
+          path: { id: installationId },
+          query: {
+            ...(q ? { q } : {}),
+            ...(filter.ids?.length ? { ids: filter.ids.join(',') } : {}),
+            ...(filter.limit ? { limit: filter.limit } : {}),
+          },
+        }),
       );
-      return data.map(toRepository);
+      return { items: page.data.map(toRepository), total: page.meta.total };
     });
   }
 
   /**
-   * One repository's branches, live from GitHub.
+   * One page of a repository's branches, the default first.
    *
    * Read when a repository is picked rather than for every repository on the
-   * account: the API answers this uncached and one call per row of a picker
-   * nobody has opened is a GitHub rate limit spent on nothing.
+   * account: the API asks GitHub live when a picker opens, and one call per row
+   * of a picker nobody has opened is a GitHub rate limit spent on nothing.
    */
-  branches(installationId: string, githubRepoId: number): Promise<BranchEntity[]> {
+  branches(
+    installationId: string,
+    githubRepoId: number,
+    filter: BranchListFilter = {},
+  ): Promise<InstallationListPage<BranchEntity>> {
+    const q = filter.q ? searchQueryOf(filter.q, INSTALLATION_REPOSITORIES_QUERY_MAX) : '';
     return callApi(InstallationsErrors.FETCH_BRANCHES_FAILED, async (api) => {
-      const data = await api.body(
-        heyApiSdk.listRepositoryBranches({ path: { id: installationId, githubRepoId } }),
+      const page = await api.body(
+        heyApiSdk.listRepositoryBranches({
+          path: { id: installationId, githubRepoId },
+          query: {
+            ...(q ? { q } : {}),
+            ...(filter.limit ? { limit: filter.limit } : {}),
+          },
+        }),
       );
-      return data.map(toBranch);
+      return { items: page.data.map(toBranch), total: page.meta.total };
     });
   }
 }

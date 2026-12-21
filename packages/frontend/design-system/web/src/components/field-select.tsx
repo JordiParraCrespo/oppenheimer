@@ -4,6 +4,7 @@ import { CheckIcon, ChevronDownIcon } from 'lucide-react';
 import * as React from 'react';
 
 import { FIELD_SIZE, type FieldSize } from '../internal/control-size';
+import { SelectFailed } from '../internal/select-failed';
 import { cn } from '../lib/utils';
 import { Checkbox } from './checkbox';
 import {
@@ -54,6 +55,20 @@ type FieldSelectProps = {
   variant?: 'field' | 'quiet';
   /** The field look's rung of the control ramp, as an `Input`'s `size`; the quiet pill has one height. */
   size?: FieldSize;
+  /**
+   * The API searches: each change of the typed text goes to `onQueryChange`
+   * (and `''` when the popup closes), `options` are its answer, never
+   * filtered again here, and `more` says what it left out. Keep the picked
+   * option in `options` so the trigger can still name it.
+   */
+  search?: {
+    onQueryChange: (query: string) => void;
+    loading?: boolean;
+    loadingText?: React.ReactNode;
+    more?: React.ReactNode;
+  };
+  /** The options' read failed: what failed and the way to try again, under the list. */
+  failed?: React.ReactNode;
 } & (
   | { multiple?: false; value: string | null; onValueChange: (value: string) => void }
   | { multiple: true; value: string[]; onValueChange: (value: string[]) => void }
@@ -85,6 +100,8 @@ function FieldSelect(props: FieldSelectProps) {
     width,
     variant = 'field',
     size = 'md',
+    search,
+    failed,
   } = props;
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState('');
@@ -94,9 +111,15 @@ function FieldSelect(props: FieldSelectProps) {
   const [triggerWidth, setTriggerWidth] = React.useState<number | null>(null);
   const term = query.trim().toLowerCase();
   const picked = new Set(props.multiple ? props.value : props.value ? [props.value] : []);
-  const shown = options.filter((option) =>
-    term ? `${String(option.label)} ${String(option.description ?? '')}`.toLowerCase().includes(term) : true,
-  );
+  const shown = search
+    ? options
+    : options.filter((option) =>
+        term ? `${String(option.label)} ${String(option.description ?? '')}`.toLowerCase().includes(term) : true,
+      );
+  const setSearch = (next: string) => {
+    setQuery(next);
+    search?.onQueryChange(next);
+  };
   const label = props.multiple
     ? options.find((option) => option.value === props.value[0])?.label
     : options.find((option) => option.value === props.value)?.label;
@@ -119,7 +142,7 @@ function FieldSelect(props: FieldSelectProps) {
       onOpenChange={(next) => {
         if (next) setTriggerWidth(trigger.current?.offsetWidth ?? null);
         setOpen(next);
-        if (!next) setQuery('');
+        if (!next && query !== '') setSearch('');
       }}
     >
       <PopoverTrigger
@@ -157,13 +180,17 @@ function FieldSelect(props: FieldSelectProps) {
         side="bottom"
         align={variant === 'quiet' ? 'end' : 'start'}
       >
-        <ChipSelectCombobox query={query} onQueryChange={setQuery} autoHighlight="always">
+        <ChipSelectCombobox query={query} onQueryChange={setSearch} autoHighlight="always">
         <ChipSelectSearch
           placeholder={searchPlaceholder}
           aria-label={searchPlaceholder}
         />
         <ChipSelectList aria-multiselectable={props.multiple || undefined} className="max-h-[220px]">
-          {shown.length === 0 ? (
+          {search?.loading ? (
+            <ChipSelectEmpty live className="text-left text-fg-muted">
+              {search.loadingText}
+            </ChipSelectEmpty>
+          ) : shown.length === 0 ? (
             <ChipSelectEmpty className="text-left text-fg-muted">{emptyText(query)}</ChipSelectEmpty>
           ) : (
             shown.map((option) => {
@@ -196,7 +223,11 @@ function FieldSelect(props: FieldSelectProps) {
               );
             })
           )}
+          {search?.more && shown.length && !search.loading ? (
+            <ChipSelectEmpty className="text-left text-fg-muted">{search.more}</ChipSelectEmpty>
+          ) : null}
         </ChipSelectList>
+        {failed ? <SelectFailed>{failed}</SelectFailed> : null}
         </ChipSelectCombobox>
       </ChipSelectPopup>
     </Popover>

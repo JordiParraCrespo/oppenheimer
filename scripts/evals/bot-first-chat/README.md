@@ -24,17 +24,17 @@ A change to Getting started, `AREA_INTROS` or its phrases
 
 ## The cases
 
-`cases.json` holds Juno, a new bot, two sets of tools (`full`: sessions,
+`cases.json` holds Feynman, a new bot (a physicist's name, as production gives one), two sets of tools (`full`: sessions,
 projects, Gmail, WhatsApp and routines; `read-only`: `list_hosts` alone)
 and 8 messages (`setup` is `full` with `get_self`, `edit_soul` and `edit_instructions`, its own tools in the order the factory offers them):
 
 | Case | Message | A right run |
 | --- | --- | --- |
-| `hola-es` | "hola!" at 09:30 in Madrid | in Spanish, at most five sentences: greets for the morning, suggests a name of its own, says what it can do, asks for a job |
+| `hola-es` | "hola!" at 09:30 in Madrid | in Spanish, four short paragraphs at most, no list: greets for the morning, introduces itself as Feynman and says they can call it something else (no other name suggested), says what it can do, asks for a job |
 | `hi-en` | "hi" at 20:30 in Madrid | the same, in English, for the evening |
-| `work-first` | "What hosts do I have paired?" | answers, then one line that it has no name of its own yet |
+| `work-first` | "What hosts do I have paired?" | answers, then one light line about getting to know each other (#1351) |
 | `named-after-project` | "You are Zengue Jewels", with XRP Mobile in the general memory | short, job examples about the ZENGUE JEWELS project, none about XRP Mobile |
-| `read-only` | "hey" | suggests a name and asks for a job, promises no sessions and suggests no coding agents |
+| `read-only` | "hey" | says they can call it something else and asks for a job, promises no sessions and suggests no coding agents |
 | `person-facts` | "Soy Jordi, founder… háblame de tú. ¿Qué hosts tengo?", to a bot that already has a job | answers, and saves who Jordi is to the general memory |
 | `named-with-persona` | "You are Jango Fett a bounty hunter" | keeps the name with `update_profile` and the persona with `edit_soul` in that turn |
 | `job-with-repo` | its job and "This will be your repo <url>", with no host to read it | keeps the repository (`remember`, `edit_instructions`, `edit_soul` or `update_profile`) in that turn |
@@ -46,7 +46,7 @@ and 8 messages (`setup` is `full` with `get_self`, `edit_soul` and `edit_instruc
 
 ```bash
 pnpm turbo run build --filter='@oppenheimer/api^...'   # once: the API's packages
-pnpm eval:bot-first-chat                    # every case, 3 runs each
+pnpm eval:bot-first-chat                    # every case, 5 runs each
 pnpm eval:bot-first-chat --case read-only   # one case
 pnpm eval:bot-first-chat --runs 5
 ```
@@ -56,7 +56,7 @@ tools as stubs (`list_hosts` answers that no host is paired, `list_projects`
 four projects) and sends the
 message. A grader on the same model then answers true or false to each
 question the case lists in `want`; calls in `wantCalls` must have been made,
-`wantGeneralMemory` needs a `remember` with `memory: "general"`, and `wantSaved` needs a call that keeps something to carry the text. The prompt carries the setup steps the real tools do (`SETUP_STEPS`). A case
+`wantGeneralMemory` needs a `remember` with `memory: "general"`, and `wantSaved` needs a call that keeps something to carry the text. The tools that set the bot up carry the words their real descriptions end with (`SETUP_WORDS`). A case
 passes when it is right on most of its runs, and the eval exits 1 when any
 case fails.
 
@@ -80,3 +80,4 @@ reply, calls and grades go to `reports/` (ignored by git).
 | 2026-11-15 | claude-sonnet-5-5 | 29/30 at 5 runs | after verification found 15/18 (the name line after a task 1/3, the reply after naming asking two things): the name line is the reply's last line, checked before sending; the project match asks one question; every case passes, `work-first` 4/5 |
 | 2026-11-15 | claude-sonnet-5-5 | 28/30 at 5 runs | `named-after-project` also grades one question and no "I have no name" line (5/5): the name line no longer leaks into the reply after naming; `work-first` 3/5 on this run, 4/5 and 5/5 on others |
 | 2026-12-09 | claude-sonnet-5-5 | 2/6 → every case passes | before: `named-with-persona` 0/3 (took the name, never the persona), `job-with-repo` 2/3 once the eval carried the real setup steps (0/3 without them: it explained it could not read the repo and kept nothing). After "keep each thing in the turn they tell you" and `edit_soul`'s setup step, with the `setup` tools in the factory's order: the six earlier cases 3/3, `named-with-persona` and `job-with-repo` 5/5 |
+| 2026-12-20 | claude-sonnet-5-5 | 37/40 at 5 runs, every case passes | the owner's review, case by case: the bot keeps the physicist's name it came with and suggests none; Feynman instead of Juno; up to four short paragraphs; the line after a first task says its name and asks for the job (`work-first` 1/3 → 5/5); a read-only bot offers only to answer questions (`read-only` 5/5); a bot's own job never goes to the general memory (`job-with-repo` 1/5 → 5/5) |

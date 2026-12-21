@@ -81,6 +81,7 @@ async function readOn(
   afterSeq: number,
 ): Promise<void> {
   while (!watch.tookWork) {
+    // Bounded: one page of the log at a time; the loop reads on from its cursor to the end
     const page = await client.get<SessionLogPage>(`/sessions/${id}/events`, {
       query: { afterSeq: watch.cursor, limit: 100 },
     });

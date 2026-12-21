@@ -18,7 +18,9 @@ import type { TaskEntity } from '@oppenheimer/frontend-consumer';
 import { cardView, dueDayLabel, filingOf, sessionLineOf } from '@oppenheimer/frontend-consumer';
 import {
   useCreateTask,
+  useMilestone,
   useMoveTask,
+  useProject,
   useSuspenseBoardColumns,
 } from '@oppenheimer/frontend-consumer/react';
 import {
@@ -121,11 +123,16 @@ export function BoardColumns() {
     dayLabel: (iso: string) =>
       dueDayLabel(iso, today, words, (day) => formatCalendarDay(day, locale, 'short')),
   };
-  const milestone = filter.milestoneId ? milestones.get(filter.milestoneId) : undefined;
-  const filing = filingOf(filter, read.milestones, unassignedId);
+  // The quick add's filing and its hint, the filter's milestone and project read by id: the walks
+  // may stop before either. A project left out is the API's Unassigned, so the add never waits.
+  const { data: milestone } = useMilestone(filter.milestoneId);
+  const filing = filingOf(filter, milestone ? [milestone] : read.milestones, unassignedId);
+  const { data: filedProject } = useProject(
+    filter.projectIds?.length ? (filing.projectId ?? undefined) : undefined,
+  );
   const filed =
     milestone?.name ??
-    (filter.projectIds?.length && filing.projectId ? projectNames.get(filing.projectId) : null);
+    (filedProject ? (filedProject.isUnassigned ? null : filedProject.name) : null);
 
   const card = (task: TaskEntity, lifted = false) => {
     const view = cardView(task, context);

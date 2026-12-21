@@ -29,7 +29,7 @@ function resolved(approvalId: string, outcome: 'approved' | 'denied' | 'stopped'
     type: 'approval_resolved' as const,
     approvalId,
     outcome,
-    tool: 'start_session',
+    tool: 'sessions_start',
     summary: 'Start Claude Code',
   };
 }
@@ -38,7 +38,7 @@ function storedLine(approvalId: string): BotMessageEntity {
   const event: BotApprovalEvent = {
     kind: 'approval',
     outcome: 'denied',
-    tool: 'start_session',
+    tool: 'sessions_start',
     summary: 'Start Claude Code',
     sessionId: null,
     approvalId,
@@ -55,7 +55,7 @@ describe('a card decided elsewhere', () => {
       {
         kind: 'approval',
         outcome: 'stopped',
-        tool: 'start_session',
+        tool: 'sessions_start',
         summary: 'Start Claude Code',
         sessionId: null,
         approvalId: 'a1',
@@ -85,7 +85,7 @@ describe('a card decided elsewhere', () => {
   });
 
   it('takes down only the card that closed', () => {
-    const card = new BotApprovalEntity('a1', 't1', 'start_session', 'Start', 'pending', null, at);
+    const card = new BotApprovalEntity('a1', 't1', 'sessions_start', 'Start', 'pending', null, at);
     expect(withoutClosedApproval(card, 'a1')).toBeNull();
     expect(withoutClosedApproval(card, 'a9')).toBe(card);
     expect(withoutClosedApproval(undefined, 'a1')).toBeUndefined();

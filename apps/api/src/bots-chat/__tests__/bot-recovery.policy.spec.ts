@@ -1,9 +1,8 @@
 import { loopSetPrompt } from '../domain/bot-loop-message.factory';
 import {
   failedWakeAsk,
-  hostCases,
-  recoveryBullets,
   repeatedBlockerAsk,
+  whenSomethingBreaks,
 } from '../domain/bot-recovery.policy';
 import { ROUTINE_QUIET, routineOpening } from '../domain/bot-routine.policy';
 
@@ -18,29 +17,20 @@ import { ROUTINE_QUIET, routineOpening } from '../domain/bot-routine.policy';
 describe('recovery policy', () => {
   // What breaks this: Pullpo's session failed on the project's default host
   // because Claude Code there was not signed in, and it reported the failure
-  // with three other hosts online; or a bot that reads a person's "no" as a
-  // failure to route around. Since 2026-11-15, in Claude Code's few lines.
-  it('sends a failed step to its cause and another way, never the same way twice, never around a no', () => {
-    const bullets = recoveryBullets();
-    expect(bullets).toContain('When something fails, find out why before you react');
-    expect(bullets).toContain('never take a destructive shortcut');
-    expect(bullets).toContain('think of other ways there, imaginatively');
-    expect(bullets).toContain('another online host when one host cannot do it');
-    expect(bullets).toContain('The same thing the same way twice is not a new try');
-    expect(bullets).toContain('a "no" from the person');
-    expect(bullets.split('\n').length).toBe(4);
-  });
-
-  // What breaks this: Oppie's half-hourly Sentry check answering "the
-  // designated session is still closed" for hours when a new session would
-  // have run it; or a bot that takes a way round its instructions rule out.
-  it('has a blocker solved before it is reported, by a way round that serves the same purpose', () => {
-    const bullets = recoveryBullets();
-    expect(bullets).toContain('A blocker is yours to solve before it is yours to report');
-    expect(bullets).toContain('is the means, not the purpose');
-    expect(bullets).toContain('unless your instructions say only that one will do');
-    expect(bullets).toContain('a closed session is replaced by a new one with the same task');
-    expect(bullets).toContain('never the same blocker twice');
+  // with three other hosts online; Oppie's half-hourly Sentry check answering
+  // "the designated session is still closed" for hours; or a bot that reads a
+  // person's "no" as a failure to route around. Since #1351, "When something
+  // breaks".
+  it('sends a failed step to its cause and another way, within limits no route lifts', () => {
+    const section = whenSomethingBreaks();
+    expect(section).toContain('# When something breaks');
+    expect(section).toContain('fix the cause, not the symptom');
+    expect(section).toContain('a closed session is replaced by a new one with the same task');
+    expect(section).toContain("The same thing the same way again isn't a new try");
+    expect(section).toContain('A host they named is their choice');
+    expect(section).toContain(
+      'A no from them (a denied approval, a dismissed question, a stop) is final',
+    );
   });
 
   // What breaks this: a run nobody asked for that reads its own earlier
@@ -77,21 +67,9 @@ describe('recovery policy', () => {
   // What breaks this: a queued or stalled session on one host and a second
   // one started on another, two agents on one task.
   it('follows work still under way rather than starting it again elsewhere', () => {
-    expect(recoveryBullets()).toContain(
-      'work still under way (a queued or stalled session is followed, not started again elsewhere)',
+    expect(whenSomethingBreaks()).toContain(
+      "Slow or queued isn't failed. Keep following work under way; starting it again elsewhere only doubles it.",
     );
-  });
-
-  // What breaks this: stopping at a default host that cannot run the agent
-  // while another can, or overriding a host the person named.
-  it('falls back from a host it chose, never from one the person named', () => {
-    const [named, chosen, none] = hostCases().split('\n');
-    expect(named).toContain(
-      'The host the person named cannot run the task now: do not pick another',
-    );
-    expect(chosen).toContain('A host you chose yourself (the default or your home host)');
-    expect(chosen).toContain('start it there instead of stopping');
-    expect(none).toContain('say the session is queued');
   });
 
   // What breaks this: 2026-11-15, a bot that stopped at "Claude Code on New
@@ -114,14 +92,13 @@ describe('recovery policy', () => {
   });
 
   // What breaks this: 2026-11-15, a reply that ends on "I can retry" with
-  // another way untried, or a missing branch carried to another host.
-  it('has no reply end on "I can retry", and no route that leaves the cause in place', () => {
-    const bullets = recoveryBullets();
-    expect(bullets).toContain(
-      'Never end on "I can retry" while you still have a way you have not tried',
+  // another way untried, or the same blocker reported every half hour.
+  it('has no reply stop on a retry offer while a way is untried, nor a blocker told twice', () => {
+    const section = whenSomethingBreaks();
+    expect(section).toContain(
+      "don't stop to offer a retry while there's still a way you haven't tried",
     );
-    expect(bullets).toContain('Take the one that changes what went wrong');
-    expect(bullets).toContain('a cause that travels with the task (a missing branch');
-    expect(bullets).toContain('the one thing you recommend');
+    expect(section).toContain("Don't report the same blocker twice");
+    expect(section).toContain('the one thing you recommend');
   });
 });

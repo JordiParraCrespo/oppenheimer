@@ -366,6 +366,53 @@ describe('bots (integration)', () => {
     ]);
   });
 
+  it('pages the bots in the same order, searches their names literally and narrows by id and by name', async () => {
+    const ops = await addGroup('Ops_team');
+    const made = [
+      await create('50% off'),
+      await create('50x off'),
+      await create('snake_case', { groupId: ops.id }),
+      await create('snakeXcase'),
+      await create('Café ☕'),
+    ];
+    const everyName = (await bots.findAll(scope())).map((bot) => bot.name);
+
+    // Page after page, in the Employees order, each bot once.
+    const paged: string[] = [];
+    for (let offset = 0; offset < made.length; offset += 2) {
+      const page = await bots.findPage(scope(), {}, offset, 2);
+      expect(page.total).toBe(made.length);
+      paged.push(...page.items.map((bot) => bot.name));
+    }
+    expect(paged).toEqual(everyName);
+
+    const named = async (filter: { q?: string; ids?: string[]; names?: string[] }) =>
+      (await bots.findPage(scope(), filter, 0, 50)).items.map((bot) => bot.name);
+    // `%` and `_` are letters, not wildcards.
+    expect(await named({ q: '50%' })).toEqual(['50% off']);
+    expect(await named({ q: 'snake_' })).toEqual(['snake_case']);
+    expect(await named({ q: '☕' })).toEqual(['Café ☕']);
+    expect(await named({ q: 'CAFÉ' })).toEqual(['Café ☕']);
+    expect(await named({ ids: [made[1].id] })).toEqual(['50x off']);
+    expect(await named({ ids: [] })).toEqual([]);
+    // A name as people write it, whichever page the bot is on: case, ends and separators aside.
+    expect(await named({ names: [' SNAKE-case '] })).toEqual(['snake_case']);
+    expect(await named({ names: ['50%   OFF', 'café ☕'] })).toEqual(['50% off', 'Café ☕']);
+    expect(await named({ names: ['snake'] })).toEqual([]);
+    expect(await named({ names: [] })).toEqual([]);
+
+    const groupNames = async (q: string) =>
+      (await groups.findPage(scope(), { q }, 0, 50)).items.map((group) => group.name);
+    await addGroup('OpsXteam');
+    expect(await groupNames('ops_')).toEqual(['Ops_team']);
+    // A group by its id or its name in any case, as the unique index compares names.
+    const groupsBy = async (filter: { ids?: string[]; names?: string[] }) =>
+      (await groups.findPage(scope(), filter, 0, 50)).items.map((group) => group.name);
+    expect(await groupsBy({ names: ['OPS_TEAM'] })).toEqual(['Ops_team']);
+    expect(await groupsBy({ ids: [ops.id] })).toEqual(['Ops_team']);
+    expect(await groupsBy({ names: [] })).toEqual([]);
+  });
+
   it('lets one of two writers that read the same revision win, and records only its revision', async () => {
     const bot = await create('Ana');
     const first = (await documents.findOne(scope(), bot.id, 'instructions')).unwrap();
@@ -770,6 +817,103 @@ describe('bots (integration)', () => {
       expect((await skills.findOneById(scope(), ana.id, deploy.id)).unwrap().name).toBe('deploy');
     });
 
+    it('writes a change made on a body only while the skill still holds it, and is the bot’s', async () => {
+      const bot = await create('Ana');
+      const read = skill(bot.id, 'deploy');
+      read.edit({ body: 'Pull, then deploy.' }, { kind: 'bot' });
+      await skills.insert(read, 10);
+      const expected = { body: 'Pull, then deploy.', source: 'bot' as const };
+      const person = (await skills.findOneById(scope(), bot.id, read.id)).unwrap();
+      person.edit({ body: 'Pull, migrate, then deploy.' }, userActor(userId));
+      expect(await skills.save(person)).toBe('saved');
+      read.edit({ body: 'Pull, build, then deploy.' }, { kind: 'bot' });
+      expect(await skills.save(read, expected)).toBe('missing');
+      const kept = (await skills.findOneById(scope(), bot.id, read.id)).unwrap();
+      expect(kept).toMatchObject({ body: 'Pull, migrate, then deploy.', source: 'user' });
+      const fresh = (await skills.findOneById(scope(), bot.id, read.id)).unwrap();
+      fresh.edit({ body: 'Pull, migrate, build, then deploy.' }, { kind: 'bot' });
+      expect(await skills.save(fresh, { body: kept.body, source: 'user' })).toBe('saved');
+    });
+
+    it('keeps an archived skill and its pin, leaves it out of a turn, and marks a use without moving it back', async () => {
+      const bot = await create('Ana');
+      const archived = skill(bot.id, 'old-deploy');
+      const kept = skill(bot.id, 'triage');
+      await skills.insert(archived, 10);
+      await skills.insert(kept, 10);
+      archived.edit({ archived: true }, { kind: 'bot' });
+      kept.edit({ pinned: true }, userActor(userId));
+      expect(await skills.save(archived)).toBe('saved');
+      expect(await skills.save(kept)).toBe('saved');
+      expect(
+        (await skills.findAllForTurn(organizationId, bot.id)).map((each) => each.name),
+      ).toEqual(['triage']);
+      const all = await skills.findAll(scope(), bot.id);
+      expect(all.find((each) => each.name === 'old-deploy')?.archivedAt).toBeInstanceOf(Date);
+      expect(all.find((each) => each.name === 'triage')?.pinned).toBe(true);
+      const before = (await skills.findOneByName(scope(), bot.id, 'triage')).unwrap();
+      const later = new Date('2026-12-19T10:00:00Z');
+      await skills.markUsed(organizationId, bot.id, 'triage', later);
+      await skills.markUsed(organizationId, bot.id, 'triage', new Date('2026-12-01T10:00:00Z'));
+      const used = (await skills.findOneByName(scope(), bot.id, 'triage')).unwrap();
+      expect(used.lastUsedAt).toEqual(later);
+      expect(used.updatedAt).toEqual(before.updatedAt);
+    });
+
+    it('writes a bot’s change only while the skill is unpinned, when asked to check it', async () => {
+      const bot = await create('Ana');
+      const read = skill(bot.id, 'deploy');
+      read.edit({ body: 'Pull, then deploy.' }, { kind: 'bot' });
+      await skills.insert(read, 10);
+      const person = (await skills.findOneById(scope(), bot.id, read.id)).unwrap();
+      person.edit({ pinned: true }, userActor(userId));
+      expect(await skills.save(person)).toBe('saved');
+      read.edit({ body: 'Merged steps.' }, { kind: 'bot' });
+      const expected = { body: 'Pull, then deploy.', source: 'bot' as const, pinned: false };
+      expect(await skills.save(read, expected)).toBe('missing');
+      expect((await skills.findOneById(scope(), bot.id, read.id)).unwrap().body).toBe(
+        'Pull, then deploy.',
+      );
+    });
+
+    // What breaks this: the curator archiving as unused a skill a turn used
+    // while it waited on the model (Codex review of #1387).
+    it('archives a skill as unused only while nothing used it since the curator read it', async () => {
+      const bot = await create('Ana');
+      const used = skill(bot.id, 'deploy');
+      const idle = skill(bot.id, 'triage');
+      await skills.insert(used, 10);
+      await skills.insert(idle, 10);
+      const readAt = new Date('2026-12-19T10:00:00Z');
+      await skills.markUsed(organizationId, bot.id, 'deploy', new Date('2026-12-19T10:00:05Z'));
+      const expected = {
+        body: used.body,
+        source: used.source,
+        pinned: false,
+        unusedSince: readAt,
+      };
+      used.edit({ archived: true }, { kind: 'bot' });
+      idle.edit({ archived: true }, { kind: 'bot' });
+      expect(await skills.save(used, expected)).toBe('missing');
+      expect(await skills.save(idle, { ...expected, body: idle.body, source: idle.source })).toBe(
+        'saved',
+      );
+      const all = await skills.findAll(scope(), bot.id);
+      expect(all.find((each) => each.name === 'deploy')?.archivedAt).toBeNull();
+      expect(all.find((each) => each.name === 'triage')?.archivedAt).toBeInstanceOf(Date);
+    });
+
+    it('refuses a skill both pinned and archived', async () => {
+      const bot = await create('Ana');
+      const both = skill(bot.id, 'triage');
+      await skills.insert(both, 10);
+      await expect(
+        dataSource.query(`UPDATE bot_skill SET pinned = true, "archivedAt" = now() WHERE id = $1`, [
+          both.id,
+        ]),
+      ).rejects.toThrow(/CHK_bot_skill_pinned_not_archived/);
+    });
+
     it('lets only one of two adders take the last skill place', async () => {
       const bot = await create('Ana');
       const outcomes = await Promise.all([
@@ -845,7 +989,7 @@ describe('bots (integration)', () => {
       await dataSource.query(
         `INSERT INTO bot_tool_permission ("organizationId", "botId", tool, decision, "subjectKind", "subjectKey", "subjectLabel")
          VALUES ($1, $2, 'merge_pull_request', 'off', NULL, NULL, NULL),
-                ($1, $2, 'send_mail', 'ask', NULL, NULL, NULL),
+                ($1, $2, 'mail_send', 'ask', NULL, NULL, NULL),
                 ($1, $2, 'merge_pull_request', 'allow', 'repository', 'acme/app', 'acme/app')`,
         [organizationId, ana.id],
       );
@@ -872,8 +1016,8 @@ describe('bots (integration)', () => {
         [copy.id],
       );
       expect(decisions).toEqual([
+        { tool: 'mail_send', decision: 'ask', subjectKey: null },
         { tool: 'merge_pull_request', decision: 'off', subjectKey: null },
-        { tool: 'send_mail', decision: 'ask', subjectKey: null },
       ]);
       const rules = await dataSource.query(
         `SELECT effect, text FROM bot_permission_rule WHERE "botId" = $1`,

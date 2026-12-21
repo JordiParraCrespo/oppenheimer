@@ -13,8 +13,9 @@ import {
   type BotApprovalStatus,
   type Scope,
 } from '@oppenheimer/shared';
+import { currentToolCall } from './bot-tool-names.policy';
 import { BotToolPermissionEntity, type BotToolSubject } from './bot-tool-permission.entity';
-import { decisionsFor, reachesFor } from './bot-tool-permission.policy';
+import { decisionsFor, permissionNameOf, reachesFor } from './bot-tool-permission.policy';
 import { BotApprovalChangedDomainEvent } from './events/bot-approval-changed.domain-event';
 
 export interface BotApprovalProps {
@@ -22,7 +23,7 @@ export interface BotApprovalProps {
   botId: string;
   /** The turn whose tool call asked. */
   turnId: string;
-  /** The asking tool, as the bot knows it (`start_session`). */
+  /** The asking tool, as the bot knows it (`sessions_start`). */
   tool: string;
   /** The call's input exactly as the tool validated it: what runs on a yes, and nothing else. */
   input: Record<string, unknown>;
@@ -41,7 +42,7 @@ export interface BotApprovalProps {
   status: BotApprovalStatus;
   /** The tool's answer once it ran on a yes; null before, and for a no. */
   result: string | null;
-  /** The session the call started when it ran on the yes (`start_session`); null when it started none. */
+  /** The session the call started when it ran on the yes (`sessions_start`); null when it started none. */
   sessionId: string | null;
   /** The person's note with a no. */
   note: string | null;
@@ -213,10 +214,16 @@ export class BotApprovalEntity extends AggregateRoot<BotApprovalProps> {
    * What a yes past this call leaves standing: "Always
    * allow" sets the tool to Allow for the bot; "Always allow for …" grants it
    * on the call's subject. Null for a yes to this call only, and for a no.
+   * A card raised under a tool's old name leaves the setting on its new one.
+   * For a tool kept apart per place it stands at the call's place only
+   * (`permissionNameOf`): a yes to a cloud start allows no start on a host.
+   * A call whose place cannot be read leaves nothing standing.
    */
   standing(): BotToolPermissionEntity | null {
-    const { organizationId, botId, tool, decidedByUserId: userId, subject } = this.props;
-    if (this.props.status !== 'approved') return null;
+    const { organizationId, botId, decidedByUserId: userId, subject } = this.props;
+    const current = currentToolCall({ tool: this.props.tool, input: this.props.input });
+    const tool = permissionNameOf(current.tool, current.input);
+    if (this.props.status !== 'approved' || tool === null) return null;
     if (this.props.reach === 'tool') {
       return BotToolPermissionEntity.decide({
         organizationId,

@@ -2,19 +2,23 @@ import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   BOT_APPROVAL_REPOSITORY,
+  BOT_FORM_REPOSITORY,
   BOT_MESSAGE_REPOSITORY,
+  BOT_QUESTION_REPOSITORY,
   BOT_TURN_REPOSITORY,
 } from '../bots-chat.di-tokens';
 import type { BotApprovalRepositoryPort } from '../database/bot-approval.repository.port';
+import type { BotFormRepositoryPort } from '../database/bot-form.repository.port';
 import type { BotMessageRepositoryPort } from '../database/bot-message.repository.port';
+import type { BotQuestionRepositoryPort } from '../database/bot-question.repository.port';
 import type { BotTurnRepositoryPort } from '../database/bot-turn.repository.port';
 import {
-  approvalNoticeOf,
   channelReplyOf,
   releasedHeldReplies,
   replacesHeld,
   sendsAsItGoes,
   unsentTexts,
+  waitingCardNoticeOf,
   withoutHeldMark,
 } from '../domain/bot-channel-turn.policy';
 import type { BotTurnEntity } from '../domain/bot-turn.entity';
@@ -50,6 +54,8 @@ export class BotHeldReplyResolver {
     @Inject(BOT_TURN_REPOSITORY) private readonly turns: BotTurnRepositoryPort,
     @Inject(BOT_MESSAGE_REPOSITORY) private readonly messages: BotMessageRepositoryPort,
     @Inject(BOT_APPROVAL_REPOSITORY) private readonly approvals: BotApprovalRepositoryPort,
+    @Inject(BOT_FORM_REPOSITORY) private readonly forms: BotFormRepositoryPort,
+    @Inject(BOT_QUESTION_REPOSITORY) private readonly questions: BotQuestionRepositoryPort,
     private readonly config: ConfigService,
   ) {}
 
@@ -63,7 +69,7 @@ export class BotHeldReplyResolver {
     if (!sendsAsItGoes(turn)) return null;
     const held = await this.turns.findHeldFor(turn);
     if (!held || !sendsAsItGoes(held) || !held.ended) return null;
-    return (await this.replyOf(held)).text;
+    return (await this.replyOf(held)).text || null;
   }
 
   /** The answers this turn's delivery sends before its own, oldest first (`releasedHeldReplies`). */
@@ -82,18 +88,38 @@ export class BotHeldReplyResolver {
     return releasedHeldReplies(links);
   }
 
-  /** What an owner's channel turn's end sends: `channelReplyOf` over what it has not sent yet. */
+  /** What an owner's channel turn's end sends: `channelReplyOf` over what it has not sent yet; empty after a reaction alone. */
   async replyOf(turn: BotTurnEntity): Promise<OwnerChannelReply> {
     const lines = await this.messages.findTurnLines(turn.organizationId, turn.id);
     const texts = unsentTexts(lines, sendsAsItGoes(turn));
-    const reply = channelReplyOf(turn, texts.map(withoutHeldMark), await this.notice(turn));
+    const opening = await this.messages.findOpening(turn.organizationId, turn.id);
+    const reacted = (opening?.botReaction ?? null) !== null;
+    const reply = channelReplyOf(
+      turn,
+      texts.map(withoutHeldMark),
+      await this.notice(turn),
+      reacted,
+    );
     const written = lines.filter((line) => line.role === 'assistant').map((line) => line.content);
     return { text: reply, replaces: replacesHeld(written) };
   }
 
+  /** The line that points the chat at the card its turn ended on, approval, form or questions (`waitingCardNoticeOf`). */
   private async notice(turn: BotTurnEntity): Promise<string | null> {
-    const card = await this.approvals.findPending(turn.organizationId, turn.botId);
-    return approvalNoticeOf(turn, card.isSome() ? card.unwrap() : null, this.consoleOrigin);
+    const [approval, form, questions] = await Promise.all([
+      this.approvals.findPending(turn.organizationId, turn.botId),
+      this.forms.findPending(turn.organizationId, turn.botId),
+      this.questions.findPending(turn.organizationId, turn.botId),
+    ]);
+    return waitingCardNoticeOf(
+      turn,
+      {
+        approval: approval.isSome() ? approval.unwrap() : null,
+        form: form.isSome() ? form.unwrap() : null,
+        questions: questions.isSome() ? questions.unwrap() : null,
+      },
+      this.consoleOrigin,
+    );
   }
 
   private get consoleOrigin(): string {

@@ -1,8 +1,9 @@
-import { Controller, Get, UseGuards, UseInterceptors, Version } from '@nestjs/common';
+import { Controller, Get, Query, UseGuards, UseInterceptors, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { BOTS_PAGE_SIZE, BOTS_QUERY_MAX, PAGINATION } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -11,8 +12,9 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { BotGroupMapper } from '../../bot-group.mapper';
 import type { BotGroupEntity } from '../../domain/bot-group.entity';
-import { BotGroupResponseDto } from '../../dtos/bot-group.response.dto';
+import { BotGroupPageResponseDto } from '../../dtos/bot-page.response.dto';
 import { FindBotGroupsQuery } from './find-bot-groups.query';
+import { FindBotGroupsRequest } from './find-bot-groups.request.dto';
 
 @ApiTags('Bots')
 @ApiBearerAuth()
@@ -30,12 +32,38 @@ export class FindBotGroupsHttpController {
   @Version('1')
   @CheckPolicies({ action: 'read', subject: 'Bot' })
   @RequireScopes('bots:read')
-  @ApiOperation({ summary: 'List the sidebar’s bot groups', description: 'In sidebar order.' })
-  @ApiResponse({ status: 200, type: [BotGroupResponseDto] })
-  async list(@CurrentAccessScope() scope: AccessScope): Promise<BotGroupResponseDto[]> {
-    const groups = await this.queryBus.execute<FindBotGroupsQuery, BotGroupEntity[]>(
-      new FindBotGroupsQuery({ scope }),
-    );
-    return groups.map((group) => this.mapper.toResponse(group));
+  @ApiOperation({
+    summary: 'One page of the sidebar’s bot groups',
+    description: 'In sidebar order.',
+  })
+  @ApiQuery({
+    name: 'q',
+    required: false,
+    type: String,
+    description: `Only the groups whose name holds this, case-insensitive and literally (\`%\` and \`_\` match themselves). At most ${BOTS_QUERY_MAX} characters.`,
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: '1-based; 1 unless asked.',
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: `Groups per page: ${BOTS_PAGE_SIZE} unless asked, at most ${PAGINATION.MAX_LIMIT}.`,
+  })
+  @ApiResponse({ status: 200, type: BotGroupPageResponseDto })
+  async list(
+    @CurrentAccessScope() scope: AccessScope,
+    @Query() query: FindBotGroupsRequest,
+  ): Promise<BotGroupPageResponseDto> {
+    const { q, page, limit } = query;
+    const found = await this.queryBus.execute<
+      FindBotGroupsQuery,
+      { items: BotGroupEntity[]; total: number }
+    >(new FindBotGroupsQuery({ scope, q, page, limit }));
+    return this.mapper.toPageResponse(found, page, limit);
   }
 }

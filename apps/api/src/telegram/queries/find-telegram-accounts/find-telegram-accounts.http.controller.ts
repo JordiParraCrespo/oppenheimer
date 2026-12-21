@@ -37,6 +37,7 @@ export class FindTelegramAccountsHttpController {
     description:
       'Every Telegram bot the caller connected on one of their hosts, oldest first: its name, its `@username`, how it stands, and whether its host is online. Never its token.',
   })
+  // Bounded: at most TELEGRAM_ACCOUNTS_MAX (3) per person, checked on link
   @ApiResponse({ status: 200, type: [TelegramAccountResponseDto] })
   async find(@CurrentAccessScope() scope: AccessScope): Promise<TelegramAccountResponseDto[]> {
     const views = await this.queryBus.execute<FindTelegramAccountsQuery, TelegramAccountView[]>(

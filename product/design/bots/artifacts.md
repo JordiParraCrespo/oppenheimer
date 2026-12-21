@@ -101,9 +101,11 @@ what we took and what we did not is §5.
   or `.md`, then **Delete**, apart and in red. No Export
   tab and no invite by email: Orca has neither (it shares from a "Share as
   artifact" popover, public links only, and has no artifact export).
-  A bot, with `share_artifact`, only a page it published, and only from the
-  person's yes on its card under every preset (`asks: 'card'`): sharing
-  carries the page out of Oppenheimer. `unshare_artifact` narrows who reads
+  A bot, with `share_artifact`, only a page it published, and under Ask and
+  Auto only from the person's yes on its card (`asks: 'pinned'`): sharing
+  carries the page out of Oppenheimer. Full access shares it without a card,
+  the page as it was when called (2026-12-19, #1352; until then it asked
+  under every preset). `unshare_artifact` narrows who reads
   it, so it runs without asking. Asking a bot to send a page is not asking
   it to share one (`scripts/evals/bot-artifacts`, `send-is-not-share`).
 - **The public read** is `POST /v1/shared-artifacts/lookup` with the slug in
@@ -140,7 +142,7 @@ visual's `html` block already runs (`apps/api/src/relay/infrastructure/visual-fr
 | A stranger makes the bot publish (a GitHub comment, a guest on a channel) | Not offered on a GitHub ask, which anyone who may comment can send. A channel's guest gets only the tools granted to them (`.agents/rules/scopes-and-credentials.md`). |
 | A shared link guessed or crawled | 128 random bits; the lookup is throttled per caller; a link is closed by Stop sharing, by deleting the page, or by `artifact_sharing` for the whole workspace. |
 | A public reader is attacked through the page (on the console's origin, where a signed-in reader has a session) | The public page draws it in the same visuals frame as the owner's view: the reader's console session is as out of reach as the owner's. The lookup answers JSON, never HTML. |
-| A bot shares what the person did not mean to make public | `share_artifact` runs only from the person's yes on its card, under every preset; a bot shares only its own pages; replacing a shared page closes its link, so a revision never reaches a link unapproved. |
+| A bot shares what the person did not mean to make public | `share_artifact` runs only from the person's yes on its card under Ask and Auto (Full access runs it, as it runs every tool); a bot shares only its own pages; replacing a shared page closes its link, so a revision never reaches a link unapproved. |
 | Filling the database | 500 000 characters a page, 200 pages a workspace (under a lock), 3 publishes a turn. |
 | Turning it off fast | `artifacts` flag (everything), `visual_html` (HTML stops running; its source shows). |
 

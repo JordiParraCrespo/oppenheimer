@@ -45,7 +45,7 @@ export class BotSessionWaitResolver {
 
   /**
    * A cloud session as it stands once its host has started it
-   * (`start_cloud_session`): read as the owner until it has a link at its
+   * (`sessions_start`): read as the owner until it has a link at its
    * vendor (the id its host reported, or the page a launching vendor gave,
    * there at once), the start fails or the session closes, or
    * `seconds` pass. The last read is the answer either way; the caller says

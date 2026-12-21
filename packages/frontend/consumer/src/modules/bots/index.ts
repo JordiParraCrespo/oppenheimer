@@ -7,6 +7,8 @@ export {
   type BotFollowUpPage,
   type BotFollowUpsQuery,
   BotGroupEntity,
+  type BotListPage,
+  type BotListWalk,
   BotMemoryFactEntity,
   type BotRevisionPage,
   BotRoutineEntity,

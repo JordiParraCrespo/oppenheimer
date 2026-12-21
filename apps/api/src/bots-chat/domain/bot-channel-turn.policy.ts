@@ -223,33 +223,54 @@ export function contactReplyOf(turn: { status: string }, texts: readonly string[
 /** What a channel's chat is told when its turn ended on a Needs input card, before the card's address. */
 export const APPROVAL_WAITING_LINE = 'Waiting for your approval in Oppenheimer:';
 
+/** What a channel's chat is told when its turn ended on a form or questions, before the card's address. */
+export const ANSWERS_WAITING_LINE = 'Waiting for your answers in Oppenheimer:';
+
 /**
- * The line a channel turn owes when it ended on its own Needs input card: the
- * card is answered in the console, never from the chat, so the line points at
- * the bot there (`consoleOrigin`). Null when the bot's waiting card, if any,
- * is another turn's.
+ * The line a channel turn owes when it ended on a card of its own: a Needs
+ * input card (an approval, a page to share among them), a form or questions. A card is
+ * answered in the console, never from the chat, so the line points at the
+ * bot there (`consoleOrigin`). The approval comes first, since a turn ends on
+ * its first card. Null when the bot's waiting cards, if any, are another
+ * turn's.
  */
-export function approvalNoticeOf(
+export function waitingCardNoticeOf(
   turn: { id: string; botId: string },
-  waitingCard: { turnId: string } | null,
+  waiting: {
+    approval: { turnId: string } | null;
+    form: { turnId: string } | null;
+    questions: { turnId: string } | null;
+  },
   consoleOrigin: string,
 ): string | null {
-  if (waitingCard?.turnId !== turn.id) return null;
-  return `${APPROVAL_WAITING_LINE} ${consoleOrigin.replace(/\/+$/, '')}/bots/${turn.botId}`;
+  const line =
+    waiting.approval?.turnId === turn.id
+      ? APPROVAL_WAITING_LINE
+      : waiting.form?.turnId === turn.id || waiting.questions?.turnId === turn.id
+        ? ANSWERS_WAITING_LINE
+        : null;
+  if (!line) return null;
+  return `${line} ${consoleOrigin.replace(/\/+$/, '')}/bots/${turn.botId}`;
 }
 
 /**
  * What a channel's turn (Telegram, WhatsApp, Slack) sends back when it ends:
  * its last text, or, with none, what happened to it, so the person on their
  * phone is never left without an answer; then the `notice` it owes, if any
- * (`approvalNoticeOf`).
+ * (`waitingCardNoticeOf`). A turn that answered with a reaction alone
+ * (`reacted`, the reaction landed on the person's message), or with text
+ * that is only emoji after it, owes nothing more: the empty string, which
+ * sends nothing (the owner's word, 2026-12-20).
  */
 export function channelReplyOf(
   turn: { status: string; error: string | null },
   texts: readonly string[],
   notice: string | null = null,
+  reacted = false,
 ): string {
-  const last = [...texts].reverse().find((text) => text.trim()) ?? null;
+  const written = [...texts].reverse().find((text) => text.trim()) ?? null;
+  // After a reaction, text with no words ("👍" again) would be the reaction twice.
+  const last = reacted && written && !/[\p{L}\p{N}]/u.test(written) ? null : written;
   if (turn.status === 'failed') {
     return `I could not finish that: ${turn.error ?? 'the turn failed.'}`;
   }
@@ -257,6 +278,7 @@ export function channelReplyOf(
   if (last) return last;
   if (notice) return notice;
   if (turn.status === 'cancelled') return 'Stopped.';
+  if (reacted) return '';
   return 'Done, with nothing to say here. The console has the details.';
 }
 
@@ -285,7 +307,7 @@ export function releasedHeldReplies(
   links: readonly { held: string; replacedByNext: boolean }[],
 ): string[] {
   return links
-    .filter((link) => !link.replacedByNext)
+    .filter((link) => !link.replacedByNext && link.held !== '')
     .map((link) => link.held)
     .reverse();
 }

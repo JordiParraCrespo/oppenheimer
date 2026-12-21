@@ -27,6 +27,7 @@ export {
   wallClock,
   weekdayDate,
 } from './format-date';
+export { searchQueryOf } from './search-query';
 export {
   type EventSourceFactory,
   type EventSourceLike,

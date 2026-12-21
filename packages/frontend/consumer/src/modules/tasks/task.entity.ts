@@ -121,6 +121,33 @@ export class MilestoneEntity {
   }
 }
 
+/** What the milestones list narrows to, a page at a time. */
+export interface MilestoneListFilter {
+  /** Only this project's. */
+  projectId?: string;
+  /** Only these projects'. */
+  projectIds?: readonly string[];
+  /** A name the API matches literally. */
+  q?: string;
+  /** The previous page's `next`; the first page without it. */
+  cursor?: string;
+  /** Milestones per page; the API's default without it. */
+  limit?: number;
+}
+
+/** One page of the milestones, oldest first; `next` asks for the page after it. */
+export interface MilestonePage {
+  items: MilestoneEntity[];
+  total: number;
+  next: string | null;
+}
+
+/** Every milestone a walk read, and why it ended before the last page (`null` when it did not). */
+export interface MilestoneWalk {
+  items: MilestoneEntity[];
+  stoppedShort: Error | null;
+}
+
 /** What the task dialog and the inline composer send. */
 export interface TaskInput {
   title: string;

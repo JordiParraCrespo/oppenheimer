@@ -130,6 +130,16 @@ describe('slashMenuRows', () => {
     expect(slashMenuRows('rec', [own('recap', false)], key).skills).toEqual([]);
   });
 
+  it('offers no archived skill, and lets the built-in an archived one shadowed run again', () => {
+    const at = new Date();
+    const archived = (name: string) =>
+      new BotSkillEntity(name, name, `Own ${name}`, 'x', true, true, 'bot', at, at, false, at);
+    const { skills } = slashMenuRows('', [archived('recap'), archived('old-one')], key);
+    expect(skills).toEqual([
+      expect.objectContaining({ name: 'recap', description: 'bots.chat.slash.builtInSkill.recap' }),
+    ]);
+  });
+
   it('leaves out a skill of the bot’s own that only the bot may use', () => {
     expect(names(slashMenuRows('', [own('deploy', false), own('triage')], key).skills)).toEqual([
       'recap',

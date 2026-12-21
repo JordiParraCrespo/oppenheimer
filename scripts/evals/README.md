@@ -10,7 +10,7 @@ Every change to something agentic, i.e. what a model is shown or can call,
 is run through the evals that cover it before the branch is pushed. The
 paths are `CHECKS.evals` in `.agents/hooks/verification.mjs`: the bots
 (`apps/api/src/bots-chat/`, `apps/api/src/bots/domain/`), the agent engines
-(`packages/backend/agents/`), the LLM package (`packages/backend/llm/`), every
+(`packages/backend/agents/`, `packages/backend/engine/`), the LLM package (`packages/backend/llm/`), every
 `domain/prompts/` folder, the guide bots read (`packages/shared/src/guide/`), session titles, the voice polish and pull request
 briefs. The verification guard (`.agents/hooks/verify-guard.mjs`) refuses
 the push until one of these answers the change as it is now:
@@ -37,17 +37,22 @@ recording), and add a `pnpm eval:<name>` script.
 | Change touches | Run |
 | --- | --- |
 | Memory: `remember`, the memory sections, `bot-memory.policy.ts` | `pnpm eval:bot-memory` |
-| Whether and at what scope a correction is saved, and the dream (`core/system-how-a-turn-goes`'s save-as-you-go, `memory/tools`, `memory/job-dream`) | `pnpm eval:bot-memory-scope` |
+| Whether and at what scope a correction is saved, and the dream (`core/system-memory`, `memory/tools`, `memory/job-dream`) | `pnpm eval:bot-memory-scope` |
 | Skills: saving, fixing, reading them, `bot-skill-tools.factory.ts` | `pnpm eval:bot-skills`, `pnpm eval:bot-capability-skills` |
-| Starting a session: `start_session`, its model, host, repository | `node scripts/evals/bot-session-launch/run.mjs` (its README) |
-| Starting several cloud sessions at once: `start_cloud_sessions`, and one staying `start_cloud_session` | `pnpm eval:bot-cloud-batch` |
-| Closing the sessions a bot started once done (`sessions/wake.md`'s `ask-completed`, "Clean up after yourself"), `close_session` | `pnpm eval:bot-session-housekeeping` |
+| The skill review after a turn: `skills/job-review`, `bot-skill-review.policy.ts` | `pnpm eval:bot-skill-review` |
+| The skill curator while idle: `skills/job-curate`, `bot-skill-curation.policy.ts` | `pnpm eval:bot-skill-curation` |
+| Starting a session: `sessions_start`, its model, host, repository | `node scripts/evals/bot-session-launch/run.mjs` (its README) |
+| Starting several cloud sessions at once: `sessions_start` with `sessions`, and one staying a single start | `pnpm eval:bot-cloud-batch` |
+| What no connector reaches (a bank, a calendar, files on their computer) going to a session on a host, or a host asked for (`core/system-what-you-can-do`, `code-work-goes-to-sessions`) | `pnpm eval:bot-no-connector` |
+| Closing the sessions a bot started once done (`sessions/wake.md`'s `ask-completed`, "Working with sessions"'s "Closing it"), `close_session` | `pnpm eval:bot-session-housekeeping` |
 | Following, searching and unblocking sessions | `pnpm eval:bot-session-follow`, `eval:bot-session-search`, `eval:bot-session-unblock` |
+| Babysitting a session: the day-with-nothing-new wake (`sessions/wake.quiet-a-day`), cloud sessions watch-only (`sessions/system-working-on-code`, `sessions/tools.cloud-watch-only`) | `pnpm eval:bot-session-babysit` |
 | Check-backs, loops, waiting on async work | `pnpm eval:bot-check-back` |
 | A routine's run meeting a blocker | `pnpm eval:bot-blocked-run` |
+| Making and running automations, and which work is a routine (`automations_create`, `automations_run`, `routines/tools-automation-write`) | `pnpm eval:bot-automations` |
 | A routine on Slack channels: the routine tool's Slack trigger, a channel message's run (`routines/tools.slack-trigger*`) | `pnpm eval:bot-slack-watch` |
 | Work of several steps: merging a repository's ready pull requests in order past traps | `pnpm eval:bot-merge-train` |
-| Doing what was asked and nothing more (the scope bullet in "How a turn goes") | `pnpm eval:bot-scope` |
+| Doing what was asked and nothing more (the scope bullets in "Doing the work") | `pnpm eval:bot-scope` |
 | Channels (Telegram, WhatsApp): answer first, then the work | `pnpm eval:bot-channel-ack` |
 | A WhatsApp group: who a line is for, answering or keeping out (`core/turn-context.contact-group*`, `contactReplyOf`) | `pnpm eval:bot-group-chat` |
 | Local businesses: `places_search`, `place_details`, `web/tools-places.md`, `place-hours.policy.ts` | `pnpm eval:bot-places` |
@@ -62,6 +67,7 @@ recording), and add a `pnpm eval:<name>` script.
 | The composer's suggested next message | `pnpm eval:bot-suggestion` |
 | Weather: `weather_forecast`, `weather/tools` | `pnpm eval:bot-weather` |
 | Auto's reviewer: `bot-auto-review.policy.ts`, `core/job-auto-review.md` | `pnpm eval:bot-auto-review` |
+| Using a host's screen: `use_computer`'s `commits` (a step that sends, buys, deletes or publishes), `computer/tools`, `computer/system` | `pnpm eval:bot-computer-commit` |
 | The core system prompt, the toolbox, the agent engines | the bot evals nearest the change, `--runs 1` each; the whole set before a large change |
 | Session titles: `session-name.policy.ts`, `prompts/system/title.md` | `pnpm eval:session-title` |
 | The voice polish | `node scripts/evals/voice/run.mjs` (needs recorded clips; its README) |
@@ -80,7 +86,12 @@ pnpm eval:bot-memory --case name --runs 1
 
 A bot eval runs on the Messages API with `ANTHROPIC_API_KEY`, else through
 the Claude Agent SDK on the machine's Claude Code login, which works in a
-cloud session as it is. On the Claude Code login any bot eval also runs
+cloud session as it is. `BOT_EVAL_ENGINE=own` runs it on Oppenheimer's own
+loop instead (`createBotEngine` with `engine: 'own'`), on
+`BOT_EVAL_PROVIDER` (GLM unless set) with its key in
+`BOT_EVAL_PROVIDER_KEY` and its model in `BOT_EVAL_MODEL`; in a cloud
+session whose proxy holds the z.ai key, `BOT_EVAL_ENGINE=own
+BOT_EVAL_MODEL=glm-5.4 NODE_USE_ENV_PROXY=1` needs nothing else. On the Claude Code login any bot eval also runs
 under another set-up, to compare them on the same cases:
 `BOT_EVAL_EFFORT=high`, `BOT_EVAL_ADVISOR=claude-opus-5-5` (with
 `BOT_EVAL_ADVISOR_NUDGE=1`, a line telling the bot to consult it), each

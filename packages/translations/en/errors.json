@@ -148,6 +148,8 @@
     "AUTOMATIONS_CLIENT_010": "Some failed runs could not be loaded. The Inbox shows the ones that were.",
     "AUTOMATIONS_CLIENT_011": "Some scheduled automations could not be loaded. The calendar shows the runs of the ones that were.",
     "TASKS_CLIENT_013": "Some tasks could not be loaded. The ones shown are those that were.",
+    "TASKS_CLIENT_014": "Some milestones could not be loaded. The ones shown are those that were.",
+    "TASKS_CLIENT_015": "The milestone could not be loaded.",
     "FLAG_001": "That feature flag does not exist.",
     "FLAG_002": "Those targeting rules are not valid for this flag.",
     "FLAG_003": "This feature is not available right now.",
@@ -399,7 +401,11 @@
     "BOTS_053": "The weather service is busy. Try again in a moment.",
     "BOTS_054": "The bot’s host could not take the change. Check that it is online and try again.",
     "BOTS_055": "The file is no longer in the bot’s home.",
-    "BOTS_056": "The bot’s host could not be read. Check that it is online and try again."
+    "BOTS_056": "The bot’s host could not be read. Check that it is online and try again.",
+    "PROJECTS_CLIENT_005": "Some projects could not be loaded. The ones shown are those that were.",
+    "PROJECTS_CLIENT_006": "Could not load that project.",
+    "BOTS_CLIENT_067": "Some bots could not be loaded. The ones shown are those that were.",
+    "BOTS_CLIENT_068": "Some bot groups could not be loaded. The ones shown are those that were."
   },
   "notFound": {
     "title": "That page does not exist",

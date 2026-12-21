@@ -58,7 +58,12 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useUpdateProject: () => ({ mutate: vi.fn(), isPending: false, submittedAt: 0, error: null }),
   useInstallations: () => ({ data: [], isPending: false, error: null }),
   useInstallationRepositoriesFor: () => ({ repositories: [], isPending: false, error: null }),
-  useRepositoryBranchesFor: () => ({ byRepository: new Map(), isPending: false }),
+  useRepositoryBranchesFor: () => ({
+    byRepository: new Map(),
+    more: new Map(),
+    isPending: false,
+    searchBranches: () => {},
+  }),
   useStartInstallation: () => ({ mutate: vi.fn(), isPending: false, error: null, reset: vi.fn() }),
   useRefreshInstallations: () => vi.fn(),
   useHosts: () => ({ data: [{ id: 'host-1', name: 'mac-studio' }], isPending: false }),

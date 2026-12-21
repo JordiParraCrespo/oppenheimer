@@ -1,5 +1,8 @@
 import type { PlaceHours, PlaceTypedHours } from '../domain/place-hours.policy';
 
+/** Results a search returns: enough to see every branch of a name in an area. */
+export const PLACES_SEARCH_RESULTS = 5;
+
 /** One place a search found: enough to tell two branches of one name apart. */
 export interface PlaceCandidate {
   /** Google's Place ID: the one thing about a place we may keep. */

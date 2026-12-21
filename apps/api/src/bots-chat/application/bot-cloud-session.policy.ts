@@ -8,7 +8,9 @@ import {
   startCloudSessionSchema,
 } from '@oppenheimer/shared';
 import {
+  CODING_AGENT_IDS,
   CODING_AGENTS,
+  type CodingAgentId,
   HOST_CLOUD_AGENT_IDS,
   type HostCloudAgentId,
   type SessionEffort,
@@ -21,13 +23,16 @@ import {
   invalidBodyRefusal,
   pickRepository,
   repositoryOf,
+  type StartSessionInput,
   sessionHostId,
+  sessionPlaceRefusal,
 } from '../bot-session-tool.mapper';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import { launchPhrase, planBotSessionLaunch } from '../domain/bot-session-launch.policy';
+import { BOT_TOOL_PLACES } from '../domain/bot-tool-permission.policy';
 
 /**
- * `start_cloud_session`, decided in one place: which cloud a call names,
+ * `sessions_start` in the cloud, decided in one place: which cloud a call names,
  * whether its fields fit that cloud, the body of the command that starts it,
  * and how the bot is told what came of it. Pure, so the tool only dispatches; a
  * new cloud is a row in `CLOUD_RULES`.
@@ -61,7 +66,7 @@ export const CLOUD_SESSION_PERMISSIONS = [
 const CLOUD_FIELDS = ['host_id', 'codex_environment', 'model', 'effort', 'permission'] as const;
 type CloudField = (typeof CLOUD_FIELDS)[number];
 
-/** What `start_cloud_session` takes. */
+/** What `sessions_start` takes for a cloud session. */
 export interface StartCloudSessionInput {
   task: string;
   project_id: string;
@@ -211,9 +216,9 @@ export function planCloudSession(
 /**
  * The launch a host's cloud session starts with: only what the call chose, so
  * a call that chose nothing starts at the cloud's own defaults, as a cloud
- * start always has (unlike `start_session`, nothing defaults to `auto`). The
+ * start always has (unlike `sessions_start`, nothing defaults to `auto`). The
  * model and the effort are checked against the agent's catalog, as
- * `start_session` checks them.
+ * `sessions_start` checks them.
  */
 function cloudLaunchOf(
   agent: BotHostCloudAgent,
@@ -343,7 +348,10 @@ function fromHost(host: string | null): string {
   return host === null ? '' : ` from ${host}`;
 }
 
-/** The most sessions one `start_cloud_sessions` call starts: one card the owner can still read. */
+/** The fewest sessions a `sessions_start` batch takes: one session is a single start. */
+export const CLOUD_SESSIONS_MIN = 2;
+
+/** The most sessions one `sessions_start` batch starts: one card the owner can still read. */
 export const CLOUD_SESSIONS_MAX = 10;
 
 /**
@@ -357,7 +365,7 @@ export const CLOUD_SESSIONS_WAIT_MAX_SECONDS = 45;
 /** How much of a session's name or task one line of the batch's card keeps. */
 const BATCH_ITEM_LABEL_MAX = 48;
 
-/** One session of a `start_cloud_sessions` call, as its card and its answer read it. */
+/** One session of a `sessions_start` batch, as its card and its answer read it. */
 export interface CloudSessionsItem {
   input: StartCloudSessionInput;
   project: ProjectEntity | null;
@@ -497,15 +505,15 @@ export function cloudBatchLine(
   const label = `${number}. ${clipPoints(cloudSessionsItemLabel(input), BATCH_ANSWER_LABEL_MAX)}`;
   const link = session ? cloudLinkOf(session) : null;
   if (session === null) {
-    return `${label}: ${promptText('sessions/tools.start-cloud-sessions-line-offline', { sessionId })}`;
+    return `${label}: ${promptText('sessions/tools.sessions-start-batch-line-offline', { sessionId })}`;
   }
   if (link) {
-    return `${label}: ${promptText('sessions/tools.start-cloud-sessions-line-started', { link, sessionId })}`;
+    return `${label}: ${promptText('sessions/tools.sessions-start-batch-line-started', { link, sessionId })}`;
   }
   if (session && (session.state === 'failed' || session.isResolved)) {
-    return `${label}: ${promptText('sessions/tools.start-cloud-sessions-line-failed', { sessionId, state: session.state })}`;
+    return `${label}: ${promptText('sessions/tools.sessions-start-batch-line-failed', { sessionId, state: session.state })}`;
   }
-  return `${label}: ${promptText('sessions/tools.start-cloud-sessions-line-starting', { sessionId })}`;
+  return `${label}: ${promptText('sessions/tools.sessions-start-batch-line-starting', { sessionId })}`;
 }
 
 /** A batch's line for an entry whose start was refused or threw, its reason kept short. */
@@ -515,7 +523,7 @@ export function cloudBatchFailedLine(
   reason: string,
 ): string {
   const label = `${number}. ${clipPoints(cloudSessionsItemLabel(input), BATCH_ANSWER_LABEL_MAX)}`;
-  return `${label}: ${promptText('sessions/tools.start-cloud-sessions-failed', {
+  return `${label}: ${promptText('sessions/tools.sessions-start-batch-failed', {
     reason: clipPoints(reason, BATCH_REASON_MAX),
   })}`;
 }
@@ -523,7 +531,7 @@ export function cloudBatchFailedLine(
 /** A batch's line for an entry the call never began, being stopped first. */
 export function cloudBatchNotReachedLine(number: number, input: StartCloudSessionInput): string {
   const label = `${number}. ${clipPoints(cloudSessionsItemLabel(input), BATCH_ANSWER_LABEL_MAX)}`;
-  return `${label}: ${promptText('sessions/tools.start-cloud-sessions-not-reached')}`;
+  return `${label}: ${promptText('sessions/tools.sessions-start-batch-not-reached')}`;
 }
 
 /**
@@ -535,7 +543,7 @@ export function cloudBatchAnswer(
   lines: readonly string[],
   watched: readonly (string | null)[],
 ): string {
-  const header = promptText('sessions/tools.start-cloud-sessions-header', {
+  const header = promptText('sessions/tools.sessions-start-batch-header', {
     count: String(lines.length),
   });
   const said = [...new Set(watched.filter((each): each is string => each !== null))];
@@ -552,13 +560,13 @@ function clipPoints(text: string, max: number): string {
 }
 
 /**
- * What the bot is told of a batch's session that was created but whose link
+ * What the bot is told of a session that was created but whose link
  * was not read: the call ended (its time limit, a stop) while it waited, or
  * the read failed. It exists, so it is never reported as not started.
  */
 export function cloudCreatedAnswer(plan: CloudSessionPlan, sessionId: string): string {
   const rule = CLOUD_RULES[plan.agent];
-  return promptText('sessions/tools.start-cloud-sessions-created', {
+  return promptText('sessions/tools.cloud-created', {
     sessionId,
     label: rule.label,
     site: rule.site,
@@ -645,4 +653,168 @@ export function describeCloudSession(session: WorkSessionEntity): string | null 
 function cliOf(agent: BotHostCloudAgent): string {
   const rule = CLOUD_RULES[agent];
   return rule.start === 'host' ? rule.cli : agent;
+}
+
+/** Where `sessions_start` runs a session: in a vendor's cloud, or on one of the owner's hosts. */
+export const SESSION_START_PLACES = BOT_TOOL_PLACES.sessions_start.places;
+export type SessionStartPlace = (typeof SESSION_START_PLACES)[number];
+
+/** Every agent `sessions_start` takes: a host's agents, and each cloud's. */
+export const SESSION_START_AGENTS = [
+  ...new Set<CodingAgentId | CloudSessionAgent>([...CODING_AGENT_IDS, ...CLOUD_SESSION_AGENTS]),
+] as [CodingAgentId | CloudSessionAgent, ...(CodingAgentId | CloudSessionAgent)[]];
+
+/** What `sessions_start` takes, both places' fields together. */
+export interface SessionStartInput
+  extends Omit<StartSessionInput, 'agent'>,
+    Omit<Partial<StartCloudSessionInput>, 'agent' | 'permission'> {
+  task: string;
+  where?: SessionStartPlace;
+  agent?: CodingAgentId | CloudSessionAgent;
+  permission?: SessionPermission;
+}
+
+/**
+ * Where a `sessions_start` call runs, and its input as that place takes it,
+ * or why it cannot run anywhere it named. A cloud session is the default:
+ * the call runs on a host when it says so, or names what only a host runs (a
+ * folder, an agent no cloud runs, full access).
+ */
+export function sessionStartOf(
+  input: SessionStartInput,
+):
+  | { where: 'host'; input: StartSessionInput }
+  | { where: 'cloud'; input: StartCloudSessionInput }
+  | { refusal: string } {
+  const where = input.where ?? defaultPlaceOf(input);
+  const { where: _where, codex_environment, folder, agent, permission, ...shared } = input;
+  if (where === 'host') {
+    if (agent !== undefined && !isHostAgent(agent)) {
+      return { refusal: promptText('sessions/tools.sessions-start-cloud-only-agent', { agent }) };
+    }
+    if (codex_environment !== undefined) {
+      return { refusal: promptText('sessions/tools.sessions-start-codex-environment-on-host') };
+    }
+    return { where, input: { ...shared, folder, agent, permission } };
+  }
+  if (folder !== undefined) {
+    return { refusal: promptText('sessions/tools.sessions-start-folder-in-cloud') };
+  }
+  if (agent !== undefined && !isCloudAgent(agent)) {
+    return { refusal: promptText('sessions/tools.sessions-start-host-only-agent', { agent }) };
+  }
+  if (permission !== undefined && !isCloudPermission(permission)) {
+    return { refusal: promptText('sessions/tools.sessions-start-full-in-cloud') };
+  }
+  if (!shared.project_id) {
+    return {
+      refusal:
+        sessionPlaceRefusal(shared) ??
+        promptText('sessions/tools.plan-session-refusal-give-project-id'),
+    };
+  }
+  return {
+    where,
+    input: { ...shared, project_id: shared.project_id, codex_environment, agent, permission },
+  };
+}
+
+function defaultPlaceOf(input: SessionStartInput): SessionStartPlace {
+  if (input.folder !== undefined) return 'host';
+  if (input.agent !== undefined && !isCloudAgent(input.agent)) return 'host';
+  if (input.permission !== undefined && !isCloudPermission(input.permission)) return 'host';
+  return 'cloud';
+}
+
+function isCloudAgent(agent: string): agent is CloudSessionAgent {
+  return (CLOUD_SESSION_AGENTS as readonly string[]).includes(agent);
+}
+
+function isHostAgent(agent: string): agent is CodingAgentId {
+  return (CODING_AGENT_IDS as readonly string[]).includes(agent);
+}
+
+function isCloudPermission(
+  permission: SessionPermission,
+): permission is (typeof CLOUD_SESSION_PERMISSIONS)[number] {
+  return (CLOUD_SESSION_PERMISSIONS as readonly string[]).includes(permission);
+}
+
+/**
+ * The fields of one start that a batch takes in each entry or not at all:
+ * none of them may sit beside `sessions`, so a batch never half-reads a
+ * field meant for one session.
+ */
+const ONE_START_FIELDS = [
+  'task',
+  'project_id',
+  'repository',
+  'folder',
+  'host_id',
+  'agent',
+  'model',
+  'effort',
+  'permission',
+  'base_branch',
+  'codex_environment',
+  'name',
+  'task_id',
+  'hidden',
+] as const;
+
+/** A `sessions_start` call as given: one session's fields, or `sessions` for several in the cloud. */
+export interface SessionStartCall extends Omit<SessionStartInput, 'task'> {
+  task?: string;
+  sessions?: StartCloudSessionInput[];
+  task_id?: string;
+  wait_seconds?: number;
+}
+
+/**
+ * Whether a `sessions_start` call starts one session or a batch of cloud
+ * sessions on one card, as `start_cloud_sessions` did, or why it starts
+ * neither: a batch runs in the cloud only, takes each session's fields in its
+ * entry, and waits at most `CLOUD_SESSIONS_WAIT_MAX_SECONDS`.
+ */
+export function sessionStartFormOf(
+  input: SessionStartCall,
+):
+  | { form: 'one'; input: SessionStartInput }
+  | { form: 'batch'; entries: StartCloudSessionInput[] }
+  | { refusal: string } {
+  const { sessions, task } = input;
+  if (sessions === undefined) {
+    if (task === undefined)
+      return { refusal: promptText('sessions/tools.sessions-start-needs-task') };
+    return { form: 'one', input: { ...input, task } };
+  }
+  if (input.where === 'host') {
+    return { refusal: promptText('sessions/tools.sessions-start-batch-on-host') };
+  }
+  const beside = ONE_START_FIELDS.find((field) => input[field] !== undefined);
+  if (beside) {
+    return { refusal: promptText('sessions/tools.sessions-start-batch-beside', { field: beside }) };
+  }
+  if (input.wait_seconds !== undefined && input.wait_seconds > CLOUD_SESSIONS_WAIT_MAX_SECONDS) {
+    return {
+      refusal: promptText('sessions/tools.sessions-start-batch-wait', {
+        waitMax: String(CLOUD_SESSIONS_WAIT_MAX_SECONDS),
+      }),
+    };
+  }
+  return { form: 'batch', entries: sessions };
+}
+
+/**
+ * Where a `sessions_start` call runs, as its card stores it (`where`): a
+ * batch in the cloud, one session where `sessionStartOf` puts it.
+ */
+export function sessionStartPlaceOf(
+  input: SessionStartCall,
+): { where: SessionStartPlace } | { refusal: string } {
+  const form = sessionStartFormOf(input);
+  if ('refusal' in form) return form;
+  if (form.form === 'batch') return { where: 'cloud' };
+  const start = sessionStartOf(form.input);
+  return 'refusal' in start ? start : { where: start.where };
 }

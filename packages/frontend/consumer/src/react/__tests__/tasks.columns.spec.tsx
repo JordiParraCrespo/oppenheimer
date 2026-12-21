@@ -21,6 +21,9 @@ import {
 } from '../tasks.queries';
 import { fakeKernel } from './fake-kernel';
 
+/** A walk of the milestones that read none, to the end. */
+const NO_MILESTONES = { items: [], stoppedShort: null };
+
 /**
  * The board read a column at a time. What matters: each column asks for its
  * own first page by status and narrowed as the board is, its head is the API's
@@ -73,16 +76,18 @@ type ColumnFake = (
 function setup(
   findColumn: ColumnFake,
   tasks: Partial<
-    Pick<TasksRepository, 'findMilestones' | 'move' | 'findCounts' | 'create' | 'update'>
+    Pick<TasksRepository, 'findEveryMilestone' | 'move' | 'findCounts' | 'create' | 'update'>
   > = {},
 ) {
   const app = fakeKernel({
     [TOKENS.TasksRepository]: {
       findColumn: vi.fn(findColumn),
-      findMilestones: vi.fn().mockResolvedValue([]),
+      findEveryMilestone: vi.fn().mockResolvedValue(NO_MILESTONES),
       ...tasks,
     },
-    [TOKENS.ProjectsRepository]: { findAll: vi.fn().mockResolvedValue([]) },
+    [TOKENS.ProjectsRepository]: {
+      findEvery: vi.fn().mockResolvedValue({ items: [], stoppedShort: null }),
+    },
     [TOKENS.SessionsService]: { findAll: vi.fn().mockResolvedValue([]) },
     [TOKENS.HostsRepository]: { findAll: vi.fn().mockResolvedValue([]) },
   });

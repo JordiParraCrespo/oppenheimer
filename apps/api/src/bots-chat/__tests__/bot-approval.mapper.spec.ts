@@ -12,7 +12,7 @@ describe('BotApprovalMapper.toWorkspaceResponse', () => {
       organizationId: 'org-1',
       botId: 'bot-1',
       turnId: 'turn-1',
-      tool: 'start_session',
+      tool: 'sessions_start',
       input: { task: 'Fix it' },
       summary: 'Start Claude Code',
     });

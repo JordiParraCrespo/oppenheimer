@@ -55,9 +55,9 @@ async function setup(turn: BotTurnEntity) {
 
 const ack = { type: 'text.done', text: 'On it, checking your sessions.' } as const;
 const call = (callId: string) =>
-  ({ type: 'tool.started', callId, name: 'list_sessions', input: {} }) as const;
+  ({ type: 'tool.started', callId, name: 'sessions_list', input: {} }) as const;
 const done = (callId: string) =>
-  ({ type: 'tool.finished', callId, name: 'list_sessions', output: '3', isError: false }) as const;
+  ({ type: 'tool.finished', callId, name: 'sessions_list', output: '3', isError: false }) as const;
 
 describe('BotChannelAsItGoesFactory', () => {
   // Breaks if the acknowledgement waits for the work to end (the two silent

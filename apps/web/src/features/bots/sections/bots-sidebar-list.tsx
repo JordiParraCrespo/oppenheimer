@@ -47,7 +47,8 @@ import { PinnedBots } from './pinned-bots';
  */
 export function BotsSidebarList() {
   const { t } = useTranslation();
-  const { bots, groups, error } = useSuspenseBotsAndGroups();
+  // `stoppedShort`: more bots or groups than the walk reads, or a page of it failed.
+  const { bots, groups, stoppedShort, error } = useSuspenseBotsAndGroups();
   const [query, setQuery] = useState('');
   const [closed, setClosed] = useState<string[]>([]);
   const term = query.trim();
@@ -87,6 +88,11 @@ export function BotsSidebarList() {
         <BotsFilterMenu bots={bots} hidden={hidden} onShownChange={setShown} onShowAll={showAll} />
       </div>
       <ErrorAlert error={error} fallback={t('bots.sidebar.loadFailed')} className="mx-3 mb-2" />
+      <ErrorAlert
+        error={stoppedShort}
+        fallback={t('bots.sidebar.loadFailed')}
+        className="mx-3 mb-2"
+      />
       <ErrorAlert
         error={botError}
         fallback={t('bots.sidebar.moveFailed')}

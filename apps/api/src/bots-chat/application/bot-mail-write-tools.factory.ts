@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
@@ -5,6 +6,7 @@ import {
   type BotMailDraft,
   MAIL_RECIPIENTS_MAX,
   MAIL_SCHEDULE_MAX_DAYS,
+  MAIL_SENDS_PER_DAY,
   type MailPlan,
   mailPlanSchema,
 } from '@oppenheimer/shared';
@@ -31,6 +33,7 @@ import {
   sendSummary,
 } from '../bot-mail-tool.mapper';
 import { promptText } from '../domain/bot-prompt-text.policy';
+import { uuidV5 } from '../domain/bot-routine.policy';
 import { formatToolList, formatToolTime } from '../domain/bot-tool-text.policy';
 import { BotMailAccountsResolver } from './bot-mail-accounts.resolver';
 import { BotMailChatFilesResolver } from './bot-mail-chat-files.resolver';
@@ -41,7 +44,12 @@ import {
   type BotToolDefinition,
   BotToolRefusal,
   defineBotTool,
+  toolLimit,
 } from './bot-tool.factory';
+
+/** Sends one list_sent_mail call shows at most, and when it names no limit. */
+const SENT_MAIL_LIMIT_MAX = 50;
+const SENT_MAIL_LIMIT_DEFAULT = 20;
 
 const account = z.string().trim().min(1).max(320).describe(promptText('mail/tools-write.account'));
 const recipients = z
@@ -50,7 +58,7 @@ const recipients = z
   .default([])
   .describe(promptText('mail/tools-write.recipients'));
 
-/** What a message is, as create_draft, update_draft and send_mail take it. */
+/** What a message is, as create_draft, update_draft and mail_send take it. */
 const message = z.object({
   account,
   kind: z
@@ -120,7 +128,6 @@ export class BotMailWriteToolsFactory implements BotToolArea {
       this.updateDraft(),
       this.deleteDraft(),
       this.sendMail(),
-      this.sendDraft(),
       this.scheduleMail(),
       this.cancelScheduled(),
       this.listSent(),
@@ -131,7 +138,9 @@ export class BotMailWriteToolsFactory implements BotToolArea {
     return defineBotTool({
       name: 'create_draft',
       scope: 'mail:write',
-      description: promptText('mail/tools-write.create-draft'),
+      description: promptText('mail/tools-write.create-draft', {
+        mailRecipientsMax: String(MAIL_RECIPIENTS_MAX),
+      }),
       input: message,
       run: async (input, context) => {
         const planned = await this.plan(input, context);
@@ -151,7 +160,9 @@ export class BotMailWriteToolsFactory implements BotToolArea {
     return defineBotTool({
       name: 'update_draft',
       scope: 'mail:write',
-      description: promptText('mail/tools-write.update-draft'),
+      description: promptText('mail/tools-write.update-draft', {
+        mailRecipientsMax: String(MAIL_RECIPIENTS_MAX),
+      }),
       input: message.extend({
         draft_id: z
           .string()
@@ -213,25 +224,49 @@ export class BotMailWriteToolsFactory implements BotToolArea {
     });
   }
 
+  /**
+   * One send for a message written in the call or a draft already in Gmail:
+   * `draft_id` sends that draft as it stands, else the message fields are the
+   * message. Either way the card stores the plan, and a yes sends that.
+   */
   private sendMail(): BotToolDefinition {
     return this.sending({
-      name: 'send_mail',
-      description: promptText('mail/tools-write.send-mail', {
+      name: 'mail_send',
+      description: promptText('mail/tools-write.mail-send', {
         mailRecipientsMax: String(MAIL_RECIPIENTS_MAX),
+        mailSendsPerDay: String(MAIL_SENDS_PER_DAY),
       }),
-      input: message.extend({ plan }),
-      planOf: (input, context) => this.plan(input, context),
+      input: message.partial({ body: true }).extend({
+        draft_id: z
+          .string()
+          .trim()
+          .min(1)
+          .max(100)
+          .optional()
+          .describe(promptText('mail/tools-write.mail-send-draft-id')),
+        plan,
+      }),
+      planOf: (input, context) => {
+        if (input.draft_id) {
+          return this.draftPlan({ account: input.account, draft_id: input.draft_id }, context);
+        }
+        if (input.body === undefined) {
+          throw new BotToolRefusal(promptText('mail/tools-write.mail-send-needs-body'));
+        }
+        return this.plan({ ...input, body: input.body }, context);
+      },
     });
   }
 
   private scheduleMail(): BotToolDefinition {
     return defineBotTool({
       name: 'schedule_mail',
-      asks: 'card',
+      asks: 'pinned',
       perCallOnly: true,
       scope: 'mail:write',
       description: promptText('mail/tools-write.schedule-mail', {
         mailScheduleMaxDays: String(MAIL_SCHEDULE_MAX_DAYS),
+        mailRecipientsMax: String(MAIL_RECIPIENTS_MAX),
       }),
       input: message.partial({ body: true }).extend({
         send_at: z
@@ -256,7 +291,7 @@ export class BotMailWriteToolsFactory implements BotToolArea {
       summarize: (input, context) =>
         `At ${formatToolTime(new Date(input.send_at), context.timeZone)}: ${sendSummary(storedPlan(input.plan))}`,
       run: async (input, context) => {
-        const approvalId = approvedCard(context, 'scheduled', 'schedule_mail');
+        const approvalId = sendKeyOf(context);
         const planned = storedPlan(input.plan);
         const id = await this.commandBus.execute<ScheduleMailCommand, AggregateID>(
           new ScheduleMailCommand({
@@ -296,28 +331,12 @@ export class BotMailWriteToolsFactory implements BotToolArea {
     });
   }
 
-  private sendDraft(): BotToolDefinition {
-    return this.sending({
-      name: 'send_draft',
-      description: promptText('mail/tools-write.send-draft'),
-      input: z.object({
-        account,
-        draft_id: z
-          .string()
-          .trim()
-          .min(1)
-          .max(100)
-          .describe(promptText('mail/tools-write.update-draft-draft-id')),
-        plan,
-      }),
-      planOf: (input, context) => this.draftPlan(input, context),
-    });
-  }
-
   /**
-   * A tool that sends: it asks under every preset, the card stores the plan
-   * `planOf` makes, and a yes sends that plan and nothing else, once. The send
-   * tools differ only in where the plan comes from.
+   * A tool that sends: it asks under Ask and Auto, the card stores the plan
+   * `planOf` makes, and a yes sends that plan and nothing else, once. Under
+   * Full access it raises no card and sends the plan `planOf` made for the
+   * call, never one the model wrote. The send tools differ only in where the
+   * plan comes from.
    */
   private sending<Input extends z.ZodType<{ plan?: Record<string, unknown> }>>(tool: {
     name: string;
@@ -327,14 +346,14 @@ export class BotMailWriteToolsFactory implements BotToolArea {
   }): BotToolDefinition {
     return defineBotTool({
       name: tool.name,
-      asks: 'card',
+      asks: 'pinned',
       perCallOnly: true,
       scope: 'mail:write',
       description: tool.description,
       input: tool.input,
       normalize: async (input, context) => ({ ...input, plan: await tool.planOf(input, context) }),
       summarize: (input) => sendSummary(storedPlan(input.plan)),
-      run: async (input, context) => this.send(storedPlan(input.plan), context, tool.name),
+      run: async (input, context) => this.send(storedPlan(input.plan), context),
     });
   }
 
@@ -343,8 +362,14 @@ export class BotMailWriteToolsFactory implements BotToolArea {
       name: 'list_sent_mail',
       readOnly: true,
       scope: 'mail:read',
-      description: promptText('mail/tools-write.list-sent-mail'),
-      input: z.object({ limit: z.number().int().min(1).max(50).default(20) }),
+      description: promptText('mail/tools-write.list-sent-mail', {
+        sentMailLimitMax: String(SENT_MAIL_LIMIT_MAX),
+      }),
+      input: z.object({
+        limit: toolLimit(SENT_MAIL_LIMIT_MAX, SENT_MAIL_LIMIT_DEFAULT, (bounds) =>
+          promptText('mail/tools.limit', bounds),
+        ),
+      }),
       run: async (input, context) => {
         const sends = await this.queryBus.execute<FindSentMailQuery, MailSendEntity[]>(
           new FindSentMailQuery({ scope: context.owner, limit: input.limit }),
@@ -360,10 +385,9 @@ export class BotMailWriteToolsFactory implements BotToolArea {
 
   private async send(
     planned: MailPlan,
-    context: BotToolCallContext & { approvalId?: string },
-    tool: string,
+    context: BotToolCallContext & { approvalId?: string; callId?: string },
   ) {
-    const approvalId = approvedCard(context, 'sent', tool);
+    const approvalId = sendKeyOf(context);
     await this.commandBus.execute<SendMailCommand, AggregateID>(
       new SendMailCommand({
         scope: context.owner,
@@ -437,19 +461,17 @@ function requestOf(input: MessageInput): Omit<MailRequest, 'localFiles'> {
 }
 
 /**
- * The approval a mail write carries out: a yes on its card, or a refusal. A
- * write that always asks runs only from its card, never on its own.
+ * The key a send is claimed under, so a retry sends it once: the approval
+ * that carries it out, or, under Full access where no card is raised, the
+ * call in its turn.
  */
-function approvedCard(
-  context: { approvalId?: string },
-  done: 'sent' | 'scheduled',
-  tool: string,
-): string {
-  if (!context.approvalId) {
-    throw new BotToolRefusal(promptText('mail/tools-write.approved-card', { done, tool }));
-  }
-  return context.approvalId;
+function sendKeyOf(context: { approvalId?: string; turnId: string; callId?: string }): string {
+  if (context.approvalId) return context.approvalId;
+  return uuidV5(`${context.turnId}:${context.callId ?? randomUUID()}`, MAIL_SEND_KEY_NAMESPACE);
 }
+
+/** The RFC 4122 namespace of the keys of sends no card carried out. */
+const MAIL_SEND_KEY_NAMESPACE = '2b7e4f1a-8c3d-4e9b-a6f2-5d1c0e8b7a43';
 
 /** The plan the card stored; a call carried out without one is refused, never planned anew. */
 function storedPlan(stored: unknown): MailPlan {

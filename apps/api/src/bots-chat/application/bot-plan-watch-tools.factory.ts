@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  BOT_PLAN_WATCH_SCOPES,
   BOT_TASK_WAKE_DEFAULT,
   BOT_TASK_WAKE_EVENTS,
   type BotPlanWatchScope,
@@ -33,6 +34,11 @@ const eventsInput = z
     }),
   );
 
+const scopeInput = z
+  .enum(BOT_PLAN_WATCH_SCOPES)
+  .default('project')
+  .describe(promptText('plan/tools-watch.scope'));
+
 const purposeInput = z
   .string()
   .min(1)
@@ -41,7 +47,8 @@ const purposeInput = z
   .describe(promptText('plan/tools-watch.purpose'));
 
 /**
- * Following the plan: watch a project's tasks, or one milestone's, and stop.
+ * Following the plan: watch a project's tasks, or one milestone's, and stop,
+ * one tool each with the scope as a field.
  * `list_watches` lists them with the sessions and pull requests followed.
  * Neither asks, as `watch_session` does not: a watch only reads, wakes the bot
  * when a person or another agent changes a task, and can be undone. Only what
@@ -55,67 +62,37 @@ export class BotPlanWatchToolsFactory implements BotToolArea {
   constructor(private readonly watches: BotPlanWatchResolver) {}
 
   definitions(): readonly BotToolDefinition[] {
-    return [
-      this.watchProject(),
-      this.unwatchProject(),
-      this.watchMilestone(),
-      this.unwatchMilestone(),
-    ];
+    return [this.watch(), this.unwatch()];
   }
 
-  private watchProject(): BotToolDefinition {
+  private watch(): BotToolDefinition {
     return defineBotTool({
-      name: 'watch_project',
+      name: 'plan_watch',
       scope: 'tasks:read',
-      description: watchDescription('project', 'every task of a project'),
+      description: promptText('plan/tools-watch.plan-watch', {
+        subscriptionsPerBot: String(BOT_SUBSCRIPTIONS_PER_BOT),
+      }),
       input: z.object({
-        project_id: z.uuid().describe(promptText('plan/tools-watch.watch-project-project-id')),
+        scope: scopeInput,
+        id: z.uuid().describe(promptText('plan/tools-watch.plan-watch-id')),
         events: eventsInput,
         purpose: purposeInput,
       }),
       run: (input, context) =>
-        this.follow(context, 'project', input.project_id, input.events, input.purpose),
+        this.follow(context, input.scope, input.id, input.events, input.purpose),
     });
   }
 
-  private watchMilestone(): BotToolDefinition {
+  private unwatch(): BotToolDefinition {
     return defineBotTool({
-      name: 'watch_milestone',
+      name: 'plan_unwatch',
       scope: 'tasks:read',
-      description: watchDescription('milestone', promptText('plan/tools-watch.watch-milestone')),
+      description: promptText('plan/tools-watch.plan-unwatch'),
       input: z.object({
-        milestone_id: z.uuid().describe('The milestone to follow.'),
-        events: eventsInput,
-        purpose: purposeInput,
+        scope: scopeInput,
+        id: z.uuid().describe(promptText('plan/tools-watch.plan-unwatch-id')),
       }),
-      run: (input, context) =>
-        this.follow(context, 'milestone', input.milestone_id, input.events, input.purpose),
-    });
-  }
-
-  private unwatchProject(): BotToolDefinition {
-    return defineBotTool({
-      name: 'unwatch_project',
-      scope: 'tasks:read',
-      description: unwatchDescription('project'),
-      input: z.object({
-        project_id: z.uuid().describe(promptText('plan/tools-watch.unwatch-project-project-id')),
-      }),
-      run: (input, context) => this.stop(context, 'project', input.project_id),
-    });
-  }
-
-  private unwatchMilestone(): BotToolDefinition {
-    return defineBotTool({
-      name: 'unwatch_milestone',
-      scope: 'tasks:read',
-      description: unwatchDescription('milestone'),
-      input: z.object({
-        milestone_id: z
-          .uuid()
-          .describe(promptText('plan/tools-watch.unwatch-milestone-milestone-id')),
-      }),
-      run: (input, context) => this.stop(context, 'milestone', input.milestone_id),
+      run: (input, context) => this.stop(context, input.scope, input.id),
     });
   }
 
@@ -142,20 +119,9 @@ export class BotPlanWatchToolsFactory implements BotToolArea {
     id: string,
   ): Promise<string> {
     const removed = await this.watches.unwatch(context, scope, id);
-    return removed
-      ? `You no longer follow ${scope} ${id}.`
-      : `You were not following ${scope} ${id}.`;
+    return promptText(removed ? 'plan/tools-watch.unwatched' : 'plan/tools-watch.not-followed', {
+      scope,
+      id,
+    });
   }
-}
-
-function watchDescription(scope: BotPlanWatchScope, what: string): string {
-  return promptText('plan/tools-watch.watch-description', {
-    what,
-    scope,
-    subscriptionsPerBot: String(BOT_SUBSCRIPTIONS_PER_BOT),
-  });
-}
-
-function unwatchDescription(scope: BotPlanWatchScope): string {
-  return promptText('plan/tools-watch.unwatch-description', { scope });
 }

@@ -3,7 +3,8 @@
  * over the task as it stands, the key that makes a wake delivered twice one
  * turn, and the session's words fenced as data; and the stall check a few
  * minutes after a hand-off and the regular looks at a task still running that
- * follow it, one decision over the task as it stands.
+ * follow it, one decision over the task as it stands. What a look reads of the
+ * session and when the next one runs is `bot-session-look.policy.spec.ts`.
  * The handlers that act on the decisions are
  * `wake-subscribed-bot.command-handler.spec.ts` and
  * `check-stalled-session.command-handler.spec.ts`; the table's constraints
@@ -11,8 +12,8 @@
  */
 import { BOT_SESSION_WAKE_STATES, type BotSessionEvent } from '@oppenheimer/shared';
 import { failedWakeAsk } from '../domain/bot-recovery.policy';
+import { BOT_QUIET_CEILING_MS } from '../domain/bot-session-look.policy';
 import {
-  BOT_PROGRESS_CHECKS_PER_TASK,
   BOT_SUBSCRIPTION_WAKE_LIMIT,
   checkFor,
   knownStateOf,
@@ -192,19 +193,20 @@ describe('checkFor', () => {
     finding: { kind: 'stall', reason },
     next: true,
   });
+  const moved = { mark: 'm2', changed: true, quietMs: 0 };
   const look = (check: number, next = true) => ({
     kind: 'wake',
-    finding: { kind: 'progress', check },
+    finding: { kind: 'progress', check, seen: 'm2' },
     next,
   });
 
   // What breaks this: a session whose host is offline, or whose agent sits
   // at a trust prompt, leaving the bot silent until somebody asks.
   it('finds a task that never started, or whose agent was never seen working, stuck', () => {
-    expect(checkFor(subject(), 1, 1, task({ state: 'queued' }), host)).toEqual(
+    expect(checkFor(subject(), 1, 1, task({ state: 'queued' }), host, moved)).toEqual(
       stall('not_started'),
     );
-    expect(checkFor(subject(), 1, 1, task({ observedWorking: false }), host)).toEqual(
+    expect(checkFor(subject(), 1, 1, task({ observedWorking: false }), host, moved)).toEqual(
       stall('not_working'),
     );
   });
@@ -213,53 +215,118 @@ describe('checkFor', () => {
   // progress and never shows on a screen, reported as stuck.
   it('reads "never seen working" only off an interactive turn on a host', () => {
     const unseen = { observedWorking: false };
-    expect(checkFor(subject(), 1, 1, task({ ...unseen, drive: 'headless' }), host)).toEqual(
+    expect(checkFor(subject(), 1, 1, task({ ...unseen, drive: 'headless' }), host, moved)).toEqual(
       look(1),
     );
     const cloud = { closed: false, place: 'cloud' };
-    expect(checkFor(subject(), 1, 2, task(unseen), cloud)).toEqual(look(2));
-    expect(checkFor(subject(), 1, 1, task({ state: 'queued' }), cloud)).toEqual(
+    expect(checkFor(subject(), 1, 2, task(unseen), cloud, moved)).toEqual(look(2));
+    expect(checkFor(subject(), 1, 1, task({ state: 'queued' }), cloud, moved)).toEqual(
       stall('not_started'),
     );
   });
 
   // What breaks this: a bot that only hears back when the work ends, so an
-  // agent gone idle or off track sits unseen until the person asks.
-  it('looks at the progress of a task running, on every check, the last owing no more', () => {
-    expect(checkFor(subject(), 1, 1, task(), host)).toEqual(look(1));
-    expect(checkFor(subject(), 1, 3, task(), host)).toEqual(look(3));
-    expect(checkFor(subject(), 1, BOT_PROGRESS_CHECKS_PER_TASK, task(), host)).toEqual(
-      look(BOT_PROGRESS_CHECKS_PER_TASK, false),
-    );
+  // agent gone idle or off track sits unseen until the person asks; or a
+  // look that spends a turn on a session where nothing moved (#1342).
+  it('looks at a running task only when it moved since the last look', () => {
+    expect(checkFor(subject(), 1, 1, task(), host, moved)).toEqual(look(1));
+    expect(checkFor(subject(), 1, 30, task(), host, moved)).toEqual(look(30));
+    expect(
+      checkFor(subject(), 1, 3, task(), host, { mark: 'm1', changed: false, quietMs: 3_600_000 }),
+    ).toEqual({ kind: 'quiet', next: true });
+  });
+
+  // What breaks this: looks that never stop on a session left quiet, or a
+  // person who never hears that it went quiet.
+  // What breaks this: a task left waiting on a person, or on a host that
+  // stays offline, looked at every hour for ever.
+  it('stops the looks quietly after a day of a task waiting or stuck and already told', () => {
+    const quiet = { mark: 'm1', changed: false, quietMs: BOT_QUIET_CEILING_MS };
+    expect(checkFor(subject(), 1, 30, task({ state: 'requires_action' }), host, quiet)).toEqual({
+      kind: 'quiet',
+      next: false,
+    });
+    const told = subject({ lastTurn: 1, lastState: 'requires_action', wakes: 1 });
+    expect(checkFor(told, 1, 30, task({ state: 'queued' }), host, quiet)).toEqual({
+      kind: 'quiet',
+      next: false,
+    });
+  });
+
+  it('wakes once after a day with nothing new, and stages no more looks', () => {
+    const quiet = { mark: 'm1', changed: false, quietMs: BOT_QUIET_CEILING_MS };
+    expect(checkFor(subject(), 1, 9, task(), host, quiet)).toEqual({
+      kind: 'wake',
+      finding: { kind: 'quiet_day' },
+      next: false,
+    });
+  });
+
+  // A look a bot asked for with `check_in_minutes`, still queued when the
+  // field was cut, keeps its promise once and starts no chain of its own.
+  it('runs a look queued for a time the bot asked for once, moved or not', () => {
+    const asked = 29_000_000;
+    expect(
+      checkFor(subject(), 1, asked, task(), host, { mark: 'm1', changed: false, quietMs: 0 }),
+    ).toEqual({ kind: 'wake', finding: { kind: 'progress', check: asked }, next: false });
   });
 
   // What breaks this: the person told twice that the agent waits on them.
   it('stays quiet while the task waits on a person, and about a stall once they were asked', () => {
     const asked = subject({ lastTurn: 1, lastState: 'requires_action', wakes: 1 });
-    expect(checkFor(asked, 1, 2, task({ state: 'requires_action' }), host)).toEqual({
+    expect(checkFor(asked, 1, 2, task({ state: 'requires_action' }), host, moved)).toEqual({
       kind: 'quiet',
       next: true,
     });
-    expect(checkFor(asked, 1, 2, task({ observedWorking: false }), host)).toEqual({
+    expect(checkFor(asked, 1, 2, task({ observedWorking: false }), host, moved)).toEqual({
       kind: 'quiet',
       next: true,
     });
-    expect(checkFor(asked, 1, 3, task(), host)).toEqual(look(3));
+    expect(checkFor(asked, 1, 3, task(), host, moved)).toEqual(look(3));
   });
 
   it('ends its checks once the task is over, superseded, or the session closed', () => {
     for (const state of BOT_SESSION_WAKE_STATES.filter((state) => state !== 'requires_action')) {
-      expect(checkFor(subject(), 1, 2, task({ state }), host)).toEqual({ kind: 'skip' });
+      expect(checkFor(subject(), 1, 2, task({ state }), host, moved)).toEqual({ kind: 'skip' });
     }
-    expect(checkFor(subject(), 1, 2, task({ seq: 2 }), host)).toEqual({ kind: 'skip' });
-    expect(checkFor(subject({ watchedTurn: 2 }), 1, 2, task(), host)).toEqual({ kind: 'skip' });
-    expect(checkFor(subject({ lastTurn: 2, lastState: 'completed' }), 1, 2, task(), host)).toEqual({
+    expect(checkFor(subject(), 1, 2, task({ seq: 2 }), host, moved)).toEqual({ kind: 'skip' });
+    expect(checkFor(subject({ watchedTurn: 2 }), 1, 2, task(), host, moved)).toEqual({
       kind: 'skip',
     });
-    expect(checkFor(subject(), 1, 2, task(), { closed: true, place: 'host' })).toEqual({
+    expect(
+      checkFor(subject({ lastTurn: 2, lastState: 'completed' }), 1, 2, task(), host, moved),
+    ).toEqual({
       kind: 'skip',
     });
-    expect(checkFor(subject(), 1, 2, null, host)).toEqual({ kind: 'skip' });
+    expect(checkFor(subject(), 1, 2, task(), { closed: true, place: 'host' }, moved)).toEqual({
+      kind: 'skip',
+    });
+    expect(checkFor(subject(), 1, 2, null, host, moved)).toEqual({ kind: 'skip' });
+  });
+});
+
+describe('a cloud session waiting on input', () => {
+  // What breaks this: a bot answering, at Oppenheimer, a cloud session the
+  // person answers at its vendor (#1342: cloud sessions are watch-only).
+  it('tells the bot to give the person its link, not to answer it', () => {
+    const wake = (cloudLink: string | null): SessionWake => ({
+      subscriptionId: 'sub-1',
+      sessionId: 'session-1',
+      sessionName: 'Rate limit search',
+      purpose: null,
+      ends: false,
+      cloudLink,
+      cause: {
+        kind: 'state',
+        task: { seq: 1, state: 'requires_action', prompt: null, result: null, failureDetail: null },
+        state: 'requires_action',
+        silentPattern: null,
+      },
+    });
+    const cloud = sessionWakeText(wake('https://claude.ai/code/session_01Abc'));
+    expect(cloud).toContain('do not call answer_session or send_to_session');
+    expect(cloud).toContain('https://claude.ai/code/session_01Abc');
+    expect(sessionWakeText(wake(null))).not.toContain('answer_session');
   });
 });
 

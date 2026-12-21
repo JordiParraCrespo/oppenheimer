@@ -34,7 +34,7 @@ vi.mock('@oppenheimer/frontend-core/react', () => ({
 const state = vi.hoisted(() => ({ send: vi.fn() }));
 
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
-  useBots: () => ({ data: undefined }),
+  useBotOptions: () => ({ data: undefined }),
   useBotActiveTurn: () => null,
   useBotSuggestion: () => null,
   useBotWaitingMessages: () => [],

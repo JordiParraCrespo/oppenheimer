@@ -101,7 +101,7 @@ export const releaseWeek: BotRecording = {
               event: {
                 kind: 'approval',
                 outcome: 'approved',
-                tool: 'start_session',
+                tool: 'sessions_start',
                 summary: 'Run the release checklist',
                 sessionId: 'sess-42',
               },
@@ -109,7 +109,7 @@ export const releaseWeek: BotRecording = {
           ),
           message('m5', 't2', 'activity', '', '2026-10-28T11:00:05.000Z', {
             steps: [
-              step('c3', 'start_session', { prompt: 'Run the checklist' }, 'Started sess-42', {
+              step('c3', 'sessions_start', { prompt: 'Run the checklist' }, 'Started sess-42', {
                 sessionId: 'sess-42',
               }),
             ],

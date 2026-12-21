@@ -1,8 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
-import { TASK_BLOCKED_REASON_MAX, TASK_NOTES_MAX, TASK_TITLE_MAX } from '@oppenheimer/shared';
+import {
+  PAGINATION,
+  PROJECTS_QUERY_MAX,
+  TASK_BLOCKED_REASON_MAX,
+  TASK_NOTES_MAX,
+  TASK_TITLE_MAX,
+} from '@oppenheimer/shared';
 import { type ProjectPlanSummary, totalPlan } from '@oppenheimer/shared/plan';
 import { z } from 'zod/v4';
+import type { ProjectListPage } from '../../projects/database/project.repository.port';
 import type { ProjectEntity } from '../../projects/domain/project.entity';
 import { FindProjectQuery } from '../../projects/queries/find-project/find-project.query';
 import { FindProjectsQuery } from '../../projects/queries/find-projects/find-projects.query';
@@ -18,6 +25,8 @@ import {
   botActor,
   COLUMN_NAMES,
   calendarDate,
+  columnLegend,
+  DEFAULT_COLUMN,
   describeProject,
   describeProjectInFull,
   describeSummary,
@@ -25,20 +34,27 @@ import {
   describeTaskInFull,
   dueTimeHasDate,
   expectedVersionInput,
+  notesInput,
   priorityInput,
   statusInput,
+  TASKS_LIMIT_DEFAULT,
   TASKS_LIMIT_MAX,
   timeOfDay,
+  titleInput,
   todayIn,
 } from '../bot-plan-tool.mapper';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import { formatToolList } from '../domain/bot-tool-text.policy';
+import { projectsByIds } from './bot-project-reads.resolver';
 import {
   type BotToolArea,
   type BotToolCallContext,
   type BotToolDefinition,
   defineBotTool,
 } from './bot-tool.factory';
+
+/** The projects `list_projects` names unless asked for another number. */
+const PROJECTS_LIMIT_DEFAULT = 25;
 
 /**
  * Projects and the plan, the tools that run without asking: reading projects,
@@ -75,24 +91,45 @@ export class BotPlanToolsFactory implements BotToolArea {
       name: 'list_projects',
       readOnly: true,
       scope: 'projects:read',
-      description: promptText('plan/tools.list-projects'),
+      description: promptText('plan/tools.list-projects', {
+        projectsLimitMax: String(PAGINATION.MAX_LIMIT),
+      }),
       input: z.object({
         include_archived: z
           .boolean()
           .default(false)
           .describe(promptText('plan/tools.list-projects-include-archived')),
+        query: z
+          .string()
+          .trim()
+          .max(PROJECTS_QUERY_MAX)
+          .optional()
+          .describe(promptText('plan/tools.list-projects-query')),
+        limit: z.number().int().min(1).max(PAGINATION.MAX_LIMIT).default(PROJECTS_LIMIT_DEFAULT),
       }),
       run: async (input, context) => {
-        const projects = await this.queryBus.execute<FindProjectsQuery, ProjectEntity[]>(
+        // The first page, at the limit asked: the database searches and counts.
+        const page = await this.queryBus.execute<FindProjectsQuery, ProjectListPage>(
           new FindProjectsQuery({
             scope: context.owner,
-            includeArchived: input.include_archived,
+            filter: {
+              includeArchived: input.include_archived,
+              ...(input.query ? { q: input.query } : {}),
+            },
+            limit: input.limit,
           }),
         );
         return formatToolList(
           'Projects',
-          projects.map((project) => describeProject(project, context)),
-          promptText('plan/tools.list-projects-there-projects-task'),
+          page.items.map((project) => describeProject(project, context)),
+          input.query
+            ? promptText('plan/tools.list-projects-no-match')
+            : promptText('plan/tools.list-projects-there-projects-task'),
+          {
+            shown: page.items.length,
+            total: page.total,
+            hint: promptText('plan/tools.list-projects-hint'),
+          },
         );
       },
     });
@@ -129,10 +166,23 @@ export class BotPlanToolsFactory implements BotToolArea {
             .uuid()
             .optional()
             .describe(promptText('plan/tools.list-tasks-milestone-id')),
-          status: statusInput.optional(),
+          status: statusInput
+            .optional()
+            .describe(promptText('plan/tools.list-tasks-status', { columns: columnLegend() })),
           due_from: calendarDate.optional().describe(promptText('plan/tools.list-tasks-due-from')),
           due_to: calendarDate.optional().describe(promptText('plan/tools.list-tasks-due-to')),
-          limit: z.number().int().min(1).max(TASKS_LIMIT_MAX).default(25),
+          limit: z
+            .number()
+            .int()
+            .min(1)
+            .max(TASKS_LIMIT_MAX)
+            .default(TASKS_LIMIT_DEFAULT)
+            .describe(
+              promptText('plan/tools.list-tasks-limit', {
+                tasksLimitMax: String(TASKS_LIMIT_MAX),
+                tasksLimitDefault: String(TASKS_LIMIT_DEFAULT),
+              }),
+            ),
         })
         .refine((value) => !value.due_from || !value.due_to || value.due_from <= value.due_to, {
           path: ['due_to'],
@@ -169,7 +219,7 @@ export class BotPlanToolsFactory implements BotToolArea {
       readOnly: true,
       scope: 'tasks:read',
       description: promptText('plan/tools.get-task'),
-      input: z.object({ task_id: z.uuid().describe('A task id from list_tasks.') }),
+      input: z.object({ task_id: z.uuid().describe(promptText('plan/tools.task-id')) }),
       run: async (input, context) => {
         const task = await this.readTask(input.task_id, context);
         return describeTaskInFull(task, context);
@@ -187,23 +237,24 @@ export class BotPlanToolsFactory implements BotToolArea {
         project_id: z.uuid().optional().describe(promptText('plan/tools.plan-summary-project-id')),
       }),
       run: async (input, context) => {
-        const [summaries, projects] = await Promise.all([
-          this.queryBus.execute<FindPlanSummaryQuery, ProjectPlanSummary[]>(
-            new FindPlanSummaryQuery({
-              scope: context.owner,
-              projectId: input.project_id,
-              today: todayIn(context.timeZone),
-            }),
-          ),
-          this.queryBus.execute<FindProjectsQuery, ProjectEntity[]>(
-            new FindProjectsQuery({ scope: context.owner, includeArchived: true }),
-          ),
-        ]);
+        const summaries = await this.queryBus.execute<FindPlanSummaryQuery, ProjectPlanSummary[]>(
+          new FindPlanSummaryQuery({
+            scope: context.owner,
+            projectId: input.project_id,
+            today: todayIn(context.timeZone),
+          }),
+        );
         if (summaries.length === 0) {
           return input.project_id
             ? promptText('plan/tools.plan-summary-project-has-tasks')
             : promptText('plan/tools.plan-summary-plan-empty-project');
         }
+        // Only the projects the summaries name, read by id.
+        const projects = await projectsByIds(
+          this.queryBus,
+          context.owner,
+          summaries.map((summary) => summary.projectId),
+        );
         const names = new Map(projects.map((project) => [project.id, project.name]));
         const totals = totalPlan(summaries);
         const head = promptText('plan/tools.plan-summary-plan-tasks-done', {
@@ -232,15 +283,26 @@ export class BotPlanToolsFactory implements BotToolArea {
       }),
       input: z
         .object({
-          title: z.string().trim().min(1).max(TASK_TITLE_MAX).describe('What the work is.'),
-          notes: z.string().max(TASK_NOTES_MAX).optional().describe('Details, in Markdown.'),
-          status: statusInput.default('todo'),
+          title: titleInput.describe(
+            promptText('plan/tools.create-task-title', { taskTitleMax: String(TASK_TITLE_MAX) }),
+          ),
+          notes: notesInput
+            .optional()
+            .describe(
+              promptText('plan/tools.create-task-notes', { taskNotesMax: String(TASK_NOTES_MAX) }),
+            ),
+          status: statusInput.default(DEFAULT_COLUMN).describe(
+            promptText('plan/tools.create-task-status', {
+              columns: columnLegend(),
+              defaultColumn: DEFAULT_COLUMN,
+            }),
+          ),
           project_id: z.uuid().optional().describe(promptText('plan/tools.create-task-project-id')),
           milestone_id: z
             .uuid()
             .optional()
             .describe(promptText('plan/tools.create-task-milestone-id')),
-          due_date: calendarDate.optional().describe('A calendar day, YYYY-MM-DD.'),
+          due_date: calendarDate.optional().describe(promptText('plan/tools.create-task-due-date')),
           due_time: timeOfDay.optional().describe(promptText('plan/tools.create-task-due-time')),
           priority: priorityInput.optional(),
         })
@@ -280,10 +342,14 @@ export class BotPlanToolsFactory implements BotToolArea {
       }),
       input: z
         .object({
-          task_id: z.uuid().describe('A task id from list_tasks.'),
+          task_id: z.uuid().describe(promptText('plan/tools.task-id')),
           expected_version: expectedVersionInput,
-          title: z.string().trim().min(1).max(TASK_TITLE_MAX).optional(),
-          notes: z.string().max(TASK_NOTES_MAX).optional().describe('Replaces the notes whole.'),
+          title: titleInput
+            .optional()
+            .describe(
+              promptText('plan/tools.update-task-title', { taskTitleMax: String(TASK_TITLE_MAX) }),
+            ),
+          notes: notesInput.optional().describe(promptText('plan/tools.update-task-notes')),
           project_id: z.uuid().optional().describe(promptText('plan/tools.update-task-project-id')),
           milestone_id: z
             .uuid()
@@ -294,8 +360,14 @@ export class BotPlanToolsFactory implements BotToolArea {
             .nullable()
             .optional()
             .describe(promptText('plan/tools.update-task-due-date')),
-          due_time: timeOfDay.nullable().optional().describe('HH:MM, or null to clear.'),
-          priority: priorityInput.nullable().optional(),
+          due_time: timeOfDay
+            .nullable()
+            .optional()
+            .describe(promptText('plan/tools.update-task-due-time')),
+          priority: priorityInput
+            .nullable()
+            .optional()
+            .describe(promptText('plan/tools.update-task-priority')),
           blocked_reason: z
             .string()
             .trim()
@@ -303,7 +375,11 @@ export class BotPlanToolsFactory implements BotToolArea {
             .max(TASK_BLOCKED_REASON_MAX)
             .nullable()
             .optional()
-            .describe(promptText('plan/tools.update-task-blocked-reason')),
+            .describe(
+              promptText('plan/tools.update-task-blocked-reason', {
+                taskBlockedReasonMax: String(TASK_BLOCKED_REASON_MAX),
+              }),
+            ),
         })
         .refine(
           (value) =>
@@ -356,7 +432,7 @@ export class BotPlanToolsFactory implements BotToolArea {
       scope: 'tasks:write',
       description: promptText('plan/tools.move-task'),
       input: z.object({
-        task_id: z.uuid().describe('A task id from list_tasks.'),
+        task_id: z.uuid().describe(promptText('plan/tools.task-id')),
         status: statusInput,
         after_task_id: z
           .uuid()

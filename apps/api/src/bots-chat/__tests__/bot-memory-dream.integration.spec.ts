@@ -316,4 +316,23 @@ describe('BotMemoryDreamRepository (integration)', () => {
     expect(staged).toHaveLength(1);
     expect(await dreams.stageDream(organizationId, ada.id, 0, null)).toBe(true);
   });
+
+  it('claims the curator’s day on the bot, apart from the dream’s, so a second turn stages none', async () => {
+    const ada = await createBot();
+    const day = 24 * 60 * 60 * 1000;
+    const timing = { intervalMs: day, delayMs: 30 * 60 * 1000 };
+
+    expect(await dreams.stageCuration(organizationId, ada.id, timing, null)).toBe(true);
+    expect(await dreams.stageCuration(organizationId, ada.id, timing, null)).toBe(false);
+    const staged: { eventName: string; availableAt: Date }[] = await dataSource.query(
+      `SELECT "eventName", "availableAt" FROM outbox_message WHERE "aggregateId" = $1 AND topic = 'bot-dreams'`,
+      [ada.id],
+    );
+    expect(staged.map((row) => row.eventName)).toEqual(['curate-bot-skills']);
+    expect(new Date(staged[0].availableAt).getTime()).toBeGreaterThan(Date.now() + 20 * 60 * 1000);
+    // The dream's day and its count of memory writes are untouched.
+    expect((await dreams.weigh(organizationId, ada.id)).lastDreamAt).toBeNull();
+    expect(await dreams.stageDream(organizationId, ada.id, day, null)).toBe(true);
+    expect(await dreams.stageCuration(organizationId, randomUUID(), timing, null)).toBe(false);
+  });
 });

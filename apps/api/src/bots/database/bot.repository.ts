@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
+import { likeContains } from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import type { EntityManager, Repository } from 'typeorm';
@@ -12,11 +13,14 @@ import { BotResource } from '../bots.resource';
 import type { BotEntity } from '../domain/bot.entity';
 import type { Placement } from '../domain/bot.types';
 import type { BotDocumentEntity } from '../domain/bot-document.entity';
+import { comparableBotName } from '../domain/bot-list.policy';
 import { placeInOrder } from '../domain/bot-order.policy';
 import { BotOrmEntity } from './bot.orm-entity';
 import type {
   BotDeleteBinding,
   BotInsertOptions,
+  BotListFilter,
+  BotListPage,
   BotRepositoryPort,
   BotWriteOutcome,
 } from './bot.repository.port';
@@ -27,6 +31,9 @@ import { BotSkillOrmEntity } from './bot-skill.orm-entity';
 
 const FOREIGN_KEY_VIOLATION = '23503';
 const UNIQUE_VIOLATION = '23505';
+
+/** Matches no row: what an empty `ids` filter asks for. */
+export const NO_ID = '00000000-0000-0000-0000-000000000000';
 
 @Injectable()
 export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements BotRepositoryPort {
@@ -46,13 +53,46 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
   }
 
   async findAll(scope: AccessScope): Promise<BotEntity[]> {
-    // The Employees order, which every list of bots draws: the groups by
-    // their position, Ungrouped after them, each group's bots by position.
-    // The groups break a tie as `BotGroupRepository.findAll` does (position,
-    // createdAt, id), so this and the groups read the console sorts by never
-    // disagree, and a group's bots stay together. IDX_bot_group_position,
-    // and UQ_bot_group_organization_id for the join.
-    const records = await this.scopedQuery(scope)
+    const records = await this.employeesOrder(scope).getMany();
+    return records.map((record) => this.mapper.toDomain(record));
+  }
+
+  async findPage(
+    scope: AccessScope,
+    filter: BotListFilter,
+    offset: number,
+    limit: number,
+  ): Promise<BotListPage> {
+    const query = this.employeesOrder(scope);
+    if (filter.q) query.andWhere('bot.name ILIKE :pattern', { pattern: likeContains(filter.q) });
+    if (filter.ids) query.andWhere('bot.id IN (:...ids)', { ids: [...filter.ids, NO_ID] });
+    if (filter.names) {
+      // `comparableBotName` in SQL; the empty name is no bot's, so an empty list keeps none.
+      query.andWhere(
+        `REGEXP_REPLACE(REGEXP_REPLACE(LOWER(bot.name), '^[[:space:]]+|[[:space:]]+$', '', 'g'),
+          '[[:space:]_-]+', ' ', 'g') IN (:...names)`,
+        { names: [...filter.names.map(comparableBotName), ''] },
+      );
+    }
+    if (filter.createdByUserId) {
+      query.andWhere('bot.createdByUserId = :createdBy', { createdBy: filter.createdByUserId });
+    }
+    // Plain OFFSET and LIMIT: the join adds no rows, so no TypeORM paging subquery is needed.
+    const total = await query.clone().getCount();
+    const records = await query.offset(offset).limit(limit).getMany();
+    return { items: records.map((record) => this.mapper.toDomain(record)), total };
+  }
+
+  /**
+   * The Employees order, which every list of bots draws: the groups by their
+   * position, Ungrouped after them, each group's bots by position. The groups
+   * break a tie as `BotGroupRepository.findAll` does (position, createdAt,
+   * id), so this and the groups read the console sorts by never disagree, and
+   * a group's bots stay together. IDX_bot_group_position, and
+   * UQ_bot_group_organization_id for the join.
+   */
+  private employeesOrder(scope: AccessScope) {
+    return this.scopedQuery(scope)
       .leftJoin(
         BotGroupOrmEntity,
         'botGroup',
@@ -63,9 +103,7 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
       .addOrderBy('bot.groupId', 'ASC', 'NULLS LAST')
       .addOrderBy('bot.position', 'ASC')
       .addOrderBy('bot.createdAt', 'ASC')
-      .addOrderBy('bot.id', 'ASC')
-      .getMany();
-    return records.map((record) => this.mapper.toDomain(record));
+      .addOrderBy('bot.id', 'ASC');
   }
 
   async findOneById(scope: AccessScope, id: string): Promise<Option<BotEntity>> {

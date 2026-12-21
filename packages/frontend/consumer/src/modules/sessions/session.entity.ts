@@ -619,14 +619,3 @@ export function sessionAgentLabel(agent: SessionAgent): string {
 export function cloudProviderLabel(provider: CloudAgentProviderId): string {
   return CLOUD_AGENT_PROVIDER_LABELS[provider];
 }
-
-/**
- * A page of the closed sessions, newest activity first. `total` is how many
- * there are in all, counted on the first page only (a cursor page never
- * counts); `nextCursor` reads the page after it, null on the last.
- */
-export interface ClosedSessionsPage {
-  items: SessionEntity[];
-  total: number | null;
-  nextCursor: string | null;
-}

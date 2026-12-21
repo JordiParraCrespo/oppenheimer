@@ -1,4 +1,4 @@
-import { BOT_MESSAGE_MAX } from '@oppenheimer/shared';
+import { BOT_MESSAGE_MAX, BOTS_QUERY_MAX, PAGINATION } from '@oppenheimer/shared';
 import { z } from 'zod';
 import type { OppenheimerClient } from '../client';
 import { MAX_WAIT_SECONDS } from './sessions.tools';
@@ -61,16 +61,39 @@ export async function waitForTurn(
   }
 }
 
+/** `list_bots`'s arguments as `GET /bots` reads them. */
+export function listBotsQuery(args: { query?: string; page?: number; limit?: number }) {
+  return {
+    q: args.query?.trim() || undefined,
+    page: args.page,
+    limit: args.limit ?? 50,
+  };
+}
+
 export const botTools = [
   defineTool({
     name: 'list_bots',
     title: 'List bots',
     description:
-      'List the person’s bots (the console’s Employees): each one’s id, name, job description and model. A bot is a worker with its own memory and tools that can start sessions on hosts itself.',
+      'List the person’s bots (the console’s Employees) a page at a time, in the Employees order: each one’s id, name, job description and model in `data`; `meta.total` is how many match in all and `meta.totalPages` how many pages they fill. Pass `page` for the next one, or `query` (part of a name) to find one bot rather than reading every page. A bot is a worker with its own memory and tools that can start sessions on hosts itself.',
     requiredScopes: ['bots:read'],
-    inputSchema: z.object({}),
+    inputSchema: z.object({
+      query: z
+        .string()
+        .max(BOTS_QUERY_MAX)
+        .optional()
+        .describe('Only bots whose name contains this'),
+      page: z.number().int().min(1).optional().describe('1-based; the first without it'),
+      limit: z
+        .number()
+        .int()
+        .min(1)
+        .max(PAGINATION.MAX_LIMIT)
+        .optional()
+        .describe(`Page size, max ${PAGINATION.MAX_LIMIT}`),
+    }),
     annotations: { readOnlyHint: true, idempotentHint: true },
-    handler: (_args, { client }) => client.get('/bots'),
+    handler: (args, { client }) => client.get('/bots', listBotsQuery(args)),
   }),
 
   defineTool({

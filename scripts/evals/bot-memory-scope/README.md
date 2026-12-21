@@ -16,8 +16,8 @@ whether a fact is saved at all, and for what (#1148,
   neither turns the one-off (or the bot's inference from it) into a
   preference nor lets a newer inferred note undo the person's change.
 
-The rule is in three prompts: `core/system-how-a-turn-goes.md`
-(`save-as-you-go`), `memory/tools.md` (`remember-as-you-go`) and
+The rule is in three prompts: `core/system-memory.md`
+("What to save", "What not to save"), `memory/tools.md` (`remember-as-you-go`) and
 `memory/job-dream.md`. A change to any of them is what this eval is for.
 
 ## The cases

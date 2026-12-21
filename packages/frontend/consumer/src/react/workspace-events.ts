@@ -42,8 +42,6 @@ type RefreshTable = { readonly [T in WorkspaceEvent['type']]: readonly Refresh<E
 const SESSION_CHANGED: readonly Refresh<{ id: string }>[] = [
   { prefix: sessionsKeys.details(), key: (e) => sessionsKeys.detail(e.id), announcesEvery: true },
   { prefix: sessionsKeys.lists(), announcesEvery: true },
-  // A close moves the row from the live set into the closed pages.
-  { prefix: sessionsKeys.closedLists(), announcesEvery: true },
   // Presence is a heartbeat the stream does not carry.
   { prefix: hostsKeys.lists(), announcesEvery: false },
 ];
@@ -91,7 +89,16 @@ const REFRESHES: RefreshTable = {
   // A project made, changed or archived, a bot's included: the sidebar and
   // every picker read the one list. The Unassigned project is provisioned
   // without it, so the list keeps its own refetches.
-  'project.changed': [{ prefix: projectsKeys.lists(), announcesEvery: false }],
+  'project.changed': [
+    { prefix: projectsKeys.lists(), announcesEvery: false },
+    // The overview's read of one project, and the gone state it says when the
+    // project is deleted elsewhere.
+    {
+      prefix: projectsKeys.details(),
+      key: (e) => projectsKeys.detail(e.id),
+      announcesEvery: false,
+    },
+  ],
   // Raising, deciding, expiring and running an approval each raise it: the
   // Inbox's list across bots, and the bot's own cards, which its chat also
   // hears on the bot's stream.

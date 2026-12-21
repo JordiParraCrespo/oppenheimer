@@ -2,10 +2,10 @@
 // Does a bot launch a session the way the person asked?
 //
 // A person tells a bot "start it on Opus 5.5 at high effort" and expects that
-// session, not the host's default (`start_session`). Each case in `cases.json`
+// session, not the host's default (`sessions_start`). Each case in `cases.json`
 // is one such message. The runner sends it to a real bot on a running API,
 // exactly as the console's chat does, and reads the Needs input card the bot's
-// `start_session` call raises: the card is the server's own reading of the
+// `sessions_start` call raises: the card is the server's own reading of the
 // launch (model resolved from the catalog, effort, permission, base branch), so
 // a case passes when the card says what the person asked for, the call carries
 // the fields the case names and none it did not ask for. A case marked
@@ -65,7 +65,7 @@ export function grade(testCase, observed) {
     return { pass: failures.length === 0, failures };
   }
   if (!observed.card) {
-    failures.push(`no start_session card; the bot said: ${clip(observed.reply)}`);
+    failures.push(`no sessions_start card; the bot said: ${clip(observed.reply)}`);
     return { pass: false, failures };
   }
   const { input, summary } = observed.card;
@@ -134,9 +134,9 @@ async function observe(call, botId, content) {
     .filter((message) => message.role === 'assistant')
     .map((message) => message.content)
     .join('\n');
-  // A start_session step that names a session is one the bot started without asking.
+  // A sessions_start step that names a session is one the bot started without asking.
   const started = messages.some((message) =>
-    (message.steps ?? []).some((step) => step.name === 'start_session' && step.sessionId),
+    (message.steps ?? []).some((step) => step.name === 'sessions_start' && step.sessionId),
   );
   const timedOut = !card && Date.now() >= deadline;
   return {

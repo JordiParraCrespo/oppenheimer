@@ -161,6 +161,22 @@ describe('the scope chips', () => {
     expect(options.map((option) => option.textContent)).toEqual(['release', 'develop', 'main']);
   });
 
+  it('keeps naming a branch picked past the page the API answered, and says how many it left out', () => {
+    render(
+      <BranchSelect
+        branches={['main', 'develop'].map((value) => ({ value, label: value }))}
+        value="release-9"
+        onValueChange={vi.fn()}
+        more={298}
+      />,
+    );
+
+    const popup = openChip('common.launch.branch.label');
+    const options = within(popup).getAllByRole('option');
+    expect(options.map((option) => option.textContent)).toEqual(['release-9', 'main', 'develop']);
+    expect(within(popup).getByText('common.repositoryPicker.branchesMore')).toBeDefined();
+  });
+
   it('is greyed out only when the screen says so', () => {
     render(
       <PlaceSelect

@@ -1,4 +1,4 @@
-import { useProjects } from '@oppenheimer/frontend-consumer/react';
+import { useProjectsBySlugs } from '@oppenheimer/frontend-consumer/react';
 import { projectIdsOfSlugs, projectSlugsOf } from '@oppenheimer/frontend-web';
 import { getRouteApi } from '@tanstack/react-router';
 import { type CalendarScope, shownStatuses } from '../lib/calendar-search';
@@ -16,7 +16,9 @@ export function useCalendarScope(): CalendarScope & { slugs: string[] } {
   const status = calendar.useSearch({ select: (search) => search.status });
   const origin = calendar.useSearch({ select: (search) => search.origin });
   const slugs = projectSlugsOf(project);
-  const { data: projectIds } = useProjects({ select: (rows) => projectIdsOfSlugs(slugs, rows) });
+  const { data: projectIds } = useProjectsBySlugs(slugs, {
+    select: (rows) => projectIdsOfSlugs(slugs, rows),
+  });
   return {
     slugs,
     projectIds: slugs.length ? (projectIds ?? []) : undefined,

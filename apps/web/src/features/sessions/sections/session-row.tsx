@@ -11,7 +11,11 @@ import {
   Folder,
   SquareTerminal,
 } from '@oppenheimer/design-system-web/icons';
-import { cloudProviderLabel, type SessionEntity } from '@oppenheimer/frontend-consumer';
+import {
+  cloudProviderLabel,
+  type ProjectEntity,
+  type SessionEntity,
+} from '@oppenheimer/frontend-consumer';
 import {
   useAcknowledgeSessionReport,
   useMoveSession,
@@ -23,7 +27,7 @@ import {
 import { compactAge, notifySuccess } from '@oppenheimer/frontend-web';
 import { Link, useRouterState } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
-import { type ComponentProps, type ReactNode, useState } from 'react';
+import { type ComponentProps, type ReactNode, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SessionRowMenu } from '../components/session-row-menu';
 import { useSessionPin } from '../hooks/use-session-pins';
@@ -33,6 +37,7 @@ import { type SessionGlyph, sessionGlyph } from '../lib/session-glyph';
 import { isWorking, rowAttentionFor, rowGlyphFor } from '../lib/session-run-state';
 import { clickPick } from '../lib/session-selection';
 import { foldedRowAttention } from '../lib/session-tree';
+import { MoveProjectPicker } from './move-project-picker';
 
 /** The row's lead glyph; the branch is the row's own default, a vendor's mark the session's own. */
 const GLYPHS: Record<Exclude<SessionGlyph, 'vendor'>, ReactNode> = {
@@ -139,10 +144,8 @@ export function SessionRow({
   });
   const selection = useSessionSelected(session.id);
   const [draft, setDraft] = useState<string | null>(null);
-  // The projects are read, not subscribed to: the move pane is the one thing
-  // that needs them, it is drawn only while the menu is up (and opening it
-  // renders the row), and a closed row then pays nothing when a project
-  // changes. The sidebar's own subscription keeps the list in the cache.
+  // The projects are read, not subscribed to: only a move's toast names one, and a closed row then
+  // pays nothing when a project changes. The move pane searches them itself while it is up.
   const projectsSnapshot = useProjectsSnapshot();
   // The toasts are the hooks' own, not `mutate`'s: a moved row lands in
   // another group, and the row that asked unmounts before the write settles.
@@ -155,10 +158,14 @@ export function SessionRow({
     },
     onError: onWrite,
   });
+  const movedTo = useRef<ProjectEntity | null>(null);
   const move = useMoveSession({
     onSuccess: (moved, { projectId }) => {
       onWrite(null);
-      const target = projectsSnapshot()?.find((project) => project.id === projectId);
+      // The pick, which may be past the walk of every project; else the walk.
+      const target =
+        (movedTo.current?.id === projectId ? movedTo.current : undefined) ??
+        projectsSnapshot()?.find((project) => project.id === projectId);
       const project = target?.isUnassigned ? t('projects.unassigned') : (target?.name ?? '');
       notifySuccess('sessionMoved', { name: moved.name, project });
     },
@@ -280,12 +287,16 @@ export function SessionRow({
             onMove={(projectId) => move.mutate({ id: session.id, projectId })}
             onShare={session.isCloud ? undefined : () => onShare(session)}
             onDelete={() => onDelete(session)}
-            projects={(menu.open ? (projectsSnapshot() ?? []) : []).map((target) => ({
-              id: target.id,
-              name: target.name,
-              isUnassigned: target.isUnassigned,
-            }))}
-            currentProjectId={session.projectId}
+            moveList={(onPick) => (
+              <MoveProjectPicker
+                size="sm"
+                current={session.projectId}
+                onPick={(project) => {
+                  movedTo.current = project;
+                  onPick(project.id);
+                }}
+              />
+            )}
           />
         ) : undefined
       }

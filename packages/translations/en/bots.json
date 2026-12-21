@@ -459,6 +459,10 @@
         "ruleReview_other": "{{count}} rule reviews",
         "autoReview_one": "{{count}} auto review",
         "autoReview_other": "{{count}} auto reviews",
+        "skillReview_one": "{{count}} skill review",
+        "skillReview_other": "{{count}} skill reviews",
+        "skillCuration_one": "{{count}} skill tidy",
+        "skillCuration_other": "{{count}} skill tidies",
         "dream_one": "{{count}} memory tidy",
         "dream_other": "{{count}} memory tidies",
         "suggestion_one": "{{count}} suggested reply",
@@ -723,6 +727,20 @@
       "onlyBot": "Only the bot uses it",
       "loadFailed": "Could not load the skills.",
       "deleteFailed": "Could not delete the skill.",
+      "pin": "Pin {{name}}: tidying never archives or merges it",
+      "unpin": "Unpin {{name}}",
+      "pinned": "Pinned",
+      "updateFailed": "Could not change the skill.",
+      "allArchived": "Every skill is archived. Restore one below, or add a new one.",
+      "archived": {
+        "count_one": "Archived · {{count}}",
+        "count_other": "Archived · {{count}}",
+        "hint": "Put away because they went unused or were merged into another skill. The bot no longer sees them, and they still count toward its 50.",
+        "meta": "Archived {{date}}",
+        "restore": "Restore",
+        "restoreNamed": "Restore {{name}}",
+        "restoring": "Restoring…"
+      },
       "builtIn": {
         "count_one": "Built in · {{count}}",
         "count_other": "Built in · {{count}}",
@@ -919,7 +937,7 @@
       "preset": {
         "ask": "Tools you leave on their default follow Ask for approval: anything that reaches outside Oppenheimer asks first.",
         "auto": "Tools you leave on their default follow Auto: anything that reaches outside Oppenheimer goes to a reviewer first, which lets what you asked for run and leaves the rest to you. A tool you set to Ask always asks.",
-        "full": "Tools you leave on their default follow Full access: they run without asking, the ones that always ask included. Sending mail, and what you set to Ask or a rule asks for, still wait for your yes."
+        "full": "Tools you leave on their default follow Full access: they run without asking, sending mail and the ones that always ask included. Only what you set to Ask or a rule asks for still waits for your yes."
       },
       "decisions": {
         "allow": "Allow",
@@ -928,7 +946,7 @@
       },
       "decisionFor": "What {{tool}} does",
       "reset": "Default",
-      "perCall": "Every call asks: it is never allowed for good.",
+      "perCall": "Under Ask and Auto every call asks: it is never allowed for good.",
       "groups": {
         "self": "Itself",
         "sessions": "Sessions and hosts",

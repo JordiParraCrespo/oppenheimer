@@ -1,17 +1,28 @@
-import { FieldDescription } from '@oppenheimer/design-system-web';
+import { Button, FieldDescription } from '@oppenheimer/design-system-web';
 import { type BoardFilter, filingOf } from '@oppenheimer/frontend-consumer';
 import {
   useCreateTask,
   useDeleteTask,
+  useMilestone,
+  useProject,
+  useProjectsBySlugs,
   useSuspenseTaskDialog,
   useUpdateTask,
   useVoiceDictation,
 } from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
-import { ConfirmDialog, ErrorAlert, notifySuccess } from '@oppenheimer/frontend-web';
+import {
+  ConfirmDialog,
+  ErrorAlert,
+  notifySuccess,
+  UNASSIGNED_SLUG,
+} from '@oppenheimer/frontend-web';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { TaskEditorSkeleton } from '../components/task-editor-skeleton';
 import { TaskForm } from '../forms/task-form';
+import { useMilestoneFieldSearch } from '../hooks/use-milestone-field-search';
+import { useProjectFieldSearch } from '../hooks/use-project-field-search';
 import { useToday } from '../hooks/use-today';
 import { newTaskValues, type TaskFormOutput, taskValues } from '../lib/task-form';
 import { TaskSessionsRow } from './task-sessions-row';
@@ -40,6 +51,32 @@ export function TaskEditor({
   const voice = useVoiceDictation();
   const today = useToday();
   const { task, projects, milestones, error } = useSuspenseTaskDialog(taskId);
+  const projectSearch = useProjectFieldSearch();
+  // The task's milestone, or for a new task the one the board is filtered to, read by id: the
+  // walk of the milestones may have stopped before it.
+  const wanted = taskId ? (task?.milestoneId ?? undefined) : filter.milestoneId;
+  const filedUnder = useMilestone(wanted);
+  const walked = wanted !== undefined && milestones.some((row) => row.id === wanted);
+  const offered = filedUnder.data && !walked ? [...milestones, filedUnder.data] : milestones;
+  // The project the field starts on, read by id so it is named past the walk of every project.
+  const startsIn = task?.projectId ?? filedUnder.data?.projectId ?? filter.projectIds?.[0];
+  const filedInRead = useProject(startsIn);
+  const filedIn = filedInRead.data;
+  // A project past the walk the form starts on: until it is read, the field could not name it.
+  const needsFiledIn =
+    startsIn !== undefined && filedIn === undefined && !projects.some((row) => row.id === startsIn);
+  // A new task with no filter files under Unassigned, the oldest project, so the walk of the
+  // projects (newest first) may stop before it: read it by its address name then.
+  const walkedUnassigned = projects.find((row) => row.isUnassigned);
+  const needsUnassigned = !taskId && !wanted && !filter.projectIds?.length && !walkedUnassigned;
+  const unassignedRead = useProjectsBySlugs(needsUnassigned ? [UNASSIGNED_SLUG] : []);
+  const readUnassigned = unassignedRead.isPlaceholderData
+    ? undefined
+    : unassignedRead.data?.find((row) => row.isUnassigned);
+  // The Milestone field searches the API within the project the form starts on.
+  const milestoneSearch = useMilestoneFieldSearch(
+    startsIn ?? (walkedUnassigned ?? readUnassigned)?.id,
+  );
   const [deleting, setDeleting] = useState(false);
   // Only Remove from TODO pressed in this dialog, not a copy of the task's flag, which another
   // writer may change while it is open: the row shows the live flag, and Save sends `offTodo`
@@ -69,12 +106,49 @@ export function TaskEditor({
       </>
     );
 
-  const unassigned = projects.find((row) => row.isUnassigned);
+  // A new task files under the filter's milestone's project, and a task filed under a milestone
+  // past the walk names it only once it is read, so the form waits for it: values that changed
+  // once it answered would reset what was typed.
+  if (wanted !== undefined && !walked && filedUnder.isPending)
+    return <TaskEditorSkeleton existing={Boolean(task)} />;
+  // The same for Unassigned, when the walk stopped before it.
+  if (needsUnassigned && !readUnassigned && unassignedRead.isFetching)
+    return <TaskEditorSkeleton existing={false} />;
+  // And for the project it starts on, past the walk.
+  if (needsFiledIn && filedInRead.isPending) return <TaskEditorSkeleton existing={Boolean(task)} />;
+  // Any of these reads failing would draw the form filed elsewhere, so the dialog says so instead.
+  const filingRead =
+    wanted !== undefined && !walked && filedUnder.isError && !filedUnder.data
+      ? filedUnder
+      : needsUnassigned && !readUnassigned && unassignedRead.isError
+        ? unassignedRead
+        : needsFiledIn && filedInRead.isError
+          ? filedInRead
+          : undefined;
+  if (filingRead)
+    return (
+      <ErrorAlert
+        error={filingRead.error}
+        fallback={t('tasks.dialog.loadFailed')}
+        action={
+          <Button variant="ghost" size="sm" onClick={() => void filingRead.refetch()}>
+            {t('common.retry')}
+          </Button>
+        }
+      />
+    );
+
+  // Unassigned may also be the project the form starts on, read by id past the walk.
+  const unassigned =
+    walkedUnassigned ?? readUnassigned ?? (filedIn?.isUnassigned ? filedIn : undefined);
   const choices = [
     ...(unassigned ? [{ id: unassigned.id, name: t('tasks.sidebar.unassigned') }] : []),
     ...projects.filter((row) => !row.isUnassigned),
+    ...(filedIn && !filedIn.isUnassigned && !projects.some((row) => row.id === filedIn.id)
+      ? [filedIn]
+      : []),
   ];
-  const filing = filingOf(filter, milestones, unassigned?.id);
+  const filing = filingOf(filter, offered, unassigned?.id);
   const values = task
     ? taskValues(task)
     : newTaskValues(filing.projectId ?? '', filing.milestoneId);
@@ -96,7 +170,9 @@ export function TaskEditor({
       <TaskForm
         values={values}
         projects={choices}
-        milestones={milestones}
+        projectSearch={projectSearch}
+        milestones={offered}
+        milestoneSearch={milestoneSearch}
         today={today}
         sessions={
           task ? (

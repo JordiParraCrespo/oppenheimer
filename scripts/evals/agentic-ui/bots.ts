@@ -83,9 +83,9 @@ const MAX_PARALLEL = 6;
 const MAX_TURNS = 8;
 const PRODUCTION = [
   'list_hosts',
-  'list_sessions',
+  'sessions_list',
   'get_session',
-  'start_session',
+  'sessions_start',
   'send_to_session',
 ];
 

@@ -2,7 +2,7 @@ import type { ProjectEntity } from '../../projects/domain/project.entity';
 import { planSession, sentTurnOf, sessionSummary } from '../bot-session-tool.mapper';
 
 /**
- * How `start_session` decides what to start, before anything is dispatched:
+ * How `sessions_start` decides what to start, before anything is dispatched:
  * the host falls back from the one named to the project's default to the
  * home host, the repository to the project's default, and a missing or
  * wrong part comes back as the sentence the model needs. The dispatch is

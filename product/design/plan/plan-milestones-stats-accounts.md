@@ -58,6 +58,16 @@ computed, as progress is. The timeline needs nothing new from the
 server: milestones with their counts (`GET /milestones`) and the
 project's % done, which the console already holds in `GET /tasks`.
 
+Since 2026-12-20 `GET /milestones` answers one page,
+`{ data, meta: { total, limit, nextCursor } }` (50 unless asked, 100 at
+most), oldest first by a keyset cursor, narrowed by `projectId` or
+`projectIds` and searched by name (`q`, `%` and `_` literal, 200
+characters at most); `GET /milestones/{id}` reads one. The timeline and
+the board walk every page up to a thousand milestones and say when they
+stopped short; the milestone filter and the task editor's picker ask the
+API as the name is typed and show a milestone picked off the page by its
+id; the plan's sidebar count is the API's total.
+
 Since 2026-12-03 a milestone also has an optional **start date**
 (`milestone."startDate"`), so it runs over days: the target date is its
 end, and when both are set the start is on or before it (the schemas, the

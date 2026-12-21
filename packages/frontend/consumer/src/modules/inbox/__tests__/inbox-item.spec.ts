@@ -111,7 +111,7 @@ function approval(id: string, minutesAgo: number, sessionId: string | null = nul
     new BotApprovalEntity(
       id,
       't-1',
-      'start_session',
+      'sessions_start',
       'Start a session',
       'pending',
       null,

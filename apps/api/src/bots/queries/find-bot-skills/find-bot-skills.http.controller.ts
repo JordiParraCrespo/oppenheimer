@@ -39,6 +39,7 @@ export class FindBotSkillsHttpController {
   @CheckPolicies({ action: 'read', subject: 'Bot' })
   @RequireScopes('bots:read')
   @ApiOperation({ summary: "Read a bot's skills", description: 'By name.' })
+  // Bounded: at most BOT_SKILLS_MAX (50) per bot, counted under a lock on insert
   @ApiResponse({ status: 200, type: [BotSkillResponseDto] })
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })
   async list(

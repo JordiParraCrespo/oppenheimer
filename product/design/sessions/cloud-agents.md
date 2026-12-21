@@ -709,7 +709,7 @@ automation's runs now pick **where** as New session does:
 ## Bots (2026-11-02)
 
 The owner asked that bots start every kind of cloud session, not only
-Claude Code's. `start_cloud_session` takes an `agent`: `claude-code` (the
+Claude Code's. `sessions_start` takes an `agent`: `claude-code` (the
 default) or `codex`, which a host starts through `POST /sessions`'s command
 with `cloud: true`, Codex with an optional environment; or `cursor`, which
 is `StartCloudSessionCommand` on the owner's own key with no host. They are
@@ -723,9 +723,9 @@ next vendor is a value there too (`../bots/bots.md` §4.2).
 2026-12-01: a Claude Code cloud start takes what the console's foot row
 takes, from a bot too: `model` (the catalog's, by id, name or family),
 `effort`, `permission` (`ask` or `auto`) and, for every cloud,
-`base_branch`, on `start_cloud_session` and on each entry of
-`start_cloud_sessions`. Nothing chosen sends no launch, so the cloud keeps
-its defaults (unlike `start_session`, nothing defaults to Auto). There is no
+`base_branch`, on `sessions_start` and on each entry of
+`sessions_start`. Nothing chosen sends no launch, so the cloud keeps
+its defaults (unlike `sessions_start`, nothing defaults to Auto). There is no
 `full`: Claude Code refuses to create a cloud session that bypasses
 permissions ("a cloud session cannot bypass permissions"), and its
 `--cloud` forwards only `acceptEdits`, `plan`, `default` and `auto`, so the
@@ -799,7 +799,7 @@ a cloud session is a place, not a mode of a host session.
   plan fails as `SESS_025`; any other refusal is `SESS_024`, in the CLI's words.
 - **Files** go as links in the task, as for every host cloud; whether a remote
   agent can fetch them is part of the live check.
-- **Not for the bots yet.** `start_cloud_session` keeps Claude Code's and
+- **Not for the bots yet.** `sessions_start` keeps Claude Code's and
   Codex's clouds; Antigravity's joins once it has been watched live and an
   eval covers it.
 - **Not yet watched live.** Everything above is read off agy 1.5.23's

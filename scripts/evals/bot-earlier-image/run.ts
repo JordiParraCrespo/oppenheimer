@@ -132,7 +132,7 @@ function peerTools(): EvalTool[] {
   return [
     {
       name: 'list_bots',
-      description: promptText('bots/tools.list-bots'),
+      description: promptText('bots/tools.list-bots', { botsLimitMax: '100' }),
       inputSchema: { type: 'object', additionalProperties: false, properties: {} },
       run: async () => ({
         content: `Bots:\n- ${PEER_BOT.id} "${PEER_BOT.name}" [Product manager for ResetOwl: keeps its plan and feedback]`,
