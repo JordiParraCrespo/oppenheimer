@@ -1,8 +1,11 @@
+import { Logger } from '@nestjs/common';
+import { AppError } from '@oppenheimer/backend-core';
 import type { MailPlan } from '@oppenheimer/shared';
 import type { GmailCallResolver } from '../../../application/gmail-call.resolver';
 import type { MailComposeResolver } from '../../../application/mail-compose.resolver';
 import type { MailSendRepositoryPort } from '../../../database/mail-send.repository.port';
 import { GmailConnectionEntity } from '../../../domain/gmail-connection.entity';
+import { MailErrors } from '../../../domain/mail.errors';
 import { MailSendEntity } from '../../../domain/mail-send.entity';
 import type { GmailProviderPort } from '../../../infrastructure/gmail-provider.port';
 import { SendDueMailCommand } from '../send-due-mail.command';
@@ -13,7 +16,9 @@ import { SendDueMailCommandHandler } from '../send-due-mail.command-handler';
  * claimed before Gmail is asked, one another writer claimed or cancelled first
  * is skipped, the stored plan is what goes, a failure is recorded and the rest
  * still go, one past the account's daily cap is not sent, and a backlog of
- * more than one batch goes in the same tick. The claim's races, against a
+ * more than one batch goes in the same tick. Each send not sent warns once
+ * with only its operational fields, and a send that went logs nothing. The
+ * claim's races, against a
  * cancel and against an immediate send at the cap, are the integration
  * suite's.
  */
@@ -153,5 +158,86 @@ describe('SendDueMailCommandHandler', () => {
 
     await expect(tick()).resolves.toBe(51);
     expect(sends.findDue).toHaveBeenCalledTimes(2);
+  });
+});
+
+function spyOnLogs() {
+  return {
+    log: vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined),
+    warn: vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined),
+    error: vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined),
+  };
+}
+
+describe('what sending due mail logs', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('warns once per failed send with the send, the code and the error title, never the detail or the mail', async () => {
+    const logs = spyOnLogs();
+    const [first, second] = [scheduled('First'), scheduled('Second')];
+    const { tick, deliver } = setup([first, second]);
+    const refused = new AppError(MailErrors.RECIPIENTS_REFUSED, {
+      detail: '"bo@client.test" is not an email address',
+    });
+    deliver.mockRejectedValueOnce(refused).mockRejectedValueOnce(new Error('relay down'));
+
+    await expect(tick()).resolves.toBe(0);
+
+    // Exactly these fields: not the detail, the recipients, the subject or the body.
+    expect(logs.warn).toHaveBeenCalledTimes(2);
+    expect(logs.warn.mock.calls).toStrictEqual([
+      [
+        {
+          message: 'A scheduled mail was not sent',
+          sendId: first.id,
+          code: 'MAIL_010',
+          error: MailErrors.RECIPIENTS_REFUSED.message,
+        },
+      ],
+      [
+        {
+          message: 'A scheduled mail was not sent',
+          sendId: second.id,
+          code: undefined,
+          error: 'relay down',
+        },
+      ],
+    ]);
+    expect(logs.log).not.toHaveBeenCalled();
+    expect(logs.error).not.toHaveBeenCalled();
+  });
+
+  it('warns once with the send and the window count for one past the daily cap', async () => {
+    const logs = spyOnLogs();
+    const send = scheduled('Fifty-first');
+    const { tick, sends } = setup([send]);
+    sends.claimDueUnderCap.mockResolvedValueOnce({ outcome: 'over_cap', sentInWindow: 50 });
+
+    await tick();
+
+    expect(logs.warn).toHaveBeenCalledTimes(1);
+    expect(logs.warn.mock.calls[0]).toStrictEqual([
+      {
+        message: 'A scheduled mail was not sent: the account is at its daily limit',
+        sendId: send.id,
+        sentInWindow: 50,
+      },
+    ]);
+    expect(logs.log).not.toHaveBeenCalled();
+    expect(logs.error).not.toHaveBeenCalled();
+  });
+
+  it('logs nothing for a send it sent or one another writer took first', async () => {
+    const logs = spyOnLogs();
+    const { tick, sends } = setup([scheduled('Sent'), scheduled('Taken')]);
+    sends.claimDueUnderCap
+      .mockResolvedValueOnce({ outcome: 'claimed' })
+      .mockResolvedValueOnce({ outcome: 'taken' });
+
+    await expect(tick()).resolves.toBe(1);
+
+    expect(logs.log).not.toHaveBeenCalled();
+    expect(logs.warn).not.toHaveBeenCalled();
+    expect(logs.error).not.toHaveBeenCalled();
   });
 });
