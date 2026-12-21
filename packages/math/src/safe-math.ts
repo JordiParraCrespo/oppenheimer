@@ -1,5 +1,6 @@
 import {
   addDecimal,
+  compareDecimal,
   divideDecimal,
   fromDecimal,
   isDecimal,
@@ -59,7 +60,7 @@ export const SafeMath = Object.freeze({
   },
 
   compare(a: string, b: string): -1 | 0 | 1 {
-    return toDecimal(a).comparedTo(toDecimal(b)) as -1 | 0 | 1;
+    return compareDecimal(toDecimal(a), toDecimal(b));
   },
 
   equals(a: string, b: string): boolean {

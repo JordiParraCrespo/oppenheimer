@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MathError, type MathErrorReason, Money, minorUnits } from '../index';
+import { CURRENCY_MINOR_UNITS, MathError, type MathErrorReason, Money, minorUnits } from '../index';
 
 function reasonOf(run: () => unknown): MathErrorReason | undefined {
   try {
@@ -26,6 +26,14 @@ describe('Money knows each currency’s minor unit', () => {
     expect(money.scale).toBe(units);
     expect(money.amount).toBe(emitted);
     expect(money.toJSON()).toEqual({ amount: emitted, currency });
+  });
+
+  it('holds only three-letter codes with 0, 2, 3 or 4 digits', () => {
+    expect(CURRENCY_MINOR_UNITS.size).toBeGreaterThan(150);
+    for (const [code, units] of CURRENCY_MINOR_UNITS) {
+      expect(code).toMatch(/^[A-Z]{3}$/);
+      expect([0, 2, 3, 4]).toContain(units);
+    }
   });
 
   it.each(['eur', 'EURO', 'XAU', 'XDR', 'ABC', '', 'BGN'])('rejects the code %j', (currency) => {

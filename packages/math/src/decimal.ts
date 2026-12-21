@@ -65,21 +65,27 @@ export function toDecimal(value: unknown): Decimal {
   if (!isDecimal(value)) {
     throw new MathError('invalid_decimal', `Not a decimal string: ${describe(value)}`);
   }
-  const decimal = new Decimal(value);
-  if (!decimal.isFinite() || (decimal.isZero() && /[1-9]/.test(value))) {
+  return representable(new Decimal(value), !/[1-9]/.test(value));
+}
+
+/**
+ * Every value this package computes passes here: BigNumber turns a magnitude
+ * past its range into `Infinity`, or below it into `0`, without saying so.
+ * `mayBeZero` is whether a zero result is the true answer (operands that
+ * cancel, a zero factor, a rounding the caller asked for).
+ */
+function representable(result: Decimal, mayBeZero: boolean): Decimal {
+  if (!result.isFinite() || (result.isZero() && !mayBeZero)) {
     throw new MathError(
       'out_of_range',
-      `Outside 10^-${MAX_EXPONENT} ≤ |x| < 10^${MAX_EXPONENT + 1}: ${describe(value)}`,
+      `Outside 10^-${MAX_EXPONENT} ≤ |x| < 10^${MAX_EXPONENT + 1}`,
     );
   }
-  return decimal;
+  return result;
 }
 
 /** Fixed notation, no exponent, no trailing fraction zeros, and never `-0`. */
 export function fromDecimal(value: Decimal, minScale = 0): string {
-  if (!value.isFinite()) {
-    throw new MathError('out_of_range', 'The result is too large to represent');
-  }
   const scale = Math.max(minScale, value.decimalPlaces() ?? 0);
   return (value.isZero() ? value.abs() : value).toFixed(scale);
 }
@@ -100,26 +106,23 @@ export function assertRounding(options: RoundingOptions): void {
   }
 }
 
-/** `a + b`, refusing a nonzero sum BigNumber would round to zero. Subtract by negating `b`. */
+/** Subtract by negating `b`. */
 export function addDecimal(a: Decimal, b: Decimal): Decimal {
-  const sum = a.plus(b);
-  if (sum.isZero() && !a.isEqualTo(b.negated())) {
-    throw new MathError('out_of_range', `The sum is smaller than 10^-${MAX_EXPONENT}`);
-  }
-  return sum;
+  return representable(a.plus(b), a.isEqualTo(b.negated()));
 }
 
 export function multiplyDecimal(a: Decimal, b: Decimal): Decimal {
-  const product = a.times(b);
-  if (product.isZero() && !a.isZero() && !b.isZero()) {
-    throw new MathError('out_of_range', `The product is smaller than 10^-${MAX_EXPONENT}`);
-  }
-  return product;
+  return representable(a.times(b), a.isZero() || b.isZero());
 }
 
 export function roundDecimal(value: Decimal, options: RoundingOptions): Decimal {
   assertRounding(options);
-  return value.decimalPlaces(options.scale, ROUNDING_MODES[options.rounding]);
+  return representable(value.decimalPlaces(options.scale, ROUNDING_MODES[options.rounding]), true);
+}
+
+/** `comparedTo` answers `null` only for `NaN`, which `representable` never lets through. */
+export function compareDecimal(a: Decimal, b: Decimal): -1 | 0 | 1 {
+  return a.comparedTo(b) as -1 | 0 | 1;
 }
 
 export function divideDecimal(
@@ -132,7 +135,7 @@ export function divideDecimal(
     throw new MathError('division_by_zero', 'Cannot divide by zero');
   }
   const Rounded = dividerFor(options);
-  return new Rounded(dividend).div(new Rounded(divisor));
+  return representable(new Rounded(dividend).div(new Rounded(divisor)), true);
 }
 
 /** At most `(MAX_SCALE + 1) × 7` constructors, one per scale and mode asked for. */

@@ -2,6 +2,7 @@ import BigNumber from 'bignumber.js';
 import { minorUnits } from './currency';
 import {
   addDecimal,
+  compareDecimal,
   divideDecimal,
   fromDecimal,
   multiplyDecimal,
@@ -91,7 +92,7 @@ export class Money {
   }
 
   compare(other: Money): -1 | 0 | 1 {
-    return this.value.comparedTo(this.same(other).value) as -1 | 0 | 1;
+    return compareDecimal(this.value, this.same(other).value);
   }
 
   equals(other: Money): boolean {
@@ -115,9 +116,6 @@ export class Money {
   }
 
   private with(value: BigNumber): Money {
-    if (!value.isFinite()) {
-      throw new MathError('out_of_range', 'The amount is too large to represent');
-    }
     return new Money(value, this.currency, this.scale);
   }
 
