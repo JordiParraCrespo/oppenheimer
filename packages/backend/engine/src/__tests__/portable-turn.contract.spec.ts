@@ -432,6 +432,30 @@ describe('a turn through the public entry, over an in-memory transport', () => {
     ]);
   });
 
+  // What breaks this: a blank line before a call reaching the person as a
+  // message of its own.
+  it('sends no text.done for a text part that is only whitespace', async () => {
+    const transport = new MemoryTransport([
+      {
+        events: answer({
+          text: '  \n ',
+          calls: [{ id: 'c1', name: 'weather', input: { city: 'Paris' } }],
+        }),
+      },
+      { events: answer({ text: '18°C.' }) },
+    ]);
+    const events = await collect(
+      runTurn(
+        INPUT,
+        { model: provider(transport), tools: tools({ weather: async () => said('18°C') }) },
+        new AbortController().signal,
+      ),
+    );
+    expect(events.filter((event) => event.type === 'text.done')).toEqual([
+      { type: 'text.done', text: '18°C.' },
+    ]);
+  });
+
   it('ends a refusal as refused with no error, keeping its words and dropping its calls', async () => {
     const transport = new MemoryTransport([
       {
@@ -554,12 +578,10 @@ describe('a turn through the public entry, over an in-memory transport', () => {
     expect(steps).toEqual([
       { inputTokens: 40, outputTokens: 2, cacheReadTokens: 0, cacheWriteTokens: 0 },
     ]);
-    expect(endOf(events).usage).toEqual({
-      inputTokens: 80,
-      outputTokens: 2,
-      cacheReadTokens: 0,
-      cacheWriteTokens: 0,
-    });
+    const total = { inputTokens: 80, outputTokens: 2, cacheReadTokens: 0, cacheWriteTokens: 0 };
+    expect(endOf(events).usage).toEqual(total);
+    const last = events.findLast((event) => event.type === 'usage');
+    expect(last?.type === 'usage' && last.total).toEqual(total);
   });
 
   it('does not retry a stream that broke after its words were shown, and fails with network', async () => {

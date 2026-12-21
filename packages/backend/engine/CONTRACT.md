@@ -29,6 +29,10 @@ SDK must keep of them:
 - `engine/src/models/__tests__/model-provider.contract.spec.ts`: one model
   call (§1, "One model call"), which every adapter passes against a
   recorded provider on localhost.
+- `engine/src/models/__tests__/model-provider.request.spec.ts`: what each
+  adapter sends, including the effort it picks (§4).
+- `agents/src/__tests__/bot-engine.complete.spec.ts`: `complete` and
+  `completeWithUsage` (§3).
 
 These are read from the source and not pinned:
 - the mapping of `overloaded` and `network` to `unavailable` (§2): a turn

@@ -137,6 +137,10 @@ describe('OwnBotEngine', () => {
       { body: answer('It is 18°C in Paris.') },
     ];
     const events = await run(request({ tools: [weather] }));
+    expect(events.filter((event) => event.type === 'text.delta')).toEqual([
+      { type: 'text.delta', text: 'Checking.' },
+      { type: 'text.delta', text: 'It is 18°C in Paris.' },
+    ]);
     // The model writing the call's input keeps the turn alive, as a long write must not read as silence.
     expect(events.filter((event) => event.type === 'working')).toHaveLength(1);
     expect(
@@ -166,6 +170,34 @@ describe('OwnBotEngine', () => {
     expect(sent[0]?.messages.map((message) => message.role)).toEqual(['user', 'assistant', 'user']);
     expect(JSON.stringify(sent[1]?.messages.at(-1))).toContain('[redacted]');
     expect(JSON.stringify(sent[1])).not.toContain(KEY);
+  });
+
+  // What breaks this: a model thinking for a minute reading as a stalled turn.
+  it('reports the model thinking as working, never as text', async () => {
+    replies = [
+      {
+        body:
+          sse({
+            type: 'message_start',
+            message: { usage: { input_tokens: 30, output_tokens: 0 } },
+          }) +
+          sse({ type: 'content_block_start', index: 0, content_block: { type: 'thinking' } }) +
+          sse({
+            type: 'content_block_delta',
+            index: 0,
+            delta: { type: 'thinking_delta', thinking: 'Paris is in France.' },
+          }) +
+          sse({ type: 'content_block_stop', index: 0 }) +
+          sse({
+            type: 'message_delta',
+            delta: { stop_reason: 'end_turn' },
+            usage: { output_tokens: 7 },
+          }) +
+          sse({ type: 'message_stop' }),
+      },
+    ];
+    const events = await run(request());
+    expect(events.map((event) => event.type)).toEqual(['working', 'usage', 'done']);
   });
 
   it('reports the context as the last call’s input against the request’s window, not the first call’s', async () => {
