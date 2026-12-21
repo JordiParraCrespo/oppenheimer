@@ -34,6 +34,7 @@ import type {
   StoredHostTimelineEntry,
 } from './domain/host-metadata.types';
 import { hostStatusOf } from './domain/host-status.policy';
+import { installedToolsOf } from './domain/host-tools.policy';
 import { HostResponseDto } from './dtos/host.response.dto';
 import type {
   HostMachineResponseDto,
@@ -293,7 +294,7 @@ export class HostMapper implements Mapper<HostEntity, HostOrmEntity, HostRespons
     const reach = {
       online: online && !entity.isUnpaired,
       liveCapabilities: view.liveCapabilities ?? null,
-      installedTools: this.toInstalledTools(entity.capabilities),
+      installedTools: installedToolsOf(entity.capabilities),
     };
     dto.startsCloudSessions = hostStartsCloud(reach, 'claude-code');
     dto.startsCodexCloudSessions = hostStartsCloud(reach, 'codex');
@@ -359,42 +360,11 @@ export class HostMapper implements Mapper<HostEntity, HostOrmEntity, HostRespons
     };
   }
 
-  /**
-   * The `name` of each entry in the inventory's `tools`, which is what the
-   * runner probed, found or not; null when there is no inventory yet.
-   */
-  toProbedTools(capabilities: unknown): string[] | null {
-    if (typeof capabilities !== 'object' || capabilities === null) return null;
-    const { tools } = capabilities as { tools?: unknown };
-    if (!Array.isArray(tools)) return null;
-    return tools.flatMap((tool: unknown) => {
-      const name =
-        typeof tool === 'object' && tool !== null ? Reflect.get(tool, 'name') : undefined;
-      return typeof name === 'string' ? [name] : [];
-    });
-  }
-
   /** The claude.ai account the inventory says `claude` is signed in as; null when none. */
   toClaudeAccount(capabilities: unknown): string | null {
     if (typeof capabilities !== 'object' || capabilities === null) return null;
     const account = Reflect.get(capabilities, 'claudeAccount');
     return typeof account === 'string' && account !== '' ? account : null;
-  }
-
-  /**
-   * The `name` of each tool the runner found on the host, the ones with a
-   * `path`; null when there is no inventory yet.
-   */
-  toInstalledTools(capabilities: unknown): string[] | null {
-    if (typeof capabilities !== 'object' || capabilities === null) return null;
-    const { tools } = capabilities as { tools?: unknown };
-    if (!Array.isArray(tools)) return null;
-    return tools.flatMap((tool: unknown) => {
-      if (typeof tool !== 'object' || tool === null) return [];
-      const name = Reflect.get(tool, 'name');
-      const path = Reflect.get(tool, 'path');
-      return typeof name === 'string' && typeof path === 'string' && path !== '' ? [name] : [];
-    });
   }
 }
 

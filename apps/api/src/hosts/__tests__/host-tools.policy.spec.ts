@@ -1,16 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { HostMapper } from '../host.mapper';
-
-const mapper = new HostMapper();
-const probedToolsOf = (capabilities: unknown) => mapper.toProbedTools(capabilities);
-const installedToolsOf = (capabilities: unknown) => mapper.toInstalledTools(capabilities);
-
 /**
  * What a host's `capabilities` say was probed and found. Null is "no
  * inventory yet", which the cloud and launch checks read as "not ruled out";
- * an empty list is "probed, nothing there", which rules every agent out.
+ * an empty list is "probed, nothing there", which rules out any agent that needs a CLI.
  * Folding one into the other is the regression these cases catch.
  */
+import { describe, expect, it } from 'vitest';
+import { installedToolsOf, probedToolsOf } from '../domain/host-tools.policy';
+
 describe('probedToolsOf and installedToolsOf', () => {
   it.each([
     ['no capabilities', undefined],
