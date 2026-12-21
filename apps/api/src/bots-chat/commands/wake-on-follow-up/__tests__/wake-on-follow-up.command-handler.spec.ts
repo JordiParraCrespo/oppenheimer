@@ -9,18 +9,23 @@
  */
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { BotEntity } from '../../../../bots/domain/bot.entity';
+import {
+  botStreamFake,
+  botTurnRepositoryFake,
+  watchUnexpectedCalls,
+} from '../../../__tests__/bot-chat-ports.spec-support';
 import { FollowUpStore } from '../../../__tests__/follow-up-store.spec-support';
 import { BotFollowUpResolver } from '../../../application/bot-follow-up.resolver';
 import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
 import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
 import { BotTurnMapper } from '../../../bot-turn.mapper';
-import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
 import { BotFollowUpEntity } from '../../../domain/bot-follow-up.entity';
 import { type FollowUpJob, firstFollowUpJob } from '../../../domain/bot-follow-up.policy';
 import type { BotTurnEntity } from '../../../domain/bot-turn.entity';
-import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
 import { WakeOnFollowUpCommand } from '../wake-on-follow-up.command';
 import { WakeOnFollowUpCommandHandler } from '../wake-on-follow-up.command-handler';
+
+const watched = watchUnexpectedCalls();
 
 const BOT = {
   id: 'bot-1',
@@ -33,23 +38,23 @@ const BOT = {
 function setup(options: { bot?: typeof BOT | null; member?: boolean } = {}) {
   const store = new FollowUpStore();
   const queued: BotTurnEntity[] = [];
-  const turns = {
-    enqueueOnce: vi.fn<BotTurnRepositoryPort['enqueueOnce']>(async (turn) => {
-      // UQ_bot_turn_source: a key already queued is that turn.
-      const same = queued.find((candidate) => candidate.sourceKey === turn.sourceKey);
-      if (same) return { outcome: 'existing', turnId: same.id };
-      queued.push(turn);
-      return { outcome: 'staged', turnId: turn.id };
-    }),
-    findQueuedBySourcePrefix: vi.fn<BotTurnRepositoryPort['findQueuedBySourcePrefix']>(
-      async (_organizationId, _botId, prefix) =>
+  const turns = watched(
+    botTurnRepositoryFake({
+      enqueueOnce: async (turn) => {
+        // UQ_bot_turn_source: a key already queued is that turn.
+        const same = queued.find((candidate) => candidate.sourceKey === turn.sourceKey);
+        if (same) return { outcome: 'existing', turnId: same.id };
+        queued.push(turn);
+        return { outcome: 'staged', turnId: turn.id };
+      },
+      findQueuedBySourcePrefix: async (_organizationId, _botId, prefix) =>
         queued.filter((turn) => turn.status === 'queued' && turn.sourceKey?.startsWith(prefix)),
-    ),
-    findRunningIn: vi.fn<BotTurnRepositoryPort['findRunningIn']>(async () => null),
-    finish: vi.fn<BotTurnRepositoryPort['finish']>(async () => true),
-    requestCancel: vi.fn<BotTurnRepositoryPort['requestCancel']>(async () => true),
-  } satisfies Partial<BotTurnRepositoryPort>;
-  const stream = { publish: vi.fn<BotStreamPort['publish']>(async () => undefined) };
+      findRunningIn: async () => null,
+      finish: async () => true,
+      requestCancel: async () => true,
+    }),
+  );
+  const stream = watched(botStreamFake({ publish: async () => undefined }));
   const bot = options.bot === undefined ? BOT : options.bot;
   const access = {
     findBot: vi.fn<BotModelAccessResolver['findBot']>(async () => bot as unknown as BotEntity),
@@ -59,12 +64,11 @@ function setup(options: { bot?: typeof BOT | null; member?: boolean } = {}) {
       options.member === false ? null : emptyScope('owner-1', 'org-1'),
     ),
   };
-  const repository = turns as unknown as BotTurnRepositoryPort;
   const handler = new WakeOnFollowUpCommandHandler(
     store,
     access as unknown as BotModelAccessResolver,
     owners as unknown as BotOwnerScopeResolver,
-    new BotFollowUpResolver(store, repository, stream, new BotTurnMapper()),
+    new BotFollowUpResolver(store, turns, stream, new BotTurnMapper()),
   );
   const run = (job: FollowUpJob) => handler.execute(new WakeOnFollowUpCommand({ job }));
 

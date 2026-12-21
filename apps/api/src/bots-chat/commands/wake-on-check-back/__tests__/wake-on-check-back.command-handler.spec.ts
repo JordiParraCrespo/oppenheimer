@@ -6,14 +6,19 @@
  */
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { BotEntity } from '../../../../bots/domain/bot.entity';
+import {
+  botStreamFake,
+  botTurnRepositoryFake,
+  watchUnexpectedCalls,
+} from '../../../__tests__/bot-chat-ports.spec-support';
 import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
 import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
 import { BotTurnMapper } from '../../../bot-turn.mapper';
-import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
 import type { CheckBack } from '../../../infrastructure/bot-check-backs.port';
-import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
 import { WakeOnCheckBackCommand } from '../wake-on-check-back.command';
 import { WakeOnCheckBackCommandHandler } from '../wake-on-check-back.command-handler';
+
+const watched = watchUnexpectedCalls();
 
 const LOOK: CheckBack = {
   botId: 'bot-1',
@@ -43,13 +48,12 @@ function setup(options: {
           effort: null,
         }
       : options.bot;
-  const turns = {
-    enqueueOnce: vi.fn<BotTurnRepositoryPort['enqueueOnce']>(async (turn) => ({
-      outcome: options.queued ?? 'staged',
-      turnId: turn.id,
-    })),
-  } satisfies Partial<BotTurnRepositoryPort>;
-  const stream = { publish: vi.fn<BotStreamPort['publish']>(async () => undefined) };
+  const turns = watched(
+    botTurnRepositoryFake({
+      enqueueOnce: async (turn) => ({ outcome: options.queued ?? 'staged', turnId: turn.id }),
+    }),
+  );
+  const stream = watched(botStreamFake({ publish: async () => undefined }));
   const access = {
     findBot: vi.fn<BotModelAccessResolver['findBot']>(async () => bot as unknown as BotEntity),
   };
@@ -59,7 +63,7 @@ function setup(options: {
     ),
   };
   const handler = new WakeOnCheckBackCommandHandler(
-    turns as unknown as BotTurnRepositoryPort,
+    turns,
     stream,
     access as unknown as BotModelAccessResolver,
     owners as unknown as BotOwnerScopeResolver,

@@ -3,7 +3,6 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { parseBotSlashCommand } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
-import type { Mock } from 'vitest';
 import type { TurnCredentialsPort } from '../../../bots/application/turn-credentials.port';
 import type { BotRepositoryPort } from '../../../bots/database/bot.repository.port';
 import type { BotDocumentRepositoryPort } from '../../../bots/database/bot-document.repository.port';
@@ -12,15 +11,17 @@ import type { BotSkillRepositoryPort } from '../../../bots/database/bot-skill.re
 import type { PersonMemoryRepositoryPort } from '../../../bots/database/person-memory.repository.port';
 import { BotSkillEntity } from '../../../bots/domain/bot-skill.entity';
 import type { FlagEvaluatorPort } from '../../../feature-flags/application/flag-evaluator.port';
-import type { BotApprovalRepositoryPort } from '../../database/bot-approval.repository.port';
-import type {
-  BotChannelChat,
-  BotConversationRepositoryPort,
-} from '../../database/bot-conversation.repository.port';
+import {
+  botApprovalRepositoryFake,
+  botConversationRepositoryFake,
+  botMessageRepositoryFake,
+  botTurnRepositoryFake,
+  watchUnexpectedCalls,
+} from '../../__tests__/bot-chat-ports.spec-support';
+import type { BotChannelChat } from '../../database/bot-conversation.repository.port';
 import type { BotConversationSummaryRepositoryPort } from '../../database/bot-conversation-summary.repository.port';
 import type { BotHostConversationRepositoryPort } from '../../database/bot-host-conversation.repository.port';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
-import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
 import type { BotApprovalEntity } from '../../domain/bot-approval.entity';
 import { BotConversationSummaryEntity } from '../../domain/bot-conversation-summary.entity';
 import { BotMessageEntity } from '../../domain/bot-message.entity';
@@ -62,33 +63,7 @@ import { BotVoiceReplyResolver } from '../bot-voice-reply.resolver';
  */
 const HOME = '11111111-1111-4111-8111-111111111111';
 
-/**
- * A `BotConversationRepositoryPort` whose every method is a `vi.fn` of that
- * method's own signature. The type names every method of the port, so one
- * added there does not compile here until it is listed.
- */
-type BotConversationRepositoryFake = {
-  [K in keyof BotConversationRepositoryPort]: Mock<BotConversationRepositoryPort[K]>;
-};
-
-/** A fresh fake for one setup: a method it was not given throws, naming itself. */
-function conversationRepositoryFake(
-  answers: Partial<BotConversationRepositoryPort> = {},
-): BotConversationRepositoryFake {
-  return {
-    deleteWithin: vi.fn(answers.deleteWithin ?? unexpected('deleteWithin')),
-    conversationAt: vi.fn(answers.conversationAt ?? unexpected('conversationAt')),
-    findChannelChat: vi.fn(answers.findChannelChat ?? unexpected('findChannelChat')),
-  };
-}
-
-function unexpected(method: keyof BotConversationRepositoryPort) {
-  return (): never => {
-    throw new Error(
-      `BotConversationRepositoryPort.${method} was called, and this test did not expect it`,
-    );
-  };
-}
+const watched = watchUnexpectedCalls();
 
 /** The WhatsApp chat a contact's turn answers in, on the linked number the contact turns name. */
 function whatsappChat(
@@ -167,9 +142,11 @@ function setup(
     find: vi.fn(async () => conversation.hostConversation ?? null),
     remember: vi.fn(async () => {}),
   } satisfies BotHostConversationRepositoryPort;
-  const conversations = conversationRepositoryFake({
-    findChannelChat: async () => conversation.channelChat ?? null,
-  });
+  const conversations = watched(
+    botConversationRepositoryFake({
+      findChannelChat: async () => conversation.channelChat ?? null,
+    }),
+  );
   const access = new BotModelAccessResolver(
     { findForTurn: async () => Some(bot) } as unknown as BotRepositoryPort,
     {
@@ -177,13 +154,12 @@ function setup(
       has: async () => true,
     } satisfies TurnCredentialsPort,
   );
-  const turns = {
-    findLastContext: async () => conversation.lastContext ?? null,
-    findLastOnProvider: async () => conversation.lastOnProvider ?? null,
-  } satisfies Pick<
-    BotTurnRepositoryPort,
-    'findLastContext' | 'findLastOnProvider'
-  > as unknown as BotTurnRepositoryPort;
+  const turns = watched(
+    botTurnRepositoryFake({
+      findLastContext: async () => conversation.lastContext ?? null,
+      findLastOnProvider: async () => conversation.lastOnProvider ?? null,
+    }),
+  );
   const resolver = new BotTurnContextResolver(
     access,
     { findAllForTurn: async () => [] } as unknown as BotDocumentRepositoryPort,
@@ -200,9 +176,9 @@ function setup(
         updatedAt: null,
       }),
     } as unknown as PersonMemoryRepositoryPort,
-    {
-      findHistory: conversation.findHistory ?? (async () => []),
-    } as unknown as BotMessageRepositoryPort,
+    watched(
+      botMessageRepositoryFake({ findHistory: conversation.findHistory ?? (async () => []) }),
+    ),
     {
       findForBot: async () => (conversation.summary ? Some(conversation.summary) : None),
     } as unknown as BotConversationSummaryRepositoryPort,
@@ -246,10 +222,14 @@ function setup(
     {
       create: () => ({ review: async () => ({ outcome: 'ask', reason: 'unused' }) }),
     } as unknown as BotAutoReviewerFactory,
-    new BotApprovalStartedPolicy({
-      findForRun: async () =>
-        Some({ running: conversation.approval !== 'ran' } as BotApprovalEntity),
-    } as unknown as BotApprovalRepositoryPort),
+    new BotApprovalStartedPolicy(
+      watched(
+        botApprovalRepositoryFake({
+          findForRun: async () =>
+            Some({ running: conversation.approval !== 'ran' } as BotApprovalEntity),
+        }),
+      ),
+    ),
     new BotTurnHoldPolicy(turns, {
       keyLeftAfter: async () => false,
     } as unknown as TurnCredentialsPort),

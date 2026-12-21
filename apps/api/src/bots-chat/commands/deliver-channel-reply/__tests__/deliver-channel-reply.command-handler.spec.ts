@@ -13,20 +13,21 @@ import type {
 } from '../../../../voice/commands/synthesize-speech/synthesize-speech.command';
 import { ReactOnWhatsappCommand } from '../../../../whatsapp/commands/react-on-whatsapp/react-on-whatsapp.command';
 import { ReplyOnWhatsappCommand } from '../../../../whatsapp/commands/reply-on-whatsapp/reply-on-whatsapp.command';
+import {
+  botApprovalRepositoryFake,
+  botConversationRepositoryFake,
+  botFormRepositoryFake,
+  botMessageRepositoryFake,
+  botQuestionRepositoryFake,
+  botTurnRepositoryFake,
+  watchUnexpectedCalls,
+} from '../../../__tests__/bot-chat-ports.spec-support';
 import { BotChannelReplyResolver } from '../../../application/bot-channel-reply.resolver';
 import { BotHeldReplyResolver } from '../../../application/bot-held-reply.resolver';
 import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
 import type { BotPermissionsResolver } from '../../../application/bot-permissions.resolver';
 import { BotVoiceReplyResolver } from '../../../application/bot-voice-reply.resolver';
-import type { BotApprovalRepositoryPort } from '../../../database/bot-approval.repository.port';
-import type {
-  BotChannelChat,
-  BotConversationRepositoryPort,
-} from '../../../database/bot-conversation.repository.port';
-import type { BotFormRepositoryPort } from '../../../database/bot-form.repository.port';
-import type { BotMessageRepositoryPort } from '../../../database/bot-message.repository.port';
-import type { BotQuestionRepositoryPort } from '../../../database/bot-question.repository.port';
-import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
+import type { BotChannelChat } from '../../../database/bot-conversation.repository.port';
 import { BotApprovalEntity } from '../../../domain/bot-approval.entity';
 import type { ChannelTurnLine } from '../../../domain/bot-channel-turn.policy';
 import { BotFormEntity } from '../../../domain/bot-form.entity';
@@ -120,53 +121,15 @@ interface VoiceSetup {
  * case: a method the path is not meant to reach throws and is recorded, so a
  * call swallowed on the way out (the handler's `finally`) still fails the case.
  */
-const strays: string[] = [];
-afterEach(() => {
-  const seen = strays.splice(0);
-  expect(seen, 'calls no case expected').toEqual([]);
-});
-
-function unexpected(call: string): () => never {
-  return () => {
-    strays.push(call);
-    throw new Error(`Unexpected call: ${call}`);
-  };
-}
+const watched = watchUnexpectedCalls();
 
 function turnsDouble(turn: BotTurnEntity | null) {
-  const findForRun = vi.fn<BotTurnRepositoryPort['findForRun']>(async (id) =>
-    turn && id === turn.id ? Some(turn) : None,
+  return watched(
+    botTurnRepositoryFake({
+      findForRun: async (id) => (turn && id === turn.id ? Some(turn) : None),
+      findHeldFor: async () => null,
+    }),
   );
-  const findHeldFor = vi.fn<BotTurnRepositoryPort['findHeldFor']>(async () => null);
-  const port: BotTurnRepositoryPort = {
-    enqueue: unexpected('turns.enqueue'),
-    enqueueWithGoal: unexpected('turns.enqueueWithGoal'),
-    enqueueWithLoop: unexpected('turns.enqueueWithLoop'),
-    enqueueOnce: unexpected('turns.enqueueOnce'),
-    enqueueContinuation: unexpected('turns.enqueueContinuation'),
-    enqueueLoopRun: unexpected('turns.enqueueLoopRun'),
-    enqueueFromBot: unexpected('turns.enqueueFromBot'),
-    enqueueAnswer: unexpected('turns.enqueueAnswer'),
-    findOne: unexpected('turns.findOne'),
-    findHolding: unexpected('turns.findHolding'),
-    findForRun,
-    findQueuedBySourcePrefix: unexpected('turns.findQueuedBySourcePrefix'),
-    findLastContext: unexpected('turns.findLastContext'),
-    findHeartbeatView: unexpected('turns.findHeartbeatView'),
-    findLastOnProvider: unexpected('turns.findLastOnProvider'),
-    findForConversation: unexpected('turns.findForConversation'),
-    claim: unexpected('turns.claim'),
-    finish: unexpected('turns.finish'),
-    takeSteers: unexpected('turns.takeSteers'),
-    findHeldFor,
-    requestCancel: unexpected('turns.requestCancel'),
-    findRunningIn: unexpected('turns.findRunningIn'),
-    findWorkingBotIds: unexpected('turns.findWorkingBotIds'),
-    findBotIdsWithUnreadFailure: unexpected('turns.findBotIdsWithUnreadFailure'),
-    isCancelRequested: unexpected('turns.isCancelRequested'),
-    clearConversation: unexpected('turns.clearConversation'),
-  };
-  return { port, findForRun, findHeldFor };
 }
 
 /** The person's message that opened a turn, with the bot's reaction on it, if any. */
@@ -184,101 +147,64 @@ function opening(botReaction: string | null): BotMessageEntity {
 }
 
 function messagesDouble(lines: ChannelTurnLine[]) {
-  const findTurnLines = vi.fn<BotMessageRepositoryPort['findTurnLines']>(async () => lines);
-  const findOpening = vi.fn<BotMessageRepositoryPort['findOpening']>(async () => opening(null));
-  const port: BotMessageRepositoryPort = {
-    insert: unexpected('messages.insert'),
-    insertOnce: unexpected('messages.insertOnce'),
-    saveSteps: unexpected('messages.saveSteps'),
-    findOne: unexpected('messages.findOne'),
-    saveReaction: unexpected('messages.saveReaction'),
-    saveReading: unexpected('messages.saveReading'),
-    placeSteer: unexpected('messages.placeSteer'),
-    removeTurnWords: unexpected('messages.removeTurnWords'),
-    findConversation: unexpected('messages.findConversation'),
-    search: unexpected('messages.search'),
-    countConversation: unexpected('messages.countConversation'),
-    countTextBlocks: unexpected('messages.countTextBlocks'),
-    findExportPage: unexpected('messages.findExportPage'),
-    findOpening,
-    findTurnTexts: unexpected('messages.findTurnTexts'),
-    findTurnLines,
-    turnCalledTools: unexpected('messages.turnCalledTools'),
-    findHistory: unexpected('messages.findHistory'),
-    findRecent: unexpected('messages.findRecent'),
-    findUncovered: unexpected('messages.findUncovered'),
-  };
-  return { port, findTurnLines, findOpening };
+  return watched(
+    botMessageRepositoryFake({
+      findTurnLines: async () => lines,
+      findOpening: async () => opening(null),
+    }),
+  );
 }
 
 /** Any conversation is `chat` here, so only the turn's origin keeps a console turn off the channels. */
-function conversationsAt(chat: BotChannelChat | null): BotConversationRepositoryPort {
-  return {
-    deleteWithin: unexpected('conversations.deleteWithin'),
-    conversationAt: unexpected('conversations.conversationAt'),
-    findChannelChat: vi.fn(async () => chat),
-  };
+function conversationsAt(chat: BotChannelChat | null) {
+  return watched(botConversationRepositoryFake({ findChannelChat: async () => chat }));
 }
 
 /** The approval card pending on the bot, the turn's whose id it is; none for null. */
-function approvalsPendingFor(turnId: string | null): BotApprovalRepositoryPort {
-  return {
-    insertPending: unexpected('approvals.insertPending'),
-    findOne: unexpected('approvals.findOne'),
-    findForRun: unexpected('approvals.findForRun'),
-    findPending: vi.fn(async () =>
-      turnId
-        ? Some(
-            BotApprovalEntity.request({
-              organizationId,
-              botId,
-              turnId,
-              tool: 'sessions_start',
-              input: {},
-              summary: 'Start Claude Code',
-            }),
-          )
-        : None,
-    ),
-    findForBot: unexpected('approvals.findForBot'),
-    findInWorkspace: unexpected('approvals.findInWorkspace'),
-    saveTransition: unexpected('approvals.saveTransition'),
-  };
+function approvalsPendingFor(turnId: string | null) {
+  return watched(
+    botApprovalRepositoryFake({
+      findPending: async () =>
+        turnId
+          ? Some(
+              BotApprovalEntity.request({
+                organizationId,
+                botId,
+                turnId,
+                tool: 'sessions_start',
+                input: {},
+                summary: 'Start Claude Code',
+              }),
+            )
+          : None,
+    }),
+  );
 }
 
 /** The form card pending on the bot, the turn's whose id it is; none for null. */
-function formsPendingFor(turnId: string | null): BotFormRepositoryPort {
-  return {
-    insertPending: unexpected('forms.insertPending'),
-    findOne: unexpected('forms.findOne'),
-    findPending: vi.fn(async () =>
-      turnId
-        ? Some(
-            BotFormEntity.ask({
-              organizationId,
-              botId,
-              turnId,
-              spec: botFormSpecSchema.parse({
-                title: 'Release details',
-                fields: [{ id: 'version', kind: 'text', label: 'Version' }],
+function formsPendingFor(turnId: string | null) {
+  return watched(
+    botFormRepositoryFake({
+      findPending: async () =>
+        turnId
+          ? Some(
+              BotFormEntity.ask({
+                organizationId,
+                botId,
+                turnId,
+                spec: botFormSpecSchema.parse({
+                  title: 'Release details',
+                  fields: [{ id: 'version', kind: 'text', label: 'Version' }],
+                }),
               }),
-            }),
-          )
-        : None,
-    ),
-    findPendingBotIds: unexpected('forms.findPendingBotIds'),
-    saveTransition: unexpected('forms.saveTransition'),
-  };
+            )
+          : None,
+    }),
+  );
 }
 
-function noQuestionsPending(): BotQuestionRepositoryPort {
-  return {
-    insertPending: unexpected('questions.insertPending'),
-    findOne: unexpected('questions.findOne'),
-    findPending: vi.fn(async () => None),
-    findPendingBotIds: unexpected('questions.findPendingBotIds'),
-    saveTransition: unexpected('questions.saveTransition'),
-  };
+function noQuestionsPending() {
+  return watched(botQuestionRepositoryFake({ findPending: async () => None }));
 }
 
 function setup(
@@ -315,12 +241,12 @@ function setup(
     speech as unknown as CommandBus,
   );
   const handler = new DeliverChannelReplyCommandHandler(
-    turns.port,
-    messages.port,
+    turns,
+    messages,
     new BotChannelReplyResolver(conversations, bus as unknown as CommandBus),
     new BotHeldReplyResolver(
-      turns.port,
-      messages.port,
+      turns,
+      messages,
       approvalsPendingFor(pendingApprovalOf),
       formsPendingFor(pendingFormOf),
       noQuestionsPending(),
