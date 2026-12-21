@@ -8,6 +8,25 @@ const MONTH = 30 * DAY;
 const YEAR = 365 * DAY;
 
 /**
+ * `Intl.NumberFormat.format` takes an exact decimal string since ES2023
+ * (Node 20+); the ES2022 lib this package compiles against only types numbers.
+ */
+type ExactDecimalFormat = { format(value: number | string): string };
+
+/**
+ * Minor units as the major-unit amount `Intl` should print. A safe integer
+ * becomes an exact decimal string; anything else (a fraction, NaN, an integer
+ * already past float precision) is divided, as it was before.
+ */
+function toMajorUnits(minorUnits: number, digits: number): number | string {
+  if (!Number.isSafeInteger(minorUnits)) return minorUnits / 10 ** digits;
+  if (digits === 0) return minorUnits;
+  const sign = minorUnits < 0 ? '-' : '';
+  const magnitude = String(Math.abs(minorUnits)).padStart(digits + 1, '0');
+  return `${sign}${magnitude.slice(0, -digits)}.${magnitude.slice(-digits)}`;
+}
+
+/**
  * Locale- and timezone-aware value formatting, built on `Intl`.
  *
  * Everything shown that is not a plain string goes through here: money,
@@ -58,13 +77,19 @@ export class Formatter {
   /**
    * Money, from **minor units**. The database stores 3140000 and the reader
    * sees €31,400.00 — nothing between the two ever holds a float.
+   *
+   * How many minor units make a major one is the currency's (JPY 0, EUR 2,
+   * KWD 3), read from `Intl`. A safe integer is handed to `Intl` as an exact
+   * decimal string, because dividing it as a float drops the last cent of
+   * amounts past about 2^46.
    */
   currency(locale: string, minorUnits: number, currency: string): string {
     const formatter = this.numberFormat(locale, {
       style: 'currency',
       currency,
     });
-    return formatter.format(minorUnits / 100);
+    const digits = formatter.resolvedOptions().maximumFractionDigits ?? 2;
+    return (formatter as ExactDecimalFormat).format(toMajorUnits(minorUnits, digits));
   }
 
   number(locale: string, value: number): string {
