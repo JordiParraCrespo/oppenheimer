@@ -1,3 +1,4 @@
+import { AppError, type AppErrorOptions } from '@oppenheimer/backend-core';
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
 import {
   type BetterAuthFailure,
@@ -50,4 +51,107 @@ export function mapAdminError({ upstreamCode, status }: BetterAuthFailure): Erro
   return fallbackFor(status);
 }
 
-export const invokeAdminApi = betterAuthInvoker(mapAdminError);
+// One class per `AdminErrors` entry, so code that throws or catches an admin
+// failure names it (`instanceof AdminNotAllowedError`) instead of comparing
+// codes. Each is an `AppError` of its entry and nothing more: the catalog stays
+// the one place a code, a message and a status are defined, and the problem
+// document a client reads is the one a plain `AppError` of the entry renders.
+
+export class AdminUserNotFoundError extends AppError {
+  constructor(options?: AppErrorOptions) {
+    super(AdminErrors.USER_NOT_FOUND, options);
+  }
+}
+
+export class AdminUserAlreadyExistsError extends AppError {
+  constructor(options?: AppErrorOptions) {
+    super(AdminErrors.USER_ALREADY_EXISTS, options);
+  }
+}
+
+export class AdminNotAllowedError extends AppError {
+  constructor(options?: AppErrorOptions) {
+    super(AdminErrors.NOT_ALLOWED, options);
+  }
+}
+
+export class AdminSelfTargetForbiddenError extends AppError {
+  constructor(options?: AppErrorOptions) {
+    super(AdminErrors.SELF_TARGET_FORBIDDEN, options);
+  }
+}
+
+export class AdminInvalidRoleError extends AppError {
+  constructor(options?: AppErrorOptions) {
+    super(AdminErrors.INVALID_ROLE, options);
+  }
+}
+
+export class AdminBannedUserError extends AppError {
+  constructor(options?: AppErrorOptions) {
+    super(AdminErrors.BANNED_USER, options);
+  }
+}
+
+export class AdminRequestRejectedError extends AppError {
+  constructor(options?: AppErrorOptions) {
+    super(AdminErrors.REQUEST_REJECTED, options);
+  }
+}
+
+export class AdminUpstreamFailedError extends AppError {
+  constructor(options?: AppErrorOptions) {
+    super(AdminErrors.UPSTREAM_FAILED, options);
+  }
+}
+
+export class AdminSessionNotFoundError extends AppError {
+  constructor(options?: AppErrorOptions) {
+    super(AdminErrors.SESSION_NOT_FOUND, options);
+  }
+}
+
+type AdminErrorClass = new (options?: AppErrorOptions) => AppError;
+
+/** Every catalog entry's class; the type fails to compile when an entry has none. */
+export const ADMIN_ERROR_CLASSES: Readonly<Record<keyof typeof AdminErrors, AdminErrorClass>> = {
+  USER_NOT_FOUND: AdminUserNotFoundError,
+  USER_ALREADY_EXISTS: AdminUserAlreadyExistsError,
+  NOT_ALLOWED: AdminNotAllowedError,
+  SELF_TARGET_FORBIDDEN: AdminSelfTargetForbiddenError,
+  INVALID_ROLE: AdminInvalidRoleError,
+  BANNED_USER: AdminBannedUserError,
+  REQUEST_REJECTED: AdminRequestRejectedError,
+  UPSTREAM_FAILED: AdminUpstreamFailedError,
+  SESSION_NOT_FOUND: AdminSessionNotFoundError,
+};
+
+const CLASS_BY_CODE: ReadonlyMap<string, AdminErrorClass> = new Map(
+  (Object.keys(ADMIN_ERROR_CLASSES) as (keyof typeof AdminErrors)[]).map((key) => [
+    AdminErrors[key].code,
+    ADMIN_ERROR_CLASSES[key],
+  ]),
+);
+
+/** The invoker's catalog `AppError`, raised again as its named class with everything it carried. */
+function asNamedAdminError(err: unknown): unknown {
+  if (!(err instanceof AppError)) return err;
+  const Named = CLASS_BY_CODE.get(err.code);
+  if (!Named) return err;
+  return new Named({
+    detail: err.detail,
+    extensions: err.extensions,
+    cause: err.cause,
+    retryAfterSeconds: err.retryAfterSeconds,
+  });
+}
+
+const invokeCatalogApi = betterAuthInvoker(mapAdminError);
+
+export async function invokeAdminApi<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await invokeCatalogApi(fn);
+  } catch (err) {
+    throw asNamedAdminError(err);
+  }
+}

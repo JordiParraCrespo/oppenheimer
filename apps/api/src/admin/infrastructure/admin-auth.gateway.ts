@@ -1,13 +1,11 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { Inject, Injectable } from '@nestjs/common';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AdminCreateUserDto, AdminUpdateUserDto, ListUsersQuery } from '@oppenheimer/shared';
 import { DELEGATED_SESSION } from '../../auth/auth.di-tokens';
 import { auth } from '../../auth/infrastructure/better-auth.config';
 import { asRecord, betterAuthHeaders } from '../../auth/infrastructure/better-auth.util';
 import type { DelegatedSessionPort } from '../../auth/infrastructure/delegated-session.port';
 import { AdminUserMapper } from '../admin-user.mapper';
-import { AdminErrors } from '../domain/admin.errors';
 import type {
   AdminSessionResponseDto,
   AdminSuccessResponseDto,
@@ -15,7 +13,11 @@ import type {
   AdminUserResponseDto,
 } from '../dtos/admin-user.response.dto';
 import type { AdminAuthPort, BanInput, IssuedSession } from './admin-auth.port';
-import { invokeAdminApi } from './admin-error.util';
+import {
+  AdminNotAllowedError,
+  AdminSessionNotFoundError,
+  invokeAdminApi,
+} from './admin-error.util';
 
 /**
  * Better Auth infers the admin `role` type from the configured `adminRoles`.
@@ -206,7 +208,7 @@ export class AdminAuthGateway implements AdminAuthPort {
         { field: 'expiresAt', value: new Date(), operator: 'gt' },
       ],
     });
-    if (!row) throw new AppError(AdminErrors.SESSION_NOT_FOUND);
+    if (!row) throw new AdminSessionNotFoundError();
 
     const result = await invokeAdminApi(() =>
       auth.api.revokeUserSession({
@@ -268,6 +270,6 @@ export class AdminAuthGateway implements AdminAuthPort {
         headers: betterAuthHeaders(headers),
       }),
     );
-    if (!asRecord(result).success) throw new AppError(AdminErrors.NOT_ALLOWED);
+    if (!asRecord(result).success) throw new AdminNotAllowedError();
   }
 }
