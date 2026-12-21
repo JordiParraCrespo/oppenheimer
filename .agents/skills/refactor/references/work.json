@@ -91,5 +91,89 @@
     "scope": "apps/api/src/roles/",
     "task": "Review #1210 against name ties across scopes. Only if still outstanding add a stable unique tie-breaker with fixed-data traversal tests. Preserve public paging.",
     "hold": "Reconcile PR #1210 first"
+  },
+  {
+    "id": "REF-016",
+    "title": "Guard API production imports",
+    "scope": "scripts/",
+    "task": "In check-api-structure.mjs and its tests only, reject production imports and re-exports of API specs or __tests__ helpers. Check existing dependency rules first and close only uncovered cases. Use syntax-aware checks, cover relative paths, type-only imports, valid test consumers, comments and lookalike names. Run against the full API. No new exceptions or unrelated ledger edits."
+  },
+  {
+    "id": "REF-017",
+    "title": "Keep backend specs out of runtime code",
+    "scope": "packages/tsconfig/depcruise/",
+    "task": "In backend-package.cjs forbid production backend modules from depending on specs or __tests__ fixtures through the dependency graph. Preserve intentional public testing entrypoints such as authz/testing and legitimate test imports. Prove with positive and negative fixtures and run all affected package architecture checks. Do not edit consumers or grant blanket exclusions."
+  },
+  {
+    "id": "REF-018",
+    "title": "Align the Nest module scaffold",
+    "scope": ".agents/skills/scaffold-module/",
+    "task": "Align the module skill and its examples with current API architecture and the structure checker. Show a business-owned paginated read, repository port and implementation, a command and a mapper limited to translation. Specify when subdirectories are legal. Exercise examples in a disposable tree against the checker, report any gaps, commit only skill content. Do not introduce new conventions."
+  },
+  {
+    "id": "REF-019",
+    "title": "Expose authorization test helpers",
+    "scope": "packages/backend/authz/",
+    "task": "Expose existing src/testing/index.ts via ./testing with types, import and require entries following the package build. Keep root exports and identity compatible. Verify built consumers using both module modes and TypeScript, demonstrate independent fixtures, document usage and leave consumer migration for later. No dependency changes."
+  },
+  {
+    "id": "REF-020",
+    "title": "Use typed project repository fakes",
+    "scope": "apps/api/src/projects/",
+    "task": "Replace repeated partial ProjectRepositoryPort double casts in project command specs with a typed per-test factory in existing permitted test support. Cover create, update, archive and restore where applicable. Unexpected calls must fail loudly. Demonstrate isolation, compile-time coverage of the port, and unchanged handler assertions. Test files only."
+  },
+  {
+    "id": "REF-021",
+    "title": "Introduce elapsed time and clock primitives",
+    "scope": "packages/backend/core/",
+    "task": "Implement a small immutable Time, Duration and injectable Clock API supporting Time.now().subtract(Duration.days(30)) and deterministic clock input. Reuse existing primitives. Define days as elapsed 24 hours, explicit Date conversions with defensive copies and checked finite safe ranges. Prove DST, leap day, invalid input, overflow, fake clock isolation and unchanged old exports. No service migrations or new dependencies."
+  },
+  {
+    "id": "REF-022",
+    "title": "Build exact decimal and money primitives",
+    "scope": "packages/math/",
+    "task": "Create a private workspace library following repo package conventions including owner docs and tests. Assigned paths also include pnpm-lock.yaml solely for this importer and required dependency resolutions. Use BigNumber.js with isolated configuration for SafeMath and currency-aware Money. Accept and emit validated decimal strings, require explicit rounding and scale for division, reject zero divisors and mixed currencies, preserve exact add and multiply. Test huge, tiny, negative, malformed and 0/2/3 decimal cases. No consumer, workspace config or wire changes. Check frozen install and package build."
+  },
+  {
+    "id": "REF-023",
+    "title": "Separate domain and persistence exports",
+    "scope": "packages/backend/ddd/",
+    "task": "Add backwards-compatible ./domain and ./persistence entrypoints with types, require and import. Keep pure Entity and value objects reachable without loading TypeORM or Nest. Preserve barrel identity and avoid dependency changes. Verify built imports in a clean process with module-load evidence, constructor identity and existing transaction, outbox and version tests. No consumer changes."
+  },
+  {
+    "id": "REF-024",
+    "title": "Isolate task list query construction",
+    "scope": "apps/api/src/tasks/database/",
+    "task": "Isolate the shared listQuery and todo-day predicate logic used by TaskRepository.findSummaryTasks and findPage into one owner-local query builder following permitted filenames. Keep the public business repository and its port stable. Compare SQL, bindings, result order and statement counts for workspace scope, combined filters, day boundaries and paging. No writes, linksOf changes, migrations or new DI services."
+  },
+  {
+    "id": "REF-025",
+    "title": "Pilot named admin errors",
+    "scope": "apps/api/src/admin/",
+    "task": "Use named typed AppError subclasses for repeated admin provider failure construction where the current catalog allows it. Keep AdminErrors the single source for definitions and preserve cause, context, code, HTTP status and problem payload. Exercise known provider codes and the unknown fallback. No new public codes, dependencies or global error edits."
+  },
+  {
+    "id": "REF-026",
+    "title": "Standardize automation run logs",
+    "scope": "apps/api/src/automations/",
+    "task": "In dispatch-automation-run and enforce-run-limits handlers use typed owner-local log builders for existing refusal and limit events. Reuse the current logger and conventions. Preserve event names, severity and operational fields, exclude payloads and secrets. Test exact structured fields, one emission per existing failure path and no additional success logs. No behavior, metrics or package changes."
+  },
+  {
+    "id": "REF-027",
+    "title": "Share speech transport mechanics",
+    "scope": "apps/api/src/voice/",
+    "task": "In infrastructure/speech-request.util.ts share duplicate request deadline and bounded response mechanics between transcription and synthesis using existing transport helpers. Keep distinct timeouts, response formats, refusal mapping, quotas and retry policy. Prove cancellation, stalled body, boundary size, oversized stream, cleanup and success for both with offline fixtures. No new transport package or provider API."
+  },
+  {
+    "id": "REF-028",
+    "title": "Separate host timeline cursor handling",
+    "scope": "apps/api/src/hosts/",
+    "task": "Extract the timeline cursor codec from HostMapper into the appropriate existing owner layer and update local consumers. Preserve byte-identical issued tokens, null handling, malformed input fallback and ordering on timestamp ties. Add round-trip and legacy fixtures. Leave event mapping and the checker ledger untouched. Check for external callers before changing signatures."
+  },
+  {
+    "id": "REF-029",
+    "title": "Separate pull request reviewer policy",
+    "scope": "apps/api/src/pull-requests/",
+    "task": "Move reviewer state precedence from PullRequestMapper.reviewersOf into a pure domain policy using domain inputs without DTOs or infrastructure imports. Keep DTO construction in the mapper. Characterize repeated reviews, outstanding requests, missing reviews, refused reads and result order before moving logic. Preserve queue semantics, avoid duplicating existing policy and leave the checker ledger untouched."
   }
 ]
