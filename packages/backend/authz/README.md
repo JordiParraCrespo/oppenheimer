@@ -103,7 +103,12 @@ one, never bare `manage Session` and never another organization's id.
 
 ## Testing
 
+The policy harness has its own entry point, `@oppenheimer/backend-authz/testing`,
+so a spec can import the harness without the kernel's runtime surface:
+
 ```ts
+import { expectAbility } from "@oppenheimer/backend-authz/testing";
+
 expectAbility(role.permissions, { user, scope })
   .can("read", "Lead")
   .cannot("read", "Lead", "value")
@@ -114,6 +119,16 @@ expectAbility(role.permissions, { user, scope })
 Assert **both** layers. The SQL predicate decides which rows come back; the CASL
 ability decides what `can()` reports to the UI. They are generated from one
 declaration, and testing only one of them lets the other drift.
+
+Each `expectAbility(...)` call builds its own ability from the permissions it is
+given and keeps no state between calls, so a spec can hold one fixture per role
+side by side. The root entry still exports `expectAbility`, `AbilityAssertions`
+and `ExpectAbilityContext`, and both entries hand out the same functions and
+class, so `instanceof` holds across them. Consumers move to `./testing` in their
+own changes. `src/__tests__/testing-export.spec.ts` builds the package and
+imports `./testing` with `require`, a Node ESM `import` and `tsc` under `node10`,
+`node16` and `bundler` resolution; the `typesVersions` entry is what serves
+`node10`, which the API and the backend packages compile with.
 
 ## What is not here
 
