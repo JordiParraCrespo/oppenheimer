@@ -3,8 +3,12 @@
  * what makes those specs fail when the code under test reaches a repository
  * somewhere the test did not plan for, so their three promises are held here: an
  * unplanned call throws and names the port and the method, every method of the
- * port is on the fake, and no two tests share one.
+ * port is on the fake, and no two tests share one. Nothing in CI compiles the
+ * API's specs, so the fake's mapped return type alone would not catch a method
+ * added to a port; each port's methods are read from its source instead.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { None } from 'oxide.ts';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { UserRepositoryPort } from '../../users/database/user.repository.port';
@@ -18,6 +22,23 @@ import {
   type WorkSessionRepositoryFake,
   workSessionRepositoryFake,
 } from './session-repository.spec-support';
+
+const SRC = join(__dirname, '..', '..');
+
+/**
+ * The method names an interface declares in its source, with those of the
+ * interface it extends when that is named and passed. A member is a method when
+ * its line is two-space indented and opens a call or generic signature.
+ */
+function declaredMethods(file: string, name: string, base?: [string, string]): string[] {
+  const source = readFileSync(join(SRC, file), 'utf8');
+  const start = source.indexOf(`export interface ${name}`);
+  expect(start, `${name} in ${file}`).toBeGreaterThanOrEqual(0);
+  const body = source.slice(start, source.indexOf('\n}', start));
+  const own = [...body.matchAll(/^ {2}(\w+)(?:<[^>]*>)?\(/gm)].map(([, method]) => method);
+  const inherited = base ? declaredMethods(base[0], base[1]) : [];
+  return [...inherited, ...own].sort();
+}
 
 const SCOPE = {
   userId: 'user-1',
@@ -53,13 +74,18 @@ describe('workSessionRepositoryFake', () => {
   });
 
   it('carries every method of the port, and only those', () => {
-    // A method added to the port and not to the fake fails to compile in the
-    // fake's return type; this is the same claim, checked at run time too.
+    // The type checks hold where the specs are compiled; the source read holds
+    // in every run, so a method added to the port fails here until it is listed.
     expectTypeOf<keyof WorkSessionRepositoryFake>().toEqualTypeOf<
       keyof WorkSessionRepositoryPort
     >();
     expectTypeOf(workSessionRepositoryFake()).toExtend<WorkSessionRepositoryPort>();
-    expect(Object.keys(workSessionRepositoryFake())).toHaveLength(30);
+    const declared = declaredMethods(
+      'sessions/database/work-session.repository.port.ts',
+      'WorkSessionRepositoryPort',
+    );
+    expect(declared.length).toBeGreaterThan(20);
+    expect(Object.keys(workSessionRepositoryFake()).sort()).toEqual(declared);
   });
 });
 
@@ -74,7 +100,10 @@ describe('sessionTerminalWatchRepositoryFake', () => {
       keyof SessionTerminalWatchRepositoryPort
     >();
     expect(Object.keys(watches).sort()).toEqual(
-      ['delete', 'findForSessions', 'findOne', 'insert', 'recordMatches'].sort(),
+      declaredMethods(
+        'sessions/database/session-terminal-watch.repository.port.ts',
+        'SessionTerminalWatchRepositoryPort',
+      ),
     );
   });
 });
@@ -92,7 +121,10 @@ describe('userRepositoryFake', () => {
     expectTypeOf<keyof UserRepositoryFake>().toEqualTypeOf<keyof UserRepositoryPort>();
     expectTypeOf(userRepositoryFake()).toExtend<UserRepositoryPort>();
     expect(Object.keys(users).sort()).toEqual(
-      ['delete', 'findOneByEmail', 'findOneById', 'findUsers', 'insert', 'save'].sort(),
+      declaredMethods('users/database/user.repository.port.ts', 'UserRepositoryPort', [
+        '../../../packages/backend/ddd/src/repository.port.ts',
+        'RepositoryPort',
+      ]),
     );
   });
 });

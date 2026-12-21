@@ -28,8 +28,9 @@ function unexpected(port: string, method: string) {
  * A fresh `WorkSessionRepositoryPort` fake for one test. Only the methods a spec
  * answers do anything; any other throws, naming itself, so a handler that starts
  * reading or writing the sessions somewhere new fails its spec instead of reading
- * `undefined`. The return type names every method of the port, so one added there
- * does not compile here until it is listed.
+ * `undefined`. The return type names every method of the port, and
+ * `session-repository-fake.spec.ts` compares the keys with the port's source, so
+ * a method added there fails until it is listed here.
  */
 export function workSessionRepositoryFake(
   answers: Partial<WorkSessionRepositoryPort> = {},
