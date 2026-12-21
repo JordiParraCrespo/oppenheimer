@@ -1,4 +1,5 @@
-import { type AccessScope, applyAccessScope, expectAbility } from '@oppenheimer/backend-authz';
+import { type AccessScope, applyAccessScope } from '@oppenheimer/backend-authz';
+import { expectAbility } from '@oppenheimer/backend-authz/testing';
 import { SYSTEM_ROLE_PERMISSIONS } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
 import { HostResource } from '../hosts.resource';

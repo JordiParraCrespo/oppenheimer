@@ -1,5 +1,5 @@
 import type { Queue } from 'bullmq';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, type Mock, vi } from 'vitest';
 import { configDefaults, configStub } from '../../config/__tests__/config-stub';
 import type { HostMetadataRepositoryPort } from '../database/host-metadata.repository.port';
 import { HostRetentionProcessor } from '../infrastructure/host-retention.processor';
@@ -8,11 +8,44 @@ const { retention } = configDefaults();
 const RETENTION_BATCH = retention.batchSize;
 const config = configStub();
 
+type HostMetadataRepositoryFake = {
+  [K in keyof HostMetadataRepositoryPort]: Mock<HostMetadataRepositoryPort[K]>;
+};
+
+/**
+ * A fresh port for one test. Only the methods a test passes answer; any other
+ * throws, naming the method, so retention that starts reading or writing
+ * anything beyond its two purges fails here instead of reading `undefined`.
+ */
+function hostMetadataFake(
+  answers: Partial<HostMetadataRepositoryPort> = {},
+): HostMetadataRepositoryFake {
+  return {
+    findForHosts: vi.fn(answers.findForHosts ?? unexpected('findForHosts')),
+    recordVitalsIfPaired: vi.fn(answers.recordVitalsIfPaired ?? unexpected('recordVitalsIfPaired')),
+    recordInventory: vi.fn(answers.recordInventory ?? unexpected('recordInventory')),
+    recordNetwork: vi.fn(answers.recordNetwork ?? unexpected('recordNetwork')),
+    findTimeline: vi.fn(answers.findTimeline ?? unexpected('findTimeline')),
+    deleteNetworksUnseenSince: vi.fn(
+      answers.deleteNetworksUnseenSince ?? unexpected('deleteNetworksUnseenSince'),
+    ),
+    deleteTimelineBefore: vi.fn(answers.deleteTimelineBefore ?? unexpected('deleteTimelineBefore')),
+  };
+}
+
+function unexpected(method: keyof HostMetadataRepositoryPort) {
+  return (): never => {
+    throw new Error(
+      `HostMetadataRepositoryPort.${method} was called, and this test did not expect it`,
+    );
+  };
+}
+
 function processor(networks: number[], timeline: number[]) {
-  const metadata = {
-    deleteNetworksUnseenSince: vi.fn(async () => networks.shift() ?? 0),
-    deleteTimelineBefore: vi.fn(async () => timeline.shift() ?? 0),
-  } as unknown as HostMetadataRepositoryPort;
+  const metadata = hostMetadataFake({
+    deleteNetworksUnseenSince: async () => networks.shift() ?? 0,
+    deleteTimelineBefore: async () => timeline.shift() ?? 0,
+  });
   const queue = { upsertJobScheduler: vi.fn().mockResolvedValue(undefined) } as unknown as Queue;
   return { metadata, queue, subject: new HostRetentionProcessor(metadata, queue, config) };
 }
@@ -34,8 +67,8 @@ describe('HostRetentionProcessor', () => {
     const before = Date.now();
     await subject.process();
 
-    const [networkCutoff] = vi.mocked(metadata.deleteNetworksUnseenSince).mock.calls[0];
-    const [timelineCutoff] = vi.mocked(metadata.deleteTimelineBefore).mock.calls[0];
+    const [networkCutoff] = metadata.deleteNetworksUnseenSince.mock.calls[0];
+    const [timelineCutoff] = metadata.deleteTimelineBefore.mock.calls[0];
     const days = (cutoff: Date) => Math.round((before - cutoff.getTime()) / 86_400_000);
     expect(days(networkCutoff)).toBe(retention.hostNetworkDays);
     expect(days(timelineCutoff)).toBe(retention.hostTimelineDays);
