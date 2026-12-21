@@ -63,6 +63,20 @@ rules.
 import { AggregateRoot, type RepositoryPort } from "@oppenheimer/backend-ddd";
 ```
 
+Three entrypoints, each with `types`, `import` and `require` (and
+`typesVersions` for TypeScript's `node` resolution, which the API compiles
+with):
+
+| Entrypoint | Holds | Loads |
+| --- | --- | --- |
+| `@oppenheimer/backend-ddd/domain` | `Entity`, `AggregateRoot`, `VersionedAggregateRoot`, `ValueObject`, `DomainEvent`, `CommandBase`, `QueryBase`, the exceptions, `RepositoryPort`, `Paginated`, `Mapper`, `RequestContextService` | Node built-ins only |
+| `@oppenheimer/backend-ddd/persistence` | `TypeOrmRepositoryBase`, `writeVersioned`, `retryOnVersionConflict`, the outbox, `TIMESTAMP_COLUMN_TYPE`, the paging helpers | TypeORM |
+| `@oppenheimer/backend-ddd` | both, unchanged | TypeORM |
+
+The root is `export *` of the two, so a class is the same binding whichever
+entrypoint it came from and `instanceof` holds across them.
+`src/__tests__/entrypoints.spec.ts` holds the split.
+
 ## Scripts
 
 ```bash
