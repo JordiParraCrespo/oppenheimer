@@ -67,7 +67,7 @@ export class TaskRepository
       .orderBy('task.status', 'ASC')
       .addOrderBy('task.rank', 'ASC')
       .getMany();
-    const links = await this.linksOf(records.map((record) => record.id));
+    const links = await this.linksOf(records);
     return records.map((record) => this.mapper.toDomain(record, links.get(record.id)));
   }
 
@@ -97,7 +97,7 @@ export class TaskRepository
       this.listQuery(scope, filter).getCount(),
     ]);
     const items = records.slice(0, limit);
-    const links = await this.linksOf(items.map((record) => record.id));
+    const links = await this.linksOf(items);
     const last = items[items.length - 1];
     return {
       items: items.map((record) => this.mapper.toDomain(record, links.get(record.id))),
@@ -221,7 +221,7 @@ export class TaskRepository
     if (afterRank) page.andWhere('task.rank > :afterRank', { afterRank });
     const [records, total] = await Promise.all([page.getMany(), column().getCount()]);
     const items = records.slice(0, limit);
-    const links = await this.linksOf(items.map((record) => record.id));
+    const links = await this.linksOf(items);
     const last = items[items.length - 1];
     return {
       items: items.map((record) => this.mapper.toDomain(record, links.get(record.id))),
@@ -269,7 +269,7 @@ export class TaskRepository
   async findOneById(scope: AccessScope, id: string): Promise<Option<TaskEntity>> {
     const record = await this.scopedQuery(scope).andWhere('task.id = :id', { id }).getOne();
     if (!record) return None;
-    const links = await this.linksOf([record.id]);
+    const links = await this.linksOf([record]);
     return Some(this.mapper.toDomain(record, links.get(record.id)));
   }
 
@@ -535,14 +535,28 @@ export class TaskRepository
 
   /**
    * The links of tasks the caller already reached through the scoped read. Never
-   * called with an id that did not come from one.
+   * called with a task that did not come from one. The ids go in grouped by
+   * their workspace, so each group reads PK_task_session ("organizationId",
+   * "taskId", …) from its leading key; the task id alone scans the table.
+   * A read across workspaces (a bypass scope) is one group per workspace.
    */
-  private async linksOf(taskIds: readonly string[]): Promise<Map<string, TaskSessionOrmEntity[]>> {
+  private async linksOf(
+    tasks: readonly Pick<TaskOrmEntity, 'id' | 'organizationId'>[],
+  ): Promise<Map<string, TaskSessionOrmEntity[]>> {
     const byTask = new Map<string, TaskSessionOrmEntity[]>();
-    if (taskIds.length === 0) return byTask;
-    const rows = await this.repository.manager
-      .getRepository(TaskSessionOrmEntity)
-      .find({ where: { taskId: In([...taskIds]) } });
+    if (tasks.length === 0) return byTask;
+    const idsByOrganization = new Map<string, string[]>();
+    for (const task of tasks) {
+      const ids = idsByOrganization.get(task.organizationId) ?? [];
+      ids.push(task.id);
+      idsByOrganization.set(task.organizationId, ids);
+    }
+    const rows = await this.repository.manager.getRepository(TaskSessionOrmEntity).find({
+      where: [...idsByOrganization].map(([organizationId, taskIds]) => ({
+        organizationId,
+        taskId: In(taskIds),
+      })),
+    });
     for (const row of rows) {
       const list = byTask.get(row.taskId) ?? [];
       list.push(row);
