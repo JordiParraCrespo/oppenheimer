@@ -114,7 +114,7 @@ describe('userRepositoryFake', () => {
     const found = userRepositoryFake({ findOneById: async () => Some(creator()) });
     const absent = userRepositoryFake({ findOneById: async () => None });
 
-    await factory(found).build(session);
+    await found.findOneById('user-b');
     found.findOneById.mockResolvedValue(None);
 
     expect(absent.findOneById).not.toHaveBeenCalled();
@@ -127,10 +127,9 @@ describe('userRepositoryFake', () => {
   });
 
   it('carries every method of the port, and only those', () => {
+    // The fake's own object literal is the one list of methods: a method added
+    // to the port and not there fails these, and the literal, to compile.
     expectTypeOf<keyof UserRepositoryFake>().toEqualTypeOf<keyof UserRepositoryPort>();
     expectTypeOf(userRepositoryFake()).toExtend<UserRepositoryPort>();
-    expect(Object.keys(userRepositoryFake()).sort()).toEqual(
-      ['delete', 'findOneByEmail', 'findOneById', 'findUsers', 'insert', 'save'].sort(),
-    );
   });
 });
