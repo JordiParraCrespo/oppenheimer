@@ -22,15 +22,16 @@ test('dispatch reserves uncertain starts, caps capacity and unlocks dependencies
     '-m',
     'test',
   );
-  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  git('update-ref', 'refs/remotes/origin/api-arch-refactor', 'HEAD');
   const bin = join(cwd, 'bin');
   mkdirSync(bin);
   const fake = (name, text) =>
     writeFileSync(join(bin, name), '#!/bin/sh\n' + text, { mode: 0o755 });
-  fake(
-    'gh',
-    `echo '{"state":"MERGED","baseRefName":"main","title":"REF-003 test","files":[{"path":"apps/api/src/tasks/a.ts"}],"mergeCommit":{"oid":"abc"},"url":"test-pr"}'`,
-  );
+  const mockMerge = (target) =>
+    fake(
+      'gh',
+      `echo '{"state":"MERGED","baseRefName":"${target}","title":"REF-003 test","files":[{"path":"apps/api/src/tasks/a.ts"}],"mergeCommit":{"oid":"abc"},"url":"test-pr"}'`,
+    );
   fake('script', 'echo https://claude.ai/code/session_test');
   const realGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
   fake(
@@ -48,14 +49,21 @@ test('dispatch reserves uncertain starts, caps capacity and unlocks dependencies
       env: { ...process.env, PATH: bin + ':' + process.env.PATH },
     });
   assert.match(run('preview', 'REF-001').stdout, /Stable user pages/);
+  assert.match(run('preview', 'REF-001').stdout, /Base origin\/api-arch-refactor /);
+  assert.match(run('launch', 'REF-003').stderr, /api-arch-refactor checkout/);
+  git('switch', '-c', 'api-arch-refactor');
   assert.notEqual(run('launch', 'REF-015').status, 0);
   assert.equal(run('launch', 'REF-003').status, 0);
   assert.notEqual(run('launch', 'REF-003').status, 0);
   assert.match(run('launch', 'REF-007').stderr, /waiting for/);
+  mockMerge('main');
+  assert.notEqual(run('merged', 'REF-003', '12').status, 0);
+  assert.match(run('launch', 'REF-007').stderr, /waiting for/);
+  mockMerge('api-arch-refactor');
   assert.notEqual(run('merged', 'REF-001', '12').status, 0);
   assert.equal(run('merged', 'REF-003', '12').status, 0);
   assert.equal(run('launch', 'REF-007').status, 0);
-  assert.match(run('reserve', 'REF-001').stdout, /Stable user pages/);
+  assert.match(run('reserve', 'REF-001').stdout, /PR against api-arch-refactor/);
   assert.match(run('launch', 'REF-001').stderr, /Already recorded/);
   for (const [question, message] of [
     ['Yes, I trust this folder', /Folder trust prompt/],

@@ -2,9 +2,11 @@
 
 The first audit covered 38 API modules and 11 backend packages at main revision 04cacce07. Treat the current source, tests and open PRs as the authority for new assignments. Each wave below describes an outcome. The executable queue in work.json contains the bounded changes ready for delegation. Later waves require decomposition after earlier results are known. Each PR needs a narrow owner, a baseline, acceptance evidence and a rollback path.
 
+All campaign branches start from `origin/api-arch-refactor` and all campaign PRs target `api-arch-refactor`, including this skill. Keep integration into `main` for a separate, explicitly approved release.
+
 ## Baseline and priority
 
-Record the main SHA, Node and pnpm versions and dependency status. Run API structure and architecture checks, duplication checks and owner tests. The original scan found 134 explicitly listed API edges, 115 mapper files and 103 repository files. Its 38 checker exceptions comprised 22 list routes, seven mapper size violations, a mapper consuming events and eight responses built outside mappers. Use the checker ledger for file-level ownership. Count a resolved exception only when its replacement contract is exercised. Keep thresholds fixed.
+Record the origin/api-arch-refactor SHA, Node and pnpm versions and dependency status. Run API structure and architecture checks, duplication checks and owner tests. The original scan found 134 explicitly listed API edges, 115 mapper files and 103 repository files. Its 38 checker exceptions comprised 22 list routes, seven mapper size violations, a mapper consuming events and eight responses built outside mappers. Use the checker ledger for file-level ownership. Count a resolved exception only when its replacement contract is exercised. Keep thresholds fixed.
 
 The original 5,844 API unit tests passed using temporary source aliases. Engine and Agents required workspace dependency links in temporary copies. Reestablish a normal install and build baseline before claiming whole-repository parity. A stale backend/queue output directory interfered with environment discovery. Test actual workspace membership and distinguish an orphan directory from a declared package missing its source.
 

@@ -8,6 +8,8 @@ const read = (name) =>
 const jobs = JSON.parse(read('work.json'));
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const repo = 'JordiParraCrespo/oppenheimer';
+const target = 'api-arch-refactor';
+const remoteBase = 'origin/' + target;
 const dir = resolve(git('rev-parse', '--git-common-dir'), 'refactor');
 const [action = 'status', id, ...extra] = process.argv.slice(2);
 const file = (job) => join(dir, job.id + '.json');
@@ -44,13 +46,18 @@ function blocked(job) {
 function prompt(job, base) {
   return [
     job.id + ' ' + job.title,
-    'Base origin/main ' + base,
+    'Base ' + remoteBase + ' ' + base,
     'Owner path ' + job.scope,
     job.task,
-    read('brief.md'),
+    read('brief.md').replaceAll('{{target}}', target),
   ].join('\n\n');
 }
-function launch(job) {
+function writeReceipt(job, record) {
+  const temp = file(job) + '.tmp';
+  writeFileSync(temp, JSON.stringify(record));
+  renameSync(temp, file(job));
+}
+function reservePending(job) {
   check(state(job).status === 'planned', 'Already recorded. Inspect status before retrying.');
   const reason = blocked(job);
   check(!reason, reason);
@@ -63,20 +70,20 @@ function launch(job) {
     ].includes(remote),
     'Unexpected origin',
   );
-  git('fetch', '--quiet', 'origin', 'main');
-  const base = git('rev-parse', 'refs/remotes/origin/main');
-  check(base === git('rev-parse', 'FETCH_HEAD'), 'Refresh origin/main');
-  const cwd = git('rev-parse', '--show-toplevel');
+  git('fetch', '--quiet', 'origin', target);
+  const base = git('rev-parse', 'refs/remotes/' + remoteBase);
+  check(base === git('rev-parse', 'FETCH_HEAD'), 'Refresh ' + remoteBase);
   check(
-    git('branch', '--show-current') === 'main' && git('rev-parse', 'HEAD') === base,
-    'Launch from the trusted, current main checkout',
+    git('branch', '--show-current') === target && git('rev-parse', 'HEAD') === base,
+    'Launch from the trusted, current ' + target + ' checkout',
   );
-  const record = { id: job.id, base, created: new Date().toISOString(), status: 'pending' };
+  const record = { id: job.id, target, base, created: new Date().toISOString(), status: 'pending' };
   writeFileSync(file(job), JSON.stringify(record), { flag: 'wx' });
-  if (action === 'reserve') {
-    console.log(prompt(job, base));
-    return;
-  }
+  return record;
+}
+function launch(job) {
+  const record = reservePending(job);
+  const cwd = git('rev-parse', '--show-toplevel');
   const result = spawnSync(
     'script',
     [
@@ -86,7 +93,11 @@ function launch(job) {
     ],
     {
       cwd,
-      env: { ...process.env, REF_NAME: job.id + ' ' + job.title, REF_PROMPT: prompt(job, base) },
+      env: {
+        ...process.env,
+        REF_NAME: job.id + ' ' + job.title,
+        REF_PROMPT: prompt(job, record.base),
+      },
       encoding: 'utf8',
       input: '',
       timeout: 45000,
@@ -96,12 +107,13 @@ function launch(job) {
   const output = [result.stdout, result.stderr].join('\n');
   const url = output.match(/https:\/\/claude\.ai\/code\/session_[a-zA-Z0-9]+/)?.[0];
   const updated = { ...record, status: url ? 'submitted' : 'unknown', url };
-  writeFileSync(file(job) + '.tmp', JSON.stringify(updated));
-  renameSync(file(job) + '.tmp', file(job));
+  writeReceipt(job, updated);
   console.log(updated);
   if (!url) {
     if (/trust this folder/i.test(output)) {
-      console.error('Folder trust prompt. Open Claude interactively in this checkout to review it.');
+      console.error(
+        'Folder trust prompt. Open Claude interactively in this checkout to review it.',
+      );
     } else if (/send my settings|settings in cloud sessions/i.test(output)) {
       console.error('Cloud settings prompt. Review settings interactively in Claude Code.');
     } else {
@@ -130,29 +142,26 @@ function merged(job, number) {
   );
   check(
     pr.state === 'MERGED' &&
-      pr.baseRefName === 'main' &&
+      pr.baseRefName === target &&
       pr.title.split(/[^A-Z0-9-]+/).includes(job.id) &&
       pr.files.some((f) => f.path.startsWith(job.scope)),
-    'Expected matching merged PR on main',
+    'Expected matching merged PR on ' + target,
   );
   const current = state(job);
   check(current.status !== 'merged' || current.pr === pr.url, 'Already merged under another PR');
-  writeFileSync(
-    file(job) + '.tmp',
-    JSON.stringify({
-      ...current,
-      id: job.id,
-      status: 'merged',
-      pr: pr.url,
-      sha: pr.mergeCommit.oid,
-    }),
-  );
-  renameSync(file(job) + '.tmp', file(job));
+  writeReceipt(job, {
+    ...current,
+    id: job.id,
+    target,
+    status: 'merged',
+    pr: pr.url,
+    sha: pr.mergeCommit.oid,
+  });
   console.log(job.id, pr.url, pr.mergeCommit.oid);
 }
 check(extra.length === (action === 'merged' ? 1 : 0), 'One assignment or merge receipt at a time');
 if (action === 'status' && !id) {
-  console.log(dir);
+  console.log(remoteBase, dir);
   for (const job of jobs) {
     const row = state(job);
     console.log(
@@ -165,7 +174,7 @@ if (action === 'status' && !id) {
 } else {
   const job = jobs.find((item) => item.id === id);
   check(job, 'Expected status, preview REF-nnn or launch REF-nnn');
-  if (action === 'preview') console.log(prompt(job, git('rev-parse', 'origin/main')));
+  if (action === 'preview') console.log(prompt(job, git('rev-parse', remoteBase)));
   else {
     check(['launch', 'reserve', 'merged'].includes(action), 'Unknown operation');
     mkdirSync(dir, { recursive: true });
@@ -173,6 +182,7 @@ if (action === 'status' && !id) {
     mkdirSync(lock);
     try {
       if (action === 'merged') merged(job, extra[0]);
+      else if (action === 'reserve') console.log(prompt(job, reservePending(job).base));
       else launch(job);
     } finally {
       rmSync(lock, { recursive: true });
