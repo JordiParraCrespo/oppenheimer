@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type HostCapabilities, HostEntity } from '../domain/host.entity';
 import { HostMapper } from '../host.mapper';
+import { HostMetadataMapper } from '../host-metadata.mapper';
 
 function host(unpairedAt: Date | null = null, capabilities: HostCapabilities | null = null) {
   return HostEntity.create({
@@ -87,7 +88,7 @@ describe('HostMapper.toResponse', () => {
 
   it('answers the whole host, its live disk reading over the report’s and pg’s bigints as numbers', () => {
     const at = (time: string) => new Date(`2026-10-05T${time}.000Z`);
-    const inventory = mapper.inventoryToDomain({
+    const inventory = HostMetadataMapper.inventoryToDomain({
       hostId: 'host-1',
       factsHash: 'h'.repeat(64),
       platform: 'ubuntu',
@@ -110,9 +111,10 @@ describe('HostMapper.toResponse', () => {
       tools: [],
       facts: { diskFreeBytes: 10, claudeAccount: 'ana@example.com' },
       changedAt: at('09:00:00'),
+      createdAt: at('07:00:00'),
       updatedAt: at('09:00:00'),
     });
-    const vitals = mapper.vitalsToDomain({
+    const vitals = HostMetadataMapper.vitalsToDomain({
       hostId: 'host-1',
       lastSeenAt: at('10:00:00'),
       connectedAt: at('09:30:00'),
@@ -121,9 +123,10 @@ describe('HostMapper.toResponse', () => {
       loadAverage: '0.75',
       memoryAvailableBytes: '8000000000',
       diskFreeBytes: '5000000000',
+      createdAt: at('07:00:00'),
       updatedAt: at('10:00:00'),
     });
-    const network = mapper.networkToDomain({
+    const network = HostMetadataMapper.networkToDomain({
       id: 'network-1',
       hostId: 'host-1',
       ip: '203.0.113.7',
@@ -134,6 +137,7 @@ describe('HostMapper.toResponse', () => {
       asnOrg: 'Example',
       firstSeenAt: at('07:00:00'),
       lastSeenAt: at('10:00:00'),
+      createdAt: at('07:00:00'),
       updatedAt: at('10:00:00'),
     });
     const record = mapper.toPersistence(host());

@@ -71,6 +71,16 @@ export function decideLane(
   return { lane: 'medium', reason: { code: 'medium_change', lines, files: paths.length } };
 }
 
+/** Top-level directories, most-touched first; a file at the root counts as `/`. */
+export function foldersOf(paths: readonly string[]): string[] {
+  const counts = new Map<string, number>();
+  for (const path of paths) {
+    const folder = path.includes('/') ? `${path.split('/')[0]}/` : '/';
+    counts.set(folder, (counts.get(folder) ?? 0) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([folder]) => folder);
+}
+
 /** `apps/api/src/auth/guard.ts` → `auth/`: the directory the rule matched, as the reader thinks of it. */
 function riskyDirectory(path: string): string {
   for (const pattern of RISKY) {

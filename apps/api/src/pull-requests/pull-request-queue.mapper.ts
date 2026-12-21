@@ -18,9 +18,10 @@ import type {
 } from './database/pull-request.repository.port';
 import type { LaneReason } from './domain/pull-request-lane.policy';
 import {
-  isSessionBranch,
+  authorKindOf,
   type MergeBlocker,
   type MergeFacts,
+  waitingSecondsOf,
 } from './domain/pull-request-merge.policy';
 import type {
   PullRequestQueueResponseDto,
@@ -153,7 +154,7 @@ export class PullRequestQueueMapper {
       number: pull.number,
       title: pull.title,
       author: pull.authorLogin,
-      authorKind: isSessionBranch(pull.headRef) ? 'session' : 'person',
+      authorKind: authorKindOf(pull.headRef),
       headRef: pull.headRef,
       headSha: pull.headSha,
       scope,
@@ -168,7 +169,7 @@ export class PullRequestQueueMapper {
       ),
       mergeable: pull.mergeable,
       blocker: pull.blocker,
-      waitingSeconds: Math.max(0, Math.round((now.getTime() - pull.openedAt.getTime()) / 1000)),
+      waitingSeconds: waitingSecondsOf(pull.openedAt, now),
       draft: pull.draft,
       htmlUrl: pull.htmlUrl,
     };
@@ -218,8 +219,7 @@ export class PullRequestQueueMapper {
       ),
       readyToMerge: sum(inQueue, (tally) => tally.ready),
       withConflicts: sum(inQueue, (tally) => tally.conflicts),
-      oldestWaitingSeconds:
-        oldest === null ? null : Math.max(0, Math.round((now.getTime() - oldest.getTime()) / 1000)),
+      oldestWaitingSeconds: oldest === null ? null : waitingSecondsOf(oldest, now),
       viewerLogin: filter.viewerLogin,
       unreadable: this.unreadableOf(page.gaps, input.syncs),
       ...freshness,

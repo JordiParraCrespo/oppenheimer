@@ -9,7 +9,7 @@ import type {
   StoredHostInventory,
   TimelineCursor,
 } from '../domain/host-metadata.types';
-import { HostMapper } from '../host.mapper';
+import { HostMetadataMapper } from '../host-metadata.mapper';
 import { HOST_ONLINE_WINDOW_SECONDS } from './host.repository.port';
 import type { HostEventOrmEntity } from './host-event.orm-entity';
 import type { HostInventoryOrmEntity } from './host-inventory.orm-entity';
@@ -35,7 +35,6 @@ type PresenceRow = HostPresenceOrmEntity & { online: boolean };
 export class HostMetadataRepository implements HostMetadataRepositoryPort {
   constructor(
     private readonly dataSource: DataSource,
-    private readonly mapper: HostMapper,
     private readonly outbox: OutboxService,
   ) {}
 
@@ -61,16 +60,18 @@ export class HostMetadataRepository implements HostMetadataRepositoryPort {
           networkIds,
         ])
       : [];
-    const networkById = new Map(networks.map((row) => [row.id, this.mapper.networkToDomain(row)]));
+    const networkById = new Map(
+      networks.map((row) => [row.id, HostMetadataMapper.networkToDomain(row)]),
+    );
     const inventoryByHost = new Map(
-      inventories.map((row) => [row.hostId, this.mapper.inventoryToDomain(row)]),
+      inventories.map((row) => [row.hostId, HostMetadataMapper.inventoryToDomain(row)]),
     );
     const presenceByHost = new Map(presences.map((row) => [row.hostId, row]));
     for (const hostId of ids) {
       const presence = presenceByHost.get(hostId);
       found.set(hostId, {
         inventory: inventoryByHost.get(hostId) ?? null,
-        vitals: presence ? this.mapper.vitalsToDomain(presence) : null,
+        vitals: presence ? HostMetadataMapper.vitalsToDomain(presence) : null,
         network: presence?.currentNetworkId
           ? (networkById.get(presence.currentNetworkId) ?? null)
           : null,
@@ -142,7 +143,7 @@ export class HostMetadataRepository implements HostMetadataRepositoryPort {
       )) as HostInventoryOrmEntity[];
       if (locked && unchanged(locked, inventory)) return [];
       const before: StoredHostInventory | null = locked
-        ? this.mapper.inventoryToDomain(locked)
+        ? HostMetadataMapper.inventoryToDomain(locked)
         : null;
       const after: HostInventory = {
         ...inventory,
@@ -240,7 +241,7 @@ export class HostMetadataRepository implements HostMetadataRepositoryPort {
           at,
         ],
       )) as HostNetworkOrmEntity[];
-      const network = this.mapper.networkToDomain(row);
+      const network = HostMetadataMapper.networkToDomain(row);
 
       const previousId = presence?.currentNetworkId ?? null;
       let movedFrom: HostNetwork | null = null;
@@ -248,7 +249,7 @@ export class HostMetadataRepository implements HostMetadataRepositoryPort {
         const [previous] = (await manager.query(`SELECT * FROM "host_network" WHERE "id" = $1`, [
           previousId,
         ])) as HostNetworkOrmEntity[];
-        movedFrom = previous ? this.mapper.networkToDomain(previous) : null;
+        movedFrom = previous ? HostMetadataMapper.networkToDomain(previous) : null;
       }
       if (previousId !== network.id) {
         await manager.query(
@@ -288,7 +289,7 @@ export class HostMetadataRepository implements HostMetadataRepositoryPort {
              ORDER BY "occurredAt" DESC, "id" DESC LIMIT $2`,
       before ? [hostId, limit + 1, before.occurredAt, before.id] : [hostId, limit + 1],
     )) as HostEventOrmEntity[];
-    const page = rows.slice(0, limit).map((row) => this.mapper.timelineToDomain(row));
+    const page = rows.slice(0, limit).map((row) => HostMetadataMapper.timelineToDomain(row));
     const last = page[page.length - 1];
     return {
       entries: page,

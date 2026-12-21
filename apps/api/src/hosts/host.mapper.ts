@@ -1,47 +1,28 @@
 import { Injectable } from '@nestjs/common';
-import type { DomainEvent, Mapper } from '@oppenheimer/backend-ddd';
-import {
-  type HostFactsDto,
-  type HostPlatform,
-  type HostToolDto,
-  hostFactsSchema,
-} from '@oppenheimer/shared';
+import type { Mapper } from '@oppenheimer/backend-ddd';
+import { type HostFactsDto, hostFactsSchema } from '@oppenheimer/shared';
 import type { RunnerCapability } from '@oppenheimer/shared/protocol';
 import { HostOrmEntity } from './database/host.orm-entity';
-import type { HostEventOrmEntity } from './database/host-event.orm-entity';
-import type { HostInventoryOrmEntity } from './database/host-inventory.orm-entity';
 import type { HostMetadata } from './database/host-metadata.repository.port';
-import type { HostNetworkOrmEntity } from './database/host-network.orm-entity';
-import type { HostPresenceOrmEntity } from './database/host-presence.orm-entity';
-import { HostRegisteredDomainEvent } from './domain/events/host-registered.domain-event';
-import { HostRenamedDomainEvent } from './domain/events/host-renamed.domain-event';
-import { HostUnpairedDomainEvent } from './domain/events/host-unpaired.domain-event';
 import {
   HostEntity,
   hostPlatformOf,
   platformLabelOf,
   type RegisterHostProps,
 } from './domain/host.entity';
+import { claudeAccountOf } from './domain/host-claude-account.policy';
 import { hostStartsCloud } from './domain/host-cloud.policy';
-import { inventoryFromFacts } from './domain/host-inventory.policy';
+import { capabilitiesOf, inventoryFromFacts } from './domain/host-inventory.policy';
 import type {
   HostInventory,
   HostNetwork,
-  HostTimelineEntry,
-  HostTimelineKind,
   HostVitals,
   StoredHostInventory,
-  StoredHostTimelineEntry,
 } from './domain/host-metadata.types';
 import { hostStatusOf } from './domain/host-status.policy';
 import { installedToolsOf } from './domain/host-tools.policy';
 import { HostResponseDto } from './dtos/host.response.dto';
-import type {
-  HostMachineResponseDto,
-  HostNetworkResponseDto,
-  HostTimelineEntryResponseDto,
-  HostVitalsResponseDto,
-} from './dtos/host-metadata.response.dto';
+import { HostMetadataMapper } from './host-metadata.mapper';
 
 /** What a runner sends when it registers, before anything has been read out of it. */
 export interface HostRegistration {
@@ -67,21 +48,6 @@ export interface HostResponseView {
   inventory?: StoredHostInventory | null;
   vitals?: HostVitals | null;
   network?: HostNetwork | null;
-}
-
-/**
- * What a host answers as `capabilities`: the report the inventory kept, with
- * the live readings replaced by presence's newer ones once a heartbeat has
- * brought them. Before the first beat the report's own reading is the latest
- * there is.
- */
-function capabilitiesOf(
-  inventory: HostInventory,
-  vitals: HostVitals | null,
-): Record<string, unknown> {
-  const capabilities: Record<string, unknown> = { ...inventory.facts };
-  if (vitals?.diskFreeBytes != null) capabilities.diskFreeBytes = vitals.diskFreeBytes;
-  return capabilities;
 }
 
 @Injectable()
@@ -161,7 +127,7 @@ export class HostMapper implements Mapper<HostEntity, HostOrmEntity, HostRespons
         ownerUserId: record.ownerUserId,
         name: record.name,
         hostname: inventory ? inventory.hostname : record.hostname,
-        os: inventory ? platformLabel(inventory) : record.os,
+        os: inventory ? platformLabelOf(inventory.platform, inventory.osVersion) : record.os,
         arch: inventory ? inventory.arch : record.arch,
         runnerVersion: inventory ? inventory.runnerVersion : record.runnerVersion,
         capabilities: inventory
@@ -173,97 +139,6 @@ export class HostMapper implements Mapper<HostEntity, HostOrmEntity, HostRespons
         unpairedAt: record.unpairedAt,
         issuedVerified: record.issuedVerified,
       },
-    });
-  }
-
-  inventoryToDomain(row: HostInventoryOrmEntity): StoredHostInventory {
-    return {
-      factsHash: row.factsHash,
-      platform: row.platform as HostPlatform,
-      osName: row.osName,
-      osVersion: row.osVersion,
-      kernelVersion: row.kernelVersion,
-      arch: row.arch,
-      hostname: row.hostname,
-      cpuModel: row.cpuModel,
-      cpuCount: row.cpuCount,
-      memoryTotalBytes: toNumber(row.memoryTotalBytes),
-      diskTotalBytes: toNumber(row.diskTotalBytes),
-      virtualization: row.virtualization,
-      cloudProvider: row.cloudProvider,
-      timezone: row.timezone,
-      bootedAt: row.bootedAt,
-      runnerVersion: row.runnerVersion,
-      channel: row.channel,
-      serviceManager: row.serviceManager,
-      tools: (row.tools ?? []) as HostToolDto[],
-      facts: row.facts ?? {},
-      changedAt: row.changedAt,
-    };
-  }
-
-  vitalsToDomain(row: HostPresenceOrmEntity): HostVitals {
-    return {
-      lastSeenAt: row.lastSeenAt,
-      connectedAt: row.connectedAt,
-      roundTripMillis: row.roundTripMillis,
-      loadAverage: toNumber(row.loadAverage),
-      memoryAvailableBytes: toNumber(row.memoryAvailableBytes),
-      diskFreeBytes: toNumber(row.diskFreeBytes),
-    };
-  }
-
-  networkToDomain(row: HostNetworkOrmEntity): HostNetwork {
-    return {
-      id: row.id,
-      ip: row.ip,
-      countryCode: row.countryCode,
-      region: row.region,
-      city: row.city,
-      asn: row.asn,
-      asnOrg: row.asnOrg,
-      firstSeenAt: row.firstSeenAt,
-      lastSeenAt: row.lastSeenAt,
-    };
-  }
-
-  timelineToDomain(row: HostEventOrmEntity): StoredHostTimelineEntry {
-    return {
-      id: String(row.id),
-      kind: row.kind as HostTimelineKind,
-      payload: row.payload ?? {},
-      occurredAt: row.occurredAt,
-    };
-  }
-
-  /**
-   * The timeline entries an aggregate's domain events stand for, written in the
-   * same transaction as the change they describe — so the timeline is a
-   * projection of what the aggregate did, and a redelivered outbox event can
-   * never append it twice.
-   */
-  toTimelineEntries(events: readonly DomainEvent[]): HostTimelineEntry[] {
-    return events.flatMap((event): HostTimelineEntry[] => {
-      if (event instanceof HostRegisteredDomainEvent) {
-        return [
-          {
-            kind: 'paired',
-            payload: {
-              name: event.name,
-              hostname: event.hostname,
-              os: event.os,
-              fingerprint: event.publicKeyFingerprint,
-            },
-          },
-        ];
-      }
-      if (event instanceof HostRenamedDomainEvent) {
-        return [{ kind: 'renamed', payload: { from: event.from, to: event.to } }];
-      }
-      if (event instanceof HostUnpairedDomainEvent) {
-        return [{ kind: 'unpaired', payload: {} }];
-      }
-      return [];
     });
   }
 
@@ -299,82 +174,14 @@ export class HostMapper implements Mapper<HostEntity, HostOrmEntity, HostRespons
     dto.startsCloudSessions = hostStartsCloud(reach, 'claude-code');
     dto.startsCodexCloudSessions = hostStartsCloud(reach, 'codex');
     dto.startsAntigravityCloudSessions = hostStartsCloud(reach, 'antigravity');
-    dto.claudeAccount = this.toClaudeAccount(entity.capabilities);
+    dto.claudeAccount = claudeAccountOf(entity.capabilities);
     dto.lastSeenAt = entity.lastSeenAt;
-    dto.machine = view.inventory ? this.toMachineResponse(view.inventory) : null;
-    dto.vitals = view.vitals ? this.toVitalsResponse(view.vitals) : null;
-    dto.network = view.network ? this.toNetworkResponse(view.network) : null;
+    dto.machine = view.inventory ? HostMetadataMapper.toMachineResponse(view.inventory) : null;
+    dto.vitals = view.vitals ? HostMetadataMapper.toVitalsResponse(view.vitals) : null;
+    dto.network = view.network ? HostMetadataMapper.toNetworkResponse(view.network) : null;
     dto.unpairedAt = entity.unpairedAt;
     dto.createdAt = entity.createdAt;
     dto.updatedAt = entity.updatedAt;
     return dto;
   }
-
-  toMachineResponse(inventory: StoredHostInventory): HostMachineResponseDto {
-    return {
-      osName: inventory.osName,
-      kernelVersion: inventory.kernelVersion,
-      cpuModel: inventory.cpuModel,
-      cpuCount: inventory.cpuCount,
-      memoryTotalBytes: inventory.memoryTotalBytes,
-      diskTotalBytes: inventory.diskTotalBytes,
-      virtualization: inventory.virtualization,
-      cloudProvider: inventory.cloudProvider,
-      timezone: inventory.timezone,
-      bootedAt: inventory.bootedAt,
-      channel: inventory.channel,
-      serviceManager: inventory.serviceManager,
-      changedAt: inventory.changedAt,
-    };
-  }
-
-  toVitalsResponse(vitals: HostVitals): HostVitalsResponseDto {
-    return {
-      connectedAt: vitals.connectedAt,
-      roundTripMillis: vitals.roundTripMillis,
-      loadAverage: vitals.loadAverage,
-      memoryAvailableBytes: vitals.memoryAvailableBytes,
-      diskFreeBytes: vitals.diskFreeBytes,
-    };
-  }
-
-  toNetworkResponse(network: HostNetwork): HostNetworkResponseDto {
-    return {
-      ip: network.ip,
-      countryCode: network.countryCode,
-      region: network.region,
-      city: network.city,
-      asn: network.asn,
-      asnOrg: network.asnOrg,
-      firstSeenAt: network.firstSeenAt,
-      lastSeenAt: network.lastSeenAt,
-    };
-  }
-
-  toTimelineResponse(entry: StoredHostTimelineEntry): HostTimelineEntryResponseDto {
-    return {
-      id: entry.id,
-      kind: entry.kind,
-      payload: entry.payload,
-      occurredAt: entry.occurredAt,
-    };
-  }
-
-  /** The claude.ai account the inventory says `claude` is signed in as; null when none. */
-  toClaudeAccount(capabilities: unknown): string | null {
-    if (typeof capabilities !== 'object' || capabilities === null) return null;
-    const account = Reflect.get(capabilities, 'claudeAccount');
-    return typeof account === 'string' && account !== '' ? account : null;
-  }
-}
-
-/** `bigint` and `numeric` arrive from `pg` as strings; every byte count here is below 2^53. */
-function toNumber(value: string | number | null): number | null {
-  if (value === null || value === undefined) return null;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
-function platformLabel(inventory: StoredHostInventory): string {
-  return platformLabelOf(inventory.platform, inventory.osVersion);
 }

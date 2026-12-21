@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PullRequestSnapshot } from '../../github/application/pull-request-access.port';
 import { analyticsWindow } from '../domain/pull-request-analytics.policy';
 import { PullRequestMapper } from '../pull-request.mapper';
+import { PullRequestLiveAnalyticsMapper } from '../pull-request-live-analytics.mapper';
 
 /**
  * A part GitHub did not give is not an empty part: unread files are not a
@@ -63,6 +64,7 @@ function snapshot(missing: Part[]): PullRequestSnapshot {
 
 describe('a pull request read in part', () => {
   const mapper = new PullRequestMapper();
+  const live = new PullRequestLiveAnalyticsMapper(mapper);
 
   it('says which parts are unread and never puts unread files in the quick lane', () => {
     const row = mapper.toRow(snapshot(['files', 'reviews']), 'ana', NOW);
@@ -73,7 +75,7 @@ describe('a pull request read in part', () => {
 
   it('leaves unread reviews and unread files out of the review figures and the lane mix', () => {
     const analytics = (closed: PullRequestSnapshot) =>
-      mapper.toAnalytics({
+      live.toAnalytics({
         range: 'week',
         window: analyticsWindow('week', NOW),
         open: [],
@@ -111,7 +113,7 @@ describe('a pull request read in part', () => {
       closedAt: mergedAt,
     });
     const counted = [pull(1, '2026-12-05T20:00:00Z'), pull(2, '2026-12-06T01:00:00Z')];
-    const read = mapper.toAnalytics({
+    const read = live.toAnalytics({
       range: 'today',
       window: analyticsWindow('today', now, 'America/Los_Angeles'),
       open: [],
@@ -144,7 +146,7 @@ describe('a pull request read in part', () => {
   it('names each gap once, with the refusal GitHub gave', () => {
     const repository = snapshot([]).repository;
     expect(
-      mapper.toUnreadable([
+      live.toUnreadable([
         {
           repository,
           snapshots: [],
@@ -165,6 +167,7 @@ describe('a pull request read in part', () => {
 /** The whole answer as the wire carries it, so a figure that moves owner keeps its value. */
 describe('the JSON the console reads', () => {
   const mapper = new PullRequestMapper();
+  const live = new PullRequestLiveAnalyticsMapper(mapper);
   const pullOf = (number: number, over: Partial<PullRequestSnapshot['pull']>) => ({
     ...snapshot([]).pull,
     number,
@@ -188,7 +191,7 @@ describe('the JSON the console reads', () => {
     };
     // Opened in the first bar's week but before the period: in no bar.
     const beforeFrom = pullOf(9, { createdAt: '2026-07-07T00:00:00Z', mergedAt: null });
-    const analytics = mapper.toAnalytics({
+    const analytics = live.toAnalytics({
       range: 'quarter',
       window: analyticsWindow('quarter', NOW),
       open: [

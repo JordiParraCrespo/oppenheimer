@@ -124,7 +124,7 @@ export class HostRepository
    * the rolled-back transaction.
    */
   async save(entity: HostEntity): Promise<HostEntity> {
-    const entries = this.mapper.toTimelineEntries(entity.domainEvents);
+    const entries = entity.timelineEntries();
     const at = new Date();
     await this.outbox.writeWithEvents([entity], async (manager) => {
       await writeVersioned(manager, HostOrmEntity, entity, this.mapper.toPersistence(entity));
@@ -209,12 +209,7 @@ export class HostRepository
           ],
         );
       }
-      await this.metadata.insertTimeline(
-        manager,
-        host.id,
-        this.mapper.toTimelineEntries(host.domainEvents),
-        input.now,
-      );
+      await this.metadata.insertTimeline(manager, host.id, host.timelineEntries(), input.now);
       await this.outbox.stageEvents(manager, host.domainEvents);
       return host;
     });

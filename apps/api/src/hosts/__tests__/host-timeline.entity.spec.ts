@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { HostEntity } from '../domain/host.entity';
-import { HostMapper } from '../host.mapper';
 
 function host() {
   return HostEntity.create({
@@ -22,14 +21,12 @@ function host() {
   });
 }
 
-describe('HostMapper timeline', () => {
-  const mapper = new HostMapper();
-
+describe('HostEntity timeline', () => {
   it('projects a rename and an unpair onto the timeline, from the aggregate’s own events', () => {
     const renamed = host();
     renamed.rename('build-02');
     renamed.unpair();
-    expect(mapper.toTimelineEntries(renamed.domainEvents)).toEqual([
+    expect(renamed.timelineEntries()).toEqual([
       { kind: 'renamed', payload: { from: 'optimus', to: 'build-02' } },
       { kind: 'unpaired', payload: {} },
     ]);
@@ -38,7 +35,7 @@ describe('HostMapper timeline', () => {
   it('writes nothing for a rename to the same name', () => {
     const same = host();
     same.rename('optimus');
-    expect(mapper.toTimelineEntries(same.domainEvents)).toEqual([]);
+    expect(same.timelineEntries()).toEqual([]);
   });
 
   it('describes the machine as it paired', () => {
@@ -53,7 +50,7 @@ describe('HostMapper timeline', () => {
       pairingTokenId: 'token-1',
       issuedVerified: true,
     });
-    expect(mapper.toTimelineEntries(paired.domainEvents)).toEqual([
+    expect(paired.timelineEntries()).toEqual([
       {
         kind: 'paired',
         payload: {

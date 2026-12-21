@@ -8,6 +8,7 @@ import type { HostFactsDto } from '@oppenheimer/shared';
 import { HostRegisteredDomainEvent } from './events/host-registered.domain-event';
 import { HostRenamedDomainEvent } from './events/host-renamed.domain-event';
 import { HostUnpairedDomainEvent } from './events/host-unpaired.domain-event';
+import type { HostTimelineEntry } from './host-metadata.types';
 
 /** Whatever the runner last reported about the machine, stored as it arrived. */
 export type HostCapabilities = Record<string, unknown>;
@@ -229,6 +230,37 @@ export class HostEntity extends VersionedAggregateRoot<HostProps> {
         reason: 'The machine is no longer a host; a link it holds must close',
       }),
     );
+  }
+
+  /**
+   * The timeline entries this host's unsaved changes stand for, read off the
+   * events it raised and written in the same transaction as the change. So the
+   * timeline is a projection of what the aggregate did, and a redelivered
+   * outbox event can never append it twice.
+   */
+  timelineEntries(): HostTimelineEntry[] {
+    return this.domainEvents.flatMap((event): HostTimelineEntry[] => {
+      if (event instanceof HostRegisteredDomainEvent) {
+        return [
+          {
+            kind: 'paired',
+            payload: {
+              name: event.name,
+              hostname: event.hostname,
+              os: event.os,
+              fingerprint: event.publicKeyFingerprint,
+            },
+          },
+        ];
+      }
+      if (event instanceof HostRenamedDomainEvent) {
+        return [{ kind: 'renamed', payload: { from: event.from, to: event.to } }];
+      }
+      if (event instanceof HostUnpairedDomainEvent) {
+        return [{ kind: 'unpaired', payload: {} }];
+      }
+      return [];
+    });
   }
 
   public validate(): void {

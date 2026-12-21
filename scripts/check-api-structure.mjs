@@ -404,24 +404,6 @@ const LEDGER = [
     reason: `one Slack account per bot, and bots are not capped${LIST_DEBT}`,
   },
   {
-    path: 'apps/api/src/pull-requests/pull-request.mapper.ts',
-    kind: 'mapper-over-cap',
-    reason:
-      'GitHub reads to the queue, the detail, files, comments, activity and analytics, with the review-requested and stale rules inline; those rules belong in a domain policy',
-  },
-  {
-    path: 'apps/api/src/hosts/host.mapper.ts',
-    kind: 'mapper-over-cap',
-    reason:
-      'the host, its inventory, vitals, network and timeline, plus the timeline cursor codec and capability probing; the cursor and the probes are not mapping',
-  },
-  {
-    path: 'apps/api/src/hosts/host.mapper.ts',
-    kind: 'mapper-imports-domain-event',
-    reason:
-      '`toTimelineEntries` reads the events the aggregate raised in this request (`instanceof`) to answer the timeline without a re-read; it belongs on the entity, which knows its own events',
-  },
-  {
     path: 'apps/api/src/automations/automation.mapper.ts',
     kind: 'mapper-over-cap',
     reason:
@@ -443,7 +425,7 @@ const LEDGER = [
     path: 'apps/api/src/automations/automation-run.mapper.ts',
     kind: 'mapper-over-cap',
     reason:
-      'the run, its read model and the session launch it asks for; the launch command and the cause summary are decisions, not mapping',
+      'the run, its read model and the session launch it asks for; the launch command, the webhook event view and the run title are decisions, not mapping',
   },
   {
     path: 'apps/api/src/bots-chat/bot-session-tool.mapper.ts',

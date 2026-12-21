@@ -65,7 +65,7 @@ describe('host lists contract (integration)', () => {
       dataSource.getRepository(HostOrmEntity),
       mapper,
       outbox,
-      new HostMetadataRepository(dataSource, mapper, outbox),
+      new HostMetadataRepository(dataSource, outbox),
     );
     tokens = new HostPairingTokenRepository(
       dataSource.getRepository(HostPairingTokenOrmEntity),

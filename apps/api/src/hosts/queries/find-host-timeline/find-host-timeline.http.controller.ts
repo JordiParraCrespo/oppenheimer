@@ -24,7 +24,7 @@ import {
   encodeTimelineCursor,
 } from '../../domain/host-timeline-cursor.policy';
 import { HostTimelinePageResponseDto } from '../../dtos/host-metadata.response.dto';
-import { HostMapper } from '../../host.mapper';
+import { HostMetadataMapper } from '../../host-metadata.mapper';
 import { FindHostTimelineQuery } from './find-host-timeline.query';
 import { FindHostTimelineRequest } from './find-host-timeline.request.dto';
 
@@ -35,10 +35,7 @@ import { FindHostTimelineRequest } from './find-host-timeline.request.dto';
 @UseInterceptors(AccessScopeInterceptor)
 @Controller('hosts')
 export class FindHostTimelineHttpController {
-  constructor(
-    private readonly queryBus: QueryBus,
-    private readonly mapper: HostMapper,
-  ) {}
+  constructor(private readonly queryBus: QueryBus) {}
 
   @Get(':id/timeline')
   @Version('1')
@@ -65,7 +62,7 @@ export class FindHostTimelineHttpController {
       }),
     );
     return {
-      entries: page.entries.map((entry) => this.mapper.toTimelineResponse(entry)),
+      entries: page.entries.map((entry) => HostMetadataMapper.toTimelineResponse(entry)),
       next: encodeTimelineCursor(page.next),
     };
   }
