@@ -33,3 +33,11 @@ Receipts live in the refactor directory printed by status, shared by local workt
 Only record a merge after inspecting the PR and verifying that it delivered this assignment. Keep deferred architecture changes in the plan until the coordinator writes a scoped assignment with dependencies, tests, rollback and the relevant decisions. Never rewrite a previously dispatched ID to mean something new.
 
 Run `node --test .agents/skills/refactor/scripts/campaign.test.mjs` after changing the launcher. Use disposable fixtures with fake external commands. Do not launch real sessions for a test.
+
+## Coordinating larger assignments
+
+Group related changes by an observable outcome, with tests and documentation in the same assignment. A one-line import, one mock or one lint fix normally belongs with its other consumers. Twenty is the ceiling. Choose concurrency by independent ownership and prerequisite evidence.
+
+Use a primary directory in `scope` and list other owned paths in `also`. A trailing slash denotes a directory, otherwise the path is an exact file. Include shared files such as a lockfile, checker ledger or architecture rule. The launcher reserves all these paths for the session, including uncertain launches. Use `after` for dependencies on merged evidence. Review the actual diff against the assigned paths before recording a merge.
+
+When explicitly authorized to coordinate to completion, use recurring check-ins. Check the target, active sessions, receipts and open PRs first. Continue ready work on each check, communicate actionable findings to the existing workers, recheck CI and reviews on the current head and follow /steward. A worker never merges. Only a coordinator with user authorization may change a lane and merge into the integration branch. Keep a blocked owner on the queue while other work advances. Reconcile receipts before dispatching dependents. Stop scheduled checks after verifying the complete batch and reporting residual issues. The release to main remains separate.

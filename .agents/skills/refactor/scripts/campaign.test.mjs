@@ -46,15 +46,28 @@ test('dispatch reserves uncertain starts, caps capacity and unlocks dependencies
   mkdirSync(join(cwd, 'references'));
   const fixture = join(cwd, 'scripts/campaign.mjs');
   copyFileSync(cli, fixture);
-  copyFileSync(new URL('../references/brief.md', import.meta.url), join(cwd, 'references/brief.md'));
-  const jobs = JSON.parse(readFileSync(new URL('../references/work.json', import.meta.url), 'utf8'));
+  copyFileSync(
+    new URL('../references/brief.md', import.meta.url),
+    join(cwd, 'references/brief.md'),
+  );
+  const jobs = JSON.parse(
+    readFileSync(new URL('../references/work.json', import.meta.url), 'utf8'),
+  );
   const extraJobs = Array.from({ length: 17 }, (_, index) => ({
     id: 'REF-' + (800 + index),
     title: 'Independent fixture ' + index,
     task: 'Offline capacity test',
     scope: 'fixtures/' + index + '/',
   }));
-  writeFileSync(join(cwd, 'references/work.json'), JSON.stringify([...jobs, ...extraJobs]));
+  const shared = { ...extraJobs[0], id: 'REF-820', also: ['shared/a.ts', 'owned/sub/'] };
+  const collisions = ['shared/', 'owned/', 'owned/sub/a/', 'shared/a.ts'].map((path, index) => ({
+    ...extraJobs[1],
+    id: 'REF-' + (821 + index),
+    also: [path],
+  }));
+  const candidates = [...jobs, ...extraJobs, shared, ...collisions];
+  const manifest = join(cwd, 'references/work.json');
+  writeFileSync(manifest, JSON.stringify(candidates));
   const run = (...args) =>
     spawnSync(process.execPath, [fixture, ...args], {
       cwd,
@@ -66,6 +79,12 @@ test('dispatch reserves uncertain starts, caps capacity and unlocks dependencies
   assert.match(run('launch', 'REF-003').stderr, /api-arch-refactor checkout/);
   git('switch', '-c', 'api-arch-refactor');
   assert.notEqual(run('launch', 'REF-015').status, 0);
+  assert.match(run('reserve', 'REF-820').stdout, /Owner path shared\/a\.ts/);
+  for (const job of collisions) assert.match(run('reserve', job.id).stderr, /overlap with REF-820/);
+  rmSync(join(cwd, '.git/refactor/REF-820.json'));
+  writeFileSync(manifest, JSON.stringify([...jobs, { ...shared, also: ['../escape/'] }]));
+  assert.match(run('status').stderr, /Invalid job REF-820/);
+  writeFileSync(manifest, JSON.stringify(candidates));
   assert.equal(run('launch', 'REF-003').status, 0);
   assert.notEqual(run('launch', 'REF-003').status, 0);
   assert.match(run('launch', 'REF-007').stderr, /waiting for/);

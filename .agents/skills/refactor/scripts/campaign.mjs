@@ -20,6 +20,8 @@ const active = (job) => ['pending', 'submitted', 'unknown'].includes(state(job).
 function check(ok, message) {
   if (!ok) throw new Error(message);
 }
+const owners = (job) => [job.scope, ...(job.also ?? [])];
+const covers = (owner, path) => (owner.endsWith('/') ? path.startsWith(owner) : path === owner);
 const known = new Set();
 for (const job of jobs) {
   check(
@@ -27,7 +29,14 @@ for (const job of jobs) {
       !known.has(job.id) &&
       job.task &&
       job.title &&
-      job.scope?.endsWith('/'),
+      job.scope?.endsWith('/') &&
+      (job.also === undefined || Array.isArray(job.also)) &&
+      owners(job).every(
+        (path) =>
+          typeof path === 'string' &&
+          /^[a-zA-Z0-9_@.-]+(?:\/[a-zA-Z0-9_@.-]+)*\/?$/.test(path) &&
+          !path.split('/').some((part) => part === '.' || part === '..'),
+      ),
     'Invalid job ' + job.id,
   );
   for (const dep of job.after ?? []) check(known.has(dep), 'List prerequisite first ' + dep);
@@ -39,7 +48,8 @@ function blocked(job) {
   if (dep) return 'waiting for ' + dep;
   const conflict = jobs.find(
     (other) =>
-      active(other) && (job.scope.startsWith(other.scope) || other.scope.startsWith(job.scope)),
+      active(other) &&
+      owners(job).some((a) => owners(other).some((b) => covers(a, b) || covers(b, a))),
   );
   if (conflict) return 'overlap with ' + conflict.id;
   return jobs.filter(active).length >= MAX_ACTIVE_SESSIONS ? 'at capacity' : null;
@@ -48,7 +58,7 @@ function prompt(job, base) {
   return [
     job.id + ' ' + job.title,
     'Base ' + remoteBase + ' ' + base,
-    'Owner path ' + job.scope,
+    ...owners(job).map((path) => 'Owner path ' + path),
     job.task,
     read('brief.md').replaceAll('{{target}}', target),
   ].join('\n\n');
@@ -145,7 +155,7 @@ function merged(job, number) {
     pr.state === 'MERGED' &&
       pr.baseRefName === target &&
       pr.title.split(/[^A-Z0-9-]+/).includes(job.id) &&
-      pr.files.some((f) => f.path.startsWith(job.scope)),
+      pr.files.some((f) => owners(job).some((path) => covers(path, f.path))),
     'Expected matching merged PR on ' + target,
   );
   const current = state(job);
