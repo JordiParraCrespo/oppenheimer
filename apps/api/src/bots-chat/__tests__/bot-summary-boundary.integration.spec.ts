@@ -233,7 +233,7 @@ describe('bot summary boundary (integration)', () => {
     // Two answers at one place in one instant: only the id tells them apart.
     await answer(turn, ['Line A', 'Line B']);
     await dataSource.query(
-      `UPDATE bot_message SET position = 1 WHERE "organizationId" = $1 AND "turnId" = $2`,
+      `UPDATE bot_message SET position = 1 WHERE "organizationId" = $1 AND "turnId" = $2 AND role = 'assistant'`,
       [organizationId, turn.id],
     );
     await dataSource.query(
@@ -246,6 +246,11 @@ describe('bot summary boundary (integration)', () => {
     const after = await messages.findUncovered(organizationId, bot.id, low, 100);
     expect(after.map((one) => one.id)).toEqual([high]);
     expect(await messages.findUncovered(organizationId, bot.id, high, 100)).toEqual([]);
+    // A history cut to one message keeps the later of the two, the one the summary reaches last.
+    const next = sentTurn(bot, userId, 'Which line?');
+    await turns.enqueue(next.turn, next.message, null);
+    const newest = await messages.findHistory(organizationId, bot.id, next.turn.id, null, 1);
+    expect(newest.map((one) => one.id)).toEqual([high]);
   });
 
   it('moves the cutoff on inside one instant, never back, and lets one of two racing folds win', async () => {

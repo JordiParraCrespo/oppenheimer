@@ -356,6 +356,7 @@ export class BotMessageRepository
     const records = await after(query, afterMessageId)
       .orderBy('message.createdAt', 'DESC')
       .addOrderBy('message.position', 'DESC')
+      .addOrderBy('message.id', 'DESC')
       .take(limit)
       .getMany();
     return records.reverse().map((record) => this.mapper.toDomain(record));
