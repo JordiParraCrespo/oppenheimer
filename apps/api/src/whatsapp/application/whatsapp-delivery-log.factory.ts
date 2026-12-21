@@ -47,6 +47,17 @@ export function whatsappVoiceReplyNotSentLog(fields: {
   return { message: 'A WhatsApp voice reply was not sent', ...notSentFields(fields) };
 }
 
+export interface WhatsappReactionNotSentLog extends NotSentFields {
+  message: 'A WhatsApp reaction was not sent';
+}
+
+export function whatsappReactionNotSentLog(fields: {
+  accountId: string;
+  outcome: WhatsappSendNotSent;
+}): WhatsappReactionNotSentLog {
+  return { message: 'A WhatsApp reaction was not sent', ...notSentFields(fields) };
+}
+
 export interface WhatsappAnsweringFailedLog {
   message: 'Answering WhatsApp messages failed';
   accountId: string;
