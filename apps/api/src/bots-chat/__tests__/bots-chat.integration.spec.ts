@@ -3214,10 +3214,38 @@ describe('bots chat (integration)', () => {
     const later = new Date(Date.now() + 60_000);
     const unclaimed = await attachments.findUnclaimedBefore(later, 100);
     // Earlier specs leave unclaimed uploads of their own; this one's two must be among them.
-    expect(unclaimed.map((image) => image.id)).toEqual(
+    expect(unclaimed.items.map((image) => image.id)).toEqual(
       expect.arrayContaining(images.map((i) => i.id)),
     );
     expect(await attachments.deleteUnclaimed(images.map((image) => image.id))).toBe(2);
+  });
+
+  it('pages the sweep after its cursor, oldest first, ties on the same microsecond included', async () => {
+    const bot = await create('Swept');
+    const images = [await uploaded(bot), await uploaded(bot), await uploaded(bot)];
+    const [newer, claimed] = [await uploaded(bot), await uploaded(bot)];
+    const { turn, message } = sentWith(bot, [claimed]);
+    await turns.enqueue(turn, message, null);
+    // Far older than anything another spec leaves, so the page holds only these.
+    const stamp = '2001-02-03 04:05:06.123456+00';
+    await dataSource.query(
+      `UPDATE bot_attachment SET "createdAt" = $2 WHERE id = ANY($1::uuid[])`,
+      [[...images, claimed].map((image) => image.id), stamp],
+    );
+    await dataSource.query(`UPDATE bot_attachment SET "createdAt" = $2 WHERE id = $1`, [
+      newer.id,
+      '2001-02-03 04:05:07+00',
+    ]);
+    const cutoff = new Date('2001-02-03T04:05:07Z');
+    const inOrder = images.map((image) => image.id).sort();
+
+    const first = await attachments.findUnclaimedBefore(cutoff, 2);
+    expect(first.items.map((image) => image.id)).toEqual(inOrder.slice(0, 2));
+    expect(first.next).toEqual({ key: stamp, id: inOrder[1] });
+    const second = await attachments.findUnclaimedBefore(cutoff, 2, first.next ?? undefined);
+    expect(second.items.map((image) => image.id)).toEqual(inOrder.slice(2));
+    expect(second.next).toBeNull();
+    await attachments.deleteUnclaimed(inOrder);
   });
   it('claims for the bot’s message only the images it showed, never a person’s upload, and leaves the sidebar’s last words', async () => {
     const bot = await create('Shows');

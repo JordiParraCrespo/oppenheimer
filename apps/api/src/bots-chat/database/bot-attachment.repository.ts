@@ -1,8 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ScopedRepositoryBase } from '@oppenheimer/backend-authz';
+import {
+  type KeysetCursor,
+  type KeysetOrder,
+  type KeysetPage,
+  keysetAfter,
+  keysetPage,
+} from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
-import { type EntityManager, In, IsNull, LessThan, type Repository } from 'typeorm';
+import { type EntityManager, In, IsNull, type Repository } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
 import { BotAttachmentMapper } from '../bot-attachment.mapper';
 import {
@@ -12,6 +19,15 @@ import {
 import type { BotMessageEntity } from '../domain/bot-message.entity';
 import { BotAttachmentOrmEntity } from './bot-attachment.orm-entity';
 import type { BotAttachmentRepositoryPort } from './bot-attachment.repository.port';
+
+/** The sweep's order: oldest first, the id breaking a tie, so a page resumes after its last row. */
+const UNCLAIMED_ORDER: KeysetOrder = {
+  key: '"attachment"."createdAt"',
+  keyType: 'timestamptz',
+  id: '"attachment"."id"',
+  idType: 'uuid',
+  direction: 'ASC',
+};
 
 /**
  * Marks the message's images as carried by it, in the caller's transaction
@@ -132,14 +148,32 @@ export class BotAttachmentRepository
     return records.map((record) => this.mapper.toDomain(record));
   }
 
-  async findUnclaimedBefore(cutoff: Date, limit: number): Promise<BotAttachmentEntity[]> {
-    // IDX_bot_attachment_unclaimed.
-    const records = await this.repository.find({
-      where: { messageId: IsNull(), createdAt: LessThan(cutoff) },
-      order: { createdAt: 'ASC' },
-      take: limit,
-    });
-    return records.map((record) => this.mapper.toDomain(record));
+  async findUnclaimedBefore(
+    cutoff: Date,
+    limit: number,
+    after?: KeysetCursor,
+  ): Promise<KeysetPage<BotAttachmentEntity>> {
+    // IDX_bot_attachment_unclaimed, read from the cursor's createdAt.
+    const query = this.repository
+      .createQueryBuilder('attachment')
+      .where('attachment.messageId IS NULL')
+      .andWhere('attachment.createdAt < :cutoff', { cutoff })
+      .addSelect(`(${UNCLAIMED_ORDER.key})::text`, 'sortKey')
+      .orderBy(UNCLAIMED_ORDER.key, 'ASC')
+      .addOrderBy(UNCLAIMED_ORDER.id, 'ASC')
+      // One more than asked for, so "is there another page" needs no count.
+      .limit(limit + 1);
+    if (after) {
+      const predicate = keysetAfter(UNCLAIMED_ORDER, after);
+      query.andWhere(predicate.sql, predicate.params);
+    }
+    const { entities, raw } = await query.getRawAndEntities<{ sortKey: string }>();
+    const page = keysetPage(
+      entities.map((record, index) => ({ record, sortKey: String(raw[index]?.sortKey) })),
+      limit,
+      (row) => ({ key: row.sortKey, id: row.record.id }),
+    );
+    return { items: page.items.map((row) => this.mapper.toDomain(row.record)), next: page.next };
   }
 
   async deleteUnclaimed(ids: readonly string[]): Promise<number> {

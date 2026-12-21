@@ -1,13 +1,16 @@
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { KeysetCursor } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import type { Queue } from 'bullmq';
-import { purgeInBatches } from '../../config/purge-in-batches';
 import type { RetentionConfig } from '../../config/retention.config';
 import { BOT_ATTACHMENT_FILES, BOT_ATTACHMENT_REPOSITORY } from '../bots-chat.di-tokens';
 import type { BotAttachmentRepositoryPort } from '../database/bot-attachment.repository.port';
-import { BOT_ATTACHMENT_UNSENT_TTL_MS } from '../domain/bot-attachment.entity';
+import {
+  BOT_ATTACHMENT_UNSENT_TTL_MS,
+  type BotAttachmentEntity,
+} from '../domain/bot-attachment.entity';
 import type { BotAttachmentFilesPort } from './bot-attachment-files.port';
 
 const SCHEDULER_ID = 'bot-attachment-retention-daily';
@@ -18,7 +21,12 @@ const SCHEDULER_ID = 'bot-attachment-retention-daily';
  * cleared or whose bot or workspace was deleted. A file in storage outlives
  * any cascade, so the row waits for this: the file first, then the row, in
  * batches through `IDX_bot_attachment_unclaimed`. A row whose file could not
- * be deleted is left for the next night. A send cannot claim an image this
+ * be deleted is left as it was for the next night, and the night goes on
+ * after it: each batch resumes after the last row the one before it read, so
+ * files storage keeps refusing never stand in front of the rest, and no row
+ * is read twice in a night. The night stops when the rows run out or after
+ * `maxBatches` reads of `batchSize`; a refused row is tried again from the
+ * front the next night. A send cannot claim an image this
  * old (`BOT_ATTACHMENT_SEND_WINDOW_MS`), so no file is deleted under a
  * message that just claimed it. A BullMQ job scheduler is one Redis
  * entry, so it runs once a day however many replicas there are.
@@ -48,26 +56,34 @@ export class BotAttachmentRetentionProcessor extends WorkerHost implements OnApp
 
   async process(): Promise<{ attachments: number }> {
     const cutoff = new Date(Date.now() - BOT_ATTACHMENT_UNSENT_TTL_MS);
-    const attachments = await purgeInBatches(async (limit) => {
-      const batch = await this.attachments.findUnclaimedBefore(cutoff, limit);
-      const removed: string[] = [];
-      for (const attachment of batch) {
-        try {
-          await this.files.remove(attachment.storageKey);
-          removed.push(attachment.id);
-        } catch (error) {
-          this.logger.warn({
-            message: 'A chat image could not be deleted from storage',
-            attachmentId: attachment.id,
-            error: error instanceof Error ? error.message : String(error),
-          });
-        }
-      }
-      await this.attachments.deleteUnclaimed(removed);
-      // A short batch, failures included, ends the night's sweep.
-      return removed.length;
-    }, this.config.getOrThrow<RetentionConfig>('retention'));
+    const { batchSize, maxBatches } = this.config.getOrThrow<RetentionConfig>('retention');
+    let attachments = 0;
+    let after: KeysetCursor | undefined;
+    for (let i = 0; i < maxBatches; i += 1) {
+      const page = await this.attachments.findUnclaimedBefore(cutoff, batchSize, after);
+      attachments += await this.purge(page.items);
+      if (!page.next) break;
+      after = page.next;
+    }
     this.logger.log({ message: 'bot attachment retention ran', attachments });
     return { attachments };
+  }
+
+  /** Each file, then the rows of the files that went; how many rows went. */
+  private async purge(batch: readonly BotAttachmentEntity[]): Promise<number> {
+    const removed: string[] = [];
+    for (const attachment of batch) {
+      try {
+        await this.files.remove(attachment.storageKey);
+        removed.push(attachment.id);
+      } catch (error) {
+        this.logger.warn({
+          message: 'A chat image could not be deleted from storage',
+          attachmentId: attachment.id,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+    return this.attachments.deleteUnclaimed(removed);
   }
 }
