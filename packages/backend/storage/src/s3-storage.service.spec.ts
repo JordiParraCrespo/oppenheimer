@@ -1,4 +1,9 @@
-import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
 import type { ConfigService } from '@nestjs/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { S3StorageService } from './s3-storage.service';
@@ -49,6 +54,20 @@ describe('S3StorageService', () => {
     const [command] = send.mock.calls[0] as [GetObjectCommand];
     expect(command).toBeInstanceOf(GetObjectCommand);
     expect(command.input).toMatchObject({ Bucket: 'bucket', Key: 'bot-attachments/a/b.png' });
+  });
+
+  it('deletes the object and lets a failure through', async () => {
+    // An absent key is S3's own success; only that is a no-op. A denied or
+    // failed request must reject, so the parity with the local back-end is
+    // not bought by a catch-all here.
+    const send = vi.spyOn(S3Client.prototype, 'send').mockResolvedValueOnce({} as never);
+    await expect(storage().delete('avatars/u/1.png')).resolves.toBeUndefined();
+    const [command] = send.mock.calls[0] as [DeleteObjectCommand];
+    expect(command).toBeInstanceOf(DeleteObjectCommand);
+    expect(command.input).toMatchObject({ Bucket: 'bucket', Key: 'avatars/u/1.png' });
+
+    send.mockRejectedValueOnce(Object.assign(new Error('Access Denied'), { name: 'AccessDenied' }));
+    await expect(storage().delete('avatars/u/1.png')).rejects.toThrow('Access Denied');
   });
 
   it('signs a URL for the key with getUrl', async () => {
