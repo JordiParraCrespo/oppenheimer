@@ -1,8 +1,12 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { expectProjectError, rejectionOf } from '../../__tests__/project-errors.spec-support';
+import { projectRepositoryFake } from '../../__tests__/project-repository.spec-support';
 import type { ProjectRepositoryPort } from '../../database/project.repository.port';
 import { ProjectEntity } from '../../domain/project.entity';
+import { ProjectErrors } from '../../domain/projects.errors';
+import { ProjectNotFoundError } from '../project-errors.factory';
 import { ProjectLookupResolver } from '../project-lookup.resolver';
 
 const SCOPE: AccessScope = {
@@ -51,5 +55,20 @@ describe('ProjectLookupResolver', () => {
 
   it('passes a miss through', async () => {
     expect((await resolverFor(None).findOneById(SCOPE, 'nope')).isNone()).toBe(true);
+  });
+
+  it('answers PROJECTS_001 when the Unassigned project it just provisioned is not visible', async () => {
+    const projects = projectRepositoryFake({
+      findUnassigned: async () => None,
+      provisionUnassigned: async () => undefined,
+    });
+
+    const error = await rejectionOf(new ProjectLookupResolver(projects).unassigned(SCOPE));
+
+    expect(error).toMatchObject({ code: 'PROJECTS_001' });
+    expectProjectError(error, ProjectNotFoundError, ProjectErrors.NOT_FOUND, {
+      detail: 'No Unassigned project is visible',
+    });
+    expect(projects.provisionUnassigned).toHaveBeenCalledWith('org-acme');
   });
 });
