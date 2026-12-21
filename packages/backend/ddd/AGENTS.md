@@ -11,6 +11,9 @@ this package, not the other way around.
 
 ```
 src/
+├── index.ts                    # `.`: export * from ./domain and ./persistence
+├── domain.ts                   # `./domain`: the pure bases, no runtime package
+├── persistence.ts              # `./persistence`: TypeORM, outbox, paging
 ├── aggregate-root.base.ts      # AggregateRoot base (emits domain events)
 ├── entity.base.ts              # Entity base
 ├── value-object.base.ts        # ValueObject base
@@ -39,6 +42,11 @@ src/
 ## Conventions
 
 - Ships **CommonJS**. Library package (no runtime services to plug in).
+- Three entrypoints: `./domain` (`src/domain.ts`, the pure bases; it may load
+  nothing but `node:` built-ins, type-only imports aside), `./persistence`
+  (`src/persistence.ts`, TypeORM, the outbox, paging) and `.` (`src/index.ts`,
+  `export *` of both). A new export goes in one of the two, never straight in
+  `index.ts`; `src/__tests__/entrypoints.spec.ts` fails otherwise.
 - These base classes define the contracts every `apps/api` module extends:
   aggregates, entities, value objects, commands/queries, ports, and mappers.
 - Prefer changing a base here over duplicating patterns in modules — but treat
