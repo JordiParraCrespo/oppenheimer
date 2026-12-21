@@ -55,7 +55,7 @@ const weather: BotEngineTool = {
 };
 
 describe('a turn’s stream through the port', () => {
-  it('passes a tool round through the guard as tool.started, tool.finished, steered, usage and one done last, dropping what follows', async () => {
+  it('passes a tool round through the guard as tool.started, tool.finished, steered, usage and one done last', async () => {
     const steers = [[{ id: 'm1', text: 'Rome instead.' }]];
     const engine = new FakeBotEngine(() => [
       { type: 'text.done', text: 'Checking.' },

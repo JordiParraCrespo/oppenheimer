@@ -26,11 +26,19 @@ SDK must keep of them:
   batches, and steering when no step is left.
 - `agents/src/__tests__/engine-llm.spec.ts`: what `engineLlm` refuses
   before calling.
+- `engine/src/models/__tests__/model-provider.contract.spec.ts`: one model
+  call (§1, "One model call"), which every adapter passes against a
+  recorded provider on localhost.
 
-Three things are read from the source and not pinned:
+These are read from the source and not pinned:
 - the mapping of `overloaded` and `network` to `unavailable` (§2): a turn
   retries those first, so no fast test reaches the end that maps them;
 - the `working` throttle's interval;
+- `guardTurn` dropping what an engine yields after `done` (§1): every
+  engine here already stops at `done`, and `guardTurn` is not exported;
+- how `OwnBotEngine` flattens a tool result whose text has several parts,
+  or whose call id repeats (§1): the turn's tool runner makes one text
+  part per call;
 - the absences in §4's "Not on the own loop yet" list, apart from
   `engineCapabilities`. A test cannot pin a feature that is not there.
 
@@ -190,8 +198,10 @@ is an OpenAI-shaped refusal with `content: null`, which rejects as
 Today the host is the API.
 
 - **Credentials and endpoints.** It passes the key on every request
-  (never `process.env`). It checks a `baseUrl` a workspace can set before
-  passing it on (https, not private or loopback).
+  (never `process.env`). A `baseUrl` reaches the engine as the host
+  passed it: the engine does not check it, so a host that lets a
+  workspace set one must check it first (https, not private or
+  loopback). The API checks no model `baseUrl` today.
 - **Rate limits beyond a minute.** The turn waits out a dated limit within
   `maxWaitMs`, 60 s. A longer one ends the turn with `resetAt`, and the
   host must not call that key again before then. A queued job is delayed,

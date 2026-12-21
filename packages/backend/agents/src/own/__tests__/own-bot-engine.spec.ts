@@ -19,10 +19,14 @@ const sse = (data: Record<string, unknown>) =>
   `event: ${String(data.type)}\ndata: ${JSON.stringify(data)}\n\n`;
 
 /** An Anthropic Messages answer: text, then tool calls, ending as the calls say. */
-function answer(text: string, calls: { id: string; name: string; input: unknown }[] = []): string {
+function answer(
+  text: string,
+  calls: { id: string; name: string; input: unknown }[] = [],
+  inputTokens = 30,
+): string {
   let body = sse({
     type: 'message_start',
-    message: { usage: { input_tokens: 30, output_tokens: 0 } },
+    message: { usage: { input_tokens: inputTokens, output_tokens: 0 } },
   });
   let index = 0;
   if (text) {
@@ -162,6 +166,34 @@ describe('OwnBotEngine', () => {
     expect(sent[0]?.messages.map((message) => message.role)).toEqual(['user', 'assistant', 'user']);
     expect(JSON.stringify(sent[1]?.messages.at(-1))).toContain('[redacted]');
     expect(JSON.stringify(sent[1])).not.toContain(KEY);
+  });
+
+  it('reports the context as the last call’s input against the request’s window, not the first call’s', async () => {
+    replies = [
+      {
+        body: answer('', [{ id: 'call_1', name: 'get_weather', input: { city: 'Paris' } }], 30),
+      },
+      { body: answer('It is 18°C in Paris.', [], 45) },
+    ];
+    const events = await run(request({ tools: [weather], contextWindow: 200_000 }));
+    expect(events.find((event) => event.type === 'usage')).toEqual({
+      type: 'usage',
+      inputTokens: 75,
+      outputTokens: 14,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      context: { tokens: 45, window: 200_000 },
+    });
+  });
+
+  it('ends a turn past its step limit as max_steps, with no further model call', async () => {
+    sent.length = 0;
+    replies = [
+      { body: answer('', [{ id: 'call_1', name: 'get_weather', input: { city: 'Paris' } }]) },
+    ];
+    const events = await run(request({ tools: [weather], maxSteps: 1 }));
+    expect(events.at(-1)).toEqual({ type: 'done', reason: 'max_steps' });
+    expect(sent).toHaveLength(1);
   });
 
   it('makes what the person sent meanwhile a message the model reads after the results', async () => {
