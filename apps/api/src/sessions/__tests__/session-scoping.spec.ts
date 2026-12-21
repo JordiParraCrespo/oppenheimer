@@ -1,4 +1,5 @@
-import { type AccessScope, applyAccessScope, expectAbility } from '@oppenheimer/backend-authz';
+import { type AccessScope, applyAccessScope } from '@oppenheimer/backend-authz';
+import { expectAbility } from '@oppenheimer/backend-authz/testing';
 import type { PermissionDefinition } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
 import { SessionResource } from '../sessions.resource';
