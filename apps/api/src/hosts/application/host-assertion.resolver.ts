@@ -117,18 +117,19 @@ export class HostAssertionResolver implements HostAssertionPort {
 
     const secondsLeft = Time.fromDate(expiresAt).since(Time.fromDate(now)).toSeconds();
     if (secondsLeft <= -CLOCK_SKEW_SECONDS) throw this.rejected('expired');
+    if (secondsLeft > MAX_LIFETIME_SECONDS + CLOCK_SKEW_SECONDS) {
+      throw this.rejected('lives longer than a boot token');
+    }
 
     // **Claimed life, not remaining life.** A token issued last week with four
     // minutes left on it was not minted as a boot token, and capping only what
-    // is left would accept it. Both bounds matter: the first is what the token
-    // says about itself, the second is what the replay window below is sized
-    // against.
+    // is left would accept it. Both bounds matter: this one is what the token
+    // says about itself, the one above is what the replay window is sized
+    // against. That one goes first, so the span measured here is one a
+    // `Duration` can hold.
     const claimedLifetime = Time.fromDate(expiresAt).since(Time.fromDate(issuedAt)).toSeconds();
     if (claimedLifetime > MAX_LIFETIME_SECONDS + CLOCK_SKEW_SECONDS) {
       throw this.rejected('minted with a longer life than a boot token');
-    }
-    if (secondsLeft > MAX_LIFETIME_SECONDS + CLOCK_SKEW_SECONDS) {
-      throw this.rejected('lives longer than a boot token');
     }
     // A future `iat` is either a clock that is wrong by more than the skew we
     // tolerate, or a token minted to outlive this check.

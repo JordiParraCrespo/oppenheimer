@@ -1,8 +1,8 @@
-import { Duration } from '@oppenheimer/backend-core';
 import '@oppenheimer/env/load';
 import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { organizationSharedOptions, userAdditionalFields } from '@oppenheimer/auth';
+import { Duration } from '@oppenheimer/backend-core';
 import {
   DEFAULT_OAUTH_SCOPES,
   DEVICE_ACCOUNTS_MAX,

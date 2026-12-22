@@ -226,6 +226,14 @@ describe('HostAssertionResolver', () => {
       'one issued before any date there is',
       () => assertion(current.privateKey, bootClaims('host-1', { iat: -1e15 })),
     ],
+    [
+      'one whose life spans every date there is',
+      () =>
+        assertion(
+          current.privateKey,
+          bootClaims('host-1', { iat: -8_640_000_000_000, exp: 8_640_000_000_000 }),
+        ),
+    ],
     ['something that is not an assertion at all', () => 'oppenheimer_pat_abc'],
   ])('refuses %s', async (_case, token) => {
     await expect(verify(token())).rejects.toMatchObject({ code: 'HOSTS_005' });
