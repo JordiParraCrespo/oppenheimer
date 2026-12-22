@@ -90,20 +90,26 @@ function levelOf(
  * One key for a line's message. Nest's loggers pass an object whose text is
  * `message` (`logger.log({ message, hostId })`), which pino writes as is,
  * beside lines whose text is pino's `msg`; a query over one key missed the
- * other half. An object with a string `message` and no separate text has it
- * moved to `msg`.
+ * other half. An object with a string `message` has it moved to `msg`.
+ *
+ * `logger.error(record, stack)` arrives with the stack where pino expects the
+ * text; it goes under `err`, where a string logged with a stack has it.
  */
 function messageAsMsg(this: unknown, args: unknown[], method: (...args: unknown[]) => void) {
-  const [first] = args;
+  const [first, stack] = args;
   if (
-    args.length === 1 &&
+    args.length <= 2 &&
+    (stack === undefined || typeof stack === 'string') &&
     first !== null &&
     typeof first === 'object' &&
     !(first instanceof Error) &&
     typeof (first as { message?: unknown }).message === 'string'
   ) {
     const { message, ...rest } = first as { message: string };
-    return method.apply(this, [rest, message]);
+    if (stack === undefined) return method.apply(this, [rest, message]);
+    const err = new Error(message);
+    err.stack = stack;
+    return method.apply(this, [{ err, ...rest }, message]);
   }
   return method.apply(this, args);
 }

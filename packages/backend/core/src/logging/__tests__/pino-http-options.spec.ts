@@ -191,4 +191,24 @@ describe('buildPinoHttpOptions', () => {
     expect(lines[1]).toMatchObject({ msg: 'plain', hostId: 'h2' });
     expect(lines[2]).toMatchObject({ err: { message: 'boom' } });
   });
+
+  // `logger.error(record, stack)` is how a fault is logged; read as pino's
+  // text, the stack became the line's `msg` and the record's own was lost.
+  it('keeps the text of a record logged with a stack, and the stack under err', () => {
+    const lines: Record<string, unknown>[] = [];
+    const logger = pino(
+      { hooks: buildPinoHttpOptions().hooks },
+      { write: (line: string) => lines.push(JSON.parse(line)) },
+    );
+    const stack = 'QueryFailedError: relation "host" does not exist\n    at query (driver.js:1:1)';
+
+    logger.error({ message: 'A request failed', status: 500 }, stack);
+    logger.error({ message: 'A request failed', status: 500 }, undefined);
+
+    expect(lines[0]).toMatchObject({ msg: 'A request failed', status: 500, err: { stack } });
+    expect(lines[0]).not.toHaveProperty('message');
+    expect(lines[1]).toMatchObject({ msg: 'A request failed', status: 500 });
+    expect(lines[1]).not.toHaveProperty('message');
+    expect(lines[1]).not.toHaveProperty('err');
+  });
 });
