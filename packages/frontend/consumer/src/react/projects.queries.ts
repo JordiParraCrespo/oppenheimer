@@ -311,11 +311,25 @@ export function useProjectsBySlugs<TData = ProjectEntity[]>(
  * of the typed text, and once typing settles the API is asked for the first
  * matches. `unassignedLabel` is the reader's name for the Unassigned project,
  * which the API does not know, so a search for it still finds it. The answer
- * on screen stays while the next one is on its way (`PickerRead`).
+ * on screen stays while the next one is on its way (`PickerRead`). A picker
+ * that takes only a real project passes `null`: Unassigned is in neither its
+ * rows nor its count.
  */
-export function useProjectPicker(unassignedLabel: string): PickerRead<ProjectEntity> {
+export function useProjectPicker(unassignedLabel: string | null): PickerRead<ProjectEntity> {
   const settled = useSettledSearch();
-  return pickerReadOf(settled, useProjectOptions(sessionSearchOf(settled.term, unassignedLabel)));
+  const search = sessionSearchOf(settled.term, unassignedLabel ?? '');
+  const read = pickerReadOf(settled, useProjectOptions(search));
+  return unassignedLabel === null ? withoutUnassigned(read) : read;
+}
+
+/**
+ * A search that names no label never matches Unassigned. With nothing typed
+ * the API answers it too: a row on this page, or one of those counted past it.
+ */
+export function withoutUnassigned(read: PickerRead<ProjectEntity>): PickerRead<ProjectEntity> {
+  const items = read.items.filter((project) => !project.isUnassigned);
+  const past = !read.query && read.more > 0 && items.length === read.items.length;
+  return { ...read, items, more: past ? read.more - 1 : read.more };
 }
 
 /**

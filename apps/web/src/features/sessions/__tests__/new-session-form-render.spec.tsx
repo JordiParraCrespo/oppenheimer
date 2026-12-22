@@ -728,6 +728,23 @@ describe('NewSessionForm', () => {
         });
       });
 
+      // Breaks if a pick no read has answered for, which may be Unassigned,
+      // is sent, or if the message outlives the read that settles it.
+      it('waits for a remembered project to be read, then takes it', async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'project' }));
+        nameField('Wallet');
+        const down = new Error('projects unavailable');
+        act(() => reads.set({ ...reads.get(), projects: [], picked: [], stoppedShort: down }));
+        await press();
+        expect(created).not.toHaveBeenCalled();
+        expect(screen.getByRole('alert').textContent).toBe('sessions.new.missing.project');
+
+        act(() => reads.set({ ...reads.get(), projects: PROJECTS, stoppedShort: null }));
+        expect(screen.queryByRole('alert')).toBeNull();
+        await press();
+        expect(created.mock.calls[0]?.[0].input).toMatchObject({ projectId: 'project-1' });
+      });
+
       // An earlier visit could remember Unassigned: it is not a pick.
       it('takes a remembered Unassigned as no project', async () => {
         const kept = accountStorage.getItem('oppenheimer.new-session.draft') ?? '{}';

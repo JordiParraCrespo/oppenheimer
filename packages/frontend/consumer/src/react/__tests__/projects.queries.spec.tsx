@@ -15,6 +15,7 @@ import {
   useProjectsSnapshot,
   useProjectsStoppedShort,
   useUpdateProject,
+  withoutUnassigned,
 } from '../projects.queries';
 import { fakeKernel } from './fake-kernel';
 
@@ -127,6 +128,30 @@ describe('useProjectOptions', () => {
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.data).toBeUndefined();
+  });
+});
+
+describe('withoutUnassigned', () => {
+  const unassigned = { ...project('inbox'), isUnassigned: true } as ProjectEntity;
+  const read = {
+    search: () => undefined,
+    query: '',
+    items: [project('a')],
+    more: 5,
+    loading: false,
+    failed: null,
+    retry: () => undefined,
+  };
+
+  // Breaks if the count offers a project the search will never show, or drops a real one.
+  it('takes Unassigned out of the rows, or out of the count when it is past them', () => {
+    expect(withoutUnassigned(read)).toMatchObject({ items: read.items, more: 4 });
+    expect(withoutUnassigned({ ...read, items: [...read.items, unassigned] })).toMatchObject({
+      items: read.items,
+      more: 5,
+    });
+    expect(withoutUnassigned({ ...read, query: 'a' }).more).toBe(5);
+    expect(withoutUnassigned({ ...read, more: 0 }).more).toBe(0);
   });
 });
 

@@ -33,7 +33,7 @@ describe('initialDraft', () => {
       hostId: null,
       scope: [],
       scopeChosen: false,
-      missing: [],
+      refused: false,
       folder: null,
       agent: 'claude-code',
       model: defaultModelFor('claude-code'),

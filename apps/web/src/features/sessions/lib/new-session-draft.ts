@@ -80,14 +80,12 @@ export interface NewSessionDraft {
    */
   codexEnvironment: CodexEnvironmentPick | null;
   /**
-   * What the last press of send found left out. The press writes it, and each
-   * field takes its own name off once it is filled. Never remembered.
+   * Whether the last press of send was refused for want of a project or a
+   * name. Each field, and the line under the box, then says whether it is
+   * still empty. Never remembered.
    */
-  missing: readonly RequiredField[];
+  refused: boolean;
 }
-
-/** What every session a person starts here must have, beside its place. */
-export type RequiredField = 'project' | 'name';
 
 /** An environment picked on one host: its id, and its name for the chip. */
 export interface CodexEnvironmentPick {
@@ -110,7 +108,7 @@ const FALLBACK: NewSessionDraft = {
   permission: DEFAULT_SESSION_PERMISSION,
   efforts: {},
   codexEnvironment: null,
-  missing: [],
+  refused: false,
 };
 
 /**

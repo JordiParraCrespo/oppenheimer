@@ -6,7 +6,6 @@ import {
   useProject,
   useProjectPicker,
   useProjects,
-  useProjectsStoppedShort,
 } from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import { useSearch } from '@tanstack/react-router';
@@ -15,6 +14,7 @@ import { useController, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useConsoleDialog } from '@/lib/console';
 import { ProjectSelect } from '../components/project-select';
+import { useDraftProject } from '../hooks/use-draft-project';
 import { useLandingPick } from '../hooks/use-landing-pick';
 import { useLandingFillable, useNewSessionDraft } from '../hooks/use-new-session-form';
 import { useSearchPick } from '../hooks/use-search-pick';
@@ -49,35 +49,15 @@ export function NewSessionProject() {
   const search = useSearch({ from: '/_authenticated/sessions/new' });
   const resolveError = useErrorMessage();
   const projects = useProjects();
-  const missing = useWatch({
-    control,
-    name: 'missing',
-    compute: (fields) => fields.includes('project'),
-  });
-  // No label for Unassigned, so a search never finds it.
-  const picker = useProjectPicker('');
+  const refused = useWatch({ control, name: 'refused' });
+  const picker = useProjectPicker(null);
   const hosts = useHostsSnapshot();
   // A boolean that flips once, so the settle re-renders this chip once and a
   // refetch that changes the rows never does.
   const { data: hostsReady } = useHosts({ select: () => true });
 
-  // A remembered project the workspace no longer has is shown as none
-  // rather than as an id, but only once the walk of every project has
-  // answered whole: one that stopped short knows nothing of a project past it,
-  // and the pick is kept, named by its own read. The send leaves out only what
-  // the chip drops (`useProjectGoneSnapshot`), so the two never disagree.
-  const whole = useProjectsStoppedShort() === null;
-  const gone =
-    field.value !== null &&
-    projects.data !== undefined &&
-    whole &&
-    !projects.data.some((project) => project.id === field.value);
-  const held = field.value !== null && !gone ? field.value : null;
-
-  const picked = useProject(held ?? undefined);
-  // A visit from before a project was required may have remembered Unassigned: that is no pick.
-  const heldProject = projects.data?.find((project) => project.id === held) ?? picked.data;
-  const value = heldProject?.isUnassigned ? null : held;
+  // Shown as the send files it (`useProjectGoneSnapshot`), so the two never disagree.
+  const { held: value, read: picked, filed } = useDraftProject(field.value);
   const named = useProject(created ?? search.project);
   // The walk, with the projects read by id: a pick past the walk still fills.
   const known = projects.data && [
@@ -91,8 +71,6 @@ export function NewSessionProject() {
     (project, index, all) =>
       !project.isUnassigned && all.findIndex((row) => row.id === project.id) === index,
   );
-  // With nothing typed the API counts Unassigned, the oldest project, among the ones past the page.
-  const more = picker.query ? picker.more : picker.more - 1;
   // The chip's project and the address's are read by id past the walk: were a failure silent, the
   // draft would still file under the one, and the other would go unpicked. Either is said, with
   // Retry, and waited for.
@@ -108,13 +86,6 @@ export function NewSessionProject() {
   function apply(next: ProjectEntity, fields: readonly ProjectFilled[]) {
     if (next.isUnassigned) return;
     field.onChange(next.id);
-    const left = getValues('missing');
-    if (left.includes('project')) {
-      setValue(
-        'missing',
-        left.filter((name) => name !== 'project'),
-      );
-    }
     // A folder session only files itself under the project: it clones none of
     // its repositories, and its host and agent are already the folder's.
     if (getValues('where') === 'folder') return;
@@ -162,7 +133,7 @@ export function NewSessionProject() {
       loading={projects.isPending || reading || picker.loading}
       search={{
         onQueryChange: picker.search,
-        more: more > 0 ? t('common.projectPicker.more', { count: more }) : undefined,
+        more: picker.more > 0 ? t('common.projectPicker.more', { count: picker.more }) : undefined,
       }}
       failure={
         failure ? (
@@ -184,7 +155,7 @@ export function NewSessionProject() {
         ) : undefined
       }
       searching={picker.query !== ''}
-      invalid={missing}
+      invalid={refused && !filed}
       variant="tab"
     />
   );

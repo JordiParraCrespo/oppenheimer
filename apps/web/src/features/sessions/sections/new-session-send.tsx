@@ -25,7 +25,6 @@ import { useNewSessionDraft } from '../hooks/use-new-session-form';
 import { useNewSessionTab } from '../hooks/use-new-session-tab';
 import { cloudLaunchFailure } from '../lib/cloud-launch-failure';
 import { dictationVocabulary } from '../lib/dictation-vocabulary';
-import type { RequiredField } from '../lib/new-session-draft';
 import { forgetSentName, forgetSentTask, newSessionName } from '../lib/new-session-task';
 import { hasPlace, toCreateInput, toStartCloudInput } from '../lib/session-options';
 import { NewSessionMissing } from './new-session-missing';
@@ -135,12 +134,16 @@ export function NewSessionSend({
   // a file is never dropped without a word.
   const [filesRefused, setFilesRefused] = useState(false);
 
+  /** A project as either read left it: by id, or in the walk of every project. */
+  const readProject = (id: string) =>
+    projectOf(id) ?? projects()?.find((project) => project.id === id);
+
   /**
    * The project a draft's pick files the session under: none for a remembered
    * one the workspace no longer has, or for Unassigned, as the chip shows them.
    */
   function filedProject(id: string | null): string | null {
-    return id && !projectGone(id) && !projectOf(id)?.isUnassigned ? id : null;
+    return id && !projectGone(id) && !readProject(id)?.isUnassigned ? id : null;
   }
 
   /**
@@ -217,13 +220,13 @@ export function NewSessionSend({
 
   /** The person's press: starts the session once it has a project and a name. */
   function send(prompt: string, files: File[]) {
-    const missing: RequiredField[] = [];
-    if (!filedProject(getValues('projectId'))) missing.push('project');
-    if (!newSessionName()) missing.push('name');
-    setValue('missing', missing);
-    if (missing.length === 0) return start(prompt, files);
-    const first = missing[0] === 'project' ? 'button' : 'input';
-    required.current?.querySelector<HTMLElement>(first)?.focus();
+    const id = filedProject(getValues('projectId'));
+    // One nothing has read yet may be Unassigned (`useDraftProject`).
+    const filed = id !== null && readProject(id) !== undefined;
+    const refused = !filed || !newSessionName();
+    setValue('refused', refused);
+    if (!refused) return start(prompt, files);
+    required.current?.querySelector<HTMLElement>(filed ? 'input' : 'button')?.focus();
   }
 
   useAutoStart(

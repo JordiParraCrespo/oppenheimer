@@ -28,27 +28,13 @@ export function NewSessionName() {
   const { t } = useTranslation();
   const name = useStoredText(newSessionTexts, NEW_SESSION_NAME);
   const named = name.trim().length > 0;
-  const { control, getValues, setValue } = useNewSessionDraft();
-  const missing = useWatch({
-    control,
-    name: 'missing',
-    compute: (fields) => fields.includes('name'),
-  });
-
-  function rename(next: string) {
-    setNewSessionName(next);
-    const left = getValues('missing');
-    if (!next.trim() || !left.includes('name')) return;
-    setValue(
-      'missing',
-      left.filter((field) => field !== 'name'),
-    );
-  }
+  const { control } = useNewSessionDraft();
+  const missing = useWatch({ control, name: 'refused' }) && !named;
 
   return (
     <label
       className={cn(
-        'inline-flex h-(--control-h-sm) min-w-0 items-center gap-1.5 rounded-sm px-2.5 text-[13px] text-fg-muted transition-colors duration-fast ease-standard hover:text-fg focus-within:text-fg',
+        'inline-flex h-(--control-h-sm) min-w-24 items-center gap-1.5 rounded-sm px-2.5 text-[13px] text-fg-muted transition-colors duration-fast ease-standard hover:text-fg focus-within:text-fg',
         named && 'bg-hover-surface text-fg',
         missing && 'text-danger',
       )}
@@ -57,7 +43,7 @@ export function NewSessionName() {
       <input
         name="name"
         value={name}
-        onChange={(event) => rename(event.target.value)}
+        onChange={(event) => setNewSessionName(event.target.value)}
         size={16}
         maxLength={FIELD_BOUNDS.displayName.max}
         autoComplete="off"

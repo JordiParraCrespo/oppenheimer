@@ -58,6 +58,8 @@ export function ProjectSelect({
       disabled={disabled}
       invalid={invalid}
       variant={variant}
+      // A long name truncates rather than push out what sits beside the chip.
+      className="min-w-0 shrink"
       aria-label={t('sessions.new.project.label')}
       placeholder={t('sessions.new.project.placeholder')}
       searchPlaceholder={t('sessions.new.project.search')}
