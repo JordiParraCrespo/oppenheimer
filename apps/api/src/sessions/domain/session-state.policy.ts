@@ -208,8 +208,6 @@ export const SESSION_EVENT_KINDS = {
   REPORT_ACKNOWLEDGED: 'report.acknowledged',
 } as const;
 
-export type SessionEventKind = (typeof SESSION_EVENT_KINDS)[keyof typeof SESSION_EVENT_KINDS];
-
 /**
  * How the agent was started, as the fold keeps it: a column so a restart can
  * relaunch the session as it was launched and the console can show the engine

@@ -20,9 +20,9 @@
  * files with a fresh render, and a require that rewrote them first would make
  * that comparison always pass.
  */
-const { mkdirSync, readFileSync, writeFileSync } = require('node:fs');
-const { dirname, join, relative } = require('node:path');
+const { join } = require('node:path');
 
+const { emit } = require('./emitter.cjs');
 const { toProtocolJsonSchema } = require('../dist/protocol/json-schema.js');
 const { SAMPLES } = require('../dist/protocol/samples.js');
 
@@ -33,24 +33,10 @@ const renderSchema = () => `${JSON.stringify(toProtocolJsonSchema(), null, 2)}\n
 const renderSamples = () => `${JSON.stringify(SAMPLES, null, 2)}\n`;
 
 if (require.main === module) {
-  const outputs = [
+  emit('protocol contract', [
     [outputPath, renderSchema()],
     [samplesPath, renderSamples()],
-  ];
-  if (process.argv.includes('--check')) {
-    const stale = outputs.filter(([path, output]) => readFileSync(path, 'utf8') !== output);
-    for (const [path] of stale) {
-      console.error(
-        `${relative(process.cwd(), path)} is stale; run pnpm --filter @oppenheimer/shared build`,
-      );
-    }
-    process.exit(stale.length === 0 ? 0 : 1);
-  }
-  mkdirSync(dirname(outputPath), { recursive: true });
-  for (const [path, output] of outputs) writeFileSync(path, output, 'utf8');
-  console.log(
-    `protocol JSON Schema and samples written to ${relative(process.cwd(), dirname(outputPath))}`,
-  );
+  ]);
 }
 
 module.exports = { renderSchema, renderSamples, outputPath, samplesPath };

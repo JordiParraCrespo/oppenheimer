@@ -169,13 +169,6 @@ export class GithubInstallationEntity extends AggregateRoot<GithubInstallationPr
     this.validate();
   }
 
-  /** `installation.deleted` — uninstalled on GitHub, by someone who is not us. */
-  markUninstalled(at: Date = new Date()): void {
-    this.props.deletedAt = at;
-    this.setUpdatedAt(new Date());
-    this.validate();
-  }
-
   public validate(): void {
     if (!this.props.organizationId?.trim()) {
       throw new ArgumentNotProvidedException('An installation must belong to an organization');

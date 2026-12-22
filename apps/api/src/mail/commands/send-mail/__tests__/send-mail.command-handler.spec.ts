@@ -105,7 +105,6 @@ function setup(
         : { outcome: 'claimed' as const },
     ),
     save: vi.fn(async () => undefined),
-    countSince: vi.fn(async () => options.sentToday ?? 0),
   });
   const gmail = gmailCallResolverFake({
     activeConnection: vi.fn(async () => CONNECTION),

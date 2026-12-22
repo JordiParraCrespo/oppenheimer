@@ -22,11 +22,6 @@ export interface MailSendRepositoryPort {
   claimUnderCap(send: MailSendEntity, since: Date, cap: number): Promise<MailSendClaimOutcome>;
   /** Writes how the send ended: sent with Gmail's ids, or failed. */
   save(send: MailSendEntity): Promise<void>;
-  /**
-   * Sends from one account that went since a moment, by when they went,
-   * counting those still going out; failed, waiting and cancelled ones do not count.
-   */
-  countSince(connectionId: string, since: Date): Promise<number>;
   /** Scheduled sends whose time has come, oldest first, at most `limit`; every workspace's. */
   findDue(now: Date, limit: number): Promise<MailSendEntity[]>;
   /**

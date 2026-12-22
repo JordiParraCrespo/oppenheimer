@@ -222,10 +222,6 @@ export class BotSubscriptionRepository
     return records.map((record) => this.mapper.toDomain(record));
   }
 
-  countForBot(organizationId: string, botId: string): Promise<number> {
-    return this.repository.count({ where: { organizationId, botId } });
-  }
-
   async recordWake(subscription: BotSubscriptionEntity): Promise<boolean> {
     const record = this.mapper.toPersistence(subscription);
     const result = await this.repository.update(

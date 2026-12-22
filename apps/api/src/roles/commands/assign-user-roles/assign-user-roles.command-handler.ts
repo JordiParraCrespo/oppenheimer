@@ -5,7 +5,7 @@ import type { UserLookupPort } from '../../../users/application/user-lookup.port
 import { UserErrors } from '../../../users/domain/user.errors';
 import { USER_LOOKUP } from '../../../users/user.di-tokens';
 import { RoleNotFoundError } from '../../application/role-errors.factory';
-import { RoleGrantPolicy } from '../../application/role-grant.policy';
+import { RoleGrantPolicy, roleActorOf } from '../../application/role-grant.policy';
 import type { RoleRepositoryPort } from '../../database/role.repository.port';
 import type { UserRoleRepositoryPort } from '../../database/user-role.repository.port';
 import { ROLE_REPOSITORY, USER_ROLE_REPOSITORY } from '../../roles.di-tokens';
@@ -46,13 +46,7 @@ export class AssignUserRolesCommandHandler
     // Role writes make the same check; this is the other path, a lesser admin
     // assigning a role that outranks them.
     await this.grantPolicy.assertGrantable(
-      command.actorId
-        ? {
-            id: command.actorId,
-            role: command.actorRole,
-            organizationId: command.organizationId,
-          }
-        : undefined,
+      roleActorOf(command),
       roles.flatMap((role) => role.permissions.map((permission) => permission.toDefinition())),
     );
 

@@ -5,7 +5,7 @@ import {
   RoleNameTakenError,
   RoleOrganizationRequiredError,
 } from '../../application/role-errors.factory';
-import { RoleGrantPolicy } from '../../application/role-grant.policy';
+import { RoleGrantPolicy, roleActorOf } from '../../application/role-grant.policy';
 import type { RoleRepositoryPort } from '../../database/role.repository.port';
 import { RoleEntity } from '../../domain/role.entity';
 import { Permission } from '../../domain/value-objects/permission.value-object';
@@ -22,9 +22,7 @@ export class CreateRoleCommandHandler implements ICommandHandler<CreateRoleComma
 
   async execute(command: CreateRoleCommand): Promise<AggregateID> {
     const organizationId = command.organizationId ?? null;
-    const actor = command.actorId
-      ? { id: command.actorId, role: command.actorRole, organizationId }
-      : undefined;
+    const actor = roleActorOf(command);
 
     if (organizationId === null) {
       if (!command.global) {

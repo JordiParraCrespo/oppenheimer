@@ -48,7 +48,7 @@ describe('UpdateRoleCommandHandler', () => {
     service = new UpdateRoleCommandHandler(roleRepositoryFake(repo), policy);
   });
 
-  const ACTOR = { id: 'actor-1', role: undefined, organizationId: 'org-1' };
+  const ACTOR = { id: 'actor-1', role: 'admin', organizationId: 'org-1' };
 
   function execute() {
     return service.execute(
@@ -56,6 +56,7 @@ describe('UpdateRoleCommandHandler', () => {
         roleId: 'role-1',
         permissions: [MANAGE_ALL],
         actorId: 'actor-1',
+        actorRole: 'admin',
         organizationId: 'org-1',
       }),
     );

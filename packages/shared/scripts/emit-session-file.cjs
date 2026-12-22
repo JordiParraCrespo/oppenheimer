@@ -8,9 +8,8 @@
  * `pnpm --filter @oppenheimer/shared build` and committed.
  * `session-file.spec.ts` fails when the committed file is stale.
  */
-const { writeFileSync } = require('node:fs');
-const { join, relative } = require('node:path');
 
+const { emit, runnerPath } = require('./emitter.cjs');
 const {
   SESSION_FILE_TYPES,
   SESSION_TEXT_TYPES,
@@ -23,18 +22,7 @@ const {
 } = require('../dist/protocol/session-file.js');
 const { SESSION_FILE_VECTORS, vectorBytes } = require('../dist/protocol/session-file.vectors.js');
 
-const outputPath = join(
-  __dirname,
-  '..',
-  '..',
-  '..',
-  'apps',
-  'runner',
-  'internal',
-  'sessions',
-  'domain',
-  'session_file.gen.go',
-);
+const outputPath = runnerPath('sessions', 'domain', 'session_file.gen.go');
 const vectorsPath = outputPath.replace(
   /session_file\.gen\.go$/,
   'session_file_vectors_gen_test.go',
@@ -132,27 +120,11 @@ function renderVectors() {
   ].join('\n');
 }
 
-// Only when run: `require()` must not rewrite the committed file, or the spec
-// that compares it with render() would compare a fresh render with itself.
 if (require.main === module) {
-  const outputs = [
+  emit('runner file table', [
     [outputPath, render()],
     [vectorsPath, renderVectors()],
-  ];
-  if (process.argv.includes('--check')) {
-    const { readFileSync } = require('node:fs');
-    for (const [path, output] of outputs) {
-      if (readFileSync(path, 'utf8') !== output) {
-        console.error(
-          `${relative(process.cwd(), path)} is stale; run pnpm --filter @oppenheimer/shared build`,
-        );
-        process.exit(1);
-      }
-    }
-    process.exit(0);
-  }
-  for (const [path, output] of outputs) writeFileSync(path, output, 'utf8');
-  console.log(`runner file table written to ${relative(process.cwd(), outputPath)}`);
+  ]);
 }
 
 module.exports = { render, renderVectors, outputPath, vectorsPath };

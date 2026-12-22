@@ -28,21 +28,12 @@
  * The output is gofmt-clean by construction (columns aligned the way gofmt
  * aligns them); `protocol_test.go` holds it to `format.Source`.
  */
-const { readFileSync, writeFileSync } = require('node:fs');
-const { join, relative } = require('node:path');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const { emit, runnerPath } = require('./emitter.cjs');
 
 const schemaPath = join(__dirname, '..', 'protocol-schema', 'protocol.schema.json');
-const outputPath = join(
-  __dirname,
-  '..',
-  '..',
-  '..',
-  'apps',
-  'runner',
-  'internal',
-  'link',
-  'protocol.gen.go',
-);
+const outputPath = runnerPath('link', 'protocol.gen.go');
 
 const HOST_DOMAIN_IMPORT =
   'hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"';
@@ -572,21 +563,8 @@ function render(schema = JSON.parse(readFileSync(schemaPath, 'utf8'))) {
   return lines.join('\n');
 }
 
-// Only when run: `require()` must not rewrite the committed file, or the spec
-// that compares it with render() would compare a fresh render with itself.
 if (require.main === module) {
-  const output = render();
-  if (process.argv.includes('--check')) {
-    if (readFileSync(outputPath, 'utf8') !== output) {
-      console.error(
-        `${relative(process.cwd(), outputPath)} is stale; run pnpm --filter @oppenheimer/shared build`,
-      );
-      process.exit(1);
-    }
-    process.exit(0);
-  }
-  writeFileSync(outputPath, output, 'utf8');
-  console.log(`runner link protocol written to ${relative(process.cwd(), outputPath)}`);
+  emit('runner link protocol', [[outputPath, render()]]);
 }
 
 module.exports = { render, outputPath, schemaPath, INTEGER_TYPES };

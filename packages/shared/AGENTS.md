@@ -80,9 +80,13 @@ src/
   runner's `apps/runner/internal/link/protocol.gen.go`; the runner's
   `protocol_test.go` decodes every sample strictly into it. A new integer on
   the wire needs a Go width in that emitter's `INTEGER_TYPES`, which fails
-  the build rather than guess. Every `scripts/emit-*.cjs` writes only when
-  run, never on `require()`: the specs compare the committed file with
-  `render()`, and a require that rewrote it first would always pass.
+  the build rather than guess. What the nine `scripts/emit-*.cjs` generators
+  share is `scripts/emitter.cjs`: the runner's paths, the gofmt alignment, and
+  `emit()`, which writes the files or, with `--check`, names every stale one
+  and exits 1. A new generator renders its own file and hands it to `emit()`.
+  Every one of them writes only when run, never on `require()`: the specs
+  compare the committed file with `render()`, and a require that rewrote it
+  first would always pass.
   `pnpm --filter @oppenheimer/shared check:generated` is the same check CI runs.
 
   **The link only grows.** `protocol-schema/released.schema.json` is the

@@ -153,16 +153,6 @@ export class SessionCheckoutEntity extends Entity<SessionCheckoutProps> {
     return this.props.removedAt !== null;
   }
 
-  reportCreated(mode: CheckoutMode, storeDirectoryName: string, at: Date): void {
-    this.props.mode = mode;
-    this.props.storeDirectoryName = storeDirectoryName;
-    this.props.worktreeCreatedAt = at;
-  }
-
-  markPushed(at: Date): void {
-    this.props.pushedAt = at;
-  }
-
   /** Idempotent: the first removal is the one that counts. */
   remove(at: Date): void {
     this.props.removedAt = this.props.removedAt ?? at;
