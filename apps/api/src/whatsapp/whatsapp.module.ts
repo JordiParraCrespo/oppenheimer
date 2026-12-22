@@ -50,6 +50,7 @@ import { WhatsappKnownChatRepository } from './database/whatsapp-known-chat.repo
 import { WhatsappMessageOrmEntity } from './database/whatsapp-message.orm-entity';
 import { WhatsappMessageRepository } from './database/whatsapp-message.repository';
 import { OggOpusVoiceNoteDecoderAdapter } from './infrastructure/ogg-opus-voice-note-decoder.adapter';
+import { RelayWhatsappDeviceAdapter } from './infrastructure/relay-whatsapp-device.adapter';
 import { FindWhatsappAccountsHttpController } from './queries/find-whatsapp-accounts/find-whatsapp-accounts.http.controller';
 import { FindWhatsappAccountsQueryHandler } from './queries/find-whatsapp-accounts/find-whatsapp-accounts.query-handler';
 import { FindWhatsappChatGrantsHttpController } from './queries/find-whatsapp-chat-grants/find-whatsapp-chat-grants.http.controller';
@@ -65,6 +66,7 @@ import {
   WHATSAPP_ACCOUNT_REPOSITORY,
   WHATSAPP_CHAT_GRANT_REPOSITORY,
   WHATSAPP_CHAT_ROUTE_REPOSITORY,
+  WHATSAPP_DEVICE,
   WHATSAPP_KNOWN_CHAT_REPOSITORY,
   WHATSAPP_MESSAGE_REPOSITORY,
 } from './whatsapp.di-tokens';
@@ -143,7 +145,7 @@ const queryHandlers: Provider[] = [
  * on one of their hosts (OpenClaw's route, the WhatsApp Web multi-device
  * protocol), and the messages it sees, kept for their bots. The socket and the
  * keys are the host's; this module reaches them over the runner link
- * (`WHATSAPP_DEVICE`, bound by `links/`).
+ * (`WHATSAPP_DEVICE`).
  */
 @Module({
   imports: [
@@ -173,6 +175,7 @@ const queryHandlers: Provider[] = [
     WhatsappAnswerResolver,
     { provide: WHATSAPP_ACCOUNT_REPOSITORY, useClass: WhatsappAccountRepository },
     { provide: WHATSAPP_MESSAGE_REPOSITORY, useClass: WhatsappMessageRepository },
+    { provide: WHATSAPP_DEVICE, useClass: RelayWhatsappDeviceAdapter },
     { provide: VOICE_NOTE_DECODER, useClass: OggOpusVoiceNoteDecoderAdapter },
     { provide: WHATSAPP_CHAT_GRANT_REPOSITORY, useClass: WhatsappChatGrantRepository },
     { provide: WHATSAPP_KNOWN_CHAT_REPOSITORY, useClass: WhatsappKnownChatRepository },

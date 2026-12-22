@@ -1,5 +1,6 @@
 import type { Option } from 'oxide.ts';
 import type { WhatsappChatGrantEntity } from '../domain/whatsapp-chat-grant.entity';
+import type { WhatsappRouteChanges } from '../domain/whatsapp-chat-route.policy';
 
 /** A number's place: every read of its grants is by the number, found as its owner first. */
 export interface WhatsappGrantsOf {
@@ -23,4 +24,11 @@ export interface WhatsappChatGrantRepositoryPort {
   /** Writes which bot answers in the chat, its name as last seen, and whether it is stopped. */
   save(grant: WhatsappChatGrantEntity): Promise<void>;
   delete(grant: WhatsappChatGrantEntity): Promise<void>;
+  /**
+   * One change of who answers a set of the number's chats, all of it or none.
+   * A chat allowed meanwhile keeps the grant it was given (its id, who allowed
+   * it, its name, its stop) and takes this change's bot; so a retry of a change
+   * already made changes nothing.
+   */
+  route(of: WhatsappGrantsOf, changes: WhatsappRouteChanges): Promise<void>;
 }

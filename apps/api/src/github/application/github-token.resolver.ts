@@ -1,6 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AppError } from '@oppenheimer/backend-core';
-import type { GithubTokenRepositoryRecord } from '../database/github-token.orm-entity';
 import type {
   GithubTokenRecord,
   GithubTokenRepositoryPort,
@@ -142,7 +141,7 @@ export class GithubTokenResolver {
     ]);
     const candidates = tokens.map(candidateOf);
     const pinOf = new Map(pins.map((pin) => [pin.githubRepoId, pin.tokenId]));
-    const seen = new Map<number, GithubTokenRepositoryRecord>();
+    const seen = new Map<number, TokenChoice['repository']>();
     for (const token of tokens) {
       for (const repository of token.repositories) {
         if (!repository.archived && !seen.has(repository.githubRepoId)) {
@@ -171,7 +170,8 @@ export class GithubTokenResolver {
     return isUsable(candidateOf(token), now);
   }
 
-  private async requireOwn(userId: string, id: string): Promise<GithubTokenRecord> {
+  /** One of the person's tokens; `GITHUB_019` when they have no such token. */
+  async requireOwn(userId: string, id: string): Promise<GithubTokenRecord> {
     const token = await this.tokens.findOneOwn(userId, id);
     if (!token) throw notFound(id);
     return token;
@@ -187,7 +187,7 @@ export class GithubTokenResolver {
 
 /** A repository the person's tokens open, and the token that reads it now; null when none still works. */
 interface TokenChoice {
-  repository: GithubTokenRepositoryRecord;
+  repository: GithubTokenRecord['repositories'][number];
   token: GithubTokenRecord | null;
   pinned: boolean;
 }

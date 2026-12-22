@@ -38,6 +38,9 @@ function setup(candidates: LiveRun[]) {
   const automations = { findOneByIdForSystem } as unknown as AutomationRepositoryPort;
   const settings: AutomationSettingsRepositoryPort = {
     find: vi.fn(async () => ({ maxRunSeconds: 60 * 60 })),
+    findMany: vi.fn(
+      async (ids: readonly string[]) => new Map(ids.map((id) => [id, { maxRunSeconds: 60 * 60 }])),
+    ),
     upsert: vi.fn(),
   };
   const config = { get: () => undefined } as unknown as ConfigService;
@@ -52,7 +55,7 @@ function setup(candidates: LiveRun[]) {
     owners,
     commandBus,
   );
-  return { handler, findLiveDispatchedBefore, findOneByIdForSystem, resolve, execute };
+  return { handler, settings, findLiveDispatchedBefore, findOneByIdForSystem, resolve, execute };
 }
 
 describe('EnforceRunLimitsCommandHandler', () => {
@@ -82,6 +85,31 @@ describe('EnforceRunLimitsCommandHandler', () => {
     expect(findOneByIdForSystem).toHaveBeenCalledTimes(2);
     expect(resolve).toHaveBeenCalledTimes(1);
     expect(execute).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('the limits a sweep reads', () => {
+  // What breaks this: a read per workspace on every sweep, or one workspace's
+  // runs weighed against another's limit.
+  it('reads every workspace’s limit at once and weighs each run against its own', async () => {
+    const runs = ['org-1', 'org-2', 'org-3'].map((organizationId, n) => ({
+      ...live(`run-${n + 1}`, `automation-${n + 1}`, 2),
+      organizationId,
+    }));
+    const { handler, settings, execute } = setup(runs);
+    vi.mocked(settings.findMany).mockResolvedValue(
+      new Map([
+        ['org-1', { maxRunSeconds: 60 * 60 }],
+        ['org-2', { maxRunSeconds: 3 * 60 * 60 }],
+        ['org-3', { maxRunSeconds: 60 * 60 }],
+      ]),
+    );
+
+    expect(await handler.execute(new EnforceRunLimitsCommand({ now }))).toBe(2);
+    expect(execute).toHaveBeenCalledTimes(2);
+    expect(settings.findMany).toHaveBeenCalledTimes(1);
+    expect(settings.findMany).toHaveBeenCalledWith(['org-1', 'org-2', 'org-3']);
+    expect(settings.find).not.toHaveBeenCalled();
   });
 });
 

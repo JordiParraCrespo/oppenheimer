@@ -156,10 +156,9 @@ export class ApiTokenRepository implements ApiTokenRepositoryPort {
         })
         .getMany();
       const revoked = records.map((record) => this.mapper.toDomain(record));
-      for (const token of revoked) {
-        token.revoke(now);
-        await repository.save(this.mapper.toPersistence(token));
-      }
+      if (revoked.length === 0) return revoked;
+      for (const token of revoked) token.revoke(now);
+      await repository.update({ id: In(revoked.map((token) => token.id)) }, { revokedAt: now });
       await this.outbox.stageEvents(
         manager,
         revoked.flatMap((token) => token.domainEvents),

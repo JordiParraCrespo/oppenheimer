@@ -34,16 +34,17 @@ export class SessionLookupResolver implements SessionLookupPort {
   }
 
   async findAttachTarget(sessionId: string): Promise<SessionAttachTarget | null> {
-    const found = await this.sessions.findOneByIdForMachine(sessionId);
-    if (found.isNone()) return null;
-    const session = found.unwrap();
+    // Asked again every minute for each open terminal, so not the whole aggregate.
+    const session = await this.sessions.findAttachTargetForMachine(sessionId);
+    if (!session) return null;
     // A cloud session has no terminal of ours to attach to.
     if (session.hostId === null) return null;
     return {
       id: session.id,
       organizationId: session.organizationId,
       hostId: session.hostId,
-      state: session.isResolved ? 'resolved' : session.stoppedAt !== null ? 'stopped' : 'live',
+      state:
+        session.state === 'resolved' ? 'resolved' : session.stoppedAt !== null ? 'stopped' : 'live',
     };
   }
 
