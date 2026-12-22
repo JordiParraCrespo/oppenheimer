@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { absoluteUrlSchema, uuidSchema } from './scalars.js';
 
 /**
  * Telegram: a bot the person made with
@@ -38,7 +39,7 @@ export const TELEGRAM_TOKEN_PATTERN = /^\d{1,20}:[A-Za-z0-9_-]{20,128}$/;
  * token, or hand the bot already there a new one (after a revoke).
  */
 export const linkTelegramSchema = z.object({
-  hostId: z.string().uuid(),
+  hostId: uuidSchema,
   token: z.string().trim().max(160).regex(TELEGRAM_TOKEN_PATTERN),
   label: z.string().trim().max(TELEGRAM_LABEL_MAX).optional(),
 });
@@ -47,8 +48,8 @@ export type LinkTelegramDto = z.infer<typeof linkTelegramSchema>;
 
 /** One of the caller's connected Telegram bots, as Settings lists it. The token is never part of it. */
 export const telegramAccountSchema = z.object({
-  id: z.string().uuid(),
-  hostId: z.string().uuid(),
+  id: uuidSchema,
+  hostId: uuidSchema,
   label: z.string(),
   status: z.enum(TELEGRAM_ACCOUNT_STATUSES),
   hostOnline: z.boolean(),
@@ -57,7 +58,7 @@ export const telegramAccountSchema = z.object({
   displayName: z.string().nullable(),
   statusReason: z.string().nullable(),
   /** The Oppenheimer bot that answers the owner here; null while none does. */
-  answeringBotId: z.string().uuid().nullable(),
+  answeringBotId: uuidSchema.nullable(),
   /** Whether the owner's Telegram account is recorded, by the one-time `start` link. */
   ownerLinked: z.boolean(),
   linkedAt: z.string(),
@@ -70,7 +71,7 @@ export type TelegramAccount = z.infer<typeof telegramAccountSchema>;
  * answers them on this Telegram bot; null for none.
  */
 export const updateTelegramAccountSchema = z.object({
-  answeringBotId: z.string().uuid().nullable(),
+  answeringBotId: uuidSchema.nullable(),
 });
 
 export type UpdateTelegramAccountDto = z.infer<typeof updateTelegramAccountSchema>;
@@ -80,7 +81,7 @@ export type UpdateTelegramAccountDto = z.infer<typeof updateTelegramAccountSchem
  * whoever opens it in Telegram as the bot's owner, for ten minutes.
  */
 export const telegramOwnerLinkSchema = z.object({
-  url: z.string().url(),
+  url: absoluteUrlSchema,
   expiresAt: z.string(),
 });
 

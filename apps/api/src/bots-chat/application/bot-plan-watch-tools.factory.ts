@@ -6,7 +6,7 @@ import {
   type BotPlanWatchScope,
   type PlanTaskEventKind,
 } from '@oppenheimer/shared';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import {
   BOT_SUBSCRIPTION_PURPOSE_MAX,

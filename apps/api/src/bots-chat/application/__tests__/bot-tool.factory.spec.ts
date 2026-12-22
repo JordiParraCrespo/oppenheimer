@@ -1,6 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { MailErrors } from '../../../mail/domain/mail.errors';
 import type { BotAutoVerdict } from '../../domain/bot-auto-review.policy';
 import { BotPermissionRuleEntity } from '../../domain/bot-permission-rule.entity';
@@ -581,5 +581,27 @@ describe('defineBotTool, a call a system’s rate limit stopped', () => {
       system: 'Gmail',
       resetAt: resetAt.toISOString(),
     });
+  });
+});
+
+describe('defineBotTool, the schema a model is shown', () => {
+  // What breaks this: a Zod release that writes `oneOf`, which OpenAI's tool schemas refuse.
+  it('spells a choice between shapes as anyOf', () => {
+    const { inputSchema } = defineBotTool({
+      name: 'find_place',
+      scope: 'sessions:read',
+      readOnly: true,
+      description: 'Finds a place.',
+      input: z.object({
+        near: z.discriminatedUnion('kind', [
+          z.object({ kind: z.literal('area'), area: z.string() }),
+          z.object({ kind: z.literal('point'), lat: z.number() }),
+        ]),
+      }),
+      run: async () => 'found',
+    }).bind({ permissions: NO_PERMISSIONS } as BotToolContext);
+
+    expect(inputSchema).toMatchObject({ properties: { near: { anyOf: [{}, {}] } } });
+    expect(JSON.stringify(inputSchema)).not.toContain('oneOf');
   });
 });

@@ -11,7 +11,7 @@ import { ConfigService } from '@nestjs/config';
 import { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host';
 import { ConflictException, loggedStack, NotFoundException } from '@oppenheimer/backend-ddd';
 import { ErrorReporter } from '@oppenheimer/backend-error-reporting';
-import { ZodValidationException } from 'nestjs-zod';
+import { ZodValidationException, ZodValidationPipe } from 'nestjs-zod';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { AppError, type ErrorDefinition } from '../../errors/app.error';
@@ -157,6 +157,26 @@ describe('AllExceptionsFilter', () => {
       { name: 'email', reason: expect.any(String) },
       { name: 'age', reason: expect.any(String) },
     ]);
+  });
+
+  // The pipe wraps every throw of a parse, so a broken `transform` would read
+  // as the client's fault, or crash the filter looking for its issues.
+  it('answers 500, not 400, when a schema throws instead of refusing', () => {
+    const broken = z.string().transform((): string => {
+      throw new TypeError('secret detail');
+    });
+    const thrown = (() => {
+      try {
+        return new ZodValidationPipe(broken).transform('x', { type: 'body' });
+      } catch (error) {
+        return error;
+      }
+    })();
+    const problem = handle(thrown).problem();
+
+    expect(problem.status).toBe(500);
+    expect(problem.code).toBeUndefined();
+    expect(JSON.stringify(problem)).not.toContain('secret detail');
   });
 
   it('gives a framework exception the status phrase as its title', () => {

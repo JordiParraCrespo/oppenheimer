@@ -9,8 +9,9 @@ import {
   MAIL_SENDS_PER_DAY,
   type MailPlan,
   mailPlanSchema,
+  rfc3339InstantSchema,
 } from '@oppenheimer/shared';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { CancelScheduledMailCommand } from '../../mail/commands/cancel-scheduled-mail/cancel-scheduled-mail.command';
 import { CreateMailDraftCommand } from '../../mail/commands/create-mail-draft/create-mail-draft.command';
 import { DeleteMailDraftCommand } from '../../mail/commands/delete-mail-draft/delete-mail-draft.command';
@@ -269,10 +270,9 @@ export class BotMailWriteToolsFactory implements BotToolArea {
         mailRecipientsMax: String(MAIL_RECIPIENTS_MAX),
       }),
       input: message.partial({ body: true }).extend({
-        send_at: z
-          .string()
-          .datetime({ offset: true })
-          .describe(promptText('mail/tools-write.schedule-mail-send-at')),
+        send_at: rfc3339InstantSchema.describe(
+          promptText('mail/tools-write.schedule-mail-send-at'),
+        ),
         draft_id: z
           .string()
           .trim()

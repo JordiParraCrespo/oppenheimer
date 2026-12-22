@@ -8,7 +8,7 @@ import {
   TASK_TITLE_MAX,
 } from '@oppenheimer/shared';
 import { type ProjectPlanSummary, totalPlan } from '@oppenheimer/shared/plan';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import type { ProjectListPage } from '../../projects/database/project.repository.port';
 import type { ProjectEntity } from '../../projects/domain/project.entity';
 import { FindProjectQuery } from '../../projects/queries/find-project/find-project.query';

@@ -5,7 +5,7 @@ import {
   type BotAttachment,
 } from '@oppenheimer/shared';
 import { SESSION_FILE_TYPES, sniffSessionFile } from '@oppenheimer/shared/protocol';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { BOT_ATTACHMENT_FILES, BOT_ATTACHMENT_REPOSITORY, WEB_PAGE } from '../bots-chat.di-tokens';
 import type { BotAttachmentRepositoryPort } from '../database/bot-attachment.repository.port';
 import { BotAttachmentEntity, isBotImageMimeType } from '../domain/bot-attachment.entity';

@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PLACES_FREE_CALLS, type PlacesSku } from '@oppenheimer/shared';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import type {
   TurnCredential,
   TurnCredentialsPort,

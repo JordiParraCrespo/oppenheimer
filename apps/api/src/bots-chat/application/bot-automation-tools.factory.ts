@@ -6,7 +6,7 @@ import {
   RUN_HISTORY_DAYS,
   RUN_WINDOWS,
 } from '@oppenheimer/shared/automations';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import type { AutomationEntity } from '../../automations/domain/automation.entity';
 import type { AutomationTriggerProps } from '../../automations/domain/automation.types';
 import type {

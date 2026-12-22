@@ -93,8 +93,8 @@ describe('updateProjectSchema', () => {
       { code: 'too_small', path: ['name'] },
       { code: 'too_small', path: ['repositories', 0, 'githubRepoId'] },
       { code: 'too_small', path: ['repositories', 0, 'baseBranch'] },
-      { code: 'invalid_string', path: ['defaultHostId'] },
-      { code: 'invalid_enum_value', path: ['defaultAgent'] },
+      { code: 'invalid_format', path: ['defaultHostId'] },
+      { code: 'invalid_value', path: ['defaultAgent'] },
     ]);
   });
 

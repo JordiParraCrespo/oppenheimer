@@ -1,4 +1,5 @@
 import { registerAs } from '@nestjs/config';
+import { absoluteUrlSchema } from '@oppenheimer/shared';
 import { z } from 'zod';
 import { parseEnv } from './env';
 
@@ -14,8 +15,8 @@ import { parseEnv } from './env';
  */
 const schema = z.object({
   tokenKey: z.string().optional(),
-  eventsBaseUrl: z.string().url().optional(),
-  apiUrl: z.string().url().default('https://slack.com/api'),
+  eventsBaseUrl: absoluteUrlSchema.optional(),
+  apiUrl: absoluteUrlSchema.default('https://slack.com/api'),
 });
 
 export const slackConfig = registerAs('slack', () =>

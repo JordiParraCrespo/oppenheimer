@@ -14,7 +14,7 @@ import {
   COMPUTER_TEXT_MAX,
   COMPUTER_WAIT_MAX_SECONDS,
 } from '@oppenheimer/shared/protocol';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import type { HostBrowserOutcome } from '../../sessions/application/host-browser.port';
 import { UseHostBrowserCommand } from '../../sessions/commands/use-host-browser/use-host-browser.command';
 import { toHostBrowserRequest } from '../bot-browser-tool.mapper';
