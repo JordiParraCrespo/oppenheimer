@@ -162,9 +162,8 @@ session.
   week" needs a `connected`/`disconnected` pair in `host_event`. It is a
   small slice of its own, and the hosts part of this tab waits for it.
 - **Prompts and pushes.** Your own prompts are not counted (see above), and
-  `session_checkout.pushedAt` is never written: nothing calls
-  `markPushed`, and the link has no push report. "Prompts sent" and
-  "pushed a branch" wait for the runner to report both. Until then the
+  `session_checkout.pushedAt` is never written: the link has no push
+  report. "Prompts sent" and "pushed a branch" wait for the runner to report both. Until then the
   tab counts the pull requests a session followed.
 - **Previews** are live reads with no history. They are left out until
   someone asks which session used one.
