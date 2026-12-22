@@ -4,6 +4,7 @@ import {
   calendarDateSchema,
   planStatsDays,
   SESSION_ANALYTICS_MAX_DAYS,
+  uuidSchema,
   WORK_ANALYTICS_MAX_DAYS,
 } from '@oppenheimer/shared';
 import { z } from 'zod';
@@ -66,7 +67,7 @@ export const DEFAULT_GROUP: AnalyticsGroup = 'projects';
 export const analyticsSearchSchema = z
   .object({
     range: z.enum(ANALYTICS_RANGES).optional().catch(undefined),
-    project: z.string().uuid().optional().catch(undefined),
+    project: uuidSchema.optional().catch(undefined),
     from: calendarDateSchema.optional().catch(undefined),
     to: calendarDateSchema.optional().catch(undefined),
   })
