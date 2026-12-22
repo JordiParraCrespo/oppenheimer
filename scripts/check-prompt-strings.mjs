@@ -40,6 +40,21 @@ const MIN_CHARS = 28;
  */
 export const LEDGER = [
   {
+    file: 'bots-chat/application/bot-skill-curation-log.factory.ts',
+    starts: 'A skill curation write was refused',
+    why: "a log record's message, for whoever reads the API's log",
+  },
+  {
+    file: 'bots-chat/application/bot-suggestion-log.factory.ts',
+    starts: 'No suggestion for the composer',
+    why: "a log record's message, for whoever reads the API's log",
+  },
+  {
+    file: 'sessions/application/cloud-reply-log.factory.ts',
+    starts: 'A host could not send a cloud reply',
+    why: "a log record's message, for whoever reads the API's log",
+  },
+  {
     file: 'bots-chat/domain/weather-places-es.policy.ts',
     why: "Spain's municipality names, data a place is looked up in, not words for a model",
   },

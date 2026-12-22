@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { requestMemo } from '@oppenheimer/backend-core';
+import { loggedStack, requestMemo } from '@oppenheimer/backend-core';
 import {
   type AppAbility,
   defineAbilitiesFromPermissions,
@@ -281,7 +281,7 @@ export class AbilityFactory implements AbilityPort {
     this.cacheFailing = true;
     this.logger.warn(
       { message: 'authz cache unavailable; resolving permissions from the database' },
-      error instanceof Error ? error.stack : String(error),
+      loggedStack(error),
     );
   }
 

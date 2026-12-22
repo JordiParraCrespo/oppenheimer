@@ -15,6 +15,7 @@ src/
 ├── console-email.service.ts   # dev: logs to console
 ├── nodemailer-email.service.ts# SMTP via nodemailer
 ├── resend-email.service.ts    # Resend provider
+├── resend-email.log.ts        # what a Resend send logs: the kind of mail, never whom or what
 ├── render.ts                  # React Email -> HTML rendering
 ├── templates/                 # React Email templates
 └── index.ts

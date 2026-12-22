@@ -1,14 +1,21 @@
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { Socket } from 'node:net';
-import { BadRequestException, ForbiddenException, HttpException, HttpStatus } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Logger,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host';
-import { ConflictException, NotFoundException } from '@oppenheimer/backend-ddd';
+import { ConflictException, loggedStack, NotFoundException } from '@oppenheimer/backend-ddd';
 import { ErrorReporter } from '@oppenheimer/backend-error-reporting';
 import { ZodValidationException } from 'nestjs-zod';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { AppError, type ErrorDefinition } from '../../errors/app.error';
+import { namedCatalogErrors } from '../../errors/named-catalog-errors';
 import {
   DEFAULT_PROBLEM_TYPE,
   PROBLEM_JSON_CONTENT_TYPE,
@@ -343,6 +350,87 @@ describe('AllExceptionsFilter', () => {
       expect(report(new AppError(USER_NOT_FOUND))).toEqual([]);
       expect(report(new BadRequestException('nope'))).toEqual([]);
       expect(report(bodyParserError(413, 'request entity too large'))).toEqual([]);
+    });
+  });
+
+  describe('what a request answered with an error logs', () => {
+    function logged(exception: unknown, request: object) {
+      const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      const host = new ExecutionContextHost([request, capture().response]);
+      new AllExceptionsFilter().catch(exception, host);
+      const calls = [...error.mock.calls];
+      error.mockRestore();
+      return calls;
+    }
+
+    it('names a 5xx once by its route, never the URL: its token and query are credentials', () => {
+      const boom = new Error('boom');
+      expect(
+        logged(boom, {
+          method: 'POST',
+          originalUrl: '/api/v1/hooks/s3cret-token?code=s3cret-code',
+          route: { path: '/api/v1/hooks/:token' },
+        }),
+      ).toStrictEqual([
+        [
+          {
+            message: 'A request failed',
+            status: 500,
+            method: 'POST',
+            route: '/api/v1/hooks/:token',
+          },
+          boom.stack,
+        ],
+      ]);
+    });
+
+    it('keeps the value a database error quotes out of the stack', () => {
+      const refused = Object.assign(
+        new Error('invalid input syntax for type uuid: "payroll for Ana"'),
+        { name: 'QueryFailedError', code: '22P02', severity: 'ERROR' },
+      );
+      const [[, stack]] = logged(refused, { method: 'GET' });
+      expect(stack).toMatch(/^QueryFailedError: database error 22P02\n\s+at /);
+      expect(stack).not.toContain('payroll for Ana');
+    });
+
+    it('logs a named catalog error by its class and own words, not what its causes quote', () => {
+      const down: ErrorDefinition = { code: 'X_020', message: 'X is down', httpStatus: 503 };
+      const { DOWN } = namedCatalogErrors('X', { DOWN: down }).classes;
+      const refused = Object.assign(new Error('bad value: "payroll for Ana"'), {
+        code: '22P02',
+        severity: 'ERROR',
+      });
+      const failed = new DOWN({
+        cause: new Error(`not saved: ${refused.message}`, { cause: refused }),
+      });
+
+      const [[record, stack]] = logged(failed, { method: 'GET' });
+      expect(record).toMatchObject({ status: 503, errorCode: 'X_020' });
+      expect(stack).toBe(failed.stack);
+      expect(stack).toMatch(/^XDownError: X is down\n\s+at /);
+      expect(loggedStack(failed.cause)).toMatch(/^Error: database error 22P02\n\s+at /);
+    });
+
+    it('answers a request that failed on a value nothing can read', () => {
+      expect(logged(Object.create(null), { method: 'GET' })).toEqual([
+        [expect.objectContaining({ message: 'A request failed', status: 500 }), 'unreadable error'],
+      ]);
+    });
+
+    it('carries the code of a curated 5xx, and no route when none matched', () => {
+      const down: ErrorDefinition = { code: 'X_020', message: 'X is down', httpStatus: 503 };
+      const [[record]] = logged(new AppError(down), { method: 'GET', originalUrl: '/api/x?t=1' });
+      expect(record).toStrictEqual({
+        message: 'A request failed',
+        status: 503,
+        method: 'GET',
+        errorCode: 'X_020',
+      });
+    });
+
+    it('says nothing below 500: the request’s own line has the status', () => {
+      expect(logged(new AppError(USER_NOT_FOUND), { originalUrl: '/api/v1/users/42' })).toEqual([]);
     });
   });
 });

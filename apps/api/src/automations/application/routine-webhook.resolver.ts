@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { type KeySealer } from '@oppenheimer/backend-core';
+import { type KeySealer, loggedError } from '@oppenheimer/backend-core';
 import {
   AUTOMATION_REPOSITORY,
   AUTOMATION_WEBHOOK_REPOSITORY,
@@ -100,7 +100,7 @@ export class RoutineWebhookResolver {
       this.logger.error({
         message: 'A webhook signing secret could not be opened',
         automationId: webhook.automationId,
-        error: error instanceof Error ? error.message : String(error),
+        error: loggedError(error),
       });
       throw new AutomationWebhookSigningUnavailableError();
     }

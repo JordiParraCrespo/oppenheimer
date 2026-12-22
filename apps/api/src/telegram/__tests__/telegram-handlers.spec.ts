@@ -3,6 +3,7 @@ import { NotifyTelegramOwnerCommandHandler } from '../commands/notify-telegram-o
 import { TELEGRAM_LATE_LINE } from '../domain/telegram-inbound.policy';
 import { telegramReplyResolverFake } from './telegram-collaborators.spec-support';
 import 'reflect-metadata';
+import { Logger } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
@@ -220,6 +221,31 @@ describe('LinkTelegramCommandHandler', () => {
     refuse({ code: 'TG_001' });
     await vi.waitFor(() => expect(connected.rows[0]?.status).toBe('connected'));
     expect(connected.rows[0]?.statusReason).toContain('Telegram refused that token');
+  });
+
+  it('names the host, never the token or what the fault quotes, when a refusal cannot be recorded', async () => {
+    const refused = Object.assign(new Error('bad value: "payroll for Ana"'), {
+      code: '22P02',
+      severity: 'ERROR',
+    });
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const accounts = fakeAccounts();
+    const device = fakeDevice({
+      link: vi.fn().mockReturnValue({ sent: true, refused: Promise.reject(refused) }),
+    });
+    await new LinkTelegramCommandHandler(hosts, device, accounts.repository).execute(link());
+    await vi.waitFor(() =>
+      expect(warn.mock.calls).toStrictEqual([
+        [
+          {
+            message: 'a refused Telegram token could not be recorded',
+            hostId: HOST,
+            error: 'database error 22P02',
+          },
+        ],
+      ]),
+    );
+    warn.mockRestore();
   });
 
   it('refuses a host holding someone else’s bot, an offline host and an older runner', async () => {

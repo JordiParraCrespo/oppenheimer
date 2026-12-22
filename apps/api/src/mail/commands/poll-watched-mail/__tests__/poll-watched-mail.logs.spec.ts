@@ -185,6 +185,32 @@ describe('what the watched-mail poll logs', () => {
     expect(logs.error).not.toHaveBeenCalled();
   });
 
+  it('names a database error on an account by its code, without the value it quotes', async () => {
+    const logs = spyOnLogs();
+    const read = connection('ana@gmail.test');
+    const rows = connectionRows([read]);
+    rows.markHistory.mockRejectedValue(
+      Object.assign(new Error('bad value: "payroll for Ana"'), {
+        code: '22P02',
+        severity: 'ERROR',
+      }),
+    );
+
+    await poller(gmail({ currentHistoryId: async () => '100' }), rows, [subject(read)]).execute(
+      new PollWatchedMailCommand({ now: NOW }),
+    );
+
+    expect(logs.warn.mock.calls).toStrictEqual([
+      [
+        {
+          message: 'A watched Gmail account could not be read',
+          connectionId: read.id,
+          error: 'database error 22P02',
+        },
+      ],
+    ]);
+  });
+
   it('warns once for a tracked watch it could not read, naming its trigger and not its query, and not again for the account', async () => {
     const logs = spyOnLogs();
     const read = connection('ana@gmail.test');
