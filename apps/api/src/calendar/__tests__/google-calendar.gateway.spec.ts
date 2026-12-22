@@ -1,5 +1,6 @@
 import type { ConfigService } from '@nestjs/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CalendarProviderError } from '../infrastructure/calendar-provider.port';
 import { GoogleCalendarGateway } from '../infrastructure/google-calendar.gateway';
 
 /**
@@ -129,5 +130,18 @@ describe('GoogleCalendarGateway and the account chooser', () => {
     );
     expect(added.searchParams.has('login_hint')).toBe(false);
     expect(reconnect.searchParams.get('login_hint')).toBe('ana@example.com');
+  });
+
+  // What breaks this: a page that is not events read as an empty month, or as this API's own 500.
+  it('answers its provider error for a page of events that is not JSON', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(TOKEN())
+      .mockResolvedValueOnce(new Response('<html>proxy</html>'));
+    vi.stubGlobal('fetch', fetch);
+
+    await expect(new GoogleCalendarGateway(config).listEvents(ANA, RANGE)).rejects.toBeInstanceOf(
+      CalendarProviderError,
+    );
   });
 });

@@ -1,7 +1,12 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { AppError, type RefusalReader, UpstreamLimiter } from '@oppenheimer/backend-core';
+import {
+  AppError,
+  fetchUpstream,
+  type RefusalReader,
+  UpstreamLimiter,
+} from '@oppenheimer/backend-core';
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
 import { GithubErrors } from '../domain/github.errors';
 import { GITHUB_FETCH } from '../github.di-tokens';
@@ -13,6 +18,8 @@ const API_VERSION = '2022-11-28';
 const USER_AGENT = 'oppenheimer-control-plane';
 /** A listing the picker is waiting on is worth failing fast rather than hanging. */
 const REQUEST_TIMEOUT_MS = 10_000;
+/** The largest answer read: a page of a hundred pull requests, each with its bodies and files, is well under it. */
+const MAX_ANSWER_BYTES = 32 * 1024 * 1024;
 const PAGE_SIZE = 100;
 
 /**
@@ -106,29 +113,38 @@ export class GithubHttp {
     url: string,
     options: GithubRequest,
   ): Promise<{ body: T; link: string | null; headers: Headers }> {
-    let exchanged: Awaited<ReturnType<typeof this.limiter.exchange<Response>>>;
+    let answer: { status: number; headers: Headers; text: string; errorBody: string | null };
     try {
-      exchanged = await this.limiter.exchange(
+      const { response, errorBody } = await this.limiter.exchange(
         options.bucket,
         () =>
-          this.fetch(url, {
-            method: options.method ?? 'GET',
-            headers: {
-              accept: options.accept ?? 'application/vnd.github+json',
-              'x-github-api-version': API_VERSION,
-              'user-agent': USER_AGENT,
-              ...(options.token ? { authorization: `Bearer ${options.token}` } : {}),
-              ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
+          fetchUpstream(
+            url,
+            {
+              method: options.method ?? 'GET',
+              headers: {
+                accept: options.accept ?? 'application/vnd.github+json',
+                'x-github-api-version': API_VERSION,
+                'user-agent': USER_AGENT,
+                ...(options.token ? { authorization: `Bearer ${options.token}` } : {}),
+                ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
+              },
+              body: options.body === undefined ? undefined : JSON.stringify(options.body),
             },
-            body: options.body === undefined ? undefined : JSON.stringify(options.body),
-            signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-          }),
+            {
+              timeoutMs: REQUEST_TIMEOUT_MS,
+              maxBytes: MAX_ANSWER_BYTES,
+              fetch: this.fetch,
+            },
+          ),
         readSecondaryLimit,
       );
+      const { status, headers } = response;
+      answer = { status, headers, text: errorBody ?? (await response.text()), errorBody };
     } catch (error) {
       if (error instanceof AppError) throw error;
-      // A timeout, a DNS failure, a reset: GitHub did not answer at all, which is
-      // never a 4xx no matter what the call site expected.
+      // A timeout, a DNS failure, a reset, a body cut off or over the cap: there is
+      // no whole answer, which is never a 4xx no matter what the call site expected.
       this.logger.warn(
         { message: 'GitHub could not be reached', url: pathOf(url) },
         error instanceof Error ? error.stack : String(error),
@@ -139,14 +155,14 @@ export class GithubHttp {
       });
     }
 
-    const { response, errorBody } = exchanged;
+    const { status, headers, text, errorBody } = answer;
     if (errorBody !== null) {
       this.logger.warn({
         message: 'GitHub rejected a request',
         url: pathOf(url),
-        status: response.status,
+        status,
       });
-      if (response.status === 401 && options.onUnauthorized) {
+      if (status === 401 && options.onUnauthorized) {
         await options
           .onUnauthorized()
           .catch((error: unknown) =>
@@ -157,20 +173,15 @@ export class GithubHttp {
           );
       }
       const named =
-        options.onStatus?.[response.status] ??
-        (response.status === 401 ? options.unauthorized : GithubErrors.UPSTREAM_FAILED);
+        options.onStatus?.[status] ??
+        (status === 401 ? options.unauthorized : GithubErrors.UPSTREAM_FAILED);
       throw new AppError(named, {
         detail: messageOf(errorBody) ?? 'GitHub answered this request with an error.',
-        extensions: { upstreamStatus: response.status },
+        extensions: { upstreamStatus: status },
       });
     }
 
-    const text = await response.text();
-    return {
-      body: (text ? JSON.parse(text) : {}) as T,
-      link: response.headers.get('link'),
-      headers: response.headers,
-    };
+    return { body: parsed(text, status) as T, link: headers.get('link'), headers };
   }
 
   /**
@@ -200,6 +211,19 @@ export class GithubHttp {
 const readSecondaryLimit: RefusalReader = (errorBody) => ({
   limited: SECONDARY_LIMIT.test(messageOf(errorBody) ?? ''),
 });
+
+/** A success's JSON, `{}` for none; one that will not parse is GitHub failing, not this API. */
+function parsed(text: string, status: number): unknown {
+  if (!text) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new AppError(GithubErrors.UPSTREAM_FAILED, {
+      detail: 'GitHub answered with a body that is not JSON.',
+      extensions: { upstreamStatus: status },
+    });
+  }
+}
 
 /** GitHub's own sentence for a refusal. Never read from a successful response. */
 function messageOf(errorBody: string): string | undefined {

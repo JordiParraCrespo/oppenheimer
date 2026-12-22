@@ -2,7 +2,12 @@ import { createHash } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { AppError, type RefusalReader, UpstreamLimiter } from '@oppenheimer/backend-core';
+import {
+  AppError,
+  fetchUpstream,
+  type RefusalReader,
+  UpstreamLimiter,
+} from '@oppenheimer/backend-core';
 import { BotErrors } from '../../bots/domain/bots.errors';
 import {
   isPlacesRateRefusal,
@@ -21,6 +26,8 @@ import {
 } from './places.port';
 
 const TIMEOUT_MS = 10_000;
+/** The largest answer read: ten candidates, or one place with its hours, are a few kilobytes. */
+const MAX_ANSWER_BYTES = 4 * 1024 * 1024;
 
 /**
  * Field masks, each the least a step needs, since Google bills by the
@@ -160,25 +167,35 @@ export class GooglePlacesGateway implements PlacesPort {
     signal: AbortSignal,
     body?: unknown,
   ): Promise<unknown> {
-    let exchanged: { response: Response; errorBody: string | null };
+    let status: number;
+    let text: string;
+    let errorBody: string | null;
     try {
-      exchanged = await this.limiter.exchange(
+      const exchanged = await this.limiter.exchange(
         keyBucket(apiKey),
         () =>
-          fetch(`${this.baseUrl}${path}`, {
-            method,
-            headers: {
-              'x-goog-api-key': apiKey,
-              'x-goog-fieldmask': fieldMask,
-              accept: 'application/json',
-              'user-agent': 'Oppenheimer',
-              ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+          fetchUpstream(
+            `${this.baseUrl}${path}`,
+            {
+              method,
+              headers: {
+                'x-goog-api-key': apiKey,
+                'x-goog-fieldmask': fieldMask,
+                accept: 'application/json',
+                'user-agent': 'Oppenheimer',
+                ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+              },
+              body: body === undefined ? undefined : JSON.stringify(body),
             },
-            body: body === undefined ? undefined : JSON.stringify(body),
-            signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]),
-          }),
+            { timeoutMs: TIMEOUT_MS, maxBytes: MAX_ANSWER_BYTES, signal },
+          ),
         readRateRefusal,
+        1,
+        signal,
       );
+      status = exchanged.response.status;
+      errorBody = exchanged.errorBody;
+      text = errorBody ?? (await exchanged.response.text());
     } catch (error) {
       if (error instanceof AppError) throw error;
       throw new PlacesUnavailableError(
@@ -187,18 +204,17 @@ export class GooglePlacesGateway implements PlacesPort {
           : 'Google Places unreachable',
       );
     }
-    const { response, errorBody } = exchanged;
     if (errorBody !== null) {
-      if (response.status === 404 || (response.status === 400 && method === 'GET')) return null;
+      if (status === 404 || (status === 400 && method === 'GET')) return null;
       const said = placesErrorMessageOf(errorBody);
       throw new PlacesUnavailableError(
-        `Google Places answered ${response.status}${said ? `: ${said}` : ''}`,
+        `Google Places answered ${status}${said ? `: ${said}` : ''}`,
       );
     }
     try {
-      return JSON.parse(await response.text());
+      return JSON.parse(text);
     } catch {
-      throw new PlacesUnavailableError(`unreadable answer (${response.status})`);
+      throw new PlacesUnavailableError(`unreadable answer (${status})`);
     }
   }
 

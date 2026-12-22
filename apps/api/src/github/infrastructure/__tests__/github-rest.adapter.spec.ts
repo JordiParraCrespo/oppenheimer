@@ -2,6 +2,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import type { ConfigService } from '@nestjs/config';
 import { CapabilitiesService } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
+import { GithubErrors } from '../../domain/github.errors';
 import { type GithubFetch, GithubHttp } from '../github-http.adapter';
 import { GithubIssuesAdapter } from '../github-issues.adapter';
 import { GithubPullsAdapter } from '../github-pulls.adapter';
@@ -50,16 +51,10 @@ function fakeFetch(answers: Answer[]) {
   const impl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
     calls.push({ url: String(url), init: init ?? {} });
     const answer = answers.shift() ?? { body: {} };
-    return {
-      ok: (answer.status ?? 200) < 400,
+    return new Response(JSON.stringify(answer.body ?? {}), {
       status: answer.status ?? 200,
-      json: async () => answer.body ?? {},
-      text: async () => JSON.stringify(answer.body ?? {}),
-      headers: {
-        get: (name: string) =>
-          name === 'link' ? (answer.link ?? null) : (answer.headers?.[name] ?? null),
-      },
-    } as unknown as Response;
+      headers: { ...(answer.link ? { link: answer.link } : {}), ...answer.headers },
+    });
   });
   return { impl: impl as unknown as GithubFetch, calls, raw: impl };
 }
@@ -232,6 +227,19 @@ describe('minting a repository token', () => {
       code: 'GITHUB_009',
     });
   });
+
+  // What breaks this: a proxy's HTML page under a 200 answering as this API's own 500.
+  it('reports a success that is not JSON as upstream trouble, with the status it came under', async () => {
+    const html = (async () => new Response('<html>proxy</html>')) as unknown as GithubFetch;
+    const http = new GithubHttp(configWith(), html);
+
+    await expect(
+      http.request('https://api.github.com/user', {
+        bucket: 'app',
+        unauthorized: GithubErrors.APP_NOT_CONFIGURED,
+      }),
+    ).rejects.toMatchObject({ code: 'GITHUB_009', extensions: { upstreamStatus: 200 } });
+  });
 });
 
 describe('listing an installation’s repositories', () => {
@@ -240,7 +248,7 @@ describe('listing an installation’s repositories', () => {
       TOKEN_ANSWER,
       {
         body: { total_count: 2, repositories: [REPOSITORY] },
-        link: '<https://api.github.com/installation/repositories?per_page=100&page=2>; rel="next", <…>; rel="last"',
+        link: '<https://api.github.com/installation/repositories?per_page=100&page=2>; rel="next", <https://api.github.com/last>; rel="last"',
       },
       { body: { total_count: 2, repositories: [{ ...REPOSITORY, id: 2, name: 'two' }] } },
     ]);
@@ -260,7 +268,10 @@ describe('listing an installation’s repositories', () => {
   it('stops when GitHub offers no next link', async () => {
     const { adapter, http } = build([
       TOKEN_ANSWER,
-      { body: { total_count: 1, repositories: [REPOSITORY] }, link: '<…>; rel="last"' },
+      {
+        body: { total_count: 1, repositories: [REPOSITORY] },
+        link: '<https://api.github.com/last>; rel="last"',
+      },
     ]);
 
     await adapter.listInstallationRepositories(45678901);

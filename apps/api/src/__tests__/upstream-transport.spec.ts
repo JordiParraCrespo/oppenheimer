@@ -1,0 +1,248 @@
+import { createServer, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import type { ConfigService } from '@nestjs/config';
+import { OpenAiChatgptAuthAdapter } from '../bots/infrastructure/openai-chatgpt-auth.adapter';
+import { AemetWeatherGateway } from '../bots-chat/infrastructure/aemet-weather.gateway';
+import { GooglePlacesGateway } from '../bots-chat/infrastructure/google-places.gateway';
+import { GoogleCalendarGateway } from '../calendar/infrastructure/google-calendar.gateway';
+import { CursorCloudAgentsGateway } from '../cloud-agents/infrastructure/cursor-cloud-agents.gateway';
+import { GithubErrors } from '../github/domain/github.errors';
+import { GithubHttp } from '../github/infrastructure/github-http.adapter';
+import { GmailGateway } from '../mail/infrastructure/gmail.gateway';
+import { SlackWebApiGateway } from '../slack/infrastructure/slack-web-api.gateway';
+
+/**
+ * How every gateway carries an answer that starts well and then goes wrong,
+ * against a real local server and the platform's own `fetch`: the deadline
+ * covers the body, a dropped or oversized body is the gateway's own
+ * "unavailable" and never a raw abort, the in-flight slot is held until the
+ * body is in, and nothing is sent a second time. What an answer means stays
+ * with each gateway's own spec; the speech gateways' is
+ * `voice/infrastructure/__tests__/speech-transport.spec.ts`.
+ */
+
+type Mode = 'stalled' | 'cut' | 'oversized' | 'whole';
+
+let server: Server;
+let base: string;
+let mode: Mode;
+/** What the server saw of the case. */
+let seen: { calls: number; closed: number };
+
+function answer(response: ServerResponse): void {
+  // Held here, so a connection a failed case left open never counts for the next one.
+  const mine = seen;
+  mine.calls += 1;
+  response.on('close', () => {
+    mine.closed += 1;
+  });
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  // A terabyte announced: refused from the header, or read until the deadline.
+  if (mode === 'oversized') headers['content-length'] = String(2 ** 40);
+  response.writeHead(200, headers);
+  if (mode === 'whole') {
+    response.end('{}');
+    return;
+  }
+  response.write('{"par');
+  if (mode === 'cut') setTimeout(() => response.destroy(), 5);
+}
+
+// A server per case: a connection one case drops is never one the next reuses.
+beforeEach(async () => {
+  seen = { calls: 0, closed: 0 };
+  server = createServer((request, response) => {
+    // Google's token endpoint: every Google call mints a token first.
+    if (request.url === '/token') {
+      response.end(JSON.stringify({ access_token: 'ya29.token' }));
+      return;
+    }
+    answer(response);
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+
+afterEach(async () => {
+  server.closeAllConnections();
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+});
+
+/** The deadlines the calls asked for, fired by hand. */
+let deadlines: AbortController[];
+
+beforeEach(() => {
+  deadlines = [];
+  vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
+    const controller = new AbortController();
+    deadlines.push(controller);
+    return controller.signal;
+  });
+  // Some gateways name their vendor's host themselves; every call lands on the local server.
+  const platformFetch = globalThis.fetch;
+  vi.stubGlobal('fetch', (url: string | URL, init?: RequestInit) =>
+    platformFetch(`${base}${new URL(String(url)).pathname}`, init),
+  );
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function fireDeadlines(): void {
+  for (const deadline of deadlines) {
+    deadline.abort(new DOMException('The operation timed out.', 'TimeoutError'));
+  }
+}
+
+const config = {
+  get: () => 'https://vendor.test',
+  getOrThrow: () => 'https://vendor.test',
+} as unknown as ConfigService;
+const live = new AbortController().signal;
+const GRANT = { connectionId: 'c-ana', refreshToken: '1//ana' };
+
+interface Gateway {
+  maxInFlight: number;
+  open: () => () => Promise<unknown>;
+  /** What the call answers when its body never came whole. */
+  unavailable: Record<string, unknown>;
+}
+
+const GATEWAYS: Record<string, Gateway> = {
+  GitHub: {
+    maxInFlight: 8,
+    open: () => {
+      const http = new GithubHttp(config);
+      return () =>
+        http.request('https://api.github.test/user', {
+          bucket: 'app',
+          method: 'POST',
+          unauthorized: GithubErrors.APP_NOT_CONFIGURED,
+        });
+    },
+    unavailable: { code: 'GITHUB_009' },
+  },
+  'Google Calendar': {
+    maxInFlight: 8,
+    open: () => {
+      const gateway = new GoogleCalendarGateway(config);
+      const range = { from: '2026-10-01', to: '2026-10-31', timeZone: 'Europe/Madrid' };
+      return () => gateway.listEvents(GRANT, range);
+    },
+    unavailable: { constructor: expect.objectContaining({ name: 'CalendarProviderError' }) },
+  },
+  Gmail: {
+    maxInFlight: 8,
+    open: () => {
+      const gateway = new GmailGateway(config);
+      return () => gateway.sendDraft(GRANT, 'draft-1');
+    },
+    unavailable: { constructor: expect.objectContaining({ name: 'GmailProviderError' }) },
+  },
+  Cursor: {
+    maxInFlight: 8,
+    open: () => {
+      const gateway = new CursorCloudAgentsGateway(config);
+      return () => gateway.followUp({ apiKey: 'crsr_key', bucket: 'user:42' }, 'bc-1', 'go on');
+    },
+    unavailable: { code: 'CLOUD_AGENTS_006' },
+  },
+  Slack: {
+    maxInFlight: 8,
+    open: () => {
+      const gateway = new SlackWebApiGateway(config);
+      const message = { channel: 'C1', text: 'hi', threadTs: null };
+      return () => gateway.post({ botToken: 'xoxb-1', bucket: 'app:T1:U1' }, message);
+    },
+    unavailable: { code: 'SLACK_006', detail: expect.stringContaining('did not answer') },
+  },
+  'Google Places': {
+    maxInFlight: 4,
+    open: () => {
+      const gateway = new GooglePlacesGateway(config);
+      return () => gateway.search({ apiKey: 'key' }, { textQuery: 'bakery', near: null }, live);
+    },
+    unavailable: { message: expect.stringContaining('Google Places unreachable') },
+  },
+  'ChatGPT sign-in': {
+    maxInFlight: 4,
+    open: () => {
+      const adapter = new OpenAiChatgptAuthAdapter();
+      return () => adapter.refresh('rt_1');
+    },
+    unavailable: { code: 'BOTS_020' },
+  },
+};
+
+describe.each(Object.entries(GATEWAYS))('%s', (_name, gateway) => {
+  // What breaks this: a body read outside the guarded call, so a stall past the deadline is a raw 500.
+  it('answers its own unavailable error when the body stalls past the deadline', async () => {
+    mode = 'stalled';
+    const call = gateway.open()();
+    const settled = expect(call).rejects.toMatchObject(gateway.unavailable);
+    await vi.waitFor(() => expect(seen.calls).toBe(1));
+    // The headers are in and the body has begun when the deadline fires.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    fireDeadlines();
+    await settled;
+    expect(seen.calls).toBe(1);
+  });
+
+  // What breaks this: a write the vendor may have done being sent again when its answer is lost.
+  it('answers it when the connection drops mid-body, and sends nothing twice', async () => {
+    mode = 'cut';
+    await expect(gateway.open()()).rejects.toMatchObject(gateway.unavailable);
+    expect(seen.calls).toBe(1);
+  });
+
+  // What breaks this: a faulty or hostile endpoint filling the API's memory until the deadline.
+  it('refuses a body over its cap without waiting for it, and drops the connection', async () => {
+    mode = 'oversized';
+    await expect(gateway.open()()).rejects.toMatchObject(gateway.unavailable);
+    await vi.waitFor(() => expect(seen.closed).toBe(1));
+    expect(seen.calls).toBe(1);
+  });
+
+  // What breaks this: the slot handed back at the headers, so slow bodies pile up past the cap.
+  it('holds its in-flight slot until the body is in', async () => {
+    mode = 'stalled';
+    const call = gateway.open();
+    const all = Promise.allSettled(Array.from({ length: gateway.maxInFlight + 1 }, () => call()));
+    await vi.waitFor(() => expect(seen.calls).toBe(gateway.maxInFlight));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(seen.calls).toBe(gateway.maxInFlight);
+
+    mode = 'whole';
+    fireDeadlines();
+    await all;
+    expect(seen.calls).toBe(gateway.maxInFlight + 1);
+  });
+});
+
+describe('AEMET', () => {
+  const place = { id: '28079', timeZone: 'Europe/Madrid' } as Parameters<
+    AemetWeatherGateway['forecast']
+  >[0];
+
+  // What breaks this: a turn the person stopped still waiting on a weather file.
+  it('stops reading once the turn is cancelled, and says it could not be reached', async () => {
+    mode = 'stalled';
+    const turn = new AbortController();
+    const read = new AemetWeatherGateway().forecast(place, turn.signal);
+    await vi.waitFor(() => expect(seen.calls).toBe(1));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    turn.abort();
+    await expect(read).resolves.toMatchObject({ kind: 'failed' });
+    await vi.waitFor(() => expect(seen.closed).toBe(1));
+  });
+
+  it('refuses a file over its cap without waiting for it', async () => {
+    mode = 'oversized';
+    await expect(new AemetWeatherGateway().forecast(place, live)).resolves.toMatchObject({
+      kind: 'failed',
+    });
+    await vi.waitFor(() => expect(seen.closed).toBe(1));
+  });
+});

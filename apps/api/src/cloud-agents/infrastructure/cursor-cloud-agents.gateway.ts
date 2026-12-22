@@ -2,7 +2,12 @@ import { createHash } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { AppError, type RefusalReader, UpstreamLimiter } from '@oppenheimer/backend-core';
+import {
+  AppError,
+  fetchUpstream,
+  type RefusalReader,
+  UpstreamLimiter,
+} from '@oppenheimer/backend-core';
 import type { CloudAgentRunState } from '../application/cloud-agent-provider.port';
 import { CloudAgentErrors } from '../domain/cloud-agents.errors';
 import type {
@@ -16,6 +21,8 @@ import type {
 import { cursorRunState, errorOf, recordOf, stringOf } from './cursor-cloud-agents.util';
 
 const TIMEOUT_MS = 30_000;
+/** The largest answer read: a person's repositories, thousands of URLs, are well under it. */
+const MAX_ANSWER_BYTES = 16 * 1024 * 1024;
 /**
  * A session's read and a list's three syncs a person, and a launch now and
  * then: eight in flight per process is plenty, and a burst past forty
@@ -176,24 +183,31 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
     path: string,
     body?: unknown,
   ): Promise<Record<string, unknown>> {
-    let exchanged: { response: Response; errorBody: string | null };
+    let status: number;
+    let text: string;
     try {
-      exchanged = await this.limiter.exchange(
+      const { response, errorBody } = await this.limiter.exchange(
         access.bucket,
         () =>
-          fetch(`${this.baseUrl}${path}`, {
-            method,
-            headers: {
-              authorization: `Basic ${Buffer.from(`${access.apiKey}:`).toString('base64')}`,
-              accept: 'application/json',
-              'user-agent': 'Oppenheimer',
-              ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+          fetchUpstream(
+            `${this.baseUrl}${path}`,
+            {
+              method,
+              headers: {
+                authorization: `Basic ${Buffer.from(`${access.apiKey}:`).toString('base64')}`,
+                accept: 'application/json',
+                'user-agent': 'Oppenheimer',
+                ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+              },
+              body: body === undefined ? undefined : JSON.stringify(body),
             },
-            body: body === undefined ? undefined : JSON.stringify(body),
-            signal: AbortSignal.timeout(TIMEOUT_MS),
-          }),
+            { timeoutMs: TIMEOUT_MS, maxBytes: MAX_ANSWER_BYTES },
+          ),
         readRateRefusal,
       );
+      status = response.status;
+      if (errorBody !== null) throw refusalOf(status, errorBody);
+      text = await response.text();
     } catch (error) {
       if (error instanceof AppError) throw error;
       throw new AppError(CloudAgentErrors.PROVIDER_UNAVAILABLE, {
@@ -201,15 +215,12 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
           error instanceof Error ? `Cursor unreachable: ${error.message}` : 'Cursor unreachable',
       });
     }
-    const { response, errorBody } = exchanged;
-    if (errorBody !== null) throw refusalOf(response.status, errorBody);
-    const text = await response.text();
     if (!text) return {};
     try {
       return recordOf(JSON.parse(text));
     } catch {
       throw new AppError(CloudAgentErrors.PROVIDER_UNAVAILABLE, {
-        detail: `Cursor answered ${response.status} with a body that is not JSON`,
+        detail: `Cursor answered ${status} with a body that is not JSON`,
       });
     }
   }

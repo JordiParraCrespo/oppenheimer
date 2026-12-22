@@ -1,5 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import { AppError } from '../errors/app.error';
+import { fetchUpstream } from './upstream-fetch';
 import type { RefusalReader, UpstreamLimiter } from './upstream-limiter';
 
 /**
@@ -39,6 +40,13 @@ export interface GoogleAccessToken {
   idToken: unknown;
 }
 
+/** Google's answer, read whole: a refusal's body is `errorBody` and any other's is `body`. */
+export interface GoogleAnswer {
+  status: number;
+  body: string;
+  errorBody: string | null;
+}
+
 export interface GoogleOAuthClientOptions {
   /**
    * The config section holding `googleAuthUrl` and `googleOauthBaseUrl`
@@ -49,7 +57,10 @@ export interface GoogleOAuthClientOptions {
   redirectPath: string;
   /** The integration's one limiter, which owns its rate-limit code. */
   limiter: UpstreamLimiter;
+  /** The whole of one call, its body included. */
   timeoutMs: number;
+  /** The largest answer the integration's calls read. */
+  maxBytes: number;
   /** The message of a provider error when Google could not be reached and said nothing. */
   unreachableMessage: string;
   /** The integration's own errors: a grant that is gone, and any other fault. */
@@ -137,18 +148,21 @@ export class GoogleOAuthClient {
    */
   async fetch(
     url: URL,
-    init: RequestInit,
+    init: Omit<RequestInit, 'signal'>,
     buckets: GoogleBucket[],
     quota: GoogleQuota = 'either',
     units = 0,
-  ): Promise<{ response: Response; errorBody: string | null }> {
+  ): Promise<GoogleAnswer> {
+    const { limiter, timeoutMs, maxBytes } = this.options;
     try {
-      return await this.options.limiter.exchange(
+      const { response, errorBody } = await limiter.exchange(
         buckets,
-        () => fetch(url, { ...init, signal: AbortSignal.timeout(this.options.timeoutMs) }),
+        () => fetchUpstream(url, init, { timeoutMs, maxBytes }),
         readQuotaRefusal(buckets[0], quota),
         units,
       );
+      const body = errorBody === null ? await response.text() : '';
+      return { status: response.status, body, errorBody };
     } catch (error) {
       if (error instanceof AppError) throw error;
       throw this.options.errors.provider(
@@ -162,7 +176,7 @@ export class GoogleOAuthClient {
     fields: Record<string, string>,
     buckets: GoogleBucket[],
   ): Promise<Record<string, unknown>> {
-    const { response, errorBody } = await this.fetch(
+    const { status, body, errorBody } = await this.fetch(
       new URL(`${this.config('googleOauthBaseUrl')}/token`),
       {
         method: 'POST',
@@ -179,9 +193,9 @@ export class GoogleOAuthClient {
       if (jsonOf(errorBody).error === 'invalid_grant') {
         throw this.options.errors.grantRevoked('invalid_grant');
       }
-      throw this.options.errors.provider(`Google token endpoint answered ${response.status}`);
+      throw this.options.errors.provider(`Google token endpoint answered ${status}`);
     }
-    return jsonOf(await response.text());
+    return jsonOf(body);
   }
 
   private config(key: 'googleAuthUrl' | 'googleOauthBaseUrl'): string {

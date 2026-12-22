@@ -22,12 +22,10 @@ function build(answers: Answer[]) {
   const impl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
     calls.push({ url: String(url), init: init ?? {} });
     const answer = answers.shift() ?? { body: [] };
-    return {
-      ok: (answer.status ?? 200) < 400,
+    return new Response(JSON.stringify(answer.body ?? {}), {
       status: answer.status ?? 200,
-      text: async () => JSON.stringify(answer.body ?? {}),
-      headers: { get: (name: string) => answer.headers?.[name] ?? null },
-    } as unknown as Response;
+      headers: answer.headers,
+    });
   });
   const http = new GithubHttp(
     { get: () => undefined } as unknown as ConfigService,
