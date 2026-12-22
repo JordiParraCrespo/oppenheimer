@@ -84,8 +84,9 @@ src/
   share is `scripts/emitter.cjs`: the runner's paths, the gofmt alignment, and
   `emit()`, which writes the files or, with `--check`, names every stale one
   and exits 1. A new generator renders its own file and hands it to `emit()`.
-  Every one of them writes only when run, never on `require()`: the specs compare the committed file with
-  `render()`, and a require that rewrote it first would always pass.
+  Every one of them writes only when run, never on `require()`: the specs
+  compare the committed file with `render()`, and a require that rewrote it
+  first would always pass.
   `pnpm --filter @oppenheimer/shared check:generated` is the same check CI runs.
 
   **The link only grows.** `protocol-schema/released.schema.json` is the
