@@ -269,12 +269,13 @@ export class BotTurnRepository
         if (active) return { outcome: 'busy' as const, turnId: turn.id };
       }
       if (perHour !== undefined) {
-        // IDX_bot_turn_conversation: a chat's turns in an hour are a handful.
+        // IDX_bot_turn_bot, from an hour ago: a conversation's turns are all its
+        // bot's, and IDX_bot_turn_conversation would read every one it ever had.
         const [{ sent }]: { sent: number }[] = await manager.query(
           `SELECT count(*)::int AS sent FROM bot_turn
-            WHERE "organizationId" = $1 AND "conversationId" = $2
+            WHERE "organizationId" = $1 AND "botId" = $3 AND "conversationId" = $2
               AND "createdAt" >= now() - interval '1 hour'`,
-          [turn.organizationId, turn.conversationId],
+          [turn.organizationId, turn.conversationId, turn.botId],
         );
         if (sent >= perHour) return { outcome: 'busy' as const, turnId: turn.id };
       }
@@ -468,7 +469,8 @@ export class BotTurnRepository
   }
 
   async findLastContext(organizationId: string, botId: string): Promise<BotTurnContext | null> {
-    // IDX_bot_turn_bot, read backwards from the newest turn.
+    // IDX_bot_turn_bot, read backwards from the newest turn to the first that
+    // has a context. `getOne` sends no LIMIT of its own.
     const record = await this.repository
       .createQueryBuilder('turn')
       .where('turn.organizationId = :organizationId AND turn.botId = :botId', {
@@ -478,6 +480,7 @@ export class BotTurnRepository
       .andWhere('turn.contextTokens IS NOT NULL')
       .orderBy('turn.createdAt', 'DESC')
       .addOrderBy('turn.id', 'DESC')
+      .limit(1)
       .getOne();
     return record ? this.mapper.toDomain(record).context : null;
   }
@@ -509,7 +512,8 @@ export class BotTurnRepository
     botId: string,
     provider: BotProvider,
   ): Promise<BotTurnEntity | null> {
-    // IDX_bot_turn_bot finds the bot's turns.
+    // IDX_bot_turn_ended, read backwards to the first match: an ended turn
+    // always has `endedAt`, and saying so is what lets the partial index serve.
     const record = await this.repository
       .createQueryBuilder('turn')
       .where('turn.organizationId = :organizationId AND turn.botId = :botId', {
@@ -518,10 +522,11 @@ export class BotTurnRepository
       })
       .andWhere('turn.provider = :provider', { provider })
       .andWhere('turn.status IN (:...ended)', { ended: ENDED_TURN_STATUSES })
+      .andWhere('turn.endedAt IS NOT NULL')
       .andWhere(SPOKE_FOR_THE_ACCOUNT)
       // By when it ended, not when it was sent: lanes run a later message
-      // before an earlier background turn. The bot's turns, sorted.
-      .orderBy('turn.endedAt', 'DESC', 'NULLS LAST')
+      // before an earlier background turn.
+      .orderBy('turn.endedAt', 'DESC')
       .addOrderBy('turn.id', 'DESC')
       .limit(1)
       .getOne();

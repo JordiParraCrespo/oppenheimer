@@ -204,6 +204,7 @@ export function botApprovalRepositoryFake(
     findPending: vi.fn(answers.findPending ?? unexpected('findPending')),
     findForBot: vi.fn(answers.findForBot ?? unexpected('findForBot')),
     findInWorkspace: vi.fn(answers.findInWorkspace ?? unexpected('findInWorkspace')),
+    findPendingBotIds: vi.fn(answers.findPendingBotIds ?? unexpected('findPendingBotIds')),
     saveTransition: vi.fn(answers.saveTransition ?? unexpected('saveTransition')),
   };
   unanswered.set(fake, calls);
