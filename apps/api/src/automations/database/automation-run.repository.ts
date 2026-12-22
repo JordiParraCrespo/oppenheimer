@@ -4,8 +4,10 @@ import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-aut
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import {
+  AUTOMATION_PLACES,
   type AutomationRunStatus,
   type AutomationSkipReason,
+  isVendorPlace,
   LISTED_RUN_STATUSES,
 } from '@oppenheimer/shared/automations';
 import { None, type Option, Some } from 'oxide.ts';
@@ -30,6 +32,8 @@ import type {
 
 /** The job name the runs worker dispatches a pending run under. */
 export const DISPATCH_RUN_JOB = 'dispatch';
+
+const VENDOR_PLACES = AUTOMATION_PLACES.filter(isVendorPlace);
 
 const LIVE_TURN = `('queued', 'in_progress', 'requires_action')`;
 
@@ -550,10 +554,17 @@ export class AutomationRunRepository
       if (params.overlap === 'skip' && Number(counts.automation) > 0) return false;
       if (Number(counts.host) >= params.liveRunsPerHost) return false;
 
+      // Two jobs for one run can both have read it before either claimed it. A
+      // vendor's revision is kept from the first claim on, since its agent may be
+      // running; the job that lost comes back and launches the one kept.
       const [, affected]: [unknown[], number] = await manager.query(
         `UPDATE "automation_run" SET "claimedAt" = $2, "revisionId" = $3, "updatedAt" = now()
-          WHERE "id" = $1 AND "outcome" = 'pending'`,
-        [params.runId, params.now, params.revisionId],
+          WHERE "id" = $1 AND "outcome" = 'pending'
+            AND ("claimedAt" IS NULL OR "revisionId" = $3
+              OR NOT EXISTS (SELECT 1 FROM "automation_revision" kept
+                              WHERE kept."id" = "automation_run"."revisionId"
+                                AND kept."place" = ANY($4)))`,
+        [params.runId, params.now, params.revisionId, VENDOR_PLACES],
       );
       return affected > 0;
     });

@@ -1440,6 +1440,33 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       expect(await claim(vendor, null)).toBe(true);
     });
 
+    it('launches a host’s run again as the automation is now', async () => {
+      const automation = await createAutomation([hourly(0)]);
+      await run(automation, 0, 'pending');
+      const [{ id }]: { id: string }[] = await dataSource.query(
+        `SELECT "id" FROM "automation_run" WHERE "automationId" = $1`,
+        [automation.id],
+      );
+      const now = new Date();
+      const claim = (revisionId: string) =>
+        runs.claimSlot({
+          runId: id,
+          automationId: automation.id,
+          revisionId,
+          hostId,
+          liveRunsPerHost: 2,
+          overlap: 'skip',
+          liveSince: new Date(now.getTime() - DAY),
+          claimFloor: new Date(now.getTime() - HOUR),
+          now,
+        });
+      expect(await claim(automation.revision.id)).toBe(true);
+      automation.reviseSession({ revision: { prompt: 'Reworded.' } }, userId, now);
+      expect(await automations.save(automation, automation.version)).toBe('saved');
+
+      expect(await claim(automation.revision.id)).toBe(true);
+    });
+
     it.each([
       ['its prompt changed', () => ({ prompt: 'Something else.' })],
       [
@@ -1497,6 +1524,20 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         edited.reviseSession({ revision: change() }, userId, new Date());
         expect(await automations.save(edited, edited.version)).toBe('saved');
 
+        // A second job for the run, which weighed it before the first claimed it.
+        const now = new Date();
+        const late = await runs.claimSlot({
+          runId: id,
+          automationId: automation.id,
+          revisionId: edited.revision.id,
+          hostId: edited.revision.hostId,
+          liveRunsPerHost: 2,
+          overlap: 'skip',
+          liveSince: new Date(now.getTime() - DAY),
+          claimFloor: new Date(now.getTime() - HOUR),
+          now,
+        });
+        expect(late).toBe(false);
         await expect(attempt()).resolves.toEqual(first);
         // Another job, which read the run before it was claimed, puts it off.
         loadedBefore.defer(new Date());
@@ -1505,8 +1546,8 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         expect(first.revisionId).toBe(automation.revision.id);
         expect(first.input).toMatchObject({ kind: 'vendor' });
         // The next run is the edited automation's.
-        const now = (await automations.findOneByIdForSystem(automation.id)).unwrap();
-        expect(now.revision.id).toBe(edited.revision.id);
+        const current = (await automations.findOneByIdForSystem(automation.id)).unwrap();
+        expect(current.revision.id).toBe(edited.revision.id);
       },
     );
   });
