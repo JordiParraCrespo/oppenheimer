@@ -1,5 +1,6 @@
 import type { DataSource, EntityManager } from 'typeorm';
 import type { DomainEvent } from '../domain-event.base';
+import type { OutboxLogger } from './outbox-log';
 import {
   OUTBOX_TABLE,
   type OutboxChannel,
@@ -15,7 +16,7 @@ export interface OutboxServiceOptions {
   baseRetryDelayMs?: number;
   /** Ceiling for the exponential backoff. */
   maxRetryDelayMs?: number;
-  logger?: { warn(message: string): void };
+  logger?: OutboxLogger;
 }
 
 export interface StageJobParams {
@@ -85,7 +86,7 @@ export class OutboxService {
   private readonly maxAttempts: number;
   private readonly baseRetryDelayMs: number;
   private readonly maxRetryDelayMs: number;
-  private readonly logger?: { warn(message: string): void };
+  private readonly logger?: OutboxLogger;
   private drainer?: () => Promise<unknown>;
   /**
    * The managers of the transactions `transaction()` has open, each with
@@ -412,8 +413,10 @@ export class OutboxService {
   }
 
   private warnDrainFailed(error: unknown): void {
-    const message = error instanceof Error ? error.message : String(error);
-    this.logger?.warn(`Outbox drain failed; rows stay pending for the next poll: ${message}`);
+    this.logger?.warn({
+      message: 'Outbox drain failed; rows stay pending for the next poll',
+      error: error instanceof Error ? error.message : String(error),
+    });
   }
 
   private buildRow(row: {

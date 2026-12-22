@@ -1,5 +1,11 @@
 import type { ArgumentsHost } from '@nestjs/common';
-import { BadRequestException, ForbiddenException, HttpException, HttpStatus } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Logger,
+} from '@nestjs/common';
 import { ConflictException, NotFoundException } from '@oppenheimer/backend-ddd';
 import { ErrorReporter } from '@oppenheimer/backend-error-reporting';
 import { ZodValidationException } from 'nestjs-zod';
@@ -354,6 +360,56 @@ describe('AllExceptionsFilter', () => {
       expect(report(new AppError(USER_NOT_FOUND))).toEqual([]);
       expect(report(new BadRequestException('nope'))).toEqual([]);
       expect(report(bodyParserError(413, 'request entity too large'))).toEqual([]);
+    });
+  });
+
+  describe('what a request answered with an error logs', () => {
+    function logged(exception: unknown, request: object) {
+      const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      const recorder = capture();
+      const host = {
+        switchToHttp: () => ({ getResponse: () => recorder.response, getRequest: () => request }),
+      } as unknown as ArgumentsHost;
+      new AllExceptionsFilter().catch(exception, host);
+      const calls = [...error.mock.calls];
+      error.mockRestore();
+      return calls;
+    }
+
+    it('names a 5xx once by its route, never the URL: its token and query are credentials', () => {
+      const boom = new Error('boom');
+      expect(
+        logged(boom, {
+          method: 'POST',
+          originalUrl: '/api/v1/hooks/s3cret-token?code=s3cret-code',
+          route: { path: '/api/v1/hooks/:token' },
+        }),
+      ).toStrictEqual([
+        [
+          {
+            message: 'A request failed',
+            status: 500,
+            method: 'POST',
+            route: '/api/v1/hooks/:token',
+          },
+          boom.stack,
+        ],
+      ]);
+    });
+
+    it('carries the code of a curated 5xx, and no route when none matched', () => {
+      const down: ErrorDefinition = { code: 'X_020', message: 'X is down', httpStatus: 503 };
+      const [[record]] = logged(new AppError(down), { method: 'GET', originalUrl: '/api/x?t=1' });
+      expect(record).toStrictEqual({
+        message: 'A request failed',
+        status: 503,
+        method: 'GET',
+        errorCode: 'X_020',
+      });
+    });
+
+    it('says nothing below 500: the request’s own line has the status', () => {
+      expect(logged(new AppError(USER_NOT_FOUND), { originalUrl: '/api/v1/users/42' })).toEqual([]);
     });
   });
 });

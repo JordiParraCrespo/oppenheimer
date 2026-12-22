@@ -26,6 +26,7 @@ import {
 } from '../errors/problem-details';
 import { recordErrorCode } from '../logging/pino-http-options';
 import { errorReportOf } from './error-report';
+import { requestFailedLog } from './request-failed.log';
 
 /** What a 5xx tells the client. Anything more would leak internals. */
 const INTERNAL_ERROR_DETAIL =
@@ -76,9 +77,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     if (problem.status >= HttpStatus.INTERNAL_SERVER_ERROR) {
       this.logger.error(
-        `${problem.status} on ${problem.instance ?? 'unknown route'}${
-          problem.correlationId ? ` [${problem.correlationId}]` : ''
-        }`,
+        requestFailedLog(problem, request),
         exception instanceof Error ? exception.stack : String(exception),
       );
       if (this.reporter?.enabled) {

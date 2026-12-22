@@ -1,4 +1,5 @@
 import { DEFAULT_LEASE_MS, type OutboxService } from './outbox.service';
+import type { OutboxLogger } from './outbox-log';
 import type { OutboxMessageRecord } from './outbox-message';
 
 /**
@@ -23,7 +24,7 @@ export interface OutboxRelayOptions {
    * claim the rows.
    */
   heartbeatMs?: number;
-  logger?: { warn(message: string): void };
+  logger?: OutboxLogger;
 }
 
 const DEFAULT_POLL_INTERVAL_MS = 2_000;
@@ -145,7 +146,7 @@ export class OutboxRelay {
           leaseMs: this.options.leaseMs,
         });
       } catch (error) {
-        this.options.logger?.warn(`Outbox claim failed: ${describe(error)}`);
+        this.options.logger?.warn({ message: 'Outbox claim failed', error: describe(error) });
         return delivered;
       }
       if (batch.length === 0) return delivered;
@@ -162,9 +163,11 @@ export class OutboxRelay {
         marked = await this.outbox.markProcessed(published, this.options.owner);
       } catch (error) {
         // The rows stay leased until it lapses, then are delivered again.
-        this.options.logger?.warn(
-          `Outbox could not mark ${published.length} delivered rows processed: ${describe(error)}`,
-        );
+        this.options.logger?.warn({
+          message: 'Outbox could not mark delivered rows processed',
+          rows: published.length,
+          error: describe(error),
+        });
         return delivered;
       }
       // A row whose lease was lost mid-delivery belongs to the relay that
@@ -222,9 +225,13 @@ export class OutboxRelay {
     leased: Set<string>,
   ): Promise<void> {
     const reason = describe(error);
-    this.options.logger?.warn(
-      `Outbox delivery of ${message.eventName} (${message.id}) failed: ${reason}`,
-    );
+    this.options.logger?.warn({
+      message: 'Outbox delivery failed',
+      eventName: message.eventName,
+      rowId: message.id,
+      correlationId: message.correlationId,
+      error: reason,
+    });
     leased.delete(message.id);
     try {
       await this.outbox.markFailed(message, reason);
@@ -258,13 +265,17 @@ export class OutboxRelay {
           const lost = ids.filter((id) => leased.has(id) && !kept.includes(id));
           for (const id of lost) leased.delete(id);
           if (lost.length > 0) {
-            this.options.logger?.warn(
-              `Outbox lease lost on ${lost.length} row(s) still being delivered: ${lost.join(', ')}`,
-            );
+            this.options.logger?.warn({
+              message: 'Outbox lease lost on rows still being delivered',
+              rowIds: lost,
+            });
           }
         })
         .catch((error: unknown) => {
-          this.options.logger?.warn(`Outbox lease renewal failed: ${describe(error)}`);
+          this.options.logger?.warn({
+            message: 'Outbox lease renewal failed',
+            error: describe(error),
+          });
         })
         .finally(() => {
           renewing = false;

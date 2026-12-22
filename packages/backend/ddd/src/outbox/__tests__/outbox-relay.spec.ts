@@ -377,6 +377,29 @@ describe('OutboxRelay', () => {
       await drain;
     });
 
+    it('warns once for a delivery that failed, by its row and what caused it, never its payload', async () => {
+      outbox.claim
+        .mockResolvedValueOnce([
+          message({ id: 'bad', correlationId: 'req-1', payload: { email: 'ana@example.com' } }),
+        ])
+        .mockResolvedValue([]);
+      const { relay, logger } = slowRelay();
+
+      await relay.requestDrain();
+
+      expect(logger.warn.mock.calls).toStrictEqual([
+        [
+          {
+            message: 'Outbox delivery failed',
+            eventName: message({ id: 'bad' }).eventName,
+            rowId: 'bad',
+            correlationId: 'req-1',
+            error: 'listener threw',
+          },
+        ],
+      ]);
+    });
+
     it('logs a row whose lease was lost and stops renewing it', async () => {
       vi.useFakeTimers();
       outbox.claim
@@ -387,7 +410,10 @@ describe('OutboxRelay', () => {
       const drain = relay.requestDrain();
 
       await vi.advanceTimersByTimeAsync(600);
-      expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('lease lost on 1 row(s)'));
+      expect(logger.warn).toHaveBeenCalledWith({
+        message: 'Outbox lease lost on rows still being delivered',
+        rowIds: ['b'],
+      });
       expect(outbox.extendLease).toHaveBeenLastCalledWith('test:1', ['a'], 900);
 
       release();
@@ -402,7 +428,10 @@ describe('OutboxRelay', () => {
       const drain = relay.requestDrain();
 
       await vi.advanceTimersByTimeAsync(600);
-      expect(logger.warn).toHaveBeenCalledWith('Outbox lease renewal failed: connection reset');
+      expect(logger.warn).toHaveBeenCalledWith({
+        message: 'Outbox lease renewal failed',
+        error: 'connection reset',
+      });
       expect(outbox.extendLease).toHaveBeenCalledTimes(2);
 
       release();
