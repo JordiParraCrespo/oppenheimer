@@ -1,14 +1,11 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { AutomationListStatus } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
+import type { WatchedSubject } from '../../inbound-events/domain/watched-subject.types';
 import type { AutomationEntity } from '../domain/automation.entity';
 import type { AutomationTriggerProps } from '../domain/automation.types';
 import type { WorkspaceLimits } from '../domain/automation-limits.policy';
-import type {
-  AutomationFacets,
-  AutomationListFilter,
-  WatchedSubject,
-} from '../domain/automation-read.types';
+import type { AutomationFacets, AutomationListFilter } from '../domain/automation-read.types';
 import type { AutomationRunEntity } from '../domain/automation-run.entity';
 
 /** A trigger that matched an event, with the automation it belongs to. */

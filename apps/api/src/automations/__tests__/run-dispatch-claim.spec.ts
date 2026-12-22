@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { None } from 'oxide.ts';
+import { describe, expect, it, vi } from 'vitest';
+import { SessionRunTarget } from '../infrastructure/session-run-target.adapter';
 
 /**
  * The slot a run takes is reserved, not inferred from a count.
@@ -46,13 +48,35 @@ describe('reserving an automation run’s slot', () => {
     expect(repository).toContain(`WHERE "id" = $1 AND "outcome" = 'pending'`);
   });
 
-  it('honours a claim only while it is fresh, so a dead process frees its slot', () => {
-    const target = readFileSync(
-      fileURLToPath(new URL('../infrastructure/session-run-target.adapter.ts', import.meta.url)),
-      'utf8',
+  it('honours a claim only while it is fresh, so a dead process frees its slot', async () => {
+    const now = new Date('2028-02-29T00:01:00.000Z');
+    const claimSlot = vi.fn(async (_claim: unknown) => false);
+    const target = new SessionRunTarget(
+      { countLiveForAutomation: async () => 0, claimSlot } as never,
+      { findOneClaimedByRunForSystem: async () => None } as never,
+      {} as never,
     );
-    expect(target).toContain('CLAIM_TTL_MS');
-    expect(target).toContain('claimFloor: new Date(now.getTime() - CLAIM_TTL_MS)');
+
+    const decision = await target.decide({
+      run: { id: 'run' },
+      automation: {
+        id: 'automation',
+        revision: { id: 'revision' },
+        target: { kind: 'session', revision: { place: 'cursor', hostId: null } },
+      },
+      limits: { maxRunSeconds: 3_600, liveRunsPerHost: 4, overlap: 'skip' },
+      now,
+    } as never);
+
+    // Two minutes back, over the leap day's midnight; the run limit an hour back.
+    expect(claimSlot).toHaveBeenCalledWith(
+      expect.objectContaining({
+        claimFloor: new Date('2028-02-28T23:59:00.000Z'),
+        liveSince: new Date('2028-02-28T23:01:00.000Z'),
+        now,
+      }),
+    );
+    expect(decision).toEqual({ kind: 'defer', until: new Date('2028-02-29T00:01:05.000Z') });
   });
 
   it('is namespaced per host, so other hosts dispatch in parallel', () => {

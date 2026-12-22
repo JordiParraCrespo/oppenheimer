@@ -24,7 +24,7 @@ src/
 ├── requests/       # request-scoped helpers
 ├── responses/      # paginated response helpers (toPageMeta, PaginatedResponseDto)
 ├── services/       # shared base services
-├── time/           # Time, Duration and the injectable Clock (system and fake)
+├── time/           # Time, Duration and Clock, re-exported from @oppenheimer/shared/time, with ddd's exceptions
 ├── upstream/       # calling systems we do not run: the bounded fetch, rate-limit signals, the shared pause, the concurrency cap, the Google OAuth client Gmail and the calendar share
 └── index.ts        # public surface
 ```

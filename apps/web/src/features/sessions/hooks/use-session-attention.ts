@@ -2,6 +2,7 @@ import { AttentionClock, type AttentionState } from '@oppenheimer/frontend-consu
 import { useRecordSessionAttention } from '@oppenheimer/frontend-consumer/react';
 import { useUserSettings } from '@oppenheimer/frontend-core/react';
 import { ATTENTION_IDLE_SECONDS } from '@oppenheimer/shared/schemas/profile';
+import { Duration } from '@oppenheimer/shared/time';
 import { useEffect, useRef } from 'react';
 
 /** How often the clock counts while nothing changes. */
@@ -35,7 +36,9 @@ const INPUT_LISTENER = { capture: true, passive: true } as const;
 export function useSessionAttention(sessionId: string, enabled = true): void {
   const record = useRecordSessionAttention();
   const { data: settings } = useUserSettings();
-  const idleMs = (settings?.attentionIdleSeconds ?? ATTENTION_IDLE_SECONDS.default) * 1000;
+  const idleMs = Duration.seconds(
+    settings?.attentionIdleSeconds ?? ATTENTION_IDLE_SECONDS.default,
+  ).toMilliseconds();
   // Read by the clock at each tick: a new threshold applies without a new span.
   const idle = useRef(idleMs);
   useEffect(() => {

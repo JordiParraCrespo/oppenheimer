@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
 import { CREDENTIAL_OWNER } from '../../auth/auth.di-tokens';
 import type { HostRepositoryPort } from '../database/host.repository.port';
@@ -111,7 +112,14 @@ export class HostPresenceResolver implements HostPresencePort {
    */
   private async ownerStanding(hostId: string, at: Date, hello: boolean): Promise<PresenceOutcome> {
     const memo = this.ownerChecks.get(hostId);
-    if (!hello && memo && at.getTime() - memo.checkedAt < OWNER_RECHECK_MS) return 'recorded';
+    if (
+      !hello &&
+      memo &&
+      Time.fromDate(at)
+        .since(Time.fromEpochMilliseconds(memo.checkedAt))
+        .compareTo(Duration.milliseconds(OWNER_RECHECK_MS)) < 0
+    )
+      return 'recorded';
     let ownerUserId = memo?.ownerUserId;
     if (!ownerUserId) {
       const found = await this.hosts.findOneByIdForMachine(hostId);

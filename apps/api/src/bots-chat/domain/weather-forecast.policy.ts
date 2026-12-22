@@ -1,4 +1,5 @@
 import { wallTimeAt, zonedWallTimeToInstant } from '@oppenheimer/shared/automations';
+import { Duration, Time } from '@oppenheimer/shared/time';
 
 /**
  * What `weather_forecast` decides once a provider has answered: which of the
@@ -86,17 +87,17 @@ export interface WeatherWindow {
   end: Date;
 }
 
-const HOUR = 3_600_000;
+const HOUR = Duration.hours(1).toMilliseconds();
 
 /**
  * A forecast older than this is not answered from. AEMET issues its hourly
  * forecast four times a day; one that has missed two issues is a feed that
  * stopped, not a forecast.
  */
-export const FORECAST_STALE_AFTER_MS = 12 * HOUR;
+export const FORECAST_STALE_AFTER_MS = Duration.hours(12).toMilliseconds();
 
 /** The widest window one call answers: the hourly forecast reaches about two days. */
-export const WEATHER_WINDOW_MAX_MS = 72 * HOUR;
+export const WEATHER_WINDOW_MAX_MS = Duration.days(3).toMilliseconds();
 
 /** One hour of the window: the temperature at its start, and what accumulates over it. */
 export interface WeatherHourRow {
@@ -130,7 +131,11 @@ function overlaps(interval: { start: Date; end: Date }, window: WeatherWindow): 
 function byStart(intervals: readonly WeatherInterval[]): Map<number, WeatherValue> {
   return new Map(
     intervals
-      .filter((interval) => interval.end.getTime() - interval.start.getTime() === HOUR)
+      .filter(
+        (interval) =>
+          Time.fromDate(interval.end).since(Time.fromDate(interval.start)).toMilliseconds() ===
+          HOUR,
+      )
       .map((interval) => [interval.start.getTime(), interval.value]),
   );
 }
@@ -145,7 +150,11 @@ export function forecastForWindow(
   window: WeatherWindow,
   now: Date,
 ): WeatherWindowAnswer {
-  if (now.getTime() - forecast.issuedAt.getTime() > FORECAST_STALE_AFTER_MS) {
+  if (
+    Time.fromDate(now)
+      .since(Time.fromDate(forecast.issuedAt))
+      .compareTo(Duration.milliseconds(FORECAST_STALE_AFTER_MS)) > 0
+  ) {
     return { kind: 'stale', issuedAt: forecast.issuedAt };
   }
   const { coverage } = forecast;
@@ -160,7 +169,7 @@ export function forecastForWindow(
   for (let at = Math.floor(from / HOUR) * HOUR; at < to; at += HOUR) {
     hours.push({
       start: new Date(at),
-      end: new Date(at + HOUR),
+      end: Time.fromEpochMilliseconds(at).add(Duration.hours(1)).toDate(),
       temperature: temperatures.get(at) ?? null,
       precipitation: precipitation.get(at) ?? null,
       gust: gusts.get(at) ?? null,

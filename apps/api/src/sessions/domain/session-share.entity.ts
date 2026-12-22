@@ -13,6 +13,7 @@ import {
   type SessionShareLifetime,
   sessionShareLifetimeAllowed,
 } from '@oppenheimer/shared';
+import { Duration, Time } from '@oppenheimer/shared/time';
 
 /** Bytes of entropy in a share's address: 128 bits, 22 base64url characters. */
 const SHARE_SLUG_BYTES = 16;
@@ -79,7 +80,9 @@ function settingsProps(
     access: settings.access,
     people: settings.audience === 'people' ? normalisedPeople(settings.people) : [],
     expiresAt: settings.lifetime
-      ? new Date(now.getTime() + SESSION_SHARE_LIFETIME_MS[settings.lifetime])
+      ? Time.fromDate(now)
+          .add(Duration.milliseconds(SESSION_SHARE_LIFETIME_MS[settings.lifetime]))
+          .toDate()
       : null,
   };
 }

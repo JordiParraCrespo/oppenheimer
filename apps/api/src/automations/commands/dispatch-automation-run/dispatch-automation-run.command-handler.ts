@@ -1,5 +1,6 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { runRefusedAtDispatchLog } from '../../application/automation-run-log.factory';
 import {
   type DispatchDecision,
@@ -38,7 +39,8 @@ export class DispatchAutomationRunCommandHandler
     if (foundRun.isNone() || !foundRun.unwrap().isPending) return 'settled';
     const run = foundRun.unwrap();
     // A deferred run's job can be claimed early by a retry; it waits its turn.
-    if (run.availableAt.getTime() > Date.now() + 1_000) return 'not-yet';
+    if (Time.fromDate(run.availableAt).isAfter(Time.now().add(Duration.seconds(1))))
+      return 'not-yet';
     const foundAutomation = await this.automations.findOneByIdForSystem(run.automationId);
     if (foundAutomation.isNone()) return 'settled';
     const automation = foundAutomation.unwrap();

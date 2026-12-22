@@ -11,17 +11,14 @@ import {
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, In, Repository } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
+import type { WatchedSubject } from '../../inbound-events/domain/watched-subject.types';
 import { AutomationMapper } from '../automation.mapper';
 import { AutomationRunMapper } from '../automation-run.mapper';
 import { AutomationTriggerMapper, storedTrack } from '../automation-trigger.mapper';
 import { AutomationResource } from '../automations.resource';
 import type { AutomationEntity } from '../domain/automation.entity';
 import { workspaceLimitsOf } from '../domain/automation-limits.policy';
-import type {
-  AutomationFacets,
-  AutomationListFilter,
-  WatchedSubject,
-} from '../domain/automation-read.types';
+import type { AutomationFacets, AutomationListFilter } from '../domain/automation-read.types';
 import type { AutomationRunEntity } from '../domain/automation-run.entity';
 import { routineActivityEvents } from '../domain/routine-activity.policy';
 import { subjectsOf } from '../domain/trigger-address.policy';

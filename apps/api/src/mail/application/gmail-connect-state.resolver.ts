@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Duration, Time } from '@oppenheimer/backend-core';
 import { MailErrors } from '../domain/mail.errors';
 
 const STATE_PREFIX = 'mail:gmail-state:';
@@ -31,7 +31,7 @@ export class GmailConnectStateResolver {
       STATE_TTL_SECONDS,
     );
     if (!stored) throw new AppError(MailErrors.GMAIL_STATE_REJECTED);
-    return { state, expiresAt: new Date(Date.now() + STATE_TTL_SECONDS * 1000) };
+    return { state, expiresAt: Time.now().add(Duration.seconds(STATE_TTL_SECONDS)).toDate() };
   }
 
   async redeem(state: string, userId: string, organizationId: string): Promise<void> {

@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Duration, Time } from '@oppenheimer/backend-core';
 import { BROWSER_REPLY_LEASE_SECONDS } from '@oppenheimer/shared';
 import type {
   BrowserCloudReply,
@@ -35,14 +35,14 @@ export class ClaimCloudRepliesCommandHandler
   async execute(command: ClaimCloudRepliesCommand): Promise<BrowserCloudReply[]> {
     const organizationId = command.scope.organizationId;
     if (!organizationId) throw new AppError(SessionErrors.NO_ACTIVE_ORGANIZATION);
-    const until = Date.now() + command.waitSeconds * 1000;
+    const until = Time.now().add(Duration.seconds(command.waitSeconds));
     for (;;) {
       const replies = await this.chat.claimRepliesForBrowser(
         organizationId,
         command.userId,
         BROWSER_REPLY_LEASE_SECONDS,
       );
-      const left = until - Date.now();
+      const left = until.since(Time.now()).toMilliseconds();
       if (replies.length > 0 || left <= 0) return replies;
       await new Promise((resolve) => setTimeout(resolve, Math.min(POLL_MS, left)));
     }

@@ -1,4 +1,5 @@
 import type { GmailWatchFailure, GmailWatchState } from '@oppenheimer/shared';
+import { Duration, Time } from '@oppenheimer/shared/time';
 import { MailErrors } from './mail.errors';
 
 /**
@@ -9,8 +10,6 @@ import { MailErrors } from './mail.errors';
 
 /** How long ago a message may have reached the account and still be new mail. */
 export const NEW_MAIL_MAX_AGE_DAYS = 2;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** A watched query as it is asked of Gmail: only recent mail, where the new mail is. */
 export function watchedQuery(query: string): string {
@@ -25,7 +24,10 @@ export function watchedQuery(query: string): string {
  */
 export function isNewArrival(receivedAt: Date | null, now: Date): boolean {
   return (
-    receivedAt !== null && now.getTime() - receivedAt.getTime() <= NEW_MAIL_MAX_AGE_DAYS * DAY_MS
+    receivedAt !== null &&
+    Time.fromDate(now)
+      .since(Time.fromDate(receivedAt))
+      .compareTo(Duration.days(NEW_MAIL_MAX_AGE_DAYS)) <= 0
   );
 }
 
@@ -83,7 +85,7 @@ export interface GmailWatchCheck {
 }
 
 /** How long a reset of the poll's mark is still said: long enough to be read the next morning. */
-export const HISTORY_RESET_SHOWN_MS = 24 * 60 * 60 * 1000;
+export const HISTORY_RESET_SHOWN_MS = Duration.days(1).toMilliseconds();
 
 /**
  * How a watched account stands, apart from what its routines did: a dropped
@@ -103,7 +105,9 @@ export function watchStateOf(
   if (check.failedAt && (!check.checkedAt || check.failedAt >= check.checkedAt)) return 'failing';
   if (
     check.historyResetAt &&
-    now.getTime() - check.historyResetAt.getTime() < HISTORY_RESET_SHOWN_MS
+    Time.fromDate(now)
+      .since(Time.fromDate(check.historyResetAt))
+      .compareTo(Duration.milliseconds(HISTORY_RESET_SHOWN_MS)) < 0
   ) {
     return 'history_reset';
   }

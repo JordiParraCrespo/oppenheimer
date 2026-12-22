@@ -1,5 +1,7 @@
 import { Logger } from '@nestjs/common';
 import type { ErrorDefinition } from '../errors/app.error';
+import { Duration } from '../time/duration';
+import { Time } from '../time/time';
 import {
   ConcurrencyLimit,
   type ConcurrencyLimitOptions,
@@ -107,7 +109,7 @@ export class UpstreamLimiter {
       });
       throw upstreamRateLimited(this.error, {
         system: this.system,
-        resetAt: new Date(Date.now() + this.options.maxWaitMs),
+        resetAt: Time.now().add(Duration.milliseconds(this.options.maxWaitMs)).toDate(),
         detail: `Too many ${this.system} requests at once; try again shortly.`,
       });
     }
@@ -170,7 +172,7 @@ export class UpstreamLimiter {
     throw upstreamRateLimited(this.error, {
       system: this.system,
       resetAt,
-      detail: `Oppenheimer keeps ${this.system} under ${budget.units} units every ${Math.round(budget.windowMs / 1000)} s per account, inside its limit; this call would pass it.`,
+      detail: `Oppenheimer keeps ${this.system} under ${budget.units} units every ${Math.round(Duration.milliseconds(budget.windowMs).toSeconds())} s per account, inside its limit; this call would pass it.`,
     });
   }
 }
