@@ -70,35 +70,49 @@ export function boundLogText(text: string, max: number = LOGGED_ERROR_MAX): stri
   return `${text.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, '')}…`;
 }
 
-/**
- * An error's own clean text, or that of the nearest cause it repeats. Read
- * from the far end of the chain, so a wrapper that repeats a wrapper is
- * cleaned as well.
- */
-function cleanMessageOf(error: Error): string {
-  const cleaned: { opening: string; said: string }[] = [];
-  let text = error.message;
-  for (const link of chainOf(error).reverse()) {
-    const { message } = link;
-    const said =
-      ownTextOf(link) ?? cleaned.find(({ opening }) => message.includes(opening))?.said ?? message;
-    if (message && said !== message) {
-      cleaned.unshift({ opening: message.slice(0, QUOTED_OPENING), said });
-    }
-    text = said;
-  }
-  return text;
+/** A cause's message as a wrapper would repeat it, and what a log says instead. */
+interface CleanedText {
+  opening: string;
+  said: string;
 }
 
-/** The error and its causes, each once: an error can be its own cause, or its cause's. */
-function chainOf(error: Error): Error[] {
-  const chain = new Set<Error>();
-  let link: unknown = error;
-  while (link instanceof Error && !chain.has(link) && chain.size < CHAIN_MAX) {
-    chain.add(link);
-    link = link.cause;
+/**
+ * An error's own clean text, or that of the nearest cause it repeats. Causes
+ * are read from the far end of the chain, so a wrapper that repeats a wrapper
+ * is cleaned as well; one that cannot be read leaves the others as they are.
+ */
+function cleanMessageOf(error: Error): string {
+  const cleaned: CleanedText[] = [];
+  for (const cause of causesOf(error).reverse()) {
+    try {
+      const message = String(cause.message);
+      const said = textOf(cause, message, cleaned);
+      if (message && said !== message) {
+        cleaned.unshift({ opening: message.slice(0, QUOTED_OPENING), said });
+      }
+    } catch {}
   }
-  return [...chain];
+  return textOf(error, String(error.message), cleaned);
+}
+
+function textOf(error: Error, message: string, cleaned: readonly CleanedText[]): string {
+  const quoted = cleaned.find(({ opening }) => message.includes(opening));
+  return ownTextOf(error) ?? quoted?.said ?? message;
+}
+
+/** An error's causes, each once: an error can be its own cause, or its cause's. */
+function causesOf(error: Error): Error[] {
+  const chain = new Set<Error>([error]);
+  try {
+    let link = error.cause;
+    while (link instanceof Error && !chain.has(link) && chain.size < CHAIN_MAX) {
+      chain.add(link);
+      link = link.cause;
+    }
+  } catch {
+    // What was read before the cause that throws still counts.
+  }
+  return [...chain].slice(1);
 }
 
 /** What stands for a message that is empty or of a kind that quotes data; null for any other. */

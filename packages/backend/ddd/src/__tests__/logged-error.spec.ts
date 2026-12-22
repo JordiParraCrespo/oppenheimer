@@ -142,6 +142,19 @@ describe('an error with causes', () => {
     expect(loggedError(error)).toBe('retry');
   });
 
+  it('keeps the outer message when a cause cannot be read, however deep', () => {
+    const throwing = (key: 'message' | 'cause') =>
+      Object.defineProperty(new Error('deep'), key, {
+        get: () => {
+          throw new Error('again');
+        },
+      });
+    for (const unreadable of [throwing('message'), throwing('cause')]) {
+      const outer = new Error('no answer', { cause: new Error('lost', { cause: unreadable }) });
+      expect(loggedStack(outer)).toBe(outer.stack);
+    }
+  });
+
   it('bounds each cause by itself, so a huge one hides neither the outer message nor its own', () => {
     const huge = new Error(`upstream said ${'x'.repeat(1_000_000)}`);
     const links = loggedLinks(new Error('no answer', { cause: huge }));
