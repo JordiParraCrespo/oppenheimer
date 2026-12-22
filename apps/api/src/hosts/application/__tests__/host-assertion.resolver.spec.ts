@@ -217,6 +217,15 @@ describe('HostAssertionResolver', () => {
       'one with no issued-at to measure its life against',
       () => assertion(current.privateKey, without('iat')),
     ],
+    // Past the `Date` range the instant is invalid, and no bound compared against it holds or fails.
+    [
+      'one whose expiry is past any date there is',
+      () => assertion(current.privateKey, bootClaims('host-1', { exp: 1e15 })),
+    ],
+    [
+      'one issued before any date there is',
+      () => assertion(current.privateKey, bootClaims('host-1', { iat: -1e15 })),
+    ],
     ['something that is not an assertion at all', () => 'oppenheimer_pat_abc'],
   ])('refuses %s', async (_case, token) => {
     await expect(verify(token())).rejects.toMatchObject({ code: 'HOSTS_005' });
