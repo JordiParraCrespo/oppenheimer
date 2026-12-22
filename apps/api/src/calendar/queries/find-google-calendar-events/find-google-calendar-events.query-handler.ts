@@ -3,13 +3,16 @@ import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
 import type { GoogleCalendarAccountReadStatus } from '@oppenheimer/shared';
 import {
+  CalendarGoogleNotConfiguredError,
+  CalendarRangeTooWideError,
+} from '../../application/calendar-errors.factory';
+import {
   CALENDAR_CONNECTION_REPOSITORY,
   CALENDAR_PROVIDER,
   TOKEN_SEALER,
 } from '../../calendar.di-tokens';
 import type { ConnectionCalendarEvent } from '../../calendar-event.mapper';
 import type { CalendarConnectionRepositoryPort } from '../../database/calendar-connection.repository.port';
-import { CalendarErrors } from '../../domain/calendar.errors';
 import type { CalendarConnectionEntity } from '../../domain/calendar-connection.entity';
 import { dropDuplicateEvents } from '../../domain/calendar-event-dedupe.policy';
 import { isReadableRange } from '../../domain/calendar-range.policy';
@@ -57,10 +60,10 @@ export class FindGoogleCalendarEventsQueryHandler
     range,
   }: FindGoogleCalendarEventsQuery): Promise<GoogleCalendarEventsRead> {
     if (!isReadableRange(range.from, range.to)) {
-      throw new AppError(CalendarErrors.RANGE_TOO_WIDE, { detail: `${range.from} to ${range.to}` });
+      throw new CalendarRangeTooWideError({ detail: `${range.from} to ${range.to}` });
     }
     if (!this.provider.isConfigured() || !this.sealer.isConfigured()) {
-      throw new AppError(CalendarErrors.GOOGLE_NOT_CONFIGURED);
+      throw new CalendarGoogleNotConfiguredError();
     }
     const owned = await this.connections.findAllOwn(scope);
     const reads = await Promise.all(owned.map((connection) => this.read(connection, range)));
@@ -107,12 +110,8 @@ export class FindGoogleCalendarEventsQueryHandler
         await this.connections.markRevoked(connection);
         return { id, status: 'revoked', events: [] };
       }
-      return {
-        id,
-        status: 'error',
-        events: [],
-        limited: error instanceof AppError ? error : undefined,
-      };
+      const limited = error instanceof AppError ? error : undefined;
+      return { id, status: 'error', events: [], limited };
     }
   }
 }

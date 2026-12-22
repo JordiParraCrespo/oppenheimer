@@ -7,8 +7,12 @@ import {
   accountIdSchema,
   PROBLEM_JSON_CONTENT_TYPE,
 } from '@oppenheimer/shared';
+import {
+  AuthAccountInvalidError,
+  AuthAccountMismatchError,
+  AuthAccountNotSignedInError,
+} from '../application/auth-errors.factory';
 import type { AccountSelectingRequest, ActingAccount } from '../domain/acting-account.types';
-import { AuthErrors } from '../domain/auth.errors';
 import { actorMatchesNamed, presentedCredential } from '../domain/presented-credential.policy';
 import {
   type CookiePair,
@@ -119,7 +123,7 @@ async function select(
   const named = namedAccount(request, path);
   if (named === undefined) return null;
   if (named === null || !accountIdSchema.safeParse(named).success) {
-    return new AppError(AuthErrors.ACCOUNT_INVALID, {
+    return new AuthAccountInvalidError({
       detail: 'Name one account, by its user id, in the header or the stream’s query.',
     });
   }
@@ -133,11 +137,11 @@ async function select(
       return null;
     }
     const owner = await sessions.bearerOwnerOf(request.headers);
-    return actorMatchesNamed(named, owner) ? null : new AppError(AuthErrors.ACCOUNT_MISMATCH);
+    return actorMatchesNamed(named, owner) ? null : new AuthAccountMismatchError();
   }
 
   const found = await findSession(sessions, request.headers.cookie, named);
-  if (!found) return new AppError(AuthErrors.ACCOUNT_NOT_SIGNED_IN);
+  if (!found) return new AuthAccountNotSignedInError();
 
   const acting: ActingAccount = Object.freeze({ userId: named, sessionToken: found.token });
   stamp(request, 'actingAccount', acting);

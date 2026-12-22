@@ -6,7 +6,7 @@ import { invitationCursor } from '../../application/organization-list-cursor.pol
 import type { InvitationRepositoryPort } from '../../database/invitation.repository.port';
 import type { MemberRepositoryPort } from '../../database/member.repository.port';
 import type { Invitation } from '../../domain/invitation.types';
-import { OrganizationErrors } from '../../domain/organization.errors';
+import { OrganizationNotAMemberError } from '../../infrastructure/organization-error.util';
 import { INVITATION_REPOSITORY, MEMBER_REPOSITORY } from '../../organizations.di-tokens';
 import { ListOrganizationInvitationsPageQuery } from './list-organization-invitations-page.query';
 
@@ -28,7 +28,7 @@ export class ListOrganizationInvitationsPageQueryHandler
     // Better Auth lists these to members alone, whatever role a caller holds elsewhere.
     requireFound(
       await this.members.findMembership(organizationId, userId),
-      OrganizationErrors.NOT_A_MEMBER,
+      OrganizationNotAMemberError,
       { detail: 'You hold no membership in this organization.' },
     );
     return this.invitations.findPendingForOrganization(

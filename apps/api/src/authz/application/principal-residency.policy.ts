@@ -1,9 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { AppError } from '@oppenheimer/backend-core';
 import { PRINCIPAL_REPOSITORY } from '../authz.di-tokens';
 import type { PrincipalRepositoryPort } from '../database/principal.repository.port';
 import type { AccessGrantPrincipalType } from '../domain/access-grant.entity';
-import { AccessGrantErrors } from '../domain/access-grant.errors';
+import { AccessGrantPrincipalOutsideOrganizationError } from './access-grant-errors.factory';
 
 /**
  * Confirms the principal named by a grant belongs to the organization.
@@ -27,7 +26,7 @@ export class PrincipalResidencyChecker {
       return;
     }
 
-    throw new AppError(AccessGrantErrors.PRINCIPAL_OUTSIDE_ORGANIZATION, {
+    throw new AccessGrantPrincipalOutsideOrganizationError({
       detail: `${principalType} ${principalId} is not part of this organization`,
     });
   }

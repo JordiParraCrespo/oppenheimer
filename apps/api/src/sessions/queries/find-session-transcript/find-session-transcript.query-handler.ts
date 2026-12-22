@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { SessionTranscriptFrom, SessionTranscriptPage } from '@oppenheimer/shared';
+import { SessionTranscriptCursorInvalidError } from '../../application/session-errors.factory';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type {
   HostTranscriptRequest,
@@ -15,7 +15,6 @@ import {
   transcriptReasonStatus,
   transcriptRefusalReason,
 } from '../../domain/session-transcript.policy';
-import { SessionErrors } from '../../domain/sessions.errors';
 import { SessionTranscriptMapper } from '../../session-transcript.mapper';
 import { SESSION_TRANSCRIPT } from '../../sessions.di-tokens';
 import { FindSessionTranscriptQuery } from './find-session-transcript.query';
@@ -96,7 +95,7 @@ function requestOf(
   }
   const decoded = decodeTranscriptCursor(cursor);
   if (!decoded) {
-    throw new AppError(SessionErrors.TRANSCRIPT_CURSOR_INVALID, {
+    throw new SessionTranscriptCursorInvalidError({
       detail:
         'Read without a cursor (from=start or from=latest) and continue from the nextCursor it gives.',
     });

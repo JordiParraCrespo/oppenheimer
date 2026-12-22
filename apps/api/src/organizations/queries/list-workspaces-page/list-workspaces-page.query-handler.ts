@@ -6,8 +6,8 @@ import { type ListPage, listPageRequestOf } from '../../../config/list-page';
 import { workspaceCursor } from '../../application/organization-list-cursor.policy';
 import type { MemberRepositoryPort } from '../../database/member.repository.port';
 import type { OrganizationRepositoryPort } from '../../database/organization.repository.port';
-import { OrganizationErrors } from '../../domain/organization.errors';
 import type { Workspace } from '../../domain/organization.types';
+import { OrganizationNotAMemberError } from '../../infrastructure/organization-error.util';
 import { MEMBER_REPOSITORY, ORGANIZATION_REPOSITORY } from '../../organizations.di-tokens';
 import { ListWorkspacesPageQuery } from './list-workspaces-page.query';
 
@@ -30,7 +30,7 @@ export class ListWorkspacesPageQueryHandler
     // Better Auth lists these to members alone, whatever role a caller holds elsewhere.
     requireFound(
       await this.members.findMembership(organizationId, userId),
-      OrganizationErrors.NOT_A_MEMBER,
+      OrganizationNotAMemberError,
       { detail: 'You hold no membership in this organization.' },
     );
     return this.organizations.findWorkspacesIn(

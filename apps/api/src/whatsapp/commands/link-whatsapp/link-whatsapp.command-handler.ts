@@ -1,14 +1,19 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { WHATSAPP_ACCOUNTS_MAX } from '@oppenheimer/shared';
 import type { HostAccessPort } from '../../../hosts/application/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
 import type { WhatsappDevicePort } from '../../application/whatsapp-device.port';
+import {
+  WhatsappAccountLimitReachedError,
+  WhatsappHostOfflineError,
+  WhatsappHostTakenError,
+  WhatsappHostUnsupportedError,
+  WhatsappNoActiveOrganizationError,
+} from '../../application/whatsapp-errors.factory';
 import type { WhatsappAccountRepositoryPort } from '../../database/whatsapp-account.repository.port';
-import { WhatsappErrors } from '../../domain/whatsapp.errors';
 import { WhatsappAccountEntity } from '../../domain/whatsapp-account.entity';
 import { WHATSAPP_ACCOUNT_REPOSITORY, WHATSAPP_DEVICE } from '../../whatsapp.di-tokens';
 import { LinkWhatsappCommand } from './link-whatsapp.command';
@@ -38,15 +43,15 @@ export class LinkWhatsappCommandHandler
 
   async execute({ scope, hostId, label }: LinkWhatsappCommand): Promise<AggregateID> {
     const organizationId = scope.organizationId;
-    if (!organizationId) throw new AppError(WhatsappErrors.NO_ACTIVE_ORGANIZATION);
+    if (!organizationId) throw new WhatsappNoActiveOrganizationError();
     await this.hosts.assertUsable(scope, hostId);
     const reach = this.device.reach(hostId);
-    if (reach === 'offline') throw new AppError(WhatsappErrors.HOST_OFFLINE);
-    if (reach === 'unsupported') throw new AppError(WhatsappErrors.HOST_UNSUPPORTED);
+    if (reach === 'offline') throw new WhatsappHostOfflineError();
+    if (reach === 'unsupported') throw new WhatsappHostUnsupportedError();
 
     const account = await this.accountFor(scope, organizationId, hostId, label);
     if (!PAIRABLE.has(account.status)) return account.id;
-    if (!this.device.link(hostId)) throw new AppError(WhatsappErrors.HOST_OFFLINE);
+    if (!this.device.link(hostId)) throw new WhatsappHostOfflineError();
     return account.id;
   }
 
@@ -60,7 +65,7 @@ export class LinkWhatsappCommandHandler
     if (found.isSome()) {
       const account = found.unwrap();
       if (account.userId !== scope.userId || account.organizationId !== organizationId) {
-        throw new AppError(WhatsappErrors.HOST_TAKEN);
+        throw new WhatsappHostTakenError();
       }
       if (PAIRABLE.has(account.status)) {
         account.repair(label);
@@ -70,7 +75,7 @@ export class LinkWhatsappCommandHandler
     }
     const own = await this.accounts.findAllOwn(scope);
     if (own.length >= WHATSAPP_ACCOUNTS_MAX) {
-      throw new AppError(WhatsappErrors.ACCOUNT_LIMIT_REACHED, {
+      throw new WhatsappAccountLimitReachedError({
         detail: `A person links at most ${WHATSAPP_ACCOUNTS_MAX} numbers.`,
       });
     }

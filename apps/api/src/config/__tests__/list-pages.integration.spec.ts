@@ -641,6 +641,16 @@ describe('Lists walked by key (integration)', () => {
       const answer = await read(`/bots/${me.botId}/memory/page`, stranger.sessionToken);
 
       expect(answer.status).toBe(404);
+      expect(answer.body?.code).toBe('BOTS_001');
+    });
+
+    it('is a calendar wider than a read takes: refused, not cut short', async () => {
+      const answer = await read(
+        '/calendar/events/page?from=2026-01-01&to=2027-12-31',
+        me.sessionToken,
+      );
+
+      expect([answer.status, answer.body?.code]).toEqual([400, 'CALENDAR_003']);
     });
   });
 });

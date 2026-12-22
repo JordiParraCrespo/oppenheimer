@@ -1,3 +1,4 @@
+import { namedCatalogErrors } from '@oppenheimer/backend-core';
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
 import {
   type BetterAuthFailure,
@@ -72,4 +73,17 @@ export function mapOrganizationError({ upstreamCode, status }: BetterAuthFailure
   return fallbackFor(status);
 }
 
-export const invokeOrganizationApi = betterAuthInvoker(mapOrganizationError);
+const { classes, raise } = namedCatalogErrors('Organization', OrganizationErrors);
+
+/**
+ * The named classes of the `OrganizationErrors` entries this module's handlers raise
+ * themselves, the same ones {@link invokeOrganizationApi} raises.
+ */
+export const OrganizationNotFoundError = classes.NOT_FOUND;
+export const OrganizationNotAMemberError = classes.NOT_A_MEMBER;
+export const OrganizationMemberNotFoundError = classes.MEMBER_NOT_FOUND;
+export const OrganizationInvitationNotFoundError = classes.INVITATION_NOT_FOUND;
+export const OrganizationTeamNotFoundError = classes.TEAM_NOT_FOUND;
+export const OrganizationEmailVerificationRequiredError = classes.EMAIL_VERIFICATION_REQUIRED;
+
+export const invokeOrganizationApi = betterAuthInvoker(mapOrganizationError, raise);

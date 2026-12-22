@@ -1,9 +1,11 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
-import { BotErrors } from '../../../bots/domain/bots.errors';
+import {
+  BotsChatConversationBusyError,
+  BotsChatNotFoundError,
+} from '../../application/bots-chat-errors.factory';
 import { BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
 import { ClearBotConversationCommand } from './clear-bot-conversation.command';
@@ -26,9 +28,9 @@ export class ClearBotConversationCommandHandler
   async execute({ scope, botId }: ClearBotConversationCommand): Promise<string> {
     const bot = await this.lookup.bot(scope, botId);
     const outcome = await this.turns.clearConversation(bot.organizationId, bot.id);
-    if (outcome === 'missing') throw new AppError(BotErrors.NOT_FOUND);
+    if (outcome === 'missing') throw new BotsChatNotFoundError();
     if (outcome === 'busy') {
-      throw new AppError(BotErrors.CONVERSATION_BUSY, {
+      throw new BotsChatConversationBusyError({
         detail: 'Stop the running turn, then clear the history',
       });
     }
