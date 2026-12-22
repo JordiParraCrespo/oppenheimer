@@ -6,12 +6,13 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
-import { ConflictException, NotFoundException } from '@oppenheimer/backend-ddd';
+import { ConflictException, loggedStack, NotFoundException } from '@oppenheimer/backend-ddd';
 import { ErrorReporter } from '@oppenheimer/backend-error-reporting';
 import { ZodValidationException } from 'nestjs-zod';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { AppError, type ErrorDefinition } from '../../errors/app.error';
+import { namedCatalogErrors } from '../../errors/named-catalog-errors';
 import {
   DEFAULT_PROBLEM_TYPE,
   PROBLEM_JSON_CONTENT_TYPE,
@@ -405,6 +406,24 @@ describe('AllExceptionsFilter', () => {
       const [[, stack]] = logged(refused, { method: 'GET' });
       expect(stack).toMatch(/^QueryFailedError: database error 22P02\n\s+at /);
       expect(stack).not.toContain('payroll for Ana');
+    });
+
+    it('logs a named catalog error by its class and own words, not what its causes quote', () => {
+      const down: ErrorDefinition = { code: 'X_020', message: 'X is down', httpStatus: 503 };
+      const { DOWN } = namedCatalogErrors('X', { DOWN: down }).classes;
+      const refused = Object.assign(new Error('bad value: "payroll for Ana"'), {
+        code: '22P02',
+        severity: 'ERROR',
+      });
+      const failed = new DOWN({
+        cause: new Error(`not saved: ${refused.message}`, { cause: refused }),
+      });
+
+      const [[record, stack]] = logged(failed, { method: 'GET' });
+      expect(record).toMatchObject({ status: 503, errorCode: 'X_020' });
+      expect(stack).toBe(failed.stack);
+      expect(stack).toMatch(/^XDownError: X is down\n\s+at /);
+      expect(loggedStack(failed.cause)).toMatch(/^Error: database error 22P02\n\s+at /);
     });
 
     it('answers a request that failed on a value nothing can read', () => {

@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { Logger } from '@nestjs/common';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { CacheService } from '@oppenheimer/backend-cache';
 import { AppError, CapabilitiesService, type KeySealer } from '@oppenheimer/backend-core';
@@ -6,6 +7,7 @@ import { WEBHOOK_BODY_KEPT_CHARS } from '@oppenheimer/shared/automations';
 import { None, Some } from 'oxide.ts';
 import { CredentialIssuanceResolver } from '../../auth/application/credential-issuance.resolver';
 import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
+import { AutomationWebhookSigningUnavailableError } from '../application/automation-errors.factory';
 import type { AutomationLimitsResolver } from '../application/automation-limits.resolver';
 import { BotRoutineResolver } from '../application/bot-routine.resolver';
 import { RoutineWebhookResolver } from '../application/routine-webhook.resolver';
@@ -354,6 +356,38 @@ describe("a routine's webhook", () => {
     const unconfigured: KeySealer = { ...sealer, isConfigured: () => false };
     expect((await setup({ sealer: unconfigured }).issueUrl(null)).signingSecret).toBeNull();
     expect(await codeOf(setup({ sealer: unconfigured }).issueUrl(true))).toBe('AUTOMATIONS_015');
+  });
+
+  it('names a signing secret it cannot open in the answer and the log, without what the fault quotes', async () => {
+    const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const refused = Object.assign(new Error('bad value: "owhsec_private"'), {
+      code: '22P02',
+      severity: 'ERROR',
+    });
+    const locked: KeySealer = {
+      ...sealer,
+      open: () => {
+        throw new Error(`not opened: ${refused.message}`, { cause: refused });
+      },
+    };
+    const { routine, fired, issueUrl, post } = setup({ sealer: locked });
+    const { token } = await issueUrl(true);
+
+    await expect(post(token, '{}', { signature: 't=1,v1=x' })).rejects.toBeInstanceOf(
+      AutomationWebhookSigningUnavailableError,
+    );
+
+    expect(logged.mock.calls).toStrictEqual([
+      [
+        {
+          message: 'A webhook signing secret could not be opened',
+          automationId: routine.id,
+          error: 'database error 22P02',
+        },
+      ],
+    ]);
+    expect(fired).toHaveLength(0);
+    logged.mockRestore();
   });
 
   it('runs nothing for a paused routine, or one whose webhook trigger was removed', async () => {
