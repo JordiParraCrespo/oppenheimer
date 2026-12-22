@@ -427,12 +427,12 @@ export class AutomationRunRepository
   async save(run: AutomationRunEntity, correlationId: string): Promise<void> {
     const record = this.mapper.toRecord(run);
     await this.outbox.transaction(async (manager) => {
-      await manager.query(
+      const [, affected]: [unknown[], number] = await manager.query(
         `UPDATE "automation_run"
             SET "outcome" = $2, "skipReason" = $3, "availableAt" = $4, "attempts" = $5,
                 "sessionId" = $6, "dispatchedAt" = $7, "revisionId" = COALESCE($8, "revisionId"), "botTurnId" = $9,
                 "updatedAt" = now()
-          WHERE "id" = $1`,
+          WHERE "id" = $1 AND "outcome" = ANY($10)`,
         [
           record.id,
           record.outcome,
@@ -442,10 +442,14 @@ export class AutomationRunRepository
           record.sessionId,
           record.dispatchedAt,
           // Until it is launched, the revision is the slot claim's to write.
-          run.isPending ? null : record.revisionId,
+          record.outcome === 'dispatched' ? record.revisionId : null,
           record.botTurnId,
+          // Another job may have settled the run first, and that stands, except
+          // that a session that did start is recorded over a skip or an expiry.
+          record.outcome === 'dispatched' ? ['pending', 'skipped', 'expired'] : ['pending'],
         ],
       );
+      if (affected === 0) return;
       // A deferral owes another look later; the delay rides the outbox row.
       if (run.isPending) await stageDispatch(manager, this.outbox, run, correlationId);
       await this.outbox.stageEvents(manager, run.domainEvents);
@@ -556,15 +560,17 @@ export class AutomationRunRepository
 
       // Two jobs for one run can both have read it before either claimed it. A
       // vendor's revision is kept from the first claim on, since its agent may be
-      // running; the job that lost comes back and launches the one kept.
+      // running, and a host's from a vendor while its claim is fresh, since its
+      // session may be starting. The job that lost comes back.
       const [, affected]: [unknown[], number] = await manager.query(
         `UPDATE "automation_run" SET "claimedAt" = $2, "revisionId" = $3, "updatedAt" = now()
           WHERE "id" = $1 AND "outcome" = 'pending'
             AND ("claimedAt" IS NULL OR "revisionId" = $3
               OR NOT EXISTS (SELECT 1 FROM "automation_revision" kept
-                              WHERE kept."id" = "automation_run"."revisionId"
-                                AND kept."place" = ANY($4)))`,
-        [params.runId, params.now, params.revisionId, VENDOR_PLACES],
+                              WHERE kept."place" = ANY($4)
+                                AND (kept."id" = "automation_run"."revisionId"
+                                  OR (kept."id" = $3 AND "claimedAt" >= $5))))`,
+        [params.runId, params.now, params.revisionId, VENDOR_PLACES, params.claimFloor],
       );
       return affected > 0;
     });

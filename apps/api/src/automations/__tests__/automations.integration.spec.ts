@@ -1448,7 +1448,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         [automation.id],
       );
       const now = new Date();
-      const claim = (revisionId: string) =>
+      const claim = (revisionId: string, at = now) =>
         runs.claimSlot({
           runId: id,
           automationId: automation.id,
@@ -1457,14 +1457,63 @@ describe('automations: firing under the caps, and the runs list (integration)', 
           liveRunsPerHost: 2,
           overlap: 'skip',
           liveSince: new Date(now.getTime() - DAY),
-          claimFloor: new Date(now.getTime() - HOUR),
-          now,
+          claimFloor: new Date(at.getTime() - HOUR),
+          now: at,
         });
       expect(await claim(automation.revision.id)).toBe(true);
       automation.reviseSession({ revision: { prompt: 'Reworded.' } }, userId, now);
       expect(await automations.save(automation, automation.version)).toBe('saved');
-
       expect(await claim(automation.revision.id)).toBe(true);
+
+      // Moved to a vendor, the host's session may still be starting: it waits the claim out.
+      const moved = (await automations.findOneByIdForSystem(automation.id)).unwrap();
+      moved.reviseSession(
+        { revision: { place: 'cursor', hostId: null, agent: 'cursor' } },
+        userId,
+        now,
+      );
+      expect(await automations.save(moved, moved.version)).toBe('saved');
+      expect(await claim(moved.revision.id)).toBe(false);
+      expect(await claim(moved.revision.id, new Date(now.getTime() + 2 * HOUR))).toBe(true);
+    });
+
+    it('keeps what one job settled when another, slower one puts the run off', async () => {
+      const automation = await createAutomation([hourly(0)]);
+      await run(automation, 0, 'pending');
+      const [{ id }]: { id: string }[] = await dataSource.query(
+        `SELECT "id" FROM "automation_run" WHERE "automationId" = $1`,
+        [automation.id],
+      );
+      const [winner, late, launched] = [
+        (await runs.findOneForSystem(id)).unwrap(),
+        (await runs.findOneForSystem(id)).unwrap(),
+        (await runs.findOneForSystem(id)).unwrap(),
+      ];
+      winner.skip('paused');
+      await runs.save(winner, 'correlation');
+      late.defer(new Date());
+      await runs.save(late, 'correlation');
+
+      expect((await runs.findOneForSystem(id)).unwrap()).toMatchObject({
+        outcome: 'skipped',
+        skipReason: 'paused',
+      });
+
+      // A session that started all the same is not lost to the skip.
+      const other = await createAutomation([hourly(0)]);
+      await run(other, 0, 'dispatched');
+      const [[{ sessionId }]]: [{ sessionId: string }[]] = await dataSource.query(
+        `DELETE FROM "automation_run" WHERE "automationId" = $1 RETURNING "sessionId"`,
+        [other.id],
+      );
+      launched.dispatched({ kind: 'session', sessionId }, automation.revision.id, new Date());
+      await runs.save(launched, 'correlation');
+      late.skip('paused');
+      await runs.save(late, 'correlation');
+      expect((await runs.findOneForSystem(id)).unwrap()).toMatchObject({
+        outcome: 'dispatched',
+        sessionId,
+      });
     });
 
     it.each([

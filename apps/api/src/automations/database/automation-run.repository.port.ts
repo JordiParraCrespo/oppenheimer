@@ -78,7 +78,8 @@ export interface AutomationRunRepositoryPort {
 
   /**
    * Write the outcome; a deferred run re-stages its dispatch for `availableAt`,
-   * carrying `correlationId` (the dispatching command's).
+   * carrying `correlationId` (the dispatching command's). Writes nothing over
+   * an outcome another job recorded first, except a launch over a skip or expiry.
    */
   save(run: AutomationRunEntity, correlationId: string): Promise<void>;
 
