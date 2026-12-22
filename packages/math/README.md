@@ -84,13 +84,41 @@ number back. That is exact up to 15 significant digits.
 | --- | --- |
 | `costUsd`, `costByDay` and the other cost fields of Analytics, Stats and Work | Numbers of dollars, rounded to cents half up in the mappers. The Bots tab's costs are the exception: exact sums, sent unrounded. |
 | `turn.costUsd` of an automation's run | A number of dollars at the six decimals it is stored with. |
-| `costUsd` in the runner's `turn.ended` payload | A JSON number the agent computed; stored as `numeric(12,6)`, half up at the sixth digit. |
+| `costUsd` in the runner's `turn.ended` payload | A JSON number the agent computed; stored as `numeric(12,6)`, half up at the sixth digit. The column holds less than $1,000,000: a turn that rounds to that or more is refused by Postgres. |
 | A turn's `costUsd` and Stats' weekly `sum("costUsd")`, `numeric` in Postgres | Read with `Number`: digits past the 15th, which is a billion dollars at six decimals. |
+| `MODEL_PRICES` in `@oppenheimer/shared/pricing` | Dollars per million tokens, written as numbers of a few digits: nothing is lost. |
+| AI's Tools page's failure rate | A number of four places, half up, divided exactly from the integer counts. |
 | Token counts | Integers summed as numbers: exact below 2^53. |
 | The plan's percents (`fiveHourPercent`, `sevenDayPercent`, the Limits page) and hours | Measured floats, split and summed as floats and rounded with `Math.round`. A share is split by `costWeightOf`, a float too. Not money. |
 | `Formatter.currency` in `@oppenheimer/backend-i18n` | A `number` that is a fraction or past 2^53 is divided as a float; a string or a `bigint` is exact. |
 | `formatUsd` in `@oppenheimer/frontend-web` | Shows cents the API already rounded. The Bots tab's costs it rounds itself, as `Intl` does. |
 | A price on a retailer's page (`product_lookup`) | JSON-LD numbers; totalled exactly from the number as printed. |
+
+A cost field becomes a decimal string only through a versioned wire change:
+first every reader (the console, the phone app, `opp` and the MCP server for the
+API's responses, the API for a runner's `turn.ended`) accepts both forms, then
+the API and the runner write strings, and the number goes once no reader of it
+is left. None of that has started.
+
+## What exact sums cost Analytics
+
+`CostTally` adds token counts as integers and does decimal arithmetic only
+when a total is read: about 16 µs a tally, one for each session and for each
+model and source on each day. The work is synchronous, in the API's process,
+and `FindAnalyticsQueryHandler` does it twice when it compares with the period
+before. `analyticsPeriod` alone, median of nine runs on a 4-core cloud
+container with Node 22, on made-up usage of two models, a row for each session,
+hour and model:
+
+| Period | Sessions | Rows | Floats | Exact |
+| --- | --- | --- | --- | --- |
+| 30 days | 150 | 900 | 4 ms | 13 to 17 ms |
+| 90 days | 900 | 7,200 | 12 to 15 ms | 56 to 66 ms |
+| 90 days | 2,700 | 32,400 | 39 to 44 ms | 199 to 216 ms |
+| 90 days | 9,000 | 108,000 | 152 to 157 ms | 623 to 667 ms |
+
+A weight that is never shown (`costWeightOf`, one call a row) stays a float for
+this reason: priced exactly, it made the same report several times slower.
 
 ## The currency table
 
