@@ -1,14 +1,11 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
+import { AppError, requireFound } from '@oppenheimer/backend-core';
 import type { SessionCachePort } from '../../../auth/application/session-cache.port';
 import { SESSION_CACHE } from '../../../auth/auth.di-tokens';
 import { AccountErasureRegistry } from '../../application/account-erasure.registry';
-import {
-  UserDeleteConfirmationMismatchError,
-  UserNotFoundError,
-} from '../../application/user-errors.factory';
 import type { UserRepositoryPort } from '../../database/user.repository.port';
+import { UserErrors } from '../../domain/user.errors';
 import { USER_REPOSITORY } from '../../user.di-tokens';
 import { DeleteUserCommand } from './delete-user.command';
 
@@ -38,13 +35,13 @@ export class DeleteUserCommandHandler implements ICommandHandler<DeleteUserComma
 
   async execute(command: DeleteUserCommand): Promise<void> {
     const found = await this.userRepository.findOneById(command.userId);
-    const user = requireFound(found, UserNotFoundError);
+    const user = requireFound(found, UserErrors.NOT_FOUND);
 
     if (
       command.confirmation !== undefined &&
       command.confirmation.trim().toLowerCase() !== user.email.toLowerCase()
     ) {
-      throw new UserDeleteConfirmationMismatchError();
+      throw new AppError(UserErrors.DELETE_CONFIRMATION_MISMATCH);
     }
 
     await this.sessionCache.evictUser(user.id);

@@ -4,8 +4,8 @@ import { requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import type { SessionCachePort } from '../../../auth/application/session-cache.port';
 import { SESSION_CACHE } from '../../../auth/auth.di-tokens';
-import { UserNotFoundError } from '../../application/user-errors.factory';
 import type { UserRepositoryPort } from '../../database/user.repository.port';
+import { UserErrors } from '../../domain/user.errors';
 import { USER_REPOSITORY } from '../../user.di-tokens';
 import { UpdateUserCommand } from './update-user.command';
 
@@ -27,7 +27,7 @@ export class UpdateUserCommandHandler implements ICommandHandler<UpdateUserComma
 
   async execute(command: UpdateUserCommand): Promise<AggregateID> {
     const found = await this.userRepository.findOneById(command.userId);
-    const user = requireFound(found, UserNotFoundError);
+    const user = requireFound(found, UserErrors.NOT_FOUND);
     user.updateProfile({
       firstName: command.firstName,
       lastName: command.lastName,

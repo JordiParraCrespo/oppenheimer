@@ -1810,6 +1810,8 @@ plain `AppError`, with the same code and the same problem document:
   answers (a session's runner, folder, window and input refusals, the GitHub
   App's `GITHUB_022`), GitHub's failures mapped by status, a file upload's
   `missing` and `tooLarge`, and the voice providers' walk and request.
+- **Four lookups the hexagon-audit eval edits by their exact lines**: renaming
+  a host, and reading, updating and deleting a user. The spec lists them.
 - **A provider's rate limit**, which `UpstreamLimiter` raises from the entry
   it was built with.
 
