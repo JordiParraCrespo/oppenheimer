@@ -49,8 +49,9 @@ describe('PrincipalRepository (integration)', () => {
       [ids.here, ids.elsewhere],
     );
     await dataSource.query(
-      `INSERT INTO "user" ("id", "name", "email")
-       VALUES ($1, 'Member', 'member@example.com'), ($2, 'Stranger', 'stranger@example.com')`,
+      `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
+       VALUES ($1, 'Member', 'member@example.com', 'Member', 'Here'),
+              ($2, 'Stranger', 'stranger@example.com', 'Stranger', 'Elsewhere')`,
       [ids.user, ids.stranger],
     );
     await members.insert([
