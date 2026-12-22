@@ -4,7 +4,7 @@ import { AppError, requireFound } from '@oppenheimer/backend-core';
 import type { UserRepositoryPort } from '../../../users/database/user.repository.port';
 import { UserErrors } from '../../../users/domain/user.errors';
 import { USER_REPOSITORY } from '../../../users/user.di-tokens';
-import { RoleGrantPolicy } from '../../application/role-grant.policy';
+import { RoleGrantPolicy, roleActorOf } from '../../application/role-grant.policy';
 import type { RoleRepositoryPort } from '../../database/role.repository.port';
 import type { UserRoleRepositoryPort } from '../../database/user-role.repository.port';
 import { RoleErrors } from '../../domain/role.errors';
@@ -46,13 +46,7 @@ export class AssignUserRolesCommandHandler
     // Role writes make the same check; this is the other path, a lesser admin
     // assigning a role that outranks them.
     await this.grantPolicy.assertGrantable(
-      command.actorId
-        ? {
-            id: command.actorId,
-            role: command.actorRole,
-            organizationId: command.organizationId,
-          }
-        : undefined,
+      roleActorOf(command),
       roles.flatMap((role) => role.permissions.map((permission) => permission.toDefinition())),
     );
 

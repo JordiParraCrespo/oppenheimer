@@ -16,6 +16,20 @@ export interface RoleActor {
   organizationId?: string | null;
 }
 
+/** Who asked for a role write, off its command; none for an internal caller (a seed, a backfill). */
+export function roleActorOf(command: {
+  readonly actorId?: string;
+  readonly actorRole?: string;
+  readonly organizationId?: string | null;
+}): RoleActor | undefined {
+  if (!command.actorId) return undefined;
+  return {
+    id: command.actorId,
+    role: command.actorRole,
+    organizationId: command.organizationId,
+  };
+}
+
 /**
  * Enforces that a role write never grants more than its author holds.
  *

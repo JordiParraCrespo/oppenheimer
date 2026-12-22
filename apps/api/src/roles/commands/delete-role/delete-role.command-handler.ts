@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { AppError, requireFound } from '@oppenheimer/backend-core';
-import { RoleGrantPolicy } from '../../application/role-grant.policy';
+import { RoleGrantPolicy, roleActorOf } from '../../application/role-grant.policy';
 import type { RoleRepositoryPort } from '../../database/role.repository.port';
 import { RoleErrors } from '../../domain/role.errors';
 import { ROLE_REPOSITORY } from '../../roles.di-tokens';
@@ -20,16 +20,7 @@ export class DeleteRoleCommandHandler implements ICommandHandler<DeleteRoleComma
     const found = await this.roleRepository.findOneById(command.roleId, command.organizationId);
     const role = requireFound(found, RoleErrors.NOT_FOUND);
     if (role.isSystem) throw new AppError(RoleErrors.SYSTEM_ROLE_IMMUTABLE);
-    await this.grantPolicy.assertCanModify(
-      command.actorId
-        ? {
-            id: command.actorId,
-            role: command.actorRole,
-            organizationId: command.organizationId,
-          }
-        : undefined,
-      role,
-    );
+    await this.grantPolicy.assertCanModify(roleActorOf(command), role);
 
     role.delete();
     await this.roleRepository.delete(role);
