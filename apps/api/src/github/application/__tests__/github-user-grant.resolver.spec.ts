@@ -75,6 +75,22 @@ describe('GithubUserGrantResolver.actorFor', () => {
     expect(cache.delIfEqual).toHaveBeenCalledWith(lock, holder);
   });
 
+  it('refreshes at five minutes before the expiry, and not a millisecond sooner', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-22T12:00:00Z') });
+    try {
+      const fresh = setup(grant('access', 'refresh', 5 * 60_000 + 1));
+      await expect(fresh.resolver.actorFor('ana')).resolves.toMatchObject({ token: 'access' });
+      expect(fresh.cache.setIfAbsent).not.toHaveBeenCalled();
+
+      const due = setup(grant('access', 'refresh', 5 * 60_000));
+      await expect(due.resolver.actorFor('ana')).resolves.toMatchObject({ token: 'new-access' });
+      // Thirty seconds, not milliseconds: it must outlast the call to GitHub.
+      expect(due.cache.setIfAbsent.mock.calls[0]?.[2]).toBe(30);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('uses what another request stored between its read and its lock, and spends no token', async () => {
     const { resolver, grants, github, cache } = setup(
       lapsing(),

@@ -101,6 +101,27 @@ describe('BetterAuthSessionCacheAdapter', () => {
       expect(ttl).toBeLessThanOrEqual(3600);
     });
 
+    it('keeps a copy for the whole seconds its session has left, and none past its end', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-22T12:00:00Z') });
+      const left = { whole: 1_000, fraction: 1_999, last: 999, ended: 0 };
+      const rows = Object.entries(left).map(([token, ms]) =>
+        row(token, { expiresAt: new Date(Date.now() + ms) }),
+      );
+      for (const session of rows) cache(session.token, { session, user: {} });
+      findMany.mockResolvedValue(rows);
+
+      await adapter.refreshUser('user-1').finally(() => vi.useRealTimers());
+
+      const kept = redis.eval.mock.calls.map(([, , key, , , ttl]) => ({ key, ttl }));
+      // Seconds, rounded down: a copy never outlives its session.
+      expect(kept).toEqual([
+        { key: sessionStoreKey('whole'), ttl: 1 },
+        { key: sessionStoreKey('fraction'), ttl: 1 },
+      ]);
+      expect(cached('last')).toBeUndefined();
+      expect(cached('ended')).toBeUndefined();
+    });
+
     it('leaves a session with no cached copy alone: it already answers from the database', async () => {
       await adapter.refreshUser('user-1');
 
