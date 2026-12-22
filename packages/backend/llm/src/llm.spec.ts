@@ -5,7 +5,7 @@ import {
   type ServerResponse,
 } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { llmIsConfigured } from './llm.config';
 import { LlmError, LlmRateLimitError } from './llm.errors';
 import { createLlmService } from './llm.factory';
@@ -56,7 +56,9 @@ function pour(response: ServerResponse): void {
   more();
 }
 
-beforeAll(async () => {
+// One server a case: a request that timed out can still arrive after its case
+// ended, and must not count as the next one's.
+beforeEach(async () => {
   server = createServer((request, response) => {
     // The case's own reply: a delayed one outlives the case that set it.
     const answer = reply;
@@ -96,7 +98,7 @@ beforeAll(async () => {
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
 });
 
-afterAll(async () => {
+afterEach(async () => {
   server.closeAllConnections();
   await new Promise<void>((resolve) => server.close(() => resolve()));
 });
