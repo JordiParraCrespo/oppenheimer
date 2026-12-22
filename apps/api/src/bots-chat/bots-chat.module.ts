@@ -316,6 +316,7 @@ import { OutboxBotStallChecksAdapter } from './infrastructure/outbox-bot-stall-c
 import { OwnLoopBotEngine } from './infrastructure/own-loop-bot-engine.adapter';
 import { QueryBusOwnerHostsAdapter } from './infrastructure/query-bus-owner-hosts.adapter';
 import { RedisBotStreamAdapter } from './infrastructure/redis-bot-stream.adapter';
+import { RelayBotTurnAdapter } from './infrastructure/relay-bot-turn.adapter';
 import { StorageBotAttachmentFilesAdapter } from './infrastructure/storage-bot-attachment-files.adapter';
 import { WorldWeatherGateway } from './infrastructure/world-weather.gateway';
 import { PlacesUsageMapper } from './places-usage.mapper';
@@ -536,7 +537,7 @@ const queryHandlers: Provider[] = [
     OrganizationsModule,
     // An ask on GitHub reads what was written from the stored event (`INBOUND_EVENT_LOOKUP`).
     InboundEventsModule,
-    // `BOT_HOST_TURNS`: the runner link a host bot's turn runs over.
+    // The runner link a host bot's turn runs over (`RelayBotTurnAdapter`).
     LinksModule,
   ],
   controllers: [...httpControllers],
@@ -736,6 +737,7 @@ const queryHandlers: Provider[] = [
     // Every run goes through the meter (`bot_engine_*` metrics), the inner
     // engine being the one the deployment's providers build.
     // A turn that names its home host runs there, over the runner link.
+    { provide: BOT_HOST_TURNS, useClass: RelayBotTurnAdapter },
     {
       provide: INNER_BOT_ENGINE,
       useFactory: (hosts: HostTurnTransport, own: OwnLoopBotEngine) => createBotEngine(hosts, own),

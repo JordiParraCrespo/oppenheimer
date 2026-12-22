@@ -24,12 +24,17 @@ import { TelegramAccountOrmEntity } from './database/telegram-account.orm-entity
 import { TelegramAccountRepository } from './database/telegram-account.repository';
 import { TelegramMessageOrmEntity } from './database/telegram-message.orm-entity';
 import { TelegramMessageRepository } from './database/telegram-message.repository';
+import { RelayTelegramDeviceAdapter } from './infrastructure/relay-telegram-device.adapter';
 import { FindTelegramAccountsHttpController } from './queries/find-telegram-accounts/find-telegram-accounts.http.controller';
 import { FindTelegramAccountsQueryHandler } from './queries/find-telegram-accounts/find-telegram-accounts.query-handler';
 import { FindTelegramChatsQueryHandler } from './queries/find-telegram-chats/find-telegram-chats.query-handler';
 import { ReadTelegramChatQueryHandler } from './queries/read-telegram-chat/read-telegram-chat.query-handler';
 import { SearchTelegramMessagesQueryHandler } from './queries/search-telegram-messages/search-telegram-messages.query-handler';
-import { TELEGRAM_ACCOUNT_REPOSITORY, TELEGRAM_MESSAGE_REPOSITORY } from './telegram.di-tokens';
+import {
+  TELEGRAM_ACCOUNT_REPOSITORY,
+  TELEGRAM_DEVICE,
+  TELEGRAM_MESSAGE_REPOSITORY,
+} from './telegram.di-tokens';
 import { TelegramResource } from './telegram.resource';
 import { TelegramAccountMapper } from './telegram-account.mapper';
 import { TelegramMessageMapper } from './telegram-message.mapper';
@@ -76,7 +81,7 @@ const queryHandlers: Provider[] = [
  * by the runner on one of their hosts (OpenClaw's route, on WhatsApp's
  * gateway), and the messages it receives, kept for their Oppenheimer bots. The
  * token and the poller are the host's; this module reaches them over the runner
- * link (`TELEGRAM_DEVICE`, bound by `links/`).
+ * link (`TELEGRAM_DEVICE`).
  */
 @Module({
   imports: [
@@ -97,6 +102,7 @@ const queryHandlers: Provider[] = [
     TelegramAnswerResolver,
     { provide: TELEGRAM_ACCOUNT_REPOSITORY, useClass: TelegramAccountRepository },
     { provide: TELEGRAM_MESSAGE_REPOSITORY, useClass: TelegramMessageRepository },
+    { provide: TELEGRAM_DEVICE, useClass: RelayTelegramDeviceAdapter },
   ],
 })
 export class TelegramModule {}

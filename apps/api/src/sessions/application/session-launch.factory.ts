@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { WorkspaceLookupPort } from '../../organizations/application/workspace-lookup.port';
 import { WORKSPACE_LOOKUP } from '../../organizations/organizations.di-tokens';
-import type { UserRepositoryPort } from '../../users/database/user.repository.port';
-import { USER_REPOSITORY } from '../../users/user.di-tokens';
+import type { UserLookupPort } from '../../users/application/user-lookup.port';
+import { USER_LOOKUP } from '../../users/user.di-tokens';
 import { sessionGitAuthor } from '../domain/session-git-author.policy';
 import type { SessionLaunchFile } from '../domain/session-launch-file.types';
 import { sessionBranchName } from '../domain/session-layout.policy';
@@ -31,8 +31,8 @@ export class SessionLaunchSpecFactory {
     private readonly workspaces: WorkspaceLookupPort,
     private readonly credentials: SessionLaunchCredentials,
     private readonly tasks: CloudTaskFactory,
-    @Inject(USER_REPOSITORY)
-    private readonly users: UserRepositoryPort,
+    @Inject(USER_LOOKUP)
+    private readonly users: UserLookupPort,
   ) {}
 
   async build(
