@@ -183,6 +183,6 @@ Full context in [`.agents/rules/forms.md`](../../.agents/rules/forms.md).
 ## Commands
 
 ```bash
-pnpm --filter @oppenheimer/shared build
+pnpm --filter @oppenheimer/shared... build   # and @oppenheimer/math, which it imports
 pnpm --filter @oppenheimer/shared dev
 ```
