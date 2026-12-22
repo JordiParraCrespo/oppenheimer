@@ -34,21 +34,18 @@ function makeRole({
 describe('UpdateRoleCommandHandler', () => {
   let service: UpdateRoleCommandHandler;
   let repo: Pick<RoleRepositoryPort, 'findOneById' | 'save'>;
-  let policy: {
-    assertGrantable: ReturnType<typeof vi.fn>;
-    assertCanModify: ReturnType<typeof vi.fn>;
-  };
+  let policy: ReturnType<typeof roleGrantPolicyFake>;
 
   beforeEach(() => {
     repo = {
       findOneById: vi.fn().mockResolvedValue(Some(makeRole())),
       save: vi.fn().mockResolvedValue(undefined),
     };
-    policy = {
-      assertGrantable: vi.fn().mockResolvedValue(undefined),
-      assertCanModify: vi.fn().mockResolvedValue(undefined),
-    };
-    service = new UpdateRoleCommandHandler(roleRepositoryFake(repo), roleGrantPolicyFake(policy));
+    policy = roleGrantPolicyFake({
+      assertGrantable: async () => undefined,
+      assertCanModify: async () => undefined,
+    });
+    service = new UpdateRoleCommandHandler(roleRepositoryFake(repo), policy);
   });
 
   const ACTOR = { id: 'actor-1', role: undefined, organizationId: 'org-1' };

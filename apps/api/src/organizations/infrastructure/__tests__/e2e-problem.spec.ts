@@ -1,7 +1,7 @@
-import type { ArgumentsHost } from '@nestjs/common';
 import { AllExceptionsFilter } from '@oppenheimer/backend-core';
 import { APIError } from 'better-auth/api';
 import { describe, expect, it, vi } from 'vitest';
+import { httpContext } from '../../../__tests__/http-context.spec-support';
 import { invokeOrganizationApi } from '../organization-error.util';
 
 /**
@@ -16,14 +16,10 @@ import { invokeOrganizationApi } from '../organization-error.util';
  */
 function render(exception: unknown) {
   const json = vi.fn();
-  const host = {
-    switchToHttp: () => ({
-      getResponse: () => ({
-        status: () => ({ contentType: () => ({ json }) }),
-      }),
-      getRequest: () => ({ originalUrl: '/api/v1/organizations' }),
-    }),
-  } as unknown as ArgumentsHost;
+  const host = httpContext(
+    { originalUrl: '/api/v1/organizations' },
+    { response: { status: () => ({ contentType: () => ({ json }) }) } },
+  );
 
   new AllExceptionsFilter().catch(exception, host);
   return json.mock.calls[0][0];

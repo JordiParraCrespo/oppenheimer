@@ -1,6 +1,16 @@
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { membershipAccessPolicyFake } from '../../../__tests__/organizations-collaborators.spec-support';
+import {
+  type InvitationAuthFake,
+  type InvitationRepositoryFake,
+  invitationAuthFake,
+  invitationRepositoryFake,
+  type MemberRepositoryFake,
+  memberRepositoryFake,
+  type OrganizationAuthFake,
+  organizationAuthFake,
+} from '../../../__tests__/organizations-ports.spec-support';
 import { AcceptInvitationCommand } from '../accept-invitation.command';
 import { AcceptInvitationCommandHandler } from '../accept-invitation.command-handler';
 
@@ -18,49 +28,65 @@ const invitation = {
 };
 
 describe('AcceptInvitationCommandHandler', () => {
-  const invitationAuth = { accept: vi.fn() };
-  const organizations = { setActive: vi.fn(), leave: vi.fn() };
-  const invitations = {
-    findOneById: vi.fn(),
-    reopen: vi.fn(),
-    markAccepted: vi.fn(),
-  };
-  const members = { findMembership: vi.fn() };
+  let invitationAuth: InvitationAuthFake;
+  let organizations: OrganizationAuthFake;
+  let invitations: InvitationRepositoryFake;
+  let members: MemberRepositoryFake;
   const membership = (role: string) =>
-    Some({ id: 'm2', organizationId: 'org1', userId: 'u2', role });
+    Some({
+      id: 'm2',
+      organizationId: 'org1',
+      userId: 'u2',
+      role,
+      createdAt: new Date('2024-01-02T00:00:00.000Z'),
+      user: {
+        id: 'u2',
+        name: 'Invited Person',
+        email: invitation.email,
+        image: null,
+        firstName: 'Invited',
+        lastName: 'Person',
+        isActive: true,
+        emailVerified: true,
+      },
+    });
   const grant = vi.fn();
-  // Behaves as `MembershipAccessPolicy.admit` does: write, grant, undo on failure.
-  const membershipAccess = {
-    admit: vi.fn(async (write: () => Promise<unknown>, undo: (e: unknown) => Promise<unknown>) => {
-      const entry = await write();
-      try {
-        await grant(entry);
-      } catch (error) {
-        await undo(entry);
-        throw error;
-      }
-      return entry;
-    }),
-  };
   let handler: AcceptInvitationCommandHandler;
 
   const accept = (caller: { id: string; email: string } | null) =>
     handler.execute(new AcceptInvitationCommand({ headers, invitationId: 'inv1', caller }));
 
   beforeEach(() => {
-    // Reset, not clear: a test that makes `leave` reject must not hand that to the next.
-    vi.resetAllMocks();
-    invitations.findOneById.mockResolvedValue(None);
-    members.findMembership.mockResolvedValue(None);
-    grant.mockResolvedValue(undefined);
-    invitations.reopen.mockResolvedValue(undefined);
-    invitations.markAccepted.mockResolvedValue(undefined);
+    grant.mockReset().mockResolvedValue(undefined);
+    invitationAuth = invitationAuthFake();
+    organizations = organizationAuthFake({
+      setActive: async () => null,
+      leave: async () => membership('member').unwrap(),
+    });
+    invitations = invitationRepositoryFake({
+      findOneById: async () => None,
+      reopen: async () => undefined,
+      markAccepted: async () => undefined,
+    });
+    members = memberRepositoryFake({ findMembership: async () => None });
     handler = new AcceptInvitationCommandHandler(
-      invitationAuth as never,
-      organizations as never,
-      invitations as never,
-      members as never,
-      membershipAccessPolicyFake(membershipAccess),
+      invitationAuth,
+      organizations,
+      invitations,
+      members,
+      membershipAccessPolicyFake({
+        // Behaves as `MembershipAccessPolicy.admit` does: write, grant, undo on failure.
+        admit: async (write, undo) => {
+          const entry = await write();
+          try {
+            await grant(entry);
+          } catch (error) {
+            await undo(entry);
+            throw error;
+          }
+          return entry;
+        },
+      }),
     );
   });
 

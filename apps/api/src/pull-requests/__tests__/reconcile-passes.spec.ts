@@ -1,6 +1,6 @@
-import type { CacheService } from '@oppenheimer/backend-cache';
 import { AppError } from '@oppenheimer/backend-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
 import {
   githubAccessResolverFake,
   pullRequestSnapshotResolverFake,
@@ -145,26 +145,23 @@ function githubWith(count: number) {
 }
 
 function setup(count: number, table: ReturnType<typeof storedTable>) {
-  const cache = new Map<string, unknown>();
+  const cache = memoryCacheFake();
   const github = githubWith(count);
   const fillsWhole = async (_c: unknown, _r: unknown, number: number, _k: unknown, key: string) => {
     const snapshot = openSnapshot(number);
-    cache.set(key, snapshot);
+    await cache.set(key, snapshot);
     return snapshot;
   };
   const fill = vi.fn(fillsWhole);
   const source = new PullRequestSourceResolver(
     githubPullsFake(github.port),
-    {} as CacheService,
+    memoryCacheFake(),
     githubAccessResolverFake({
       readCredential: vi.fn().mockResolvedValue({ bucket: 'b', token: 't', cacheScope: 'c' }),
     }),
   );
   const listings = new PullRequestListingResolver(
-    {
-      get: async (key: string) => cache.get(key) ?? null,
-      set: async (key: string, value: unknown) => void cache.set(key, value),
-    } as unknown as CacheService,
+    cache,
     source,
     pullRequestSnapshotResolverFake({ fill }),
   );
@@ -188,7 +185,8 @@ function setup(count: number, table: ReturnType<typeof storedTable>) {
       new ReconcilePullRequestsCommand({ organizationId: ORG, githubRepoId: REPO }),
     );
     // A minute between passes: the snapshot cache has let go of every fill.
-    cache.clear();
+    for (const [key] of cache.set.mock.calls) await cache.del(key);
+    cache.set.mockClear();
     vi.advanceTimersByTime(60_000);
     return outcome;
   };

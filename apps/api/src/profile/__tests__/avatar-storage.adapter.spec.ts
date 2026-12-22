@@ -1,24 +1,23 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { AVATAR_MAX_BYTES } from '@oppenheimer/shared';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { storageServiceFake } from '../../__tests__/platform-fakes.spec-support';
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  type StorageServiceFake,
+  storageServiceFake,
+} from '../../__tests__/platform-fakes.spec-support';
 import { AvatarStorageAdapter } from '../infrastructure/avatar-storage.adapter';
 
 describe('AvatarStorageAdapter', () => {
-  let storage: {
-    upload: ReturnType<typeof vi.fn>;
-    delete: ReturnType<typeof vi.fn>;
-    getUrl: ReturnType<typeof vi.fn>;
-  };
+  let storage: StorageServiceFake;
   let avatars: AvatarStorageAdapter;
 
   beforeEach(() => {
-    storage = {
-      upload: vi.fn(async (_file: Buffer, key: string) => key),
-      delete: vi.fn().mockResolvedValue(undefined),
-      getUrl: vi.fn().mockResolvedValue('https://cdn.example.com/signed'),
-    };
-    avatars = new AvatarStorageAdapter(storageServiceFake(storage));
+    storage = storageServiceFake({
+      upload: async (_file, key) => key,
+      delete: async () => undefined,
+      getUrl: async () => 'https://cdn.example.com/signed',
+    });
+    avatars = new AvatarStorageAdapter(storage);
   });
 
   describe('store', () => {

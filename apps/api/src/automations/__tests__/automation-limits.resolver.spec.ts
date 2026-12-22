@@ -1,4 +1,4 @@
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { describe, expect, it, vi } from 'vitest';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
 import type { AutomationSettingsRepositoryPort } from '../database/automation-settings.repository.port';
@@ -16,9 +16,7 @@ function resolver(config: Record<string, number> = {}) {
     find: vi.fn(async () => saved),
     upsert: vi.fn(),
   };
-  const configService = {
-    get: (key: string) => config[key.replace('automations.', '')],
-  } as unknown as ConfigService;
+  const configService = new ConfigService({ automations: config });
   return { limits: new AutomationLimitsResolver(settings, configService) };
 }
 

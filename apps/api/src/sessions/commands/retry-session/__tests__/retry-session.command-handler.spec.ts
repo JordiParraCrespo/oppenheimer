@@ -8,7 +8,10 @@ import {
   workSessionRepositoryFake,
 } from '../../../__tests__/session-repository.spec-support';
 import { sessionLaunchSpecFactoryFake } from '../../../__tests__/sessions-collaborators.spec-support';
-import { sessionDispatchFake } from '../../../__tests__/sessions-ports.spec-support';
+import {
+  type SessionDispatchFake,
+  sessionDispatchFake,
+} from '../../../__tests__/sessions-ports.spec-support';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
@@ -73,8 +76,8 @@ function project() {
 
 describe('RetrySessionCommandHandler', () => {
   let sessions: WorkSessionRepositoryFake;
-  let dispatch: { create: ReturnType<typeof vi.fn> };
-  let launches: { build: ReturnType<typeof vi.fn> };
+  let dispatch: SessionDispatchFake;
+  let launches: ReturnType<typeof sessionLaunchSpecFactoryFake>;
   let handler: RetrySessionCommandHandler;
 
   function given(work: WorkSessionEntity) {
@@ -91,16 +94,22 @@ describe('RetrySessionCommandHandler', () => {
     const projects = projectLookupFake({
       findOneById: vi.fn().mockResolvedValue(Some(project())),
     });
-    const hosts = { assertUsable: vi.fn().mockResolvedValue({ probedTools: null }) };
-    dispatch = { create: vi.fn().mockResolvedValue({ delivered: true, hints: [] }) };
-    launches = { build: vi.fn().mockResolvedValue({ prompt: 'Bot tool parameter limits' }) };
+    const hosts = hostAccessFake({ assertUsable: async () => ({ probedTools: null }) });
+    dispatch = sessionDispatchFake({ create: async () => ({ delivered: true, hints: [] }) });
+    launches = sessionLaunchSpecFactoryFake({
+      build: async () => ({
+        organizationSlug: 'acme',
+        workspaceId: 'org-acme',
+        prompt: 'Bot tool parameter limits',
+      }),
+    });
     handler = new RetrySessionCommandHandler(
       new SessionLoaderResolver(sessions),
       sessions,
       projects,
-      hostAccessFake(hosts),
-      sessionDispatchFake(dispatch),
-      sessionLaunchSpecFactoryFake(launches),
+      hosts,
+      dispatch,
+      launches,
     );
   });
 

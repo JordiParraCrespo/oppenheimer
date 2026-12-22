@@ -2,6 +2,7 @@ import { DEFAULT_VOICE_SETTINGS, type VoiceSettings } from '@oppenheimer/shared'
 import {
   polishModelResolverFake,
   voicePolishResolverFake,
+  voiceTranscriptionResolverFake,
 } from '../../../__tests__/voice-collaborators.spec-support';
 import { expectVoiceError, voiceRejectionOf } from '../../../__tests__/voice-errors.spec-support';
 import type { PolishModelResolver, PolishTarget } from '../../../application/polish-model.resolver';
@@ -67,7 +68,7 @@ function setup(
   };
   const repository: VoiceSettingsRepositoryPort = { find: async () => settings, put: vi.fn() };
   const handler = new TranscribeVoiceCommandHandler(
-    transcription as VoiceTranscriptionResolver,
+    voiceTranscriptionResolverFake(transcription),
     voicePolishResolverFake(polish),
     polishModelResolverFake(polishModels),
     repository,

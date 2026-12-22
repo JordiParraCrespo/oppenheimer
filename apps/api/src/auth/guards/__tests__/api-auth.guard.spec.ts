@@ -1,15 +1,19 @@
-import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { AppError } from '@oppenheimer/backend-core';
 import { toResourceScope } from '@oppenheimer/shared';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { credentialScopeFake, delegatedSessionFake } from '../../__tests__/auth-ports.spec-support';
-import type { CredentialScopePort } from '../../application/credential-scope.port';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { httpContext } from '../../../__tests__/http-context.spec-support';
+import {
+  type CredentialScopeFake,
+  credentialScopeFake,
+  type DelegatedSessionFake,
+  delegatedSessionFake,
+  requestTenantFake,
+} from '../../__tests__/auth-ports.spec-support';
 import { UsesBetterAuthSession } from '../../decorators/uses-better-auth-session.decorator';
 import { AuthErrors } from '../../domain/auth.errors';
 import type { ScopeContext } from '../../domain/scope-context.types';
 import type { VerifiedSession } from '../../infrastructure/credential-verifier.port';
-import type { DelegatedSessionPort } from '../../infrastructure/delegated-session.port';
 import { ApiAuthGuard } from '../api-auth.guard';
 import { OptionalApiAuthGuard } from '../optional-api-auth.guard';
 
@@ -26,13 +30,9 @@ class FacadeController {
 
 function contextFor(
   request: object,
-  controller: new () => { handle(): void } = PlainController,
-): ExecutionContext {
-  return {
-    switchToHttp: () => ({ getRequest: () => request }),
-    getHandler: () => controller.prototype.handle,
-    getClass: () => controller,
-  } as unknown as ExecutionContext;
+  controller: typeof PlainController | typeof FacadeController = PlainController,
+) {
+  return httpContext(request, { controller, handler: controller.prototype.handle });
 }
 
 function sessionFor(user: Record<string, unknown>): VerifiedSession {
@@ -49,15 +49,11 @@ function sessionFor(user: Record<string, unknown>): VerifiedSession {
   };
 }
 
-function fakeCredentials(): {
-  [K in keyof CredentialScopePort]: ReturnType<typeof vi.fn>;
-} {
-  return {
-    resolve: vi.fn().mockResolvedValue(null),
-    resolveSession: vi.fn().mockResolvedValue(null),
-    rateLimitKey: vi.fn(),
-  };
-}
+/** A request that carries no credential and no session until a test says so. */
+const noCredentials = () =>
+  credentialScopeFake({ resolve: async () => null, resolveSession: async () => null });
+
+const noTenant = () => requestTenantFake({ stamp: () => ({ organizationId: null }) });
 
 const apiToken: ScopeContext = {
   kind: 'api-token',
@@ -81,19 +77,13 @@ const apiToken: ScopeContext = {
 };
 
 describe('ApiAuthGuard, session path', () => {
-  const tenants = { stamp: vi.fn() };
-  let credentials: ReturnType<typeof fakeCredentials>;
+  let credentials: CredentialScopeFake;
   let guard: ApiAuthGuard;
   let request: Record<string, unknown>;
 
   beforeEach(() => {
-    credentials = fakeCredentials();
-    guard = new ApiAuthGuard(
-      credentialScopeFake(credentials),
-      delegatedSessionFake(),
-      tenants as never,
-      new Reflector(),
-    );
+    credentials = noCredentials();
+    guard = new ApiAuthGuard(credentials, delegatedSessionFake(), noTenant(), new Reflector());
     request = { headers: { cookie: 'session=abc' } };
   });
 
@@ -150,26 +140,18 @@ describe('ApiAuthGuard, session path', () => {
 });
 
 describe('ApiAuthGuard, scoped credential', () => {
-  const tenants = { stamp: vi.fn() };
-  let credentials: ReturnType<typeof fakeCredentials>;
-  let delegatedSessions: { [K in keyof DelegatedSessionPort]: ReturnType<typeof vi.fn> };
+  let credentials: CredentialScopeFake;
+  let delegatedSessions: DelegatedSessionFake;
   let guard: ApiAuthGuard;
   let request: { headers: Record<string, string>; [key: string]: unknown };
 
   beforeEach(() => {
-    credentials = fakeCredentials();
+    credentials = noCredentials();
     credentials.resolve.mockResolvedValue(apiToken);
-    delegatedSessions = {
-      resolveSessionToken: vi.fn().mockResolvedValue('delegated-token'),
-      invalidate: vi.fn(),
-      invalidateForUser: vi.fn(),
-    };
-    guard = new ApiAuthGuard(
-      credentialScopeFake(credentials),
-      delegatedSessionFake(delegatedSessions),
-      tenants as never,
-      new Reflector(),
-    );
+    delegatedSessions = delegatedSessionFake({
+      resolveSessionToken: async () => 'delegated-token',
+    });
+    guard = new ApiAuthGuard(credentials, delegatedSessions, noTenant(), new Reflector());
     request = { headers: { authorization: 'Bearer oppenheimer_pat_abc' } };
   });
 
@@ -199,13 +181,12 @@ describe('ApiAuthGuard, scoped credential', () => {
 
 describe('OptionalApiAuthGuard, session path', () => {
   it('treats a banned account as an anonymous caller', async () => {
-    const tenants = { stamp: vi.fn() };
-    const credentials = fakeCredentials();
+    const credentials = noCredentials();
     credentials.resolveSession.mockResolvedValue(sessionFor({ banned: true, banExpires: null }));
     const guard = new OptionalApiAuthGuard(
-      credentialScopeFake(credentials),
+      credentials,
       delegatedSessionFake(),
-      tenants as never,
+      noTenant(),
       new Reflector(),
     );
     const request: Record<string, unknown> = { headers: { cookie: 'session=abc' } };

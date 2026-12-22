@@ -11,7 +11,7 @@ import { globSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { None } from 'oxide.ts';
 import * as ts from 'typescript';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { turnCredentialsFake } from '../bots/__tests__/bots-ports.spec-support';
 import { userRepositoryFake } from '../users/__tests__/users-ports.spec-support';
 import { commandBusFake, dataSourceFake, queryBusFake } from './nest-fakes.spec-support';
@@ -154,6 +154,15 @@ const owned = fakes.filter((fake) => fake.declaration);
 const ANSWERED_BY_DEFAULT: Record<string, string[]> = { RunnerLink: ['send'] };
 
 describe('the typed fakes', () => {
+  // A support file imports the module it stands in for, some with a large graph
+  // behind them: loading it is not what a test's own time limit is about.
+  const modules = new Map<string, Record<string, unknown>>();
+  beforeAll(async () => {
+    for (const file of new Set(owned.map((fake) => fake.file))) {
+      modules.set(file, await import(file));
+    }
+  }, 60_000);
+
   it('finds them, and the port each stands for', () => {
     expect(owned.length).toBeGreaterThan(100);
     expect(
@@ -191,9 +200,8 @@ describe('the typed fakes', () => {
 
   it.each(owned.map((fake) => [fake.maker, fake] as const))(
     '%s: throws on every call no answer was given for, and is fresh per call',
-    async (_, { file, maker, port, listed }) => {
-      const module: Record<string, unknown> = await import(file);
-      const make = module[maker];
+    (_, { file, maker, port, listed }) => {
+      const make = modules.get(file)?.[maker];
       if (typeof make !== 'function') throw new Error(`${maker} is not exported`);
       const [first, second]: Record<string, unknown>[] = [make(), make()];
 

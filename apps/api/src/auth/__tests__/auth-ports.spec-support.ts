@@ -4,6 +4,7 @@ import type { AbilityPort } from '../application/ability.port';
 import type { AuthFailureLimiterPort } from '../application/auth-failure-limiter.port';
 import type { CredentialOwnerPort } from '../application/credential-owner.port';
 import type { CredentialScopePort } from '../application/credential-scope.port';
+import type { RequestTenantPort } from '../application/request-tenant.port';
 import type { SessionCachePort } from '../application/session-cache.port';
 import type { CredentialVerifierPort } from '../infrastructure/credential-verifier.port';
 import type { DelegatedSessionPort } from '../infrastructure/delegated-session.port';
@@ -100,5 +101,14 @@ export function authFailureLimiterFake(
     recordFailure: vi.fn(answers.recordFailure ?? fake.unexpected('recordFailure')),
     recordSuccess: vi.fn(answers.recordSuccess ?? fake.unexpected('recordSuccess')),
     retryAfter: vi.fn(answers.retryAfter ?? fake.unexpected('retryAfter')),
+  });
+}
+
+export type RequestTenantFake = PortFake<RequestTenantPort>;
+
+export function requestTenantFake(answers: Partial<RequestTenantPort> = {}): RequestTenantFake {
+  const fake = fakeOf<RequestTenantPort>('RequestTenantPort');
+  return fake.track({
+    stamp: vi.fn(answers.stamp ?? fake.unexpected('stamp')),
   });
 }

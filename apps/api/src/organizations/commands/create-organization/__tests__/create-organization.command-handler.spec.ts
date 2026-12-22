@@ -1,5 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 import { membershipAccessPolicyFake } from '../../../__tests__/organizations-collaborators.spec-support';
+import {
+  type OrganizationAuthFake,
+  organizationAuthFake,
+  type WorkspaceAuthFake,
+  workspaceAuthFake,
+} from '../../../__tests__/organizations-ports.spec-support';
 import { CreateOrganizationCommand } from '../create-organization.command';
 import { CreateOrganizationCommandHandler } from '../create-organization.command-handler';
 
@@ -13,48 +20,63 @@ const organization = {
   createdAt: new Date('2024-01-01T00:00:00.000Z'),
 };
 
+const workspace = {
+  id: 'team1',
+  name: 'General',
+  organizationId: 'org1',
+  createdAt: organization.createdAt,
+  updatedAt: null,
+};
+
 describe('CreateOrganizationCommandHandler', () => {
-  const organizations = {
-    create: vi.fn(),
-    delete: vi.fn(),
-  };
-  const workspaces = {
-    create: vi.fn(),
-    addMember: vi.fn(),
-    setActive: vi.fn(),
-  };
-  // A stand-in that behaves as `MembershipAccessPolicy.admit` does (its own
-  // spec holds it to that): write, grant, and undo the write if the grant fails.
-  const membershipAccess = { admit: vi.fn() };
+  let organizations: OrganizationAuthFake;
+  let workspaces: WorkspaceAuthFake;
+  let membershipAccess: ReturnType<typeof membershipAccessPolicyFake>;
   const grant = vi.fn();
-  const events = { emitAsync: vi.fn() };
+  let emitAsync: MockInstance<EventEmitter2['emitAsync']>;
   let handler: CreateOrganizationCommandHandler;
 
   const create = (input: { name: string; slug?: string }, creatorId = 'u1') =>
     handler.execute(new CreateOrganizationCommand({ headers, input, creatorId }));
 
   beforeEach(() => {
-    vi.clearAllMocks();
-    organizations.create.mockResolvedValue(organization);
-    organizations.delete.mockResolvedValue(organization);
-    workspaces.create.mockResolvedValue({ id: 'team1' });
-    grant.mockResolvedValue(undefined);
-    membershipAccess.admit.mockImplementation(async (write, undo) => {
-      const entry = await write();
-      try {
-        await grant(entry);
-      } catch (error) {
-        await undo(entry).catch(() => {});
-        throw error;
-      }
-      return entry;
+    grant.mockReset().mockResolvedValue(undefined);
+    organizations = organizationAuthFake({
+      create: async () => organization,
+      delete: async () => organization,
     });
-    events.emitAsync.mockResolvedValue([]);
+    workspaces = workspaceAuthFake({
+      create: async () => workspace,
+      addMember: async () => ({
+        id: 'tm1',
+        teamId: 'team1',
+        userId: 'u1',
+        createdAt: organization.createdAt,
+      }),
+      setActive: async () => workspace,
+    });
+    membershipAccess = membershipAccessPolicyFake({
+      // Behaves as `MembershipAccessPolicy.admit` does (its own spec holds it
+      // to that): write, grant, and undo the write if the grant fails.
+      admit: async (write, undo) => {
+        const entry = await write();
+        try {
+          await grant(entry);
+        } catch (error) {
+          await undo(entry).catch(() => {});
+          throw error;
+        }
+        return entry;
+      },
+    });
+    vi.spyOn(membershipAccess, 'admit');
+    const events = new EventEmitter2();
+    emitAsync = vi.spyOn(events, 'emitAsync').mockResolvedValue([]);
     handler = new CreateOrganizationCommandHandler(
-      organizations as never,
-      workspaces as never,
-      membershipAccessPolicyFake(membershipAccess),
-      events as never,
+      organizations,
+      workspaces,
+      membershipAccess,
+      events,
     );
   });
 
@@ -99,7 +121,7 @@ describe('CreateOrganizationCommandHandler', () => {
   // not a personal workspace, though both get an Unassigned project.
   it('announces the organization it created', async () => {
     await create({ name: 'Acme' });
-    expect(events.emitAsync).toHaveBeenCalledWith(
+    expect(emitAsync).toHaveBeenCalledWith(
       'OrganizationCreatedDomainEvent',
       expect.objectContaining({ aggregateId: 'org1', creatorId: 'u1' }),
     );
@@ -137,7 +159,7 @@ describe('CreateOrganizationCommandHandler', () => {
   });
 
   it('still returns the organization when a listener fails', async () => {
-    events.emitAsync.mockRejectedValue(new Error('listener down'));
+    emitAsync.mockRejectedValue(new Error('listener down'));
     expect(await create({ name: 'Acme' })).toBe('org1');
   });
 });

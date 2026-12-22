@@ -43,11 +43,11 @@ function build(events: ExternalEvent[]) {
     markFailed: vi.fn(),
   };
   const source = {
-    id: 'github',
+    id: 'github' as const,
     accepts: () => true,
     normalize: () => events,
-    resolveTenants: vi.fn().mockResolvedValue(['org-1']),
-  } as unknown as ExternalEventSourcePort;
+    resolveTenants: vi.fn(async () => ['org-1']),
+  } satisfies ExternalEventSourcePort;
   const registry = new ExternalEventSourceRegistry();
   registry.registerAll([source]);
   const handler = new ProcessInboundDeliveryCommandHandler(

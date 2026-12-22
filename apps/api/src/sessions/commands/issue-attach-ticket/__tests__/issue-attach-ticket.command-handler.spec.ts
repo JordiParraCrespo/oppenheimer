@@ -1,8 +1,11 @@
-import type { CacheService } from '@oppenheimer/backend-cache';
 import { AppError } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { hostAccessFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { memoryCacheFake } from '../../../../__tests__/cache-fake.spec-support';
+import {
+  type HostAccessFake,
+  hostAccessFake,
+} from '../../../../hosts/__tests__/hosts-ports.spec-support';
 import { HostErrors } from '../../../../hosts/domain/hosts.errors';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import { AttachTicketFactory } from '../../../application/attach-ticket.factory';
@@ -37,20 +40,20 @@ function session() {
 }
 
 describe('IssueAttachTicketCommandHandler', () => {
-  let hosts: { assertUsable: ReturnType<typeof vi.fn> };
-  let cache: { setIfAbsent: ReturnType<typeof vi.fn> };
+  let hosts: HostAccessFake;
+  let cache: ReturnType<typeof memoryCacheFake>;
   let handler: IssueAttachTicketCommandHandler;
   let work: WorkSessionEntity;
 
   beforeEach(() => {
     work = session();
     const sessions = workSessionRepositoryFake({ findOneById: async () => Some(work) });
-    hosts = { assertUsable: vi.fn().mockResolvedValue({ probedTools: null }) };
-    cache = { setIfAbsent: vi.fn().mockResolvedValue(true) };
+    hosts = hostAccessFake({ assertUsable: async () => ({ probedTools: null }) });
+    cache = memoryCacheFake();
     handler = new IssueAttachTicketCommandHandler(
       new SessionLoaderResolver(sessions),
-      hostAccessFake(hosts),
-      new AttachTicketFactory(cache as unknown as CacheService),
+      hosts,
+      new AttachTicketFactory(cache),
     );
   });
 

@@ -32,7 +32,7 @@ function makeUser(avatarUrl: string | null): UserEntity {
 
 describe('DeleteAvatarCommandHandler', () => {
   let repo: Pick<UserRepositoryPort, 'findOneById' | 'save'>;
-  let avatars: { remove: ReturnType<typeof vi.fn> };
+  let avatars: ReturnType<typeof avatarStorageAdapterFake>;
   const sessionCache = { refreshUser: vi.fn().mockResolvedValue(undefined) };
   let service: DeleteAvatarCommandHandler;
   let user: UserEntity;
@@ -43,10 +43,10 @@ describe('DeleteAvatarCommandHandler', () => {
       findOneById: vi.fn().mockResolvedValue(Some(user)),
       save: vi.fn().mockImplementation(async (entity) => entity),
     };
-    avatars = { remove: vi.fn().mockResolvedValue(undefined) };
+    avatars = avatarStorageAdapterFake({ remove: async () => undefined });
     service = new DeleteAvatarCommandHandler(
       userRepositoryFake(repo),
-      avatarStorageAdapterFake(avatars),
+      avatars,
       sessionCacheFake(sessionCache),
     );
   });
@@ -55,7 +55,7 @@ describe('DeleteAvatarCommandHandler', () => {
     const order: string[] = [];
     vi.mocked(repo.save).mockImplementation(async (entity) => {
       order.push('save');
-      return entity as never;
+      return entity;
     });
     sessionCache.refreshUser.mockImplementation(async () => {
       order.push('refresh');

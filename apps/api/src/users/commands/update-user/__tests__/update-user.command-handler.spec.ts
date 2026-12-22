@@ -50,7 +50,7 @@ describe('UpdateUserCommandHandler', () => {
     const order: string[] = [];
     vi.mocked(repo.save).mockImplementation(async (entity) => {
       order.push('save');
-      return entity as never;
+      return entity;
     });
     sessionCache.refreshUser.mockImplementation(async () => {
       order.push('refresh');

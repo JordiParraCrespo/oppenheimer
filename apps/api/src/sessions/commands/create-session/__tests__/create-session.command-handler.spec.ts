@@ -1,8 +1,12 @@
 import { AppError } from '@oppenheimer/backend-core';
+import type { CreateSessionDto } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { repositoryAccessFake } from '../../../../github/__tests__/github-ports.spec-support';
-import { hostAccessFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
+import {
+  type HostAccessFake,
+  hostAccessFake,
+} from '../../../../hosts/__tests__/hosts-ports.spec-support';
 import { runnerLinkFake } from '../../../../links/__tests__/runner-link.spec-support';
 import type {
   LinkRegistryPort,
@@ -10,6 +14,7 @@ import type {
 } from '../../../../links/application/link-registry.port';
 import type { ParkedFilePort, StagedFile } from '../../../../links/application/parked-file.port';
 import type { StagedFileReaderPort } from '../../../../links/application/staged-file-reader.port';
+import { workspaceLookupFake } from '../../../../organizations/__tests__/organizations-ports.spec-support';
 import { projectLookupFake } from '../../../../projects/__tests__/projects-ports.spec-support';
 import { ProjectEntity } from '../../../../projects/domain/project.entity';
 import { userRepositoryFake } from '../../../../users/__tests__/users-ports.spec-support';
@@ -29,6 +34,7 @@ import { CloudTaskFactory } from '../../../application/cloud-task.factory';
 import { SessionAttachmentsResolver } from '../../../application/session-attachments.resolver';
 import type { SessionDispatchPort } from '../../../application/session-dispatch.port';
 import { SessionLaunchSpecFactory } from '../../../application/session-launch.factory';
+import type { SessionNameProposal } from '../../../application/session-naming.resolver';
 import { SessionPlanFactory } from '../../../application/session-plan.factory';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { CreateSessionCommand } from '../create-session.command';
@@ -74,11 +80,7 @@ function project() {
 
 function launches(cloudFiles: CloudFilesPort): SessionLaunchSpecFactory {
   return new SessionLaunchSpecFactory(
-    {
-      slugOf: vi.fn().mockResolvedValue('jordi'),
-      isMember: vi.fn(),
-      ownedBy: vi.fn().mockResolvedValue([]),
-    },
+    workspaceLookupFake({ slugOf: async () => 'jordi' }),
     sessionLaunchCredentialsFake({ for: vi.fn().mockResolvedValue({}) }),
     new CloudTaskFactory(cloudFiles),
     userRepositoryFake({ findOneById: async () => None }),
@@ -136,10 +138,10 @@ function linksWith(capabilities: RunnerLink['capabilities'] | null): LinkRegistr
 
 describe('CreateSessionCommandHandler', () => {
   let sessions: WorkSessionRepositoryFake;
-  let hosts: { assertUsable: ReturnType<typeof vi.fn> };
+  let hosts: HostAccessFake;
   let dispatch: SessionDispatchPort;
   let plan: SessionPlanFactory;
-  let naming: { propose: ReturnType<typeof vi.fn>; record: ReturnType<typeof vi.fn> };
+  let naming: ReturnType<typeof sessionNamingResolverFake>;
   let store: ReturnType<typeof imageStore>;
   let cloudFiles: ReturnType<typeof cloudStore>;
   let links: LinkRegistryPort;
@@ -153,9 +155,7 @@ describe('CreateSessionCommandHandler', () => {
       findOneByIdempotencyKey: async () => None,
       createIfUnclaimed: async (session) => ({ session, created: true, refused: null }),
     });
-    hosts = {
-      assertUsable: vi.fn().mockResolvedValue({ probedTools: null }),
-    };
+    hosts = hostAccessFake({ assertUsable: async () => ({ probedTools: null }) });
     dispatch = sessionDispatchFake({
       create: vi.fn().mockResolvedValue({ delivered: false, hints: [] }),
     });
@@ -165,10 +165,10 @@ describe('CreateSessionCommandHandler', () => {
       cwdCheckoutIdFor: vi.fn().mockReturnValue(null),
     });
 
-    naming = {
-      propose: vi.fn().mockResolvedValue(null),
-      record: vi.fn().mockResolvedValue(undefined),
-    };
+    naming = sessionNamingResolverFake({
+      propose: async () => null,
+      record: async () => undefined,
+    });
 
     handler = rebuild();
   });
@@ -177,11 +177,11 @@ describe('CreateSessionCommandHandler', () => {
   function rebuild() {
     return new CreateSessionCommandHandler(
       sessions,
-      hostAccessFake(hosts),
+      hosts,
       dispatch,
       plan,
       launches(cloudFiles),
-      sessionNamingResolverFake(naming),
+      naming,
       new SessionAttachmentsResolver(store, links),
       new CloudAttachmentsResolver(store, cloudFiles, new CloudTaskFactory(cloudFiles)),
       links,
@@ -383,15 +383,15 @@ describe('CreateSessionCommandHandler', () => {
   it('checks out several repositories, one directory each, and starts the agent in the first', async () => {
     // The real factory over a fake GitHub: two repositories sharing a short name
     // must not land in one directory, and the agent starts in the one asked first.
+    const found = { name: 'app', private: true, archived: false, pushedAt: null };
     const repositories = {
-      acme: { githubRepoId: 42, fullName: 'acme/app', defaultBranch: 'main' },
-      other: { githubRepoId: 77, fullName: 'other/app', defaultBranch: 'trunk' },
+      acme: { ...found, githubRepoId: 42, fullName: 'acme/app', defaultBranch: 'main' },
+      other: { ...found, githubRepoId: 77, fullName: 'other/app', defaultBranch: 'trunk' },
     };
     plan = new SessionPlanFactory(
       repositoryAccessFake({
-        repositoryOf: vi.fn(async (_scope, _installation, githubRepoId: number) =>
+        repositoryOf: async (_scope, _installation, githubRepoId) =>
           githubRepoId === 42 ? repositories.acme : repositories.other,
-        ),
       }),
       projectLookupFake({ findOneById: vi.fn().mockResolvedValue(Some(project())) }),
     );
@@ -618,8 +618,8 @@ describe('CreateSessionCommandHandler', () => {
    * that log and writing them any other way would be a second truth.
    */
   describe('the launch and the first task', () => {
-    const run = (input: Record<string, unknown>) =>
-      handler.execute(command({ input: { ...INPUT, ...input } as never, idempotencyKey: null }));
+    const run = (input: Partial<CreateSessionDto>) =>
+      handler.execute(command({ input: { ...INPUT, ...input }, idempotencyKey: null }));
 
     function requestPayload() {
       const [, events] = vi.mocked(sessions.createIfUnclaimed).mock.calls[0];
@@ -722,7 +722,7 @@ describe('CreateSessionCommandHandler', () => {
     });
 
     it('names the session from that task, keyed on the entry that carried it', async () => {
-      const proposal = { name: 'Wallet list empty state', source: 'model' };
+      const proposal = { name: 'Wallet list empty state', source: 'model' as const };
       naming.propose.mockResolvedValue(proposal);
 
       await run({ prompt: 'Fix the wallet list empty state' });
@@ -744,9 +744,9 @@ describe('CreateSessionCommandHandler', () => {
       // The model's round trip overlaps the dispatch rather than following it, and
       // the create waits for the proposal — which the resolver bounds by its
       // deadline — so the response carries the name.
-      let answer: (value: unknown) => void = () => {};
+      let answer: (value: SessionNameProposal) => void = () => {};
       naming.propose.mockReturnValue(
-        new Promise((resolve) => {
+        new Promise<SessionNameProposal>((resolve) => {
           answer = resolve;
         }),
       );

@@ -1,10 +1,13 @@
 import { Some } from 'oxide.ts';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
   type WorkSessionRepositoryFake,
   workSessionRepositoryFake,
 } from '../../../__tests__/session-repository.spec-support';
-import { sessionDispatchFake } from '../../../__tests__/sessions-ports.spec-support';
+import {
+  type SessionDispatchFake,
+  sessionDispatchFake,
+} from '../../../__tests__/sessions-ports.spec-support';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
@@ -27,7 +30,7 @@ const APPENDED = { accepted: [], rejected: [], appended: [] };
 
 describe('CloseSessionCommandHandler', () => {
   let sessions: WorkSessionRepositoryFake;
-  let dispatch: { close: ReturnType<typeof vi.fn> };
+  let dispatch: SessionDispatchFake;
   let handler: CloseSessionCommandHandler;
   let work: WorkSessionEntity;
 
@@ -44,11 +47,11 @@ describe('CloseSessionCommandHandler', () => {
       findOneById: async () => Some(work),
       appendEvents: async () => APPENDED,
     });
-    dispatch = { close: vi.fn().mockResolvedValue({ delivered: true, hints: [] }) };
+    dispatch = sessionDispatchFake({ close: async () => ({ delivered: true, hints: [] }) });
     handler = new CloseSessionCommandHandler(
       new SessionLoaderResolver(sessions),
       sessions,
-      sessionDispatchFake(dispatch),
+      dispatch,
     );
   });
 

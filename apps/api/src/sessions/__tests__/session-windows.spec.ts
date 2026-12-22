@@ -1,10 +1,10 @@
 import type { OpenSessionWindowBody } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { hostAccessFake } from '../../hosts/__tests__/hosts-ports.spec-support';
 import type { HostAccessPort } from '../../hosts/application/host-access.port';
 import { SessionLoaderResolver } from '../application/session-loader.resolver';
-import type { SessionWindowOpenOutcome } from '../application/session-windows.port';
+import type { SessionWindowsOutcome } from '../application/session-windows.port';
 import { CloseSessionWindowCommand } from '../commands/close-session-window/close-session-window.command';
 import { CloseSessionWindowCommandHandler } from '../commands/close-session-window/close-session-window.command-handler';
 import { OpenSessionWindowCommand } from '../commands/open-session-window/open-session-window.command';
@@ -13,7 +13,7 @@ import { WorkSessionEntity } from '../domain/work-session.entity';
 import { FindSessionWindowsQuery } from '../queries/find-session-windows/find-session-windows.query';
 import { FindSessionWindowsQueryHandler } from '../queries/find-session-windows/find-session-windows.query-handler';
 import { workSessionRepositoryFake } from './session-repository.spec-support';
-import { sessionWindowsFake } from './sessions-ports.spec-support';
+import { type SessionWindowsFake, sessionWindowsFake } from './sessions-ports.spec-support';
 
 /**
  * The Terminal tab's three calls, at the handlers: each asks the session's own
@@ -32,12 +32,8 @@ const SCOPE = {
 };
 
 describe('session window handlers', () => {
-  let outcome: SessionWindowOpenOutcome;
-  let windows: {
-    list: ReturnType<typeof vi.fn>;
-    open: ReturnType<typeof vi.fn>;
-    close: ReturnType<typeof vi.fn>;
-  };
+  let outcome: SessionWindowsOutcome;
+  let windows: SessionWindowsFake;
   let work: WorkSessionEntity;
   let loader: SessionLoaderResolver;
   let hosts: HostAccessPort;
@@ -52,26 +48,25 @@ describe('session window handlers', () => {
       agent: 'claude-code',
     });
     const sessions = workSessionRepositoryFake({ findOneById: async () => Some(work) });
-    windows = {
-      list: vi.fn(async () => outcome),
-      open: vi.fn(async () => outcome),
-      close: vi.fn(async () => outcome),
-    };
+    windows = sessionWindowsFake({
+      list: async () => outcome,
+      open: async () => outcome,
+      close: async () => outcome,
+    });
     loader = new SessionLoaderResolver(sessions);
-    hosts = hostAccessFake({ assertUsable: vi.fn().mockResolvedValue({}) });
+    hosts = hostAccessFake({ assertUsable: async () => ({ probedTools: null }) });
   });
 
-  const port = () => sessionWindowsFake(windows);
   const list = () =>
-    new FindSessionWindowsQueryHandler(loader, hosts, port()).execute(
+    new FindSessionWindowsQueryHandler(loader, hosts, windows).execute(
       new FindSessionWindowsQuery({ scope: SCOPE, sessionId: work.id }),
     );
   const open = (window: OpenSessionWindowBody = {}) =>
-    new OpenSessionWindowCommandHandler(loader, hosts, port()).execute(
+    new OpenSessionWindowCommandHandler(loader, hosts, windows).execute(
       new OpenSessionWindowCommand({ scope: SCOPE, sessionId: work.id, window }),
     );
   const close = (window: number) =>
-    new CloseSessionWindowCommandHandler(loader, hosts, port()).execute(
+    new CloseSessionWindowCommandHandler(loader, hosts, windows).execute(
       new CloseSessionWindowCommand({ scope: SCOPE, sessionId: work.id, window }),
     );
 
@@ -134,7 +129,7 @@ describe('session window handlers', () => {
   });
 
   it('refuses a second agent on a runner that cannot start one with SESSIONS_060', async () => {
-    outcome = { kind: 'agent_not_supported' };
+    windows.open.mockResolvedValue({ kind: 'agent_not_supported' });
     await expect(open({ agent: 'codex' })).rejects.toMatchObject({ code: 'SESSIONS_060' });
   });
 

@@ -1,4 +1,4 @@
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { describe, expect, it, vi } from 'vitest';
 import { installStateResolverFake } from '../../../__tests__/github-collaborators.spec-support';
 import { githubAppFake } from '../../../__tests__/github-ports.spec-support';
@@ -12,11 +12,10 @@ function build({ configured = true, slug = 'oppenheimer-dev' as string | undefin
   const installState = {
     mint: vi.fn().mockResolvedValue({ state: 'minted-state_nonce-123', expiresAt: EXPIRES }),
   };
-  const config = { get: vi.fn((key: string) => (key === 'githubApp.slug' ? slug : undefined)) };
   const handler = new StartInstallationCommandHandler(
     githubAppFake(github),
     installStateResolverFake(installState),
-    config as unknown as ConfigService,
+    new ConfigService({ 'githubApp.slug': slug }),
   );
   return { handler, installState };
 }

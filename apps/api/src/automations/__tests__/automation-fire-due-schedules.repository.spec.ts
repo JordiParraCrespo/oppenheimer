@@ -1,8 +1,12 @@
-import type { DataSource, Repository } from 'typeorm';
+import type { OutboxService } from '@oppenheimer/backend-ddd';
+import type { EntityManager } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
+import { dataSourceFake } from '../../__tests__/nest-fakes.spec-support';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
-import type { AutomationMapper } from '../automation.mapper';
-import type { AutomationRunMapper } from '../automation-run.mapper';
+import { entityManagerFake, ormRepositoryFake } from '../../__tests__/store-fakes.spec-support';
+import { AutomationMapper } from '../automation.mapper';
+import { AutomationRunMapper } from '../automation-run.mapper';
+import { AutomationTriggerMapper } from '../automation-trigger.mapper';
 import { AutomationOrmEntity } from '../database/automation.orm-entity';
 import { AutomationRepository } from '../database/automation.repository';
 import type { FiringContext } from '../database/automation.repository.port';
@@ -44,20 +48,18 @@ function scheduled(name: string) {
   });
 }
 
-const outside = () => {
-  throw new Error('used a pool connection outside the tick transaction');
-};
-
 /**
- * A DataSource whose only working door is `transaction()`: any statement the
- * tick issued on another pool connection while it holds the claim throws.
+ * The tick's one door is the outbox's transaction: the pool behind the data
+ * source and the injected repository answers nothing, so a statement issued on
+ * another connection while the tick holds its claim throws.
  */
 function harness() {
   const automations = [scheduled('One'), scheduled('Two')];
+  const mapper = new AutomationMapper(new AutomationRunMapper());
+  const stamps = { createdAt: now, updatedAt: now };
   const due = automations.map((automation) => ({
-    id: automation.triggers[0].id,
-    organizationId: automation.organizationId,
-    automationId: automation.id,
+    ...AutomationTriggerMapper.toRecord(automation, automation.triggers[0]),
+    ...stamps,
     nextFireAt: now,
   }));
   const statements: string[] = [];
@@ -76,7 +78,7 @@ function harness() {
     },
     getMany: async () => due,
   };
-  const manager = {
+  const manager = entityManagerFake({
     getRepository: (entity: unknown) => {
       expect(entity).toBe(AutomationTriggerOrmEntity);
       return { createQueryBuilder: () => builder };
@@ -84,15 +86,15 @@ function harness() {
     findBy: async (entity: unknown) => {
       statements.push(`findBy ${(entity as { name: string }).name}`);
       if (entity === AutomationOrmEntity) {
-        return automations.map((automation) => ({
-          id: automation.id,
-          organizationId: automation.organizationId,
-          currentRevisionId: automation.revision.id,
-        }));
+        return automations.map((automation) => ({ ...mapper.toRecord(automation), ...stamps }));
       }
       if (entity === AutomationRevisionOrmEntity) {
-        return automations.map((automation) => ({ id: automation.revision.id }));
+        return automations.map((automation) => ({
+          ...mapper.revisionToRecord(automation),
+          createdAt: now,
+        }));
       }
+      if (entity === AutomationTriggerOrmEntity) return due;
       if (entity === AutomationSettingsOrmEntity) {
         return [{ organizationId: 'org-1', maxRunsPerWorkspaceHour: 3, overlap: 'queue' }];
       }
@@ -109,44 +111,30 @@ function harness() {
       if (sql.includes('INSERT INTO "automation_run"')) return [{ id: 'inserted' }];
       return [];
     },
-  };
-  const dataSource = {
-    transaction: async (work: (m: typeof manager) => Promise<unknown>) => work(manager),
-    get manager() {
-      return outside();
-    },
-    query: outside,
-    getRepository: outside,
-    createQueryBuilder: outside,
-  } as unknown as DataSource;
-  // The outbox's transaction is the tick's: it opens the one the harness
-  // allows, and waking after commit is `OutboxService`'s own concern.
-  const outbox = {
-    transaction: vi.fn((work: (m: typeof manager) => Promise<unknown>) =>
-      dataSource.transaction(work as never),
-    ),
-    stageJob: vi.fn(async () => undefined),
-    stageEvents: vi.fn(async () => undefined),
-  };
-  const mapper = {
-    toDomain: (record: { id: string }) => automations.find((a) => a.id === record.id),
-  } as unknown as AutomationMapper;
-  const runMapper = {
-    toRecord: (run: AutomationRunEntity) => ({ id: run.id }),
-  } as unknown as AutomationRunMapper;
+  });
+  const opened = vi.fn();
+  const stageJob = vi.fn<OutboxService['stageJob']>(async () => undefined);
   const repository = new AutomationRepository(
-    new Proxy({}, { get: outside }) as Repository<AutomationOrmEntity>,
-    dataSource,
-    outboxServiceFake(outbox),
+    ormRepositoryFake(AutomationOrmEntity, {}),
+    dataSourceFake(),
+    outboxServiceFake({
+      // Waking after commit is `OutboxService`'s own concern.
+      transaction: <T>(work: (manager: EntityManager) => Promise<T>) => {
+        opened();
+        return work(manager);
+      },
+      stageJob,
+      stageEvents: async () => undefined,
+    }),
     mapper,
-    runMapper,
+    new AutomationRunMapper(),
   );
-  return { repository, automations, statements, locks, outbox };
+  return { repository, automations, statements, locks, opened, stageJob };
 }
 
 describe('AutomationRepository.fireDueSchedules', () => {
   it('runs the whole tick on its transaction, and counts the runs it queues', async () => {
-    const { repository, automations, statements, locks, outbox } = harness();
+    const { repository, automations, statements, locks, opened, stageJob } = harness();
     const contexts: FiringContext[] = [];
     const queued = await repository.fireDueSchedules(
       now,
@@ -185,10 +173,10 @@ describe('AutomationRepository.fireDueSchedules', () => {
     });
     expect(contexts[1].recent).toEqual({ automation: 0, workspace: 3 });
     expect(queued.map((run) => run.automationId)).toEqual(automations.map((a) => a.id));
-    expect(outbox.transaction).toHaveBeenCalledTimes(1);
-    expect(outbox.stageJob).toHaveBeenCalledTimes(2);
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(stageJob).toHaveBeenCalledTimes(2);
     // Each dispatch carries the tick's correlation id, passed in, not read ambiently.
-    for (const [, job] of outbox.stageJob.mock.calls) expect(job.correlationId).toBe('tick-1');
+    for (const [, job] of stageJob.mock.calls) expect(job.correlationId).toBe('tick-1');
   });
 
   it('takes the firing locks before it counts', async () => {

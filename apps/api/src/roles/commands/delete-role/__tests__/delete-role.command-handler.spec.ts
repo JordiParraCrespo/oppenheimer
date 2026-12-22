@@ -24,15 +24,15 @@ function makeRole(isSystem: boolean): RoleEntity {
 describe('DeleteRoleCommandHandler', () => {
   let service: DeleteRoleCommandHandler;
   let repo: Pick<RoleRepositoryPort, 'findOneById' | 'delete'>;
-  let policy: { assertCanModify: ReturnType<typeof vi.fn> };
+  let policy: ReturnType<typeof roleGrantPolicyFake>;
 
   beforeEach(() => {
     repo = {
       findOneById: vi.fn().mockResolvedValue(Some(makeRole(false))),
       delete: vi.fn().mockResolvedValue(true),
     };
-    policy = { assertCanModify: vi.fn().mockResolvedValue(undefined) };
-    service = new DeleteRoleCommandHandler(roleRepositoryFake(repo), roleGrantPolicyFake(policy));
+    policy = roleGrantPolicyFake({ assertCanModify: async () => undefined });
+    service = new DeleteRoleCommandHandler(roleRepositoryFake(repo), policy);
   });
 
   it("deletes nothing when the actor may not modify the role (another tenant's, or global)", async () => {

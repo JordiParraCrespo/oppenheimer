@@ -14,11 +14,10 @@ import type { HostSettingsPort } from '../../sessions/application/host-settings.
 import { HostRemoteControlResolver } from '../application/host-remote-control.resolver';
 import type { HostRepositoryPort } from '../database/host.repository.port';
 import type { HostEntity } from '../domain/host.entity';
+import { pairedHost } from './host-rows.spec-support';
 import { hostRepositoryFake } from './hosts-ports.spec-support';
 
-function host(id: string, unpairedAt: Date | null = null): HostEntity {
-  return { id, ownerUserId: 'owner-1', unpairedAt } as HostEntity;
-}
+const host = (id: string, unpairedAt: Date | null = null) => pairedHost(id, { unpairedAt });
 
 function harness(options: { hosts: HostEntity[]; remoteControl: boolean | null }) {
   const hosts: Pick<HostRepositoryPort, 'findOneByIdForMachine' | 'findOwnedBySystem'> = {

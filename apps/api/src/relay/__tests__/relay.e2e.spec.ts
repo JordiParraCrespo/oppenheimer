@@ -6,11 +6,13 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Logger } from '@nestjs/common';
-import type { ConfigService } from '@nestjs/config';
-import type { CacheService } from '@oppenheimer/backend-cache';
+import { ConfigService } from '@nestjs/config';
+import { HttpAdapterHost } from '@nestjs/core';
 import { Some } from 'oxide.ts';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
+import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
+import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { scopeResolverFake } from '../../__tests__/platform-fakes.spec-support';
 import { abilityFake } from '../../auth/__tests__/auth-ports.spec-support';
 import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
@@ -32,6 +34,7 @@ import { InProcessLinkRegistry } from '../../links/infrastructure/link-registry.
 import { RelayHostBrowserAdapter } from '../../links/infrastructure/relay-host-browser.adapter';
 import { RelayHostComputerAdapter } from '../../links/infrastructure/relay-host-computer.adapter';
 import type { WorkspaceLookupPort } from '../../organizations/application/workspace-lookup.port';
+import { sessionSpawnFake } from '../../sessions/__tests__/sessions-ports.spec-support';
 import type {
   RecordSessionEventsPort,
   RunnerEventBatch,
@@ -42,16 +45,16 @@ import type {
 } from '../../sessions/application/session-lookup.port';
 import type { SessionReconciliationPort } from '../../sessions/application/session-reconciliation.port';
 import { HostUnpairedDomainEventHandler } from '../application/event-handlers/host-unpaired.domain-event-handler';
-import type { BotHomeLinkProcessor } from '../infrastructure/bot-home-link.processor';
+import { BotHomeLinkProcessor } from '../infrastructure/bot-home-link.processor';
 import { BrowserAttachGateway } from '../infrastructure/browser-attach.gateway';
 import { CredentialsProcessor } from '../infrastructure/credentials.processor';
 import { DesktopAttachGateway } from '../infrastructure/desktop-attach.gateway';
 import { RelayEventsProcessor } from '../infrastructure/relay-events.processor';
 import { RelayUpgradeGateway } from '../infrastructure/relay-upgrade.gateway';
 import { RunnerLinkGateway } from '../infrastructure/runner-link.gateway';
-import type { SessionSpawnProcessor } from '../infrastructure/session-spawn.processor';
-import type { TelegramLinkProcessor } from '../infrastructure/telegram-link.processor';
-import type { WhatsappLinkProcessor } from '../infrastructure/whatsapp-link.processor';
+import { SessionSpawnProcessor } from '../infrastructure/session-spawn.processor';
+import { TelegramLinkProcessor } from '../infrastructure/telegram-link.processor';
+import { WhatsappLinkProcessor } from '../infrastructure/whatsapp-link.processor';
 
 /** The owner's remote control switch, sent at each hello; nothing here reads what it sends. */
 const remoteControl: HostRemoteControlPort = {
@@ -164,22 +167,18 @@ async function boot(): Promise<World> {
     findOneByIdForMachine: vi.fn().mockResolvedValue(Some(host)),
   });
   const tickets = new Map<string, AttachTicket>();
-  const cache = {
-    setIfAbsent: vi.fn().mockResolvedValue(true),
-    take: vi.fn(async (key: string) => {
-      const value = tickets.get(key);
-      tickets.delete(key);
-      return value;
-    }),
-  } as unknown as CacheService;
-  const config = {
-    get: (key: string) =>
-      ({
-        'hosts.controlPlaneUrl': origin,
-        'hosts.signingKeyFingerprint': CP_FINGERPRINT,
-        'app.frontendUrl': 'http://localhost:3000',
-      })[key],
-  } as unknown as ConfigService;
+  const cache = memoryCacheFake();
+  cache.setIfAbsent.mockResolvedValue(true);
+  cache.take.mockImplementation(async (key) => {
+    const value = tickets.get(key);
+    tickets.delete(key);
+    return value;
+  });
+  const config = new ConfigService({
+    'hosts.controlPlaneUrl': origin,
+    'hosts.signingKeyFingerprint': CP_FINGERPRINT,
+    'app.frontendUrl': 'http://localhost:3000',
+  });
 
   const batches: RunnerEventBatch[] = [];
   const events: RecordSessionEventsPort = {
@@ -231,13 +230,13 @@ async function boot(): Promise<World> {
       hostKeyFake({ publicKeyOf: vi.fn() }),
       owners,
     ),
-    {} as SessionSpawnProcessor,
+    new SessionSpawnProcessor(sessionSpawnFake()),
     config,
     replies,
-    {} as WhatsappLinkProcessor,
-    {} as TelegramLinkProcessor,
+    new WhatsappLinkProcessor(commandBusFake()),
+    new TelegramLinkProcessor(commandBusFake()),
     new InProcessLinkStreams(),
-    {} as BotHomeLinkProcessor,
+    new BotHomeLinkProcessor(commandBusFake()),
   );
   const browsers = new BrowserAttachGateway(
     cache,
@@ -262,7 +261,7 @@ async function boot(): Promise<World> {
     owners,
     flagEvaluatorFake({ isEnabled: () => true }),
   );
-  new RelayUpgradeGateway({} as never, runners, browsers, desktops).mount(server);
+  new RelayUpgradeGateway(new HttpAdapterHost(), runners, browsers, desktops).mount(server);
 
   const log: string[] = [];
   const runner = spawn(join(bin, 'runner'), ['run'], {

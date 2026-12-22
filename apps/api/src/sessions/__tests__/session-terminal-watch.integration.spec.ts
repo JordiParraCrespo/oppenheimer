@@ -32,7 +32,7 @@ describe('sessions: terminal watches (integration)', () => {
 
   const outbox = () =>
     outboxServiceFake({
-      transaction: (work: (manager: EntityManager) => Promise<unknown>) =>
+      transaction: <T>(work: (manager: EntityManager) => Promise<T>) =>
         dataSource.transaction(work),
       stageEvents: async () => undefined,
     });

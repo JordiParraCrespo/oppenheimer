@@ -1,7 +1,7 @@
 import { createHash, createHmac } from 'node:crypto';
 import { Logger } from '@nestjs/common';
-import type { ConfigService } from '@nestjs/config';
-import type { EventEmitter2 } from '@nestjs/event-emitter';
+import { ConfigService } from '@nestjs/config';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { describe, expect, it, vi } from 'vitest';
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { githubInstallationRepositoryFake } from '../../../__tests__/github-ports.spec-support';
@@ -31,18 +31,17 @@ function build(result: InstallationStatusChangeResult = 'applied') {
     applyStatusChange: vi.fn().mockResolvedValue(result),
   } satisfies Pick<GithubInstallationRepositoryPort, 'applyStatusChange'>;
 
-  const configService = {
-    get: (key: string) => (key === 'githubApp.webhookSecret' ? SECRET : undefined),
-  } as ConfigService;
+  const configService = new ConfigService({ 'githubApp.webhookSecret': SECRET });
 
   const commandBus = { execute: vi.fn().mockResolvedValue('stored') };
-  const events = { emitAsync: vi.fn().mockResolvedValue([]) };
+  const emitter = new EventEmitter2();
+  const events = { emitAsync: vi.spyOn(emitter, 'emitAsync').mockResolvedValue([]) };
 
   const handler = new HandleGithubWebhookCommandHandler(
     githubInstallationRepositoryFake(installations),
     configService,
     commandBusFake(commandBus.execute),
-    events as unknown as EventEmitter2,
+    emitter,
   );
 
   return { handler, installations, commandBus, events };

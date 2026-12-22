@@ -1,7 +1,10 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { hostAccessFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
+import {
+  type HostAccessFake,
+  hostAccessFake,
+} from '../../../../hosts/__tests__/hosts-ports.spec-support';
 import { HostErrors } from '../../../../hosts/domain/hosts.errors';
 import { projectLookupFake } from '../../../../projects/__tests__/projects-ports.spec-support';
 import { ProjectEntity } from '../../../../projects/domain/project.entity';
@@ -10,7 +13,10 @@ import {
   workSessionRepositoryFake,
 } from '../../../__tests__/session-repository.spec-support';
 import { sessionLaunchSpecFactoryFake } from '../../../__tests__/sessions-collaborators.spec-support';
-import { sessionDispatchFake } from '../../../__tests__/sessions-ports.spec-support';
+import {
+  type SessionDispatchFake,
+  sessionDispatchFake,
+} from '../../../__tests__/sessions-ports.spec-support';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
@@ -60,8 +66,8 @@ function project() {
 
 describe('RestartSessionCommandHandler', () => {
   let sessions: WorkSessionRepositoryFake;
-  let hosts: { assertUsable: ReturnType<typeof vi.fn> };
-  let dispatch: { restart: ReturnType<typeof vi.fn> };
+  let hosts: HostAccessFake;
+  let dispatch: SessionDispatchFake;
   let handler: RestartSessionCommandHandler;
   let work: WorkSessionEntity;
 
@@ -74,16 +80,18 @@ describe('RestartSessionCommandHandler', () => {
     const projects = projectLookupFake({
       findOneById: vi.fn().mockResolvedValue(Some(project())),
     });
-    hosts = { assertUsable: vi.fn().mockResolvedValue({ probedTools: null }) };
-    dispatch = { restart: vi.fn().mockResolvedValue({ delivered: true, hints: [] }) };
-    const launches = { build: vi.fn().mockResolvedValue({}) };
+    hosts = hostAccessFake({ assertUsable: async () => ({ probedTools: null }) });
+    dispatch = sessionDispatchFake({ restart: async () => ({ delivered: true, hints: [] }) });
+    const launches = sessionLaunchSpecFactoryFake({
+      build: async () => ({ organizationSlug: 'acme', workspaceId: 'org-acme' }),
+    });
     handler = new RestartSessionCommandHandler(
       new SessionLoaderResolver(sessions),
       sessions,
       projects,
-      hostAccessFake(hosts),
-      sessionDispatchFake(dispatch),
-      sessionLaunchSpecFactoryFake(launches),
+      hosts,
+      dispatch,
+      launches,
     );
   });
 

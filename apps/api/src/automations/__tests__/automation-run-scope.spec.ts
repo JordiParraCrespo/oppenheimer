@@ -1,21 +1,18 @@
-import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { DataSource, Repository } from 'typeorm';
+import { type AccessScope, emptyScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
+import { dataSourceFake } from '../../__tests__/nest-fakes.spec-support';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
-import type { AutomationRunMapper } from '../automation-run.mapper';
+import { ormRepositoryFake } from '../../__tests__/store-fakes.spec-support';
+import { AutomationRunMapper } from '../automation-run.mapper';
 import { AutomationResource } from '../automations.resource';
-import type { AutomationRunOrmEntity } from '../database/automation-run.orm-entity';
+import { AutomationRunOrmEntity } from '../database/automation-run.orm-entity';
 import { AutomationRunRepository, runTenantPredicate } from '../database/automation-run.repository';
 
 function scope(overrides: Partial<AccessScope> = {}): AccessScope {
   return {
-    userId: 'user-1',
-    organizationId: 'org-1',
-    teamIds: [],
-    grants: new Map(),
-    bypass: false,
+    ...emptyScope('user-1', 'org-1'),
     ...overrides,
-  } as AccessScope;
+  };
 }
 
 describe('the runs list tenant predicate', () => {
@@ -56,13 +53,15 @@ describe('the runs page', () => {
   function repository(grouped: { status: string; count: string }[]) {
     const query = vi
       .fn()
-      .mockResolvedValueOnce([{ id: 'run-1' }])
+      .mockResolvedValueOnce([
+        { id: 'run-1', status: 'completed', outcome: 'dispatched', cause: 'schedule' },
+      ])
       .mockResolvedValueOnce(grouped);
     const runs = new AutomationRunRepository(
-      {} as Repository<AutomationRunOrmEntity>,
-      { query } as unknown as DataSource,
+      ormRepositoryFake(AutomationRunOrmEntity, {}),
+      dataSourceFake({ query }),
       outboxServiceFake(),
-      { readModelOf: (row: unknown) => row } as unknown as AutomationRunMapper,
+      new AutomationRunMapper(),
     );
     return { runs, query };
   }
@@ -92,7 +91,9 @@ describe('the runs page', () => {
     const [countsSql, countsValues] = query.mock.calls[1];
     expect(countsSql).toContain('GROUP BY "status"');
     expect(countsValues).toEqual([since, 'org-1']);
-    expect(page.items).toEqual([{ id: 'run-1' }]);
+    expect(page.items).toEqual([
+      expect.objectContaining({ id: 'run-1', status: 'completed', cause: 'schedule' }),
+    ]);
   });
 
   it('totals the requested statuses and counts the listed ones, from one grouping', async () => {

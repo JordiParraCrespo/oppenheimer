@@ -1,28 +1,18 @@
-import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { describe, expect, it, vi } from 'vitest';
-import type { FlagEvaluatorPort } from '../application/flag-evaluator.port';
+import { describe, expect, it } from 'vitest';
+import { httpContext } from '../../__tests__/http-context.spec-support';
 import { FeatureFlagErrors } from '../domain/feature-flags.errors';
 import { FeatureFlagGuard, REQUIRE_FLAG_KEY } from '../guards/feature-flag.guard';
 import { flagEvaluatorFake } from './feature-flags-ports.spec-support';
 
-function contextFor(handler: () => void, request: object): ExecutionContext {
-  return {
-    getHandler: () => handler,
-    getClass: () => class {},
-    switchToHttp: () => ({ getRequest: () => request }),
-  } as unknown as ExecutionContext;
-}
+const contextFor = (handler: () => void, request: object) => httpContext(request, { handler });
 
 /** An evaluator that turns the flag on for one organization only. */
 function guardFor(organizationId: string) {
-  const evaluator: Pick<FlagEvaluatorPort, 'isEnabled'> = {
-    isEnabled: vi.fn((_key, context) => context.organizationId === organizationId),
-  };
-  return {
-    guard: new FeatureFlagGuard(new Reflector(), flagEvaluatorFake(evaluator)),
-    evaluator,
-  };
+  const evaluator = flagEvaluatorFake({
+    isEnabled: (_key, context) => context.organizationId === organizationId,
+  });
+  return { guard: new FeatureFlagGuard(new Reflector(), evaluator), evaluator };
 }
 
 describe('FeatureFlagGuard', () => {

@@ -1,4 +1,4 @@
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { describe, expect, it } from 'vitest';
 import { RunnerReleaseConfig } from '../runner-release.config';
 
@@ -7,7 +7,7 @@ const DIGEST = 'ab'.repeat(32);
 const ACCOUNT = 'c83139e2-3c58-4a05-9cac-0ed47648f19b';
 
 function release(overrides: Record<string, unknown> = {}): RunnerReleaseConfig {
-  const values: Record<string, unknown> = {
+  const values = {
     'hosts.controlPlaneUrl': 'https://app.oppenheimer.dev',
     'hosts.releaseBaseUrl': 'https://get.oppenheimer.dev/releases',
     'hosts.releaseChannel': 'stable',
@@ -15,7 +15,7 @@ function release(overrides: Record<string, unknown> = {}): RunnerReleaseConfig {
     'hosts.installSha256': DIGEST,
     ...overrides,
   };
-  return new RunnerReleaseConfig({ get: (key: string) => values[key] } as unknown as ConfigService);
+  return new RunnerReleaseConfig(new ConfigService(values));
 }
 
 describe('RunnerReleaseConfig.installCommandFor', () => {

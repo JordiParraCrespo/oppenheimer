@@ -1,7 +1,7 @@
-import type { CacheService } from '@oppenheimer/backend-cache';
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { memoryCacheFake } from '../../../../__tests__/cache-fake.spec-support';
 import { githubUserGrantResolverFake } from '../../../__tests__/github-collaborators.spec-support';
 import {
   githubAppFake,
@@ -72,24 +72,6 @@ interface Rows {
 /** A state minted for `ana` in `org-acme`, seeded into every `build()`. */
 const STATE = 'the-install-state-nonce';
 
-/** `setIfAbsent` / `take` over a Map: the two semantics the resolver relies on. */
-function memoryCache() {
-  const store = new Map<string, unknown>();
-  return {
-    store,
-    setIfAbsent: vi.fn(async (key: string, value: unknown) => {
-      if (store.has(key)) return false;
-      store.set(key, value);
-      return true;
-    }),
-    take: vi.fn(async (key: string) => {
-      const value = store.get(key);
-      store.delete(key);
-      return value;
-    }),
-  };
-}
-
 function build(rows: Rows = {}) {
   const installations = {
     insert: vi.fn().mockImplementation(() => {
@@ -134,9 +116,9 @@ function build(rows: Rows = {}) {
     'keep'
   >;
 
-  const cache = memoryCache();
-  cache.store.set(`${INSTALL_STATE_PREFIX}${STATE}`, { userId: 'ana', organizationId: 'org-acme' });
-  const installState = new InstallStateResolver(cache as unknown as CacheService);
+  const cache = memoryCacheFake();
+  void cache.set(`${INSTALL_STATE_PREFIX}${STATE}`, { userId: 'ana', organizationId: 'org-acme' });
+  const installState = new InstallStateResolver(cache);
 
   const handler = new ConnectInstallationCommandHandler(
     githubInstallationRepositoryFake(installations),
@@ -202,7 +184,7 @@ describe('the install state', () => {
     const subject = build({ visible: [] });
 
     await expect(subject.handler.execute(command())).rejects.toMatchObject({ code: 'GITHUB_004' });
-    expect(subject.cache.store.size).toBe(0);
+    expect(await subject.cache.get(`${INSTALL_STATE_PREFIX}${STATE}`)).toBeUndefined();
   });
 });
 

@@ -2,6 +2,7 @@ import type { FeatureFlagKey, FeatureFlagValueOf } from '@oppenheimer/shared/fea
 import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
 import type { FlagEvaluatorPort } from '../application/flag-evaluator.port';
+import type { FeatureFlagRepositoryPort } from '../database/feature-flag.repository.port';
 import { type FlagSegmentRepositoryPort } from '../database/flag-segment.repository.port';
 
 export type FlagEvaluatorFake = PortFake<FlagEvaluatorPort, 'valueOf'>;
@@ -27,6 +28,24 @@ export function flagEvaluatorFake(
     ),
     valueOf: <K extends FeatureFlagKey>(key: K): FeatureFlagValueOf<K> =>
       values[key] ?? fake.unexpected('valueOf')(),
+  });
+}
+
+export type FeatureFlagRepositoryFake = PortFake<FeatureFlagRepositoryPort, 'serialized'>;
+
+export function featureFlagRepositoryFake(
+  answers: Partial<FeatureFlagRepositoryPort> = {},
+): FeatureFlagRepositoryFake {
+  const fake = fakeOf<FeatureFlagRepositoryPort>('FeatureFlagRepositoryPort');
+  return fake.track({
+    findOneByKey: vi.fn(answers.findOneByKey ?? fake.unexpected('findOneByKey')),
+    findAll: vi.fn(answers.findAll ?? fake.unexpected('findAll')),
+    save: vi.fn(answers.save ?? fake.unexpected('save')),
+    fingerprint: vi.fn(answers.fingerprint ?? fake.unexpected('fingerprint')),
+    serialized: answers.serialized ?? fake.unexpected('serialized'),
+    insert: vi.fn(answers.insert ?? fake.unexpected('insert')),
+    delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
+    findOneById: vi.fn(answers.findOneById ?? fake.unexpected('findOneById')),
   });
 }
 

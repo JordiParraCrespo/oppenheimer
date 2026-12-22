@@ -3,7 +3,9 @@ import { vi } from 'vitest';
 import { fakeOf } from '../../__tests__/port-fake.spec-support';
 import { turnCredentialsFake } from '../../bots/__tests__/bots-ports.spec-support';
 import { PolishModelResolver } from '../application/polish-model.resolver';
+import { SpeechProviderRegistry } from '../application/speech-provider.registry';
 import { VoicePolishResolver } from '../application/voice-polish.resolver';
+import { VoiceTranscriptionResolver } from '../application/voice-transcription.resolver';
 import { polishLlmFake } from './voice-ports.spec-support';
 
 /**
@@ -17,6 +19,15 @@ export function voicePolishResolverFake(answers: Partial<VoicePolishResolver> = 
   return fake.track(
     Object.assign(new VoicePolishResolver(polishLlmFake(), new ConfigService({})), {
       polish: vi.fn(answers.polish ?? fake.unexpected('polish')),
+    }),
+  );
+}
+
+export function voiceTranscriptionResolverFake(answers: Partial<VoiceTranscriptionResolver> = {}) {
+  const fake = fakeOf<VoiceTranscriptionResolver>('VoiceTranscriptionResolver');
+  return fake.track(
+    Object.assign(new VoiceTranscriptionResolver(new SpeechProviderRegistry([])), {
+      hear: vi.fn(answers.hear ?? fake.unexpected('hear')),
     }),
   );
 }

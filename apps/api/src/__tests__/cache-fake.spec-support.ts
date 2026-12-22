@@ -10,13 +10,21 @@ import { vi } from 'vitest';
 class MemoryCache extends CacheService {
   private readonly entries = new Map<string, string>();
 
-  async get<T>(key: string): Promise<T | undefined> {
+  /**
+   * What the methods below read through: one public method calling another
+   * would show on the spies as a call the code under test never made.
+   */
+  private read<T>(key: string): T | undefined {
     const stored = this.entries.get(key);
     return stored === undefined ? undefined : JSON.parse(stored);
   }
 
+  async get<T>(key: string): Promise<T | undefined> {
+    return this.read<T>(key);
+  }
+
   async mget<T>(keys: string[]): Promise<(T | undefined)[]> {
-    return Promise.all(keys.map((key) => this.get<T>(key)));
+    return keys.map((key) => this.read<T>(key));
   }
 
   async set<T>(key: string, value: T): Promise<void> {
@@ -28,10 +36,10 @@ class MemoryCache extends CacheService {
   }
 
   async getOrSet<T>(key: string, _ttlSeconds: number, load: () => Promise<T>): Promise<T> {
-    const cached = await this.get<T>(key);
+    const cached = this.read<T>(key);
     if (cached !== undefined) return cached;
     const loaded = await load();
-    await this.set(key, loaded);
+    this.entries.set(key, JSON.stringify(loaded));
     return loaded;
   }
 
@@ -42,19 +50,19 @@ class MemoryCache extends CacheService {
   }
 
   async take<T>(key: string): Promise<T | undefined> {
-    const stored = await this.get<T>(key);
+    const stored = this.read<T>(key);
     this.entries.delete(key);
     return stored;
   }
 
   async setMax(key: string, value: number): Promise<number> {
-    const kept = Math.max((await this.get<number>(key)) ?? value, value);
+    const kept = Math.max(this.read<number>(key) ?? value, value);
     this.entries.set(key, JSON.stringify(kept));
     return kept;
   }
 
   async incrementBy(key: string, by: number): Promise<number> {
-    const sum = ((await this.get<number>(key)) ?? 0) + by;
+    const sum = (this.read<number>(key) ?? 0) + by;
     this.entries.set(key, JSON.stringify(sum));
     return sum;
   }

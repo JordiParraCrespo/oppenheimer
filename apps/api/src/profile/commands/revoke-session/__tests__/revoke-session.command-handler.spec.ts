@@ -30,16 +30,13 @@ function command(overrides: Partial<ConstructorParameters<typeof RevokeSessionCo
 
 describe('RevokeSessionCommandHandler', () => {
   let sessions: Pick<SessionReaderPort, 'findOneById'>;
-  let profileAuth: { revokeSession: ReturnType<typeof vi.fn> };
+  let profileAuth: ReturnType<typeof profileAuthGatewayFake>;
   let service: RevokeSessionCommandHandler;
 
   beforeEach(() => {
     sessions = { findOneById: vi.fn().mockResolvedValue(Some(OWNED)) };
-    profileAuth = { revokeSession: vi.fn().mockResolvedValue(undefined) };
-    service = new RevokeSessionCommandHandler(
-      sessionReaderFake(sessions),
-      profileAuthGatewayFake(profileAuth),
-    );
+    profileAuth = profileAuthGatewayFake({ revokeSession: async () => undefined });
+    service = new RevokeSessionCommandHandler(sessionReaderFake(sessions), profileAuth);
   });
 
   it('revokes by the token it looked up, never one supplied by the caller', async () => {

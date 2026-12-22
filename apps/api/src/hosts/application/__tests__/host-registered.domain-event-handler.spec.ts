@@ -1,7 +1,7 @@
-import type { ConfigService } from '@nestjs/config';
-import type { Queue } from 'bullmq';
+import { ConfigService } from '@nestjs/config';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { queueFake } from '../../../__tests__/store-fakes.spec-support';
 import { userRepositoryFake } from '../../../users/__tests__/users-ports.spec-support';
 import { HostRegisteredDomainEventHandler } from '../event-handlers/host-registered.domain-event-handler';
 
@@ -20,10 +20,10 @@ function handler(options: { owner?: boolean; frontendUrl?: string } = {}) {
       .fn()
       .mockResolvedValue(options.owner === false ? None : Some({ email: 'jordi@example.com' })),
   });
-  const queue = { add: vi.fn().mockResolvedValue(undefined) } as unknown as Queue;
+  const queue = queueFake({ add: vi.fn().mockResolvedValue(undefined) });
   const frontendUrl =
     'frontendUrl' in options ? options.frontendUrl : 'https://app.oppenheimer.dev';
-  const config = { get: () => frontendUrl } as unknown as ConfigService;
+  const config = new ConfigService({ 'app.frontendUrl': frontendUrl });
   return { subject: new HostRegisteredDomainEventHandler(users, queue, config), queue, users };
 }
 

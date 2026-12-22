@@ -7,8 +7,11 @@
  * `OutboxService`'s, covered by the outbox integration suite.
  */
 
+import { getQueueToken } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { ModuleRef } from '@nestjs/core';
+import { Test } from '@nestjs/testing';
 import type { OutboxBacklog } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -18,7 +21,7 @@ import { BacklogMetricsSampler, QUEUE_STATES } from '../infrastructure/backlog-m
 const gauge = () => ({ set: vi.fn() });
 const INTERVAL_MS = 15_000;
 
-function sampler(options: {
+async function sampler(options: {
   token?: string;
   queueFails?: boolean;
   oldest?: Date | null;
@@ -44,14 +47,13 @@ function sampler(options: {
         (async () => ({ pending: 4, failed: 5, oldestPendingAt: options.oldest ?? null })),
     ),
   };
-  const moduleRef = {
-    get: vi.fn((token: string) => {
-      if (options.missingQueue && String(token).includes(options.missingQueue)) {
-        throw new Error(`Nest could not find ${String(token)} element`);
-      }
-      return queue;
-    }),
-  };
+  const testing = await Test.createTestingModule({
+    providers: Object.values(QUEUE_NAMES)
+      .filter((name) => name !== options.missingQueue)
+      .map((name) => ({ provide: getQueueToken(name), useValue: queue })),
+  }).compile();
+  const moduleRef = testing.get(ModuleRef);
+  vi.spyOn(moduleRef, 'get');
   const config = new ConfigService({
     health: { metricsToken: options.token, metricsSampleIntervalMs: INTERVAL_MS },
   });
@@ -62,7 +64,7 @@ function sampler(options: {
     gauges.success,
     gauges.timestamp,
     outboxServiceFake(outbox),
-    moduleRef as never,
+    moduleRef,
     config,
   );
   return { instance, gauges, queue, outbox, moduleRef };
@@ -72,9 +74,9 @@ describe('backlog metrics', () => {
   vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
   afterEach(() => vi.useRealTimers());
 
-  it('resolves every queue but samples nothing without METRICS_TOKEN', () => {
+  it('resolves every queue but samples nothing without METRICS_TOKEN', async () => {
     vi.useFakeTimers();
-    const { instance, moduleRef, outbox } = sampler({});
+    const { instance, moduleRef, outbox } = await sampler({});
 
     instance.onApplicationBootstrap();
 
@@ -83,8 +85,8 @@ describe('backlog metrics', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('fails the boot naming a queue that is not registered', () => {
-    const { instance } = sampler({ missingQueue: QUEUE_NAMES.AUTOMATION_RUNS });
+  it('fails the boot naming a queue that is not registered', async () => {
+    const { instance } = await sampler({ missingQueue: QUEUE_NAMES.AUTOMATION_RUNS });
 
     expect(() => instance.onApplicationBootstrap()).toThrow(
       `queue "${QUEUE_NAMES.AUTOMATION_RUNS}" is not registered`,
@@ -93,7 +95,7 @@ describe('backlog metrics', () => {
 
   it('reads every queue in every state and the outbox, then reports success', async () => {
     vi.useFakeTimers({ now: new Date('2026-10-08T12:00:00Z') });
-    const { instance, gauges, queue, outbox } = sampler({
+    const { instance, gauges, queue, outbox } = await sampler({
       oldest: new Date('2026-10-08T11:59:00Z'),
     });
     instance.onApplicationBootstrap();
@@ -113,7 +115,7 @@ describe('backlog metrics', () => {
   });
 
   it('keeps the last values of a source that fails and says it failed', async () => {
-    const { instance, gauges } = sampler({ queueFails: true });
+    const { instance, gauges } = await sampler({ queueFails: true });
     instance.onApplicationBootstrap();
     for (const g of Object.values(gauges)) g.set.mockClear();
 
@@ -126,7 +128,7 @@ describe('backlog metrics', () => {
   });
 
   it('sets no outbox gauge from a failed read, so the three never disagree', async () => {
-    const { instance, gauges } = sampler({
+    const { instance, gauges } = await sampler({
       backlog: async () => {
         throw new Error('connection terminated');
       },
@@ -140,7 +142,7 @@ describe('backlog metrics', () => {
   });
 
   it('reports an empty outbox as zero age, not a missing series', async () => {
-    const { instance, gauges } = sampler({ oldest: null });
+    const { instance, gauges } = await sampler({ oldest: null });
 
     await instance.sample();
 
@@ -151,7 +153,7 @@ describe('backlog metrics', () => {
     vi.useFakeTimers();
     let release: () => void = () => {};
     let calls = 0;
-    const { instance, outbox } = sampler({
+    const { instance, outbox } = await sampler({
       token: 'x'.repeat(32),
       backlog: () => {
         calls += 1;

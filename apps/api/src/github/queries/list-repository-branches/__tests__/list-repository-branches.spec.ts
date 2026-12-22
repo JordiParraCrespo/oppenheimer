@@ -1,8 +1,8 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { type CacheService, RedisCacheService } from '@oppenheimer/backend-cache';
-import type Redis from 'ioredis';
+import { RedisCacheService } from '@oppenheimer/backend-cache';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { redisFake } from '../../../../__tests__/store-fakes.spec-support';
 import {
   githubAppFake,
   githubInstallationRepositoryFake,
@@ -107,7 +107,7 @@ function replica(redis: object, github: ReturnType<typeof fakeGithub>) {
   return new ListRepositoryBranchesQueryHandler(
     githubInstallationRepositoryFake(installations),
     githubAppFake(github),
-    new RedisCacheService(redis as unknown as Redis) as unknown as CacheService,
+    new RedisCacheService(redisFake(redis)),
   );
 }
 

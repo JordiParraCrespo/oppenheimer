@@ -1,6 +1,8 @@
 import { ResourceRegistry } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
+import { ormRepositoryFake } from '../../../__tests__/store-fakes.spec-support';
 import { TeamOrmEntity } from '../../../organizations/database/team.orm-entity';
+import { TeamMemberOrmEntity } from '../../../organizations/database/team-member.orm-entity';
 import { userRoleRepositoryFake } from '../../../roles/__tests__/roles-ports.spec-support';
 import { accessGrantRepositoryFake } from '../../__tests__/authz-ports.spec-support';
 import { ScopeResolver } from '../scope.resolver';
@@ -22,7 +24,9 @@ function resolverWith() {
     select: vi.fn(() => teamQuery),
     getRawMany: vi.fn().mockResolvedValue([{ teamId: 'team-1' }]),
   };
-  const teamMembers = { createQueryBuilder: vi.fn(() => teamQuery) };
+  const teamMembers = ormRepositoryFake(TeamMemberOrmEntity, {
+    createQueryBuilder: vi.fn(() => teamQuery),
+  });
   const grants = {
     findActiveForPrincipals: vi.fn().mockResolvedValue([grant('Project', 'project-1')]),
   };
@@ -30,17 +34,23 @@ function resolverWith() {
   const registry = new ResourceRegistry();
   registry.register({
     subject: 'Project',
+    label: 'Projects',
+    group: 'control-plane',
+    actions: [{ name: 'read' }],
     keys: { organization: 'organizationId', owner: 'ownerUserId' },
     scopes: ['own', 'grant'],
-  } as never);
+  });
   // A person's own rows: no organization key, like a host.
   registry.register({
     subject: 'Host',
+    label: 'Hosts',
+    group: 'control-plane',
+    actions: [{ name: 'read' }],
     keys: { owner: 'ownerUserId' },
     scopes: ['own', 'grant'],
-  } as never);
+  });
   const resolver = new ScopeResolver(
-    teamMembers as never,
+    teamMembers,
     accessGrantRepositoryFake(grants),
     userRoleRepositoryFake(userRoles),
     registry,

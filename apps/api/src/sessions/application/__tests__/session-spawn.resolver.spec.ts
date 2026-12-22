@@ -3,6 +3,7 @@ import { scopeResolverFake } from '../../../__tests__/platform-fakes.spec-suppor
 import { workspaceLookupFake } from '../../../organizations/__tests__/organizations-ports.spec-support';
 import 'reflect-metadata';
 
+import { emptyScope } from '@oppenheimer/backend-authz';
 import type { SessionSpawnMessage } from '@oppenheimer/shared/protocol';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
@@ -69,7 +70,7 @@ function harness(rows: WorkSessionEntity[], runningChildren = 0) {
     countRunningChildrenForMachine: async () => runningChildren,
   });
   const scopes = scopeResolverFake({
-    resolve: vi.fn(async () => ({ userId: 'owner', organizationId: 'org' })),
+    resolve: async () => emptyScope('owner', 'org'),
   });
   const workspaces = workspaceLookupFake({ isMember: vi.fn(async () => true) });
   const execute = vi.fn(async (_command: CreateSessionCommand) => ({

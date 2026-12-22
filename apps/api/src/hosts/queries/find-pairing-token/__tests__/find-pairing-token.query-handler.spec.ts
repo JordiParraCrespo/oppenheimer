@@ -2,7 +2,6 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { linkRegistryFake } from '../../../../links/__tests__/links-ports.spec-support';
-import type { LinkRegistryPort } from '../../../../links/application/link-registry.port';
 import {
   hostPairingTokenRepositoryFake,
   hostRepositoryFake,
@@ -80,10 +79,7 @@ describe('FindPairingTokenQueryHandler', () => {
     handler = new FindPairingTokenQueryHandler(
       hostPairingTokenRepositoryFake(tokens),
       hostRepositoryFake(hosts),
-      new HostReadResolver(
-        registry,
-        linkRegistryFake({ find: () => undefined } as Pick<LinkRegistryPort, 'find'>),
-      ),
+      new HostReadResolver(registry, linkRegistryFake({ find: () => undefined })),
     );
   });
 

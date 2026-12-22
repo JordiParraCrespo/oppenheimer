@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
-import type { AccessScope } from '@oppenheimer/backend-authz';
+import { type AccessScope, emptyScope } from '@oppenheimer/backend-authz';
 import { AUTOMATION_RUN_STATUSES, type AutomationRunStatus } from '@oppenheimer/shared/automations';
 import { Some } from 'oxide.ts';
 import { DataSource, type EntityManager } from 'typeorm';
@@ -68,21 +68,15 @@ describe('automations: firing under the caps, and the runs list (integration)', 
    * dispatch inserts nothing, and there is no relay to wake.
    */
   const outbox = outboxServiceFake({
-    transaction: (work: (manager: EntityManager) => Promise<unknown>) =>
-      dataSource.transaction(work),
+    transaction: <T>(work: (manager: EntityManager) => Promise<T>) => dataSource.transaction(work),
     stageJob: async () => undefined,
     stageEvents: async () => undefined,
   });
 
-  const scope = (overrides: Partial<AccessScope> = {}): AccessScope =>
-    ({
-      userId,
-      organizationId,
-      teamIds: [],
-      grants: new Map(),
-      bypass: false,
-      ...overrides,
-    }) as AccessScope;
+  const scope = (overrides: Partial<AccessScope> = {}): AccessScope => ({
+    ...emptyScope(userId, organizationId),
+    ...overrides,
+  });
 
   beforeAll(async () => {
     const db = await useTestDatabase();

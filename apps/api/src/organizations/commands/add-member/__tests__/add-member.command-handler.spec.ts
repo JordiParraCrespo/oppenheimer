@@ -1,20 +1,29 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { membershipAccessPolicyFake } from '../../../__tests__/organizations-collaborators.spec-support';
+import { organizationAuthFake } from '../../../__tests__/organizations-ports.spec-support';
+import type { MembershipAccessPolicy } from '../../../application/membership-access.policy';
 import { AddMemberCommand } from '../add-member.command';
 import { AddMemberCommandHandler } from '../add-member.command-handler';
 
 describe('AddMemberCommandHandler', () => {
   const headers = { cookie: 'session=abc' };
-  const member = { id: 'm1', organizationId: 'org1', userId: 'u1', role: 'member', user: null };
+  const member = {
+    id: 'm1',
+    organizationId: 'org1',
+    userId: 'u1',
+    role: 'member',
+    createdAt: new Date('2024-01-01T00:00:00.000Z'),
+    user: null,
+  };
   const input = { userId: 'u1', role: 'member' as const, teamId: 'team1' };
 
-  function handlerWith(admit: (write: () => unknown, undo: (e: unknown) => unknown) => unknown) {
-    const organizations = {
-      addMember: vi.fn().mockResolvedValue(member),
-      removeMember: vi.fn().mockResolvedValue(member),
-    };
+  function handlerWith(admit: MembershipAccessPolicy['admit']) {
+    const organizations = organizationAuthFake({
+      addMember: async () => member,
+      removeMember: async () => member,
+    });
     const handler = new AddMemberCommandHandler(
-      organizations as never,
+      organizations,
       membershipAccessPolicyFake({ admit }),
     );
     return { handler, organizations };

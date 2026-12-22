@@ -8,9 +8,9 @@
  */
 
 import { Logger } from '@nestjs/common';
-import type { Queue } from 'bullmq';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
+import { queueFake } from '../../__tests__/store-fakes.spec-support';
 import { configDefaults, configStub } from '../../config/__tests__/config-stub';
 import { OutboxRetentionProcessor } from '../infrastructure/outbox-retention.processor';
 
@@ -32,7 +32,7 @@ function processor() {
   const outbox = outboxServiceFake({
     deleteProcessedBefore: vi.fn(async () => 0),
   });
-  const queue = { upsertJobScheduler: vi.fn().mockResolvedValue(undefined) } as unknown as Queue;
+  const queue = queueFake({ upsertJobScheduler: vi.fn(async () => undefined) });
   return { outbox, queue, subject: new OutboxRetentionProcessor(outbox, queue, config) };
 }
 

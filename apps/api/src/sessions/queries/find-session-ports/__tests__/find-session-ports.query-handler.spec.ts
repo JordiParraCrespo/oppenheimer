@@ -1,8 +1,11 @@
 import { Some } from 'oxide.ts';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { hostAccessFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
-import { sessionPortsFake } from '../../../__tests__/sessions-ports.spec-support';
+import {
+  type SessionPortsFake,
+  sessionPortsFake,
+} from '../../../__tests__/sessions-ports.spec-support';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
 import type { SessionPortsOutcome } from '../../../application/session-ports.port';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
@@ -26,7 +29,7 @@ const SCOPE = {
 
 describe('FindSessionPortsQueryHandler', () => {
   let outcome: SessionPortsOutcome;
-  let ports: { list: ReturnType<typeof vi.fn> };
+  let ports: SessionPortsFake;
   let handler: FindSessionPortsQueryHandler;
   let work: WorkSessionEntity;
 
@@ -40,11 +43,11 @@ describe('FindSessionPortsQueryHandler', () => {
       agent: 'claude-code',
     });
     const sessions = workSessionRepositoryFake({ findOneById: async () => Some(work) });
-    ports = { list: vi.fn(async () => outcome) };
+    ports = sessionPortsFake({ list: async () => outcome });
     handler = new FindSessionPortsQueryHandler(
       new SessionLoaderResolver(sessions),
-      hostAccessFake({ assertUsable: vi.fn().mockResolvedValue({}) }),
-      sessionPortsFake(ports),
+      hostAccessFake({ assertUsable: async () => ({ probedTools: null }) }),
+      ports,
     );
   });
 

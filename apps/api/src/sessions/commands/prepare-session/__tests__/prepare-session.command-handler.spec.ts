@@ -1,3 +1,4 @@
+import type { AccessScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
 import { repositoryAccessFake } from '../../../../github/__tests__/github-ports.spec-support';
 import type { RepositoryAccessPort } from '../../../../github/application/repository-access.port';
@@ -52,7 +53,7 @@ function harness() {
   return { dispatch, handler };
 }
 
-const command = (scope = SCOPE) =>
+const command = (scope: AccessScope = SCOPE) =>
   new PrepareSessionCommand({
     scope,
     input: {
@@ -81,7 +82,7 @@ describe('PrepareSessionCommandHandler', () => {
     const h = harness();
 
     await expect(
-      h.handler.execute(command({ ...SCOPE, organizationId: null as unknown as string })),
+      h.handler.execute(command({ ...SCOPE, organizationId: null })),
     ).rejects.toMatchObject({ code: 'SESSIONS_002' });
     expect(h.dispatch.prepare).not.toHaveBeenCalled();
   });

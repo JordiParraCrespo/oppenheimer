@@ -47,7 +47,7 @@ describe('CreateRoleHttpController with no active organization', () => {
       new RoleMapper(),
     );
     // What the guards leave on the request: the caller's ability, and no tenant.
-    const request = { ability, tenant: { organizationId: null } } as never;
+    const request = { headers: {}, ability, tenant: { organizationId: null } };
     const create = () =>
       controller.create({ name: 'auditor', permissions: [] }, { id: 'user-1' }, request);
     return { repo, commandBus, create };

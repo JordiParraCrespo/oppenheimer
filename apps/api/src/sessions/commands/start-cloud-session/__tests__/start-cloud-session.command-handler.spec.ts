@@ -5,6 +5,7 @@ import type { CloudRunsPort } from '../../../../cloud-agents/application/cloud-r
 import { CloudAgentErrors } from '../../../../cloud-agents/domain/cloud-agents.errors';
 import { ProjectEntity } from '../../../../projects/domain/project.entity';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
+import { storedSession } from '../../../__tests__/session-rows.spec-support';
 import {
   sessionNamingResolverFake,
   sessionPlanFactoryFake,
@@ -118,7 +119,7 @@ describe('StartCloudSessionCommandHandler', () => {
   });
 
   it('answers a retry with the session it already started, without asking the vendor again', async () => {
-    const existing = { id: 'session-1' } as WorkSessionEntity;
+    const existing = storedSession('session-1', { hostId: null, place: 'cloud' });
     const { handler, runs, sessions } = setup(vi.fn(), existing);
 
     await expect(handler.execute(command('key-1'))).resolves.toEqual({

@@ -7,6 +7,7 @@ import {
   pullRequestListingFake,
 } from '../../../../github/__tests__/github-ports.spec-support';
 import type { WorkspaceRepository } from '../../../../github/application/pull-request-access.port';
+import type { PullRequestListingPort } from '../../../../github/application/pull-request-listing.port';
 import { projectLookupFake } from '../../../../projects/__tests__/projects-ports.spec-support';
 import { ProjectEntity } from '../../../../projects/domain/project.entity';
 import type { ProjectRepositoryProps } from '../../../../projects/domain/project-repositories.policy';
@@ -91,15 +92,16 @@ function handlerWith({
   project?: ProjectEntity | null;
   watched?: WorkspaceRepository[];
   counted?: { githubRepoId: number; number: number; merged: boolean }[];
-  followed?: { githubRepoId: string; number: number }[];
+  followed?: { githubRepoId: number; number: number }[];
 }) {
   const findOneById = vi.fn().mockResolvedValue(project ? Some(project) : None);
   const listings = {
     readBudget: vi.fn().mockReturnValue({}),
-    openPullRequests: vi.fn(async (_scope, read: WorkspaceRepository) => ({
+    openPullRequests: vi.fn<PullRequestListingPort['openPullRequests']>(async (_scope, read) => ({
       repository: read,
       snapshots: [],
       deferred: 0,
+      listed: [],
       gaps: [],
     })),
     closedPullRequests: vi.fn().mockResolvedValue({ pulls: [], counted, complete: true }),

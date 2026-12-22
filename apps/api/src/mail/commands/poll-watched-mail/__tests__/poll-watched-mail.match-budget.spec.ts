@@ -1,4 +1,4 @@
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { commandBusFake, queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import type { WatchedSubject } from '../../../../automations/domain/automation-read.types';
 import type { ReceiveInboundDeliveryCommand } from '../../../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
@@ -35,10 +35,7 @@ const CONFIG: Record<string, string> = {
   'oauth.google.clientSecret': 'secret',
   'app.frontendUrl': 'https://console.example.test',
 };
-const config = {
-  get: (key: string) => CONFIG[key],
-  getOrThrow: (key: string) => CONFIG[key],
-} as unknown as ConfigService;
+const config = new ConfigService(CONFIG);
 
 const NOW = new Date('2026-12-21T12:00:00Z');
 const LATE = 'late';
@@ -126,7 +123,7 @@ function setup(subject: Omit<WatchedSubject, 'organizationId' | 'subjectRef'>) {
   });
   const gateway = new GmailGateway(config);
   const call = gmailCallResolverFake({
-    call: async (_c: GmailConnectionEntity, run: (p: unknown, g: unknown) => unknown) => {
+    call: async (_connection, run) => {
       try {
         return await run(gateway, { connectionId: connection.id, refreshToken: '1//ana' });
       } catch (error) {

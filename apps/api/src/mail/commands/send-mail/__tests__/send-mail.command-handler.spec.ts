@@ -2,12 +2,13 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import type { MailPlan } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { gmailCallResolverFake } from '../../../__tests__/mail-collaborators.spec-support';
-import { gmailProviderFake } from '../../../__tests__/mail-ports.spec-support';
+import {
+  gmailProviderFake,
+  mailSendRepositoryFake,
+} from '../../../__tests__/mail-ports.spec-support';
 import { MailComposeResolver } from '../../../application/mail-compose.resolver';
-import type { MailSendRepositoryPort } from '../../../database/mail-send.repository.port';
 import { GmailConnectionEntity } from '../../../domain/gmail-connection.entity';
 import { MailSendEntity } from '../../../domain/mail-send.entity';
-import type { GmailProviderPort } from '../../../infrastructure/gmail-provider.port';
 import { SendMailCommand } from '../send-mail.command';
 import { SendMailCommandHandler } from '../send-mail.command-handler';
 
@@ -71,17 +72,33 @@ function claimed(status: 'sending' | 'sent' | 'failed'): MailSendEntity {
 function setup(
   options: { prior?: MailSendEntity; sentToday?: number; draftMessageId?: string } = {},
 ) {
-  const provider = {
+  const provider = gmailProviderFake({
     sendMessage: vi.fn(async () => ({ messageId: 'g1', threadId: 't1' })),
     sendDraft: vi.fn(async () => ({ messageId: 'g2', threadId: 't2' })),
     readDraft: vi.fn(async () => ({
       id: 'd1',
-      message: { id: options.draftMessageId ?? 'dm1' },
+      message: {
+        id: options.draftMessageId ?? 'dm1',
+        threadId: 't2',
+        from: 'Ana <ana@gmail.test>',
+        to: 'bo@client.test',
+        cc: '',
+        bcc: '',
+        replyTo: '',
+        subject: 'Invoice 42',
+        date: null,
+        dateHeader: '',
+        snippet: 'Paid',
+        labelIds: ['DRAFT'],
+        attachments: [],
+        messageIdHeader: '',
+        referencesHeader: '',
+        body: 'Paid',
+      },
     })),
-  };
-  const sends = {
+  });
+  const sends = mailSendRepositoryFake({
     findByApproval: vi.fn(async () => (options.prior ? Some(options.prior) : None)),
-    claim: vi.fn(),
     claimUnderCap: vi.fn(async (_send: MailSendEntity, _since: Date, cap: number) =>
       (options.sentToday ?? 0) >= cap
         ? { outcome: 'over_cap' as const, sentInWindow: options.sentToday ?? 0 }
@@ -89,16 +106,11 @@ function setup(
     ),
     save: vi.fn(async () => undefined),
     countSince: vi.fn(async () => options.sentToday ?? 0),
-    findRecentOwn: vi.fn(),
-    findDue: vi.fn(),
-    claimDueUnderCap: vi.fn(),
-    cancelOwn: vi.fn(),
-    findScheduledOwn: vi.fn(),
-  } satisfies MailSendRepositoryPort;
+  });
   const gmail = gmailCallResolverFake({
     activeConnection: vi.fn(async () => CONNECTION),
-    call: async <T>(_c: unknown, run: (p: GmailProviderPort, g: unknown) => Promise<T>) =>
-      run(gmailProviderFake(provider), {}),
+    call: async (connection, run) =>
+      run(provider, { connectionId: connection.id, refreshToken: '1//ana' }),
   });
   // The real send step, over a stubbed build: the draft check is the resolver's.
   const compose = new MailComposeResolver(gmail);

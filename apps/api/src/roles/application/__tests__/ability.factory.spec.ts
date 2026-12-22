@@ -1,13 +1,16 @@
+import { Logger } from '@nestjs/common';
 import { canAccessRow } from '@oppenheimer/backend-authz';
-import type { CacheService } from '@oppenheimer/backend-cache';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
 import {
+  type AuthzVersionRepositoryFake,
   authzVersionRepositoryFake,
+  type RoleRepositoryFake,
   roleRepositoryFake,
+  type UserRoleRepositoryFake,
+  userRoleRepositoryFake,
 } from '../../__tests__/roles-ports.spec-support';
 import type { AuthzVersions } from '../../database/authz-version.repository.port';
-import type { RoleRepositoryPort } from '../../database/role.repository.port';
-import type { UserRoleRepositoryPort } from '../../database/user-role.repository.port';
 import { RoleEntity } from '../../domain/role.entity';
 import { Permission } from '../../domain/value-objects/permission.value-object';
 import { AbilityFactory } from '../ability.factory';
@@ -33,56 +36,25 @@ function makeRole(
 
 const manageAll = () => [Permission.fromDefinition({ action: 'manage', subject: 'all' })];
 
-/** An in-memory `CacheService` whose calls can be asserted and made to fail. */
-function memoryCache() {
-  const store = new Map<string, unknown>();
-  return {
-    store,
-    get: vi.fn(async (key: string) => store.get(key)),
-    set: vi.fn(async (key: string, value: unknown) => {
-      // Round-trip through JSON, as Redis does.
-      store.set(key, JSON.parse(JSON.stringify(value)));
-    }),
-    del: vi.fn(),
-    reset: vi.fn(),
-    setIfAbsent: vi.fn(),
-    take: vi.fn(),
-  };
-}
-
 describe('AbilityFactory', () => {
   let factory: AbilityFactory;
-  let userRoleRepo: UserRoleRepositoryPort;
-  let roleRepo: Pick<RoleRepositoryPort, 'findGlobal' | 'findOneByName'>;
-  let versions: { read: ReturnType<typeof vi.fn> };
+  let userRoleRepo: UserRoleRepositoryFake;
+  let roleRepo: RoleRepositoryFake;
+  let versions: AuthzVersionRepositoryFake;
   let current: AuthzVersions;
-  let cache: ReturnType<typeof memoryCache>;
-
-  const build = () =>
-    new AbilityFactory(
-      userRoleRepo,
-      authzVersionRepositoryFake(versions),
-      new GlobalRoleRegistry(roleRepositoryFake(roleRepo)),
-      cache as unknown as CacheService,
-    );
+  let cache: ReturnType<typeof memoryCacheFake>;
 
   beforeEach(() => {
-    userRoleRepo = {
-      findRoleIdsForUser: vi.fn(),
-      findRolesForUser: vi.fn().mockResolvedValue([]),
-      setRolesForUser: vi.fn(),
-      assignRoleToUser: vi.fn(),
-      replaceMembershipRole: vi.fn(),
-    };
-    roleRepo = { findGlobal: vi.fn().mockResolvedValue([]), findOneByName: vi.fn() };
+    userRoleRepo = userRoleRepositoryFake({ findRolesForUser: async () => [] });
+    roleRepo = roleRepositoryFake({ findGlobal: async () => [] });
     current = { organization: '1', catalog: '1', user: '0' };
-    versions = { read: vi.fn(async () => ({ ...current })) };
-    cache = memoryCache();
-    factory = build();
+    versions = authzVersionRepositoryFake({ read: async () => ({ ...current }) });
+    cache = memoryCacheFake();
+    factory = new AbilityFactory(userRoleRepo, versions, new GlobalRoleRegistry(roleRepo), cache);
   });
 
   it('builds the ability from the union of the user’s assigned roles', async () => {
-    vi.mocked(userRoleRepo.findRolesForUser).mockResolvedValue([
+    userRoleRepo.findRolesForUser.mockResolvedValue([
       makeRole('reader', [Permission.fromDefinition({ action: 'read', subject: 'User' })]),
       makeRole('writer', [Permission.fromDefinition({ action: 'create', subject: 'Article' })]),
     ]);
@@ -110,7 +82,7 @@ describe('AbilityFactory', () => {
     });
 
     it('resolves the organization placeholder to the tenant', async () => {
-      vi.mocked(userRoleRepo.findRolesForUser).mockResolvedValue([
+      userRoleRepo.findRolesForUser.mockResolvedValue([
         makeRole('owner', [
           Permission.fromDefinition({
             action: 'read',
@@ -146,7 +118,7 @@ describe('AbilityFactory', () => {
     });
 
     it('shares one resolution between concurrent callers and the role ids', async () => {
-      vi.mocked(userRoleRepo.findRolesForUser).mockResolvedValue([
+      userRoleRepo.findRolesForUser.mockResolvedValue([
         makeRole('reader', [Permission.fromDefinition({ action: 'read', subject: 'User' })]),
       ]);
       const request = requestIn('org-b');
@@ -174,14 +146,14 @@ describe('AbilityFactory', () => {
 
   describe('the role cache', () => {
     beforeEach(() => {
-      vi.mocked(userRoleRepo.findRolesForUser).mockResolvedValue([
+      userRoleRepo.findRolesForUser.mockResolvedValue([
         makeRole('reader', [Permission.fromDefinition({ action: 'read', subject: 'User' })]),
       ]);
     });
 
     it('serves a warm hit without reading the role tables', async () => {
       const first = await factory.permissionsForUser({ id: 'user-1' }, { organizationId: 'org-1' });
-      vi.mocked(userRoleRepo.findRolesForUser).mockClear();
+      userRoleRepo.findRolesForUser.mockClear();
 
       const second = await factory.permissionsForUser(
         { id: 'user-1' },
@@ -231,7 +203,7 @@ describe('AbilityFactory', () => {
         order.push('cache.get');
         return undefined;
       });
-      vi.mocked(userRoleRepo.findRolesForUser).mockImplementation(async () => {
+      userRoleRepo.findRolesForUser.mockImplementation(async () => {
         order.push('compute');
         return [];
       });
@@ -247,12 +219,8 @@ describe('AbilityFactory', () => {
     it('falls back to the database when the cache throws, and warns once', async () => {
       cache.get.mockRejectedValue(new Error('ECONNREFUSED'));
       cache.set.mockRejectedValue(new Error('ECONNREFUSED'));
-      const warn = vi
-        .spyOn(
-          (factory as unknown as { logger: { warn: (...args: unknown[]) => void } }).logger,
-          'warn',
-        )
-        .mockImplementation(() => undefined);
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      onTestFinished(() => warn.mockRestore());
 
       const first = await factory.createForUser({ id: 'user-1' }, { organizationId: 'org-1' });
       const second = await factory.createForUser({ id: 'user-1' }, { organizationId: 'org-1' });
@@ -275,7 +243,7 @@ describe('AbilityFactory', () => {
 
   describe('platform roles (`user.role`)', () => {
     it('falls back to the legacy role name via the global role when no assignments exist', async () => {
-      vi.mocked(roleRepo.findGlobal).mockResolvedValue([makeRole('admin', manageAll(), true)]);
+      roleRepo.findGlobal.mockResolvedValue([makeRole('admin', manageAll(), true)]);
 
       const ability = await factory.createForUser({ id: 'user-1', role: 'admin' });
 
@@ -286,10 +254,10 @@ describe('AbilityFactory', () => {
       // Simulates an admin-plugin `set-role` promotion: the user keeps their
       // default `user` join row but `user.role` is now `admin`, so CASL must also
       // grant the `admin` role's permissions.
-      vi.mocked(userRoleRepo.findRolesForUser).mockResolvedValue([
+      userRoleRepo.findRolesForUser.mockResolvedValue([
         makeRole('user', [Permission.fromDefinition({ action: 'read', subject: 'User' })]),
       ]);
-      vi.mocked(roleRepo.findGlobal).mockResolvedValue([makeRole('admin', manageAll(), true)]);
+      roleRepo.findGlobal.mockResolvedValue([makeRole('admin', manageAll(), true)]);
 
       const ability = await factory.createForUser({ id: 'user-1', role: 'admin' });
 
@@ -298,7 +266,7 @@ describe('AbilityFactory', () => {
     });
 
     it('unions comma-separated Better Auth platform roles', async () => {
-      vi.mocked(roleRepo.findGlobal).mockResolvedValue([makeRole('admin', manageAll(), true)]);
+      roleRepo.findGlobal.mockResolvedValue([makeRole('admin', manageAll(), true)]);
 
       const ability = await factory.createForUser({ id: 'user-1', role: 'user, admin' });
 
@@ -309,7 +277,7 @@ describe('AbilityFactory', () => {
       // A tenant's `admin` would answer a lookup by name alone. The registry is
       // loaded from the global rows and nothing else — no lookup by name at
       // all — so a tenant role never stands in for the platform's.
-      vi.mocked(roleRepo.findGlobal).mockResolvedValue([makeRole('admin', manageAll(), true)]);
+      roleRepo.findGlobal.mockResolvedValue([makeRole('admin', manageAll(), true)]);
 
       const ability = await factory.createForUser(
         { id: 'user-1', role: 'admin' },
@@ -330,11 +298,11 @@ describe('AbilityFactory', () => {
     });
 
     it('reloads the snapshot once when the catalog version moves, shared by concurrent callers', async () => {
-      vi.mocked(roleRepo.findGlobal).mockResolvedValue([makeRole('admin', [], true)]);
+      roleRepo.findGlobal.mockResolvedValue([makeRole('admin', [], true)]);
       const before = await factory.createForUser({ id: 'user-1', role: 'admin' });
       expect(before.can('manage', 'all')).toBe(false);
 
-      vi.mocked(roleRepo.findGlobal).mockResolvedValue([makeRole('admin', manageAll(), true)]);
+      roleRepo.findGlobal.mockResolvedValue([makeRole('admin', manageAll(), true)]);
       current.catalog = '2';
       const [first, second] = await Promise.all([
         factory.createForUser({ id: 'user-1', role: 'admin' }),
@@ -359,7 +327,7 @@ describe('AbilityFactory', () => {
     });
 
     it('does not remember a failed snapshot load: the next call retries', async () => {
-      vi.mocked(roleRepo.findGlobal)
+      roleRepo.findGlobal
         .mockRejectedValueOnce(new Error('connection reset'))
         .mockResolvedValueOnce([makeRole('admin', manageAll(), true)]);
 

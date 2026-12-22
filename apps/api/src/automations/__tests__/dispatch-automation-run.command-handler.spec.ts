@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -24,6 +25,8 @@ import {
   automationRepositoryFake,
   automationRunRepositoryFake,
 } from './automations-ports.spec-support';
+
+const ownerScope = emptyScope('user-1', 'org-1');
 
 /**
  * The dispatcher's seam with what a run starts: the
@@ -110,7 +113,7 @@ function setup(entity: AutomationEntity, run: AutomationRunEntity, target = stub
   };
   const config = new ConfigService({});
   const owners = ownerScopeResolverFake({
-    resolve: vi.fn(async () => ({ userId: 'user-1' })),
+    resolve: vi.fn(async () => ownerScope),
   });
   const registry = new AutomationRunTargetRegistry();
   registry.registerAll([target]);
@@ -138,7 +141,7 @@ describe('dispatching a run through its target', () => {
     await expect(dispatch()).resolves.toBe('dispatched');
 
     expect(target.launch).toHaveBeenCalledWith(
-      expect.objectContaining({ run, automation: entity, scope: { userId: 'user-1' } }),
+      expect.objectContaining({ run, automation: entity, scope: ownerScope }),
       'the input',
     );
     expect(run).toMatchObject({ outcome: 'dispatched', sessionId: 'session-1' });

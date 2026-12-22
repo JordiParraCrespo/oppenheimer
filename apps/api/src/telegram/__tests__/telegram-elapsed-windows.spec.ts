@@ -9,7 +9,6 @@ import { AppError } from '@oppenheimer/backend-core';
 import { TELEGRAM_RETENTION_DAYS, TELEGRAM_SENDS_PER_DAY } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { TelegramAnswerResolver } from '../application/telegram-answer.resolver';
 import type { TelegramDevicePort } from '../application/telegram-device.port';
 import { ReceiveTelegramMessagesCommand } from '../commands/receive-telegram-messages/receive-telegram-messages.command';
 import { ReceiveTelegramMessagesCommandHandler } from '../commands/receive-telegram-messages/receive-telegram-messages.command-handler';
@@ -76,7 +75,7 @@ function accountsHolding(account: TelegramAccountEntity): TelegramAccountReposit
   return telegramAccountRepositoryFake({
     findOwnById: async (_scope, id) => (id === account.id ? Some(account) : None),
     findByHostForSystem: async (hostId) => (hostId === account.hostId ? Some(account) : None),
-  } as Partial<TelegramAccountRepositoryPort>);
+  });
 }
 
 /** Messages as `sentAt`s in memory, counted and pruned with the repository's comparisons. */
@@ -97,7 +96,7 @@ function messagesAt(sentAts: Date[]) {
     recordBotSend: vi.fn(async () => {}),
   } satisfies Partial<TelegramMessageRepositoryPort>;
   return {
-    port: telegramMessageRepositoryFake(port as Partial<TelegramMessageRepositoryPort>),
+    port: telegramMessageRepositoryFake(port),
     rows,
   };
 }
@@ -198,14 +197,13 @@ describe('ReceiveTelegramMessagesCommandHandler: the retention cutoff', () => {
   const NOW = '2026-04-01T09:00:00.000Z';
   const CUTOFF = '2026-01-01T09:00:00.000Z';
 
-  const answers = telegramAnswerResolverFake({
-    decide: async () => new Map(),
-    quoted: async () => new Map(),
-    answer: vi.fn(async () => {}),
-  } as Partial<TelegramAnswerResolver>);
-
   async function receive(sentAts: Date[]) {
     const messages = messagesAt(sentAts);
+    const answers = telegramAnswerResolverFake({
+      decide: async () => new Map(),
+      quoted: async () => new Map(),
+      answer: vi.fn(async () => {}),
+    });
     await new ReceiveTelegramMessagesCommandHandler(
       accountsHolding(connectedAccount()),
       messages.port,

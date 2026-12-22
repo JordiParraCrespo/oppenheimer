@@ -1,7 +1,7 @@
 import { ConfigService } from '@nestjs/config';
-import type { QueryBus } from '@nestjs/cqrs';
 import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { queryBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { inboundEventLookupFake } from '../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import { FindBranchSessionBotsQuery } from '../../sessions/queries/find-branch-session-bots/find-branch-session-bots.query';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
@@ -177,9 +177,7 @@ function setup(
   const find = vi.fn(async () => ({ maxRunsPerWorkspaceHour: 7 }));
   const settings: AutomationSettingsRepositoryPort = { find, upsert: vi.fn() };
   const config = new ConfigService({});
-  const queryBus = {
-    execute: vi.fn(async () => branchBots),
-  } as unknown as QueryBus & { execute: ReturnType<typeof vi.fn> };
+  const queryBus = queryBusFake(async () => branchBots);
   const handler = new FireEventTriggersCommandHandler(
     automations,
     runs,

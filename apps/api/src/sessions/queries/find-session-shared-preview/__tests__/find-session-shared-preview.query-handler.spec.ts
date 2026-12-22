@@ -1,7 +1,10 @@
 import { Some } from 'oxide.ts';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
-import { sessionSharedFilesFake } from '../../../__tests__/sessions-ports.spec-support';
+import {
+  type SessionSharedFilesFake,
+  sessionSharedFilesFake,
+} from '../../../__tests__/sessions-ports.spec-support';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
 import type { SessionSharedPreviewOutcome } from '../../../application/session-shared-files.port';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
@@ -26,7 +29,7 @@ const SCOPE = {
 
 describe('FindSessionSharedPreviewQueryHandler', () => {
   let outcome: SessionSharedPreviewOutcome;
-  let shared: { preview: ReturnType<typeof vi.fn> };
+  let shared: SessionSharedFilesFake;
   let handler: FindSessionSharedPreviewQueryHandler;
   let work: WorkSessionEntity;
 
@@ -68,11 +71,8 @@ describe('FindSessionSharedPreviewQueryHandler', () => {
       },
     ]);
     const sessions = workSessionRepositoryFake({ findOneById: async () => Some(work) });
-    shared = { preview: vi.fn(async () => outcome) };
-    handler = new FindSessionSharedPreviewQueryHandler(
-      new SessionLoaderResolver(sessions),
-      sessionSharedFilesFake(shared),
-    );
+    shared = sessionSharedFilesFake({ preview: async () => outcome });
+    handler = new FindSessionSharedPreviewQueryHandler(new SessionLoaderResolver(sessions), shared);
   });
 
   const read = (fileId: string) =>

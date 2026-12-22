@@ -1,6 +1,9 @@
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { sessionCacheFake } from '../../../../auth/__tests__/auth-ports.spec-support';
+import {
+  type SessionCacheFake,
+  sessionCacheFake,
+} from '../../../../auth/__tests__/auth-ports.spec-support';
 import { userRepositoryFake } from '../../../__tests__/users-ports.spec-support';
 import type { AccountErasurePort } from '../../../application/account-erasure.port';
 import { AccountErasureRegistry } from '../../../application/account-erasure.registry';
@@ -35,7 +38,7 @@ describe('DeleteUserCommandHandler', () => {
   let service: DeleteUserCommandHandler;
   let repo: Pick<UserRepositoryPort, 'findOneById' | 'delete'>;
   let calls: string[];
-  let sessionCache: { evictUser: ReturnType<typeof vi.fn> };
+  let sessionCache: SessionCacheFake;
 
   const contribution = (step: AccountErasurePort['step']): AccountErasurePort => ({
     step,
@@ -61,16 +64,12 @@ describe('DeleteUserCommandHandler', () => {
       contribution('hosts'),
       contribution('projects'),
     ]);
-    sessionCache = {
-      evictUser: vi.fn(async () => {
+    sessionCache = sessionCacheFake({
+      evictUser: async () => {
         calls.push('evict');
-      }),
-    };
-    service = new DeleteUserCommandHandler(
-      userRepositoryFake(repo),
-      registry,
-      sessionCacheFake(sessionCache),
-    );
+      },
+    });
+    service = new DeleteUserCommandHandler(userRepositoryFake(repo), registry, sessionCache);
   });
 
   it('erases what the account holds in step order, then the user', async () => {

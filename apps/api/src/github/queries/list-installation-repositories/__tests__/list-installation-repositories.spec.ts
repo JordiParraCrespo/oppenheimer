@@ -1,8 +1,8 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { type CacheService, RedisCacheService } from '@oppenheimer/backend-cache';
-import type Redis from 'ioredis';
+import { RedisCacheService } from '@oppenheimer/backend-cache';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { redisFake } from '../../../../__tests__/store-fakes.spec-support';
 import {
   githubAppFake,
   githubInstallationRepositoryFake,
@@ -58,14 +58,14 @@ function installation(githubInstallationId = 45678901): GithubInstallationEntity
  */
 function fakeCache() {
   const store = new Map<string, string>();
-  const redis = {
+  const redis = redisFake({
     get: vi.fn(async (key: string) => store.get(key) ?? null),
     set: vi.fn(async (key: string, value: string, ..._expiry: unknown[]) => {
       store.set(key, value);
-      return 'OK';
+      return 'OK' as const;
     }),
-  };
-  return { cache: new RedisCacheService(redis as unknown as Redis), redis };
+  });
+  return { cache: new RedisCacheService(redis), redis };
 }
 
 function build(...found: GithubInstallationEntity[]) {
@@ -85,7 +85,7 @@ function build(...found: GithubInstallationEntity[]) {
   const handler = new ListInstallationRepositoriesQueryHandler(
     githubInstallationRepositoryFake(installations),
     githubAppFake(github),
-    cache as unknown as CacheService,
+    cache,
   );
 
   return { handler, installations, github, redis };

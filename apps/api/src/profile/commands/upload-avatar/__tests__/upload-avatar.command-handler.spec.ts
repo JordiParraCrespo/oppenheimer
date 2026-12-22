@@ -41,10 +41,7 @@ function command(): UploadAvatarCommand {
 
 describe('UploadAvatarCommandHandler', () => {
   let repo: Pick<UserRepositoryPort, 'findOneById' | 'save'>;
-  let avatars: {
-    store: ReturnType<typeof vi.fn>;
-    remove: ReturnType<typeof vi.fn>;
-  };
+  let avatars: ReturnType<typeof avatarStorageAdapterFake>;
   let service: UploadAvatarCommandHandler;
   const sessionCache = { refreshUser: vi.fn().mockResolvedValue(undefined) };
   let user: UserEntity;
@@ -55,13 +52,13 @@ describe('UploadAvatarCommandHandler', () => {
       findOneById: vi.fn().mockResolvedValue(Some(user)),
       save: vi.fn().mockImplementation(async (entity) => entity),
     };
-    avatars = {
-      store: vi.fn().mockResolvedValue('avatars/user-uuid.png'),
-      remove: vi.fn().mockResolvedValue(undefined),
-    };
+    avatars = avatarStorageAdapterFake({
+      store: async () => 'avatars/user-uuid.png',
+      remove: async () => undefined,
+    });
     service = new UploadAvatarCommandHandler(
       userRepositoryFake(repo),
-      avatarStorageAdapterFake(avatars),
+      avatars,
       sessionCacheFake(sessionCache),
     );
   });
@@ -70,7 +67,7 @@ describe('UploadAvatarCommandHandler', () => {
     const order: string[] = [];
     vi.mocked(repo.save).mockImplementation(async (entity) => {
       order.push('save');
-      return entity as never;
+      return entity;
     });
     sessionCache.refreshUser.mockImplementation(async () => {
       order.push('refresh');

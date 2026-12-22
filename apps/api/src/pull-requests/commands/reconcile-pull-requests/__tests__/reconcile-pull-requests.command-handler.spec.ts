@@ -4,6 +4,7 @@ import {
   pullRequestListingFake,
 } from '../../../../github/__tests__/github-ports.spec-support';
 import type { OpenPullRequestStretch } from '../../../../github/application/pull-request-access.port';
+import type { PullRequestListingPort } from '../../../../github/application/pull-request-listing.port';
 import {
   pullRequestRepositoryFake,
   watchedRepositoryRepositoryFake,
@@ -66,16 +67,14 @@ function setup(
             next: null,
             ...read,
           }),
-    fillListed: vi.fn(
-      async (_scope: unknown, repository: unknown, pulls: { number: number }[]) => ({
-        repository,
-        snapshots: pulls.map((pull) => openSnapshot(pull.number)),
-        deferred: 0,
-        unfilled: [],
-        refused: [],
-        gaps: [],
-      }),
-    ),
+    fillListed: vi.fn<PullRequestListingPort['fillListed']>(async (_scope, repository, pulls) => ({
+      repository,
+      snapshots: pulls.map((pull) => openSnapshot(pull.number)),
+      deferred: 0,
+      unfilled: [],
+      refused: [],
+      gaps: [],
+    })),
   };
   const handler = new ReconcilePullRequestsCommandHandler(
     watchedRepositoryRepositoryFake(watches),

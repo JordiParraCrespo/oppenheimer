@@ -1,10 +1,10 @@
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
+import { storedSession } from '../../../__tests__/session-rows.spec-support';
 import { sessionNamingResolverFake } from '../../../__tests__/sessions-collaborators.spec-support';
 import { sessionMeterRepositoryFake } from '../../../__tests__/sessions-ports.spec-support';
 import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
-import type { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { RecordSessionEventsCommand } from '../record-session-events.command';
 import { RecordSessionEventsCommandHandler } from '../record-session-events.command-handler';
 
@@ -48,7 +48,7 @@ function setup(
 
 describe('RecordSessionEventsCommandHandler', () => {
   it('appends through the host path, with nothing read before the transaction', async () => {
-    const session = { id: 's1' } as WorkSessionEntity;
+    const session = storedSession('s1');
     const outcome = { accepted: ['run-1:1', 'run-1:2'], rejected: [], appended: [] };
     const { sessions, naming, handler, command } = setup(Some({ session, outcome }));
 
@@ -91,7 +91,7 @@ describe('RecordSessionEventsCommandHandler', () => {
       payload: '{"tools":[{"source":"c","hour":3600,"tool":"Bash","calls":1}]}',
       occurredAt: '2026-09-28T10:00:02.000Z',
     };
-    const session = { id: 's1' } as WorkSessionEntity;
+    const session = storedSession('s1');
     const outcome = { accepted: ['run-1:1'], rejected: [], appended: [] };
     const { sessions, meter, handler, command } = setup(Some({ session, outcome }), [
       events[0],

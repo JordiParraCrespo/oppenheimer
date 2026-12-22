@@ -1,16 +1,17 @@
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { Some } from 'oxide.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { queueFake } from '../../__tests__/store-fakes.spec-support';
+import { inboundEventLookupFake } from '../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import type { InboundEventLookupPort } from '../../inbound-events/application/inbound-event-lookup.port';
 import { AutomationListingResolver } from '../application/automation-listing.resolver';
-import type { AutomationRunRepositoryPort } from '../database/automation-run.repository.port';
-import type { AutomationEntity } from '../domain/automation.entity';
 import { AutomationRetentionProcessor } from '../infrastructure/automation-retention.processor';
 import { FindAutomationQuery } from '../queries/find-automation/find-automation.query';
 import { FindAutomationQueryHandler } from '../queries/find-automation/find-automation.query-handler';
 import { PreviewTriggerQuery } from '../queries/preview-trigger/preview-trigger.query';
 import { PreviewTriggerQueryHandler } from '../queries/preview-trigger/preview-trigger.query-handler';
+import { sessionAutomation } from './automation-rows.spec-support';
 import {
   automationRepositoryFake,
   automationRunRepositoryFake,
@@ -41,9 +42,8 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-function digestRuns(): AutomationRunRepositoryPort {
-  const digests = vi.fn<AutomationRunRepositoryPort['digests']>(async () => new Map());
-  return automationRunRepositoryFake({ digests } as Pick<AutomationRunRepositoryPort, 'digests'>);
+function digestRuns() {
+  return automationRunRepositoryFake({ digests: async () => new Map() });
 }
 
 describe('the automation retention purge', () => {
@@ -51,10 +51,10 @@ describe('the automation retention purge', () => {
     const runs = automationRunRepositoryFake({
       deleteBefore: vi.fn(async (cutoff: Date) => deleteBefore(cutoff)),
     });
-    const config = {
-      getOrThrow: () => ({ automationRunDays, batchSize: 2, maxBatches: 5 }),
-    } as unknown as ConfigService;
-    return { runs, purge: new AutomationRetentionProcessor(runs, {} as never, config) };
+    const config = new ConfigService({
+      retention: { automationRunDays, batchSize: 2, maxBatches: 5 },
+    });
+    return { runs, purge: new AutomationRetentionProcessor(runs, queueFake({}), config) };
   }
 
   it('deletes runs older than the configured days, counted in elapsed hours across DST', async () => {
@@ -86,9 +86,7 @@ describe('the run-history window', () => {
   it("reads an automation's digest from exactly thirty elapsed days back", async () => {
     const runs = digestRuns();
     const automations = automationRepositoryFake({
-      findOneById: vi.fn(async () =>
-        Some({ id: 'auto-1', target: { kind: 'session' } } as unknown as AutomationEntity),
-      ),
+      findOneById: vi.fn(async () => Some(sessionAutomation({}, 'auto-1'))),
     });
     await new FindAutomationQueryHandler(automations, runs).execute(
       new FindAutomationQuery({ scope, automationId: 'auto-1' }),
@@ -101,15 +99,19 @@ describe('the run-history window', () => {
   it("reads a list's digests from the same thirty elapsed days", async () => {
     const runs = digestRuns();
     const automations = automationRepositoryFake({
-      page: vi.fn(async () => ({ items: [{ id: 'auto-1' }], total: 1, counts: {} })),
-      facets: vi.fn(async () => ({})),
+      page: vi.fn(async () => ({
+        items: [sessionAutomation({}, 'auto-1')],
+        total: 1,
+        counts: { all: 1, running: 0, active: 1, paused: 0 },
+      })),
+      facets: vi.fn(async () => ({ owners: [], sources: [] })),
     });
     const resolver = new AutomationListingResolver(
       automations,
       runs,
       automationWebhookRepositoryFake(),
     );
-    await resolver.page(scope, {} as never, { page: 1, limit: 20 });
+    await resolver.page(scope, { runTarget: 'session', status: 'all' }, { page: 1, limit: 20 });
     expect(vi.mocked(runs.digests).mock.calls[0]?.[2].toISOString()).toBe(
       '2026-02-27T12:00:00.000Z',
     );
@@ -122,7 +124,9 @@ describe('the trigger preview window', () => {
       count: 0,
       sample: [],
     }));
-    const result = await new PreviewTriggerQueryHandler({ findMatching }).execute(
+    const result = await new PreviewTriggerQueryHandler(
+      inboundEventLookupFake({ findMatching }),
+    ).execute(
       new PreviewTriggerQuery({
         scope,
         input: {

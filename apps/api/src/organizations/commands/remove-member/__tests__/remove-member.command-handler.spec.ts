@@ -1,20 +1,27 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { membershipAccessPolicyFake } from '../../../__tests__/organizations-collaborators.spec-support';
+import {
+  memberRepositoryFake,
+  organizationAuthFake,
+} from '../../../__tests__/organizations-ports.spec-support';
 import { RemoveMemberCommand } from '../remove-member.command';
 import { RemoveMemberCommandHandler } from '../remove-member.command-handler';
 
 describe('RemoveMemberCommandHandler', () => {
   it('removes the member and revokes what the organization gave them', async () => {
     const headers = { cookie: 'session=abc' };
-    const member = { id: 'm1', organizationId: 'org1', userId: 'u1', role: 'member', user: null };
-    const organizations = { removeMember: vi.fn().mockResolvedValue(member) };
-    const members = { findAccounts: vi.fn().mockResolvedValue([]) };
-    const membershipAccess = { revoke: vi.fn().mockResolvedValue(undefined) };
-    const handler = new RemoveMemberCommandHandler(
-      organizations as never,
-      members as never,
-      membershipAccessPolicyFake(membershipAccess),
-    );
+    const member = {
+      id: 'm1',
+      organizationId: 'org1',
+      userId: 'u1',
+      role: 'member',
+      createdAt: new Date('2024-01-01T00:00:00.000Z'),
+      user: null,
+    };
+    const organizations = organizationAuthFake({ removeMember: async () => member });
+    const members = memberRepositoryFake({ findAccounts: async () => [] });
+    const membershipAccess = membershipAccessPolicyFake({ revoke: async () => undefined });
+    const handler = new RemoveMemberCommandHandler(organizations, members, membershipAccess);
 
     const result = await handler.execute(
       new RemoveMemberCommand({ headers, organizationId: 'org1', memberIdOrEmail: 'm1' }),

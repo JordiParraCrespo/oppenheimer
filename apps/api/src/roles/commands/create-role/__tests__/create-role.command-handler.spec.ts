@@ -11,21 +11,18 @@ import { CreateRoleCommandHandler } from '../create-role.command-handler';
 describe('CreateRoleCommandHandler', () => {
   let service: CreateRoleCommandHandler;
   let repo: Pick<RoleRepositoryPort, 'findOneByName' | 'insert'>;
-  let policy: {
-    assertGrantable: ReturnType<typeof vi.fn>;
-    assertCanCreateGlobal: ReturnType<typeof vi.fn>;
-  };
+  let policy: ReturnType<typeof roleGrantPolicyFake>;
 
   beforeEach(() => {
     repo = {
       findOneByName: vi.fn().mockResolvedValue(None),
       insert: vi.fn().mockResolvedValue(undefined),
     };
-    policy = {
-      assertGrantable: vi.fn().mockResolvedValue(undefined),
-      assertCanCreateGlobal: vi.fn().mockResolvedValue(undefined),
-    };
-    service = new CreateRoleCommandHandler(roleRepositoryFake(repo), roleGrantPolicyFake(policy));
+    policy = roleGrantPolicyFake({
+      assertGrantable: async () => undefined,
+      assertCanCreateGlobal: async () => undefined,
+    });
+    service = new CreateRoleCommandHandler(roleRepositoryFake(repo), policy);
   });
 
   it('creates a non-system role with its permissions', async () => {

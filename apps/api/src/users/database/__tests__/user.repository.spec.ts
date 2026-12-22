@@ -1,7 +1,7 @@
 import { AppError } from '@oppenheimer/backend-core';
-import type { Repository } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
 import { outboxServiceFake } from '../../../__tests__/platform-fakes.spec-support';
+import { entityManagerFake, ormRepositoryFake } from '../../../__tests__/store-fakes.spec-support';
 import { UserEntity } from '../../domain/user.entity';
 import { UserErrors } from '../../domain/user.errors';
 import { Email } from '../../domain/value-objects/email.value-object';
@@ -30,16 +30,12 @@ function user(): UserEntity {
 }
 
 function repositoryWhoseSaveFails(error: unknown): UserRepository {
-  const orm = { target: UserOrmEntity, save: vi.fn().mockRejectedValue(error) };
-  const outbox = {
-    writeWithEvents: vi.fn(async (_entities: unknown, write: (m: unknown) => unknown) =>
-      write({ getRepository: () => orm }),
-    ),
-  };
+  const orm = ormRepositoryFake(UserOrmEntity, { save: vi.fn().mockRejectedValue(error) });
+  const manager = entityManagerFake({ getRepository: () => orm });
   return new UserRepository(
-    orm as unknown as Repository<UserOrmEntity>,
+    orm,
     new UserMapper(),
-    outboxServiceFake(outbox),
+    outboxServiceFake({ writeWithEvents: (_entities, write) => write(manager) }),
   );
 }
 

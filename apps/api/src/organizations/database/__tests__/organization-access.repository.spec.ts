@@ -1,26 +1,25 @@
 import { Not } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
 import { outboxServiceFake } from '../../../__tests__/platform-fakes.spec-support';
+import { entityManagerFake } from '../../../__tests__/store-fakes.spec-support';
 import { Session } from '../../../auth/database/session.orm-entity';
 import { AccessGrantOrmEntity } from '../../../authz/database/access-grant.orm-entity';
 import { userRoleRepositoryFake } from '../../../roles/__tests__/roles-ports.spec-support';
 import { OrganizationAccessRepository } from '../organization-access.repository';
 
 function repositoryWith(fallback: { organizationId: string } | null) {
-  const manager = {
+  const manager = entityManagerFake({
     delete: vi.fn().mockResolvedValue({ affected: 0 }),
     findOne: vi.fn().mockResolvedValue(fallback),
     update: vi.fn().mockResolvedValue({ affected: 1 }),
-  };
-  const outbox = {
-    transaction: vi.fn(async (work: (m: typeof manager) => Promise<void>) => work(manager)),
-    stageEvents: vi.fn().mockResolvedValue(undefined),
-  };
+  });
+  const outbox = outboxServiceFake({
+    transaction: (work) => work(manager),
+    stageEvents: async () => undefined,
+  });
+  vi.spyOn(outbox, 'transaction');
   const userRoles = { setRolesForUser: vi.fn().mockResolvedValue(undefined) };
-  const repository = new OrganizationAccessRepository(
-    userRoleRepositoryFake(userRoles),
-    outboxServiceFake(outbox),
-  );
+  const repository = new OrganizationAccessRepository(userRoleRepositoryFake(userRoles), outbox);
   return { repository, manager, outbox, userRoles };
 }
 

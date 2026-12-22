@@ -115,23 +115,21 @@ function setup(opts: {
         opts.device ?? { kind: 'fetched' as const, data: NOTE, mimetype: 'audio/ogg; codecs=opus' },
     ),
   };
-  const commandBus = {
-    execute: vi.fn(
-      opts.heard ??
-        (async () => ({
-          text: 'Call the bank tomorrow',
-          raw: '',
-          provider: 'speech_key',
-          polished: true,
-        })),
-    ),
-  };
+  const hear =
+    opts.heard ??
+    (async () => ({
+      text: 'Call the bank tomorrow',
+      raw: '',
+      provider: 'speech_key',
+      polished: true,
+    }));
+  const commandBus = commandBusFake(async () => hear());
   const handler = new TranscribeWhatsappVoiceNoteCommandHandler(
     whatsappAccountRepositoryFake(accounts),
     whatsappMessageRepositoryFake(messages),
     whatsappDeviceFake(device),
     new OggOpusVoiceNoteDecoderAdapter(),
-    commandBusFake(commandBus.execute),
+    commandBus,
   );
   const run = () =>
     handler.execute(
@@ -156,8 +154,8 @@ describe('TranscribeWhatsappVoiceNoteCommandHandler', () => {
       '34600999888@s.whatsapp.net',
       '3EB0V',
     );
-    const [sent] = (commandBus.execute.mock.calls[0] ?? []) as unknown as [TranscribeVoiceCommand];
-    expect(sent).toBeInstanceOf(TranscribeVoiceCommand);
+    const sent: unknown = commandBus.execute.mock.calls[0]?.[0];
+    if (!(sent instanceof TranscribeVoiceCommand)) throw new Error('No voice command was sent');
     expect(sent.organizationId).toBe(ORG);
     expect(isPcmWav(sent.audio ?? Buffer.alloc(0))).toBe(true);
     // One second at 16 kHz, 16 bits: what the speech model is sent.
