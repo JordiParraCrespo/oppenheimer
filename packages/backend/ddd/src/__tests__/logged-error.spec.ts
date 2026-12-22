@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boundLogText, loggedError, loggedStack } from '../logged-error';
+import { boundLogText, LOGGED_STACK_MAX, loggedError, loggedStack } from '../logged-error';
 
 const PRIVATE = 'payroll for Ana';
 
@@ -116,6 +116,12 @@ describe('loggedStack', () => {
   it('is the stack as thrown for an ordinary fault', () => {
     const error = new Error('boom');
     expect(loggedStack(error)).toBe(error.stack);
+  });
+
+  it('bounds a stack whose message is short and whose frames are not', () => {
+    const fault = new Error('too deep');
+    fault.stack = `Error: too deep${'\n    at step (/srv/app.js:1:1)'.repeat(1_000)}`;
+    expect(loggedStack(fault)).toHaveLength(LOGGED_STACK_MAX);
   });
 
   it('drops a stack that does not hold the message as thrown, rather than guess where it ends', () => {
