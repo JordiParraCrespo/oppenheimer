@@ -1,5 +1,4 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import {
   type AccessScope,
   isPersonOwned,
@@ -7,13 +6,11 @@ import {
   ResourceRegistry,
   type ScopeResolverPort,
 } from '@oppenheimer/backend-authz';
-import type { Repository } from 'typeorm';
-import { TeamOrmEntity } from '../../organizations/database/team.orm-entity';
-import { TeamMemberOrmEntity } from '../../organizations/database/team-member.orm-entity';
 import type { UserRoleRepositoryPort } from '../../roles/database/user-role.repository.port';
 import { USER_ROLE_REPOSITORY } from '../../roles/roles.di-tokens';
-import { ACCESS_GRANT_REPOSITORY } from '../authz.di-tokens';
+import { ACCESS_GRANT_REPOSITORY, PRINCIPAL_REPOSITORY } from '../authz.di-tokens';
 import type { AccessGrantRepositoryPort } from '../database/access-grant.repository.port';
+import type { PrincipalRepositoryPort } from '../database/principal.repository.port';
 
 /**
  * Everything is resolved in **one organization**, `input.organizationId`: the
@@ -36,8 +33,8 @@ import type { AccessGrantRepositoryPort } from '../database/access-grant.reposit
 @Injectable()
 export class ScopeResolver implements ScopeResolverPort {
   constructor(
-    @InjectRepository(TeamMemberOrmEntity)
-    private readonly teamMembers: Repository<TeamMemberOrmEntity>,
+    @Inject(PRINCIPAL_REPOSITORY)
+    private readonly principals: PrincipalRepositoryPort,
     @Inject(ACCESS_GRANT_REPOSITORY)
     private readonly grants: AccessGrantRepositoryPort,
     @Inject(USER_ROLE_REPOSITORY)
@@ -62,7 +59,7 @@ export class ScopeResolver implements ScopeResolverPort {
     // rows, never a person's own (`applyAccessScope`), so a host someone
     // granted it by name is reached through that grant like anyone else's.
     const [teamIds, roleIds] = await Promise.all([
-      this.teamIdsFor(input.userId, input.organizationId),
+      this.principals.findTeamIdsForUser(input.userId, input.organizationId),
       input.roleIds ?? this.userRoles.findRoleIdsForUser(input.userId, input.organizationId),
     ]);
     const grants = await this.grantsFor(input.userId, teamIds, roleIds, input.organizationId);
@@ -74,22 +71,6 @@ export class ScopeResolver implements ScopeResolverPort {
       grants,
       bypass,
     };
-  }
-
-  /**
-   * Teams the user belongs to, narrowed to the organization. `teamMember`
-   * carries no organization, so the tenant filter has to come from `team`:
-   * skipping the join would leak a team id across tenants.
-   */
-  private async teamIdsFor(userId: string, organizationId: string): Promise<string[]> {
-    const rows = await this.teamMembers
-      .createQueryBuilder('tm')
-      .innerJoin(TeamOrmEntity, 't', 't.id = tm.teamId')
-      .where('tm.userId = :userId', { userId })
-      .andWhere('t.organizationId = :organizationId', { organizationId })
-      .select('tm.teamId', 'teamId')
-      .getRawMany<{ teamId: string }>();
-    return rows.map((row) => row.teamId);
   }
 
   /**

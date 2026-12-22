@@ -1,7 +1,8 @@
 import type { ConfigService } from '@nestjs/config';
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
-import type { WatchedSubject } from '../../../../automations/domain/automation-read.types';
+import type { CommandBus } from '@nestjs/cqrs';
+import type { WatchedSubjectsPort } from '../../../../inbound-events/application/watched-subjects.port';
 import type { ReceiveInboundDeliveryCommand } from '../../../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
+import type { WatchedSubject } from '../../../../inbound-events/domain/watched-subject.types';
 import type { GmailCallResolver } from '../../../application/gmail-call.resolver';
 import { MailTrackResolver } from '../../../application/mail-track.resolver';
 import { MailWatchResolver } from '../../../application/mail-watch.resolver';
@@ -178,11 +179,13 @@ function setup(subject: Omit<WatchedSubject, 'organizationId' | 'subjectRef'>) {
       delivered.push(command);
     },
   } as unknown as CommandBus;
-  const queryBus = {
-    execute: async () => [{ organizationId: 'org-1', subjectRef: connection.id, ...subject }],
-  } as unknown as QueryBus;
+  const subjects: WatchedSubjectsPort = {
+    findWatchedSubjects: async () => [
+      { organizationId: 'org-1', subjectRef: connection.id, ...subject },
+    ],
+  };
   const handler = new PollWatchedMailCommandHandler(
-    queryBus,
+    subjects,
     bus,
     new MailWatchResolver(call),
     new MailTrackResolver(call, bus, states),

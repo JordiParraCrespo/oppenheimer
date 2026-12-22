@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import { loggedError } from '@oppenheimer/backend-core';
-import type { TrackedWatch } from '../../automations/domain/automation-read.types';
 import { ReceiveInboundDeliveryCommand } from '../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
+import type { TrackedWatch } from '../../inbound-events/domain/watched-subject.types';
 import type { MailWatchStateRepositoryPort } from '../database/mail-watch-state.repository.port';
 import type { GmailConnectionEntity } from '../domain/gmail-connection.entity';
 import {
