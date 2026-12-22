@@ -236,11 +236,11 @@ interface BoundedAnswer {
 /**
  * The transport both directions share, through the gateway's
  * `UpstreamLimiter` and its `readSpeechRefusal`, by `fetchUpstream`: one
- * deadline and one slot for the headers and the body. An abort, a stall past the deadline or a network failure is
- * `unavailable`, "could not be reached"; a refusal for anything but rate is
- * `unavailable` naming its status and content type, never its body (it is
- * the provider's, and may echo what was sent). A rate refusal is the
- * limiter's own code.
+ * deadline and one slot for the headers and the body. An abort, a stall past
+ * the deadline or a network failure is `unavailable`, "could not be
+ * reached"; a refusal for anything but rate is `unavailable` naming its
+ * status and content type, never its body (it is the provider's, and may
+ * echo what was sent). A rate refusal is the limiter's own code.
  */
 async function exchangeBounded(
   limiter: UpstreamLimiter,
