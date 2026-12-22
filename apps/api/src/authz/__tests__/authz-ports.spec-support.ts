@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
 import type { AccessGrantRepositoryPort } from '../database/access-grant.repository.port';
+import type { PrincipalRepositoryPort } from '../database/principal.repository.port';
 
 /**
  * The authz module's ports as typed fakes: fresh per call, every method listed,
@@ -24,6 +25,20 @@ export function accessGrantRepositoryFake(
     delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
     findActiveForPrincipals: vi.fn(
       answers.findActiveForPrincipals ?? fake.unexpected('findActiveForPrincipals'),
+    ),
+  });
+}
+
+export type PrincipalRepositoryFake = PortFake<PrincipalRepositoryPort>;
+
+export function principalRepositoryFake(
+  answers: Partial<PrincipalRepositoryPort> = {},
+): PrincipalRepositoryFake {
+  const fake = fakeOf<PrincipalRepositoryPort>('PrincipalRepositoryPort');
+  return fake.track({
+    findTeamIdsForUser: vi.fn(answers.findTeamIdsForUser ?? fake.unexpected('findTeamIdsForUser')),
+    existsInOrganization: vi.fn(
+      answers.existsInOrganization ?? fake.unexpected('existsInOrganization'),
     ),
   });
 }

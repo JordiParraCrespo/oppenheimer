@@ -1,7 +1,8 @@
 import { Logger } from '@nestjs/common';
-import { commandBusFake, queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
-import type { WatchedSubject } from '../../../../automations/domain/automation-read.types';
+import { watchedSubjectsFake } from '../../../../inbound-events/__tests__/inbound-events-ports.spec-support';
+import type { WatchedSubject } from '../../../../inbound-events/domain/watched-subject.types';
 import {
   gmailConnectionRepositoryFake,
   gmailProviderFake,
@@ -111,7 +112,7 @@ function subject(read: GmailConnectionEntity, tracked: WatchedSubject['tracked']
   return { organizationId: 'org-1', subjectRef: read.id, filters: [null], tracked };
 }
 
-/** The poll over the real reads; the buses are Nest's classes, not ports. */
+/** The poll over the real reads; the bus is Nest's class, not a port. */
 function poller(
   provider: GmailProviderPort,
   rows: GmailConnectionRepositoryPort,
@@ -120,7 +121,7 @@ function poller(
   const calls = new GmailCallResolver(provider, sealer(), rows);
   const hub = guarded(commandBusFake());
   return new PollWatchedMailCommandHandler(
-    queryBusFake(async () => watched),
+    guarded(watchedSubjectsFake({ findWatchedSubjects: async () => watched })),
     hub,
     new MailWatchResolver(calls),
     new MailTrackResolver(calls, hub, ledger()),

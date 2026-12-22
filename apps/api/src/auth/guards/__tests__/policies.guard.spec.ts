@@ -26,6 +26,7 @@ describe('PoliciesGuard', () => {
         .mockResolvedValue(
           defineAbilitiesFromPermissions([{ action: 'read', subject: 'Project' }]),
         ),
+      permissionsForUser: vi.fn(),
     };
   });
 

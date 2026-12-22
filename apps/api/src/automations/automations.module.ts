@@ -20,6 +20,7 @@ import { AutomationListingResolver } from './application/automation-listing.reso
 import { AutomationPlanFactory } from './application/automation-plan.factory';
 import type { AutomationRunTargetPort } from './application/automation-run-target.port';
 import { AutomationRunTargetRegistry } from './application/automation-run-target.registry';
+import { AutomationWatchedSubjects } from './application/automation-watched-subjects.resolver';
 import { BotRoutineResolver } from './application/bot-routine.resolver';
 import { BranchSessionBotsResolver } from './application/branch-session-bots.resolver';
 import { ExternalEventReceivedDomainEventHandler } from './application/event-handlers/external-event-received.domain-event-handler';
@@ -107,7 +108,6 @@ import { FindRoutinesHttpController } from './queries/find-routines/find-routine
 import { FindRoutinesQueryHandler } from './queries/find-routines/find-routines.query-handler';
 import { FindRunHistoryHttpController } from './queries/find-run-history/find-run-history.http.controller';
 import { FindRunHistoryQueryHandler } from './queries/find-run-history/find-run-history.query-handler';
-import { FindWatchedSubjectsQueryHandler } from './queries/find-watched-subjects/find-watched-subjects.query-handler';
 import { PreviewTriggerHttpController } from './queries/preview-trigger/preview-trigger.http.controller';
 import { PreviewTriggerQueryHandler } from './queries/preview-trigger/preview-trigger.query-handler';
 
@@ -170,7 +170,6 @@ const queryHandlers: Provider[] = [
   FindBotRoutinesQueryHandler,
   FindEveryBotRoutineQueryHandler,
   FindBotRoutineRefQueryHandler,
-  FindWatchedSubjectsQueryHandler,
   FindRoutinesQueryHandler,
 ];
 
@@ -233,6 +232,7 @@ const queryHandlers: Provider[] = [
     AutomationSchedulesProcessor,
     AutomationRetentionProcessor,
     ...UsersModule.contributeAccountErasure([AutomationAccountErasure]),
+    ...InboundEventsModule.contributeWatchedSubjects(AutomationWatchedSubjects),
     { provide: AUTOMATION_REPOSITORY, useClass: AutomationRepository },
     { provide: AUTOMATION_RUN_REPOSITORY, useClass: AutomationRunRepository },
     { provide: AUTOMATION_SETTINGS_REPOSITORY, useClass: AutomationSettingsRepository },

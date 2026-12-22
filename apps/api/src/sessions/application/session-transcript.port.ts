@@ -24,7 +24,7 @@ export type SessionTranscriptOutcome =
   | { kind: 'failed'; code: string; detail?: string };
 
 /**
- * What the module that owns the runner link implements so a reader with no
+ * What a relay adapter answers over the runner link so a reader with no
  * browser attached can read a session's conversation. The conversation lives on the
  * host; like `SessionSharedFilesPort` it waits for the runner's answer, and
  * nothing is cached.

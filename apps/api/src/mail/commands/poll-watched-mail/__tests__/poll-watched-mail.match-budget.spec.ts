@@ -1,7 +1,8 @@
 import { ConfigService } from '@nestjs/config';
-import { commandBusFake, queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
-import type { WatchedSubject } from '../../../../automations/domain/automation-read.types';
+import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { watchedSubjectsFake } from '../../../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import type { ReceiveInboundDeliveryCommand } from '../../../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
+import type { WatchedSubject } from '../../../../inbound-events/domain/watched-subject.types';
 import { gmailCallResolverFake } from '../../../__tests__/mail-collaborators.spec-support';
 import { gmailConnectionRepositoryFake } from '../../../__tests__/mail-ports.spec-support';
 import { MailTrackResolver } from '../../../application/mail-track.resolver';
@@ -174,11 +175,13 @@ function setup(subject: Omit<WatchedSubject, 'organizationId' | 'subjectRef'>) {
   const bus = commandBusFake(async (command: ReceiveInboundDeliveryCommand) => {
     delivered.push(command);
   });
-  const queryBus = queryBusFake(async () => [
-    { organizationId: 'org-1', subjectRef: connection.id, ...subject },
-  ]);
+  const subjects = watchedSubjectsFake({
+    findWatchedSubjects: async () => [
+      { organizationId: 'org-1', subjectRef: connection.id, ...subject },
+    ],
+  });
   const handler = new PollWatchedMailCommandHandler(
-    queryBus,
+    subjects,
     bus,
     new MailWatchResolver(call),
     new MailTrackResolver(call, bus, states),

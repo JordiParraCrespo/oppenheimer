@@ -9,7 +9,7 @@ import { AppError } from '@oppenheimer/backend-core';
 import type { DomainEvent } from '@oppenheimer/backend-ddd';
 import { None, Some } from 'oxide.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FindWatchedSubjectsQuery } from '../../automations/queries/find-watched-subjects/find-watched-subjects.query';
+import { watchedSubjectsFake } from '../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import type { ReceiveInboundDeliveryCommand } from '../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
 import { SlackBotAppResolver } from '../application/slack-bot-app.resolver';
 import { SlackChannelWatchResolver } from '../application/slack-channel-watch.resolver';
@@ -142,29 +142,20 @@ function eventOf(event: Record<string, unknown>) {
   return { type: 'event_callback', team_id: 'T0ACME', event };
 }
 
-/** The buses a watched channel's message reaches: which subjects are watched, and the hub. */
+/** What a watched channel's message reaches: which subjects are watched, and the hub. */
 function fakeHub(watched: readonly string[] = []) {
   const delivered: ReceiveInboundDeliveryCommand[] = [];
-  const queryBus = queryBusFake(
-    vi.fn(async (query: FindWatchedSubjectsQuery) =>
-      query.only && watched.includes(query.only.subjectRef)
-        ? [
-            {
-              organizationId: query.only.organizationId,
-              subjectRef: query.only.subjectRef,
-              filters: [],
-            },
-          ]
-        : [],
-    ),
-  );
+  const subjects = watchedSubjectsFake({
+    findWatchedSubjects: async (_source, only) =>
+      only && watched.includes(only.subjectRef) ? [{ ...only, filters: [], tracked: [] }] : [],
+  });
   const commandBus = commandBusFake(
     vi.fn(async (command: ReceiveInboundDeliveryCommand) => {
       delivered.push(command);
     }),
   );
   const resolver = (accounts: SlackAccountRepositoryPort) =>
-    new SlackChannelWatchResolver(commandBus, queryBus, accounts);
+    new SlackChannelWatchResolver(commandBus, subjects, accounts);
   return { resolver, delivered };
 }
 

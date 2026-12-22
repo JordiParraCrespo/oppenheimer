@@ -73,6 +73,7 @@ export function abilityFake(answers: Partial<AbilityPort> = {}): AbilityFake {
   const fake = fakeOf<AbilityPort>('AbilityPort');
   return fake.track({
     forRequest: vi.fn(answers.forRequest ?? fake.unexpected('forRequest')),
+    permissionsForUser: vi.fn(answers.permissionsForUser ?? fake.unexpected('permissionsForUser')),
   });
 }
 

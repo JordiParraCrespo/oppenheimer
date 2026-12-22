@@ -1,12 +1,13 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { externalEventDefinition } from '@oppenheimer/shared/automations';
-import { commandBusFake, queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import type { AutomationTriggerProps } from '../../../../automations/domain/automation.types';
-import type { WatchedSubject } from '../../../../automations/domain/automation-read.types';
 import { triggerTakesEvent } from '../../../../automations/domain/trigger-address.policy';
 import { triggerFromInput } from '../../../../automations/domain/trigger-config.policy';
+import { watchedSubjectsFake } from '../../../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import type { ReceiveInboundDeliveryCommand } from '../../../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
 import type { ExternalEvent } from '../../../../inbound-events/domain/external-event.types';
+import type { WatchedSubject } from '../../../../inbound-events/domain/watched-subject.types';
 import {
   gmailConnectionRepositoryFake,
   gmailProviderFake,
@@ -285,7 +286,7 @@ function setup() {
   };
   const ledger = new LedgerRows();
   const handler = new PollWatchedMailCommandHandler(
-    queryBusFake(async () => watched()),
+    watchedSubjectsFake({ findWatchedSubjects: async () => watched() }),
     commandBusFake(hub),
     new MailWatchResolver(gmail),
     new MailTrackResolver(gmail, commandBusFake(hub), ledger),

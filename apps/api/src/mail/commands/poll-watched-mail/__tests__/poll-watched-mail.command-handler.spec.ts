@@ -1,7 +1,8 @@
 import { AppError } from '@oppenheimer/backend-core';
-import { commandBusFake, queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
-import type { WatchedSubject } from '../../../../automations/domain/automation-read.types';
+import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { watchedSubjectsFake } from '../../../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import { ReceiveInboundDeliveryCommand } from '../../../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
+import type { WatchedSubject } from '../../../../inbound-events/domain/watched-subject.types';
 import { gmailCallResolverFake } from '../../../__tests__/mail-collaborators.spec-support';
 import {
   gmailConnectionRepositoryFake,
@@ -100,10 +101,12 @@ function setup(
     recordWatchRead: vi.fn(async () => undefined),
     recordWatchFailure: vi.fn(async () => undefined),
   };
-  const queryBus = queryBusFake(vi.fn(async () => watched(connections)));
+  const subjects = watchedSubjectsFake({
+    findWatchedSubjects: async () => watched(connections),
+  });
   const commands = vi.fn(async (_command: ReceiveInboundDeliveryCommand) => undefined);
   const handler = new PollWatchedMailCommandHandler(
-    queryBus,
+    subjects,
     commandBusFake(commands),
     new MailWatchResolver(gmail),
     new MailTrackResolver(gmail, commandBusFake(commands), {

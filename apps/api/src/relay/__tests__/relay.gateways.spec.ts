@@ -230,6 +230,7 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
         { action: 'manage', subject: 'Session', conditions: { organizationId: ORG } },
       ]),
     ),
+    permissionsForUser: vi.fn(),
   };
   // `terminal_direct_path` off unless a test turns it on.
   const flags = flagEvaluatorFake({ isEnabled: vi.fn().mockReturnValue(false) });

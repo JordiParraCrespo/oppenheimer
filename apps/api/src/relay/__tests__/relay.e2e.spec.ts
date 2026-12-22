@@ -32,8 +32,6 @@ import { keyFingerprint } from '../../hosts/infrastructure/host-assertion.util';
 import { InProcessLinkReplies } from '../../links/infrastructure/in-process-link-replies.adapter';
 import { InProcessLinkStreams } from '../../links/infrastructure/in-process-link-streams.adapter';
 import { InProcessLinkRegistry } from '../../links/infrastructure/link-registry.adapter';
-import { RelayHostBrowserAdapter } from '../../links/infrastructure/relay-host-browser.adapter';
-import { RelayHostComputerAdapter } from '../../links/infrastructure/relay-host-computer.adapter';
 import type { WorkspaceLookupPort } from '../../organizations/application/workspace-lookup.port';
 import { sessionSpawnFake } from '../../sessions/__tests__/sessions-ports.spec-support';
 import type {
@@ -45,6 +43,8 @@ import type {
   SessionLookupPort,
 } from '../../sessions/application/session-lookup.port';
 import type { SessionReconciliationPort } from '../../sessions/application/session-reconciliation.port';
+import { RelayHostBrowserAdapter } from '../../sessions/infrastructure/relay-host-browser.adapter';
+import { RelayHostComputerAdapter } from '../../sessions/infrastructure/relay-host-computer.adapter';
 import { HostUnpairedDomainEventHandler } from '../application/event-handlers/host-unpaired.domain-event-handler';
 import { BotHomeLinkProcessor } from '../infrastructure/bot-home-link.processor';
 import { BrowserAttachGateway } from '../infrastructure/browser-attach.gateway';

@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
 import type { InboundEventLookupPort } from '../application/inbound-event-lookup.port';
+import type { WatchedSubjectsPort } from '../application/watched-subjects.port';
 import type { InboundEventRepositoryPort } from '../database/inbound-event.repository.port';
 
 /**
@@ -38,5 +39,18 @@ export function inboundEventRepositoryFake(
       answers.deleteDeliveriesBefore ?? fake.unexpected('deleteDeliveriesBefore'),
     ),
     deleteEventsBefore: vi.fn(answers.deleteEventsBefore ?? fake.unexpected('deleteEventsBefore')),
+  });
+}
+
+export type WatchedSubjectsFake = PortFake<WatchedSubjectsPort>;
+
+export function watchedSubjectsFake(
+  answers: Partial<WatchedSubjectsPort> = {},
+): WatchedSubjectsFake {
+  const fake = fakeOf<WatchedSubjectsPort>('WatchedSubjectsPort');
+  return fake.track({
+    findWatchedSubjects: vi.fn(
+      answers.findWatchedSubjects ?? fake.unexpected('findWatchedSubjects'),
+    ),
   });
 }
