@@ -169,4 +169,32 @@ describe('UpstreamLimiter', () => {
     await expect(next).resolves.toMatchObject({ errorBody: null });
     expect(send).toHaveBeenCalledTimes(1);
   });
+
+  // What breaks this: a turn stopped while the store is asked for a pause still sending its call.
+  it('sends nothing for a call cancelled while its pause is looked up, and frees the slot', async () => {
+    const turn = new AbortController();
+    const store = {
+      get: async () => {
+        turn.abort(new Error('turn stopped'));
+        return undefined;
+      },
+      setMax: async (_key: string, value: number) => value,
+      incrementBy: vi.fn(async (_key: string, by: number) => by),
+    };
+    const limiter = new UpstreamLimiter('Example', LIMITED, store, {
+      ...OPTIONS,
+      maxInFlight: 1,
+      budget: { units: 2, windowMs: 3_600_000 },
+    });
+    const send = vi.fn(async () => answer(200));
+
+    await expect(limiter.exchange('app', send, undefined, 1, turn.signal)).rejects.toThrow(
+      'turn stopped',
+    );
+    expect(send).not.toHaveBeenCalled();
+    expect(store.incrementBy).not.toHaveBeenCalled();
+
+    await limiter.exchange('app', send);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
 });
