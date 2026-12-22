@@ -1765,6 +1765,9 @@ not be reached at all.
    });
    ```
 
+   An entry chosen while running (a policy's refusal, a mapped upstream
+   status) goes through the factory's `raise`, exported as `sessionErrorOf`
+   and the like, and comes out as the same class.
    `requireFound(found, UserNotFoundError, { detail })` does the same for an
    empty lookup. The class is an `AppError` of the entry and nothing more, so
    the problem document is the entry's.
@@ -1805,11 +1808,8 @@ plain `AppError`, with the same code and the same problem document:
 - **Another module's code.** A class belongs to the module that owns the
   entry, and one module does not import another's error factory. Sessions
   raising `PROJECTS_001` or API tokens raising `TOKEN_003` name the catalog
-  entry.
-- **An entry chosen while running**: a refusal a domain policy or an entity
-  answers (a session's runner, folder, window and input refusals, the GitHub
-  App's `GITHUB_022`), GitHub's failures mapped by status, a file upload's
-  `missing` and `tooLarge`, and the voice providers' walk and request.
+  entry, and a pull request's route raises GitHub's own refusal (`GITHUB_022`)
+  as it is handed it.
 - **Four lookups the hexagon-audit eval edits by their exact lines**: renaming
   a host, and reading, updating and deleting a user. The spec lists them.
 - **A provider's rate limit**, which `UpstreamLimiter` raises from the entry

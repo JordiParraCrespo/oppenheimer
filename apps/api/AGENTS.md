@@ -220,15 +220,17 @@ code, keeping the upstream code as an `upstreamCode` extension. Throwing a bare
 
 ## Raise a catalog entry as its named class
 
-A module raises its own `<module>.errors.ts` entries as classes built by
-`namedErrorClass` in `application/<module>-errors.factory.ts`
+A module raises its own `<module>.errors.ts` entries as classes. Its
+`application/<module>-errors.factory.ts` builds one for every entry with
+`namedCatalogErrors`, and exports the ones the code throws
 (`throw new SessionNotFoundError({ detail })`,
 `requireFound(found, SessionNotFoundError)`); the three Better Auth façades
-build theirs from the whole catalog with `namedCatalogErrors`, beside the
-invoker. Another module's entry, or one picked while running, is
-`new AppError(XErrors.KEY, …)`, so a caller matches `error.code` and never a
-class from elsewhere. `src/__tests__/named-errors.spec.ts` holds this; what
-stays plain, and why, is in `apps/docs/docs/errors.md`.
+keep theirs beside the invoker. An entry picked while running goes through the
+factory's `raise` (`throw sessionErrorOf(refusal, { detail })`) and is the same
+class. Another module's entry is `new AppError(XErrors.KEY, …)`, so a caller
+matches `error.code` and never a class from elsewhere.
+`src/__tests__/named-errors.spec.ts` holds this; what stays plain, and why, is
+in `apps/docs/docs/errors.md`.
 
 ## Third-party services are providers
 
