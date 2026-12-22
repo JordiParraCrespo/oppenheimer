@@ -190,7 +190,7 @@ describe('API tokens & scopes (integration)', () => {
       expect(created.token).toMatch(/^oppenheimer_pat_/);
 
       const listed = await call('/api/v1/tokens', { token: user.sessionToken });
-      const tokens = z.array(z.record(z.unknown())).parse(listed.body);
+      const tokens = z.array(z.record(z.string(), z.unknown())).parse(listed.body);
       const mine = tokens.find((token) => token.id === created.id);
 
       expect(mine).toBeDefined();

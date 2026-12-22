@@ -14,7 +14,7 @@ import {
   MERGE_METHODS,
   REVIEW_COMMENT_MAX,
 } from '@oppenheimer/shared';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { FindHostQuery } from '../../hosts/queries/find-host/find-host.query';
 import { AddPullRequestCommentCommand } from '../../pull-requests/commands/add-pull-request-comment/add-pull-request-comment.command';
 import { AddPullRequestConversationCommentCommand } from '../../pull-requests/commands/add-pull-request-conversation-comment/add-pull-request-conversation-comment.command';

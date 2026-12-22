@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import {
   hostFactsSchema as wireHostFactsSchema,
   promptTextSchema as wirePromptSchema,
@@ -11,16 +12,10 @@ import {
 } from '../schemas/primitives.js';
 
 /**
- * The package is on two Zod entry points for as long as the JSON Schema emitter
- * needs `zod/v4`: the DTO schemas are classic `zod`, the wire is `zod/v4`. A
- * schema object cannot cross that line, so `hostFactsSchema` exists twice — once
- * for `POST /hosts/register` and once for `hello` / `heartbeat`.
- *
- * This spec is what stops that being a comment. Both are built from the same
- * `FIELD_BOUNDS`, and both are asserted to accept and reject the same inputs. If
- * one gains a field or loosens a bound, this fails.
- *
- * Delete it the day the package is on one Zod line and the duplicate is gone.
+ * The wire carries what a DTO carries: `hello` and `heartbeat` hold the facts
+ * `POST /hosts/register` takes, and `session.create` the prompt the composer
+ * sent. The wire's schemas are built from the DTO's; a field the two take
+ * differently would refuse on the link a host that registered.
  */
 
 /**
@@ -82,7 +77,7 @@ const invalidFacts: [string, unknown][] = [
   ['tools as the old version map', { ...validFacts, tools: { git: '2.45.0' } }],
 ];
 
-describe('hostFactsSchema agrees across the two Zod entry points', () => {
+describe('hostFactsSchema agrees between registration and the link', () => {
   it('both accept what the runner actually marshals', () => {
     expect(dtoHostFactsSchema.safeParse(validFacts).success).toBe(true);
     expect(wireHostFactsSchema.safeParse(validFacts).success).toBe(true);
@@ -133,10 +128,10 @@ describe('hostFactsSchema agrees across the two Zod entry points', () => {
 });
 
 /**
- * The prompt bound, on both Zod entry points. It is a **byte** bound
+ * The prompt bound, on both. It is a **byte** bound
  * (`FIELD_BOUNDS.prompt` says why), and that is the whole point of testing it.
  */
-describe('promptSchema agrees across the two Zod entry points', () => {
+describe('promptSchema agrees between the composer and the link', () => {
   const at = (bytes: number, char = 'a') => char.repeat(bytes);
   // Four bytes each: the case a character bound gets wrong.
   const emoji = (count: number) => '🙂'.repeat(count);
@@ -172,5 +167,20 @@ describe('promptSchema agrees across the two Zod entry points', () => {
     // largest payload the control plane writes, so the headroom is the margin
     // every other entry inherits.
     expect(promptByteLength(payload)).toBeLessThan(8 * 1024);
+  });
+});
+
+/** A released runner's generated structs carry these patterns; Zod's own move between releases. */
+describe('the formats on the link', () => {
+  it('keeps the ids of a registered DTO off the DTO itself', () => {
+    expect(z.globalRegistry.get(wireHostFactsSchema)?.id).toBe('hostFacts');
+    expect(z.globalRegistry.get(dtoHostFactsSchema)?.id).toBeUndefined();
+  });
+
+  it('reads an RFC 3339 boot time with or without seconds, and only with the colon', () => {
+    const at = (bootedAt: string) => wireHostFactsSchema.safeParse({ ...validFacts, bootedAt });
+    expect(at('2026-09-20T08:14:03+02:00').success).toBe(true);
+    expect(at('2026-09-20T08:14Z').success).toBe(true);
+    expect(at('2026-09-20T08:14:03+0200').success).toBe(false);
   });
 });

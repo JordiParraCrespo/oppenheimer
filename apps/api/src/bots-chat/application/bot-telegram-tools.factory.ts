@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { TELEGRAM_RETENTION_DAYS } from '@oppenheimer/shared';
+import { rfc3339InstantSchema, TELEGRAM_RETENTION_DAYS } from '@oppenheimer/shared';
 import { TELEGRAM_TEXT_MAX_CHARS } from '@oppenheimer/shared/protocol';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { SendTelegramMessageCommand } from '../../telegram/commands/send-telegram-message/send-telegram-message.command';
 import type { TelegramChat, TelegramMessage } from '../../telegram/domain/telegram-message.types';
 import {
@@ -150,8 +150,7 @@ export class BotTelegramToolsFactory implements BotToolArea {
         account: account.optional(),
         chat,
         limit: telegramLimit(TELEGRAM_READ_LIMIT_MAX, TELEGRAM_READ_LIMIT_DEFAULT),
-        before: z.iso
-          .datetime({ offset: true })
+        before: rfc3339InstantSchema
           .optional()
           .describe(promptText('telegram/tools.read-telegram-chat-before')),
       }),

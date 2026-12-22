@@ -13,7 +13,7 @@ import type {
   Scope,
   Visual,
 } from '@oppenheimer/shared';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { MAIL_DRAFT_DATA_KEY } from '../bot-mail-tool.mapper';
 import {
   ALLOWED_BY_DATA_KEY,
@@ -451,7 +451,16 @@ export function defineBotTool<Input extends z.ZodType>(
   };
   // A tool kept apart per place is decided call by call, by the place each call names.
   const placed = permissions.length > 1 || permissions[0] !== traits;
-  const { $schema: _dialect, ...inputSchema } = z.toJSONSchema(spec.input, { io: 'input' });
+  const { $schema: _dialect, ...inputSchema } = z.toJSONSchema(spec.input, {
+    io: 'input',
+    // Zod writes a discriminated union as `oneOf`, a keyword not every model's
+    // tool schemas take; the discriminator makes `anyOf` say the same.
+    override: ({ jsonSchema }) => {
+      if (!jsonSchema.oneOf) return;
+      jsonSchema.anyOf = jsonSchema.oneOf;
+      delete jsonSchema.oneOf;
+    },
+  });
   const call = async (
     input: z.output<Input>,
     context: BotToolCallContext & { approvalId?: string; callId?: string },

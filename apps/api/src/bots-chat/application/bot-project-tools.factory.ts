@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { FIELD_BOUNDS, MAX_PROJECT_REPOSITORIES, SESSION_STATES } from '@oppenheimer/shared';
 import { CODING_AGENT_IDS } from '@oppenheimer/shared/agents';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { ArchiveProjectCommand } from '../../projects/commands/archive-project/archive-project.command';
 import { CreateProjectCommand } from '../../projects/commands/create-project/create-project.command';
 import {

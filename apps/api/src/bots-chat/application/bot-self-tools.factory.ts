@@ -13,7 +13,7 @@ import {
   botModelOf,
   isReactionEmoji,
 } from '@oppenheimer/shared';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { CreateBotMemoryFactCommand } from '../../bots/commands/create-bot-memory-fact/create-bot-memory-fact.command';
 import { DeleteBotMemoryFactCommand } from '../../bots/commands/delete-bot-memory-fact/delete-bot-memory-fact.command';
 import { UpdateBotCommand } from '../../bots/commands/update-bot/update-bot.command';

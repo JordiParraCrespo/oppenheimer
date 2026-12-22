@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { TERMINAL_WATCH_PATTERN_MAX } from '@oppenheimer/shared/protocol';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import {
   describePatternWatch,
   describeWatch,

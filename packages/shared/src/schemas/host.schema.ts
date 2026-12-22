@@ -10,6 +10,7 @@ import {
 } from '../protocol/host-preferences.js';
 import { listPageSchema } from './pagination.schema.js';
 import { hostFactsSchema, hostNameSchema, hostPathSchema } from './primitives.js';
+import { uuidSchema } from './scalars.js';
 
 /**
  * A host belongs to a **person**, not a workspace: one laptop is paired once
@@ -28,7 +29,7 @@ export const mintPairingTokenSchema = z.object({
    * in the same write that mints the new one, so a failed mint leaves it
    * spendable and a failed revoke mints nothing.
    */
-  replaces: z.string().uuid().optional(),
+  replaces: uuidSchema.optional(),
 });
 
 export type MintPairingTokenDto = z.infer<typeof mintPairingTokenSchema>;
@@ -105,7 +106,7 @@ export type ListHostsPageQueryDto = z.infer<typeof listHostsPageQuerySchema>;
  */
 export const hostTimelineQuerySchema = z.object({
   before: z.string().min(1).max(200).optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(50),
+  limit: z.coerce.number<number>().int().min(1).max(100).default(50),
 });
 
 export type HostTimelineQueryDto = z.infer<typeof hostTimelineQuerySchema>;

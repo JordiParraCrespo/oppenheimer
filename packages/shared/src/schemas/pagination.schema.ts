@@ -2,8 +2,18 @@ import { z } from 'zod';
 import { PAGINATION } from '../constants/index.js';
 
 export const paginationSchema = z.object({
-  page: z.coerce.number().int().min(1).max(PAGINATION.MAX_PAGE).default(PAGINATION.DEFAULT_PAGE),
-  limit: z.coerce.number().int().min(1).max(PAGINATION.MAX_LIMIT).default(PAGINATION.DEFAULT_LIMIT),
+  page: z.coerce
+    .number<number>()
+    .int()
+    .min(1)
+    .max(PAGINATION.MAX_PAGE)
+    .default(PAGINATION.DEFAULT_PAGE),
+  limit: z.coerce
+    .number<number>()
+    .int()
+    .min(1)
+    .max(PAGINATION.MAX_LIMIT)
+    .default(PAGINATION.DEFAULT_LIMIT),
 });
 
 export type PaginationDto = z.infer<typeof paginationSchema>;
@@ -20,7 +30,12 @@ export const LIST_CURSOR_MAX = 2048;
 
 /** What a keyset list is asked for: how many rows, and the previous page's `meta.nextCursor`. */
 export const listPageSchema = z.object({
-  limit: z.coerce.number().int().min(1).max(PAGINATION.MAX_LIMIT).default(LIST_PAGE_DEFAULT),
+  limit: z.coerce
+    .number<number>()
+    .int()
+    .min(1)
+    .max(PAGINATION.MAX_LIMIT)
+    .default(LIST_PAGE_DEFAULT),
   cursor: z.string().min(1).max(LIST_CURSOR_MAX).optional(),
 });
 

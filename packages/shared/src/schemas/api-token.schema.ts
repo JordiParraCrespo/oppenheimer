@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { SCOPES, type Scope } from '../scopes/index.js';
 import { listPageSchema } from './pagination.schema.js';
+import { instantSchema, uuidSchema } from './scalars.js';
 
 /** Zod enum over the scope catalog, so DTOs reject anything unknown. */
 export const scopeSchema = z.enum(SCOPES as unknown as [Scope, ...Scope[]]);
@@ -50,7 +51,7 @@ export const createApiTokenSchema = z.object({
    * Restrict the token to these organizations. Omit (or pass an empty array)
    * to let it follow the owner's memberships.
    */
-  organizationIds: z.array(z.string().uuid()).max(50).optional(),
+  organizationIds: z.array(uuidSchema).max(50).optional(),
   /** Lifetime in days. `null` mints a non-expiring token. */
   expiresInDays: z.number().int().min(1).max(3650).nullable().optional(),
   /** Optional source-IP allowlist (addresses or CIDR blocks). */
@@ -58,18 +59,18 @@ export const createApiTokenSchema = z.object({
 });
 
 export const apiTokenResponseSchema = z.object({
-  id: z.string().uuid(),
+  id: uuidSchema,
   name: z.string(),
   /** Non-secret display prefix, e.g. `oppenheimer_pat_a1b2c3d4`. */
   prefix: z.string(),
   scopes: z.array(scopeSchema),
   /** `null` when the token follows the owner's organization memberships. */
-  organizationIds: z.array(z.string().uuid()).nullable(),
+  organizationIds: z.array(uuidSchema).nullable(),
   ipAllowlist: z.array(z.string()).nullable(),
-  expiresAt: z.string().datetime().nullable(),
-  lastUsedAt: z.string().datetime().nullable(),
-  revokedAt: z.string().datetime().nullable(),
-  createdAt: z.string().datetime(),
+  expiresAt: instantSchema.nullable(),
+  lastUsedAt: instantSchema.nullable(),
+  revokedAt: instantSchema.nullable(),
+  createdAt: instantSchema,
 });
 
 /**

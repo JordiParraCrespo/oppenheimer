@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { BOT_LOOP_SELF_PACED_MAX_MINUTES } from '@oppenheimer/shared';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { BOT_LOOP_REPOSITORY, BOT_TURN_REPOSITORY } from '../bots-chat.di-tokens';
 import type { BotLoopRepositoryPort } from '../database/bot-loop.repository.port';
 import type { BotTurnRepositoryPort } from '../database/bot-turn.repository.port';

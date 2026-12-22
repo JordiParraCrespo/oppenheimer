@@ -1,5 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
 import { botToolPermissionRepositoryFake } from '../../../__tests__/bot-chat-ports.spec-support';

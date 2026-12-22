@@ -6769,7 +6769,7 @@ export type BotPendingFormResponseDto = {
 
 export type SubmitBotFormRequest = {
     values: {
-        [key: string]: string | number | unknown;
+        [key: string]: string | number | null;
     };
 };
 
@@ -8648,21 +8648,21 @@ export type FindUsersData = {
     path?: never;
     query?: {
         /**
-         * Search by name or email; `%` and `_` match literally
+         * Page number (default: 1)
          */
-        search?: string;
-        /**
-         * Filter by role name
-         */
-        role?: string;
+        page?: number;
         /**
          * Items per page (default: 20, max: 100)
          */
         limit?: number;
         /**
-         * Page number (default: 1)
+         * Filter by role name
          */
-        page?: number;
+        role?: string;
+        /**
+         * Search by name or email; `%` and `_` match literally
+         */
+        search?: string;
     };
     url: '/api/v1/users';
 };
@@ -8944,13 +8944,13 @@ export type FindAccessGrantsData = {
     path?: never;
     query?: {
         /**
-         * Items per page (default: 20, max: 100)
-         */
-        limit?: number;
-        /**
          * Page number (default: 1)
          */
         page?: number;
+        /**
+         * Items per page (default: 20, max: 100)
+         */
+        limit?: number;
     };
     url: '/api/v1/access-grants';
 };
@@ -9232,17 +9232,17 @@ export type FindRolesData = {
     path?: never;
     query?: {
         /**
-         * Search by role name or description; `%` and `_` match literally
+         * Page number (default: 1)
          */
-        search?: string;
+        page?: number;
         /**
          * Items per page (default: 20, max: 100)
          */
         limit?: number;
         /**
-         * Page number (default: 1)
+         * Search by role name or description; `%` and `_` match literally
          */
-        page?: number;
+        search?: string;
     };
     url: '/api/v1/roles';
 };
@@ -9901,13 +9901,13 @@ export type ListMembersData = {
     };
     query?: {
         /**
-         * Role facet: keep members holding any of these assigned roles; repeat the parameter to select several
-         */
-        roleIds?: Array<string>;
-        /**
          * Filter by member name, email, organization role or assigned role name
          */
         search?: string;
+        /**
+         * Role facet: keep members holding any of these assigned roles; repeat the parameter to select several
+         */
+        roleIds?: string | Array<string>;
     };
     url: '/api/v1/organizations/{orgId}/members';
 };
@@ -11454,13 +11454,13 @@ export type FindGithubTokenReadsPageData = {
     path?: never;
     query?: {
         /**
-         * Repositories per page: 20 unless asked, at most 100.
-         */
-        limit?: number;
-        /**
          * 1-based; 1 unless asked.
          */
         page?: number;
+        /**
+         * Repositories per page: 20 unless asked, at most 100.
+         */
+        limit?: number;
     };
     url: '/api/v1/github/tokens/repositories/page';
 };
@@ -11727,6 +11727,10 @@ export type FindHostsPageData = {
     path?: never;
     query?: {
         /**
+         * Add the hosts that were removed.
+         */
+        include?: 'unpaired';
+        /**
          * Rows per page: 50 unless asked, at most 100.
          */
         limit?: number;
@@ -11734,10 +11738,6 @@ export type FindHostsPageData = {
          * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
          */
         cursor?: string;
-        /**
-         * Add the hosts that were removed.
-         */
-        include?: 'unpaired';
     };
     url: '/api/v1/hosts/page';
 };
@@ -12127,7 +12127,10 @@ export type FindHostTimelineData = {
     path: {
         id: string;
     };
-    query?: never;
+    query?: {
+        before?: string;
+        limit?: number;
+    };
     url: '/api/v1/hosts/{id}/timeline';
 };
 
@@ -12970,11 +12973,11 @@ export type GetClientFeatureFlagsData = {
     body?: never;
     path?: never;
     query?: {
+        platform?: 'web' | 'ios' | 'android';
         /**
          * Client build, semver
          */
         appVersion?: string;
-        platform?: 'web' | 'ios' | 'android';
     };
     url: '/api/v1/feature-flags';
 };
@@ -12989,10 +12992,10 @@ export type FindFlagChangesData = {
     body?: never;
     path?: never;
     query?: {
-        limit?: number;
         page?: number;
-        subjectKey?: string;
+        limit?: number;
         subjectType?: 'flag' | 'segment';
+        subjectKey?: string;
     };
     url: '/api/v1/feature-flags/changes';
 };
@@ -13222,7 +13225,14 @@ export type EvaluateFeatureFlagData = {
     path: {
         key: string;
     };
-    query?: never;
+    query?: {
+        userId?: string;
+        organizationId?: string;
+        email?: string;
+        platformRole?: string;
+        platform?: 'web' | 'ios' | 'android' | 'server';
+        appVersion?: string;
+    };
     url: '/api/v1/feature-flags/admin/{key}/evaluate';
 };
 
@@ -13354,6 +13364,26 @@ export type FindProjectsData = {
     path?: never;
     query?: {
         /**
+         * Include retired projects. They are left out by default: a retired project keeps its slug for ever, so the listing would otherwise fill with rows nobody can put work in.
+         */
+        includeArchived?: 'true' | 'false';
+        /**
+         * Only the projects whose name, or one of whose repositories’ `owner/repo`, holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
+         */
+        q?: string;
+        /**
+         * With `q`: the term matched the reader’s own label for the Unassigned project, which the API does not know, so keep that project too.
+         */
+        unassigned?: 'true' | 'false';
+        /**
+         * Only the projects with these slugs, comma-separated, 50 at most; `unassigned` also names the workspace’s Unassigned project, whatever its slug. What a view whose address picks projects by slug reads them by.
+         */
+        slugs?: string;
+        /**
+         * Only the projects with these ids, comma-separated, 100 at most.
+         */
+        ids?: string;
+        /**
          * The previous page’s `meta.nextCursor`.
          */
         cursor?: string;
@@ -13361,26 +13391,6 @@ export type FindProjectsData = {
          * Projects per page: 50 unless asked, at most 100.
          */
         limit?: number;
-        /**
-         * Only the projects with these ids, comma-separated, 100 at most.
-         */
-        ids?: string;
-        /**
-         * Only the projects with these slugs, comma-separated, 50 at most; `unassigned` also names the workspace’s Unassigned project, whatever its slug. What a view whose address picks projects by slug reads them by.
-         */
-        slugs?: string;
-        /**
-         * With `q`: the term matched the reader’s own label for the Unassigned project, which the API does not know, so keep that project too.
-         */
-        unassigned?: 'true' | 'false';
-        /**
-         * Only the projects whose name, or one of whose repositories’ `owner/repo`, holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
-         */
-        q?: string;
-        /**
-         * Include retired projects. They are left out by default: a retired project keeps its slug for ever, so the listing would otherwise fill with rows nobody can put work in.
-         */
-        includeArchived?: 'true' | 'false';
     };
     url: '/api/v1/projects';
 };
@@ -13675,10 +13685,38 @@ export type FindSessionsData = {
     path?: never;
     query?: {
         /**
+         * Page number (default: 1). Ignored when `cursor` is sent.
+         */
+        page?: number;
+        /**
+         * Sessions per page
+         */
+        limit?: number;
+        /**
+         * One project’s sessions
+         */
+        projectId?: string;
+        /**
+         * One host’s sessions
+         */
+        hostId?: string;
+        /**
+         * The stored lifecycle, not the derived group.
+         */
+        state?: 'starting' | 'open' | 'failed' | 'resolved';
+        /**
+         * A live checkout of it
+         */
+        githubRepoId?: number;
+        agent?: 'claude-code' | 'codex' | 'opencode' | 'grok' | 'pi' | 'omp' | 'antigravity' | 'zcode' | 'fx' | 'hermes' | 'muse' | 'qwen' | 'shell';
+        /**
          * Default `recent`
          */
         sort?: 'recent' | 'oldest' | 'name';
-        agent?: 'claude-code' | 'codex' | 'opencode' | 'grok' | 'pi' | 'omp' | 'antigravity' | 'zcode' | 'fx' | 'hermes' | 'muse' | 'qwen' | 'shell';
+        /**
+         * Opaque: the previous page’s `meta.nextCursor`, for the same `sort`. Walks without counting, and a session is never returned twice in one walk.
+         */
+        cursor?: string;
         /**
          * `false` keeps the live set, every session not closed (the console’s sidebar reads it whole); `true` keeps only the closed ones, which the sidebar reads a page at a time by `cursor`. Absent, both.
          */
@@ -13691,34 +13729,6 @@ export type FindSessionsData = {
          * With `q`: `true` when the term matches the label the reader sees for the Unassigned project, so its sessions match too. That label is in the reader’s language, which only the client knows.
          */
         unassigned?: 'true' | 'false';
-        /**
-         * A live checkout of it
-         */
-        githubRepoId?: number;
-        /**
-         * The stored lifecycle, not the derived group.
-         */
-        state?: 'starting' | 'open' | 'failed' | 'resolved';
-        /**
-         * One host’s sessions
-         */
-        hostId?: string;
-        /**
-         * One project’s sessions
-         */
-        projectId?: string;
-        /**
-         * Sessions per page
-         */
-        limit?: number;
-        /**
-         * Opaque: the previous page’s `meta.nextCursor`, for the same `sort`. Walks without counting, and a session is never returned twice in one walk.
-         */
-        cursor?: string;
-        /**
-         * Page number (default: 1). Ignored when `cursor` is sent.
-         */
-        page?: number;
     };
     url: '/api/v1/sessions';
 };
@@ -13905,13 +13915,13 @@ export type FindSessionEventsData = {
     };
     query?: {
         /**
-         * Entries per page
-         */
-        limit?: number;
-        /**
          * Read on from this `seq`. Omit for the start of the log.
          */
         afterSeq?: number;
+        /**
+         * Entries per page
+         */
+        limit?: number;
     };
     url: '/api/v1/sessions/{id}/events';
 };
@@ -13946,17 +13956,17 @@ export type FindSessionTranscriptData = {
     };
     query?: {
         /**
-         * Without `cursor`: `latest` (default) or `start`. Ignored beside `cursor`.
+         * A page’s `nextCursor`. Omit for the latest turns.
          */
-        from?: 'latest' | 'start';
+        cursor?: string;
         /**
          * Entries per page
          */
         limit?: number;
         /**
-         * A page’s `nextCursor`. Omit for the latest turns.
+         * Without `cursor`: `latest` (default) or `start`. Ignored beside `cursor`.
          */
-        cursor?: string;
+        from?: 'latest' | 'start';
     };
     url: '/api/v1/sessions/{id}/transcript';
 };
@@ -14704,13 +14714,13 @@ export type FindCloudChatData = {
     };
     query?: {
         /**
-         * Lines at most
-         */
-        limit?: number;
-        /**
          * The number of the first line to read: a read’s `next`; absent, the copy’s first line (`start`)
          */
         from?: number;
+        /**
+         * Lines at most
+         */
+        limit?: number;
     };
     url: '/api/v1/sessions/{id}/cloud-chat';
 };
@@ -15740,17 +15750,17 @@ export type FindBotsData = {
     path?: never;
     query?: {
         /**
-         * Bots per page: 50 unless asked, at most 100.
+         * Only the bots whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
          */
-        limit?: number;
+        q?: string;
         /**
          * 1-based; 1 unless asked.
          */
         page?: number;
         /**
-         * Only the bots whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
+         * Bots per page: 50 unless asked, at most 100.
          */
-        q?: string;
+        limit?: number;
     };
     url: '/api/v1/bots';
 };
@@ -16071,8 +16081,8 @@ export type FindBotDocumentRevisionsData = {
         name: 'soul' | 'instructions';
     };
     query?: {
-        cursor?: string;
         limit?: number;
+        cursor?: string;
     };
     url: '/api/v1/bots/{id}/documents/{name}/revisions';
 };
@@ -16341,8 +16351,8 @@ export type FindPersonFactsData = {
     body?: never;
     path?: never;
     query?: {
-        cursor?: string;
         limit?: number;
+        cursor?: string;
     };
     url: '/api/v1/bot-memory/person/facts';
 };
@@ -16551,7 +16561,7 @@ export type FindBotComputerFileData = {
         /**
          * Relative to the home, `/`-separated
          */
-        path: unknown;
+        path: string;
     };
     url: '/api/v1/bots/{id}/computer/file';
 };
@@ -16703,17 +16713,17 @@ export type FindBotGroupsData = {
     path?: never;
     query?: {
         /**
-         * Groups per page: 50 unless asked, at most 100.
+         * Only the groups whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
          */
-        limit?: number;
+        q?: string;
         /**
          * 1-based; 1 unless asked.
          */
         page?: number;
         /**
-         * Only the groups whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
+         * Groups per page: 50 unless asked, at most 100.
          */
-        q?: string;
+        limit?: number;
     };
     url: '/api/v1/bot-groups';
 };
@@ -17486,13 +17496,13 @@ export type FindCloudAgentRepositoriesPageData = {
     };
     query?: {
         /**
-         * Repositories per page: 20 unless asked, at most 100.
-         */
-        limit?: number;
-        /**
          * 1-based; 1 unless asked.
          */
         page?: number;
+        /**
+         * Repositories per page: 20 unless asked, at most 100.
+         */
+        limit?: number;
     };
     url: '/api/v1/cloud-agents/providers/{provider}/repositories/page';
 };
@@ -17545,9 +17555,13 @@ export type FindAutomationsData = {
     path?: never;
     query?: {
         /**
-         * One project’s automations
+         * From 1
          */
-        projectId?: string;
+        page?: number;
+        /**
+         * Default 25, at most 100
+         */
+        limit?: number;
         /**
          * `active` is not paused. Default `all`
          */
@@ -17561,13 +17575,9 @@ export type FindAutomationsData = {
          */
         q?: string;
         /**
-         * From 1
+         * One project’s automations
          */
-        page?: number;
-        /**
-         * Default 25, at most 100
-         */
-        limit?: number;
+        projectId?: string;
     };
     url: '/api/v1/automations';
 };
@@ -17638,9 +17648,13 @@ export type FindRoutinesData = {
     path?: never;
     query?: {
         /**
-         * One bot’s routines
+         * From 1
          */
-        botId?: string;
+        page?: number;
+        /**
+         * Default 25, at most 100
+         */
+        limit?: number;
         /**
          * `active` is not paused. Default `all`
          */
@@ -17654,13 +17668,9 @@ export type FindRoutinesData = {
          */
         q?: string;
         /**
-         * From 1
+         * One bot’s routines
          */
-        page?: number;
-        /**
-         * Default 25, at most 100
-         */
-        limit?: number;
+        botId?: string;
     };
     url: '/api/v1/automations/routines';
 };
@@ -17957,41 +17967,41 @@ export type FindAutomationRunsData = {
     path?: never;
     query?: {
         /**
-         * Default 10, at most 100
+         * One automation’s runs
          */
-        limit?: number;
-        /**
-         * From 1, at most 1000000
-         */
-        page?: number;
-        /**
-         * The IANA zone `from` and `to` are days in. Default UTC
-         */
-        timeZone?: string;
-        /**
-         * Last day, included; at most 90 days after `from`
-         */
-        to?: string;
-        /**
-         * First day, `YYYY-MM-DD` in `timeZone`; with `to`, wins over `window`
-         */
-        from?: string;
-        /**
-         * Default `30d`
-         */
-        window?: '24h' | '7d' | '30d';
-        /**
-         * Comma-separated, any of queued, running, completed, failed, cancelled, skipped, expired. Default: every status but skipped and expired
-         */
-        status?: string;
+        automationId?: string;
         /**
          * One project’s runs
          */
         projectId?: string;
         /**
-         * One automation’s runs
+         * Comma-separated, any of queued, running, completed, failed, cancelled, skipped, expired. Default: every status but skipped and expired
          */
-        automationId?: string;
+        status?: string;
+        /**
+         * Default `30d`
+         */
+        window?: '24h' | '7d' | '30d';
+        /**
+         * First day, `YYYY-MM-DD` in `timeZone`; with `to`, wins over `window`
+         */
+        from?: string;
+        /**
+         * Last day, included; at most 90 days after `from`
+         */
+        to?: string;
+        /**
+         * The IANA zone `from` and `to` are days in. Default UTC
+         */
+        timeZone?: string;
+        /**
+         * From 1, at most 1000000
+         */
+        page?: number;
+        /**
+         * Default 10, at most 100
+         */
+        limit?: number;
     };
     url: '/api/v1/automation-runs';
 };
@@ -18020,29 +18030,29 @@ export type FindRunHistoryData = {
     path?: never;
     query?: {
         /**
-         * The viewer’s IANA zone, whose midnights split the days. Default `UTC`
+         * One automation’s runs
          */
-        timezone?: string;
-        /**
-         * Last day (`YYYY-MM-DD` in `timezone`), included
-         */
-        to?: string;
-        /**
-         * First day (`YYYY-MM-DD` in `timezone`), with `to`; together they win over `days`, 90 days at most
-         */
-        from?: string;
-        /**
-         * Default 30
-         */
-        days?: number;
+        automationId?: string;
         /**
          * One project’s runs
          */
         projectId?: string;
         /**
-         * One automation’s runs
+         * Default 30
          */
-        automationId?: string;
+        days?: number;
+        /**
+         * First day (`YYYY-MM-DD` in `timezone`), with `to`; together they win over `days`, 90 days at most
+         */
+        from?: string;
+        /**
+         * Last day (`YYYY-MM-DD` in `timezone`), included
+         */
+        to?: string;
+        /**
+         * The viewer’s IANA zone, whose midnights split the days. Default `UTC`
+         */
+        timezone?: string;
     };
     url: '/api/v1/automation-runs/history';
 };
@@ -18157,13 +18167,13 @@ export type FindBotRoutinesData = {
     };
     query?: {
         /**
-         * Default 25, at most 100
-         */
-        limit?: number;
-        /**
          * From 1
          */
         page?: number;
+        /**
+         * Default 25, at most 100
+         */
+        limit?: number;
         /**
          * `created` (default): oldest first. `next`: only the ones with a run coming or paused, the soonest run first, the paused last
          */
@@ -18935,6 +18945,18 @@ export type FindMilestonesData = {
     path?: never;
     query?: {
         /**
+         * Only this project’s milestones.
+         */
+        projectId?: string;
+        /**
+         * Only these projects’ milestones: a comma-separated list of ids, at most 50.
+         */
+        projectIds?: string;
+        /**
+         * Only the milestones whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
+         */
+        q?: string;
+        /**
          * The previous page’s `meta.nextCursor`.
          */
         cursor?: string;
@@ -18942,18 +18964,6 @@ export type FindMilestonesData = {
          * Milestones per page: 50 unless asked, at most 100.
          */
         limit?: number;
-        /**
-         * Only the milestones whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
-         */
-        q?: string;
-        /**
-         * Only these projects’ milestones: a comma-separated list of ids, at most 50.
-         */
-        projectIds?: string;
-        /**
-         * Only this project’s milestones.
-         */
-        projectId?: string;
     };
     url: '/api/v1/milestones';
 };
@@ -19129,11 +19139,11 @@ export type FindPlanStatsData = {
     body?: never;
     path?: never;
     query: {
-        compare?: 'true' | 'false';
-        projectId?: string;
-        timeZone: string;
-        to: string;
         from: string;
+        to: string;
+        timeZone: string;
+        projectId?: string;
+        compare?: 'true' | 'false';
     };
     url: '/api/v1/plan/stats';
 };
@@ -19165,10 +19175,10 @@ export type FindWorkAnalyticsData = {
     body?: never;
     path?: never;
     query: {
-        projectId?: string;
-        timeZone: string;
-        to: string;
         from: string;
+        to: string;
+        timeZone: string;
+        projectId?: string;
     };
     url: '/api/v1/plan/analytics';
 };
@@ -19200,15 +19210,15 @@ export type FindWorkMilestonesData = {
     body?: never;
     path?: never;
     query: {
+        page?: number;
         /**
          * At most 50.
          */
         limit?: number;
-        page?: number;
-        projectId?: string;
-        timeZone: string;
-        to: string;
         from: string;
+        to: string;
+        timeZone: string;
+        projectId?: string;
     };
     url: '/api/v1/plan/analytics/milestones';
 };
@@ -19242,16 +19252,16 @@ export type FindTaskColumnData = {
         status: 'todo' | 'doing' | 'review' | 'done';
     };
     query?: {
-        cursor?: string;
-        limit?: number;
-        /**
-         * Only this milestone’s tasks.
-         */
-        milestoneId?: string;
         /**
          * Only these projects’ tasks: ids separated by commas, at most 50. Absent is every project.
          */
         projectIds?: string;
+        /**
+         * Only this milestone’s tasks.
+         */
+        milestoneId?: string;
+        limit?: number;
+        cursor?: string;
     };
     url: '/api/v1/plan/columns/{status}';
 };
@@ -19279,12 +19289,12 @@ export type FindTaskCountsData = {
     body?: never;
     path?: never;
     query: {
-        today: string;
-        milestoneId?: string;
         /**
          * Only these projects’ tasks: ids separated by commas, at most 50. Absent is every project.
          */
         projectIds?: string;
+        milestoneId?: string;
+        today: string;
     };
     url: '/api/v1/plan/counts';
 };
@@ -19338,13 +19348,13 @@ export type FindAnalyticsBreakdownData = {
     body?: never;
     path?: never;
     query: {
-        limit?: number;
         page?: number;
-        group: 'sessions' | 'tasks' | 'projects';
-        projectId?: string;
-        timeZone: string;
-        to: string;
+        limit?: number;
         from: string;
+        to: string;
+        timeZone: string;
+        projectId?: string;
+        group: 'sessions' | 'tasks' | 'projects';
     };
     url: '/api/v1/analytics/breakdown';
 };
@@ -19376,11 +19386,11 @@ export type FindAnalyticsData = {
     body?: never;
     path?: never;
     query: {
-        compare?: 'true' | 'false';
-        projectId?: string;
-        timeZone: string;
-        to: string;
         from: string;
+        to: string;
+        timeZone: string;
+        projectId?: string;
+        compare?: 'true' | 'false';
     };
     url: '/api/v1/analytics';
 };
@@ -19412,13 +19422,13 @@ export type FindSessionAnalyticsBreakdownData = {
     body?: never;
     path?: never;
     query: {
-        limit?: number;
         page?: number;
-        group: 'sessions' | 'tasks' | 'projects';
-        projectId?: string;
-        timeZone: string;
-        to: string;
+        limit?: number;
         from: string;
+        to: string;
+        timeZone: string;
+        projectId?: string;
+        group: 'sessions' | 'tasks' | 'projects';
     };
     url: '/api/v1/analytics/sessions/breakdown';
 };
@@ -19450,10 +19460,10 @@ export type FindSessionAnalyticsData = {
     body?: never;
     path?: never;
     query: {
-        projectId?: string;
-        timeZone: string;
-        to: string;
         from: string;
+        to: string;
+        timeZone: string;
+        projectId?: string;
     };
     url: '/api/v1/analytics/sessions';
 };
@@ -19485,12 +19495,12 @@ export type FindToolAnalyticsBreakdownData = {
     body?: never;
     path?: never;
     query: {
-        limit?: number;
         page?: number;
-        projectId?: string;
-        timeZone: string;
-        to: string;
+        limit?: number;
         from: string;
+        to: string;
+        timeZone: string;
+        projectId?: string;
     };
     url: '/api/v1/analytics/tools/breakdown';
 };
@@ -19522,10 +19532,10 @@ export type FindToolAnalyticsData = {
     body?: never;
     path?: never;
     query: {
-        projectId?: string;
-        timeZone: string;
-        to: string;
         from: string;
+        to: string;
+        timeZone: string;
+        projectId?: string;
     };
     url: '/api/v1/analytics/tools';
 };
@@ -19557,9 +19567,9 @@ export type FindLimitAnalyticsData = {
     body?: never;
     path?: never;
     query: {
-        timeZone: string;
-        to: string;
         from: string;
+        to: string;
+        timeZone: string;
     };
     url: '/api/v1/analytics/limits';
 };
@@ -19591,9 +19601,9 @@ export type FindBotAnalyticsData = {
     body?: never;
     path?: never;
     query: {
-        timeZone: string;
-        to: string;
         from: string;
+        to: string;
+        timeZone: string;
     };
     url: '/api/v1/analytics/bots';
 };
@@ -19697,13 +19707,13 @@ export type FindBotConversationData = {
     };
     query?: {
         /**
-         * A message of this chat, the oldest the reader holds: the page is the messages just older than it.
-         */
-        before?: string;
-        /**
          * How many messages; 100 when absent.
          */
         limit?: number;
+        /**
+         * A message of this chat, the oldest the reader holds: the page is the messages just older than it.
+         */
+        before?: string;
     };
     url: '/api/v1/bots/{id}/conversation';
 };
@@ -20044,9 +20054,9 @@ export type FindBotFollowUpsData = {
         id: string;
     };
     query?: {
-        cursor?: string;
-        limit?: number;
         status?: 'active' | 'completed' | 'cancelled' | 'expired';
+        limit?: number;
+        cursor?: string;
     };
     url: '/api/v1/bots/{id}/follow-ups';
 };
@@ -20370,9 +20380,9 @@ export type FindBotApprovalsData = {
         id: string;
     };
     query?: {
-        cursor?: string;
-        limit?: number;
         status?: 'pending' | 'approved' | 'denied' | 'expired' | 'failed';
+        limit?: number;
+        cursor?: string;
     };
     url: '/api/v1/bots/{id}/approvals';
 };
@@ -20432,6 +20442,7 @@ export type FindWorkspaceBotApprovalsPageData = {
     body?: never;
     path?: never;
     query?: {
+        status?: 'pending' | 'approved' | 'denied' | 'expired' | 'failed';
         /**
          * Rows per page: 50 unless asked, at most 100.
          */
@@ -20440,7 +20451,6 @@ export type FindWorkspaceBotApprovalsPageData = {
          * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
          */
         cursor?: string;
-        status?: 'pending' | 'approved' | 'denied' | 'expired' | 'failed';
     };
     url: '/api/v1/bot-approvals/page';
 };
@@ -21318,14 +21328,6 @@ export type FindCalendarEventsPageData = {
     path?: never;
     query: {
         /**
-         * Rows per page: 50 unless asked, at most 100.
-         */
-        limit?: number;
-        /**
-         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
-         */
-        cursor?: string;
-        /**
          * The first day.
          */
         from: string;
@@ -21333,6 +21335,14 @@ export type FindCalendarEventsPageData = {
          * The last day, included.
          */
         to: string;
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
     };
     url: '/api/v1/calendar/events/page';
 };
@@ -21568,10 +21578,6 @@ export type FindGoogleCalendarEventsData = {
     path?: never;
     query: {
         /**
-         * The IANA zone to read Google’s times in.
-         */
-        timeZone: string;
-        /**
          * The first day.
          */
         from: string;
@@ -21579,6 +21585,10 @@ export type FindGoogleCalendarEventsData = {
          * The last day, included.
          */
         to: string;
+        /**
+         * The IANA zone to read Google’s times in.
+         */
+        timeZone: string;
     };
     url: '/api/v1/calendar/google/events';
 };
@@ -21788,8 +21798,8 @@ export type FindScheduledMailData = {
     body?: never;
     path?: never;
     query?: {
-        cursor?: string;
         limit?: number;
+        cursor?: string;
     };
     url: '/api/v1/mail/scheduled';
 };
@@ -22212,11 +22222,16 @@ export type FindWhatsappChatRoutesData = {
         id: string;
     };
     query?: {
+        page?: number;
         /**
          * At most 100.
          */
         limit?: number;
-        page?: number;
+        tab?: 'group' | 'person';
+        /**
+         * `all` (the default), `answered`, `none`, `default`, or a bot’s id.
+         */
+        by?: 'all' | 'answered' | 'none' | 'default' | string;
         /**
          * A bot whose chats, and the owner’s own, are left out, counts and all.
          */
@@ -22225,11 +22240,6 @@ export type FindWhatsappChatRoutesData = {
          * Words, each to be found, case aside; at most 200 characters.
          */
         q?: string;
-        /**
-         * `all` (the default), `answered`, `none`, `default`, or a bot’s id.
-         */
-        by?: string;
-        tab?: 'group' | 'person';
     };
     url: '/api/v1/whatsapp/accounts/{id}/chats';
 };
@@ -22792,25 +22802,25 @@ export type FindPullRequestsData = {
     path?: never;
     query?: {
         /**
-         * Default 25, at most 100
-         */
-        limit?: number;
-        /**
          * From 1
          */
         page?: number;
         /**
-         * Text in the title, branch, `owner/repo` or author, or the number; at most 200 characters
+         * Default 25, at most 100
          */
-        q?: string;
+        limit?: number;
+        /**
+         * Whose queue, or `all`; default `all`
+         */
+        scope?: 'all' | 'mine' | 'requested' | 'watching';
         /**
          * Only this lane; the counts stay the scope’s
          */
         lane?: 'deep' | 'medium' | 'quick';
         /**
-         * Whose queue, or `all`; default `all`
+         * Text in the title, branch, `owner/repo` or author, or the number; at most 200 characters
          */
-        scope?: 'all' | 'mine' | 'requested' | 'watching';
+        q?: string;
     };
     url: '/api/v1/pulls';
 };
@@ -22865,17 +22875,17 @@ export type FindPullRequestAnalyticsData = {
     path?: never;
     query?: {
         /**
-         * Only the watched repositories this project holds. A project the caller cannot see (missing, archived, another workspace’s) is `PROJECTS_001`.
+         * Default `month`
          */
-        projectId?: string;
+        range?: 'today' | 'week' | 'month' | 'quarter';
         /**
          * The reader’s IANA zone, default `UTC`: `today` runs from its midnight to now, against the whole day before, and is drawn as that one local day.
          */
         timeZone?: string;
         /**
-         * Default `month`
+         * Only the watched repositories this project holds. A project the caller cannot see (missing, archived, another workspace’s) is `PROJECTS_001`.
          */
-        range?: 'today' | 'week' | 'month' | 'quarter';
+        projectId?: string;
     };
     url: '/api/v1/pulls/analytics';
 };
@@ -22930,21 +22940,21 @@ export type FindWatchedRepositoriesData = {
     path?: never;
     query?: {
         /**
-         * Default 25, at most 100
-         */
-        limit?: number;
-        /**
          * From 1
          */
         page?: number;
         /**
-         * Text in `owner/repo`
+         * Default 25, at most 100
          */
-        q?: string;
+        limit?: number;
         /**
          * Only the watched repositories, or only the others
          */
         watching?: 'true' | 'false';
+        /**
+         * Text in `owner/repo`
+         */
+        q?: string;
     };
     url: '/api/v1/pulls/repositories';
 };
@@ -23481,9 +23491,9 @@ export type FindInboxReportsData = {
     body?: never;
     path?: never;
     query?: {
-        cursor?: string;
-        limit?: number;
         status?: 'open' | 'answered';
+        limit?: number;
+        cursor?: string;
     };
     url: '/api/v1/inbox/reports';
 };
