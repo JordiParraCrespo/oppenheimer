@@ -5,14 +5,10 @@ const calendarErrorClass = (key: keyof typeof CalendarErrors) =>
   namedErrorClass('Calendar', key, CalendarErrors[key]);
 
 /**
- * The named classes of the `CalendarErrors` entries the calendar's commands and its
- * connect state raise. Each is an `AppError` of its entry and nothing more, so its
- * problem document is the one a plain `AppError` of the entry renders.
- *
- * The Google gateway and the read queries still raise their codes as a plain
- * `AppError`, some of these entries among them (a query's `CALENDAR_001` and
- * `CALENDAR_004`), so code that handles a calendar failure compares `error.code` with
- * the catalog entry's code, which stays the discriminator.
+ * The named classes of the `CalendarErrors` entries this module raises, each an
+ * `AppError` of its entry and nothing more. Google's rate limiter raises
+ * `CALENDAR_010` as a plain `AppError`, so code that handles a calendar failure
+ * compares `error.code`.
  */
 export const CalendarEventNotFoundError = calendarErrorClass('EVENT_NOT_FOUND');
 export const CalendarInvalidTimesError = calendarErrorClass('INVALID_TIMES');
@@ -23,3 +19,4 @@ export const CalendarGoogleGrantRefusedError = calendarErrorClass('GOOGLE_GRANT_
 export const CalendarGoogleAccountLimitReachedError = calendarErrorClass(
   'GOOGLE_ACCOUNT_LIMIT_REACHED',
 );
+export const CalendarRangeTooWideError = calendarErrorClass('RANGE_TOO_WIDE');

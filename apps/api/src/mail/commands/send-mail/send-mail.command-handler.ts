@@ -1,12 +1,14 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { MAIL_SENDS_PER_DAY } from '@oppenheimer/shared';
 import { GmailCallResolver } from '../../application/gmail-call.resolver';
 import { MailComposeResolver } from '../../application/mail-compose.resolver';
+import {
+  MailDailyLimitReachedError,
+  MailSendUnconfirmedError,
+} from '../../application/mail-errors.factory';
 import type { MailSendRepositoryPort } from '../../database/mail-send.repository.port';
-import { MailErrors } from '../../domain/mail.errors';
 import { MailSendEntity } from '../../domain/mail-send.entity';
 import { dailyRefusal, dayBefore, priorSendRefusal } from '../../domain/mail-send.policy';
 import { MAIL_SEND_REPOSITORY } from '../../mail.di-tokens';
@@ -52,7 +54,7 @@ export class SendMailCommandHandler implements ICommandHandler<SendMailCommand, 
     });
     const claim = await this.sends.claimUnderCap(send, dayBefore(new Date()), MAIL_SENDS_PER_DAY);
     if (claim.outcome === 'over_cap') {
-      throw new AppError(MailErrors.DAILY_LIMIT_REACHED, {
+      throw new MailDailyLimitReachedError({
         detail: dailyRefusal(claim.sentInWindow) ?? undefined,
       });
     }
@@ -79,6 +81,6 @@ export class SendMailCommandHandler implements ICommandHandler<SendMailCommand, 
 /** What an approval's earlier send answers: the same send, or a refusal to risk another. */
 function outcomeOf(prior: MailSendEntity): AggregateID {
   const refusal = priorSendRefusal(prior.status);
-  if (refusal) throw new AppError(MailErrors.SEND_UNCONFIRMED, { detail: refusal });
+  if (refusal) throw new MailSendUnconfirmedError({ detail: refusal });
   return prior.id;
 }

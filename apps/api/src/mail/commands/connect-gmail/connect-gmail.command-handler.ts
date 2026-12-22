@@ -4,13 +4,17 @@ import { requireTenant } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { GmailConnectStateResolver } from '../../application/gmail-connect-state.resolver';
+import {
+  MailGmailAccountLimitReachedError,
+  MailGmailGrantRefusedError,
+  MailGmailNotConfiguredError,
+} from '../../application/mail-errors.factory';
 import type { GmailConnectionRepositoryPort } from '../../database/gmail-connection.repository.port';
 import {
   canConnectAnotherGmailAccount,
   defaultGmailLabel,
 } from '../../domain/gmail-accounts.policy';
 import { GmailConnectionEntity, type GmailGrantProps } from '../../domain/gmail-connection.entity';
-import { MailErrors } from '../../domain/mail.errors';
 import {
   GMAIL_SCOPE,
   type GmailGrant,
@@ -51,20 +55,20 @@ export class ConnectGmailCommandHandler
   async execute({ scope, input }: ConnectGmailCommand): Promise<AggregateID> {
     requireTenant(scope);
     if (!this.provider.isConfigured() || !this.sealer.isConfigured()) {
-      throw new AppError(MailErrors.GMAIL_NOT_CONFIGURED);
+      throw new MailGmailNotConfiguredError();
     }
     await this.states.redeem(input.state, scope.userId, scope.organizationId);
 
     const grant = await this.exchange(input.code);
     if (!grant.refreshToken || !grant.scopes.includes(GMAIL_SCOPE)) {
-      throw new AppError(MailErrors.GMAIL_GRANT_REFUSED, {
+      throw new MailGmailGrantRefusedError({
         detail: grant.refreshToken
           ? 'The Gmail permission was not granted'
           : 'Google returned no refresh token',
       });
     }
     if (!grant.account) {
-      throw new AppError(MailErrors.GMAIL_GRANT_REFUSED, {
+      throw new MailGmailGrantRefusedError({
         detail: 'Google returned no ID token naming the account',
       });
     }
@@ -89,7 +93,7 @@ export class ConnectGmailCommandHandler
       return same.id;
     }
     if (!canConnectAnotherGmailAccount(held.length)) {
-      throw new AppError(MailErrors.GMAIL_ACCOUNT_LIMIT_REACHED);
+      throw new MailGmailAccountLimitReachedError();
     }
     const connection = GmailConnectionEntity.connect({
       organizationId,
@@ -107,7 +111,7 @@ export class ConnectGmailCommandHandler
     } catch (error) {
       // Google's quota (`MAIL_008`) is not a refused code.
       if (error instanceof AppError) throw error;
-      throw new AppError(MailErrors.GMAIL_GRANT_REFUSED, {
+      throw new MailGmailGrantRefusedError({
         detail: 'Google refused the authorization code',
       });
     }
