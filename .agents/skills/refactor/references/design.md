@@ -790,17 +790,17 @@ Derived from the current structure checker. The descriptions summarize the exist
 | --- | --- | --- |
 | pull-requests | [pull-request.mapper.ts](../../../../apps/api/src/pull-requests/pull-request.mapper.ts) | Move staleness and review-request decisions into the pull request policy. |
 | hosts | [host.mapper.ts](../../../../apps/api/src/hosts/host.mapper.ts) | Separate inventory, presence and network mapping from cursor encoding and capability decisions. |
-| automations | [automation.mapper.ts](../../../../apps/api/src/automations/automation.mapper.ts) | Have Hosts project raised facts into timeline entries outside the mapper. |
-| bots-chat | [bot-github-tool.mapper.ts](https://github.com/JordiParraCrespo/oppenheimer/blob/04cacce0732ab90f091681d6e2d97af0de90b712/apps/api/src/bots-chat/bot-github-tool.mapper.ts) | Let domain policies own trigger subjects and workspace limits. |
-| bots-chat | [bot-message.mapper.ts](../../../../apps/api/src/bots-chat/bot-message.mapper.ts) | Give GitHub tool rendering and output budgets a dedicated renderer. |
-| automations | [automation-run.mapper.ts](../../../../apps/api/src/automations/automation-run.mapper.ts) | Decode persisted message variants with typed readers at the persistence boundary. |
-| bots-chat | [bot-session-tool.mapper.ts](../../../../apps/api/src/bots-chat/bot-session-tool.mapper.ts) | Move launch planning and cause selection to their business owners. |
+| automations | [automation.mapper.ts](../../../../apps/api/src/automations/automation.mapper.ts) | Let domain policies own trigger subjects and workspace limits. |
+| bots-chat | [bot-github-tool.mapper.ts](https://github.com/JordiParraCrespo/oppenheimer/blob/04cacce0732ab90f091681d6e2d97af0de90b712/apps/api/src/bots-chat/bot-github-tool.mapper.ts) | Give GitHub tool rendering and output budgets a dedicated renderer. |
+| bots-chat | [bot-message.mapper.ts](../../../../apps/api/src/bots-chat/bot-message.mapper.ts) | Decode persisted message variants with typed readers at the persistence boundary. |
+| automations | [automation-run.mapper.ts](../../../../apps/api/src/automations/automation-run.mapper.ts) | Move launch planning and cause selection to their business owners. |
+| bots-chat | [bot-session-tool.mapper.ts](../../../../apps/api/src/bots-chat/bot-session-tool.mapper.ts) | Separate session planning policy from text rendering. |
 
 ### Mapper reads domain events (1)
 
 | Owner | File | Reason and proposed resolution |
 | --- | --- | --- |
-| hosts | [host.mapper.ts](../../../../apps/api/src/hosts/host.mapper.ts) | Separate session planning policy from text rendering. |
+| hosts | [host.mapper.ts](../../../../apps/api/src/hosts/host.mapper.ts) | Have Hosts project raised facts into timeline entries outside the mapper. |
 
 ### Response outside mapper (8)
 
