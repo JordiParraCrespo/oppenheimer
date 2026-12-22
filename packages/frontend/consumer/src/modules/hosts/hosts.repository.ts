@@ -5,6 +5,7 @@ import type {
   HostPreferencesDto,
 } from '@oppenheimer/shared/schemas/host';
 import { injectable } from 'inversify';
+import { readEvery } from '../read-every';
 import {
   HostEntity,
   type HostFolderSearch,
@@ -53,7 +54,7 @@ function toEntity(data: HostDto): HostEntity {
 export class HostsRepository {
   findAll(): Promise<HostEntity[]> {
     return callApi(HostsErrors.FETCH_LIST_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findHosts());
+      const data = await readEvery(api, (query) => heyApiSdk.findHostsPage({ query }));
       return data.map(toEntity);
     });
   }
@@ -84,7 +85,7 @@ export class HostsRepository {
 
   pairings(): Promise<HostPairingToken[]> {
     return callApi(HostsErrors.FETCH_LIST_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findPairingTokens());
+      const data = await readEvery(api, (query) => heyApiSdk.findPairingTokensPage({ query }));
       return data.map((token) => ({
         id: token.id,
         expiresAt: new Date(token.expiresAt),

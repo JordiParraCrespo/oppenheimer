@@ -12,7 +12,7 @@ vi.mock('@oppenheimer/api-client', () => ({
     changePassword: vi.fn(),
     changeEmail: vi.fn(),
     deleteOwnAccount: vi.fn(),
-    findProfileSessions: vi.fn(),
+    findProfileSessionsPage: vi.fn(),
     revokeProfileSession: vi.fn(),
     revokeOtherSessions: vi.fn(),
   },
@@ -58,29 +58,37 @@ describe('ProfileRepository', () => {
     expect(profile.createdAt).toEqual(new Date('2026-01-01T00:00:00.000Z'));
   });
 
-  it('maps a session’s updatedAt onto lastSeenAt', async () => {
-    vi.mocked(heyApiSdk.findProfileSessions).mockResolvedValue(
-      ok([
-        {
-          id: 'session-1',
-          ipAddress: '10.0.0.1',
-          userAgent: 'Chrome',
-          current: true,
-          createdAt: '2026-01-01T00:00:00.000Z',
-          updatedAt: '2026-02-01T00:00:00.000Z',
-          expiresAt: '2026-03-01T00:00:00.000Z',
-        },
-      ]),
+  // The API pages sessions by sign-in; the devices list opens with the one in
+  // use, so a browser signed in long ago and seen a minute ago comes first.
+  it('maps a session’s updatedAt onto lastSeenAt, and puts the last seen first', async () => {
+    const session = (id: string, createdAt: string, updatedAt: string) => ({
+      id,
+      ipAddress: '10.0.0.1',
+      userAgent: 'Chrome',
+      current: true,
+      createdAt,
+      updatedAt,
+      expiresAt: '2026-03-01T00:00:00.000Z',
+    });
+    vi.mocked(heyApiSdk.findProfileSessionsPage).mockResolvedValue(
+      ok({
+        data: [
+          session('newer', '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z'),
+          session('in-use', '2026-01-01T00:00:00.000Z', '2026-02-01T00:00:00.000Z'),
+        ],
+        meta: { limit: 100, nextCursor: null, total: 2 },
+      }),
     );
 
-    const [session] = await repository.getSessions();
+    const sessions = await repository.getSessions();
 
-    expect(session.lastSeenAt).toEqual(new Date('2026-02-01T00:00:00.000Z'));
-    expect(session.current).toBe(true);
+    expect(sessions.map(({ id }) => id)).toEqual(['in-use', 'newer']);
+    expect(sessions[0].lastSeenAt).toEqual(new Date('2026-02-01T00:00:00.000Z'));
+    expect(sessions[0].current).toBe(true);
   });
 
   it('treats an absent body as a failed read, not an empty list', async () => {
-    vi.mocked(heyApiSdk.findProfileSessions).mockResolvedValue(ok(undefined));
+    vi.mocked(heyApiSdk.findProfileSessionsPage).mockResolvedValue(ok(undefined));
 
     const error = await repository.getSessions().catch((e) => e as AppError);
 
