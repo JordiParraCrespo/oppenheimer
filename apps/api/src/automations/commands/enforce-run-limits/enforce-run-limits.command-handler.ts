@@ -48,16 +48,17 @@ export class EnforceRunLimitsCommandHandler
       new Date(now - (this.limits.maxRunCeilingMs + ZOMBIE_GRACE_MS)),
       BATCH,
     );
-    const limitByWorkspace = new Map<string, number>();
+    const limits = await this.limits.resolveMany([
+      ...new Set(candidates.map((run) => run.organizationId)),
+    ]);
     const automationById = new Map<string, AutomationEntity | null>();
     const scopeByOwner = new Map<string, AccessScope | null>();
     let stopped = 0;
     for (const run of candidates) {
-      let limitMs = limitByWorkspace.get(run.organizationId);
-      if (limitMs === undefined) {
-        limitMs = (await this.limits.resolve(run.organizationId)).maxRunSeconds * 1000;
-        limitByWorkspace.set(run.organizationId, limitMs);
-      }
+      const limit = limits.get(run.organizationId);
+      // Every candidate's workspace was asked for just above.
+      if (!limit) continue;
+      const limitMs = limit.maxRunSeconds * 1000;
       if (now - run.dispatchedAt.getTime() <= limitMs) continue;
 
       let automation = automationById.get(run.automationId);
