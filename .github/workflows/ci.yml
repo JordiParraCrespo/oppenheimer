@@ -18,7 +18,8 @@ concurrency:
 jobs:
   ci:
     name: CI (pnpm ci:local --all)
-    runs-on: gha-vm
+    # POC: GitHub-hosted, free for a public repository, in place of gha-vm.
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       issues: write
@@ -78,10 +79,18 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - id: images
         run: node scripts/ci/affected.mjs
-      # One step at a time: this VM, running every job at once, timed out
-      # unit tests' first queries and lost its runner (main-red #595).
+      # Turborepo's local cache (build, typecheck, arch) carried between runs:
+      # each run saves under its own commit and restores the newest earlier one.
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-
+      # Three steps at a time: one at a time was for gha-vm, where running every
+      # job at once timed out unit tests' first queries (main-red #595); this
+      # runner has 4 vCPU and 16 GB to itself.
       - name: pnpm ci:local --all
-        run: pnpm ci:local --all --max-parallel 1
+        run: pnpm ci:local --all --max-parallel 3
         # The runner lacks Chromium's system libraries and the sudo to install
         # them, so the extension's suite runs in Playwright's image.
         env:
@@ -89,6 +98,10 @@ jobs:
       - name: Report
         if: ${{ !cancelled() }}
         run: cat .ci-local/report.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+      # POC: how much of the hosted runner's disk the run used.
+      - name: Disk usage
+        if: ${{ !cancelled() }}
+        run: df -h / && docker system df
       - name: Open or close the main-red issue
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
         env:
@@ -100,7 +113,7 @@ jobs:
 
   build-images:
     name: Build Docker Images
-    runs-on: gha-vm
+    runs-on: ubuntu-latest
     # Only an image of a commit that passed every job.
     needs: ci
     permissions:
