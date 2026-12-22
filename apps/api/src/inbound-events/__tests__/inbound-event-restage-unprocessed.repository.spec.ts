@@ -28,11 +28,11 @@ function harness(
   } as unknown as EntityManager;
   const outbox = {
     transaction: <T>(work: (manager: EntityManager) => Promise<T>) => work(manager),
-    stageJob: async (
+    stageJobs: async (
       _manager: EntityManager,
-      params: { queue: string; jobName: string; payload: Record<string, unknown> },
+      jobs: { queue: string; jobName: string; payload: Record<string, unknown> }[],
     ) => {
-      staged.push({ queue: params.queue, jobName: params.jobName, payload: params.payload });
+      for (const { queue, jobName, payload } of jobs) staged.push({ queue, jobName, payload });
     },
   } as unknown as OutboxService;
   const repository = new InboundEventRepository(
