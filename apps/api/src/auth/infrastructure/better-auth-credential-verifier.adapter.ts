@@ -2,6 +2,7 @@ import type { IncomingHttpHeaders } from 'node:http';
 import { Injectable, Logger } from '@nestjs/common';
 import { describeError } from '@oppenheimer/backend-core';
 import { APIError } from 'better-auth/api';
+import { authFaultLog } from './auth-log.util';
 import { auth } from './better-auth.config';
 import { asRecord, betterAuthHeaders, isoTimeOf } from './better-auth.util';
 import type {
@@ -28,7 +29,7 @@ export class BetterAuthCredentialVerifierAdapter implements CredentialVerifierPo
     const session = await auth.api
       .getMcpSession({ headers: betterAuthHeaders(headers) })
       .catch((error: unknown) => {
-        this.logger.debug(`OAuth token verification failed: ${describeError(error)}`);
+        this.logger.debug(authFaultLog('OAuth token verification failed', describeError(error)));
         return null;
       });
 

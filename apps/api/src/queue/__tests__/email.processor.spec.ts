@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { EmailRateLimitedError, type EmailService } from '@oppenheimer/backend-email';
 import { I18nService } from '@oppenheimer/backend-i18n';
 import en from '@oppenheimer/translations/en/index.json';
@@ -39,9 +40,12 @@ function setup() {
 
 describe('EmailProcessor', () => {
   it('holds the whole queue until the provider’s reset, without spending an attempt', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const { email, processor, queue } = setup();
     const resetAt = new Date(Date.now() + 30_000);
-    email.sendWelcome.mockRejectedValue(new EmailRateLimitedError('quota', resetAt));
+    email.sendWelcome.mockRejectedValue(
+      new EmailRateLimitedError('quota of ana@example.com', resetAt),
+    );
 
     // BullMQ's `RateLimitError` puts the job back to wait instead of failing it;
     // a plain rethrow would spend one of the five attempts on the same refusal.
@@ -54,6 +58,19 @@ describe('EmailProcessor', () => {
     ).rejects.toThrow('bullmq:rateLimitExceeded');
     expect(queue.rateLimit).toHaveBeenCalledWith(expect.any(Number));
     expect(queue.rateLimit.mock.calls[0][0]).toBeGreaterThan(29_000);
+    // The provider's adapter only throws, so this is the refusal's one report.
+    expect(warn.mock.calls).toStrictEqual([
+      [
+        {
+          message: 'Email provider rate limit: holding the queue',
+          jobId: 'job-9',
+          jobName: 'welcome',
+          holdMs: queue.rateLimit.mock.calls[0][0],
+          resetAt: resetAt.toISOString(),
+        },
+      ],
+    ]);
+    warn.mockRestore();
   });
 
   it('lets any other send failure take the job’s ordinary retry', async () => {

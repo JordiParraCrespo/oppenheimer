@@ -8,6 +8,7 @@ import {
 } from '../domain/bot-suggestion.policy';
 import { BotCompletionResolver } from './bot-completion.resolver';
 import { BotModelAccessResolver } from './bot-model-access.resolver';
+import { noSuggestionLog } from './bot-suggestion-log.factory';
 
 /** A suggestion answers one message of the bot's, which never changes: kept a day. */
 const SUGGESTION_TTL_SECONDS = 24 * 60 * 60;
@@ -45,11 +46,7 @@ export class BotSuggestionResolver {
       }));
       return kept.text;
     } catch (error) {
-      this.logger.warn({
-        message: 'No suggestion for the composer',
-        botId: bot.id,
-        reason: error instanceof Error ? error.message : String(error),
-      });
+      this.logger.warn(noSuggestionLog({ botId: bot.id, error }));
       return null;
     }
   }

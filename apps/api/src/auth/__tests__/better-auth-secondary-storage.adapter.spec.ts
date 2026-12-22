@@ -109,4 +109,19 @@ describe('Better Auth secondary storage', () => {
     expect(newer.get).toHaveBeenCalled();
     second.onModuleDestroy();
   });
+
+  it('warns once per fault it works around, never with the token it keys by', async () => {
+    redis.get.mockRejectedValueOnce(new Error('redis down'));
+    redis.set.mockRejectedValueOnce(new Error('redis down'));
+    const warn = vi.mocked(Logger.prototype.warn);
+    warn.mockClear();
+
+    await betterAuthSecondaryStorage.get(TOKEN);
+    await betterAuthSecondaryStorage.set(TOKEN, '{}', 60);
+
+    expect(warn.mock.calls).toStrictEqual([
+      [{ message: 'Session store read failed; answering from the database', error: 'redis down' }],
+      [{ message: 'Session store write failed', error: 'redis down' }],
+    ]);
+  });
 });

@@ -110,4 +110,18 @@ describe('RedisAuthFailureLimiter', () => {
     expect(redis.set).toHaveBeenCalledTimes(2);
     expect(redis.set).toHaveBeenCalledWith('throttle:auth-ok:cred:abc', '1', 'EX', 600);
   });
+
+  it('warns once when it cannot count a refusal, never with the caller’s address', async () => {
+    const warn = vi.mocked(Logger.prototype.warn);
+    warn.mockClear();
+    storage.increment.mockRejectedValue(new Error('redis down'));
+
+    limiter.recordFailure('6.6.6.6');
+
+    await vi.waitFor(() =>
+      expect(warn.mock.calls).toStrictEqual([
+        [{ message: 'Auth failure not counted', error: 'redis down' }],
+      ]),
+    );
+  });
 });

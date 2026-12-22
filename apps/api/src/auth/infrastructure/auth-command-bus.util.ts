@@ -14,6 +14,12 @@ const logger = new Logger('AuthHooks');
  */
 let commandBus: CommandBus | undefined;
 
+/** What a failed dispatch is logged with: the account by its id, never its address. */
+interface AuthHookDispatch {
+  description: string;
+  userId: string;
+}
+
 /**
  * Run one of the app's use cases from a Better Auth hook.
  *
@@ -30,9 +36,9 @@ let commandBus: CommandBus | undefined;
  */
 export async function dispatchFromAuthHook(
   command: CommandBase,
-  context: { description: string; email?: string; userId?: string },
+  context: AuthHookDispatch,
 ): Promise<void> {
-  const account = { email: context.email, userId: context.userId };
+  const account = { userId: context.userId };
   if (!commandBus) {
     logger.debug({
       message: `No command bus registered; the caller must ${context.description} itself`,
@@ -64,9 +70,9 @@ export async function dispatchFromAuthHook(
  */
 export async function dispatchFromAuthHookOrFail(
   command: CommandBase,
-  context: { description: string; email?: string; userId?: string },
+  context: AuthHookDispatch,
 ): Promise<void> {
-  const account = { email: context.email, userId: context.userId };
+  const account = { userId: context.userId };
   if (!commandBus) {
     logger.error({
       message: `No command bus registered; cannot ${context.description}`,

@@ -5,6 +5,7 @@ import type { RunnerLink } from '../../links/application/link-registry.port';
 import type { SessionSpawnPort } from '../../sessions/application/session-spawn.port';
 import { SessionErrors } from '../../sessions/domain/sessions.errors';
 import { SESSION_SPAWN } from '../../sessions/sessions.di-tokens';
+import { childNotStartedLog } from './session-spawn-log.util';
 
 /**
  * `session.spawn` → `session.spawned`: a session's agent asked its host for a
@@ -37,7 +38,10 @@ export class SessionSpawnProcessor {
         });
         return;
       }
-      this.logger.error({ message: 'a child could not be started', hostId: link.hostId, error });
+      this.logger.error(
+        childNotStartedLog({ hostId: link.hostId }),
+        error instanceof Error ? error.stack : String(error),
+      );
       link.send({
         type: 'command.failed',
         commandId: ask.requestId,

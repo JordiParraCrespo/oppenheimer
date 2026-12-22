@@ -4,6 +4,7 @@ import { describeError } from '@oppenheimer/backend-core';
 import type Redis from 'ioredis';
 import type { AuthFailureLimiterPort } from '../../auth/application/auth-failure-limiter.port';
 import { REDIS_CLIENT } from '../../redis/redis.di-tokens';
+import { authFailureLimiterLog } from './auth-failure-log.util';
 import { RedisThrottlerStorage } from './redis-throttler.adapter';
 
 /** The counter's name in `RedisThrottlerStorage` — its keys are `throttle:auth-failures:ip:<ip>`. */
@@ -46,7 +47,7 @@ export class RedisAuthFailureLimiter implements AuthFailureLimiterPort {
         THROTTLER_NAME,
       )
       .catch((error: unknown) =>
-        this.logger.warn(`Auth failure not counted: ${describeError(error)}`),
+        this.logger.warn(authFailureLimiterLog('Auth failure not counted', describeError(error))),
       );
   }
 
@@ -61,7 +62,9 @@ export class RedisAuthFailureLimiter implements AuthFailureLimiterPort {
       .set(voucherKey(credentialKey), '1', 'EX', VOUCHER_TTL_SECONDS)
       .catch((error: unknown) => {
         this.vouched.delete(credentialKey);
-        this.logger.warn(`Credential voucher not written: ${describeError(error)}`);
+        this.logger.warn(
+          authFailureLimiterLog('Credential voucher not written', describeError(error)),
+        );
       });
   }
 
@@ -76,7 +79,9 @@ export class RedisAuthFailureLimiter implements AuthFailureLimiterPort {
       const vouched = Number(replies?.[1]?.[1] ?? 0) === 1;
       return blockMs > 0 && !vouched ? Math.ceil(blockMs / 1000) : 0;
     } catch (error) {
-      this.logger.warn(`Auth failure budget unavailable; allowing: ${describeError(error)}`);
+      this.logger.warn(
+        authFailureLimiterLog('Auth failure budget unavailable; allowing', describeError(error)),
+      );
       return 0;
     }
   }

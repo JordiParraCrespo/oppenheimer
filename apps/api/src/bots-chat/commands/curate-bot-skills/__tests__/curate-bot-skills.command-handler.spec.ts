@@ -6,6 +6,7 @@
  * it was read, or a refusal that stops the rest of the curation. Which
  * skills are candidates and which merges are allowed is the policy's spec.
  */
+import { Logger } from '@nestjs/common';
 import type { CommandBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
@@ -96,5 +97,20 @@ describe('CurateBotSkillsCommandHandler', () => {
     );
     await handler.execute(command);
     expect(sent.map((each) => each.skillId)).toEqual(['id-stale']);
+  });
+
+  it('logs a refused write by the skill’s id, never its name', async () => {
+    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    // The name is the owner's words; here it is told apart from the id.
+    const named = Object.assign(skill('stale'), { name: 'Payroll for Ana' });
+    const { handler } = setup({ skills: [named], unused: [named], merges: [] }, ['id-stale']);
+
+    await handler.execute(command);
+
+    expect(log.mock.calls).toStrictEqual([
+      [{ message: 'A skill curation write was refused', botId: 'b1', skillId: 'id-stale' }],
+      [{ message: "A bot's skills were curated", botId: 'b1', archived: 0, merged: 0 }],
+    ]);
+    log.mockRestore();
   });
 });

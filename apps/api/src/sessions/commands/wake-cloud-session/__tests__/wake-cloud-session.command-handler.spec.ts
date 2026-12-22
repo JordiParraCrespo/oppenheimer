@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { CLOUD_REPLY_PREAMBLE } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
@@ -154,5 +155,32 @@ describe('waking a cloud session with a reply', () => {
       expect(chat.claimReplyForHost).not.toHaveBeenCalled();
       expect(replies.send).not.toHaveBeenCalled();
     }
+  });
+
+  it('warns once with the runner’s code when a host refuses, never what its CLI printed', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { run } = harness(cloudSession(), {
+      outcome: {
+        kind: 'refused',
+        hostId: 'host-1',
+        code: 'SESS_020',
+        detail: `could not send "${reply.text}"`,
+      },
+    });
+
+    await run();
+
+    expect(warn.mock.calls).toStrictEqual([
+      [
+        {
+          message: 'A host could not send a cloud reply; it waits for its hook',
+          sessionId: 's-1',
+          replyId: 'reply-1',
+          hostId: 'host-1',
+          code: 'SESS_020',
+        },
+      ],
+    ]);
+    warn.mockRestore();
   });
 });

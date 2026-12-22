@@ -221,4 +221,21 @@ describe('ApiTokenCredentialResolver', () => {
     await expect(resolver.resolve(secret, request())).rejects.toMatchObject({ code: 'TOKEN_003' });
     expect(owners.requireActiveOwner).toHaveBeenCalledWith(owner.id);
   });
+
+  it('warns once by the token’s id when its use is not recorded, and still resolves it', async () => {
+    const warn = vi.mocked(Logger.prototype.warn);
+    warn.mockClear();
+    const { token, secret } = stored();
+    vi.mocked(apiTokens.touchLastUsedAt).mockRejectedValue(new Error('db down'));
+
+    await expect(resolver.resolve(secret, request())).resolves.toMatchObject({
+      credentialId: token.id,
+    });
+
+    await vi.waitFor(() =>
+      expect(warn.mock.calls).toStrictEqual([
+        [{ message: 'Could not record token usage', tokenId: token.id, error: 'db down' }],
+      ]),
+    );
+  });
 });

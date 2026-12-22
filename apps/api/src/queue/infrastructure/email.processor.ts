@@ -7,6 +7,7 @@ import { type Job, type Queue, Worker } from 'bullmq';
 import type { LocaleResolverPort } from '../../profile/application/locale-resolver.port';
 import { LOCALE_RESOLVER } from '../../profile/profile.di-tokens';
 import { EmailJobMapper, type EmailLocaleTarget } from '../email-job.mapper';
+import { emailQueueHeldLog, unknownEmailJobLog } from './email-log.util';
 
 /**
  * A ceiling, not a pace: BullMQ honours a manual rate limit
@@ -57,7 +58,7 @@ export class EmailProcessor extends WorkerHost {
    */
   private async holdQueue(job: Job, resetAt: Date): Promise<never> {
     const ms = Math.max(1_000, resetAt.getTime() - Date.now());
-    this.logger.warn(`Email provider rate limit: holding the queue ${ms}ms (job ${job.id})`);
+    this.logger.warn(emailQueueHeldLog({ jobId: job.id, jobName: job.name, holdMs: ms, resetAt }));
     await this.queue.rateLimit(ms);
     throw Worker.RateLimitError();
   }
@@ -110,7 +111,7 @@ export class EmailProcessor extends WorkerHost {
         break;
       }
       default:
-        this.logger.warn(`Unknown email job: ${job.name}`);
+        this.logger.warn(unknownEmailJobLog({ jobId: job.id, jobName: job.name }));
     }
   }
 

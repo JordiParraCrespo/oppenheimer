@@ -12,6 +12,7 @@ import type { ApiTokenEntity } from '../domain/api-token.entity';
 import { API_TOKEN_CREDENTIAL_KIND, isLastUseStale } from '../domain/api-token.entity';
 import { ApiTokenErrors } from '../domain/api-token.errors';
 import { hashApiTokenSecret, isApiTokenSecret } from '../domain/api-token-secret.factory';
+import { apiTokenUsageNotRecordedLog } from './api-token-log.factory';
 
 /**
  * `oppenheimer_pat_…` secrets, presented as a bearer credential or in
@@ -63,7 +64,9 @@ export class ApiTokenCredentialResolver implements CredentialResolverPort {
       void this.apiTokens
         .touchLastUsedAt(token.id, now)
         .catch((error) =>
-          this.logger.warn(`Could not record token usage: ${describeError(error)}`),
+          this.logger.warn(
+            apiTokenUsageNotRecordedLog({ tokenId: token.id, error: describeError(error) }),
+          ),
         );
     }
 

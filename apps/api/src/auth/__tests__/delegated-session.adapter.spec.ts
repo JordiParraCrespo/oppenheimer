@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { CacheService } from '@oppenheimer/backend-cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DelegatedSessionAdapter } from '../infrastructure/delegated-session.adapter';
@@ -304,5 +305,33 @@ describe('DelegatedSessionAdapter', () => {
     createSession.mockRejectedValue(new Error('database down'));
 
     await expect(service.resolveSessionToken(OPTIONS)).resolves.toBeNull();
+  });
+
+  it('reports a session it could not mint once, as an error, and answers null', async () => {
+    const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    createSession.mockRejectedValue(new Error('db down'));
+
+    await expect(service.resolveSessionToken(OPTIONS)).resolves.toBeNull();
+
+    expect(error.mock.calls).toStrictEqual([
+      [{ message: 'Could not mint a delegated session', error: 'db down' }],
+    ]);
+    expect(warn).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
+  it('warns once per cache fault it works around, never with the token', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    cache.mget.mockRejectedValueOnce(new Error('redis down'));
+    cache.set.mockRejectedValueOnce(new Error('redis down'));
+
+    await expect(service.resolveSessionToken(OPTIONS)).resolves.toBe('session-token-1');
+
+    expect(warn.mock.calls).toStrictEqual([
+      [{ message: 'Delegated session cache read failed', error: 'redis down' }],
+      [{ message: 'Delegated session cache write failed', error: 'redis down' }],
+    ]);
+    vi.restoreAllMocks();
   });
 });
