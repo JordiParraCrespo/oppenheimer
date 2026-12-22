@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
+import { Duration } from '@oppenheimer/backend-core';
 import type {
   WhatsappChatsMessage,
   WhatsappIdentitiesMessage,
@@ -33,7 +34,7 @@ export const WHATSAPP_INTAKE_PER_MINUTE = 600;
  */
 export const WHATSAPP_CHATS_FRAMES_PER_MINUTE = 30;
 
-const MINUTE_MS = 60_000;
+const MINUTE_MS = Duration.minutes(1).toMilliseconds();
 
 interface LinkIntake {
   tail: Promise<void>;

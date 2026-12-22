@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { AppError, type RefusalReader, UpstreamLimiter } from '@oppenheimer/backend-core';
+import { AppError, Duration, type RefusalReader, UpstreamLimiter } from '@oppenheimer/backend-core';
 import type { CloudAgentRunState } from '../application/cloud-agent-provider.port';
 import { CloudAgentErrors } from '../domain/cloud-agents.errors';
 import type {
@@ -22,9 +22,9 @@ const TIMEOUT_MS = 30_000;
  * waiting answers `CLOUD_AGENTS_007` rather than hanging the console.
  */
 const LIMITS = { maxInFlight: 8, maxQueued: 40, maxWaitMs: 5_000 };
-const MODELS_TTL_SECONDS = 60 * 60;
+const MODELS_TTL_SECONDS = Duration.hours(1).toSeconds();
 /** Cursor allows one repository listing a minute and thirty an hour per person. */
-const REPOSITORIES_TTL_SECONDS = 10 * 60;
+const REPOSITORIES_TTL_SECONDS = Duration.minutes(10).toSeconds();
 
 /**
  * Cursor's Cloud Agents API, v1 (`https://cursor.com/docs/cloud-agent/api/endpoints`),

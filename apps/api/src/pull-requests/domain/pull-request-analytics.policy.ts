@@ -4,8 +4,10 @@ import {
   type CiFindingRelation,
   type PullRequestAnalyticsRange,
 } from '@oppenheimer/shared';
+import { Duration, Time } from '@oppenheimer/shared/time';
 import { isSessionBranch } from './pull-request-merge.policy';
 
+/** A UTC calendar day, for stepping dates and labels; an elapsed span is a `Duration`. */
 const DAY_MS = 86_400_000;
 
 /**
@@ -58,8 +60,13 @@ export function analyticsWindow(
       localDay,
     };
   }
-  const from = new Date(to.getTime() - days * DAY_MS);
-  return { days, from, to, previousFrom: new Date(from.getTime() - days * DAY_MS) };
+  const from = Time.fromDate(to).subtract(Duration.days(days)).toDate();
+  return {
+    days,
+    from,
+    to,
+    previousFrom: Time.fromDate(from).subtract(Duration.days(days)).toDate(),
+  };
 }
 
 /** A moment's calendar date in `timeZone`, as `YYYY-MM-DD`. */
@@ -142,7 +149,9 @@ export function median(values: readonly number[]): number | null {
 }
 
 export function hoursBetween(from: Date | string, to: Date | string): number {
-  return (new Date(to).getTime() - new Date(from).getTime()) / 3_600_000;
+  return Time.fromDate(new Date(to))
+    .since(Time.fromDate(new Date(from)))
+    .toHours();
 }
 
 /** What a pull request's wait for review is measured from: its opening, its author, its branch and the reviews read. */

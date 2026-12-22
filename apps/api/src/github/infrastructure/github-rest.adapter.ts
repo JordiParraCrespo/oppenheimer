@@ -1,7 +1,7 @@
 import { createSign } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { AppError, CapabilitiesService } from '@oppenheimer/backend-core';
+import { AppError, CapabilitiesService, Duration } from '@oppenheimer/backend-core';
 import { GithubErrors } from '../domain/github.errors';
 import type {
   GithubAppPort,
@@ -26,7 +26,7 @@ const OAUTH_TOKEN_PATH = '/login/oauth/access_token';
 const MAX_PAGES = 100;
 
 /** The App JWT's own lifetime. GitHub refuses anything over ten minutes. */
-const APP_JWT_TTL_SECONDS = 9 * 60;
+const APP_JWT_TTL_SECONDS = Duration.minutes(9).toSeconds();
 /** Backdated a minute, because GitHub rejects a JWT whose `iat` is in its future. */
 const APP_JWT_CLOCK_SKEW_SECONDS = 60;
 

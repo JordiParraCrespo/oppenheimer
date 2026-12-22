@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { describeError } from '@oppenheimer/backend-core';
+import { Duration, describeError } from '@oppenheimer/backend-core';
 import type Redis from 'ioredis';
 import type { AuthFailureLimiterPort } from '../../auth/application/auth-failure-limiter.port';
 import { REDIS_CLIENT } from '../../redis/redis.di-tokens';
@@ -14,8 +14,8 @@ const THROTTLER_NAME = 'auth-failures';
  * and how often one replica refreshes that voucher. The refresh interval keeps
  * a busy credential to one write every few minutes instead of one per request.
  */
-const VOUCHER_TTL_SECONDS = 10 * 60;
-const VOUCHER_REFRESH_MS = 5 * 60_000;
+const VOUCHER_TTL_SECONDS = Duration.minutes(10).toSeconds();
+const VOUCHER_REFRESH_MS = Duration.minutes(5).toMilliseconds();
 const VOUCHER_MEMORY = 10_000;
 
 /**
@@ -74,7 +74,7 @@ export class RedisAuthFailureLimiter implements AuthFailureLimiterPort {
         .exec();
       const blockMs = Number(replies?.[0]?.[1] ?? -2);
       const vouched = Number(replies?.[1]?.[1] ?? 0) === 1;
-      return blockMs > 0 && !vouched ? Math.ceil(blockMs / 1000) : 0;
+      return blockMs > 0 && !vouched ? Math.ceil(Duration.milliseconds(blockMs).toSeconds()) : 0;
     } catch (error) {
       this.logger.warn(`Auth failure budget unavailable; allowing: ${describeError(error)}`);
       return 0;
@@ -87,11 +87,15 @@ export class RedisAuthFailureLimiter implements AuthFailureLimiterPort {
   }
 
   private get failureWindowMs(): number {
-    return this.configService.getOrThrow<number>('throttling.authFailureWindowSeconds') * 1000;
+    return Duration.seconds(
+      this.configService.getOrThrow<number>('throttling.authFailureWindowSeconds'),
+    ).toMilliseconds();
   }
 
   private get blockMs(): number {
-    return this.configService.getOrThrow<number>('throttling.authFailureBlockSeconds') * 1000;
+    return Duration.seconds(
+      this.configService.getOrThrow<number>('throttling.authFailureBlockSeconds'),
+    ).toMilliseconds();
   }
 }
 

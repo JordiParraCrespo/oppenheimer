@@ -614,6 +614,29 @@ describe('Lists walked by key (integration)', () => {
       expect(every.meta.total).toBeGreaterThan(paired.meta.total);
     });
 
+    // A uuid column holds ids of any version, seeded rows' fixed ones included; a
+    // validator that wants an RFC version refuses this one with a 400.
+    it('is every Slack app but the named bot’s, whatever version its id is', async () => {
+      const botId = '11111111-1111-1111-1111-111111111111';
+      await api.dataSource.query(
+        `INSERT INTO bot (id, "organizationId", name, "createdByUserId") VALUES ($1, $2, 'Fixed id', $3)`,
+        [botId, me.organizationId, me.id],
+      );
+      await api.dataSource.query(
+        `INSERT INTO slack_account ("organizationId", "userId", "botId", "teamId", "teamName", "botUserId",
+                                    "botName", "sealedBotToken", "sealedSigningSecret", "tokenHint")
+         VALUES ($1, $2, $3, 'TFIXED', 'Acme', 'UFIXED', 'bot', '\\x00', '\\x00', 'abcd')`,
+        [me.organizationId, me.id, botId],
+      );
+
+      const named = await page(`/slack/accounts/page?botId=${botId}`, me.sessionToken);
+      const malformed = await read('/slack/accounts/page?botId=not-an-id', me.sessionToken);
+
+      expect(named.data.map((row) => row.botId)).toEqual([botId]);
+      expect(named.meta.total).toBe(1);
+      expect(malformed.status).toBe(400);
+    });
+
     it('is another person’s bot: its memory is not found', async () => {
       const answer = await read(`/bots/${me.botId}/memory/page`, stranger.sessionToken);
 
