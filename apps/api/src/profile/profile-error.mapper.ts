@@ -1,9 +1,6 @@
+import { namedCatalogErrors } from '@oppenheimer/backend-core';
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
-import {
-  type BetterAuthFailure,
-  betterAuthInvoker,
-  namedCatalogErrors,
-} from '../auth/infrastructure/better-auth.util';
+import { type BetterAuthFailure, betterAuthInvoker } from '../auth/infrastructure/better-auth.util';
 import { ProfileErrors } from './domain/profile.errors';
 
 /**
@@ -54,8 +51,7 @@ const { classes, raise } = namedCatalogErrors('Profile', ProfileErrors);
 
 /**
  * The named classes of the `ProfileErrors` entries this module's handlers and avatar
- * storage raise, the same ones {@link invokeProfileApi} raises. The upload interceptor,
- * which other modules share, raises the entry it is handed as a plain `AppError`.
+ * storage raise, the same ones {@link invokeProfileApi} raises.
  */
 export const ProfileNotFoundError = classes.NOT_FOUND;
 export const ProfileSessionNotFoundError = classes.SESSION_NOT_FOUND;

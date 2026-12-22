@@ -1,10 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import { requireFound } from '@oppenheimer/backend-core';
 import type { WorkSessionRepositoryPort } from '../database/work-session.repository.port';
 import type { WorkSessionEntity } from '../domain/work-session.entity';
 import { WORK_SESSION_REPOSITORY } from '../sessions.di-tokens';
-import { SessionAlreadyResolvedError, SessionNotFoundError } from './session-errors.factory';
+import {
+  SessionAlreadyResolvedError,
+  SessionNotFoundError,
+  sessionErrorOf,
+} from './session-errors.factory';
 
 /** A session that runs on a host, whose `hostId` a host-only command can use as is. */
 export type HostSession = WorkSessionEntity & { readonly hostId: string };
@@ -16,7 +20,7 @@ export type HostSession = WorkSessionEntity & { readonly hostId: string };
 export function requireOnHost(session: WorkSessionEntity): HostSession {
   const refusal = session.hostRefusal;
   if (refusal) {
-    throw new AppError(refusal, { detail: `Session ${session.slug} runs at its vendor` });
+    throw sessionErrorOf(refusal, { detail: `Session ${session.slug} runs at its vendor` });
   }
   return session as HostSession;
 }

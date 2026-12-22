@@ -1,8 +1,8 @@
+import { namedCatalogErrors } from '@oppenheimer/backend-core';
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
 import {
   type BetterAuthFailure,
   betterAuthInvoker,
-  namedCatalogErrors,
 } from '../../auth/infrastructure/better-auth.util';
 import { OrganizationErrors } from '../domain/organization.errors';
 

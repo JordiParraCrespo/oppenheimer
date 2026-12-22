@@ -294,8 +294,8 @@ const NOT_WORDS_NEW = /(Exception$|^Error$|^AppError$|^RegExp$|^Logger$|DomainEv
 /** Where a module's named `AppError` classes are built, whatever each is called. */
 const NAMED_ERRORS_MODULE = /-errors\.factory$/;
 
-/** Whether the file imports the class from a module's error factory. */
-function isNamedAppError(name, source) {
+/** Whether the file imports the class, or the raiser, from a module's error factory. */
+function isFromErrorFactory(name, source) {
   return source.statements.some((statement) => {
     if (!ts.isImportDeclaration(statement)) return false;
     if (!NAMED_ERRORS_MODULE.test(statement.moduleSpecifier.text)) return false;
@@ -306,7 +306,7 @@ function isNamedAppError(name, source) {
 }
 
 const isExceptionClass = (name, source) =>
-  NOT_WORDS_NEW.test(name) || isNamedAppError(name, source);
+  NOT_WORDS_NEW.test(name) || isFromErrorFactory(name, source);
 
 const COMPARISONS = new Set([
   ts.SyntaxKind.EqualsEqualsEqualsToken,
@@ -365,6 +365,14 @@ const NOT_WORDS = [
     direct: true,
     is: (parent, _child, source) =>
       ts.isNewExpression(parent) && isExceptionClass(parent.expression.getText(source), source),
+  },
+  {
+    name: 'a catalog error chosen while running',
+    direct: true,
+    is: (parent, child, source) =>
+      ts.isCallExpression(parent) &&
+      parent.expression !== child &&
+      isFromErrorFactory(parent.expression.getText(source), source),
   },
   {
     name: "a log line, a query or a prompt's id",

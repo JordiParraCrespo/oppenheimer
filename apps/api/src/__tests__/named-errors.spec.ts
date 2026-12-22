@@ -11,10 +11,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 /**
  * A module names each catalog entry it raises as a class (`*-errors.factory.ts`, or the
- * Better Auth fold a façade keeps), and raises the class, not the entry. Two things can
- * go wrong without a compile error: a class that renders another problem than its entry,
- * and a handler that goes back to a plain `AppError`, so `instanceof` misses it and the
- * log calls it `AppError`.
+ * Better Auth fold a façade keeps), and raises the class, not the entry. Three things
+ * can go wrong without a compile error: a class that renders another problem than its
+ * entry, a catalog with no classes, and a handler that goes back to a plain `AppError`,
+ * so `instanceof` misses it and the log calls it `AppError`.
  */
 
 const SRC = resolve(__dirname, '..');
@@ -46,6 +46,12 @@ const PLAIN_FOR_THE_AUDIT_EVAL = [
   'users/commands/delete-user/delete-user.command-handler.ts UserErrors.NOT_FOUND',
   'users/commands/update-user/update-user.command-handler.ts UserErrors.NOT_FOUND',
   'users/queries/find-user-by-id/find-user-by-id.query-handler.ts UserErrors.NOT_FOUND',
+];
+
+/** An entry the raising code is handed and cannot name: GitHub's own refusal, and a default. */
+const PLAIN_BY_DESIGN = [
+  'auth/infrastructure/better-auth.util.ts definition',
+  'pull-requests/application/app-address.policy.ts app.error',
 ];
 
 type Catalog = Readonly<Record<string, ErrorDefinition>>;
@@ -117,7 +123,19 @@ describe('named errors', () => {
     }
   });
 
-  it('raises an entry of the module’s own catalog as its class, never as a plain AppError', () => {
+  it('names a class for every entry of every catalog', () => {
+    const named = new Set(
+      FILES.filter((path) => NAMED_IN.test(path)).flatMap((path) =>
+        [...readFileSync(path, 'utf8').matchAll(/namedCatalogErrors\('\w+', (\w+)\)/g)].map(
+          ([, catalog]) => catalog,
+        ),
+      ),
+    );
+
+    expect([...catalogs.keys()].filter((name) => !named.has(name))).toEqual([]);
+  });
+
+  it('raises a plain AppError only for a code another module owns', () => {
     const plain: string[] = [];
     for (const file of FILES) {
       const source = ts.createSourceFile(
@@ -128,27 +146,28 @@ describe('named errors', () => {
       );
       const own = ADOPTED[moduleOf(file)] ?? moduleOf(file);
       const visit = (node: ts.Node): void => {
-        const raised = raisedEntry(node);
-        const catalog = raised && catalogs.get(raised.catalog);
-        if (raised && catalog?.module === own) {
-          plain.push(`${relative(SRC, file)} ${raised.catalog}.${raised.key}`);
-        }
+        const raised = plainlyRaised(node);
+        const owner = raised && catalogs.get(raised.split('.')[0])?.module;
+        if (raised && (!owner || owner === own)) plain.push(`${relative(SRC, file)} ${raised}`);
         ts.forEachChild(node, visit);
       };
       visit(source);
     }
-    expect(plain.sort()).toEqual(PLAIN_FOR_THE_AUDIT_EVAL);
+    expect(plain.sort()).toEqual([...PLAIN_FOR_THE_AUDIT_EVAL, ...PLAIN_BY_DESIGN].sort());
   });
 });
 
-/** The entry `new AppError(XErrors.KEY, …)` or `requireFound(found, XErrors.KEY, …)` names. */
-function raisedEntry(node: ts.Node): { catalog: string; key: string } | null {
-  let entry: ts.Expression | undefined;
+/**
+ * What a plain raise names: `XErrors.KEY`, or the expression that chose it. A
+ * `requireFound` handed a class, or anything but a catalog entry, is not one.
+ */
+function plainlyRaised(node: ts.Node): string | null {
   if (ts.isNewExpression(node) && node.expression.getText() === 'AppError') {
-    entry = node.arguments?.[0];
-  } else if (ts.isCallExpression(node) && node.expression.getText() === 'requireFound') {
-    entry = node.arguments[1];
+    return node.arguments?.[0]?.getText() ?? null;
   }
-  if (!entry || !ts.isPropertyAccessExpression(entry)) return null;
-  return { catalog: entry.expression.getText(), key: entry.name.text };
+  if (ts.isCallExpression(node) && node.expression.getText() === 'requireFound') {
+    const entry = node.arguments[1]?.getText() ?? '';
+    return /^\w+Errors\.\w+$/.test(entry) ? entry : null;
+  }
+  return null;
 }

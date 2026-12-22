@@ -1,12 +1,12 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import { sniffSessionFile } from '@oppenheimer/shared/protocol';
 import type { SessionDispatchPort } from '../../application/session-dispatch.port';
 import {
   SessionHostCannotTakeFileError,
   SessionHostOfflineError,
   SessionUnsupportedFileError,
+  sessionErrorOf,
 } from '../../application/session-errors.factory';
 import { requireOnHost, SessionLoaderResolver } from '../../application/session-loader.resolver';
 import { SESSION_DISPATCH } from '../../sessions.di-tokens';
@@ -47,7 +47,7 @@ export class PasteSessionImageCommandHandler
     const session = requireOnHost(await this.loader.find(command.scope, command.sessionId));
     const refusal = session.inputRefusal;
     if (refusal) {
-      throw new AppError(refusal, { detail: `Session ${session.slug} cannot take input` });
+      throw sessionErrorOf(refusal, { detail: `Session ${session.slug} cannot take input` });
     }
 
     const { delivered, hints } = await this.dispatch.pasteFile(session, {

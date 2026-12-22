@@ -1,10 +1,10 @@
-import { AppError } from '@oppenheimer/backend-core';
 import { SessionErrors } from '../domain/sessions.errors';
 import type { HostFolderListing, HostFoldersOutcome } from './host-folders.port';
 import {
   SessionFoldersHostOfflineError,
   SessionFoldersTimedOutError,
   SessionFoldersUnsupportedByRunnerError,
+  sessionErrorOf,
 } from './session-errors.factory';
 
 /**
@@ -43,7 +43,7 @@ export function listedOrThrow<T = HostFolderListing>(
           : outcome.code === 'FS_002'
             ? SessionErrors.NOT_A_FOLDER
             : SessionErrors.FOLDER_NOT_READABLE;
-      throw new AppError(definition, {
+      throw sessionErrorOf(definition, {
         detail: outcome.detail ?? `The host refused to list ${where}`,
         extensions: { upstreamCode: outcome.code },
       });

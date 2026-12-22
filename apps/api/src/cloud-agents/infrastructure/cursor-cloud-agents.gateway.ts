@@ -7,10 +7,10 @@ import {
   CloudAgentAgentBusyError,
   CloudAgentKeyRefusedError,
   CloudAgentProviderUnavailableError,
+  CloudAgentRateLimitedError,
   CloudAgentRequestRefusedError,
 } from '../application/cloud-agent-errors.factory';
 import type { CloudAgentRunState } from '../application/cloud-agent-provider.port';
-import { CloudAgentErrors } from '../domain/cloud-agents.errors';
 import type {
   CursorAccess,
   CursorAgentRun,
@@ -63,7 +63,7 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
     private readonly configService: ConfigService,
     @Optional() private readonly cache?: CacheService,
   ) {
-    this.limiter = new UpstreamLimiter('Cursor', CloudAgentErrors.RATE_LIMITED, cache, LIMITS);
+    this.limiter = new UpstreamLimiter('Cursor', CloudAgentRateLimitedError, cache, LIMITS);
   }
 
   async me(apiKey: string): Promise<CursorKeyOwner> {

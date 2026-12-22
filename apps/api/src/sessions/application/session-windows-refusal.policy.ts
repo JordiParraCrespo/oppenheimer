@@ -1,4 +1,3 @@
-import { AppError } from '@oppenheimer/backend-core';
 import type { SessionTerminalWindow } from '@oppenheimer/shared';
 import { SessionErrors } from '../domain/sessions.errors';
 import { SessionWindowMapper } from '../session-window.mapper';
@@ -7,6 +6,7 @@ import {
   SessionHostOfflineError,
   SessionWindowAgentUnsupportedByRunnerError,
   SessionWindowsUnsupportedByRunnerError,
+  sessionErrorOf,
 } from './session-errors.factory';
 import type { SessionWindowOpenOutcome } from './session-windows.port';
 
@@ -49,7 +49,7 @@ export function changedOrThrow(
         detail: `Host ${hostId} did not answer in time`,
       });
     case 'failed':
-      throw new AppError(
+      throw sessionErrorOf(
         outcome.code === RUNNER_NOT_FOUND
           ? SessionErrors.WINDOW_NOT_FOUND
           : SessionErrors.WINDOW_REFUSED,

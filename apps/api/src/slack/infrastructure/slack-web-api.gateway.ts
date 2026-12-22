@@ -2,8 +2,11 @@ import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
 import { AppError, type RefusalReader, UpstreamLimiter } from '@oppenheimer/backend-core';
-import { SlackTokenRefusedError, SlackUnavailableError } from '../application/slack-errors.factory';
-import { SlackErrors } from '../domain/slack.errors';
+import {
+  SlackRateLimitedError,
+  SlackTokenRefusedError,
+  SlackUnavailableError,
+} from '../application/slack-errors.factory';
 import type { SlackIdentity } from '../domain/slack-account.entity';
 import { isSlackFileUrl, slackUserName } from '../domain/slack-inbound.policy';
 import type {
@@ -83,7 +86,7 @@ export class SlackWebApiGateway implements SlackWebApiPort {
     private readonly configService: ConfigService,
     @Optional() private readonly cache?: CacheService,
   ) {
-    this.limiter = new UpstreamLimiter('Slack', SlackErrors.RATE_LIMITED, cache, {
+    this.limiter = new UpstreamLimiter('Slack', SlackRateLimitedError, cache, {
       ...LIMITS,
       budget: BUDGET,
     });

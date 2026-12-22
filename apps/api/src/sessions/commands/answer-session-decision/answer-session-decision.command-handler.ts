@@ -1,11 +1,11 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import { QUESTION_KEY_GAP_MS } from '@oppenheimer/shared/sessions';
 import type { SessionDispatchPort } from '../../application/session-dispatch.port';
 import {
   SessionDecisionHostOfflineError,
   SessionDecisionStaleError,
+  sessionErrorOf,
 } from '../../application/session-errors.factory';
 import { requireOnHost, SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
@@ -55,7 +55,7 @@ export class AnswerSessionDecisionCommandHandler
     const session = requireOnHost(await this.loader.find(command.scope, command.sessionId));
     const refusal = session.inputRefusal;
     if (refusal) {
-      throw new AppError(refusal, { detail: `Session ${session.slug} cannot take input` });
+      throw sessionErrorOf(refusal, { detail: `Session ${session.slug} cannot take input` });
     }
 
     const outcome = decisionAnswerKeys(session.pendingDecision, command.answer);
@@ -64,7 +64,7 @@ export class AnswerSessionDecisionCommandHandler
         outcome.kind === 'stale'
           ? SessionErrors.DECISION_STALE
           : SessionErrors.DECISION_ANSWER_INVALID;
-      throw new AppError(refusal, { detail: outcome.detail });
+      throw sessionErrorOf(refusal, { detail: outcome.detail });
     }
 
     const decision = session.pendingDecision;

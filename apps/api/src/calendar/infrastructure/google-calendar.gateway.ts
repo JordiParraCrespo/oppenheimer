@@ -2,7 +2,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
 import { GoogleOAuthClient, googleBucketsOf, UpstreamLimiter } from '@oppenheimer/backend-core';
-import { CalendarErrors } from '../domain/calendar.errors';
+import { CalendarGoogleRateLimitedError } from '../application/calendar-errors.factory';
 import {
   type CalendarGrant,
   CalendarGrantRevokedError,
@@ -53,7 +53,7 @@ export class GoogleCalendarGateway implements CalendarProviderPort {
       redirectPath: '/plan/calendar/google',
       limiter: new UpstreamLimiter(
         'Google Calendar',
-        CalendarErrors.GOOGLE_RATE_LIMITED,
+        CalendarGoogleRateLimitedError,
         cache,
         LIMITS,
       ),

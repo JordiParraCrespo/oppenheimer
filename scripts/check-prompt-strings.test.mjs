@@ -74,6 +74,13 @@ test("a named catalog error's detail is not counted; another class ending in Err
   `;
   assert.deepEqual(starts(raise('../../application/session-errors.factory')), []);
   assert.equal(sentencesIn(raise('../../domain/session-signal')).length, 1);
+
+  const chosen = (from) => `
+    import { sessionErrorOf } from '${from}';
+    throw sessionErrorOf(refusal, { detail: 'Stop the running turn, then clear the history' });
+  `;
+  assert.deepEqual(starts(chosen('./session-errors.factory')), []);
+  assert.equal(sentencesIn(chosen('./session-text.policy')).length, 1);
 });
 
 test('what is passed over is passed over for a named place, the nearest one', () => {

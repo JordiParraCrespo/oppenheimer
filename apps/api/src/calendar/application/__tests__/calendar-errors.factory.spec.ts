@@ -12,8 +12,7 @@ import { CalendarEventNotFoundError } from '../calendar-errors.factory';
  * The named calendar errors are `AppError`s of their `CalendarErrors` entry and nothing
  * more: the catalog stays the one definition of each code, and a client reads the same
  * problem whichever raised it. The handler and resolver specs prove which path raises
- * which; Google's rate limiter still raises its code as a plain `AppError`, matched by
- * code.
+ * which.
  */
 
 const NAMED = Object.entries(factory).filter(([name]) => /^Calendar\w+Error$/.test(name));

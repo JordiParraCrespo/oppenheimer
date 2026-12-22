@@ -1,11 +1,11 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import { CloudFollowUpResolver } from '../../application/cloud-follow-up.resolver';
 import {
   SessionAgentNotAtPromptError,
   SessionAlreadyResolvedError,
   SessionCloudFollowUpNotLauncherError,
   SessionHostOfflineError,
+  sessionErrorOf,
 } from '../../application/session-errors.factory';
 import { requireOnHost, SessionLoaderResolver } from '../../application/session-loader.resolver';
 import {
@@ -56,7 +56,9 @@ export class SendSessionPromptCommandHandler
     const refusal = session.inputRefusal;
     if (refusal) {
       const where = session.vendorUrl ? `; answer it at ${session.vendorUrl}` : '';
-      throw new AppError(refusal, { detail: `Session ${session.slug} cannot take input${where}` });
+      throw sessionErrorOf(refusal, {
+        detail: `Session ${session.slug} cannot take input${where}`,
+      });
     }
     return this.answer(session, await this.typer.type(session, prompt));
   }

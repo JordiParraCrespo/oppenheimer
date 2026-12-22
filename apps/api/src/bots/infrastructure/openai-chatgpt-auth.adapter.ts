@@ -1,8 +1,10 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { CacheService } from '@oppenheimer/backend-cache';
 import { AppError, type RefusalReader, UpstreamLimiter } from '@oppenheimer/backend-core';
-import { BotChatgptUnreachableError } from '../application/bot-errors.factory';
-import { BotErrors } from '../domain/bots.errors';
+import {
+  BotChatgptRateLimitedError,
+  BotChatgptUnreachableError,
+} from '../application/bot-errors.factory';
 import {
   type ChatgptAuthPort,
   ChatgptAuthRefusedError,
@@ -58,7 +60,7 @@ export class OpenAiChatgptAuthAdapter implements ChatgptAuthPort {
   constructor(@Optional() cache?: CacheService) {
     this.limiter = new UpstreamLimiter(
       'ChatGPT sign-in',
-      BotErrors.CHATGPT_RATE_LIMITED,
+      BotChatgptRateLimitedError,
       cache,
       LIMITS,
     );

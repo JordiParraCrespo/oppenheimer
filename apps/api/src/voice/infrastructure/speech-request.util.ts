@@ -8,6 +8,7 @@ import {
 import {
   VoiceProviderUnavailableError,
   VoiceSynthesisUnavailableError,
+  voiceErrorOf,
 } from '../application/voice-errors.factory';
 import { VoiceErrors } from '../domain/voice.errors';
 import type { VoiceClip } from './speech-to-text.port';
@@ -269,14 +270,14 @@ async function exchangeBounded(
     );
   } catch (error) {
     if (error instanceof AppError) throw error;
-    throw new AppError(unavailable, {
+    throw voiceErrorOf(unavailable, {
       detail: `${who} could not be reached: ${error instanceof Error ? error.message : 'unknown error'}`,
     });
   }
   const { response, errorBody } = exchanged;
   const kind = kindOf(response);
   if (errorBody !== null) {
-    throw new AppError(unavailable, { detail: `${who} answered ${response.status} (${kind}).` });
+    throw voiceErrorOf(unavailable, { detail: `${who} answered ${response.status} (${kind}).` });
   }
   return { status: response.status, kind, bytes: response.bytes };
 }

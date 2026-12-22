@@ -9,8 +9,7 @@ import { VoiceSynthesisNotConfiguredError } from '../voice-errors.factory';
  * The named voice errors are `AppError`s of their `VoiceErrors` entry and nothing more:
  * the catalog stays the one definition of each code, and a client reads the same
  * problem whichever raised it. The handler and provider specs prove which path raises
- * which; the provider walk and the rate limiter still raise their codes as a plain
- * `AppError`, matched by code.
+ * which.
  */
 
 const NAMED = Object.entries(factory).filter(([name]) => /^Voice\w+Error$/.test(name));

@@ -2,8 +2,10 @@ import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
 import { UpstreamLimiter } from '@oppenheimer/backend-core';
-import { VoiceNotConfiguredError } from '../application/voice-errors.factory';
-import { VoiceErrors } from '../domain/voice.errors';
+import {
+  VoiceNotConfiguredError,
+  VoiceRateLimitedError,
+} from '../application/voice-errors.factory';
 import { exchangeSpeech, speechForm } from './speech-request.util';
 import type { KeyedSpeechPort, VoiceClip } from './speech-to-text.port';
 
@@ -34,7 +36,7 @@ export class OpenAiCompatibleSpeechGateway implements KeyedSpeechPort {
     private readonly config: ConfigService,
     @Optional() cache?: CacheService,
   ) {
-    this.limiter = new UpstreamLimiter('Speech-to-text', VoiceErrors.RATE_LIMITED, cache, LIMITS);
+    this.limiter = new UpstreamLimiter('Speech-to-text', VoiceRateLimitedError, cache, LIMITS);
   }
 
   isConfigured(): boolean {

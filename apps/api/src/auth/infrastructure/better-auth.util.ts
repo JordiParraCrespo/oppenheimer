@@ -1,10 +1,5 @@
 import type { IncomingHttpHeaders } from 'node:http';
-import {
-  AppError,
-  type AppErrorOptions,
-  type NamedAppErrorClass,
-  namedErrorClass,
-} from '@oppenheimer/backend-core';
+import { AppError, type CatalogRaiser } from '@oppenheimer/backend-core';
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
 import { APIError } from 'better-auth/api';
 import { fromNodeHeaders } from 'better-auth/node';
@@ -96,34 +91,6 @@ function readApiError(err: APIError): BetterAuthFailure {
 /** Better Auth's own code on an `APIError`, when it set one. */
 export function upstreamCodeOf(err: APIError): string | undefined {
   return readApiError(err).upstreamCode;
-}
-
-/** Builds the error of a catalog entry a mapper picked. */
-type CatalogRaiser = (definition: ErrorDefinition, options: AppErrorOptions) => AppError;
-
-/**
- * A named class for every entry of a façade's catalog, and the `raise` that builds
- * the class of whichever entry a {@link BetterAuthErrorMapper} picked. A façade learns
- * at run time which entry it raises, so its classes come from the whole catalog
- * instead of being named one by one.
- */
-export function namedCatalogErrors<Key extends string>(
-  prefix: string,
-  catalog: Readonly<Record<Key, ErrorDefinition>>,
-): { classes: Readonly<Record<Key, NamedAppErrorClass>>; raise: CatalogRaiser } {
-  const keys = Object.keys(catalog) as Key[];
-  const classes = Object.fromEntries(
-    keys.map((key) => [key, namedErrorClass(prefix, key, catalog[key])]),
-  ) as Record<Key, NamedAppErrorClass>;
-  const byCode = new Map(keys.map((key) => [catalog[key].code, classes[key]]));
-
-  return {
-    classes,
-    raise: (definition, options) => {
-      const Named = byCode.get(definition.code);
-      return Named ? new Named(options) : new AppError(definition, options);
-    },
-  };
 }
 
 /**

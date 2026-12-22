@@ -1,35 +1,33 @@
-import { namedErrorClass } from '@oppenheimer/backend-core';
+import { namedCatalogErrors } from '@oppenheimer/backend-core';
 import { GithubErrors } from '../domain/github.errors';
 
-const githubErrorClass = (key: keyof typeof GithubErrors) =>
-  namedErrorClass('Github', key, GithubErrors[key]);
+const { classes, raise } = namedCatalogErrors('Github', GithubErrors);
 
 /**
  * The named classes of the `GithubErrors` entries this module raises, each an `AppError` of
  * its entry and nothing more. Outside this module the same codes are a plain `AppError`,
  * so code that handles a failure it did not raise compares `error.code`.
  */
-export const GithubInstallationNotFoundError = githubErrorClass('INSTALLATION_NOT_FOUND');
-export const GithubAppNotConfiguredError = githubErrorClass('APP_NOT_CONFIGURED');
-export const GithubInstallationAlreadyConnectedError = githubErrorClass(
-  'INSTALLATION_ALREADY_CONNECTED',
-);
-export const GithubInstallationNotClaimableError = githubErrorClass('INSTALLATION_NOT_CLAIMABLE');
-export const GithubAuthorizationCodeRejectedError = githubErrorClass('AUTHORIZATION_CODE_REJECTED');
-export const GithubNoActiveOrganizationError = githubErrorClass('NO_ACTIVE_ORGANIZATION');
-export const GithubWebhookSignatureInvalidError = githubErrorClass('WEBHOOK_SIGNATURE_INVALID');
-export const GithubInstallationSuspendedError = githubErrorClass('INSTALLATION_SUSPENDED');
-export const GithubUpstreamFailedError = githubErrorClass('UPSTREAM_FAILED');
-export const GithubRepositoryNotInInstallationError = githubErrorClass(
-  'REPOSITORY_NOT_IN_INSTALLATION',
-);
-export const GithubInstallStateRejectedError = githubErrorClass('INSTALL_STATE_REJECTED');
-export const GithubUserNotConnectedError = githubErrorClass('USER_NOT_CONNECTED');
-export const GithubPullRequestNotFoundError = githubErrorClass('PULL_REQUEST_NOT_FOUND');
-export const GithubMergeRefusedError = githubErrorClass('MERGE_REFUSED');
-export const GithubRateLimitedError = githubErrorClass('RATE_LIMITED');
-export const GithubIssueNotFoundError = githubErrorClass('ISSUE_NOT_FOUND');
-export const GithubTokenNotFoundError = githubErrorClass('TOKEN_NOT_FOUND');
-export const GithubTokenLabelTakenError = githubErrorClass('TOKEN_LABEL_TAKEN');
-export const GithubTokensNotConfiguredError = githubErrorClass('TOKENS_NOT_CONFIGURED');
-export const GithubNoTokenForRepositoryError = githubErrorClass('NO_TOKEN_FOR_REPOSITORY');
+export const GithubInstallationNotFoundError = classes.INSTALLATION_NOT_FOUND;
+export const GithubAppNotConfiguredError = classes.APP_NOT_CONFIGURED;
+export const GithubInstallationAlreadyConnectedError = classes.INSTALLATION_ALREADY_CONNECTED;
+export const GithubInstallationNotClaimableError = classes.INSTALLATION_NOT_CLAIMABLE;
+export const GithubAuthorizationCodeRejectedError = classes.AUTHORIZATION_CODE_REJECTED;
+export const GithubNoActiveOrganizationError = classes.NO_ACTIVE_ORGANIZATION;
+export const GithubWebhookSignatureInvalidError = classes.WEBHOOK_SIGNATURE_INVALID;
+export const GithubInstallationSuspendedError = classes.INSTALLATION_SUSPENDED;
+export const GithubUpstreamFailedError = classes.UPSTREAM_FAILED;
+export const GithubRepositoryNotInInstallationError = classes.REPOSITORY_NOT_IN_INSTALLATION;
+export const GithubInstallStateRejectedError = classes.INSTALL_STATE_REJECTED;
+export const GithubUserNotConnectedError = classes.USER_NOT_CONNECTED;
+export const GithubPullRequestNotFoundError = classes.PULL_REQUEST_NOT_FOUND;
+export const GithubMergeRefusedError = classes.MERGE_REFUSED;
+export const GithubRateLimitedError = classes.RATE_LIMITED;
+export const GithubIssueNotFoundError = classes.ISSUE_NOT_FOUND;
+export const GithubTokenNotFoundError = classes.TOKEN_NOT_FOUND;
+export const GithubTokenLabelTakenError = classes.TOKEN_LABEL_TAKEN;
+export const GithubTokensNotConfiguredError = classes.TOKENS_NOT_CONFIGURED;
+export const GithubNoTokenForRepositoryError = classes.NO_TOKEN_FOR_REPOSITORY;
+
+/** The error of an entry chosen while running, as the same class a direct throw uses. */
+export const githubErrorOf = raise;
