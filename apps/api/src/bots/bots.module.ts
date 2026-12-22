@@ -28,6 +28,7 @@ import {
   BOT_DOCUMENT_REPOSITORY,
   BOT_GROUP_REPOSITORY,
   BOT_HOME_BUNDLES,
+  BOT_HOME_FILES,
   BOT_LOOKUP,
   BOT_MEMORY_FACT_REPOSITORY,
   BOT_REPOSITORY,
@@ -119,6 +120,7 @@ import { PersonMemoryRepository } from './database/person-memory.repository';
 import { UtilityModelSettingsOrmEntity } from './database/utility-model-settings.orm-entity';
 import { UtilityModelSettingsRepository } from './database/utility-model-settings.repository';
 import { OpenAiChatgptAuthAdapter } from './infrastructure/openai-chatgpt-auth.adapter';
+import { RelayBotHomeFilesAdapter } from './infrastructure/relay-bot-home-files.adapter';
 import { StorageBotHomeBundlesAdapter } from './infrastructure/storage-bot-home-bundles.adapter';
 import { ModelProviderCredentialMapper } from './model-provider-credential.mapper';
 import { PersonMemoryMapper } from './person-memory.mapper';
@@ -324,6 +326,7 @@ const queryHandlers: Provider[] = [
     { provide: BOT_SKILL_REPOSITORY, useClass: BotSkillRepository },
     { provide: BOT_LOOKUP, useExisting: BotLookupResolver },
     { provide: BOT_HOME_BUNDLES, useClass: StorageBotHomeBundlesAdapter },
+    { provide: BOT_HOME_FILES, useClass: RelayBotHomeFilesAdapter },
     BotCopyRegistry,
   ],
   // What the chat (`BotsChatModule`) reads a bot, its parts and its key through.

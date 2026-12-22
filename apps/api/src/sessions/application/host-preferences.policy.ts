@@ -1,5 +1,5 @@
 import type { HostPreferencesDto } from '@oppenheimer/shared';
-import type { HostSettingsOutcome } from './host-settings.port';
+import type { HostSettingsOutcome } from '../../hosts/application/host-settings.port';
 import {
   SessionHostPreferencesOfflineError,
   SessionHostPreferencesRefusedError,

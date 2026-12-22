@@ -1,7 +1,7 @@
 import type {
   HostSettingsChange,
   HostSettingsOutcome,
-} from '../../sessions/application/host-settings.port';
+} from '../../hosts/application/host-settings.port';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import { cut } from '../domain/bot-tool-text.policy';
 

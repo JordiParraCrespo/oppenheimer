@@ -1,9 +1,9 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
-import type { UserRepositoryPort } from '../../../users/database/user.repository.port';
+import type { UserLookupPort } from '../../../users/application/user-lookup.port';
 import { UserErrors } from '../../../users/domain/user.errors';
-import { USER_REPOSITORY } from '../../../users/user.di-tokens';
+import { USER_LOOKUP } from '../../../users/user.di-tokens';
 import { RoleNotFoundError } from '../../application/role-errors.factory';
 import { RoleGrantPolicy } from '../../application/role-grant.policy';
 import type { RoleRepositoryPort } from '../../database/role.repository.port';
@@ -21,8 +21,8 @@ export class AssignUserRolesCommandHandler
   implements ICommandHandler<AssignUserRolesCommand, void>
 {
   constructor(
-    @Inject(USER_REPOSITORY)
-    private readonly userRepository: UserRepositoryPort,
+    @Inject(USER_LOOKUP)
+    private readonly userRepository: UserLookupPort,
     @Inject(ROLE_REPOSITORY)
     private readonly roleRepository: RoleRepositoryPort,
     @Inject(USER_ROLE_REPOSITORY)
