@@ -28,6 +28,7 @@ import {
   installationIdSchema,
   promptSchema,
 } from './primitives.js';
+import { uuidSchema } from './scalars.js';
 import { SLACK_CHANNEL_ID_PATTERN, SLACK_USER_ID_PATTERN } from './slack.schema.js';
 
 /**
@@ -150,7 +151,7 @@ export type GmailTrackDto = z.infer<typeof gmailTrackSchema>;
 export const gmailTriggerInputSchema = z.object({
   source: z.literal('gmail'),
   event: z.enum(GMAIL_EVENT_TYPES),
-  connectionId: z.string().uuid(),
+  connectionId: uuidSchema,
   query: z.string().trim().max(GMAIL_TRIGGER_QUERY_MAX).nullable().default(null),
   track: gmailTrackSchema.nullable().default(null),
 });
@@ -239,18 +240,22 @@ const repositoriesSchema = z
   .max(MAX_AUTOMATION_REPOSITORIES)
   .refine((items) => new Set(items.map((item) => item.githubRepoId)).size === items.length);
 
+/**
+ * An automation's fields, with no defaults: `PATCH` takes any of them, and an
+ * absent one stays as it is. `POST` adds the defaults (`createAutomationSchema`).
+ */
 const automationFields = z.object({
   /** Where it runs: the project it is listed under, its repositories and host. */
-  projectId: z.string().uuid(),
+  projectId: uuidSchema,
   repositories: repositoriesSchema,
   /**
    * Where each run's session runs: on the host (the default), in Claude Code's
    * cloud started from the host, or at a vendor with no host
    * (`AUTOMATION_PLACES`).
    */
-  place: z.enum(AUTOMATION_PLACES).default('host'),
+  place: z.enum(AUTOMATION_PLACES),
   /** The host a run starts on, or starts the cloud session from; null at a vendor. */
-  hostId: z.string().uuid().nullable(),
+  hostId: uuidSchema.nullable(),
   /** Task. */
   name: displayNameSchema,
   /** Trigger: any trigger starts a run. */
@@ -262,9 +267,9 @@ const automationFields = z.object({
    * the API takes them for callers that set them.
    */
   agent: z.union([codingAgentSchema, z.enum(CLOUD_AGENT_IDS)]),
-  launch: automationLaunchSchema.default({ permission: 'auto' }),
+  launch: automationLaunchSchema,
   /** Absent is active: an automation starts listening as soon as it is saved. */
-  active: z.boolean().default(true),
+  active: z.boolean(),
   /** What a firing does while a run of this automation is still live. Null inherits the workspace's. */
   overlap: z.enum(AUTOMATION_OVERLAP_POLICIES).nullable().optional(),
   /** This automation's own hourly cap, under the workspace's. Null inherits. */
@@ -293,6 +298,11 @@ function triggersWithinRepositories(value: {
 
 /** `POST /automations`. */
 export const createAutomationSchema = automationFields
+  .extend({
+    place: automationFields.shape.place.default('host'),
+    launch: automationFields.shape.launch.default({ permission: 'auto' }),
+    active: automationFields.shape.active.default(true),
+  })
   .refine(triggersWithinRepositories, { path: ['triggers'] })
   /** The place, the agent and the host agree: a vendor runs its own agent with no host. */
   .refine(automationPlaceFits, { path: ['place'] });
@@ -339,7 +349,12 @@ const automationsPageFields = paginationSchema.extend({
     .transform((value) => value.replaceAll('\u0000', ''))
     .pipe(z.string().trim().max(AUTOMATIONS_QUERY_MAX))
     .optional(),
-  limit: z.coerce.number().int().min(1).max(AUTOMATIONS_MAX_LIMIT).default(AUTOMATIONS_PAGE_SIZE),
+  limit: z.coerce
+    .number<number>()
+    .int()
+    .min(1)
+    .max(AUTOMATIONS_MAX_LIMIT)
+    .default(AUTOMATIONS_PAGE_SIZE),
 });
 
 /**
@@ -349,7 +364,7 @@ const automationsPageFields = paginationSchema.extend({
  * would show under the other filters.
  */
 export const listAutomationsQuerySchema = automationsPageFields.extend({
-  projectId: z.string().uuid().optional(),
+  projectId: uuidSchema.optional(),
 });
 
 export type ListAutomationsQueryDto = z.infer<typeof listAutomationsQuerySchema>;
@@ -357,7 +372,7 @@ export type ListAutomationsQueryInput = z.input<typeof listAutomationsQuerySchem
 
 /** `GET /automations/routines`: the same page over every bot's routines, narrowed to a bot. */
 export const listRoutinesQuerySchema = automationsPageFields.extend({
-  botId: z.string().uuid().optional(),
+  botId: uuidSchema.optional(),
 });
 
 export type ListRoutinesQueryDto = z.infer<typeof listRoutinesQuerySchema>;
@@ -374,7 +389,12 @@ export type BotRoutineOrder = (typeof BOT_ROUTINE_ORDERS)[number];
 /** `GET /bots/{id}/routines`: one page of a bot's routines. */
 export const listBotRoutinesQuerySchema = paginationSchema.extend({
   order: z.enum(BOT_ROUTINE_ORDERS).default('created'),
-  limit: z.coerce.number().int().min(1).max(AUTOMATIONS_MAX_LIMIT).default(AUTOMATIONS_PAGE_SIZE),
+  limit: z.coerce
+    .number<number>()
+    .int()
+    .min(1)
+    .max(AUTOMATIONS_MAX_LIMIT)
+    .default(AUTOMATIONS_PAGE_SIZE),
 });
 
 export type ListBotRoutinesQueryDto = z.infer<typeof listBotRoutinesQuerySchema>;
@@ -409,15 +429,15 @@ function runDaysIn(from: string, to: string): number {
  */
 function checkPickedDays(query: { from?: string; to?: string }, ctx: z.RefinementCtx): void {
   if ((query.from === undefined) !== (query.to === undefined)) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['to'], message: 'from and to go together' });
+    ctx.addIssue({ code: 'custom', path: ['to'], message: 'from and to go together' });
     return;
   }
   if (!query.from || !query.to) return;
   if (query.from > query.to) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['to'], message: 'to is before from' });
+    ctx.addIssue({ code: 'custom', path: ['to'], message: 'to is before from' });
   } else if (runDaysIn(query.from, query.to) > RUN_RANGE_MAX_DAYS) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: 'custom',
       path: ['from'],
       message: `at most ${RUN_RANGE_MAX_DAYS} days`,
     });
@@ -436,8 +456,8 @@ const statusListSchema = z.preprocess(
  */
 export const listAutomationRunsQuerySchema = z
   .object({
-    automationId: z.string().uuid().optional(),
-    projectId: z.string().uuid().optional(),
+    automationId: uuidSchema.optional(),
+    projectId: uuidSchema.optional(),
     status: statusListSchema.optional(),
     window: z.enum(RUN_WINDOWS).default('30d'),
     /**
@@ -449,7 +469,7 @@ export const listAutomationRunsQuerySchema = z
     /** The zone `from` and `to` are days in; UTC when absent. */
     timeZone: timeZoneSchema.optional(),
     page: paginationSchema.shape.page,
-    limit: z.coerce.number().int().min(1).max(100).default(10),
+    limit: z.coerce.number<number>().int().min(1).max(100).default(10),
   })
   .superRefine(checkPickedDays);
 
@@ -461,9 +481,9 @@ export type ListAutomationRunsQueryDto = z.infer<typeof listAutomationRunsQueryS
  */
 export const runHistoryQuerySchema = z
   .object({
-    automationId: z.string().uuid().optional(),
-    projectId: z.string().uuid().optional(),
-    days: z.coerce.number().int().min(1).max(90).default(30),
+    automationId: uuidSchema.optional(),
+    projectId: uuidSchema.optional(),
+    days: z.coerce.number<number>().int().min(1).max(90).default(30),
     /**
      * Calendar days in `timezone`, both included: the period the runs list
      * picked. Given together, they win over `days`.

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { absoluteUrlSchema, uuidSchema } from './scalars.js';
 
 /**
  * Contracts for the Better Auth admin plugin (super-admin) operations, which the
@@ -15,23 +16,23 @@ export const listUsersQuerySchema = z.object({
 });
 
 export const setUserRoleSchema = z.object({
-  userId: z.string().uuid(),
+  userId: uuidSchema,
   role: z.union([z.string(), z.array(z.string())]),
 });
 
 export const banUserSchema = z.object({
-  userId: z.string().uuid(),
+  userId: uuidSchema,
   banReason: z.string().max(500).optional(),
   /** Seconds until the ban expires; omit for a permanent ban. */
   banExpiresIn: z.number().int().positive().optional(),
 });
 
 export const unbanUserSchema = z.object({
-  userId: z.string().uuid(),
+  userId: uuidSchema,
 });
 
 export const impersonateUserSchema = z.object({
-  userId: z.string().uuid(),
+  userId: uuidSchema,
 });
 
 // Body-only variants for the REST module (user id comes from the path)
@@ -48,7 +49,7 @@ export const adminUpdateUserSchema = z.object({
   name: z.string().min(1).optional(),
   firstName: z.string().min(1).optional(),
   lastName: z.string().min(1).optional(),
-  image: z.string().url().optional(),
+  image: absoluteUrlSchema.optional(),
 });
 
 export const setUserRoleBodySchema = z.object({
@@ -66,7 +67,7 @@ export const setUserPasswordSchema = z.object({
 });
 
 export const adminAssignRolesSchema = z.object({
-  roleIds: z.array(z.string().uuid()),
+  roleIds: z.array(uuidSchema),
 });
 
 export const revokeSessionSchema = z.object({

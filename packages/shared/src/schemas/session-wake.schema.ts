@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { instantSchema } from './scalars.js';
 
 /**
  * What wakes a session's agent when it is not being typed to: its pull
@@ -45,7 +46,7 @@ export const wakeRequestedPayloadSchema = z.object({
     .min(1)
     .max(64)
     .regex(/^[A-Za-z0-9_-]+$/),
-  at: z.string().datetime(),
+  at: instantSchema,
   text: z.string().min(1).max(SESSION_WAKE_TEXT_MAX),
 });
 
