@@ -1,9 +1,9 @@
 import { setImmediate as settled } from 'node:timers/promises';
 import { Logger } from '@nestjs/common';
-import type { QueryBus } from '@nestjs/cqrs';
 import type { ScopeResolverPort } from '@oppenheimer/backend-authz';
 import type { WhatsappInbound } from '@oppenheimer/shared/protocol';
 import { Some } from 'oxide.ts';
+import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import {
   WhatsappAnswerResolver,
   type WhatsappDecidedAction,
@@ -129,7 +129,7 @@ function setup(answered: () => Promise<void>) {
   const mapper = new WhatsappMessageMapper();
   const answers = new WhatsappAnswerResolver(
     // The bus is Nest's class, not a port: nothing on this path may ask it anything.
-    { execute: unexpected('queryBus.execute') } as unknown as QueryBus,
+    queryBusFake(unexpected('queryBus.execute')),
     scopes,
     new WhatsappReplyResolver(device, messageRows, mapper),
     grants,

@@ -1,6 +1,6 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { RunHostCommandCommand } from '../../../sessions/commands/run-host-command/run-host-command.command';
 import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
@@ -45,8 +45,8 @@ function setup(permission: BotToolContext['permission']) {
     }),
   };
   const factory = new BotHostCommandToolsFactory(
-    commandBus as unknown as CommandBus,
-    new BotHostTargetResolver(queryBus as unknown as QueryBus),
+    commandBusFake(commandBus.execute),
+    new BotHostTargetResolver(queryBusFake(queryBus.execute)),
   );
   const tool = factory.definitions()[0];
   if (!tool) throw new Error('no run_command');

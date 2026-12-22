@@ -7,13 +7,18 @@
  * `bot-check-back-tools.factory.spec.ts`; the table's constraints are
  * `bot-follow-ups.integration.spec.ts`.
  */
+
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import type { BotEntity } from '../../../../bots/domain/bot.entity';
 import {
   botStreamFake,
   botTurnRepositoryFake,
-  watchUnexpectedCalls,
 } from '../../../__tests__/bot-chat-ports.spec-support';
+import {
+  botModelAccessResolverFake,
+  botOwnerScopeResolverFake,
+} from '../../../__tests__/bots-chat-collaborators.spec-support';
 import { FollowUpStore } from '../../../__tests__/follow-up-store.spec-support';
 import { BotFollowUpResolver } from '../../../application/bot-follow-up.resolver';
 import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
@@ -66,8 +71,8 @@ function setup(options: { bot?: typeof BOT | null; member?: boolean } = {}) {
   };
   const handler = new WakeOnFollowUpCommandHandler(
     store,
-    access as unknown as BotModelAccessResolver,
-    owners as unknown as BotOwnerScopeResolver,
+    botModelAccessResolverFake(access),
+    botOwnerScopeResolverFake(owners),
     new BotFollowUpResolver(store, turns, stream, new BotTurnMapper()),
   );
   const run = (job: FollowUpJob) => handler.execute(new WakeOnFollowUpCommand({ job }));

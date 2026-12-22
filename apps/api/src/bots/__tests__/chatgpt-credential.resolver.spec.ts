@@ -11,6 +11,7 @@ import {
   type ChatgptTokens,
 } from '../infrastructure/chatgpt-auth.port';
 import type { ProviderKeySealerPort } from '../infrastructure/provider-key-sealer.port';
+import { chatgptAuthFake, modelProviderCredentialRepositoryFake } from './bots-ports.spec-support';
 
 /**
  * A workspace's ChatGPT sign-in as a turn reads it: a fresh token is used as
@@ -70,9 +71,9 @@ function setup(
     del: vi.fn(),
   };
   const resolver = new ChatgptCredentialResolver(
-    auth as ChatgptAuthPort,
+    chatgptAuthFake(auth),
     sealer,
-    credentials as ModelProviderCredentialRepositoryPort,
+    modelProviderCredentialRepositoryFake(credentials),
     mapper,
     cache as CacheService,
   );

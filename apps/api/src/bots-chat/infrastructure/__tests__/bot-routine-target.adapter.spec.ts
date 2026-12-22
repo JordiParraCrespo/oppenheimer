@@ -1,6 +1,6 @@
-import type { QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import type { RunTargetContext } from '../../../automations/application/automation-run-target.port';
 import { AutomationEntity } from '../../../automations/domain/automation.entity';
 import {
@@ -9,16 +9,15 @@ import {
 } from '../../../automations/domain/automation-limits.policy';
 import { AutomationRunEntity } from '../../../automations/domain/automation-run.entity';
 import { triggerFromInput } from '../../../automations/domain/trigger-config.policy';
-import type { TurnCredentialsPort } from '../../../bots/application/turn-credentials.port';
+import { turnCredentialsFake } from '../../../bots/__tests__/bots-ports.spec-support';
 import { BotErrors } from '../../../bots/domain/bots.errors';
 import type { SlackChannelsCheck } from '../../../slack/domain/slack-channel-watch.policy';
 import type { CheckSlackChannelsQuery } from '../../../slack/queries/check-slack-channels/check-slack-channels.query';
-import type { BotModelAccessResolver } from '../../application/bot-model-access.resolver';
+import { botStreamFake, botTurnRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
+import { botModelAccessResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { BotTurnHoldPolicy } from '../../application/bot-turn-hold.policy';
-import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
 import type { HeartbeatView } from '../../domain/bot-heartbeat.policy';
 import { BotRoutineTarget } from '../bot-routine-target.adapter';
-import type { BotStreamPort } from '../bot-stream.port';
 
 /**
  * A bot routine's run: one queued turn of its bot, on the bot's model as it is
@@ -99,7 +98,7 @@ function setup(
     },
     now,
   );
-  const access = {
+  const access = botModelAccessResolverFake({
     ownModel: vi.fn(async () =>
       options.model === false ? null : { provider: 'glm', model: 'glm-5.3', apiKey: 'k' },
     ),
@@ -110,7 +109,7 @@ function setup(
       effort: null,
       createdAt: new Date(now.getTime() - 30 * 24 * 3_600_000),
     })),
-  } as unknown as BotModelAccessResolver;
+  });
   const enqueueOnce = vi.fn(async (turn: { id: string }) => ({
     outcome: options.outcome ?? 'staged',
     turnId: options.outcome === 'existing' ? 'turn-first' : turn.id,
@@ -123,21 +122,24 @@ function setup(
     ? { status: 'failed', failure: options.lastFailure, endedAt: new Date(now.getTime() - 60_000) }
     : null;
   const findLastOnProvider = vi.fn(async () => last);
-  const turns = {
+  const turns = botTurnRepositoryFake({
     enqueueOnce,
     findHeartbeatView,
     findLastOnProvider,
-  } as unknown as BotTurnRepositoryPort;
+  });
   const publish = vi.fn(async () => undefined);
   const checkSlack = vi.fn(async (_query: CheckSlackChannelsQuery) => options.slack);
   const target = new BotRoutineTarget(
     access,
     turns,
-    { publish } as unknown as BotStreamPort,
-    new BotTurnHoldPolicy(turns, {
-      keyLeftAfter: async () => false,
-    } as unknown as TurnCredentialsPort),
-    { execute: checkSlack } as unknown as QueryBus,
+    botStreamFake({ publish }),
+    new BotTurnHoldPolicy(
+      turns,
+      turnCredentialsFake({
+        keyLeftAfter: async () => false,
+      }),
+    ),
+    queryBusFake(checkSlack),
   );
   const context: RunTargetContext = {
     run,

@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import type { CommandBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { FIELD_BOUNDS } from '@oppenheimer/shared';
 import { Option } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { CreateSessionCommand } from '../../../../sessions/commands/create-session/create-session.command';
 import { StartCloudSessionCommand } from '../../../../sessions/commands/start-cloud-session/start-cloud-session.command';
-import type { TaskRepositoryPort } from '../../../database/task.repository.port';
+import { taskRepositoryFake } from '../../../__tests__/tasks-ports.spec-support';
 import { userActor } from '../../../domain/plan-change.types';
 import { TaskEntity } from '../../../domain/task.entity';
 import { StartTaskSessionCommand } from '../start-task-session.command';
@@ -33,12 +33,12 @@ function setup(title: string) {
     actor: userActor(userId),
     origin: 'person',
   });
-  const tasks = {
+  const tasks = taskRepositoryFake({
     findOneById: vi.fn(async () => Option(task)),
     attach: vi.fn(async () => undefined),
-  } as unknown as TaskRepositoryPort;
+  });
   const execute = vi.fn(async () => ({ sessionId: randomUUID(), hints: [] }));
-  const handler = new StartTaskSessionCommandHandler(tasks, { execute } as unknown as CommandBus);
+  const handler = new StartTaskSessionCommandHandler(tasks, commandBusFake(execute));
   const start = (input: StartTaskSessionCommand['input']) =>
     handler.execute(
       new StartTaskSessionCommand({

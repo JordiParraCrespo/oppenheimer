@@ -1,7 +1,8 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { MailPlan } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
-import type { GmailCallResolver } from '../../../application/gmail-call.resolver';
+import { gmailCallResolverFake } from '../../../__tests__/mail-collaborators.spec-support';
+import { gmailProviderFake } from '../../../__tests__/mail-ports.spec-support';
 import { MailComposeResolver } from '../../../application/mail-compose.resolver';
 import type { MailSendRepositoryPort } from '../../../database/mail-send.repository.port';
 import { GmailConnectionEntity } from '../../../domain/gmail-connection.entity';
@@ -94,11 +95,11 @@ function setup(
     cancelOwn: vi.fn(),
     findScheduledOwn: vi.fn(),
   } satisfies MailSendRepositoryPort;
-  const gmail = {
+  const gmail = gmailCallResolverFake({
     activeConnection: vi.fn(async () => CONNECTION),
     call: async <T>(_c: unknown, run: (p: GmailProviderPort, g: unknown) => Promise<T>) =>
-      run(provider as unknown as GmailProviderPort, {}),
-  } as unknown as GmailCallResolver;
+      run(gmailProviderFake(provider), {}),
+  });
   // The real send step, over a stubbed build: the draft check is the resolver's.
   const compose = new MailComposeResolver(gmail);
   vi.spyOn(compose, 'build').mockResolvedValue({ raw: Buffer.from('mime'), threadId: null });

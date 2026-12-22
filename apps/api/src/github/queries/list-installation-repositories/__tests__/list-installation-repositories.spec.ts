@@ -3,6 +3,10 @@ import { type CacheService, RedisCacheService } from '@oppenheimer/backend-cache
 import type Redis from 'ioredis';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  githubAppFake,
+  githubInstallationRepositoryFake,
+} from '../../../__tests__/github-ports.spec-support';
 import type { GithubInstallationRepositoryPort } from '../../../database/github-installation.repository.port';
 import { GithubInstallationEntity } from '../../../domain/github-installation.entity';
 import type { GithubAppPort, GithubRepository } from '../../../infrastructure/github-app.port';
@@ -79,8 +83,8 @@ function build(...found: GithubInstallationEntity[]) {
   const { cache, redis } = fakeCache();
 
   const handler = new ListInstallationRepositoriesQueryHandler(
-    installations as unknown as GithubInstallationRepositoryPort,
-    github as unknown as GithubAppPort,
+    githubInstallationRepositoryFake(installations),
+    githubAppFake(github),
     cache as unknown as CacheService,
   );
 

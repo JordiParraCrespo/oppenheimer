@@ -5,9 +5,13 @@
  * last continuation that can never be resumed nor cleared by Resume. Queuing
  * the turn and its line is `BotGoalResolver`'s, specced there.
  */
+
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { botLookupFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
 import type { BotEntity } from '../../../../bots/domain/bot.entity';
+import { botGoalRepositoryFake } from '../../../__tests__/bot-chat-ports.spec-support';
+import { botGoalResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotGoalResolver } from '../../../application/bot-goal.resolver';
 import type { BotGoalRepositoryPort } from '../../../database/bot-goal.repository.port';
 import { BotGoalEntity, type BotGoalProps } from '../../../domain/bot-goal.entity';
@@ -63,9 +67,9 @@ function setup(stored: BotGoalEntity | null, owned = true) {
     queueContinuation: vi.fn<BotGoalResolver['queueContinuation']>(async () => true),
   };
   const handler = new ResumeBotGoalCommandHandler(
-    lookup as unknown as BotLookupPort,
-    goals as unknown as BotGoalRepositoryPort,
-    goalsOf as unknown as BotGoalResolver,
+    botLookupFake(lookup),
+    botGoalRepositoryFake(goals),
+    botGoalResolverFake(goalsOf),
   );
   const run = () => handler.execute(new ResumeBotGoalCommand({ scope, botId: 'bot-1' }));
   return { lookup, goalsOf, run };

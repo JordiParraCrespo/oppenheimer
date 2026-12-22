@@ -1,7 +1,7 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MembershipAccessPolicy } from '../../../application/membership-access.policy';
+import { membershipAccessPolicyFake } from '../../../__tests__/organizations-collaborators.spec-support';
 import { UpdateMemberRoleCommand } from '../update-member-role.command';
 import { UpdateMemberRoleCommandHandler } from '../update-member-role.command-handler';
 
@@ -32,7 +32,7 @@ describe('UpdateMemberRoleCommandHandler', () => {
     handler = new UpdateMemberRoleCommandHandler(
       organizations as never,
       members as never,
-      membershipAccess as unknown as MembershipAccessPolicy,
+      membershipAccessPolicyFake(membershipAccess),
     );
   });
 

@@ -1,7 +1,7 @@
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { workSessionRepositoryFake } from '../../__tests__/session-repository.spec-support';
-import type { SessionShareRepositoryPort } from '../../database/session-share.repository.port';
+import { sessionShareRepositoryFake } from '../../__tests__/sessions-ports.spec-support';
 import { SessionShareEntity } from '../../domain/session-share.entity';
 import { SessionLookupResolver } from '../session-lookup.resolver';
 
@@ -24,10 +24,7 @@ function writing() {
 
 function resolverOver(share: SessionShareEntity | null) {
   const shares = { findOneById: vi.fn().mockResolvedValue(share ? Some(share) : None) };
-  return new SessionLookupResolver(
-    workSessionRepositoryFake(),
-    shares as unknown as SessionShareRepositoryPort,
-  );
+  return new SessionLookupResolver(workSessionRepositoryFake(), sessionShareRepositoryFake(shares));
 }
 
 describe('SessionLookupResolver.shareAdmits', () => {

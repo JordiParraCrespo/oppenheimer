@@ -1,6 +1,6 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { AddIssueCommentCommand } from '../../../github/commands/add-issue-comment/add-issue-comment.command';
 import { CreateIssueCommand } from '../../../github/commands/create-issue/create-issue.command';
 import { GithubErrors } from '../../../github/domain/github.errors';
@@ -65,8 +65,8 @@ function setup(permission: BotToolContext['permission'], answer: (query: unknown
     budget: new BotTurnBudget(),
   };
   const factory = new BotIssueToolsFactory(
-    queryBus as unknown as QueryBus,
-    commandBus as unknown as CommandBus,
+    queryBusFake(queryBus.execute),
+    commandBusFake(commandBus.execute),
   );
   const call = (name: string, input: unknown) => {
     const found = factory.definitions().find((definition) => definition.name === name);

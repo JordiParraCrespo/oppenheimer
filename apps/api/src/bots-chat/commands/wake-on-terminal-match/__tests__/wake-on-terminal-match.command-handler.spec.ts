@@ -6,8 +6,10 @@
  * woken for, queuing a second turn; a match past the wake limit waking the
  * bot; a watch nobody follows any more left running on the host.
  */
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
+
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { commandBusFake, queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import type { BotEntity } from '../../../../bots/domain/bot.entity';
 import { UnwatchSessionTerminalCommand } from '../../../../sessions/commands/unwatch-session-terminal/unwatch-session-terminal.command';
 import type { WorkSessionEntity } from '../../../../sessions/domain/work-session.entity';
@@ -15,12 +17,13 @@ import {
   botStreamFake,
   botSubscriptionRepositoryFake,
   botTurnRepositoryFake,
-  watchUnexpectedCalls,
 } from '../../../__tests__/bot-chat-ports.spec-support';
-import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
-import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
+import {
+  botModelAccessResolverFake,
+  botOwnerScopeResolverFake,
+  botSessionWatchResolverFake,
+} from '../../../__tests__/bots-chat-collaborators.spec-support';
 import { BotSessionWakeResolver } from '../../../application/bot-session-wake.resolver';
-import type { BotSessionWatchResolver } from '../../../application/bot-session-watch.resolver';
 import { BotSubscriptionSubjectResolver } from '../../../application/bot-subscription-subject.resolver';
 import { BotSubscriptionMapper } from '../../../bot-subscription.mapper';
 import {
@@ -89,9 +92,9 @@ function setup(stored: BotSubscriptionEntity | null = subscription()) {
     effort: null,
   };
   const subjects = new BotSubscriptionSubjectResolver(
-    { findBot: async () => bot as unknown as BotEntity } as unknown as BotModelAccessResolver,
-    { resolve: async () => owner } as unknown as BotOwnerScopeResolver,
-    { execute: async () => session } as unknown as QueryBus,
+    botModelAccessResolverFake({ findBot: async () => bot as unknown as BotEntity }),
+    botOwnerScopeResolverFake({ resolve: async () => owner }),
+    queryBusFake(async () => session),
   );
   const watches = { release: vi.fn(async () => undefined) };
   const commands = { execute: vi.fn(async () => true) };
@@ -103,10 +106,10 @@ function setup(stored: BotSubscriptionEntity | null = subscription()) {
       turns,
       stream,
       new BotSubscriptionMapper(),
-      watches as unknown as BotSessionWatchResolver,
+      botSessionWatchResolverFake(watches),
     ),
     new BotSubscriptionMapper(),
-    commands as unknown as CommandBus,
+    commandBusFake(commands.execute),
   );
   const run = (count: number) =>
     handler.execute(

@@ -1,4 +1,4 @@
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { describe, expect, it, vi } from 'vitest';
 import { type GithubFetch, GithubHttp } from '../github-http.adapter';
 import { GithubPullsAdapter } from '../github-pulls.adapter';
@@ -29,10 +29,7 @@ function build(answers: Answer[]) {
       headers: { get: (name: string) => answer.headers?.[name] ?? null },
     } as unknown as Response;
   });
-  const http = new GithubHttp(
-    { get: () => undefined } as unknown as ConfigService,
-    impl as unknown as GithubFetch,
-  );
+  const http = new GithubHttp(new ConfigService({}), impl as unknown as GithubFetch);
   return { adapter: new GithubTokensAdapter(http), pulls: new GithubPullsAdapter(http), calls };
 }
 

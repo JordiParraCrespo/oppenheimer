@@ -1,5 +1,6 @@
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { userSettingsRepositoryFake } from '../../../__tests__/profile-ports.spec-support';
 import type { UserSettingsRepositoryPort } from '../../../database/user-settings.repository.port';
 import { UserSettingsEntity } from '../../../domain/user-settings.entity';
 import { UpdateUserSettingsCommand } from '../update-user-settings.command';
@@ -23,7 +24,7 @@ describe('UpdateUserSettingsCommandHandler', () => {
       findOneById: vi.fn().mockResolvedValue(None),
       save: vi.fn().mockImplementation(async (entity) => entity),
     };
-    service = new UpdateUserSettingsCommandHandler(repo as UserSettingsRepositoryPort);
+    service = new UpdateUserSettingsCommandHandler(userSettingsRepositoryFake(repo));
   });
 
   it('creates the record on a first save', async () => {
@@ -41,7 +42,7 @@ describe('UpdateUserSettingsCommandHandler', () => {
 
   it('updates the existing record rather than making a second one', async () => {
     const existing = UserSettingsEntity.createDefault('user-uuid');
-    repo.findOneById = vi.fn().mockResolvedValue(Some(existing));
+    vi.mocked(repo.findOneById).mockResolvedValue(Some(existing));
 
     await service.execute(COMMAND);
 
@@ -64,7 +65,7 @@ describe('UpdateUserSettingsCommandHandler', () => {
         attentionIdleSeconds: 60,
       },
     });
-    repo.findOneById = vi.fn().mockResolvedValue(Some(existing));
+    vi.mocked(repo.findOneById).mockResolvedValue(Some(existing));
 
     await service.execute(
       new UpdateUserSettingsCommand({

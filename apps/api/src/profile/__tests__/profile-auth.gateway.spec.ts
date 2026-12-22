@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DelegatedSessionAdapter } from '../../auth/infrastructure/delegated-session.adapter';
+import { delegatedSessionAdapterFake } from '../../auth/__tests__/auth-collaborators.spec-support';
+import { sessionCacheFake } from '../../auth/__tests__/auth-ports.spec-support';
 import { ProfileAuthGateway } from '../infrastructure/profile-auth.gateway';
 
 // `auth.api.*` reaches a real Better Auth instance (and its database pool) at
@@ -35,8 +36,8 @@ describe('ProfileAuthGateway', () => {
     };
     sessionCache = { revokeOtherSessions: vi.fn().mockResolvedValue(undefined) };
     facade = new ProfileAuthGateway(
-      delegatedSessions as unknown as DelegatedSessionAdapter,
-      sessionCache as never,
+      delegatedSessionAdapterFake(delegatedSessions),
+      sessionCacheFake(sessionCache),
     );
   });
 

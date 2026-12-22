@@ -6,19 +6,22 @@
  * a session subscription woken by a pull request's event. The text the bot
  * reads is `bot-pull-request-wake.policy.spec.ts`.
  */
-import type { QueryBus } from '@nestjs/cqrs';
+
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import type { BotEntity } from '../../../../bots/domain/bot.entity';
 import {
   botStreamFake,
   botSubscriptionRepositoryFake,
   botTurnRepositoryFake,
-  watchUnexpectedCalls,
 } from '../../../__tests__/bot-chat-ports.spec-support';
-import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
-import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
+import {
+  botModelAccessResolverFake,
+  botOwnerScopeResolverFake,
+  botSessionWatchResolverFake,
+} from '../../../__tests__/bots-chat-collaborators.spec-support';
 import { BotSessionWakeResolver } from '../../../application/bot-session-wake.resolver';
-import type { BotSessionWatchResolver } from '../../../application/bot-session-watch.resolver';
 import { BotSubscriptionSubjectResolver } from '../../../application/bot-subscription-subject.resolver';
 import { BotSubscriptionMapper } from '../../../bot-subscription.mapper';
 import {
@@ -91,19 +94,25 @@ function setup(
   };
   const queries = { execute: vi.fn() };
   const subjects = new BotSubscriptionSubjectResolver(
-    { findBot: async () => bot as unknown as BotEntity } as unknown as BotModelAccessResolver,
-    {
+    botModelAccessResolverFake({ findBot: async () => bot as unknown as BotEntity }),
+    botOwnerScopeResolverFake({
       resolve: async () => (options.ownerLeft ? null : owner),
-    } as unknown as BotOwnerScopeResolver,
-    queries as unknown as QueryBus,
+    }),
+    queryBusFake(queries.execute),
   );
   const handler = new WakeOnPullRequestCommandHandler(
     subscriptions,
     subjects,
     new BotSubscriptionMapper(),
-    new BotSessionWakeResolver(subscriptions, turns, stream, new BotSubscriptionMapper(), {
-      release: vi.fn(async () => undefined),
-    } as unknown as BotSessionWatchResolver),
+    new BotSessionWakeResolver(
+      subscriptions,
+      turns,
+      stream,
+      new BotSubscriptionMapper(),
+      botSessionWatchResolverFake({
+        release: vi.fn(async () => undefined),
+      }),
+    ),
   );
   const run = (type: WakeOnPullRequestCommand['type'] = 'review') =>
     handler.execute(

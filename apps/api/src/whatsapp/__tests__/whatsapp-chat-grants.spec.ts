@@ -1,5 +1,9 @@
+import { queryBusFake } from '../../__tests__/nest-fakes.spec-support';
+import {
+  whatsappAccountRepositoryFake,
+  whatsappMessageRepositoryFake,
+} from './whatsapp-ports.spec-support';
 import 'reflect-metadata';
-import type { QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { WHATSAPP_CHAT_GRANTS_MAX } from '@oppenheimer/shared';
@@ -10,9 +14,7 @@ import { AllowWhatsappChatCommand } from '../commands/allow-whatsapp-chat/allow-
 import { AllowWhatsappChatCommandHandler } from '../commands/allow-whatsapp-chat/allow-whatsapp-chat.command-handler';
 import { RevokeWhatsappChatCommand } from '../commands/revoke-whatsapp-chat/revoke-whatsapp-chat.command';
 import { RevokeWhatsappChatCommandHandler } from '../commands/revoke-whatsapp-chat/revoke-whatsapp-chat.command-handler';
-import type { WhatsappAccountRepositoryPort } from '../database/whatsapp-account.repository.port';
 import type { WhatsappChatGrantRepositoryPort } from '../database/whatsapp-chat-grant.repository.port';
-import type { WhatsappMessageRepositoryPort } from '../database/whatsapp-message.repository.port';
 import { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
 import type { WhatsappChatGrantEntity } from '../domain/whatsapp-chat-grant.entity';
 import type { WhatsappChat } from '../domain/whatsapp-message.types';
@@ -61,17 +63,17 @@ function chat(chatId: string, chatKind: 'direct' | 'group', chatName: string): W
 }
 
 function harness(account: WhatsappAccountEntity, existing = 0) {
-  const accounts = {
+  const accounts = whatsappAccountRepositoryFake({
     findOwnById: async (scope: AccessScope, id: string) =>
       id === account.id && scope.userId === account.userId ? Some(account) : None,
-  } as unknown as WhatsappAccountRepositoryPort;
-  const messages = {
+  });
+  const messages = whatsappMessageRepositoryFake({
     findChats: async () => [
       chat(FAMILY, 'group', 'Family'),
       chat(OWNER, 'direct', 'Me'),
       chat('34600333444@s.whatsapp.net', 'direct', 'Marta'),
     ],
-  } as unknown as WhatsappMessageRepositoryPort;
+  });
   const rows: WhatsappChatGrantEntity[] = [];
   const grants: WhatsappChatGrantRepositoryPort = {
     findAll: async () => rows,
@@ -93,7 +95,7 @@ function harness(account: WhatsappAccountEntity, existing = 0) {
       rows.splice(rows.indexOf(grant), 1);
     }),
   };
-  const queryBus = { execute: vi.fn(async () => ({})) } as unknown as QueryBus;
+  const queryBus = queryBusFake(vi.fn(async () => ({})));
   const resolver = new WhatsappChatResolver(accounts, messages);
   return {
     rows,

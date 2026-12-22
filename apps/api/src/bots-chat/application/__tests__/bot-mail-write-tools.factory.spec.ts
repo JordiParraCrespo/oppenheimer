@@ -1,6 +1,6 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { MailPlan } from '@oppenheimer/shared';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { CreateMailDraftCommand } from '../../../mail/commands/create-mail-draft/create-mail-draft.command';
 import { ScheduleMailCommand } from '../../../mail/commands/schedule-mail/schedule-mail.command';
 import { SendMailCommand } from '../../../mail/commands/send-mail/send-mail.command';
@@ -8,10 +8,12 @@ import { GmailConnectionEntity } from '../../../mail/domain/gmail-connection.ent
 import { FindGmailConnectionsQuery } from '../../../mail/queries/find-gmail-connections/find-gmail-connections.query';
 import { PlanMailQuery } from '../../../mail/queries/plan-mail/plan-mail.query';
 import { PlanMailDraftQuery } from '../../../mail/queries/plan-mail-draft/plan-mail-draft.query';
-import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
+import {
+  botAttachmentFilesFake,
+  botAttachmentRepositoryFake,
+} from '../../__tests__/bot-chat-ports.spec-support';
 import { type BotPermissions, NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
 import { BotMailAccountsResolver } from '../bot-mail-accounts.resolver';
 import { BotMailChatFilesResolver } from '../bot-mail-chat-files.resolver';
 import { BotMailWriteToolsFactory } from '../bot-mail-write-tools.factory';
@@ -83,30 +85,30 @@ function setup(
     credentialScopes: null,
     approvals: { request },
   };
-  const queryBus = {
-    execute: vi.fn(async (query: unknown) => {
+  const queryBus = queryBusFake(
+    vi.fn(async (query: unknown) => {
       if (query instanceof FindGmailConnectionsQuery) return [ACCOUNT];
       if (query instanceof PlanMailQuery) return PLAN;
       throw new Error('unexpected query');
     }),
-  } as unknown as QueryBus;
+  );
   const commands = vi.fn(async (command: unknown) => {
     if (command instanceof CreateMailDraftCommand) {
       return { draftId: 'd1', messageId: 'dm1', threadId: 't1' };
     }
     return 'send-1';
   });
-  const images = {
+  const images = botAttachmentRepositoryFake({
     findManyForBot: vi.fn(async (_org: string, _bot: string, ids: readonly string[]) =>
       ids.includes(RECEIPT.id) ? [RECEIPT] : [],
     ),
-  } as unknown as BotAttachmentRepositoryPort;
-  const files = {
+  });
+  const files = botAttachmentFilesFake({
     read: vi.fn(async () => Buffer.from('png')),
-  } as unknown as BotAttachmentFilesPort;
+  });
   const definitions = new BotMailWriteToolsFactory(
     queryBus,
-    { execute: commands } as unknown as CommandBus,
+    commandBusFake(commands),
     new BotMailAccountsResolver(queryBus),
     new BotMailChatFilesResolver(images, files),
   ).definitions();

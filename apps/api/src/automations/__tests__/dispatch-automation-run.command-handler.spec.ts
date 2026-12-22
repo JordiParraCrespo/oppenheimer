@@ -1,27 +1,29 @@
 import { Logger } from '@nestjs/common';
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { AppError } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HostErrors } from '../../hosts/domain/hosts.errors';
-import type { InboundEventLookupPort } from '../../inbound-events/application/inbound-event-lookup.port';
+import { inboundEventLookupFake } from '../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
 import type {
   AutomationRunTargetPort,
   RunTargetDecision,
 } from '../application/automation-run-target.port';
 import { AutomationRunTargetRegistry } from '../application/automation-run-target.registry';
-import type { OwnerScopeResolver } from '../application/owner-scope.resolver';
 import { RunDispatchResolver } from '../application/run-dispatch.resolver';
 import { DispatchAutomationRunCommand } from '../commands/dispatch-automation-run/dispatch-automation-run.command';
 import { DispatchAutomationRunCommandHandler } from '../commands/dispatch-automation-run/dispatch-automation-run.command-handler';
-import type { AutomationRepositoryPort } from '../database/automation.repository.port';
-import type { AutomationRunRepositoryPort } from '../database/automation-run.repository.port';
 import type { AutomationSettingsRepositoryPort } from '../database/automation-settings.repository.port';
 import { AutomationEntity } from '../domain/automation.entity';
 import { AutomationRunEntity } from '../domain/automation-run.entity';
 import { runRefusalOf } from '../domain/run-refusal.policy';
 import { triggerFromInput } from '../domain/trigger-config.policy';
+import { ownerScopeResolverFake } from './automations-collaborators.spec-support';
+import {
+  automationRepositoryFake,
+  automationRunRepositoryFake,
+} from './automations-ports.spec-support';
 
 /**
  * The dispatcher's seam with what a run starts: the
@@ -93,23 +95,23 @@ function stubTarget(
 
 function setup(entity: AutomationEntity, run: AutomationRunEntity, target = stubTarget()) {
   const save = vi.fn(async () => undefined);
-  const runs = {
+  const runs = automationRunRepositoryFake({
     findOneForSystem: vi.fn(async () => Some(run)),
     save,
-  } as unknown as AutomationRunRepositoryPort;
+  });
   const saveForSystem = vi.fn(async () => undefined);
-  const automations = {
+  const automations = automationRepositoryFake({
     findOneByIdForSystem: vi.fn(async () => Some(entity)),
     saveForSystem,
-  } as unknown as AutomationRepositoryPort;
+  });
   const settings: AutomationSettingsRepositoryPort = {
     find: vi.fn(async () => ({})),
     upsert: vi.fn(),
   };
-  const config = { get: () => undefined } as unknown as ConfigService;
-  const owners = {
+  const config = new ConfigService({});
+  const owners = ownerScopeResolverFake({
     resolve: vi.fn(async () => ({ userId: 'user-1' })),
-  } as unknown as OwnerScopeResolver;
+  });
   const registry = new AutomationRunTargetRegistry();
   registry.registerAll([target]);
   const handler = new DispatchAutomationRunCommandHandler(
@@ -120,7 +122,7 @@ function setup(entity: AutomationEntity, run: AutomationRunEntity, target = stub
       owners,
       registry,
       // These runs fire on a schedule, so no event is ever looked up.
-      { findOne: vi.fn() } as unknown as InboundEventLookupPort,
+      inboundEventLookupFake({ findOne: vi.fn() }),
     ),
   );
   const dispatch = () => handler.execute(new DispatchAutomationRunCommand({ runId: run.id }));

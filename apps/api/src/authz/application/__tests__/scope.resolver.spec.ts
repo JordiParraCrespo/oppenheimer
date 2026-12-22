@@ -1,6 +1,8 @@
 import { ResourceRegistry } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
 import { TeamOrmEntity } from '../../../organizations/database/team.orm-entity';
+import { userRoleRepositoryFake } from '../../../roles/__tests__/roles-ports.spec-support';
+import { accessGrantRepositoryFake } from '../../__tests__/authz-ports.spec-support';
 import { ScopeResolver } from '../scope.resolver';
 
 function grant(resourceType: string, resourceId: string | null) {
@@ -39,8 +41,8 @@ function resolverWith() {
   } as never);
   const resolver = new ScopeResolver(
     teamMembers as never,
-    grants as never,
-    userRoles as never,
+    accessGrantRepositoryFake(grants),
+    userRoleRepositoryFake(userRoles),
     registry,
   );
   return { resolver, teamMembers, teamQuery, grants, userRoles };

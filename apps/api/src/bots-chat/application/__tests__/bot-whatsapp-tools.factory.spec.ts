@@ -1,6 +1,6 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { botPageOf } from '../../../bots/__tests__/bot-page.spec-support';
 import type { BotEntity } from '../../../bots/domain/bot.entity';
 import { BOTS_READ_MAX } from '../../../bots/domain/bot-list.policy';
@@ -133,8 +133,8 @@ function setup({
     if (sent instanceof SynthesizeSpeechCommand) return SPOKEN;
     return sent instanceof AllowWhatsappChatCommand ? FAMILY.id : '3EB1';
   });
-  const queryBus = { execute: query } as unknown as QueryBus;
-  const commandBus = { execute: command } as unknown as CommandBus;
+  const queryBus = queryBusFake(query);
+  const commandBus = commandBusFake(command);
   const accounts = new BotWhatsappAccountsResolver(queryBus);
   const tools = [
     ...new BotWhatsappToolsFactory(queryBus, commandBus, accounts).definitions(),

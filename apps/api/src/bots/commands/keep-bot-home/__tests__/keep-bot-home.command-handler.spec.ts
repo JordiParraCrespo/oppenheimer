@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { None, Some } from 'oxide.ts';
+import { botRepositoryFake } from '../../../__tests__/bots-ports.spec-support';
 import type { BotRepositoryPort } from '../../../database/bot.repository.port';
 import type { BotHomeBundlesPort } from '../../../infrastructure/bot-home-bundles.port';
 import { KeepBotHomeCommand } from '../keep-bot-home.command';
@@ -22,7 +23,7 @@ function setup() {
     find: vi.fn<BotHomeBundlesPort['find']>(async () => undefined),
     digest: vi.fn<BotHomeBundlesPort['digest']>(async () => undefined),
   } satisfies BotHomeBundlesPort;
-  return { bundles, handler: new KeepBotHomeCommandHandler(bots as never, bundles) };
+  return { bundles, handler: new KeepBotHomeCommandHandler(botRepositoryFake(bots), bundles) };
 }
 
 describe('keeping a bot’s home off its host', () => {

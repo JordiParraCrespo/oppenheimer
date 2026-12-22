@@ -1,7 +1,7 @@
 import { SlackAccessLostPausesRoutinesDomainEventHandler } from '../application/event-handlers/slack-access-lost.domain-event-handler';
-import type { AutomationRepositoryPort } from '../database/automation.repository.port';
 import { AutomationEntity } from '../domain/automation.entity';
 import { triggerFromInput } from '../domain/trigger-config.policy';
+import { automationRepositoryFake } from './automations-ports.spec-support';
 
 /**
  * A bot's Slack app that lost access pauses the routines watching what it
@@ -37,10 +37,10 @@ const slack = (channels: string[]) => ({
 
 function setup(routines: AutomationEntity[]) {
   const saveForSystem = vi.fn(async () => undefined);
-  const automations = {
+  const automations = automationRepositoryFake({
     findRoutinesOfBotForSystem: vi.fn(async () => routines),
     saveForSystem,
-  } as unknown as AutomationRepositoryPort;
+  });
   return {
     handler: new SlackAccessLostPausesRoutinesDomainEventHandler(automations),
     saveForSystem,

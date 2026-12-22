@@ -2,7 +2,7 @@ import type { ConfigService } from '@nestjs/config';
 import type { Queue } from 'bullmq';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
-import type { UserRepositoryPort } from '../../../users/database/user.repository.port';
+import { userRepositoryFake } from '../../../users/__tests__/users-ports.spec-support';
 import { HostRegisteredDomainEventHandler } from '../event-handlers/host-registered.domain-event-handler';
 
 const EVENT = {
@@ -15,11 +15,11 @@ const EVENT = {
 };
 
 function handler(options: { owner?: boolean; frontendUrl?: string } = {}) {
-  const users = {
+  const users = userRepositoryFake({
     findOneById: vi
       .fn()
       .mockResolvedValue(options.owner === false ? None : Some({ email: 'jordi@example.com' })),
-  } as unknown as UserRepositoryPort;
+  });
   const queue = { add: vi.fn().mockResolvedValue(undefined) } as unknown as Queue;
   const frontendUrl =
     'frontendUrl' in options ? options.frontendUrl : 'https://app.oppenheimer.dev';

@@ -3,6 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { AppError } from '@oppenheimer/backend-core';
 import { toResourceScope } from '@oppenheimer/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { credentialScopeFake, delegatedSessionFake } from '../../__tests__/auth-ports.spec-support';
 import type { CredentialScopePort } from '../../application/credential-scope.port';
 import { UsesBetterAuthSession } from '../../decorators/uses-better-auth-session.decorator';
 import { AuthErrors } from '../../domain/auth.errors';
@@ -88,8 +89,8 @@ describe('ApiAuthGuard, session path', () => {
   beforeEach(() => {
     credentials = fakeCredentials();
     guard = new ApiAuthGuard(
-      credentials as unknown as CredentialScopePort,
-      {} as never,
+      credentialScopeFake(credentials),
+      delegatedSessionFake(),
       tenants as never,
       new Reflector(),
     );
@@ -164,8 +165,8 @@ describe('ApiAuthGuard, scoped credential', () => {
       invalidateForUser: vi.fn(),
     };
     guard = new ApiAuthGuard(
-      credentials as unknown as CredentialScopePort,
-      delegatedSessions as unknown as DelegatedSessionPort,
+      credentialScopeFake(credentials),
+      delegatedSessionFake(delegatedSessions),
       tenants as never,
       new Reflector(),
     );
@@ -202,8 +203,8 @@ describe('OptionalApiAuthGuard, session path', () => {
     const credentials = fakeCredentials();
     credentials.resolveSession.mockResolvedValue(sessionFor({ banned: true, banExpires: null }));
     const guard = new OptionalApiAuthGuard(
-      credentials as unknown as CredentialScopePort,
-      {} as never,
+      credentialScopeFake(credentials),
+      delegatedSessionFake(),
       tenants as never,
       new Reflector(),
     );

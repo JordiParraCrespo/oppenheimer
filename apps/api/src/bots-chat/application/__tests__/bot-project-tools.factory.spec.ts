@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { PAGINATION } from '@oppenheimer/shared';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { ArchiveProjectCommand } from '../../../projects/commands/archive-project/archive-project.command';
 import { CreateProjectCommand } from '../../../projects/commands/create-project/create-project.command';
 import { RestoreProjectCommand } from '../../../projects/commands/restore-project/restore-project.command';
@@ -106,8 +106,8 @@ function setup(
   };
   const commandBus = { execute: vi.fn(async (command: unknown) => answers.command?.(command)) };
   const factory = new BotProjectToolsFactory(
-    queryBus as unknown as QueryBus,
-    commandBus as unknown as CommandBus,
+    queryBusFake(queryBus.execute),
+    commandBusFake(commandBus.execute),
   );
   const context = contextOf(permission);
   const definition = (name: string) => {

@@ -1,6 +1,7 @@
 import type { CacheService } from '@oppenheimer/backend-cache';
 import { AppError } from '@oppenheimer/backend-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { hostAccessFake } from '../../../__tests__/hosts-ports.spec-support';
 import { DesktopTicketFactory } from '../../../application/desktop-ticket.factory';
 import type { HostAccessPort } from '../../../application/host-access.port';
 import { HostErrors } from '../../../domain/hosts.errors';
@@ -30,7 +31,7 @@ describe('IssueDesktopTicketCommandHandler', () => {
     hosts = { assertUsable: vi.fn().mockResolvedValue({ probedTools: null }) };
     cache = { setIfAbsent: vi.fn().mockResolvedValue(true) };
     handler = new IssueDesktopTicketCommandHandler(
-      hosts as HostAccessPort,
+      hostAccessFake(hosts),
       new DesktopTicketFactory(cache as unknown as CacheService),
     );
   });

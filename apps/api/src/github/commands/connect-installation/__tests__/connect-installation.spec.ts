@@ -2,6 +2,11 @@ import type { CacheService } from '@oppenheimer/backend-cache';
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { githubUserGrantResolverFake } from '../../../__tests__/github-collaborators.spec-support';
+import {
+  githubAppFake,
+  githubInstallationRepositoryFake,
+} from '../../../__tests__/github-ports.spec-support';
 import type { GithubUserGrantResolver } from '../../../application/github-user-grant.resolver';
 import {
   INSTALL_STATE_PREFIX,
@@ -134,13 +139,10 @@ function build(rows: Rows = {}) {
   const installState = new InstallStateResolver(cache as unknown as CacheService);
 
   const handler = new ConnectInstallationCommandHandler(
-    installations as unknown as GithubInstallationRepositoryPort,
+    githubInstallationRepositoryFake(installations),
     new GithubInstallationMapper(),
     installState,
-    new InstallationClaimResolver(
-      github as unknown as GithubAppPort,
-      userGrants as unknown as GithubUserGrantResolver,
-    ),
+    new InstallationClaimResolver(githubAppFake(github), githubUserGrantResolverFake(userGrants)),
   );
 
   return { handler, installations, github, cache, userGrants };

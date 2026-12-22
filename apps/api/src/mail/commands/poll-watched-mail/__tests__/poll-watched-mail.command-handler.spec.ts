@@ -1,8 +1,9 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
+import { commandBusFake, queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import type { WatchedSubject } from '../../../../automations/domain/automation-read.types';
 import { ReceiveInboundDeliveryCommand } from '../../../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
-import type { GmailCallResolver } from '../../../application/gmail-call.resolver';
+import { gmailCallResolverFake } from '../../../__tests__/mail-collaborators.spec-support';
+import { gmailConnectionRepositoryFake } from '../../../__tests__/mail-ports.spec-support';
 import { MailTrackResolver } from '../../../application/mail-track.resolver';
 import { MailWatchResolver } from '../../../application/mail-watch.resolver';
 import type { GmailConnectionRepositoryPort } from '../../../database/gmail-connection.repository.port';
@@ -73,12 +74,12 @@ function setup(
       ids.map((id) => summary(id)),
     ),
   };
-  const gmail = {
+  const gmail = gmailCallResolverFake({
     call: vi.fn(
       async (_connection: GmailConnectionEntity, run: (p: unknown, g: unknown) => unknown) =>
         run(provider, { accessToken: 'token' }),
     ),
-  } as unknown as GmailCallResolver;
+  });
   const repository: Pick<
     GmailConnectionRepositoryPort,
     | 'findManyForSystem'
@@ -95,17 +96,17 @@ function setup(
     recordWatchRead: vi.fn(async () => undefined),
     recordWatchFailure: vi.fn(async () => undefined),
   };
-  const queryBus = { execute: vi.fn(async () => watched(connections)) } as unknown as QueryBus;
+  const queryBus = queryBusFake(vi.fn(async () => watched(connections)));
   const commands = vi.fn(async () => undefined);
   const handler = new PollWatchedMailCommandHandler(
     queryBus,
-    { execute: commands } as unknown as CommandBus,
+    commandBusFake(commands),
     new MailWatchResolver(gmail),
-    new MailTrackResolver(gmail, { execute: commands } as unknown as CommandBus, {
+    new MailTrackResolver(gmail, commandBusFake(commands), {
       findMany: vi.fn(async () => []),
       write: vi.fn(async () => true),
     }),
-    repository as GmailConnectionRepositoryPort,
+    gmailConnectionRepositoryFake(repository),
   );
   const poll = () => handler.execute(new PollWatchedMailCommand({ now: NOW }));
   return { poll, provider, repository, commands, gmail };

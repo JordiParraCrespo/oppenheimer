@@ -6,12 +6,14 @@
  * it was read, or a refusal that stops the rest of the curation. Which
  * skills are candidates and which merges are allowed is the policy's spec.
  */
-import type { CommandBus } from '@nestjs/cqrs';
+
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { UpdateBotSkillCommand } from '../../../../bots/commands/update-bot-skill/update-bot-skill.command';
 import type { BotSkillEntity } from '../../../../bots/domain/bot-skill.entity';
 import { BotErrors } from '../../../../bots/domain/bots.errors';
+import { botSkillCurationResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import type {
   BotSkillCurationResolver,
   SkillCuration,
@@ -45,8 +47,8 @@ function setup(curation: Omit<SkillCuration, 'owner'>, refuse: string[] = []) {
     }),
   };
   const handler = new CurateBotSkillsCommandHandler(
-    curator as unknown as BotSkillCurationResolver,
-    bus as unknown as CommandBus,
+    botSkillCurationResolverFake(curator),
+    commandBusFake(bus.execute),
   );
   return { handler, sent };
 }

@@ -1,5 +1,7 @@
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { sessionCacheFake } from '../../../../auth/__tests__/auth-ports.spec-support';
+import { userRepositoryFake } from '../../../__tests__/users-ports.spec-support';
 import type { AccountErasurePort } from '../../../application/account-erasure.port';
 import { AccountErasureRegistry } from '../../../application/account-erasure.registry';
 import type { UserRepositoryPort } from '../../../database/user.repository.port';
@@ -65,9 +67,9 @@ describe('DeleteUserCommandHandler', () => {
       }),
     };
     service = new DeleteUserCommandHandler(
-      repo as UserRepositoryPort,
+      userRepositoryFake(repo),
       registry,
-      sessionCache as never,
+      sessionCacheFake(sessionCache),
     );
   });
 

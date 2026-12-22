@@ -1,8 +1,8 @@
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
-import type { SessionNamingResolver } from '../../../application/session-naming.resolver';
-import type { SessionMeterRepositoryPort } from '../../../database/session-meter.repository.port';
+import { sessionNamingResolverFake } from '../../../__tests__/sessions-collaborators.spec-support';
+import { sessionMeterRepositoryFake } from '../../../__tests__/sessions-ports.spec-support';
 import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
 import type { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { RecordSessionEventsCommand } from '../record-session-events.command';
@@ -34,8 +34,8 @@ function setup(
   const meter = { recordForHost: vi.fn().mockResolvedValue(hostHoldsSession) };
   const handler = new RecordSessionEventsCommandHandler(
     sessions,
-    naming as unknown as SessionNamingResolver,
-    meter as SessionMeterRepositoryPort,
+    sessionNamingResolverFake(naming),
+    sessionMeterRepositoryFake(meter),
   );
   const command = new RecordSessionEventsCommand({
     batchId: 'b1',

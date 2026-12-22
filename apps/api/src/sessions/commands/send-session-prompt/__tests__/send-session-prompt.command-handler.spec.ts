@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { CloudRunsPort } from '../../../../cloud-agents/application/cloud-runs.port';
 import { CloudAgentErrors } from '../../../../cloud-agents/domain/cloud-agents.errors';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
+import { sessionDispatchFake } from '../../../__tests__/sessions-ports.spec-support';
 import { CloudFollowUpResolver } from '../../../application/cloud-follow-up.resolver';
-import type { SessionDispatchPort } from '../../../application/session-dispatch.port';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
 import { SessionPromptTyperResolver } from '../../../application/session-prompt-typer.resolver';
 import type { SessionAppendOutcome } from '../../../database/work-session.repository.port';
@@ -101,13 +101,13 @@ function harness(
     appendEventsIf: async (_session, _events, holds) =>
       claims && holds(session.fold, session.latestTurn) ? appended(session) : null,
   });
-  const dispatch = {
+  const dispatch = sessionDispatchFake({
     typeKeys: vi
       .fn()
       .mockResolvedValue(
         delivered ? { delivered, hints: [] } : { delivered, hints: ['host_offline'] },
       ),
-  } as unknown as SessionDispatchPort;
+  });
   const runs = { launch: vi.fn(), read: vi.fn(), followUp: vi.fn(followUp) };
   const handler = new SendSessionPromptCommandHandler(
     new SessionLoaderResolver(sessions),

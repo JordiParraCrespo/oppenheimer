@@ -1,5 +1,10 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
+import {
+  botMessageRepositoryFake,
+  botTurnRepositoryFake,
+} from '../../../__tests__/bot-chat-ports.spec-support';
+import { botChannelReplyResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import type {
   BotChannelReplyResolver,
   ChannelReactOutcome,
@@ -53,9 +58,9 @@ function handlerOver(
     messages,
     channels,
     handler: new ReactAsBotCommandHandler(
-      messages as BotMessageRepositoryPort,
-      turns as BotTurnRepositoryPort,
-      channels as BotChannelReplyResolver,
+      botMessageRepositoryFake(messages),
+      botTurnRepositoryFake(turns),
+      botChannelReplyResolverFake(channels),
     ),
   };
 }

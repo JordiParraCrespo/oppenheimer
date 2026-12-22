@@ -1,6 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
-import type { GmailCallResolver } from '../../../application/gmail-call.resolver';
+import { gmailCallResolverFake } from '../../../__tests__/mail-collaborators.spec-support';
 import { MailErrors } from '../../../domain/mail.errors';
 import type { GmailProviderPort } from '../../../infrastructure/gmail-provider.port';
 import { OrganizeMailCommand } from '../organize-mail.command';
@@ -18,10 +18,10 @@ const limited = new AppError(MailErrors.GMAIL_RATE_LIMITED, {
 });
 
 function setup(provider: Pick<GmailProviderPort, 'modifyThreads' | 'modifyMessages'>) {
-  const gmail = {
+  const gmail = gmailCallResolverFake({
     activeConnection: vi.fn(async () => ({ id: 'c-1' })),
     call: vi.fn(async (_connection, work) => work(provider, { connectionId: 'c-1' })),
-  } as unknown as GmailCallResolver;
+  });
   const handler = new OrganizeMailCommandHandler(gmail);
   const command = new OrganizeMailCommand({
     scope: emptyScope('user-1', 'org-1'),

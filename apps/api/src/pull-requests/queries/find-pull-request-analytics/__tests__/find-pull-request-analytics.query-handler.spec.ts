@@ -2,18 +2,22 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import {
+  pullRequestDirectoryFake,
+  pullRequestListingFake,
+} from '../../../../github/__tests__/github-ports.spec-support';
 import type { WorkspaceRepository } from '../../../../github/application/pull-request-access.port';
-import type { PullRequestDirectoryPort } from '../../../../github/application/pull-request-directory.port';
-import type { PullRequestListingPort } from '../../../../github/application/pull-request-listing.port';
-import type { ProjectLookupPort } from '../../../../projects/application/project-lookup.port';
+import { projectLookupFake } from '../../../../projects/__tests__/projects-ports.spec-support';
 import { ProjectEntity } from '../../../../projects/domain/project.entity';
 import type { ProjectRepositoryProps } from '../../../../projects/domain/project-repositories.policy';
 import type { SessionPullActivityReader } from '../../../../sessions/database/session-pull-activity.repository.port';
+import { watchedRepositoriesResolverFake } from '../../../__tests__/pull-requests-collaborators.spec-support';
+import {
+  ciFindingRepositoryFake,
+  reviewSessionRepositoryFake,
+} from '../../../__tests__/pull-requests-ports.spec-support';
 import { KeptAnalyticsResolver } from '../../../application/kept-analytics.resolver';
 import { ProjectRepositoriesResolver } from '../../../application/project-repositories.resolver';
-import type { WatchedRepositoriesResolver } from '../../../application/watched-repositories.resolver';
-import type { CiFindingRepositoryPort } from '../../../database/ci-finding.repository.port';
-import type { ReviewSessionRepositoryPort } from '../../../database/review-session.repository.port';
 import { PullRequestMapper } from '../../../pull-request.mapper';
 import { PullRequestKeptAnalyticsMapper } from '../../../pull-request-kept-analytics.mapper';
 import { PullRequestLiveAnalyticsMapper } from '../../../pull-request-live-analytics.mapper';
@@ -115,17 +119,17 @@ function handlerWith({
     starts: vi.fn().mockResolvedValue([]),
   } satisfies SessionPullActivityReader;
   const handler = new FindPullRequestAnalyticsQueryHandler(
-    { viewerLogin: vi.fn().mockResolvedValue('me') } as unknown as PullRequestDirectoryPort,
-    listings as unknown as PullRequestListingPort,
-    {
+    pullRequestDirectoryFake({ viewerLogin: vi.fn().mockResolvedValue('me') }),
+    pullRequestListingFake(listings),
+    watchedRepositoriesResolverFake({
       anyWatched: vi.fn().mockResolvedValue(watched.length > 0),
       watched: vi.fn().mockResolvedValue(watched),
-    } as unknown as WatchedRepositoriesResolver,
+    }),
     new PullRequestLiveAnalyticsMapper(new PullRequestMapper()),
-    new ProjectRepositoriesResolver({ findOneById } as unknown as ProjectLookupPort),
+    new ProjectRepositoriesResolver(projectLookupFake({ findOneById })),
     new KeptAnalyticsResolver(
-      findings as unknown as CiFindingRepositoryPort,
-      reviews as unknown as ReviewSessionRepositoryPort,
+      ciFindingRepositoryFake(findings),
+      reviewSessionRepositoryFake(reviews),
       sessions,
       new PullRequestKeptAnalyticsMapper(),
     ),

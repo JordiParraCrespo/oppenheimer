@@ -1,11 +1,12 @@
+import { credentialOwnerFake } from '../../auth/__tests__/auth-ports.spec-support';
+import { repositoryAccessFake } from '../../github/__tests__/github-ports.spec-support';
+import { hostKeyFake } from '../../hosts/__tests__/hosts-ports.spec-support';
+import { runnerLinkFake } from '../../links/__tests__/runner-link.spec-support';
+import { sessionLookupFake } from '../../sessions/__tests__/sessions-ports.spec-support';
 import 'reflect-metadata';
 import { credentialsGrantSchema } from '@oppenheimer/shared/protocol';
 import { describe, expect, it, vi } from 'vitest';
-import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
-import type { RepositoryAccessPort } from '../../github/application/repository-access.port';
-import type { HostKeyPort } from '../../hosts/application/host-key.port';
 import { seal } from '../../hosts/infrastructure/seal.util';
-import type { RunnerLink } from '../../links/application/link-registry.port';
 import type { SessionLookupPort } from '../../sessions/application/session-lookup.port';
 import { CredentialsProcessor } from '../infrastructure/credentials.processor';
 
@@ -33,43 +34,38 @@ const LIVE = {
 };
 
 function harness(target: Awaited<ReturnType<SessionLookupPort['findCredentialTarget']>>) {
-  const link = {
+  const link = runnerLinkFake({
     hostId: HOST,
     runId: 'r',
     epoch: 1,
     send: vi.fn().mockReturnValue(true),
-  } as unknown as RunnerLink;
-  const sessions = {
+  });
+  const sessions = sessionLookupFake({
     findAttachTarget: vi.fn(),
     shareAdmits: vi.fn().mockResolvedValue(false),
     findCredentialTarget: vi.fn().mockResolvedValue(target),
-  } as unknown as SessionLookupPort;
-  const repositories = {
+  });
+  const repositories = repositoryAccessFake({
     mintRepositoryToken: vi.fn().mockResolvedValue({
       token: 'ghs_minted',
       expiresAt: new Date('2026-09-22T13:00:00Z'),
       githubRepoId: 42,
     }),
-  } as unknown as RepositoryAccessPort;
+  });
   // The hosts module's own sealing, so a grant is checked as sealed for real.
-  const keys = {
+  const keys = hostKeyFake({
     publicKeyOf: vi.fn().mockResolvedValue(HOST_KEY),
     sealFor: vi.fn(async (_hostId: string, plaintext: Uint8Array) =>
       seal(HOST_KEY, plaintext).toString('base64'),
     ),
-  } as unknown as HostKeyPort;
+  });
   const owners = { findActiveOwner: vi.fn().mockResolvedValue({ id: USER }) };
   return {
     link,
     repositories,
     keys,
     owners,
-    processor: new CredentialsProcessor(
-      sessions,
-      repositories,
-      keys,
-      owners as unknown as CredentialOwnerPort,
-    ),
+    processor: new CredentialsProcessor(sessions, repositories, keys, credentialOwnerFake(owners)),
   };
 }
 

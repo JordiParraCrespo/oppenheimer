@@ -1,3 +1,4 @@
+import { runnerLinkFake } from './runner-link.spec-support';
 import 'reflect-metadata';
 import {
   type RunnerCapability,
@@ -9,7 +10,7 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 import { SessionCheckoutEntity } from '../../sessions/domain/session-checkout.entity';
 import { WorkSessionEntity } from '../../sessions/domain/work-session.entity';
-import type { LinkRegistryPort, RunnerLink } from '../application/link-registry.port';
+import type { LinkRegistryPort } from '../application/link-registry.port';
 import type { ParkedFilePort } from '../application/parked-file.port';
 import { RelayDispatchAdapter } from '../infrastructure/relay-dispatch.adapter';
 
@@ -49,13 +50,13 @@ function session(agent: 'claude-code' | 'shell' = 'claude-code'): WorkSessionEnt
 }
 
 function harness(withLink: boolean, capabilities: RunnerCapability[] = ['session.image']) {
-  const link = {
+  const link = runnerLinkFake({
     hostId: HOST,
     runId: 'run-1',
     epoch: 1,
     capabilities,
     send: vi.fn().mockReturnValue(true),
-  } as unknown as RunnerLink;
+  });
   const images = {
     park: vi.fn(),
     stage: vi.fn(),

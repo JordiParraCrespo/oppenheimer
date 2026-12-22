@@ -1,12 +1,10 @@
 import type { OpenSessionWindowBody } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { hostAccessFake } from '../../hosts/__tests__/hosts-ports.spec-support';
 import type { HostAccessPort } from '../../hosts/application/host-access.port';
 import { SessionLoaderResolver } from '../application/session-loader.resolver';
-import type {
-  SessionWindowOpenOutcome,
-  SessionWindowsPort,
-} from '../application/session-windows.port';
+import type { SessionWindowOpenOutcome } from '../application/session-windows.port';
 import { CloseSessionWindowCommand } from '../commands/close-session-window/close-session-window.command';
 import { CloseSessionWindowCommandHandler } from '../commands/close-session-window/close-session-window.command-handler';
 import { OpenSessionWindowCommand } from '../commands/open-session-window/open-session-window.command';
@@ -15,6 +13,7 @@ import { WorkSessionEntity } from '../domain/work-session.entity';
 import { FindSessionWindowsQuery } from '../queries/find-session-windows/find-session-windows.query';
 import { FindSessionWindowsQueryHandler } from '../queries/find-session-windows/find-session-windows.query-handler';
 import { workSessionRepositoryFake } from './session-repository.spec-support';
+import { sessionWindowsFake } from './sessions-ports.spec-support';
 
 /**
  * The Terminal tab's three calls, at the handlers: each asks the session's own
@@ -59,10 +58,10 @@ describe('session window handlers', () => {
       close: vi.fn(async () => outcome),
     };
     loader = new SessionLoaderResolver(sessions);
-    hosts = { assertUsable: vi.fn().mockResolvedValue({}) } as unknown as HostAccessPort;
+    hosts = hostAccessFake({ assertUsable: vi.fn().mockResolvedValue({}) });
   });
 
-  const port = () => windows as unknown as SessionWindowsPort;
+  const port = () => sessionWindowsFake(windows);
   const list = () =>
     new FindSessionWindowsQueryHandler(loader, hosts, port()).execute(
       new FindSessionWindowsQuery({ scope: SCOPE, sessionId: work.id }),

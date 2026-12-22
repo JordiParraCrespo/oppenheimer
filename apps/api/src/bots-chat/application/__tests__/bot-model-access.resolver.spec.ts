@@ -1,7 +1,7 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
+import { botRepositoryFake } from '../../../bots/__tests__/bots-ports.spec-support';
 import type { TurnCredentialsPort } from '../../../bots/application/turn-credentials.port';
-import type { BotRepositoryPort } from '../../../bots/database/bot.repository.port';
 import { BotErrors } from '../../../bots/domain/bots.errors';
 import { BotModelAccessResolver } from '../bot-model-access.resolver';
 
@@ -39,9 +39,9 @@ function setup(
   return {
     forTurn,
     access: new BotModelAccessResolver(
-      {
+      botRepositoryFake({
         findForTurn: async () => (options.bot === false ? None : Some(bot)),
-      } as unknown as BotRepositoryPort,
+      }),
       { forTurn, has: async () => true },
     ),
   };

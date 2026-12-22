@@ -3,7 +3,8 @@ import type { ConfigService } from '@nestjs/config';
 import type { CacheService } from '@oppenheimer/backend-cache';
 import { None, Some } from 'oxide.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CredentialOwnerPort } from '../../../auth/application/credential-owner.port';
+import { credentialOwnerFake } from '../../../auth/__tests__/auth-ports.spec-support';
+import { hostRepositoryFake } from '../../__tests__/hosts-ports.spec-support';
 import type { HostRepositoryPort } from '../../database/host.repository.port';
 import { HostEntity } from '../../domain/host.entity';
 import { keyFingerprint } from '../../infrastructure/host-assertion.util';
@@ -105,10 +106,10 @@ describe('HostAssertionResolver', () => {
     owners = { findActiveOwner: vi.fn().mockResolvedValue({ id: 'jordi' }) };
     legacyMarkers = { isBurned: vi.fn().mockResolvedValue(false) };
     resolver = new HostAssertionResolver(
-      hosts as HostRepositoryPort,
+      hostRepositoryFake(hosts),
       cache as CacheService,
       configService,
-      owners as unknown as CredentialOwnerPort,
+      credentialOwnerFake(owners),
       legacyMarkers,
     );
   });

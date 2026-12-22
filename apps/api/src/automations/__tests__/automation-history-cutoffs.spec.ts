@@ -4,15 +4,18 @@ import { Some } from 'oxide.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InboundEventLookupPort } from '../../inbound-events/application/inbound-event-lookup.port';
 import { AutomationListingResolver } from '../application/automation-listing.resolver';
-import type { AutomationRepositoryPort } from '../database/automation.repository.port';
 import type { AutomationRunRepositoryPort } from '../database/automation-run.repository.port';
-import type { AutomationWebhookRepositoryPort } from '../database/automation-webhook.repository.port';
 import type { AutomationEntity } from '../domain/automation.entity';
 import { AutomationRetentionProcessor } from '../infrastructure/automation-retention.processor';
 import { FindAutomationQuery } from '../queries/find-automation/find-automation.query';
 import { FindAutomationQueryHandler } from '../queries/find-automation/find-automation.query-handler';
 import { PreviewTriggerQuery } from '../queries/preview-trigger/preview-trigger.query';
 import { PreviewTriggerQueryHandler } from '../queries/preview-trigger/preview-trigger.query-handler';
+import {
+  automationRepositoryFake,
+  automationRunRepositoryFake,
+  automationWebhookRepositoryFake,
+} from './automations-ports.spec-support';
 
 /**
  * How far back the retention purge, the run-history digests and the trigger
@@ -40,14 +43,14 @@ afterEach(() => {
 
 function digestRuns(): AutomationRunRepositoryPort {
   const digests = vi.fn<AutomationRunRepositoryPort['digests']>(async () => new Map());
-  return { digests } as Pick<AutomationRunRepositoryPort, 'digests'> as AutomationRunRepositoryPort;
+  return automationRunRepositoryFake({ digests } as Pick<AutomationRunRepositoryPort, 'digests'>);
 }
 
 describe('the automation retention purge', () => {
   function processor(automationRunDays: number, deleteBefore: (cutoff: Date) => number) {
-    const runs = {
+    const runs = automationRunRepositoryFake({
       deleteBefore: vi.fn(async (cutoff: Date) => deleteBefore(cutoff)),
-    } as unknown as AutomationRunRepositoryPort;
+    });
     const config = {
       getOrThrow: () => ({ automationRunDays, batchSize: 2, maxBatches: 5 }),
     } as unknown as ConfigService;
@@ -82,11 +85,11 @@ describe('the automation retention purge', () => {
 describe('the run-history window', () => {
   it("reads an automation's digest from exactly thirty elapsed days back", async () => {
     const runs = digestRuns();
-    const automations = {
+    const automations = automationRepositoryFake({
       findOneById: vi.fn(async () =>
         Some({ id: 'auto-1', target: { kind: 'session' } } as unknown as AutomationEntity),
       ),
-    } as unknown as AutomationRepositoryPort;
+    });
     await new FindAutomationQueryHandler(automations, runs).execute(
       new FindAutomationQuery({ scope, automationId: 'auto-1' }),
     );
@@ -97,14 +100,14 @@ describe('the run-history window', () => {
 
   it("reads a list's digests from the same thirty elapsed days", async () => {
     const runs = digestRuns();
-    const automations = {
+    const automations = automationRepositoryFake({
       page: vi.fn(async () => ({ items: [{ id: 'auto-1' }], total: 1, counts: {} })),
       facets: vi.fn(async () => ({})),
-    } as unknown as AutomationRepositoryPort;
+    });
     const resolver = new AutomationListingResolver(
       automations,
       runs,
-      {} as AutomationWebhookRepositoryPort,
+      automationWebhookRepositoryFake(),
     );
     await resolver.page(scope, {} as never, { page: 1, limit: 20 });
     expect(vi.mocked(runs.digests).mock.calls[0]?.[2].toISOString()).toBe(

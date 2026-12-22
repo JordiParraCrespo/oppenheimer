@@ -1,6 +1,6 @@
-import type { OutboxService } from '@oppenheimer/backend-ddd';
 import type { EntityManager, Repository } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
+import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import type { FeatureFlagOrmEntity } from '../database/feature-flag.orm-entity';
 import { FeatureFlagRepository } from '../database/feature-flag.repository';
 import { FeatureFlagEntity } from '../domain/feature-flag.entity';
@@ -29,7 +29,7 @@ function repository() {
   const flags = new FeatureFlagRepository(
     {} as Repository<FeatureFlagOrmEntity>,
     mapper as unknown as FeatureFlagMapper,
-    outbox as unknown as OutboxService,
+    outboxServiceFake(outbox),
   );
   return { flags, manager, locks, saved, outbox };
 }

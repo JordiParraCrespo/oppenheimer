@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { membershipAccessPolicyFake } from '../../../__tests__/organizations-collaborators.spec-support';
 import { CreateOrganizationCommand } from '../create-organization.command';
 import { CreateOrganizationCommandHandler } from '../create-organization.command-handler';
 
@@ -52,7 +53,7 @@ describe('CreateOrganizationCommandHandler', () => {
     handler = new CreateOrganizationCommandHandler(
       organizations as never,
       workspaces as never,
-      membershipAccess as never,
+      membershipAccessPolicyFake(membershipAccess),
       events as never,
     );
   });

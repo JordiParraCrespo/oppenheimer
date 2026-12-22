@@ -1,14 +1,14 @@
 import { Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { HostAccessPort } from '../../../../hosts/application/host-access.port';
-import type { ProjectLookupPort } from '../../../../projects/application/project-lookup.port';
+import { hostAccessFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
+import { projectLookupFake } from '../../../../projects/__tests__/projects-ports.spec-support';
 import { ProjectEntity } from '../../../../projects/domain/project.entity';
 import {
   type WorkSessionRepositoryFake,
   workSessionRepositoryFake,
 } from '../../../__tests__/session-repository.spec-support';
-import type { SessionDispatchPort } from '../../../application/session-dispatch.port';
-import type { SessionLaunchSpecFactory } from '../../../application/session-launch.factory';
+import { sessionLaunchSpecFactoryFake } from '../../../__tests__/sessions-collaborators.spec-support';
+import { sessionDispatchFake } from '../../../__tests__/sessions-ports.spec-support';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
@@ -88,9 +88,9 @@ describe('RetrySessionCommandHandler', () => {
       appendEventsIf: async () => ({ accepted: [], rejected: [], appended: [] }),
       findFirstPrompt: async () => ({ prompt: 'Bot tool parameter limits' }),
     });
-    const projects = {
+    const projects = projectLookupFake({
       findOneById: vi.fn().mockResolvedValue(Some(project())),
-    } as unknown as ProjectLookupPort;
+    });
     const hosts = { assertUsable: vi.fn().mockResolvedValue({ probedTools: null }) };
     dispatch = { create: vi.fn().mockResolvedValue({ delivered: true, hints: [] }) };
     launches = { build: vi.fn().mockResolvedValue({ prompt: 'Bot tool parameter limits' }) };
@@ -98,9 +98,9 @@ describe('RetrySessionCommandHandler', () => {
       new SessionLoaderResolver(sessions),
       sessions,
       projects,
-      hosts as unknown as HostAccessPort,
-      dispatch as unknown as SessionDispatchPort,
-      launches as unknown as SessionLaunchSpecFactory,
+      hostAccessFake(hosts),
+      sessionDispatchFake(dispatch),
+      sessionLaunchSpecFactoryFake(launches),
     );
   });
 

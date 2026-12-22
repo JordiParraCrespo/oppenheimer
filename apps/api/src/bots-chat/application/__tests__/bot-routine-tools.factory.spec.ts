@@ -1,5 +1,5 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { SaveBotRoutineCommand } from '../../../automations/commands/save-bot-routine/save-bot-routine.command';
 import type { AutomationEntity } from '../../../automations/domain/automation.entity';
 import { GmailConnectionEntity } from '../../../mail/domain/gmail-connection.entity';
@@ -43,14 +43,14 @@ const ACCOUNT = GmailConnectionEntity.connect({
 
 function setup(ranCommand: string | null = null) {
   const execute = vi.fn(async () => ROUTINE);
-  const commandBus = { execute } as unknown as CommandBus;
-  const queryBus = {
-    execute: vi.fn(async (query: unknown) =>
+  const commandBus = commandBusFake(execute);
+  const queryBus = queryBusFake(
+    vi.fn(async (query: unknown) =>
       query instanceof FindGmailConnectionsQuery
         ? [ACCOUNT]
         : { automations: [routine], digests: new Map() },
     ),
-  } as unknown as QueryBus;
+  );
   const [tool] = new BotRoutineToolsFactory(
     commandBus,
     queryBus,
@@ -191,11 +191,9 @@ describe('update_routine', () => {
 
   it("saves an approved routine with the turn's zone and the turn's credential scopes", async () => {
     const { execute } = setup();
-    const queryBus = {
-      execute: vi.fn(async () => ({ automations: [], digests: new Map() })),
-    } as unknown as QueryBus;
+    const queryBus = queryBusFake(vi.fn(async () => ({ automations: [], digests: new Map() })));
     const [tool] = new BotRoutineToolsFactory(
-      { execute } as unknown as CommandBus,
+      commandBusFake(execute),
       queryBus,
       new BotMailAccountsResolver(queryBus),
     ).definitions();

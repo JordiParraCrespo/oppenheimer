@@ -1,3 +1,8 @@
+import { telegramAnswerResolverFake } from './telegram-collaborators.spec-support';
+import {
+  telegramAccountRepositoryFake,
+  telegramMessageRepositoryFake,
+} from './telegram-ports.spec-support';
 import 'reflect-metadata';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
@@ -68,10 +73,10 @@ function connectedAccount(): TelegramAccountEntity {
 }
 
 function accountsHolding(account: TelegramAccountEntity): TelegramAccountRepositoryPort {
-  return {
+  return telegramAccountRepositoryFake({
     findOwnById: async (_scope, id) => (id === account.id ? Some(account) : None),
     findByHostForSystem: async (hostId) => (hostId === account.hostId ? Some(account) : None),
-  } as Partial<TelegramAccountRepositoryPort> as TelegramAccountRepositoryPort;
+  } as Partial<TelegramAccountRepositoryPort>);
 }
 
 /** Messages as `sentAt`s in memory, counted and pruned with the repository's comparisons. */
@@ -92,7 +97,7 @@ function messagesAt(sentAts: Date[]) {
     recordBotSend: vi.fn(async () => {}),
   } satisfies Partial<TelegramMessageRepositoryPort>;
   return {
-    port: port as Partial<TelegramMessageRepositoryPort> as TelegramMessageRepositoryPort,
+    port: telegramMessageRepositoryFake(port as Partial<TelegramMessageRepositoryPort>),
     rows,
   };
 }
@@ -193,11 +198,11 @@ describe('ReceiveTelegramMessagesCommandHandler: the retention cutoff', () => {
   const NOW = '2026-04-01T09:00:00.000Z';
   const CUTOFF = '2026-01-01T09:00:00.000Z';
 
-  const answers = {
+  const answers = telegramAnswerResolverFake({
     decide: async () => new Map(),
     quoted: async () => new Map(),
     answer: vi.fn(async () => {}),
-  } as Partial<TelegramAnswerResolver> as TelegramAnswerResolver;
+  } as Partial<TelegramAnswerResolver>);
 
   async function receive(sentAts: Date[]) {
     const messages = messagesAt(sentAts);

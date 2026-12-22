@@ -1,8 +1,8 @@
 import type { ConfigService } from '@nestjs/config';
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { FIELD_BOUNDS } from '@oppenheimer/shared';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { FindHostQuery } from '../../../hosts/queries/find-host/find-host.query';
 import { AnswerSessionDecisionCommand } from '../../../sessions/commands/answer-session-decision/answer-session-decision.command';
 import { CloseSessionCommand } from '../../../sessions/commands/close-session/close-session.command';
@@ -18,6 +18,7 @@ import { WorkSessionEntity } from '../../../sessions/domain/work-session.entity'
 import { FindSessionQuery } from '../../../sessions/queries/find-session/find-session.query';
 import { LinkTaskSessionCommand } from '../../../tasks/commands/link-task-session/link-task-session.command';
 import { FindTaskQuery } from '../../../tasks/queries/find-task/find-task.query';
+import { botSessionWatchResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { BOT_APPROVAL_RESULT_MAX } from '../../domain/bot-approval.entity';
 import { BotToolPermissionEntity } from '../../domain/bot-tool-permission.entity';
 import { NO_PERMISSIONS, permissionsOf } from '../../domain/bot-tool-permission.policy';
@@ -247,14 +248,14 @@ function setup(
     ),
   };
   const factory = new BotSessionToolsFactory(
-    queryBus as unknown as QueryBus,
-    commandBus as unknown as CommandBus,
-    watches as unknown as BotSessionWatchResolver,
+    queryBusFake(queryBus.execute),
+    commandBusFake(commandBus.execute),
+    botSessionWatchResolverFake(watches),
     new BotSessionStartResolver(
-      queryBus as unknown as QueryBus,
-      commandBus as unknown as CommandBus,
-      watches as unknown as BotSessionWatchResolver,
-      new BotSessionWaitResolver(queryBus as unknown as QueryBus),
+      queryBusFake(queryBus.execute),
+      commandBusFake(commandBus.execute),
+      botSessionWatchResolverFake(watches),
+      new BotSessionWaitResolver(queryBusFake(queryBus.execute)),
       new BotSessionLinkResolver({ getOrThrow: () => 'https://console.example' } as Pick<
         ConfigService,
         'getOrThrow'

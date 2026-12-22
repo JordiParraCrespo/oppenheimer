@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { membershipAccessPolicyFake } from '../../../__tests__/organizations-collaborators.spec-support';
 import { RemoveMemberCommand } from '../remove-member.command';
 import { RemoveMemberCommandHandler } from '../remove-member.command-handler';
 
@@ -12,7 +13,7 @@ describe('RemoveMemberCommandHandler', () => {
     const handler = new RemoveMemberCommandHandler(
       organizations as never,
       members as never,
-      membershipAccess as never,
+      membershipAccessPolicyFake(membershipAccess),
     );
 
     const result = await handler.execute(

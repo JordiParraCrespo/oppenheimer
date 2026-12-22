@@ -1,13 +1,14 @@
 import type { ConfigService } from '@nestjs/config';
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { SESSION_TRANSCRIPT_PAGE_MAX } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { UpdateHostRunnerCommand } from '../../../hosts/commands/update-host-runner/update-host-runner.command';
 import { FindHostQuery } from '../../../hosts/queries/find-host/find-host.query';
 import { FindHostsQuery } from '../../../hosts/queries/find-hosts/find-hosts.query';
 import { FindProjectsQuery } from '../../../projects/queries/find-projects/find-projects.query';
+import { workSessionRepositoryFake } from '../../../sessions/__tests__/session-repository.spec-support';
 import { SessionLoaderResolver } from '../../../sessions/application/session-loader.resolver';
 import { SESSION_EVENT_KINDS } from '../../../sessions/domain/session-state.policy';
 import { WorkSessionEntity } from '../../../sessions/domain/work-session.entity';
@@ -76,8 +77,8 @@ function setup(
   const commandBus = { execute: vi.fn(async () => undefined) };
   const approvals = { request: vi.fn(async () => ({ status: 'requested', approvalId: 'a-1' })) };
   const factory = new BotHostToolsFactory(
-    queryBus as unknown as QueryBus,
-    commandBus as unknown as CommandBus,
+    queryBusFake(queryBus.execute),
+    commandBusFake(commandBus.execute),
     links,
   );
   const tool = (name: string) => {
@@ -700,7 +701,9 @@ describe('BotHostToolsFactory', () => {
         })),
       };
       const sessions = new FindSessionTranscriptQueryHandler(
-        new SessionLoaderResolver({ findOneById: async () => Some(work) } as never),
+        new SessionLoaderResolver(
+          workSessionRepositoryFake({ findOneById: async () => Some(work) }),
+        ),
         port,
       );
       const { call } = setup((query) =>
@@ -860,7 +863,7 @@ describe('BotHostToolsFactory', () => {
     });
 
     it('is a read the toolbox may hand a delegate child, behind sessions:read', () => {
-      const factory = new BotHostToolsFactory({} as QueryBus, {} as CommandBus, links);
+      const factory = new BotHostToolsFactory(queryBusFake(), commandBusFake(), links);
       const definition = factory.definitions().find((tool) => tool.name === 'sessions_list');
       expect(definition?.readOnly).toBe(true);
       expect(definition?.scope).toBe('sessions:read');
@@ -902,8 +905,8 @@ describe('BotHostToolsFactory', () => {
         }),
       };
       const factory = new BotHostToolsFactory(
-        queryBus as unknown as QueryBus,
-        { execute: vi.fn() } as unknown as CommandBus,
+        queryBusFake(queryBus.execute),
+        commandBusFake(vi.fn()),
         links,
       );
       const bind = (name: string) => {

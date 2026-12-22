@@ -5,14 +5,16 @@
  * task the bot hands off owed its stall check. The upsert itself is the
  * integration suite's.
  */
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
+
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { UnwatchSessionTerminalCommand } from '../../../sessions/commands/unwatch-session-terminal/unwatch-session-terminal.command';
 import { WatchSessionTerminalCommand } from '../../../sessions/commands/watch-session-terminal/watch-session-terminal.command';
 import { SessionErrors } from '../../../sessions/domain/sessions.errors';
 import type { WorkSessionEntity } from '../../../sessions/domain/work-session.entity';
 import { FindSessionQuery } from '../../../sessions/queries/find-session/find-session.query';
+import { botSubscriptionRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
 import { BotSubscriptionMapper } from '../../bot-subscription.mapper';
 import { WakeSubscribedBotCommand } from '../../commands/wake-subscribed-bot/wake-subscribed-bot.command';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
@@ -95,7 +97,7 @@ function setup(
       return typeof read === 'function' ? read() : read;
     }),
   };
-  const repository = subscriptions as unknown as BotSubscriptionRepositoryPort;
+  const repository = botSubscriptionRepositoryFake(subscriptions);
   const commands = {
     execute: vi.fn(async (command: unknown) =>
       command instanceof WatchSessionTerminalCommand
@@ -109,14 +111,14 @@ function setup(
   const resolver = new BotSessionWatchResolver(
     repository,
     stallChecks,
-    queries as unknown as QueryBus,
-    commands as unknown as CommandBus,
+    queryBusFake(queries.execute),
+    commandBusFake(commands.execute),
     new BotSubscriptionMapper(),
   );
   const factory = new BotWatchToolsFactory(
     resolver,
     repository,
-    new BotSessionWaitResolver(queries as unknown as QueryBus),
+    new BotSessionWaitResolver(queryBusFake(queries.execute)),
   );
   const approvals = { request: vi.fn<BotApprovalRequesterPort['request']>() };
   const context: BotToolContext = {

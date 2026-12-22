@@ -1,7 +1,7 @@
-import type { CommandBus } from '@nestjs/cqrs';
 import { BotCompletionError } from '@oppenheimer/backend-agents';
 import { LlmRateLimitError } from '@oppenheimer/backend-llm';
 import { DelayedError, type Job } from 'bullmq';
+import { commandBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { SummarizeBotConversationCommand } from '../../commands/summarize-bot-conversation/summarize-bot-conversation.command';
 import { SUMMARIZE_BOT_CONVERSATION_JOB } from '../../database/bot-conversation-summary.repository';
 import { BotSummariesProcessor } from '../bot-summaries.processor';
@@ -21,7 +21,7 @@ function setup(...outcomes: (() => Promise<unknown>)[]) {
     data: { organizationId: 'org-1', botId: 'bot-1' },
     moveToDelayed: vi.fn(async () => undefined),
   };
-  const processor = new BotSummariesProcessor(commandBus as unknown as CommandBus);
+  const processor = new BotSummariesProcessor(commandBusFake(commandBus.execute));
   return {
     commandBus,
     job,

@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { commandBusFake, queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import type { WatchedSubject } from '../../../../automations/domain/automation-read.types';
 import { GmailCallResolver } from '../../../application/gmail-call.resolver';
 import { MailTrackResolver } from '../../../application/mail-track.resolver';
@@ -141,9 +141,9 @@ function poller(
   watched: WatchedSubject[],
 ) {
   const calls = new GmailCallResolver(provider, sealer, rows);
-  const hub = { execute: unexpected('commandBus.execute') } as unknown as CommandBus;
+  const hub = commandBusFake(unexpected('commandBus.execute'));
   return new PollWatchedMailCommandHandler(
-    { execute: async () => watched } as unknown as QueryBus,
+    queryBusFake(async () => watched),
     hub,
     new MailWatchResolver(calls),
     new MailTrackResolver(calls, hub, ledger()),

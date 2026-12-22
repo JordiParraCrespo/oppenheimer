@@ -1,6 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
 import type { BotEntity } from '../../../../bots/domain/bot.entity';
+import { botToolPermissionRepositoryFake } from '../../../__tests__/bot-chat-ports.spec-support';
 import type { BotToolboxFactory } from '../../../application/bot-toolbox.factory';
 import type { BotToolPermissionRepositoryPort } from '../../../database/bot-tool-permission.repository.port';
 import type { BotToolPermissionEntity } from '../../../domain/bot-tool-permission.entity';
@@ -30,7 +31,7 @@ function setup() {
   };
   const handler = new SetBotToolDecisionCommandHandler(
     { bot: async () => bot } satisfies BotLookupPort,
-    settings as unknown as BotToolPermissionRepositoryPort,
+    botToolPermissionRepositoryFake(settings),
     toolbox as unknown as BotToolboxFactory,
   );
   const set = (tool: string, decision: SetBotToolDecisionCommand['decision']) =>

@@ -1,3 +1,4 @@
+import { runnerLinkFake } from './runner-link.spec-support';
 import 'reflect-metadata';
 import { type RunnerCapability, transcriptReadSchema } from '@oppenheimer/shared/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -22,11 +23,11 @@ const OTHER_HOST = 'e1d7f503-4152-4d6e-9f70-8192a3b4c5d6';
 const SESSION = '3f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40';
 
 function harness(withLink: boolean, capabilities: RunnerCapability[] = ['transcript.read']) {
-  const link = {
+  const link = runnerLinkFake({
     hostId: HOST,
     capabilities,
     send: vi.fn().mockReturnValue(true),
-  } as unknown as RunnerLink;
+  });
   const links: LinkRegistryPort = {
     register: vi.fn(),
     unregister: vi.fn(),

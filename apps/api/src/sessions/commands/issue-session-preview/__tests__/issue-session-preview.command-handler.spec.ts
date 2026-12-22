@@ -3,7 +3,7 @@ import type { CacheService } from '@oppenheimer/backend-cache';
 import { AppError } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { HostAccessPort } from '../../../../hosts/application/host-access.port';
+import { hostAccessFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
 import { HostErrors } from '../../../../hosts/domain/hosts.errors';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import { AttachTicketFactory } from '../../../application/attach-ticket.factory';
@@ -51,7 +51,7 @@ describe('IssueSessionPreviewCommandHandler', () => {
     settings = { 'relay.previewBaseUrl': BASE };
     handler = new IssueSessionPreviewCommandHandler(
       new SessionLoaderResolver(sessions),
-      hosts as unknown as HostAccessPort,
+      hostAccessFake(hosts),
       new AttachTicketFactory(cache as unknown as CacheService),
       { get: (key: string) => settings[key] } as unknown as ConfigService,
     );

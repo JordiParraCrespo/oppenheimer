@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import type { OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource, type EntityManager, type QueryRunner } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { SessionCheckoutOrmEntity } from '../database/session-checkout.orm-entity';
 import { WorkSessionOrmEntity } from '../database/work-session.orm-entity';
 import { WorkSessionRepository } from '../database/work-session.repository';
@@ -27,11 +27,11 @@ describe('sessions: erasing a workspace (integration)', () => {
   let userId: string;
 
   const outbox = () =>
-    ({
+    outboxServiceFake({
       transaction: (work: (manager: EntityManager) => Promise<unknown>) =>
         dataSource.transaction(work),
       stageEvents: async () => undefined,
-    }) as unknown as OutboxService;
+    });
 
   const session = () =>
     WorkSessionEntity.request({

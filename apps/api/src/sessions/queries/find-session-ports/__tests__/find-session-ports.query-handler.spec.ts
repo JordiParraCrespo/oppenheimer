@@ -1,12 +1,10 @@
 import { Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { HostAccessPort } from '../../../../hosts/application/host-access.port';
+import { hostAccessFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
+import { sessionPortsFake } from '../../../__tests__/sessions-ports.spec-support';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
-import type {
-  SessionPortsOutcome,
-  SessionPortsPort,
-} from '../../../application/session-ports.port';
+import type { SessionPortsOutcome } from '../../../application/session-ports.port';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { FindSessionPortsQuery } from '../find-session-ports.query';
 import { FindSessionPortsQueryHandler } from '../find-session-ports.query-handler';
@@ -45,8 +43,8 @@ describe('FindSessionPortsQueryHandler', () => {
     ports = { list: vi.fn(async () => outcome) };
     handler = new FindSessionPortsQueryHandler(
       new SessionLoaderResolver(sessions),
-      { assertUsable: vi.fn().mockResolvedValue({}) } as unknown as HostAccessPort,
-      ports as unknown as SessionPortsPort,
+      hostAccessFake({ assertUsable: vi.fn().mockResolvedValue({}) }),
+      sessionPortsFake(ports),
     );
   });
 

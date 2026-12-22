@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { GithubTokenRepositoryPort } from '../../../database/github-token.repository.port';
-import type { GithubUserGrantRepositoryPort } from '../../../database/github-user-grant.repository.port';
+import {
+  githubTokenRepositoryFake,
+  githubUserGrantRepositoryFake,
+} from '../../../__tests__/github-ports.spec-support';
 import { GithubTokenMapper } from '../../../github-token.mapper';
 import { FindGithubUserIdsQuery } from '../find-github-user-ids.query';
 import { FindGithubUserIdsQueryHandler } from '../find-github-user-ids.query-handler';
@@ -11,12 +13,12 @@ import { FindGithubUserIdsQueryHandler } from '../find-github-user-ids.query-han
  * comment is their agent's own.
  */
 function handler(grant: number | null, tokens: number[]) {
-  const grants = {
+  const grants = githubUserGrantRepositoryFake({
     findByUserId: vi.fn().mockResolvedValue(grant === null ? null : { githubUserId: grant }),
-  } as unknown as GithubUserGrantRepositoryPort;
-  const store = {
+  });
+  const store = githubTokenRepositoryFake({
     findOwn: vi.fn().mockResolvedValue(tokens.map((githubUserId) => ({ githubUserId }))),
-  } as unknown as GithubTokenRepositoryPort;
+  });
   return {
     run: new FindGithubUserIdsQueryHandler(grants, store, new GithubTokenMapper()),
     grants,

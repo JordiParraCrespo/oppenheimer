@@ -5,8 +5,14 @@
  * pass on rather than a throw. The wake that dispatches it is
  * `bot-whatsapp-wake.integration.spec.ts`.
  */
+
+import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import {
+  whatsappAccountRepositoryFake,
+  whatsappDeviceFake,
+  whatsappMessageRepositoryFake,
+} from '../../../__tests__/whatsapp-ports.spec-support';
 import 'reflect-metadata';
-import type { CommandBus } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
@@ -121,11 +127,11 @@ function setup(opts: {
     ),
   };
   const handler = new TranscribeWhatsappVoiceNoteCommandHandler(
-    accounts as WhatsappAccountRepositoryPort,
-    messages as WhatsappMessageRepositoryPort,
-    device as WhatsappDevicePort,
+    whatsappAccountRepositoryFake(accounts),
+    whatsappMessageRepositoryFake(messages),
+    whatsappDeviceFake(device),
     new OggOpusVoiceNoteDecoderAdapter(),
-    commandBus as unknown as CommandBus,
+    commandBusFake(commandBus.execute),
   );
   const run = () =>
     handler.execute(

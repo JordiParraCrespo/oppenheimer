@@ -1,5 +1,6 @@
 import { type BotTurnRequest, FakeBotEngine } from '@oppenheimer/backend-agents';
 import type { CacheService } from '@oppenheimer/backend-cache';
+import { botModelAccessResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { BOT_SUGGESTER_PROMPT, type SuggestionMessage } from '../../domain/bot-suggestion.policy';
 import { BotCompletionResolver } from '../bot-completion.resolver';
 import type { BotModelAccessResolver } from '../bot-model-access.resolver';
@@ -41,7 +42,7 @@ function setup(options: { target?: boolean; answer?: string; fails?: boolean } =
     ),
   } satisfies Pick<BotModelAccessResolver, 'ownModel'>;
   const resolver = new BotSuggestionResolver(
-    access as unknown as BotModelAccessResolver,
+    botModelAccessResolverFake(access),
     new BotCompletionResolver(engine, { recordCall, findForBot: vi.fn() }),
     cache as unknown as CacheService,
   );

@@ -5,6 +5,7 @@ import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CredentialIssuanceResolver } from '../../../../auth/application/credential-issuance.resolver';
 import type { CredentialOwnerPort } from '../../../../auth/application/credential-owner.port';
+import { hostPairingTokenRepositoryFake } from '../../../__tests__/hosts-ports.spec-support';
 import type { HostPairingTokenRepositoryPort } from '../../../database/host-pairing-token.repository.port';
 import { HostPairingTokenEntity } from '../../../domain/host-pairing-token.entity';
 import { hashPairingTokenSecret } from '../../../domain/pairing-token-secret.factory';
@@ -70,7 +71,7 @@ describe('MintPairingTokenCommandHandler', () => {
       })),
     };
     handler = new MintPairingTokenCommandHandler(
-      tokens as HostPairingTokenRepositoryPort,
+      hostPairingTokenRepositoryFake(tokens),
       release as RunnerReleaseConfig,
       config,
       new CredentialIssuanceResolver(owners, new CapabilitiesService({ email_delivery: true })),
@@ -165,7 +166,7 @@ describe('MintPairingTokenCommandHandler', () => {
 
   it('honours a deployment’s own lifetime, in the expiry and in the refusal', async () => {
     handler = new MintPairingTokenCommandHandler(
-      tokens as HostPairingTokenRepositoryPort,
+      hostPairingTokenRepositoryFake(tokens),
       release as RunnerReleaseConfig,
       configWith({ 'hosts.pairingTokenTtlSeconds': 900 }),
       new CredentialIssuanceResolver(owners, new CapabilitiesService({ email_delivery: true })),

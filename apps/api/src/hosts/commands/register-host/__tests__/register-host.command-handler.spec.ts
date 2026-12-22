@@ -1,6 +1,10 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  hostPairingTokenRepositoryFake,
+  hostRepositoryFake,
+} from '../../../__tests__/hosts-ports.spec-support';
 import type { HostRepositoryPort } from '../../../database/host.repository.port';
 import type { HostPairingTokenRepositoryPort } from '../../../database/host-pairing-token.repository.port';
 import { HostEntity } from '../../../domain/host.entity';
@@ -135,8 +139,8 @@ describe('RegisterHostCommandHandler', () => {
       releaseBaseUrl: 'https://releases.example.com',
     };
     handler = new RegisterHostCommandHandler(
-      hosts as HostRepositoryPort,
-      tokens as HostPairingTokenRepositoryPort,
+      hostRepositoryFake(hosts),
+      hostPairingTokenRepositoryFake(tokens),
       new HostMapper(),
       release as RunnerReleaseConfig,
     );

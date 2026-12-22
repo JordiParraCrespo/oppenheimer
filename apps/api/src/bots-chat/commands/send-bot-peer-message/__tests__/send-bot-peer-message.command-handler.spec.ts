@@ -2,13 +2,12 @@ import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { BotPeerMessageEvent } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
+import { modelProviderCredentialRepositoryFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
-import type { ModelProviderCredentialRepositoryPort } from '../../../../bots/database/model-provider-credential.repository.port';
 import { BotEntity } from '../../../../bots/domain/bot.entity';
-import type {
-  BotPeerImagesResolver,
-  BotPeerImagesResult,
-} from '../../../application/bot-peer-images.resolver';
+import { botTurnRepositoryFake } from '../../../__tests__/bot-chat-ports.spec-support';
+import { botPeerImagesResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
+import type { BotPeerImagesResult } from '../../../application/bot-peer-images.resolver';
 import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
 import type { BotChainState, BotChainVerdict } from '../../../domain/bot-chain.policy';
 import type { BotMessageEntity } from '../../../domain/bot-message.entity';
@@ -74,9 +73,9 @@ function setup(
   const lookup: BotLookupPort = {
     bot: vi.fn(async (_scope: AccessScope, id: string) => (id === ada.id ? ada : grace)),
   };
-  const credentials = {
+  const credentials = modelProviderCredentialRepositoryFake({
     findOne: vi.fn(async () => ((options.key ?? true) ? Some({}) : None)),
-  } as unknown as ModelProviderCredentialRepositoryPort;
+  });
   let verdict: BotChainVerdict | undefined;
   const enqueueFromBot = vi.fn(
     async (
@@ -102,9 +101,9 @@ function setup(
   const handler = new SendBotPeerMessageCommandHandler(
     lookup,
     credentials,
-    turns as unknown as BotTurnRepositoryPort,
+    botTurnRepositoryFake(turns),
     stream,
-    images as unknown as BotPeerImagesResolver,
+    botPeerImagesResolverFake(images),
   );
   const send = (
     content: string,

@@ -7,21 +7,23 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
-import type { ScopeResolverPort } from '@oppenheimer/backend-authz';
 import type { CacheService } from '@oppenheimer/backend-cache';
 import { Some } from 'oxide.ts';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
-import type { AbilityPort } from '../../auth/application/ability.port';
+import { scopeResolverFake } from '../../__tests__/platform-fakes.spec-support';
+import { abilityFake } from '../../auth/__tests__/auth-ports.spec-support';
 import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
-import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-evaluator.port';
-import type { RepositoryAccessPort } from '../../github/application/repository-access.port';
-import type { HostAccessPort } from '../../hosts/application/host-access.port';
+import { flagEvaluatorFake } from '../../feature-flags/__tests__/feature-flags-ports.spec-support';
+import { repositoryAccessFake } from '../../github/__tests__/github-ports.spec-support';
+import {
+  hostAccessFake,
+  hostKeyFake,
+  hostRepositoryFake,
+} from '../../hosts/__tests__/hosts-ports.spec-support';
 import { HostAssertionResolver } from '../../hosts/application/host-assertion.resolver';
-import type { HostKeyPort } from '../../hosts/application/host-key.port';
 import type { HostPresencePort } from '../../hosts/application/host-presence.port';
 import type { HostRemoteControlPort } from '../../hosts/application/host-remote-control.port';
-import type { HostRepositoryPort } from '../../hosts/database/host.repository.port';
 import { HostEntity } from '../../hosts/domain/host.entity';
 import { keyFingerprint } from '../../hosts/infrastructure/host-assertion.util';
 import { InProcessLinkReplies } from '../../links/infrastructure/in-process-link-replies.adapter';
@@ -158,9 +160,9 @@ async function boot(): Promise<World> {
       issuedVerified: true,
     },
   });
-  const hosts = {
+  const hosts = hostRepositoryFake({
     findOneByIdForMachine: vi.fn().mockResolvedValue(Some(host)),
-  } as unknown as HostRepositoryPort;
+  });
   const tickets = new Map<string, AttachTicket>();
   const cache = {
     setIfAbsent: vi.fn().mockResolvedValue(true),
@@ -225,8 +227,8 @@ async function boot(): Promise<World> {
     new RelayEventsProcessor(events, presence, reconciliation, remoteControl),
     new CredentialsProcessor(
       lookup,
-      { mintRepositoryToken: vi.fn() } as unknown as RepositoryAccessPort,
-      { publicKeyOf: vi.fn() } as unknown as HostKeyPort,
+      repositoryAccessFake({ mintRepositoryToken: vi.fn() }),
+      hostKeyFake({ publicKeyOf: vi.fn() }),
       owners,
     ),
     {} as SessionSpawnProcessor,
@@ -243,22 +245,22 @@ async function boot(): Promise<World> {
     registry,
     workspaces_,
     config,
-    { resolve: vi.fn().mockResolvedValue({}) } as unknown as ScopeResolverPort,
-    { assertUsable: vi.fn().mockResolvedValue({ probedTools: null }) } as HostAccessPort,
+    scopeResolverFake({ resolve: vi.fn().mockResolvedValue({}) }),
+    hostAccessFake({ assertUsable: vi.fn().mockResolvedValue({ probedTools: null }) }),
     owners,
-    { forRequest: vi.fn() } as unknown as AbilityPort,
+    abilityFake({ forRequest: vi.fn() }),
     // The direct path (`product/design/runner/direct-terminal-path.md`) stays off here: this suite proves the relay's.
-    { isEnabled: () => false } as unknown as FlagEvaluatorPort,
+    flagEvaluatorFake({ isEnabled: () => false }),
   );
   const desktops = new DesktopAttachGateway(
     cache,
     registry,
     workspaces_,
     config,
-    { resolve: vi.fn().mockResolvedValue({}) } as unknown as ScopeResolverPort,
-    { assertUsable: vi.fn().mockResolvedValue({ probedTools: null }) } as HostAccessPort,
+    scopeResolverFake({ resolve: vi.fn().mockResolvedValue({}) }),
+    hostAccessFake({ assertUsable: vi.fn().mockResolvedValue({ probedTools: null }) }),
     owners,
-    { isEnabled: () => true } as unknown as FlagEvaluatorPort,
+    flagEvaluatorFake({ isEnabled: () => true }),
   );
   new RelayUpgradeGateway({} as never, runners, browsers, desktops).mount(server);
 

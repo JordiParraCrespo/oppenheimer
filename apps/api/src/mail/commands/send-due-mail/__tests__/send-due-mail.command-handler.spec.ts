@@ -1,8 +1,11 @@
 import { Logger } from '@nestjs/common';
 import { AppError } from '@oppenheimer/backend-core';
 import type { MailPlan } from '@oppenheimer/shared';
-import type { GmailCallResolver } from '../../../application/gmail-call.resolver';
-import type { MailComposeResolver } from '../../../application/mail-compose.resolver';
+import {
+  gmailCallResolverFake,
+  mailComposeResolverFake,
+} from '../../../__tests__/mail-collaborators.spec-support';
+import { gmailProviderFake } from '../../../__tests__/mail-ports.spec-support';
 import type { MailSendRepositoryPort } from '../../../database/mail-send.repository.port';
 import { GmailConnectionEntity } from '../../../domain/gmail-connection.entity';
 import { MailErrors } from '../../../domain/mail.errors';
@@ -88,16 +91,12 @@ function setup(due: MailSendEntity[]) {
     messageId: `g-${plan.subject}`,
     threadId: 't1',
   }));
-  const gmail = {
+  const gmail = gmailCallResolverFake({
     activeConnection: vi.fn(async () => CONNECTION),
     call: async <T>(_c: unknown, run: (p: GmailProviderPort, g: unknown) => Promise<T>) =>
-      run({} as GmailProviderPort, {}),
-  } as unknown as GmailCallResolver;
-  const handler = new SendDueMailCommandHandler(
-    gmail,
-    { deliver } as unknown as MailComposeResolver,
-    sends,
-  );
+      run(gmailProviderFake(), {}),
+  });
+  const handler = new SendDueMailCommandHandler(gmail, mailComposeResolverFake({ deliver }), sends);
   const tick = () => handler.execute(new SendDueMailCommand({ now: new Date() }));
   return { tick, sends, deliver };
 }

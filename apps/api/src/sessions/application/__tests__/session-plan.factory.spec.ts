@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { repositoryAccessFake } from '../../../github/__tests__/github-ports.spec-support';
+import { projectLookupFake } from '../../../projects/__tests__/projects-ports.spec-support';
 import { SessionCheckoutEntity } from '../../domain/session-checkout.entity';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
 import { SessionPlanFactory } from '../session-plan.factory';
@@ -45,8 +47,8 @@ function checkout(sessionId: string, githubRepoId: string, directoryName: string
 
 describe('SessionPlanFactory.cwdCheckoutIdFor', () => {
   const factory = new SessionPlanFactory(
-    {} as never /* repository access: not reached by this method */,
-    {} as never /* project lookup: likewise */,
+    repositoryAccessFake() /* repository access: not reached by this method */,
+    projectLookupFake() /* project lookup: likewise */,
   );
 
   it('refuses to launch the agent in a repository this session does not check out', () => {

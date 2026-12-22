@@ -1,11 +1,11 @@
+import { commandBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { scopeResolverFake } from '../../../__tests__/platform-fakes.spec-support';
+import { workspaceLookupFake } from '../../../organizations/__tests__/organizations-ports.spec-support';
 import 'reflect-metadata';
-import type { CommandBus } from '@nestjs/cqrs';
-import type { ScopeResolverPort } from '@oppenheimer/backend-authz';
 
 import type { SessionSpawnMessage } from '@oppenheimer/shared/protocol';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
-import type { WorkspaceLookupPort } from '../../../organizations/application/workspace-lookup.port';
 import { workSessionRepositoryFake } from '../../__tests__/session-repository.spec-support';
 import type { CreateSessionCommand } from '../../commands/create-session/create-session.command';
 import { SessionCheckoutEntity } from '../../domain/session-checkout.entity';
@@ -68,15 +68,15 @@ function harness(rows: WorkSessionEntity[], runningChildren = 0) {
     },
     countRunningChildrenForMachine: async () => runningChildren,
   });
-  const scopes = {
+  const scopes = scopeResolverFake({
     resolve: vi.fn(async () => ({ userId: 'owner', organizationId: 'org' })),
-  } as unknown as ScopeResolverPort;
-  const workspaces = { isMember: vi.fn(async () => true) } as unknown as WorkspaceLookupPort;
+  });
+  const workspaces = workspaceLookupFake({ isMember: vi.fn(async () => true) });
   const execute = vi.fn(async (_command: CreateSessionCommand) => ({
     sessionId: 'child',
     hints: [],
   }));
-  const bus = { execute } as unknown as CommandBus;
+  const bus = commandBusFake(execute);
   return { execute, resolver: new SessionSpawnResolver(sessions, scopes, workspaces, bus) };
 }
 

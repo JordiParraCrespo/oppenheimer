@@ -1,4 +1,4 @@
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { describe, expect, it, vi } from 'vitest';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
 import { FireDueSchedulesCommand } from '../commands/fire-due-schedules/fire-due-schedules.command';
@@ -14,6 +14,7 @@ import { AutomationEntity } from '../domain/automation.entity';
 import type { WorkspaceLimits } from '../domain/automation-limits.policy';
 import type { AutomationRunEntity } from '../domain/automation-run.entity';
 import { triggerFromInput } from '../domain/trigger-config.policy';
+import { automationRepositoryFake } from './automations-ports.spec-support';
 
 const now = new Date('2026-09-27T10:00:00Z');
 
@@ -80,7 +81,7 @@ function fakeRepository(
     },
   );
   return {
-    repository: { fireDueSchedules } as unknown as AutomationRepositoryPort,
+    repository: automationRepositoryFake({ fireDueSchedules }),
     fireDueSchedules,
     decisions,
   };
@@ -93,7 +94,7 @@ function handler(repository: AutomationRepositoryPort) {
     }),
     upsert: vi.fn(),
   };
-  const config = { get: () => undefined } as unknown as ConfigService;
+  const config = new ConfigService({});
   return new FireDueSchedulesCommandHandler(
     repository,
     new AutomationLimitsResolver(settings, config),

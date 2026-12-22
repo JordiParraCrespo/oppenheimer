@@ -5,8 +5,10 @@ import type { CloudRunsPort } from '../../../../cloud-agents/application/cloud-r
 import { CloudAgentErrors } from '../../../../cloud-agents/domain/cloud-agents.errors';
 import { ProjectEntity } from '../../../../projects/domain/project.entity';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
-import type { SessionNamingResolver } from '../../../application/session-naming.resolver';
-import type { SessionPlanFactory } from '../../../application/session-plan.factory';
+import {
+  sessionNamingResolverFake,
+  sessionPlanFactoryFake,
+} from '../../../__tests__/sessions-collaborators.spec-support';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import type { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { StartCloudSessionCommand } from '../start-cloud-session.command';
@@ -49,17 +51,17 @@ function setup(launch: CloudRunsPort['launch'], existing?: WorkSessionEntity) {
     createIfUnclaimed: async (session) => ({ session, created: true, refused: null }),
   });
   const runs: CloudRunsPort = { launch: vi.fn(launch), read: vi.fn() };
-  const plan = {
+  const plan = sessionPlanFactoryFake({
     resolveProject: vi.fn().mockResolvedValue(project),
     cloudSourceOf: vi.fn().mockResolvedValue({
       repositoryUrl: 'https://github.com/acme/api',
       startingRef: 'main',
     }),
-  } as unknown as SessionPlanFactory;
-  const naming = {
+  });
+  const naming = sessionNamingResolverFake({
     propose: vi.fn().mockResolvedValue(null),
     record: vi.fn(),
-  } as unknown as SessionNamingResolver;
+  });
   const handler = new StartCloudSessionCommandHandler(sessions, runs, plan, naming);
   return { handler, sessions, runs };
 }

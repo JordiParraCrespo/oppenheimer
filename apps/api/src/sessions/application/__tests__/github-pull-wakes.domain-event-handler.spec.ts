@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { workSessionRepositoryFake } from '../../__tests__/session-repository.spec-support';
+import { sessionOwnerGithubResolverFake } from '../../__tests__/sessions-collaborators.spec-support';
+import { sessionWakesFake } from '../../__tests__/sessions-ports.spec-support';
 import type { WorkSessionEntity } from '../../domain/work-session.entity';
 import { GithubPullWakesDomainEventHandler } from '../event-handlers/github-pull-wakes.domain-event-handler';
-import type { SessionOwnerGithubResolver } from '../session-owner-github.resolver';
-import type { SessionWakesPort } from '../session-wakes.port';
 
 /**
  * A GitHub event on a pull request wakes each open session in its workspace
@@ -23,10 +23,10 @@ function harness(watching: string[], ownerIds: string[] = ['5101']) {
           }) as unknown as WorkSessionEntity,
       ),
   });
-  const wakes = { schedule: vi.fn().mockResolvedValue(undefined) } as unknown as SessionWakesPort;
-  const owners = {
+  const wakes = sessionWakesFake({ schedule: vi.fn().mockResolvedValue(undefined) });
+  const owners = sessionOwnerGithubResolverFake({
     idsOf: vi.fn().mockResolvedValue(ownerIds),
-  } as unknown as SessionOwnerGithubResolver;
+  });
   return {
     handler: new GithubPullWakesDomainEventHandler(sessions, wakes, owners),
     sessions,

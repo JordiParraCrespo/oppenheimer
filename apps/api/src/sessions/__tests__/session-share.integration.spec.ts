@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import type { OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource, type EntityManager } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { SessionCheckoutOrmEntity } from '../database/session-checkout.orm-entity';
 import { SessionShareOrmEntity } from '../database/session-share.orm-entity';
 import { SessionShareRepository } from '../database/session-share.repository';
@@ -30,11 +30,11 @@ describe('sessions: sharing a session (integration)', () => {
   let userId: string;
 
   const outbox = () =>
-    ({
+    outboxServiceFake({
       transaction: (work: (manager: EntityManager) => Promise<unknown>) =>
         dataSource.transaction(work),
       stageEvents: async () => undefined,
-    }) as unknown as OutboxService;
+    });
 
   async function liveSession(): Promise<WorkSessionEntity> {
     const work = WorkSessionEntity.request({

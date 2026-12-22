@@ -1,5 +1,10 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
+import {
+  botMessageRepositoryFake,
+  botTurnRepositoryFake,
+} from '../../../__tests__/bot-chat-ports.spec-support';
+import { botSuggestionResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotSuggestionResolver } from '../../../application/bot-suggestion.resolver';
 import type { BotMessageRepositoryPort } from '../../../database/bot-message.repository.port';
 import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
@@ -38,9 +43,9 @@ function setup(options: { recent?: SuggestionMessage[]; running?: boolean } = {}
   } satisfies Pick<BotSuggestionResolver, 'suggest'>;
   const handler = new FindBotSuggestionQueryHandler(
     lookup,
-    turns as unknown as BotTurnRepositoryPort,
-    messages as unknown as BotMessageRepositoryPort,
-    suggestions as unknown as BotSuggestionResolver,
+    botTurnRepositoryFake(turns),
+    botMessageRepositoryFake(messages),
+    botSuggestionResolverFake(suggestions),
   );
   const run = () => handler.execute(new FindBotSuggestionQuery(scope, 'bot-1'));
   return { run, messages, suggestions, bot };

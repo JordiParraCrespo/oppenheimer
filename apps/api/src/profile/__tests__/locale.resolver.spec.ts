@@ -1,6 +1,7 @@
 import { I18nService } from '@oppenheimer/backend-i18n';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { userRepositoryFake } from '../../users/__tests__/users-ports.spec-support';
 import { LocaleResolver } from '../application/locale.resolver';
 import { UserSettingsEntity } from '../domain/user-settings.entity';
 
@@ -15,7 +16,7 @@ function resolver(saved: UserSettingsEntity | null, userId: string | null = 'use
   const users = {
     findOneByEmail: vi.fn().mockResolvedValue(userId ? Some({ id: userId }) : None),
   };
-  return new LocaleResolver(i18n, settings as never, users as never);
+  return new LocaleResolver(i18n, settings as never, userRepositoryFake(users));
 }
 
 function savedIn(locale: 'en' | 'es'): UserSettingsEntity {

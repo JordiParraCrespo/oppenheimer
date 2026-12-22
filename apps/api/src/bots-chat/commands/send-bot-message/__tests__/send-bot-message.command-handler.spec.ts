@@ -2,10 +2,23 @@ import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { botDefaultModel, botFormSpecSchema, type Scope } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
-import type { BotLookupResolver } from '../../../../bots/application/bot-lookup.resolver';
-import type { ModelProviderCredentialRepositoryPort } from '../../../../bots/database/model-provider-credential.repository.port';
+import { botLookupResolverFake } from '../../../../bots/__tests__/bots-collaborators.spec-support';
+import {
+  modelProviderCredentialRepositoryFake,
+  providerKeySealerFake,
+} from '../../../../bots/__tests__/bots-ports.spec-support';
 import { BotEntity } from '../../../../bots/domain/bot.entity';
-import type { ProviderKeySealerPort } from '../../../../bots/infrastructure/provider-key-sealer.port';
+import {
+  botApprovalRepositoryFake,
+  botAttachmentRepositoryFake,
+  botFormRepositoryFake,
+  botQuestionRepositoryFake,
+  botTurnRepositoryFake,
+} from '../../../__tests__/bot-chat-ports.spec-support';
+import {
+  botGoalResolverFake,
+  botLoopResolverFake,
+} from '../../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotGoalResolver } from '../../../application/bot-goal.resolver';
 import type { BotLoopResolver } from '../../../application/bot-loop.resolver';
 import { BotMessageAttachmentsResolver } from '../../../application/bot-message-attachments.resolver';
@@ -92,7 +105,7 @@ function setup(
   const credentials = {
     findOne: vi.fn(async () => ((options.key ?? true) ? Some({}) : None)),
   };
-  const sealer = { isConfigured: () => options.sealer ?? true } as ProviderKeySealerPort;
+  const sealer = providerKeySealerFake({ isConfigured: () => options.sealer ?? true });
   const stream: BotStreamPort = { publish: vi.fn(async () => undefined), subscribe: vi.fn() };
   const card = BotApprovalEntity.request({
     organizationId: bot.organizationId,
@@ -141,21 +154,21 @@ function setup(
     saveTransition: vi.fn(async () => !options.lost),
   } satisfies Partial<BotFormRepositoryPort>;
   const handler = new SendBotMessageCommandHandler(
-    { bot: async () => bot } as unknown as BotLookupResolver,
-    credentials as unknown as ModelProviderCredentialRepositoryPort,
+    botLookupResolverFake({ bot: async () => bot }),
+    modelProviderCredentialRepositoryFake(credentials),
     sealer,
     stream,
     new BotWaitingCardResolver(
-      approvals as unknown as BotApprovalRepositoryPort,
-      questions as unknown as BotQuestionRepositoryPort,
-      forms as unknown as BotFormRepositoryPort,
+      botApprovalRepositoryFake(approvals),
+      botQuestionRepositoryFake(questions),
+      botFormRepositoryFake(forms),
       stream,
     ),
-    new BotMessageAttachmentsResolver(attachments as unknown as BotAttachmentRepositoryPort),
+    new BotMessageAttachmentsResolver(botAttachmentRepositoryFake(attachments)),
     new BotSentTurnResolver(
-      turns as unknown as BotTurnRepositoryPort,
-      goals as unknown as BotGoalResolver,
-      loops as unknown as BotLoopResolver,
+      botTurnRepositoryFake(turns),
+      botGoalResolverFake(goals),
+      botLoopResolverFake(loops),
     ),
   );
   const upload = () => {

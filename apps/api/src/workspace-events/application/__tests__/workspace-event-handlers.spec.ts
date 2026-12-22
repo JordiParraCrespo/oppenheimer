@@ -1,6 +1,6 @@
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
-import type { AutomationRunRepositoryPort } from '../../../automations/database/automation-run.repository.port';
+import { automationRunRepositoryFake } from '../../../automations/__tests__/automations-ports.spec-support';
 import type { AutomationRunEntity } from '../../../automations/domain/automation-run.entity';
 import { AutomationRunChangesDomainEventHandler } from '../event-handlers/automation-run-changes.domain-event-handler';
 import { BotApprovalChangesDomainEventHandler } from '../event-handlers/bot-approval-changes.domain-event-handler';
@@ -48,9 +48,9 @@ describe('SessionChangesDomainEventHandler', () => {
 describe('AutomationRunChangesDomainEventHandler', () => {
   const run = { id: 'run-1', organizationId: 'org-1', automationId: 'auto-1' };
   function setup(found: Partial<AutomationRunEntity> | null) {
-    const runs = {
+    const runs = automationRunRepositoryFake({
       findOneBySessionForSystem: vi.fn().mockResolvedValue(found ? Some(found) : None),
-    } as unknown as AutomationRunRepositoryPort;
+    });
     const events = bus();
     return { runs, events, handler: new AutomationRunChangesDomainEventHandler(events, runs) };
   }

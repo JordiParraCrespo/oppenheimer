@@ -1,8 +1,9 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { profileAuthGatewayFake } from '../../../__tests__/profile-collaborators.spec-support';
+import { sessionReaderFake } from '../../../__tests__/profile-ports.spec-support';
 import type { OwnedSession, SessionReaderPort } from '../../../database/session.repository.port';
-import type { ProfileAuthGateway } from '../../../infrastructure/profile-auth.gateway';
 import { RevokeSessionCommand } from '../revoke-session.command';
 import { RevokeSessionCommandHandler } from '../revoke-session.command-handler';
 
@@ -36,8 +37,8 @@ describe('RevokeSessionCommandHandler', () => {
     sessions = { findOneById: vi.fn().mockResolvedValue(Some(OWNED)) };
     profileAuth = { revokeSession: vi.fn().mockResolvedValue(undefined) };
     service = new RevokeSessionCommandHandler(
-      sessions as SessionReaderPort,
-      profileAuth as unknown as ProfileAuthGateway,
+      sessionReaderFake(sessions),
+      profileAuthGatewayFake(profileAuth),
     );
   });
 
@@ -61,7 +62,7 @@ describe('RevokeSessionCommandHandler', () => {
   });
 
   it('reports an unknown session as not found', async () => {
-    sessions.findOneById = vi.fn().mockResolvedValue(None);
+    vi.mocked(sessions.findOneById).mockResolvedValue(None);
 
     const error = await service.execute(command()).catch((e) => e as AppError);
 
@@ -69,7 +70,7 @@ describe('RevokeSessionCommandHandler', () => {
   });
 
   it('reports someone else’s session as not found, not forbidden', async () => {
-    sessions.findOneById = vi.fn().mockResolvedValue(Some({ ...OWNED, userId: 'someone-else' }));
+    vi.mocked(sessions.findOneById).mockResolvedValue(Some({ ...OWNED, userId: 'someone-else' }));
 
     const error = await service.execute(command()).catch((e) => e as AppError);
 

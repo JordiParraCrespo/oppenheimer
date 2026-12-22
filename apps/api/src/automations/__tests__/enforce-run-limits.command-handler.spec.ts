@@ -1,20 +1,20 @@
 import { Logger } from '@nestjs/common';
-import type { ConfigService } from '@nestjs/config';
-import type { CommandBus } from '@nestjs/cqrs';
+import { ConfigService } from '@nestjs/config';
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { SessionErrors } from '../../sessions/domain/sessions.errors';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
-import type { OwnerScopeResolver } from '../application/owner-scope.resolver';
 import { EnforceRunLimitsCommand } from '../commands/enforce-run-limits/enforce-run-limits.command';
 import { EnforceRunLimitsCommandHandler } from '../commands/enforce-run-limits/enforce-run-limits.command-handler';
-import type { AutomationRepositoryPort } from '../database/automation.repository.port';
-import type {
-  AutomationRunRepositoryPort,
-  LiveRun,
-} from '../database/automation-run.repository.port';
+import type { LiveRun } from '../database/automation-run.repository.port';
 import type { AutomationSettingsRepositoryPort } from '../database/automation-settings.repository.port';
+import { ownerScopeResolverFake } from './automations-collaborators.spec-support';
+import {
+  automationRepositoryFake,
+  automationRunRepositoryFake,
+} from './automations-ports.spec-support';
 
 const now = new Date('2026-09-27T10:00:00Z');
 const HOUR = 60 * 60 * 1000;
@@ -31,20 +31,20 @@ function live(runId: string, automationId: string, hoursAgo: number): LiveRun {
 
 function setup(candidates: LiveRun[]) {
   const findLiveDispatchedBefore = vi.fn(async () => candidates);
-  const runs = { findLiveDispatchedBefore } as unknown as AutomationRunRepositoryPort;
+  const runs = automationRunRepositoryFake({ findLiveDispatchedBefore });
   const findOneByIdForSystem = vi.fn(async (id: string) =>
     id === 'gone' ? None : Some({ id, ownerUserId: 'user-1' }),
   );
-  const automations = { findOneByIdForSystem } as unknown as AutomationRepositoryPort;
+  const automations = automationRepositoryFake({ findOneByIdForSystem });
   const settings: AutomationSettingsRepositoryPort = {
     find: vi.fn(async () => ({ maxRunSeconds: 60 * 60 })),
     upsert: vi.fn(),
   };
-  const config = { get: () => undefined } as unknown as ConfigService;
+  const config = new ConfigService({});
   const resolve = vi.fn(async () => ({ userId: 'user-1' }));
-  const owners = { resolve } as unknown as OwnerScopeResolver;
+  const owners = ownerScopeResolverFake({ resolve });
   const execute = vi.fn(async () => undefined);
-  const commandBus = { execute } as unknown as CommandBus;
+  const commandBus = commandBusFake(execute);
   const handler = new EnforceRunLimitsCommandHandler(
     runs,
     automations,

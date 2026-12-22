@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
+import {
+  pullRequestDirectoryFake,
+  pullRequestListingFake,
+} from '../../../../github/__tests__/github-ports.spec-support';
 import type { OpenPullRequestStretch } from '../../../../github/application/pull-request-access.port';
-import type { PullRequestDirectoryPort } from '../../../../github/application/pull-request-directory.port';
-import type { PullRequestListingPort } from '../../../../github/application/pull-request-listing.port';
+import {
+  pullRequestRepositoryFake,
+  watchedRepositoryRepositoryFake,
+} from '../../../__tests__/pull-requests-ports.spec-support';
 import {
   INSTALLATION,
   ORG,
@@ -10,8 +16,6 @@ import {
   repositoryOf,
 } from '../../../__tests__/stored-pull-request.spec-support';
 import { RepositoryWalkResolver } from '../../../application/repository-walk.resolver';
-import type { PullRequestRepositoryPort } from '../../../database/pull-request.repository.port';
-import type { WatchedRepositoryRepositoryPort } from '../../../database/watched-repository.repository.port';
 import { IDLE_WALK, type RepositoryWalk } from '../../../domain/pull-request-sync.policy';
 import { PullRequestMapper } from '../../../pull-request.mapper';
 import { PullRequestQueueMapper } from '../../../pull-request-queue.mapper';
@@ -74,10 +78,10 @@ function setup(
     ),
   };
   const handler = new ReconcilePullRequestsCommandHandler(
-    watches as unknown as WatchedRepositoryRepositoryPort,
-    pulls as unknown as PullRequestRepositoryPort,
-    directory as unknown as PullRequestDirectoryPort,
-    new RepositoryWalkResolver(listings as unknown as PullRequestListingPort),
+    watchedRepositoryRepositoryFake(watches),
+    pullRequestRepositoryFake(pulls),
+    pullRequestDirectoryFake(directory),
+    new RepositoryWalkResolver(pullRequestListingFake(listings)),
     new PullRequestQueueMapper(new PullRequestMapper()),
   );
   const run = () =>

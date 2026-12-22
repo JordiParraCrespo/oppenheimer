@@ -13,8 +13,6 @@ import { IssueRoutineWebhookCommand } from '../commands/issue-routine-webhook/is
 import { IssueRoutineWebhookCommandHandler } from '../commands/issue-routine-webhook/issue-routine-webhook.command-handler';
 import { ReceiveRoutineWebhookCommand } from '../commands/receive-routine-webhook/receive-routine-webhook.command';
 import { ReceiveRoutineWebhookCommandHandler } from '../commands/receive-routine-webhook/receive-routine-webhook.command-handler';
-import type { AutomationRepositoryPort } from '../database/automation.repository.port';
-import type { AutomationRunRepositoryPort } from '../database/automation-run.repository.port';
 import type {
   AutomationWebhookRepositoryPort,
   IssuedRoutineWebhook,
@@ -25,6 +23,10 @@ import type { AutomationTriggerProps } from '../domain/automation.types';
 import type { AutomationRunEntity } from '../domain/automation-run.entity';
 import { composeRunPrompt, webhookEventViewOf } from '../domain/run-launch.policy';
 import { triggerFromInput } from '../domain/trigger-config.policy';
+import {
+  automationRepositoryFake,
+  automationRunRepositoryFake,
+} from './automations-ports.spec-support';
 
 /**
  * A routine's webhook, end to end through its two handlers: the Routines tab
@@ -112,12 +114,12 @@ function setup(
     findViews: vi.fn(async () => new Map()),
     markReceived: vi.fn(async () => undefined),
   };
-  const automations = {
+  const automations = automationRepositoryFake({
     findOneById: vi.fn(async () => Some(routine)),
     findOneByIdForSystem: vi.fn(async (id: string) => (id === routine.id ? Some(routine) : None)),
-  } as unknown as AutomationRepositoryPort;
+  });
   const fired: AutomationRunEntity[] = [];
-  const runs = {
+  const runs = automationRunRepositoryFake({
     fireUnderCaps: vi.fn(
       async (
         _organizationId: string,
@@ -132,7 +134,7 @@ function setup(
         return { run, runId: run.id, inserted: true };
       },
     ),
-  } as unknown as AutomationRunRepositoryPort;
+  });
   const limits = {
     resolve: vi.fn(async () => ({
       maxRunsPerAutomationHour: options.cap ?? 10,

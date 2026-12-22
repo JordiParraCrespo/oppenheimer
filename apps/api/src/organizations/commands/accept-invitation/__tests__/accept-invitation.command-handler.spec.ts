@@ -1,5 +1,6 @@
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { membershipAccessPolicyFake } from '../../../__tests__/organizations-collaborators.spec-support';
 import { AcceptInvitationCommand } from '../accept-invitation.command';
 import { AcceptInvitationCommandHandler } from '../accept-invitation.command-handler';
 
@@ -59,7 +60,7 @@ describe('AcceptInvitationCommandHandler', () => {
       organizations as never,
       invitations as never,
       members as never,
-      membershipAccess as never,
+      membershipAccessPolicyFake(membershipAccess),
     );
   });
 

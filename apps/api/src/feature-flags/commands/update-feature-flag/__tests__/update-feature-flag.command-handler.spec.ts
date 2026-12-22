@@ -1,5 +1,6 @@
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { flagSegmentRepositoryFake } from '../../../__tests__/feature-flags-ports.spec-support';
 import type {
   FeatureFlagRepositoryPort,
   FlagTransaction,
@@ -38,7 +39,7 @@ describe('UpdateFeatureFlagCommandHandler', () => {
     };
     handler = new UpdateFeatureFlagCommandHandler(
       flags as FeatureFlagRepositoryPort,
-      segments as FlagSegmentRepositoryPort,
+      flagSegmentRepositoryFake(segments),
     );
   });
 

@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { ConfigService } from '@nestjs/config';
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { type BotPermission, botFormSpecSchema } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
+import { commandBusFake, queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import { MarkSlackWorkingCommand } from '../../../../slack/commands/mark-slack-working/mark-slack-working.command';
 import { ReactOnSlackCommand } from '../../../../slack/commands/react-on-slack/react-on-slack.command';
 import { ReplyOnSlackCommand } from '../../../../slack/commands/reply-on-slack/reply-on-slack.command';
@@ -20,12 +21,13 @@ import {
   botMessageRepositoryFake,
   botQuestionRepositoryFake,
   botTurnRepositoryFake,
-  watchUnexpectedCalls,
 } from '../../../__tests__/bot-chat-ports.spec-support';
+import {
+  botModelAccessResolverFake,
+  botPermissionsResolverFake,
+} from '../../../__tests__/bots-chat-collaborators.spec-support';
 import { BotChannelReplyResolver } from '../../../application/bot-channel-reply.resolver';
 import { BotHeldReplyResolver } from '../../../application/bot-held-reply.resolver';
-import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
-import type { BotPermissionsResolver } from '../../../application/bot-permissions.resolver';
 import { BotVoiceReplyResolver } from '../../../application/bot-voice-reply.resolver';
 import type { BotChannelChat } from '../../../database/bot-conversation.repository.port';
 import { BotApprovalEntity } from '../../../domain/bot-approval.entity';
@@ -231,19 +233,19 @@ function setup(
   };
   const voiceReplies = new BotVoiceReplyResolver(
     conversations,
-    {
+    botPermissionsResolverFake({
       forBot: async () => voice.permissions ?? NO_PERMISSIONS,
-    } as unknown as BotPermissionsResolver,
-    {
+    }),
+    botModelAccessResolverFake({
       findBot: async () => ({ permission: voice.preset ?? 'auto' }),
-    } as unknown as BotModelAccessResolver,
-    { execute: async () => voice.speaks ?? true } as unknown as QueryBus,
-    speech as unknown as CommandBus,
+    }),
+    queryBusFake(async () => voice.speaks ?? true),
+    commandBusFake(speech.execute),
   );
   const handler = new DeliverChannelReplyCommandHandler(
     turns,
     messages,
-    new BotChannelReplyResolver(conversations, bus as unknown as CommandBus),
+    new BotChannelReplyResolver(conversations, commandBusFake(bus.execute)),
     new BotHeldReplyResolver(
       turns,
       messages,
@@ -509,7 +511,7 @@ describe('DeliverChannelReplyCommandHandler', () => {
   it('marks the Slack message a turn is on as being worked on, and nothing on another channel', async () => {
     const bus = { execute: vi.fn(async () => undefined) };
     const resolverFor = (chat: BotChannelChat) =>
-      new BotChannelReplyResolver(conversationsAt(chat), bus as unknown as CommandBus);
+      new BotChannelReplyResolver(conversationsAt(chat), commandBusFake(bus.execute));
     await resolverFor(slackChat).started(slack());
     const [sent] = bus.execute.mock.calls[0] as unknown as [MarkSlackWorkingCommand];
     expect(sent).toBeInstanceOf(MarkSlackWorkingCommand);
@@ -841,7 +843,7 @@ describe('BotChannelReplyResolver.react', () => {
     const bus = { execute: vi.fn(async () => answer) };
     const resolver = new BotChannelReplyResolver(
       conversationsAt(chat),
-      bus as unknown as CommandBus,
+      commandBusFake(bus.execute),
     );
     return { bus, resolver };
   }

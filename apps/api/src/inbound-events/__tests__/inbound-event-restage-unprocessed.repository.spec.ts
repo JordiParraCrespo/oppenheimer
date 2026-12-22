@@ -1,7 +1,7 @@
-import type { OutboxService } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import type { DataSource, EntityManager, Repository } from 'typeorm';
 import { describe, expect, it } from 'vitest';
+import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import type { InboundEventOrmEntity } from '../database/inbound-event.orm-entity';
 import { InboundEventRepository } from '../database/inbound-event.repository';
 import type { InboundEventMapper } from '../inbound-event.mapper';
@@ -26,7 +26,7 @@ function harness(
       return [rows, rows.length];
     },
   } as unknown as EntityManager;
-  const outbox = {
+  const outbox = outboxServiceFake({
     transaction: <T>(work: (manager: EntityManager) => Promise<T>) => work(manager),
     stageJob: async (
       _manager: EntityManager,
@@ -34,7 +34,7 @@ function harness(
     ) => {
       staged.push({ queue: params.queue, jobName: params.jobName, payload: params.payload });
     },
-  } as unknown as OutboxService;
+  });
   const repository = new InboundEventRepository(
     {} as DataSource,
     {} as Repository<InboundEventOrmEntity>,

@@ -3,9 +3,11 @@ import {
   type WorkSessionRepositoryFake,
   workSessionRepositoryFake,
 } from '../../../__tests__/session-repository.spec-support';
-import type { SessionNamingResolver } from '../../../application/session-naming.resolver';
-import type { SessionPlanFactory } from '../../../application/session-plan.factory';
-import type { SessionCloudChatRepositoryPort } from '../../../database/session-cloud-chat.repository.port';
+import {
+  sessionNamingResolverFake,
+  sessionPlanFactoryFake,
+} from '../../../__tests__/sessions-collaborators.spec-support';
+import { sessionCloudChatRepositoryFake } from '../../../__tests__/sessions-ports.spec-support';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { RecordCloudEventsCommand } from '../record-cloud-events.command';
@@ -76,9 +78,9 @@ describe('RecordCloudEventsCommandHandler', () => {
     naming = { renameFromConversation: vi.fn().mockResolvedValue(undefined) };
     handler = new RecordCloudEventsCommandHandler(
       sessions,
-      chat as unknown as SessionCloudChatRepositoryPort,
-      plan as unknown as SessionPlanFactory,
-      naming as unknown as SessionNamingResolver,
+      sessionCloudChatRepositoryFake(chat),
+      sessionPlanFactoryFake(plan),
+      sessionNamingResolverFake(naming),
     );
   });
 

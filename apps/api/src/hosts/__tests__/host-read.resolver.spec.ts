@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { linkRegistryFake } from '../../links/__tests__/links-ports.spec-support';
+import { runnerLinkFake } from '../../links/__tests__/runner-link.spec-support';
 import type { LinkRegistryPort, RunnerLink } from '../../links/application/link-registry.port';
 import { HostReadResolver } from '../application/host-read.resolver';
 import { HostUsageRegistry } from '../application/host-usage.registry';
@@ -21,11 +23,11 @@ describe('HostReadResolver', () => {
     const links: Pick<LinkRegistryPort, 'find'> = {
       find: (hostId) =>
         hostId === 'a'
-          ? ({ capabilities: ['session.cloud'] } as Partial<RunnerLink> as RunnerLink)
+          ? runnerLinkFake({ capabilities: ['session.cloud'] } as Partial<RunnerLink>)
           : undefined,
     };
 
-    const reads = await new HostReadResolver(usage, links as LinkRegistryPort).read([
+    const reads = await new HostReadResolver(usage, linkRegistryFake(links)).read([
       presence('a'),
       presence('b'),
     ]);

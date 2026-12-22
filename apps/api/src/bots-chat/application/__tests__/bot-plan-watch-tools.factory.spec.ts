@@ -1,7 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { botPlanWatchResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotPlanWatchResolver } from '../bot-plan-watch.resolver';
 import { BotPlanWatchToolsFactory } from '../bot-plan-watch-tools.factory';
 import type { BotToolContext } from '../bot-tool.factory';
 
@@ -26,7 +26,7 @@ function setup() {
     watch: vi.fn(async () => ({ name: 'Web' })),
     unwatch: vi.fn(async () => true),
   };
-  const factory = new BotPlanWatchToolsFactory(watches as unknown as BotPlanWatchResolver);
+  const factory = new BotPlanWatchToolsFactory(botPlanWatchResolverFake(watches));
   const call = (name: string, input: unknown) => {
     const definition = factory.definitions().find((each) => each.name === name);
     if (!definition) throw new Error(`no tool ${name}`);

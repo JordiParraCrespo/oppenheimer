@@ -1,8 +1,8 @@
+import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
+import { runnerLinkFake } from '../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
-import type { CommandBus } from '@nestjs/cqrs';
 import type { WhatsappInbound, WhatsappMessagesMessage } from '@oppenheimer/shared/protocol';
 import { describe, expect, it, vi } from 'vitest';
-import type { RunnerLink } from '../../links/application/link-registry.port';
 import {
   WHATSAPP_CHATS_FRAMES_PER_MINUTE,
   WHATSAPP_INTAKE_PER_MINUTE,
@@ -40,8 +40,8 @@ function harness() {
         release.push(() => resolve(command.messages.map((m) => m.key))),
       ),
   );
-  const link = { hostId: 'host-1', send: vi.fn().mockReturnValue(true) } as unknown as RunnerLink;
-  const processor = new WhatsappLinkProcessor({ execute } as unknown as CommandBus);
+  const link = runnerLinkFake({ hostId: 'host-1', send: vi.fn().mockReturnValue(true) });
+  const processor = new WhatsappLinkProcessor(commandBusFake(execute));
   return { execute, link, processor, release };
 }
 
@@ -82,8 +82,8 @@ describe('WhatsappLinkProcessor', () => {
       order.push('messages');
       return Promise.resolve((command.messages ?? []).map((m) => m.key));
     });
-    const link = { hostId: 'host-1', send: vi.fn() } as unknown as RunnerLink;
-    const processor = new WhatsappLinkProcessor({ execute } as unknown as CommandBus);
+    const link = runnerLinkFake({ hostId: 'host-1', send: vi.fn() });
+    const processor = new WhatsappLinkProcessor(commandBusFake(execute));
     const moved = processor.onIdentities(link, {
       type: 'whatsapp.identities',
       changes: [{ phone: '34600999888@s.whatsapp.net', at: '2026-11-29T00:00:00Z' }],
@@ -132,8 +132,8 @@ describe('WhatsappLinkProcessor', () => {
   // database write without bound, or a list is never taken again after a burst.
   it('records a chat list frame by frame, up to the minute’s allowance', async () => {
     const execute = vi.fn().mockResolvedValue(undefined);
-    const link = { hostId: 'host-1', send: vi.fn() } as unknown as RunnerLink;
-    const processor = new WhatsappLinkProcessor({ execute } as unknown as CommandBus);
+    const link = runnerLinkFake({ hostId: 'host-1', send: vi.fn() });
+    const processor = new WhatsappLinkProcessor(commandBusFake(execute));
     const now = Date.parse('2026-10-30T10:00:00Z');
     const list = {
       type: 'whatsapp.chats' as const,

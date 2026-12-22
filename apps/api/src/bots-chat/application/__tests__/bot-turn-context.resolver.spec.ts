@@ -1,25 +1,39 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { parseBotSlashCommand } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
+import {
+  botDocumentRepositoryFake,
+  botMemoryFactRepositoryFake,
+  botRepositoryFake,
+  botSkillRepositoryFake,
+  personMemoryRepositoryFake,
+  turnCredentialsFake,
+} from '../../../bots/__tests__/bots-ports.spec-support';
 import type { TurnCredentialsPort } from '../../../bots/application/turn-credentials.port';
-import type { BotRepositoryPort } from '../../../bots/database/bot.repository.port';
-import type { BotDocumentRepositoryPort } from '../../../bots/database/bot-document.repository.port';
-import type { BotMemoryFactRepositoryPort } from '../../../bots/database/bot-memory-fact.repository.port';
-import type { BotSkillRepositoryPort } from '../../../bots/database/bot-skill.repository.port';
-import type { PersonMemoryRepositoryPort } from '../../../bots/database/person-memory.repository.port';
 import { BotSkillEntity } from '../../../bots/domain/bot-skill.entity';
 import type { FlagEvaluatorPort } from '../../../feature-flags/application/flag-evaluator.port';
 import {
   botApprovalRepositoryFake,
   botConversationRepositoryFake,
+  botConversationSummaryRepositoryFake,
   botMessageRepositoryFake,
   botTurnRepositoryFake,
-  watchUnexpectedCalls,
 } from '../../__tests__/bot-chat-ports.spec-support';
+import {
+  botApprovalRequestFactoryFake,
+  botAutoReviewerFactoryFake,
+  botHeldReplyResolverFake,
+  botOwnerPermissionsResolverFake,
+  botOwnerScopeResolverFake,
+  botPermissionsResolverFake,
+  botRuleReviewerFactoryFake,
+  botSubagentRunnerFactoryFake,
+  botTurnOpeningResolverFake,
+} from '../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotChannelChat } from '../../database/bot-conversation.repository.port';
-import type { BotConversationSummaryRepositoryPort } from '../../database/bot-conversation-summary.repository.port';
 import type { BotHostConversationRepositoryPort } from '../../database/bot-host-conversation.repository.port';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
 import type { BotApprovalEntity } from '../../domain/bot-approval.entity';
@@ -35,21 +49,12 @@ import {
 import { offeredWhereTurnRuns } from '../../domain/bot-turn-runtime.policy';
 import { whatsappContactTurn } from '../../domain/bot-whatsapp-turn.policy';
 import type { OwnerHostsPort } from '../../infrastructure/owner-hosts.port';
-import type { BotApprovalRequestFactory } from '../bot-approval-request.factory';
 import { BotApprovalStartedPolicy } from '../bot-approval-started.policy';
-import type { BotAutoReviewerFactory } from '../bot-auto-reviewer.factory';
-import type { BotHeldReplyResolver } from '../bot-held-reply.resolver';
 import { BotModelAccessResolver } from '../bot-model-access.resolver';
-import type { BotOwnerPermissionsResolver } from '../bot-owner-permissions.resolver';
-import type { BotOwnerScopeResolver } from '../bot-owner-scope.resolver';
-import type { BotPermissionsResolver } from '../bot-permissions.resolver';
-import type { BotRuleReviewerFactory } from '../bot-rule-reviewer.factory';
-import type { BotSubagentRunnerFactory } from '../bot-subagent-runner.factory';
 import type { BotToolboxFactory } from '../bot-toolbox.factory';
 import { BotTurnChannelPolicy } from '../bot-turn-channel.policy';
 import { BotTurnContextResolver } from '../bot-turn-context.resolver';
 import { BotTurnHoldPolicy } from '../bot-turn-hold.policy';
-import type { BotTurnOpeningResolver } from '../bot-turn-opening.resolver';
 import { BotVoiceReplyResolver } from '../bot-voice-reply.resolver';
 
 /**
@@ -148,7 +153,7 @@ function setup(
     }),
   );
   const access = new BotModelAccessResolver(
-    { findForTurn: async () => Some(bot) } as unknown as BotRepositoryPort,
+    botRepositoryFake({ findForTurn: async () => Some(bot) }),
     {
       forTurn: async () => ({ apiKey: 'key' }),
       has: async () => true,
@@ -162,29 +167,29 @@ function setup(
   );
   const resolver = new BotTurnContextResolver(
     access,
-    { findAllForTurn: async () => [] } as unknown as BotDocumentRepositoryPort,
-    { findAllForTurn: async () => [] } as unknown as BotMemoryFactRepositoryPort,
-    {
+    botDocumentRepositoryFake({ findAllForTurn: async () => [] }),
+    botMemoryFactRepositoryFake({ findAllForTurn: async () => [] }),
+    botSkillRepositoryFake({
       findAllForTurn: async () => skills,
       markUsed: async () => undefined,
-    } as unknown as BotSkillRepositoryPort,
-    {
+    }),
+    personMemoryRepositoryFake({
       find: async (organizationId: string, userId: string) => ({
         organizationId,
         userId,
         about: userId === 'owner-1' ? (conversation.about ?? '') : 'Not the owner.',
         updatedAt: null,
       }),
-    } as unknown as PersonMemoryRepositoryPort,
+    }),
     watched(
       botMessageRepositoryFake({ findHistory: conversation.findHistory ?? (async () => []) }),
     ),
-    {
+    botConversationSummaryRepositoryFake({
       findForBot: async () => (conversation.summary ? Some(conversation.summary) : None),
-    } as unknown as BotConversationSummaryRepositoryPort,
-    {
+    }),
+    botOwnerScopeResolverFake({
       resolve: async () => (conversation.ownerLeft ? null : owner),
-    } as unknown as BotOwnerScopeResolver,
+    }),
     { hostsOf: vi.fn(hostsOf) },
     turns,
     new BotTurnChannelPolicy(conversations),
@@ -202,26 +207,26 @@ function setup(
       catalog: (_granted: unknown, standing: { onHost?: boolean }) =>
         offered.filter((tool) => offeredWhereTurnRuns(tool.name, standing.onHost === true)),
     } as unknown as BotToolboxFactory,
-    {} as BotApprovalRequestFactory,
-    { heldScopes: async () => new Set() } as unknown as BotOwnerPermissionsResolver,
-    {
+    botApprovalRequestFactoryFake(),
+    botOwnerPermissionsResolverFake({ heldScopes: async () => new Set() }),
+    botTurnOpeningResolverFake({
       resolve: async () => ({
         prompt: opening,
         images: [],
         command: parseBotSlashCommand(opening),
         message: conversation.message ?? null,
       }),
-    } as unknown as BotTurnOpeningResolver,
-    { create: () => ({ run: async () => [] }) } as unknown as BotSubagentRunnerFactory,
-    {
+    }),
+    botSubagentRunnerFactoryFake({ create: () => ({ run: async () => [] }) }),
+    botPermissionsResolverFake({
       forBot: async () => conversation.permissions ?? NO_PERMISSIONS,
-    } as unknown as BotPermissionsResolver,
-    {
+    }),
+    botRuleReviewerFactoryFake({
       create: () => ({ review: async () => ({ effect: 'none' }) }),
-    } as unknown as BotRuleReviewerFactory,
-    {
+    }),
+    botAutoReviewerFactoryFake({
       create: () => ({ review: async () => ({ outcome: 'ask', reason: 'unused' }) }),
-    } as unknown as BotAutoReviewerFactory,
+    }),
     new BotApprovalStartedPolicy(
       watched(
         botApprovalRepositoryFake({
@@ -230,18 +235,21 @@ function setup(
         }),
       ),
     ),
-    new BotTurnHoldPolicy(turns, {
-      keyLeftAfter: async () => false,
-    } as unknown as TurnCredentialsPort),
+    new BotTurnHoldPolicy(
+      turns,
+      turnCredentialsFake({
+        keyLeftAfter: async () => false,
+      }),
+    ),
     new BotVoiceReplyResolver(
       conversations,
-      {} as BotPermissionsResolver,
+      botPermissionsResolverFake(),
       access,
-      { execute: async () => true } as unknown as QueryBus,
-      {} as CommandBus,
+      queryBusFake(async () => true),
+      commandBusFake(),
     ),
     // No answer is held back here (`deliver-channel-reply.command-handler.spec.ts`).
-    { before: async () => null } as unknown as BotHeldReplyResolver,
+    botHeldReplyResolverFake({ before: async () => null }),
     hostConversations,
     { valueOf: () => conversation.engine ?? 'sdk' } as unknown as FlagEvaluatorPort,
   );

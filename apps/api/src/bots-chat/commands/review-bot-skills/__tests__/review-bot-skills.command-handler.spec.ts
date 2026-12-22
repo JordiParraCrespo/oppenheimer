@@ -7,11 +7,12 @@
  * is the policy's spec; whether the model answers well is the eval's.
  */
 
-import type { CommandBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { CreateBotSkillCommand } from '../../../../bots/commands/create-bot-skill/create-bot-skill.command';
 import { UpdateBotSkillCommand } from '../../../../bots/commands/update-bot-skill/update-bot-skill.command';
 import type { BotSkillEntity } from '../../../../bots/domain/bot-skill.entity';
+import { botSkillReviewResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotSkillReviewResolver } from '../../../application/bot-skill-review.resolver';
 import type { SkillReviewPlan } from '../../../domain/bot-skill-review.policy';
 import { ReviewBotSkillsCommand } from '../review-bot-skills.command';
@@ -37,8 +38,8 @@ function setup(plan: SkillReviewPlan, skillsNow: BotSkillEntity[]) {
   } satisfies Pick<BotSkillReviewResolver, 'review' | 'skills'>;
   const bus = { execute: vi.fn(async () => undefined) };
   const handler = new ReviewBotSkillsCommandHandler(
-    reviewer as unknown as BotSkillReviewResolver,
-    bus as unknown as CommandBus,
+    botSkillReviewResolverFake(reviewer),
+    commandBusFake(bus.execute),
   );
   return { handler, bus };
 }

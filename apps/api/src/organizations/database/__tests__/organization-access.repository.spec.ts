@@ -1,7 +1,9 @@
 import { Not } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
+import { outboxServiceFake } from '../../../__tests__/platform-fakes.spec-support';
 import { Session } from '../../../auth/database/session.orm-entity';
 import { AccessGrantOrmEntity } from '../../../authz/database/access-grant.orm-entity';
+import { userRoleRepositoryFake } from '../../../roles/__tests__/roles-ports.spec-support';
 import { OrganizationAccessRepository } from '../organization-access.repository';
 
 function repositoryWith(fallback: { organizationId: string } | null) {
@@ -15,7 +17,10 @@ function repositoryWith(fallback: { organizationId: string } | null) {
     stageEvents: vi.fn().mockResolvedValue(undefined),
   };
   const userRoles = { setRolesForUser: vi.fn().mockResolvedValue(undefined) };
-  const repository = new OrganizationAccessRepository(userRoles as never, outbox as never);
+  const repository = new OrganizationAccessRepository(
+    userRoleRepositoryFake(userRoles),
+    outboxServiceFake(outbox),
+  );
   return { repository, manager, outbox, userRoles };
 }
 

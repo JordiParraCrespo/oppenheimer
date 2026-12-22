@@ -1,8 +1,11 @@
 import type { HostFactsDto } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
-import type { CredentialOwnerPort } from '../../../auth/application/credential-owner.port';
-import type { HostRepositoryPort } from '../../database/host.repository.port';
+import { credentialOwnerFake } from '../../../auth/__tests__/auth-ports.spec-support';
+import {
+  hostMetadataRepositoryFake,
+  hostRepositoryFake,
+} from '../../__tests__/hosts-ports.spec-support';
 import type { HostMetadataRepositoryPort } from '../../database/host-metadata.repository.port';
 import type { HostEntity } from '../../domain/host.entity';
 import type { IpGeolocationPort } from '../../infrastructure/ip-geolocation.port';
@@ -22,16 +25,16 @@ const facts = {
 } satisfies HostFactsDto;
 
 function setup(host: Partial<HostEntity> | null) {
-  const hosts = {
+  const hosts = hostRepositoryFake({
     findOneByIdForMachine: vi.fn().mockResolvedValue(host ? Some(host) : None),
-  } as unknown as HostRepositoryPort;
-  const metadata = {
+  });
+  const metadata = hostMetadataRepositoryFake({
     // The statement answers the pairing check: a host the row belongs to and
     // that is still paired is the only one it writes for.
     recordVitalsIfPaired: vi.fn().mockResolvedValue(host !== null && host.isUnpaired !== true),
     recordInventory: vi.fn().mockResolvedValue([]),
     recordNetwork: vi.fn().mockResolvedValue({ network: {}, movedFrom: null }),
-  } as unknown as HostMetadataRepositoryPort;
+  });
   const geolocation = {
     lookup: vi.fn<IpGeolocationPort['lookup']>().mockResolvedValue({
       countryCode: null,
@@ -47,12 +50,7 @@ function setup(host: Partial<HostEntity> | null) {
     metadata,
     geolocation,
     owners,
-    resolver: new HostPresenceResolver(
-      hosts,
-      metadata,
-      geolocation,
-      owners as unknown as CredentialOwnerPort,
-    ),
+    resolver: new HostPresenceResolver(hosts, metadata, geolocation, credentialOwnerFake(owners)),
   };
 }
 

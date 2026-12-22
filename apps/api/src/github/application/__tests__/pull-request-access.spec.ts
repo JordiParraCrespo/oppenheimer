@@ -3,10 +3,18 @@ import type { CacheService } from '@oppenheimer/backend-cache';
 import { AppError } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
-import type { GithubInstallationRepositoryPort } from '../../database/github-installation.repository.port';
+import {
+  githubAccessResolverFake,
+  githubTokenResolverFake,
+  githubUserGrantResolverFake,
+} from '../../__tests__/github-collaborators.spec-support';
+import {
+  githubAppFake,
+  githubInstallationRepositoryFake,
+  githubPullsFake,
+} from '../../__tests__/github-ports.spec-support';
 import { GithubErrors } from '../../domain/github.errors';
 import { GithubInstallationEntity } from '../../domain/github-installation.entity';
-import type { GithubAppPort } from '../../infrastructure/github-app.port';
 import type { GithubPullsPort } from '../../infrastructure/github-pulls.port';
 import { GithubAccessResolver } from '../github-access.resolver';
 import type { GithubTokenResolver } from '../github-token.resolver';
@@ -109,10 +117,10 @@ function build(
     getOrSet: vi.fn(async (_key: string, _ttl: number, load: () => Promise<unknown>) => load()),
     del: vi.fn(),
   };
-  const installations = {
+  const installations = githubInstallationRepositoryFake({
     findOneById: vi.fn().mockResolvedValue(Some(connected)),
-  } as unknown as GithubInstallationRepositoryPort;
-  const app = {
+  });
+  const app = githubAppFake({
     mintInstallationToken: vi
       .fn()
       .mockResolvedValue({ token: 'ghs_read', expiresAt: new Date(Date.now() + 3_600_000) }),
@@ -125,19 +133,19 @@ function build(
         private: true,
       },
     ]),
-  } as unknown as GithubAppPort;
-  const grants = userGrants as GithubUserGrantResolver;
+  });
+  const grants = githubUserGrantResolverFake(userGrants);
   // The GraphQL read is the queue's: it answers nothing unless a spec gives it
   // something, and a spec about the REST read says so with `BY_REST`.
   const withGraph = { listOpenPullRequests: vi.fn().mockResolvedValue([]), ...pulls };
-  const port = withGraph as unknown as GithubPullsPort;
+  const port = githubPullsFake(withGraph);
   const redis = cache as unknown as CacheService;
   const access = new GithubAccessResolver(
     installations,
     app,
     grants,
     redis,
-    tokens as GithubTokenResolver,
+    githubTokenResolverFake(tokens),
   );
   // One snapshot resolver behind both reads, as the module binds it: the queue
   // and a pull request's own screen share its cache keys and its single flight.
@@ -390,15 +398,15 @@ describe('who the reader is on GitHub', () => {
     tokenLogin: string | null = null,
   ) =>
     new PullRequestDirectoryResolver(
-      {
+      githubInstallationRepositoryFake({
         findAll: vi.fn().mockResolvedValue(installations),
-      } as unknown as GithubInstallationRepositoryPort,
-      {} as GithubAppPort,
-      { loginOf: vi.fn().mockResolvedValue(grantLogin) } as unknown as GithubUserGrantResolver,
+      }),
+      githubAppFake(),
+      githubUserGrantResolverFake({ loginOf: vi.fn().mockResolvedValue(grantLogin) }),
       {} as CacheService,
-      {
+      githubAccessResolverFake({
         tokenLogin: vi.fn().mockResolvedValue(tokenLogin),
-      } as unknown as GithubAccessResolver,
+      }),
     );
 
   const personal = (installedByUserId: string) =>
@@ -486,17 +494,17 @@ describe('one repository of the directory, for the reconciling read', () => {
       return options.healthyLists ?? [listed];
     });
     return new PullRequestDirectoryResolver(
-      {
+      githubInstallationRepositoryFake({
         findAll: vi.fn().mockResolvedValue(options.installations),
-      } as unknown as GithubInstallationRepositoryPort,
-      { listInstallationRepositories } as unknown as GithubAppPort,
-      {} as GithubUserGrantResolver,
+      }),
+      githubAppFake({ listInstallationRepositories }),
+      githubUserGrantResolverFake(),
       {
         getOrSet: (_key: string, _ttl: number, read: () => unknown) => read(),
       } as unknown as CacheService,
-      {
+      githubAccessResolverFake({
         tokenRepositories: vi.fn(options.tokens ?? (async () => [])),
-      } as unknown as GithubAccessResolver,
+      }),
     );
   }
 

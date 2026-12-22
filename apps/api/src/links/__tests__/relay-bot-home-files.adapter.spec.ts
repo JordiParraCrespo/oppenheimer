@@ -4,6 +4,7 @@
  * to the handler. What the runner writes and lists is `bot_home_test.go` and
  * `bot_computer_test.go`.
  */
+import { runnerLinkFake } from './runner-link.spec-support';
 import 'reflect-metadata';
 import {
   botComputerLookSchema,
@@ -12,7 +13,7 @@ import {
   type RunnerCapability,
 } from '@oppenheimer/shared/protocol';
 import { describe, expect, it, vi } from 'vitest';
-import type { LinkRegistryPort, RunnerLink } from '../application/link-registry.port';
+import type { LinkRegistryPort } from '../application/link-registry.port';
 import { InProcessLinkReplies } from '../infrastructure/in-process-link-replies.adapter';
 import { RelayBotHomeFilesAdapter } from '../infrastructure/relay-bot-home-files.adapter';
 
@@ -27,11 +28,11 @@ const WRITE = {
 };
 
 function harness(capabilities: RunnerCapability[]) {
-  const link = {
+  const link = runnerLinkFake({
     hostId: HOST,
     capabilities,
     send: vi.fn().mockReturnValue(true),
-  } as unknown as RunnerLink;
+  });
   const links: LinkRegistryPort = {
     register: vi.fn(),
     unregister: vi.fn(),

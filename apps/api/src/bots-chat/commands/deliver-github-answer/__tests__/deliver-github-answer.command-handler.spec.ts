@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import type { CommandBus } from '@nestjs/cqrs';
 import { None, Some } from 'oxide.ts';
+import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import { AddAppIssueCommentCommand } from '../../../../github/commands/add-app-issue-comment/add-app-issue-comment.command';
 import {
   botMessageRepositoryFake,
   botTurnRepositoryFake,
-  watchUnexpectedCalls,
 } from '../../../__tests__/bot-chat-ports.spec-support';
-import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
+import { botOwnerScopeResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import type { ChannelTurnLine } from '../../../domain/bot-channel-turn.policy';
 import { githubAskTurn } from '../../../domain/bot-github-ask.policy';
 import { BotTurnEntity } from '../../../domain/bot-turn.entity';
@@ -81,8 +81,8 @@ function setup(turn: BotTurnEntity, opening = asked().opening, scope: object | n
   const handler = new DeliverGithubAnswerCommandHandler(
     turns,
     messages,
-    owners as unknown as BotOwnerScopeResolver,
-    bus as unknown as CommandBus,
+    botOwnerScopeResolverFake(owners),
+    commandBusFake(bus.execute),
   );
   const deliver = () => handler.execute(new DeliverGithubAnswerCommand({ turnId: turn.id }));
   return { bus, deliver };

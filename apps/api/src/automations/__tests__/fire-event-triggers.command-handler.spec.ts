@@ -1,20 +1,22 @@
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import type { QueryBus } from '@nestjs/cqrs';
 import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
-import type { InboundEventLookupPort } from '../../inbound-events/application/inbound-event-lookup.port';
+import { inboundEventLookupFake } from '../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import { FindBranchSessionBotsQuery } from '../../sessions/queries/find-branch-session-bots/find-branch-session-bots.query';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
 import { BranchSessionBotsResolver } from '../application/branch-session-bots.resolver';
 import { FireEventTriggersCommand } from '../commands/fire-event-triggers/fire-event-triggers.command';
 import { FireEventTriggersCommandHandler } from '../commands/fire-event-triggers/fire-event-triggers.command-handler';
-import type { AutomationRepositoryPort } from '../database/automation.repository.port';
-import type { AutomationRunRepositoryPort } from '../database/automation-run.repository.port';
 import type { AutomationSettingsRepositoryPort } from '../database/automation-settings.repository.port';
 import { AutomationEntity } from '../domain/automation.entity';
 import type { AutomationRunEntity } from '../domain/automation-run.entity';
 import { triggerFromInput } from '../domain/trigger-config.policy';
 import { storedEvent } from './automation-rows.spec-support';
+import {
+  automationRepositoryFake,
+  automationRunRepositoryFake,
+} from './automations-ports.spec-support';
 
 const now = new Date('2026-09-27T10:00:00Z');
 
@@ -152,9 +154,9 @@ function setup(
   ],
   branchBots: string[] = [],
 ) {
-  const automations = {
+  const automations = automationRepositoryFake({
     findEventCandidates: vi.fn(async () => candidates),
-  } as unknown as AutomationRepositoryPort;
+  });
   const decided: AutomationRunEntity[] = [];
   const fireUnderCaps = vi.fn(
     async (
@@ -168,13 +170,13 @@ function setup(
       return { run, runId: run.id, inserted: true };
     },
   );
-  const runs = { fireUnderCaps } as unknown as AutomationRunRepositoryPort;
-  const events = {
+  const runs = automationRunRepositoryFake({ fireUnderCaps });
+  const events = inboundEventLookupFake({
     findOne: vi.fn(async () => Some(storedEvent())),
-  } as unknown as InboundEventLookupPort;
+  });
   const find = vi.fn(async () => ({ maxRunsPerWorkspaceHour: 7 }));
   const settings: AutomationSettingsRepositoryPort = { find, upsert: vi.fn() };
-  const config = { get: () => undefined } as unknown as ConfigService;
+  const config = new ConfigService({});
   const queryBus = {
     execute: vi.fn(async () => branchBots),
   } as unknown as QueryBus & { execute: ReturnType<typeof vi.fn> };

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { membershipAccessPolicyFake } from '../../../__tests__/organizations-collaborators.spec-support';
 import { AddMemberCommand } from '../add-member.command';
 import { AddMemberCommandHandler } from '../add-member.command-handler';
 
@@ -12,7 +13,10 @@ describe('AddMemberCommandHandler', () => {
       addMember: vi.fn().mockResolvedValue(member),
       removeMember: vi.fn().mockResolvedValue(member),
     };
-    const handler = new AddMemberCommandHandler(organizations as never, { admit } as never);
+    const handler = new AddMemberCommandHandler(
+      organizations as never,
+      membershipAccessPolicyFake({ admit }),
+    );
     return { handler, organizations };
   }
 

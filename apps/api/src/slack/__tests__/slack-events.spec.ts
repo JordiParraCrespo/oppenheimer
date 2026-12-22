@@ -1,9 +1,9 @@
+import { commandBusFake, queryBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { NotifySlackOwnerCommand } from '../commands/notify-slack-owner/notify-slack-owner.command';
 import { NotifySlackOwnerCommandHandler } from '../commands/notify-slack-owner/notify-slack-owner.command-handler';
 import { SLACK_LATE_LINE } from '../domain/slack-inbound.policy';
 import 'reflect-metadata';
 import { createHmac } from 'node:crypto';
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import type { DomainEvent } from '@oppenheimer/backend-ddd';
@@ -145,8 +145,8 @@ function eventOf(event: Record<string, unknown>) {
 /** The buses a watched channel's message reaches: which subjects are watched, and the hub. */
 function fakeHub(watched: readonly string[] = []) {
   const delivered: ReceiveInboundDeliveryCommand[] = [];
-  const queryBus = {
-    execute: vi.fn(async (query: FindWatchedSubjectsQuery) =>
+  const queryBus = queryBusFake(
+    vi.fn(async (query: FindWatchedSubjectsQuery) =>
       query.only && watched.includes(query.only.subjectRef)
         ? [
             {
@@ -157,12 +157,12 @@ function fakeHub(watched: readonly string[] = []) {
           ]
         : [],
     ),
-  } as unknown as QueryBus;
-  const commandBus = {
-    execute: vi.fn(async (command: ReceiveInboundDeliveryCommand) => {
+  );
+  const commandBus = commandBusFake(
+    vi.fn(async (command: ReceiveInboundDeliveryCommand) => {
       delivered.push(command);
     }),
-  } as unknown as CommandBus;
+  );
   const resolver = (accounts: SlackAccountRepositoryPort) =>
     new SlackChannelWatchResolver(commandBus, queryBus, accounts);
   return { resolver, delivered };
@@ -820,7 +820,7 @@ describe('connecting a bot’s Slack app', () => {
         refused.repository,
         sealer,
         refusing,
-        queryBus as never,
+        queryBusFake(queryBus.execute),
       ).execute(command),
     ).rejects.toMatchObject({ code: SlackErrors.TOKEN_REFUSED.code });
     expect(refused.repository.put).not.toHaveBeenCalled();
@@ -830,7 +830,7 @@ describe('connecting a bot’s Slack app', () => {
       fakeAccounts(kept).repository,
       sealer,
       fakeSlack(),
-      queryBus as never,
+      queryBusFake(queryBus.execute),
     ).execute(
       new ConnectSlackCommand({
         scope: scopeOf(),
@@ -858,7 +858,7 @@ describe('connecting a bot’s Slack app', () => {
       fakeAccounts([account]).repository,
       sealer,
       other,
-      queryBus as never,
+      queryBusFake(queryBus.execute),
     ).execute(
       new ConnectSlackCommand({
         scope: scopeOf(),

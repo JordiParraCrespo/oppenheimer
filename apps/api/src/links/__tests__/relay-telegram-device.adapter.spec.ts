@@ -1,3 +1,4 @@
+import { runnerLinkFake } from './runner-link.spec-support';
 import 'reflect-metadata';
 import {
   type RunnerCapability,
@@ -27,11 +28,11 @@ const CHAT = '-1001234567890';
 const TOKEN = '7012345678:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw';
 
 function harness(withLink: boolean, capabilities: RunnerCapability[] = ['telegram']) {
-  const link = {
+  const link = runnerLinkFake({
     hostId: HOST,
     capabilities,
     send: vi.fn().mockReturnValue(true),
-  } as unknown as RunnerLink;
+  });
   const links: LinkRegistryPort = {
     register: vi.fn(),
     unregister: vi.fn(),

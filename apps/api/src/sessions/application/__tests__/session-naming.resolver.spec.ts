@@ -6,6 +6,7 @@ import {
   type WorkSessionRepositoryFake,
   workSessionRepositoryFake,
 } from '../../__tests__/session-repository.spec-support';
+import { sessionCloudChatRepositoryFake } from '../../__tests__/sessions-ports.spec-support';
 import type {
   CloudChatLine,
   SessionCloudChatRepositoryPort,
@@ -108,12 +109,12 @@ function transcript(...entries: string[]): SessionTranscriptPort {
 /** A cloud session's stored chat: the lines numbered from `first` on. */
 function cloudChat(lines: string[], first = 0): SessionCloudChatRepositoryPort {
   const held: CloudChatLine[] = lines.map((line, index) => ({ seq: first + index, line }));
-  return {
+  return sessionCloudChatRepositoryFake({
     findLastLines: vi.fn(async (_id: string, limit: number) => held.slice(-limit)),
     findLines: vi.fn(async (_id: string, _from: number | undefined, limit: number) =>
       held.slice(0, limit),
     ),
-  } as unknown as SessionCloudChatRepositoryPort;
+  });
 }
 
 const noTranscript = (): SessionTranscriptPort => ({ read: vi.fn() });

@@ -1,10 +1,11 @@
-import { EmailRateLimitedError, type EmailService } from '@oppenheimer/backend-email';
+import { EmailRateLimitedError } from '@oppenheimer/backend-email';
 import { I18nService } from '@oppenheimer/backend-i18n';
 import en from '@oppenheimer/translations/en/index.json';
 import es from '@oppenheimer/translations/es/index.json';
 import type { Job, Queue } from 'bullmq';
 import { describe, expect, it, vi } from 'vitest';
-import type { LocaleResolver } from '../../profile/application/locale.resolver';
+import { emailServiceFake } from '../../__tests__/platform-fakes.spec-support';
+import { localeResolverFake } from '../../profile/__tests__/profile-collaborators.spec-support';
 import { EmailJobMapper } from '../email-job.mapper';
 import { EmailProcessor } from '../infrastructure/email.processor';
 
@@ -28,9 +29,9 @@ function setup() {
   });
   const queue = { rateLimit: vi.fn().mockResolvedValue(undefined) };
   const processor = new EmailProcessor(
-    email as unknown as EmailService,
+    emailServiceFake(email),
     i18n,
-    locales as unknown as LocaleResolver,
+    localeResolverFake(locales),
     new EmailJobMapper(),
     queue as unknown as Queue,
   );

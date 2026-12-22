@@ -8,6 +8,7 @@ import {
 import type { FeatureFlagRepositoryPort } from '../database/feature-flag.repository.port';
 import type { FlagSegmentRepositoryPort } from '../database/flag-segment.repository.port';
 import { FeatureFlagEntity } from '../domain/feature-flag.entity';
+import { flagSegmentRepositoryFake } from './feature-flags-ports.spec-support';
 
 function killSwitchPulled(): FeatureFlagEntity {
   const flag = FeatureFlagEntity.createFor('api_token_creation', true);
@@ -31,7 +32,7 @@ describe('FlagSnapshotResolver', () => {
     };
     resolver = new FlagSnapshotResolver(
       flags as FeatureFlagRepositoryPort,
-      segments as FlagSegmentRepositoryPort,
+      flagSegmentRepositoryFake(segments),
     );
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });

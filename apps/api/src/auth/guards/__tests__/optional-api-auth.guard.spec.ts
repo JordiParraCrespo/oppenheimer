@@ -1,6 +1,7 @@
 import type { ExecutionContext } from '@nestjs/common';
 import { AppError } from '@oppenheimer/backend-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { credentialScopeFake, delegatedSessionFake } from '../../__tests__/auth-ports.spec-support';
 import { AuthErrors } from '../../domain/auth.errors';
 import { ApiAuthGuard } from '../api-auth.guard';
 import { OptionalApiAuthGuard } from '../optional-api-auth.guard';
@@ -15,7 +16,12 @@ describe('OptionalApiAuthGuard', () => {
   let guard: OptionalApiAuthGuard;
 
   beforeEach(() => {
-    guard = new OptionalApiAuthGuard({} as never, {} as never, tenants as never, {} as never);
+    guard = new OptionalApiAuthGuard(
+      credentialScopeFake(),
+      delegatedSessionFake(),
+      tenants as never,
+      {} as never,
+    );
   });
 
   it('lets an anonymous caller through with no identity', async () => {

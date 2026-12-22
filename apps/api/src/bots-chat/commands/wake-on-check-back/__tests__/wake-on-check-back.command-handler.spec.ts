@@ -4,13 +4,18 @@
  * and zone of the turn that set it, and nothing when the bot or its owner is
  * gone. When each look is due is `bot-check-back.policy.spec.ts`.
  */
+
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import type { BotEntity } from '../../../../bots/domain/bot.entity';
 import {
   botStreamFake,
   botTurnRepositoryFake,
-  watchUnexpectedCalls,
 } from '../../../__tests__/bot-chat-ports.spec-support';
+import {
+  botModelAccessResolverFake,
+  botOwnerScopeResolverFake,
+} from '../../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
 import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
 import { BotTurnMapper } from '../../../bot-turn.mapper';
@@ -65,8 +70,8 @@ function setup(options: {
   const handler = new WakeOnCheckBackCommandHandler(
     turns,
     stream,
-    access as unknown as BotModelAccessResolver,
-    owners as unknown as BotOwnerScopeResolver,
+    botModelAccessResolverFake(access),
+    botOwnerScopeResolverFake(owners),
     new BotTurnMapper(),
   );
   const run = () => handler.execute(new WakeOnCheckBackCommand({ look: LOOK }));

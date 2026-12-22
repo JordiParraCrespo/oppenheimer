@@ -1,7 +1,7 @@
 import type { ConfigService } from '@nestjs/config';
 import { describe, expect, it, vi } from 'vitest';
-import type { InstallStateResolver } from '../../../application/install-state.resolver';
-import type { GithubAppPort } from '../../../infrastructure/github-app.port';
+import { installStateResolverFake } from '../../../__tests__/github-collaborators.spec-support';
+import { githubAppFake } from '../../../__tests__/github-ports.spec-support';
 import { StartInstallationCommand } from '../start-installation.command';
 import { StartInstallationCommandHandler } from '../start-installation.command-handler';
 
@@ -14,8 +14,8 @@ function build({ configured = true, slug = 'oppenheimer-dev' as string | undefin
   };
   const config = { get: vi.fn((key: string) => (key === 'githubApp.slug' ? slug : undefined)) };
   const handler = new StartInstallationCommandHandler(
-    github as unknown as GithubAppPort,
-    installState as unknown as InstallStateResolver,
+    githubAppFake(github),
+    installStateResolverFake(installState),
     config as unknown as ConfigService,
   );
   return { handler, installState };

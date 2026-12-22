@@ -1,6 +1,6 @@
-import type { OutboxService } from '@oppenheimer/backend-ddd';
 import type { DataSource, Repository } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
+import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import type { AutomationMapper } from '../automation.mapper';
 import type { AutomationRunMapper } from '../automation-run.mapper';
 import { AutomationOrmEntity } from '../database/automation.orm-entity';
@@ -137,7 +137,7 @@ function harness() {
   const repository = new AutomationRepository(
     new Proxy({}, { get: outside }) as Repository<AutomationOrmEntity>,
     dataSource,
-    outbox as unknown as OutboxService,
+    outboxServiceFake(outbox),
     mapper,
     runMapper,
   );

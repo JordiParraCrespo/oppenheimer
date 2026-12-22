@@ -1,7 +1,7 @@
 import { AppError } from '@oppenheimer/backend-core';
-import type { OutboxService } from '@oppenheimer/backend-ddd';
 import type { Repository } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
+import { outboxServiceFake } from '../../../__tests__/platform-fakes.spec-support';
 import { UserEntity } from '../../domain/user.entity';
 import { UserErrors } from '../../domain/user.errors';
 import { Email } from '../../domain/value-objects/email.value-object';
@@ -39,7 +39,7 @@ function repositoryWhoseSaveFails(error: unknown): UserRepository {
   return new UserRepository(
     orm as unknown as Repository<UserOrmEntity>,
     new UserMapper(),
-    outbox as unknown as OutboxService,
+    outboxServiceFake(outbox),
   );
 }
 

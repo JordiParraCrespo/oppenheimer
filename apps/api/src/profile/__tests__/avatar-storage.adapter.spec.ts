@@ -1,7 +1,7 @@
 import { AppError } from '@oppenheimer/backend-core';
-import type { StorageService } from '@oppenheimer/backend-storage';
 import { AVATAR_MAX_BYTES } from '@oppenheimer/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { storageServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { AvatarStorageAdapter } from '../infrastructure/avatar-storage.adapter';
 
 describe('AvatarStorageAdapter', () => {
@@ -18,7 +18,7 @@ describe('AvatarStorageAdapter', () => {
       delete: vi.fn().mockResolvedValue(undefined),
       getUrl: vi.fn().mockResolvedValue('https://cdn.example.com/signed'),
     };
-    avatars = new AvatarStorageAdapter(storage as unknown as StorageService);
+    avatars = new AvatarStorageAdapter(storageServiceFake(storage));
   });
 
   describe('store', () => {

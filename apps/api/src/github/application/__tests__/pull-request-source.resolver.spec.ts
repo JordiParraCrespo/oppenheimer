@@ -2,9 +2,10 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { CacheService } from '@oppenheimer/backend-cache';
 import { AppError } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
+import { githubAccessResolverFake } from '../../__tests__/github-collaborators.spec-support';
+import { githubPullsFake } from '../../__tests__/github-ports.spec-support';
 import { GithubErrors } from '../../domain/github.errors';
 import type { GithubPullsPort } from '../../infrastructure/github-pulls.port';
-import type { GithubAccessResolver } from '../github-access.resolver';
 import type { WorkspaceRepository } from '../pull-request-access.port';
 import { PullRequestSourceResolver } from '../pull-request-source.resolver';
 
@@ -30,13 +31,13 @@ describe('the open pull requests of a repository with no credential to read it',
   it('answers the refusal and asks GitHub nothing', async () => {
     const pulls = { listOpenPullRequests: vi.fn(), listPullRequests: vi.fn() };
     const source = new PullRequestSourceResolver(
-      pulls as unknown as GithubPullsPort,
+      githubPullsFake(pulls),
       { getOrSet: vi.fn() } as unknown as CacheService,
-      {
+      githubAccessResolverFake({
         readCredential: vi
           .fn()
           .mockRejectedValue(new AppError(GithubErrors.INSTALLATION_SUSPENDED)),
-      } as unknown as GithubAccessResolver,
+      }),
     );
 
     await expect(source.open(SCOPE, REPOSITORY)).resolves.toEqual({
@@ -63,11 +64,11 @@ describe('the open pull requests read falling back to REST', () => {
       listPullRequests: vi.fn().mockResolvedValue([]),
     };
     const source = new PullRequestSourceResolver(
-      pulls as unknown as GithubPullsPort,
+      githubPullsFake(pulls),
       {
         getOrSet: vi.fn(async (_key: string, _ttl: number, load: () => Promise<unknown>) => load()),
       } as unknown as CacheService,
-      { readCredential } as unknown as GithubAccessResolver,
+      githubAccessResolverFake({ readCredential }),
     );
 
     const read = await source.open(SCOPE, REPOSITORY);
@@ -87,9 +88,9 @@ describe('the walk over every open pull request', () => {
   const credential = { token: 'ghs_read', bucket: 'installation:1' };
   const sourceWith = (pulls: Partial<Record<keyof GithubPullsPort, unknown>>) =>
     new PullRequestSourceResolver(
-      pulls as unknown as GithubPullsPort,
+      githubPullsFake(pulls),
       {} as CacheService,
-      { readCredential: vi.fn().mockResolvedValue(credential) } as unknown as GithubAccessResolver,
+      githubAccessResolverFake({ readCredential: vi.fn().mockResolvedValue(credential) }),
     );
 
   it('resumes GraphQL at its cursor, and says where the next stretch starts', async () => {

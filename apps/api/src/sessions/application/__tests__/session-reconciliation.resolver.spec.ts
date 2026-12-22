@@ -4,12 +4,15 @@
  * what it leaves alone. The repositories are fresh fakes typed by their ports,
  * so a read or write the resolver did not make before fails here by name.
  */
+
 import { None } from 'oxide.ts';
+import { userRepositoryFake } from '../../../users/__tests__/users-ports.spec-support';
+import { sessionLaunchCredentialsFake } from '../../__tests__/sessions-collaborators.spec-support';
+import { sessionDispatchFake } from '../../__tests__/sessions-ports.spec-support';
 import 'reflect-metadata';
 import { describe, expect, it, vi } from 'vitest';
 import {
   sessionTerminalWatchRepositoryFake,
-  userRepositoryFake,
   workSessionRepositoryFake,
 } from '../../__tests__/session-repository.spec-support';
 import type { HostSessionRow } from '../../database/work-session.repository.port';
@@ -17,9 +20,7 @@ import { SessionTerminalWatchEntity } from '../../domain/session-terminal-watch.
 import { WorkSessionEntity } from '../../domain/work-session.entity';
 import type { CloudFilesPort } from '../cloud-files.port';
 import { CloudTaskFactory } from '../cloud-task.factory';
-import type { SessionDispatchPort } from '../session-dispatch.port';
 import { SessionLaunchSpecFactory } from '../session-launch.factory';
-import type { SessionLaunchCredentials } from '../session-launch-credentials.resolver';
 import { SessionReconciliationResolver } from '../session-reconciliation.resolver';
 
 const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
@@ -70,11 +71,11 @@ function harness(rows: HostSessionRow[], watches: SessionTerminalWatchEntity[] =
     appendEventsIf: async (row, _events, holds) =>
       holds(row.fold, null) ? { accepted: ['k'], rejected: [], appended: [] } : null,
   });
-  const dispatch = {
+  const dispatch = sessionDispatchFake({
     create: vi.fn().mockResolvedValue({ delivered: true, hints: [] }),
     close: vi.fn().mockResolvedValue({ delivered: true, hints: [] }),
     watchTerminal: vi.fn().mockResolvedValue({ delivered: true, hints: [] }),
-  } as unknown as SessionDispatchPort;
+  });
   const terminalWatches = sessionTerminalWatchRepositoryFake({
     findForSessions: async () => watches,
   });
@@ -84,7 +85,7 @@ function harness(rows: HostSessionRow[], watches: SessionTerminalWatchEntity[] =
       isMember: vi.fn(),
       ownedBy: vi.fn().mockResolvedValue([]),
     },
-    { for: vi.fn().mockResolvedValue({}) } as unknown as SessionLaunchCredentials,
+    sessionLaunchCredentialsFake({ for: vi.fn().mockResolvedValue({}) }),
     new CloudTaskFactory(cloudFiles),
     userRepositoryFake({ findOneById: async () => None }),
   );

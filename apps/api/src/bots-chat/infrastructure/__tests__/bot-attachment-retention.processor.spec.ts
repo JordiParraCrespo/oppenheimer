@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { KeysetCursor, KeysetPage } from '@oppenheimer/backend-ddd';
 import type { Queue } from 'bullmq';
 import { configDefaults, configStub } from '../../../config/__tests__/config-stub';
+import { botAttachmentRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
 import {
   BOT_ATTACHMENT_UNSENT_TTL_MS,
@@ -83,7 +84,7 @@ function setup(rows: BotAttachmentEntity[], batchSize = retention.batchSize, max
   } satisfies BotAttachmentFilesPort;
   const queue = { upsertJobScheduler: vi.fn(async () => undefined) } as unknown as Queue;
   const subject = new BotAttachmentRetentionProcessor(
-    attachments as unknown as BotAttachmentRepositoryPort,
+    botAttachmentRepositoryFake(attachments),
     files,
     queue,
     configStub({ retention: { batchSize, maxBatches } }),

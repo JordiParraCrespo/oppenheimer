@@ -1,6 +1,6 @@
-import type { OutboxService } from '@oppenheimer/backend-ddd';
 import type { Repository } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
+import { outboxServiceFake } from '../../../__tests__/platform-fakes.spec-support';
 import { UserSettingsEntity } from '../../domain/user-settings.entity';
 import { ProfileMapper } from '../../profile.mapper';
 import { UserSettingsOrmEntity } from '../user-settings.orm-entity';
@@ -22,7 +22,7 @@ function harness() {
   const repository = new UserSettingsRepository(
     orm as unknown as Repository<UserSettingsOrmEntity>,
     new ProfileMapper(),
-    outbox as unknown as OutboxService,
+    outboxServiceFake(outbox),
   );
   return { repository, orm };
 }

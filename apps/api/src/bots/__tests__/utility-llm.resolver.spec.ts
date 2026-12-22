@@ -6,14 +6,16 @@
  * provider that cannot be used (no key yet, no sealing key on the server)
  * quietly sends the workspace's prompts to the server's model.
  */
-import type { BotEngine } from '@oppenheimer/backend-agents';
+
 import type { LlmService } from '@oppenheimer/backend-llm';
 import type { UtilityModelSettings } from '@oppenheimer/shared';
 import { botDefaultModel } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { botEngineFake } from '../../__tests__/platform-fakes.spec-support';
 import type { TurnCredentialsPort } from '../application/turn-credentials.port';
 import { UtilityLlmResolver } from '../application/utility-llm.resolver';
 import type { UtilityModelSettingsRepositoryPort } from '../database/utility-model-settings.repository.port';
+import { turnCredentialsFake } from './bots-ports.spec-support';
 
 const NOW = new Date('2026-11-29T12:00:00Z');
 
@@ -43,8 +45,8 @@ function resolverWith(options: {
   } as LlmService;
   const resolver = new UtilityLlmResolver(
     settings,
-    credentials as TurnCredentialsPort,
-    {} as BotEngine,
+    turnCredentialsFake(credentials),
+    botEngineFake(),
     server,
   );
   return { resolver, server, credentials };

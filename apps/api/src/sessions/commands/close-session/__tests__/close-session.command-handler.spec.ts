@@ -4,7 +4,7 @@ import {
   type WorkSessionRepositoryFake,
   workSessionRepositoryFake,
 } from '../../../__tests__/session-repository.spec-support';
-import type { SessionDispatchPort } from '../../../application/session-dispatch.port';
+import { sessionDispatchFake } from '../../../__tests__/sessions-ports.spec-support';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
@@ -48,7 +48,7 @@ describe('CloseSessionCommandHandler', () => {
     handler = new CloseSessionCommandHandler(
       new SessionLoaderResolver(sessions),
       sessions,
-      dispatch as unknown as SessionDispatchPort,
+      sessionDispatchFake(dispatch),
     );
   });
 

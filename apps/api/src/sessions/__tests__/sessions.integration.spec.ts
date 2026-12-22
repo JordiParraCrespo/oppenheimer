@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import type { OutboxService } from '@oppenheimer/backend-ddd';
 import { SESSION_CHILD_MAX_RUNNING, SYSTEM_ROLE_PERMISSIONS } from '@oppenheimer/shared';
 import { DataSource, type EntityManager } from 'typeorm';
 import { PostgresQueryRunner } from 'typeorm/driver/postgres/PostgresQueryRunner';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { ProjectOrmEntity } from '../../projects/database/project.orm-entity';
 import { ProjectRepository } from '../../projects/database/project.repository';
 import { ProjectRepositoryOrmEntity } from '../../projects/database/project-repository.orm-entity';
@@ -60,11 +60,11 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
    * own, staging writes nothing, and there is no relay to wake.
    */
   const outbox = () =>
-    ({
+    outboxServiceFake({
       transaction: (work: (manager: EntityManager) => Promise<unknown>) =>
         dataSource.transaction(work),
       stageEvents: async () => undefined,
-    }) as unknown as OutboxService;
+    });
 
   function session(
     overrides: Partial<{ idempotencyKey: string | null; slug: string; folder: string }> = {},

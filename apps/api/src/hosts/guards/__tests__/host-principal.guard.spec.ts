@@ -1,6 +1,7 @@
 import type { ExecutionContext } from '@nestjs/common';
 import { toResourceScope } from '@oppenheimer/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { credentialScopeFake } from '../../../auth/__tests__/auth-ports.spec-support';
 import type { CredentialScopePort } from '../../../auth/application/credential-scope.port';
 import type { ScopedRequest } from '../../../auth/domain/scope-context.types';
 import { HOST_PRINCIPAL, type HostPrincipalRequest } from '../../decorators/current-host.decorator';
@@ -31,7 +32,7 @@ describe('HostPrincipalGuard', () => {
   beforeEach(() => {
     request = { headers: {} };
     credentials = { resolve: vi.fn().mockResolvedValue(null) };
-    guard = new HostPrincipalGuard(credentials as CredentialScopePort);
+    guard = new HostPrincipalGuard(credentialScopeFake(credentials));
   });
 
   it('admits a host and leaves it where the route can read it', async () => {

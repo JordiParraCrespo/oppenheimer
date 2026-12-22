@@ -1,6 +1,7 @@
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RoleGrantPolicy } from '../../../application/role-grant.policy';
+import { roleGrantPolicyFake } from '../../../__tests__/roles-collaborators.spec-support';
+import { roleRepositoryFake } from '../../../__tests__/roles-ports.spec-support';
 import type { RoleRepositoryPort } from '../../../database/role.repository.port';
 import { RoleEntity } from '../../../domain/role.entity';
 import { RoleErrors } from '../../../domain/role.errors';
@@ -24,10 +25,7 @@ describe('CreateRoleCommandHandler', () => {
       assertGrantable: vi.fn().mockResolvedValue(undefined),
       assertCanCreateGlobal: vi.fn().mockResolvedValue(undefined),
     };
-    service = new CreateRoleCommandHandler(
-      repo as RoleRepositoryPort,
-      policy as unknown as RoleGrantPolicy,
-    );
+    service = new CreateRoleCommandHandler(roleRepositoryFake(repo), roleGrantPolicyFake(policy));
   });
 
   it('creates a non-system role with its permissions', async () => {

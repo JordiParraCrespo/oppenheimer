@@ -4,16 +4,18 @@
  * started it, and nothing for a host that is not the bot's home, a turn of
  * another bot or a bot whose owner left.
  */
+
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { BotJobEndedMessage } from '@oppenheimer/shared/protocol';
 import { None, Some } from 'oxide.ts';
-import type { BotRepositoryPort } from '../../../../bots/database/bot.repository.port';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
+import { botRepositoryFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import type { BotEntity } from '../../../../bots/domain/bot.entity';
 import {
   botStreamFake,
   botTurnRepositoryFake,
-  watchUnexpectedCalls,
 } from '../../../__tests__/bot-chat-ports.spec-support';
+import { botOwnerScopeResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
 import { BotTurnMapper } from '../../../bot-turn.mapper';
 import type { BotTurnEntity } from '../../../domain/bot-turn.entity';
@@ -84,10 +86,10 @@ function setup(options: {
     ),
   };
   const handler = new WakeOnJobEndCommandHandler(
-    bots as unknown as BotRepositoryPort,
+    botRepositoryFake(bots),
     turns,
     stream,
-    owners as unknown as BotOwnerScopeResolver,
+    botOwnerScopeResolverFake(owners),
     new BotTurnMapper(),
   );
   const run = () =>

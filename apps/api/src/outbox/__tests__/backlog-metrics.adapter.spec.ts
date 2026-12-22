@@ -6,11 +6,13 @@
  * next instead of overlapping it. The backlog statement itself is
  * `OutboxService`'s, covered by the outbox integration suite.
  */
+
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { OutboxBacklog } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { BacklogMetricsSampler, QUEUE_STATES } from '../infrastructure/backlog-metrics.adapter';
 
 const gauge = () => ({ set: vi.fn() });
@@ -59,7 +61,7 @@ function sampler(options: {
     gauges.oldestPending,
     gauges.success,
     gauges.timestamp,
-    outbox as never,
+    outboxServiceFake(outbox),
     moduleRef as never,
     config,
   );

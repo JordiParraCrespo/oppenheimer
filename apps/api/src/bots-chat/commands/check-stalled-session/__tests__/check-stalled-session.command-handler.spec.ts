@@ -6,9 +6,11 @@
  * was so the task's end still wakes the bot. The decision table is
  * `bot-subscription.policy.spec.ts`.
  */
-import type { QueryBus } from '@nestjs/cqrs';
+
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import type { BotEntity } from '../../../../bots/domain/bot.entity';
 import { SessionErrors } from '../../../../sessions/domain/sessions.errors';
 import type { WorkSessionEntity } from '../../../../sessions/domain/work-session.entity';
@@ -16,10 +18,12 @@ import {
   botStreamFake,
   botSubscriptionRepositoryFake,
   botTurnRepositoryFake,
-  watchUnexpectedCalls,
 } from '../../../__tests__/bot-chat-ports.spec-support';
+import {
+  botModelAccessResolverFake,
+  botOwnerScopeResolverFake,
+} from '../../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
-import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
 import { BotSubscriptionSubjectResolver } from '../../../application/bot-subscription-subject.resolver';
 import { BotSubscriptionMapper } from '../../../bot-subscription.mapper';
 import { activityMarkOf, type LookState } from '../../../domain/bot-session-look.policy';
@@ -119,9 +123,9 @@ function setup(options: {
     turns,
     stream,
     new BotSubscriptionSubjectResolver(
-      access as unknown as BotModelAccessResolver,
-      owners as unknown as BotOwnerScopeResolver,
-      queries as unknown as QueryBus,
+      botModelAccessResolverFake(access),
+      botOwnerScopeResolverFake(owners),
+      queryBusFake(queries.execute),
     ),
     new BotSubscriptionMapper(),
     checks,

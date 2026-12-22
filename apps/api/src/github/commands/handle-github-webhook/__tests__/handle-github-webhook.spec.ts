@@ -1,9 +1,10 @@
 import { createHash, createHmac } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
-import type { CommandBus } from '@nestjs/cqrs';
 import type { EventEmitter2 } from '@nestjs/event-emitter';
 import { describe, expect, it, vi } from 'vitest';
+import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { githubInstallationRepositoryFake } from '../../../__tests__/github-ports.spec-support';
 import type {
   GithubInstallationRepositoryPort,
   InstallationStatusChangeResult,
@@ -38,9 +39,9 @@ function build(result: InstallationStatusChangeResult = 'applied') {
   const events = { emitAsync: vi.fn().mockResolvedValue([]) };
 
   const handler = new HandleGithubWebhookCommandHandler(
-    installations as unknown as GithubInstallationRepositoryPort,
+    githubInstallationRepositoryFake(installations),
     configService,
-    commandBus as unknown as CommandBus,
+    commandBusFake(commandBus.execute),
     events as unknown as EventEmitter2,
   );
 

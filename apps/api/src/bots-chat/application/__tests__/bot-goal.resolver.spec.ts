@@ -5,15 +5,22 @@
  * the turn without its line, or claims a goal that is running; a continuation
  * run as someone the workspace no longer has.
  */
+
 import type { BotEntity } from '../../../bots/domain/bot.entity';
+import {
+  botGoalRepositoryFake,
+  botTurnRepositoryFake,
+} from '../../__tests__/bot-chat-ports.spec-support';
+import {
+  botModelAccessResolverFake,
+  botOwnerScopeResolverFake,
+} from '../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotGoalRepositoryPort } from '../../database/bot-goal.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
 import { BotGoalEntity } from '../../domain/bot-goal.entity';
 import { BotTurnEntity } from '../../domain/bot-turn.entity';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import { BotGoalResolver } from '../bot-goal.resolver';
-import type { BotModelAccessResolver } from '../bot-model-access.resolver';
-import type { BotOwnerScopeResolver } from '../bot-owner-scope.resolver';
 
 function open(): BotGoalEntity {
   return BotGoalEntity.set({
@@ -60,13 +67,13 @@ function setup(options: { ended?: boolean; owner?: boolean } = {}) {
     effort: null,
   };
   const resolver = new BotGoalResolver(
-    goals as unknown as BotGoalRepositoryPort,
-    turns as unknown as BotTurnRepositoryPort,
+    botGoalRepositoryFake(goals),
+    botTurnRepositoryFake(turns),
     stream,
-    { findBot: async () => bot as unknown as BotEntity } as unknown as BotModelAccessResolver,
-    {
+    botModelAccessResolverFake({ findBot: async () => bot as unknown as BotEntity }),
+    botOwnerScopeResolverFake({
       resolve: async () => (options.owner === false ? null : {}),
-    } as unknown as BotOwnerScopeResolver,
+    }),
   );
   return { goals, turns, stream, waiting, resolver };
 }

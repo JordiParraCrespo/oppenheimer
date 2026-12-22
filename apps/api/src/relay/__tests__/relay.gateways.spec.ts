@@ -1,9 +1,13 @@
+import { flagEvaluatorFake } from '../../feature-flags/__tests__/feature-flags-ports.spec-support';
+import { repositoryAccessFake } from '../../github/__tests__/github-ports.spec-support';
+import { hostAssertionFake, hostKeyFake } from '../../hosts/__tests__/hosts-ports.spec-support';
+import { sessionSpawnFake } from '../../sessions/__tests__/sessions-ports.spec-support';
 import 'reflect-metadata';
 import { EventEmitter } from 'node:events';
 import { createServer, type Server } from 'node:http';
 import { type AddressInfo, connect, type Socket } from 'node:net';
 import { Logger } from '@nestjs/common';
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import type { HttpAdapterHost } from '@nestjs/core';
 import type { ScopeResolverPort } from '@oppenheimer/backend-authz';
 import type { CacheService } from '@oppenheimer/backend-cache';
@@ -21,11 +25,9 @@ import { WebSocket } from 'ws';
 import type { AbilityPort } from '../../auth/application/ability.port';
 import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
 import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-evaluator.port';
-import type { RepositoryAccessPort } from '../../github/application/repository-access.port';
 import type { DesktopTicket } from '../../hosts/application/desktop-ticket.port';
 import type { HostAccessPort } from '../../hosts/application/host-access.port';
 import type { HostAssertionPort } from '../../hosts/application/host-assertion.port';
-import type { HostKeyPort } from '../../hosts/application/host-key.port';
 import type { HostPresencePort } from '../../hosts/application/host-presence.port';
 import type { HostRemoteControlPort } from '../../hosts/application/host-remote-control.port';
 import { HostErrors } from '../../hosts/domain/hosts.errors';
@@ -42,7 +44,6 @@ import type {
   SessionLookupPort,
 } from '../../sessions/application/session-lookup.port';
 import type { SessionReconciliationPort } from '../../sessions/application/session-reconciliation.port';
-import type { SessionSpawnPort } from '../../sessions/application/session-spawn.port';
 import { SessionErrors } from '../../sessions/domain/sessions.errors';
 import type { BotHomeLinkProcessor } from '../infrastructure/bot-home-link.processor';
 import {
@@ -224,16 +225,16 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
     ),
   };
   // `terminal_direct_path` off unless a test turns it on.
-  const flags = { isEnabled: vi.fn().mockReturnValue(false) } as unknown as FlagEvaluatorPort;
+  const flags = flagEvaluatorFake({ isEnabled: vi.fn().mockReturnValue(false) });
   const processor = new RelayEventsProcessor(events, presence, reconciliation, remoteControl);
   const credentials = new CredentialsProcessor(
     lookup,
-    { mintRepositoryToken: vi.fn() } as unknown as RepositoryAccessPort,
-    { publicKeyOf: vi.fn().mockResolvedValue(null) } as unknown as HostKeyPort,
+    repositoryAccessFake({ mintRepositoryToken: vi.fn() }),
+    hostKeyFake({ publicKeyOf: vi.fn().mockResolvedValue(null) }),
     owners,
   );
   const spawnPort = { spawn: vi.fn() };
-  const spawns = new SessionSpawnProcessor(spawnPort as unknown as SessionSpawnPort);
+  const spawns = new SessionSpawnProcessor(sessionSpawnFake(spawnPort));
   const replies = new InProcessLinkReplies();
   const runners = new RunnerLinkGateway(
     assertions,
@@ -673,7 +674,7 @@ describe('runner link', () => {
         remoteControl,
       );
       const gateway = new RunnerLinkGateway(
-        {} as HostAssertionPort,
+        hostAssertionFake(),
         new InProcessLinkRegistry(() => 0),
         processor,
         {} as CredentialsProcessor,
@@ -1632,7 +1633,7 @@ describe('browser attach socket', () => {
           h.lookup,
           h.registry,
           h.workspaces,
-          {} as ConfigService,
+          new ConfigService({}),
           h.scopes,
           h.hostAccess,
           h.owners,

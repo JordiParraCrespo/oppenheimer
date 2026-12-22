@@ -1,6 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
+import { cloudAgentCredentialRepositoryFake } from '../../../__tests__/cloud-agents-ports.spec-support';
 import type { CloudAgentResolver } from '../../../application/cloud-agent.resolver';
 import type { CloudAgentProvider } from '../../../application/cloud-agent-provider.port';
 import type { CloudAgentCredentialRepositoryPort } from '../../../database/cloud-agent-credential.repository.port';
@@ -29,7 +30,7 @@ function setup(identify: CloudAgentProvider['identify'], configured = true) {
   const handler = new PutCloudAgentCredentialCommandHandler(
     resolver,
     sealer,
-    credentials as CloudAgentCredentialRepositoryPort,
+    cloudAgentCredentialRepositoryFake(credentials),
   );
   return { handler, credentials };
 }

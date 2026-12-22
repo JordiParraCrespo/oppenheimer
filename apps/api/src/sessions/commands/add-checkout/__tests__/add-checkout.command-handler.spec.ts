@@ -1,12 +1,14 @@
 import { MAX_SESSION_CHECKOUTS } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
-import type { ProjectLookupPort } from '../../../../projects/application/project-lookup.port';
+import { projectLookupFake } from '../../../../projects/__tests__/projects-ports.spec-support';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
-import type { SessionDispatchPort } from '../../../application/session-dispatch.port';
-import type { SessionLaunchSpecFactory } from '../../../application/session-launch.factory';
+import {
+  sessionLaunchSpecFactoryFake,
+  sessionPlanFactoryFake,
+} from '../../../__tests__/sessions-collaborators.spec-support';
+import { sessionDispatchFake } from '../../../__tests__/sessions-ports.spec-support';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
-import type { SessionPlanFactory } from '../../../application/session-plan.factory';
 import { SessionCheckoutEntity } from '../../../domain/session-checkout.entity';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { AddCheckoutCommand } from '../add-checkout.command';
@@ -58,22 +60,22 @@ function harness(work: WorkSessionEntity) {
   // it throws, naming itself.
   const sessions = workSessionRepositoryFake({ findOneById: async () => Some(work) });
   const added = checkoutOf(work, 99);
-  const plan = {
+  const plan = sessionPlanFactoryFake({
     attachCheckout: vi.fn().mockResolvedValue(added),
-  } as unknown as SessionPlanFactory;
-  const dispatch = {
+  });
+  const dispatch = sessionDispatchFake({
     addCheckout: vi.fn().mockResolvedValue({ delivered: true, hints: [] }),
-  } as unknown as SessionDispatchPort;
-  const projects = {
+  });
+  const projects = projectLookupFake({
     findOneById: vi.fn().mockResolvedValue(Some({ isArchived: false, slug: 'xrp' })),
-  } as unknown as ProjectLookupPort;
+  });
   const handler = new AddCheckoutCommandHandler(
     new SessionLoaderResolver(sessions),
     sessions,
     projects,
     dispatch,
     plan,
-    { build: vi.fn().mockResolvedValue({}) } as unknown as SessionLaunchSpecFactory,
+    sessionLaunchSpecFactoryFake({ build: vi.fn().mockResolvedValue({}) }),
   );
   const add = () =>
     handler.execute(

@@ -1,6 +1,6 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { Request, Response } from 'express';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { commandBusFake, queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import type { AdminUserResponseDto } from '../../../dtos/admin-user.response.dto';
 import { GetUserQuery } from '../../../queries/get-user/get-user.query';
 import { ImpersonateUserCommand } from '../impersonate-user.command';
@@ -21,10 +21,7 @@ describe('ImpersonateUserHttpController', () => {
   beforeEach(() => {
     command.mockReset();
     query.mockReset().mockResolvedValue(user);
-    controller = new ImpersonateUserHttpController(
-      { execute: command } as unknown as CommandBus,
-      { execute: query } as unknown as QueryBus,
-    );
+    controller = new ImpersonateUserHttpController(commandBusFake(command), queryBusFake(query));
   });
 
   it('forwards the impersonation cookie and answers with the user it now acts as', async () => {

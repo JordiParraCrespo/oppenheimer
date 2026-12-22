@@ -1,7 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { MailPlan } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
-import type { GmailCallResolver } from '../../../application/gmail-call.resolver';
+import { gmailCallResolverFake } from '../../../__tests__/mail-collaborators.spec-support';
 import type { MailSendRepositoryPort } from '../../../database/mail-send.repository.port';
 import { GmailConnectionEntity } from '../../../domain/gmail-connection.entity';
 import type { MailSendEntity } from '../../../domain/mail-send.entity';
@@ -55,7 +55,7 @@ function setup(prior?: MailSendEntity) {
     cancelOwn: vi.fn(async () => false),
     findScheduledOwn: vi.fn(),
   } satisfies MailSendRepositoryPort;
-  const gmail = { activeConnection: vi.fn(async () => CONNECTION) } as unknown as GmailCallResolver;
+  const gmail = gmailCallResolverFake({ activeConnection: vi.fn(async () => CONNECTION) });
   const handler = new ScheduleMailCommandHandler(gmail, sends);
   const schedule = (sendAt: Date, plan: MailPlan = PLAN) =>
     handler.execute(

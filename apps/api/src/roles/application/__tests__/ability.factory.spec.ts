@@ -1,10 +1,11 @@
 import { canAccessRow } from '@oppenheimer/backend-authz';
 import type { CacheService } from '@oppenheimer/backend-cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type {
-  AuthzVersionRepositoryPort,
-  AuthzVersions,
-} from '../../database/authz-version.repository.port';
+import {
+  authzVersionRepositoryFake,
+  roleRepositoryFake,
+} from '../../__tests__/roles-ports.spec-support';
+import type { AuthzVersions } from '../../database/authz-version.repository.port';
 import type { RoleRepositoryPort } from '../../database/role.repository.port';
 import type { UserRoleRepositoryPort } from '../../database/user-role.repository.port';
 import { RoleEntity } from '../../domain/role.entity';
@@ -60,8 +61,8 @@ describe('AbilityFactory', () => {
   const build = () =>
     new AbilityFactory(
       userRoleRepo,
-      versions as unknown as AuthzVersionRepositoryPort,
-      new GlobalRoleRegistry(roleRepo as RoleRepositoryPort),
+      authzVersionRepositoryFake(versions),
+      new GlobalRoleRegistry(roleRepositoryFake(roleRepo)),
       cache as unknown as CacheService,
     );
 

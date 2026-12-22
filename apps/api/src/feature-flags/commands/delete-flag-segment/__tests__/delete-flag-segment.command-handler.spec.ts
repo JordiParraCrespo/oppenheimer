@@ -1,5 +1,6 @@
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { flagSegmentRepositoryFake } from '../../../__tests__/feature-flags-ports.spec-support';
 import type {
   FeatureFlagRepositoryPort,
   FlagTransaction,
@@ -36,7 +37,7 @@ describe('DeleteFlagSegmentCommandHandler', () => {
     };
     flags = { findAll: vi.fn().mockResolvedValue([]), serialized: vi.fn((work) => work(manager)) };
     handler = new DeleteFlagSegmentCommandHandler(
-      segments as FlagSegmentRepositoryPort,
+      flagSegmentRepositoryFake(segments),
       flags as FeatureFlagRepositoryPort,
     );
   });

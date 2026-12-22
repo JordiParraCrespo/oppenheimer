@@ -4,7 +4,7 @@ import { AppError } from '@oppenheimer/backend-core';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
 import type { BotEntity } from '../../../../bots/domain/bot.entity';
 import { BotErrors } from '../../../../bots/domain/bots.errors';
-import type { BotMessageRepositoryPort } from '../../../database/bot-message.repository.port';
+import { botMessageRepositoryFake } from '../../../__tests__/bot-chat-ports.spec-support';
 import { BotMessageEntity } from '../../../domain/bot-message.entity';
 import { ExportBotConversationQuery } from '../export-bot-conversation.query';
 import {
@@ -54,7 +54,7 @@ describe('ExportBotConversationQueryHandler', () => {
     const findExportPage = vi.fn(async () => pages.shift() ?? []);
     const handler = new ExportBotConversationQueryHandler(
       { bot: async () => ({ id: botId }) as BotEntity },
-      { findExportPage } as unknown as BotMessageRepositoryPort,
+      botMessageRepositoryFake({ findExportPage }),
     );
     const read = await collect(await handler.execute(new ExportBotConversationQuery(scope, botId)));
     expect(read.flat()).toEqual(all);
@@ -76,9 +76,12 @@ describe('ExportBotConversationQueryHandler', () => {
         throw new AppError(BotErrors.NOT_FOUND);
       },
     };
-    const handler = new ExportBotConversationQueryHandler(lookup, {
-      findExportPage,
-    } as unknown as BotMessageRepositoryPort);
+    const handler = new ExportBotConversationQueryHandler(
+      lookup,
+      botMessageRepositoryFake({
+        findExportPage,
+      }),
+    );
     await expect(
       handler.execute(new ExportBotConversationQuery(scope, botId)),
     ).rejects.toMatchObject({ code: 'BOTS_001' });

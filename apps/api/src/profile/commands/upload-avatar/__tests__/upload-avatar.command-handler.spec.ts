@@ -1,10 +1,12 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { sessionCacheFake } from '../../../../auth/__tests__/auth-ports.spec-support';
+import { userRepositoryFake } from '../../../../users/__tests__/users-ports.spec-support';
 import type { UserRepositoryPort } from '../../../../users/database/user.repository.port';
 import { UserEntity } from '../../../../users/domain/user.entity';
 import { Email } from '../../../../users/domain/value-objects/email.value-object';
-import type { AvatarStorageAdapter } from '../../../infrastructure/avatar-storage.adapter';
+import { avatarStorageAdapterFake } from '../../../__tests__/profile-collaborators.spec-support';
 import { UploadAvatarCommand } from '../upload-avatar.command';
 import { UploadAvatarCommandHandler } from '../upload-avatar.command-handler';
 
@@ -58,9 +60,9 @@ describe('UploadAvatarCommandHandler', () => {
       remove: vi.fn().mockResolvedValue(undefined),
     };
     service = new UploadAvatarCommandHandler(
-      repo as UserRepositoryPort,
-      avatars as unknown as AvatarStorageAdapter,
-      sessionCache as never,
+      userRepositoryFake(repo),
+      avatarStorageAdapterFake(avatars),
+      sessionCacheFake(sessionCache),
     );
   });
 
@@ -94,7 +96,7 @@ describe('UploadAvatarCommandHandler', () => {
 
   it('does not delete the object it just wrote when the key is unchanged', async () => {
     user = makeUser('avatars/user-uuid.png');
-    repo.findOneById = vi.fn().mockResolvedValue(Some(user));
+    vi.mocked(repo.findOneById).mockResolvedValue(Some(user));
 
     await service.execute(command());
 
@@ -103,7 +105,7 @@ describe('UploadAvatarCommandHandler', () => {
   });
 
   it('leaves the old avatar in place when storing the new one fails', async () => {
-    avatars.store = vi.fn().mockRejectedValue(
+    avatars.store.mockRejectedValue(
       new AppError({
         code: 'PROFILE_004',
         message: 'That file type is not supported for an avatar',
@@ -119,7 +121,7 @@ describe('UploadAvatarCommandHandler', () => {
   });
 
   it('reports a missing profile', async () => {
-    repo.findOneById = vi.fn().mockResolvedValue(None);
+    vi.mocked(repo.findOneById).mockResolvedValue(None);
 
     const error = await service.execute(command()).catch((e) => e as AppError);
 

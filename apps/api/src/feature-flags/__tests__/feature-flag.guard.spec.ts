@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { FlagEvaluatorPort } from '../application/flag-evaluator.port';
 import { FeatureFlagErrors } from '../domain/feature-flags.errors';
 import { FeatureFlagGuard, REQUIRE_FLAG_KEY } from '../guards/feature-flag.guard';
+import { flagEvaluatorFake } from './feature-flags-ports.spec-support';
 
 function contextFor(handler: () => void, request: object): ExecutionContext {
   return {
@@ -19,7 +20,7 @@ function guardFor(organizationId: string) {
     isEnabled: vi.fn((_key, context) => context.organizationId === organizationId),
   };
   return {
-    guard: new FeatureFlagGuard(new Reflector(), evaluator as FlagEvaluatorPort),
+    guard: new FeatureFlagGuard(new Reflector(), flagEvaluatorFake(evaluator)),
     evaluator,
   };
 }

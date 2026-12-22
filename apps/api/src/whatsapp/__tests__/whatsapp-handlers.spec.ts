@@ -1,3 +1,5 @@
+import { queryBusFake } from '../../__tests__/nest-fakes.spec-support';
+import { scopeResolverFake } from '../../__tests__/platform-fakes.spec-support';
 import { WhatsappSendGuardResolver } from '../application/whatsapp-send-guard.resolver';
 import { NotifyWhatsappOwnerCommand } from '../commands/notify-whatsapp-owner/notify-whatsapp-owner.command';
 import { NotifyWhatsappOwnerCommandHandler } from '../commands/notify-whatsapp-owner/notify-whatsapp-owner.command-handler';
@@ -7,9 +9,9 @@ import {
   WHATSAPP_STOPPED_LINE,
   whatsappHelpLine,
 } from '../domain/whatsapp-inbound.policy';
+import { whatsappChatGrantRepositoryFake } from './whatsapp-ports.spec-support';
 import 'reflect-metadata';
-import type { QueryBus } from '@nestjs/cqrs';
-import type { AccessScope, ScopeResolverPort } from '@oppenheimer/backend-authz';
+import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
@@ -154,10 +156,8 @@ function answersOf(
   device: WhatsappDevicePort = fakeDevice(),
   allowed: WhatsappChatGrantEntity[] = [],
 ) {
-  const queryBus = {
-    execute: vi.fn(async (query: FindBotsQuery) => botPageOf(owned, query)),
-  } as unknown as QueryBus;
-  const scopes = { resolve: vi.fn(async () => scopeOf()) } as unknown as ScopeResolverPort;
+  const queryBus = queryBusFake(vi.fn(async (query: FindBotsQuery) => botPageOf(owned, query)));
+  const scopes = scopeResolverFake({ resolve: vi.fn(async () => scopeOf()) });
   return new WhatsappAnswerResolver(
     queryBus,
     scopes,
@@ -170,14 +170,14 @@ function answersOf(
 
 /** The chats a number allows, faked: read by chat or whole. */
 function fakeGrants(allowed: WhatsappChatGrantEntity[] = []): WhatsappChatGrantRepositoryPort {
-  return {
+  return whatsappChatGrantRepositoryFake({
     findAll: vi.fn(async () => allowed),
     save: vi.fn(async () => {}),
     findByChat: vi.fn(async (_of, chatId: string) => {
       const grant = allowed.find((each) => each.chatId === chatId);
       return grant ? Some(grant) : None;
     }),
-  } as unknown as WhatsappChatGrantRepositoryPort;
+  });
 }
 
 /** A chat the number allows, answered by `botId` (null: the number's default). */
@@ -1349,7 +1349,7 @@ describe('UpdateWhatsappAccountCommandHandler', () => {
   it('chooses the caller’s own bot, and refuses one the bots module does not find for them with BOTS_001', async () => {
     const linked = account({ status: 'connected' });
     const accounts = fakeAccounts([linked]);
-    const found = { execute: vi.fn(async () => ({})) } as unknown as QueryBus;
+    const found = queryBusFake(vi.fn(async () => ({})));
     await new UpdateWhatsappAccountCommandHandler(accounts.repository, found).execute(
       new UpdateWhatsappAccountCommand({
         scope: scopeOf(),
@@ -1360,11 +1360,11 @@ describe('UpdateWhatsappAccountCommandHandler', () => {
     expect(linked.answeringBotId).toBe('bot-1');
     expect(accounts.repository.saveAnswering).toHaveBeenCalledTimes(1);
 
-    const notTheirs = {
-      execute: vi.fn(async () => {
+    const notTheirs = queryBusFake(
+      vi.fn(async () => {
         throw new AppError({ code: 'BOTS_001', message: 'Bot not found', httpStatus: 404 });
       }),
-    } as unknown as QueryBus;
+    );
     expect(
       await codeOf(
         new UpdateWhatsappAccountCommandHandler(accounts.repository, notTheirs).execute(

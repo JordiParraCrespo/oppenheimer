@@ -1,18 +1,17 @@
 import { Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { hostAccessFake } from '../../hosts/__tests__/hosts-ports.spec-support';
 import type { HostAccessPort } from '../../hosts/application/host-access.port';
-import type { LinkRegistryPort } from '../../links/application/link-registry.port';
-import type { LinkRepliesPort, LinkReply } from '../../links/application/link-replies.port';
+import { linkRegistryFake, linkRepliesFake } from '../../links/__tests__/links-ports.spec-support';
+import type { LinkReply } from '../../links/application/link-replies.port';
 import { RelaySessionChangesAdapter } from '../../links/infrastructure/relay-session-changes.adapter';
-import type {
-  SessionChangesOutcome,
-  SessionChangesPort,
-} from '../application/session-changes.port';
+import type { SessionChangesOutcome } from '../application/session-changes.port';
 import { SessionLoaderResolver } from '../application/session-loader.resolver';
 import { WorkSessionEntity } from '../domain/work-session.entity';
 import { FindSessionChangesQuery } from '../queries/find-session-changes/find-session-changes.query';
 import { FindSessionChangesQueryHandler } from '../queries/find-session-changes/find-session-changes.query-handler';
 import { workSessionRepositoryFake } from './session-repository.spec-support';
+import { sessionChangesFake } from './sessions-ports.spec-support';
 
 /**
  * The Review's read of a session's changes: asked of the session's own host
@@ -49,15 +48,17 @@ describe('reading a session’s changes', () => {
     const sessions = workSessionRepositoryFake({ findOneById: async () => Some(work) });
     read = vi.fn(async () => outcome);
     loader = new SessionLoaderResolver(sessions);
-    hosts = { assertUsable: vi.fn().mockResolvedValue({}) } as unknown as HostAccessPort;
+    hosts = hostAccessFake({ assertUsable: vi.fn().mockResolvedValue({}) });
   });
 
   const execute = (compare: 'base' | 'uncommitted' = 'base') =>
-    new FindSessionChangesQueryHandler(loader, hosts, {
-      read,
-    } as unknown as SessionChangesPort).execute(
-      new FindSessionChangesQuery({ scope: SCOPE, sessionId: work.id, compare }),
-    );
+    new FindSessionChangesQueryHandler(
+      loader,
+      hosts,
+      sessionChangesFake({
+        read,
+      }),
+    ).execute(new FindSessionChangesQuery({ scope: SCOPE, sessionId: work.id, compare }));
 
   it('asks the session’s host with the scope and fills in what the wire leaves out', async () => {
     outcome = {
@@ -135,7 +136,7 @@ describe('the relay’s read of a session’s changes', () => {
   function relay(capabilities: string[], answer: (commandId: string) => LinkReply | null) {
     const sent: unknown[] = [];
     let commandId = '';
-    const links = {
+    const links = linkRegistryFake({
       find: () => ({
         capabilities,
         send: (message: { commandId: string }) => {
@@ -144,13 +145,13 @@ describe('the relay’s read of a session’s changes', () => {
           return true;
         },
       }),
-    } as unknown as LinkRegistryPort;
-    const replies = {
+    });
+    const replies = linkRepliesFake({
       expect: () => ({
         reply: Promise.resolve().then(() => answer(commandId)),
         cancel: () => {},
       }),
-    } as unknown as LinkRepliesPort;
+    });
     return { adapter: new RelaySessionChangesAdapter(links, replies), sent };
   }
 

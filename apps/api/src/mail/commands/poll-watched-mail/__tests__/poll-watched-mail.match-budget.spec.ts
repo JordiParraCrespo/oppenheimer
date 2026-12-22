@@ -1,8 +1,9 @@
 import type { ConfigService } from '@nestjs/config';
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { commandBusFake, queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import type { WatchedSubject } from '../../../../automations/domain/automation-read.types';
 import type { ReceiveInboundDeliveryCommand } from '../../../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
-import type { GmailCallResolver } from '../../../application/gmail-call.resolver';
+import { gmailCallResolverFake } from '../../../__tests__/mail-collaborators.spec-support';
+import { gmailConnectionRepositoryFake } from '../../../__tests__/mail-ports.spec-support';
 import { MailTrackResolver } from '../../../application/mail-track.resolver';
 import { MailWatchResolver } from '../../../application/mail-watch.resolver';
 import type { GmailConnectionRepositoryPort } from '../../../database/gmail-connection.repository.port';
@@ -124,7 +125,7 @@ function setup(subject: Omit<WatchedSubject, 'organizationId' | 'subjectRef'>) {
     historyId: '100',
   });
   const gateway = new GmailGateway(config);
-  const call = {
+  const call = gmailCallResolverFake({
     call: async (_c: GmailConnectionEntity, run: (p: unknown, g: unknown) => unknown) => {
       try {
         return await run(gateway, { connectionId: connection.id, refreshToken: '1//ana' });
@@ -134,7 +135,7 @@ function setup(subject: Omit<WatchedSubject, 'organizationId' | 'subjectRef'>) {
         throw error;
       }
     },
-  } as unknown as GmailCallResolver;
+  });
   const marks: string[] = [];
   const failures: string[] = [];
   const connections: Pick<
@@ -173,20 +174,18 @@ function setup(subject: Omit<WatchedSubject, 'organizationId' | 'subjectRef'>) {
     },
   };
   const delivered: ReceiveInboundDeliveryCommand[] = [];
-  const bus = {
-    execute: async (command: ReceiveInboundDeliveryCommand) => {
-      delivered.push(command);
-    },
-  } as unknown as CommandBus;
-  const queryBus = {
-    execute: async () => [{ organizationId: 'org-1', subjectRef: connection.id, ...subject }],
-  } as unknown as QueryBus;
+  const bus = commandBusFake(async (command: ReceiveInboundDeliveryCommand) => {
+    delivered.push(command);
+  });
+  const queryBus = queryBusFake(async () => [
+    { organizationId: 'org-1', subjectRef: connection.id, ...subject },
+  ]);
   const handler = new PollWatchedMailCommandHandler(
     queryBus,
     bus,
     new MailWatchResolver(call),
     new MailTrackResolver(call, bus, states),
-    connections as GmailConnectionRepositoryPort,
+    gmailConnectionRepositoryFake(connections),
   );
   const poll = () => handler.execute(new PollWatchedMailCommand({ now: NOW }));
   return { poll, gmail, marks, failures, delivered, ledger };

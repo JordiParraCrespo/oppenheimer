@@ -9,6 +9,7 @@ import type { Queue } from 'bullmq';
 import { DataSource } from 'typeorm';
 import { PostgresQueryRunner } from 'typeorm/driver/postgres/PostgresQueryRunner';
 import { useTestDatabase, useTestRedis } from '../../__tests__/integration-services';
+import { emailServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import type { SessionCachePort } from '../../auth/application/session-cache.port';
 import { SESSION_CACHE } from '../../auth/auth.di-tokens';
 import type { HostClaudeAccountsPort } from '../application/host-claude-accounts.port';
@@ -1167,7 +1168,7 @@ describe('Hosts & pairing (integration)', () => {
 
 /** An `EmailService` whose every send succeeds and goes nowhere. */
 function deliveredNowhere(): EmailService {
-  return new Proxy({} as EmailService, {
+  return new Proxy(emailServiceFake(), {
     get: (_target, key) =>
       typeof key === 'string' && key.startsWith('send') ? async () => undefined : undefined,
   });

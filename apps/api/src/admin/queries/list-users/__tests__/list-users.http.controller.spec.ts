@@ -1,6 +1,6 @@
-import type { QueryBus } from '@nestjs/cqrs';
 import type { Request } from 'express';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { ListUsersHttpController } from '../list-users.http.controller';
 import { ListUsersQuery } from '../list-users.query';
 
@@ -12,7 +12,7 @@ describe('ListUsersHttpController', () => {
 
   beforeEach(() => {
     execute.mockReset().mockResolvedValue({ users: [], total: 0, limit: null, offset: null });
-    controller = new ListUsersHttpController({ execute } as unknown as QueryBus);
+    controller = new ListUsersHttpController(queryBusFake(execute));
   });
 
   it('dispatches the list, converting numeric query strings', async () => {

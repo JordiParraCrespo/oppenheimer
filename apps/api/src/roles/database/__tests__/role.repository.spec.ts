@@ -1,5 +1,6 @@
 import { IsNull } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
+import { outboxServiceFake } from '../../../__tests__/platform-fakes.spec-support';
 import { RoleEntity } from '../../domain/role.entity';
 import { Permission } from '../../domain/value-objects/permission.value-object';
 import { RoleMapper } from '../../roles.mapper';
@@ -52,7 +53,11 @@ function repositoryWith() {
     ),
   };
   const find = vi.fn().mockResolvedValue([]);
-  const repository = new RoleRepository({ find } as never, new RoleMapper(), outbox as never);
+  const repository = new RoleRepository(
+    { find } as never,
+    new RoleMapper(),
+    outboxServiceFake(outbox),
+  );
   return { repository, manager, outbox, log, find };
 }
 

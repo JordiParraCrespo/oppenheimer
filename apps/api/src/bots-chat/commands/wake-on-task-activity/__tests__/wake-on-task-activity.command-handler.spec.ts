@@ -5,23 +5,26 @@
  * subscribed; a session subscription woken by a task. The text the bot reads is
  * `bot-task-wake.policy.spec.ts`.
  */
-import type { QueryBus } from '@nestjs/cqrs';
+
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { BOT_TASK_WAKE_DEFAULT } from '@oppenheimer/shared';
+import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import type { BotEntity } from '../../../../bots/domain/bot.entity';
 import { ProjectErrors } from '../../../../projects/domain/projects.errors';
 import {
   botStreamFake,
   botSubscriptionRepositoryFake,
   botTurnRepositoryFake,
-  watchUnexpectedCalls,
 } from '../../../__tests__/bot-chat-ports.spec-support';
-import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
-import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
+import {
+  botModelAccessResolverFake,
+  botOwnerScopeResolverFake,
+  botSessionWatchResolverFake,
+} from '../../../__tests__/bots-chat-collaborators.spec-support';
 import { BotPlanWatchResolver } from '../../../application/bot-plan-watch.resolver';
 import { BotSessionWakeResolver } from '../../../application/bot-session-wake.resolver';
-import type { BotSessionWatchResolver } from '../../../application/bot-session-watch.resolver';
 import { BotSubscriptionSubjectResolver } from '../../../application/bot-subscription-subject.resolver';
 import { BotSubscriptionMapper } from '../../../bot-subscription.mapper';
 import { BotSubscriptionEntity } from '../../../domain/bot-subscription.entity';
@@ -95,21 +98,21 @@ function setup(
     }),
   };
   const subjects = new BotSubscriptionSubjectResolver(
-    { findBot: async () => bot as unknown as BotEntity } as unknown as BotModelAccessResolver,
-    { resolve: async () => owner } as unknown as BotOwnerScopeResolver,
-    queries as unknown as QueryBus,
+    botModelAccessResolverFake({ findBot: async () => bot as unknown as BotEntity }),
+    botOwnerScopeResolverFake({ resolve: async () => owner }),
+    queryBusFake(queries.execute),
   );
   const handler = new WakeOnTaskActivityCommandHandler(
     subscriptions,
     subjects,
-    new BotPlanWatchResolver(subscriptions, queries as unknown as QueryBus),
+    new BotPlanWatchResolver(subscriptions, queryBusFake(queries.execute)),
     new BotSubscriptionMapper(),
     new BotSessionWakeResolver(
       subscriptions,
       turns,
       watched(botStreamFake({ publish: async () => undefined })),
       new BotSubscriptionMapper(),
-      { release: vi.fn(async () => undefined) } as unknown as BotSessionWatchResolver,
+      botSessionWatchResolverFake({ release: vi.fn(async () => undefined) }),
     ),
   );
   const run = (fields: Partial<TaskActivityFields> = {}) =>

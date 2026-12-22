@@ -2,6 +2,11 @@ import type { ExecutionContext } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { AppError } from '@oppenheimer/backend-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  authFailureLimiterFake,
+  credentialOwnerFake,
+  credentialVerifierFake,
+} from '../../auth/__tests__/auth-ports.spec-support';
 import type { AuthFailureLimiterPort } from '../../auth/application/auth-failure-limiter.port';
 import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
 import type { CredentialResolverPort } from '../../auth/application/credential-resolver.port';
@@ -59,9 +64,9 @@ describe('CredentialThrottlerGuard', () => {
     Object.assign(guard, {
       credentials: new CredentialScopeResolver(
         registry,
-        verifier as unknown as CredentialVerifierPort,
-        owners as unknown as CredentialOwnerPort,
-        failures as unknown as AuthFailureLimiterPort,
+        credentialVerifierFake(verifier),
+        credentialOwnerFake(owners),
+        authFailureLimiterFake(failures),
       ),
       failures,
     });

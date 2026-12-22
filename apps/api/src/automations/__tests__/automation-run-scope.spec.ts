@@ -1,7 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { OutboxService } from '@oppenheimer/backend-ddd';
 import type { DataSource, Repository } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
+import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import type { AutomationRunMapper } from '../automation-run.mapper';
 import { AutomationResource } from '../automations.resource';
 import type { AutomationRunOrmEntity } from '../database/automation-run.orm-entity';
@@ -61,7 +61,7 @@ describe('the runs page', () => {
     const runs = new AutomationRunRepository(
       {} as Repository<AutomationRunOrmEntity>,
       { query } as unknown as DataSource,
-      {} as OutboxService,
+      outboxServiceFake(),
       { readModelOf: (row: unknown) => row } as unknown as AutomationRunMapper,
     );
     return { runs, query };

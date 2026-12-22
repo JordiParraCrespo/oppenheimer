@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { CacheService } from '@oppenheimer/backend-cache';
+import { chatgptCredentialResolverFake } from '../../../__tests__/bots-collaborators.spec-support';
+import { chatgptAuthFake } from '../../../__tests__/bots-ports.spec-support';
 import type { ChatgptCredentialResolver } from '../../../application/chatgpt-credential.resolver';
 import { ModelProviderResolver } from '../../../application/model-provider.resolver';
 import { ChatgptSignInMapper } from '../../../chatgpt-sign-in.mapper';
@@ -75,10 +77,10 @@ function setup(poll: () => Promise<ChatgptDevicePoll>) {
   };
   const handler = new PollChatgptLoginCommandHandler(
     new ModelProviderResolver(sealer),
-    auth as ChatgptAuthPort,
+    chatgptAuthFake(auth),
     sealer,
     mapper,
-    chatgpt as ChatgptCredentialResolver,
+    chatgptCredentialResolverFake(chatgpt),
     cache as CacheService,
   );
   return { handler, auth, chatgpt, cache };

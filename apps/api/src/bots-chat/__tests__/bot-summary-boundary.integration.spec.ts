@@ -10,11 +10,7 @@ import { BotRepository } from '../../bots/database/bot.repository';
 import { BotDocumentOrmEntity } from '../../bots/database/bot-document.orm-entity';
 import { BotDocumentRevisionOrmEntity } from '../../bots/database/bot-document-revision.orm-entity';
 import type { BotEntity } from '../../bots/domain/bot.entity';
-import type { BotCompletionResolver } from '../application/bot-completion.resolver';
-import type {
-  BotModelAccessResolver,
-  BotModelTarget,
-} from '../application/bot-model-access.resolver';
+import type { BotModelTarget } from '../application/bot-model-access.resolver';
 import { BotConversationSummaryMapper } from '../bot-conversation-summary.mapper';
 import { BotMessageMapper } from '../bot-message.mapper';
 import { SummarizeBotConversationCommand } from '../commands/summarize-bot-conversation/summarize-bot-conversation.command';
@@ -36,6 +32,10 @@ import {
   insertUser,
   sentTurn,
 } from './bot-rows.spec-support';
+import {
+  botCompletionResolverFake,
+  botModelAccessResolverFake,
+} from './bots-chat-collaborators.spec-support';
 
 /**
  * Where a bot's conversation summary ends and the conversation read after it
@@ -339,15 +339,15 @@ describe('bot summary boundary (integration)', () => {
     await storedAt(turn, T);
 
     const requests: string[] = [];
-    const completions = {
+    const completions = botCompletionResolverFake({
       complete: async (request: { message: string }) => {
         requests.push(request.message);
         return `Summary ${requests.length}`;
       },
-    } as unknown as BotCompletionResolver;
-    const access = {
+    });
+    const access = botModelAccessResolverFake({
       ownModel: async () => ({ provider: 'glm', model: 'glm-5.3' }) as BotModelTarget,
-    } as unknown as BotModelAccessResolver;
+    });
     const handler = new SummarizeBotConversationCommandHandler(
       summaries,
       messages,

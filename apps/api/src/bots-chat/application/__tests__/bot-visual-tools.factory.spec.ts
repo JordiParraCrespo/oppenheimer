@@ -4,8 +4,9 @@
  * the block at fault (so the model cannot fix it), the visual lost on its way
  * to the stored step, or a turn that draws without end.
  */
+
 import { emptyScope } from '@oppenheimer/backend-authz';
-import type { FlagEvaluatorPort } from '../../../feature-flags/application/flag-evaluator.port';
+import { flagEvaluatorFake } from '../../../feature-flags/__tests__/feature-flags-ports.spec-support';
 import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
 import { toVisual, VISUAL_DATA_KEY, VISUALS_PER_TURN } from '../../domain/bot-visual.policy';
@@ -28,7 +29,7 @@ function setup() {
     credentialScopes: null,
   };
   const flags = { htmlOn: true };
-  const evaluator = { isEnabled: vi.fn(() => flags.htmlOn) } as unknown as FlagEvaluatorPort;
+  const evaluator = flagEvaluatorFake({ isEnabled: vi.fn(() => flags.htmlOn) });
   const [showVisual] = new BotVisualToolsFactory(evaluator).definitions();
   const bound = showVisual.bind(context);
   const call = (input: unknown) => bound.run(input, { signal: new AbortController().signal });
@@ -92,9 +93,11 @@ describe('BotVisualToolsFactory', () => {
 // description asks for the figures to go in it and not be repeated: the
 // person would read what the figures mean without ever seeing them.
 it('is not offered on a turn whose reply goes out as text', () => {
-  const [showVisual] = new BotVisualToolsFactory({
-    isEnabled: () => true,
-  } as unknown as FlagEvaluatorPort).definitions();
+  const [showVisual] = new BotVisualToolsFactory(
+    flagEvaluatorFake({
+      isEnabled: () => true,
+    }),
+  ).definitions();
   expect(showVisual.notOn).toEqual(
     expect.arrayContaining(['telegram', 'whatsapp', 'slack', 'github']),
   );

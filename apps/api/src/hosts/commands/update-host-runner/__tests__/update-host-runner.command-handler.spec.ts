@@ -2,10 +2,13 @@ import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { hostUpdateSchema } from '@oppenheimer/shared/protocol';
 import { None, Some } from 'oxide.ts';
+import { linkRegistryFake } from '../../../../links/__tests__/links-ports.spec-support';
+import { runnerLinkFake } from '../../../../links/__tests__/runner-link.spec-support';
 import type {
   LinkRegistryPort,
   RunnerLink,
 } from '../../../../links/application/link-registry.port';
+import { hostRepositoryFake } from '../../../__tests__/hosts-ports.spec-support';
 import type { HostRepositoryPort } from '../../../database/host.repository.port';
 import { HostEntity } from '../../../domain/host.entity';
 import { keyFingerprint } from '../../../infrastructure/host-assertion.util';
@@ -56,12 +59,12 @@ function setup(found: HostEntity | null, link: { writable: boolean } | null) {
     findOneById: vi.fn(async () => (found ? Some(found) : None)),
   };
   const links: Pick<LinkRegistryPort, 'find'> = {
-    find: vi.fn(() => (link ? ({ send } as unknown as RunnerLink) : undefined)),
+    find: vi.fn(() => (link ? runnerLinkFake({ send }) : undefined)),
   };
   const release = { channel: 'beta' } as RunnerReleaseConfig;
   const handler = new UpdateHostRunnerCommandHandler(
-    hosts as HostRepositoryPort,
-    links as LinkRegistryPort,
+    hostRepositoryFake(hosts),
+    linkRegistryFake(links),
     release,
   );
   const run = (hostId: string) => handler.execute(new UpdateHostRunnerCommand({ scope, hostId }));

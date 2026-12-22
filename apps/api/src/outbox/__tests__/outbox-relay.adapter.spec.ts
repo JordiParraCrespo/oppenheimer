@@ -1,7 +1,8 @@
 import type { EventEmitter2 } from '@nestjs/event-emitter';
-import type { OutboxMessageRecord, OutboxService } from '@oppenheimer/backend-ddd';
+import type { OutboxMessageRecord } from '@oppenheimer/backend-ddd';
 import type { Queue } from 'bullmq';
 import { describe, expect, it, vi } from 'vitest';
+import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { OutboxRelayService } from '../infrastructure/outbox-relay.adapter';
 
 /**
@@ -18,7 +19,7 @@ describe('OutboxRelayService delivery', () => {
   ) {
     const emitter = { emitAsync: vi.fn().mockResolvedValue([]) };
     const relay = new OutboxRelayService(
-      {} as OutboxService,
+      outboxServiceFake(),
       emitter as unknown as EventEmitter2,
       queues,
       onePending,

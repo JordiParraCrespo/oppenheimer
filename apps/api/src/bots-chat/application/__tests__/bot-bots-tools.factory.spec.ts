@@ -1,6 +1,6 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { BOT_AVATAR_COLORS } from '@oppenheimer/shared';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { botGroupPageOf, botPageOf } from '../../../bots/__tests__/bot-page.spec-support';
 import { CreateBotCommand } from '../../../bots/commands/create-bot/create-bot.command';
 import { UpdateBotCommand } from '../../../bots/commands/update-bot/update-bot.command';
@@ -74,8 +74,8 @@ function setup(answer: (query: unknown) => unknown) {
   const queryBus = { execute: vi.fn(async (query: unknown) => answer(query)) };
   const commandBus = { execute: vi.fn() };
   const factory = new BotPeerToolsFactory(
-    queryBus as unknown as QueryBus,
-    commandBus as unknown as CommandBus,
+    queryBusFake(queryBus.execute),
+    commandBusFake(commandBus.execute),
   );
   const call = (name: string, input: unknown) => {
     const found = factory.definitions().find((definition) => definition.name === name);
@@ -242,8 +242,8 @@ describe('create_bot', () => {
       })),
     };
     const factory = new BotPeerToolsFactory(
-      queryBus as unknown as QueryBus,
-      commandBus as unknown as CommandBus,
+      queryBusFake(queryBus.execute),
+      commandBusFake(commandBus.execute),
     );
     const definition = factory.definitions().find((candidate) => candidate.name === 'create_bot');
     if (!definition) throw new Error('no create_bot');
@@ -523,8 +523,8 @@ describe('update_bot', () => {
       })),
     };
     const factory = new BotPeerToolsFactory(
-      queryBus as unknown as QueryBus,
-      commandBus as unknown as CommandBus,
+      queryBusFake(queryBus.execute),
+      commandBusFake(commandBus.execute),
     );
     const definition = factory.definitions().find((candidate) => candidate.name === 'update_bot');
     if (!definition) throw new Error('no update_bot');
@@ -661,8 +661,8 @@ describe('BotPeerToolsFactory: message_bot and ask_bot', () => {
   function peerSetup(result: SendBotPeerMessageResult) {
     const commandBus = { execute: vi.fn(async () => result) };
     const factory = new BotPeerToolsFactory(
-      { execute: vi.fn() } as unknown as QueryBus,
-      commandBus as unknown as CommandBus,
+      queryBusFake(vi.fn()),
+      commandBusFake(commandBus.execute),
     );
     const own: BotToolContext = { ...context, budget: new BotTurnBudget() };
     const call = (name: string, input: unknown) => {

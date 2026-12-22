@@ -10,6 +10,7 @@
  * WebSocket (a dev server's hot reload) passes; and a host that is not a
  * preview gets nothing. The runner's half is `link_ports_test.go`.
  */
+
 import { createServer, type IncomingMessage, request, type Server } from 'node:http';
 import { connect, type Socket } from 'node:net';
 import type { ConfigService } from '@nestjs/config';
@@ -17,12 +18,9 @@ import type { CacheService } from '@oppenheimer/backend-cache';
 import type { ProtocolMessage } from '@oppenheimer/shared/protocol';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { WebSocket, WebSocketServer } from 'ws';
-import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-evaluator.port';
-import type {
-  AttachmentSink,
-  LinkRegistryPort,
-  RunnerLink,
-} from '../../links/application/link-registry.port';
+import { flagEvaluatorFake } from '../../feature-flags/__tests__/feature-flags-ports.spec-support';
+import { linkRegistryFake } from '../../links/__tests__/links-ports.spec-support';
+import type { AttachmentSink, RunnerLink } from '../../links/application/link-registry.port';
 import type { AttachTicket } from '../../sessions/application/session-lookup.port';
 import { previewOrigin } from '../../sessions/domain/session-preview.policy';
 import type { BrowserAttachGateway } from '../infrastructure/browser-attach.gateway';
@@ -166,8 +164,8 @@ describe('preview proxy', () => {
           return claim ?? null;
         },
       } as unknown as CacheService,
-      { find: () => link } as unknown as LinkRegistryPort,
-      { isEnabled: () => true } as unknown as FlagEvaluatorPort,
+      linkRegistryFake({ find: () => link }),
+      flagEvaluatorFake({ isEnabled: () => true }),
       {
         authorize: async () =>
           allowed
