@@ -176,13 +176,21 @@ describe('OutboxService', () => {
       service.registerDrainer(vi.fn().mockRejectedValue(new Error('db gone')));
 
       expect(() => service.wake()).not.toThrow();
-      await vi.waitFor(() => expect(warn).toHaveBeenCalledWith(expect.stringContaining('db gone')));
+      await vi.waitFor(() =>
+        expect(warn).toHaveBeenCalledWith({
+          message: 'Outbox drain failed; rows stay pending for the next poll',
+          error: 'db gone',
+        }),
+      );
 
       service.registerDrainer(() => {
         throw new Error('sync boom');
       });
       expect(() => service.wake()).not.toThrow();
-      expect(warn).toHaveBeenLastCalledWith(expect.stringContaining('sync boom'));
+      expect(warn).toHaveBeenLastCalledWith({
+        message: 'Outbox drain failed; rows stay pending for the next poll',
+        error: 'sync boom',
+      });
     });
 
     it('is a no-op with no drainer registered', () => {

@@ -1,6 +1,7 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { loggedError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { TELEGRAM_ACCOUNTS_MAX, type TelegramAccountStatus } from '@oppenheimer/shared';
 import type { HostAccessPort } from '../../../hosts/application/host-access.port';
@@ -16,6 +17,7 @@ import {
   TelegramNoActiveOrganizationError,
 } from '../../application/telegram-errors.factory';
 import { requireTelegramHost } from '../../application/telegram-host.policy';
+import { telegramRefusalNotRecordedLog } from '../../application/telegram-log.factory';
 import type { TelegramAccountRepositoryPort } from '../../database/telegram-account.repository.port';
 import { TelegramAccountEntity } from '../../domain/telegram-account.entity';
 import { TELEGRAM_ACCOUNT_REPOSITORY, TELEGRAM_DEVICE } from '../../telegram.di-tokens';
@@ -60,11 +62,7 @@ export class LinkTelegramCommandHandler
         refusal ? this.refused(hostId, account.id, refusal, statusBefore) : undefined,
       )
       .catch((error: unknown) =>
-        this.logger.warn({
-          message: 'a refused Telegram token could not be recorded',
-          hostId,
-          error: String(error),
-        }),
+        this.logger.warn(telegramRefusalNotRecordedLog({ hostId, error: loggedError(error) })),
       );
     return account.id;
   }

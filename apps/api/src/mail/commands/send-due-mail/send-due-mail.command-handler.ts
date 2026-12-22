@@ -1,7 +1,7 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { AppError, Duration, Time } from '@oppenheimer/backend-core';
+import { AppError, Duration, loggedError, Time } from '@oppenheimer/backend-core';
 import { MAIL_SENDS_PER_DAY } from '@oppenheimer/shared';
 import { GmailCallResolver } from '../../application/gmail-call.resolver';
 import { MailComposeResolver } from '../../application/mail-compose.resolver';
@@ -75,7 +75,7 @@ export class SendDueMailCommandHandler implements ICommandHandler<SendDueMailCom
         scheduledMailFailedLog({
           sendId: send.id,
           code: error instanceof AppError ? error.code : undefined,
-          error: error instanceof Error ? error.message : String(error),
+          error: loggedError(error),
         }),
       );
       return 0;

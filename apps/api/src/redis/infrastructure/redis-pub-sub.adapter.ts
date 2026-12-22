@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { loggedError } from '@oppenheimer/backend-core';
 import Redis from 'ioredis';
 import { type RedisConfig, redisConnectionOptions } from '../../config/redis.config';
 import { REDIS_CLIENT } from '../redis.di-tokens';
@@ -101,7 +102,10 @@ export class RedisPubSubAdapter implements RedisPubSubPort, OnApplicationShutdow
       autoResubscribe: false,
     });
     subscriber.on('error', (error: Error) => {
-      this.logger.warn({ message: 'Redis unavailable to the live streams', error: error.message });
+      this.logger.warn({
+        message: 'Redis unavailable to the live streams',
+        error: loggedError(error),
+      });
     });
     subscriber.on('close', () => this.dropAll());
     // Retries ran out and the connection will not come back: the next stream opens a new one.
