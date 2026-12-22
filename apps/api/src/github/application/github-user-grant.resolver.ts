@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { acquireLock, type CacheLock, CacheService, cacheKey } from '@oppenheimer/backend-cache';
-import { Duration, describeError, Time } from '@oppenheimer/backend-core';
+import { Duration, loggedError, Time } from '@oppenheimer/backend-core';
 import type {
   GithubUserGrantRecord,
   GithubUserGrantRepositoryPort,
@@ -82,7 +82,7 @@ export class GithubUserGrantResolver {
       this.logger.warn({
         message: 'A GitHub user grant could not be refreshed: its lock is unavailable',
         userId,
-        reason: describeError(error),
+        reason: loggedError(error),
       });
       return null;
     }
@@ -118,7 +118,7 @@ export class GithubUserGrantResolver {
       this.logger.warn({
         message: 'A GitHub user grant could not be used; the person must connect again',
         userId,
-        reason: error instanceof Error ? error.message : String(error),
+        reason: loggedError(error),
       });
       await this.grants.deleteByUserId(userId);
       return null;

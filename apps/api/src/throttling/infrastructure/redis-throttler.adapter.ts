@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { ThrottlerStorage } from '@nestjs/throttler';
+import { loggedStack } from '@oppenheimer/backend-core';
 import type Redis from 'ioredis';
 import { REDIS_CLIENT } from '../../redis/redis.di-tokens';
 
@@ -124,7 +125,7 @@ export class RedisThrottlerStorage implements ThrottlerStorage {
        */
       this.logger.error(
         { message: 'Rate-limit counter unavailable; allowing the request', throttlerName },
-        error instanceof Error ? error.stack : String(error),
+        loggedStack(error),
       );
       return { totalHits: 0, timeToExpire: 0, isBlocked: false, timeToBlockExpire: 0 };
     }

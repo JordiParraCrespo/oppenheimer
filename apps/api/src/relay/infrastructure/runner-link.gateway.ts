@@ -2,7 +2,7 @@ import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, loggedError } from '@oppenheimer/backend-core';
 import {
   helloSchema,
   knownCapabilities,
@@ -158,7 +158,7 @@ export class RunnerLinkGateway {
       }
       this.logger.error({
         message: 'a boot assertion could not be verified',
-        error: String(error),
+        error: loggedError(error),
       });
       refuseUpgrade(socket, 503, 'the control plane cannot verify assertions right now');
       return;
@@ -225,7 +225,7 @@ export class RunnerLinkGateway {
       this.logger.warn({
         message: 'runner socket error before hello',
         hostId,
-        error: error.message,
+        error: loggedError(error),
       });
     });
   }
@@ -321,7 +321,7 @@ export class RunnerLinkGateway {
       });
     });
     ws.on('error', (error) => {
-      this.logger.warn({ message: 'runner socket error', hostId, error: error.message });
+      this.logger.warn({ message: 'runner socket error', hostId, error: loggedError(error) });
     });
 
     // Parsed through the same schema the runner parses it with: what leaves this
@@ -360,7 +360,7 @@ export class RunnerLinkGateway {
       this.logger.error({
         message: 'hello could not be recorded; closing the link so the runner redials',
         hostId: link.hostId,
-        error: String(error),
+        error: loggedError(error),
       });
       link.close(LINK_OVERLOADED, 'hello could not be recorded; try again later');
     }
@@ -405,7 +405,7 @@ export class RunnerLinkGateway {
         hostId: link.hostId,
         type: 'events.append',
         batches: run.length,
-        error: String(error),
+        error: loggedError(error),
       });
     }
   }
@@ -419,7 +419,7 @@ export class RunnerLinkGateway {
         message: 'a runner message could not be processed',
         hostId: link.hostId,
         type: message.type,
-        error: String(error),
+        error: loggedError(error),
       });
     }
   }

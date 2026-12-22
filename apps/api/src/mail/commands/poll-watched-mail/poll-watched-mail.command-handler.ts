@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Inject, Logger } from '@nestjs/common';
 import { CommandBus, CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { loggedError } from '@oppenheimer/backend-core';
 import type { WatchedSubjectsPort } from '../../../inbound-events/application/watched-subjects.port';
 import { ReceiveInboundDeliveryCommand } from '../../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
 import type { WatchedSubject } from '../../../inbound-events/domain/watched-subject.types';
@@ -67,10 +68,7 @@ export class PollWatchedMailCommandHandler
           return await this.poll(connection, subject, command.now);
         } catch (error) {
           this.logger.warn(
-            watchedMailUnreadableLog({
-              connectionId: connection.id,
-              error: error instanceof Error ? error.message : String(error),
-            }),
+            watchedMailUnreadableLog({ connectionId: connection.id, error: loggedError(error) }),
           );
           // Best effort: the next minute's read records the account again.
           await this.connections

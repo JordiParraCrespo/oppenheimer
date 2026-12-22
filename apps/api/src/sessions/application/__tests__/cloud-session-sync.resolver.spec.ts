@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { AppError } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
 import type { CloudRunsPort } from '../../../cloud-agents/application/cloud-runs.port';
@@ -103,5 +104,32 @@ describe('CloudSessionSyncResolver', () => {
     vi.mocked(runs.read).mockClear();
     await resolver.syncOne(cloudSession(0), NOW);
     expect(runs.read).not.toHaveBeenCalled();
+  });
+
+  // The vendor's words can repeat the prompt the run was launched with.
+  it('logs a refusal once by its codes, never in the vendor’s words', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { resolver } = setup(async () => {
+      throw new AppError(CloudAgentErrors.REQUEST_REFUSED, {
+        detail: 'Cursor: cannot run "fix the payroll for Ana"',
+        extensions: { upstreamCode: 'usage_limit_exceeded' },
+      });
+    });
+    const session = cloudSession(5);
+
+    await resolver.syncOne(session, NOW);
+
+    expect(warn.mock.calls).toStrictEqual([
+      [
+        {
+          message: 'A cloud session could not be synced; showing what was last heard',
+          sessionId: session.id,
+          provider: 'cursor',
+          code: CloudAgentErrors.REQUEST_REFUSED.code,
+          upstreamCode: 'usage_limit_exceeded',
+        },
+      ],
+    ]);
+    warn.mockRestore();
   });
 });

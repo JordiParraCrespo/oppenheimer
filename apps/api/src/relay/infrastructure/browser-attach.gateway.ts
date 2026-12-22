@@ -5,7 +5,7 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { canAccessRow, SCOPE_RESOLVER, type ScopeResolverPort } from '@oppenheimer/backend-authz';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, loggedError } from '@oppenheimer/backend-core';
 import {
   ATTACH_CLOSE_CODES,
   type AttachmentChatMessage,
@@ -221,7 +221,7 @@ export class BrowserAttachGateway {
                 this.logger.debug({
                   message: 'Failed to record terminal interaction',
                   sessionId: claim.sessionId,
-                  error: String(error),
+                  error: loggedError(error),
                 }),
               );
           }
@@ -480,7 +480,7 @@ class BrowserAttachment implements AttachmentSink {
       this.recheck.logger.warn({
         message: 'could not re-check an open attachment; keeping it',
         sessionId: this.claim.sessionId,
-        error: String(error),
+        error: loggedError(error),
       });
       return;
     } finally {

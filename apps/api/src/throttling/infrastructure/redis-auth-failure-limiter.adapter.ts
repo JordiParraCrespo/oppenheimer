@@ -1,9 +1,10 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Duration, describeError } from '@oppenheimer/backend-core';
+import { Duration, loggedError } from '@oppenheimer/backend-core';
 import type Redis from 'ioredis';
 import type { AuthFailureLimiterPort } from '../../auth/application/auth-failure-limiter.port';
 import { REDIS_CLIENT } from '../../redis/redis.di-tokens';
+import { authFailureLimiterLog } from './auth-failure-log.util';
 import { RedisThrottlerStorage, throttleKeys } from './redis-throttler.adapter';
 
 /** The counter's name in `RedisThrottlerStorage` — its keys are `throttle:auth-failures:ip:<ip>`. */
@@ -46,7 +47,7 @@ export class RedisAuthFailureLimiter implements AuthFailureLimiterPort {
         THROTTLER_NAME,
       )
       .catch((error: unknown) =>
-        this.logger.warn(`Auth failure not counted: ${describeError(error)}`),
+        this.logger.warn(authFailureLimiterLog('Auth failure not counted', loggedError(error))),
       );
   }
 
@@ -61,7 +62,9 @@ export class RedisAuthFailureLimiter implements AuthFailureLimiterPort {
       .set(voucherKey(credentialKey), '1', 'EX', VOUCHER_TTL_SECONDS)
       .catch((error: unknown) => {
         this.vouched.delete(credentialKey);
-        this.logger.warn(`Credential voucher not written: ${describeError(error)}`);
+        this.logger.warn(
+          authFailureLimiterLog('Credential voucher not written', loggedError(error)),
+        );
       });
   }
 
@@ -76,7 +79,9 @@ export class RedisAuthFailureLimiter implements AuthFailureLimiterPort {
       const vouched = Number(replies?.[1]?.[1] ?? 0) === 1;
       return blockMs > 0 && !vouched ? Math.ceil(Duration.milliseconds(blockMs).toSeconds()) : 0;
     } catch (error) {
-      this.logger.warn(`Auth failure budget unavailable; allowing: ${describeError(error)}`);
+      this.logger.warn(
+        authFailureLimiterLog('Auth failure budget unavailable; allowing', loggedError(error)),
+      );
       return 0;
     }
   }

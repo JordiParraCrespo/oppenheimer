@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { describeError } from '@oppenheimer/backend-core';
+import { loggedError } from '@oppenheimer/backend-core';
 import { GITHUB_PULLS } from '../github.di-tokens';
 import type { GithubCredential, GithubPullsPort } from '../infrastructure/github-pulls.port';
 import { GithubAccessResolver } from './github-access.resolver';
@@ -120,7 +120,7 @@ export class PullRequestWriteResolver implements PullRequestWritePort {
       this.logger.warn({
         message: 'A cached open pull requests listing was not forgotten after a write',
         repository: repository.fullName,
-        reason: describeError(error),
+        error: loggedError(error),
       });
     }
   }

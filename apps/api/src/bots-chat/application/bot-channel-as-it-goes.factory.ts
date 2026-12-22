@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { loggedError } from '@oppenheimer/backend-core';
 import { SaidAsItGoes, sendsAsItGoes } from '../domain/bot-channel-turn.policy';
 import type { BotTurnEntity } from '../domain/bot-turn.entity';
 import { BotChannelReplyResolver } from './bot-channel-reply.resolver';
@@ -32,7 +33,7 @@ export class BotChannelAsItGoesFactory {
       this.logger.warn({
         message: 'Could not show a channel turn as being worked on',
         turnId: turn.id,
-        error: error instanceof Error ? error.message : String(error),
+        error: loggedError(error),
       }),
     );
     const said = new SaidAsItGoes();
@@ -52,7 +53,7 @@ export class BotChannelAsItGoesFactory {
       this.logger.warn({
         message: 'Could not send a channel turn’s words as it went',
         turnId: turn.id,
-        error: error instanceof Error ? error.message : String(error),
+        error: loggedError(error),
       });
       return false;
     }

@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { loggedStack } from '@oppenheimer/backend-core';
 import { BOT_MESSAGE_REPOSITORY } from '../bots-chat.di-tokens';
 import type { BotMessageRepositoryPort } from '../database/bot-message.repository.port';
 import type { BotGoalEntity } from '../domain/bot-goal.entity';
@@ -59,7 +60,7 @@ export class BotGoalReviewResolver {
     } catch (error) {
       this.logger.warn(
         { message: 'A goal review failed; the goal goes on', goalId: goal.id },
-        error instanceof Error ? error.stack : String(error),
+        loggedStack(error),
       );
       return null;
     }

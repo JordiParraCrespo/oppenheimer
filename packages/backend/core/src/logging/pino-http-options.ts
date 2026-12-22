@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { boundLogText, LOGGED_STACK_MAX } from '@oppenheimer/backend-ddd';
 import type { Options } from 'pino-http';
 import { CORRELATION_HEADER, resolveCorrelationId } from './correlation-id';
 
@@ -90,22 +91,44 @@ function levelOf(
  * One key for a line's message. Nest's loggers pass an object whose text is
  * `message` (`logger.log({ message, hostId })`), which pino writes as is,
  * beside lines whose text is pino's `msg`; a query over one key missed the
- * other half. An object with a string `message` and no separate text has it
- * moved to `msg`.
+ * other half. An object with a string `message` has it moved to `msg`.
+ *
+ * `logger.error(record, stack)` arrives with the stack where pino expects the
+ * text; it goes under `err`, where a string logged with a stack has it.
+ *
+ * A record's free text is cut here too: a builder cleans what it knows of,
+ * and this holds for the call that did not.
  */
 function messageAsMsg(this: unknown, args: unknown[], method: (...args: unknown[]) => void) {
-  const [first] = args;
+  const [first, stack] = args;
   if (
-    args.length === 1 &&
+    args.length <= 2 &&
+    (stack === undefined || typeof stack === 'string') &&
     first !== null &&
     typeof first === 'object' &&
     !(first instanceof Error) &&
     typeof (first as { message?: unknown }).message === 'string'
   ) {
-    const { message, ...rest } = first as { message: string };
-    return method.apply(this, [rest, message]);
+    const { message, ...fields } = first as { message: string };
+    const rest = boundFreeText(fields);
+    if (stack === undefined) return method.apply(this, [rest, message]);
+    const err = new Error(message);
+    err.stack = boundLogText(stack, LOGGED_STACK_MAX);
+    return method.apply(this, [{ err, ...rest }, message]);
   }
   return method.apply(this, args);
+}
+
+/** The fields a record puts another system's words in. */
+const FREE_TEXT_FIELDS = ['error', 'detail', 'reason', 'upstreamCode'] as const;
+
+function boundFreeText(fields: Record<string, unknown>): Record<string, unknown> {
+  const bounded = { ...fields };
+  for (const name of FREE_TEXT_FIELDS) {
+    const text = bounded[name];
+    if (typeof text === 'string') bounded[name] = boundLogText(text);
+  }
+  return bounded;
 }
 
 /** Query strings routinely carry tokens (password reset, OAuth callbacks). */

@@ -1,6 +1,8 @@
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { BotCompletionError } from '@oppenheimer/backend-agents';
 import { LlmError, LlmService } from '@oppenheimer/backend-llm';
-import { describe, expect, it, type Mock, vi } from 'vitest';
+import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 import type { UtilityLlm, UtilityLlmPort } from '../../../bots/application/utility-llm.port';
 import {
   type WorkSessionRepositoryFake,
@@ -782,5 +784,74 @@ describe('SessionNamingResolver.renameFromConversation, in the cloud', () => {
     );
     expect(chat.findLastLines).not.toHaveBeenCalled();
     expect(client.complete).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * What a title the model did not give logs: one warning, naming the session by
+ * its id and the refusal by its kind. What breaks this: the provider's answer,
+ * which can repeat the prompt it was sent, in the record.
+ */
+describe('what naming a session logs', () => {
+  const PROMPT = 'fix the payroll export for Ana';
+  const warnings = () => vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    {
+      stack: 'the deployment’s LLM',
+      error: new LlmError('http', 'openrouter', `openrouter answered 400: ${PROMPT}`, 400),
+      logged: { error: 'http', status: 400 },
+    },
+    {
+      stack: 'a workspace’s own provider',
+      error: new BotCompletionError(`refused: ${PROMPT}`, 'usage_limit'),
+      logged: { error: 'usage_limit' },
+    },
+  ])(
+    'warns once with the kind of the refusal, not its words, on $stack',
+    async ({ error, logged }) => {
+      const warn = warnings();
+      const client = llm(async () => {
+        throw error;
+      });
+
+      await namer(repository(), noTranscript(), client, config()).propose(session(), PROMPT);
+
+      expect(warn.mock.calls).toStrictEqual([
+        [
+          {
+            message: 'No model title; naming the session from its prompt',
+            sessionId: 'session-1',
+            ...logged,
+          },
+        ],
+      ]);
+    },
+  );
+
+  it('warns once with the session and the fault when the name could not be written', async () => {
+    const warn = warnings();
+    const sessions = repository();
+    vi.mocked(sessions.appendEvents).mockRejectedValue(new Error('lock timeout'));
+
+    await namer(sessions, noTranscript(), llm(answer('x')), config()).record(
+      session(),
+      { name: 'Payroll for Ana', source: 'prompt' },
+      'k',
+    );
+
+    expect(warn.mock.calls).toStrictEqual([
+      [{ message: 'Naming a session failed', sessionId: 'session-1', error: 'lock timeout' }],
+    ]);
+  });
+
+  it('logs nothing for a session the model named', async () => {
+    const warn = warnings();
+    await namer(repository(), noTranscript(), llm(answer('A title')), config()).propose(
+      session(),
+      PROMPT,
+    );
+    expect(warn).not.toHaveBeenCalled();
   });
 });

@@ -16,6 +16,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
+import { loggedError } from '@oppenheimer/backend-core';
 import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-evaluator.port';
 import { FLAG_EVALUATOR } from '../../feature-flags/feature-flags.di-tokens';
 import type { LinkRegistryPort, RunnerLink } from '../../links/application/link-registry.port';
@@ -105,7 +106,7 @@ export class PreviewProxyGateway implements OnApplicationBootstrap, OnApplicatio
     this.server = this.createServer();
     // A port already taken leaves previews off rather than taking the API down.
     this.server.on('error', (error) => {
-      this.logger.error({ message: 'previews could not listen', port, error: String(error) });
+      this.logger.error({ message: 'previews could not listen', port, error: loggedError(error) });
     });
     this.server.listen(port, () => this.logger.log({ message: 'previews listening', port }));
   }
@@ -129,7 +130,7 @@ export class PreviewProxyGateway implements OnApplicationBootstrap, OnApplicatio
         return;
       }
       this.serve(req, res, address).catch((error: unknown) => {
-        this.logger.error({ message: 'preview request failed', error: String(error) });
+        this.logger.error({ message: 'preview request failed', error: loggedError(error) });
         if (!res.headersSent) page(res, 502, 'The preview could not be served. Try again.');
         else res.destroy();
       });
