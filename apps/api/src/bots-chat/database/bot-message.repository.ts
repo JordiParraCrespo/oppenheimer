@@ -491,7 +491,8 @@ export async function insertMessageWithin(
   message: BotMessageEntity,
 ): Promise<void> {
   const record = mapper.toPersistence(message);
-  await ensureConsoleWithin(manager, message);
+  // A turn's line needs no look: its turn already references the conversation.
+  if (message.turnId === null) await ensureConsoleWithin(manager, message);
   await manager.query(
     `INSERT INTO bot_message (${MESSAGE_COLUMNS}) VALUES (${MESSAGE_VALUES})`,
     messageParameters(record),

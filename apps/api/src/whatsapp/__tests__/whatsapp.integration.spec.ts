@@ -3,6 +3,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { sentStatements } from '../../__tests__/sent-statements.spec-support';
 import { WhatsappAccountOrmEntity } from '../database/whatsapp-account.orm-entity';
 import { WhatsappAccountRepository } from '../database/whatsapp-account.repository';
 import { WhatsappChatGrantOrmEntity } from '../database/whatsapp-chat-grant.orm-entity';
@@ -192,6 +193,100 @@ describe('whatsapp (integration)', () => {
     expect(await grants.count(of)).toBe(0);
   });
 
+  async function insertBot(): Promise<string> {
+    const [{ id }]: { id: string }[] = await dataSource.query(
+      `INSERT INTO bot ("organizationId", "name") VALUES ($1, 'Juno') RETURNING id`,
+      [organizationId],
+    );
+    return id;
+  }
+
+  describe('a change of who answers a set of chats', () => {
+    let of: { organizationId: string; accountId: string };
+    const allowed = (chatId: string, botId: string | null = null) =>
+      WhatsappChatGrantEntity.allow({
+        ...of,
+        chatId,
+        chatKind: 'direct',
+        chatName: chatId,
+        botId,
+        grantedByBotId: null,
+      });
+    const standing = async () =>
+      new Map((await grants.findAll(of)).map((grant) => [grant.chatId, grant]));
+
+    beforeEach(async () => {
+      const mine = number(ana);
+      await accounts.insert(mine);
+      of = { organizationId, accountId: mine.id };
+    });
+
+    // What breaks this: a route that fails half way leaving some chats answered
+    // by the new bot and the rest by the old one.
+    it('writes none of it when one chat cannot be written, and all of it on the retry', async () => {
+      const [gone, moved] = [allowed('1@s.whatsapp.net'), allowed('2@s.whatsapp.net')];
+      for (const grant of [gone, moved]) await grants.insert(grant);
+      const bot = await insertBot();
+      moved.answerAs(bot);
+      const changes = (botId: string) => ({
+        delete: [gone],
+        save: [moved],
+        insert: [allowed('3@s.whatsapp.net', bot), allowed('4@s.whatsapp.net', botId)],
+      });
+
+      await expect(grants.route(of, changes(randomUUID()))).rejects.toThrow();
+      let now = await standing();
+      expect([...now.keys()].sort()).toEqual(['1@s.whatsapp.net', '2@s.whatsapp.net']);
+      expect(now.get('2@s.whatsapp.net')?.botId).toBeNull();
+
+      // Twice: a request sent again changes nothing the first did not.
+      for (const _ of [1, 2]) await grants.route(of, changes(bot));
+      now = await standing();
+      expect([...now].map(([chatId, grant]) => [chatId, grant.botId]).sort()).toEqual([
+        ['2@s.whatsapp.net', bot],
+        ['3@s.whatsapp.net', bot],
+        ['4@s.whatsapp.net', bot],
+      ]);
+    });
+
+    // What breaks this: a chat a bot allowed meanwhile losing who allowed it or
+    // the stop its person asked for.
+    it('keeps the grant a chat was given meanwhile, its stop included, with this change’s bot', async () => {
+      const raced = allowed('1@s.whatsapp.net');
+      raced.stop(new Date());
+      await grants.insert(raced);
+      await grants.save(raced);
+      const bot = await insertBot();
+
+      await grants.route(of, { delete: [], save: [], insert: [allowed('1@s.whatsapp.net', bot)] });
+
+      const kept = (await standing()).get('1@s.whatsapp.net');
+      expect(kept?.id).toBe(raced.id);
+      expect(kept?.isStopped).toBe(true);
+      expect(kept?.botId).toBe(bot);
+    });
+
+    // What breaks this: two changes taking the same rows in two orders, which
+    // Postgres ends by failing one of them.
+    it('lets changes of the same chats at once wait for each other, never deadlock', async () => {
+      const chats = Array.from({ length: 20 }, (_, n) => `${n}@s.whatsapp.net`);
+      const [one, two] = [await insertBot(), await insertBot()];
+      for (let round = 0; round < 5; round++) {
+        await Promise.all([
+          grants.route(of, { delete: [], save: [], insert: chats.map((c) => allowed(c, one)) }),
+          grants.route(of, {
+            delete: [],
+            save: [],
+            insert: [...chats].reverse().map((c) => allowed(c, two)),
+          }),
+        ]);
+        const bots = new Set([...(await standing()).values()].map((grant) => grant.botId));
+        expect(bots.size).toBe(1);
+      }
+      expect((await standing()).size).toBe(20);
+    });
+  });
+
   // What breaks this: a report sent again adding twins, a renamed group
   // keeping its old name, a device reporting without bound, a group left
   // kept forever and filling the cap, or a number's chats outliving it.
@@ -379,6 +474,9 @@ describe('whatsapp (integration)', () => {
       ['1203@g.us', 'Family', 1],
     ]);
     expect(chats[0]?.last.text).toBe('latest from Marta');
+    expect((await messages.findChats(ref, 1)).map((chat) => chat.chatId)).toEqual([
+      '34600333444@s.whatsapp.net',
+    ]);
   });
 
   it('searches text ignoring case, taking % literally', async () => {
@@ -415,6 +513,9 @@ describe('whatsapp (integration)', () => {
       message(mine, { sentAt: new Date(Date.now() - 3_000), text: 'older' }),
       message(mine, { sentAt: new Date(Date.now() - 2_000), text: 'newer' }),
     ]);
+    // Within the cap, as nearly every batch is, nothing is picked to delete.
+    const within = await sentStatements(() => messages.pruneBeyond(ref, 3, 500));
+    expect(within.filter(({ sql }) => sql.startsWith('DELETE'))).toEqual([]);
     expect(await messages.pruneBeyond(ref, 2, 500)).toBe(1);
     expect(
       (await messages.findInChat(ref, '34600333444@s.whatsapp.net', 10, null)).map(

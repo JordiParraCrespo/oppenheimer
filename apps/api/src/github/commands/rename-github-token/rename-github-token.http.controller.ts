@@ -20,7 +20,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { GithubTokenProblemResponses } from '../../decorators/github-token-problem-responses.decorator';
 import { GithubTokenResponseDto } from '../../dtos/github-token.response.dto';
-import { FindGithubTokensQuery } from '../../queries/find-github-tokens/find-github-tokens.query';
+import { FindGithubTokenQuery } from '../../queries/find-github-token/find-github-token.query';
 import { RenameGithubTokenCommand } from './rename-github-token.command';
 import { RenameGithubTokenRequest } from './rename-github-token.request.dto';
 
@@ -57,9 +57,6 @@ export class RenameGithubTokenHttpController {
     await this.commandBus.execute(
       new RenameGithubTokenCommand({ userId: scope.userId, tokenId, label: body.label }),
     );
-    const [token] = await this.queryBus.execute<FindGithubTokensQuery, GithubTokenResponseDto[]>(
-      new FindGithubTokensQuery({ userId: scope.userId, tokenId }),
-    );
-    return token as GithubTokenResponseDto;
+    return this.queryBus.execute(new FindGithubTokenQuery({ userId: scope.userId, tokenId }));
   }
 }

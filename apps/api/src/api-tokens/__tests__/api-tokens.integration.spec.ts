@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
 import {
@@ -8,6 +9,7 @@ import {
 } from '../../auth/__tests__/credential-flows.spec-support';
 import type { SessionCachePort } from '../../auth/application/session-cache.port';
 import { SESSION_CACHE } from '../../auth/auth.di-tokens';
+import type { ApiTokenRepositoryPort } from '../database/api-token.repository.port';
 
 /**
  * This is the layer unit tests cannot reach: the migration's SQL, the guards
@@ -866,6 +868,48 @@ describe('API tokens & scopes (integration)', () => {
       const readded = await call('/api/v1/me/credential', { token: pinned.token });
       expect(readded.status).toBe(401);
       expect((await call('/api/v1/me/credential', { token: following.token })).status).toBe(200);
+    });
+
+    // What breaks this: a pinned token the write leaves out, two deliveries of
+    // one ended membership each raising its events, or a token revoked with no
+    // event when staging them fails.
+    it('revokes every pinned token once between two deliveries at once, or none when the write fails', async () => {
+      const owner = await signUp('many-pins@example.com');
+      const organizationId = randomUUID();
+      const names = ['pin-a', 'pin-b', 'pin-c'];
+      const rows: { id: string }[] = await dataSource.query(
+        `INSERT INTO "api_token" ("id", "userId", "name", "prefix", "tokenHash", "scopes", "organizationIds")
+         SELECT gen_random_uuid(), $1, n, 'pfx_' || n, md5(random()::text), '["members:read"]'::jsonb, $3::jsonb
+           FROM unnest($2::text[]) AS n RETURNING "id"`,
+        [owner.id, names, JSON.stringify([organizationId])],
+      );
+      const ids = rows.map((row) => row.id).sort();
+      const { API_TOKEN_REPOSITORY } = await import('../api-tokens.di-tokens');
+      const tokens: ApiTokenRepositoryPort = app.get(API_TOKEN_REPOSITORY);
+      const revoke = () => tokens.revokePinnedTo(owner.id, organizationId, new Date());
+      const live = async () => {
+        const left: { id: string }[] = await dataSource.query(
+          `SELECT "id" FROM "api_token" WHERE "id" = ANY($1) AND "revokedAt" IS NULL`,
+          [ids],
+        );
+        return left.length;
+      };
+
+      await dataSource.query(
+        `ALTER TABLE "outbox_message" ADD CONSTRAINT "refuse_for_test"
+           CHECK ("aggregateId" IS DISTINCT FROM '${ids[1]}') NOT VALID`,
+      );
+      try {
+        await expect(revoke()).rejects.toThrow(/refuse_for_test/);
+      } finally {
+        await dataSource.query(`ALTER TABLE "outbox_message" DROP CONSTRAINT "refuse_for_test"`);
+      }
+      expect(await live()).toBe(3);
+
+      const answers = await Promise.all([revoke(), revoke()]);
+      expect(answers.map((answer) => answer.length).sort()).toEqual([0, 3]);
+      expect(answers.flat().sort()).toEqual(ids);
+      expect(await live()).toBe(0);
     });
 
     it('refuses to scope a token to an organization the creator does not belong to', async () => {
