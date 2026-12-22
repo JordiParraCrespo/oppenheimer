@@ -157,17 +157,33 @@ describe('named errors', () => {
   });
 });
 
+/** Where a helper that raises for its caller takes the class, by argument position. */
+const RAISES_FOR_ITS_CALLER: Record<string, number> = {
+  requireFound: 1,
+  UpstreamLimiter: 1,
+  upstreamRateLimited: 0,
+  appErrorOf: 0,
+};
+
+/** The options of the shared upload interceptor that take one. */
+const UPLOAD_REFUSALS = new Set(['tooLarge', 'missing']);
+
 /**
- * What a plain raise names: `XErrors.KEY`, or the expression that chose it. A
- * `requireFound` handed a class, or anything but a catalog entry, is not one.
+ * What a plain raise names: `XErrors.KEY`, or the expression that chose it. A helper
+ * handed a class, or anything but a catalog entry, is not one.
  */
 function plainlyRaised(node: ts.Node): string | null {
-  if (ts.isNewExpression(node) && node.expression.getText() === 'AppError') {
-    return node.arguments?.[0]?.getText() ?? null;
+  if (ts.isPropertyAssignment(node) && UPLOAD_REFUSALS.has(node.name.getText())) {
+    return entryIn(node.initializer);
   }
-  if (ts.isCallExpression(node) && node.expression.getText() === 'requireFound') {
-    const entry = node.arguments[1]?.getText() ?? '';
-    return /^\w+Errors\.\w+$/.test(entry) ? entry : null;
-  }
-  return null;
+  if (!ts.isNewExpression(node) && !ts.isCallExpression(node)) return null;
+  const raiser = node.expression.getText();
+  if (raiser === 'AppError') return node.arguments?.[0]?.getText() ?? null;
+  const position = RAISES_FOR_ITS_CALLER[raiser];
+  return position === undefined ? null : entryIn(node.arguments?.[position]);
+}
+
+function entryIn(node: ts.Expression | undefined): string | null {
+  const text = node?.getText() ?? '';
+  return /^\w+Errors\.\w+$/.test(text) ? text : null;
 }

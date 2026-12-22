@@ -1752,12 +1752,13 @@ not be reached at all.
 
 1. Add an entry to the module's catalog in
    `apps/api/src/<module>/domain/<module>.errors.ts`.
-2. Name it as a class in the module's
-   `application/<module>-errors.factory.ts`, built from the entry by the shared
-   `namedErrorClass`, and throw the class:
+2. Export its class from the module's
+   `application/<module>-errors.factory.ts`, where the shared
+   `namedCatalogErrors` builds one for every entry, and throw it:
 
    ```ts
-   export const UserNotFoundError = userErrorClass('NOT_FOUND');
+   const { classes } = namedCatalogErrors('User', UserErrors);
+   export const UserNotFoundError = classes.NOT_FOUND;
 
    throw new UserNotFoundError({
      detail: `No user with id ${id}`,
@@ -1812,8 +1813,6 @@ plain `AppError`, with the same code and the same problem document:
   as it is handed it.
 - **Four lookups the hexagon-audit eval edits by their exact lines**: renaming
   a host, and reading, updating and deleting a user. The spec lists them.
-- **A provider's rate limit**, which `UpstreamLimiter` raises from the entry
-  it was built with.
 
 So code that handles a failure compares `error.code` with the catalog entry's
 code. `instanceof` a named class holds only for an error the same module
