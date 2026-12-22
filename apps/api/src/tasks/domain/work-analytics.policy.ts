@@ -1,6 +1,7 @@
 import { TASK_STATUSES, type TaskStatus, WORK_STAGES, type WorkStage } from '@oppenheimer/shared';
 import { divideExact, sumExact } from '@oppenheimer/shared/decimal';
 import { CostTally } from '@oppenheimer/shared/pricing';
+import { Duration } from '@oppenheimer/shared/time';
 
 /**
  * Analytics' Work tab, from Plan's event log: what was completed and how long
@@ -9,8 +10,7 @@ import { CostTally } from '@oppenheimer/shared/pricing';
  * handler reads the rows and hands them here.
  */
 
-const HOUR_MS = 3_600_000;
-const DAY_MS = 86_400_000;
+const HOUR_MS = Duration.hours(1).toMilliseconds();
 /** How far back a milestone's pace is read: the last four weeks. */
 export const PACE_DAYS = 28;
 
@@ -126,7 +126,7 @@ export function weekOf(day: string): string {
 }
 
 export function addDays(day: string, days: number): string {
-  return new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+  return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 }
 
 function statusOf(value: unknown): TaskStatus | null {

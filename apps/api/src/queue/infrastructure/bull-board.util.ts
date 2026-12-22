@@ -4,6 +4,7 @@ import { BullMQAdapter } from '@bull-board/api/bullMQAdapter';
 import { ExpressAdapter } from '@bull-board/express';
 import { getQueueToken } from '@nestjs/bullmq';
 import type { INestApplication } from '@nestjs/common';
+import { Duration } from '@oppenheimer/backend-core';
 import type { Queue } from 'bullmq';
 import type { NextFunction, Request, Response } from 'express';
 
@@ -15,7 +16,7 @@ import type { NextFunction, Request, Response } from 'express';
 export const BULL_BOARD_MIN_PASSWORD_LENGTH = 16;
 
 const DEFAULT_MAX_FAILURES = 10;
-const DEFAULT_FAILURE_WINDOW_MS = 15 * 60_000;
+const DEFAULT_FAILURE_WINDOW_MS = Duration.minutes(15).toMilliseconds();
 /** Addresses the limiter remembers at once, so it is no memory-exhaustion vector itself. */
 const DEFAULT_MAX_TRACKED_CLIENTS = 10_000;
 

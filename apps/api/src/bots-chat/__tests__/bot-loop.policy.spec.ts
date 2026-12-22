@@ -103,6 +103,15 @@ describe('when the next run is due', () => {
     expect(nextRunAfter(loop(5), minutes(17))).toEqual(minutes(20));
   });
 
+  it('moves to the slot after now, when now is a slot itself or the millisecond before one', () => {
+    const five = loop(5);
+    const due = (ms: number) => nextRunAfter(five, new Date(minutes(10).getTime() + ms));
+
+    expect(due(-1)).toEqual(minutes(10));
+    expect(due(0)).toEqual(minutes(15));
+    expect(due(1)).toEqual(minutes(15));
+  });
+
   it('never runs a fixed loop past its expiry: the run due then ends it', () => {
     const daily = loop(1_440);
     daily.moveNext(minutes(3 * 1_440 - 60));

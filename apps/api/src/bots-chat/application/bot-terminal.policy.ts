@@ -1,3 +1,4 @@
+import { Duration } from '@oppenheimer/backend-core';
 import type { SessionTerminalOutcome } from '../../sessions/application/session-terminal.port';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import { cut, fenceUntrusted } from '../domain/bot-tool-text.policy';
@@ -45,7 +46,7 @@ export function describeTerminal(outcome: SessionTerminalOutcome, sessionId: str
   switch (outcome.kind) {
     case 'screen': {
       const { screen } = outcome;
-      const waited = `${(screen.waitedMs / 1000).toFixed(1)} s`;
+      const waited = `${(Duration.milliseconds(screen.waitedMs).toSeconds()).toFixed(1)} s`;
       const head = screen.matched
         ? `The pattern showed after ${waited}.`
         : promptText('sessions/tools-terminal.describe-terminal-waited-pattern-if', { waited });

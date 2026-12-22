@@ -18,6 +18,7 @@ import {
   type Scope,
 } from '@oppenheimer/shared';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
+import { Duration } from '@oppenheimer/shared/time';
 import type { BotRateLimit } from './bot-rate-limit.policy';
 import { BotTurnChangedDomainEvent } from './events/bot-turn-changed.domain-event';
 
@@ -144,7 +145,7 @@ export const BOT_TURN_ERROR_MAX = 1_000;
  * answers, held by the compaction and the guards instead
  * (`BOT_TURN_IDLE_LIMIT_MS`, the engine's loop guard, `BOT_TURN_LOOP_REFUSALS`).
  */
-export const BOT_COMPLETION_TIME_LIMIT_MS = 4 * 60_000;
+export const BOT_COMPLETION_TIME_LIMIT_MS = Duration.minutes(4).toMilliseconds();
 
 /**
  * How many calls the engine's loop guard may refuse in one turn before the

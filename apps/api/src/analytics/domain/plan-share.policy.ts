@@ -1,4 +1,5 @@
 import type { PlanLimitWindow } from '@oppenheimer/shared/protocol';
+import { Duration } from '@oppenheimer/shared/time';
 
 /** One reading of a plan window on one host for one agent, as the meter stored it. */
 export interface PlanSample {
@@ -30,9 +31,9 @@ export interface PlanShare {
   sevenDay: number;
 }
 
-const HOUR_MS = 3_600_000;
+const HOUR_MS = Duration.hours(1).toMilliseconds();
 /** How far two readings of one window may disagree on its reset time and still be one window. */
-export const RESET_SLACK_MS = 5 * 60_000;
+export const RESET_SLACK_MS = Duration.minutes(5).toMilliseconds();
 const WINDOW_KEY: Record<PlanLimitWindow, keyof PlanShare> = {
   five_hour: 'fiveHour',
   seven_day: 'sevenDay',

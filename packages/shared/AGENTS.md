@@ -19,6 +19,7 @@ src/
 ├── agents/        # the closed coding-agent catalog
 ├── protocol/      # the runner link's wire vocabulary, as Zod
 ├── feature-flags/ # the flag catalog, the evaluator, targeting schemas
+├── time/          # Time, Duration, Clock: elapsed time, no dependency; backend-core re-exports them
 ├── urls/          # `isSameOriginPath`: the one open-redirect rule the console and the API share
 ├── pricing/       # the model price table, `costOf` and `CostTally`: how a dollar figure is made from tokens
 ├── decimal/       # exact sums, quotients and rounding of numbers, over `@oppenheimer/math`; off the root barrel

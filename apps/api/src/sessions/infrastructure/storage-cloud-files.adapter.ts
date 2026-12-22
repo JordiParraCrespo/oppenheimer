@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
+import { Duration } from '@oppenheimer/backend-core';
 import { StorageService } from '@oppenheimer/backend-storage';
 import type { SessionFileMediaType } from '@oppenheimer/shared/protocol';
 import type { CloudFile, CloudFileOwner, CloudFilesPort } from '../application/cloud-files.port';
@@ -14,7 +15,7 @@ const LINK = 'cloud-file:';
  * minutes, and may fetch one again later in the session. A link that outlived
  * that would be a credential-free copy of the file for as long as it lasts.
  */
-export const CLOUD_FILE_LINK_TTL_SECONDS = 24 * 60 * 60;
+export const CLOUD_FILE_LINK_TTL_SECONDS = Duration.days(1).toSeconds();
 
 /** A token that is never minted: a sample link's, the shape of every other. */
 const SAMPLE_TOKEN = '00000000-0000-0000-0000-000000000000';

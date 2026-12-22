@@ -11,6 +11,7 @@ import {
   type BotMemoryTier,
   type BotMessageRole,
 } from '@oppenheimer/shared';
+import { Duration, Time } from '@oppenheimer/shared/time';
 import { estimateTokens } from './bot-history.policy';
 import {
   MEMORY_CHOICE_RULE,
@@ -83,7 +84,10 @@ export function shouldDream(trigger: DreamTrigger, now: Date): boolean {
   if (trigger.rewritable < BOT_DREAM_FACTS_MIN) return false;
   if (trigger.writesSince < BOT_DREAM_WRITES_MIN) return false;
   return (
-    !trigger.lastDreamAt || now.getTime() - trigger.lastDreamAt.getTime() >= BOT_DREAM_INTERVAL_MS
+    !trigger.lastDreamAt ||
+    Time.fromDate(now)
+      .since(Time.fromDate(trigger.lastDreamAt))
+      .compareTo(Duration.milliseconds(BOT_DREAM_INTERVAL_MS)) >= 0
   );
 }
 

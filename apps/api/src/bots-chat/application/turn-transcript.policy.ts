@@ -1,5 +1,5 @@
 import type { BotEngineEvent, BotEngineFailure } from '@oppenheimer/backend-agents';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Duration } from '@oppenheimer/backend-core';
 import {
   BOT_PROVIDER_CATALOG,
   BOT_TURN_IDLE_LIMIT_MS,
@@ -352,7 +352,7 @@ export function storedMessageId(
 }
 
 /** Why a turn whose model went silent failed, in words a person can act on. */
-export const STALLED_ERROR = `Stopped: the model sent nothing for ${BOT_TURN_IDLE_LIMIT_MS / 60_000} minutes while no tool ran. This is usually temporary; send it again, or say go on.`;
+export const STALLED_ERROR = `Stopped: the model sent nothing for ${Duration.milliseconds(BOT_TURN_IDLE_LIMIT_MS).toMinutes()} minutes while no tool ran. This is usually temporary; send it again, or say go on.`;
 
 /** Why a turn the loop guard stopped failed, in words a person can act on. */
 export const LOOP_ERROR = `Stopped: the turn kept repeating calls that changed nothing, and ${BOT_TURN_LOOP_REFUSALS} of them were refused. Say what to do differently.`;

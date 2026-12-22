@@ -20,6 +20,7 @@ of duplicating them per app.
 | `@oppenheimer/shared/protocol`       | The runner link's wire vocabulary as Zod: `protocolMessageSchema`, the per-message schemas, the hint sets, and `PROTOCOL_VERSION`               |
 | `@oppenheimer/shared/feature-flags`  | The flag catalog, the evaluator and the targeting schemas; `…/feature-flags/catalog` is the catalog alone, with no Zod                            |
 | `@oppenheimer/shared/automations`    | The automation trigger catalog and schedule arithmetic                                                                                          |
+| `@oppenheimer/shared/time`           | `Time`, `Duration` and `Clock` with no dependency, for clients and domain code; backend-core re-exports the same classes. Elapsed time only |
 
 `agents`, `protocol`, `feature-flags` and `automations` are reachable **only**
 through their subpaths.

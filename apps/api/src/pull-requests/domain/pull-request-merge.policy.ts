@@ -1,4 +1,5 @@
 import type { PullRequestScope } from '@oppenheimer/shared';
+import { Time } from '@oppenheimer/shared/time';
 import { type ReviewVerdict, verdictsByReviewer } from './pull-request-reviewer.policy';
 
 /** What GitHub says about a pull request, in the words these rules need. */
@@ -89,7 +90,7 @@ export function authorKindOf(headRef: string): 'session' | 'person' {
 
 /** Whole seconds a pull request has waited since it was opened, never negative when clocks disagree. */
 export function waitingSecondsOf(openedAt: Date, now: Date): number {
-  return Math.max(0, Math.round((now.getTime() - openedAt.getTime()) / 1000));
+  return Math.max(0, Math.round(Time.fromDate(now).since(Time.fromDate(openedAt)).toSeconds()));
 }
 
 /**

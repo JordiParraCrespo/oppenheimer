@@ -12,15 +12,16 @@ import {
   type BotAttachment,
   type BotImageMimeType,
 } from '@oppenheimer/shared';
+import { Duration } from '@oppenheimer/shared/time';
 
-const HOUR_MS = 60 * 60 * 1000;
+const HOUR_MS = Duration.hours(1).toMilliseconds();
 
 /**
  * How long an image no message carries is kept before the daily sweep
  * deletes it: an upload the person may still send, or one whose message is
  * gone.
  */
-export const BOT_ATTACHMENT_UNSENT_TTL_MS = 24 * HOUR_MS;
+export const BOT_ATTACHMENT_UNSENT_TTL_MS = Duration.days(1).toMilliseconds();
 
 /**
  * How long after its upload an image may still be sent: an hour short of

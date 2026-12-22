@@ -27,6 +27,13 @@
       "require": "./dist/feature-flags/catalog.js",
       "default": "./dist/feature-flags/catalog.js"
     },
+    "./time": {
+      "types": "./dist/time/index.d.ts",
+      "node": "./dist/time/index.js",
+      "import": "./dist/esm/time/index.js",
+      "require": "./dist/time/index.js",
+      "default": "./dist/time/index.js"
+    },
     "./*": {
       "types": "./dist/*/index.d.ts",
       "import": "./dist/esm/*/index.js",
