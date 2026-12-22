@@ -1,5 +1,6 @@
 import type { DataSource, EntityManager } from 'typeorm';
 import type { DomainEvent } from '../domain-event.base';
+import { loggedError } from '../logged-error';
 import type { OutboxLogger } from './outbox-log';
 import {
   OUTBOX_TABLE,
@@ -415,7 +416,7 @@ export class OutboxService {
   private warnDrainFailed(error: unknown): void {
     this.logger?.warn({
       message: 'Outbox drain failed; rows stay pending for the next poll',
-      error: error instanceof Error ? error.message : String(error),
+      error: loggedError(error),
     });
   }
 

@@ -7,7 +7,12 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ModuleRef } from '@nestjs/core';
-import { describeError, InjectMetric, type ModuleMetrics } from '@oppenheimer/backend-core';
+import {
+  describeError,
+  InjectMetric,
+  loggedError,
+  type ModuleMetrics,
+} from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 
@@ -158,7 +163,7 @@ export class BacklogMetricsSampler implements OnApplicationBootstrap, OnModuleDe
       this.sampleTimestamp.set({ source }, Date.now() / 1_000);
     } catch (error) {
       this.sampleSuccess.set({ source }, 0);
-      this.logger.warn({ message: 'Backlog sample failed', source, error: describeError(error) });
+      this.logger.warn({ message: 'Backlog sample failed', source, error: loggedError(error) });
     }
   }
 

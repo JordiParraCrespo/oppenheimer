@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { loggedError } from '@oppenheimer/backend-ddd';
 import type { UpstreamPauseStore } from './upstream-pause';
 
 /**
@@ -68,7 +69,7 @@ export class UpstreamBudget {
       this.logger.warn({
         message: `Could not count the shared ${this.system} budget; counting in this process only`,
         bucket,
-        error: error instanceof Error ? error.message : String(error),
+        error: loggedError(error),
       });
       return null;
     }

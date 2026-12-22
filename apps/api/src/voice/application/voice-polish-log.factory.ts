@@ -1,5 +1,5 @@
 import { completionFailureOf } from '@oppenheimer/backend-agents';
-import { describeError } from '@oppenheimer/backend-core';
+import { loggedError } from '@oppenheimer/backend-core';
 
 /**
  * The structured record of a clip left as it was heard. A model's refusal is
@@ -18,7 +18,7 @@ export function noPolishLog(error: unknown): NoPolishLog {
   const refused = completionFailureOf(error);
   return {
     message: 'No polish; using the transcript as heard',
-    error: refused?.failure ?? describeError(error),
+    error: refused?.failure ?? loggedError(error),
     ...(refused?.status === undefined ? {} : { status: refused.status }),
   };
 }

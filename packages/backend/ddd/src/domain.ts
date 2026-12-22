@@ -31,6 +31,13 @@ export {
   NotFoundException,
   VersionConflictException,
 } from './exceptions';
+export {
+  boundLogText,
+  LOGGED_STACK_MAX,
+  type LogTextSource,
+  loggedError,
+  loggedStack,
+} from './logged-error';
 export type { Mapper } from './mapper.interface';
 export { QueryBase } from './query.base';
 export { Paginated, type RepositoryPort } from './repository.port';

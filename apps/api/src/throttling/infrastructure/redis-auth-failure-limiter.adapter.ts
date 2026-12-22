@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { describeError } from '@oppenheimer/backend-core';
+import { loggedError } from '@oppenheimer/backend-core';
 import type Redis from 'ioredis';
 import type { AuthFailureLimiterPort } from '../../auth/application/auth-failure-limiter.port';
 import { REDIS_CLIENT } from '../../redis/redis.di-tokens';
@@ -47,7 +47,7 @@ export class RedisAuthFailureLimiter implements AuthFailureLimiterPort {
         THROTTLER_NAME,
       )
       .catch((error: unknown) =>
-        this.logger.warn(authFailureLimiterLog('Auth failure not counted', describeError(error))),
+        this.logger.warn(authFailureLimiterLog('Auth failure not counted', loggedError(error))),
       );
   }
 
@@ -63,7 +63,7 @@ export class RedisAuthFailureLimiter implements AuthFailureLimiterPort {
       .catch((error: unknown) => {
         this.vouched.delete(credentialKey);
         this.logger.warn(
-          authFailureLimiterLog('Credential voucher not written', describeError(error)),
+          authFailureLimiterLog('Credential voucher not written', loggedError(error)),
         );
       });
   }
@@ -80,7 +80,7 @@ export class RedisAuthFailureLimiter implements AuthFailureLimiterPort {
       return blockMs > 0 && !vouched ? Math.ceil(blockMs / 1000) : 0;
     } catch (error) {
       this.logger.warn(
-        authFailureLimiterLog('Auth failure budget unavailable; allowing', describeError(error)),
+        authFailureLimiterLog('Auth failure budget unavailable; allowing', loggedError(error)),
       );
       return 0;
     }

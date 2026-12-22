@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { loggedError } from '@oppenheimer/backend-core';
 import type { BotStreamEvent, BotStreamSnapshot } from '@oppenheimer/shared';
 import type Redis from 'ioredis';
 import type { RedisPubSubPort } from '../../redis/infrastructure/redis-pub-sub.port';
@@ -197,7 +198,7 @@ export class RedisBotStreamAdapter implements BotStreamPort {
     this.logger.warn({
       message,
       botId,
-      error: error instanceof Error ? error.message : String(error),
+      error: loggedError(error),
     });
   }
 }

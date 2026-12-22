@@ -20,7 +20,14 @@ describe('a use case dispatched from an auth hook', () => {
   const command = new RotateDelegatedSessionsCommand({ userId: 'user-1' });
   const context = { description: 'complete sign-up for a new account', userId: 'user-1' };
   const reported = [
-    [{ message: 'Could not complete sign-up for a new account', userId: 'user-1' }, failure.stack],
+    [
+      {
+        message: 'A use case an auth hook owed failed',
+        task: 'complete sign-up for a new account',
+        userId: 'user-1',
+      },
+      failure.stack,
+    ],
   ];
   let error: ReturnType<typeof vi.spyOn>;
 

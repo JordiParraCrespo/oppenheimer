@@ -1,5 +1,5 @@
 import { completionFailureOf } from '@oppenheimer/backend-agents';
-import { describeError } from '@oppenheimer/backend-core';
+import { loggedError } from '@oppenheimer/backend-core';
 
 /**
  * The structured record of a suggestion the composer did not get. A model's
@@ -17,6 +17,6 @@ export function noSuggestionLog(fields: { botId: string; error: unknown }): NoSu
   return {
     message: 'No suggestion for the composer',
     botId: fields.botId,
-    reason: completionFailureOf(fields.error)?.failure ?? describeError(fields.error),
+    reason: completionFailureOf(fields.error)?.failure ?? loggedError(fields.error),
   };
 }

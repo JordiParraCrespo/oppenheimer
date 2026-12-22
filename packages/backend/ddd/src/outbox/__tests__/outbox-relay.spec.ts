@@ -400,6 +400,24 @@ describe('OutboxRelay', () => {
       ]);
     });
 
+    it('logs a failure without the value it quotes, and keeps the whole reason on the row', async () => {
+      const quoted = 'invalid input syntax for type uuid: "payroll for Ana"';
+      const fault = Object.assign(new Error(quoted), { code: '22P02', severity: 'ERROR' });
+      outbox.claim.mockResolvedValueOnce([message({ id: 'bad' })]).mockResolvedValue([]);
+      const logger = { warn: vi.fn() };
+      const relay = new OutboxRelay(
+        outbox as unknown as OutboxService,
+        vi.fn().mockRejectedValue(fault),
+        { owner: 'test:1', logger },
+      );
+      await relay.requestDrain();
+
+      expect(logger.warn.mock.calls).toEqual([
+        [expect.objectContaining({ rowId: 'bad', error: 'database error 22P02' })],
+      ]);
+      expect(outbox.markFailed).toHaveBeenCalledWith(expect.anything(), quoted);
+    });
+
     it('logs a row whose lease was lost and stops renewing it', async () => {
       vi.useFakeTimers();
       outbox.claim

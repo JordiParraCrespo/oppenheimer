@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { BotCompletionRequest, BotEngine } from '@oppenheimer/backend-agents';
+import { loggedStack } from '@oppenheimer/backend-core';
 import type { BotModelCallPurpose } from '@oppenheimer/shared';
 import { BOT_ENGINE, BOT_USAGE_REPOSITORY } from '../bots-chat.di-tokens';
 import type { BotUsageRepositoryPort } from '../database/bot-usage.repository.port';
@@ -64,7 +65,7 @@ export class BotCompletionResolver {
           .catch((error: unknown) =>
             this.logger.warn(
               { message: "A bot's call spend was not recorded", ...call },
-              error instanceof Error ? error.stack : String(error),
+              loggedStack(error),
             ),
           );
       }

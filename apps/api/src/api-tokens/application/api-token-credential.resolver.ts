@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { AppError, describeError, requireFound } from '@oppenheimer/backend-core';
+import { AppError, loggedError, requireFound } from '@oppenheimer/backend-core';
 import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
 import type { CredentialResolverPort } from '../../auth/application/credential-resolver.port';
 import { CREDENTIAL_OWNER } from '../../auth/auth.di-tokens';
@@ -65,7 +65,7 @@ export class ApiTokenCredentialResolver implements CredentialResolverPort {
         .touchLastUsedAt(token.id, now)
         .catch((error) =>
           this.logger.warn(
-            apiTokenUsageNotRecordedLog({ tokenId: token.id, error: describeError(error) }),
+            apiTokenUsageNotRecordedLog({ tokenId: token.id, error: loggedError(error) }),
           ),
         );
     }

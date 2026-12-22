@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { describeError } from '@oppenheimer/backend-core';
+import { loggedError } from '@oppenheimer/backend-core';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { Queue } from 'bullmq';
 import { EMAIL_JOB_OPTIONS } from '../../config/queue-options.config';
@@ -48,7 +48,7 @@ export async function enqueueEmailBestEffort(
     await emailQueue.add(name, data);
   } catch (error) {
     new Logger('EmailQueue').warn(
-      emailNotEnqueuedLog({ jobName: name, error: describeError(error) }),
+      emailNotEnqueuedLog({ jobName: name, error: loggedError(error) }),
     );
   }
 }

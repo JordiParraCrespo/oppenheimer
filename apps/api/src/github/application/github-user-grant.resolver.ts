@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CacheService } from '@oppenheimer/backend-cache';
+import { loggedError } from '@oppenheimer/backend-core';
 import type {
   GithubUserGrantRecord,
   GithubUserGrantRepositoryPort,
@@ -89,7 +90,7 @@ export class GithubUserGrantResolver {
       this.logger.warn({
         message: 'A GitHub user grant could not be used; the person must connect again',
         userId,
-        reason: error instanceof Error ? error.message : String(error),
+        reason: loggedError(error),
       });
       await this.grants.deleteByUserId(userId);
       return null;

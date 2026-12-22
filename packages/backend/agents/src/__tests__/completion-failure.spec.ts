@@ -24,3 +24,15 @@ describe('completionFailureOf', () => {
     expect(completionFailureOf(error)).toStrictEqual(expected);
   });
 });
+
+/** What the shared log helpers print of either stack's error. What breaks this: the provider's words. */
+describe('logText', () => {
+  it.each([
+    [new LlmError('http', 'openrouter', 'answered 400: <prompt>', 400), 'http 400'],
+    [new LlmRateLimitError('chatgpt', 'slow down: <prompt>', null), 'rate_limited 429'],
+    [new BotCompletionError('refused: <prompt>', 'usage_limit'), 'usage_limit'],
+    [new BotCompletionError('refused: <prompt>', null), 'unnamed'],
+  ])('is the kind of %s', (error, expected) => {
+    expect(error.logText()).toBe(expected);
+  });
+});

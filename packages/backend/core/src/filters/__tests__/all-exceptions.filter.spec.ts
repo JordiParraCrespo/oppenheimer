@@ -397,6 +397,16 @@ describe('AllExceptionsFilter', () => {
       ]);
     });
 
+    it('keeps the value a database error quotes out of the stack', () => {
+      const refused = Object.assign(
+        new Error('invalid input syntax for type uuid: "payroll for Ana"'),
+        { name: 'QueryFailedError', code: '22P02', severity: 'ERROR' },
+      );
+      const [[, stack]] = logged(refused, { method: 'GET' });
+      expect(stack).toMatch(/^QueryFailedError: database error 22P02\n\s+at /);
+      expect(stack).not.toContain('payroll for Ana');
+    });
+
     it('carries the code of a curated 5xx, and no route when none matched', () => {
       const down: ErrorDefinition = { code: 'X_020', message: 'X is down', httpStatus: 503 };
       const [[record]] = logged(new AppError(down), { method: 'GET', originalUrl: '/api/x?t=1' });

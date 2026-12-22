@@ -5,7 +5,7 @@ import {
   type OnApplicationBootstrap,
   type OnModuleDestroy,
 } from '@nestjs/common';
-import { describeError } from '@oppenheimer/backend-core';
+import { loggedError } from '@oppenheimer/backend-core';
 import {
   type BooleanFeatureFlagKey,
   CLIENT_FEATURE_FLAG_KEYS,
@@ -205,6 +205,6 @@ export class FlagSnapshotResolver
   private reportFailure(error: unknown): void {
     if (this.failing) return;
     this.failing = true;
-    this.logger.warn(flagSnapshotStaleLog({ error: describeError(error) }));
+    this.logger.warn(flagSnapshotStaleLog({ error: loggedError(error) }));
   }
 }

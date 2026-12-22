@@ -9,7 +9,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ExceptionBase, RequestContextService } from '@oppenheimer/backend-ddd';
+import { ExceptionBase, loggedStack, RequestContextService } from '@oppenheimer/backend-ddd';
 import { ErrorReporter } from '@oppenheimer/backend-error-reporting';
 import type { Request, Response } from 'express';
 import { ZodValidationException } from 'nestjs-zod';
@@ -76,10 +76,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     });
 
     if (problem.status >= HttpStatus.INTERNAL_SERVER_ERROR) {
-      this.logger.error(
-        requestFailedLog(problem, request),
-        exception instanceof Error ? exception.stack : String(exception),
-      );
+      this.logger.error(requestFailedLog(problem, request), loggedStack(exception));
       if (this.reporter?.enabled) {
         this.reporter.capture(exception, errorReportOf(exception, problem, request));
       }

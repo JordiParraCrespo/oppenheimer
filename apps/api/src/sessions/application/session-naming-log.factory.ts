@@ -1,5 +1,5 @@
 import { completionFailureOf } from '@oppenheimer/backend-agents';
-import { describeError } from '@oppenheimer/backend-core';
+import { loggedError } from '@oppenheimer/backend-core';
 
 /**
  * The structured record of a title a session did not get. It names the
@@ -30,7 +30,7 @@ export function sessionNamingLog(
   return {
     message,
     sessionId,
-    error: refused?.failure ?? describeError(error),
+    error: refused?.failure ?? loggedError(error),
     ...(refused?.status === undefined ? {} : { status: refused.status }),
   };
 }

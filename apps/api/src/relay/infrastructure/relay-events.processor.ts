@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { loggedError } from '@oppenheimer/backend-core';
 import type {
   CommandFailedMessage,
   EventsAppendMessage,
@@ -64,7 +65,7 @@ export class RelayEventsProcessor {
         this.logger.warn({
           message: 'the network a runner connected from could not be recorded',
           hostId: link.hostId,
-          error: String(error),
+          error: loggedError(error),
         }),
       );
     }
@@ -85,7 +86,7 @@ export class RelayEventsProcessor {
       this.logger.warn({
         message: 'the account’s remote control switch could not be sent to a host',
         hostId: link.hostId,
-        error: String(error),
+        error: loggedError(error),
       }),
     );
     this.logger.log({

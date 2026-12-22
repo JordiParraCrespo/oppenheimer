@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { loggedStack } from '@oppenheimer/backend-core';
 import { RequestContextService } from '@oppenheimer/backend-ddd';
 import { UnwatchSessionTerminalCommand } from '../../sessions/commands/unwatch-session-terminal/unwatch-session-terminal.command';
 import {
@@ -125,7 +126,7 @@ export class BotSessionWatchResolver {
     } catch (error) {
       this.logger.warn(
         { message: 'A stall check could not be staged', subscriptionId: subscription.id, turn },
-        error instanceof Error ? error.stack : String(error),
+        loggedStack(error),
       );
     }
   }

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Logger } from '@nestjs/common';
-import { describeError } from '@oppenheimer/backend-core';
+import { loggedError } from '@oppenheimer/backend-core';
 import type { BetterAuthOptions } from 'better-auth';
 import type Redis from 'ioredis';
 import { authFaultLog } from './auth-log.util';
@@ -106,17 +106,14 @@ export const betterAuthSecondaryStorage: SecondaryStorage = {
   get: (key) =>
     sessionStore.get(key).catch((error: unknown) => {
       logger.warn(
-        authFaultLog(
-          'Session store read failed; answering from the database',
-          describeError(error),
-        ),
+        authFaultLog('Session store read failed; answering from the database', loggedError(error)),
       );
       return null;
     }),
 
   set: (key, value, ttl) =>
     sessionStore.set(key, value, ttl).catch((error: unknown) => {
-      logger.warn(authFaultLog('Session store write failed', describeError(error)));
+      logger.warn(authFaultLog('Session store write failed', loggedError(error)));
     }),
 
   delete: (key) => sessionStore.delete(key),

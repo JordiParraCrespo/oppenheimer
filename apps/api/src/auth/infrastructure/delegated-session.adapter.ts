@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { describeError } from '@oppenheimer/backend-core';
+import { loggedError } from '@oppenheimer/backend-core';
 import { authFaultLog } from './auth-log.util';
 import { auth } from './better-auth.config';
 import type { DelegatedSessionPort, DelegatedSessionRequest } from './delegated-session.port';
@@ -92,7 +92,7 @@ export class DelegatedSessionAdapter implements DelegatedSessionPort {
       // Falling back to the initial stamp could hand back an entry a bump had
       // already retired, so tag the new entry with one nothing is current
       // under: the next read misses and mints again.
-      this.logger.warn(authFaultLog('Delegated session cache read failed', describeError(error)));
+      this.logger.warn(authFaultLog('Delegated session cache read failed', loggedError(error)));
       generation = randomUUID();
     }
 
@@ -125,7 +125,7 @@ export class DelegatedSessionAdapter implements DelegatedSessionPort {
         .set<CachedDelegatedSession>(key, { token: session.token, generation }, CACHE_TTL_SECONDS)
         .catch((error) =>
           this.logger.warn(
-            authFaultLog('Delegated session cache write failed', describeError(error)),
+            authFaultLog('Delegated session cache write failed', loggedError(error)),
           ),
         );
 
@@ -133,7 +133,7 @@ export class DelegatedSessionAdapter implements DelegatedSessionPort {
 
       return session.token;
     } catch (error) {
-      this.logger.error(authFaultLog('Could not mint a delegated session', describeError(error)));
+      this.logger.error(authFaultLog('Could not mint a delegated session', loggedError(error)));
       return null;
     }
   }
@@ -173,7 +173,7 @@ export class DelegatedSessionAdapter implements DelegatedSessionPort {
       await context.internalAdapter.deleteSessions(superseded);
     } catch (error) {
       this.logger.warn(
-        authFaultLog('Superseded delegated sessions were not retired', describeError(error)),
+        authFaultLog('Superseded delegated sessions were not retired', loggedError(error)),
       );
     }
   }
@@ -182,7 +182,7 @@ export class DelegatedSessionAdapter implements DelegatedSessionPort {
     await this.cache
       .del(this.cacheKey(credentialId))
       .catch((error) =>
-        this.logger.warn(authFaultLog('Delegated session eviction failed', describeError(error))),
+        this.logger.warn(authFaultLog('Delegated session eviction failed', loggedError(error))),
       );
   }
 
@@ -200,7 +200,7 @@ export class DelegatedSessionAdapter implements DelegatedSessionPort {
       .set(this.generationKey(userId), randomUUID(), GENERATION_TTL_SECONDS)
       .catch((error) =>
         this.logger.warn(
-          authFaultLog('Delegated session generation bump failed', describeError(error)),
+          authFaultLog('Delegated session generation bump failed', loggedError(error)),
         ),
       );
   }

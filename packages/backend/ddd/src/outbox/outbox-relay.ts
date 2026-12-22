@@ -1,3 +1,4 @@
+import { loggedError } from '../logged-error';
 import { DEFAULT_LEASE_MS, type OutboxService } from './outbox.service';
 import type { OutboxLogger } from './outbox-log';
 import type { OutboxMessageRecord } from './outbox-message';
@@ -146,7 +147,7 @@ export class OutboxRelay {
           leaseMs: this.options.leaseMs,
         });
       } catch (error) {
-        this.options.logger?.warn({ message: 'Outbox claim failed', error: describe(error) });
+        this.options.logger?.warn({ message: 'Outbox claim failed', error: loggedError(error) });
         return delivered;
       }
       if (batch.length === 0) return delivered;
@@ -166,7 +167,7 @@ export class OutboxRelay {
         this.options.logger?.warn({
           message: 'Outbox could not mark delivered rows processed',
           rows: published.length,
-          error: describe(error),
+          error: loggedError(error),
         });
         return delivered;
       }
@@ -230,7 +231,7 @@ export class OutboxRelay {
       eventName: message.eventName,
       rowId: message.id,
       correlationId: message.correlationId,
-      error: reason,
+      error: loggedError(error),
     });
     leased.delete(message.id);
     try {
@@ -274,7 +275,7 @@ export class OutboxRelay {
         .catch((error: unknown) => {
           this.options.logger?.warn({
             message: 'Outbox lease renewal failed',
-            error: describe(error),
+            error: loggedError(error),
           });
         })
         .finally(() => {

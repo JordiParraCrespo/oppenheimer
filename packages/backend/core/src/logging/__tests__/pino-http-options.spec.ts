@@ -211,4 +211,19 @@ describe('buildPinoHttpOptions', () => {
     expect(lines[1]).not.toHaveProperty('message');
     expect(lines[1]).not.toHaveProperty('err');
   });
+
+  it('bounds the free text of a record, whatever its caller passed', () => {
+    const lines: string[] = [];
+    const logger = pino(
+      { hooks: buildPinoHttpOptions().hooks },
+      { write: (line: string) => lines.push(line) },
+    );
+    const huge = 'x'.repeat(1_000_000);
+
+    logger.warn({ message: 'A fault', error: huge, detail: huge, reason: huge });
+    logger.error({ message: 'A fault', error: huge }, huge);
+
+    for (const line of lines) expect(line.length).toBeLessThan(12_000);
+    expect(JSON.parse(lines[0])).toMatchObject({ msg: 'A fault', error: `${'x'.repeat(499)}…` });
+  });
 });

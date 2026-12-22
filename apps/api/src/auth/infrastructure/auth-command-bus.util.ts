@@ -1,5 +1,6 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
+import { loggedStack } from '@oppenheimer/backend-core';
 import type { CommandBase } from '@oppenheimer/backend-ddd';
 
 const logger = new Logger('AuthHooks');
@@ -38,11 +39,11 @@ export async function dispatchFromAuthHook(
   command: CommandBase,
   context: AuthHookDispatch,
 ): Promise<void> {
-  const account = { userId: context.userId };
+  const owed = { task: context.description, userId: context.userId };
   if (!commandBus) {
     logger.debug({
-      message: `No command bus registered; the caller must ${context.description} itself`,
-      ...account,
+      message: 'No command bus registered; the caller must do this itself',
+      ...owed,
     });
     return;
   }
@@ -50,10 +51,7 @@ export async function dispatchFromAuthHook(
   try {
     await commandBus.execute(command);
   } catch (error) {
-    logger.error(
-      { message: `Could not ${context.description}`, ...account },
-      error instanceof Error ? error.stack : String(error),
-    );
+    logger.error({ message: 'A use case an auth hook owed failed', ...owed }, loggedStack(error));
   }
 }
 
@@ -72,11 +70,11 @@ export async function dispatchFromAuthHookOrFail(
   command: CommandBase,
   context: AuthHookDispatch,
 ): Promise<void> {
-  const account = { userId: context.userId };
+  const owed = { task: context.description, userId: context.userId };
   if (!commandBus) {
     logger.error({
-      message: `No command bus registered; cannot ${context.description}`,
-      ...account,
+      message: 'No command bus registered; an auth hook cannot do this',
+      ...owed,
     });
     throw new Error(`No command bus registered; cannot ${context.description}`);
   }
@@ -84,10 +82,7 @@ export async function dispatchFromAuthHookOrFail(
   try {
     await commandBus.execute(command);
   } catch (error) {
-    logger.error(
-      { message: `Could not ${context.description}`, ...account },
-      error instanceof Error ? error.stack : String(error),
-    );
+    logger.error({ message: 'A use case an auth hook owed failed', ...owed }, loggedStack(error));
     throw error;
   }
 }

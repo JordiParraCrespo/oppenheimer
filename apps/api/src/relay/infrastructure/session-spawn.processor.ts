@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, loggedStack } from '@oppenheimer/backend-core';
 import type { SessionSpawnMessage } from '@oppenheimer/shared/protocol';
 import type { RunnerLink } from '../../links/application/link-registry.port';
 import type { SessionSpawnPort } from '../../sessions/application/session-spawn.port';
@@ -38,10 +38,7 @@ export class SessionSpawnProcessor {
         });
         return;
       }
-      this.logger.error(
-        childNotStartedLog({ hostId: link.hostId }),
-        error instanceof Error ? error.stack : String(error),
-      );
+      this.logger.error(childNotStartedLog({ hostId: link.hostId }), loggedStack(error));
       link.send({
         type: 'command.failed',
         commandId: ask.requestId,

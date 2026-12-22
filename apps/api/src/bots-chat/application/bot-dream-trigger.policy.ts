@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { loggedError } from '@oppenheimer/backend-core';
 import { BOT_DREAM_INTERVAL_MS } from '@oppenheimer/shared';
 import { BOT_REPOSITORY, BOT_SKILL_REPOSITORY } from '../../bots/bots.di-tokens';
 import type { BotRepositoryPort } from '../../bots/database/bot.repository.port';
@@ -41,7 +42,7 @@ export class BotDreamTriggerPolicy {
           this.logger.warn({
             message: 'Could not decide whether a bot’s skills are due their curation',
             turnId: turn.id,
-            error: error instanceof Error ? error.message : String(error),
+            error: loggedError(error),
           }),
       );
       const weight = await this.dreams.weigh(turn.organizationId, turn.botId);
@@ -58,7 +59,7 @@ export class BotDreamTriggerPolicy {
       this.logger.warn({
         message: 'Could not decide whether a bot should dream',
         turnId: turn.id,
-        error: error instanceof Error ? error.message : String(error),
+        error: loggedError(error),
       });
       return false;
     }

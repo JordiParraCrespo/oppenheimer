@@ -1,5 +1,6 @@
 import { Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { loggedError } from '@oppenheimer/backend-core';
 import Redis from 'ioredis';
 import { type RedisConfig, redisCommandClientOptions } from '../../config/redis.config';
 
@@ -20,7 +21,7 @@ export class RedisConnectionAdapter implements OnApplicationShutdown {
     // listener Node treats it as unhandled. The client reconnects on its own,
     // and each command fails fast meanwhile, so a warning is all it needs.
     this.client.on('error', (error: Error) => {
-      this.logger.warn({ message: 'Redis unavailable', error: error.message });
+      this.logger.warn({ message: 'Redis unavailable', error: loggedError(error) });
     });
   }
 

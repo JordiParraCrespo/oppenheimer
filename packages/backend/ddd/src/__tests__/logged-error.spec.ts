@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import { boundLogText, loggedError, loggedStack } from '../logged-error';
+
+const PRIVATE = 'payroll for Ana';
+
+/** What `pg` raises, and TypeORM wraps with the same fields. */
+function databaseError(code: string, message: string): Error {
+  return Object.assign(new Error(message), {
+    name: 'QueryFailedError',
+    code,
+    severity: 'ERROR',
+  });
+}
+
+class ProviderError extends Error {
+  logText(): string {
+    return 'http 400';
+  }
+}
+
+describe('loggedError', () => {
+  it('keeps an ordinary fault its message, and anything thrown as a string', () => {
+    expect(loggedError(new TypeError('boom'))).toBe('boom');
+    expect(loggedError('plain')).toBe('plain');
+    expect(loggedError(undefined)).toBe('undefined');
+  });
+
+  it.each([
+    ['a cast error', databaseError('22P02', `invalid input syntax for type uuid: "${PRIVATE}"`)],
+    ['a raised exception', databaseError('P0001', `refused ${PRIVATE}`)],
+    ['a provider answer', new ProviderError(`400: <prompt>${PRIVATE}</prompt>`)],
+    ['text that is not JSON', jsonFault(PRIVATE)],
+  ])('keeps what %s quotes out of the message and the stack', (_name, error) => {
+    expect(error.message).toContain(PRIVATE);
+    expect(loggedError(error)).not.toContain(PRIVATE);
+    expect(loggedStack(error)).not.toContain(PRIVATE);
+    expect(loggedStack(error)).toMatch(/\n\s+at /);
+  });
+
+  it('names a database error by its SQLSTATE, and keeps a message that quotes no value', () => {
+    expect(loggedError(databaseError('22P02', 'x'))).toBe('database error 22P02');
+    const missing = 'relation "host" does not exist';
+    expect(loggedError(databaseError('42P01', missing))).toBe(missing);
+  });
+
+  it('reads a Node code of five letters as no SQLSTATE', () => {
+    expect(loggedError(Object.assign(new Error('write EPIPE'), { code: 'EPIPE' }))).toBe(
+      'write EPIPE',
+    );
+  });
+
+  it('bounds the message and the stack of a fault of any size', () => {
+    const error = new Error('x'.repeat(1_000_000));
+    expect(loggedError(error)).toHaveLength(500);
+    expect(loggedStack(error).length).toBeLessThanOrEqual(8_000);
+    expect(loggedStack(error)).toMatch(/\n\s+at /);
+  });
+});
+
+describe('loggedStack', () => {
+  it('is the stack as thrown for an ordinary fault', () => {
+    const error = new Error('boom');
+    expect(loggedStack(error)).toBe(error.stack);
+  });
+
+  it('drops a stack that does not hold the message as thrown, rather than guess where it ends', () => {
+    const error = databaseError('22P02', 'first');
+    error.message = `rewritten ${PRIVATE}`;
+    error.stack = `Error: other ${PRIVATE}\n    at somewhere`;
+    expect(loggedStack(error)).toBe('QueryFailedError: database error 22P02');
+  });
+});
+
+describe('boundLogText', () => {
+  it('never cuts through a surrogate pair', () => {
+    expect(boundLogText('ab😀cd', 4)).toBe('ab…');
+  });
+});
+
+function jsonFault(text: string): Error {
+  try {
+    JSON.parse(text);
+  } catch (error) {
+    return error as Error;
+  }
+  throw new Error('parsed');
+}
