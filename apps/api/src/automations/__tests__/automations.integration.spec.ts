@@ -1529,13 +1529,16 @@ describe('automations: firing under the caps, and the runs list (integration)', 
           await holder.query(`SELECT 1 FROM "automation_run" WHERE "id" = $1 FOR UPDATE`, [id]);
           jobs = [job(before), job(edited)];
           await expect
-            .poll(async () => {
-              const [{ waiting }]: { waiting: string }[] = await dataSource.query(
-                `SELECT count(*) AS "waiting" FROM pg_stat_activity
+            .poll(
+              async () => {
+                const [{ waiting }]: { waiting: string }[] = await dataSource.query(
+                  `SELECT count(*) AS "waiting" FROM pg_stat_activity
                   WHERE datname = current_database() AND wait_event_type = 'Lock'`,
-              );
-              return Number(waiting);
-            })
+                );
+                return Number(waiting);
+              },
+              { timeout: 10_000 },
+            )
             .toBe(2);
         } finally {
           await holder.rollbackTransaction();

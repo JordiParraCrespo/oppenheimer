@@ -55,6 +55,7 @@ describe('reserving an automation run’s slot', () => {
       { countLiveForAutomation: async () => 0, claimSlot } as never,
       { findOneClaimedByRunForSystem: async () => None } as never,
       {} as never,
+      {} as never,
     );
 
     const decision = await target.decide({
