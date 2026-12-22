@@ -164,7 +164,10 @@ function answer(options: {
   return events;
 }
 
-function provider(transport: Transport): AnthropicMessagesProvider {
+function provider(
+  transport: Transport,
+  effort: readonly ('low' | 'medium' | 'high' | 'xhigh' | 'max')[] = [],
+): AnthropicMessagesProvider {
   return new AnthropicMessagesProvider(
     {
       id: 'memory',
@@ -172,7 +175,7 @@ function provider(transport: Transport): AnthropicMessagesProvider {
       baseUrl: 'https://model.invalid',
       auth: 'x-api-key',
       images: true,
-      effort: [],
+      effort,
       defaultMaxOutputTokens: 1024,
     },
     transport,
@@ -229,7 +232,11 @@ async function collect(stream: AsyncIterable<TurnEvent>): Promise<TurnEvent[]> {
   return events;
 }
 
-const endOf = (events: TurnEvent[]) => events.at(-1) as Extract<TurnEvent, { type: 'end' }>;
+function endOf(events: TurnEvent[]): Extract<TurnEvent, { type: 'end' }> {
+  const last = events.at(-1);
+  if (last?.type !== 'end') throw new Error(`the turn did not end last: ${JSON.stringify(last)}`);
+  return last;
+}
 
 describe('a turn through the public entry, over an in-memory transport', () => {
   it('orders a tool call and its result as: deltas, usage, text.done, tool.started, tool.finished, continue', async () => {
@@ -301,6 +308,101 @@ describe('a turn through the public entry, over an in-memory transport', () => {
     ]);
   });
 
+  // What breaks this: a host drawing a call's result before every call of
+  // its batch has started, or reading the person's message before the
+  // results it was sent after.
+  it('starts every call of a read-only batch before finishing any, then steers once, then continues', async () => {
+    const transport = new MemoryTransport([
+      {
+        events: answer({
+          calls: [
+            { id: 'a', name: 'read', input: {} },
+            { id: 'b', name: 'read', input: {} },
+            { id: 'c', name: 'write', input: {} },
+          ],
+        }),
+      },
+      { events: answer({ text: 'Rome then.' }) },
+    ]);
+    const steers = [[{ id: 'm1', text: 'Rome, not Paris.' }]];
+    const events = await collect(
+      runTurn(
+        INPUT,
+        {
+          model: provider(transport),
+          tools: tools({ read: async () => said('r'), write: async () => said('w') }, ['read']),
+          steering: { take: async () => steers.shift() ?? [] },
+        },
+        new AbortController().signal,
+      ),
+    );
+    expect(
+      events.flatMap((event) => {
+        if (event.type === 'tool.started') return [`started ${event.call.id}`];
+        if (event.type === 'tool.finished') return [`finished ${event.call.id}`];
+        if (event.type === 'steered') return [`steered after ${event.afterCallId}`];
+        if (event.type === 'continue') return [`continue ${event.reason}`];
+        return [];
+      }),
+    ).toEqual([
+      'started a',
+      'started b',
+      'finished a',
+      'finished b',
+      'started c',
+      'finished c',
+      'steered after c',
+      'continue steered',
+    ]);
+  });
+
+  it('sends the highest effort the provider takes at or below the one asked', async () => {
+    const transport = new MemoryTransport([{ events: answer({ text: 'ok' }) }]);
+    await collect(
+      runTurn(
+        { ...INPUT, effort: 'xhigh' },
+        { model: provider(transport, ['low', 'medium', 'high']), tools: tools({}) },
+        new AbortController().signal,
+      ),
+    );
+    expect(transport.sent[0]?.body).toMatchObject({ output_config: { effort: 'high' } });
+  });
+
+  it('counts cached input inside inputTokens, and reports the cache’s share apart', async () => {
+    const transport = new MemoryTransport([
+      {
+        events: [
+          {
+            type: 'message_start',
+            message: {
+              usage: {
+                input_tokens: 10,
+                cache_read_input_tokens: 90,
+                cache_creation_input_tokens: 5,
+              },
+            },
+          },
+          ...answer({ text: 'ok', input: 0 }).slice(1),
+        ],
+      },
+    ]);
+    const end = endOf(
+      await collect(
+        runTurn(
+          INPUT,
+          { model: provider(transport), tools: tools({}) },
+          new AbortController().signal,
+        ),
+      ),
+    );
+    expect(end.usage).toEqual({
+      inputTokens: 105,
+      outputTokens: 7,
+      cacheReadTokens: 90,
+      cacheWriteTokens: 5,
+    });
+  });
+
   it('streams thinking as thinking.delta and never as text.done', async () => {
     const transport = new MemoryTransport([
       { events: answer({ thinking: 'Paris is in France.', text: 'Sunny.' }) },
@@ -327,6 +429,30 @@ describe('a turn through the public entry, over an in-memory transport', () => {
           { type: 'text', text: 'Sunny.' },
         ],
       },
+    ]);
+  });
+
+  // What breaks this: a blank line before a call reaching the person as a
+  // message of its own.
+  it('sends no text.done for a text part that is only whitespace', async () => {
+    const transport = new MemoryTransport([
+      {
+        events: answer({
+          text: '  \n ',
+          calls: [{ id: 'c1', name: 'weather', input: { city: 'Paris' } }],
+        }),
+      },
+      { events: answer({ text: '18°C.' }) },
+    ]);
+    const events = await collect(
+      runTurn(
+        INPUT,
+        { model: provider(transport), tools: tools({ weather: async () => said('18°C') }) },
+        new AbortController().signal,
+      ),
+    );
+    expect(events.filter((event) => event.type === 'text.done')).toEqual([
+      { type: 'text.done', text: '18°C.' },
     ]);
   });
 
@@ -403,6 +529,28 @@ describe('a turn through the public entry, over an in-memory transport', () => {
     expect(endOf(events).reason).toBe('answered');
   });
 
+  // What breaks this: an answer whose calls came with end_turn ending the
+  // turn with its calls unanswered.
+  it('runs the calls of an answer that stopped as end_turn, and goes on', async () => {
+    const transport = new MemoryTransport([
+      {
+        events: answer({
+          calls: [{ id: 'c1', name: 'weather', input: { city: 'Paris' } }],
+          stop: 'end_turn',
+        }),
+      },
+      { events: answer({ text: '18°C.' }) },
+    ]);
+    const weather = tools({ weather: async () => said('18°C') });
+    const events = await collect(
+      runTurn(INPUT, { model: provider(transport), tools: weather }, new AbortController().signal),
+    );
+    expect(weather.calls).toEqual(['c1']);
+    expect(events).toContainEqual({ type: 'continue', reason: 'tool_results', step: 1 });
+    expect(endOf(events).reason).toBe('answered');
+    expect(transport.sent).toHaveLength(2);
+  });
+
   // What breaks this: a host that sums the `usage` events for billing would
   // miss the tokens of a failed attempt the turn retried; `end.usage` has them.
   it('counts a retried attempt’s tokens in the turn’s total without a usage event of its own', async () => {
@@ -430,12 +578,10 @@ describe('a turn through the public entry, over an in-memory transport', () => {
     expect(steps).toEqual([
       { inputTokens: 40, outputTokens: 2, cacheReadTokens: 0, cacheWriteTokens: 0 },
     ]);
-    expect(endOf(events).usage).toEqual({
-      inputTokens: 80,
-      outputTokens: 2,
-      cacheReadTokens: 0,
-      cacheWriteTokens: 0,
-    });
+    const total = { inputTokens: 80, outputTokens: 2, cacheReadTokens: 0, cacheWriteTokens: 0 };
+    expect(endOf(events).usage).toEqual(total);
+    const last = events.filter((event) => event.type === 'usage').at(-1);
+    expect(last?.type === 'usage' && last.total).toEqual(total);
   });
 
   it('does not retry a stream that broke after its words were shown, and fails with network', async () => {

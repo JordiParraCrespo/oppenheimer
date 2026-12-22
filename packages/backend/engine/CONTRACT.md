@@ -10,9 +10,10 @@ backend-agents  BotEngine (OwnBotEngine, the SDK engines, FakeBotEngine)
 backend-llm     LlmService (engineLlm in agents)   BotEngineEvent → LlmCompletion | throw
 ```
 
-§1 to §4 describe the packages, and these specs pin them. A change to an
-ordering, a mapping or a capability row fails one of them. §6 lists what a
-portable SDK must keep of them:
+§1 to §4 describe the packages. Apart from what is listed after the
+specs as not pinned, every ordering, mapping and capability they state is pinned by
+one of these specs, and a change to it fails one. §6 lists what a portable
+SDK must keep of them:
 
 - `engine/src/__tests__/portable-turn.contract.spec.ts`: the public entry,
   over an in-memory `Transport` and in-memory tools.
@@ -23,11 +24,35 @@ portable SDK must keep of them:
 - `llm/src/llm.spec.ts`, "a completion that did not finish".
 - `engine/src/turn/__tests__/turn.spec.ts`: the decision table, read-only
   batches, and steering when no step is left.
+- `agents/src/__tests__/engine-llm.spec.ts`: what `engineLlm` refuses
+  before calling.
+- `engine/src/models/__tests__/model-provider.contract.spec.ts`: one model
+  call (§1, "One model call"), which every adapter passes against a
+  recorded provider on localhost.
+- `engine/src/models/__tests__/model-provider.request.spec.ts`: what each
+  adapter sends, including the effort it picks (§4).
+- `agents/src/__tests__/bot-engine.complete.spec.ts`: `complete` and
+  `completeWithUsage` (§3).
 
-Two mappings are read from the source but not pinned end to end, because a
-turn retries them first: `overloaded` and `network` failing as
-`unavailable` (§2). §5 describes the host as the API is today. These specs
-do not test the API, so §5 is not pinned by them.
+These are read from the source and not pinned:
+- the mapping of `overloaded` and `network` to `unavailable` (§2): a turn
+  retries those first, so no fast test reaches the end that maps them;
+- the `working` throttle's interval, and that a `retrying` becomes a
+  `working` without passing through it (the one retry pinned would pass
+  the throttle too);
+- `guardTurn` dropping what an engine yields after `done` (§1): every
+  engine here already stops at `done`, and `guardTurn` is not exported;
+- how `OwnBotEngine` flattens a tool result whose text has several parts,
+  or whose call id repeats (§1): the turn's tool runner makes one text
+  part per call;
+- cached input counted inside `inputTokens` on Chat Completions (§3):
+  its recordings cache nothing, so only Anthropic Messages and OpenAI
+  Responses are pinned;
+- the absences in §4's "Not on the own loop yet" list, apart from
+  `engineCapabilities`. A test cannot pin a feature that is not there.
+
+§5 describes the host as the API is today. These specs do not test the
+API, so §5 is not pinned by them.
 
 It describes the code as it stands at REF-054. It decides nothing:
 `product/design/bots/engine.md` is where the engine's design is decided.
@@ -94,9 +119,9 @@ Anything after `done` is dropped. `OwnBotEngine` maps the turn as follows:
 | Model `StopReason` | Turn `EndReason` | Port `done`                                             | `complete` / `engineLlm`                     |
 | ------------------ | ---------------- | ------------------------------------------------------- | -------------------------------------------- |
 | `end_turn`, `tool_use` with no call | `answered` | `completed`                                  | resolves with the text                       |
-| `tool_use`         | goes on          |                                                         |                                              |
+| `tool_use` or `end_turn`, with calls | goes on |                                                         |                                              |
 | —                  | `max_steps`      | `max_steps`                                             | `BotCompletionError`, `failure: null`        |
-| `max_tokens`       | `max_tokens`     | `failed`, `failure: other`, "…cut off…"                 | `BotCompletionError`, `other`                |
+| `max_tokens`       | `max_tokens`     | `failed`, `failure: other`, "…output limit…"            | `BotCompletionError`, `other`                |
 | `refused`          | `refused`, no `error` | `failed`, `failure: refused`                       | `BotCompletionError`, `refused`              |
 | `aborted`          | `stopped`        | `cancelled`                                             | `BotCompletionError`, `failure: null`        |
 | `error`            | `failed`, `error: ModelError` | `failed`, the kind's failure (below)       | `LlmRateLimitError` for `rate_limit`, else `BotCompletionError` |
@@ -118,8 +143,9 @@ is an OpenAI-shaped refusal with `content: null`, which rejects as
 - Mid-stream, the turn ends `stopped`, keeping the partial text, and the
   transport sends nothing more.
 - During tools, the call that ran keeps its result, and every call not run
-  is answered as an error ("Not run: …"). The turn ends `stopped` without
-  calling the model again.
+  is answered as an error ("Not run: …"). A call in a later batch that
+  never started gets that `tool.finished` with no `tool.started` before
+  it. The turn ends `stopped` without calling the model again.
 - Through the port, `guardTurn` ends the stream with `cancelled` at once.
   A `tool.started` may then have no `tool.finished`, and the `usage` that
   `OwnBotEngine` sends before `done` never comes. A host must not assume
@@ -182,8 +208,10 @@ is an OpenAI-shaped refusal with `content: null`, which rejects as
 Today the host is the API.
 
 - **Credentials and endpoints.** It passes the key on every request
-  (never `process.env`). It checks a `baseUrl` a workspace can set before
-  passing it on (https, not private or loopback).
+  (never `process.env`). A `baseUrl` reaches the engine as the host
+  passed it: the engine does not check it, so a host that lets a
+  workspace set one must check it first (https, not private or
+  loopback). The API checks no model `baseUrl` today.
 - **Rate limits beyond a minute.** The turn waits out a dated limit within
   `maxWaitMs`, 60 s. A longer one ends the turn with `resetAt`, and the
   host must not call that key again before then. A queued job is delayed,
@@ -201,6 +229,9 @@ Today the host is the API.
   across delta boundaries.
 - **Billing.** The host reads the turn's total (§3). A cancelled turn
   reports none through the port, so what it spent is not billed today.
+- **Retries.** `OwnBotEngine` sends a retry as `working`, never as the
+  port's `retrying`, so a host that counts retries from `retrying` counts
+  none on the own loop.
 
 ## 6. What a portable SDK must keep
 

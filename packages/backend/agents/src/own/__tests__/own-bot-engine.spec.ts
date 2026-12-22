@@ -18,13 +18,36 @@ const KEY = 'sk-test-key-1234567890';
 const sse = (data: Record<string, unknown>) =>
   `event: ${String(data.type)}\ndata: ${JSON.stringify(data)}\n\n`;
 
-/** An Anthropic Messages answer: text, then tool calls, ending as the calls say. */
-function answer(text: string, calls: { id: string; name: string; input: unknown }[] = []): string {
+/**
+ * An Anthropic Messages answer: thinking, text, then tool calls, ending as
+ * `stop` says or, by default, as the calls say.
+ */
+function answer(
+  text: string,
+  options: {
+    calls?: { id: string; name: string; input: unknown }[];
+    thinking?: string;
+    stop?: string;
+    inputTokens?: number;
+    output?: number;
+  } = {},
+): string {
+  const calls = options.calls ?? [];
   let body = sse({
     type: 'message_start',
-    message: { usage: { input_tokens: 30, output_tokens: 0 } },
+    message: { usage: { input_tokens: options.inputTokens ?? 30, output_tokens: 0 } },
   });
   let index = 0;
+  if (options.thinking) {
+    body += sse({ type: 'content_block_start', index, content_block: { type: 'thinking' } });
+    body += sse({
+      type: 'content_block_delta',
+      index,
+      delta: { type: 'thinking_delta', thinking: options.thinking },
+    });
+    body += sse({ type: 'content_block_stop', index });
+    index += 1;
+  }
   if (text) {
     body += sse({ type: 'content_block_start', index, content_block: { type: 'text', text: '' } });
     body += sse({ type: 'content_block_delta', index, delta: { type: 'text_delta', text } });
@@ -47,8 +70,8 @@ function answer(text: string, calls: { id: string; name: string; input: unknown 
   }
   body += sse({
     type: 'message_delta',
-    delta: { stop_reason: calls.length > 0 ? 'tool_use' : 'end_turn' },
-    usage: { output_tokens: 7 },
+    delta: { stop_reason: options.stop ?? (calls.length > 0 ? 'tool_use' : 'end_turn') },
+    usage: { output_tokens: options.output ?? 7 },
   });
   return body + sse({ type: 'message_stop' });
 }
@@ -126,13 +149,17 @@ describe('OwnBotEngine', () => {
     sent.length = 0;
     replies = [
       {
-        body: answer('Checking.', [
-          { id: 'call_1', name: 'get_weather', input: { city: 'Paris' } },
-        ]),
+        body: answer('Checking.', {
+          calls: [{ id: 'call_1', name: 'get_weather', input: { city: 'Paris' } }],
+        }),
       },
       { body: answer('It is 18°C in Paris.') },
     ];
     const events = await run(request({ tools: [weather] }));
+    expect(events.filter((event) => event.type === 'text.delta')).toEqual([
+      { type: 'text.delta', text: 'Checking.' },
+      { type: 'text.delta', text: 'It is 18°C in Paris.' },
+    ]);
     // The model writing the call's input keeps the turn alive, as a long write must not read as silence.
     expect(events.filter((event) => event.type === 'working')).toHaveLength(1);
     expect(
@@ -164,10 +191,56 @@ describe('OwnBotEngine', () => {
     expect(JSON.stringify(sent[1])).not.toContain(KEY);
   });
 
+  // What breaks this: a model thinking for a minute reading as a stalled turn.
+  it('reports the model thinking as working, never as text', async () => {
+    replies = [{ body: answer('', { thinking: 'Paris is in France.' }) }];
+    const events = await run(request());
+    expect(events.map((event) => event.type)).toEqual(['working', 'usage', 'done']);
+  });
+
+  it('reports the context as the last call’s input against the request’s window, not the first call’s', async () => {
+    replies = [
+      {
+        body: answer('', {
+          calls: [{ id: 'call_1', name: 'get_weather', input: { city: 'Paris' } }],
+          inputTokens: 30,
+        }),
+      },
+      { body: answer('It is 18°C in Paris.', { inputTokens: 45 }) },
+    ];
+    const events = await run(request({ tools: [weather], contextWindow: 200_000 }));
+    expect(events.find((event) => event.type === 'usage')).toEqual({
+      type: 'usage',
+      inputTokens: 75,
+      outputTokens: 14,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      context: { tokens: 45, window: 200_000 },
+    });
+  });
+
+  it('ends a turn past its step limit as max_steps, with no further model call', async () => {
+    sent.length = 0;
+    replies = [
+      {
+        body: answer('', {
+          calls: [{ id: 'call_1', name: 'get_weather', input: { city: 'Paris' } }],
+        }),
+      },
+    ];
+    const events = await run(request({ tools: [weather], maxSteps: 1 }));
+    expect(events.at(-1)).toEqual({ type: 'done', reason: 'max_steps' });
+    expect(sent).toHaveLength(1);
+  });
+
   it('makes what the person sent meanwhile a message the model reads after the results', async () => {
     sent.length = 0;
     replies = [
-      { body: answer('', [{ id: 'call_1', name: 'get_weather', input: { city: 'Paris' } }]) },
+      {
+        body: answer('', {
+          calls: [{ id: 'call_1', name: 'get_weather', input: { city: 'Paris' } }],
+        }),
+      },
       { body: answer('Rome it is.') },
     ];
     const steers = [[{ id: 'm1', text: 'Rome, not Paris.' }]];
@@ -262,22 +335,7 @@ describe('OwnBotEngine', () => {
   });
 
   it('fails an answer cut off at the output limit, saying so, rather than calling it done', async () => {
-    const cut =
-      sse({ type: 'message_start', message: { usage: { input_tokens: 30, output_tokens: 0 } } }) +
-      sse({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }) +
-      sse({
-        type: 'content_block_delta',
-        index: 0,
-        delta: { type: 'text_delta', text: 'Here is the whole rep' },
-      }) +
-      sse({ type: 'content_block_stop', index: 0 }) +
-      sse({
-        type: 'message_delta',
-        delta: { stop_reason: 'max_tokens' },
-        usage: { output_tokens: 64 },
-      }) +
-      sse({ type: 'message_stop' });
-    replies = [{ body: cut }];
+    replies = [{ body: answer('Here is the whole rep', { stop: 'max_tokens', output: 64 }) }];
     const done = (await run(request())).at(-1);
     expect(done).toMatchObject({ type: 'done', reason: 'failed', failure: 'other' });
     expect(done?.type === 'done' && done.error).toContain('output limit');
@@ -286,23 +344,8 @@ describe('OwnBotEngine', () => {
   // What breaks this: a provider's refusal read as an answer, or as a fault
   // worth retrying, where the chat should say it was declined.
   it('fails a refusal as refused, after the words the model wrote', async () => {
-    const refusal =
-      sse({ type: 'message_start', message: { usage: { input_tokens: 30, output_tokens: 0 } } }) +
-      sse({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }) +
-      sse({
-        type: 'content_block_delta',
-        index: 0,
-        delta: { type: 'text_delta', text: 'I can’t help with that.' },
-      }) +
-      sse({ type: 'content_block_stop', index: 0 }) +
-      sse({
-        type: 'message_delta',
-        delta: { stop_reason: 'refusal' },
-        usage: { output_tokens: 6 },
-      }) +
-      sse({ type: 'message_stop' });
     sent.length = 0;
-    replies = [{ body: refusal }];
+    replies = [{ body: answer('I can’t help with that.', { stop: 'refusal', output: 6 }) }];
     const events = (await run(request())).filter((event) => event.type !== 'text.delta');
     expect(events).toEqual([
       { type: 'text.done', text: 'I can’t help with that.' },
@@ -327,7 +370,11 @@ describe('OwnBotEngine', () => {
   it('ends cancelled when Stop comes during a tool, reporting no usage and asking the model no more', async () => {
     sent.length = 0;
     replies = [
-      { body: answer('', [{ id: 'call_1', name: 'get_weather', input: { city: 'Paris' } }]) },
+      {
+        body: answer('', {
+          calls: [{ id: 'call_1', name: 'get_weather', input: { city: 'Paris' } }],
+        }),
+      },
     ];
     const controller = new AbortController();
     const stopping: BotEngineTool = {
@@ -348,8 +395,10 @@ describe('OwnBotEngine', () => {
 
   it('refuses a Claude subscription token as a credential failure, never calling a model', async () => {
     const before = sent.length;
-    const done = (await run(request({ provider: 'anthropic', apiKey: 'sk-ant-oat01-abc' }))).at(-1);
-    expect(done).toMatchObject({ type: 'done', reason: 'failed', failure: 'credential' });
+    const events = await run(request({ provider: 'anthropic', apiKey: 'sk-ant-oat01-abc' }));
+    // No usage: nothing was spent, and a zero would read as a call that was.
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ type: 'done', reason: 'failed', failure: 'credential' });
     expect(sent.length).toBe(before);
   });
 });
