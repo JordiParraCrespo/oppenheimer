@@ -145,8 +145,21 @@ export class WhatsappMessageRepository implements WhatsappMessageRepositoryPort 
     return affected;
   }
 
-  /** The batch past the newest `keep`, picked by a backward walk of `IDX_whatsapp_message_account_sent`. */
+  /**
+   * The batch past the newest `keep`, picked by a backward walk of
+   * `IDX_whatsapp_message_account_sent`. Whether there is one is asked first, off
+   * the index alone: every inbound batch asks, nearly none is past the cap, and
+   * picking `ctid`s fetches each of the `keep` rows it walks over.
+   */
   async pruneBeyond(account: WhatsappAccountRef, keep: number, limit: number): Promise<number> {
+    const past: unknown[] = await this.repository.query(
+      `SELECT 1 FROM whatsapp_message
+        WHERE "organizationId" = $1 AND "accountId" = $2
+        ORDER BY "sentAt" DESC
+        OFFSET $3 LIMIT 1`,
+      [account.organizationId, account.accountId, keep],
+    );
+    if (past.length === 0) return 0;
     const [, affected]: [unknown, number] = await this.repository.query(
       `DELETE FROM whatsapp_message WHERE ctid = ANY (ARRAY(
          SELECT ctid FROM whatsapp_message
@@ -160,22 +173,26 @@ export class WhatsappMessageRepository implements WhatsappMessageRepositoryPort 
 
   async findChats(account: WhatsappAccountRef, limit: number): Promise<WhatsappChat[]> {
     // The newest row of each chat, then the chats by it: one pass over the
-    // account's slice of `IDX_whatsapp_message_account_sent`.
+    // account's messages, of the columns that decide, then each chat's one
+    // whole row by its key. The sort never carries a text or a transcript.
     const rows: Array<
       WhatsappMessageOrmEntity & { messageCount: string; lastName: string | null }
     > = await this.repository.query(
-      `SELECT * FROM (
-           SELECT DISTINCT ON ("chatId") m.*,
+      `SELECT m.*, newest."messageCount", newest."lastName" FROM (
+         SELECT * FROM (
+           SELECT DISTINCT ON ("chatId") id, "sentAt",
                   count(*) OVER (PARTITION BY "chatId") AS "messageCount",
                   (array_agg("chatName") FILTER (WHERE "chatName" IS NOT NULL)
                      OVER (PARTITION BY "chatId" ORDER BY "sentAt" DESC
                            ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING))[1] AS "lastName"
-             FROM whatsapp_message m
+             FROM whatsapp_message
             WHERE "organizationId" = $1 AND "accountId" = $2
             ORDER BY "chatId", "sentAt" DESC, id DESC
          ) chats
          ORDER BY "sentAt" DESC
-         LIMIT $3`,
+         LIMIT $3) newest
+       JOIN whatsapp_message m ON m.id = newest.id
+       ORDER BY newest."sentAt" DESC`,
       [account.organizationId, account.accountId, limit],
     );
     return rows.map((row) => ({

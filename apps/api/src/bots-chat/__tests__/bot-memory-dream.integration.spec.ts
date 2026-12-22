@@ -321,8 +321,13 @@ describe('BotMemoryDreamRepository (integration)', () => {
     const ada = await createBot();
     const day = 24 * 60 * 60 * 1000;
     const timing = { intervalMs: day, delayMs: 30 * 60 * 1000 };
+    const due = (intervalMs = day) => dreams.isCurationDue(organizationId, ada.id, intervalMs);
 
+    // Asking claims nothing; the staging does, and the answer follows it.
+    expect([await due(), await due()]).toEqual([true, true]);
+    expect(await dreams.isCurationDue(randomUUID(), ada.id, day)).toBe(false);
     expect(await dreams.stageCuration(organizationId, ada.id, timing, null)).toBe(true);
+    expect([await due(), await due(0)]).toEqual([false, true]);
     expect(await dreams.stageCuration(organizationId, ada.id, timing, null)).toBe(false);
     const staged: { eventName: string; availableAt: Date }[] = await dataSource.query(
       `SELECT "eventName", "availableAt" FROM outbox_message WHERE "aggregateId" = $1 AND topic = 'bot-dreams'`,

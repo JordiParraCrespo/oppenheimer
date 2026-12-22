@@ -71,6 +71,8 @@ export interface BotApprovalRepositoryPort {
     status: BotApprovalStatus,
     limit: number | null,
   ): Promise<BotApprovalEntity[]>;
+  /** The caller's bots with a card pending, newest card first: what the sidebar asks, no card read. */
+  findPendingBotIds(scope: AccessScope): Promise<string[]>;
 
   /**
    * One page of the workspace's approvals in one status, newest first, each

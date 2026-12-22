@@ -404,29 +404,6 @@ const LEDGER = [
     kind: 'list-route-unbounded',
     reason: `one Slack account per bot, and bots are not capped${LIST_DEBT}`,
   },
-  {
-    path: 'apps/api/src/github/commands/add-github-token/add-github-token.http.controller.ts',
-    kind: 'response-dto-outside-mapper',
-    reason:
-      "casts the handler's token read to the response DTO; the github module has no token mapper yet",
-  },
-  {
-    path: 'apps/api/src/github/commands/check-github-token/check-github-token.http.controller.ts',
-    kind: 'response-dto-outside-mapper',
-    reason:
-      "casts the handler's token read to the response DTO; the github module has no token mapper yet",
-  },
-  {
-    path: 'apps/api/src/github/commands/rename-github-token/rename-github-token.http.controller.ts',
-    kind: 'response-dto-outside-mapper',
-    reason:
-      "casts the handler's token read to the response DTO; the github module has no token mapper yet",
-  },
-  {
-    path: 'apps/api/src/telegram/commands/open-telegram-owner-link/open-telegram-owner-link.http.controller.ts',
-    kind: 'response-dto-outside-mapper',
-    reason: 'builds the owner-link answer in the controller; wants a telegram mapper method',
-  },
 ];
 const tsFiles = (dir) => readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile());
 const subDirs = (dir) => readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory());
