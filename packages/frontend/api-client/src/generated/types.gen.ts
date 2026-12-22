@@ -1866,7 +1866,7 @@ export type SessionAgentReportResponseDto = {
     /**
      * What a blocked agent waits on, when it said.
      */
-    kind: 'permission' | 'question' | 'auth';
+    kind: 'permission' | 'question' | 'auth' | null;
     /**
      * How far along a working or blocked agent says it is.
      */
@@ -2182,7 +2182,7 @@ export type SessionTranscriptPageResponseDto = {
      * `complete`: the page’s range, whole. `partial`: read, but something in it was cut or left out on the host. `unsupported`: this session’s conversation cannot be read here (`reason`, `vendorUrl`). `unavailable`: not now (the host is offline or did not answer).
      */
     status: 'complete' | 'partial' | 'unsupported' | 'unavailable';
-    reason: 'cloud_vendor' | 'agent_keeps_none' | 'runner_too_old' | 'host_offline' | 'timed_out' | 'host_refused';
+    reason: 'cloud_vendor' | 'agent_keeps_none' | 'runner_too_old' | 'host_offline' | 'timed_out' | 'host_refused' | null;
     /**
      * The host’s code for a refusal.
      */
@@ -2440,7 +2440,7 @@ export type CloudChatReplyResponseDto = {
     /**
      * How it reached the agent: `hook`, the session’s Stop hook took it at the end of a turn; `host`, a host signed in to the session’s claude.ai account sent it, which wakes an idle session; `browser`, the browser extension posted it on claude.ai as its author, which the session runs at once. Null while it waits.
      */
-    deliveredVia?: 'hook' | 'host' | 'browser';
+    deliveredVia?: 'hook' | 'host' | 'browser' | null;
 };
 
 export type CloudChatResponseDto = {
@@ -2845,7 +2845,7 @@ export type BotResponseDto = {
     /**
      * Where its urgent notices also go, in the owner’s own chat there (only where this bot answers them); null for the Inbox alone.
      */
-    urgentNoticesTo: 'telegram' | 'whatsapp' | 'slack';
+    urgentNoticesTo: 'telegram' | 'whatsapp' | 'slack' | null;
     /**
      * The console sections whose sidebar lists it beside Employees, in catalog order; empty shows it in Employees only.
      */
@@ -3240,7 +3240,7 @@ export type ModelProviderCredentialResponseDto = {
 };
 
 export type UtilityModelResponseDto = {
-    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'off';
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'off' | null;
     model: string | null;
     /**
      * The bot providers the workspace holds a credential for.
@@ -4384,7 +4384,7 @@ export type WorkCostPerCompletedDto = {
     /**
      * Why there is no figure: nothing completed, no session on them reported tokens, or none of their models has a price.
      */
-    reason?: 'none_completed' | 'not_measured' | 'no_price';
+    reason?: 'none_completed' | 'not_measured' | 'no_price' | null;
 };
 
 export type WorkTilesDto = {
@@ -5310,7 +5310,7 @@ export type LimitPaceDto = {
     /**
      * Why there is no pace: no reading, no reset time from the agent, the window ended after its last reading, or under an hour into it.
      */
-    gap?: 'noReading' | 'noReset' | 'windowEnded' | 'tooEarly' | 'stale';
+    gap?: 'noReading' | 'noReset' | 'windowEnded' | 'tooEarly' | 'stale' | null;
     usedPercent?: number | null;
     /**
      * Epoch milliseconds.
@@ -5442,7 +5442,7 @@ export type BotAnalyticsWokeDto = {
 
 export type BotAnalyticsEndingDto = {
     status: 'completed' | 'cancelled' | 'failed';
-    failure?: 'rate_limit' | 'usage_limit' | 'credential' | 'refused' | 'unavailable' | 'context' | 'time_limit' | 'step_limit' | 'stalled' | 'loop' | 'adrift' | 'interrupted' | 'storage' | 'other';
+    failure?: 'rate_limit' | 'usage_limit' | 'credential' | 'refused' | 'unavailable' | 'context' | 'time_limit' | 'step_limit' | 'stalled' | 'loop' | 'adrift' | 'interrupted' | 'storage' | 'other' | null;
     turns: number;
 };
 
@@ -5791,11 +5791,11 @@ export type BotTaskEventResponseDto = {
     /**
      * The column it left, for a move, a completion or a reopening.
      */
-    from: 'todo' | 'doing' | 'review' | 'done';
+    from: 'todo' | 'doing' | 'review' | 'done' | null;
     /**
      * The column it is in after the change; null once deleted.
      */
-    to: 'todo' | 'doing' | 'review' | 'done';
+    to: 'todo' | 'doing' | 'review' | 'done' | null;
 };
 
 export type BotGoalEventResponseDto = {
@@ -6184,7 +6184,7 @@ export type BotFollowUpResponseDto = {
     /**
      * What the newest check found; `unverified` when it could not read the source.
      */
-    lastOutcome: 'unchanged' | 'changed' | 'done' | 'unverified';
+    lastOutcome: 'unchanged' | 'changed' | 'done' | 'unverified' | null;
     /**
      * The newest state a check verified; a check that could not verify leaves it. Null while none could.
      */
@@ -7569,7 +7569,7 @@ export type PullRequestRowDto = {
     /**
      * Why `checks` is `unavailable`; null when GitHub showed them.
      */
-    checksRefusal: 'forbidden' | 'not_found' | 'rate_limited' | 'failed';
+    checksRefusal: 'forbidden' | 'not_found' | 'rate_limited' | 'failed' | null;
     /**
      * What GitHub did not give on this read: unread files make the lane size-only, unread reviews leave the review gate pending.
      */
@@ -7581,7 +7581,7 @@ export type PullRequestRowDto = {
     /**
      * What holds it, or null when it can merge.
      */
-    blocker?: 'draft' | 'conflicts' | 'checks_failing' | 'checks_running' | 'checks_unavailable' | 'changes_requested' | 'behind' | 'approval_required';
+    blocker: 'draft' | 'conflicts' | 'checks_failing' | 'checks_running' | 'checks_unavailable' | 'changes_requested' | 'behind' | 'approval_required' | null;
     /**
      * Seconds since it was opened.
      */
@@ -7964,12 +7964,12 @@ export type VoiceSettingsAvailableDto = {
 };
 
 export type VoiceSettingsResponseDto = {
-    transcriptionProvider: 'chatgpt' | 'openai' | 'groq' | 'elevenlabs' | 'speech_key';
+    transcriptionProvider: 'chatgpt' | 'openai' | 'groq' | 'elevenlabs' | 'speech_key' | null;
     transcriptionModel: string | null;
-    synthesisProvider: 'openai' | 'elevenlabs' | 'speech_key';
+    synthesisProvider: 'openai' | 'elevenlabs' | 'speech_key' | null;
     synthesisModel: string | null;
     synthesisVoice: string | null;
-    polishProvider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'off';
+    polishProvider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'off' | null;
     polishModel: string | null;
     available: VoiceSettingsAvailableDto;
 };

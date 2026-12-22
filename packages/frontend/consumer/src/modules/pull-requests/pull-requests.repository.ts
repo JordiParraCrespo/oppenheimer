@@ -59,7 +59,7 @@ function toEntity(dto: PullRequestRowDto): PullRequestEntity {
     deletions: dto.deletions,
     checks: dto.checks,
     mergeable: dto.mergeable,
-    blocker: dto.blocker ?? null,
+    blocker: dto.blocker,
     waitingSeconds: dto.waitingSeconds,
     draft: dto.draft,
     htmlUrl: dto.htmlUrl,

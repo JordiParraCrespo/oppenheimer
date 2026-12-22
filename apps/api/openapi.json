@@ -39115,7 +39115,8 @@
             "enum": [
               "permission",
               "question",
-              "auth"
+              "auth",
+              null
             ],
             "nullable": true,
             "description": "What a blocked agent waits on, when it said."
@@ -39935,7 +39936,8 @@
               "runner_too_old",
               "host_offline",
               "timed_out",
-              "host_refused"
+              "host_refused",
+              null
             ],
             "nullable": true
           },
@@ -40629,7 +40631,8 @@
             "enum": [
               "hook",
               "host",
-              "browser"
+              "browser",
+              null
             ],
             "description": "How it reached the agent: `hook`, the session’s Stop hook took it at the end of a turn; `host`, a host signed in to the session’s claude.ai account sent it, which wakes an idle session; `browser`, the browser extension posted it on claude.ai as its author, which the session runs at once. Null while it waits."
           }
@@ -41619,7 +41622,8 @@
             "enum": [
               "telegram",
               "whatsapp",
-              "slack"
+              "slack",
+              null
             ],
             "nullable": true,
             "description": "Where its urgent notices also go, in the owner’s own chat there (only where this bot answers them); null for the Inbox alone."
@@ -42782,7 +42786,8 @@
               "xai",
               "gemini",
               "deepseek",
-              "off"
+              "off",
+              null
             ],
             "nullable": true
           },
@@ -46596,7 +46601,8 @@
             "enum": [
               "none_completed",
               "not_measured",
-              "no_price"
+              "no_price",
+              null
             ],
             "description": "Why there is no figure: nothing completed, no session on them reported tokens, or none of their models has a price."
           }
@@ -48501,7 +48507,8 @@
               "noReset",
               "windowEnded",
               "tooEarly",
-              "stale"
+              "stale",
+              null
             ],
             "description": "Why there is no pace: no reading, no reset time from the agent, the window ended after its last reading, or under an hour into it."
           },
@@ -48781,7 +48788,8 @@
               "adrift",
               "interrupted",
               "storage",
-              "other"
+              "other",
+              null
             ]
           },
           "turns": {
@@ -49622,7 +49630,8 @@
               "todo",
               "doing",
               "review",
-              "done"
+              "done",
+              null
             ],
             "nullable": true,
             "description": "The column it left, for a move, a completion or a reopening."
@@ -49633,7 +49642,8 @@
               "todo",
               "doing",
               "review",
-              "done"
+              "done",
+              null
             ],
             "nullable": true,
             "description": "The column it is in after the change; null once deleted."
@@ -50539,7 +50549,8 @@
               "unchanged",
               "changed",
               "done",
-              "unverified"
+              "unverified",
+              null
             ],
             "nullable": true,
             "description": "What the newest check found; `unverified` when it could not read the source."
@@ -53835,7 +53846,8 @@
               "forbidden",
               "not_found",
               "rate_limited",
-              "failed"
+              "failed",
+              null
             ],
             "nullable": true,
             "description": "Why `checks` is `unavailable`; null when GitHub showed them."
@@ -53865,7 +53877,8 @@
               "checks_unavailable",
               "changes_requested",
               "behind",
-              "approval_required"
+              "approval_required",
+              null
             ],
             "nullable": true,
             "description": "What holds it, or null when it can merge."
@@ -53901,6 +53914,7 @@
           "checksRefusal",
           "unread",
           "mergeable",
+          "blocker",
           "waitingSeconds",
           "draft",
           "htmlUrl"
@@ -54837,7 +54851,8 @@
               "openai",
               "groq",
               "elevenlabs",
-              "speech_key"
+              "speech_key",
+              null
             ],
             "nullable": true
           },
@@ -54850,7 +54865,8 @@
             "enum": [
               "openai",
               "elevenlabs",
-              "speech_key"
+              "speech_key",
+              null
             ],
             "nullable": true
           },
@@ -54872,7 +54888,8 @@
               "xai",
               "gemini",
               "deepseek",
-              "off"
+              "off",
+              null
             ],
             "nullable": true
           },
