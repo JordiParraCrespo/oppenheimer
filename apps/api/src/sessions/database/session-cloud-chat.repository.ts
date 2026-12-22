@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { type CloudChatSource, type CloudReplyDelivery, QUEUE_NAMES } from '@oppenheimer/shared';
 import type { EntityManager, Repository } from 'typeorm';
@@ -359,7 +360,7 @@ export class SessionCloudChatRepository implements SessionCloudChatRepositoryPor
       );
       if (!held) return null;
       // A second past the lease, when the claim has lapsed and a host can take it.
-      const at = new Date(new Date(held.leaseUntil).getTime() + 1000);
+      const at = Time.fromDate(new Date(held.leaseUntil)).add(Duration.seconds(1)).toDate();
       const wake: CloudReplyWake = { sessionId, replyId };
       await this.outbox.stageJob(manager, {
         queue: QUEUE_NAMES.CLOUD_REPLY_WAKES,

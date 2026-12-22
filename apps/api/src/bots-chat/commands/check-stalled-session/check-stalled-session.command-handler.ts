@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { BotSubscriptionSubjectResolver } from '../../application/bot-subscription-subject.resolver';
 import { BotSubscriptionMapper } from '../../bot-subscription.mapper';
 import {
@@ -98,7 +99,7 @@ export class CheckStalledSessionCommandHandler
           check: check + 1,
           look: next.look,
         },
-        new Date(now + next.delayMs),
+        Time.fromEpochMilliseconds(now).add(Duration.milliseconds(next.delayMs)).toDate(),
         metadata.correlationId ?? null,
       );
     }

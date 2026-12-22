@@ -1,7 +1,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { Duration } from '@oppenheimer/shared/time';
 
 /** How old a signed request may be: Slack's own advice, so a captured one cannot be replayed later. */
-export const SLACK_SIGNATURE_MAX_AGE_SECONDS = 5 * 60;
+export const SLACK_SIGNATURE_MAX_AGE_SECONDS = Duration.minutes(5).toSeconds();
 
 /**
  * Whether a request is Slack's, for the app with this signing secret: the

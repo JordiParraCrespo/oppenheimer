@@ -1,4 +1,5 @@
 import type { BotCheckBackEvent, BotFollowUpNotify, BotMessageEvent } from '@oppenheimer/shared';
+import { Duration } from '@oppenheimer/shared/time';
 import { eventNote } from './bot-history.policy';
 import { BotMessageEntity } from './bot-message.entity';
 import { promptText } from './bot-prompt-text.policy';
@@ -23,7 +24,7 @@ export const BOT_CHECK_BACK_FIRST_MINUTES = 5;
 /** The longest wait between two looks of the standard backoff, in minutes. */
 export const BOT_CHECK_BACK_MAX_GAP_MINUTES = 120;
 /** How long a follow-up lasts at most, from the call that made it: its deadline is never later. */
-export const BOT_CHECK_BACK_HORIZON_MS = 24 * 60 * 60 * 1000;
+export const BOT_CHECK_BACK_HORIZON_MS = Duration.days(1).toMilliseconds();
 /** The time a call may give, in minutes from now. */
 export const BOT_CHECK_BACK_MINUTES = { min: 1, max: 240 } as const;
 

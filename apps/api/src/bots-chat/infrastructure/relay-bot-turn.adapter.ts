@@ -6,6 +6,7 @@ import {
   HostTurnTransport,
   type ToolAnswer,
 } from '@oppenheimer/backend-agents';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import {
   BOT_TURN_SYSTEM_PROMPT_MAX_CHARS,
   type BotToolCallMessage,
@@ -85,7 +86,9 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
       if (!link.send(message)) throw new Error('The bot’s home host went offline.');
       sent = true;
       signal.addEventListener('abort', stop, { once: true });
-      const deadline = Date.now() + BOT_HOST_TURN_SECONDS * 1000 + BOT_HOST_TURN_GRACE_MS;
+      const deadline = Time.now()
+        .add(Duration.seconds(BOT_HOST_TURN_SECONDS))
+        .add(Duration.milliseconds(BOT_HOST_TURN_GRACE_MS));
       for (;;) {
         const frame = await this.nextFrame(stream, link, deadline);
         if (frame.type === 'command.failed') {
@@ -135,7 +138,7 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
   private async nextFrame(
     stream: LinkStream,
     link: RunnerLink,
-    deadline: number,
+    deadline: Time,
   ): Promise<LinkStreamFrame> {
     const next = stream.next();
     for (;;) {
@@ -151,7 +154,7 @@ export class RelayBotTurnAdapter extends HostTurnTransport {
       if (this.links.find(link.hostId) !== link) {
         throw new Error('The link to the bot’s home host dropped during the turn.');
       }
-      if (Date.now() > deadline) throw new Error('The host never said the turn ended.');
+      if (Time.now().isAfter(deadline)) throw new Error('The host never said the turn ended.');
     }
   }
 }

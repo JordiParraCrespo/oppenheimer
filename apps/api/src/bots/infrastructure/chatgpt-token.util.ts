@@ -33,5 +33,10 @@ export function chatgptTokensOf(body: Record<string, unknown>, now: number): Cha
   if (typeof expiresIn !== 'number' || !Number.isFinite(expiresIn)) return null;
   const accountId = accountIdOfAccessToken(accessToken);
   if (!accountId) return null;
-  return { accessToken, refreshToken, expiresAt: new Date(now + expiresIn * 1000), accountId };
+  return {
+    accessToken,
+    refreshToken,
+    expiresAt: new Date(now + expiresIn * 1000),
+    accountId,
+  };
 }

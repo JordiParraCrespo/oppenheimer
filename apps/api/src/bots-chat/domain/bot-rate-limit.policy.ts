@@ -1,3 +1,4 @@
+import { Time } from '@oppenheimer/shared/time';
 import { promptText } from './bot-prompt-text.policy';
 /**
  * A system a bot's tool calls (Gmail, GitHub, a calendar) limiting our
@@ -86,7 +87,10 @@ export function rateLimitedPartwayLine(limit: BotRateLimit, notReached: number, 
 }
 
 function untilWords(limit: BotRateLimit, now: Date): string {
-  const seconds = Math.max(1, Math.ceil((limit.resetAt.getTime() - now.getTime()) / 1000));
+  const seconds = Math.max(
+    1,
+    Math.ceil(Time.fromDate(limit.resetAt).since(Time.fromDate(now)).toSeconds()),
+  );
   const wait = seconds < 120 ? `${seconds} s` : `${Math.ceil(seconds / 60)} min`;
   return `until ${limit.resetAt.toISOString()} (in about ${wait})`;
 }

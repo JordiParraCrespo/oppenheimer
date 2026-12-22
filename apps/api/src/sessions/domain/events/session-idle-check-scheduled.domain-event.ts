@@ -1,7 +1,8 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
+import { Duration } from '@oppenheimer/shared/time';
 
 /** The threshold the previous release hard-coded, which its replicas still apply. */
-const PREVIOUS_RELEASE_UNATTENDED_AFTER_MS = 30 * 60_000;
+const PREVIOUS_RELEASE_UNATTENDED_AFTER_MS = Duration.minutes(30).toMilliseconds();
 
 /**
  * Raised when a committed write puts a live session into a quiet period whose
