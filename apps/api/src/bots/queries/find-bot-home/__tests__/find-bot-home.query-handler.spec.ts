@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { None, Some } from 'oxide.ts';
 import { botRepositoryFake } from '../../../__tests__/bots-ports.spec-support';
+import { storedBot } from '../../../__tests__/stored-bot.spec-support';
 import type { BotRepositoryPort } from '../../../database/bot.repository.port';
 import type { BotHomeBundlesPort } from '../../../infrastructure/bot-home-bundles.port';
 import { FindBotHomeQuery } from '../find-bot-home.query';
@@ -15,7 +16,9 @@ const botId = randomUUID();
 function setup(kept: Buffer | undefined, digest = kept ? 'abc' : undefined) {
   const bots = {
     findForHomeHost: vi.fn<BotRepositoryPort['findForHomeHost']>(async (hostId, id) =>
-      hostId === 'host-1' && id === botId ? Some({ id: botId } as never) : None,
+      hostId === 'host-1' && id === botId
+        ? Some(storedBot({ id: botId, homeHostId: 'host-1' }))
+        : None,
     ),
   } satisfies Pick<BotRepositoryPort, 'findForHomeHost'>;
   const bundles = {

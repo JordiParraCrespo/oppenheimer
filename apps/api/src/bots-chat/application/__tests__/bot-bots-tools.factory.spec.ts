@@ -40,12 +40,14 @@ const context: BotToolContext = {
   owner,
   organizationId: 'org-1',
   botId: SELF_ID,
+  conversationId: SELF_ID,
   turnId: 'turn-1',
   homeHostId: null,
   timeZone: 'Europe/Madrid',
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  credentialScopes: null,
   approvals: { request: vi.fn() },
 };
 
@@ -66,6 +68,7 @@ function bot(id: string, name: string, description: string): BotEntity {
       effort: null,
       permission: 'auto',
       learnAutomatically: true,
+      urgentNoticesTo: null,
     },
   });
 }
@@ -175,6 +178,7 @@ function creator(permission: BotEntity['permission'] = 'auto'): BotEntity {
       effort: 'high',
       permission,
       learnAutomatically: true,
+      urgentNoticesTo: null,
     },
   });
 }
@@ -197,6 +201,7 @@ function created(command: CreateBotCommand): BotEntity {
       effort: command.effort ?? null,
       permission: command.permission ?? 'auto',
       learnAutomatically: true,
+      urgentNoticesTo: null,
     },
   });
 }
@@ -576,9 +581,10 @@ describe('update_bot', () => {
   it('names the bots it changed and the one whose write failed, when a bot goes between the plan and the write', async () => {
     const { commandBus, call } = updating('full');
     const write = commandBus.execute.getMockImplementation();
+    if (!write) throw new Error('update_bot dispatches to no command');
     commandBus.execute.mockImplementation(async (command: unknown) => {
       if ((command as UpdateBotCommand).botId === COVERD) throw new Error('No bot with that id');
-      return write?.(command);
+      return write(command);
     });
     const result = await call({ bot_ids: [ZENGUE, COVERD], model: 'glm-5.3' });
     expect(result.isError).toBe(false);
@@ -659,7 +665,7 @@ describe('update_bot', () => {
 
 describe('BotPeerToolsFactory: message_bot and ask_bot', () => {
   function peerSetup(result: SendBotPeerMessageResult) {
-    const commandBus = { execute: vi.fn(async () => result) };
+    const commandBus = { execute: vi.fn(async (_command: SendBotPeerMessageCommand) => result) };
     const factory = new BotPeerToolsFactory(
       queryBusFake(vi.fn()),
       commandBusFake(commandBus.execute),
@@ -680,9 +686,7 @@ describe('BotPeerToolsFactory: message_bot and ask_bot', () => {
       bot_id: PEER_ID,
       message: 'Heads-up: PR 412 merged.',
     });
-    const [ask, tell] = commandBus.execute.mock.calls.map(
-      ([command]) => command as SendBotPeerMessageCommand,
-    );
+    const [ask, tell] = commandBus.execute.mock.calls.map(([command]) => command);
     expect(ask).toBeInstanceOf(SendBotPeerMessageCommand);
     expect(ask).toMatchObject({
       owner,

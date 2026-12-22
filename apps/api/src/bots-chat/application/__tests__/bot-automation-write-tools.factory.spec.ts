@@ -6,6 +6,7 @@ import { FindAutomationQuery } from '../../../automations/queries/find-automatio
 import { botMailAccountsResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
 import { BotAutomationWriteToolsFactory } from '../bot-automation-write-tools.factory';
 import type { BotToolContext } from '../bot-tool.factory';
 
@@ -33,11 +34,15 @@ const CREATE = {
 };
 
 function setup(permission: BotToolContext['permission'], target = 'session', runsAt = 'auto') {
-  const request = vi.fn(async () => ({ status: 'requested' as const, approvalId: 'approval-1' }));
+  const request = vi.fn<BotApprovalRequesterPort['request']>(async () => ({
+    status: 'requested',
+    approvalId: 'approval-1',
+  }));
   const context: BotToolContext = {
     owner,
     organizationId: 'org-1',
     botId: 'bot-1',
+    conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
     timeZone: 'Europe/Madrid',

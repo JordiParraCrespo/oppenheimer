@@ -1,4 +1,4 @@
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { FIELD_BOUNDS } from '@oppenheimer/shared';
@@ -61,6 +61,7 @@ const context = (
   permissions: NO_PERMISSIONS,
   approvals,
   budget: new BotTurnBudget(),
+  credentialScopes: null,
 });
 
 const project = {
@@ -222,7 +223,7 @@ function setup(
 ) {
   const session = blockedSession();
   const queryBus = {
-    execute: vi.fn(async (query: unknown) => {
+    execute: vi.fn(async (query: unknown): Promise<unknown> => {
       if (query instanceof FindHostQuery) return { host: { name: 'build-02' }, online: true };
       if (query instanceof FindSessionQuery) return session;
       return project;
@@ -236,7 +237,13 @@ function setup(
   };
   const commandBus = {
     // A prompt or an answer comes back with the log entry it was recorded as.
-    execute: vi.fn(async () => ({ sessionId: 'session-1', hints: [] as string[], seq: 7 })),
+    execute: vi.fn(
+      async (_command: unknown): Promise<{ sessionId: string; hints: string[]; seq?: number }> => ({
+        sessionId: 'session-1',
+        hints: [],
+        seq: 7,
+      }),
+    ),
   };
   const watches = {
     follow: vi.fn<BotSessionWatchResolver['follow']>(async (_context, _sessionId, from, watch) =>
@@ -256,10 +263,9 @@ function setup(
       commandBusFake(commandBus.execute),
       botSessionWatchResolverFake(watches),
       new BotSessionWaitResolver(queryBusFake(queryBus.execute)),
-      new BotSessionLinkResolver({ getOrThrow: () => 'https://console.example' } as Pick<
-        ConfigService,
-        'getOrThrow'
-      > as ConfigService),
+      new BotSessionLinkResolver(
+        new ConfigService({ 'app.frontendUrl': 'https://console.example' }),
+      ),
     ),
   );
   const call = (name: string, input: unknown) => {

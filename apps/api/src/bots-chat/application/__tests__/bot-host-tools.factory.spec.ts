@@ -1,4 +1,4 @@
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { SESSION_TRANSCRIPT_PAGE_MAX } from '@oppenheimer/shared';
@@ -20,6 +20,7 @@ import { FindSessionTranscriptQuery } from '../../../sessions/queries/find-sessi
 import { FindSessionTranscriptQueryHandler } from '../../../sessions/queries/find-session-transcript/find-session-transcript.query-handler';
 import { FindSessionsQuery } from '../../../sessions/queries/find-sessions/find-sessions.query';
 import { SearchSessionsQuery } from '../../../sessions/queries/search-sessions/search-sessions.query';
+import { projectOf } from '../../__tests__/bot-entities.spec-support';
 import { projectPageOf } from '../../__tests__/project-page.spec-support';
 import {
   SESSION_READ_BUDGET_KEY,
@@ -28,6 +29,7 @@ import {
 import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 import { BOT_TOOL_OUTPUT_MAX } from '../../domain/bot-tool-text.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
 import { BotHostToolsFactory } from '../bot-host-tools.factory';
 import { BotSessionLinkResolver } from '../bot-session-link.resolver';
 import type { BotToolContext } from '../bot-tool.factory';
@@ -51,15 +53,16 @@ const context: BotToolContext = {
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  credentialScopes: null,
   approvals: { request: vi.fn() },
 };
 
 const PROJECT_ID = '44444444-4444-4444-8444-444444444444';
 
 /** Session links over the console's address, `app.frontendUrl`. */
-const links = new BotSessionLinkResolver({
-  getOrThrow: () => 'https://console.example',
-} as Pick<ConfigService, 'getOrThrow'> as ConfigService);
+const links = new BotSessionLinkResolver(
+  new ConfigService({ 'app.frontendUrl': 'https://console.example' }),
+);
 
 /** The owner's projects, unless a test answers the projects query itself. */
 function setup(
@@ -70,12 +73,17 @@ function setup(
   const queryBus = {
     execute: vi.fn(async (query: unknown) =>
       query instanceof FindProjectsQuery
-        ? projectPageOf([{ id: PROJECT_ID, name: 'Website' }], query)
+        ? projectPageOf([projectOf(PROJECT_ID, 'Website')], query)
         : answer(query),
     ),
   };
   const commandBus = { execute: vi.fn(async () => undefined) };
-  const approvals = { request: vi.fn(async () => ({ status: 'requested', approvalId: 'a-1' })) };
+  const approvals = {
+    request: vi.fn<BotApprovalRequesterPort['request']>(async () => ({
+      status: 'requested',
+      approvalId: 'a-1',
+    })),
+  };
   const factory = new BotHostToolsFactory(
     queryBusFake(queryBus.execute),
     commandBusFake(commandBus.execute),
@@ -84,7 +92,7 @@ function setup(
   const tool = (name: string) => {
     const found = factory.definitions().find((definition) => definition.name === name);
     if (!found) throw new Error(`no tool ${name}`);
-    return found.bind({ ...context, permission, approvals, conversationId } as BotToolContext);
+    return found.bind({ ...context, permission, approvals, conversationId });
   };
   const call = (name: string, input: unknown) =>
     tool(name).run(input, { signal: new AbortController().signal });
@@ -912,7 +920,7 @@ describe('BotHostToolsFactory', () => {
       const bind = (name: string) => {
         const definition = factory.definitions().find((tool) => tool.name === name);
         if (!definition) throw new Error(`no tool ${name}`);
-        return definition.bind({ ...context, budget } as BotToolContext);
+        return definition.bind({ ...context, budget });
       };
       return (name: string, input: unknown) =>
         bind(name).run(input, { signal: new AbortController().signal });

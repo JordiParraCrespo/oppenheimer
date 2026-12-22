@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
-import type { BotEntity } from '../../../../bots/domain/bot.entity';
 import { BotErrors } from '../../../../bots/domain/bots.errors';
 import { botMessageRepositoryFake } from '../../../__tests__/bot-chat-ports.spec-support';
 import { BotMessageEntity } from '../../../domain/bot-message.entity';
@@ -53,7 +53,7 @@ describe('ExportBotConversationQueryHandler', () => {
     const pages = [all.slice(0, EXPORT_PAGE_SIZE), all.slice(EXPORT_PAGE_SIZE)];
     const findExportPage = vi.fn(async () => pages.shift() ?? []);
     const handler = new ExportBotConversationQueryHandler(
-      { bot: async () => ({ id: botId }) as BotEntity },
+      { bot: async () => storedBot({ id: botId }) },
       botMessageRepositoryFake({ findExportPage }),
     );
     const read = await collect(await handler.execute(new ExportBotConversationQuery(scope, botId)));

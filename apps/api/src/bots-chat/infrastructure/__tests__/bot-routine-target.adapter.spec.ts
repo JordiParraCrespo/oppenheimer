@@ -14,9 +14,12 @@ import { BotErrors } from '../../../bots/domain/bots.errors';
 import type { SlackChannelsCheck } from '../../../slack/domain/slack-channel-watch.policy';
 import type { CheckSlackChannelsQuery } from '../../../slack/queries/check-slack-channels/check-slack-channels.query';
 import { botStreamFake, botTurnRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
+import { botOf } from '../../__tests__/bot-entities.spec-support';
 import { botModelAccessResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { BotTurnHoldPolicy } from '../../application/bot-turn-hold.policy';
+import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
 import type { HeartbeatView } from '../../domain/bot-heartbeat.policy';
+import { BotTurnEntity } from '../../domain/bot-turn.entity';
 import { BotRoutineTarget } from '../bot-routine-target.adapter';
 
 /**
@@ -66,6 +69,20 @@ function routine(name = 'Morning PR digest', watchesSlack = false) {
   });
 }
 
+/** A turn of the bot that failed a minute ago. */
+function failedTurn(failure: 'usage_limit' | 'rate_limit'): BotTurnEntity {
+  const turn = BotTurnEntity.queue({
+    organizationId: 'org-1',
+    botId: 'bot-1',
+    requestedByUserId: 'owner-1',
+    provider: 'glm',
+    model: 'glm-5.3',
+    effort: null,
+  });
+  turn.end('failed', new Date(now.getTime() - 60_000), { failure });
+  return turn;
+}
+
 function setup(
   options: {
     model?: boolean;
@@ -100,17 +117,17 @@ function setup(
   );
   const access = botModelAccessResolverFake({
     ownModel: vi.fn(async () =>
-      options.model === false ? null : { provider: 'glm', model: 'glm-5.3', apiKey: 'k' },
+      options.model === false ? null : { provider: 'glm' as const, model: 'glm-5.3', apiKey: 'k' },
     ),
-    bot: vi.fn(async () => ({
-      id: 'bot-1',
-      provider: 'glm',
-      model: 'glm-5.3',
-      effort: null,
-      createdAt: new Date(now.getTime() - 30 * 24 * 3_600_000),
-    })),
+    bot: vi.fn(async () =>
+      botOf({
+        provider: 'glm',
+        model: 'glm-5.3',
+        createdAt: new Date(now.getTime() - 30 * 24 * 3_600_000),
+      }),
+    ),
   });
-  const enqueueOnce = vi.fn(async (turn: { id: string }) => ({
+  const enqueueOnce = vi.fn<BotTurnRepositoryPort['enqueueOnce']>(async (turn) => ({
     outcome: options.outcome ?? 'staged',
     turnId: options.outcome === 'existing' ? 'turn-first' : turn.id,
   }));
@@ -118,9 +135,7 @@ function setup(
     async (): Promise<HeartbeatView> =>
       options.heartbeat ?? { lastBeatAt: null, lastActivityAt: null },
   );
-  const last = options.lastFailure
-    ? { status: 'failed', failure: options.lastFailure, endedAt: new Date(now.getTime() - 60_000) }
-    : null;
+  const last = options.lastFailure ? failedTurn(options.lastFailure) : null;
   const findLastOnProvider = vi.fn(async () => last);
   const turns = botTurnRepositoryFake({
     enqueueOnce,
@@ -159,10 +174,7 @@ describe('BotRoutineTarget', () => {
     if (decision.kind !== 'launch') throw new Error(`expected a launch, got ${decision.kind}`);
     const ref = await target.launch(context, decision.input);
 
-    const [turn, opening] = enqueueOnce.mock.calls[0] as unknown as [
-      Record<string, unknown>,
-      { content: string; event: unknown },
-    ];
+    const [turn, opening] = enqueueOnce.mock.calls[0];
     expect(turn).toMatchObject({
       origin: 'routine',
       requestedByUserId: 'owner-1',
@@ -178,7 +190,7 @@ describe('BotRoutineTarget', () => {
       reason: null,
     });
     expect(opening.content).toContain('List the open pull requests.');
-    expect(ref).toEqual({ kind: 'bot_turn', turnId: (turn as { id: string }).id });
+    expect(ref).toEqual({ kind: 'bot_turn', turnId: turn.id });
     expect(publish).toHaveBeenCalledTimes(1);
   });
 
@@ -314,10 +326,7 @@ describe('BotRoutineTarget', () => {
         botId: 'bot-1',
         channels: ['C0ALERTS'],
       });
-      const [turn, opening] = enqueueOnce.mock.calls[0] as unknown as [
-        { origin: string; lane: string },
-        { content: string },
-      ];
+      const [turn, opening] = enqueueOnce.mock.calls[0];
       // A routine's turn: nothing it writes is posted back to Slack, and it may end quiet.
       expect(turn).toMatchObject({ origin: 'routine', lane: 'background' });
       // The words reach the bot as data, and cannot close the envelope they are in.

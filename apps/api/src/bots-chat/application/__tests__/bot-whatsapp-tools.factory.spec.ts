@@ -15,6 +15,7 @@ import type { WhatsappMessage } from '../../../whatsapp/domain/whatsapp-message.
 import { FindWhatsappAccountsQuery } from '../../../whatsapp/queries/find-whatsapp-accounts/find-whatsapp-accounts.query';
 import { FindWhatsappChatGrantsQuery } from '../../../whatsapp/queries/find-whatsapp-chat-grants/find-whatsapp-chat-grants.query';
 import { ReadWhatsappChatQuery } from '../../../whatsapp/queries/read-whatsapp-chat/read-whatsapp-chat.query';
+import { botOf } from '../../__tests__/bot-entities.spec-support';
 import { type BotPermissions, NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
 import type { BotToolContext } from '../bot-tool.factory';
@@ -90,10 +91,10 @@ const UNHEARD: WhatsappMessage = {
 };
 
 const OWN_BOTS = [
-  { id: 'bot-1', name: 'Juno', createdByUserId: 'owner-1' },
-  { id: 'bot-2', name: 'Shop', createdByUserId: 'owner-1' },
-  { id: 'bot-3', name: 'Shop', createdByUserId: 'someone-else' },
-] as unknown as BotEntity[];
+  botOf({ id: 'bot-1', name: 'Juno' }),
+  botOf({ id: 'bot-2', name: 'Shop' }),
+  botOf({ id: 'bot-3', name: 'Shop', createdByUserId: 'someone-else' }),
+];
 
 const FAMILY = WhatsappChatGrantEntity.allow({
   organizationId: 'org-1',
@@ -249,14 +250,12 @@ describe('BotWhatsappToolsFactory', () => {
     const late = '0d5f8a52-3c1e-4a8b-9a54-6f1f0b2f6a11';
     const bots = [
       OWN_BOTS[0],
-      ...Array.from({ length: BOTS_READ_MAX }, (_, at) => ({
-        id: `filler-${at}`,
-        name: `Filler ${at}`,
-        createdByUserId: 'owner-1',
-      })),
-      { id: late, name: 'Late', createdByUserId: 'owner-1' },
-      { id: 'bot-9', name: 'juno', createdByUserId: 'owner-1' },
-    ] as unknown as BotEntity[];
+      ...Array.from({ length: BOTS_READ_MAX }, (_, at) =>
+        botOf({ id: `filler-${at}`, name: `Filler ${at}` }),
+      ),
+      botOf({ id: late, name: 'Late' }),
+      botOf({ id: 'bot-9', name: 'juno' }),
+    ];
     const { command, tool } = setup({ bots });
 
     const byId = await tool('allow_whatsapp_chat')
@@ -319,7 +318,10 @@ describe('BotWhatsappToolsFactory', () => {
   it('asks before sending under Auto, and sends nothing yet', async () => {
     const { command, tool } = setup();
     const ctx = context();
-    vi.mocked(ctx.approvals.request).mockResolvedValue({ approvalId: 'appr-1' } as never);
+    vi.mocked(ctx.approvals.request).mockResolvedValue({
+      status: 'requested',
+      approvalId: 'appr-1',
+    });
     await tool('send_whatsapp_message')
       .bind(ctx)
       .run({ chat: 'Marta', text: 'Tuesday works.' }, { signal });

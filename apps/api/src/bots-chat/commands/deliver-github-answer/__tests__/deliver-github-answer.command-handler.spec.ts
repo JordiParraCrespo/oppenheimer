@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { type AccessScope, emptyScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
@@ -66,7 +67,11 @@ const LINES: ChannelTurnLine[] = [
 
 const watched = watchUnexpectedCalls();
 
-function setup(turn: BotTurnEntity, opening = asked().opening, scope: object | null = {}) {
+function setup(
+  turn: BotTurnEntity,
+  opening = asked().opening,
+  scope: AccessScope | null = emptyScope(ownerUserId, organizationId),
+) {
   const turns = watched(
     botTurnRepositoryFake({ findForRun: async (id) => (id === turn.id ? Some(turn) : None) }),
   );
@@ -77,7 +82,9 @@ function setup(turn: BotTurnEntity, opening = asked().opening, scope: object | n
     }),
   );
   const owners = { resolve: vi.fn(async () => scope) };
-  const bus = { execute: vi.fn(async () => ({ htmlUrl: 'https://github.com/x' })) };
+  const bus = {
+    execute: vi.fn(async (_command: unknown) => ({ htmlUrl: 'https://github.com/x' })),
+  };
   const handler = new DeliverGithubAnswerCommandHandler(
     turns,
     messages,
@@ -97,7 +104,7 @@ describe('DeliverGithubAnswerCommandHandler', () => {
     await deliver();
 
     expect(bus.execute).toHaveBeenCalledTimes(1);
-    const [sent] = bus.execute.mock.calls[0] as unknown as [AddAppIssueCommentCommand];
+    const [sent] = bus.execute.mock.calls[0];
     expect(sent).toBeInstanceOf(AddAppIssueCommentCommand);
     expect(sent).toMatchObject({
       address: { kind: 'installation', installationId, githubRepoId: 42, number: 7 },

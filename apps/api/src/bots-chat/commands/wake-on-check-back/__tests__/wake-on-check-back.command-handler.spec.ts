@@ -7,6 +7,7 @@
 
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
+import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotEntity } from '../../../../bots/domain/bot.entity';
 import {
   botStreamFake,
@@ -39,20 +40,11 @@ const LOOK: CheckBack = {
 };
 
 function setup(options: {
-  bot?: Partial<BotEntity> | null;
+  bot?: BotEntity | null;
   member?: boolean;
   queued?: 'staged' | 'existing';
 }) {
-  const bot =
-    options.bot === undefined
-      ? {
-          id: 'bot-1',
-          createdByUserId: 'owner-1',
-          provider: 'anthropic',
-          model: 'claude-sonnet-5-5',
-          effort: null,
-        }
-      : options.bot;
+  const bot = options.bot === undefined ? storedBot() : options.bot;
   const turns = watched(
     botTurnRepositoryFake({
       enqueueOnce: async (turn) => ({ outcome: options.queued ?? 'staged', turnId: turn.id }),
@@ -60,7 +52,7 @@ function setup(options: {
   );
   const stream = watched(botStreamFake({ publish: async () => undefined }));
   const access = {
-    findBot: vi.fn<BotModelAccessResolver['findBot']>(async () => bot as unknown as BotEntity),
+    findBot: vi.fn<BotModelAccessResolver['findBot']>(async () => bot),
   };
   const owners = {
     resolve: vi.fn<BotOwnerScopeResolver['resolve']>(async () =>

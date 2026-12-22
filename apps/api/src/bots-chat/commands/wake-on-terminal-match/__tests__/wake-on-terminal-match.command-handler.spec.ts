@@ -10,7 +10,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { commandBusFake, queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
-import type { BotEntity } from '../../../../bots/domain/bot.entity';
+import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import { UnwatchSessionTerminalCommand } from '../../../../sessions/commands/unwatch-session-terminal/unwatch-session-terminal.command';
 import type { WorkSessionEntity } from '../../../../sessions/domain/work-session.entity';
 import {
@@ -18,6 +18,7 @@ import {
   botSubscriptionRepositoryFake,
   botTurnRepositoryFake,
 } from '../../../__tests__/bot-chat-ports.spec-support';
+import { sessionOf, sessionTurnOf } from '../../../__tests__/bot-entities.spec-support';
 import {
   botModelAccessResolverFake,
   botOwnerScopeResolverFake,
@@ -45,6 +46,7 @@ function subscription(overrides: Partial<BotSubscriptionProps> = {}): BotSubscri
       botId: 'bot-1',
       resourceKind: 'session',
       resourceId: 'session-1',
+      pullRequest: null,
       originTurnId: 'turn-0',
       purpose: 'watch the test run',
       until: 'closed',
@@ -63,12 +65,13 @@ function subscription(overrides: Partial<BotSubscriptionProps> = {}): BotSubscri
   });
 }
 
-const session = {
-  id: 'session-1',
-  name: 'Test run',
-  isResolved: false,
-  latestTurn: { seq: 2, state: 'in_progress', prompt: 'Run the tests', result: null },
-} as unknown as WorkSessionEntity;
+/** The session as its owner reads it, on its second task. */
+function session(): WorkSessionEntity {
+  return sessionOf({
+    name: 'Test run',
+    latestTurn: { ...sessionTurnOf(2, 'in_progress'), prompt: 'Run the tests' },
+  });
+}
 
 function setup(stored: BotSubscriptionEntity | null = subscription()) {
   const subscriptions = watched(
@@ -84,17 +87,10 @@ function setup(stored: BotSubscriptionEntity | null = subscription()) {
     }),
   );
   const stream = watched(botStreamFake({ publish: async () => undefined }));
-  const bot = {
-    id: 'bot-1',
-    createdByUserId: 'owner-1',
-    provider: 'anthropic',
-    model: 'claude-sonnet-5-5',
-    effort: null,
-  };
   const subjects = new BotSubscriptionSubjectResolver(
-    botModelAccessResolverFake({ findBot: async () => bot as unknown as BotEntity }),
+    botModelAccessResolverFake({ findBot: async () => storedBot() }),
     botOwnerScopeResolverFake({ resolve: async () => owner }),
-    queryBusFake(async () => session),
+    queryBusFake(async () => session()),
   );
   const watches = { release: vi.fn(async () => undefined) };
   const commands = { execute: vi.fn(async () => true) };

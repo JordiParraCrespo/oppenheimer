@@ -8,11 +8,13 @@ import {
   providerKeySealerFake,
 } from '../../../../bots/__tests__/bots-ports.spec-support';
 import { BotEntity } from '../../../../bots/domain/bot.entity';
+import { ModelProviderCredentialEntity } from '../../../../bots/domain/model-provider-credential.entity';
 import {
   botApprovalRepositoryFake,
   botAttachmentRepositoryFake,
   botFormRepositoryFake,
   botQuestionRepositoryFake,
+  botStreamFake,
   botTurnRepositoryFake,
 } from '../../../__tests__/bot-chat-ports.spec-support';
 import {
@@ -35,7 +37,6 @@ import { BotFormEntity } from '../../../domain/bot-form.entity';
 import { BotGoalEntity } from '../../../domain/bot-goal.entity';
 import { BotLoopEntity } from '../../../domain/bot-loop.entity';
 import { BotQuestionEntity } from '../../../domain/bot-question.entity';
-import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
 import { SendBotMessageCommand } from '../send-bot-message.command';
 import { SendBotMessageCommandHandler } from '../send-bot-message.command-handler';
 
@@ -102,11 +103,18 @@ function setup(
       uploads.filter((upload) => ids.includes(upload.id)),
     ),
   } satisfies Partial<BotAttachmentRepositoryPort>;
+  const stored = ModelProviderCredentialEntity.createNew({
+    organizationId: bot.organizationId,
+    provider: bot.provider,
+    sealedKey: Buffer.from('sealed'),
+    keyHint: 'k3y4',
+    updatedByUserId: scope.userId,
+  });
   const credentials = {
-    findOne: vi.fn(async () => ((options.key ?? true) ? Some({}) : None)),
+    findOne: vi.fn(async () => ((options.key ?? true) ? Some(stored) : None)),
   };
   const sealer = providerKeySealerFake({ isConfigured: () => options.sealer ?? true });
-  const stream: BotStreamPort = { publish: vi.fn(async () => undefined), subscribe: vi.fn() };
+  const stream = botStreamFake({ publish: async () => undefined });
   const card = BotApprovalEntity.request({
     organizationId: bot.organizationId,
     botId: bot.id,
@@ -219,6 +227,7 @@ const send = (
       attachmentIds,
       timeZone,
       credentialScopes,
+      steer: false,
     }),
   );
 

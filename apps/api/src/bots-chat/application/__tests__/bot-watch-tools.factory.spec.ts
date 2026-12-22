@@ -11,14 +11,20 @@ import { AppError } from '@oppenheimer/backend-core';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { UnwatchSessionTerminalCommand } from '../../../sessions/commands/unwatch-session-terminal/unwatch-session-terminal.command';
 import { WatchSessionTerminalCommand } from '../../../sessions/commands/watch-session-terminal/watch-session-terminal.command';
+import type { TurnState } from '../../../sessions/domain/session-turn.policy';
 import { SessionErrors } from '../../../sessions/domain/sessions.errors';
 import type { WorkSessionEntity } from '../../../sessions/domain/work-session.entity';
 import { FindSessionQuery } from '../../../sessions/queries/find-session/find-session.query';
 import { botSubscriptionRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
+import {
+  sessionOf,
+  sessionTurnOf,
+  subscriptionOf,
+} from '../../__tests__/bot-entities.spec-support';
 import { BotSubscriptionMapper } from '../../bot-subscription.mapper';
 import { WakeSubscribedBotCommand } from '../../commands/wake-subscribed-bot/wake-subscribed-bot.command';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
-import { BotSubscriptionEntity } from '../../domain/bot-subscription.entity';
+import type { BotSubscriptionEntity } from '../../domain/bot-subscription.entity';
 import {
   BOT_STALL_CHECK_DELAY_MS,
   BOT_SUBSCRIPTIONS_PER_BOT,
@@ -35,37 +41,24 @@ import { BotWatchToolsFactory } from '../bot-watch-tools.factory';
 const owner = emptyScope('owner-1', 'org-1');
 const SESSION = '33333333-3333-4333-8333-333333333333';
 
-function liveSession(state: string, seq = 1, isResolved = false) {
-  return {
+function liveSession(state: TurnState, seq = 1, isResolved = false) {
+  return sessionOf({
     id: SESSION,
     name: 'Research',
-    isResolved,
-    latestTurn: { seq, state },
-  } as unknown as WorkSessionEntity;
+    state: isResolved ? 'resolved' : 'open',
+    latestTurn: sessionTurnOf(seq, state),
+  });
 }
 
 function stored(
   overrides: { resourceId?: string; wakes?: number; until?: 'task' | 'closed' } = {},
 ) {
-  return BotSubscriptionEntity.create({
-    id: 'sub-1',
-    createdAt: new Date('2026-10-22T10:00:00Z'),
-    props: {
-      organizationId: 'org-1',
-      botId: 'bot-1',
-      resourceKind: 'session',
-      resourceId: overrides.resourceId ?? SESSION,
-      originTurnId: 'turn-1',
-      purpose: 'research',
-      until: overrides.until ?? 'task',
-      watchedTurn: overrides.until === 'closed' ? null : 1,
-      credentialScopes: null,
-      timeZone: 'UTC',
-      lastTurn: null,
-      lastState: null,
-      wakes: overrides.wakes ?? 0,
-      version: 1,
-    },
+  const until = overrides.until ?? 'task';
+  return subscriptionOf({
+    resourceId: overrides.resourceId ?? SESSION,
+    until,
+    watchedTurn: until === 'closed' ? null : 1,
+    wakes: overrides.wakes ?? 0,
   });
 }
 
@@ -125,6 +118,7 @@ function setup(
     owner,
     organizationId: 'org-1',
     botId: 'bot-1',
+    conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
     timeZone: 'Europe/Madrid',
@@ -239,9 +233,11 @@ describe('BotWatchToolsFactory', () => {
       lastTurn: null,
       lastState: null,
     });
-    const [wake] = commands.execute.mock.calls[0] as unknown as [WakeSubscribedBotCommand];
+    const [wake] = commands.execute.mock.calls[0];
     expect(wake).toBeInstanceOf(WakeSubscribedBotCommand);
-    expect(wake.subscriptionId).toBe(subscriptions.subscribe.mock.calls[0][0].id);
+    expect(wake).toMatchObject({
+      subscriptionId: subscriptions.subscribe.mock.calls[0][0].id,
+    });
   });
 
   // What breaks this: a prompt whose task finished before the watch was
@@ -259,7 +255,7 @@ describe('BotWatchToolsFactory', () => {
       lastTurn: null,
       lastState: null,
     });
-    const [wake] = commands.execute.mock.calls[0] as unknown as [WakeSubscribedBotCommand];
+    const [wake] = commands.execute.mock.calls[0];
     expect(wake).toBeInstanceOf(WakeSubscribedBotCommand);
   });
 

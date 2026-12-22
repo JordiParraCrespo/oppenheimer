@@ -158,7 +158,10 @@ describe('BotTelegramToolsFactory', () => {
   it('asks before sending under Auto, and sends nothing yet', async () => {
     const { command, tool } = setup();
     const ctx = context();
-    vi.mocked(ctx.approvals.request).mockResolvedValue({ approvalId: 'appr-1' } as never);
+    vi.mocked(ctx.approvals.request).mockResolvedValue({
+      status: 'requested',
+      approvalId: 'appr-1',
+    });
     await tool('send_telegram_message')
       .bind(ctx)
       .run({ chat: 'Marta', text: 'Green since 10:12.' }, { signal });

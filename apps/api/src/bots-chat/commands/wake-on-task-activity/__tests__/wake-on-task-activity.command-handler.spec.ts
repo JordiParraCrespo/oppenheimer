@@ -11,7 +11,7 @@ import { AppError } from '@oppenheimer/backend-core';
 import { BOT_TASK_WAKE_DEFAULT } from '@oppenheimer/shared';
 import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
-import type { BotEntity } from '../../../../bots/domain/bot.entity';
+import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import { ProjectErrors } from '../../../../projects/domain/projects.errors';
 import {
   botStreamFake,
@@ -84,13 +84,6 @@ function setup(
       enqueueOnce: async (turn) => ({ outcome: options.outcome ?? 'staged', turnId: turn.id }),
     }),
   );
-  const bot = {
-    id: 'bot-1',
-    createdByUserId: 'owner-1',
-    provider: 'anthropic',
-    model: 'm',
-    effort: null,
-  };
   const queries = {
     execute: vi.fn(async () => {
       if (options.projectGone) throw new AppError(ProjectErrors.NOT_FOUND);
@@ -98,7 +91,7 @@ function setup(
     }),
   };
   const subjects = new BotSubscriptionSubjectResolver(
-    botModelAccessResolverFake({ findBot: async () => bot as unknown as BotEntity }),
+    botModelAccessResolverFake({ findBot: async () => storedBot() }),
     botOwnerScopeResolverFake({ resolve: async () => owner }),
     queryBusFake(queries.execute),
   );

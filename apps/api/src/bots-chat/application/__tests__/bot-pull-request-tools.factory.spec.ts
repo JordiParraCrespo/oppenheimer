@@ -63,6 +63,7 @@ function setup(
     owner,
     organizationId: 'org-1',
     botId: 'bot-1',
+    conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId,
     timeZone: 'UTC',
@@ -70,6 +71,7 @@ function setup(
     permissions: NO_PERMISSIONS,
     approvals,
     budget: new BotTurnBudget(),
+    credentialScopes: null,
   };
   const watches = {
     follow: vi.fn<BotSessionWatchResolver['follow']>(async () => 'You are subscribed to it.'),

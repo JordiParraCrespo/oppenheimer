@@ -12,8 +12,10 @@ import {
   botAttachmentFilesFake,
   botAttachmentRepositoryFake,
 } from '../../__tests__/bot-chat-ports.spec-support';
+import { BotAttachmentEntity } from '../../domain/bot-attachment.entity';
 import { type BotPermissions, NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
 import { BotMailAccountsResolver } from '../bot-mail-accounts.resolver';
 import { BotMailChatFilesResolver } from '../bot-mail-chat-files.resolver';
 import { BotMailWriteToolsFactory } from '../bot-mail-write-tools.factory';
@@ -59,23 +61,33 @@ const PLAN: MailPlan = {
 
 const signal = new AbortController().signal;
 
-const RECEIPT = {
+const RECEIPT = BotAttachmentEntity.create({
   id: '7c2f0d2e-4c39-4d8e-9a11-0f5b2b6f1a10',
-  name: 'receipt.png',
-  mimeType: 'image/png',
-  sizeBytes: 3,
-  storageKey: 'bot-attachments/org-1/bot-1/receipt.png',
-};
+  props: {
+    organizationId: 'org-1',
+    botId: 'bot-1',
+    uploadedByUserId: 'owner-1',
+    messageId: null,
+    name: 'receipt.png',
+    mimeType: 'image/png',
+    sizeBytes: 3,
+    storageKey: 'bot-attachments/org-1/bot-1/receipt.png',
+  },
+});
 
 function setup(
   permission: BotToolContext['permission'],
   permissions: BotPermissions = NO_PERMISSIONS,
 ) {
-  const request = vi.fn(async () => ({ status: 'requested' as const }));
+  const request = vi.fn<BotApprovalRequesterPort['request']>(async () => ({
+    status: 'requested',
+    approvalId: 'approval-1',
+  }));
   const context: BotToolContext = {
     owner: emptyScope('owner-1', 'org-1'),
     organizationId: 'org-1',
     botId: 'bot-1',
+    conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
     timeZone: 'UTC',
@@ -85,13 +97,12 @@ function setup(
     credentialScopes: null,
     approvals: { request },
   };
-  const queryBus = queryBusFake(
-    vi.fn(async (query: unknown) => {
-      if (query instanceof FindGmailConnectionsQuery) return [ACCOUNT];
-      if (query instanceof PlanMailQuery) return PLAN;
-      throw new Error('unexpected query');
-    }),
-  );
+  const queries = vi.fn(async (query: unknown): Promise<unknown> => {
+    if (query instanceof FindGmailConnectionsQuery) return [ACCOUNT];
+    if (query instanceof PlanMailQuery) return PLAN;
+    throw new Error('unexpected query');
+  });
+  const queryBus = queryBusFake(queries);
   const commands = vi.fn(async (command: unknown) => {
     if (command instanceof CreateMailDraftCommand) {
       return { draftId: 'd1', messageId: 'dm1', threadId: 't1' };
@@ -117,7 +128,7 @@ function setup(
     if (!found) throw new Error(`no ${name}`);
     return found;
   };
-  return { context, request, commands, definition, queryBus };
+  return { context, request, commands, definition, queries, queryBus };
 }
 
 const SEND = { account: 'Personal', to: ['bo@client.test'], subject: 'Invoice 42', body: 'Paid' };
@@ -152,10 +163,9 @@ describe('BotMailWriteToolsFactory', () => {
   // What breaks these: the one send tool losing either of its two sources,
   // a message written here or a draft already in Gmail.
   it('plans a draft as it stands when given its draft_id, without a body', async () => {
-    const { context, request, definition, queryBus } = setup('auto');
-    const execute = queryBus.execute as unknown as ReturnType<typeof vi.fn>;
-    const answer = execute.getMockImplementation();
-    execute.mockImplementation(async (query: unknown) =>
+    const { context, request, definition, queries } = setup('auto');
+    const answer = queries.getMockImplementation();
+    queries.mockImplementation(async (query: unknown) =>
       query instanceof PlanMailDraftQuery ? PLAN : answer?.(query),
     );
 
@@ -163,7 +173,7 @@ describe('BotMailWriteToolsFactory', () => {
       .bind(context)
       .run({ account: 'Personal', draft_id: 'r-1' }, { signal });
 
-    const planned = execute.mock.calls.find(([query]) => query instanceof PlanMailDraftQuery)?.[0];
+    const planned = queries.mock.calls.find(([query]) => query instanceof PlanMailDraftQuery)?.[0];
     expect(planned).toMatchObject({ draftId: 'r-1' });
     expect(request).toHaveBeenCalledWith(
       expect.objectContaining({

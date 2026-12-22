@@ -165,17 +165,19 @@ function setup(
     BotTurnAftermathPolicy,
     'afterTurn'
   >;
+  // An exception: the real resolver reads through some twenty collaborators, none of them in play here.
+  const contexts = context as unknown as BotTurnContextResolver;
   const reporter = new RecordingReporter();
   const handler = new RunBotTurnCommandHandler(
     botTurnRepositoryFake(turns),
     stream,
-    context as unknown as BotTurnContextResolver,
+    contexts,
     new TurnCancelWatchFactory(botTurnRepositoryFake(turns)),
     summaries,
     new BotTurnKeyFailoverResolver(
       new FakeBotEngine(script),
       turnCredentialsFake(credentials),
-      context as unknown as BotTurnContextResolver,
+      contexts,
       new BotSteeringFactory(botTurnRepositoryFake(turns), new BotMessageMapper()),
     ),
     new TurnWriteFactory(botMessageRepositoryFake(messages), stream),

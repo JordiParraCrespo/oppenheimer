@@ -12,9 +12,8 @@ import {
   personMemoryRepositoryFake,
   turnCredentialsFake,
 } from '../../../bots/__tests__/bots-ports.spec-support';
-import type { TurnCredentialsPort } from '../../../bots/application/turn-credentials.port';
 import { BotSkillEntity } from '../../../bots/domain/bot-skill.entity';
-import type { FlagEvaluatorPort } from '../../../feature-flags/application/flag-evaluator.port';
+import { flagEvaluatorFake } from '../../../feature-flags/__tests__/feature-flags-ports.spec-support';
 import {
   botApprovalRepositoryFake,
   botConversationRepositoryFake,
@@ -22,6 +21,8 @@ import {
   botMessageRepositoryFake,
   botTurnRepositoryFake,
 } from '../../__tests__/bot-chat-ports.spec-support';
+import { botOf } from '../../__tests__/bot-entities.spec-support';
+import { botToolboxOver } from '../../__tests__/bot-toolbox.spec-support';
 import {
   botApprovalRequestFactoryFake,
   botAutoReviewerFactoryFake,
@@ -36,22 +37,17 @@ import {
 import type { BotChannelChat } from '../../database/bot-conversation.repository.port';
 import type { BotHostConversationRepositoryPort } from '../../database/bot-host-conversation.repository.port';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
-import type { BotApprovalEntity } from '../../domain/bot-approval.entity';
+import { BotApprovalEntity } from '../../domain/bot-approval.entity';
 import { BotConversationSummaryEntity } from '../../domain/bot-conversation-summary.entity';
 import { BotMessageEntity } from '../../domain/bot-message.entity';
 import { telegramTurn } from '../../domain/bot-telegram-turn.policy';
 import { type BotPermissions, NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import {
-  BOT_TURN_MAX_STEPS,
-  type BotTurnContext,
-  BotTurnEntity,
-} from '../../domain/bot-turn.entity';
+import { type BotTurnContext, BotTurnEntity } from '../../domain/bot-turn.entity';
 import { offeredWhereTurnRuns } from '../../domain/bot-turn-runtime.policy';
 import { whatsappContactTurn } from '../../domain/bot-whatsapp-turn.policy';
 import type { OwnerHostsPort } from '../../infrastructure/owner-hosts.port';
 import { BotApprovalStartedPolicy } from '../bot-approval-started.policy';
 import { BotModelAccessResolver } from '../bot-model-access.resolver';
-import type { BotToolboxFactory } from '../bot-toolbox.factory';
 import { BotTurnChannelPolicy } from '../bot-turn-channel.policy';
 import { BotTurnContextResolver } from '../bot-turn-context.resolver';
 import { BotTurnHoldPolicy } from '../bot-turn-hold.policy';
@@ -134,15 +130,22 @@ function setup(
   const skills = conversation.skills ?? [];
   const offered = (conversation.offered ?? []).map((name) => ({ name, description: `${name}.` }));
   const owner = emptyScope('owner-1', 'org-1');
-  const bot = {
-    id: 'bot-1',
+  const bot = botOf({
     name: 'Ops',
-    description: '',
-    createdByUserId: 'owner-1',
     homeHostId: conversation.homeHostId === undefined ? HOME : conversation.homeHostId,
     permission: 'auto',
     runtime: conversation.runtime ?? 'oppenheimer',
-  };
+  });
+  const approval = BotApprovalEntity.request({
+    organizationId: 'org-1',
+    botId: 'bot-1',
+    turnId: 't-1',
+    tool: 'archive_mail',
+    input: {},
+    summary: 'Archive 25 threads',
+  });
+  approval.approve('owner-1', new Date('2026-10-15T08:59:00Z'));
+  if (conversation.approval === 'ran') approval.recordResult('Archived 25 threads.', false);
   const hostConversations = {
     find: vi.fn(async () => conversation.hostConversation ?? null),
     remember: vi.fn(async () => {}),
@@ -154,10 +157,10 @@ function setup(
   );
   const access = new BotModelAccessResolver(
     botRepositoryFake({ findForTurn: async () => Some(bot) }),
-    {
+    turnCredentialsFake({
       forTurn: async () => ({ apiKey: 'key' }),
       has: async () => true,
-    } satisfies TurnCredentialsPort,
+    }),
   );
   const turns = watched(
     botTurnRepositoryFake({
@@ -193,7 +196,7 @@ function setup(
     { hostsOf: vi.fn(hostsOf) },
     turns,
     new BotTurnChannelPolicy(conversations),
-    {
+    Object.assign(botToolboxOver(), {
       tools: () => [
         {
           name: 'archive_mail',
@@ -206,7 +209,7 @@ function setup(
       // The toolbox's own rule for a home's turn, so the prompt shows what it offers.
       catalog: (_granted: unknown, standing: { onHost?: boolean }) =>
         offered.filter((tool) => offeredWhereTurnRuns(tool.name, standing.onHost === true)),
-    } as unknown as BotToolboxFactory,
+    }),
     botApprovalRequestFactoryFake(),
     botOwnerPermissionsResolverFake({ heldScopes: async () => new Set() }),
     botTurnOpeningResolverFake({
@@ -225,13 +228,19 @@ function setup(
       create: () => ({ review: async () => ({ effect: 'none' }) }),
     }),
     botAutoReviewerFactoryFake({
-      create: () => ({ review: async () => ({ outcome: 'ask', reason: 'unused' }) }),
+      create: () => ({
+        review: async () => ({
+          outcome: 'ask',
+          risk: 'low',
+          authorization: 'none',
+          reason: 'unused',
+        }),
+      }),
     }),
     new BotApprovalStartedPolicy(
       watched(
         botApprovalRepositoryFake({
-          findForRun: async () =>
-            Some({ running: conversation.approval !== 'ran' } as BotApprovalEntity),
+          findForRun: async () => Some(approval),
         }),
       ),
     ),
@@ -251,7 +260,7 @@ function setup(
     // No answer is held back here (`deliver-channel-reply.command-handler.spec.ts`).
     botHeldReplyResolverFake({ before: async () => null }),
     hostConversations,
-    { valueOf: () => conversation.engine ?? 'sdk' } as unknown as FlagEvaluatorPort,
+    flagEvaluatorFake({}, { bot_engine: conversation.engine ?? 'sdk' }),
   );
   const turnFrom = (timeZone: string | null) =>
     BotTurnEntity.queue({
@@ -285,7 +294,7 @@ describe('BotTurnContextResolver', () => {
   it('hands every turn to the approval-started policy: a message of yours runs as read', async () => {
     const usual = await setup(async () => []).shape();
     expect(usual?.takesSteers).toBe(true);
-    expect(usual?.request.maxSteps).toBe(BOT_TURN_MAX_STEPS);
+    expect(usual?.request.maxSteps).toBeUndefined();
 
     const started = BotMessageEntity.createNew({
       organizationId: 'org-1',

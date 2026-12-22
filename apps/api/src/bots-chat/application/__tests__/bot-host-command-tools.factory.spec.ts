@@ -16,12 +16,14 @@ function setup(permission: BotToolContext['permission']) {
     owner: emptyScope('owner-1', 'org-1'),
     organizationId: 'org-1',
     botId: 'BOT-1',
+    conversationId: 'BOT-1',
     turnId: 'turn-1',
     homeHostId: HOST,
     timeZone: 'Europe/Madrid',
     permission,
     permissions: NO_PERMISSIONS,
     budget: new BotTurnBudget(),
+    credentialScopes: null,
     approvals: { request },
   };
   // Only HOST is the owner's: any other id is not found, as FindHostQuery answers it.

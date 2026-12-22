@@ -12,7 +12,7 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
-import type { BotEntity } from '../../../../bots/domain/bot.entity';
+import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import { SESSION_EVENT_KINDS } from '../../../../sessions/domain/session-state.policy';
 import { SessionErrors } from '../../../../sessions/domain/sessions.errors';
 import { WorkSessionEntity } from '../../../../sessions/domain/work-session.entity';
@@ -123,13 +123,6 @@ function setup(
     }),
   );
   const stream = watched(botStreamFake({ publish: async () => undefined }));
-  const bot = {
-    id: 'bot-1',
-    createdByUserId: 'owner-1',
-    provider: 'anthropic',
-    model: 'm',
-    effort: null,
-  };
   const work = options.work === undefined ? session('n-1') : options.work;
   const queries = {
     execute: vi.fn(async () => {
@@ -138,7 +131,7 @@ function setup(
     }),
   };
   const subjects = new BotSubscriptionSubjectResolver(
-    botModelAccessResolverFake({ findBot: async () => bot as unknown as BotEntity }),
+    botModelAccessResolverFake({ findBot: async () => storedBot() }),
     botOwnerScopeResolverFake({ resolve: async () => owner }),
     queryBusFake(queries.execute),
   );

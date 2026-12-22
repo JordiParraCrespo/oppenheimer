@@ -10,7 +10,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
-import type { BotEntity } from '../../../../bots/domain/bot.entity';
+import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import {
   botStreamFake,
   botSubscriptionRepositoryFake,
@@ -85,16 +85,9 @@ function setup(
     }),
   );
   const stream = watched(botStreamFake({ publish: async () => undefined }));
-  const bot = {
-    id: 'bot-1',
-    createdByUserId: 'owner-1',
-    provider: 'anthropic',
-    model: 'claude-sonnet-5-5',
-    effort: null,
-  };
   const queries = { execute: vi.fn() };
   const subjects = new BotSubscriptionSubjectResolver(
-    botModelAccessResolverFake({ findBot: async () => bot as unknown as BotEntity }),
+    botModelAccessResolverFake({ findBot: async () => storedBot() }),
     botOwnerScopeResolverFake({
       resolve: async () => (options.ownerLeft ? null : owner),
     }),

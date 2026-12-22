@@ -6,11 +6,13 @@
  * run as someone the workspace no longer has.
  */
 
-import type { BotEntity } from '../../../bots/domain/bot.entity';
+import { emptyScope } from '@oppenheimer/backend-authz';
 import {
   botGoalRepositoryFake,
+  botStreamFake,
   botTurnRepositoryFake,
 } from '../../__tests__/bot-chat-ports.spec-support';
+import { botOf } from '../../__tests__/bot-entities.spec-support';
 import {
   botModelAccessResolverFake,
   botOwnerScopeResolverFake,
@@ -59,20 +61,13 @@ function setup(options: { ended?: boolean; owner?: boolean } = {}) {
     ),
   } satisfies Partial<BotTurnRepositoryPort>;
   const stream = { publish: vi.fn<BotStreamPort['publish']>(async () => undefined) };
-  const bot = {
-    id: 'bot-1',
-    createdByUserId: 'owner-1',
-    provider: 'glm',
-    model: null,
-    effort: null,
-  };
   const resolver = new BotGoalResolver(
     botGoalRepositoryFake(goals),
     botTurnRepositoryFake(turns),
-    stream,
-    botModelAccessResolverFake({ findBot: async () => bot as unknown as BotEntity }),
+    botStreamFake(stream),
+    botModelAccessResolverFake({ findBot: async () => botOf({ provider: 'glm' }) }),
     botOwnerScopeResolverFake({
-      resolve: async () => (options.owner === false ? null : {}),
+      resolve: async () => (options.owner === false ? null : emptyScope('owner-1', 'org-1')),
     }),
   );
   return { goals, turns, stream, waiting, resolver };

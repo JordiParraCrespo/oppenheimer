@@ -1,7 +1,8 @@
 import { BotCompletionError } from '@oppenheimer/backend-agents';
 import { LlmRateLimitError } from '@oppenheimer/backend-llm';
-import { DelayedError, type Job } from 'bullmq';
+import { DelayedError, Job } from 'bullmq';
 import { commandBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { queueFake } from '../../../__tests__/store-fakes.spec-support';
 import { SummarizeBotConversationCommand } from '../../commands/summarize-bot-conversation/summarize-bot-conversation.command';
 import { SUMMARIZE_BOT_CONVERSATION_JOB } from '../../database/bot-conversation-summary.repository';
 import { BotSummariesProcessor } from '../bot-summaries.processor';
@@ -15,17 +16,21 @@ import { BotSummariesProcessor } from '../bot-summaries.processor';
 function setup(...outcomes: (() => Promise<unknown>)[]) {
   const commandBus = { execute: vi.fn() };
   for (const outcome of outcomes) commandBus.execute.mockImplementationOnce(outcome);
-  const job = {
-    id: 'job-1',
-    name: SUMMARIZE_BOT_CONVERSATION_JOB,
-    data: { organizationId: 'org-1', botId: 'bot-1' },
-    moveToDelayed: vi.fn(async () => undefined),
-  };
+  const job = Object.assign(
+    new Job(
+      queueFake({}),
+      SUMMARIZE_BOT_CONVERSATION_JOB,
+      { organizationId: 'org-1', botId: 'bot-1' },
+      {},
+      'job-1',
+    ),
+    { moveToDelayed: vi.fn<Job['moveToDelayed']>(async () => undefined) },
+  );
   const processor = new BotSummariesProcessor(commandBusFake(commandBus.execute));
   return {
     commandBus,
     job,
-    process: () => processor.process(job as unknown as Job, 'token-1'),
+    process: () => processor.process(job, 'token-1'),
   };
 }
 
@@ -56,7 +61,7 @@ describe('BotSummariesProcessor', () => {
       throw new LlmRateLimitError('chatgpt', 'quota exceeded', null);
     });
     await expect(process()).rejects.toBeInstanceOf(DelayedError);
-    const [at] = job.moveToDelayed.mock.calls[0] as unknown as [number];
+    const [at] = job.moveToDelayed.mock.calls[0];
     expect(at).toBeGreaterThanOrEqual(before + 60_000);
   });
 

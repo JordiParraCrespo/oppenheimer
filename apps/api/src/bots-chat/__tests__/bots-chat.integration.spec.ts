@@ -32,12 +32,11 @@ import { BotSkillEntity } from '../../bots/domain/bot-skill.entity';
 import { ModelProviderCredentialEntity } from '../../bots/domain/model-provider-credential.entity';
 import type { ProviderKeySealerPort } from '../../bots/infrastructure/provider-key-sealer.port';
 import { ModelProviderCredentialMapper } from '../../bots/model-provider-credential.mapper';
-import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-evaluator.port';
+import { flagEvaluatorFake } from '../../feature-flags/__tests__/feature-flags-ports.spec-support';
 import { BotApprovalStartedPolicy } from '../application/bot-approval-started.policy';
 import { BotChannelWakeResolver } from '../application/bot-channel-wake.resolver';
 import { BotModelAccessResolver } from '../application/bot-model-access.resolver';
 import { BotOpeningMediaResolver } from '../application/bot-opening-media.resolver';
-import type { BotToolboxFactory } from '../application/bot-toolbox.factory';
 import { BotTurnChannelPolicy } from '../application/bot-turn-channel.policy';
 import { BotTurnContextResolver } from '../application/bot-turn-context.resolver';
 import { BotTurnHoldPolicy } from '../application/bot-turn-hold.policy';
@@ -123,6 +122,7 @@ import {
   insertOrganization as insertWorkspace,
   sentTurn,
 } from './bot-rows.spec-support';
+import { botToolboxOver } from './bot-toolbox.spec-support';
 import {
   botApprovalRequestFactoryFake,
   botAutoReviewerFactoryFake,
@@ -1782,7 +1782,7 @@ describe('bots chat (integration)', () => {
       new BotTurnChannelPolicy(
         new BotConversationRepository(dataSource, new BotConversationMapper()),
       ),
-      { tools: () => [], catalog: () => [] } as unknown as BotToolboxFactory,
+      botToolboxOver(),
       botApprovalRequestFactoryFake(),
       botOwnerPermissionsResolverFake({ heldScopes: async () => new Set() }),
       new BotTurnOpeningResolver(
@@ -1798,7 +1798,14 @@ describe('bots chat (integration)', () => {
         create: () => ({ review: async () => ({ effect: 'none' }) }),
       }),
       botAutoReviewerFactoryFake({
-        create: () => ({ review: async () => ({ outcome: 'ask', reason: 'unused' }) }),
+        create: () => ({
+          review: async () => ({
+            outcome: 'ask',
+            risk: 'high',
+            authorization: 'none',
+            reason: 'unused',
+          }),
+        }),
       }),
       new BotApprovalStartedPolicy(approvals),
       new BotTurnHoldPolicy(
@@ -1814,7 +1821,7 @@ describe('bots chat (integration)', () => {
       // No bot here runs on its host.
       { find: async () => null, remember: async () => {} },
       // Every turn here runs on the agent SDK, `bot_engine`'s default.
-      { valueOf: () => 'sdk' } as unknown as FlagEvaluatorPort,
+      flagEvaluatorFake({}, { bot_engine: 'sdk' }),
     );
   }
 

@@ -1,7 +1,11 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import {
+  routine as storedRoutine,
+  triggers,
+} from '../../../automations/__tests__/automation-rows.spec-support';
 import { SaveBotRoutineCommand } from '../../../automations/commands/save-bot-routine/save-bot-routine.command';
-import type { AutomationEntity } from '../../../automations/domain/automation.entity';
+import { AutomationEntity } from '../../../automations/domain/automation.entity';
 import { GmailConnectionEntity } from '../../../mail/domain/gmail-connection.entity';
 import { FindGmailConnectionsQuery } from '../../../mail/queries/find-gmail-connections/find-gmail-connections.query';
 import { routineTriggers } from '../../bot-routine-tool.mapper';
@@ -23,13 +27,27 @@ import type { BotToolContext } from '../bot-tool.factory';
  */
 const ROUTINE = '0d9f6a4e-0000-4000-8000-000000000001';
 
-const routine = {
+const routine = AutomationEntity.create({
   id: ROUTINE,
-  name: 'Morning PR digest',
-  isPaused: false,
-  triggers: [],
-  revision: { prompt: 'List the open pull requests.' },
-} as unknown as AutomationEntity;
+  props: {
+    ...storedRoutine().getProps(),
+    name: 'Morning PR digest',
+    triggers: [triggers().schedule],
+    target: {
+      kind: 'bot',
+      botId: 'bot-1',
+      credentialScopes: null,
+      revision: {
+        kind: 'bot',
+        id: 'revision-1',
+        number: 1,
+        prompt: 'List the open pull requests.',
+        createdByUserId: 'owner-1',
+        createdAt: new Date('2026-12-01T08:00:00Z'),
+      },
+    },
+  },
+});
 
 const ACCOUNT = GmailConnectionEntity.connect({
   organizationId: 'org-1',
@@ -42,7 +60,7 @@ const ACCOUNT = GmailConnectionEntity.connect({
 });
 
 function setup(ranCommand: string | null = null) {
-  const execute = vi.fn(async () => ROUTINE);
+  const execute = vi.fn(async (_command: unknown) => ROUTINE);
   const commandBus = commandBusFake(execute);
   const queryBus = queryBusFake(
     vi.fn(async (query: unknown) =>
@@ -66,6 +84,7 @@ function setup(ranCommand: string | null = null) {
     owner: emptyScope('owner-1', 'org-1'),
     organizationId: 'org-1',
     botId: 'bot-1',
+    conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
     timeZone: 'Europe/Madrid',

@@ -11,6 +11,7 @@ import {
   botStreamFake,
   botTurnRepositoryFake,
 } from '../../../__tests__/bot-chat-ports.spec-support';
+import { botToolboxOver } from '../../../__tests__/bot-toolbox.spec-support';
 import {
   botOwnerPermissionsResolverFake,
   botOwnerScopeResolverFake,
@@ -18,7 +19,6 @@ import {
 } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import { BotApprovedCallResolver } from '../../../application/bot-approved-call.resolver';
 import { type BotToolArea, defineBotTool } from '../../../application/bot-tool.factory';
-import { BotToolboxFactory } from '../../../application/bot-toolbox.factory';
 import type { BotApprovalEffects } from '../../../database/bot-approval.repository.port';
 import { BotApprovalEntity } from '../../../domain/bot-approval.entity';
 import { NO_PERMISSIONS } from '../../../domain/bot-tool-permission.policy';
@@ -86,6 +86,7 @@ function setup(
     return { content: `Started session for ${input.task}.`, sessionId: SESSION };
   });
   const area: BotToolArea = {
+    group: 'sessions',
     definitions: () => [
       defineBotTool({
         name: 'sessions_start',
@@ -97,14 +98,7 @@ function setup(
       }),
     ],
   };
-  const none: BotToolArea = { definitions: () => [] };
-  // Every other positional area offers nothing, however many the toolbox takes.
-  const areas = Array.from({ length: BotToolboxFactory.length }, (_, i) => (i === 0 ? area : none));
-  const toolbox = new (
-    BotToolboxFactory as unknown as new (
-      ...areas: BotToolArea[]
-    ) => BotToolboxFactory
-  )(...areas);
+  const toolbox = botToolboxOver(area);
   const owners = botOwnerScopeResolverFake({
     resolve: vi.fn(async () => emptyScope(OWNER, 'org-1')),
   });

@@ -11,7 +11,9 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
+import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotEntity } from '../../../../bots/domain/bot.entity';
+import type { TurnState } from '../../../../sessions/domain/session-turn.policy';
 import { SessionErrors } from '../../../../sessions/domain/sessions.errors';
 import type { WorkSessionEntity } from '../../../../sessions/domain/work-session.entity';
 import { FindSessionQuery } from '../../../../sessions/queries/find-session/find-session.query';
@@ -20,6 +22,7 @@ import {
   botSubscriptionRepositoryFake,
   botTurnRepositoryFake,
 } from '../../../__tests__/bot-chat-ports.spec-support';
+import { sessionOf, sessionTurnOf } from '../../../__tests__/bot-entities.spec-support';
 import {
   botModelAccessResolverFake,
   botOwnerScopeResolverFake,
@@ -48,6 +51,7 @@ function subscription(overrides: Partial<BotSubscriptionProps> = {}): BotSubscri
       botId: 'bot-1',
       resourceKind: 'session',
       resourceId: 'session-1',
+      pullRequest: null,
       originTurnId: 'turn-0',
       purpose: 'research Cursor skills',
       until: 'task',
@@ -57,32 +61,36 @@ function subscription(overrides: Partial<BotSubscriptionProps> = {}): BotSubscri
       lastTurn: null,
       lastState: null,
       wakes: 0,
+      terminalWatch: null,
+      matches: 0,
+      taskEvents: null,
       version: 1,
       ...overrides,
     },
   });
 }
 
-function session(state: string, overrides: { isResolved?: boolean; seq?: number } = {}) {
-  return {
-    id: 'session-1',
+/** The followed session, its latest task in `state`. */
+function session(
+  state: TurnState,
+  overrides: { isResolved?: boolean; seq?: number } = {},
+): WorkSessionEntity {
+  return sessionOf({
     name: 'Cursor skills research',
-    isResolved: overrides.isResolved ?? false,
+    state: overrides.isResolved ? 'resolved' : 'open',
     latestTurn: {
-      seq: overrides.seq ?? 1,
-      state,
+      ...sessionTurnOf(overrides.seq ?? 1, state),
       prompt: 'Find the skills',
       result: state === 'completed' ? 'Found 12' : null,
-      failureDetail: null,
     },
-  } as unknown as WorkSessionEntity;
+  });
 }
 
 function setup(options: {
   stored?: BotSubscriptionEntity | null;
   read?: WorkSessionEntity | Error;
   owner?: typeof owner | null;
-  bot?: Partial<BotEntity> | null;
+  bot?: BotEntity | null;
   queued?: 'staged' | 'waiting' | 'existing' | 'missing';
 }) {
   const stored = options.stored === undefined ? subscription() : options.stored;
@@ -99,18 +107,9 @@ function setup(options: {
     }),
   );
   const stream = watched(botStreamFake({ publish: async () => undefined }));
-  const bot =
-    options.bot !== undefined
-      ? options.bot
-      : {
-          id: 'bot-1',
-          createdByUserId: 'owner-1',
-          provider: 'anthropic',
-          model: 'claude-sonnet-5-5',
-          effort: null,
-        };
+  const bot = options.bot === undefined ? storedBot() : options.bot;
   const access = {
-    findBot: vi.fn<BotModelAccessResolver['findBot']>(async () => bot as BotEntity | null),
+    findBot: vi.fn<BotModelAccessResolver['findBot']>(async () => bot),
   };
   const owners = {
     resolve: vi.fn(async () => (options.owner === undefined ? owner : options.owner)),

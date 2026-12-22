@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { CacheService } from '@oppenheimer/backend-cache';
 import { None, Some } from 'oxide.ts';
+import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
 import { ChatgptCredentialResolver } from '../application/chatgpt-credential.resolver';
 import { ChatgptSignInMapper } from '../chatgpt-sign-in.mapper';
 import type { ModelProviderCredentialRepositoryPort } from '../database/model-provider-credential.repository.port';
@@ -66,16 +66,14 @@ function setup(
     deleteIfUnchanged: vi.fn(async () => rotated),
   };
   const auth: Pick<ChatgptAuthPort, 'refresh'> = { refresh: vi.fn(refresh) };
-  const cache: Pick<CacheService, 'setIfAbsent' | 'del'> = {
-    setIfAbsent: vi.fn(async () => !locked),
-    del: vi.fn(),
-  };
+  const cache = memoryCacheFake();
+  cache.setIfAbsent.mockResolvedValue(!locked);
   const resolver = new ChatgptCredentialResolver(
     chatgptAuthFake(auth),
     sealer,
     modelProviderCredentialRepositoryFake(credentials),
     mapper,
-    cache as CacheService,
+    cache,
   );
   return { resolver, credentials, auth, cache };
 }

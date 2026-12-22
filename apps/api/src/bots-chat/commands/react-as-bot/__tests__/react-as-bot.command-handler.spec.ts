@@ -1,4 +1,4 @@
-import type { AccessScope } from '@oppenheimer/backend-authz';
+import { emptyScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
 import {
   botMessageRepositoryFake,
@@ -12,6 +12,7 @@ import type {
 import type { BotMessageRepositoryPort } from '../../../database/bot-message.repository.port';
 import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
 import { BotMessageEntity, type BotMessageProps } from '../../../domain/bot-message.entity';
+import { BotTurnEntity } from '../../../domain/bot-turn.entity';
 import { ReactAsBotCommand } from '../react-as-bot.command';
 import { ReactAsBotCommandHandler } from '../react-as-bot.command-handler';
 
@@ -23,7 +24,7 @@ import { ReactAsBotCommandHandler } from '../react-as-bot.command-handler';
  * chat, to its own words, writes when it reacts with what is already there,
  * or shows in the console a reaction the channel never got.
  */
-const scope = { userId: 'u', organizationId: 'org' } as AccessScope;
+const scope = emptyScope('u', 'org');
 
 const message = (props: Partial<BotMessageProps>) =>
   BotMessageEntity.createNew({
@@ -37,6 +38,22 @@ const message = (props: Partial<BotMessageProps>) =>
     ...props,
   });
 
+/** The turn a message on Slack opened, under the key that names that message. */
+function slackTurnOf(id: string): BotTurnEntity {
+  const queued = BotTurnEntity.queue({
+    organizationId: 'org',
+    botId: 'bot',
+    conversationId: 'slack-thread',
+    requestedByUserId: 'u',
+    provider: 'glm',
+    model: 'glm-5.3',
+    effort: null,
+    origin: 'slack',
+    sourceKey: 'slack:key',
+  });
+  return BotTurnEntity.create({ id, props: queued.getProps() });
+}
+
 function handlerOver(
   found: BotMessageEntity | null,
   channel: { outcome?: ChannelReactOutcome; opening?: BotMessageEntity | null } = {},
@@ -47,9 +64,7 @@ function handlerOver(
     saveReaction: vi.fn(async () => undefined),
   };
   const turns: Pick<BotTurnRepositoryPort, 'findOne'> = {
-    findOne: vi.fn(async () =>
-      found?.turnId ? Some({ id: found.turnId, sourceKey: 'slack:key' } as never) : None,
-    ),
+    findOne: vi.fn(async () => (found?.turnId ? Some(slackTurnOf(found.turnId)) : None)),
   };
   const channels: Pick<BotChannelReplyResolver, 'react'> = {
     react: vi.fn(async () => channel.outcome ?? 'reacted'),

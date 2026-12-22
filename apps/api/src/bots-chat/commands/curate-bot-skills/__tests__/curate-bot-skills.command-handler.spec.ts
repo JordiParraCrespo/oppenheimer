@@ -7,11 +7,11 @@
  * skills are candidates and which merges are allowed is the policy's spec.
  */
 
-import type { AccessScope } from '@oppenheimer/backend-authz';
+import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { UpdateBotSkillCommand } from '../../../../bots/commands/update-bot-skill/update-bot-skill.command';
-import type { BotSkillEntity } from '../../../../bots/domain/bot-skill.entity';
+import { BotSkillEntity } from '../../../../bots/domain/bot-skill.entity';
 import { BotErrors } from '../../../../bots/domain/bots.errors';
 import { botSkillCurationResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import type {
@@ -21,18 +21,27 @@ import type {
 import { CurateBotSkillsCommand } from '../curate-bot-skills.command';
 import { CurateBotSkillsCommandHandler } from '../curate-bot-skills.command-handler';
 
-const owner = { userId: 'u1' } as unknown as AccessScope;
+const owner = emptyScope('u1', 'o1');
 const command = new CurateBotSkillsCommand({ organizationId: 'o1', botId: 'b1' });
 
 function skill(name: string, lastUsedAt: Date | null = null): BotSkillEntity {
-  return {
+  return BotSkillEntity.create({
     id: `id-${name}`,
-    botId: 'b1',
-    name,
-    body: `Steps for ${name}.`,
-    lastUsedAt,
     createdAt: new Date('2026-09-01T00:00:00Z'),
-  } as unknown as BotSkillEntity;
+    props: {
+      organizationId: 'o1',
+      botId: 'b1',
+      name,
+      description: `How to ${name}.`,
+      body: `Steps for ${name}.`,
+      userInvocable: true,
+      modelInvocable: true,
+      source: 'bot',
+      pinned: false,
+      archivedAt: null,
+      lastUsedAt,
+    },
+  });
 }
 
 function setup(curation: Omit<SkillCuration, 'owner'>, refuse: string[] = []) {

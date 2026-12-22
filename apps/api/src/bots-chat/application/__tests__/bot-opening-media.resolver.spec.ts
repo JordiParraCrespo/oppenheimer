@@ -139,7 +139,7 @@ describe('BotOpeningMediaResolver', () => {
 
     await resolver.read(turn, opening);
 
-    const [stored] = vi.mocked(attachments.insert).mock.calls[0] as [BotAttachmentEntity];
+    const [stored] = vi.mocked(attachments.insert).mock.calls[0];
     expect(stored).toMatchObject({
       uploadedByUserId: null,
       messageId: null,
@@ -172,13 +172,15 @@ describe('BotOpeningMediaResolver', () => {
 
 describe('BotWhatsappVoiceNoteResolver', () => {
   it('asks the whatsapp module to hear the message the turn’s key names', async () => {
-    const commands = { execute: vi.fn(async () => '[voice note, 0:12] Call the bank') };
+    const commands = {
+      execute: vi.fn(async (_command: unknown) => '[voice note, 0:12] Call the bank'),
+    };
     const reader = new BotWhatsappVoiceNoteResolver(commandBusFake(commands.execute));
     const { turn } = queued('', true);
 
     await expect(reader.read(turn)).resolves.toEqual({ words: '[voice note, 0:12] Call the bank' });
 
-    const [asked] = commands.execute.mock.calls[0] as unknown as [unknown];
+    const [asked] = commands.execute.mock.calls[0];
     expect(asked).toBeInstanceOf(TranscribeWhatsappVoiceNoteCommand);
     expect(asked).toMatchObject({ organizationId, accountId: whatsappAccountId, messageRowId });
   });
@@ -186,7 +188,7 @@ describe('BotWhatsappVoiceNoteResolver', () => {
 
 describe('BotWhatsappImageResolver', () => {
   const seeing = (sight: WhatsappImageSight) => {
-    const commands = { execute: vi.fn(async () => sight) };
+    const commands = { execute: vi.fn(async (_command: unknown) => sight) };
     return { commands, reader: new BotWhatsappImageResolver(commandBusFake(commands.execute)) };
   };
 
@@ -201,7 +203,7 @@ describe('BotWhatsappImageResolver', () => {
       words: 'What plant is this?',
       images: [{ data, mimeType: 'image/jpeg', name: 'whatsapp-image.jpg' }],
     });
-    const [asked] = commands.execute.mock.calls[0] as unknown as [unknown];
+    const [asked] = commands.execute.mock.calls[0];
     expect(asked).toBeInstanceOf(SeeWhatsappImageCommand);
     expect(asked).toMatchObject({ organizationId, accountId: whatsappAccountId, messageRowId });
   });

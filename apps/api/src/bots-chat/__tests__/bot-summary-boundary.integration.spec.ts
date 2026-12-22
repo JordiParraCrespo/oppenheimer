@@ -10,7 +10,6 @@ import { BotRepository } from '../../bots/database/bot.repository';
 import { BotDocumentOrmEntity } from '../../bots/database/bot-document.orm-entity';
 import { BotDocumentRevisionOrmEntity } from '../../bots/database/bot-document-revision.orm-entity';
 import type { BotEntity } from '../../bots/domain/bot.entity';
-import type { BotModelTarget } from '../application/bot-model-access.resolver';
 import { BotConversationSummaryMapper } from '../bot-conversation-summary.mapper';
 import { BotMessageMapper } from '../bot-message.mapper';
 import { SummarizeBotConversationCommand } from '../commands/summarize-bot-conversation/summarize-bot-conversation.command';
@@ -346,7 +345,7 @@ describe('bot summary boundary (integration)', () => {
       },
     });
     const access = botModelAccessResolverFake({
-      ownModel: async () => ({ provider: 'glm', model: 'glm-5.3' }) as BotModelTarget,
+      ownModel: async () => ({ provider: 'glm', model: 'glm-5.3', apiKey: 'key' }),
     });
     const handler = new SummarizeBotConversationCommandHandler(
       summaries,
