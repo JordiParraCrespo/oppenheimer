@@ -81,9 +81,9 @@ The four new boundary rules are `production-imports-no-tests`,
 | Modules inside a cycle | 16 | **0** | #1473. A new cycle now fails `check:api-structure` |
 | Files excused from the TypeORM boundary | 3 | **0** | #1473. One of the three no longer existed |
 
-`auth` and `authz`, the kernel, are outside the first two rows: the check
-leaves them out of the graph, and they still form cycles with some features.
-The three files in the last row were `authz`'s.
+Imports *of* `auth` and `authz`, the kernel, are not counted, so the cycles they
+form with some features do not show. The 7 edges the kernel has to features are
+in the 125. The three files in the last row were `authz`'s.
 
 ## What did not improve
 
@@ -159,7 +159,7 @@ runs it again. The table says what a lost failure costs today, worst first.
 | `sessions` | `HostUnpaired` (stop) | sessions of a removed host stay shown as running | nothing found |
 | `sessions` | `HostUnpaired` (wipe) | sessions of a wiped host stay open | nothing found |
 | `automations` | `ExternalEventReceived` | the runs that event should start | nothing found |
-| `automations` | `SlackAccessLost` | a routine that can no longer run looks healthy | nothing found |
+| `automations` | `SlackAccessLost` | a routine that can no longer run looks healthy | only if a Slack message still starts a run: the routine is paused then |
 | `bots-chat` | `BotRoutineChanged` | the line in the bot's chat | nothing |
 | `bots-chat` | `AutomationRunChanged` | the line saying a routine's run failed | nothing |
 | `automations` | `HostUnpaired` | its automations are not paused at once | each is paused when it next fails to dispatch |
@@ -171,7 +171,7 @@ runs it again. The table says what a lost failure costs today, worst first.
 | `relay` | `HostUnpaired` | the link is not closed at once | the next heartbeat, without the request to wipe |
 | `api-tokens` | `ApiTokenRevoked` | a cached session is not cleared; the token is already refused | the cache entry expires, within 9 minutes |
 | `users` | `UserDeleted` | a log line: this listener only logs | not needed |
-| `workspace-events` | 16 listeners, below | open consoles are not told to refresh | the next event, or a reload |
+| `workspace-events` | 16 listeners, below | open consoles are not told to refresh | the next event, the stream reconnecting, or a reload; hosts, runs, bot activity and the open Inbox also poll |
 
 The 16 in `workspace-events`: `ArtifactChanged`, `AutomationRunChanged`,
 `SessionUpdated` (twice), `BotApprovalChanged`, `BotNoticeChanged`,

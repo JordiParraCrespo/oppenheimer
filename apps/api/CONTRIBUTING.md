@@ -160,9 +160,9 @@ from a feature it declares as a token that the feature binds, as `roles` binds
 > **Enforced by** `pnpm check:api-structure` (the graph, and cycles) and `arch`
 > (`no-cross-module-internals`, `only-wiring-imports-a-module`,
 > `auth-is-a-kernel`, `no-circular`).
-> **Status:** shipped: 125 edges and no cycle between modules. The kernel
-> (`auth`, `authz`) is outside the graph and still forms cycles with some
-> features, and some modules still take another's whole repository port.
+> **Status:** shipped: 125 edges and no cycle between modules. Imports
+> of the kernel (`auth`, `authz`) are not in the graph, so its cycles with some
+> features are not caught, and some modules still take another's whole repository port.
 
 ## 3. Query boundaries
 
@@ -689,7 +689,7 @@ pnpm --filter @oppenheimer/api test:relay-e2e      # by hand: no CI step runs it
 > **Enforced by** `check:api-structure` (placement) and `arch`
 > (`production-imports-no-tests`).
 > **Status:** typed fakes are partial: `projects`, `sessions`, `bots-chat` and
-> `update-bot`. `as unknown as …Port` is still on 290 lines. **Pending:**
+> `update-bot`. `as unknown as …Port` is still on 294 lines. **Pending:**
 > REF-068 owns test doubles.
 > Rules: [`testing-backend.md`](../../.agents/rules/testing-backend.md); the
 > value bar is the `/test-audit` skill.
