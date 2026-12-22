@@ -143,6 +143,8 @@ import { FindBotJobLogQueryHandler } from './queries/find-bot-job-log/find-bot-j
 import { FindBotMemoryHttpController } from './queries/find-bot-memory/find-bot-memory.http.controller';
 import { FindBotMemoryQueryHandler } from './queries/find-bot-memory/find-bot-memory.query-handler';
 import { FindBotMemoryFactQueryHandler } from './queries/find-bot-memory-fact/find-bot-memory-fact.query-handler';
+import { FindBotMemoryPageHttpController } from './queries/find-bot-memory-page/find-bot-memory-page.http.controller';
+import { FindBotMemoryPageQueryHandler } from './queries/find-bot-memory-page/find-bot-memory-page.query-handler';
 import { FindBotSkillQueryHandler } from './queries/find-bot-skill/find-bot-skill.query-handler';
 import { FindBotSkillsHttpController } from './queries/find-bot-skills/find-bot-skills.http.controller';
 import { FindBotSkillsQueryHandler } from './queries/find-bot-skills/find-bot-skills.query-handler';
@@ -172,6 +174,7 @@ const httpControllers = [
   FindBotDocumentRevisionsHttpController,
   RevertBotDocumentHttpController,
   FindBotMemoryHttpController,
+  FindBotMemoryPageHttpController,
   FindPersonAboutHttpController,
   FindPersonFactsHttpController,
   UpdatePersonAboutHttpController,
@@ -244,6 +247,7 @@ const queryHandlers: Provider[] = [
   FindBotDocumentQueryHandler,
   FindBotDocumentRevisionsQueryHandler,
   FindBotMemoryQueryHandler,
+  FindBotMemoryPageQueryHandler,
   FindBotMemoryFactQueryHandler,
   FindPersonAboutQueryHandler,
   FindPersonFactsQueryHandler,

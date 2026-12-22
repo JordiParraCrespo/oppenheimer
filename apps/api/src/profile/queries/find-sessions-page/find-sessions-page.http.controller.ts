@@ -1,0 +1,49 @@
+import { Controller, Get, Query, UseGuards, Version } from '@nestjs/common';
+import { QueryBus } from '@nestjs/cqrs';
+import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
+import { CurrentSession } from '../../../auth/decorators/current-session.decorator';
+import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
+import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
+import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
+import type { ListPage } from '../../../config/list-page';
+import { ApiListPageQuery, ListPageRequestDto } from '../../../config/list-page.dto';
+import type { OwnedSession } from '../../database/session.repository.port';
+import { UserSessionPageResponseDto } from '../../dtos/user-session.response.dto';
+import { ProfileMapper } from '../../profile.mapper';
+import { FindSessionsPageQuery } from './find-sessions-page.query';
+
+@ApiTags('Profile')
+@ApiBearerAuth()
+@ApiAuthProblemResponses()
+@UseGuards(ApiAuthGuard)
+@Controller('profile')
+export class FindProfileSessionsPageHttpController {
+  constructor(
+    private readonly queryBus: QueryBus,
+    private readonly mapper: ProfileMapper,
+  ) {}
+
+  @Get('sessions/page')
+  @NoPolicy('lists the caller’s own sessions')
+  @Version('1')
+  @RequireScopes('profile:read')
+  @ApiOperation({
+    summary: 'Your active sessions, a page at a time',
+    description:
+      'Devices signed in to this account, newest sign-in first; read `updatedAt` for when each was last seen. Internal sessions minted for API tokens and OAuth clients are not devices and are not listed. Never a token: revoke by session id. Send `meta.nextCursor` back as `cursor` until it is null to read every one.',
+  })
+  @ApiListPageQuery()
+  @ApiResponse({ status: 200, type: UserSessionPageResponseDto })
+  async find(
+    @CurrentUser('id') userId: string,
+    @CurrentSession('id') currentSessionId: string | undefined,
+    @Query() query: ListPageRequestDto,
+  ): Promise<UserSessionPageResponseDto> {
+    const page = await this.queryBus.execute<FindSessionsPageQuery, ListPage<OwnedSession>>(
+      new FindSessionsPageQuery({ userId, page: query }),
+    );
+    return this.mapper.toSessionPageResponse(page, query.limit, currentSessionId ?? null);
+  }
+}

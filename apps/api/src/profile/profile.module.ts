@@ -40,6 +40,8 @@ import {
 import { ProfileMapper } from './profile.mapper';
 import { FindProfileSessionsHttpController } from './queries/find-sessions/find-sessions.http.controller';
 import { FindSessionsQueryHandler } from './queries/find-sessions/find-sessions.query-handler';
+import { FindProfileSessionsPageHttpController } from './queries/find-sessions-page/find-sessions-page.http.controller';
+import { FindSessionsPageQueryHandler } from './queries/find-sessions-page/find-sessions-page.query-handler';
 import { GetProfileHttpController } from './queries/get-profile/get-profile.http.controller';
 import { GetProfileQueryHandler } from './queries/get-profile/get-profile.query-handler';
 import { GetUserSettingsHttpController } from './queries/get-user-settings/get-user-settings.http.controller';
@@ -56,6 +58,7 @@ const httpControllers = [
   UploadAvatarHttpController,
   DeleteAvatarHttpController,
   FindProfileSessionsHttpController,
+  FindProfileSessionsPageHttpController,
   RevokeOtherSessionsHttpController,
   RevokeProfileSessionHttpController,
   ChangePasswordHttpController,
@@ -81,6 +84,7 @@ const queryHandlers: Provider[] = [
   GetProfileQueryHandler,
   GetUserSettingsQueryHandler,
   FindSessionsQueryHandler,
+  FindSessionsPageQueryHandler,
 ];
 
 const repositories: Provider[] = [

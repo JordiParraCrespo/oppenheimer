@@ -17,13 +17,18 @@ import { Repository } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { BotResource } from '../../bots/bots.resource';
 import { BotErrors } from '../../bots/domain/bots.errors';
+import { type ListPage, type ListPageRequest, readListPage } from '../../config/list-page';
 import { BotApprovalMapper } from '../bot-approval.mapper';
 import { BotMessageMapper } from '../bot-message.mapper';
 import { BotToolPermissionMapper } from '../bot-tool-permission.mapper';
 import { BotTurnMapper } from '../bot-turn.mapper';
 import type { BotApprovalEntity } from '../domain/bot-approval.entity';
 import { BotApprovalOrmEntity } from './bot-approval.orm-entity';
-import type { BotApprovalEffects, BotApprovalRepositoryPort } from './bot-approval.repository.port';
+import type {
+  BotApprovalEffects,
+  BotApprovalRepositoryPort,
+  NamedBotApproval,
+} from './bot-approval.repository.port';
 import { recordDecisionWithin } from './bot-ledger.repository';
 import { insertMessageWithin } from './bot-message.repository';
 import { insertGrantWithin, upsertDecisionWithin } from './bot-tool-permission.repository';
@@ -32,7 +37,7 @@ import { enqueueWithin, lockBot, waitingCardWithin } from './bot-turn.repository
 /** The job that carries out an approved call; its payload is `{ approvalId, by }`. */
 export const RUN_APPROVED_CALL_JOB = 'run-approved-call';
 
-/** A bot's approvals, newest first: `IDX_bot_approval_bot` read backwards. */
+/** Approvals newest first: a bot's by `IDX_bot_approval_bot`, a workspace's by `IDX_bot_approval_org_status`, read backwards. */
 const BOT_PAGE_ORDER: KeysetOrder = {
   key: '"approval"."createdAt"',
   keyType: 'timestamptz',
@@ -159,6 +164,27 @@ export class BotApprovalRepository
     if (limit !== null) query.take(limit);
     const records = await query.getMany();
     return records.map((record) => this.mapper.toDomain(record));
+  }
+
+  findWorkspacePage(
+    scope: AccessScope,
+    status: BotApprovalStatus,
+    page: ListPageRequest,
+  ): Promise<ListPage<NamedBotApproval>> {
+    // IDX_bot_approval_org_status, read backwards; the bot by PK_bot, so an
+    // approval whose bot is gone is out of the rows and of the total alike.
+    const query = this.scopedQuery(scope)
+      .andWhere('approval.status = :status', { status })
+      .innerJoin(
+        'bot',
+        'bot',
+        'bot."organizationId" = approval."organizationId" AND bot.id = approval."botId"',
+      )
+      .addSelect('bot.name', 'botName');
+    return readListPage(query, BOT_PAGE_ORDER, page, (record, raw) => ({
+      approval: this.mapper.toDomain(record),
+      botName: String(raw.botName),
+    }));
   }
 
   saveTransition(

@@ -16,6 +16,7 @@ import {
 import type { GithubEventType } from '../automations/catalog.js';
 import { isValidTimeZone } from '../automations/schedule.js';
 import { PAGINATION } from '../constants/index.js';
+import { listPageSchema } from './pagination.schema.js';
 import { PLAN_TASK_CHANGE_KINDS, type PlanTaskEventKind, type TaskStatus } from './task.schema.js';
 
 /**
@@ -2118,6 +2119,12 @@ export const findWorkspaceBotApprovalsSchema = z.object({
   status: z.enum(BOT_APPROVAL_STATUSES).default('pending'),
 });
 export type FindWorkspaceBotApprovalsDto = z.infer<typeof findWorkspaceBotApprovalsSchema>;
+
+/** `GET /bot-approvals/page`: the same status, walked by cursor. */
+export const findWorkspaceBotApprovalsPageSchema = findWorkspaceBotApprovalsSchema.extend(
+  listPageSchema.shape,
+);
+export type FindWorkspaceBotApprovalsPageDto = z.infer<typeof findWorkspaceBotApprovalsPageSchema>;
 
 /**
  * The most approvals the workspace read returns, newest first, in a status

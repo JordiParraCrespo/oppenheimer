@@ -1,4 +1,5 @@
 import type { GithubTokenKind } from '@oppenheimer/shared';
+import type { ListPage, ListPageRequest } from '../../config/list-page';
 import type { GithubTokenRepositoryRecord } from './github-token.orm-entity';
 
 /** A person's stored GitHub token, its secret still sealed. */
@@ -37,6 +38,8 @@ export interface GithubTokenPinRecord {
 export interface GithubTokenRepositoryPort {
   /** Oldest first. */
   findOwn(userId: string): Promise<GithubTokenRecord[]>;
+  /** One page of them, and how many there are in all. */
+  findOwnPage(userId: string, page: ListPageRequest): Promise<ListPage<GithubTokenRecord>>;
   findOneOwn(userId: string, id: string): Promise<GithubTokenRecord | null>;
   /** The new token's id, or `label_taken` when the person already has one with that label. */
   insert(

@@ -1,8 +1,20 @@
 import { z } from 'zod';
 import { SCOPES, type Scope } from '../scopes/index.js';
+import { listPageSchema } from './pagination.schema.js';
 
 /** Zod enum over the scope catalog, so DTOs reject anything unknown. */
 export const scopeSchema = z.enum(SCOPES as unknown as [Scope, ...Scope[]]);
+
+/** Whether a token still authenticates (`usable`) or was revoked or expired (`spent`). */
+export const API_TOKEN_LIST_STATES = ['usable', 'spent'] as const;
+export type ApiTokenListState = (typeof API_TOKEN_LIST_STATES)[number];
+
+/** `GET /tokens/page`: every token of yours, or only those in one state. */
+export const listApiTokensPageQuerySchema = listPageSchema.extend({
+  state: z.enum(API_TOKEN_LIST_STATES).optional(),
+});
+
+export type ListApiTokensPageQueryDto = z.infer<typeof listApiTokensPageQuerySchema>;
 
 /**
  * An IPv4/IPv6 address or CIDR block. Deliberately permissive on the address

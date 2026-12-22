@@ -4,6 +4,12 @@ import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-aut
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
+import {
+  byInstant,
+  type ListPage,
+  type ListPageRequest,
+  readListPage,
+} from '../../config/list-page';
 import type { HostPairingTokenEntity } from '../domain/host-pairing-token.entity';
 import { HostPairingTokenMapper } from '../host-pairing-token.mapper';
 import { HostResource } from '../hosts.resource';
@@ -12,6 +18,8 @@ import type {
   HostPairingTokenRepositoryPort,
   MintFence,
 } from './host-pairing-token.repository.port';
+
+const TOKENS_ORDER = byInstant('token', 'DESC');
 
 /** Rolls the mint back, the replaced token's revoke with it. */
 class CapReached extends Error {}
@@ -49,6 +57,12 @@ export class HostPairingTokenRepository
   async findAll(scope: AccessScope): Promise<HostPairingTokenEntity[]> {
     const records = await this.scopedQuery(scope).orderBy('token.createdAt', 'DESC').getMany();
     return records.map((record) => this.mapper.toDomain(record));
+  }
+
+  findPage(scope: AccessScope, page: ListPageRequest): Promise<ListPage<HostPairingTokenEntity>> {
+    return readListPage(this.scopedQuery(scope), TOKENS_ORDER, page, (record) =>
+      this.mapper.toDomain(record),
+    );
   }
 
   async findOneById(scope: AccessScope, id: string): Promise<Option<HostPairingTokenEntity>> {

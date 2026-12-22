@@ -11,13 +11,25 @@ import {
   Not,
   type Repository,
 } from 'typeorm';
+import {
+  byInstant,
+  type ListPage,
+  type ListPageRequest,
+  readListPage,
+} from '../../config/list-page';
 import { ApiTokenMapper } from '../api-tokens.mapper';
 import { type ApiTokenEntity, LAST_USED_GRANULARITY_MS } from '../domain/api-token.entity';
 import { ApiTokenOrmEntity } from './api-token.orm-entity';
-import type { ApiTokenRepositoryPort, InsertOutcome } from './api-token.repository.port';
+import type {
+  ApiTokenListFilter,
+  ApiTokenRepositoryPort,
+  InsertOutcome,
+} from './api-token.repository.port';
 
 /** How many revoked or expired tokens the list keeps, the latest first. */
 export const INACTIVE_TOKENS_LISTED = 50;
+
+const TOKENS_ORDER = byInstant('token', 'DESC');
 
 /** A user's tokens that still authenticate at `now`: not revoked, not expired. */
 function usableWhere(userId: string, now: Date): FindOptionsWhere<ApiTokenOrmEntity>[] {
@@ -68,6 +80,27 @@ export class ApiTokenRepository implements ApiTokenRepositoryPort {
     return [...usable, ...spent]
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
       .map((record) => this.mapper.toDomain(record));
+  }
+
+  findPageForUser(
+    userId: string,
+    { state, now }: ApiTokenListFilter,
+    page: ListPageRequest,
+  ): Promise<ListPage<ApiTokenEntity>> {
+    const query = this.repository
+      .createQueryBuilder('token')
+      .where('token.userId = :userId', { userId });
+    if (state === 'usable') {
+      query.andWhere(
+        'token.revokedAt IS NULL AND (token.expiresAt IS NULL OR token.expiresAt > :now)',
+        {
+          now,
+        },
+      );
+    } else if (state === 'spent') {
+      query.andWhere('(token.revokedAt IS NOT NULL OR token.expiresAt <= :now)', { now });
+    }
+    return readListPage(query, TOKENS_ORDER, page, (record) => this.mapper.toDomain(record));
   }
 
   async insertWithinLimit(

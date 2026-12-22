@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { listPageSchema } from './pagination.schema.js';
 
 /**
  * Slack: a Slack app of the bot's own, so it has its own name and face in
@@ -17,6 +18,13 @@ export const SLACK_SIGNING_SECRET_PATTERN = /^[a-f0-9]{32}$/;
 /** How a connected app stands: answering, or its token refused by Slack (revoked, uninstalled). */
 export const SLACK_ACCOUNT_STATUSES = ['connected', 'revoked'] as const;
 export type SlackAccountStatus = (typeof SLACK_ACCOUNT_STATUSES)[number];
+
+/** `GET /slack/accounts/page`: your bots' apps, or only `botId`'s. */
+export const listSlackAccountsPageQuerySchema = listPageSchema.extend({
+  botId: z.string().uuid().optional(),
+});
+
+export type ListSlackAccountsPageQueryDto = z.infer<typeof listSlackAccountsPageQuerySchema>;
 
 /**
  * The bot scopes the manifest asks for: read a mention or a DM, answer in its

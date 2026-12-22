@@ -1,14 +1,26 @@
 import { asArray, asRecord } from '../auth/infrastructure/better-auth.util';
+import type { ListPage } from '../config/list-page';
+import { toListPageResponse } from '../config/list-page.dto';
+import {
+  invitationCursor,
+  organizationCursor,
+  workspaceCursor,
+} from './application/organization-list-cursor.policy';
+import type { Invitation } from './domain/invitation.types';
 import type { Membership, MembershipUser } from './domain/membership.types';
+import type { Organization, Workspace } from './domain/organization.types';
 import type {
   FullOrganizationResponseDto,
+  InvitationPageResponseDto,
   InvitationResponseDto,
   MemberResponseDto,
   MemberUserResponseDto,
+  OrganizationPageResponseDto,
   OrganizationResponseDto,
 } from './dtos/organization.response.dto';
 import type {
   WorkspaceMemberResponseDto,
+  WorkspacePageResponseDto,
   WorkspaceResponseDto,
 } from './dtos/workspace.response.dto';
 
@@ -223,5 +235,31 @@ export class OrganizationMapper {
 
   static toWorkspaceMembers(input: unknown): WorkspaceMemberResponseDto[] {
     return asArray(input).map(OrganizationMapper.toWorkspaceMember);
+  }
+
+  static toInvitationPage(page: ListPage<Invitation>, limit: number): InvitationPageResponseDto {
+    return toListPageResponse(page, limit, invitationCursor.encode, (row) =>
+      OrganizationMapper.toInvitation(row),
+    );
+  }
+
+  static toWorkspacePage(page: ListPage<Workspace>, limit: number): WorkspacePageResponseDto {
+    return toListPageResponse(page, limit, workspaceCursor.encode, (row) =>
+      OrganizationMapper.toWorkspace(row),
+    );
+  }
+
+  static toOrganizationPage(
+    page: ListPage<Organization>,
+    limit: number,
+    activeOrganizationId: string | null,
+  ): OrganizationPageResponseDto {
+    const { data, meta } = toListPageResponse(
+      page,
+      limit,
+      organizationCursor.encode,
+      OrganizationMapper.toOrganization,
+    );
+    return { data, meta: { ...meta, activeOrganizationId } };
   }
 }

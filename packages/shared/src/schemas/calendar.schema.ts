@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { listPageSchema } from './pagination.schema.js';
 import { calendarDateSchema, timeOfDaySchema } from './task.schema.js';
 
 /**
@@ -65,6 +66,11 @@ export const calendarRangeQuerySchema = z.object({
 });
 
 export type CalendarRangeQueryDto = z.infer<typeof calendarRangeQuerySchema>;
+
+/** `GET /calendar/events/page`: the same days, walked by cursor. */
+export const calendarRangePageQuerySchema = calendarRangeQuerySchema.extend(listPageSchema.shape);
+
+export type CalendarRangePageQueryDto = z.infer<typeof calendarRangePageQuerySchema>;
 
 /** `GET /calendar/google/events`: the range, and the zone to read Google's times in. */
 export const googleCalendarEventsQuerySchema = z.object({

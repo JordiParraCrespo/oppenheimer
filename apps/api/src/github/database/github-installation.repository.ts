@@ -5,6 +5,12 @@ import { AppError } from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
+import {
+  byInstant,
+  type ListPage,
+  type ListPageRequest,
+  readListPage,
+} from '../../config/list-page';
 import { GithubErrors } from '../domain/github.errors';
 import type { GithubInstallationEntity } from '../domain/github-installation.entity';
 import { InstallationResource } from '../github.resource';
@@ -18,6 +24,8 @@ import type {
 
 /** Postgres' unique-violation SQLSTATE. */
 const UNIQUE_VIOLATION = '23505';
+
+const INSTALLATIONS_ORDER = byInstant('installation', 'DESC');
 
 /**
  * Note what is absent from the scoped reads: no `WHERE organizationId = ...`.
@@ -65,6 +73,11 @@ export class GithubInstallationRepository
       .orderBy('installation.createdAt', 'DESC')
       .getMany();
     return records.map((record) => this.mapper.toDomain(record));
+  }
+
+  findPage(scope: AccessScope, page: ListPageRequest): Promise<ListPage<GithubInstallationEntity>> {
+    const query = this.scopedQuery(scope).andWhere('installation.deletedAt IS NULL');
+    return readListPage(query, INSTALLATIONS_ORDER, page, (record) => this.mapper.toDomain(record));
   }
 
   async findOneById(scope: AccessScope, id: string): Promise<Option<GithubInstallationEntity>> {
