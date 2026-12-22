@@ -64,6 +64,7 @@
   },
   "dependencies": {
     "@casl/ability": "^6.8.1",
+    "@oppenheimer/math": "workspace:*",
     "zod": "^3.25.76"
   },
   "devDependencies": {

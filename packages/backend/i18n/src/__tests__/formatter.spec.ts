@@ -40,6 +40,38 @@ describe('Formatter', () => {
       );
     });
 
+    // A `bigint` column arrives as a string. Regression: read through `Number`,
+    // 2^53 + 1 cents lost its last cent before it was formatted.
+    it('keeps every digit of an amount past 2^53 given as a string or a bigint', () => {
+      const exact = '$90,071,992,547,409.93';
+      expect(
+        normalize(formatter.format('en', '9007199254740993', 'currency', { currency: 'USD' })),
+      ).toBe(exact);
+      expect(normalize(formatter.currency('en', 9_007_199_254_740_993n, 'USD'))).toBe(exact);
+      expect(normalize(formatter.currency('en', '-9007199254740993', 'KWD'))).toBe(
+        '-KWD 9,007,199,254,740.993',
+      );
+    });
+
+    it('scales each of the 0, 2, 3 and 4 digit currencies, whatever the code’s case', () => {
+      expect(normalize(formatter.currency('en', -12_345, 'JPY'))).toBe('-¥12,345');
+      expect(normalize(formatter.currency('en', -12_345, 'usd'))).toBe('-$123.45');
+      expect(normalize(formatter.currency('en', -12_345, 'TND'))).toBe('-TND 12.345');
+      expect(normalize(formatter.currency('en', -12_345, 'CLF'))).toBe('-CLF 1.2345');
+    });
+
+    // The ISO table leaves these out; they are still formatted, as hundredths.
+    it('scales a code with no ISO minor unit by a hundred', () => {
+      expect(normalize(formatter.currency('en', 12_345, 'BGN'))).toBe('BGN 123.45');
+      expect(normalize(formatter.currency('en', 12_345, 'XAU'))).toBe('XAU 123.45');
+    });
+
+    it('still formats what is no exact integer rather than throwing', () => {
+      expect(normalize(formatter.currency('en', 1050.4, 'EUR'))).toBe('€10.50');
+      expect(normalize(formatter.format('en', '1050.4', 'currency'))).toBe('€10.50');
+      expect(normalize(formatter.currency('en', Number.NaN, 'EUR'))).toBe('€NaN');
+    });
+
     it('keeps a sub-unit amount and its sign', () => {
       expect(normalize(formatter.currency('en', -5, 'EUR'))).toBe('-€0.05');
       expect(normalize(formatter.currency('en', 7, 'KWD'))).toBe('KWD 0.007');

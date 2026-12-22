@@ -20,6 +20,8 @@ src/
 ├── protocol/      # the runner link's wire vocabulary, as Zod
 ├── feature-flags/ # the flag catalog, the evaluator, targeting schemas
 ├── urls/          # `isSameOriginPath`: the one open-redirect rule the console and the API share
+├── pricing/       # the model price table, `costOf` and `CostTally`: how a dollar figure is made from tokens
+├── decimal/       # exact sums, quotients and rounding of numbers, over `@oppenheimer/math`; off the root barrel
 ├── paging/        # `walkPages`: the one walk of a paged list the console and `opp` take
 ├── guide/         # "Using Oppenheimer" as bots read it, generated from apps/docs (never edit the .gen.ts)
 └── index.ts

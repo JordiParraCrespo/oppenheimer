@@ -1233,6 +1233,9 @@ importers:
       '@nestjs/common':
         specifier: ^11.1.28
         version: 11.1.28(class-transformer@0.5.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@oppenheimer/math':
+        specifier: workspace:*
+        version: link:../../math
     devDependencies:
       '@oppenheimer/tsconfig':
         specifier: workspace:^
@@ -1928,6 +1931,9 @@ importers:
       '@casl/ability':
         specifier: ^6.8.1
         version: 6.8.1
+      '@oppenheimer/math':
+        specifier: workspace:*
+        version: link:../math
       zod:
         specifier: ^3.25.76
         version: 3.25.76
