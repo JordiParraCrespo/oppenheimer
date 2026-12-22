@@ -1,4 +1,5 @@
 import { registerAs } from '@nestjs/config';
+import { absoluteUrlSchema } from '@oppenheimer/shared';
 import { z } from 'zod';
 import { parseEnv } from './env';
 
@@ -17,9 +18,9 @@ const schema = z.object({
    * Google's endpoints, defaulted rather than optional: a deployment talks to
    * Google, and these are the seam an end-to-end run points at a stub.
    */
-  googleAuthUrl: z.string().url().default('https://accounts.google.com/o/oauth2/v2/auth'),
-  googleOauthBaseUrl: z.string().url().default('https://oauth2.googleapis.com'),
-  gmailApiBaseUrl: z.string().url().default('https://gmail.googleapis.com'),
+  googleAuthUrl: absoluteUrlSchema.default('https://accounts.google.com/o/oauth2/v2/auth'),
+  googleOauthBaseUrl: absoluteUrlSchema.default('https://oauth2.googleapis.com'),
+  gmailApiBaseUrl: absoluteUrlSchema.default('https://gmail.googleapis.com'),
 });
 
 export const mailConfig = registerAs('mail', () =>

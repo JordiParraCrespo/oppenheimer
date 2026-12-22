@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { WEATHER_FORECAST, WEATHER_LOCATOR, WORLD_WEATHER_FORECAST } from '../bots-chat.di-tokens';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import type { WeatherWarnings } from '../domain/weather-forecast.policy';

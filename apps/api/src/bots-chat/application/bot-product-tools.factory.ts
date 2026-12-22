@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { BotProductOfferMapper } from '../bot-product-offer.mapper';
 import { WEB_PAGE } from '../bots-chat.di-tokens';
 import {

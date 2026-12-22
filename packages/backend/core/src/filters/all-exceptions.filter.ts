@@ -13,7 +13,7 @@ import { ExceptionBase, RequestContextService } from '@oppenheimer/backend-ddd';
 import { ErrorReporter } from '@oppenheimer/backend-error-reporting';
 import type { Request, Response } from 'express';
 import { ZodValidationException } from 'nestjs-zod';
-import type { ZodError, ZodIssue } from 'zod';
+import { ZodError } from 'zod';
 import { AppError } from '../errors/app.error';
 import {
   buildProblemDetails,
@@ -64,7 +64,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
       configService?.get<string>('app.errorTypeBaseUrl') ?? DEFAULT_ERROR_TYPE_BASE_URL;
   }
 
-  catch(exception: unknown, host: ArgumentsHost) {
+  catch(thrown: unknown, host: ArgumentsHost) {
+    const exception = unwrapParseFailure(thrown);
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
@@ -98,7 +99,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
     exception: unknown,
     context: { instance?: string; correlationId?: string } = {},
   ): ProblemDetails {
-    if (exception instanceof ZodValidationException) {
+    const rejected = rejectedInputOf(exception);
+    if (rejected) {
       return buildProblemDetails(
         {
           status: HttpStatus.BAD_REQUEST,
@@ -106,7 +108,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
           title: 'Validation failed',
           detail: 'The request body or query string did not match the expected schema.',
           code: 'VALIDATION_FAILED',
-          invalidParams: toInvalidParams(exception.getZodError()),
+          invalidParams: toInvalidParams(rejected),
         },
         context,
       );
@@ -226,9 +228,26 @@ function exposedClientErrorOf(exception: unknown): { status: number; detail: str
   return { status, detail: exception.message };
 }
 
+/** The issues of a request its Zod DTO refused, or null for any other exception. */
+function rejectedInputOf(exception: unknown): ZodError | null {
+  if (!(exception instanceof ZodValidationException)) return null;
+  const error = exception.getZodError();
+  return error instanceof ZodError ? error : null;
+}
+
+/**
+ * `ZodValidationPipe` wraps whatever a schema throws, a bug in a `transform`
+ * included. Only a `ZodError` is the client's input being refused; anything else
+ * is handled as if it had been thrown on its own.
+ */
+function unwrapParseFailure(thrown: unknown): unknown {
+  if (!(thrown instanceof ZodValidationException) || rejectedInputOf(thrown)) return thrown;
+  return thrown.getZodError() ?? thrown;
+}
+
 /** Flattens Zod issues into RFC 7807's `invalid-params` shape. */
 function toInvalidParams(error: ZodError): InvalidParam[] {
-  return error.issues.map((issue: ZodIssue) => ({
+  return error.issues.map((issue) => ({
     name: issue.path.length ? issue.path.join('.') : '(root)',
     reason: issue.message,
   }));

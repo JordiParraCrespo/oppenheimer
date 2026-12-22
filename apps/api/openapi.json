@@ -870,13 +870,27 @@
         "operationId": "findUsers",
         "parameters": [
           {
-            "name": "search",
+            "name": "page",
             "required": false,
             "in": "query",
-            "description": "Search by name or email; `%` and `_` match literally",
+            "description": "Page number (default: 1)",
             "schema": {
-              "maxLength": 100,
-              "type": "string"
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Items per page (default: 20, max: 100)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
             }
           },
           {
@@ -889,21 +903,13 @@
             }
           },
           {
-            "name": "limit",
+            "name": "search",
             "required": false,
             "in": "query",
-            "description": "Items per page (default: 20, max: 100)",
+            "description": "Search by name or email; `%` and `_` match literally",
             "schema": {
-              "type": "number"
-            }
-          },
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "description": "Page number (default: 1)",
-            "schema": {
-              "type": "number"
+              "maxLength": 100,
+              "type": "string"
             }
           }
         ],
@@ -1428,20 +1434,26 @@
         "operationId": "findAccessGrants",
         "parameters": [
           {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "description": "Items per page (default: 20, max: 100)",
-            "schema": {
-              "type": "number"
-            }
-          },
-          {
             "name": "page",
             "required": false,
             "in": "query",
             "description": "Page number (default: 1)",
             "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Items per page (default: 20, max: 100)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
               "type": "number"
             }
           }
@@ -1902,13 +1914,15 @@
         "operationId": "findRoles",
         "parameters": [
           {
-            "name": "search",
+            "name": "page",
             "required": false,
             "in": "query",
-            "description": "Search by role name or description; `%` and `_` match literally",
+            "description": "Page number (default: 1)",
             "schema": {
-              "maxLength": 100,
-              "type": "string"
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1,
+              "type": "number"
             }
           },
           {
@@ -1917,16 +1931,20 @@
             "in": "query",
             "description": "Items per page (default: 20, max: 100)",
             "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
               "type": "number"
             }
           },
           {
-            "name": "page",
+            "name": "search",
             "required": false,
             "in": "query",
-            "description": "Page number (default: 1)",
+            "description": "Search by role name or description; `%` and `_` match literally",
             "schema": {
-              "type": "number"
+              "maxLength": 100,
+              "type": "string"
             }
           }
         ],
@@ -3138,25 +3156,40 @@
             }
           },
           {
-            "name": "roleIds",
-            "required": false,
-            "in": "query",
-            "description": "Role facet: keep members holding any of these assigned roles; repeat the parameter to select several",
-            "schema": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "format": "uuid"
-              }
-            }
-          },
-          {
             "name": "search",
             "required": false,
             "in": "query",
             "description": "Filter by member name, email, organization role or assigned role name",
             "schema": {
+              "maxLength": 200,
               "type": "string"
+            }
+          },
+          {
+            "name": "roleIds",
+            "required": false,
+            "in": "query",
+            "description": "Role facet: keep members holding any of these assigned roles; repeat the parameter to select several",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                  }
+                }
+              ],
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
             }
           }
         ],
@@ -5266,6 +5299,9 @@
             "in": "query",
             "description": "1-based; 1 unless asked.",
             "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1,
               "type": "number"
             }
           },
@@ -5275,6 +5311,9 @@
             "in": "query",
             "description": "Repositories per page: 50 unless asked, at most 100.",
             "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
               "type": "number"
             }
           }
@@ -5408,6 +5447,9 @@
             "in": "query",
             "description": "1-based; 1 unless asked.",
             "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1,
               "type": "number"
             }
           },
@@ -5417,6 +5459,9 @@
             "in": "query",
             "description": "Branches per page: 100 unless asked, at most 100.",
             "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 100,
               "type": "number"
             }
           }
@@ -6961,6 +7006,27 @@
             "in": "path",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "integer"
             }
           }
         ],
@@ -8672,15 +8738,6 @@
         "operationId": "getClientFeatureFlags",
         "parameters": [
           {
-            "name": "appVersion",
-            "required": false,
-            "in": "query",
-            "description": "Client build, semver",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "name": "platform",
             "required": false,
             "in": "query",
@@ -8690,6 +8747,16 @@
                 "ios",
                 "android"
               ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "appVersion",
+            "required": false,
+            "in": "query",
+            "description": "Client build, semver",
+            "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           }
@@ -8718,27 +8785,25 @@
         "operationId": "findFlagChanges",
         "parameters": [
           {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "number"
-            }
-          },
-          {
             "name": "page",
             "required": false,
             "in": "query",
             "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1,
               "type": "number"
             }
           },
           {
-            "name": "subjectKey",
+            "name": "limit",
             "required": false,
             "in": "query",
             "schema": {
-              "type": "string"
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
             }
           },
           {
@@ -8750,6 +8815,15 @@
                 "flag",
                 "segment"
               ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "subjectKey",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
               "type": "string"
             }
           }
@@ -9025,6 +9099,7 @@
             "in": "query",
             "description": "Why, for the audit trail",
             "schema": {
+              "maxLength": 500,
               "type": "string"
             }
           }
@@ -9146,6 +9221,65 @@
             "required": true,
             "in": "path",
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "organizationId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "email",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 320,
+              "type": "string"
+            }
+          },
+          {
+            "name": "platformRole",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "platform",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "web",
+                "ios",
+                "android",
+                "server"
+              ]
+            }
+          },
+          {
+            "name": "appVersion",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 32,
               "type": "string"
             }
           }
@@ -9435,46 +9569,10 @@
         "operationId": "findProjects",
         "parameters": [
           {
-            "name": "cursor",
+            "name": "includeArchived",
             "required": false,
             "in": "query",
-            "description": "The previous page’s `meta.nextCursor`.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "description": "Projects per page: 50 unless asked, at most 100.",
-            "schema": {
-              "type": "number"
-            }
-          },
-          {
-            "name": "ids",
-            "required": false,
-            "in": "query",
-            "description": "Only the projects with these ids, comma-separated, 100 at most.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "slugs",
-            "required": false,
-            "in": "query",
-            "description": "Only the projects with these slugs, comma-separated, 50 at most; `unassigned` also names the workspace’s Unassigned project, whatever its slug. What a view whose address picks projects by slug reads them by.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "unassigned",
-            "required": false,
-            "in": "query",
-            "description": "With `q`: the term matched the reader’s own label for the Unassigned project, which the API does not know, so keep that project too.",
+            "description": "Include retired projects. They are left out by default: a retired project keeps its slug for ever, so the listing would otherwise fill with rows nobody can put work in.",
             "schema": {
               "enum": [
                 "true",
@@ -9493,16 +9591,57 @@
             }
           },
           {
-            "name": "includeArchived",
+            "name": "unassigned",
             "required": false,
             "in": "query",
-            "description": "Include retired projects. They are left out by default: a retired project keeps its slug for ever, so the listing would otherwise fill with rows nobody can put work in.",
+            "description": "With `q`: the term matched the reader’s own label for the Unassigned project, which the API does not know, so keep that project too.",
             "schema": {
               "enum": [
                 "true",
                 "false"
               ],
               "type": "string"
+            }
+          },
+          {
+            "name": "slugs",
+            "required": false,
+            "in": "query",
+            "description": "Only the projects with these slugs, comma-separated, 50 at most; `unassigned` also names the workspace’s Unassigned project, whatever its slug. What a view whose address picks projects by slug reads them by.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ids",
+            "required": false,
+            "in": "query",
+            "description": "Only the projects with these ids, comma-separated, 100 at most.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `meta.nextCursor`.",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 512,
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Projects per page: 50 unless asked, at most 100.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
             }
           }
         ],
@@ -10130,17 +10269,76 @@
         "operationId": "findSessions",
         "parameters": [
           {
-            "name": "sort",
+            "name": "page",
             "required": false,
             "in": "query",
-            "description": "Default `recent`",
+            "description": "Page number (default: 1). Ignored when `cursor` is sent.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Sessions per page",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "projectId",
+            "required": false,
+            "in": "query",
+            "description": "One project’s sessions",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "hostId",
+            "required": false,
+            "in": "query",
+            "description": "One host’s sessions",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "required": false,
+            "in": "query",
+            "description": "The stored lifecycle, not the derived group.",
             "schema": {
               "enum": [
-                "recent",
-                "oldest",
-                "name"
+                "starting",
+                "open",
+                "failed",
+                "resolved"
               ],
               "type": "string"
+            }
+          },
+          {
+            "name": "githubRepoId",
+            "required": false,
+            "in": "query",
+            "description": "A live checkout of it",
+            "schema": {
+              "maximum": 9007199254740991,
+              "exclusiveMinimum": true,
+              "type": "number",
+              "minimum": 0
             }
           },
           {
@@ -10163,6 +10361,31 @@
                 "qwen",
                 "shell"
               ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Default `recent`",
+            "schema": {
+              "enum": [
+                "recent",
+                "oldest",
+                "name"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque: the previous page’s `meta.nextCursor`, for the same `sort`. Walks without counting, and a session is never returned twice in one walk.",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 512,
               "type": "string"
             }
           },
@@ -10199,75 +10422,6 @@
                 "false"
               ],
               "type": "string"
-            }
-          },
-          {
-            "name": "githubRepoId",
-            "required": false,
-            "in": "query",
-            "description": "A live checkout of it",
-            "schema": {
-              "type": "number"
-            }
-          },
-          {
-            "name": "state",
-            "required": false,
-            "in": "query",
-            "description": "The stored lifecycle, not the derived group.",
-            "schema": {
-              "enum": [
-                "starting",
-                "open",
-                "failed",
-                "resolved"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "name": "hostId",
-            "required": false,
-            "in": "query",
-            "description": "One host’s sessions",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "projectId",
-            "required": false,
-            "in": "query",
-            "description": "One project’s sessions",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "description": "Sessions per page",
-            "schema": {
-              "type": "number"
-            }
-          },
-          {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "description": "Opaque: the previous page’s `meta.nextCursor`, for the same `sort`. Walks without counting, and a session is never returned twice in one walk.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "description": "Page number (default: 1). Ignored when `cursor` is sent.",
-            "schema": {
-              "type": "number"
             }
           }
         ],
@@ -10685,20 +10839,25 @@
             }
           },
           {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "description": "Entries per page",
-            "schema": {
-              "type": "number"
-            }
-          },
-          {
             "name": "afterSeq",
             "required": false,
             "in": "query",
             "description": "Read on from this `seq`. Omit for the start of the log.",
             "schema": {
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Entries per page",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
               "type": "number"
             }
           }
@@ -10770,15 +10929,13 @@
             }
           },
           {
-            "name": "from",
+            "name": "cursor",
             "required": false,
             "in": "query",
-            "description": "Without `cursor`: `latest` (default) or `start`. Ignored beside `cursor`.",
+            "description": "A page’s `nextCursor`. Omit for the latest turns.",
             "schema": {
-              "enum": [
-                "latest",
-                "start"
-              ],
+              "minLength": 1,
+              "maxLength": 256,
               "type": "string"
             }
           },
@@ -10788,15 +10945,22 @@
             "in": "query",
             "description": "Entries per page",
             "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
               "type": "number"
             }
           },
           {
-            "name": "cursor",
+            "name": "from",
             "required": false,
             "in": "query",
-            "description": "A page’s `nextCursor`. Omit for the latest turns.",
+            "description": "Without `cursor`: `latest` (default) or `start`. Ignored beside `cursor`.",
             "schema": {
+              "enum": [
+                "latest",
+                "start"
+              ],
               "type": "string"
             }
           }
@@ -12445,20 +12609,25 @@
             }
           },
           {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "description": "Lines at most",
-            "schema": {
-              "type": "number"
-            }
-          },
-          {
             "name": "from",
             "required": false,
             "in": "query",
             "description": "The number of the first line to read: a read’s `next`; absent, the copy’s first line (`start`)",
             "schema": {
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Lines at most",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 500,
               "type": "number"
             }
           }
@@ -13581,6 +13750,9 @@
             "in": "query",
             "description": "An absolute path on the host. Omit for the home directory.",
             "schema": {
+              "minLength": 1,
+              "maxLength": 4096,
+              "pattern": "^\\/[^\\0]*$",
               "type": "string"
             }
           }
@@ -13919,6 +14091,8 @@
             "in": "query",
             "description": "Part of a folder’s name.",
             "schema": {
+              "minLength": 2,
+              "maxLength": 255,
               "type": "string"
             }
           }
@@ -14621,12 +14795,12 @@
         "operationId": "findBots",
         "parameters": [
           {
-            "name": "limit",
+            "name": "q",
             "required": false,
             "in": "query",
-            "description": "Bots per page: 50 unless asked, at most 100.",
+            "description": "Only the bots whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.",
             "schema": {
-              "type": "number"
+              "type": "string"
             }
           },
           {
@@ -14635,16 +14809,22 @@
             "in": "query",
             "description": "1-based; 1 unless asked.",
             "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1,
               "type": "number"
             }
           },
           {
-            "name": "q",
+            "name": "limit",
             "required": false,
             "in": "query",
-            "description": "Only the bots whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.",
+            "description": "Bots per page: 50 unless asked, at most 100.",
             "schema": {
-              "type": "string"
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
             }
           }
         ],
@@ -15318,20 +15498,25 @@
             }
           },
           {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "name": "limit",
             "required": false,
             "in": "query",
             "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
               "example": 50,
               "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 512,
+              "type": "string"
             }
           }
         ],
@@ -15807,20 +15992,25 @@
         "operationId": "findPersonFacts",
         "parameters": [
           {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "name": "limit",
             "required": false,
             "in": "query",
             "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
               "example": 50,
               "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 512,
+              "type": "string"
             }
           }
         ],
@@ -16276,7 +16466,11 @@
             "required": true,
             "in": "query",
             "description": "Relative to the home, `/`-separated",
-            "schema": {}
+            "schema": {
+              "minLength": 1,
+              "maxLength": 1024,
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -16592,12 +16786,12 @@
         "operationId": "findBotGroups",
         "parameters": [
           {
-            "name": "limit",
+            "name": "q",
             "required": false,
             "in": "query",
-            "description": "Groups per page: 50 unless asked, at most 100.",
+            "description": "Only the groups whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.",
             "schema": {
-              "type": "number"
+              "type": "string"
             }
           },
           {
@@ -16606,16 +16800,22 @@
             "in": "query",
             "description": "1-based; 1 unless asked.",
             "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1,
               "type": "number"
             }
           },
           {
-            "name": "q",
+            "name": "limit",
             "required": false,
             "in": "query",
-            "description": "Only the groups whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.",
+            "description": "Groups per page: 50 unless asked, at most 100.",
             "schema": {
-              "type": "string"
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
             }
           }
         ],
@@ -18280,12 +18480,27 @@
         "operationId": "findAutomations",
         "parameters": [
           {
-            "name": "projectId",
+            "name": "page",
             "required": false,
             "in": "query",
-            "description": "One project’s automations",
+            "description": "From 1",
             "schema": {
-              "type": "string"
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Default 25, at most 100",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
             }
           },
           {
@@ -18328,21 +18543,14 @@
             }
           },
           {
-            "name": "page",
+            "name": "projectId",
             "required": false,
             "in": "query",
-            "description": "From 1",
+            "description": "One project’s automations",
             "schema": {
-              "type": "number"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "description": "Default 25, at most 100",
-            "schema": {
-              "type": "number"
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+              "type": "string"
             }
           }
         ],
@@ -18481,12 +18689,27 @@
         "operationId": "findRoutines",
         "parameters": [
           {
-            "name": "botId",
+            "name": "page",
             "required": false,
             "in": "query",
-            "description": "One bot’s routines",
+            "description": "From 1",
             "schema": {
-              "type": "string"
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Default 25, at most 100",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
             }
           },
           {
@@ -18529,21 +18752,14 @@
             }
           },
           {
-            "name": "page",
+            "name": "botId",
             "required": false,
             "in": "query",
-            "description": "From 1",
+            "description": "One bot’s routines",
             "schema": {
-              "type": "number"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "description": "Default 25, at most 100",
-            "schema": {
-              "type": "number"
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+              "type": "string"
             }
           }
         ],
@@ -19168,46 +19384,32 @@
         "operationId": "findAutomationRuns",
         "parameters": [
           {
-            "name": "limit",
+            "name": "automationId",
             "required": false,
             "in": "query",
-            "description": "Default 10, at most 100",
+            "description": "One automation’s runs",
             "schema": {
-              "type": "number"
-            }
-          },
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "description": "From 1, at most 1000000",
-            "schema": {
-              "type": "number"
-            }
-          },
-          {
-            "name": "timeZone",
-            "required": false,
-            "in": "query",
-            "description": "The IANA zone `from` and `to` are days in. Default UTC",
-            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
               "type": "string"
             }
           },
           {
-            "name": "to",
+            "name": "projectId",
             "required": false,
             "in": "query",
-            "description": "Last day, included; at most 90 days after `from`",
+            "description": "One project’s runs",
             "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
               "type": "string"
             }
           },
           {
-            "name": "from",
+            "name": "status",
             "required": false,
             "in": "query",
-            "description": "First day, `YYYY-MM-DD` in `timeZone`; with `to`, wins over `window`",
+            "description": "Comma-separated, any of queued, running, completed, failed, cancelled, skipped, expired. Default: every status but skipped and expired",
             "schema": {
               "type": "string"
             }
@@ -19227,30 +19429,58 @@
             }
           },
           {
-            "name": "status",
+            "name": "from",
             "required": false,
             "in": "query",
-            "description": "Comma-separated, any of queued, running, completed, failed, cancelled, skipped, expired. Default: every status but skipped and expired",
+            "description": "First day, `YYYY-MM-DD` in `timeZone`; with `to`, wins over `window`",
             "schema": {
+              "pattern": "^(19[7-9]\\d|[2-9]\\d{3})-\\d{2}-\\d{2}$",
               "type": "string"
             }
           },
           {
-            "name": "projectId",
+            "name": "to",
             "required": false,
             "in": "query",
-            "description": "One project’s runs",
+            "description": "Last day, included; at most 90 days after `from`",
             "schema": {
+              "pattern": "^(19[7-9]\\d|[2-9]\\d{3})-\\d{2}-\\d{2}$",
               "type": "string"
             }
           },
           {
-            "name": "automationId",
+            "name": "timeZone",
             "required": false,
             "in": "query",
-            "description": "One automation’s runs",
+            "description": "The IANA zone `from` and `to` are days in. Default UTC",
             "schema": {
+              "minLength": 1,
+              "maxLength": 64,
               "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "From 1, at most 1000000",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Default 10, at most 100",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 10,
+              "type": "number"
             }
           }
         ],
@@ -19303,29 +19533,24 @@
         "operationId": "findRunHistory",
         "parameters": [
           {
-            "name": "timezone",
+            "name": "automationId",
             "required": false,
             "in": "query",
-            "description": "The viewer’s IANA zone, whose midnights split the days. Default `UTC`",
+            "description": "One automation’s runs",
             "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
               "type": "string"
             }
           },
           {
-            "name": "to",
+            "name": "projectId",
             "required": false,
             "in": "query",
-            "description": "Last day (`YYYY-MM-DD` in `timezone`), included",
+            "description": "One project’s runs",
             "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "from",
-            "required": false,
-            "in": "query",
-            "description": "First day (`YYYY-MM-DD` in `timezone`), with `to`; together they win over `days`, 90 days at most",
-            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
               "type": "string"
             }
           },
@@ -19335,24 +19560,41 @@
             "in": "query",
             "description": "Default 30",
             "schema": {
+              "minimum": 1,
+              "maximum": 90,
+              "default": 30,
               "type": "number"
             }
           },
           {
-            "name": "projectId",
+            "name": "from",
             "required": false,
             "in": "query",
-            "description": "One project’s runs",
+            "description": "First day (`YYYY-MM-DD` in `timezone`), with `to`; together they win over `days`, 90 days at most",
             "schema": {
+              "pattern": "^(19[7-9]\\d|[2-9]\\d{3})-\\d{2}-\\d{2}$",
               "type": "string"
             }
           },
           {
-            "name": "automationId",
+            "name": "to",
             "required": false,
             "in": "query",
-            "description": "One automation’s runs",
+            "description": "Last day (`YYYY-MM-DD` in `timezone`), included",
             "schema": {
+              "pattern": "^(19[7-9]\\d|[2-9]\\d{3})-\\d{2}-\\d{2}$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "timezone",
+            "required": false,
+            "in": "query",
+            "description": "The viewer’s IANA zone, whose midnights split the days. Default `UTC`",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 64,
+              "default": "UTC",
               "type": "string"
             }
           }
@@ -19585,20 +19827,26 @@
             }
           },
           {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "description": "Default 25, at most 100",
-            "schema": {
-              "type": "number"
-            }
-          },
-          {
             "name": "page",
             "required": false,
             "in": "query",
             "description": "From 1",
             "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Default 25, at most 100",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
               "type": "number"
             }
           },
@@ -20227,6 +20475,7 @@
             "description": "Only this project’s tasks.",
             "schema": {
               "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
               "type": "string"
             }
           },
@@ -20237,6 +20486,7 @@
             "description": "Only this milestone’s tasks.",
             "schema": {
               "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
               "type": "string"
             }
           },
@@ -20247,6 +20497,7 @@
             "description": "Only the tasks this session is on.",
             "schema": {
               "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
               "type": "string"
             }
           },
@@ -20257,6 +20508,7 @@
             "description": "Due on or after this day.",
             "schema": {
               "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
               "type": "string"
             }
           },
@@ -20267,6 +20519,7 @@
             "description": "Due on or before this day.",
             "schema": {
               "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
               "type": "string"
             }
           },
@@ -20325,6 +20578,7 @@
             "description": "The tasks To do may list on this day: on it or due on it, put on an earlier day and still open (or ticked done that day), due before it and overdue (or ticked done that day); never one taken off To do. Needs `today` and `timeZone`.",
             "schema": {
               "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
               "type": "string"
             }
           },
@@ -20335,6 +20589,7 @@
             "description": "The reader’s day, with `todoDay`: what is open from an earlier day comes along only from today on.",
             "schema": {
               "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
               "type": "string"
             }
           },
@@ -20344,6 +20599,8 @@
             "in": "query",
             "description": "The reader’s zone as an IANA name (an offset such as `+05:30` is refused), with `todoDay`: what “ticked done that day” is read in.",
             "schema": {
+              "minLength": 1,
+              "maxLength": 64,
               "example": "Europe/Madrid",
               "type": "string"
             }
@@ -20354,6 +20611,9 @@
             "in": "query",
             "description": "Tasks per page: 50 unless asked, at most 200.",
             "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
               "type": "number"
             }
           },
@@ -20363,6 +20623,8 @@
             "in": "query",
             "description": "The previous page’s `meta.nextCursor`.",
             "schema": {
+              "minLength": 1,
+              "maxLength": 512,
               "type": "string"
             }
           }
@@ -21306,29 +21568,13 @@
         "operationId": "findMilestones",
         "parameters": [
           {
-            "name": "cursor",
+            "name": "projectId",
             "required": false,
             "in": "query",
-            "description": "The previous page’s `meta.nextCursor`.",
+            "description": "Only this project’s milestones.",
             "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "description": "Milestones per page: 50 unless asked, at most 100.",
-            "schema": {
-              "type": "number"
-            }
-          },
-          {
-            "name": "q",
-            "required": false,
-            "in": "query",
-            "description": "Only the milestones whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.",
-            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
               "type": "string"
             }
           },
@@ -21342,13 +21588,35 @@
             }
           },
           {
-            "name": "projectId",
+            "name": "q",
             "required": false,
             "in": "query",
-            "description": "Only this project’s milestones.",
+            "description": "Only the milestones whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.",
             "schema": {
-              "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `meta.nextCursor`.",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 512,
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Milestones per page: 50 unless asked, at most 100.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
             }
           }
         ],
@@ -21720,32 +21988,13 @@
         "operationId": "findPlanStats",
         "parameters": [
           {
-            "name": "compare",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "enum": [
-                "true",
-                "false"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "name": "projectId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "name": "timeZone",
+            "name": "from",
             "required": true,
             "in": "query",
             "schema": {
-              "example": "Europe/Madrid",
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-09-14",
               "type": "string"
             }
           },
@@ -21755,17 +22004,41 @@
             "in": "query",
             "schema": {
               "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
               "example": "2026-10-13",
               "type": "string"
             }
           },
           {
-            "name": "from",
+            "name": "timeZone",
             "required": true,
             "in": "query",
             "schema": {
-              "format": "date",
-              "example": "2026-09-14",
+              "minLength": 1,
+              "maxLength": 64,
+              "example": "Europe/Madrid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "projectId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "compare",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
               "type": "string"
             }
           }
@@ -21829,20 +22102,13 @@
         "operationId": "findWorkAnalytics",
         "parameters": [
           {
-            "name": "projectId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "name": "timeZone",
+            "name": "from",
             "required": true,
             "in": "query",
             "schema": {
-              "example": "Europe/Madrid",
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-11-08",
               "type": "string"
             }
           },
@@ -21852,17 +22118,29 @@
             "in": "query",
             "schema": {
               "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
               "example": "2026-12-07",
               "type": "string"
             }
           },
           {
-            "name": "from",
+            "name": "timeZone",
             "required": true,
             "in": "query",
             "schema": {
-              "format": "date",
-              "example": "2026-11-08",
+              "minLength": 1,
+              "maxLength": 64,
+              "example": "Europe/Madrid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "projectId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
               "type": "string"
             }
           }
@@ -21926,39 +22204,38 @@
         "operationId": "findWorkMilestones",
         "parameters": [
           {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "description": "At most 50.",
-            "schema": {
-              "example": 10,
-              "type": "number"
-            }
-          },
-          {
             "name": "page",
             "required": false,
             "in": "query",
             "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1,
               "example": 1,
               "type": "number"
             }
           },
           {
-            "name": "projectId",
+            "name": "limit",
             "required": false,
             "in": "query",
+            "description": "At most 50.",
             "schema": {
-              "format": "uuid",
-              "type": "string"
+              "minimum": 1,
+              "maximum": 50,
+              "default": 10,
+              "example": 10,
+              "type": "number"
             }
           },
           {
-            "name": "timeZone",
+            "name": "from",
             "required": true,
             "in": "query",
             "schema": {
-              "example": "Europe/Madrid",
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-11-08",
               "type": "string"
             }
           },
@@ -21968,17 +22245,29 @@
             "in": "query",
             "schema": {
               "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
               "example": "2026-12-07",
               "type": "string"
             }
           },
           {
-            "name": "from",
+            "name": "timeZone",
             "required": true,
             "in": "query",
             "schema": {
-              "format": "date",
-              "example": "2026-11-08",
+              "minLength": 1,
+              "maxLength": 64,
+              "example": "Europe/Madrid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "projectId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
               "type": "string"
             }
           }
@@ -22056,20 +22345,12 @@
             }
           },
           {
-            "name": "cursor",
+            "name": "projectIds",
             "required": false,
             "in": "query",
+            "description": "Only these projects’ tasks: ids separated by commas, at most 50. Absent is every project.",
             "schema": {
               "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "example": 50,
-              "type": "number"
             }
           },
           {
@@ -22079,15 +22360,29 @@
             "description": "Only this milestone’s tasks.",
             "schema": {
               "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
               "type": "string"
             }
           },
           {
-            "name": "projectIds",
+            "name": "limit",
             "required": false,
             "in": "query",
-            "description": "Only these projects’ tasks: ids separated by commas, at most 50. Absent is every project.",
             "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "example": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 512,
               "type": "string"
             }
           }
@@ -22141,12 +22436,11 @@
         "operationId": "findTaskCounts",
         "parameters": [
           {
-            "name": "today",
-            "required": true,
+            "name": "projectIds",
+            "required": false,
             "in": "query",
+            "description": "Only these projects’ tasks: ids separated by commas, at most 50. Absent is every project.",
             "schema": {
-              "format": "date",
-              "example": "2026-12-19",
               "type": "string"
             }
           },
@@ -22156,15 +22450,18 @@
             "in": "query",
             "schema": {
               "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
               "type": "string"
             }
           },
           {
-            "name": "projectIds",
-            "required": false,
+            "name": "today",
+            "required": true,
             "in": "query",
-            "description": "Only these projects’ tasks: ids separated by commas, at most 50. Absent is every project.",
             "schema": {
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-12-19",
               "type": "string"
             }
           }
@@ -22266,21 +22563,70 @@
         "operationId": "findAnalyticsBreakdown",
         "parameters": [
           {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
             "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
               "example": 10,
               "type": "number"
             }
           },
           {
-            "name": "page",
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-11-05",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-12-04",
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 64,
+              "example": "Europe/Madrid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "projectId",
             "required": false,
             "in": "query",
             "schema": {
-              "example": 1,
-              "type": "number"
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+              "type": "string"
             }
           },
           {
@@ -22293,44 +22639,6 @@
                 "tasks",
                 "projects"
               ],
-              "type": "string"
-            }
-          },
-          {
-            "name": "projectId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "name": "timeZone",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "example": "Europe/Madrid",
-              "type": "string"
-            }
-          },
-          {
-            "name": "to",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "format": "date",
-              "example": "2026-12-04",
-              "type": "string"
-            }
-          },
-          {
-            "name": "from",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "format": "date",
-              "example": "2026-11-05",
               "type": "string"
             }
           }
@@ -22394,32 +22702,13 @@
         "operationId": "findAnalytics",
         "parameters": [
           {
-            "name": "compare",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "enum": [
-                "true",
-                "false"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "name": "projectId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "name": "timeZone",
+            "name": "from",
             "required": true,
             "in": "query",
             "schema": {
-              "example": "Europe/Madrid",
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-11-05",
               "type": "string"
             }
           },
@@ -22429,17 +22718,41 @@
             "in": "query",
             "schema": {
               "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
               "example": "2026-12-04",
               "type": "string"
             }
           },
           {
-            "name": "from",
+            "name": "timeZone",
             "required": true,
             "in": "query",
             "schema": {
-              "format": "date",
-              "example": "2026-11-05",
+              "minLength": 1,
+              "maxLength": 64,
+              "example": "Europe/Madrid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "projectId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "compare",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
               "type": "string"
             }
           }
@@ -22503,21 +22816,70 @@
         "operationId": "findSessionAnalyticsBreakdown",
         "parameters": [
           {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
             "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
               "example": 10,
               "type": "number"
             }
           },
           {
-            "name": "page",
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-11-05",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-12-04",
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 64,
+              "example": "Europe/Madrid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "projectId",
             "required": false,
             "in": "query",
             "schema": {
-              "example": 1,
-              "type": "number"
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+              "type": "string"
             }
           },
           {
@@ -22530,44 +22892,6 @@
                 "tasks",
                 "projects"
               ],
-              "type": "string"
-            }
-          },
-          {
-            "name": "projectId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "name": "timeZone",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "example": "Europe/Madrid",
-              "type": "string"
-            }
-          },
-          {
-            "name": "to",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "format": "date",
-              "example": "2026-12-04",
-              "type": "string"
-            }
-          },
-          {
-            "name": "from",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "format": "date",
-              "example": "2026-11-05",
               "type": "string"
             }
           }
@@ -22631,20 +22955,13 @@
         "operationId": "findSessionAnalytics",
         "parameters": [
           {
-            "name": "projectId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "name": "timeZone",
+            "name": "from",
             "required": true,
             "in": "query",
             "schema": {
-              "example": "Europe/Madrid",
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-11-05",
               "type": "string"
             }
           },
@@ -22654,17 +22971,29 @@
             "in": "query",
             "schema": {
               "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
               "example": "2026-12-04",
               "type": "string"
             }
           },
           {
-            "name": "from",
+            "name": "timeZone",
             "required": true,
             "in": "query",
             "schema": {
-              "format": "date",
-              "example": "2026-11-05",
+              "minLength": 1,
+              "maxLength": 64,
+              "example": "Europe/Madrid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "projectId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
               "type": "string"
             }
           }
@@ -22728,38 +23057,37 @@
         "operationId": "findToolAnalyticsBreakdown",
         "parameters": [
           {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "example": 10,
-              "type": "number"
-            }
-          },
-          {
             "name": "page",
             "required": false,
             "in": "query",
             "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1,
               "example": 1,
               "type": "number"
             }
           },
           {
-            "name": "projectId",
+            "name": "limit",
             "required": false,
             "in": "query",
             "schema": {
-              "format": "uuid",
-              "type": "string"
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 10,
+              "type": "number"
             }
           },
           {
-            "name": "timeZone",
+            "name": "from",
             "required": true,
             "in": "query",
             "schema": {
-              "example": "Europe/Madrid",
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-11-05",
               "type": "string"
             }
           },
@@ -22769,17 +23097,29 @@
             "in": "query",
             "schema": {
               "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
               "example": "2026-12-04",
               "type": "string"
             }
           },
           {
-            "name": "from",
+            "name": "timeZone",
             "required": true,
             "in": "query",
             "schema": {
-              "format": "date",
-              "example": "2026-11-05",
+              "minLength": 1,
+              "maxLength": 64,
+              "example": "Europe/Madrid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "projectId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
               "type": "string"
             }
           }
@@ -22843,20 +23183,13 @@
         "operationId": "findToolAnalytics",
         "parameters": [
           {
-            "name": "projectId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "name": "timeZone",
+            "name": "from",
             "required": true,
             "in": "query",
             "schema": {
-              "example": "Europe/Madrid",
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-11-05",
               "type": "string"
             }
           },
@@ -22866,17 +23199,29 @@
             "in": "query",
             "schema": {
               "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
               "example": "2026-12-04",
               "type": "string"
             }
           },
           {
-            "name": "from",
+            "name": "timeZone",
             "required": true,
             "in": "query",
             "schema": {
-              "format": "date",
-              "example": "2026-11-05",
+              "minLength": 1,
+              "maxLength": 64,
+              "example": "Europe/Madrid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "projectId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
               "type": "string"
             }
           }
@@ -22940,11 +23285,13 @@
         "operationId": "findLimitAnalytics",
         "parameters": [
           {
-            "name": "timeZone",
+            "name": "from",
             "required": true,
             "in": "query",
             "schema": {
-              "example": "Europe/Madrid",
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-11-05",
               "type": "string"
             }
           },
@@ -22954,17 +23301,19 @@
             "in": "query",
             "schema": {
               "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
               "example": "2026-12-04",
               "type": "string"
             }
           },
           {
-            "name": "from",
+            "name": "timeZone",
             "required": true,
             "in": "query",
             "schema": {
-              "format": "date",
-              "example": "2026-11-05",
+              "minLength": 1,
+              "maxLength": 64,
+              "example": "Europe/Madrid",
               "type": "string"
             }
           }
@@ -23028,11 +23377,13 @@
         "operationId": "findBotAnalytics",
         "parameters": [
           {
-            "name": "timeZone",
+            "name": "from",
             "required": true,
             "in": "query",
             "schema": {
-              "example": "Europe/Madrid",
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-11-05",
               "type": "string"
             }
           },
@@ -23042,17 +23393,19 @@
             "in": "query",
             "schema": {
               "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
               "example": "2026-12-04",
               "type": "string"
             }
           },
           {
-            "name": "from",
+            "name": "timeZone",
             "required": true,
             "in": "query",
             "schema": {
-              "format": "date",
-              "example": "2026-11-05",
+              "minLength": 1,
+              "maxLength": 64,
+              "example": "Europe/Madrid",
               "type": "string"
             }
           }
@@ -23184,16 +23537,6 @@
             }
           },
           {
-            "name": "before",
-            "required": false,
-            "in": "query",
-            "description": "A message of this chat, the oldest the reader holds: the page is the messages just older than it.",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
             "name": "limit",
             "required": false,
             "in": "query",
@@ -23201,7 +23544,19 @@
             "schema": {
               "minimum": 1,
               "maximum": 200,
+              "default": 100,
               "type": "number"
+            }
+          },
+          {
+            "name": "before",
+            "required": false,
+            "in": "query",
+            "description": "A message of this chat, the oldest the reader holds: the page is the messages just older than it.",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+              "type": "string"
             }
           }
         ],
@@ -23969,23 +24324,6 @@
             }
           },
           {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "example": 50,
-              "type": "number"
-            }
-          },
-          {
             "name": "status",
             "required": false,
             "in": "query",
@@ -23996,6 +24334,28 @@
                 "cancelled",
                 "expired"
               ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 50,
+              "example": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 512,
               "type": "string"
             }
           }
@@ -24629,23 +24989,6 @@
             }
           },
           {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "example": 50,
-              "type": "number"
-            }
-          },
-          {
             "name": "status",
             "required": false,
             "in": "query",
@@ -24657,6 +25000,28 @@
                 "expired",
                 "failed"
               ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 50,
+              "example": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 512,
               "type": "string"
             }
           }
@@ -26417,22 +26782,24 @@
         "operationId": "findCalendarEvents",
         "parameters": [
           {
-            "name": "to",
-            "required": true,
-            "in": "query",
-            "description": "The last day, included.",
-            "schema": {
-              "format": "date",
-              "type": "string"
-            }
-          },
-          {
             "name": "from",
             "required": true,
             "in": "query",
             "description": "The first day.",
             "schema": {
               "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "description": "The last day, included.",
+            "schema": {
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
               "type": "string"
             }
           }
@@ -26976,11 +27343,13 @@
         "operationId": "findGoogleCalendarEvents",
         "parameters": [
           {
-            "name": "timeZone",
+            "name": "from",
             "required": true,
             "in": "query",
-            "description": "The IANA zone to read Google’s times in.",
+            "description": "The first day.",
             "schema": {
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
               "type": "string"
             }
           },
@@ -26991,16 +27360,18 @@
             "description": "The last day, included.",
             "schema": {
               "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
               "type": "string"
             }
           },
           {
-            "name": "from",
+            "name": "timeZone",
             "required": true,
             "in": "query",
-            "description": "The first day.",
+            "description": "The IANA zone to read Google’s times in.",
             "schema": {
-              "format": "date",
+              "minLength": 1,
+              "maxLength": 64,
               "type": "string"
             }
           }
@@ -27438,20 +27809,25 @@
         "operationId": "findScheduledMail",
         "parameters": [
           {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "name": "limit",
             "required": false,
             "in": "query",
             "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
               "example": 50,
               "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 512,
+              "type": "string"
             }
           }
         ],
@@ -28308,50 +28684,28 @@
             }
           },
           {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "description": "At most 100.",
-            "schema": {
-              "example": 25,
-              "type": "number"
-            }
-          },
-          {
             "name": "page",
             "required": false,
             "in": "query",
             "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1,
               "example": 1,
               "type": "number"
             }
           },
           {
-            "name": "except",
+            "name": "limit",
             "required": false,
             "in": "query",
-            "description": "A bot whose chats, and the owner’s own, are left out, counts and all.",
+            "description": "At most 100.",
             "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "name": "q",
-            "required": false,
-            "in": "query",
-            "description": "Words, each to be found, case aside; at most 200 characters.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "by",
-            "required": false,
-            "in": "query",
-            "description": "`all` (the default), `answered`, `none`, `default`, or a bot’s id.",
-            "schema": {
-              "type": "string"
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "example": 25,
+              "type": "number"
             }
           },
           {
@@ -28363,6 +28717,51 @@
                 "group",
                 "person"
               ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "by",
+            "required": false,
+            "in": "query",
+            "description": "`all` (the default), `answered`, `none`, `default`, or a bot’s id.",
+            "schema": {
+              "default": "all",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "all",
+                    "answered",
+                    "none",
+                    "default"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                }
+              ]
+            }
+          },
+          {
+            "name": "except",
+            "required": false,
+            "in": "query",
+            "description": "A bot whose chats, and the owner’s own, are left out, counts and all.",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Words, each to be found, case aside; at most 200 characters.",
+            "schema": {
               "type": "string"
             }
           }
@@ -29399,29 +29798,41 @@
         "operationId": "findPullRequests",
         "parameters": [
           {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "description": "Default 25, at most 100",
-            "schema": {
-              "type": "number"
-            }
-          },
-          {
             "name": "page",
             "required": false,
             "in": "query",
             "description": "From 1",
             "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1,
               "type": "number"
             }
           },
           {
-            "name": "q",
+            "name": "limit",
             "required": false,
             "in": "query",
-            "description": "Text in the title, branch, `owner/repo` or author, or the number; at most 200 characters",
+            "description": "Default 25, at most 100",
             "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
+            }
+          },
+          {
+            "name": "scope",
+            "required": false,
+            "in": "query",
+            "description": "Whose queue, or `all`; default `all`",
+            "schema": {
+              "enum": [
+                "all",
+                "mine",
+                "requested",
+                "watching"
+              ],
               "type": "string"
             }
           },
@@ -29440,17 +29851,11 @@
             }
           },
           {
-            "name": "scope",
+            "name": "q",
             "required": false,
             "in": "query",
-            "description": "Whose queue, or `all`; default `all`",
+            "description": "Text in the title, branch, `owner/repo` or author, or the number; at most 200 characters",
             "schema": {
-              "enum": [
-                "all",
-                "mine",
-                "requested",
-                "watching"
-              ],
               "type": "string"
             }
           }
@@ -29564,26 +29969,6 @@
         "operationId": "findPullRequestAnalytics",
         "parameters": [
           {
-            "name": "projectId",
-            "required": false,
-            "in": "query",
-            "description": "Only the watched repositories this project holds. A project the caller cannot see (missing, archived, another workspace’s) is `PROJECTS_001`.",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "name": "timeZone",
-            "required": false,
-            "in": "query",
-            "description": "The reader’s IANA zone, default `UTC`: `today` runs from its midnight to now, against the whole day before, and is drawn as that one local day.",
-            "schema": {
-              "example": "Europe/Madrid",
-              "type": "string"
-            }
-          },
-          {
             "name": "range",
             "required": false,
             "in": "query",
@@ -29595,6 +29980,30 @@
                 "month",
                 "quarter"
               ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
+            "required": false,
+            "in": "query",
+            "description": "The reader’s IANA zone, default `UTC`: `today` runs from its midnight to now, against the whole day before, and is drawn as that one local day.",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 64,
+              "default": "UTC",
+              "example": "Europe/Madrid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "projectId",
+            "required": false,
+            "in": "query",
+            "description": "Only the watched repositories this project holds. A project the caller cannot see (missing, archived, another workspace’s) is `PROJECTS_001`.",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
               "type": "string"
             }
           }
@@ -29708,30 +30117,27 @@
         "operationId": "findWatchedRepositories",
         "parameters": [
           {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "description": "Default 25, at most 100",
-            "schema": {
-              "type": "number"
-            }
-          },
-          {
             "name": "page",
             "required": false,
             "in": "query",
             "description": "From 1",
             "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1,
               "type": "number"
             }
           },
           {
-            "name": "q",
+            "name": "limit",
             "required": false,
             "in": "query",
-            "description": "Text in `owner/repo`",
+            "description": "Default 25, at most 100",
             "schema": {
-              "type": "string"
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
             }
           },
           {
@@ -29744,6 +30150,16 @@
                 "true",
                 "false"
               ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Text in `owner/repo`",
+            "schema": {
+              "maxLength": 200,
               "type": "string"
             }
           }
@@ -30785,23 +31201,6 @@
         "operationId": "findInboxReports",
         "parameters": [
           {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "example": 100,
-              "type": "number"
-            }
-          },
-          {
             "name": "status",
             "required": false,
             "in": "query",
@@ -30810,6 +31209,28 @@
                 "open",
                 "answered"
               ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 100,
+              "example": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 512,
               "type": "string"
             }
           }
@@ -31596,9 +32017,7 @@
           "seconds": {
             "type": "integer",
             "minimum": 15,
-            "exclusiveMinimum": false,
-            "maximum": 600,
-            "exclusiveMaximum": false
+            "maximum": 600
           }
         },
         "required": [
@@ -31727,8 +32146,8 @@
             "minLength": 12
           },
           "revokeOtherSessions": {
-            "type": "boolean",
-            "default": true
+            "default": true,
+            "type": "boolean"
           }
         },
         "required": [
@@ -31741,13 +32160,14 @@
         "properties": {
           "newEmail": {
             "type": "string",
+            "maxLength": 254,
             "format": "email",
-            "maxLength": 254
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
           },
           "callbackURL": {
             "type": "string",
-            "format": "uri",
-            "maxLength": 2048
+            "maxLength": 2048,
+            "format": "uri"
           }
         },
         "required": [
@@ -32242,7 +32662,8 @@
           },
           "principalId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "resourceType": {
             "type": "string",
@@ -32252,11 +32673,13 @@
           "resourceId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "nullable": true
           },
           "expiresAt": {
             "type": "string",
             "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
             "nullable": true
           }
         },
@@ -32867,8 +33290,8 @@
             "maxLength": 80
           },
           "scopes": {
-            "type": "array",
             "minItems": 1,
+            "type": "array",
             "items": {
               "type": "string",
               "enum": [
@@ -32936,24 +33359,23 @@
             }
           },
           "organizationIds": {
-            "type": "array",
             "maxItems": 50,
+            "type": "array",
             "items": {
               "type": "string",
-              "format": "uuid"
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
             }
           },
           "expiresInDays": {
             "type": "integer",
             "minimum": 1,
-            "exclusiveMinimum": false,
             "maximum": 3650,
-            "exclusiveMaximum": false,
             "nullable": true
           },
           "ipAllowlist": {
-            "type": "array",
             "maxItems": 20,
+            "type": "array",
             "items": {
               "type": "string",
               "minLength": 2,
@@ -33212,6 +33634,7 @@
             "maxLength": 255
           },
           "permissions": {
+            "default": [],
             "type": "array",
             "items": {
               "type": "object",
@@ -33246,8 +33669,7 @@
                 "action",
                 "subject"
               ]
-            },
-            "default": []
+            }
           }
         },
         "required": [
@@ -33352,7 +33774,8 @@
             "type": "array",
             "items": {
               "type": "string",
-              "format": "uuid"
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
             }
           }
         },
@@ -33657,20 +34080,22 @@
         "properties": {
           "userId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "role": {
+            "default": "member",
             "type": "string",
             "enum": [
               "owner",
               "admin",
               "member"
-            ],
-            "default": "member"
+            ]
           },
           "teamId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           }
         },
         "required": [
@@ -33698,20 +34123,22 @@
         "properties": {
           "email": {
             "type": "string",
-            "format": "email"
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
           },
           "role": {
+            "default": "member",
             "type": "string",
             "enum": [
               "owner",
               "admin",
               "member"
-            ],
-            "default": "member"
+            ]
           },
           "teamId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           }
         },
         "required": [
@@ -33758,7 +34185,8 @@
           },
           "organizationId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           }
         },
         "required": [
@@ -33807,7 +34235,8 @@
         "properties": {
           "userId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           }
         },
         "required": [
@@ -33912,8 +34341,9 @@
         "properties": {
           "githubInstallationId": {
             "type": "integer",
-            "minimum": 0,
-            "exclusiveMinimum": true
+            "exclusiveMinimum": true,
+            "maximum": 9007199254740991,
+            "minimum": 0
           },
           "code": {
             "type": "string",
@@ -34227,7 +34657,8 @@
         "properties": {
           "tokenId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           }
         },
         "required": [
@@ -34695,7 +35126,8 @@
           },
           "replaces": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           }
         },
         "required": [
@@ -34792,7 +35224,9 @@
           },
           "publicKey": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "format": "base64",
+            "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$"
           },
           "facts": {
             "type": "object",
@@ -34856,12 +35290,12 @@
               "diskFreeBytes": {
                 "type": "integer",
                 "minimum": 0,
-                "exclusiveMinimum": false
+                "maximum": 9007199254740991
               },
               "cpus": {
                 "type": "integer",
                 "minimum": 1,
-                "exclusiveMinimum": false
+                "maximum": 9007199254740991
               },
               "runnerVersion": {
                 "type": "string"
@@ -34881,12 +35315,12 @@
               "memoryTotalBytes": {
                 "type": "integer",
                 "minimum": 1,
-                "exclusiveMinimum": false
+                "maximum": 9007199254740991
               },
               "diskTotalBytes": {
                 "type": "integer",
                 "minimum": 1,
-                "exclusiveMinimum": false
+                "maximum": 9007199254740991
               },
               "virtualization": {
                 "type": "string",
@@ -34902,7 +35336,8 @@
               },
               "bootedAt": {
                 "type": "string",
-                "format": "date-time"
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-]\\d{2}:?\\d{2})))$"
               },
               "serviceManager": {
                 "type": "string",
@@ -35139,7 +35574,8 @@
         "properties": {
           "email": {
             "type": "string",
-            "format": "email"
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
           },
           "name": {
             "type": "string",
@@ -35150,7 +35586,7 @@
             "minLength": 8
           },
           "role": {
-            "oneOf": [
+            "anyOf": [
               {
                 "type": "string"
               },
@@ -35216,7 +35652,7 @@
         "type": "object",
         "properties": {
           "role": {
-            "oneOf": [
+            "anyOf": [
               {
                 "type": "string"
               },
@@ -35242,8 +35678,9 @@
           },
           "banExpiresIn": {
             "type": "integer",
-            "minimum": 0,
-            "exclusiveMinimum": true
+            "exclusiveMinimum": true,
+            "maximum": 9007199254740991,
+            "minimum": 0
           }
         }
       },
@@ -35527,9 +35964,9 @@
             "maxLength": 255
           },
           "conditions": {
-            "type": "array",
             "minItems": 1,
             "maxItems": 20,
+            "type": "array",
             "items": {
               "type": "object",
               "properties": {
@@ -35556,9 +35993,9 @@
                   ]
                 },
                 "values": {
-                  "type": "array",
                   "minItems": 1,
                   "maxItems": 10000,
+                  "type": "array",
                   "items": {
                     "type": "string",
                     "minLength": 1,
@@ -35598,9 +36035,9 @@
             "nullable": true
           },
           "conditions": {
-            "type": "array",
             "minItems": 1,
             "maxItems": 20,
+            "type": "array",
             "items": {
               "type": "object",
               "properties": {
@@ -35627,9 +36064,9 @@
                   ]
                 },
                 "values": {
-                  "type": "array",
                   "minItems": 1,
                   "maxItems": 10000,
+                  "type": "array",
                   "items": {
                     "type": "string",
                     "minLength": 1,
@@ -35897,8 +36334,8 @@
             "type": "boolean"
           },
           "rules": {
-            "type": "array",
             "maxItems": 50,
+            "type": "array",
             "items": {
               "type": "object",
               "properties": {
@@ -35913,8 +36350,8 @@
                   "maxLength": 255
                 },
                 "conditions": {
-                  "type": "array",
                   "maxItems": 20,
+                  "type": "array",
                   "items": {
                     "type": "object",
                     "properties": {
@@ -35941,9 +36378,9 @@
                         ]
                       },
                       "values": {
-                        "type": "array",
                         "minItems": 1,
                         "maxItems": 500,
+                        "type": "array",
                         "items": {
                           "type": "string",
                           "minLength": 1,
@@ -35959,12 +36396,12 @@
                   }
                 },
                 "serve": {
-                  "oneOf": [
+                  "anyOf": [
                     {
                       "type": "object",
                       "properties": {
                         "value": {
-                          "oneOf": [
+                          "anyOf": [
                             {
                               "type": "boolean"
                             },
@@ -35978,20 +36415,21 @@
                       },
                       "required": [
                         "value"
-                      ]
+                      ],
+                      "additionalProperties": false
                     },
                     {
                       "type": "object",
                       "properties": {
                         "split": {
-                          "type": "array",
                           "minItems": 1,
                           "maxItems": 10,
+                          "type": "array",
                           "items": {
                             "type": "object",
                             "properties": {
                               "value": {
-                                "oneOf": [
+                                "anyOf": [
                                   {
                                     "type": "boolean"
                                   },
@@ -36005,9 +36443,7 @@
                               "weight": {
                                 "type": "number",
                                 "minimum": 0,
-                                "exclusiveMinimum": false,
-                                "maximum": 100,
-                                "exclusiveMaximum": false
+                                "maximum": 100
                               }
                             },
                             "required": [
@@ -36019,7 +36455,8 @@
                       },
                       "required": [
                         "split"
-                      ]
+                      ],
+                      "additionalProperties": false
                     }
                   ]
                 }
@@ -36032,12 +36469,12 @@
             }
           },
           "fallthrough": {
-            "oneOf": [
+            "anyOf": [
               {
                 "type": "object",
                 "properties": {
                   "value": {
-                    "oneOf": [
+                    "anyOf": [
                       {
                         "type": "boolean"
                       },
@@ -36051,20 +36488,21 @@
                 },
                 "required": [
                   "value"
-                ]
+                ],
+                "additionalProperties": false
               },
               {
                 "type": "object",
                 "properties": {
                   "split": {
-                    "type": "array",
                     "minItems": 1,
                     "maxItems": 10,
+                    "type": "array",
                     "items": {
                       "type": "object",
                       "properties": {
                         "value": {
-                          "oneOf": [
+                          "anyOf": [
                             {
                               "type": "boolean"
                             },
@@ -36078,9 +36516,7 @@
                         "weight": {
                           "type": "number",
                           "minimum": 0,
-                          "exclusiveMinimum": false,
-                          "maximum": 100,
-                          "exclusiveMaximum": false
+                          "maximum": 100
                         }
                       },
                       "required": [
@@ -36092,7 +36528,8 @@
                 },
                 "required": [
                   "split"
-                ]
+                ],
+                "additionalProperties": false
               }
             ]
           },
@@ -36288,19 +36725,21 @@
             "maxLength": 200
           },
           "repositories": {
-            "type": "array",
             "maxItems": 20,
+            "type": "array",
             "items": {
               "type": "object",
               "properties": {
                 "installationId": {
                   "type": "string",
-                  "format": "uuid"
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
                 },
                 "githubRepoId": {
                   "type": "integer",
-                  "minimum": 0,
-                  "exclusiveMinimum": true
+                  "exclusiveMinimum": true,
+                  "maximum": 9007199254740991,
+                  "minimum": 0
                 },
                 "baseBranch": {
                   "type": "string",
@@ -36322,6 +36761,7 @@
           "defaultHostId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "nullable": true
           },
           "defaultAgent": {
@@ -36359,19 +36799,21 @@
             "maxLength": 200
           },
           "repositories": {
-            "type": "array",
             "maxItems": 20,
+            "type": "array",
             "items": {
               "type": "object",
               "properties": {
                 "installationId": {
                   "type": "string",
-                  "format": "uuid"
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
                 },
                 "githubRepoId": {
                   "type": "integer",
-                  "minimum": 0,
-                  "exclusiveMinimum": true
+                  "exclusiveMinimum": true,
+                  "maximum": 9007199254740991,
+                  "minimum": 0
                 },
                 "baseBranch": {
                   "type": "string",
@@ -36393,6 +36835,7 @@
           "defaultHostId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "nullable": true
           },
           "defaultAgent": {
@@ -37315,7 +37758,8 @@
         "properties": {
           "hostId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "agent": {
             "type": "string",
@@ -37337,7 +37781,8 @@
           },
           "projectId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "name": {
             "type": "string",
@@ -37345,19 +37790,22 @@
             "maxLength": 200
           },
           "checkouts": {
-            "type": "array",
+            "default": [],
             "maxItems": 5,
+            "type": "array",
             "items": {
               "type": "object",
               "properties": {
                 "installationId": {
                   "type": "string",
-                  "format": "uuid"
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
                 },
                 "githubRepoId": {
                   "type": "integer",
-                  "minimum": 0,
-                  "exclusiveMinimum": true
+                  "exclusiveMinimum": true,
+                  "maximum": 9007199254740991,
+                  "minimum": 0
                 },
                 "baseBranch": {
                   "type": "string",
@@ -37369,8 +37817,7 @@
                 "installationId",
                 "githubRepoId"
               ]
-            },
-            "default": []
+            }
           },
           "folder": {
             "type": "string",
@@ -37394,8 +37841,9 @@
           },
           "cwdGithubRepoId": {
             "type": "integer",
-            "minimum": 0,
-            "exclusiveMinimum": true
+            "exclusiveMinimum": true,
+            "maximum": 9007199254740991,
+            "minimum": 0
           },
           "launch": {
             "type": "object",
@@ -37434,11 +37882,12 @@
             "maxLength": 2048
           },
           "attachmentIds": {
-            "type": "array",
             "maxItems": 5,
+            "type": "array",
             "items": {
               "type": "string",
-              "format": "uuid"
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
             }
           },
           "hidden": {
@@ -37461,7 +37910,8 @@
           },
           "projectId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "name": {
             "type": "string",
@@ -37473,12 +37923,14 @@
             "properties": {
               "installationId": {
                 "type": "string",
-                "format": "uuid"
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
               },
               "githubRepoId": {
                 "type": "integer",
-                "minimum": 0,
-                "exclusiveMinimum": true
+                "exclusiveMinimum": true,
+                "maximum": 9007199254740991,
+                "minimum": 0
               },
               "baseBranch": {
                 "type": "string",
@@ -37791,7 +38243,7 @@
           "window": {
             "type": "integer",
             "minimum": 0,
-            "exclusiveMinimum": false
+            "maximum": 9007199254740991
           },
           "target": {
             "type": "string",
@@ -37808,9 +38260,7 @@
           "port": {
             "type": "integer",
             "minimum": 1024,
-            "exclusiveMinimum": false,
-            "maximum": 65535,
-            "exclusiveMaximum": false
+            "maximum": 65535
           },
           "path": {
             "type": "string",
@@ -37847,13 +38297,14 @@
         "type": "object",
         "properties": {
           "people": {
-            "type": "array",
             "minItems": 1,
             "maxItems": 50,
+            "type": "array",
             "items": {
               "type": "string",
+              "maxLength": 320,
               "format": "email",
-              "maxLength": 320
+              "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
             }
           }
         },
@@ -37984,12 +38435,13 @@
             ]
           },
           "people": {
-            "type": "array",
             "maxItems": 50,
+            "type": "array",
             "items": {
               "type": "string",
+              "maxLength": 320,
               "format": "email",
-              "maxLength": 320
+              "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
             }
           },
           "lifetime": {
@@ -38019,21 +38471,19 @@
             "maxLength": 128
           },
           "answers": {
-            "type": "array",
             "minItems": 1,
             "maxItems": 4,
+            "type": "array",
             "items": {
               "type": "object",
               "properties": {
                 "picks": {
-                  "type": "array",
                   "maxItems": 6,
+                  "type": "array",
                   "items": {
                     "type": "integer",
                     "minimum": 0,
-                    "exclusiveMinimum": false,
-                    "maximum": 5,
-                    "exclusiveMaximum": false
+                    "maximum": 5
                   }
                 },
                 "other": {
@@ -38051,9 +38501,7 @@
           "option": {
             "type": "integer",
             "minimum": 0,
-            "exclusiveMinimum": false,
-            "maximum": 8,
-            "exclusiveMaximum": false
+            "maximum": 8
           }
         },
         "required": [
@@ -38093,8 +38541,8 @@
         "type": "object",
         "properties": {
           "sessions": {
-            "type": "array",
             "maxItems": 200,
+            "type": "array",
             "items": {
               "type": "object",
               "properties": {
@@ -38147,12 +38595,12 @@
           "from": {
             "type": "integer",
             "minimum": 0,
-            "exclusiveMinimum": false
+            "maximum": 9007199254740991
           },
           "lines": {
-            "type": "array",
             "minItems": 1,
             "maxItems": 200,
+            "type": "array",
             "items": {
               "type": "string",
               "maxLength": 64000
@@ -38189,9 +38637,9 @@
             "maxLength": 200
           },
           "events": {
-            "type": "array",
             "minItems": 1,
             "maxItems": 200,
+            "type": "array",
             "items": {
               "type": "object",
               "properties": {
@@ -38214,16 +38662,15 @@
           "from": {
             "type": "integer",
             "minimum": 0,
-            "exclusiveMinimum": false,
-            "maximum": 10000000,
-            "exclusiveMaximum": false
+            "maximum": 10000000
           }
         },
         "required": [
           "cloudSessionId",
           "events",
           "from"
-        ]
+        ],
+        "additionalProperties": false
       },
       "RecordedCloudEventsResponseDto": {
         "type": "object",
@@ -38247,12 +38694,10 @@
         "type": "object",
         "properties": {
           "wait": {
+            "default": 0,
             "type": "integer",
             "minimum": 0,
-            "exclusiveMinimum": false,
-            "maximum": 10,
-            "exclusiveMaximum": false,
-            "default": 0
+            "maximum": 10
           }
         }
       },
@@ -38334,12 +38779,10 @@
             "pattern": "^(cse|session)_[A-Za-z0-9]{8,64}$"
           },
           "wait": {
+            "default": 0,
             "type": "integer",
             "minimum": 0,
-            "exclusiveMinimum": false,
-            "maximum": 120,
-            "exclusiveMaximum": false,
-            "default": 0
+            "maximum": 120
           }
         },
         "required": [
@@ -38471,23 +38914,26 @@
         "properties": {
           "hostId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "checkouts": {
-            "type": "array",
             "minItems": 1,
             "maxItems": 5,
+            "type": "array",
             "items": {
               "type": "object",
               "properties": {
                 "installationId": {
                   "type": "string",
-                  "format": "uuid"
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
                 },
                 "githubRepoId": {
                   "type": "integer",
-                  "minimum": 0,
-                  "exclusiveMinimum": true
+                  "exclusiveMinimum": true,
+                  "maximum": 9007199254740991,
+                  "minimum": 0
                 },
                 "baseBranch": {
                   "type": "string",
@@ -38528,12 +38974,14 @@
         "properties": {
           "installationId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "githubRepoId": {
             "type": "integer",
-            "minimum": 0,
-            "exclusiveMinimum": true
+            "exclusiveMinimum": true,
+            "maximum": 9007199254740991,
+            "minimum": 0
           },
           "baseBranch": {
             "type": "string",
@@ -38574,29 +39022,26 @@
         "type": "object",
         "properties": {
           "buckets": {
-            "type": "array",
             "minItems": 1,
             "maxItems": 48,
+            "type": "array",
             "items": {
               "type": "object",
               "properties": {
                 "hourStart": {
                   "type": "string",
-                  "format": "date-time"
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
                 },
                 "openSeconds": {
                   "type": "integer",
                   "minimum": 0,
-                  "exclusiveMinimum": false,
-                  "maximum": 3600,
-                  "exclusiveMaximum": false
+                  "maximum": 3600
                 },
                 "attendedSeconds": {
                   "type": "integer",
                   "minimum": 0,
-                  "exclusiveMinimum": false,
-                  "maximum": 3600,
-                  "exclusiveMaximum": false
+                  "maximum": 3600
                 }
               },
               "required": [
@@ -38627,7 +39072,8 @@
         "properties": {
           "projectId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           }
         },
         "required": [
@@ -38844,7 +39290,8 @@
               "beta"
             ]
           }
-        }
+        },
+        "additionalProperties": false
       },
       "HostFoundFolderResponseDto": {
         "type": "object",
@@ -39542,11 +39989,13 @@
           "groupId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "nullable": true
           },
           "homeHostId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "nullable": true
           },
           "provider": {
@@ -39562,8 +40011,8 @@
             ]
           },
           "sections": {
-            "type": "array",
             "maxItems": 3,
+            "type": "array",
             "items": {
               "type": "string",
               "enum": [
@@ -39642,18 +40091,18 @@
           "groupId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "nullable": true
           },
           "position": {
             "type": "integer",
             "minimum": 0,
-            "exclusiveMinimum": false,
-            "maximum": 10000,
-            "exclusiveMaximum": false
+            "maximum": 10000
           },
           "homeHostId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "nullable": true
           },
           "provider": {
@@ -39718,8 +40167,8 @@
             ]
           },
           "sections": {
-            "type": "array",
             "maxItems": 3,
+            "type": "array",
             "items": {
               "type": "string",
               "enum": [
@@ -39787,7 +40236,7 @@
           "baseRevision": {
             "type": "integer",
             "minimum": 1,
-            "exclusiveMinimum": false
+            "maximum": 9007199254740991
           },
           "note": {
             "type": "string",
@@ -40447,9 +40896,7 @@
           "position": {
             "type": "integer",
             "minimum": 0,
-            "exclusiveMinimum": false,
-            "maximum": 10000,
-            "exclusiveMaximum": false
+            "maximum": 10000
           }
         }
       },
@@ -41651,23 +42098,26 @@
         "properties": {
           "projectId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "repositories": {
-            "type": "array",
             "minItems": 1,
             "maxItems": 20,
+            "type": "array",
             "items": {
               "type": "object",
               "properties": {
                 "installationId": {
                   "type": "string",
-                  "format": "uuid"
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
                 },
                 "githubRepoId": {
                   "type": "integer",
-                  "minimum": 0,
-                  "exclusiveMinimum": true
+                  "exclusiveMinimum": true,
+                  "maximum": 9007199254740991,
+                  "minimum": 0
                 }
               },
               "required": [
@@ -41677,17 +42127,18 @@
             }
           },
           "place": {
+            "default": "host",
             "type": "string",
             "enum": [
               "host",
               "claude-cloud",
               "cursor"
-            ],
-            "default": "host"
+            ]
           },
           "hostId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "nullable": true
           },
           "name": {
@@ -41696,11 +42147,11 @@
             "maxLength": 200
           },
           "triggers": {
-            "type": "array",
             "minItems": 1,
             "maxItems": 10,
+            "type": "array",
             "items": {
-              "oneOf": [
+              "anyOf": [
                 {
                   "type": "object",
                   "properties": {
@@ -41725,35 +42176,27 @@
                     "hour": {
                       "type": "integer",
                       "minimum": 0,
-                      "exclusiveMinimum": false,
-                      "maximum": 23,
-                      "exclusiveMaximum": false
+                      "maximum": 23
                     },
                     "minute": {
                       "type": "integer",
                       "minimum": 0,
-                      "exclusiveMinimum": false,
-                      "maximum": 59,
-                      "exclusiveMaximum": false
+                      "maximum": 59
                     },
                     "days": {
-                      "type": "array",
                       "minItems": 1,
                       "maxItems": 7,
+                      "type": "array",
                       "items": {
                         "type": "integer",
                         "minimum": 0,
-                        "exclusiveMinimum": false,
-                        "maximum": 6,
-                        "exclusiveMaximum": false
+                        "maximum": 6
                       }
                     },
                     "dayOfMonth": {
                       "type": "integer",
                       "minimum": 1,
-                      "exclusiveMinimum": false,
-                      "maximum": 28,
-                      "exclusiveMaximum": false
+                      "maximum": 28
                     },
                     "date": {
                       "type": "string",
@@ -41806,13 +42249,14 @@
                       ]
                     },
                     "repositories": {
-                      "type": "array",
                       "minItems": 1,
                       "maxItems": 20,
+                      "type": "array",
                       "items": {
                         "type": "integer",
-                        "minimum": 0,
-                        "exclusiveMinimum": true
+                        "exclusiveMinimum": true,
+                        "maximum": 9007199254740991,
+                        "minimum": 0
                       }
                     },
                     "filter": {
@@ -41878,13 +42322,14 @@
                     },
                     "connectionId": {
                       "type": "string",
-                      "format": "uuid"
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
                     },
                     "query": {
                       "type": "string",
                       "maxLength": 500,
-                      "nullable": true,
-                      "default": null
+                      "default": null,
+                      "nullable": true
                     },
                     "track": {
                       "type": "object",
@@ -41895,9 +42340,9 @@
                           "maxLength": 60
                         },
                         "states": {
-                          "type": "array",
                           "minItems": 1,
                           "maxItems": 8,
+                          "type": "array",
                           "items": {
                             "type": "string",
                             "minLength": 1,
@@ -41905,20 +42350,18 @@
                           }
                         },
                         "reconcileDays": {
+                          "default": 3,
                           "type": "integer",
                           "minimum": 1,
-                          "exclusiveMinimum": false,
-                          "maximum": 14,
-                          "exclusiveMaximum": false,
-                          "default": 3
+                          "maximum": 14
                         }
                       },
                       "required": [
                         "keyAfter",
                         "states"
                       ],
-                      "nullable": true,
-                      "default": null
+                      "default": null,
+                      "nullable": true
                     }
                   },
                   "required": [
@@ -41937,11 +42380,11 @@
                       ]
                     },
                     "event": {
+                      "default": "webhook_received",
                       "type": "string",
                       "enum": [
                         "webhook_received"
-                      ],
-                      "default": "webhook_received"
+                      ]
                     }
                   },
                   "required": [
@@ -41958,16 +42401,16 @@
                       ]
                     },
                     "event": {
+                      "default": "channel_message",
                       "type": "string",
                       "enum": [
                         "channel_message"
-                      ],
-                      "default": "channel_message"
+                      ]
                     },
                     "channels": {
-                      "type": "array",
                       "minItems": 1,
                       "maxItems": 20,
+                      "type": "array",
                       "items": {
                         "type": "string",
                         "pattern": "^[CG][A-Z0-9]{2,20}$"
@@ -41976,12 +42419,12 @@
                     "author": {
                       "type": "string",
                       "pattern": "^[UW][A-Z0-9]{2,20}$",
-                      "nullable": true,
-                      "default": null
+                      "default": null,
+                      "nullable": true
                     },
                     "threadReplies": {
-                      "type": "boolean",
-                      "default": false
+                      "default": false,
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -41998,7 +42441,7 @@
             "maxLength": 2048
           },
           "agent": {
-            "oneOf": [
+            "anyOf": [
               {
                 "type": "string",
                 "enum": [
@@ -42026,6 +42469,9 @@
             ]
           },
           "launch": {
+            "default": {
+              "permission": "auto"
+            },
             "type": "object",
             "properties": {
               "model": {
@@ -42034,12 +42480,12 @@
                 "maxLength": 128
               },
               "permission": {
+                "default": "auto",
                 "type": "string",
                 "enum": [
                   "auto",
                   "full"
-                ],
-                "default": "auto"
+                ]
               },
               "effort": {
                 "type": "string",
@@ -42054,14 +42500,11 @@
                   "ultra"
                 ]
               }
-            },
-            "default": {
-              "permission": "auto"
             }
           },
           "active": {
-            "type": "boolean",
-            "default": true
+            "default": true,
+            "type": "boolean"
           },
           "overlap": {
             "type": "string",
@@ -42075,9 +42518,7 @@
           "maxRunsPerHour": {
             "type": "integer",
             "minimum": 1,
-            "exclusiveMinimum": false,
             "maximum": 1000,
-            "exclusiveMaximum": false,
             "nullable": true
           }
         },
@@ -42119,13 +42560,14 @@
             ]
           },
           "repositories": {
-            "type": "array",
             "minItems": 1,
             "maxItems": 20,
+            "type": "array",
             "items": {
               "type": "integer",
-              "minimum": 0,
-              "exclusiveMinimum": true
+              "exclusiveMinimum": true,
+              "maximum": 9007199254740991,
+              "minimum": 0
             }
           },
           "filter": {
@@ -42167,12 +42609,10 @@
             ]
           },
           "days": {
+            "default": 7,
             "type": "integer",
             "minimum": 1,
-            "exclusiveMinimum": false,
-            "maximum": 30,
-            "exclusiveMaximum": false,
-            "default": 7
+            "maximum": 30
           }
         },
         "required": [
@@ -42242,23 +42682,26 @@
         "properties": {
           "projectId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "repositories": {
-            "type": "array",
             "minItems": 1,
             "maxItems": 20,
+            "type": "array",
             "items": {
               "type": "object",
               "properties": {
                 "installationId": {
                   "type": "string",
-                  "format": "uuid"
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
                 },
                 "githubRepoId": {
                   "type": "integer",
-                  "minimum": 0,
-                  "exclusiveMinimum": true
+                  "exclusiveMinimum": true,
+                  "maximum": 9007199254740991,
+                  "minimum": 0
                 }
               },
               "required": [
@@ -42273,12 +42716,12 @@
               "host",
               "claude-cloud",
               "cursor"
-            ],
-            "default": "host"
+            ]
           },
           "hostId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "nullable": true
           },
           "name": {
@@ -42287,11 +42730,11 @@
             "maxLength": 200
           },
           "triggers": {
-            "type": "array",
             "minItems": 1,
             "maxItems": 10,
+            "type": "array",
             "items": {
-              "oneOf": [
+              "anyOf": [
                 {
                   "type": "object",
                   "properties": {
@@ -42316,35 +42759,27 @@
                     "hour": {
                       "type": "integer",
                       "minimum": 0,
-                      "exclusiveMinimum": false,
-                      "maximum": 23,
-                      "exclusiveMaximum": false
+                      "maximum": 23
                     },
                     "minute": {
                       "type": "integer",
                       "minimum": 0,
-                      "exclusiveMinimum": false,
-                      "maximum": 59,
-                      "exclusiveMaximum": false
+                      "maximum": 59
                     },
                     "days": {
-                      "type": "array",
                       "minItems": 1,
                       "maxItems": 7,
+                      "type": "array",
                       "items": {
                         "type": "integer",
                         "minimum": 0,
-                        "exclusiveMinimum": false,
-                        "maximum": 6,
-                        "exclusiveMaximum": false
+                        "maximum": 6
                       }
                     },
                     "dayOfMonth": {
                       "type": "integer",
                       "minimum": 1,
-                      "exclusiveMinimum": false,
-                      "maximum": 28,
-                      "exclusiveMaximum": false
+                      "maximum": 28
                     },
                     "date": {
                       "type": "string",
@@ -42397,13 +42832,14 @@
                       ]
                     },
                     "repositories": {
-                      "type": "array",
                       "minItems": 1,
                       "maxItems": 20,
+                      "type": "array",
                       "items": {
                         "type": "integer",
-                        "minimum": 0,
-                        "exclusiveMinimum": true
+                        "exclusiveMinimum": true,
+                        "maximum": 9007199254740991,
+                        "minimum": 0
                       }
                     },
                     "filter": {
@@ -42469,13 +42905,14 @@
                     },
                     "connectionId": {
                       "type": "string",
-                      "format": "uuid"
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
                     },
                     "query": {
                       "type": "string",
                       "maxLength": 500,
-                      "nullable": true,
-                      "default": null
+                      "default": null,
+                      "nullable": true
                     },
                     "track": {
                       "type": "object",
@@ -42486,9 +42923,9 @@
                           "maxLength": 60
                         },
                         "states": {
-                          "type": "array",
                           "minItems": 1,
                           "maxItems": 8,
+                          "type": "array",
                           "items": {
                             "type": "string",
                             "minLength": 1,
@@ -42496,20 +42933,18 @@
                           }
                         },
                         "reconcileDays": {
+                          "default": 3,
                           "type": "integer",
                           "minimum": 1,
-                          "exclusiveMinimum": false,
-                          "maximum": 14,
-                          "exclusiveMaximum": false,
-                          "default": 3
+                          "maximum": 14
                         }
                       },
                       "required": [
                         "keyAfter",
                         "states"
                       ],
-                      "nullable": true,
-                      "default": null
+                      "default": null,
+                      "nullable": true
                     }
                   },
                   "required": [
@@ -42528,11 +42963,11 @@
                       ]
                     },
                     "event": {
+                      "default": "webhook_received",
                       "type": "string",
                       "enum": [
                         "webhook_received"
-                      ],
-                      "default": "webhook_received"
+                      ]
                     }
                   },
                   "required": [
@@ -42549,16 +42984,16 @@
                       ]
                     },
                     "event": {
+                      "default": "channel_message",
                       "type": "string",
                       "enum": [
                         "channel_message"
-                      ],
-                      "default": "channel_message"
+                      ]
                     },
                     "channels": {
-                      "type": "array",
                       "minItems": 1,
                       "maxItems": 20,
+                      "type": "array",
                       "items": {
                         "type": "string",
                         "pattern": "^[CG][A-Z0-9]{2,20}$"
@@ -42567,12 +43002,12 @@
                     "author": {
                       "type": "string",
                       "pattern": "^[UW][A-Z0-9]{2,20}$",
-                      "nullable": true,
-                      "default": null
+                      "default": null,
+                      "nullable": true
                     },
                     "threadReplies": {
-                      "type": "boolean",
-                      "default": false
+                      "default": false,
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -42589,7 +43024,7 @@
             "maxLength": 2048
           },
           "agent": {
-            "oneOf": [
+            "anyOf": [
               {
                 "type": "string",
                 "enum": [
@@ -42625,12 +43060,12 @@
                 "maxLength": 128
               },
               "permission": {
+                "default": "auto",
                 "type": "string",
                 "enum": [
                   "auto",
                   "full"
-                ],
-                "default": "auto"
+                ]
               },
               "effort": {
                 "type": "string",
@@ -42645,9 +43080,6 @@
                   "ultra"
                 ]
               }
-            },
-            "default": {
-              "permission": "auto"
             }
           },
           "overlap": {
@@ -42662,15 +43094,13 @@
           "maxRunsPerHour": {
             "type": "integer",
             "minimum": 1,
-            "exclusiveMinimum": false,
             "maximum": 1000,
-            "exclusiveMaximum": false,
             "nullable": true
           },
           "version": {
             "type": "integer",
             "minimum": 1,
-            "exclusiveMinimum": false
+            "maximum": 9007199254740991
           }
         },
         "required": [
@@ -43073,25 +43503,19 @@
           "maxRunsPerAutomationHour": {
             "type": "integer",
             "minimum": 1,
-            "exclusiveMinimum": false,
             "maximum": 10000,
-            "exclusiveMaximum": false,
             "nullable": true
           },
           "maxRunsPerWorkspaceHour": {
             "type": "integer",
             "minimum": 1,
-            "exclusiveMinimum": false,
             "maximum": 100000,
-            "exclusiveMaximum": false,
             "nullable": true
           },
           "liveRunsPerHost": {
             "type": "integer",
             "minimum": 1,
-            "exclusiveMinimum": false,
             "maximum": 100,
-            "exclusiveMaximum": false,
             "nullable": true
           },
           "overlap": {
@@ -43106,25 +43530,19 @@
           "staleTtlSeconds": {
             "type": "integer",
             "minimum": 60,
-            "exclusiveMinimum": false,
             "maximum": 604800,
-            "exclusiveMaximum": false,
             "nullable": true
           },
           "missedGraceSeconds": {
             "type": "integer",
             "minimum": 0,
-            "exclusiveMinimum": false,
             "maximum": 86400,
-            "exclusiveMaximum": false,
             "nullable": true
           },
           "maxRunSeconds": {
             "type": "integer",
             "minimum": 60,
-            "exclusiveMinimum": false,
             "maximum": 604800,
-            "exclusiveMaximum": false,
             "nullable": true
           }
         }
@@ -43477,22 +43895,24 @@
             "maxLength": 10000
           },
           "status": {
+            "default": "todo",
             "type": "string",
             "enum": [
               "todo",
               "doing",
               "review",
               "done"
-            ],
-            "default": "todo"
+            ]
           },
           "projectId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "milestoneId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "nullable": true
           },
           "dueDate": {
@@ -43540,11 +43960,13 @@
           },
           "projectId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "milestoneId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "nullable": true
           },
           "dueDate": {
@@ -43585,7 +44007,7 @@
           "expectedVersion": {
             "type": "integer",
             "minimum": 1,
-            "exclusiveMinimum": false
+            "maximum": 9007199254740991
           }
         }
       },
@@ -43604,6 +44026,7 @@
           "afterTaskId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "nullable": true
           },
           "position": {
@@ -43615,7 +44038,7 @@
           "expectedVersion": {
             "type": "integer",
             "minimum": 1,
-            "exclusiveMinimum": false
+            "maximum": 9007199254740991
           }
         },
         "required": [
@@ -43630,7 +44053,8 @@
             "properties": {
               "hostId": {
                 "type": "string",
-                "format": "uuid"
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
               },
               "agent": {
                 "type": "string",
@@ -43652,7 +44076,8 @@
               },
               "projectId": {
                 "type": "string",
-                "format": "uuid"
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
               },
               "name": {
                 "type": "string",
@@ -43660,19 +44085,22 @@
                 "maxLength": 200
               },
               "checkouts": {
-                "type": "array",
+                "default": [],
                 "maxItems": 5,
+                "type": "array",
                 "items": {
                   "type": "object",
                   "properties": {
                     "installationId": {
                       "type": "string",
-                      "format": "uuid"
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
                     },
                     "githubRepoId": {
                       "type": "integer",
-                      "minimum": 0,
-                      "exclusiveMinimum": true
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991,
+                      "minimum": 0
                     },
                     "baseBranch": {
                       "type": "string",
@@ -43684,8 +44112,7 @@
                     "installationId",
                     "githubRepoId"
                   ]
-                },
-                "default": []
+                }
               },
               "folder": {
                 "type": "string",
@@ -43709,8 +44136,9 @@
               },
               "cwdGithubRepoId": {
                 "type": "integer",
-                "minimum": 0,
-                "exclusiveMinimum": true
+                "exclusiveMinimum": true,
+                "maximum": 9007199254740991,
+                "minimum": 0
               },
               "launch": {
                 "type": "object",
@@ -43749,11 +44177,12 @@
                 "maxLength": 2048
               },
               "attachmentIds": {
-                "type": "array",
                 "maxItems": 5,
+                "type": "array",
                 "items": {
                   "type": "string",
-                  "format": "uuid"
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
                 }
               },
               "hidden": {
@@ -43826,12 +44255,14 @@
                 "properties": {
                   "installationId": {
                     "type": "string",
-                    "format": "uuid"
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
                   },
                   "githubRepoId": {
                     "type": "integer",
-                    "minimum": 0,
-                    "exclusiveMinimum": true
+                    "exclusiveMinimum": true,
+                    "maximum": 9007199254740991,
+                    "minimum": 0
                   },
                   "baseBranch": {
                     "type": "string",
@@ -44005,7 +44436,8 @@
           },
           "projectId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "startDate": {
             "type": "string",
@@ -44033,7 +44465,8 @@
           },
           "projectId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "startDate": {
             "type": "string",
@@ -44048,7 +44481,7 @@
           "expectedVersion": {
             "type": "integer",
             "minimum": 1,
-            "exclusiveMinimum": false
+            "maximum": 9007199254740991
           }
         }
       },
@@ -48174,18 +48607,19 @@
         "type": "object",
         "properties": {
           "content": {
+            "default": "",
             "type": "string",
-            "maxLength": 80000,
-            "default": ""
+            "maxLength": 80000
           },
           "attachmentIds": {
-            "type": "array",
+            "default": [],
             "maxItems": 4,
+            "type": "array",
             "items": {
               "type": "string",
-              "format": "uuid"
-            },
-            "default": []
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            }
           },
           "timeZone": {
             "type": "string",
@@ -48193,8 +48627,8 @@
             "maxLength": 64
           },
           "steer": {
-            "type": "boolean",
-            "default": false
+            "default": false,
+            "type": "boolean"
           }
         }
       },
@@ -49221,13 +49655,13 @@
             "maxLength": 1000
           },
           "reach": {
+            "default": "once",
             "type": "string",
             "enum": [
               "once",
               "tool",
               "subject"
-            ],
-            "default": "once"
+            ]
           }
         },
         "required": [
@@ -49386,28 +49820,26 @@
         "type": "object",
         "properties": {
           "answers": {
-            "type": "array",
             "minItems": 1,
             "maxItems": 4,
+            "type": "array",
             "items": {
               "type": "object",
               "properties": {
                 "picks": {
-                  "type": "array",
                   "maxItems": 4,
+                  "type": "array",
                   "items": {
                     "type": "integer",
                     "minimum": 0,
-                    "exclusiveMinimum": false,
-                    "maximum": 3,
-                    "exclusiveMaximum": false
+                    "maximum": 3
                   }
                 },
                 "other": {
                   "type": "string",
                   "maxLength": 1000,
-                  "nullable": true,
-                  "default": null
+                  "default": null,
+                  "nullable": true
                 }
               },
               "required": [
@@ -49611,16 +50043,16 @@
           "values": {
             "type": "object",
             "additionalProperties": {
-              "oneOf": [
+              "anyOf": [
                 {
                   "type": "string",
                   "maxLength": 2000
                 },
                 {
                   "type": "number"
-                },
-                {}
-              ]
+                }
+              ],
+              "nullable": true
             }
           }
         },
@@ -50117,8 +50549,8 @@
             "nullable": true
           },
           "busy": {
-            "type": "boolean",
-            "default": true
+            "default": true,
+            "type": "boolean"
           }
         },
         "required": [
@@ -50205,7 +50637,8 @@
         "properties": {
           "connectionId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           }
         }
       },
@@ -50452,7 +50885,8 @@
         "properties": {
           "connectionId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           }
         }
       },
@@ -50701,7 +51135,8 @@
         "properties": {
           "hostId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "label": {
             "type": "string",
@@ -50718,6 +51153,7 @@
           "answeringBotId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "nullable": true
           }
         },
@@ -51025,9 +51461,9 @@
         "type": "object",
         "properties": {
           "chatIds": {
-            "type": "array",
             "minItems": 1,
             "maxItems": 200,
+            "type": "array",
             "items": {
               "type": "string",
               "minLength": 3,
@@ -51044,7 +51480,8 @@
           },
           "botId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           }
         },
         "required": [
@@ -51063,6 +51500,7 @@
           "botId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "nullable": true
           }
         },
@@ -51076,6 +51514,7 @@
           "botId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "nullable": true
           }
         },
@@ -51172,7 +51611,8 @@
         "properties": {
           "hostId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "token": {
             "type": "string",
@@ -51215,6 +51655,7 @@
           "answeringBotId": {
             "type": "string",
             "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
             "nullable": true
           }
         },
@@ -51324,7 +51765,8 @@
         "properties": {
           "botId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "botToken": {
             "type": "string",
@@ -52355,13 +52797,13 @@
         "type": "object",
         "properties": {
           "method": {
+            "default": "squash",
             "type": "string",
             "enum": [
               "squash",
               "merge",
               "rebase"
-            ],
-            "default": "squash"
+            ]
           }
         }
       },
@@ -52658,9 +53100,9 @@
         "type": "object",
         "properties": {
           "itemKeys": {
-            "type": "array",
             "minItems": 1,
             "maxItems": 200,
+            "type": "array",
             "items": {
               "type": "string",
               "maxLength": 200,
@@ -52686,7 +53128,8 @@
           },
           "until": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-]\\d{2}:?\\d{2})))$"
           }
         },
         "required": [
@@ -52697,9 +53140,9 @@
         "type": "object",
         "properties": {
           "itemKeys": {
-            "type": "array",
             "minItems": 1,
             "maxItems": 500,
+            "type": "array",
             "items": {
               "type": "string",
               "maxLength": 200,
@@ -52719,7 +53162,8 @@
           },
           "until": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-]\\d{2}:?\\d{2})))$"
           }
         },
         "required": [

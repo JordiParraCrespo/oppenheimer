@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { MAIL_ORGANIZE_MAX } from '@oppenheimer/shared';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { CreateMailLabelCommand } from '../../mail/commands/create-mail-label/create-mail-label.command';
 import { OrganizeMailCommand } from '../../mail/commands/organize-mail/organize-mail.command';
 import { TrashMailCommand } from '../../mail/commands/trash-mail/trash-mail.command';

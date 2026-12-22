@@ -1,7 +1,7 @@
 import { type ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { AppError } from '@oppenheimer/backend-core';
-import { z } from 'zod';
+import { uuidSchema } from '@oppenheimer/shared';
 import {
   ORGANIZATION_PARAM_KEY,
   type OrganizationScope,
@@ -12,7 +12,7 @@ import { pinnedOrganizationIdOf, type ScopeContext } from '../domain/scope-conte
 import type { RequestTenantPort, TenantSourceRequest } from './request-tenant.port';
 
 /** The same check `ParseUUIDPipe` makes, before anything reaches Postgres. */
-const ORGANIZATION_ID = z.string().uuid();
+const ORGANIZATION_ID = uuidSchema;
 
 /**
  * The `REQUEST_TENANT` adapter: the organization a route names through

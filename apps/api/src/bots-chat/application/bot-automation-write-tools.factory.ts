@@ -16,7 +16,7 @@ import {
   AUTOMATION_PERMISSIONS,
   AUTOMATION_PLACES,
 } from '@oppenheimer/shared/automations';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { CreateAutomationCommand } from '../../automations/commands/create-automation/create-automation.command';
 import { RunAutomationCommand } from '../../automations/commands/run-automation/run-automation.command';
 import type { AutomationTarget } from '../../automations/domain/automation.types';
