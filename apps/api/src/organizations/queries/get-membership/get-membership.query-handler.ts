@@ -3,7 +3,7 @@ import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
 import type { MemberRepositoryPort } from '../../database/member.repository.port';
 import type { Membership } from '../../domain/membership.types';
-import { OrganizationErrors } from '../../domain/organization.errors';
+import { OrganizationNotAMemberError } from '../../infrastructure/organization-error.util';
 import { MEMBER_REPOSITORY } from '../../organizations.di-tokens';
 import { GetMembershipQuery } from './get-membership.query';
 
@@ -20,7 +20,7 @@ export class GetMembershipQueryHandler implements IQueryHandler<GetMembershipQue
 
   async execute(query: GetMembershipQuery): Promise<Membership> {
     const membership = await this.members.findMembership(query.organizationId, query.userId);
-    return requireFound(membership, OrganizationErrors.NOT_A_MEMBER, {
+    return requireFound(membership, OrganizationNotAMemberError, {
       detail: 'You hold no membership in this organization.',
     });
   }

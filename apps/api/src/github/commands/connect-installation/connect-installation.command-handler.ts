@@ -1,11 +1,10 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { GithubInstallationAlreadyConnectedError } from '../../application/github-errors.factory';
 import { InstallStateResolver } from '../../application/install-state.resolver';
 import { InstallationClaimResolver } from '../../application/installation-claim.resolver';
 import type { GithubInstallationRepositoryPort } from '../../database/github-installation.repository.port';
-import { GithubErrors } from '../../domain/github.errors';
 import { GithubInstallationEntity } from '../../domain/github-installation.entity';
 import { GITHUB_INSTALLATION_REPOSITORY } from '../../github.di-tokens';
 import { GithubInstallationMapper } from '../../github-installation.mapper';
@@ -51,7 +50,7 @@ export class ConnectInstallationCommandHandler
       const installation = live.unwrap();
       // A live claim, held by the partial unique index (the insert reports a race).
       if (installation.organizationId !== command.organizationId) {
-        throw new AppError(GithubErrors.INSTALLATION_ALREADY_CONNECTED, {
+        throw new GithubInstallationAlreadyConnectedError({
           detail: 'Disconnect it from the workspace that holds it, or uninstall the App on GitHub.',
           extensions: { githubInstallationId: command.githubInstallationId },
         });

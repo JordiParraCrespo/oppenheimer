@@ -7,7 +7,7 @@ import { HOST_ACCESS } from '../../hosts/hosts.di-tokens';
 import { BotComputerMapper } from '../bot-computer.mapper';
 import { BOT_HOME_FILES } from '../bots.di-tokens';
 import { botDocumentsOnHost, botHomeName } from '../domain/bot-home.policy';
-import { BotErrors } from '../domain/bots.errors';
+import { BotHomeFileNotFoundError, BotHomeNotReadableError } from './bot-errors.factory';
 import type { BotComputerReadTarget, BotHomeFilesPort } from './bot-home-files.port';
 import { BotLookupResolver } from './bot-lookup.resolver';
 
@@ -51,11 +51,11 @@ export class BotComputerResolver {
   ): Promise<BotComputerFileResponse> {
     // The link refuses a job id of another shape; one never matches a job either.
     if ('job' in target && !JOB_ID.test(target.job)) {
-      throw new AppError(BotErrors.HOME_FILE_NOT_FOUND, { detail: `No job ${target.job}` });
+      throw new BotHomeFileNotFoundError({ detail: `No job ${target.job}` });
     }
     const home = await this.home(scope, botId);
     if (!home.hostId) {
-      throw new AppError(BotErrors.HOME_FILE_NOT_FOUND, {
+      throw new BotHomeFileNotFoundError({
         detail: 'The bot’s turns do not run on a host, so it has no home to read',
       });
     }
@@ -64,7 +64,7 @@ export class BotComputerResolver {
       case 'read':
         return BotComputerMapper.toFileResponse(outcome.file);
       case 'no_file':
-        throw new AppError(BotErrors.HOME_FILE_NOT_FOUND, {
+        throw new BotHomeFileNotFoundError({
           detail: 'path' in target ? `No file at ${target.path}` : `No log for job ${target.job}`,
         });
       default:
@@ -81,7 +81,7 @@ export class BotComputerResolver {
   }
 
   private unreadable(reason: string, detail: string | undefined): AppError {
-    return new AppError(BotErrors.HOME_NOT_READABLE, {
+    return new BotHomeNotReadableError({
       detail: detail || reason,
       extensions: { reason },
     });

@@ -1,11 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { AppError } from '@oppenheimer/backend-core';
-import { GithubErrors } from '../domain/github.errors';
 import { GITHUB_PULLS } from '../github.di-tokens';
 import type { GithubCredential, GithubPullsPort } from '../infrastructure/github-pulls.port';
 import { GithubAccessResolver } from './github-access.resolver';
+import { GithubMergeRefusedError } from './github-errors.factory';
 import type {
   InstallationPullRequestAddress,
   ReviewSubmission,
@@ -65,7 +64,7 @@ export class PullRequestWriteResolver implements PullRequestWritePort {
   ): Promise<void> {
     const { repository, writer, reader, head } = await this.forWrite(scope, userId, address);
     if (expectedHead && expectedHead !== head) {
-      throw new AppError(GithubErrors.MERGE_REFUSED, {
+      throw new GithubMergeRefusedError({
         detail: `New commits were pushed to ${repository.fullName}#${address.number} since it was read (${expectedHead.slice(0, 7)} is now ${head.slice(0, 7)}); nothing was merged.`,
       });
     }

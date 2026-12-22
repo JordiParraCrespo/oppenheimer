@@ -1,12 +1,8 @@
-import type {
-  BotEngine,
-  BotEngineEvent,
-  BotEngineTool,
-  BotTurnRequest,
-} from '@oppenheimer/backend-agents';
+import type { BotEngineEvent, BotEngineTool, BotTurnRequest } from '@oppenheimer/backend-agents';
 import type { BotStreamEvent } from '@oppenheimer/shared';
+import { botEngineFake } from '../../../__tests__/platform-fakes.spec-support';
+import { botStreamFake } from '../../__tests__/bot-chat-ports.spec-support';
 import { SUBAGENT_CONCURRENCY } from '../../domain/bot-subagent.policy';
-import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import { BotSubagentRunnerFactory } from '../bot-subagent-runner.factory';
 
 /**
@@ -23,18 +19,18 @@ type Script = (request: BotTurnRequest) => AsyncIterable<BotEngineEvent>;
 
 function setup(script: Script) {
   const requests: BotTurnRequest[] = [];
-  const engine = {
+  const engine = botEngineFake({
     run: (request: BotTurnRequest) => {
       requests.push(request);
       return script(request);
     },
-  } as unknown as BotEngine;
+  });
   const published: BotStreamEvent[] = [];
-  const stream = {
+  const stream = botStreamFake({
     publish: async (_botId: string, event: BotStreamEvent) => {
       published.push(event);
     },
-  } as unknown as BotStreamPort;
+  });
   return { requests, published, factory: new BotSubagentRunnerFactory(engine, stream) };
 }
 

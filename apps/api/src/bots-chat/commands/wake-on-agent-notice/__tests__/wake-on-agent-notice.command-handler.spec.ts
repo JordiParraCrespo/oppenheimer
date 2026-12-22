@@ -7,10 +7,12 @@
  * workspaces, by a bot whose owner left; the agent's words reaching the
  * model unfenced, as if they were Oppenheimer's or the person's.
  */
-import type { QueryBus } from '@nestjs/cqrs';
+
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
-import type { BotEntity } from '../../../../bots/domain/bot.entity';
+import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
+import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import { SESSION_EVENT_KINDS } from '../../../../sessions/domain/session-state.policy';
 import { SessionErrors } from '../../../../sessions/domain/sessions.errors';
 import { WorkSessionEntity } from '../../../../sessions/domain/work-session.entity';
@@ -18,12 +20,13 @@ import {
   botStreamFake,
   botSubscriptionRepositoryFake,
   botTurnRepositoryFake,
-  watchUnexpectedCalls,
 } from '../../../__tests__/bot-chat-ports.spec-support';
-import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
-import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
+import {
+  botModelAccessResolverFake,
+  botOwnerScopeResolverFake,
+  botSessionWatchResolverFake,
+} from '../../../__tests__/bots-chat-collaborators.spec-support';
 import { BotSessionWakeResolver } from '../../../application/bot-session-wake.resolver';
-import type { BotSessionWatchResolver } from '../../../application/bot-session-watch.resolver';
 import { BotSubscriptionSubjectResolver } from '../../../application/bot-subscription-subject.resolver';
 import { BotSubscriptionMapper } from '../../../bot-subscription.mapper';
 import type { BotMessageEntity } from '../../../domain/bot-message.entity';
@@ -120,13 +123,6 @@ function setup(
     }),
   );
   const stream = watched(botStreamFake({ publish: async () => undefined }));
-  const bot = {
-    id: 'bot-1',
-    createdByUserId: 'owner-1',
-    provider: 'anthropic',
-    model: 'm',
-    effort: null,
-  };
   const work = options.work === undefined ? session('n-1') : options.work;
   const queries = {
     execute: vi.fn(async () => {
@@ -135,17 +131,23 @@ function setup(
     }),
   };
   const subjects = new BotSubscriptionSubjectResolver(
-    { findBot: async () => bot as unknown as BotEntity } as unknown as BotModelAccessResolver,
-    { resolve: async () => owner } as unknown as BotOwnerScopeResolver,
-    queries as unknown as QueryBus,
+    botModelAccessResolverFake({ findBot: async () => storedBot() }),
+    botOwnerScopeResolverFake({ resolve: async () => owner }),
+    queryBusFake(queries.execute),
   );
   const handler = new WakeOnAgentNoticeCommandHandler(
     subscriptions,
     subjects,
     new BotSubscriptionMapper(),
-    new BotSessionWakeResolver(subscriptions, turns, stream, new BotSubscriptionMapper(), {
-      release: vi.fn(async () => undefined),
-    } as unknown as BotSessionWatchResolver),
+    new BotSessionWakeResolver(
+      subscriptions,
+      turns,
+      stream,
+      new BotSubscriptionMapper(),
+      botSessionWatchResolverFake({
+        release: vi.fn(async () => undefined),
+      }),
+    ),
   );
   const run = (noticeId = 'n-1') =>
     handler.execute(new WakeOnAgentNoticeCommand({ subscriptionId: 'sub-1', noticeId }));

@@ -1,5 +1,6 @@
 import type { BotEngineTool } from '@oppenheimer/backend-agents';
 import { None, Some } from 'oxide.ts';
+import { botApprovalRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
 import type { BotApprovalRepositoryPort } from '../../database/bot-approval.repository.port';
 import type { BotApprovalEntity } from '../../domain/bot-approval.entity';
 import {
@@ -44,7 +45,7 @@ function setup(approval: 'running' | 'ran' | 'gone' = 'running') {
       approval === 'gone' ? None : Some({ running: approval === 'running' } as BotApprovalEntity),
     ),
   } satisfies Pick<BotApprovalRepositoryPort, 'findForRun'>;
-  const policy = new BotApprovalStartedPolicy(approvals as unknown as BotApprovalRepositoryPort);
+  const policy = new BotApprovalStartedPolicy(botApprovalRepositoryFake(approvals));
   return { policy, approvals };
 }
 

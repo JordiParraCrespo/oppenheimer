@@ -1,14 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import { BotEntity } from '../../../../bots/domain/bot.entity';
 import { BotErrors } from '../../../../bots/domain/bots.errors';
 import {
   botMessageRepositoryFake,
   botStreamFake,
   botTurnRepositoryFake,
-  watchUnexpectedCalls,
 } from '../../../__tests__/bot-chat-ports.spec-support';
+import { botModelAccessResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
 import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
 import { telegramTurn } from '../../../domain/bot-telegram-turn.policy';
@@ -103,7 +104,7 @@ function setup(
     turns,
     messages,
     stream,
-    access as unknown as BotModelAccessResolver,
+    botModelAccessResolverFake(access),
   );
   const deliver = () => handler.execute(new DeliverBotAnswerCommand({ turnId: asked.id }));
   return { ada, grace, yours, asked, turns, stream, deliver };

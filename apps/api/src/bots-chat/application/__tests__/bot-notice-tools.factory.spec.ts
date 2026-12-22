@@ -5,8 +5,11 @@
  * the tool asking for a yes the person was never meant to give; a turn that
  * spams the Inbox. The upsert itself is the integration suite's.
  */
+
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { BOT_NOTICE_TEXT_MAX } from '@oppenheimer/shared';
+import { botNoticeRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
+import { botUrgentNoticeResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotNoticeRepositoryPort } from '../../database/bot-notice.repository.port';
 import type { BotNoticeEntity } from '../../domain/bot-notice.entity';
 import { BOT_NOTICES_PER_TURN } from '../../domain/bot-notice.policy';
@@ -16,10 +19,7 @@ import { BotNoticeChangedDomainEvent } from '../../domain/events/bot-notice-chan
 import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
 import { BotNoticeToolsFactory } from '../bot-notice-tools.factory';
 import type { BotToolContext } from '../bot-tool.factory';
-import type {
-  BotUrgentNoticeOutcome,
-  BotUrgentNoticeResolver,
-} from '../bot-urgent-notice.resolver';
+import type { BotUrgentNoticeOutcome } from '../bot-urgent-notice.resolver';
 
 function setup(urgentOutcome: BotUrgentNoticeOutcome = { kind: 'off' }) {
   const stored: BotNoticeEntity[] = [];
@@ -31,8 +31,8 @@ function setup(urgentOutcome: BotUrgentNoticeOutcome = { kind: 'off' }) {
   const approvals = { request: vi.fn<BotApprovalRequesterPort['request']>() };
   const urgent = { send: vi.fn(async () => urgentOutcome) };
   const factory = new BotNoticeToolsFactory(
-    notices as BotNoticeRepositoryPort,
-    urgent as unknown as BotUrgentNoticeResolver,
+    botNoticeRepositoryFake(notices),
+    botUrgentNoticeResolverFake(urgent),
   );
   const context: BotToolContext = {
     owner: emptyScope('owner-1', 'org-1'),
@@ -138,8 +138,8 @@ describe('BotNoticeToolsFactory', () => {
   // What breaks this: a person who wrote to the bot answered by silence.
   it('offers nothing_to_report only on turns nobody is waiting on', () => {
     const quiet = new BotNoticeToolsFactory(
-      {} as BotNoticeRepositoryPort,
-      {} as BotUrgentNoticeResolver,
+      botNoticeRepositoryFake(),
+      botUrgentNoticeResolverFake(),
     )
       .definitions()
       .find((definition) => definition.name === 'nothing_to_report');

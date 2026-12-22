@@ -6,7 +6,7 @@ import { ConfigService } from '@nestjs/config';
 import { CqrsModule } from '@nestjs/cqrs';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
-import type { Queue } from 'bullmq';
+import { Job, type Queue } from 'bullmq';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { configStub } from '../../config/__tests__/config-stub';
 import {
@@ -87,12 +87,19 @@ describe('queue registration', () => {
         .compile();
     });
 
-    it('gives the inbound-events processor the durable queue', () => {
-      const processor = moduleRef.select(InboundEventsStandInModule).get(InboundEventsProcessor);
-      const queue = (processor as unknown as { queue: Queue }).queue;
-
+    it('gives the inbound-events processor the durable queue', async () => {
+      const queue = moduleRef.get<Queue>(getQueueToken(QUEUE_NAMES.INBOUND_EVENTS));
       expect(queue.opts.defaultJobOptions).toEqual(DURABLE_JOB_OPTIONS);
-      expect(queue).toBe(moduleRef.get(getQueueToken(QUEUE_NAMES.INBOUND_EVENTS)));
+
+      // What the processor schedules its own work on is the queue it was handed:
+      // a second instance would leave this one's method uncalled.
+      const schedule = vi
+        .spyOn(queue, 'upsertJobScheduler')
+        .mockResolvedValue(new Job(queue, 'purge', {}));
+      const processor = moduleRef.select(InboundEventsStandInModule).get(InboundEventsProcessor);
+      await processor.onApplicationBootstrap();
+      expect(schedule).toHaveBeenCalled();
+      schedule.mockRestore();
     });
 
     it('hands the outbox relay every queue the outbox feeds, as the instance registered', () => {

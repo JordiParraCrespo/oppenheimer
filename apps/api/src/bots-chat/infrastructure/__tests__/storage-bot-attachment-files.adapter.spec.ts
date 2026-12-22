@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, unlink, writeFile } from 'node:fs/promise
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { StorageService } from '@oppenheimer/backend-storage';
+import { storageServiceFake } from '../../../__tests__/platform-fakes.spec-support';
 import { StorageBotAttachmentFilesAdapter } from '../storage-bot-attachment-files.adapter';
 
 /**
@@ -17,7 +18,7 @@ describe('StorageBotAttachmentFilesAdapter.remove', () => {
 
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), 'bot-attachments-'));
-    storage = {
+    storage = storageServiceFake({
       upload: async (file: Buffer, key: string) => {
         await mkdir(dirname(join(dir, key)), { recursive: true });
         await writeFile(join(dir, key), file);
@@ -25,7 +26,7 @@ describe('StorageBotAttachmentFilesAdapter.remove', () => {
       },
       download: (key: string) => readFile(join(dir, key)),
       delete: (key: string) => unlink(join(dir, key)),
-    } as unknown as StorageService;
+    });
   });
   afterEach(async () => {
     await rm(dir, { recursive: true, force: true });
@@ -47,11 +48,11 @@ describe('StorageBotAttachmentFilesAdapter.remove', () => {
   });
 
   it('passes on any other refusal, so the sweep keeps the row', async () => {
-    const refusing = {
+    const refusing = storageServiceFake({
       delete: vi.fn(async () => {
         throw Object.assign(new Error('AccessDenied'), { code: 'EACCES' });
       }),
-    } as unknown as StorageService;
+    });
     const files = new StorageBotAttachmentFilesAdapter(refusing);
     await expect(files.remove('bot-attachments/o/b/a.png')).rejects.toThrow('AccessDenied');
   });

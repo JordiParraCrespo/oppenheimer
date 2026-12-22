@@ -1,12 +1,20 @@
 import { generateKeyPairSync, type KeyObject, sign } from 'node:crypto';
-import type { ConfigService } from '@nestjs/config';
-import type { CacheService } from '@oppenheimer/backend-cache';
+import { ConfigService } from '@nestjs/config';
 import { None, Some } from 'oxide.ts';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CredentialOwnerPort } from '../../../auth/application/credential-owner.port';
-import type { HostRepositoryPort } from '../../database/host.repository.port';
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
+import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
+import {
+  type CredentialOwnerFake,
+  credentialOwnerFake,
+} from '../../../auth/__tests__/auth-ports.spec-support';
+import { activeOwner } from '../../__tests__/host-rows.spec-support';
+import {
+  type HostRepositoryFake,
+  hostRepositoryFake,
+} from '../../__tests__/hosts-ports.spec-support';
 import { HostEntity } from '../../domain/host.entity';
 import { keyFingerprint } from '../../infrastructure/host-assertion.util';
+import type { LegacyReplayMarkerPort } from '../../infrastructure/legacy-replay-marker.port';
 import { HostAssertionResolver } from '../host-assertion.resolver';
 
 /**
@@ -72,11 +80,11 @@ function hostWith(props: {
 }
 
 describe('HostAssertionResolver', () => {
-  let hosts: Pick<HostRepositoryPort, 'findOneByIdForMachine'>;
-  let cache: Pick<CacheService, 'setIfAbsent'>;
+  let hosts: HostRepositoryFake;
+  let cache: ReturnType<typeof memoryCacheFake>;
   let resolver: HostAssertionResolver;
-  let owners: { findActiveOwner: ReturnType<typeof vi.fn> };
-  let legacyMarkers: { isBurned: ReturnType<typeof vi.fn> };
+  let owners: CredentialOwnerFake;
+  let legacyMarkers: { isBurned: Mock<LegacyReplayMarkerPort['isBurned']> };
   let current: ReturnType<typeof keypair>;
 
   afterEach(() => {
@@ -87,28 +95,19 @@ describe('HostAssertionResolver', () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
     current = keypair();
-    hosts = {
-      findOneByIdForMachine: vi.fn().mockResolvedValue(
-        Some(
-          hostWith({
-            publicKey: current.base64,
-            publicKeyFingerprint: current.fingerprint,
-          }),
-        ),
-      ),
-    };
-    cache = { setIfAbsent: vi.fn().mockResolvedValue(true) };
-    const configService = {
-      get: (key: string) => (key === 'hosts.controlPlaneUrl' ? CONTROL_PLANE : undefined),
-    } as unknown as ConfigService;
-
-    owners = { findActiveOwner: vi.fn().mockResolvedValue({ id: 'jordi' }) };
-    legacyMarkers = { isBurned: vi.fn().mockResolvedValue(false) };
+    const paired = hostWith({
+      publicKey: current.base64,
+      publicKeyFingerprint: current.fingerprint,
+    });
+    hosts = hostRepositoryFake({ findOneByIdForMachine: async () => Some(paired) });
+    cache = memoryCacheFake();
+    owners = credentialOwnerFake({ findActiveOwner: async () => activeOwner({ id: 'jordi' }) });
+    legacyMarkers = { isBurned: vi.fn(async () => false) };
     resolver = new HostAssertionResolver(
-      hosts as HostRepositoryPort,
-      cache as CacheService,
-      configService,
-      owners as unknown as CredentialOwnerPort,
+      hosts,
+      cache,
+      new ConfigService({ 'hosts.controlPlaneUrl': CONTROL_PLANE }),
+      owners,
       legacyMarkers,
     );
   });
@@ -137,7 +136,7 @@ describe('HostAssertionResolver', () => {
   });
 
   it('refuses a replay', async () => {
-    vi.mocked(cache.setIfAbsent).mockResolvedValue(false);
+    cache.setIfAbsent.mockResolvedValue(false);
 
     await expect(verify(assertion(current.privateKey, bootClaims('host-1')))).rejects.toMatchObject(
       {
@@ -248,7 +247,7 @@ describe('HostAssertionResolver', () => {
   });
 
   it('refuses an unknown host', async () => {
-    vi.mocked(hosts.findOneByIdForMachine).mockResolvedValue(None);
+    hosts.findOneByIdForMachine.mockResolvedValue(None);
 
     await expect(verify(assertion(current.privateKey, bootClaims('host-1')))).rejects.toMatchObject(
       {
@@ -269,7 +268,7 @@ describe('HostAssertionResolver', () => {
 
   describe('a host that has been unpaired', () => {
     it('still proves who it is, and says it was unpaired', async () => {
-      vi.mocked(hosts.findOneByIdForMachine).mockResolvedValue(
+      hosts.findOneByIdForMachine.mockResolvedValue(
         Some(
           hostWith({
             publicKey: current.base64,

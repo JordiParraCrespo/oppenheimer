@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DelegatedSessionAdapter } from '../../auth/infrastructure/delegated-session.adapter';
+import { delegatedSessionAdapterFake } from '../../auth/__tests__/auth-collaborators.spec-support';
+import {
+  type SessionCacheFake,
+  sessionCacheFake,
+} from '../../auth/__tests__/auth-ports.spec-support';
 import { ProfileAuthGateway } from '../infrastructure/profile-auth.gateway';
 
 // `auth.api.*` reaches a real Better Auth instance (and its database pool) at
@@ -20,8 +24,8 @@ vi.mock('../../auth/infrastructure/better-auth.config', () => ({
 }));
 
 describe('ProfileAuthGateway', () => {
-  let delegatedSessions: { invalidateForUser: ReturnType<typeof vi.fn> };
-  let sessionCache: { revokeOtherSessions: ReturnType<typeof vi.fn> };
+  let delegatedSessions: ReturnType<typeof delegatedSessionAdapterFake>;
+  let sessionCache: SessionCacheFake;
   let facade: ProfileAuthGateway;
 
   beforeEach(() => {
@@ -30,14 +34,9 @@ describe('ProfileAuthGateway', () => {
       headers: new Headers([['set-cookie', 'session_token=new; Path=/; HttpOnly']]),
       response: { status: true },
     });
-    delegatedSessions = {
-      invalidateForUser: vi.fn().mockResolvedValue(undefined),
-    };
-    sessionCache = { revokeOtherSessions: vi.fn().mockResolvedValue(undefined) };
-    facade = new ProfileAuthGateway(
-      delegatedSessions as unknown as DelegatedSessionAdapter,
-      sessionCache as never,
-    );
+    delegatedSessions = delegatedSessionAdapterFake({ invalidateForUser: async () => undefined });
+    sessionCache = sessionCacheFake({ revokeOtherSessions: async () => undefined });
+    facade = new ProfileAuthGateway(delegatedSessions, sessionCache);
   });
 
   describe('changePassword', () => {

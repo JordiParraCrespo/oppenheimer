@@ -5,6 +5,7 @@
  * `relay-bot-home-files.adapter.spec.ts`; what the runner lists and reads is
  * `bot_computer_test.go`.
  */
+
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
@@ -15,6 +16,7 @@ import type { BotHomeFilesPort } from '../application/bot-home-files.port';
 import { BotLookupResolver } from '../application/bot-lookup.resolver';
 import type { BotRepositoryPort } from '../database/bot.repository.port';
 import { BotEntity } from '../domain/bot.entity';
+import { botRepositoryFake } from './bots-ports.spec-support';
 
 const userId = randomUUID();
 const organizationId = randomUUID();
@@ -65,7 +67,7 @@ function setup(options: { onHost: boolean; hostRefused?: boolean }) {
     })),
   } satisfies BotHomeFilesPort;
   const resolver = new BotComputerResolver(
-    new BotLookupResolver(bots as unknown as BotRepositoryPort),
+    new BotLookupResolver(botRepositoryFake(bots)),
     hosts,
     homes,
   );

@@ -1,15 +1,18 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError, type KeySealer } from '@oppenheimer/backend-core';
+import { type KeySealer } from '@oppenheimer/backend-core';
 import type { CredentialIssuancePort } from '../../../auth/application/credential-issuance.port';
 import { CREDENTIAL_ISSUANCE } from '../../../auth/auth.di-tokens';
+import {
+  AutomationWebhookSigningUnavailableError,
+  AutomationWebhookTriggerMissingError,
+} from '../../application/automation-errors.factory';
 import { BotRoutineResolver } from '../../application/bot-routine.resolver';
 import { AUTOMATION_WEBHOOK_REPOSITORY, WEBHOOK_SECRET_SEALER } from '../../automations.di-tokens';
 import type {
   AutomationWebhookRepositoryPort,
   RoutineWebhookView,
 } from '../../database/automation-webhook.repository.port';
-import { AutomationErrors } from '../../domain/automations.errors';
 import { issueSigningSecret, issueWebhookToken } from '../../domain/routine-webhook.policy';
 import { IssueRoutineWebhookCommand } from './issue-routine-webhook.command';
 
@@ -53,10 +56,10 @@ export class IssueRoutineWebhookCommandHandler
     const issuance = await this.issuance.assertMayIssue(command.scope.userId);
     const routine = await this.routines.require(command.scope, command.botId, command.routineId);
     if (!routine.triggers.some((trigger) => trigger.source === 'webhook')) {
-      throw new AppError(AutomationErrors.WEBHOOK_TRIGGER_MISSING);
+      throw new AutomationWebhookTriggerMissingError();
     }
     if (command.signed && !this.sealer.isConfigured()) {
-      throw new AppError(AutomationErrors.WEBHOOK_SIGNING_UNAVAILABLE);
+      throw new AutomationWebhookSigningUnavailableError();
     }
     // Signed unless the caller said otherwise; a deployment that cannot keep
     // the secret issues an unsigned URL rather than none, and its answer says so.

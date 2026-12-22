@@ -8,8 +8,18 @@
  * answered being continued anyway; a goal going on for an owner who left
  * the workspace. Queuing the continuation itself is the resolver's spec.
  */
+
 import { Some } from 'oxide.ts';
-import type { TurnCredentialsPort } from '../../../../bots/application/turn-credentials.port';
+import { turnCredentialsFake } from '../../../../bots/__tests__/bots-ports.spec-support';
+import {
+  botGoalRepositoryFake,
+  botMessageRepositoryFake,
+  botTurnRepositoryFake,
+} from '../../../__tests__/bot-chat-ports.spec-support';
+import {
+  botGoalResolverFake,
+  botGoalReviewResolverFake,
+} from '../../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotGoalResolver } from '../../../application/bot-goal.resolver';
 import type { BotGoalReviewResolver } from '../../../application/bot-goal-review.resolver';
 import type { BotGoalRepositoryPort } from '../../../database/bot-goal.repository.port';
@@ -104,12 +114,12 @@ function setup(
     ),
   };
   const handler = new ContinueBotGoalCommandHandler(
-    turns as unknown as BotTurnRepositoryPort,
-    goals as unknown as BotGoalRepositoryPort,
-    messages as unknown as BotMessageRepositoryPort,
-    goalsOf as unknown as BotGoalResolver,
-    reviewer as unknown as BotGoalReviewResolver,
-    { keyLeftAfter: async () => false } as unknown as TurnCredentialsPort,
+    botTurnRepositoryFake(turns),
+    botGoalRepositoryFake(goals),
+    botMessageRepositoryFake(messages),
+    botGoalResolverFake(goalsOf),
+    botGoalReviewResolverFake(reviewer),
+    turnCredentialsFake({ keyLeftAfter: async () => false }),
   );
   const run = () => handler.execute(new ContinueBotGoalCommand({ turnId: turn.id }));
   return { goals, goalsOf, reviewer, run };

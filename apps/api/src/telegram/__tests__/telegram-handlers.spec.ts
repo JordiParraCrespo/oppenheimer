@@ -1,6 +1,7 @@
 import { NotifyTelegramOwnerCommand } from '../commands/notify-telegram-owner/notify-telegram-owner.command';
 import { NotifyTelegramOwnerCommandHandler } from '../commands/notify-telegram-owner/notify-telegram-owner.command-handler';
 import { TELEGRAM_LATE_LINE } from '../domain/telegram-inbound.policy';
+import { telegramReplyResolverFake } from './telegram-collaborators.spec-support';
 import 'reflect-metadata';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
@@ -117,9 +118,13 @@ function fakeAnswers(
   accounts = fakeAccounts().repository,
   messages = fakeMessages(),
 ): TelegramAnswerResolver {
-  const answers = new TelegramAnswerResolver(accounts, messages, {
-    send: vi.fn(async () => 1),
-  } as unknown as TelegramReplyResolver);
+  const answers = new TelegramAnswerResolver(
+    accounts,
+    messages,
+    telegramReplyResolverFake({
+      send: vi.fn(async () => 1),
+    }),
+  );
   vi.spyOn(answers, 'answer').mockResolvedValue(undefined);
   return answers;
 }
@@ -382,9 +387,13 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
     const { code } = linked.openOwnerLink(new Date());
     linked.claimOwner(code, '123456789', new Date());
     const send = vi.fn(async () => 1);
-    const answers = new TelegramAnswerResolver(fakeAccounts([linked]).repository, messages, {
-      send,
-    } as unknown as TelegramReplyResolver);
+    const answers = new TelegramAnswerResolver(
+      fakeAccounts([linked]).repository,
+      messages,
+      telegramReplyResolverFake({
+        send,
+      }),
+    );
     const handler = new ReceiveTelegramMessagesCommandHandler(
       fakeAccounts([linked]).repository,
       messages,
@@ -506,9 +515,12 @@ describe('NotifyTelegramOwnerCommandHandler', () => {
     const { code } = linked.openOwnerLink(new Date());
     linked.claimOwner(code, '123456789', new Date());
     const send = vi.fn(async () => 1);
-    const handler = new NotifyTelegramOwnerCommandHandler(fakeAccounts([linked]).repository, {
-      send,
-    } as unknown as TelegramReplyResolver);
+    const handler = new NotifyTelegramOwnerCommandHandler(
+      fakeAccounts([linked]).repository,
+      telegramReplyResolverFake({
+        send,
+      }),
+    );
     const notify = (botId: string) =>
       handler.execute(new NotifyTelegramOwnerCommand({ scope: scopeOf(), botId, text: 'Down.' }));
 

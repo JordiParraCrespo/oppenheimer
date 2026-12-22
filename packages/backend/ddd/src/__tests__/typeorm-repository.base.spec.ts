@@ -1,9 +1,10 @@
-import type { DataSource, EntityManager, Repository } from 'typeorm';
+import { type EntityManager, Repository } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
 import { AggregateRoot } from '../aggregate-root.base';
 import { DomainEvent } from '../domain-event.base';
 import { OutboxService } from '../outbox/outbox.service';
 import { TypeOrmRepositoryBase } from '../typeorm-repository.base';
+import { dataSourceFake, entityManagerFake } from './typeorm-fakes.spec-support';
 
 class ThingRenamedDomainEvent extends DomainEvent {}
 
@@ -83,17 +84,17 @@ function harness(overrides: Partial<Record<'findOneBy' | 'delete' | 'update', un
     ...overrides,
   };
   const outboxInsert = vi.fn().mockResolvedValue(undefined);
-  const manager = {
+  const manager = entityManagerFake({
     getRepository: vi.fn((target: unknown) =>
       target === ThingTarget ? orm : { insert: outboxInsert },
     ),
-  } as unknown as EntityManager;
+  });
   const transaction = vi.fn(async (work: (m: EntityManager) => Promise<unknown>) => work(manager));
-  const outbox = new OutboxService({ transaction, manager } as unknown as DataSource);
+  const outbox = new OutboxService(dataSourceFake({ transaction, manager }));
   const drainer = vi.fn(async () => undefined);
   outbox.registerDrainer(drainer);
   const repository = new ThingRepository(
-    { ...orm, target: ThingTarget } as unknown as Repository<ThingRecord>,
+    Object.assign(new Repository<ThingRecord>(ThingTarget, manager), orm),
     outbox,
   );
   return { repository, orm, outboxInsert, transaction, drainer };

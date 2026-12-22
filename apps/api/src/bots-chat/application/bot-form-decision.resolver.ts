@@ -1,10 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import { requireFound } from '@oppenheimer/backend-core';
 import { botDefaultModel, type Scope } from '@oppenheimer/shared';
 import type { BotLookupPort } from '../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../bots/bots.di-tokens';
-import { BotErrors } from '../../bots/domain/bots.errors';
 import { BOT_FORM_REPOSITORY, BOT_STREAM, BOT_TURN_REPOSITORY } from '../bots-chat.di-tokens';
 import type { BotFormRepositoryPort } from '../database/bot-form.repository.port';
 import type { BotTurnRepositoryPort } from '../database/bot-turn.repository.port';
@@ -12,6 +11,7 @@ import { intersectScopes } from '../domain/bot-approval.policy';
 import type { BotFormEntity } from '../domain/bot-form.entity';
 import { formTurn } from '../domain/bot-form.policy';
 import type { BotStreamPort } from '../infrastructure/bot-stream.port';
+import { BotsChatFormDecidedError, BotsChatFormNotFoundError } from './bots-chat-errors.factory';
 
 /** Who decides a form, and how the bot is told. */
 export interface BotFormDecider {
@@ -47,9 +47,9 @@ export class BotFormDecisionResolver {
     const bot = await this.lookup.bot(scope, decider.botId);
     const form = requireFound(
       await this.forms.findOne(scope, bot.id, decider.formId),
-      BotErrors.FORM_NOT_FOUND,
+      BotsChatFormNotFoundError,
     );
-    if (form.status !== 'pending') throw new AppError(BotErrors.FORM_DECIDED);
+    if (form.status !== 'pending') throw new BotsChatFormDecidedError();
     apply(form);
     const found = await this.turns.findOne(scope, bot.id, form.turnId);
     const asked = found.isSome() ? found.unwrap() : null;
@@ -68,7 +68,7 @@ export class BotFormDecisionResolver {
       decider.name,
     );
     if (!(await this.forms.saveTransition(form, continuation, decider.correlationId))) {
-      throw new AppError(BotErrors.FORM_DECIDED);
+      throw new BotsChatFormDecidedError();
     }
     await this.stream.publish(bot.id, { type: 'form', formId: form.id, status: form.status });
     await this.stream.publish(bot.id, {

@@ -6,7 +6,10 @@
  * word without the reviewer; blocked ending a goal the owner could resume;
  * ending or replacing a goal leaving its waiting continuation to run.
  */
+
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { botGoalRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
+import { botGoalResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { BotGoalMapper } from '../../bot-goal.mapper';
 import type { BotGoalRepositoryPort } from '../../database/bot-goal.repository.port';
 import { BotGoalEntity } from '../../domain/bot-goal.entity';
@@ -41,14 +44,15 @@ function setup(stored: BotGoalEntity | null = null, origin: BotToolContext['orig
     cancelWaiting: vi.fn<BotGoalResolver['cancelWaiting']>(async () => undefined),
   };
   const factory = new BotGoalToolsFactory(
-    goals as unknown as BotGoalRepositoryPort,
-    goalsOf as unknown as BotGoalResolver,
+    botGoalRepositoryFake(goals),
+    botGoalResolverFake(goalsOf),
     new BotGoalMapper(),
   );
   const context: BotToolContext = {
     owner: emptyScope('owner-1', 'org-1'),
     organizationId: 'org-1',
     botId: 'bot-1',
+    conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
     timeZone: 'Europe/Madrid',

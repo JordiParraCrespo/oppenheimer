@@ -3,11 +3,18 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import type { Scope } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { OppenheimerApiError, type OppenheimerClient } from '../client';
+import { OppenheimerApiError, OppenheimerClient } from '../client';
 import { createServer } from '../server';
 import { ALL_TOOLS, allowedTools, defineTool, type ToolDefinition, unmetScopes } from '../tools';
 
-const client = {} as OppenheimerClient;
+/** The tools under test answer from their own handlers: none reaches the API. */
+const client = new OppenheimerClient({
+  apiUrl: 'https://api.example.com',
+  token: 't',
+  fetchImpl: async (url) => {
+    throw new Error(`The spec did not plan a request to ${url}`);
+  },
+});
 
 /** The revision this server is built for; pinned so a test never silently drops to the legacy era. */
 const MODERN = '2026-07-28';
@@ -157,10 +164,7 @@ describe('protocol revision 2026-07-28', () => {
 
   it('marks the tool list cacheable, and private to the credential that asked', async () => {
     const session = await connect(['users:read']);
-    const listed = (await session.listTools()) as unknown as {
-      ttlMs?: number;
-      cacheScope?: string;
-    };
+    const listed = await session.listTools();
 
     expect(listed.ttlMs).toBeGreaterThan(0);
     // The list is derived from the caller's permissions, so a shared cache must
@@ -171,11 +175,11 @@ describe('protocol revision 2026-07-28', () => {
 
   it('identifies itself in every result, now that there is no handshake to do it once', async () => {
     const session = await connect(['users:read']);
-    const listed = (await session.listTools()) as unknown as {
-      _meta?: Record<string, { name?: string }>;
-    };
+    const listed = await session.listTools();
 
-    expect(listed._meta?.['io.modelcontextprotocol/serverInfo']?.name).toBe('oppenheimer');
+    expect(listed._meta?.['io.modelcontextprotocol/serverInfo']).toMatchObject({
+      name: 'oppenheimer',
+    });
     await session.close();
   });
 
