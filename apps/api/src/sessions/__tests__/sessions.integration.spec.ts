@@ -24,6 +24,7 @@ import {
 } from '../domain/session-list-cursor.policy';
 import { mintSessionSlug } from '../domain/session-slug.policy';
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
+import { TURN_EVENT_KINDS } from '../domain/session-turn.policy';
 import { WorkSessionEntity } from '../domain/work-session.entity';
 import { WorkSessionMapper } from '../work-session.mapper';
 
@@ -1120,6 +1121,43 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
         (each) => each.id === work.id,
       );
       expect(listed?.latestTurn).toMatchObject({ seq: stored.seq, state: stored.state });
+    });
+
+    // What breaks this: a cost that overflows `numeric(12,6)` reaching the
+    // insert, which rolls back the append and leaves the turn live for good.
+    it('ends a turn whose reported cost its column cannot hold, keeping the largest it can', async () => {
+      const storedAfter = async (costUsd: number) => {
+        const work = session();
+        await repository.createIfUnclaimed(work, [
+          ...requested(),
+          {
+            idempotencyKey: `prompt.first:${randomUUID()}`,
+            source: 'api' as const,
+            kind: SESSION_EVENT_KINDS.PROMPT_FIRST,
+            payload: { text: 'Fix the login test' },
+          },
+        ]);
+        await repository.appendEvents(work, [
+          {
+            idempotencyKey: `ended:${randomUUID()}`,
+            source: 'runner',
+            kind: TURN_EVENT_KINDS.ENDED,
+            payload: { exitCode: 0, costUsd },
+          },
+        ]);
+        const [row] = await dataSource.query(
+          `SELECT "state", "costUsd" FROM "session_turn" WHERE "sessionId" = $1`,
+          [work.id],
+        );
+        return row;
+      };
+      expect(await storedAfter(999_999.9999994)).toEqual({
+        state: 'completed',
+        costUsd: '999999.999999',
+      });
+      for (const tooLarge of [999_999.9999995, 999_999.9999999, 1_000_000]) {
+        expect(await storedAfter(tooLarge)).toEqual({ state: 'completed', costUsd: null });
+      }
     });
 
     // What breaks this: a turn read off the wrong end of a session's turns, or
