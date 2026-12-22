@@ -61,8 +61,8 @@ src/
   and into the link's `hello` and `heartbeat` — all three parse one schema. The
   register body is the **runner's** to define: if the struct changes, this
   schema follows it, never the other way round. Agents are read from `tools`
-  (entries named `claude` / `codex`); there is no agents key. Keep the classic
-  and `zod/v4` copies identical — `src/__tests__/cross-version-primitives.spec.ts`
+  (entries named `claude` / `codex`); there is no agents key. The protocol's
+  copy is built from this one, and `src/__tests__/wire-primitives.spec.ts`
   parses a literal sample of the Go output against both.
 - **The wire protocol** (`protocol/`): the runner link's control messages as
   Zod, with `protocolMessageSchema` the discriminated union over `type`. It is
@@ -103,15 +103,21 @@ src/
   release; refreshing it to turn the spec green ships the break to every
   runner already out there.
 
-  **The protocol is temporarily on a second Zod entry point.** Only `zod/v4` can
-  emit JSON Schema (`z.toJSONSchema`), so `src/protocol/` imports it while every
-  DTO schema imports classic `zod`. This is a known wart, not a design: it means
-  `hostFactsSchema` exists twice, and `src/__tests__/cross-version-primitives.spec.ts`
-  is what holds the two copies in step. The fix is one Zod line for the package
-  with a build-only converter; it needs a new devDependency, which could not be
-  installed here. Do not add more duplicated schemas in the meantime — shared
-  bounds and tuples live in `src/schemas/primitives.ts` and the protocol builds
-  from those.
+  **The wire pins its own formats.** `src/protocol/` builds from the DTO
+  primitives in `src/schemas/primitives.ts`, and takes a uuid, an email and an
+  instant from `src/protocol/formats.ts` instead: those carry the exact
+  `pattern` released runners hold, which a Zod upgrade would otherwise rewrite.
+
+- **The scalars** (`schemas/scalars.ts`): `uuidSchema`, `instantSchema`,
+  `offsetInstantSchema`, `rfc3339InstantSchema` and `absoluteUrlSchema`. A DTO
+  takes these rather than Zod's own `uuid()`, `datetime()` and `url()`, which
+  refuse ids and instants the API has always accepted (a uuid with no RFC
+  version, an instant without seconds) and trim a URL.
+- **A default belongs to the create schema.** `.partial()` or `.optional()`
+  over a field with a `.default()` fills the default in when the key is
+  missing, so an update derived from it would reset what the caller left out.
+  Keep the fields without defaults and add them where the create schema is
+  made, as `automation.schema.ts` does.
 
 ## What does not live here
 
