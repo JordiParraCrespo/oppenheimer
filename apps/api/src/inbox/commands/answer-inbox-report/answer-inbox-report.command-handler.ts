@@ -1,9 +1,12 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireOrganization } from '@oppenheimer/backend-authz';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import { requireFound } from '@oppenheimer/backend-core';
+import {
+  InboxReportAlreadyAnsweredError,
+  InboxReportNotFoundError,
+} from '../../application/inbox-errors.factory';
 import type { InboxReportRepositoryPort } from '../../database/inbox-report.repository.port';
-import { InboxErrors } from '../../domain/inbox.errors';
 import { INBOX_REPORT_REPOSITORY } from '../../inbox.di-tokens';
 import { AnswerInboxReportCommand } from './answer-inbox-report.command';
 
@@ -25,10 +28,10 @@ export class AnswerInboxReportCommandHandler
     requireOrganization(organizationId);
     const report = requireFound(
       await this.reports.findOne(organizationId, reportId),
-      InboxErrors.REPORT_NOT_FOUND,
+      InboxReportNotFoundError,
       { detail: `No report ${reportId}` },
     );
-    const alreadyAnswered = new AppError(InboxErrors.REPORT_ALREADY_ANSWERED, {
+    const alreadyAnswered = new InboxReportAlreadyAnsweredError({
       detail: `Report ${reportId} has its answer`,
     });
     if (report.status === 'answered') throw alreadyAnswered;

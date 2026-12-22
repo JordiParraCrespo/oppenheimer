@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import { AutomationWebhookRoutinePausedError } from '../../application/automation-errors.factory';
 import { AutomationLimitsResolver } from '../../application/automation-limits.resolver';
 import { RoutineWebhookResolver } from '../../application/routine-webhook.resolver';
 import {
@@ -10,7 +10,6 @@ import {
 import type { AutomationRunRepositoryPort } from '../../database/automation-run.repository.port';
 import type { AutomationWebhookRepositoryPort } from '../../database/automation-webhook.repository.port';
 import { AutomationRunEntity } from '../../domain/automation-run.entity';
-import { AutomationErrors } from '../../domain/automations.errors';
 import { rateGuard } from '../../domain/fire-guard.policy';
 import { webhookPayloadOf } from '../../domain/routine-webhook.policy';
 import type { ReceivedWebhook } from '../../domain/routine-webhook.types';
@@ -48,7 +47,7 @@ export class ReceiveRoutineWebhookCommandHandler
   async execute(command: ReceiveRoutineWebhookCommand): Promise<ReceivedWebhook> {
     const now = new Date();
     const { routine, trigger } = await this.targets.require(command, now);
-    if (routine.isPaused) throw new AppError(AutomationErrors.WEBHOOK_ROUTINE_PAUSED);
+    if (routine.isPaused) throw new AutomationWebhookRoutinePausedError();
 
     const props = {
       organizationId: routine.organizationId,
