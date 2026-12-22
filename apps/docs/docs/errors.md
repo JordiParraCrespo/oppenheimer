@@ -1803,7 +1803,7 @@ A module raises its own catalog through its named classes
 plain `AppError`, with the same code and the same problem document:
 
 - **Another module's code.** A class belongs to the module that owns the
-  entry, and one module does not import another's `application/`. Sessions
+  entry, and one module does not import another's error factory. Sessions
   raising `PROJECTS_001` or API tokens raising `TOKEN_003` name the catalog
   entry.
 - **An entry chosen while running**: a refusal a domain policy or an entity
