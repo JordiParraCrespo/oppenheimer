@@ -81,8 +81,9 @@ The four new boundary rules are `production-imports-no-tests`,
 | Modules inside a cycle | 16 | **0** | #1473. A new cycle now fails `check:api-structure` |
 | Files excused from the TypeORM boundary | 3 | **0** | #1473. One of the three no longer existed |
 
-`auth` and `authz`, the kernel, are outside all three: the check leaves them
-out of the graph, and they still form cycles with some features.
+`auth` and `authz`, the kernel, are outside the first two rows: the check
+leaves them out of the graph, and they still form cycles with some features.
+The three files in the last row were `authz`'s.
 
 ## What did not improve
 
@@ -105,10 +106,11 @@ of them means moving a rule out first.
 ## Shipped and pending
 
 **Shipped on this branch**: the mapper limits and the response DTOs with no
-exceptions, module boundaries without cycles, the pure ddd entrypoint, the guard that keeps test code out of production, the batched
-inbound-event insert, the owner-local task filters, bounded voice transport,
-the reads and writes of #1468, the typed fakes in `projects`, `sessions`, `bots-chat` and `update-bot`, and
-the engine's written contract.
+exceptions, module boundaries without cycles, the pure ddd entrypoint, the
+guard that keeps test code out of production, the batched inbound-event insert,
+the owner-local task filters, bounded voice transport, the reads and writes of
+#1468, the typed fakes in `projects`, `sessions`, `bots-chat` and `update-bot`,
+and the engine's written contract.
 
 **Pending**, by the assignment that owns it:
 
