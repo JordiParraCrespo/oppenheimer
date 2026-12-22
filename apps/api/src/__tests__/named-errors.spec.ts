@@ -36,18 +36,6 @@ const ADOPTED: Readonly<Record<string, string>> = { 'bots-chat': 'bots' };
 const NAMED_IN =
   /(-errors\.factory|admin-error\.util|organization-error\.util|profile-error\.mapper)\.ts$/;
 
-/**
- * Handlers still on the plain form, because the hexagon-audit eval plants its violations
- * on their exact lines (`.agents/routines/evals/hexagon-audit/plant.mjs`). A handler
- * leaves this list with the change that moves its anchor.
- */
-const PLAIN_FOR_THE_AUDIT_EVAL = [
-  'hosts/commands/rename-host/rename-host.command-handler.ts HostErrors.NOT_FOUND',
-  'users/commands/delete-user/delete-user.command-handler.ts UserErrors.NOT_FOUND',
-  'users/commands/update-user/update-user.command-handler.ts UserErrors.NOT_FOUND',
-  'users/queries/find-user-by-id/find-user-by-id.query-handler.ts UserErrors.NOT_FOUND',
-];
-
 /** An entry the raising code is handed and cannot name: GitHub's own refusal, and a default. */
 const PLAIN_BY_DESIGN = [
   'auth/infrastructure/better-auth.util.ts definition',
@@ -153,7 +141,7 @@ describe('named errors', () => {
       };
       visit(source);
     }
-    expect(plain.sort()).toEqual([...PLAIN_FOR_THE_AUDIT_EVAL, ...PLAIN_BY_DESIGN].sort());
+    expect(plain.sort()).toEqual(PLAIN_BY_DESIGN);
   });
 });
 

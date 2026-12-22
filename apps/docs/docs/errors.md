@@ -1811,8 +1811,6 @@ plain `AppError`, with the same code and the same problem document:
   raising `PROJECTS_001` or API tokens raising `TOKEN_003` name the catalog
   entry, and a pull request's route raises GitHub's own refusal (`GITHUB_022`)
   as it is handed it.
-- **Four lookups the hexagon-audit eval edits by their exact lines**: renaming
-  a host, and reading, updating and deleting a user. The spec lists them.
 
 So code that handles a failure compares `error.code` with the catalog entry's
 code. `instanceof` a named class holds only for an error the same module
