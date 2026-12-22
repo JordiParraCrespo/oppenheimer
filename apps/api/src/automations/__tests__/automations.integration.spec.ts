@@ -1489,6 +1489,9 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         };
 
         const loadedBefore = (await runs.findOneForSystem(id)).unwrap();
+        // The run fired at one revision and is first launched at the next.
+        automation.reviseSession({ revision: { prompt: 'Second wording.' } }, userId, new Date());
+        expect(await automations.save(automation, automation.version)).toBe('saved');
         const first = await attempt();
         const edited = (await automations.findOneByIdForSystem(automation.id)).unwrap();
         edited.reviseSession({ revision: change() }, userId, new Date());
