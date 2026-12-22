@@ -75,7 +75,8 @@ export class CloudSessionSyncResolver {
         sessionId: session.id,
         provider: run.provider,
         code: error.code,
-        detail: error.detail,
+        // The vendor's own code; `detail` is its words, for the console.
+        upstreamCode: error.extensions.upstreamCode,
       });
     }
   }

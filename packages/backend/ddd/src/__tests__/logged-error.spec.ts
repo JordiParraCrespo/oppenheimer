@@ -94,16 +94,6 @@ describe('loggedError', () => {
     expect(loggedError(wrapped(new Error('disk full')))).toBe('could not save: disk full');
   });
 
-  it('reads an error that is its own cause, directly or through another', () => {
-    const own = new Error('socket closed');
-    own.cause = own;
-    const outer = new Error('could not save: bad');
-    outer.cause = new Error('bad', { cause: new Error('worse', { cause: outer }) });
-    expect(loggedError(own)).toBe('socket closed');
-    expect(loggedError(outer)).toBe('could not save: bad');
-    expect(loggedStack(own)).toMatch(/^Error: socket closed\n\s+at /);
-  });
-
   it('bounds the message and the stack of a fault of any size', () => {
     const error = new Error('x'.repeat(1_000_000));
     expect(loggedError(error)).toHaveLength(500);
@@ -133,6 +123,85 @@ describe('loggedStack', () => {
     const renamed = new Error('saved nothing');
     renamed.stack = `Error: ${PRIVATE}\n    at somewhere`;
     expect(loggedStack(renamed)).toBe('Error: saved nothing');
+  });
+});
+
+/** What a log that lists an error with its causes prints: each link through the helper. */
+function loggedLinks(error: Error, max = 4): string[] {
+  const links: string[] = [];
+  let link: unknown = error;
+  while (link instanceof Error && links.length < max) {
+    links.push(loggedStack(link));
+    link = link.cause;
+  }
+  return links;
+}
+
+describe('an error with causes', () => {
+  it('keeps the message and frames of an error that is its own cause, or its cause’s', () => {
+    const self = new Error('socket closed');
+    self.cause = self;
+    expect(loggedError(self)).toBe('socket closed');
+    expect(loggedStack(self)).toBe(self.stack);
+
+    const inner = new Error('terminated');
+    const outer = new Error('no answer: terminated', { cause: inner });
+    inner.cause = outer;
+    expect(loggedLinks(outer, 3)).toEqual([outer.stack, inner.stack, outer.stack]);
+  });
+
+  it('reads a loop that never comes back to the error it starts from', () => {
+    const outer = new Error('could not save: bad');
+    const loop = new Error('bad', { cause: new Error('worse') });
+    (loop.cause as Error).cause = loop;
+    outer.cause = loop;
+    expect(loggedError(outer)).toBe('could not save: bad');
+  });
+
+  it('still cleans an error that is its own cause', () => {
+    const self = databaseError('22P02', `bad "${PRIVATE}"`);
+    self.cause = self;
+    expect(loggedStack(self)).toMatch(/^QueryFailedError: database error 22P02\n\s+at /);
+  });
+
+  it('keeps the message of an error at the top of a very long chain', () => {
+    let error = new Error('root');
+    for (let depth = 0; depth < 20_000; depth += 1) error = new Error('retry', { cause: error });
+    expect(loggedError(error)).toBe('retry');
+  });
+
+  it('keeps the outer message when a cause cannot be read, however deep', () => {
+    const throwing = (key: 'message' | 'cause') =>
+      Object.defineProperty(new Error('deep'), key, {
+        get: () => {
+          throw new Error('again');
+        },
+      });
+    for (const unreadable of [throwing('message'), throwing('cause')]) {
+      const outer = new Error('no answer', { cause: new Error('lost', { cause: unreadable }) });
+      expect(loggedStack(outer)).toBe(outer.stack);
+    }
+  });
+
+  it('bounds each cause by itself, so a huge one hides neither the outer message nor its own', () => {
+    const huge = new Error(`upstream said ${'x'.repeat(1_000_000)}`);
+    const links = loggedLinks(new Error('no answer', { cause: huge }));
+    expect(links[0]).toMatch(/^Error: no answer\n\s+at /);
+    expect(links[1]).toMatch(/^Error: upstream said x+…\n\s+at /);
+    for (const link of links) expect(link.length).toBeLessThanOrEqual(8_000);
+  });
+
+  it('keeps a private message out of every link, whichever level repeats it', () => {
+    const root = databaseError('22P02', `bad "${PRIVATE}"`);
+    const silent = new Error('could not save', { cause: root });
+    const outer = new Error(`turn failed: ${root.message}`, { cause: silent });
+    const links = loggedLinks(outer);
+    expect(links.join('\n')).not.toContain(PRIVATE);
+    expect(links.map((link) => link.split('\n')[0])).toEqual([
+      'Error: database error 22P02',
+      'Error: could not save',
+      'QueryFailedError: database error 22P02',
+    ]);
   });
 });
 

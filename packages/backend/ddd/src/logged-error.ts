@@ -7,6 +7,9 @@ export const LOGGED_STACK_MAX = 8_000;
 /** How much of a cause's message a wrapper has to repeat to be taken for quoting it. */
 const QUOTED_OPENING = 80;
 
+/** How many errors of a chain of causes are read, the first included. */
+const CHAIN_MAX = 50;
+
 /**
  * An error whose message quotes what must stay out of a log (a model
  * provider's answer, which can echo the prompt) says here what a log may hold
@@ -69,11 +72,52 @@ export function boundLogText(text: string, max: number = LOGGED_ERROR_MAX): stri
   return `${text.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, '')}…`;
 }
 
-function cleanMessageOf(error: Error): string {
-  return ownTextOf(error) ?? quotedCauseOf(error) ?? error.message;
+/** A cause's message as a wrapper would repeat it, and what a log says instead. */
+interface CleanedText {
+  opening: string;
+  said: string;
 }
 
-/** What a log says of an error whose own message must not be in it, or null when the message may. */
+/**
+ * An error's own clean text, or that of the nearest cause it repeats. Causes
+ * are read from the far end of the chain, so a wrapper that repeats a wrapper
+ * is cleaned as well; one that cannot be read leaves the others as they are.
+ */
+function cleanMessageOf(error: Error): string {
+  const cleaned: CleanedText[] = [];
+  for (const cause of causesOf(error).reverse()) {
+    try {
+      const message = String(cause.message);
+      const said = textOf(cause, message, cleaned);
+      if (message && said !== message) {
+        cleaned.unshift({ opening: message.slice(0, QUOTED_OPENING), said });
+      }
+    } catch {}
+  }
+  return textOf(error, String(error.message), cleaned);
+}
+
+function textOf(error: Error, message: string, cleaned: readonly CleanedText[]): string {
+  const quoted = cleaned.find(({ opening }) => message.includes(opening));
+  return ownTextOf(error) ?? quoted?.said ?? message;
+}
+
+/** An error's causes, each once: an error can be its own cause, or its cause's. */
+function causesOf(error: Error): Error[] {
+  const chain = new Set<Error>([error]);
+  try {
+    let link = error.cause;
+    while (link instanceof Error && !chain.has(link) && chain.size < CHAIN_MAX) {
+      chain.add(link);
+      link = link.cause;
+    }
+  } catch {
+    // What was read before the cause that throws still counts.
+  }
+  return [...chain].slice(1);
+}
+
+/** What stands for a message that is empty or of a kind that quotes data; null for any other. */
 function ownTextOf(error: Error): string | null {
   if (hasLogText(error)) return error.logText();
   // A refused connection to a name with two addresses has a code and no message.
@@ -98,27 +142,6 @@ function sqlStateOf(error: Error): string | null {
   return typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code) && typeof severity === 'string'
     ? code
     : null;
-}
-
-/**
- * The clean text of the cause, at any depth, whose message this error repeats,
- * directly or through a wrapper between them, or null when it repeats none
- * that needed cleaning. The opening is compared, since a wrapper may cut what
- * it repeats. A chain that comes back to an error in it ends there.
- */
-function quotedCauseOf(error: Error): string | null {
-  const seen = new Set<unknown>([error]);
-  let quotes = false;
-  let { cause } = error;
-  while (cause instanceof Error && !seen.has(cause)) {
-    seen.add(cause);
-    quotes ||=
-      cause.message !== '' && error.message.includes(cause.message.slice(0, QUOTED_OPENING));
-    const said = quotes && cause.message ? ownTextOf(cause) : null;
-    if (said !== null) return said;
-    ({ cause } = cause);
-  }
-  return null;
 }
 
 /** What follows the message in a stack, or nothing when the message is not in it as thrown. */

@@ -1,5 +1,6 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandBus, CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { loggedStack } from '@oppenheimer/backend-core';
 import { AddAppIssueCommentCommand } from '../../../github/commands/add-app-issue-comment/add-app-issue-comment.command';
 import { BotOwnerScopeResolver } from '../../application/bot-owner-scope.resolver';
 import { BOT_MESSAGE_REPOSITORY, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
@@ -57,7 +58,7 @@ export class DeliverGithubAnswerCommandHandler
     } catch (error) {
       this.logger.error(
         { message: 'A bot could not answer on GitHub', turnId, botId: turn.botId },
-        error instanceof Error ? error.stack : String(error),
+        loggedStack(error),
       );
     }
   }

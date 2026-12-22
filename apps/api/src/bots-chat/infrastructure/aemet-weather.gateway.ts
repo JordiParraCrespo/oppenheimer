@@ -1,6 +1,6 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { UpstreamLimiter, upstreamRateLimitOf } from '@oppenheimer/backend-core';
+import { loggedError, UpstreamLimiter, upstreamRateLimitOf } from '@oppenheimer/backend-core';
 import {
   AemetFeedUnreadableError,
   AemetForecastMapper,
@@ -129,7 +129,7 @@ export class AemetWeatherGateway implements WeatherForecastPort<WeatherPlace> {
     if (error instanceof AemetFeedUnreadableError || error instanceof WeatherFetchError) {
       return error.message;
     }
-    this.logger.warn({ message: 'AEMET could not be reached', error: String(error) });
+    this.logger.warn({ message: 'AEMET could not be reached', error: loggedError(error) });
     return promptText('weather/tools.aemet-unreachable');
   }
 }

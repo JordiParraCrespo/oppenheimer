@@ -9,7 +9,13 @@ import {
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ExceptionBase, loggedStack, RequestContextService } from '@oppenheimer/backend-ddd';
+import {
+  boundLogText,
+  ExceptionBase,
+  LOGGED_STACK_MAX,
+  loggedStack,
+  RequestContextService,
+} from '@oppenheimer/backend-ddd';
 import { ErrorReporter } from '@oppenheimer/backend-error-reporting';
 import type { Request, Response } from 'express';
 import { ZodValidationException } from 'nestjs-zod';
@@ -26,6 +32,7 @@ import {
 } from '../errors/problem-details';
 import { recordErrorCode } from '../logging/pino-http-options';
 import { errorReportOf } from './error-report';
+import { requestFailedLog } from './request-failed.log';
 
 /** What a 5xx tells the client. Anything more would leak internals. */
 const INTERNAL_ERROR_DETAIL =
@@ -75,12 +82,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     });
 
     if (problem.status >= HttpStatus.INTERNAL_SERVER_ERROR) {
-      this.logger.error(
-        `${problem.status} on ${problem.instance ?? 'unknown route'}${
-          problem.correlationId ? ` [${problem.correlationId}]` : ''
-        }`,
-        stackOf(exception),
-      );
+      this.logger.error(requestFailedLog(problem, request), stackOf(exception));
       if (this.reporter?.enabled) {
         this.reporter.capture(exception, errorReportOf(exception, problem, request));
       }
@@ -202,7 +204,9 @@ function stackOf(exception: unknown): string {
     stacks.push(`Caused by: ${loggedStack(cause)}`);
     cause = causeOf(cause);
   }
-  return stacks.join('\n');
+  // The logger cuts the whole at LOGGED_STACK_MAX: a share each keeps a long stack from hiding its causes.
+  const share = Math.floor(LOGGED_STACK_MAX / stacks.length) - 1;
+  return stacks.map((stack) => boundLogText(stack, share)).join('\n');
 }
 
 /** The error `error` was raised from, or null, also when reading it throws: the request is not answered yet. */

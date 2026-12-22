@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { BotEngineEvent } from '@oppenheimer/backend-agents';
+import { loggedStack } from '@oppenheimer/backend-core';
 import { BotChannelAsItGoesFactory } from '../../application/bot-channel-as-it-goes.factory';
 import { BotTurnAftermathPolicy } from '../../application/bot-turn-aftermath.policy';
 import { BotTurnContextResolver } from '../../application/bot-turn-context.resolver';
@@ -97,7 +98,7 @@ export class RunBotTurnCommandHandler implements ICommandHandler<RunBotTurnComma
     } catch (error) {
       turn.end('failed', new Date(), thrownFailure(error));
       if (this.failures.thrown(turn, error)) {
-        const stack = error instanceof Error ? error.stack : String(error);
+        const stack = loggedStack(error);
         this.logger.error({ message: 'A bot turn failed', turnId: turn.id }, stack);
       }
     } finally {

@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { loggedError } from '@oppenheimer/backend-core';
 import { BOT_ATTENDED_ORIGINS, type BotTurnOrigin } from '@oppenheimer/shared';
 import { BOT_REPOSITORY } from '../../bots/bots.di-tokens';
 import type { BotRepositoryPort } from '../../bots/database/bot.repository.port';
@@ -40,7 +41,7 @@ export class BotSkillReviewTriggerPolicy {
       this.logger.warn({
         message: 'Could not decide whether a bot turn needs a skill review',
         turnId: turn.id,
-        error: error instanceof Error ? error.message : String(error),
+        error: loggedError(error),
       });
       return false;
     }

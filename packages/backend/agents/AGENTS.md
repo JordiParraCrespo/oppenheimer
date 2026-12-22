@@ -17,6 +17,7 @@ src/
 ├── bot-engine.ts          # the port: request, tool, event types, abstract BotEngine (run, complete)
 ├── bot-engine.factory.ts  # createBotEngine: routes by provider
 ├── engine-llm.ts          # engineLlm: a bot engine's completion as backend-llm's LlmService
+├── completion-failure.ts  # completionFailureOf: the kind of a failed completion, what a caller may log of it
 ├── fake-bot-engine.ts     # FakeBotEngine, for the API's tests
 ├── turn.ts                # guardTurn (the stream contract), runTool, key scrubbing
 ├── claude/                # Claude Agent SDK: options + env, MCP tool server, message translation

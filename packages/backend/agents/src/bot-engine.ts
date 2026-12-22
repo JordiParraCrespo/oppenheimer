@@ -388,6 +388,11 @@ export class BotCompletionError extends Error {
   ) {
     super(message);
   }
+
+  /** What a log may hold of it: the message quotes the provider's answer. */
+  logText(): string {
+    return this.failure ?? 'unnamed';
+  }
 }
 
 /** What makes a run a completion: one step, none of our tools and none of the engine's. */

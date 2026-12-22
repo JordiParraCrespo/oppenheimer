@@ -1,6 +1,6 @@
 ---
 "@oppenheimer/backend-core": minor
-"@oppenheimer/backend-ddd": minor
+"@oppenheimer/backend-ddd": patch
 "@oppenheimer/api": patch
 "@oppenheimer/backend-llm": patch
 "@oppenheimer/http-client": patch

@@ -84,6 +84,7 @@ describe('FlagSnapshotResolver', () => {
   });
 
   it('reports each outage once, even when nothing changed during the last one', async () => {
+    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     vi.useFakeTimers();
     try {
@@ -99,11 +100,17 @@ describe('FlagSnapshotResolver', () => {
       flags.fingerprint.mockRejectedValueOnce(new Error('down again'));
       await poll();
 
-      expect(warn).toHaveBeenCalledTimes(2);
+      const stale = 'Feature flag snapshot could not be refreshed; serving the last good one';
+      expect(warn.mock.calls).toStrictEqual([
+        [{ message: stale, error: 'down' }],
+        [{ message: stale, error: 'down again' }],
+      ]);
+      expect(log.mock.calls).toStrictEqual([[{ message: 'Feature flag snapshot recovered' }]]);
     } finally {
       resolver.onModuleDestroy();
       vi.useRealTimers();
       warn.mockRestore();
+      log.mockRestore();
     }
   });
 

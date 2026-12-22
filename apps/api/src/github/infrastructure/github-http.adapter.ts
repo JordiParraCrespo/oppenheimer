@@ -4,6 +4,7 @@ import { CacheService } from '@oppenheimer/backend-cache';
 import {
   AppError,
   fetchUpstream,
+  loggedStack,
   type RefusalReader,
   UpstreamLimiter,
 } from '@oppenheimer/backend-core';
@@ -152,7 +153,7 @@ export class GithubHttp {
       // no whole answer, which is never a 4xx no matter what the call site expected.
       this.logger.warn(
         { message: 'GitHub could not be reached', url: pathOf(url) },
-        error instanceof Error ? error.stack : String(error),
+        loggedStack(error),
       );
       throw new GithubUpstreamFailedError({
         detail: 'GitHub could not be reached.',
@@ -174,7 +175,7 @@ export class GithubHttp {
           .catch((error: unknown) =>
             this.logger.warn(
               { message: 'A refused GitHub credential could not be marked', url: pathOf(url) },
-              error instanceof Error ? error.stack : String(error),
+              loggedStack(error),
             ),
           );
       }

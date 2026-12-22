@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { loggedError } from '@oppenheimer/backend-ddd';
 import { Duration } from '../time/duration';
 
 /**
@@ -106,7 +107,7 @@ export class UpstreamPause {
     this.logger.warn({
       message: `Could not ${action} the shared ${this.system} rate-limit pause; holding it in this process only`,
       bucket,
-      error: error instanceof Error ? error.message : String(error),
+      error: loggedError(error),
     });
   }
 

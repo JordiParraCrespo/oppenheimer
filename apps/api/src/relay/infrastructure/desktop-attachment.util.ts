@@ -1,4 +1,5 @@
 import type { Logger } from '@nestjs/common';
+import { loggedError } from '@oppenheimer/backend-core';
 import {
   ATTACH_CLOSE_CODES,
   type AttachServerMessage,
@@ -141,7 +142,7 @@ export class DesktopAttachment {
     } catch (error) {
       this.recheck.logger.warn({
         message: 'could not re-check an open desktop; keeping it',
-        error: String(error),
+        error: loggedError(error),
       });
       return;
     } finally {

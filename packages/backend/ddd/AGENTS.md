@@ -28,6 +28,7 @@ src/
 ├── outbox/
 │   ├── outbox-message.ts       # outbox row types + EntitySchema (outbox_message), TIMESTAMP_COLUMN_TYPE
 │   ├── outbox.service.ts       # transaction() + staging (wakes after commit), SKIP LOCKED leasing, retention delete
+│   ├── outbox-log.ts           # what the outbox reports: one typed event per fault, rows named by id
 │   └── outbox-relay.ts         # coalescing drain loop (wake + poll), publisher contract
 ├── paging/
 │   ├── keyset.ts               # keysetAfter (the row comparison) + keysetPage (limit + 1 → page, next cursor)
