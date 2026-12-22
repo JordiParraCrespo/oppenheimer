@@ -1,12 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { AppError } from '@oppenheimer/backend-core';
 import { IsNull, type Repository } from 'typeorm';
 import { MemberOrmEntity } from '../../organizations/database/member.orm-entity';
 import { TeamOrmEntity } from '../../organizations/database/team.orm-entity';
 import { RoleOrmEntity } from '../../roles/database/role.orm-entity';
 import type { AccessGrantPrincipalType } from '../domain/access-grant.entity';
-import { AccessGrantErrors } from '../domain/access-grant.errors';
+import { AccessGrantPrincipalOutsideOrganizationError } from './access-grant-errors.factory';
 
 /**
  * Confirms the principal named by a grant belongs to the organization.
@@ -32,7 +31,7 @@ export class PrincipalResidencyChecker {
   ): Promise<void> {
     if (await this.exists(organizationId, principalType, principalId)) return;
 
-    throw new AppError(AccessGrantErrors.PRINCIPAL_OUTSIDE_ORGANIZATION, {
+    throw new AccessGrantPrincipalOutsideOrganizationError({
       detail: `${principalType} ${principalId} is not part of this organization`,
     });
   }
