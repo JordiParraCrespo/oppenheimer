@@ -20,19 +20,20 @@ export class ChannelChangesDomainEventHandler {
   async onWhatsapp(
     event: Pick<WhatsappConnectionChangedDomainEvent, 'aggregateId' | 'userId'>,
   ): Promise<void> {
-    await this.bus.publish(
-      { userId: event.userId },
-      { type: 'whatsappAccount.changed', id: event.aggregateId },
-    );
+    await this.changed('whatsappAccount.changed', event);
   }
 
   @OnEvent(GmailConnectionChangedDomainEvent.name)
   async onGmail(
     event: Pick<GmailConnectionChangedDomainEvent, 'aggregateId' | 'userId'>,
   ): Promise<void> {
-    await this.bus.publish(
-      { userId: event.userId },
-      { type: 'gmailConnection.changed', id: event.aggregateId },
-    );
+    await this.changed('gmailConnection.changed', event);
+  }
+
+  private async changed(
+    type: 'whatsappAccount.changed' | 'gmailConnection.changed',
+    event: { aggregateId: string; userId: string },
+  ): Promise<void> {
+    await this.bus.publish({ userId: event.userId }, { type, id: event.aggregateId });
   }
 }
