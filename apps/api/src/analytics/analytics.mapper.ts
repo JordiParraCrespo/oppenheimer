@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { toPageMeta } from '@oppenheimer/backend-core';
 import type { AnalyticsBreakdownGroup } from '@oppenheimer/shared';
+import { roundHalfUp } from '@oppenheimer/shared/decimal';
 import type { SessionLabel } from '../sessions/database/session-analytics.repository.port';
 import type { SessionActivityReport } from '../sessions/domain/session-activity.policy';
 import type { AnalyticsBreakdownPage } from './domain/analytics-breakdown.policy';
@@ -75,9 +76,12 @@ export interface SessionBreakdownSourcesForResponse {
   taskTitles: ReadonlyMap<string, string>;
 }
 
+/** The plan's percents, split and summed as floats, so rounded as floats. */
 const round2 = (value: number) => Math.round(value * 100) / 100;
 const round4 = (value: number) => Math.round(value * 10_000) / 10_000;
-const cents = (value: number | null) => (value === null ? null : round2(value));
+/** Dollars to cents, on the decimal: the domain's sums are exact, so a half cent is one. */
+const toCents = (value: number) => roundHalfUp(value, 2);
+const cents = (value: number | null) => (value === null ? null : toCents(value));
 const seconds = (value: number | null) => (value === null ? null : Math.round(value));
 
 /** Analytics' measured rows, as the response the Analytics screen draws. */
@@ -97,14 +101,16 @@ export class AnalyticsMapper {
     dto.openByDay = period.openByDay;
     dto.attendedByDay = period.attendedByDay;
     dto.tokensByDay = period.tokensByDay;
-    dto.costByDay = period.costByDay.map(round2);
+    dto.costByDay = period.costByDay.map(toCents);
     dto.messagesByHour = period.messagesByHour;
     dto.unpricedModels = period.unpricedModels;
     dto.models = period.models.map((model) => ({
       ...model,
       costUsd: cents(model.costUsd),
-      costByDay: model.costByDay.map(round2),
-      cacheHitByDay: model.cacheHitByDay.map((share) => (share === null ? null : round4(share))),
+      costByDay: model.costByDay.map(toCents),
+      cacheHitByDay: model.cacheHitByDay.map((share) =>
+        share === null ? null : roundHalfUp(share, 4),
+      ),
       sources: {
         sessions: { ...model.sources.sessions, costUsd: cents(model.sources.sessions.costUsd) },
         bots: { ...model.sources.bots, costUsd: cents(model.sources.bots.costUsd) },
@@ -178,7 +184,8 @@ export class AnalyticsMapper {
       answers: report.answers.count,
       answerMedianSeconds: seconds(report.answers.medianSeconds),
       answerP75Seconds: seconds(report.answers.p75Seconds),
-      sessionsPerTask: sources.perTask.value === null ? null : round2(sources.perTask.value),
+      sessionsPerTask:
+        sources.perTask.value === null ? null : roundHalfUp(sources.perTask.value, 2),
       tasks: sources.perTask.tasks,
     });
     dto.workingByDay = report.workingByDay.map(Math.round);
@@ -235,14 +242,14 @@ export class AnalyticsMapper {
     dto.restarts = group.restarts;
     dto.pullsFollowed = group.pullsFollowed;
     dto.attendedSeconds = group.attendedSeconds;
-    dto.costUsd = group.costUsd === null ? null : round2(group.costUsd);
+    dto.costUsd = cents(group.costUsd);
     return dto;
   }
 
   private toSource(figures: AnalyticsSourceFigures): AnalyticsSourceFiguresDto {
     return Object.assign(new AnalyticsSourceFiguresDto(), figures, {
       costUsd: cents(figures.costUsd),
-      costByDay: figures.costByDay.map(round2),
+      costByDay: figures.costByDay.map(toCents),
     });
   }
 
@@ -251,7 +258,7 @@ export class AnalyticsMapper {
     dto.attendedSeconds = totals.attendedSeconds;
     dto.openSeconds = totals.openSeconds;
     dto.tokens = totals.tokens;
-    dto.costUsd = totals.costUsd === null ? null : round2(totals.costUsd);
+    dto.costUsd = cents(totals.costUsd);
     dto.unpricedTokens = totals.unpricedTokens;
     dto.fiveHourPercent = totals.fiveHourPercent === null ? null : round4(totals.fiveHourPercent);
     dto.sevenDayPercent = totals.sevenDayPercent === null ? null : round4(totals.sevenDayPercent);
