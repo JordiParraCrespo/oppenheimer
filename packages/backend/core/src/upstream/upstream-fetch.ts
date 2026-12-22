@@ -68,6 +68,7 @@ export async function fetchUpstream(
   init: Omit<RequestInit, 'signal'>,
   limits: UpstreamFetchLimits,
 ): Promise<UpstreamAnswer> {
+  refuseUnsendable(url, init.headers);
   const deadline = AbortSignal.timeout(limits.timeoutMs);
   const signal = limits.signal ? AbortSignal.any([limits.signal, deadline]) : deadline;
   const send = limits.fetch ?? globalThis.fetch;
@@ -77,6 +78,23 @@ export async function fetchUpstream(
     response.headers,
     await readBody(response, limits.maxBytes),
   );
+}
+
+/**
+ * What `fetch` itself refuses to send, refused here first: its own error
+ * quotes the header or the URL whole, and an adapter's error is logged and
+ * told to the caller, a malformed key included.
+ */
+function refuseUnsendable(url: string | URL, headers: RequestInit['headers']): void {
+  const address = String(url);
+  if (!URL.canParse(address)) throw new TypeError('the address is not a valid URL');
+  const { username, password } = new URL(address);
+  if (username || password) throw new TypeError('the address carries credentials');
+  try {
+    new Headers(headers);
+  } catch {
+    throw new TypeError('a request header holds a character that cannot be sent');
+  }
 }
 
 /** The body up to `maxBytes`; past it, or announced past it, the rest is cancelled, which frees the connection. */

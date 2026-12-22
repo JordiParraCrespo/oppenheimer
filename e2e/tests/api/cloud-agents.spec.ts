@@ -146,6 +146,25 @@ test.describe('Cloud sessions', () => {
     expect(session.cloud.url).toContain(`bc-${session.id}`);
   });
 
+  test('a request edited after a lost launch starts its own agent under the same key', async () => {
+    const owner = await provisionedUser('cloud-edited');
+    const { body } = await ready(owner.api);
+    const headers = { 'Idempotency-Key': crypto.randomUUID() };
+    const lost = await owner.api.post('/api/v1/sessions/cloud', {
+      data: body(`${DROP_MARKER} ${PROMPT}`),
+      headers,
+    });
+    expect(lost.status()).toBe(502);
+
+    const edited = await owner.api.post('/api/v1/sessions/cloud', {
+      data: body('Write the changelog instead'),
+      headers,
+    });
+    expect(edited.status(), await edited.text()).toBe(201);
+    // The stub names an agent from its prompt, so this is the edited one's agent.
+    expect(await edited.json()).toMatchObject({ name: expect.stringContaining('changelog') });
+  });
+
   test('refuses what only a host has, and closes at once', async () => {
     const owner = await provisionedUser('cloud-host-only');
     const { body } = await ready(owner.api);

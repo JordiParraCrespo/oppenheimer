@@ -1,5 +1,6 @@
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { inspect } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ErrorDefinition } from '../../errors/app.error';
 import { fetchUpstream } from '../upstream-fetch';
@@ -144,6 +145,21 @@ describe('fetchUpstream', () => {
 
 describe('fetchUpstream inside the limiter', () => {
   const OPTIONS = { maxInFlight: 1, maxQueued: 10, maxWaitMs: 1_000 };
+
+  // What breaks this: `fetch`'s own refusal let through, which quotes the key whole into the log.
+  it('refuses a malformed header or address without repeating the secret in it', async () => {
+    const refusals = [
+      fetchUpstream(url, { headers: { authorization: 'Bearer top\nsecret' } }, LIMITS),
+      fetchUpstream(url.replace('http://', 'http://user:secret@'), {}, LIMITS),
+      fetchUpstream('secret', {}, LIMITS),
+    ];
+    for (const refusal of refusals) {
+      const error = await refusal.catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(TypeError);
+      expect(inspect(error)).not.toContain('secret');
+    }
+    expect(requests).toBe(0);
+  });
 
   // What breaks this: a rate refusal lost because its body stalled, so the next call goes out.
   it('pauses on a refusal for rate whose body never ends', async () => {
