@@ -1,3 +1,4 @@
+import { ProjectEntity } from '@oppenheimer/frontend-consumer';
 import { projectEntity, sessionEntity } from '@oppenheimer/frontend-consumer/testing';
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -77,10 +78,15 @@ describe('useSessionMenuWrites', () => {
   });
 
   it('names the project a move landed in, not a later pick', () => {
-    walked.projects = [projectEntity('Console')];
+    const { createdAt } = session;
+    // Named apart from its id, and not the first the walk holds.
+    walked.projects = [
+      projectEntity('Relay'),
+      new ProjectEntity('p2', 'Console', 'console', false, null, null, [], createdAt, createdAt),
+    ];
     const { menu } = writes();
     menu.pickProject(projectEntity('Runner'));
-    settle.move.onSuccess(session, { projectId: 'Console' });
+    settle.move.onSuccess(session, { projectId: 'p2' });
 
     expect(notifySuccess).toHaveBeenCalledWith('sessionMoved', {
       name: 'Fix login',
@@ -117,7 +123,10 @@ describe('useSessionMenuWrites', () => {
     settle.hide.onSuccess(session, { hidden: true });
     settle.hide.onSuccess(session, { hidden: false });
 
-    expect(notifySuccess.mock.calls.map(([key]) => key)).toEqual(['sessionHidden', 'sessionShown']);
+    expect(notifySuccess.mock.calls).toEqual([
+      ['sessionHidden', { name: 'Fix login' }],
+      ['sessionShown', { name: 'Fix login' }],
+    ]);
     expect(onWrite.mock.calls).toEqual([[null], [null]]);
   });
 });

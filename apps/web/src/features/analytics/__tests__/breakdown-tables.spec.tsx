@@ -1,9 +1,9 @@
-import type {
-  AnalyticsBreakdownRow,
+import {
+  type AnalyticsBreakdownRow,
   ProjectEntity,
-  SessionAnalyticsBreakdownRow,
+  type SessionAnalyticsBreakdownRow,
 } from '@oppenheimer/frontend-consumer';
-import { projectEntity } from '@oppenheimer/frontend-consumer/testing';
+import { AppError } from '@oppenheimer/frontend-core';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -24,6 +24,7 @@ vi.mock('react-i18next', () => ({
 const reads = vi.hoisted(() => ({
   group: 'projects' as 'projects' | 'sessions',
   rows: [] as unknown[],
+  rowsError: null as Error | null,
   projects: undefined as unknown[] | undefined,
   projectsError: null as Error | null,
   refetchProjects: vi.fn(),
@@ -32,7 +33,7 @@ const reads = vi.hoisted(() => ({
 vi.mock('@oppenheimer/frontend-consumer/react', () => {
   const page = () => ({
     data: { rows: reads.rows, total: reads.rows.length, page: 1, limit: 20, pages: 1 },
-    error: null,
+    error: reads.rowsError,
   });
   return {
     useSuspenseAnalyticsBreakdown: page,
@@ -64,7 +65,13 @@ vi.mock('@tanstack/react-router', async (original) => ({
 
 afterEach(() => {
   cleanup();
-  Object.assign(reads, { group: 'projects', rows: [], projects: undefined, projectsError: null });
+  Object.assign(reads, {
+    group: 'projects',
+    rows: [],
+    rowsError: null,
+    projects: undefined,
+    projectsError: null,
+  });
   reads.refetchProjects.mockReset();
 });
 
@@ -85,6 +92,9 @@ const figures: Omit<AnalyticsBreakdownRow & SessionAnalyticsBreakdownRow, 'id' |
   sevenDayPercent: null,
   toolCalls: 2,
 };
+const NOON = new Date('2026-12-01T12:00:00Z');
+/** Named apart from its id, so a table that drew the id would show. */
+const CONSOLE = new ProjectEntity('p1', 'Console', 'console', false, null, null, [], NOON, NOON);
 const row = (id: string, name: string | null = null) => ({ ...figures, id, name });
 
 describe.each([
@@ -92,7 +102,7 @@ describe.each([
   ['Sessions', SessionsBreakdownTable, 'analytics.sessions.breakdown'],
 ])('the breakdown table of the %s tab', (_tab, Table, copy) => {
   it.each([
-    ['over its rows', [row('Console')]],
+    ['over its rows', [row('p1')]],
     ['with no rows', []],
   ])('says the project names failed %s, and reads them again on Retry', (_label, rows) => {
     reads.rows = rows;
@@ -100,18 +110,36 @@ describe.each([
     render(<Table locale="en" />);
 
     expect(screen.getByRole('alert')).toBeTruthy();
+    // Unread is not nameless.
+    expect(screen.queryByText(`${copy}.unnamedProject`)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
     expect(reads.refetchProjects).toHaveBeenCalledOnce();
   });
 
   it('names each project row from the list, and says which have no name', () => {
-    reads.rows = [row('Console'), row('gone')];
-    reads.projects = [projectEntity('Console')];
+    reads.rows = [row('p1'), row('gone')];
+    reads.projects = [CONSOLE];
     render(<Table locale="en" />);
 
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByText('Console')).toBeTruthy();
     expect(screen.getByText(`${copy}.unnamedProject`)).toBeTruthy();
+  });
+
+  it('leaves the project rows unnamed while their names load, not called nameless', () => {
+    reads.rows = [row('p1')];
+    render(<Table locale="en" />);
+    expect(screen.queryByText(`${copy}.unnamedProject`)).toBeNull();
+  });
+
+  it('says a page that could not be read again, over the rows it still has', () => {
+    reads.rows = [row('p1')];
+    reads.projects = [CONSOLE];
+    reads.rowsError = new AppError({ code: '', message: 'unread' }, { status: 500 });
+    render(<Table locale="en" />);
+
+    expect(screen.getByRole('alert').textContent).toContain(`${copy}.loadFailed`);
+    expect(screen.getByText('Console')).toBeTruthy();
   });
 
   it('links each session row, and says nothing of project names it does not show', () => {

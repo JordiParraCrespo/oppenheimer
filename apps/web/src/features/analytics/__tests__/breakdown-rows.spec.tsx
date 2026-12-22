@@ -1,3 +1,4 @@
+import { AppError } from '@oppenheimer/frontend-core';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -16,27 +17,35 @@ vi.mock('react-i18next', () => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ params, children }: { params: { sessionId: string }; children: ReactNode }) => (
-    <a href={`/sessions/${params.sessionId}`}>{children}</a>
-  ),
+  Link: ({
+    to,
+    params,
+    children,
+  }: {
+    to: string;
+    params: { sessionId: string };
+    children: ReactNode;
+  }) => <a href={to.replace('$sessionId', params.sessionId)}>{children}</a>,
 }));
 
 afterEach(cleanup);
 
 describe('ProjectNamesFailure', () => {
-  const failure = (group: 'projects' | 'sessions', onRetry = vi.fn()) =>
-    render(<ProjectNamesFailure group={group} error={new Error('offline')} onRetry={onRetry} />);
+  // Answered, with nothing of its own to say: the alert says what the table is missing.
+  const unread = new AppError({ code: '', message: 'unread' }, { status: 500 });
+  const failure = (group: 'projects' | 'tasks' | 'sessions', onRetry = vi.fn()) =>
+    render(<ProjectNamesFailure group={group} error={unread} onRetry={onRetry} />);
 
   it('says the project names failed and reads them again', () => {
     const retry = vi.fn();
     failure('projects', retry);
-    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain('analytics.breakdown.namesFailed');
     fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
     expect(retry).toHaveBeenCalledOnce();
   });
 
-  it('keeps quiet about them while the rows are not projects', () => {
-    failure('sessions');
+  it.each(['sessions', 'tasks'] as const)('keeps quiet about them over %s', (group) => {
+    failure(group);
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
