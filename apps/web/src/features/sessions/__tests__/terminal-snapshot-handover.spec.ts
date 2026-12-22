@@ -1,5 +1,6 @@
 import type { SessionStream } from '@oppenheimer/frontend-consumer';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { ResizeObserverStub } from '@/__tests__/support/resize-observer';
 import { mountSessionTerminal } from '../lib/terminal-runtime';
 
 /**
@@ -70,10 +71,7 @@ vi.mock('../lib/terminal-echo', () => ({
 }));
 
 beforeAll(() => {
-  globalThis.ResizeObserver ??= class {
-    observe() {}
-    disconnect() {}
-  } as unknown as typeof ResizeObserver;
+  vi.stubGlobal('ResizeObserver', ResizeObserverStub);
 });
 
 function streamWithData() {

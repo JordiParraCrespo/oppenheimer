@@ -1,26 +1,27 @@
+import { DataSource, type ObjectLiteral } from 'typeorm';
 import { describe, expect, it } from 'vitest';
 import { defineResource } from '../registry/resource-definition';
 import type { AccessScope } from './access-scope';
 import { applyAccessScope } from './apply-access-scope';
 
 /**
- * A stand-in for TypeORM's `SelectQueryBuilder` that records the clauses it was
- * handed. The unit under test only ever calls `andWhere`, so exercising it
+ * TypeORM's own `SelectQueryBuilder`, with no connection behind it, recording
+ * the clauses it was handed instead of building SQL from them. The unit under test only ever calls `andWhere`, so exercising it
  * against a fake keeps these tests free of a database while still asserting the
  * exact SQL fragments and parameters produced.
  */
 function fakeQueryBuilder(alias = 'project') {
   const calls: { clause: string; parameters?: Record<string, unknown> }[] = [];
-  const qb = {
-    alias,
+  const builder = new DataSource({ type: 'postgres' })
+    .createQueryBuilder()
+    .from<ObjectLiteral>('records', alias);
+  return Object.assign(builder, {
     andWhere(clause: string, parameters?: Record<string, unknown>) {
       calls.push({ clause, parameters });
-      return qb;
+      return builder;
     },
     calls,
-  };
-  // biome-ignore lint/suspicious/noExplicitAny: a structural test double for the query builder
-  return qb as any;
+  });
 }
 
 const TeamScoped = defineResource({

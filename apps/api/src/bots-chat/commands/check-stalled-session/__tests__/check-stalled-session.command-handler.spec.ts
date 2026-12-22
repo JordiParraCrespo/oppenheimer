@@ -6,20 +6,27 @@
  * was so the task's end still wakes the bot. The decision table is
  * `bot-subscription.policy.spec.ts`.
  */
-import type { QueryBus } from '@nestjs/cqrs';
+
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
-import type { BotEntity } from '../../../../bots/domain/bot.entity';
+import type { SessionPlace } from '@oppenheimer/shared';
+import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
+import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
+import type { TurnState } from '../../../../sessions/domain/session-turn.policy';
 import { SessionErrors } from '../../../../sessions/domain/sessions.errors';
 import type { WorkSessionEntity } from '../../../../sessions/domain/work-session.entity';
 import {
   botStreamFake,
   botSubscriptionRepositoryFake,
   botTurnRepositoryFake,
-  watchUnexpectedCalls,
 } from '../../../__tests__/bot-chat-ports.spec-support';
+import { sessionOf, sessionTurnOf } from '../../../__tests__/bot-entities.spec-support';
+import {
+  botModelAccessResolverFake,
+  botOwnerScopeResolverFake,
+} from '../../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
-import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
 import { BotSubscriptionSubjectResolver } from '../../../application/bot-subscription-subject.resolver';
 import { BotSubscriptionMapper } from '../../../bot-subscription.mapper';
 import { activityMarkOf, type LookState } from '../../../domain/bot-session-look.policy';
@@ -39,6 +46,7 @@ function subscription(): BotSubscriptionEntity {
       botId: 'bot-1',
       resourceKind: 'session',
       resourceId: 'session-1',
+      pullRequest: null,
       originTurnId: 'turn-0',
       purpose: null,
       until: 'task',
@@ -56,22 +64,17 @@ function subscription(): BotSubscriptionEntity {
   });
 }
 
-function session(state: string, observedWorking: boolean) {
-  return {
-    id: 'session-1',
+/** The bot's task in its session, in `state`. */
+function session(
+  state: TurnState,
+  observedWorking: boolean,
+  place: SessionPlace = 'worktree',
+): WorkSessionEntity {
+  return sessionOf({
     name: 'Bot ordering',
-    isResolved: false,
-    place: 'host',
-    latestTurn: {
-      seq: 1,
-      state,
-      observedWorking,
-      drive: 'interactive',
-      prompt: 'Make bots reorderable',
-      result: null,
-      failureDetail: null,
-    },
-  } as unknown as WorkSessionEntity;
+    place,
+    latestTurn: { ...sessionTurnOf(1, state), prompt: 'Make bots reorderable', observedWorking },
+  });
 }
 
 function setup(options: {
@@ -96,15 +99,8 @@ function setup(options: {
   );
   const stream = watched(botStreamFake({ publish: async () => undefined }));
   const checks = { schedule: vi.fn<BotStallChecksPort['schedule']>(async () => undefined) };
-  const bot = {
-    id: 'bot-1',
-    createdByUserId: 'owner-1',
-    provider: 'anthropic',
-    model: 'claude-sonnet-5-5',
-    effort: null,
-  };
   const access = {
-    findBot: vi.fn<BotModelAccessResolver['findBot']>(async () => bot as unknown as BotEntity),
+    findBot: vi.fn<BotModelAccessResolver['findBot']>(async () => storedBot()),
   };
   const owners = { resolve: vi.fn(async () => owner) };
   const queries = {
@@ -119,9 +115,9 @@ function setup(options: {
     turns,
     stream,
     new BotSubscriptionSubjectResolver(
-      access as unknown as BotModelAccessResolver,
-      owners as unknown as BotOwnerScopeResolver,
-      queries as unknown as QueryBus,
+      botModelAccessResolverFake(access),
+      botOwnerScopeResolverFake(owners),
+      queryBusFake(queries.execute),
     ),
     new BotSubscriptionMapper(),
     checks,
@@ -157,7 +153,10 @@ describe('CheckStalledSessionCommandHandler', () => {
   });
 
   it('wakes the bot when the agent started and was never seen working', async () => {
-    const { turns, run } = setup({ read: session('in_progress', false) });
+    // An exception, and a gap in the rule: `stallReasonOf` reads the screen only
+    // where the place is `host`, which no stored session's is (`SESSION_PLACES`).
+    const onHost = 'host' as never;
+    const { turns, run } = setup({ read: session('in_progress', false, onHost) });
     await run();
     expect(turns.enqueueOnce.mock.calls[0][1].content).toContain(
       'its agent has not been seen working',

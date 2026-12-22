@@ -1,10 +1,10 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { defineAbilitiesFromPermissions, type PermissionDefinition } from '@oppenheimer/shared';
 import { None } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
-import type { AbilityFactory } from '../../../application/ability.factory';
+import { commandBusFake, queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { abilityFactoryFake } from '../../../__tests__/roles-collaborators.spec-support';
+import { roleRepositoryFake } from '../../../__tests__/roles-ports.spec-support';
 import { RoleGrantPolicy } from '../../../application/role-grant.policy';
-import type { RoleRepositoryPort } from '../../../database/role.repository.port';
 import type { RoleEntity } from '../../../domain/role.entity';
 import { RoleErrors } from '../../../domain/role.errors';
 import { RoleMapper } from '../../../roles.mapper';
@@ -28,10 +28,12 @@ describe('CreateRoleHttpController with no active organization', () => {
       insert: vi.fn().mockResolvedValue(undefined),
     };
     const handler = new CreateRoleCommandHandler(
-      repo as unknown as RoleRepositoryPort,
-      new RoleGrantPolicy({
-        createForUser: vi.fn().mockResolvedValue(ability),
-      } as unknown as AbilityFactory),
+      roleRepositoryFake(repo),
+      new RoleGrantPolicy(
+        abilityFactoryFake({
+          createForUser: vi.fn().mockResolvedValue(ability),
+        }),
+      ),
     );
     const commandBus = {
       execute: vi.fn((command: CreateRoleCommand) => handler.execute(command)),
@@ -40,12 +42,12 @@ describe('CreateRoleHttpController with no active organization', () => {
       execute: vi.fn(async () => vi.mocked(repo.insert).mock.calls[0]?.[0] as RoleEntity),
     };
     const controller = new CreateRoleHttpController(
-      commandBus as unknown as CommandBus,
-      queryBus as unknown as QueryBus,
+      commandBusFake(commandBus.execute),
+      queryBusFake(queryBus.execute),
       new RoleMapper(),
     );
     // What the guards leave on the request: the caller's ability, and no tenant.
-    const request = { ability, tenant: { organizationId: null } } as never;
+    const request = { headers: {}, ability, tenant: { organizationId: null } };
     const create = () =>
       controller.create({ name: 'auditor', permissions: [] }, { id: 'user-1' }, request);
     return { repo, commandBus, create };

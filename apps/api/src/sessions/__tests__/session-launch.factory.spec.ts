@@ -2,24 +2,24 @@
  * The launch spec carries the session's creator as its git author, read through
  * the users module's port; the relay dispatch spec covers the frame.
  */
+
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { workspaceLookupFake } from '../../organizations/__tests__/organizations-ports.spec-support';
+import { userRepositoryFake } from '../../users/__tests__/users-ports.spec-support';
 import type { UserRepositoryPort } from '../../users/database/user.repository.port';
 import { UserEntity } from '../../users/domain/user.entity';
 import { Email } from '../../users/domain/value-objects/email.value-object';
-import type { CloudTaskFactory } from '../application/cloud-task.factory';
+import { CloudTaskFactory } from '../application/cloud-task.factory';
 import { SessionLaunchSpecFactory } from '../application/session-launch.factory';
-import type { SessionLaunchCredentials } from '../application/session-launch-credentials.resolver';
-import type { WorkSessionEntity } from '../domain/work-session.entity';
-import { userRepositoryFake } from './session-repository.spec-support';
+import { storedSession } from './session-rows.spec-support';
+import { sessionLaunchCredentialsFake } from './sessions-collaborators.spec-support';
+import { cloudFilesFake } from './sessions-ports.spec-support';
 
-const session = {
+const session = storedSession('session-1', {
   organizationId: '7d2e1c8f-3e4b-4a6c-9f0d-1b2c3d4e5f6a',
   createdByUserId: 'user-b',
-  place: 'worktree',
-  slug: 'bold-otter-3f9a7k',
-  branch: 'oppenheimer/bold-otter-3f9a7k',
-} as unknown as WorkSessionEntity;
+});
 
 function creator(): UserEntity {
   return UserEntity.create({
@@ -43,9 +43,9 @@ function creator(): UserEntity {
 
 function factory(users: UserRepositoryPort): SessionLaunchSpecFactory {
   return new SessionLaunchSpecFactory(
-    { slugOf: vi.fn().mockResolvedValue('jordi'), isMember: vi.fn(), ownedBy: vi.fn() },
-    { for: vi.fn().mockResolvedValue({}) } as unknown as SessionLaunchCredentials,
-    { forLaunch: vi.fn().mockResolvedValue({}) } as unknown as CloudTaskFactory,
+    workspaceLookupFake({ slugOf: async () => 'jordi' }),
+    sessionLaunchCredentialsFake({ for: vi.fn().mockResolvedValue({}) }),
+    new CloudTaskFactory(cloudFilesFake()),
     users,
   );
 }

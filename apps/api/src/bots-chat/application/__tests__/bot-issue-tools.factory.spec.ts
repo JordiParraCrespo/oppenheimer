@@ -1,6 +1,6 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { AddIssueCommentCommand } from '../../../github/commands/add-issue-comment/add-issue-comment.command';
 import { CreateIssueCommand } from '../../../github/commands/create-issue/create-issue.command';
 import { GithubErrors } from '../../../github/domain/github.errors';
@@ -44,7 +44,10 @@ const issue = (number: number, overrides: Record<string, unknown> = {}) => ({
 function setup(permission: BotToolContext['permission'], answer: (query: unknown) => unknown) {
   const queryBus = { execute: vi.fn(async (query: unknown) => answer(query)) };
   const commandBus = {
-    execute: vi.fn(async () => ({ number: 9, htmlUrl: 'https://github.com/acme/api/issues/9' })),
+    execute: vi.fn(async (_command: unknown) => ({
+      number: 9,
+      htmlUrl: 'https://github.com/acme/api/issues/9',
+    })),
   };
   const approvals = {
     request: vi.fn<BotApprovalRequesterPort['request']>(async () => ({
@@ -56,6 +59,7 @@ function setup(permission: BotToolContext['permission'], answer: (query: unknown
     owner,
     organizationId: 'org-1',
     botId: 'bot-1',
+    conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
     timeZone: 'UTC',
@@ -63,10 +67,11 @@ function setup(permission: BotToolContext['permission'], answer: (query: unknown
     permissions: NO_PERMISSIONS,
     approvals,
     budget: new BotTurnBudget(),
+    credentialScopes: null,
   };
   const factory = new BotIssueToolsFactory(
-    queryBus as unknown as QueryBus,
-    commandBus as unknown as CommandBus,
+    queryBusFake(queryBus.execute),
+    commandBusFake(commandBus.execute),
   );
   const call = (name: string, input: unknown) => {
     const found = factory.definitions().find((definition) => definition.name === name);
@@ -74,7 +79,7 @@ function setup(permission: BotToolContext['permission'], answer: (query: unknown
     return found.bind(context).run(input, { signal: new AbortController().signal });
   };
   const queries = () => queryBus.execute.mock.calls.map(([query]) => query);
-  const commands = () => commandBus.execute.mock.calls.map(([command]) => command as unknown);
+  const commands = () => commandBus.execute.mock.calls.map(([command]) => command);
   return { call, approvals, queries, commands };
 }
 

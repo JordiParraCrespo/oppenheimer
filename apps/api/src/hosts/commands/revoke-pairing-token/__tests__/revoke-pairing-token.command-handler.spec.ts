@@ -1,6 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { hostPairingTokenRepositoryFake } from '../../../__tests__/hosts-ports.spec-support';
 import type { HostPairingTokenRepositoryPort } from '../../../database/host-pairing-token.repository.port';
 import { HostPairingTokenEntity } from '../../../domain/host-pairing-token.entity';
 import { RevokePairingTokenCommand } from '../revoke-pairing-token.command';
@@ -44,7 +45,7 @@ describe('RevokePairingTokenCommandHandler', () => {
       findOneById: vi.fn().mockResolvedValue(Some(token())),
       save: vi.fn(async (entity) => entity),
     };
-    handler = new RevokePairingTokenCommandHandler(tokens as HostPairingTokenRepositoryPort);
+    handler = new RevokePairingTokenCommandHandler(hostPairingTokenRepositoryFake(tokens));
   });
 
   const command = () => new RevokePairingTokenCommand({ scope: scope(), tokenId: 'token-1' });

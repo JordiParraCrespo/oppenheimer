@@ -1,9 +1,10 @@
-import type { ConfigService } from '@nestjs/config';
-import type { CommandBus } from '@nestjs/cqrs';
-import type { WatchedSubjectsPort } from '../../../../inbound-events/application/watched-subjects.port';
+import { ConfigService } from '@nestjs/config';
+import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { watchedSubjectsFake } from '../../../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import type { ReceiveInboundDeliveryCommand } from '../../../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
 import type { WatchedSubject } from '../../../../inbound-events/domain/watched-subject.types';
-import type { GmailCallResolver } from '../../../application/gmail-call.resolver';
+import { gmailCallResolverFake } from '../../../__tests__/mail-collaborators.spec-support';
+import { gmailConnectionRepositoryFake } from '../../../__tests__/mail-ports.spec-support';
 import { MailTrackResolver } from '../../../application/mail-track.resolver';
 import { MailWatchResolver } from '../../../application/mail-watch.resolver';
 import type { GmailConnectionRepositoryPort } from '../../../database/gmail-connection.repository.port';
@@ -35,10 +36,7 @@ const CONFIG: Record<string, string> = {
   'oauth.google.clientSecret': 'secret',
   'app.frontendUrl': 'https://console.example.test',
 };
-const config = {
-  get: (key: string) => CONFIG[key],
-  getOrThrow: (key: string) => CONFIG[key],
-} as unknown as ConfigService;
+const config = new ConfigService(CONFIG);
 
 const NOW = new Date('2026-12-21T12:00:00Z');
 const LATE = 'late';
@@ -125,8 +123,8 @@ function setup(subject: Omit<WatchedSubject, 'organizationId' | 'subjectRef'>) {
     historyId: '100',
   });
   const gateway = new GmailGateway(config);
-  const call = {
-    call: async (_c: GmailConnectionEntity, run: (p: unknown, g: unknown) => unknown) => {
+  const call = gmailCallResolverFake({
+    call: async (_connection, run) => {
       try {
         return await run(gateway, { connectionId: connection.id, refreshToken: '1//ana' });
       } catch (error) {
@@ -135,7 +133,7 @@ function setup(subject: Omit<WatchedSubject, 'organizationId' | 'subjectRef'>) {
         throw error;
       }
     },
-  } as unknown as GmailCallResolver;
+  });
   const marks: string[] = [];
   const failures: string[] = [];
   const connections: Pick<
@@ -174,22 +172,20 @@ function setup(subject: Omit<WatchedSubject, 'organizationId' | 'subjectRef'>) {
     },
   };
   const delivered: ReceiveInboundDeliveryCommand[] = [];
-  const bus = {
-    execute: async (command: ReceiveInboundDeliveryCommand) => {
-      delivered.push(command);
-    },
-  } as unknown as CommandBus;
-  const subjects: WatchedSubjectsPort = {
+  const bus = commandBusFake(async (command: ReceiveInboundDeliveryCommand) => {
+    delivered.push(command);
+  });
+  const subjects = watchedSubjectsFake({
     findWatchedSubjects: async () => [
       { organizationId: 'org-1', subjectRef: connection.id, ...subject },
     ],
-  };
+  });
   const handler = new PollWatchedMailCommandHandler(
     subjects,
     bus,
     new MailWatchResolver(call),
     new MailTrackResolver(call, bus, states),
-    connections as GmailConnectionRepositoryPort,
+    gmailConnectionRepositoryFake(connections),
   );
   const poll = () => handler.execute(new PollWatchedMailCommand({ now: NOW }));
   return { poll, gmail, marks, failures, delivered, ledger };

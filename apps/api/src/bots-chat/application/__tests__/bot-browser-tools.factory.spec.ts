@@ -1,6 +1,6 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { UseHostBrowserCommand } from '../../../sessions/commands/use-host-browser/use-host-browser.command';
 import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
@@ -59,8 +59,8 @@ function setup(
     }),
   };
   const tool = new BotBrowserToolsFactory(
-    commandBus as unknown as CommandBus,
-    new BotHostTargetResolver(queryBus as unknown as QueryBus),
+    commandBusFake(commandBus.execute),
+    new BotHostTargetResolver(queryBusFake(queryBus.execute)),
   )
     .definitions()
     .find((definition) => definition.name === name);

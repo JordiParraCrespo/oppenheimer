@@ -1,5 +1,6 @@
 import { DataSource } from 'typeorm';
 import { createTestDatabase } from '../../__tests__/integration-services';
+import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { UserOrmEntity } from '../database/user.orm-entity';
 import { UserRepository } from '../database/user.repository';
 import type { FindUsersParams } from '../database/user.repository.port';
@@ -45,7 +46,7 @@ describe('UserRepository.findUsers pages (integration)', () => {
     users = new UserRepository(
       dataSource.getRepository(UserOrmEntity),
       new UserMapper(),
-      {} as never,
+      outboxServiceFake(),
     );
 
     const rows: Seeded[] = [];

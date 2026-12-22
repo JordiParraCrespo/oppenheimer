@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { botChannelReplyResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { BotTurnEntity } from '../../domain/bot-turn.entity';
 import { whatsappContactTurn, whatsappTurn } from '../../domain/bot-whatsapp-turn.policy';
 import { BotChannelAsItGoesFactory } from '../bot-channel-as-it-goes.factory';
-import type { BotChannelReplyResolver } from '../bot-channel-reply.resolver';
 import { type TranscriptWrite, TurnTranscript } from '../turn-transcript.policy';
 
 /**
@@ -41,11 +41,12 @@ async function setup(turn: BotTurnEntity) {
     send: vi.fn().mockResolvedValue(1),
     started: vi.fn().mockResolvedValue(undefined),
   };
-  const write = await new BotChannelAsItGoesFactory(
-    channel as unknown as BotChannelReplyResolver,
-  ).wrap(turn, async (each) => {
-    stored.push(each);
-  });
+  const write = await new BotChannelAsItGoesFactory(botChannelReplyResolverFake(channel)).wrap(
+    turn,
+    async (each) => {
+      stored.push(each);
+    },
+  );
   const transcript = new TurnTranscript(turn);
   const run = async (events: Parameters<TurnTranscript['apply']>[0][]) => {
     for (const each of events.flatMap((event) => transcript.apply(event))) await write(each);
@@ -93,7 +94,7 @@ describe('BotChannelAsItGoesFactory', () => {
     });
     const write = vi.fn();
     await expect(
-      new BotChannelAsItGoesFactory({} as BotChannelReplyResolver).wrap(turn, write),
+      new BotChannelAsItGoesFactory(botChannelReplyResolverFake()).wrap(turn, write),
     ).resolves.toBe(write);
   });
 
@@ -190,7 +191,7 @@ describe('BotChannelAsItGoesFactory', () => {
     );
     const write = vi.fn();
     await expect(
-      new BotChannelAsItGoesFactory({} as BotChannelReplyResolver).wrap(turn, write),
+      new BotChannelAsItGoesFactory(botChannelReplyResolverFake()).wrap(turn, write),
     ).resolves.toBe(write);
   });
 });

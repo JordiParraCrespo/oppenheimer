@@ -80,6 +80,7 @@ describe('FakeBotEngine', () => {
       inputSchema: {},
       run: async () => ({
         content: 'Started it.',
+        // A value that is no string, which the type forbids and the engine drops.
         data: { sessionId: 's-1', ignored: 7 } as never,
       }),
     };

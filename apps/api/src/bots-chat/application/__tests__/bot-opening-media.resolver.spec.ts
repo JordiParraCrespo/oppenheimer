@@ -9,12 +9,18 @@
  * image `see-whatsapp-image.command-handler.spec.ts`, and the wake that
  * queues them pending is `bot-whatsapp-wake.integration.spec.ts`.
  */
+
 import { randomUUID } from 'node:crypto';
-import type { CommandBus } from '@nestjs/cqrs';
 import { describe, expect, it, vi } from 'vitest';
+import { commandBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { SeeWhatsappImageCommand } from '../../../whatsapp/commands/see-whatsapp-image/see-whatsapp-image.command';
 import { TranscribeWhatsappVoiceNoteCommand } from '../../../whatsapp/commands/transcribe-whatsapp-voice-note/transcribe-whatsapp-voice-note.command';
 import type { WhatsappImageSight } from '../../../whatsapp/domain/whatsapp-image.policy';
+import {
+  botAttachmentFilesFake,
+  botAttachmentRepositoryFake,
+  botMessageRepositoryFake,
+} from '../../__tests__/bot-chat-ports.spec-support';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
 import type { BotAttachmentEntity } from '../../domain/bot-attachment.entity';
@@ -74,9 +80,9 @@ function setup(
   };
   const reader: BotOpeningMediaReaderPort = { kind, read: vi.fn(async () => reading) };
   const resolver = new BotOpeningMediaResolver(
-    messages as BotMessageRepositoryPort,
-    attachments as BotAttachmentRepositoryPort,
-    files as BotAttachmentFilesPort,
+    botMessageRepositoryFake(messages),
+    botAttachmentRepositoryFake(attachments),
+    botAttachmentFilesFake(files),
     [reader],
   );
   return { resolver, messages, attachments, files, reader };
@@ -133,7 +139,7 @@ describe('BotOpeningMediaResolver', () => {
 
     await resolver.read(turn, opening);
 
-    const [stored] = vi.mocked(attachments.insert).mock.calls[0] as [BotAttachmentEntity];
+    const [stored] = vi.mocked(attachments.insert).mock.calls[0];
     expect(stored).toMatchObject({
       uploadedByUserId: null,
       messageId: null,
@@ -166,13 +172,15 @@ describe('BotOpeningMediaResolver', () => {
 
 describe('BotWhatsappVoiceNoteResolver', () => {
   it('asks the whatsapp module to hear the message the turn’s key names', async () => {
-    const commands = { execute: vi.fn(async () => '[voice note, 0:12] Call the bank') };
-    const reader = new BotWhatsappVoiceNoteResolver(commands as unknown as CommandBus);
+    const commands = {
+      execute: vi.fn(async (_command: unknown) => '[voice note, 0:12] Call the bank'),
+    };
+    const reader = new BotWhatsappVoiceNoteResolver(commandBusFake(commands.execute));
     const { turn } = queued('', true);
 
     await expect(reader.read(turn)).resolves.toEqual({ words: '[voice note, 0:12] Call the bank' });
 
-    const [asked] = commands.execute.mock.calls[0] as unknown as [unknown];
+    const [asked] = commands.execute.mock.calls[0];
     expect(asked).toBeInstanceOf(TranscribeWhatsappVoiceNoteCommand);
     expect(asked).toMatchObject({ organizationId, accountId: whatsappAccountId, messageRowId });
   });
@@ -180,8 +188,8 @@ describe('BotWhatsappVoiceNoteResolver', () => {
 
 describe('BotWhatsappImageResolver', () => {
   const seeing = (sight: WhatsappImageSight) => {
-    const commands = { execute: vi.fn(async () => sight) };
-    return { commands, reader: new BotWhatsappImageResolver(commands as unknown as CommandBus) };
+    const commands = { execute: vi.fn(async (_command: unknown) => sight) };
+    return { commands, reader: new BotWhatsappImageResolver(commandBusFake(commands.execute)) };
   };
 
   // What breaks this: the bot answering a photo it was never shown, or the
@@ -195,7 +203,7 @@ describe('BotWhatsappImageResolver', () => {
       words: 'What plant is this?',
       images: [{ data, mimeType: 'image/jpeg', name: 'whatsapp-image.jpg' }],
     });
-    const [asked] = commands.execute.mock.calls[0] as unknown as [unknown];
+    const [asked] = commands.execute.mock.calls[0];
     expect(asked).toBeInstanceOf(SeeWhatsappImageCommand);
     expect(asked).toMatchObject({ organizationId, accountId: whatsappAccountId, messageRowId });
   });

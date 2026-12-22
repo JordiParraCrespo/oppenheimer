@@ -1,11 +1,9 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
+import { pullRequestDirectoryFake } from '../../../github/__tests__/github-ports.spec-support';
 import type { WorkspaceRepository } from '../../../github/application/pull-request-access.port';
-import type { PullRequestDirectoryPort } from '../../../github/application/pull-request-directory.port';
-import type {
-  RepositoryWatch,
-  WatchedRepositoryRepositoryPort,
-} from '../../database/watched-repository.repository.port';
+import { watchedRepositoryRepositoryFake } from '../../__tests__/pull-requests-ports.spec-support';
+import type { RepositoryWatch } from '../../database/watched-repository.repository.port';
 import { WatchedRepositoriesResolver } from '../watched-repositories.resolver';
 
 const SCOPE: AccessScope = {
@@ -30,10 +28,10 @@ const WEB = repository(2, 'acme/xrp-web');
 
 function resolverWith(watches: RepositoryWatch[]) {
   return new WatchedRepositoriesResolver(
-    {
+    pullRequestDirectoryFake({
       repositories: vi.fn().mockResolvedValue([MOBILE, WEB]),
-    } as unknown as PullRequestDirectoryPort,
-    { findOwn: vi.fn().mockResolvedValue(watches) } as unknown as WatchedRepositoryRepositoryPort,
+    }),
+    watchedRepositoryRepositoryFake({ findOwn: vi.fn().mockResolvedValue(watches) }),
   );
 }
 
@@ -59,8 +57,8 @@ describe('WatchedRepositoriesResolver', () => {
   it('answers whether anything is watched without asking GitHub', async () => {
     const repositories = vi.fn().mockResolvedValue([MOBILE, WEB]);
     const resolver = new WatchedRepositoriesResolver(
-      { repositories } as unknown as PullRequestDirectoryPort,
-      { findOwn: vi.fn().mockResolvedValue([]) } as unknown as WatchedRepositoryRepositoryPort,
+      pullRequestDirectoryFake({ repositories }),
+      watchedRepositoryRepositoryFake({ findOwn: vi.fn().mockResolvedValue([]) }),
     );
 
     expect(await resolver.anyWatched(SCOPE)).toBe(false);

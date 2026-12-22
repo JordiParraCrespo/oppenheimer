@@ -1,20 +1,25 @@
 import { Logger } from '@nestjs/common';
-import type { ConfigService } from '@nestjs/config';
-import type { CommandBus } from '@nestjs/cqrs';
+import { ConfigService } from '@nestjs/config';
+import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { SessionErrors } from '../../sessions/domain/sessions.errors';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
-import type { OwnerScopeResolver } from '../application/owner-scope.resolver';
 import { EnforceRunLimitsCommand } from '../commands/enforce-run-limits/enforce-run-limits.command';
 import { EnforceRunLimitsCommandHandler } from '../commands/enforce-run-limits/enforce-run-limits.command-handler';
-import type { AutomationRepositoryPort } from '../database/automation.repository.port';
 import type {
   AutomationRunRepositoryPort,
   LiveRun,
 } from '../database/automation-run.repository.port';
 import type { AutomationSettingsRepositoryPort } from '../database/automation-settings.repository.port';
+import { sessionAutomation } from './automation-rows.spec-support';
+import { ownerScopeResolverFake } from './automations-collaborators.spec-support';
+import {
+  automationRepositoryFake,
+  automationRunRepositoryFake,
+} from './automations-ports.spec-support';
 
 const now = new Date('2026-09-27T10:00:00Z');
 const HOUR = 60 * 60 * 1000;
@@ -30,12 +35,14 @@ function live(runId: string, automationId: string, hoursAgo: number): LiveRun {
 }
 
 function setup(candidates: LiveRun[]) {
-  const findLiveDispatchedBefore = vi.fn(async () => candidates);
-  const runs = { findLiveDispatchedBefore } as unknown as AutomationRunRepositoryPort;
-  const findOneByIdForSystem = vi.fn(async (id: string) =>
-    id === 'gone' ? None : Some({ id, ownerUserId: 'user-1' }),
+  const findLiveDispatchedBefore = vi.fn<AutomationRunRepositoryPort['findLiveDispatchedBefore']>(
+    async () => candidates,
   );
-  const automations = { findOneByIdForSystem } as unknown as AutomationRepositoryPort;
+  const runs = automationRunRepositoryFake({ findLiveDispatchedBefore });
+  const findOneByIdForSystem = vi.fn(async (id: string) =>
+    id === 'gone' ? None : Some(sessionAutomation({}, id)),
+  );
+  const automations = automationRepositoryFake({ findOneByIdForSystem });
   const settings: AutomationSettingsRepositoryPort = {
     find: vi.fn(async () => ({ maxRunSeconds: 60 * 60 })),
     findMany: vi.fn(
@@ -43,11 +50,11 @@ function setup(candidates: LiveRun[]) {
     ),
     upsert: vi.fn(),
   };
-  const config = { get: () => undefined } as unknown as ConfigService;
-  const resolve = vi.fn(async () => ({ userId: 'user-1' }));
-  const owners = { resolve } as unknown as OwnerScopeResolver;
+  const config = new ConfigService({});
+  const resolve = vi.fn(async () => emptyScope('user-1', 'org-1'));
+  const owners = ownerScopeResolverFake({ resolve });
   const execute = vi.fn(async () => undefined);
-  const commandBus = { execute } as unknown as CommandBus;
+  const commandBus = commandBusFake(execute);
   const handler = new EnforceRunLimitsCommandHandler(
     runs,
     automations,
@@ -62,11 +69,7 @@ describe('EnforceRunLimitsCommandHandler', () => {
   it('weighs only runs dispatched since the platform ceiling plus an hour', async () => {
     const { handler, findLiveDispatchedBefore } = setup([]);
     await handler.execute(new EnforceRunLimitsCommand({ now }));
-    const [before, notBefore, batch] = findLiveDispatchedBefore.mock.calls[0] as unknown as [
-      Date,
-      Date,
-      number,
-    ];
+    const [before, notBefore, batch] = findLiveDispatchedBefore.mock.calls[0];
     expect(before.toISOString()).toBe('2026-09-27T09:59:00.000Z');
     // The platform's ceiling is six hours; the grace one more.
     expect(notBefore.toISOString()).toBe('2026-09-27T03:00:00.000Z');

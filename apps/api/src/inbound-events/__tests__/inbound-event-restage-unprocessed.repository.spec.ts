@@ -1,10 +1,12 @@
-import type { OutboxService } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
-import type { DataSource, EntityManager, Repository } from 'typeorm';
+import type { EntityManager } from 'typeorm';
 import { describe, expect, it } from 'vitest';
-import type { InboundEventOrmEntity } from '../database/inbound-event.orm-entity';
+import { dataSourceFake } from '../../__tests__/nest-fakes.spec-support';
+import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
+import { entityManagerFake, ormRepositoryFake } from '../../__tests__/store-fakes.spec-support';
+import { InboundEventOrmEntity } from '../database/inbound-event.orm-entity';
 import { InboundEventRepository } from '../database/inbound-event.repository';
-import type { InboundEventMapper } from '../inbound-event.mapper';
+import { InboundEventMapper } from '../inbound-event.mapper';
 
 /**
  * The same shape trap as the automation sweep: TypeORM answers an
@@ -17,7 +19,7 @@ function harness(
   due: { id: string; source: string; deliveryId: string }[],
 ) {
   const staged: { queue: string; jobName: string; payload: Record<string, unknown> }[] = [];
-  const manager = {
+  const manager = entityManagerFake({
     query: async (sql: string) => {
       if (!/^\s*UPDATE/i.test(sql)) throw new Error(`unexpected statement: ${sql}`);
       // The abandon pass updates the table by name; the restage pass aliases
@@ -25,21 +27,18 @@ function harness(
       const rows = /FROM \(SELECT/i.test(sql) ? due : abandoned;
       return [rows, rows.length];
     },
-  } as unknown as EntityManager;
-  const outbox = {
+  });
+  const outbox = outboxServiceFake({
     transaction: <T>(work: (manager: EntityManager) => Promise<T>) => work(manager),
-    stageJobs: async (
-      _manager: EntityManager,
-      jobs: { queue: string; jobName: string; payload: Record<string, unknown> }[],
-    ) => {
+    stageJobs: async (_manager, jobs) => {
       for (const { queue, jobName, payload } of jobs) staged.push({ queue, jobName, payload });
     },
-  } as unknown as OutboxService;
+  });
   const repository = new InboundEventRepository(
-    {} as DataSource,
-    {} as Repository<InboundEventOrmEntity>,
+    dataSourceFake(),
+    ormRepositoryFake(InboundEventOrmEntity, {}),
     outbox,
-    {} as InboundEventMapper,
+    new InboundEventMapper(),
   );
   return { repository, staged };
 }

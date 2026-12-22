@@ -1,10 +1,14 @@
 import { Logger } from '@nestjs/common';
 import { WHATSAPP_TEXT_MAX_CHARS } from '@oppenheimer/shared/protocol';
-import type { Mock } from 'vitest';
+import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
+import {
+  whatsappDeviceFake,
+  whatsappMessageRepositoryFake,
+} from '../../__tests__/whatsapp-ports.spec-support';
 import type { WhatsappMessageRepositoryPort } from '../../database/whatsapp-message.repository.port';
 import { WhatsappAccountEntity } from '../../domain/whatsapp-account.entity';
 import { WhatsappMessageMapper } from '../../whatsapp-message.mapper';
-import type { WhatsappDevicePort, WhatsappSendOutcome } from '../whatsapp-device.port';
+import type { WhatsappSendOutcome } from '../whatsapp-device.port';
 import { WhatsappReplyResolver } from '../whatsapp-reply.resolver';
 
 /**
@@ -17,20 +21,11 @@ import { WhatsappReplyResolver } from '../whatsapp-reply.resolver';
  * not expect.
  */
 
-const strays: string[] = [];
+const guarded = watchUnexpectedCalls();
 
 afterEach(() => {
   vi.restoreAllMocks();
-  const seen = strays.splice(0);
-  expect(seen, 'calls no case expected').toEqual([]);
 });
-
-function unexpected(call: string): () => never {
-  return () => {
-    strays.push(call);
-    throw new Error(`Unexpected call: ${call}`);
-  };
-}
 
 function account(): WhatsappAccountEntity {
   return WhatsappAccountEntity.link({
@@ -41,46 +36,23 @@ function account(): WhatsappAccountEntity {
   });
 }
 
-function device(outcomes: WhatsappSendOutcome[]): WhatsappDevicePort & {
-  send: Mock<WhatsappDevicePort['send']>;
-  sendVoice: Mock<WhatsappDevicePort['sendVoice']>;
-} {
-  const next = (call: string) => {
-    const outcome = outcomes.shift();
-    if (!outcome) return unexpected(`${call} past the outcomes given`)();
-    return outcome;
-  };
-  return {
-    reach: unexpected('device.reach'),
-    link: unexpected('device.link'),
-    unlink: unexpected('device.unlink'),
-    send: vi.fn<WhatsappDevicePort['send']>(async () => next('device.send')),
-    sendVoice: vi.fn<WhatsappDevicePort['sendVoice']>(async () => next('device.sendVoice')),
-    react: unexpected('device.react'),
-    voiceNote: unexpected('device.voiceNote'),
-    image: unexpected('device.image'),
-  };
+function device(outcomes: WhatsappSendOutcome[]) {
+  // A call past the outcomes given reaches this one, and is as unplanned as any other.
+  const spent = guarded(whatsappDeviceFake());
+  return guarded(
+    whatsappDeviceFake({
+      send: async (...call) => outcomes.shift() ?? spent.send(...call),
+      sendVoice: async (...call) => outcomes.shift() ?? spent.sendVoice(...call),
+    }),
+  );
 }
 
-function messages(): WhatsappMessageRepositoryPort & {
-  recordBotSend: Mock<WhatsappMessageRepositoryPort['recordBotSend']>;
-} {
-  return {
-    insertMany: unexpected('messages.insertMany'),
-    recordBotSend: vi.fn<WhatsappMessageRepositoryPort['recordBotSend']>(async () => undefined),
-    pruneBefore: unexpected('messages.pruneBefore'),
-    pruneBeyond: unexpected('messages.pruneBeyond'),
-    findChats: unexpected('messages.findChats'),
-    findInChat: unexpected('messages.findInChat'),
-    search: unexpected('messages.search'),
-    findByExternalId: unexpected('messages.findByExternalId'),
-    findById: unexpected('messages.findById'),
-    saveTranscript: unexpected('messages.saveTranscript'),
-    findSwitchedBot: unexpected('messages.findSwitchedBot'),
-    findStored: unexpected('messages.findStored'),
-    findUnanswered: unexpected('messages.findUnanswered'),
-    countBotSendsSince: unexpected('messages.countBotSendsSince'),
-  };
+function messages() {
+  return guarded(
+    whatsappMessageRepositoryFake({
+      recordBotSend: vi.fn<WhatsappMessageRepositoryPort['recordBotSend']>(async () => undefined),
+    }),
+  );
 }
 
 function spyOnLogs() {

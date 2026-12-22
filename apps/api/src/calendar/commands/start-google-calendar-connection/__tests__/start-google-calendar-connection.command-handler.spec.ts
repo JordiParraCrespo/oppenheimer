@@ -2,13 +2,15 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
 import {
-  calendarConnectionRepositoryFake,
-  calendarProviderFake,
   calendarRejectionOf,
   expectCalendarError,
   ScriptedStateCache,
-  tokenSealerFake,
 } from '../../../__tests__/calendar-errors.spec-support';
+import {
+  calendarConnectionRepositoryFake,
+  calendarProviderFake,
+  tokenSealerFake,
+} from '../../../__tests__/calendar-ports.spec-support';
 import {
   CalendarGoogleAccountLimitReachedError,
   CalendarGoogleNotConfiguredError,

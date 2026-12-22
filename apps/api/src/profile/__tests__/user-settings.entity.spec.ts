@@ -86,8 +86,9 @@ describe('UserSettingsEntity', () => {
           ...SAVED,
           claudeRemoteControl: false,
           attentionIdleSeconds: 60,
-          theme: 'neon',
-        } as unknown as UserSettingsProps,
+          // A value the type forbids, which is what a stale row can still hold.
+          theme: 'neon' as never,
+        },
       }),
     ).toThrow(ArgumentInvalidException);
   });

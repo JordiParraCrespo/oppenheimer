@@ -1,9 +1,10 @@
-import type { OppenheimerApp } from '@oppenheimer/frontend-core';
+import { ProjectEntity, type ProjectsRepository } from '@oppenheimer/frontend-consumer';
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { kernelResolving } from '@/__tests__/support/kernel';
 import { useScopeProject } from '../hooks/use-scope-project';
 
 /**
@@ -21,20 +22,17 @@ vi.mock('@tanstack/react-router', () => ({
     select({ location: { search: { project: address.project } } }),
 }));
 
-const row = (id: string, slug: string, isUnassigned = false) => ({
-  id,
-  slug,
-  name: slug,
-  isUnassigned,
-});
+const AT = new Date('2026-10-15T09:00:00Z');
+const row = (id: string, slug: string, isUnassigned = false) =>
+  new ProjectEntity(id, slug, slug, isUnassigned, null, null, [], AT, AT);
 
-function setup(bySlug: ReturnType<typeof row>[]) {
+function setup(bySlug: ProjectEntity[]) {
   const projects = {
-    findEvery: vi.fn().mockResolvedValue({
+    findEvery: vi.fn<ProjectsRepository['findEvery']>().mockResolvedValue({
       items: [row('p-near', 'near'), row('p-none', 'unassigned-1a2b3c4d', true)],
       stoppedShort: new Error('stopped at a thousand'),
     }),
-    findPage: vi.fn(async ({ slugs }: { slugs: string[] }) => {
+    findPage: vi.fn<ProjectsRepository['findPage']>(async ({ slugs = [] } = {}) => {
       const items = bySlug.filter(
         (project) =>
           slugs.includes(project.slug) || (project.isUnassigned && slugs.includes('unassigned')),
@@ -42,7 +40,10 @@ function setup(bySlug: ReturnType<typeof row>[]) {
       return { items, total: items.length, next: null };
     }),
   };
-  const app = { container: { get: () => projects } } as unknown as OppenheimerApp;
+  const app = kernelResolving((token) => {
+    if (token === 'ProjectsRepository') return projects;
+    throw new Error(`${token}: the scope reads projects only`);
+  });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   function wrapper({ children }: { children: ReactNode }) {
     return (

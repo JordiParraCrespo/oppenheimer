@@ -1,5 +1,6 @@
 import { BOT_IMAGE_MAX_BYTES } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
+import { botAttachmentRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
 import { BotAttachmentEntity } from '../../domain/bot-attachment.entity';
 import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
@@ -53,7 +54,7 @@ function setup(known: BotAttachmentEntity[], bytes: Buffer | null = PNG) {
     store: vi.fn<BotAttachmentFilesPort['store']>(async () => undefined),
     remove: vi.fn<BotAttachmentFilesPort['remove']>(async () => undefined),
   };
-  const repository = attachments as unknown as BotAttachmentRepositoryPort;
+  const repository = botAttachmentRepositoryFake(attachments);
   const resolver = new BotPeerImagesResolver(
     repository,
     files,

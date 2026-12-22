@@ -1,6 +1,7 @@
 import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
+import { sessionDispatchFake } from '../../../__tests__/sessions-ports.spec-support';
 import type { SessionDispatchPort } from '../../../application/session-dispatch.port';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
@@ -95,13 +96,13 @@ function harness(session: WorkSessionEntity, delivered = true, claims = true) {
     appendEventsIf: async (_session, _events, holds) =>
       claims && holds(session.fold, null) ? APPENDED : null,
   });
-  const dispatch = {
+  const dispatch = sessionDispatchFake({
     typeKeys: vi
       .fn()
       .mockResolvedValue(
         delivered ? { delivered, hints: [] } : { delivered, hints: ['host_offline'] },
       ),
-  } as unknown as SessionDispatchPort;
+  });
   const handler = new AnswerSessionDecisionCommandHandler(
     new SessionLoaderResolver(sessions),
     sessions,

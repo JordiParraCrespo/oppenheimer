@@ -7,13 +7,19 @@
  * `bot-check-back-tools.factory.spec.ts`; the table's constraints are
  * `bot-follow-ups.integration.spec.ts`.
  */
+
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
+import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotEntity } from '../../../../bots/domain/bot.entity';
 import {
   botStreamFake,
   botTurnRepositoryFake,
-  watchUnexpectedCalls,
 } from '../../../__tests__/bot-chat-ports.spec-support';
+import {
+  botModelAccessResolverFake,
+  botOwnerScopeResolverFake,
+} from '../../../__tests__/bots-chat-collaborators.spec-support';
 import { FollowUpStore } from '../../../__tests__/follow-up-store.spec-support';
 import { BotFollowUpResolver } from '../../../application/bot-follow-up.resolver';
 import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
@@ -27,15 +33,7 @@ import { WakeOnFollowUpCommandHandler } from '../wake-on-follow-up.command-handl
 
 const watched = watchUnexpectedCalls();
 
-const BOT = {
-  id: 'bot-1',
-  createdByUserId: 'owner-1',
-  provider: 'anthropic',
-  model: 'claude-sonnet-5-5',
-  effort: null,
-};
-
-function setup(options: { bot?: typeof BOT | null; member?: boolean } = {}) {
+function setup(options: { bot?: BotEntity | null; member?: boolean } = {}) {
   const store = new FollowUpStore();
   const queued: BotTurnEntity[] = [];
   const turns = watched(
@@ -55,9 +53,9 @@ function setup(options: { bot?: typeof BOT | null; member?: boolean } = {}) {
     }),
   );
   const stream = watched(botStreamFake({ publish: async () => undefined }));
-  const bot = options.bot === undefined ? BOT : options.bot;
+  const bot = options.bot === undefined ? storedBot() : options.bot;
   const access = {
-    findBot: vi.fn<BotModelAccessResolver['findBot']>(async () => bot as unknown as BotEntity),
+    findBot: vi.fn<BotModelAccessResolver['findBot']>(async () => bot),
   };
   const owners = {
     resolve: vi.fn<BotOwnerScopeResolver['resolve']>(async () =>
@@ -66,8 +64,8 @@ function setup(options: { bot?: typeof BOT | null; member?: boolean } = {}) {
   };
   const handler = new WakeOnFollowUpCommandHandler(
     store,
-    access as unknown as BotModelAccessResolver,
-    owners as unknown as BotOwnerScopeResolver,
+    botModelAccessResolverFake(access),
+    botOwnerScopeResolverFake(owners),
     new BotFollowUpResolver(store, turns, stream, new BotTurnMapper()),
   );
   const run = (job: FollowUpJob) => handler.execute(new WakeOnFollowUpCommand({ job }));

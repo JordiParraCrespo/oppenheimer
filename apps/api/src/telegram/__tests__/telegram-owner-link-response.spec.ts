@@ -18,10 +18,10 @@ import { ACCESS_SCOPE_KEY } from '../../authz/decorators/current-access-scope.de
 import { AccessScopeInterceptor } from '../../authz/interceptors/access-scope.interceptor';
 import { OpenTelegramOwnerLinkCommandHandler } from '../commands/open-telegram-owner-link/open-telegram-owner-link.command-handler';
 import { OpenTelegramOwnerLinkHttpController } from '../commands/open-telegram-owner-link/open-telegram-owner-link.http.controller';
-import type { TelegramAccountRepositoryPort } from '../database/telegram-account.repository.port';
 import { TelegramAccountEntity } from '../domain/telegram-account.entity';
 import { TELEGRAM_ACCOUNT_REPOSITORY } from '../telegram.di-tokens';
 import { TelegramAccountMapper } from '../telegram-account.mapper';
+import { telegramAccountRepositoryFake } from './telegram-ports.spec-support';
 
 /**
  * The one-time owner link over HTTP: its address and when it stops working,
@@ -33,10 +33,6 @@ import { TelegramAccountMapper } from '../telegram-account.mapper';
 const NOW = new Date('2026-12-01T12:00:00.000Z');
 const MISSING = '44444444-4444-4444-8444-444444444444';
 
-const unexpected = (call: string) => (): never => {
-  throw new Error(`Unexpected call: ${call}`);
-};
-
 function linked(): TelegramAccountEntity {
   return TelegramAccountEntity.link({
     organizationId: 'org-1',
@@ -46,20 +42,12 @@ function linked(): TelegramAccountEntity {
   });
 }
 
-function accountsOf(account: TelegramAccountEntity): TelegramAccountRepositoryPort {
-  return {
+function accountsOf(account: TelegramAccountEntity) {
+  return telegramAccountRepositoryFake({
     findOwnById: async (scope, id) =>
       id === account.id && scope.userId === account.userId ? Some(account) : None,
     saveOwnerLink: async () => {},
-    findAllOwn: unexpected('findAllOwn'),
-    findByHostForSystem: unexpected('findByHostForSystem'),
-    findByIdForSystem: unexpected('findByIdForSystem'),
-    insert: unexpected('insert'),
-    save: unexpected('save'),
-    saveAnswering: unexpected('saveAnswering'),
-    delete: unexpected('delete'),
-    saveOwner: unexpected('saveOwner'),
-  };
+  });
 }
 
 describe('POST /telegram/accounts/:id/owner-link', () => {

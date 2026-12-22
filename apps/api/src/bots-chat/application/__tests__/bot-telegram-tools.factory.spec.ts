@@ -1,5 +1,5 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { TelegramAccountEntity } from '../../../telegram/domain/telegram-account.entity';
 import type { TelegramMessage } from '../../../telegram/domain/telegram-message.types';
 import { FindTelegramAccountsQuery } from '../../../telegram/queries/find-telegram-accounts/find-telegram-accounts.query';
@@ -72,8 +72,8 @@ function setup() {
   });
   const command = vi.fn(async () => '43');
   const tools = new BotTelegramToolsFactory(
-    { execute: query } as unknown as QueryBus,
-    { execute: command } as unknown as CommandBus,
+    queryBusFake(query),
+    commandBusFake(command),
   ).definitions();
   const tool = (name: string) => {
     const found = tools.find((definition) => definition.name === name);
@@ -158,7 +158,10 @@ describe('BotTelegramToolsFactory', () => {
   it('asks before sending under Auto, and sends nothing yet', async () => {
     const { command, tool } = setup();
     const ctx = context();
-    vi.mocked(ctx.approvals.request).mockResolvedValue({ approvalId: 'appr-1' } as never);
+    vi.mocked(ctx.approvals.request).mockResolvedValue({
+      status: 'requested',
+      approvalId: 'appr-1',
+    });
     await tool('send_telegram_message')
       .bind(ctx)
       .run({ chat: 'Marta', text: 'Green since 10:12.' }, { signal });

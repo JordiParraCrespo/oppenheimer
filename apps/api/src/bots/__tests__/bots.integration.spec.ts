@@ -41,6 +41,7 @@ import { BotSkillEntity } from '../domain/bot-skill.entity';
 import { ModelProviderCredentialEntity } from '../domain/model-provider-credential.entity';
 import { ModelProviderCredentialMapper } from '../model-provider-credential.mapper';
 import { PersonMemoryMapper } from '../person-memory.mapper';
+import { botRepositoryFake } from './bots-ports.spec-support';
 
 /**
  * Bots against a real Postgres: the migration's keys and checks, the sidebar
@@ -1362,11 +1363,15 @@ describe('bots (integration)', () => {
       await dataSource.query(`UPDATE bot SET permission = 'full' WHERE id = $1`, [ada.id]);
       // The owner lowers Ada to Auto after the handler checked her
       // level (it reads the names it numbers by after the check), before the insert.
-      const lowering = Object.create(bots) as BotRepository;
-      lowering.namesIn = async (caller) => {
-        await dataSource.query(`UPDATE bot SET permission = 'auto' WHERE id = $1`, [ada.id]);
-        return bots.namesIn(caller);
-      };
+      const lowering = botRepositoryFake({
+        findOneById: (...asked) => bots.findOneById(...asked),
+        findOneByIdempotencyKey: (...asked) => bots.findOneByIdempotencyKey(...asked),
+        insert: (...asked) => bots.insert(...asked),
+        namesIn: async (caller) => {
+          await dataSource.query(`UPDATE bot SET permission = 'auto' WHERE id = $1`, [ada.id]);
+          return bots.namesIn(caller);
+        },
+      });
       const racing = new CreateBotCommandHandler(
         lowering,
         groups,

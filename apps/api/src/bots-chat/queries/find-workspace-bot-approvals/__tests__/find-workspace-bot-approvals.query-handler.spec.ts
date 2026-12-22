@@ -1,7 +1,9 @@
 import { type AccessScope, emptyScope } from '@oppenheimer/backend-authz';
 import { WORKSPACE_BOT_APPROVALS_MAX } from '@oppenheimer/shared';
+import { botRepositoryFake } from '../../../../bots/__tests__/bots-ports.spec-support';
+import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotRepositoryPort } from '../../../../bots/database/bot.repository.port';
-import type { BotEntity } from '../../../../bots/domain/bot.entity';
+import { botApprovalRepositoryFake } from '../../../__tests__/bot-chat-ports.spec-support';
 import type { BotApprovalRepositoryPort } from '../../../database/bot-approval.repository.port';
 import { BotApprovalEntity } from '../../../domain/bot-approval.entity';
 import { FindWorkspaceBotApprovalsQuery } from '../find-workspace-bot-approvals.query';
@@ -31,11 +33,11 @@ function setup(found: BotApprovalEntity[], bots: { id: string; name: string }[])
     findInWorkspace: vi.fn(async () => found),
   };
   const botRepo: Pick<BotRepositoryPort, 'findAll'> = {
-    findAll: vi.fn(async () => bots as unknown as BotEntity[]),
+    findAll: vi.fn(async () => bots.map(storedBot)),
   };
   const handler = new FindWorkspaceBotApprovalsQueryHandler(
-    botRepo as BotRepositoryPort,
-    approvals as BotApprovalRepositoryPort,
+    botRepositoryFake(botRepo),
+    botApprovalRepositoryFake(approvals),
   );
   return { handler, approvals, botRepo };
 }

@@ -1,6 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { projectLookupFake } from '../../../../projects/__tests__/projects-ports.spec-support';
 import type { ProjectLookupPort } from '../../../../projects/application/project-lookup.port';
 import { ProjectEntity } from '../../../../projects/domain/project.entity';
 import {
@@ -83,9 +84,9 @@ describe('MoveSessionCommandHandler', () => {
       findOneById: async () => Some(work),
       appendMove: async () => 'moved',
     });
-    projects = {
+    projects = projectLookupFake({
       findOneById: vi.fn(async (_scope: AccessScope, id: string) => Some(project(id, ['7']))),
-    } as unknown as ProjectLookupPort;
+    });
     handler = new MoveSessionCommandHandler(
       new SessionLoaderResolver(sessions),
       sessions,

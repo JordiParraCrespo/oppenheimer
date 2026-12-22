@@ -1,3 +1,4 @@
+import { runnerLinkFake } from '../../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import {
   type RunnerCapability,
@@ -7,7 +8,7 @@ import {
   sessionInputSchema,
 } from '@oppenheimer/shared/protocol';
 import { describe, expect, it, vi } from 'vitest';
-import type { LinkRegistryPort, RunnerLink } from '../../../links/application/link-registry.port';
+import type { LinkRegistryPort } from '../../../links/application/link-registry.port';
 import type { ParkedFilePort } from '../../../links/application/parked-file.port';
 import { SessionCheckoutEntity } from '../../domain/session-checkout.entity';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
@@ -49,13 +50,13 @@ function session(agent: 'claude-code' | 'shell' = 'claude-code'): WorkSessionEnt
 }
 
 function harness(withLink: boolean, capabilities: RunnerCapability[] = ['session.image']) {
-  const link = {
+  const link = runnerLinkFake({
     hostId: HOST,
     runId: 'run-1',
     epoch: 1,
     capabilities,
     send: vi.fn().mockReturnValue(true),
-  } as unknown as RunnerLink;
+  });
   const images = {
     park: vi.fn(),
     stage: vi.fn(),

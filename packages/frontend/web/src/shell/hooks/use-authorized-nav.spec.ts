@@ -1,6 +1,7 @@
 import { Plus, Settings, Terminal } from '@oppenheimer/design-system-web/icons';
 import { useMyPermissions } from '@oppenheimer/frontend-core/react';
 import type { PermissionDefinition } from '@oppenheimer/shared/permissions';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NavItem } from '../lib/nav';
@@ -33,10 +34,15 @@ const EVERY = [...UNGATED, '/settings'];
 vi.mock('@oppenheimer/frontend-core/react', () => ({ useMyPermissions: vi.fn() }));
 
 function permissionsRead(data: PermissionDefinition[] | undefined, isError = false) {
-  vi.mocked(useMyPermissions).mockReturnValue({
-    data,
-    isError,
-  } as unknown as ReturnType<typeof useMyPermissions>);
+  const client = new QueryClient();
+  const queryKey = ['permissions'];
+  if (data) client.setQueryData(queryKey, data);
+  if (isError) {
+    const query = client.getQueryCache().build(client, { queryKey });
+    query.setState({ status: 'error', error: new Error('offline') });
+  }
+  const observer = new QueryObserver<PermissionDefinition[]>(client, { queryKey, enabled: false });
+  vi.mocked(useMyPermissions).mockReturnValue(observer.getCurrentResult());
 }
 
 const routesOffered = () => renderHook(() => useAuthorizedNav(NAV)).result.current.map((e) => e.to);
