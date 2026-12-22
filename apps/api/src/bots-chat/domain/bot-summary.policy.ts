@@ -1,4 +1,5 @@
 import type { BotMessageRole, BotTurnFailure } from '@oppenheimer/shared';
+import { Duration, Time } from '@oppenheimer/shared/time';
 import {
   BOT_HISTORY_TOKEN_BUDGET,
   estimateTokens,
@@ -133,7 +134,7 @@ export const BOT_SUMMARY_RATE_LIMIT_WAIT_MS = 60_000;
 export function summaryRetryAt(resetAt: Date | null, now: Date): Date {
   const floor = now.getTime() + 1_000;
   if (resetAt && resetAt.getTime() >= floor) return resetAt;
-  return new Date(now.getTime() + BOT_SUMMARY_RATE_LIMIT_WAIT_MS);
+  return Time.fromDate(now).add(Duration.milliseconds(BOT_SUMMARY_RATE_LIMIT_WAIT_MS)).toDate();
 }
 
 /**

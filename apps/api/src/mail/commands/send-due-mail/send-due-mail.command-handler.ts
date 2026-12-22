@@ -1,7 +1,7 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { AppError, loggedError } from '@oppenheimer/backend-core';
+import { AppError, Duration, loggedError, Time } from '@oppenheimer/backend-core';
 import { MAIL_SENDS_PER_DAY } from '@oppenheimer/shared';
 import { GmailCallResolver } from '../../application/gmail-call.resolver';
 import { MailComposeResolver } from '../../application/mail-compose.resolver';
@@ -41,14 +41,17 @@ export class SendDueMailCommandHandler implements ICommandHandler<SendDueMailCom
   ) {}
 
   async execute({ now }: SendDueMailCommand): Promise<number> {
-    const started = Date.now();
+    const started = Time.now();
     let sent = 0;
     let due: MailSendEntity[];
     // Batch after batch while the tick has time: a busy minute still goes within it.
     do {
       due = await this.sends.findDue(now, DUE_PER_BATCH);
       for (const send of due) sent += await this.sendOne(send, now);
-    } while (due.length === DUE_PER_BATCH && Date.now() - started <= TICK_BUDGET_MS);
+    } while (
+      due.length === DUE_PER_BATCH &&
+      Time.now().since(started).compareTo(Duration.milliseconds(TICK_BUDGET_MS)) <= 0
+    );
     return sent;
   }
 

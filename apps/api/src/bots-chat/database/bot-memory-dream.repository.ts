@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { DataSource, type EntityManager } from 'typeorm';
@@ -182,7 +183,7 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
         reason: `bot ${botId}: a day since its skills were last tidied`,
         aggregateId: botId,
         correlationId,
-        availableAt: new Date(Date.now() + timing.delayMs),
+        availableAt: Time.now().add(Duration.milliseconds(timing.delayMs)).toDate(),
       });
       return true;
     });

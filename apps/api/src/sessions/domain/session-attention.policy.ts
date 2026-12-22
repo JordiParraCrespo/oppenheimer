@@ -1,5 +1,6 @@
 import { ArgumentInvalidException } from '@oppenheimer/backend-ddd/domain';
 import { type AttentionBucketDto, SECONDS_PER_HOUR } from '@oppenheimer/shared';
+import { Duration } from '@oppenheimer/shared/time';
 
 /** One hour of a pane's time, as the attention table stores it. */
 export interface AttentionBucket {
@@ -8,7 +9,7 @@ export interface AttentionBucket {
   attendedSeconds: number;
 }
 
-const HOUR_MS = SECONDS_PER_HOUR * 1000;
+const HOUR_MS = Duration.seconds(SECONDS_PER_HOUR).toMilliseconds();
 
 /**
  * The buckets a console sent for one drawing of a pane, as rows to keep. An

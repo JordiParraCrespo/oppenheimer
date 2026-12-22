@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { loggedError } from '@oppenheimer/backend-ddd';
+import { Duration } from '../time/duration';
 
 /**
  * Where a pause is shared, so every replica of the API stops calling a
@@ -29,7 +30,7 @@ export interface UpstreamPauseOptions {
 }
 
 const DEFAULT_PAUSE_MS = 60_000;
-const MAX_PAUSE_MS = 60 * 60_000;
+const MAX_PAUSE_MS = Duration.hours(1).toMilliseconds();
 
 /**
  * The "stop calling until" record for one external system, one entry per

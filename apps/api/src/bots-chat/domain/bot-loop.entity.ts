@@ -12,6 +12,7 @@ import {
   BOT_LOOP_PROMPT_MAX,
   type Scope,
 } from '@oppenheimer/shared';
+import { Duration, Time } from '@oppenheimer/shared/time';
 
 export interface BotLoopProps {
   organizationId: string;
@@ -73,8 +74,8 @@ export class BotLoopEntity extends AggregateRoot<BotLoopProps> {
         nextRunAt:
           props.intervalMinutes === null
             ? null
-            : new Date(now.getTime() + props.intervalMinutes * 60_000),
-        expiresAt: new Date(now.getTime() + BOT_LOOP_LIFETIME_MS),
+            : Time.fromDate(now).add(Duration.minutes(props.intervalMinutes)).toDate(),
+        expiresAt: Time.fromDate(now).add(Duration.milliseconds(BOT_LOOP_LIFETIME_MS)).toDate(),
       },
     });
     loop.validate();

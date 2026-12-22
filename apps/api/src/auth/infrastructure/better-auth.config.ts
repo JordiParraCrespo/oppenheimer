@@ -2,7 +2,7 @@ import '@oppenheimer/env/load';
 import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { organizationSharedOptions, userAdditionalFields } from '@oppenheimer/auth';
-import { loggedError } from '@oppenheimer/backend-core';
+import { Duration, loggedError } from '@oppenheimer/backend-core';
 import {
   DEFAULT_OAUTH_SCOPES,
   DEVICE_ACCOUNTS_MAX,
@@ -500,13 +500,13 @@ export const auth = betterAuth({
       defaultRole: 'user',
       adminUserIds,
       // Impersonation sessions last 1 hour by default; make it explicit.
-      impersonationSessionDuration: 60 * 60,
+      impersonationSessionDuration: Duration.hours(1).toSeconds(),
     }),
     organization({
       allowUserToCreateOrganization: true,
       creatorRole: 'owner',
       membershipLimit: 100,
-      invitationExpiresIn: 60 * 60 * 48,
+      invitationExpiresIn: Duration.days(2).toSeconds(),
       // An invitee proves they own the address before accepting. The link
       // alone does not prove it: sign-up needs no verified email, and
       // `list-user-invitations` (and the façade's list of my invitations)
@@ -571,8 +571,8 @@ export const auth = betterAuth({
         allowDynamicClientRegistration: true,
         requirePKCE: true,
         storeClientSecret: 'hashed',
-        accessTokenExpiresIn: 60 * 60,
-        refreshTokenExpiresIn: 60 * 60 * 24 * 30,
+        accessTokenExpiresIn: Duration.hours(1).toSeconds(),
+        refreshTokenExpiresIn: Duration.days(30).toSeconds(),
         // Mirrored here for the OIDC discovery document, which is built from
         // `oidcConfig` rather than the plugin options above.
         metadata: { scopes_supported: OAUTH_SCOPES_SUPPORTED },

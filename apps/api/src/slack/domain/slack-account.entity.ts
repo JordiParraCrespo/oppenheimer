@@ -5,6 +5,7 @@ import {
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
 import type { SlackAccountStatus } from '@oppenheimer/shared';
+import { Duration, Time } from '@oppenheimer/shared/time';
 import { SlackAccessLostDomainEvent } from './events/slack-access-lost.domain-event';
 
 export interface SlackAccountProps {
@@ -43,7 +44,7 @@ export interface SlackIdentity {
 }
 
 /** How long a `link` code records the owner. */
-export const SLACK_OWNER_LINK_TTL_MS = 10 * 60_000;
+export const SLACK_OWNER_LINK_TTL_MS = Duration.minutes(10).toMilliseconds();
 
 /** A `link` code as stored: never the code itself. */
 export function hashSlackOwnerCode(code: string): string {
@@ -208,7 +209,9 @@ export class SlackAccountEntity extends AggregateRoot<SlackAccountProps> {
    */
   openOwnerLink(now: Date): { code: string; expiresAt: Date } {
     const code = randomBytes(9).toString('base64url');
-    const expiresAt = new Date(now.getTime() + SLACK_OWNER_LINK_TTL_MS);
+    const expiresAt = Time.fromDate(now)
+      .add(Duration.milliseconds(SLACK_OWNER_LINK_TTL_MS))
+      .toDate();
     this.props.ownerLinkCodeHash = hashSlackOwnerCode(code);
     this.props.ownerLinkExpiresAt = expiresAt;
     this.setUpdatedAt(now);

@@ -11,6 +11,7 @@ import {
 import { ChevronLeft } from '@oppenheimer/design-system-web/icons';
 import { useSessions } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, formatAge } from '@oppenheimer/frontend-web';
+import { Duration, Time } from '@oppenheimer/shared/time';
 import { Link } from '@tanstack/react-router';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -165,7 +166,9 @@ export function InboxCurrent() {
   const from = inboxFrom(item, copy.source, projectName);
   // "6m ago", but "now" alone for what came in this minute.
   const age =
-    now - item.since.getTime() < 60_000
+    Time.fromEpochMilliseconds(now)
+      .since(Time.fromDate(item.since))
+      .compareTo(Duration.minutes(1)) < 0
       ? formatAge(item.since, now, t)
       : t('inbox.pane.ago', { age: formatAge(item.since, now, t) });
   const several = open.length > 1;

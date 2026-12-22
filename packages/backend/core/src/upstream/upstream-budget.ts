@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { loggedError } from '@oppenheimer/backend-ddd';
+import { Duration } from '../time/duration';
 import type { UpstreamPauseStore } from './upstream-pause';
 
 /**
@@ -63,7 +64,7 @@ export class UpstreamBudget {
   private async sharedSpend(bucket: string, window: number, cost: number): Promise<number | null> {
     if (!this.store?.incrementBy) return null;
     try {
-      const ttlSeconds = Math.ceil(this.options.windowMs / 1000) + 1;
+      const ttlSeconds = Math.ceil(Duration.milliseconds(this.options.windowMs).toSeconds()) + 1;
       return await this.store.incrementBy(this.key(bucket, window), cost, ttlSeconds);
     } catch (error) {
       this.logger.warn({

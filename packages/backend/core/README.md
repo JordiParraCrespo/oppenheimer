@@ -49,7 +49,9 @@ const user = requireFound(await repo.findOneById(id), UserErrors.NOT_FOUND, {
 return { data: page.data.map(toResponse), meta: toPageMeta(page) };
 ```
 
-Time is read from a clock, so a test can pin it:
+`Time`, `Duration` and `Clock` are the classes of `@oppenheimer/shared/time`,
+re-exported; here they throw this package's argument exceptions. Time is read
+from a clock, so a test can pin it:
 
 ```ts
 import { Clock, Duration, FakeClock, systemClock, Time } from "@oppenheimer/backend-core";

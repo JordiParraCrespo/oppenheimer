@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { loggedError } from '@oppenheimer/backend-core';
+import { Duration, loggedError, Time } from '@oppenheimer/backend-core';
 import { authFaultLog } from './auth-log.util';
 import { auth } from './better-auth.config';
 import type { DelegatedSessionPort, DelegatedSessionRequest } from './delegated-session.port';
 
 /** How long a delegated session lives before it must be re-minted. */
-const SESSION_TTL_SECONDS = 10 * 60;
+const SESSION_TTL_SECONDS = Duration.minutes(10).toSeconds();
 
 /** Cache entries expire a little early so a cached token is never past its use. */
 const CACHE_TTL_SECONDS = SESSION_TTL_SECONDS - 60;
@@ -36,7 +36,7 @@ const RETIREMENT_GRACE_SECONDS = 60;
  * would fall back to {@link INITIAL_GENERATION} while entries written under it
  * were still cached, resurrecting sessions a bulk revocation had retired.
  */
-const GENERATION_TTL_SECONDS = 24 * 60 * 60;
+const GENERATION_TTL_SECONDS = Duration.days(1).toSeconds();
 
 /** The generation used until a user first revokes something. */
 const INITIAL_GENERATION = 'initial';
@@ -98,7 +98,7 @@ export class DelegatedSessionAdapter implements DelegatedSessionPort {
 
     try {
       const context = await auth.$context;
-      const expiresAt = new Date(Date.now() + SESSION_TTL_SECONDS * 1000);
+      const expiresAt = Time.now().add(Duration.seconds(SESSION_TTL_SECONDS)).toDate();
       const session = await context.internalAdapter.createSession(
         options.userId,
         true,
@@ -159,13 +159,13 @@ export class DelegatedSessionAdapter implements DelegatedSessionPort {
         delegatedCredentialId?: string | null;
       })[];
 
-      const retireBefore = Date.now() - RETIREMENT_GRACE_SECONDS * 1000;
+      const retireBefore = Time.now().subtract(Duration.seconds(RETIREMENT_GRACE_SECONDS));
       const superseded = sessions
         .filter(
           (session) =>
             session.delegatedCredentialId === credentialId &&
             session.token !== keepToken &&
-            new Date(session.createdAt).getTime() < retireBefore,
+            Time.fromDate(new Date(session.createdAt)).isBefore(retireBefore),
         )
         .map((session) => session.token);
 

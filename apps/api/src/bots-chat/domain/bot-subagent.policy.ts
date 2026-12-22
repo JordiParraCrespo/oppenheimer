@@ -5,6 +5,7 @@ import {
   type BotSubagentRun,
   type BotSubagentStatus,
 } from '@oppenheimer/shared';
+import { Duration } from '@oppenheimer/shared/time';
 import { promptText } from './bot-prompt-text.policy';
 import { BOT_TOOL_OUTPUT_MAX, cut, fenceUntrusted } from './bot-tool-text.policy';
 
@@ -65,7 +66,7 @@ export function subagentStatusOf(
 export function subagentFailure(status: BotSubagentStatus, error: string | null): string {
   if (status === 'timed_out')
     return promptText('web/tools-subagents.stopped-at-limit', {
-      subagentTimeLimitSeconds: String(SUBAGENT_TIME_LIMIT_MS / 1_000),
+      subagentTimeLimitSeconds: String(Duration.milliseconds(SUBAGENT_TIME_LIMIT_MS).toSeconds()),
     });
   if (status === 'cancelled') return 'Stopped with the turn.';
   return error ?? promptText('web/tools-subagents.failed-without-saying');

@@ -4,6 +4,7 @@ import {
   BOT_SKILL_NAME_PATTERN,
   type BotAuthor,
 } from '@oppenheimer/shared';
+import { Duration, Time } from '@oppenheimer/shared/time';
 import { estimateTokens } from './bot-history.policy';
 import { jobAnswerObject, storableText } from './bot-job-answer.policy';
 import { secretIn } from './bot-peer-message.policy';
@@ -41,13 +42,13 @@ export interface CurationMerge {
 }
 
 /** The least time between two of a bot's curations. */
-export const BOT_SKILL_CURATE_INTERVAL_MS = 24 * 60 * 60_000;
+export const BOT_SKILL_CURATE_INTERVAL_MS = Duration.days(1).toMilliseconds();
 
 /** How long after a turn the curation runs: the bot is idle by then, or nearly. */
-export const BOT_SKILL_CURATE_DELAY_MS = 30 * 60_000;
+export const BOT_SKILL_CURATE_DELAY_MS = Duration.minutes(30).toMilliseconds();
 
 /** A skill of the bot's not used (nor saved) for this long is archived. */
-export const BOT_SKILL_UNUSED_MS = 30 * 24 * 60 * 60_000;
+export const BOT_SKILL_UNUSED_MS = Duration.days(30).toMilliseconds();
 
 /** The most merges one curation makes: a bad answer changes little. */
 export const BOT_SKILL_MERGES_MAX = 3;
@@ -78,7 +79,9 @@ export function unusedSkills<Skill extends CurationSkill>(
 ): Skill[] {
   return candidates.filter(
     (skill) =>
-      now.getTime() - (skill.lastUsedAt ?? skill.createdAt).getTime() >= BOT_SKILL_UNUSED_MS,
+      Time.fromDate(now)
+        .since(Time.fromDate(skill.lastUsedAt ?? skill.createdAt))
+        .compareTo(Duration.milliseconds(BOT_SKILL_UNUSED_MS)) >= 0,
   );
 }
 

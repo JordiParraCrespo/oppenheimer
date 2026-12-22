@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { loggedError } from '@oppenheimer/backend-core';
+import { Duration, loggedError, Time } from '@oppenheimer/backend-core';
 import type {
   GithubUserGrantRecord,
   GithubUserGrantRepositoryPort,
@@ -14,7 +14,7 @@ import type {
 import type { UserTokenSealerPort } from '../infrastructure/user-token-sealer.port';
 
 /** Refreshed this long before GitHub's expiry, so a request never races it. */
-const REFRESH_MARGIN_MS = 5 * 60_000;
+const REFRESH_MARGIN = Duration.minutes(5);
 /** One refresh per person at a time: GitHub rotates the refresh token on every use. */
 const REFRESH_LOCK_SECONDS = 30;
 
@@ -112,5 +112,8 @@ export class GithubUserGrantResolver {
 }
 
 function isFresh(grant: GithubUserGrantRecord): boolean {
-  return !grant.accessExpiresAt || grant.accessExpiresAt.getTime() - Date.now() > REFRESH_MARGIN_MS;
+  return (
+    !grant.accessExpiresAt ||
+    Time.fromDate(grant.accessExpiresAt).since(Time.now()).compareTo(REFRESH_MARGIN) > 0
+  );
 }
