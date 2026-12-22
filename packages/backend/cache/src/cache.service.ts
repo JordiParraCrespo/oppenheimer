@@ -128,7 +128,9 @@ export abstract class CacheService {
    * `entry.limit` other ids there still have an entry; report whether it was
    * stored. One atomic command, so writers racing for the last place cannot
    * both take it, and the other entries are only counted, never read. An id
-   * already listed takes no second place.
+   * already listed takes no second place. Every write under one
+   * index uses the same `ttlSeconds`: the index lives as long as the last write
+   * asked, so a shorter one would forget entries that still stand.
    */
   abstract setWithinLimit(
     entry: BoundedEntry,
