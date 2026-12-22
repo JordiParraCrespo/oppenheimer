@@ -73,6 +73,24 @@ pass `money.amount` (already at the currency's digits) and `money.currency`
 on as strings. `Intl.NumberFormat.prototype.format` takes the decimal string
 exactly (ES2023); converting it to a `number` first loses digits past 2^53.
 
+## Where numbers still cross
+
+Every figure below stays a JavaScript `number` (or an `Intl` input) by
+contract. `@oppenheimer/shared/decimal` is the bridge for code that holds one:
+it reads the number as the decimal it prints as, computes here, and hands a
+number back. That is exact up to 15 significant digits.
+
+| Boundary | What is lost |
+| --- | --- |
+| `costUsd`, `costByDay` and the other cost fields the API answers with | Numbers of dollars, rounded to cents half up in the mappers. Digits past the 15th. |
+| `costUsd` in the runner's `turn.ended` payload | A JSON number the agent computed; stored as `numeric(12,6)`, half up at the sixth digit. |
+| A turn's `costUsd` and Stats' weekly `sum("costUsd")`, `numeric` in Postgres | Read with `Number`: digits past the 15th, which is a billion dollars at six decimals. |
+| Token counts | Integers summed as numbers: exact below 2^53. |
+| The plan's percents (`fiveHourPercent`, `sevenDayPercent`, the Limits page) and hours | Measured floats, split and summed as floats and rounded with `Math.round`. Not money. |
+| `Formatter.currency` in `@oppenheimer/backend-i18n` | A `number` that is a fraction or past 2^53 is divided as a float; a string or a `bigint` is exact. |
+| `formatUsd` in `@oppenheimer/frontend-web` | Shows cents the API already rounded; it computes nothing. |
+| A price on a retailer's page (`product_lookup`) | JSON-LD numbers; totalled exactly from the number as printed. |
+
 ## The currency table
 
 `src/currency.ts` holds ISO 4217 list one's codes with minor units. Funds and
