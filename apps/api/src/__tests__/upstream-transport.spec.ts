@@ -21,7 +21,7 @@ import { SlackWebApiGateway } from '../slack/infrastructure/slack-web-api.gatewa
  * `voice/infrastructure/__tests__/speech-transport.spec.ts`.
  */
 
-type Mode = 'stalled' | 'cut' | 'oversized' | 'whole' | 'page';
+type Mode = 'stalled' | 'cut' | 'oversized' | 'whole' | 'page' | 'limited';
 
 let server: Server;
 let base: string;
@@ -36,6 +36,10 @@ function answer(response: ServerResponse): void {
   response.on('close', () => {
     mine.closed += 1;
   });
+  if (mode === 'limited') {
+    response.writeHead(429, { 'retry-after': '30' }).end();
+    return;
+  }
   const headers: Record<string, string> = { 'content-type': 'application/json' };
   // A terabyte announced: refused from the header, or read until the deadline.
   if (mode === 'oversized') headers['content-length'] = String(2 ** 40);
@@ -128,7 +132,7 @@ const GATEWAYS: Record<string, Gateway> = {
           unauthorized: GithubErrors.APP_NOT_CONFIGURED,
         });
     },
-    unavailable: { code: 'GITHUB_009' },
+    unavailable: { code: 'GITHUB_009', extensions: { upstreamStatus: null } },
   },
   'Google Calendar': {
     maxInFlight: 8,
@@ -336,4 +340,11 @@ it('answers Cursor’s unavailable error for a 200 that is not JSON', async () =
   await expect(new CursorCloudAgentsGateway(config).me('crsr_key')).rejects.toMatchObject({
     code: 'CLOUD_AGENTS_006',
   });
+});
+
+// What breaks this: the limiter wired to the wrong error, so a wait reads as Slack being down.
+it('answers Slack’s own rate limit error for a 429', async () => {
+  mode = 'limited';
+  await expect(GATEWAYS.Slack.open()()).rejects.toMatchObject({ code: 'SLACK_007' });
+  expect(seen.calls).toBe(1);
 });

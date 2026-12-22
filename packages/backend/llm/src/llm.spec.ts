@@ -40,7 +40,7 @@ let reply: {
 };
 
 /** Whether the client dropped the last endless body, which is what stops it. */
-let poured: { closed: boolean };
+let poured: { closed: boolean } | undefined;
 
 function pour(response: ServerResponse): void {
   const mine = { closed: false };
@@ -309,6 +309,24 @@ describe('OpenAiCompatibleLlmService', () => {
     expect((await failure(stopped)).code).toBe('aborted');
   });
 
+  // What breaks this: the wait left to `fetch` alone, or a late answer kept open with nobody to read it.
+  it('ends a call whose headers are late, and drops the answer when it comes', async () => {
+    const platformFetch = globalThis.fetch;
+    vi.stubGlobal('fetch', (input: string, init?: RequestInit) =>
+      platformFetch(input, { ...init, signal: undefined }),
+    );
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    poured = undefined;
+    reply = { status: 200, body: {}, delayMs: 600, after: 'pour' };
+    const llm = createLlmService({ provider: 'openai-compatible', baseUrl, model: 'm' });
+    const late = llm.complete({ messages: [{ role: 'user', content: 'Hi' }], timeoutMs: 200 });
+    expect((await failure(late)).code).toBe('timeout');
+    expect(poured).toBeUndefined();
+    await vi.waitFor(() => expect(poured?.closed).toBe(true), 3_000);
+  });
+
   // What breaks this: a dropped connection read as the model answering nonsense.
   it('reports a body the connection dropped as a network failure, and sends once', async () => {
     reply = { status: 200, body: { choices: [] }, after: 'drop' };
@@ -327,7 +345,7 @@ describe('OpenAiCompatibleLlmService', () => {
     const llm = createLlmService({ provider: 'openai-compatible', baseUrl, model: 'm' });
     const error = await failure(llm.complete({ messages: [{ role: 'user', content: 'Hi' }] }));
     expect(error.code).toBe(code);
-    await vi.waitFor(() => expect(poured.closed).toBe(true));
+    await vi.waitFor(() => expect(poured?.closed).toBe(true));
   });
 
   it('treats a body of the wrong shape as an invalid response', async () => {

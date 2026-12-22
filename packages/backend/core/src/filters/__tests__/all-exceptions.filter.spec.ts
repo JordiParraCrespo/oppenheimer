@@ -346,6 +346,27 @@ describe('AllExceptionsFilter', () => {
     expect(stacks[2]).not.toContain('too deep');
   });
 
+  // What breaks this: a long stack taking the whole limit, so the logger cuts the causes off.
+  it('gives an error and its causes an equal share of what the logger keeps', () => {
+    const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const deep = (message: string, cause?: Error) => {
+      const error = new Error(message, { cause });
+      error.stack = `Error: ${message}${'\n    at step (/srv/app.js:1:1)'.repeat(1_000)}`;
+      return error;
+    };
+    handle(deep('outer', deep('first', deep('second', deep('third')))));
+
+    const stack = String(logged.mock.calls[0][1]);
+    logged.mockRestore();
+    expect(stack.length).toBeLessThanOrEqual(LOGGED_STACK_MAX);
+    expect(stack.match(/^(Caused by: )?Error: \w+$/gm)).toEqual([
+      'Error: outer',
+      'Caused by: Error: first',
+      'Caused by: Error: second',
+      'Caused by: Error: third',
+    ]);
+  });
+
   it('answers the request though reading the cause throws', () => {
     const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const broken = Object.defineProperty(new Error('boom'), 'cause', {

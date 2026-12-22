@@ -190,6 +190,29 @@ describe('an answer cut off, over a real connection', () => {
     await vi.waitFor(() => expect(closed).toBe(true));
   });
 
+  // What breaks this: the wait left to `fetch` alone, or a late answer kept open with nobody to read it.
+  it('is a timeout when the headers are late, and drops the answer when it comes', async () => {
+    let closed = false;
+    let answer: (() => void) | undefined;
+    const { apiUrl } = await serve((_request, response) => {
+      response.on('close', () => {
+        closed = true;
+      });
+      answer = () => response.write('{"data":');
+    });
+    const client = new HttpClient({
+      apiUrl,
+      timeoutMs: 200,
+      fetchImpl: (input, init) => fetch(input, { ...init, signal: undefined }),
+    });
+
+    await expect(client.request({ method: 'GET', path: '/hosts' })).rejects.toMatchObject({
+      kind: 'timeout',
+    });
+    answer?.();
+    await vi.waitFor(() => expect(closed).toBe(true));
+  });
+
   // What breaks this: a retry slipped into the transport, which cannot know a write is safe to repeat.
   it('is unreachable when the connection drops, and a write is never sent twice', async () => {
     let requests = 0;
