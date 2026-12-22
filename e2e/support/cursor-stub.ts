@@ -19,6 +19,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
  */
 export const STUB_KEY_PREFIX = 'crsr_stub_';
 export const REFUSE_MARKER = '[refuse]';
+/** A launch Cursor carries out, but whose answer is cut off on the way back. */
+export const DROP_MARKER = '[drop]';
 const RUN_MS = Number(process.env.CURSOR_STUB_RUN_MS ?? 6_000);
 
 interface StubRun {
@@ -112,6 +114,16 @@ function runBody(agent: StubAgent, run: StubRun, now: number) {
   };
 }
 
+function agentBody(agent: StubAgent) {
+  return {
+    id: agent.id,
+    name: agent.name,
+    status: 'ACTIVE',
+    url: `https://cursor.com/agents?id=${agent.id}`,
+    latestRunId: agent.runs[agent.runs.length - 1].id,
+  };
+}
+
 export interface CursorStub {
   url: string;
   close: () => Promise<void>;
@@ -175,16 +187,23 @@ export async function startCursorStub(port = 0): Promise<CursorStub> {
         runs: [run],
       };
       agents.set(id, agent);
+      if (prompt.includes(DROP_MARKER)) {
+        response.writeHead(201, { 'content-type': 'application/json' });
+        response.write('{"agent":');
+        setTimeout(() => response.destroy(), 20);
+        return;
+      }
       return json(response, 201, {
-        agent: {
-          id,
-          name: agent.name,
-          status: 'ACTIVE',
-          url: `https://cursor.com/agents?id=${id}`,
-          latestRunId: run.id,
-        },
+        agent: agentBody(agent),
         run: { id: run.id, agentId: id, status: 'CREATING' },
       });
+    }
+
+    const one = request.method === 'GET' ? /^\/v1\/agents\/([^/]+)$/.exec(path) : null;
+    if (one) {
+      const found = agents.get(decodeURIComponent(one[1]));
+      if (!found) return refuse(response, 404, 'agent_not_found', 'Agent not found');
+      return json(response, 200, agentBody(found));
     }
 
     const match = /^\/v1\/agents\/([^/]+)\/runs(?:\/([^/]+)(\/cancel)?)?$/.exec(path);

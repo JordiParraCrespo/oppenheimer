@@ -126,4 +126,22 @@ describe('StartCloudSessionCommandHandler', () => {
     expect(runs.launch).not.toHaveBeenCalled();
     expect(sessions.createIfUnclaimed).not.toHaveBeenCalled();
   });
+
+  // What breaks this: a new id per attempt, so each retry of a lost launch starts another agent on the person's key.
+  it('asks again under the same id after a launch whose answer was lost, and under another for another key', async () => {
+    const { handler, runs, sessions } = setup(async () => {
+      throw new AppError(CloudAgentErrors.PROVIDER_UNAVAILABLE);
+    });
+    for (const key of ['automation-run:1', 'automation-run:1', 'automation-run:2', null, null]) {
+      await expect(handler.execute(command(key))).rejects.toMatchObject({
+        code: 'CLOUD_AGENTS_006',
+      });
+    }
+
+    const [first, retry, ...others] = vi.mocked(runs.launch).mock.calls.map(([, , { id }]) => id);
+    expect(retry).toBe(first);
+    expect(new Set([first, ...others]).size).toBe(4);
+    expect(first).toMatch(/^[\da-f]{8}-[\da-f]{4}-8[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/);
+    expect(sessions.createIfUnclaimed).not.toHaveBeenCalled();
+  });
 });

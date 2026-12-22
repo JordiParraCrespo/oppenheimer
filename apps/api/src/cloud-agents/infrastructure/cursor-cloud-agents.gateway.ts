@@ -78,8 +78,9 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
   }
 
   async launch(access: CursorAccess, launch: CursorLaunch): Promise<CursorAgentRun> {
+    const wanted = `bc-${launch.agentId}`;
     const body = await this.call(access, 'POST', '/v1/agents', {
-      agentId: `bc-${launch.agentId}`,
+      agentId: wanted,
       prompt: { text: launch.prompt },
       ...(launch.model ? { model: { id: launch.model } } : {}),
       repos: [
@@ -90,6 +91,11 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
       ],
       // The session's branch is the product's; a pull request is opened from it there.
       autoCreatePR: false,
+    }).catch((error: unknown) => {
+      if (error instanceof AppError && error.extensions.upstreamCode === 'agent_id_conflict') {
+        return this.launched(access, wanted);
+      }
+      throw error;
     });
     const agent = recordOf(body.agent);
     const run = recordOf(body.run);
@@ -105,6 +111,22 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
       name: stringOf(agent.name) ?? launch.prompt.slice(0, 80),
       url: stringOf(agent.url),
       ...cursorRunState(run, runId),
+    };
+  }
+
+  /**
+   * The agent an earlier launch under this id started, its answer lost on the
+   * way: Cursor refuses a second one with `409 agent_id_conflict`. Read in
+   * the shape a launch answers.
+   */
+  private async launched(access: CursorAccess, agentId: string): Promise<Record<string, unknown>> {
+    const path = `/v1/agents/${encodeURIComponent(agentId)}`;
+    const agent = await this.call(access, 'GET', path);
+    const runId = stringOf(agent.latestRunId);
+    if (!runId) return { agent };
+    return {
+      agent,
+      run: await this.call(access, 'GET', `${path}/runs/${encodeURIComponent(runId)}`),
     };
   }
 
@@ -213,6 +235,7 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
       throw new AppError(CloudAgentErrors.PROVIDER_UNAVAILABLE, {
         detail:
           error instanceof Error ? `Cursor unreachable: ${error.message}` : 'Cursor unreachable',
+        cause: error,
       });
     }
     if (!text) return {};

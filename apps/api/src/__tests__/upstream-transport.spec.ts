@@ -21,7 +21,7 @@ import { SlackWebApiGateway } from '../slack/infrastructure/slack-web-api.gatewa
  * `voice/infrastructure/__tests__/speech-transport.spec.ts`.
  */
 
-type Mode = 'stalled' | 'cut' | 'oversized' | 'whole';
+type Mode = 'stalled' | 'cut' | 'oversized' | 'whole' | 'page';
 
 let server: Server;
 let base: string;
@@ -40,8 +40,8 @@ function answer(response: ServerResponse): void {
   // A terabyte announced: refused from the header, or read until the deadline.
   if (mode === 'oversized') headers['content-length'] = String(2 ** 40);
   response.writeHead(200, headers);
-  if (mode === 'whole') {
-    response.end('{}');
+  if (mode === 'whole' || mode === 'page') {
+    response.end(mode === 'page' ? '<html>' : '{}');
     return;
   }
   response.write('{"par');
@@ -70,10 +70,14 @@ afterEach(async () => {
 
 /** The deadlines the calls asked for, fired by hand. */
 let deadlines: AbortController[];
+/** How long each of them was asked to be. */
+let asked: number[];
 
 beforeEach(() => {
   deadlines = [];
-  vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
+  asked = [];
+  vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+    asked.push(ms);
     const controller = new AbortController();
     deadlines.push(controller);
     return controller.signal;
@@ -105,6 +109,7 @@ const GRANT = { connectionId: 'c-ana', refreshToken: '1//ana' };
 
 interface Gateway {
   maxInFlight: number;
+  timeoutMs: number;
   open: () => () => Promise<unknown>;
   /** What the call answers when its body never came whole. */
   unavailable: Record<string, unknown>;
@@ -113,6 +118,7 @@ interface Gateway {
 const GATEWAYS: Record<string, Gateway> = {
   GitHub: {
     maxInFlight: 8,
+    timeoutMs: 10_000,
     open: () => {
       const http = new GithubHttp(config);
       return () =>
@@ -126,6 +132,7 @@ const GATEWAYS: Record<string, Gateway> = {
   },
   'Google Calendar': {
     maxInFlight: 8,
+    timeoutMs: 10_000,
     open: () => {
       const gateway = new GoogleCalendarGateway(config);
       const range = { from: '2026-10-01', to: '2026-10-31', timeZone: 'Europe/Madrid' };
@@ -135,6 +142,7 @@ const GATEWAYS: Record<string, Gateway> = {
   },
   Gmail: {
     maxInFlight: 8,
+    timeoutMs: 15_000,
     open: () => {
       const gateway = new GmailGateway(config);
       return () => gateway.sendDraft(GRANT, 'draft-1');
@@ -143,6 +151,7 @@ const GATEWAYS: Record<string, Gateway> = {
   },
   Cursor: {
     maxInFlight: 8,
+    timeoutMs: 30_000,
     open: () => {
       const gateway = new CursorCloudAgentsGateway(config);
       return () => gateway.followUp({ apiKey: 'crsr_key', bucket: 'user:42' }, 'bc-1', 'go on');
@@ -151,6 +160,7 @@ const GATEWAYS: Record<string, Gateway> = {
   },
   Slack: {
     maxInFlight: 8,
+    timeoutMs: 15_000,
     open: () => {
       const gateway = new SlackWebApiGateway(config);
       const message = { channel: 'C1', text: 'hi', threadTs: null };
@@ -160,6 +170,7 @@ const GATEWAYS: Record<string, Gateway> = {
   },
   'Google Places': {
     maxInFlight: 4,
+    timeoutMs: 10_000,
     open: () => {
       const gateway = new GooglePlacesGateway(config);
       return () => gateway.search({ apiKey: 'key' }, { textQuery: 'bakery', near: null }, live);
@@ -168,6 +179,7 @@ const GATEWAYS: Record<string, Gateway> = {
   },
   'ChatGPT sign-in': {
     maxInFlight: 4,
+    timeoutMs: 10_000,
     open: () => {
       const adapter = new OpenAiChatgptAuthAdapter();
       return () => adapter.refresh('rt_1');
@@ -188,6 +200,20 @@ describe.each(Object.entries(GATEWAYS))('%s', (_name, gateway) => {
     fireDeadlines();
     await settled;
     expect(seen.calls).toBe(1);
+    expect(new Set(asked)).toEqual(new Set([gateway.timeoutMs]));
+  });
+
+  // What breaks this: the reason dropped on the way, so the log says only that the vendor did not answer.
+  it('keeps what went wrong as the cause, a deadline apart from a dropped connection', async () => {
+    mode = 'stalled';
+    const stalled = gateway.open()();
+    const timedOut = expect(stalled).rejects.toMatchObject({ cause: { name: 'TimeoutError' } });
+    await vi.waitFor(() => expect(seen.calls).toBe(1));
+    fireDeadlines();
+    await timedOut;
+
+    mode = 'cut';
+    await expect(gateway.open()()).rejects.toMatchObject({ cause: expect.any(TypeError) });
   });
 
   // What breaks this: a write the vendor may have done being sent again when its answer is lost.
@@ -244,5 +270,64 @@ describe('AEMET', () => {
       kind: 'failed',
     });
     await vi.waitFor(() => expect(seen.closed).toBe(1));
+  });
+});
+
+describe('a turn the person stopped', () => {
+  const place = { id: '28079', timeZone: 'Europe/Madrid' } as Parameters<
+    AemetWeatherGateway['forecast']
+  >[0];
+  const places = new GooglePlacesGateway(config);
+  const search = (signal: AbortSignal) =>
+    places.search({ apiKey: 'key' }, { textQuery: 'bakery', near: null }, signal);
+  const aemet = new AemetWeatherGateway();
+
+  // What breaks this: the turn's signal left out of the call, which then runs on to its deadline.
+  it('drops a Places call that is on the wire', async () => {
+    mode = 'stalled';
+    const turn = new AbortController();
+    const stopped = expect(search(turn.signal)).rejects.toThrow('Google Places unreachable');
+    await vi.waitFor(() => expect(seen.calls).toBe(1));
+    turn.abort();
+    await stopped;
+    await vi.waitFor(() => expect(seen.closed).toBe(1));
+  });
+
+  // What breaks this: the turn's signal left out of the queue, where its call waits for a slot and is then sent.
+  it.each([
+    ['Places', (signal: AbortSignal) => search(signal)],
+    ['AEMET', (signal: AbortSignal) => aemet.forecast(place, signal)],
+  ])('takes a waiting %s call out of the queue, unsent', async (_name, call) => {
+    mode = 'stalled';
+    const running = Promise.allSettled(Array.from({ length: 4 }, () => call(live)));
+    await vi.waitFor(() => expect(seen.calls).toBe(4));
+    const turn = new AbortController();
+    const waiting = Promise.allSettled([call(turn.signal)]);
+    turn.abort();
+    // Answered while every slot is still taken: it did not wait for one.
+    await waiting;
+    expect(seen.calls).toBe(4);
+    fireDeadlines();
+    await running;
+    expect(seen.calls).toBe(4);
+  });
+});
+
+// What breaks this: the caller's cap ignored, so a file it cannot keep is read into memory whole.
+it('refuses a Slack file over the size its caller allows', async () => {
+  mode = 'whole';
+  const slack = new SlackWebApiGateway(config);
+  const access = { botToken: 'xoxb-1', bucket: 'app:T1:U1' };
+  const download = (maxBytes: number) =>
+    slack.download(access, 'https://files.slack.com/files-pri/T1-F1/a.txt', maxBytes);
+  await expect(download(2)).resolves.toHaveLength(2);
+  await expect(download(1)).rejects.toMatchObject({ code: 'SLACK_006' });
+});
+
+// What breaks this: a proxy's page under a 200 read as an empty answer, so a key looks accepted.
+it('answers Cursor’s unavailable error for a 200 that is not JSON', async () => {
+  mode = 'page';
+  await expect(new CursorCloudAgentsGateway(config).me('crsr_key')).rejects.toMatchObject({
+    code: 'CLOUD_AGENTS_006',
   });
 });

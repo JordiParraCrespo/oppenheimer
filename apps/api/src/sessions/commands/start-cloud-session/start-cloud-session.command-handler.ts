@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
@@ -9,6 +8,7 @@ import { throwIfRefused } from '../../application/session-create-refusal.policy'
 import { SessionNamingResolver } from '../../application/session-naming.resolver';
 import { SessionPlanFactory } from '../../application/session-plan.factory';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
+import { cloudSessionIdOf } from '../../domain/cloud-session-id.policy';
 import type { SessionCommandResult } from '../../domain/session-command.types';
 import {
   cloudRequestEntries,
@@ -32,7 +32,9 @@ import { StartCloudSessionCommand } from './start-cloud-session.command';
  * reach, a plan out of usage) is the caller's answer with nothing stored. The
  * row, its vendor half and its first entries — the request, the task, and
  * what the vendor said about the run it started — then commit together. A
- * retry with the same `Idempotency-Key` returns the session already there.
+ * retry with the same `Idempotency-Key` returns the session already there, and
+ * one after a launch whose answer was lost asks for the same agent again, so the
+ * vendor never runs the task twice.
  */
 @CommandHandler(StartCloudSessionCommand)
 export class StartCloudSessionCommandHandler
@@ -58,8 +60,8 @@ export class StartCloudSessionCommandHandler
 
     const project = await this.plan.resolveProject(scope, input);
     const source = await this.plan.cloudSourceOf(scope, input.checkout);
-    const id = randomUUID();
     const owner = { organizationId: scope.organizationId, userId: command.userId };
+    const id = cloudSessionIdOf(owner, command.idempotencyKey);
     const launched = await this.runs.launch(
       owner,
       input.provider,

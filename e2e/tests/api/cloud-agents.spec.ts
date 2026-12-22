@@ -1,5 +1,5 @@
 import { type APIRequestContext, expect, test } from '@playwright/test';
-import { REFUSE_MARKER, STUB_KEY_PREFIX } from '../../support/cursor-stub';
+import { DROP_MARKER, REFUSE_MARKER, STUB_KEY_PREFIX } from '../../support/cursor-stub';
 import { connectInstallation, createProject, STUB_REPOSITORIES } from '../../support/sessions';
 import { provisionedUser } from '../../support/web';
 
@@ -123,6 +123,27 @@ test.describe('Cloud sessions', () => {
     const stranger = await provisionedUser('cloud-start-stranger');
     const hidden = await stranger.api.get(`/api/v1/sessions/${session.id}`);
     expect(hidden.status()).toBe(404);
+  });
+
+  test('a retry after a launch whose answer was lost picks up the agent it started', async () => {
+    const owner = await provisionedUser('cloud-lost-answer');
+    const { body } = await ready(owner.api);
+    const launch = () =>
+      owner.api.post('/api/v1/sessions/cloud', {
+        data: body(`${DROP_MARKER} ${PROMPT}`),
+        headers: { 'Idempotency-Key': key },
+      });
+    const key = crypto.randomUUID();
+
+    const lost = await launch();
+    expect(lost.status()).toBe(502);
+    expect(await lost.json()).toMatchObject({ code: 'CLOUD_AGENTS_006' });
+
+    // The stub cuts off every answer to this prompt's launch: only the agent already there is a 201.
+    const again = await launch();
+    expect(again.status(), await again.text()).toBe(201);
+    const session = await again.json();
+    expect(session.cloud.url).toContain(`bc-${session.id}`);
   });
 
   test('refuses what only a host has, and closes at once', async () => {

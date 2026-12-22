@@ -12,3 +12,8 @@ in (`fetchUpstream`). An answer cut off half-way is the integration's own
 without spending the provider's budget, and a `Retry-After` too large for a
 date no longer pauses an integration for good. A model provider's answer is
 bounded too, and a dropped connection reads as `network`.
+
+A cloud session's launch whose answer was lost is retried under the same agent
+id and picks up the agent Cursor already started, where each retry used to
+start another one. What cut an answer off is kept as the error's cause, so the
+log says whether it was the deadline or the connection.
