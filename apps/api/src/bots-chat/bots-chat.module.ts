@@ -141,6 +141,7 @@ import { BotNoticeMapper } from './bot-notice.mapper';
 import { BotPermissionRuleMapper } from './bot-permission-rule.mapper';
 import { BotQuestionMapper } from './bot-question.mapper';
 import { BotSubscriptionMapper } from './bot-subscription.mapper';
+import { BotSuggestionMapper } from './bot-suggestion.mapper';
 import { BotToolPermissionMapper } from './bot-tool-permission.mapper';
 import { BotTurnMapper } from './bot-turn.mapper';
 import { BotUsageMapper } from './bot-usage.mapper';
@@ -559,6 +560,7 @@ const queryHandlers: Provider[] = [
     BotGoalMapper,
     BotFollowUpMapper,
     BotLoopMapper,
+    BotSuggestionMapper,
     BotUsageMapper,
     PlacesUsageMapper,
     BotTurnContextResolver,

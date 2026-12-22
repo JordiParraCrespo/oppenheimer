@@ -52,8 +52,6 @@ export class FindBotGoalHttpController {
     const goal = await this.queryBus.execute<FindBotGoalQuery, BotGoalEntity | null>(
       new FindBotGoalQuery(scope, botId),
     );
-    const dto = new BotGoalStateResponseDto();
-    dto.goal = goal ? this.mapper.toResponse(goal) : null;
-    return dto;
+    return this.mapper.toStateResponse(goal);
   }
 }

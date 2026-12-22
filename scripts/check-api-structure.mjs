@@ -416,30 +416,6 @@ const LEDGER = [
       "plans a session from the bot's input and words the session for the bot; `planSession` and the decision answers are rules that want a policy",
   },
   {
-    path: 'apps/api/src/bots-chat/queries/find-bot-goal/find-bot-goal.http.controller.ts',
-    kind: 'response-dto-outside-mapper',
-    reason:
-      "an envelope (`{ goal }`) around the mapper's result; wants a mapper method that answers the envelope",
-  },
-  {
-    path: 'apps/api/src/bots-chat/queries/find-bot-loop/find-bot-loop.http.controller.ts',
-    kind: 'response-dto-outside-mapper',
-    reason:
-      "an envelope around the mapper's result; wants a mapper method that answers the envelope",
-  },
-  {
-    path: 'apps/api/src/bots-chat/queries/find-bot-suggestion/find-bot-suggestion.http.controller.ts',
-    kind: 'response-dto-outside-mapper',
-    reason:
-      "an envelope around the mapper's result; wants a mapper method that answers the envelope",
-  },
-  {
-    path: 'apps/api/src/bots-chat/queries/find-pending-bot-question/find-pending-bot-question.http.controller.ts',
-    kind: 'response-dto-outside-mapper',
-    reason:
-      "an envelope around the mapper's result; wants a mapper method that answers the envelope",
-  },
-  {
     path: 'apps/api/src/github/commands/add-github-token/add-github-token.http.controller.ts',
     kind: 'response-dto-outside-mapper',
     reason:

@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { BotGoalMapper } from '../bot-goal.mapper';
 import { BotLoopMapper } from '../bot-loop.mapper';
 import { BotQuestionMapper } from '../bot-question.mapper';
+import { BotSuggestionMapper } from '../bot-suggestion.mapper';
 import { BotGoalEntity } from '../domain/bot-goal.entity';
 import { BotLoopEntity } from '../domain/bot-loop.entity';
 import { BotQuestionEntity } from '../domain/bot-question.entity';
@@ -147,7 +148,10 @@ describe('GET /bots/:id/loop', () => {
 
 describe('GET /bots/:id/suggestion', () => {
   const find = (answer: string | null) =>
-    new FindBotSuggestionHttpController(answering(FindBotSuggestionQuery, answer)).find(scope, BOT);
+    new FindBotSuggestionHttpController(
+      answering(FindBotSuggestionQuery, answer),
+      new BotSuggestionMapper(),
+    ).find(scope, BOT);
 
   it('answers the guess, or null under its key when there is none', async () => {
     expect(JSON.stringify(await find('Run the tests'))).toBe('{"suggestion":"Run the tests"}');

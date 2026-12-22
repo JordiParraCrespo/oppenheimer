@@ -52,8 +52,6 @@ export class FindBotLoopHttpController {
     const loop = await this.queryBus.execute<FindBotLoopQuery, BotLoopEntity | null>(
       new FindBotLoopQuery(scope, botId),
     );
-    const dto = new BotLoopStateResponseDto();
-    dto.loop = loop ? this.mapper.toResponse(loop) : null;
-    return dto;
+    return this.mapper.toStateResponse(loop);
   }
 }
