@@ -2,7 +2,9 @@
 
 NestJS **Domain-Driven Hexagon** API. The authoritative references are
 [`ARCHITECTURE.md`](./ARCHITECTURE.md) (layer model, module anatomy, the
-"add a module" cookbook) and the scoped rules in `.agents/rules/`
+"add a module" cookbook), [`CONTRIBUTING.md`](./CONTRIBUTING.md) (which file to
+copy for each kind of change, what checks it and what is only partly adopted)
+and the scoped rules in `.agents/rules/`
 (`nestjs-architecture.md`, `nestjs-di.md`, `typeorm.md`, `database-design.md`, `api-config.md`,
 `rbac-roles.md`). Boundaries are enforced by `.dependency-cruiser.cjs`
 (`pnpm --filter @oppenheimer/api arch`). This file adds the conventions that are easy
