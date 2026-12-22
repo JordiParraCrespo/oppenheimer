@@ -68,11 +68,17 @@ timers. Fake timers are for code that schedules (`setInterval`, a lease
 heartbeat), not for code that reads the clock.
 
 **Handler specs** construct the handler with `new`, over doubles of its
-**ports**, never `Test.createTestingModule`. Type each double by the port.
-A `Pick<Port, 'findOneById' | 'save'>` literal is the strong form: a handler
-that starts calling another method fails to compile. `as unknown as Port` is
-the shortcut much of the codebase uses, and it hides exactly that. Never
-`{} as Port` for a dependency the path exercises.
+**ports**, never `Test.createTestingModule`. The strong form is a typed
+factory in the module's `__tests__/*.spec-support.ts` that takes the answers a
+test expects and throws from every other method
+(`projects/__tests__/project-repository.spec-support.ts`,
+`sessions/__tests__/session-repository.spec-support.ts`). A
+`Pick<Port, 'findOneById' | 'save'>` literal is typed too, but **nothing in CI
+compiles a spec** (the build leaves them out and Vitest strips types), so a
+drifted one is seen only in an editor or when the test calls the missing
+method. `as unknown as Port` is the shortcut much of the codebase uses, and it
+hides the drift from the editor too. Never `{} as Port` for a dependency the
+path exercises.
 
 **Adapter specs** are rare, because the integration suite is the adapter's
 owner. When one fakes `manager.query`, it returns the **driver's** shape for
@@ -137,7 +143,7 @@ integration tier.
   stages its events, the loser answers that it lost and stages nothing.
 - Builders are local to the spec and derived from production types
   (`Partial<Parameters<typeof WorkSessionEntity.request>[0]>`), so a signature
-  change breaks them at compile time. No shared mock bags.
+  change shows in the editor; CI does not compile specs. No shared mock bags.
 - Test names are sentences about behavior ("refuses a second repository with
   SESSIONS_010 and writes nothing"), not method names.
 - No test-only production seams: an export, flag or constructor parameter that

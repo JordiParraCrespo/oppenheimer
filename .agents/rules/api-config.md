@@ -20,7 +20,8 @@ its documentation. Never add a per-package `.env` or `.env.example`.
   containers. `vercel env pull` writes `.env.local`, which therefore silently
   overrides `.env`.
 - Entry points load it as their first import: `import '@oppenheimer/env/load';`
-  (`main.ts`, `config/data-source.ts`, `database/seed.ts`,
+  (`config/instrument.ts`, itself `main.ts`'s first import,
+  `config/data-source.ts`, `database/seed.ts`,
   `openapi-env.ts` (for `generate-openapi.ts`), `auth/infrastructure/better-auth.config.ts`). Do not import `dotenv/config` —
   it resolves `.env` against `process.cwd()`, which is exactly the fragility
   `@oppenheimer/env` replaces.
@@ -50,10 +51,10 @@ config**, and the code must work without it. Model absence honestly:
   module scope, reads the same parsed section through `databaseConfigFromEnv()`
   rather than `process.env`.
 - Declare the feature in `resolveCapabilities()`
-  (`src/capabilities/capabilities.module.ts`). The resolved set — currently
-  `google_oauth`, `github_oauth`, `github_app`, `s3_storage`,
-  `email_delivery`, `hosts`, `session_namer` — is computed once at boot and
-  logged at startup, so a self-hoster learns what the deployment can do from
+  (`src/capabilities/capabilities.module.ts`). The resolved set, whose names are
+  `DEPLOYMENT_CAPABILITIES` in
+  `packages/shared/src/types/deployment-capabilities.ts`, is computed once at
+  boot and logged at startup, so a self-hoster learns what the deployment can do from
   the log. Only the **client-facing subset** (`CLIENT_CAPABILITIES` in
   `@oppenheimer/shared`) is served by `GET /health/capabilities`, so clients
   can hide UI for capabilities that are off. Server-internal

@@ -3,6 +3,10 @@
 `apps/api` follows **Domain-Driven Design + Hexagonal (Ports & Adapters)**,
 adapted from [Sairyss/domain-driven-hexagon](https://github.com/Sairyss/domain-driven-hexagon).
 
+This is the contract. How to work inside it, with a real file to copy for each
+kind of change, is [`CONTRIBUTING.md`](./CONTRIBUTING.md); how far the code is
+from it, measured, is [`SCORECARD.md`](./SCORECARD.md).
+
 This document is the source of truth. The machine-checked rules in
 `.dependency-cruiser.cjs` and the scoped agent rules in `.agents/rules/` enforce
 what is described here. When they disagree, fix the code or update both together.
@@ -26,12 +30,15 @@ what is described here. When they disagree, fix the code or update both together
         depends on ──►  @oppenheimer/backend-ddd, -authz, @oppenheimer/shared only (domain)
 ```
 
-- **Domain** depends on nothing but `@oppenheimer/backend-ddd`,
-  `@oppenheimer/backend-authz`, `@oppenheimer/shared` and node core. No NestJS, no
-  TypeORM, no `oxide.ts`, no `express`. (`backend-authz` is in that list
-  because the resource declaration a module's domain owns is written against
-  it; `domain-stays-pure` in `.dependency-cruiser.cjs` is the enforced
-  statement of this sentence.)
+- **Domain** depends on nothing but `@oppenheimer/backend-ddd/domain`,
+  `@oppenheimer/backend-authz`, `@oppenheimer/shared`, another module's
+  `domain/` and node core. No NestJS, no TypeORM, no `oxide.ts`, no `express`.
+  (`backend-authz` is in that list because the resource declaration a module's
+  domain owns is written against it. The ddd package's root also loads its
+  TypeORM half, so a domain imports the `/domain` entrypoint; a type-only
+  import of the root is allowed. `domain-stays-pure` and
+  `domain-loads-ddd-domain` in `.dependency-cruiser.cjs` are the enforced
+  statement of this.)
 - **Application** (handlers) depends on the domain and on **repository ports**,
   never on the concrete repository.
 - **Infrastructure** (`database/`) implements the ports and maps domain ↔ ORM.
@@ -42,8 +49,9 @@ what is described here. When they disagree, fix the code or update both together
 Every directory under `src/` is a module, and every module is cut the same way.
 There is **one shape**, and nothing in it is optional in the sense of "you may
 put this elsewhere" — only in the sense that **a directory appears when it has
-something to hold**. There are no placeholder directories: a module with no
-aggregate has no `domain/`, and that is a statement about the module, not a gap.
+something to hold**. There are no placeholder directories: a module with
+nothing to put in `domain/` has none, and that is a statement about the module,
+not a gap.
 
 What a module's root may carry, and nothing else:
 
@@ -60,7 +68,7 @@ holding only the file names that layer admits:
 | Directory                     | Holds                                                                                    |
 | ----------------------------- | ---------------------------------------------------------------------------------------- |
 | `domain/`                     | `*.entity.ts`, `*.errors.ts`, `*.policy.ts`, `*.factory.ts`, `*.types.ts`, and `value-objects/*.value-object.ts`, `events/*.domain-event.ts`, `prompts/*.md` with its `prompts.gen.ts`, in folders one level deep (`prompts/core/*.md`) |
-| `database/`                   | `*.orm-entity.ts`, `*.repository.port.ts`, `*.repository.ts`                               |
+| `database/`                   | `*.orm-entity.ts`, `*.repository.port.ts`, `*.repository.ts`, and `migrations/<13-digit timestamp>-<Name>.ts` |
 | `infrastructure/`             | `*.port.ts`, `*.adapter.ts`, `*.gateway.ts`, `*.processor.ts`, `*.config.ts`, `*.util.ts`, `*.types.ts` |
 | `commands/<use-case>/`        | `<use-case>.command.ts`, `.command-handler.ts`, `.http.controller.ts`, `.request.dto.ts`   |
 | `queries/<use-case>/`         | `<use-case>.query.ts`, `.query-handler.ts`, `.http.controller.ts`, `.request.dto.ts`       |
@@ -72,7 +80,7 @@ holding only the file names that layer admits:
 | `probes/`                     | `*.probe.controller.ts`, `*.indicator.ts`                                                  |
 | `__tests__/`                  | `*.spec.ts` (`*.integration.spec.ts` needs Docker), `*.spec-support.ts` for helpers its specs share — and each layer may have its own `*.spec.ts` |
 
-Four rules follow from the table and are worth stating on their own, because
+Six rules follow from the table and are worth stating on their own, because
 they are the ones that decay first:
 
 1. **There is no `services/`.** A "service" is not a layer, and a directory
@@ -195,7 +203,7 @@ outbox by the repository inside the same transaction as the write**, then
 cleared after commit. The outbox relay delivers the row to `EventEmitter2`
 (keyed by class name) after commit — immediately via a post-commit wake, with a
 background poll reclaiming rows whose process died first. See
-`.claude/rules/nestjs-architecture.md` ("Event-driven async processing").
+`.agents/rules/nestjs-architecture.md` ("Event-driven async processing").
 
 ### Repository port + adapter (`database/`)
 
@@ -287,18 +295,16 @@ to return the full DTO. Needs `@ApiTags`/`@ApiOperation`/`@ApiResponse`,
 Implements `Mapper<DomainEntity, OrmEntity, ResponseDto>`:
 `toPersistence` (write only app-owned columns), `toDomain`, `toResponse` (never
 leak sensitive fields). Field-by-field translation between representations lives
-here, not in handlers — including mapping an adapter's normalized shape into
-domain input props (e.g. a gateway's `NormalizedSubscription` →
-`SyncSubscriptionProps` via `toSyncProps`). A mapper may add methods beyond the
-three interface ones for these cross-boundary shapes.
+here, not in handlers — including turning a vendor's answer into our own shape,
+as `OrganizationMapper` does with Better Auth's. A mapper may add methods
+beyond the three interface ones for these cross-boundary shapes.
 
 A mapper does not build what the domain decides. The entries a create request
 owes a session's log are `domain/session-log-entry.factory.ts`, not a
 `toRequestEvents` on the mapper, and the session list's cursor codec is
 `domain/session-list-cursor.policy.ts`. The structure check holds a mapper to
-300 lines and to importing no domain event; the mappers past either are
-ledgered in `scripts/check-api-structure.mjs`, each with the reason it is
-still owed.
+300 lines and to importing no domain event, and no mapper is past either
+today.
 
 An aggregate stored across several tables keeps **one repository port**, and
 its adapter may keep each member table in a file of its own: `sessions`'
@@ -473,26 +479,27 @@ for the working guide. Key points relevant to the architecture:
 - The **`roles/` module** is a normal DDD-Hexagon slice (`RoleEntity` aggregate
   owning `Permission` value objects stored as `jsonb`, plus a `user_role` join
   for multiple-roles-per-user). It is the reference for a module that also owns a
-  link table and a domain service.
-- It is declared `@Global` so its **`AbilityFactory`** (consumed by the `auth`
-  `PoliciesGuard` from every feature module) and repository ports are available
-  app-wide without circular module imports.
+  link table and factories and policies in `application/`.
+- It is declared `@Global` so its **`AbilityFactory`**, which it binds to the
+  `auth` kernel's `ABILITY` port for `PoliciesGuard` to read, and its
+  repository ports are available app-wide without circular module imports.
 - Permissions live in `@oppenheimer/shared` (`defineAbilitiesFromPermissions`,
-  `PermissionDefinition`). Controllers stay thin: `@UseGuards(AuthGuard,
+  `PermissionDefinition`). Controllers stay thin: `@UseGuards(ApiAuthGuard,
 PoliciesGuard)` + `@CheckPolicies({ action, subject })`. Instance-level
   (resource-scoped) checks use the ability the guard attaches to
   `request.ability`.
 
 ## Modules that own no aggregate
 
-Some modules have no domain of their own. `auth/` is Better Auth's; `health/`,
+Some modules own no aggregate. `auth/`'s records are Better Auth's; `health/`,
 `queue/`, `outbox/`, `throttling/` and `capabilities/` are infrastructure.
 
 This does **not** buy them a different shape. They are held to the same
 contract, and the contract accommodates them by the same means it accommodates
 everything: a directory appears when it has something to hold. A module with no
-aggregate has no `domain/` — not an empty one, and not a `UserOrmEntity`
-dressed up as an aggregate to satisfy a checker. What it *does* have still has
+aggregate has a `domain/` only when it owns errors, policies, types or events,
+as `auth`, `throttling` and `analytics` do — never an empty one, and never a
+`UserOrmEntity` dressed up as an aggregate to satisfy a checker. What it *does* have still has
 to be named for the layer it is in: Better Auth's configured instance is
 `auth/infrastructure/better-auth.config.ts`, the BullMQ worker is
 `queue/infrastructure/email.processor.ts`, the throttler's Redis store is
@@ -536,10 +543,14 @@ graph can still be unnavigable.
   through the bus, TypeORM and Better Auth stay behind adapters, no cross-slice
   and no cross-module internals). Run `pnpm --filter @oppenheimer/api arch`.
 - **Ledger entries.** Where a dependency rule carries a `pathNot` naming
-  specific files, those are known violations awaiting a refactor, not
-  exemptions. The comment beside each says what it is waiting for. Adding a
+  specific files under a "Ledger" comment, those are known violations awaiting
+  a refactor, not exemptions, and the comment says what each is waiting for.
+  The accepted exceptions are few and say so: the sign-up handler in the auth
+  kernel, `app.module.ts` and `database/seed.ts` as composition roots. Adding a
   name to one of those lists deserves the same scrutiny as deleting the rule.
-- **CI** runs both in the lint job — a violating PR fails.
+- **`pnpm ci:local`** runs both in its lint job, before a push. Pull requests
+  get no GitHub CI: the report they carry is the proof, and the scheduled run
+  on `main` repeats it.
 - **Claude Code Stop hook** (`.agents/hooks/arch-check.sh`) runs the same check
   when a task touches `apps/api/src`, so violations are caught in-loop.
 - **`.agents/rules/`** surface the conventions to the agent while editing.

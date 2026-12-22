@@ -159,7 +159,7 @@ concrete entity. For "only your own X" rules, store a condition with a
 // in the handler, using the ability the guard attached:
 import { subject } from '@casl/ability';
 if (!request.ability.can('update', subject('Article', article))) {
-  throw new ForbiddenException();
+  throw new AppError(AuthErrors.FORBIDDEN);
 }
 ```
 

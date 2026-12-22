@@ -77,8 +77,9 @@ goes through the same steps, and each step does only its own work:
    connects when built is told not to (`lazyConnect: true` for ioredis), and
    a directory a write needs is made by that write.
 2. **Validate at boot.** A bad setting fails the boot, not the first request:
-   the app's config schema (`apps/api/src/config/`) checks the value, and the
-   module's factory refuses a driver name nothing answers to.
+   the app's config schema (`apps/api/src/config/`) is what refuses a driver
+   name nothing answers to. The factories do not: handed an unknown name, each
+   falls back to its development driver, so the name goes in the schema's enum.
 3. **Connect late.** On the first call, or in `onModuleInit` /
    `onApplicationBootstrap` when the app should not start without it.
    `NestFactory.create` alone (what `generate:openapi` runs) calls neither.
@@ -125,7 +126,7 @@ in its own diff.
 
 ## Shared config dependency
 
-All backend packages depend on `@oppenheimer/tsconfig` for TypeScript config. Reference it via workspace protocol: `"@oppenheimer/tsconfig": "workspace:*"`.
+All backend packages depend on `@oppenheimer/tsconfig` for TypeScript config. Reference it via workspace protocol: `"@oppenheimer/tsconfig": "workspace:^"`.
 
 ## Deliberate exception: `@oppenheimer/auth` ships TypeScript sources
 
