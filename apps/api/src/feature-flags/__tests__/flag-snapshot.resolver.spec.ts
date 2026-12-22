@@ -5,9 +5,12 @@ import {
   FlagSnapshotResolver,
   SNAPSHOT_POLL_INTERVAL_MS,
 } from '../application/flag-snapshot.resolver';
-import type { FeatureFlagRepositoryPort } from '../database/feature-flag.repository.port';
-import type { FlagSegmentRepositoryPort } from '../database/flag-segment.repository.port';
 import { FeatureFlagEntity } from '../domain/feature-flag.entity';
+import {
+  type FeatureFlagRepositoryFake,
+  featureFlagRepositoryFake,
+  flagSegmentRepositoryFake,
+} from './feature-flags-ports.spec-support';
 
 function killSwitchPulled(): FeatureFlagEntity {
   const flag = FeatureFlagEntity.createFor('api_token_creation', true);
@@ -16,22 +19,17 @@ function killSwitchPulled(): FeatureFlagEntity {
 }
 
 describe('FlagSnapshotResolver', () => {
-  let flags: Pick<FeatureFlagRepositoryPort, 'findAll' | 'fingerprint'>;
-  let segments: Pick<FlagSegmentRepositoryPort, 'findAll' | 'fingerprint'>;
+  let flags: FeatureFlagRepositoryFake;
   let resolver: FlagSnapshotResolver;
 
   beforeEach(() => {
-    flags = {
-      findAll: vi.fn().mockResolvedValue([]),
-      fingerprint: vi.fn().mockResolvedValue('0:0'),
-    };
-    segments = {
-      findAll: vi.fn().mockResolvedValue([]),
-      fingerprint: vi.fn().mockResolvedValue('0:0'),
-    };
+    flags = featureFlagRepositoryFake({
+      findAll: async () => [],
+      fingerprint: async () => '0:0',
+    });
     resolver = new FlagSnapshotResolver(
-      flags as FeatureFlagRepositoryPort,
-      segments as FlagSegmentRepositoryPort,
+      flags,
+      flagSegmentRepositoryFake({ findAll: async () => [], fingerprint: async () => '0:0' }),
     );
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
@@ -42,7 +40,7 @@ describe('FlagSnapshotResolver', () => {
   });
 
   it('serves what the database says once loaded', async () => {
-    vi.mocked(flags.findAll).mockResolvedValue([killSwitchPulled()]);
+    flags.findAll.mockResolvedValue([killSwitchPulled()]);
     await resolver.refresh();
 
     expect(resolver.isEnabled('api_token_creation', { userId: 'u1' })).toBe(false);
@@ -50,10 +48,10 @@ describe('FlagSnapshotResolver', () => {
   });
 
   it('keeps the last good snapshot when a reload fails', async () => {
-    vi.mocked(flags.findAll).mockResolvedValue([killSwitchPulled()]);
+    flags.findAll.mockResolvedValue([killSwitchPulled()]);
     await resolver.refresh();
 
-    vi.mocked(flags.findAll).mockRejectedValue(new Error('database down'));
+    flags.findAll.mockRejectedValue(new Error('database down'));
     await expect(resolver.refresh()).resolves.toBeUndefined();
 
     // A kill switch must stay pulled through a database blip.
@@ -61,12 +59,12 @@ describe('FlagSnapshotResolver', () => {
   });
 
   it('rejects a reload that fails, so the change handler is retried', async () => {
-    vi.mocked(flags.findAll).mockRejectedValue(new Error('database down'));
+    flags.findAll.mockRejectedValue(new Error('database down'));
     await expect(resolver.reload()).rejects.toThrow('database down');
   });
 
   it('ignores a row whose key has left the catalog', async () => {
-    vi.mocked(flags.findAll).mockResolvedValue([FeatureFlagEntity.createFor('retired_flag', true)]);
+    flags.findAll.mockResolvedValue([FeatureFlagEntity.createFor('retired_flag', true)]);
     await resolver.refresh();
 
     expect(resolver.evaluateClientFlags({}).flags).not.toHaveProperty('retired_flag');
@@ -76,8 +74,8 @@ describe('FlagSnapshotResolver', () => {
     const before = resolver.evaluateClientFlags({});
     expect(Object.keys(before.flags)).toEqual(CLIENT_FEATURE_FLAG_KEYS);
 
-    vi.mocked(flags.fingerprint).mockResolvedValue('1:1700000000000');
-    vi.mocked(flags.findAll).mockResolvedValue([killSwitchPulled()]);
+    flags.fingerprint.mockResolvedValue('1:1700000000000');
+    flags.findAll.mockResolvedValue([killSwitchPulled()]);
     await resolver.refresh();
 
     const after = resolver.evaluateClientFlags({});
@@ -93,13 +91,13 @@ describe('FlagSnapshotResolver', () => {
       const poll = () => vi.advanceTimersByTimeAsync(SNAPSHOT_POLL_INTERVAL_MS);
       await resolver.onApplicationBootstrap();
 
-      vi.mocked(flags.fingerprint)
+      flags.fingerprint
         .mockRejectedValueOnce(new Error('down'))
         .mockRejectedValueOnce(new Error('still down'));
       await poll();
       await poll();
       await poll(); // back up, same data
-      vi.mocked(flags.fingerprint).mockRejectedValueOnce(new Error('down again'));
+      flags.fingerprint.mockRejectedValueOnce(new Error('down again'));
       await poll();
 
       const stale = 'Feature flag snapshot could not be refreshed; serving the last good one';

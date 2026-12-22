@@ -7,27 +7,37 @@
  * is the policy's spec; whether the model answers well is the eval's.
  */
 
-import type { CommandBus } from '@nestjs/cqrs';
-import type { AccessScope } from '@oppenheimer/backend-authz';
+import { emptyScope } from '@oppenheimer/backend-authz';
+import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { CreateBotSkillCommand } from '../../../../bots/commands/create-bot-skill/create-bot-skill.command';
 import { UpdateBotSkillCommand } from '../../../../bots/commands/update-bot-skill/update-bot-skill.command';
-import type { BotSkillEntity } from '../../../../bots/domain/bot-skill.entity';
+import { BotSkillEntity } from '../../../../bots/domain/bot-skill.entity';
+import { botSkillReviewResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotSkillReviewResolver } from '../../../application/bot-skill-review.resolver';
 import type { SkillReviewPlan } from '../../../domain/bot-skill-review.policy';
 import { ReviewBotSkillsCommand } from '../review-bot-skills.command';
 import { ReviewBotSkillsCommandHandler } from '../review-bot-skills.command-handler';
 
-const owner = { userId: 'u1' } as unknown as AccessScope;
+const owner = emptyScope('u1', 'o1');
 const command = new ReviewBotSkillsCommand({ organizationId: 'o1', botId: 'b1', turnId: 't1' });
 
 function skill(source: 'bot' | 'user'): BotSkillEntity {
-  return {
+  return BotSkillEntity.create({
     id: 's1',
-    name: 'deploy-staging',
-    description: 'Deploy to staging.',
-    body: '1. Pull.\n2. Build.',
-    source,
-  } as unknown as BotSkillEntity;
+    props: {
+      organizationId: 'o1',
+      botId: 'b1',
+      name: 'deploy-staging',
+      description: 'Deploy to staging.',
+      body: '1. Pull.\n2. Build.',
+      userInvocable: true,
+      modelInvocable: true,
+      source,
+      pinned: false,
+      archivedAt: null,
+      lastUsedAt: null,
+    },
+  });
 }
 
 function setup(plan: SkillReviewPlan, skillsNow: BotSkillEntity[]) {
@@ -35,10 +45,10 @@ function setup(plan: SkillReviewPlan, skillsNow: BotSkillEntity[]) {
     review: vi.fn(async () => ({ plan, owner })),
     skills: vi.fn(async () => skillsNow),
   } satisfies Pick<BotSkillReviewResolver, 'review' | 'skills'>;
-  const bus = { execute: vi.fn(async () => undefined) };
+  const bus = { execute: vi.fn(async (_command: unknown) => undefined) };
   const handler = new ReviewBotSkillsCommandHandler(
-    reviewer as unknown as BotSkillReviewResolver,
-    bus as unknown as CommandBus,
+    botSkillReviewResolverFake(reviewer),
+    commandBusFake(bus.execute),
   );
   return { handler, bus };
 }
@@ -55,7 +65,7 @@ describe('ReviewBotSkillsCommandHandler', () => {
   it('fixes the skill as the bot', async () => {
     const { handler, bus } = setup(patch, [skill('bot')]);
     await handler.execute(command);
-    const [sent] = bus.execute.mock.calls[0] as unknown as [UpdateBotSkillCommand];
+    const [sent] = bus.execute.mock.calls[0];
     expect(sent).toBeInstanceOf(UpdateBotSkillCommand);
     expect(sent).toMatchObject({
       skillId: 's1',
@@ -82,7 +92,7 @@ describe('ReviewBotSkillsCommandHandler', () => {
       [skill('bot')],
     );
     await handler.execute(command);
-    const [sent] = bus.execute.mock.calls[0] as unknown as [CreateBotSkillCommand];
+    const [sent] = bus.execute.mock.calls[0];
     expect(sent).toBeInstanceOf(CreateBotSkillCommand);
     expect(sent).toMatchObject({ name: 'release-prep', author: 'bot' });
   });

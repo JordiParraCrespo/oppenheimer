@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import type { CommandBus } from '@nestjs/cqrs';
+import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { RotateDelegatedSessionsCommand } from '../commands/rotate-delegated-sessions/rotate-delegated-sessions.command';
 import {
   AuthCommandBusBridge,
@@ -14,9 +14,11 @@ import {
  */
 describe('a use case dispatched from an auth hook', () => {
   const failure = new Error('no workspace');
-  const bridge = new AuthCommandBusBridge({
-    execute: vi.fn().mockRejectedValue(failure),
-  } as unknown as CommandBus);
+  const bridge = new AuthCommandBusBridge(
+    commandBusFake(async () => {
+      throw failure;
+    }),
+  );
   const command = new RotateDelegatedSessionsCommand({ userId: 'user-1' });
   const context = { description: 'complete sign-up for a new account', userId: 'user-1' };
   const reported = [

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Logger } from '@nestjs/common';
-import type Redis from 'ioredis';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { redisFake } from '../../__tests__/store-fakes.spec-support';
 import {
   betterAuthSecondaryStorage,
   bindSessionStore,
@@ -12,11 +12,11 @@ const TOKEN = 'Xk3live-session-token-value';
 const hashed = (key: string) => `ba:${createHash('sha256').update(key).digest('hex')}`;
 
 function fakeRedis() {
-  return {
+  return redisFake({
     get: vi.fn().mockResolvedValue(null),
     set: vi.fn().mockResolvedValue('OK'),
     del: vi.fn().mockResolvedValue(1),
-  };
+  });
 }
 
 describe('Better Auth secondary storage', () => {
@@ -26,7 +26,7 @@ describe('Better Auth secondary storage', () => {
   beforeEach(() => {
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     redis = fakeRedis();
-    binding = bindSessionStore(redis as unknown as Redis);
+    binding = bindSessionStore(redis);
   });
 
   afterEach(() => binding.onModuleDestroy());
@@ -101,7 +101,7 @@ describe('Better Auth secondary storage', () => {
 
   it('keeps a newer binding when an older one is released', async () => {
     const newer = fakeRedis();
-    const second = bindSessionStore(newer as unknown as Redis);
+    const second = bindSessionStore(newer);
 
     binding.onModuleDestroy();
     await betterAuthSecondaryStorage.get(TOKEN);

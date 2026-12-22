@@ -11,10 +11,13 @@
  * That the SQL itself is right (the indexes, the scoped `where`) is the
  * integration suite's.
  */
+
 import type { FindOperator } from 'typeorm';
 import { describe, expect, it } from 'vitest';
+import { outboxServiceFake } from '../../../__tests__/platform-fakes.spec-support';
+import { ormRepositoryFake } from '../../../__tests__/store-fakes.spec-support';
 import { RoleMapper } from '../../roles.mapper';
-import type { RoleOrmEntity } from '../role.orm-entity';
+import { RoleOrmEntity } from '../role.orm-entity';
 import { RoleRepository } from '../role.repository';
 
 const ORG_A = '00000000-0000-4000-8000-00000000000a';
@@ -97,7 +100,11 @@ function repositoryOver(table: RoleOrmEntity[]) {
     });
     return [sorted.slice(options.skip, options.skip + options.take), selected.length];
   };
-  return new RoleRepository({ findAndCount } as never, new RoleMapper(), {} as never);
+  return new RoleRepository(
+    ormRepositoryFake(RoleOrmEntity, { findAndCount }),
+    new RoleMapper(),
+    outboxServiceFake(),
+  );
 }
 
 async function walk(

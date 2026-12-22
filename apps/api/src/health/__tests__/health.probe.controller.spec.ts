@@ -7,25 +7,32 @@
 import { ConfigService } from '@nestjs/config';
 import { CapabilitiesService } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
+import { dataSourceFake } from '../../__tests__/nest-fakes.spec-support';
+import { redisFake } from '../../__tests__/store-fakes.spec-support';
 import { resolveCapabilities } from '../../capabilities/capabilities.module';
+import { RedisHealthIndicator } from '../infrastructure/redis-health.adapter';
 import { HealthProbeController } from '../probes/health.probe.controller';
-import type { ReadinessIndicator } from '../probes/readiness.indicator';
+import { ReadinessIndicator } from '../probes/readiness.indicator';
+import { expressResponse } from './express-response.spec-support';
+
+/** The real indicator over stores that hold no connection and throw when asked. */
+function indicatorOverNoStores() {
+  return new ReadinessIndicator(
+    dataSourceFake(),
+    new RedisHealthIndicator(redisFake()),
+    new ConfigService({}),
+  );
+}
 
 function controller(status: 'ok' | 'error') {
-  const readiness = {
-    check: vi.fn(async () => ({
-      status,
-      checks: { database: { status }, redis: { status: 'ok' } },
-    })),
-  };
-  return {
-    readiness,
-    probes: new HealthProbeController(
-      readiness as unknown as ReadinessIndicator,
-      {} as never,
-      new ConfigService({}),
-    ),
-  };
+  const readiness = indicatorOverNoStores();
+  vi.spyOn(readiness, 'check').mockResolvedValue({
+    status,
+    checks: { database: { status }, redis: { status: 'ok' } },
+  });
+  const config = new ConfigService({});
+  const capabilities = new CapabilitiesService(resolveCapabilities(config));
+  return { readiness, probes: new HealthProbeController(readiness, capabilities, config) };
 }
 
 describe('the probes', () => {
@@ -38,13 +45,15 @@ describe('the probes', () => {
 
   it('serves 503 when a dependency is unavailable, and leaves 200 alone otherwise', async () => {
     const down = controller('error');
-    const res = { status: vi.fn() };
-    await expect(down.probes.readiness(res as never)).resolves.toMatchObject({ status: 'error' });
+    const res = expressResponse();
+    vi.spyOn(res, 'status');
+    await expect(down.probes.readiness(res)).resolves.toMatchObject({ status: 'error' });
     expect(res.status).toHaveBeenCalledWith(503);
 
     const ok = controller('ok');
-    const okRes = { status: vi.fn() };
-    await ok.probes.readiness(okRes as never);
+    const okRes = expressResponse();
+    vi.spyOn(okRes, 'status');
+    await ok.probes.readiness(okRes);
     expect(okRes.status).not.toHaveBeenCalled();
   });
 });
@@ -61,17 +70,10 @@ const RUNNER_RELEASES = {
 };
 
 function controllerWith(given: Record<string, unknown>) {
-  const values: Record<string, unknown> = { 'sessions.unattendedAfterMinutes': 10, ...given };
-  const config = {
-    get: (key: string) => values[key],
-    getOrThrow: (key: string) => {
-      if (values[key] === undefined) throw new Error(`${key} is not set`);
-      return values[key];
-    },
-  } as ConfigService;
+  const config = new ConfigService({ 'sessions.unattendedAfterMinutes': 10, ...given });
   const capabilities = new CapabilitiesService(resolveCapabilities(config));
   return {
-    controller: new HealthProbeController({} as ReadinessIndicator, capabilities, config),
+    controller: new HealthProbeController(indicatorOverNoStores(), capabilities, config),
     capabilities,
   };
 }

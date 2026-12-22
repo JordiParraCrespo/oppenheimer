@@ -2,10 +2,10 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
 import {
-  calendarEventRepositoryFake,
   calendarRejectionOf,
   expectCalendarError,
 } from '../../../__tests__/calendar-errors.spec-support';
+import { calendarEventRepositoryFake } from '../../../__tests__/calendar-ports.spec-support';
 import { CalendarEventNotFoundError } from '../../../application/calendar-errors.factory';
 import { CalendarErrors } from '../../../domain/calendar.errors';
 import { CalendarEventEntity } from '../../../domain/calendar-event.entity';

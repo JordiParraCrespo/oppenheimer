@@ -1,6 +1,9 @@
 import { Logger } from '@nestjs/common';
 import { type BotTurnRequest, FakeBotEngine } from '@oppenheimer/backend-agents';
-import type { CacheService } from '@oppenheimer/backend-cache';
+import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
+import { botUsageRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
+import { botModelAccessResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
+import type { BotUsageRepositoryPort } from '../../database/bot-usage.repository.port';
 import { BOT_SUGGESTER_PROMPT, type SuggestionMessage } from '../../domain/bot-suggestion.policy';
 import { BotCompletionResolver } from '../bot-completion.resolver';
 import type { BotModelAccessResolver } from '../bot-model-access.resolver';
@@ -18,6 +21,7 @@ const recent: SuggestionMessage[] = [
   { id: 'm-2', role: 'assistant', content: 'All green. Open the pull request?' },
 ];
 const bot = { organizationId: 'org-1', id: 'bot-1' };
+const KEY = 'bot-suggestion:org-1:bot-1:m-2';
 
 function setup(options: { target?: boolean; answer?: string; fails?: boolean } = {}) {
   const requests: BotTurnRequest[] = [];
@@ -26,14 +30,8 @@ function setup(options: { target?: boolean; answer?: string; fails?: boolean } =
     if (options.fails) return [{ type: 'done', reason: 'failed', error: 'upstream down' }];
     return [{ type: 'text.done', text: options.answer ?? 'yes, open the pull request' }];
   });
-  const recordCall = vi.fn(async () => undefined);
-  const kept = new Map<string, unknown>();
-  const cache = {
-    getOrSet: async <T>(key: string, _ttl: number, load: () => Promise<T>): Promise<T> => {
-      if (!kept.has(key)) kept.set(key, await load());
-      return kept.get(key) as T;
-    },
-  } satisfies Pick<CacheService, 'getOrSet'>;
+  const recordCall = vi.fn<BotUsageRepositoryPort['recordCall']>(async () => undefined);
+  const cache = memoryCacheFake();
   const access = {
     ownModel: vi.fn(async () =>
       options.target === false
@@ -42,12 +40,12 @@ function setup(options: { target?: boolean; answer?: string; fails?: boolean } =
     ),
   } satisfies Pick<BotModelAccessResolver, 'ownModel'>;
   const resolver = new BotSuggestionResolver(
-    access as unknown as BotModelAccessResolver,
-    new BotCompletionResolver(engine, { recordCall, findForBot: vi.fn() }),
-    cache as unknown as CacheService,
+    botModelAccessResolverFake(access),
+    new BotCompletionResolver(engine, botUsageRepositoryFake({ recordCall })),
+    cache,
   );
   const suggest = () => resolver.suggest(bot, recent, recent[1]);
-  return { suggest, requests, kept, recordCall };
+  return { suggest, requests, cache, recordCall };
 }
 
 describe('BotSuggestionResolver', () => {
@@ -67,11 +65,12 @@ describe('BotSuggestionResolver', () => {
   });
 
   it('asks once per message of the bot’s, however often the composer reads it', async () => {
-    const { suggest, requests, kept } = setup();
+    const { suggest, requests, cache } = setup();
     await suggest();
     await expect(suggest()).resolves.toBe('yes, open the pull request');
     expect(requests).toHaveLength(1);
-    expect([...kept.keys()]).toEqual(['bot-suggestion:org-1:bot-1:m-2']);
+    expect(cache.getOrSet.mock.calls.map(([key]) => key)).toEqual([KEY, KEY]);
+    await expect(cache.get(KEY)).resolves.toEqual({ text: 'yes, open the pull request' });
   });
 
   it('suggests nothing, and calls no model, when the bot’s provider has no credential', async () => {
@@ -85,9 +84,9 @@ describe('BotSuggestionResolver', () => {
   });
 
   it('suggests nothing when the model fails, and keeps no answer, so the next read asks again', async () => {
-    const { suggest, kept } = setup({ fails: true });
+    const { suggest, cache } = setup({ fails: true });
     await expect(suggest()).resolves.toBeNull();
-    expect(kept.size).toBe(0);
+    await expect(cache.get(KEY)).resolves.toBeUndefined();
   });
 
   it('warns once with the bot and the kind of the failure, never the provider’s words', async () => {

@@ -1,4 +1,4 @@
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CursorCloudAgentsGateway, keyBucket } from '../cursor-cloud-agents.gateway';
 
@@ -18,9 +18,7 @@ function json(status: number, body: unknown, headers: Record<string, string> = {
 }
 
 function gateway(): CursorCloudAgentsGateway {
-  const config = {
-    getOrThrow: () => 'https://cursor.test/',
-  } as unknown as ConfigService;
+  const config = new ConfigService({ 'cloudAgents.cursorApiUrl': 'https://cursor.test/' });
   return new CursorCloudAgentsGateway(config);
 }
 

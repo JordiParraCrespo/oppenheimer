@@ -1,5 +1,6 @@
-import type { DataSource, EntityManager } from 'typeorm';
+import type { EntityManager } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
+import { dataSourceFake, entityManagerFake } from '../../__tests__/typeorm-fakes.spec-support';
 import { DomainEvent, type DomainEventProps } from '../../domain-event.base';
 import { RequestContextService } from '../../request-context.service';
 import { OutboxService } from '../outbox.service';
@@ -15,12 +16,12 @@ class ThingDeletedDomainEvent extends DomainEvent {
 
 describe('OutboxService', () => {
   const managerWith = (insert: ReturnType<typeof vi.fn>) =>
-    ({ getRepository: () => ({ insert }) }) as unknown as EntityManager;
+    entityManagerFake({ getRepository: () => ({ insert }) });
 
   describe('stageEvents', () => {
     it('writes one self-explaining row per event through the given manager', async () => {
       const insert = vi.fn().mockResolvedValue(undefined);
-      const service = new OutboxService({} as DataSource);
+      const service = new OutboxService(dataSourceFake({}));
       const event = new ThingDeletedDomainEvent({
         aggregateId: 'agg-1',
         name: 'thing',
@@ -49,7 +50,7 @@ describe('OutboxService', () => {
 
     it('falls back to a generated reason when the event carries none', async () => {
       const insert = vi.fn().mockResolvedValue(undefined);
-      const service = new OutboxService({} as DataSource);
+      const service = new OutboxService(dataSourceFake({}));
       const event = new ThingDeletedDomainEvent({
         aggregateId: 'agg-2',
         name: 'thing',
@@ -66,7 +67,7 @@ describe('OutboxService', () => {
   describe('stageJob', () => {
     it('writes a queue row targeting the named BullMQ queue', async () => {
       const insert = vi.fn().mockResolvedValue(undefined);
-      const service = new OutboxService({} as DataSource);
+      const service = new OutboxService(dataSourceFake({}));
 
       await service.stageJob(managerWith(insert), {
         queue: 'email',
@@ -89,7 +90,7 @@ describe('OutboxService', () => {
   describe('stageJob correlation', () => {
     it('records the correlation id the caller passes and ignores an open request scope', async () => {
       const insert = vi.fn().mockResolvedValue(undefined);
-      const service = new OutboxService({} as DataSource);
+      const service = new OutboxService(dataSourceFake({}));
       const job = { queue: 'email', jobName: 'send', payload: {}, reason: 'owed' };
 
       await RequestContextService.run({ correlationId: 'req-1' }, async () => {
@@ -108,7 +109,7 @@ describe('OutboxService', () => {
         .fn()
         .mockResolvedValueOnce([{ pending: 4, failed: 2, oldestPendingAt: oldest.toISOString() }])
         .mockResolvedValueOnce([{ pending: 0, failed: 0, oldestPendingAt: null }]);
-      const service = new OutboxService({ query } as unknown as DataSource);
+      const service = new OutboxService(dataSourceFake({ query }));
 
       await expect(service.backlog()).resolves.toEqual({
         pending: 4,
@@ -146,7 +147,7 @@ describe('OutboxService', () => {
       ],
     ] as const)('%s', async (_case, attempts, options, status, delayMs) => {
       const query = vi.fn().mockResolvedValue([]);
-      const service = new OutboxService({ query } as unknown as DataSource, {
+      const service = new OutboxService(dataSourceFake({ query }), {
         maxAttempts: 3,
         baseRetryDelayMs: 1000,
         ...options,
@@ -161,7 +162,7 @@ describe('OutboxService', () => {
 
   describe('wake', () => {
     it('starts the registered drainer without waiting for it', () => {
-      const service = new OutboxService({} as DataSource);
+      const service = new OutboxService(dataSourceFake({}));
       const drainer = vi.fn(() => new Promise(() => {}));
       service.registerDrainer(drainer);
 
@@ -171,7 +172,7 @@ describe('OutboxService', () => {
 
     it('never throws, and logs a failed drain', async () => {
       const warn = vi.fn();
-      const service = new OutboxService({} as DataSource, { logger: { warn } });
+      const service = new OutboxService(dataSourceFake({}), { logger: { warn } });
       service.registerDrainer(vi.fn().mockRejectedValue(new Error('db gone')));
 
       expect(() => service.wake()).not.toThrow();
@@ -193,7 +194,7 @@ describe('OutboxService', () => {
     });
 
     it('is a no-op with no drainer registered', () => {
-      const service = new OutboxService({} as DataSource);
+      const service = new OutboxService(dataSourceFake({}));
       expect(service.wake()).toBeUndefined();
     });
   });
@@ -215,7 +216,7 @@ describe('OutboxService', () => {
         log.push('commit');
         return value;
       });
-      const service = new OutboxService({ transaction } as unknown as DataSource);
+      const service = new OutboxService(dataSourceFake({ transaction }));
       const drainer = vi.fn(async () => {
         log.push('drain');
       });
@@ -336,9 +337,7 @@ describe('OutboxService', () => {
       const transaction = vi.fn(async (cb: (m: EntityManager) => Promise<unknown>) =>
         cb(txManager),
       );
-      const service = new OutboxService({
-        transaction,
-      } as unknown as DataSource);
+      const service = new OutboxService(dataSourceFake({ transaction }));
       // A drain that never settles: the write must not wait for it.
       const drainer = vi.fn(() => new Promise(() => {}));
       service.registerDrainer(drainer);
@@ -366,10 +365,7 @@ describe('OutboxService', () => {
     it('skips the explicit transaction, and the wake, when no events were collected', async () => {
       const manager = managerWith(vi.fn());
       const transaction = vi.fn();
-      const service = new OutboxService({
-        transaction,
-        manager,
-      } as unknown as DataSource);
+      const service = new OutboxService(dataSourceFake({ transaction, manager }));
       const drainer = vi.fn();
       service.registerDrainer(drainer);
       const write = vi.fn().mockResolvedValue('written');
@@ -387,9 +383,7 @@ describe('OutboxService', () => {
 
     it('does not clear events or wake when the transaction fails', async () => {
       const transaction = vi.fn().mockRejectedValue(new Error('constraint violation'));
-      const service = new OutboxService({
-        transaction,
-      } as unknown as DataSource);
+      const service = new OutboxService(dataSourceFake({ transaction }));
       const drainer = vi.fn();
       service.registerDrainer(drainer);
       const aggregate = {

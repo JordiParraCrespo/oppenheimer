@@ -1,6 +1,7 @@
-import { heyApiSdk } from '@oppenheimer/api-client';
+import { heyApiSdk, type InboxReportResponseDto } from '@oppenheimer/api-client';
 import { AppError } from '@oppenheimer/frontend-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ok, refused } from '../../../__tests__/sdk-answers';
 import { InboxRepository } from '../inbox.repository';
 
 vi.mock('@oppenheimer/api-client', () => ({
@@ -14,11 +15,7 @@ vi.mock('@oppenheimer/api-client', () => ({
  * asked by key in lookups the API takes (at most 200 keys each).
  */
 
-/** What the generated SDK resolves to on success. */
-const ok = (data: unknown) => ({ data, response: { status: 200 } }) as never;
-const failed = () => ({ error: { status: 500 }, response: { status: 500 } }) as never;
-
-function report(id: string) {
+function report(id: string): InboxReportResponseDto {
   return {
     id,
     title: id,
@@ -64,7 +61,7 @@ describe('InboxRepository.findOpenReports', () => {
   it('keeps the reports it read when a later page fails, and says it stopped short', async () => {
     vi.mocked(heyApiSdk.findInboxReports)
       .mockResolvedValueOnce(page(['r1', 'r2'], 'c1'))
-      .mockResolvedValueOnce(failed());
+      .mockResolvedValueOnce(refused(500));
 
     const walk = await repository.findOpenReports();
 
@@ -74,7 +71,7 @@ describe('InboxRepository.findOpenReports', () => {
   });
 
   it('fails the read when the first page fails: there is nothing to keep', async () => {
-    vi.mocked(heyApiSdk.findInboxReports).mockResolvedValueOnce(failed());
+    vi.mocked(heyApiSdk.findInboxReports).mockResolvedValueOnce(refused(500));
     await expect(repository.findOpenReports()).rejects.toBeInstanceOf(AppError);
   });
 });
@@ -89,7 +86,7 @@ describe('InboxRepository.lookupMarks', () => {
 
   it('asks every key once, in lookups of at most 200, and joins the answers', async () => {
     vi.mocked(heyApiSdk.lookupInboxMarks).mockImplementation(async (options) => {
-      const [first] = options.body.itemKeys;
+      const [first = ''] = options.body.itemKeys;
       return ok([{ itemKey: first, mark: 'done', until: null, updatedAt: '2025-01-01T00:00:00Z' }]);
     });
     const keys = Array.from({ length: 450 }, (_, index) => `run:r${index}`);
@@ -112,7 +109,7 @@ describe('InboxRepository.lookupMarks', () => {
   it('fails whole when one lookup fails: a mark left out would bring a done item back', async () => {
     vi.mocked(heyApiSdk.lookupInboxMarks)
       .mockResolvedValueOnce(ok([]))
-      .mockResolvedValueOnce(failed());
+      .mockResolvedValueOnce(refused(500));
     const keys = Array.from({ length: 250 }, (_, index) => `run:r${index}`);
     await expect(repository.lookupMarks(keys)).rejects.toBeInstanceOf(AppError);
   });

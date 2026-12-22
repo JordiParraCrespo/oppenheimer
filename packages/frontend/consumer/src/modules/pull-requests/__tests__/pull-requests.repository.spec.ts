@@ -1,6 +1,11 @@
-import { heyApiSdk } from '@oppenheimer/api-client';
+import {
+  heyApiSdk,
+  type PullRequestQueueResponseDto,
+  type PullRequestRowDto,
+} from '@oppenheimer/api-client';
 import { AppError } from '@oppenheimer/frontend-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ok, refused } from '../../../__tests__/sdk-answers';
 import { PullRequestsRepository } from '../pull-requests.repository';
 
 vi.mock('@oppenheimer/api-client', () => ({ heyApiSdk: { findPullRequests: vi.fn() } }));
@@ -13,10 +18,7 @@ vi.mock('@oppenheimer/api-client', () => ({ heyApiSdk: { findPullRequests: vi.fn
  * queue still being read from GitHub is never drawn as an empty one.
  */
 
-const ok = (data: unknown) => ({ data, response: { status: 200 } }) as never;
-const failed = () => ({ error: { status: 500 }, response: { status: 500 } }) as never;
-
-function row(number: number) {
+function row(number: number): PullRequestRowDto {
   return {
     installationId: 'inst-1',
     githubRepoId: 7,
@@ -31,19 +33,24 @@ function row(number: number) {
     laneReason: { code: 'small_change', lines: 3, files: 1 },
     additions: 2,
     deletions: 1,
-    checks: 'passing',
-    mergeable: true,
-    blocker: null,
+    checks: 'unavailable',
+    mergeable: false,
+    blocker: 'checks_unavailable',
     waitingSeconds: 60,
     draft: false,
     htmlUrl: `https://github.com/acme/api/pull/${number}`,
-    checksRefusal: null,
+    checksRefusal: 'forbidden',
     unread: [],
     headSha: 'abc',
   };
 }
 
-function page(numbers: number[], at: number, totalPages: number, over: object = {}) {
+function page(
+  numbers: number[],
+  at: number,
+  totalPages: number,
+  over: Partial<PullRequestQueueResponseDto> = {},
+) {
   return ok({
     data: numbers.map(row),
     meta: { total: 250, page: at, limit: 100, totalPages },
@@ -92,7 +99,7 @@ describe('PullRequestsRepository.queue', () => {
   it('keeps the rows it read when a later page fails, and says it stopped short', async () => {
     vi.mocked(heyApiSdk.findPullRequests)
       .mockResolvedValueOnce(page([1, 2], 1, 2))
-      .mockResolvedValueOnce(failed());
+      .mockResolvedValueOnce(refused(500));
 
     const queue = await repository.queue('mine');
 
@@ -101,7 +108,7 @@ describe('PullRequestsRepository.queue', () => {
   });
 
   it('fails the read when the first page fails, and carries syncing as GitHub left it', async () => {
-    vi.mocked(heyApiSdk.findPullRequests).mockResolvedValueOnce(failed());
+    vi.mocked(heyApiSdk.findPullRequests).mockResolvedValueOnce(refused(500));
     await expect(repository.queue('mine')).rejects.toBeInstanceOf(AppError);
 
     vi.mocked(heyApiSdk.findPullRequests).mockResolvedValueOnce(

@@ -320,7 +320,7 @@ describe('a card written past the pages a column has read', () => {
     await waitFor(() => expect(result.current).not.toBeNull());
 
     await act(async () => {
-      await result.current.create.mutateAsync({ title: 'new', status: 'todo' } as never);
+      await result.current.create.mutateAsync({ title: 'new', status: 'todo' });
     });
     // The refetch after the create read page 1 again: it ends at `b`.
     await waitFor(() =>

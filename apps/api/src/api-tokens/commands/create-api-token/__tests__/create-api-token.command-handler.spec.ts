@@ -4,7 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CredentialIssuanceResolver } from '../../../../auth/application/credential-issuance.resolver';
 import type { CredentialOwnerPort } from '../../../../auth/application/credential-owner.port';
 import type { CredentialOwner } from '../../../../auth/domain/scope-context.types';
+import { abilityFactoryFake } from '../../../../roles/__tests__/roles-collaborators.spec-support';
 import type { AbilityFactory } from '../../../../roles/application/ability.factory';
+import { apiTokenRepositoryFake } from '../../../__tests__/api-tokens-ports.spec-support';
 import type { ApiTokenRepositoryPort } from '../../../database/api-token.repository.port';
 import type { OrganizationMembershipReaderPort } from '../../../database/organization-membership.repository.port';
 import type { ApiTokenEntity } from '../../../domain/api-token.entity';
@@ -63,9 +65,9 @@ describe('CreateApiTokenCommandHandler', () => {
     };
 
     service = new CreateApiTokenCommandHandler(
-      repo as ApiTokenRepositoryPort,
+      apiTokenRepositoryFake(repo),
       memberships,
-      abilityFactory as AbilityFactory,
+      abilityFactoryFake(abilityFactory),
       new CredentialIssuanceResolver(owners, new CapabilitiesService({ email_delivery: true })),
     );
   });

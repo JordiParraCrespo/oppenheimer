@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import type { AbilityPort } from '../../../../auth/application/ability.port';
+import { describe, expect, it } from 'vitest';
+import { abilityFake } from '../../../../auth/__tests__/auth-ports.spec-support';
 import { GetMyPermissionsQuery } from '../get-my-permissions.query';
 import { GetMyPermissionsQueryHandler } from '../get-my-permissions.query-handler';
 
@@ -11,10 +11,7 @@ import { GetMyPermissionsQueryHandler } from '../get-my-permissions.query-handle
 describe('GetMyPermissionsQueryHandler', () => {
   function setup() {
     const granted = [{ action: 'read', subject: 'Session' }];
-    const abilities = {
-      forRequest: vi.fn<AbilityPort['forRequest']>(),
-      permissionsForUser: vi.fn<AbilityPort['permissionsForUser']>(async () => granted),
-    } satisfies AbilityPort;
+    const abilities = abilityFake({ permissionsForUser: async () => granted });
     return { granted, abilities, handler: new GetMyPermissionsQueryHandler(abilities) };
   }
 

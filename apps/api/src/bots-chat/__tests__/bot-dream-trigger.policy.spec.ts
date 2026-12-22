@@ -1,9 +1,12 @@
 import { Some } from 'oxide.ts';
-import type { BotRepositoryPort } from '../../bots/database/bot.repository.port';
-import type { BotSkillRepositoryPort } from '../../bots/database/bot-skill.repository.port';
+import {
+  botRepositoryFake,
+  botSkillRepositoryFake,
+} from '../../bots/__tests__/bots-ports.spec-support';
 import { BotDreamTriggerPolicy } from '../application/bot-dream-trigger.policy';
-import type { BotMemoryDreamRepositoryPort } from '../database/bot-memory-dream.repository.port';
-import type { BotTurnEntity } from '../domain/bot-turn.entity';
+import { botMemoryDreamRepositoryFake } from './bot-chat-ports.spec-support';
+import { botOf } from './bot-entities.spec-support';
+import { sentTurn } from './bot-rows.spec-support';
 
 /**
  * What a turn's end asks about the bot's skills. What breaks this: every turn
@@ -11,21 +14,19 @@ import type { BotTurnEntity } from '../domain/bot-turn.entity';
  * already claimed; or a due curation no longer asked about.
  */
 describe('BotDreamTriggerPolicy', () => {
-  const turn = { id: 'turn-1', organizationId: 'org-1', botId: 'bot-1' } as BotTurnEntity;
+  const { turn } = sentTurn(botOf(), 'user-1', 'Remember that I deploy on Fridays');
 
   function afterTurn(due: boolean) {
-    const findAllForTurn = vi.fn(async () => []);
+    const skills = botSkillRepositoryFake({ findAllForTurn: async () => [] });
     const policy = new BotDreamTriggerPolicy(
-      {
-        findForTurn: async () => Some({ learnAutomatically: true }),
-      } as unknown as BotRepositoryPort,
-      {
+      botRepositoryFake({ findForTurn: async () => Some(botOf({ learnAutomatically: true })) }),
+      botMemoryDreamRepositoryFake({
         isCurationDue: async () => due,
-        weigh: async () => ({ lastDreamAt: new Date(), writesSince: 0 }),
-      } as unknown as BotMemoryDreamRepositoryPort,
-      { findAllForTurn } as unknown as BotSkillRepositoryPort,
+        weigh: async () => ({ rewritable: 0, lastDreamAt: new Date(), writesSince: 0 }),
+      }),
+      skills,
     );
-    return { run: () => policy.afterTurn(turn, null), findAllForTurn };
+    return { run: () => policy.afterTurn(turn, null), findAllForTurn: skills.findAllForTurn };
   }
 
   it('reads the bot’s skills only when their curation is due', async () => {

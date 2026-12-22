@@ -4,6 +4,7 @@ import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import type { HostClaudeAccountsPort } from '../../../../hosts/application/host-claude-accounts.port';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
+import { sessionCloudChatRepositoryFake } from '../../../__tests__/sessions-ports.spec-support';
 import type {
   CloudSessionReplyOutcome,
   CloudSessionReplyPort,
@@ -82,7 +83,7 @@ function harness(
   const replies = { send: vi.fn().mockResolvedValue(outcome) } satisfies CloudSessionReplyPort;
   const handler = new WakeCloudSessionCommandHandler(
     sessions,
-    chat as unknown as SessionCloudChatRepositoryPort,
+    sessionCloudChatRepositoryFake(chat),
     accounts,
     replies,
   );

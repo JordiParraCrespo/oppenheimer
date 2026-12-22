@@ -3,6 +3,7 @@ import type { INestApplication } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import { Test } from '@nestjs/testing';
 import { CacheService } from '@oppenheimer/backend-cache';
+import type { PermissionDefinition } from '@oppenheimer/shared';
 import type Redis from 'ioredis';
 import { DataSource } from 'typeorm';
 import { useTestDatabase, useTestRedis } from '../../__tests__/integration-services';
@@ -164,7 +165,7 @@ describe('authorization cache (integration)', () => {
         `SELECT "id", "permissions" FROM "role" WHERE "name" = $1 AND "organizationId" IS NULL`,
         [name],
       )
-    )[0] as { id: string; permissions: unknown[] };
+    )[0] as { id: string; permissions: PermissionDefinition[] };
 
   describe('queries per guarded request', () => {
     beforeAll(async () => {
@@ -208,7 +209,7 @@ describe('authorization cache (integration)', () => {
   describe('every writer is visible on the next request', () => {
     let organizationId: string;
 
-    const readProjects = [
+    const readProjects: PermissionDefinition[] = [
       {
         action: 'read',
         subject: 'Project',
@@ -225,7 +226,7 @@ describe('authorization cache (integration)', () => {
       expect(await listProjects()).toBe(403);
     });
 
-    async function orgRoleHeld(permissions: unknown[]) {
+    async function orgRoleHeld(permissions: PermissionDefinition[]) {
       const { CreateRoleCommand } = await import(
         '../../roles/commands/create-role/create-role.command'
       );
@@ -235,7 +236,7 @@ describe('authorization cache (integration)', () => {
       const roleId = await commandBus.execute(
         new CreateRoleCommand({
           name: `reviewer-${randomUUID().slice(0, 8)}`,
-          permissions: permissions as never,
+          permissions: permissions,
           organizationId,
         }),
       );
@@ -315,7 +316,7 @@ describe('authorization cache (integration)', () => {
       await commandBus.execute(
         new UpdateRolePermissionsCommand({
           roleId: role.id,
-          permissions: [...role.permissions, ...readProjects] as never,
+          permissions: [...role.permissions, ...readProjects],
           organizationId: null,
         }),
       );
@@ -327,7 +328,7 @@ describe('authorization cache (integration)', () => {
         await commandBus.execute(
           new UpdateRolePermissionsCommand({
             roleId: role.id,
-            permissions: role.permissions as never,
+            permissions: role.permissions,
             organizationId: null,
           }),
         );
@@ -347,7 +348,7 @@ describe('authorization cache (integration)', () => {
       const globalRoleId = (await commandBus.execute(
         new CreateRoleCommand({
           name: `global-reader-${randomUUID().slice(0, 8)}`,
-          permissions: readProjects as never,
+          permissions: readProjects,
           organizationId: null,
           global: true,
         }),

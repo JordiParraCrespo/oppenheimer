@@ -1,5 +1,6 @@
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { flagSegmentRepositoryFake } from '../../../__tests__/feature-flags-ports.spec-support';
 import type { FlagSegmentRepositoryPort } from '../../../database/flag-segment.repository.port';
 import { FeatureFlagErrors } from '../../../domain/feature-flags.errors';
 import { FlagSegmentEntity } from '../../../domain/flag-segment.entity';
@@ -18,7 +19,7 @@ describe('CreateFlagSegmentCommandHandler', () => {
       findOneByKey: vi.fn().mockResolvedValue(None),
       insert: vi.fn().mockResolvedValue(undefined),
     };
-    handler = new CreateFlagSegmentCommandHandler(segments as FlagSegmentRepositoryPort);
+    handler = new CreateFlagSegmentCommandHandler(flagSegmentRepositoryFake(segments));
   });
 
   it('creates it and audits the creation', async () => {

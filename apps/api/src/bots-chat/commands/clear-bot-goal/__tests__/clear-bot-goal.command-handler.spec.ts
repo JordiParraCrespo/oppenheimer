@@ -3,9 +3,13 @@
  * stop leaving no trace in the chat; a bot in another workspace reached. The
  * waiting continuation it cancels is `BotGoalResolver`'s, specced there.
  */
+
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { botLookupFake } from '../../../../bots/__tests__/bots-ports.spec-support';
+import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
-import type { BotEntity } from '../../../../bots/domain/bot.entity';
+import { botGoalRepositoryFake } from '../../../__tests__/bot-chat-ports.spec-support';
+import { botGoalResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotGoalResolver } from '../../../application/bot-goal.resolver';
 import type { BotGoalRepositoryPort } from '../../../database/bot-goal.repository.port';
 import { BotGoalEntity } from '../../../domain/bot-goal.entity';
@@ -16,18 +20,16 @@ const scope = emptyScope('owner-1', 'org-1');
 
 function setup(stored: BotGoalEntity | null) {
   const lookup = {
-    bot: vi.fn<BotLookupPort['bot']>(
-      async () => ({ id: 'bot-1', organizationId: 'org-1' }) as unknown as BotEntity,
-    ),
+    bot: vi.fn<BotLookupPort['bot']>(async () => storedBot()),
   };
   const goals = {
     findForBot: vi.fn<BotGoalRepositoryPort['findForBot']>(async () => stored),
   } satisfies Partial<BotGoalRepositoryPort>;
   const goalsOf = { end: vi.fn<BotGoalResolver['end']>(async () => true) };
   const handler = new ClearBotGoalCommandHandler(
-    lookup as unknown as BotLookupPort,
-    goals as unknown as BotGoalRepositoryPort,
-    goalsOf as unknown as BotGoalResolver,
+    botLookupFake(lookup),
+    botGoalRepositoryFake(goals),
+    botGoalResolverFake(goalsOf),
   );
   const run = () => handler.execute(new ClearBotGoalCommand({ scope, botId: 'bot-1' }));
   return { lookup, goalsOf, run };

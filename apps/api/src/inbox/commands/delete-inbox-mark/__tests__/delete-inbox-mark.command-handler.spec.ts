@@ -1,4 +1,5 @@
 import { None, Some } from 'oxide.ts';
+import { inboxMarkRepositoryFake } from '../../../__tests__/inbox-ports.spec-support';
 import type { InboxMarkRepositoryPort } from '../../../database/inbox-mark.repository.port';
 import { InboxMarkEntity } from '../../../domain/inbox-mark.entity';
 import { DeleteInboxMarkCommand } from '../delete-inbox-mark.command';
@@ -14,7 +15,7 @@ function setup(found: InboxMarkEntity | null) {
     findOne: vi.fn(async () => (found ? Some(found) : None)),
     delete: vi.fn(async () => true),
   };
-  return { marks, handler: new DeleteInboxMarkCommandHandler(marks as InboxMarkRepositoryPort) };
+  return { marks, handler: new DeleteInboxMarkCommandHandler(inboxMarkRepositoryFake(marks)) };
 }
 
 const command = (overrides: Partial<{ organizationId: string | null; itemKey: string }> = {}) =>

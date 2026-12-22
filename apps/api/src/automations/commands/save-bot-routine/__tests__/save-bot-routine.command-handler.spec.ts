@@ -1,8 +1,12 @@
-import type { QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
+import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { repositoryAccessFake } from '../../../../github/__tests__/github-ports.spec-support';
+import { hostAccessFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
 import { MailErrors } from '../../../../mail/domain/mail.errors';
+import { projectLookupFake } from '../../../../projects/__tests__/projects-ports.spec-support';
+import { automationRepositoryFake } from '../../../__tests__/automations-ports.spec-support';
 import { AutomationPlanFactory } from '../../../application/automation-plan.factory';
 import { BotRoutineResolver } from '../../../application/bot-routine.resolver';
 import type { AutomationRepositoryPort } from '../../../database/automation.repository.port';
@@ -39,15 +43,20 @@ function setup(mailAccount: () => Promise<unknown> = async () => ({ isActive: tr
     now: new Date(),
   });
   const save = vi.fn<AutomationRepositoryPort['save']>(async () => 'saved');
-  const automations = {
+  const automations = automationRepositoryFake({
     findOneById: vi.fn(async () => Some(routine)),
     save,
-  } as unknown as AutomationRepositoryPort;
+  });
   const execute = vi.fn(mailAccount);
-  const queryBus = { execute } as unknown as QueryBus;
+  const queryBus = queryBusFake(execute);
   const handler = new SaveBotRoutineCommandHandler(
     automations,
-    new AutomationPlanFactory({} as never, {} as never, {} as never, queryBus),
+    new AutomationPlanFactory(
+      projectLookupFake(),
+      repositoryAccessFake(),
+      hostAccessFake(),
+      queryBus,
+    ),
     new BotRoutineResolver(automations),
   );
   const saveWith = (
@@ -239,20 +248,18 @@ describe('SaveBotRoutineCommandHandler', () => {
 
     function resumeWith(routine: AutomationEntity, check: () => Promise<unknown>) {
       const save = vi.fn<AutomationRepositoryPort['save']>(async () => 'saved');
-      const automations = {
+      const automations = automationRepositoryFake({
         findOneById: vi.fn(async () => Some(routine)),
         save,
-      } as unknown as AutomationRepositoryPort;
+      });
       const execute = vi.fn(check);
       const handler = new SaveBotRoutineCommandHandler(
         automations,
         new AutomationPlanFactory(
-          {} as never,
-          {} as never,
-          {} as never,
-          {
-            execute,
-          } as unknown as QueryBus,
+          projectLookupFake(),
+          repositoryAccessFake(),
+          hostAccessFake(),
+          queryBusFake(execute),
         ),
         new BotRoutineResolver(automations),
       );

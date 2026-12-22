@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import { AppError } from '@oppenheimer/backend-core';
 import type { SessionSpawnMessage } from '@oppenheimer/shared/protocol';
 import { QueryFailedError } from 'typeorm';
-import type { RunnerLink } from '../../links/application/link-registry.port';
+import { runnerLinkFake } from '../../links/__tests__/runner-link.spec-support';
 import { SessionErrors } from '../../sessions/domain/sessions.errors';
 import { SessionSpawnProcessor } from '../infrastructure/session-spawn.processor';
 
@@ -14,7 +14,17 @@ import { SessionSpawnProcessor } from '../infrastructure/session-spawn.processor
  * `relay.gateways.spec.ts`.
  */
 describe('what a session.spawn logs', () => {
-  const ask = { requestId: 'ask-1', prompt: 'write to Ana' } as unknown as SessionSpawnMessage;
+  const ask: SessionSpawnMessage = {
+    type: 'session.spawn',
+    requestId: 'ask-1',
+    parentSessionId: 'session-1',
+    agent: 'claude-code',
+    prompt: 'write to Ana',
+    folder: '/srv/app',
+    outliveParent: false,
+    quiet: false,
+    keep: false,
+  };
   let error: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
@@ -25,7 +35,7 @@ describe('what a session.spawn logs', () => {
   async function refusedWith(failure: Error) {
     const send = vi.fn();
     const processor = new SessionSpawnProcessor({ spawn: vi.fn().mockRejectedValue(failure) });
-    await processor.onSpawn({ hostId: 'host-1', send } as unknown as RunnerLink, ask);
+    await processor.onSpawn(runnerLinkFake({ hostId: 'host-1', send }), ask);
     return send;
   }
 

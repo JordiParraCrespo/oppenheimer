@@ -1,23 +1,31 @@
-import type Redis from 'ioredis';
+import Redis from 'ioredis';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CacheService } from './cache.service';
 import { type RedisCacheOptions, RedisCacheService } from './redis-cache.service';
 
-/** The commands the service sends, recorded; each test sets the replies it needs. */
+/** A command that is refused until a test sets its reply. */
+function command<Reply>(name: string) {
+  return vi.fn<(...args: unknown[]) => Promise<Reply>>(async () => {
+    throw new Error(`Redis.${name} was called, and this test set no reply for it`);
+  });
+}
+
+/** A client that never connects; each test sets the replies of the commands it needs. */
 function fakeRedis() {
-  return {
-    get: vi.fn(),
-    mget: vi.fn(),
-    set: vi.fn(),
-    getdel: vi.fn(),
-    del: vi.fn(),
-  };
+  return Object.assign(new Redis({ lazyConnect: true }), {
+    get: command<string | null>('get'),
+    mget: command<(string | null)[]>('mget'),
+    set: command<'OK' | null>('set'),
+    getdel: command<string | null>('getdel'),
+    del: command<number>('del'),
+    eval: command<unknown>('eval'),
+  });
 }
 
 let redis: ReturnType<typeof fakeRedis>;
 
 function service(options?: RedisCacheOptions): RedisCacheService {
-  return new RedisCacheService(redis as unknown as Redis, options);
+  return new RedisCacheService(redis, options);
 }
 
 /** A promise the test resolves or rejects when it chooses. */

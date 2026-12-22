@@ -1,21 +1,24 @@
 import { Logger } from '@nestjs/common';
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { BotCompletionError } from '@oppenheimer/backend-agents';
-import { LlmError, type LlmService } from '@oppenheimer/backend-llm';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LlmError, LlmService } from '@oppenheimer/backend-llm';
+import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 import type { UtilityLlm, UtilityLlmPort } from '../../../bots/application/utility-llm.port';
 import {
   type WorkSessionRepositoryFake,
   workSessionRepositoryFake,
 } from '../../__tests__/session-repository.spec-support';
+import { storedSession } from '../../__tests__/session-rows.spec-support';
+import { sessionConversationResolverFake } from '../../__tests__/sessions-collaborators.spec-support';
+import { sessionCloudChatRepositoryFake } from '../../__tests__/sessions-ports.spec-support';
 import type {
   CloudChatLine,
   SessionCloudChatRepositoryPort,
 } from '../../database/session-cloud-chat.repository.port';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
 import type { ConversationMark } from '../../domain/session-name.policy';
-import type { WorkSessionEntity } from '../../domain/work-session.entity';
-import type { WorkSessionEventEntity } from '../../domain/work-session-event.entity';
+import type { WorkSessionProps } from '../../domain/work-session.entity';
+import { WorkSessionEventEntity } from '../../domain/work-session-event.entity';
 import { SessionConversationResolver } from '../session-conversation.resolver';
 import { SessionNamingResolver } from '../session-naming.resolver';
 import type { SessionTranscriptOutcome, SessionTranscriptPort } from '../session-transcript.port';
@@ -24,42 +27,44 @@ import type { SessionTranscriptOutcome, SessionTranscriptPort } from '../session
  * Model first, the prompt's own words when the model is not there or not quick:
  * either way a session with a first prompt stops being called by its slug.
  */
-type NameSource = 'user' | 'model' | 'prompt' | 'conversation' | null;
+type NameSource = WorkSessionProps['nameSource'];
 
-function session(nameSource: NameSource = null): WorkSessionEntity {
-  return {
-    id: 'session-1',
-    slug: 'bold-otter-3f9a7k',
-    hostId: 'host-1',
-    organizationId: 'org-1',
-    place: 'host',
-    agent: 'claude-code',
-    cloudSessionId: null,
-    name: 'Fix the bug',
-    nameSource,
-  } as WorkSessionEntity;
-}
+const session = (nameSource: NameSource = null) =>
+  storedSession('session-1', { name: 'Fix the bug', nameSource });
 
 /** A Claude Code cloud session whose chat its hook sends here. */
-function cloudSession(nameSource: NameSource = 'model'): WorkSessionEntity {
-  return {
-    ...session(nameSource),
+const cloudSession = (nameSource: NameSource = 'model') =>
+  storedSession('session-1', {
+    name: 'Fix the bug',
+    nameSource,
     hostId: null,
     place: 'cloud',
-    cloudSessionId: 'cse_1',
-  } as WorkSessionEntity;
+    agentSessionId: 'cse_1',
+  });
+
+/** A provider's client that answers with the test's completion. */
+class ScriptedLlm extends LlmService {
+  readonly provider = 'openrouter';
+  readonly complete: Mock<LlmService['complete']>;
+
+  constructor(
+    complete: LlmService['complete'],
+    private readonly configured: boolean,
+    readonly defaultModel: string,
+  ) {
+    super();
+    this.complete = vi.fn(complete);
+  }
+
+  isConfigured(): boolean {
+    return this.configured;
+  }
 }
 
-function llm(
+const llm = (
   complete: LlmService['complete'],
   { configured = true, defaultModel = 'default-model' } = {},
-): LlmService {
-  return {
-    isConfigured: () => configured,
-    defaultModel,
-    complete: vi.fn(complete),
-  } as unknown as LlmService;
-}
+) => new ScriptedLlm(complete, configured, defaultModel);
 
 const answer = (text: string) => async () => ({
   text,
@@ -70,8 +75,7 @@ const answer = (text: string) => async () => ({
 });
 
 function config(values: Record<string, unknown> = {}): ConfigService {
-  const all: Record<string, unknown> = { 'sessions.namerTimeoutMs': 1_500, ...values };
-  return { get: (key: string) => all[key] } as ConfigService;
+  return new ConfigService({ 'sessions.namerTimeoutMs': 1_500, ...values });
 }
 
 function repository(lastMark: ConversationMark | null = null): WorkSessionRepositoryFake {
@@ -110,13 +114,24 @@ function transcript(...entries: string[]): SessionTranscriptPort {
 /** A cloud session's stored chat: the lines numbered from `first` on. */
 function cloudChat(lines: string[], first = 0): SessionCloudChatRepositoryPort {
   const held: CloudChatLine[] = lines.map((line, index) => ({ seq: first + index, line }));
-  return {
+  return sessionCloudChatRepositoryFake({
     findLastLines: vi.fn(async (_id: string, limit: number) => held.slice(-limit)),
     findLines: vi.fn(async (_id: string, _from: number | undefined, limit: number) =>
       held.slice(0, limit),
     ),
-  } as unknown as SessionCloudChatRepositoryPort;
+  });
 }
+
+/** The runner's word on what the agent does now. */
+const agentObserved = (state: string) =>
+  WorkSessionEventEntity.createNew({
+    sessionId: 'session-1',
+    seq: 1,
+    idempotencyKey: 'run-1:1',
+    source: 'runner',
+    kind: 'agent.observed',
+    payload: { state },
+  });
 
 const noTranscript = (): SessionTranscriptPort => ({ read: vi.fn() });
 
@@ -215,7 +230,7 @@ describe('SessionNamingResolver.propose', () => {
     const own: UtilityLlm = { llm: client, model: 'claude-haiku', sampling: false };
     const resolver = new SessionNamingResolver(
       repository(),
-      noTranscript(),
+      sessionConversationResolverFake(),
       { for: async () => own },
       config({ 'sessions.namerModel': 'server-namer' }),
     );
@@ -235,7 +250,7 @@ describe('SessionNamingResolver.propose', () => {
     const stuck: UtilityLlmPort = { for: () => new Promise(() => {}) };
     const resolver = new SessionNamingResolver(
       repository(),
-      noTranscript(),
+      sessionConversationResolverFake(),
       stuck,
       config({ 'sessions.namerTimeoutMs': 20 }),
     );
@@ -254,7 +269,7 @@ describe('SessionNamingResolver.propose', () => {
     const off = vi.fn(async () => null);
     const resolver = new SessionNamingResolver(
       repository(),
-      noTranscript(),
+      sessionConversationResolverFake(),
       { for: off },
       config(),
     );
@@ -310,9 +325,7 @@ describe('SessionNamingResolver.record', () => {
  * named the session themselves.
  */
 describe('SessionNamingResolver.nameFromBatch', () => {
-  const answered = [
-    { kind: 'agent.observed', payload: { state: 'idle' } },
-  ] as unknown as WorkSessionEventEntity[];
+  const answered = [agentObserved('idle')];
 
   const twoPrompts = () =>
     transcript(
@@ -657,9 +670,7 @@ describe('SessionNamingResolver.nameFromBatch', () => {
 
   it('reads nothing while the agent is still working', async () => {
     const reader = twoPrompts();
-    const working = [
-      { kind: 'agent.observed', payload: { state: 'working' } },
-    ] as unknown as WorkSessionEventEntity[];
+    const working = [agentObserved('working')];
     await namer(repository(), reader, llm(answer('x')), config()).nameFromBatch(
       session('model'),
       working,

@@ -5,9 +5,10 @@
  * raises no card. The runner's side (the files written) is
  * `apps/runner/internal/cli/link_settings_test.go`.
  */
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
+
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { SetHostSettingsCommand } from '../../../sessions/commands/set-host-settings/set-host-settings.command';
 import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
@@ -23,12 +24,14 @@ function setup(permission: BotToolContext['permission']) {
     owner: emptyScope('owner-1', 'org-1'),
     organizationId: 'org-1',
     botId: 'BOT-1',
+    conversationId: 'BOT-1',
     turnId: 'turn-1',
     homeHostId: HOST,
     timeZone: 'Europe/Madrid',
     permission,
     permissions: NO_PERMISSIONS,
     budget: new BotTurnBudget(),
+    credentialScopes: null,
     approvals: { request },
   };
   const queryBus = {
@@ -44,8 +47,8 @@ function setup(permission: BotToolContext['permission']) {
     }),
   };
   const factory = new BotHostSettingsToolsFactory(
-    commandBus as unknown as CommandBus,
-    new BotHostTargetResolver(queryBus as unknown as QueryBus),
+    commandBusFake(commandBus.execute),
+    new BotHostTargetResolver(queryBusFake(queryBus.execute)),
   );
   const tool = factory.definitions()[0];
   if (!tool) throw new Error('no set_host_settings');

@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EmailRateLimitedError } from './email.errors';
 import { ResendEmailService, rateLimitResetOf } from './resend-email.service';
@@ -59,9 +59,7 @@ describe('what a send logs', () => {
     benefits: [],
   } as Parameters<ResendEmailService['sendInvitation']>[1];
   const service = () =>
-    new ResendEmailService({
-      get: (key: string) => (key === 'email.resendApiKey' ? 're_test' : undefined),
-    } as unknown as ConfigService);
+    new ResendEmailService(new ConfigService({ email: { resendApiKey: 're_test' } }));
   const answers = (status: number, body: unknown) =>
     vi.stubGlobal(
       'fetch',

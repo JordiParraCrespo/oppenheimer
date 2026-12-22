@@ -1,10 +1,12 @@
 import { Logger } from '@nestjs/common';
 import { BotCompletionError } from '@oppenheimer/backend-agents';
-import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
-import type { BotGoalEntity } from '../../domain/bot-goal.entity';
-import type { BotCompletionResolver } from '../bot-completion.resolver';
+import { botMessageRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
+import {
+  botCompletionResolverFake,
+  botModelAccessResolverFake,
+} from '../../__tests__/bots-chat-collaborators.spec-support';
+import { BotGoalEntity } from '../../domain/bot-goal.entity';
 import { BotGoalReviewResolver } from '../bot-goal-review.resolver';
-import type { BotModelAccessResolver } from '../bot-model-access.resolver';
 
 /**
  * How a goal review that fails is reported: no verdict, one warning, the kind
@@ -17,35 +19,34 @@ describe('BotGoalReviewResolver', () => {
     ['usage_limit' as const, 'usage_limit'],
   ])('logs a review a model refused (%s) once by its kind, never its words', async (kind, said) => {
     const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    const completions = {
-      complete: vi
-        .fn()
-        .mockRejectedValue(new BotCompletionError('answered 400: fix the payroll for Ana', kind)),
-    } satisfies Pick<BotCompletionResolver, 'complete'>;
-    const access = {
-      ownModel: vi.fn(async () => ({
-        provider: 'glm' as const,
-        model: 'glm-5.3',
-        apiKey: 'workspace-key',
-      })),
-    } satisfies Pick<BotModelAccessResolver, 'ownModel'>;
-    const messages = {
-      findHistory: vi.fn(async () => []),
-      findTurnTexts: vi.fn(async () => []),
-    } satisfies Pick<BotMessageRepositoryPort, 'findHistory' | 'findTurnTexts'>;
+    const completions = botCompletionResolverFake({
+      complete: async () => {
+        throw new BotCompletionError('answered 400: fix the payroll for Ana', kind);
+      },
+    });
     const resolver = new BotGoalReviewResolver(
-      completions as unknown as BotCompletionResolver,
-      messages as unknown as BotMessageRepositoryPort,
-      access as unknown as BotModelAccessResolver,
+      completions,
+      botMessageRepositoryFake({ findHistory: async () => [], findTurnTexts: async () => [] }),
+      botModelAccessResolverFake({
+        ownModel: async () => ({ provider: 'glm', model: 'glm-5.3', apiKey: 'workspace-key' }),
+      }),
     );
-    const goal = { id: 'goal-1', organizationId: 'org-1', botId: 'bot-1', objective: 'ship it' };
+    const goal = BotGoalEntity.set({
+      organizationId: 'org-1',
+      botId: 'bot-1',
+      originTurnId: 'turn-0',
+      objective: 'ship it',
+      tokenBudget: null,
+      credentialScopes: null,
+      timeZone: null,
+    });
 
-    await expect(resolver.review(goal as BotGoalEntity, 'turn-1')).resolves.toBeNull();
+    await expect(resolver.review(goal, 'turn-1')).resolves.toBeNull();
 
     expect(completions.complete).toHaveBeenCalledOnce();
     expect(warn.mock.calls).toEqual([
       [
-        { message: 'A goal review failed; the goal goes on', goalId: 'goal-1' },
+        { message: 'A goal review failed; the goal goes on', goalId: goal.id },
         expect.stringMatching(new RegExp(`^BotCompletionError: ${said}\\n`)),
       ],
     ]);

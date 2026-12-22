@@ -1,3 +1,4 @@
+import { runnerLinkFake } from '../../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import { type RunnerCapability, sharedPreviewGetSchema } from '@oppenheimer/shared/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -23,11 +24,11 @@ const FILE = '3f9a7c1e2b4d6a80';
 const JPEG = '/9j/4AAQSkZJRgABAQ==';
 
 function harness(withLink: boolean, capabilities: RunnerCapability[] = ['shared.preview']) {
-  const link = {
+  const link = runnerLinkFake({
     hostId: HOST,
     capabilities,
     send: vi.fn().mockReturnValue(true),
-  } as unknown as RunnerLink;
+  });
   const links: LinkRegistryPort = {
     register: vi.fn(),
     unregister: vi.fn(),

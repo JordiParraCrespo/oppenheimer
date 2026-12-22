@@ -6,6 +6,7 @@ import {
   type ProjectRepositoryFake,
   projectRepositoryFake,
 } from '../../../__tests__/project-repository.spec-support';
+import { projectSettingsResolverFake } from '../../../__tests__/projects-collaborators.spec-support';
 import {
   ProjectNameReservedError,
   ProjectSlugUnavailableError,
@@ -62,7 +63,7 @@ describe('CreateProjectCommandHandler', () => {
       ),
       assertUsableHost: vi.fn(async () => undefined),
     };
-    handler = new CreateProjectCommandHandler(projects, settings as ProjectSettingsResolver);
+    handler = new CreateProjectCommandHandler(projects, projectSettingsResolverFake(settings));
   });
 
   it('creates the project with its repositories and defaults', async () => {

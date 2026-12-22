@@ -3,8 +3,12 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { BotQuestionAnswer, Scope } from '@oppenheimer/shared';
 import { botDefaultModel } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
-import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
+import { botLookupFake } from '../../../bots/__tests__/bots-ports.spec-support';
 import { BotEntity } from '../../../bots/domain/bot.entity';
+import {
+  botQuestionRepositoryFake,
+  botTurnRepositoryFake,
+} from '../../__tests__/bot-chat-ports.spec-support';
 import { AnswerBotQuestionCommand } from '../../commands/answer-bot-question/answer-bot-question.command';
 import { AnswerBotQuestionCommandHandler } from '../../commands/answer-bot-question/answer-bot-question.command-handler';
 import { DismissBotQuestionCommand } from '../../commands/dismiss-bot-question/dismiss-bot-question.command';
@@ -80,9 +84,9 @@ function setup(options: { decided?: boolean; loses?: boolean; askedWith?: Scope[
   } satisfies Partial<BotTurnRepositoryPort>;
   const stream: BotStreamPort = { publish: vi.fn(async () => undefined), subscribe: vi.fn() };
   const decisions = new BotQuestionDecisionResolver(
-    { bot: async () => bot } as BotLookupPort,
-    questions as unknown as BotQuestionRepositoryPort,
-    turns as unknown as BotTurnRepositoryPort,
+    botLookupFake({ bot: async () => bot }),
+    botQuestionRepositoryFake(questions),
+    botTurnRepositoryFake(turns),
     stream,
   );
   const answer = (answers: BotQuestionAnswer[], credentialScopes: Scope[] | null = null) =>
