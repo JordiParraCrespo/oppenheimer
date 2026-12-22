@@ -9,7 +9,7 @@ of duplicating them per app.
 
 | Export path                          | Contents                                                                                                                                       |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@oppenheimer/shared`                | Re-exports `schemas`, `types`, `constants`, `permissions` and `scopes` — **not** `agents` or `protocol` (see below)                             |
+| `@oppenheimer/shared`                | Re-exports `schemas`, `types`, `constants`, `permissions`, `scopes` and `text` — **not** `agents` or `protocol` (see below)                             |
 | `@oppenheimer/shared/schemas`        | Zod schemas — the source of truth for request/response DTOs — plus the shared primitives every schema is built from                             |
 | `@oppenheimer/shared/schemas/*`      | One narrow subpath per `src/schemas/<x>.schema.ts` (`auth`, `admin`, `profile`, `organization`, `role`, `host`, `project`, `session`, …)        |
 | `@oppenheimer/shared/types`          | `Role`, `PaginatedResponse<T>`, the deployment/client capability catalogs and the RFC 7807 problem-details helpers                               |
@@ -28,8 +28,8 @@ The export map is patterns, not a list: `./schemas/<x>` is
 `src/schemas/<x>.schema.ts`, `./<dir>` is `src/<dir>/index.ts`, and
 `./feature-flags/catalog` is the one file-level subpath. Each resolves to
 CommonJS for `require` and to the ESM build in `dist/esm/` for `import`, and
-the package declares its side effects (the two protocol modules that register
-JSON-Schema ids), so a bundler drops whatever a web import does not use — from
+the package declares its side effects (the one protocol module that
+registers JSON-Schema ids when it loads), so a bundler drops whatever a web import does not use — from
 a subpath or from the root.
 
 ## Usage
@@ -83,6 +83,6 @@ pnpm --filter @oppenheimer/shared protocol:release   # build, then copy protocol
 
 ## Consumed by
 
-`apps/api`, `apps/web`, `packages/auth`, `packages/backend/core`,
-`packages/backend/authz`, and the `packages/frontend` packages (`core`,
-`consumer`, `web`).
+Every app but the docs site, `packages/auth`, `packages/http-client`,
+`packages/backend/core`, `packages/backend/authz`, and the
+`packages/frontend` packages (`core`, `consumer`, `web`, `mobile`).

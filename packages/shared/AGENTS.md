@@ -52,9 +52,9 @@ src/
 - **The coding-agent catalog** (`agents/catalog.ts`): a closed union plus one
   frozen config record per agent. It is deliberately **not a table** — every
   entry carries behaviour the runner needs code for anyway, so a row would be a
-  second source of truth. Keep it data; its only functions are the type guard
-  and the two effort lookups (`effortFor`, `effortLevelFor`), which every
-  tier asks the same way.
+  second source of truth. Keep it data; its only functions are type
+  guards and small lookups over the records (`effortFor`, `canTeleport`),
+  which every tier asks the same way.
 - **`hostFactsSchema` is the runner's `Facts` struct, verbatim.** It mirrors
   `apps/runner/internal/host/domain/facts.go` key for key and json tag for json
   tag, because the runner marshals that struct whole into `POST /hosts/register`
@@ -149,8 +149,8 @@ Full context in [`.agents/rules/forms.md`](../../.agents/rules/forms.md).
 
 ## When modifying
 
-- Changing a schema/type may ripple into `apps/api`, `@oppenheimer/frontend`, and
-  `@oppenheimer/api-client`. Check consumers before altering the public surface.
+- Changing a schema/type may ripple into `apps/api`, the
+  `@oppenheimer/frontend-*` packages and `@oppenheimer/api-client`. Check consumers before altering the public surface.
 - The build is two outputs from one source: CommonJS plus the `.d.ts` in
   `dist/` for `require` (the API, the backend packages, the `emit-*.cjs`
   scripts), and ESM in `dist/esm/` for `import` (Vite, vitest, Next, and a

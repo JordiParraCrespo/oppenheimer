@@ -6,7 +6,8 @@ Redis cache abstraction for the NestJS API, backed by
 ## What's inside
 
 - `CacheService` — abstract cache contract (the DI token consumers depend on):
-  `get`, `mget`, `set`, `del`, `getOrSet`, `setIfAbsent`, `take`.
+  `get`, `mget`, `set`, `del`, `getOrSet`, `setIfAbsent`, `take`,
+  `setMax`, `incrementBy`.
 - `RedisCacheService` — the concrete `ioredis`-backed implementation.
 - `CacheModule` — a global NestJS module that binds `CacheService` to
   `RedisCacheService` over a client the app hands it (`registerAsync`).

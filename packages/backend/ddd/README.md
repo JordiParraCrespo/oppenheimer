@@ -2,8 +2,8 @@
 
 Domain-Driven Hexagon building blocks for the API. Framework-agnostic — it has
 **no NestJS dependency** — so the domain layer stays pure. (TypeORM is a
-dependency only for the outbox building blocks; the domain bases don't
-touch it.) `Result`-based error
+dependency only of `./persistence`: the repository base, versioned writes and
+the outbox. `./domain` does not load it.) `Result`-based error
 handling comes from [`oxide.ts`](https://github.com/traverse1984/oxide.ts).
 
 See [`apps/api/ARCHITECTURE.md`](../../../apps/api/ARCHITECTURE.md) for how these
@@ -86,4 +86,4 @@ pnpm dev     # tsc --watch
 
 ## Consumed by
 
-`apps/api`, `@oppenheimer/backend-core`.
+`apps/api`, `@oppenheimer/backend-core`, `@oppenheimer/backend-error-reporting`.
