@@ -1,4 +1,5 @@
 import type { BotTurnFailure, BotTurnOrigin } from '@oppenheimer/shared';
+import { Duration, Time } from '@oppenheimer/shared/time';
 import type { BotTurnEntity } from './bot-turn.entity';
 
 /**
@@ -17,7 +18,7 @@ import type { BotTurnEntity } from './bot-turn.entity';
  */
 
 /** How long a refused account holds the turns nobody asked for. */
-export const BOT_PROVIDER_HOLD_MS = 60 * 60 * 1000;
+export const BOT_PROVIDER_HOLD_MS = Duration.hours(1).toMilliseconds();
 
 /** The failures of the account rather than of the turn: retrying does not help until it is fixed. */
 const ACCOUNT_FAILURES: readonly BotTurnFailure[] = ['usage_limit', 'credential'];
@@ -58,5 +59,9 @@ export function heldByProvider(
   if (!last || last.status !== 'failed' || !last.endedAt) return false;
   if (!isAccountFailure(last.failure)) return false;
   if (last.failure === 'usage_limit' && keyLeft) return false;
-  return now.getTime() - last.endedAt.getTime() < BOT_PROVIDER_HOLD_MS;
+  return (
+    Time.fromDate(now)
+      .since(Time.fromDate(last.endedAt))
+      .compareTo(Duration.milliseconds(BOT_PROVIDER_HOLD_MS)) < 0
+  );
 }

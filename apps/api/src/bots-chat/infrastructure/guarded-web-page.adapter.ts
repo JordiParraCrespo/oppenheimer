@@ -3,6 +3,7 @@ import { request as httpRequest, type IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 import { Injectable } from '@nestjs/common';
+import { Duration } from '@oppenheimer/backend-core';
 import { BotProductOfferMapper } from '../bot-product-offer.mapper';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import { isPublicAddress, refuseUrl } from '../domain/web-address.policy';
@@ -213,7 +214,8 @@ function readBody(incoming: IncomingMessage, maxBytes: number): Promise<Response
 }
 
 function describeNetworkError(error: unknown, signal: AbortSignal): string {
-  if (signal.aborted) return `No answer within ${FETCH_TIMEOUT_MS / 1000} seconds.`;
+  if (signal.aborted)
+    return `No answer within ${Duration.milliseconds(FETCH_TIMEOUT_MS).toSeconds()} seconds.`;
   const code = (error as { code?: string }).code;
   return code ? `The connection failed (${code}).` : 'The connection failed.';
 }

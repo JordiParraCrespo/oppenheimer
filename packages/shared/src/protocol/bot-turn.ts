@@ -1,5 +1,6 @@
 import { z } from 'zod/v4';
 import { CLAUDE_LEVELS } from '../agents/effort-levels.js';
+import { Duration } from '../time/index.js';
 import { commandIdSchema } from './primitives.js';
 
 /**
@@ -36,7 +37,7 @@ export const BOT_TURN_OUTPUT_MAX_LINES = 256;
 export const BOT_TURN_OUTPUT_LINE_MAX_CHARS = 160_000;
 
 /** How long a turn may run on the host before the runner ends it, in seconds. */
-export const BOT_TURN_MAX_SECONDS = 4 * 60 * 60;
+export const BOT_TURN_MAX_SECONDS = Duration.hours(4).toSeconds();
 
 /** Claude Code's conversation id, a UUID it chose on the turn that started it. */
 const conversationIdSchema = z.uuid();

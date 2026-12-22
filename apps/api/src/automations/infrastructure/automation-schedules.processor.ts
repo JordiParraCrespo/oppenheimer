@@ -1,6 +1,7 @@
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, type OnApplicationBootstrap } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import type { Queue } from 'bullmq';
 import { AUTOMATION_RUN_REPOSITORY } from '../automations.di-tokens';
@@ -10,7 +11,7 @@ import type { AutomationRunRepositoryPort } from '../database/automation-run.rep
 
 const SCHEDULER_ID = 'automation-schedules-tick';
 /** A run pending this long past its time has outlived its job's retries. */
-const STALLED_AFTER_MS = 10 * 60_000;
+const STALLED_AFTER = Duration.minutes(10);
 const SWEEP_BATCH = 200;
 
 /**
@@ -45,7 +46,7 @@ export class AutomationSchedulesProcessor extends WorkerHost implements OnApplic
       new FireDueSchedulesCommand({ now }),
     );
     const restaged = await this.runs.restageStalled(
-      new Date(now.getTime() - STALLED_AFTER_MS),
+      Time.fromDate(now).subtract(STALLED_AFTER).toDate(),
       SWEEP_BATCH,
     );
     const stopped = await this.commandBus.execute<EnforceRunLimitsCommand, number>(

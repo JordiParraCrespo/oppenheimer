@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { CacheKey } from '@oppenheimer/backend-cache';
+import { Duration } from '@oppenheimer/backend-core';
 import { planClosedReads } from '../domain/closed-read.policy';
 import type {
   GithubCredential,
@@ -34,7 +35,7 @@ import { PullRequestSnapshotResolver, partGaps } from './pull-request-snapshot.r
 import { PullRequestSourceResolver } from './pull-request-source.resolver';
 
 /** A closed pull request no longer changes: its snapshot is kept for most of a day. */
-const CLOSED_SNAPSHOT_TTL_SECONDS = 6 * 3600;
+const CLOSED_SNAPSHOT_TTL_SECONDS = Duration.hours(6).toSeconds();
 /**
  * How many pull requests one read fills the parts of. The rest come back from
  * their listing alone — a row, its times and whose it is — and the next read

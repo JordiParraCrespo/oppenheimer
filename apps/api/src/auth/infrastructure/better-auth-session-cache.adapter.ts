@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Time } from '@oppenheimer/backend-core';
 import type { SessionCachePort } from '../application/session-cache.port';
 import { auth } from './better-auth.config';
 import { sessionStore } from './better-auth-secondary-storage.adapter';
@@ -52,7 +53,11 @@ export class BetterAuthSessionCacheAdapter implements SessionCachePort {
         // Revoked since the copies were read.
         if (!session) return sessionStore.delete(token);
 
-        const ttlSeconds = Math.floor((new Date(session.expiresAt).getTime() - now) / 1000);
+        const ttlSeconds = Math.floor(
+          Time.fromDate(new Date(session.expiresAt))
+            .since(Time.fromEpochMilliseconds(now))
+            .toSeconds(),
+        );
         if (ttlSeconds <= 0) {
           await sessionStore.delete(token);
           return;

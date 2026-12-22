@@ -3,9 +3,12 @@ import {
   WHATSAPP_OWNER_CODE_ATTEMPTS_MAX,
   WHATSAPP_OWNER_CODE_TTL_MINUTES,
 } from '@oppenheimer/shared';
+import { Duration } from '@oppenheimer/shared/time';
 
 /** How long the code sent to the owner's number can be entered. */
-export const WHATSAPP_OWNER_CODE_TTL_MS = WHATSAPP_OWNER_CODE_TTL_MINUTES * 60_000;
+export const WHATSAPP_OWNER_CODE_TTL_MS = Duration.minutes(
+  WHATSAPP_OWNER_CODE_TTL_MINUTES,
+).toMilliseconds();
 
 /** Wrong codes entered before the waiting one is locked and a new one is needed. */
 export const WHATSAPP_OWNER_CODE_ATTEMPTS = WHATSAPP_OWNER_CODE_ATTEMPTS_MAX;

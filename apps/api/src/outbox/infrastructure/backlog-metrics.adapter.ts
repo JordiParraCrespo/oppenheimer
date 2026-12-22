@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ModuleRef } from '@nestjs/core';
-import { describeError, InjectMetric, type ModuleMetrics } from '@oppenheimer/backend-core';
+import { describeError, InjectMetric, type ModuleMetrics, Time } from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 
@@ -147,7 +147,9 @@ export class BacklogMetricsSampler implements OnApplicationBootstrap, OnModuleDe
     this.outboxMessages.set({ status: 'pending' }, pending);
     this.outboxMessages.set({ status: 'failed' }, failed);
     this.oldestPending.set(
-      oldestPendingAt ? Math.max(0, (Date.now() - oldestPendingAt.getTime()) / 1_000) : 0,
+      oldestPendingAt
+        ? Math.max(0, Time.now().since(Time.fromDate(oldestPendingAt)).toSeconds())
+        : 0,
     );
   }
 

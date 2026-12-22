@@ -4,6 +4,7 @@ import {
   type BotSessionEventState,
   type BotSessionWakeState,
 } from '@oppenheimer/shared';
+import { Duration } from '@oppenheimer/shared/time';
 import { eventNote } from './bot-history.policy';
 import { BotMessageEntity } from './bot-message.entity';
 import { promptText } from './bot-prompt-text.policy';
@@ -175,7 +176,7 @@ export function knownStateOf(
  * long enough for a healthy launch to be seen working, short enough that a
  * stuck one is told while the person still remembers asking.
  */
-export const BOT_STALL_CHECK_DELAY_MS = 5 * 60_000;
+export const BOT_STALL_CHECK_DELAY_MS = Duration.minutes(5).toMilliseconds();
 
 /** What a new session watch follows: how long, why, and from which task. */
 export interface SessionWatchOptions {
@@ -337,10 +338,10 @@ const STATE_PHRASES: Readonly<Record<BotSessionWakeState, string>> = {
 /** What the stall check found, in words. */
 const STALL_PHRASES: Readonly<Record<StallReason, string>> = {
   not_started: promptText('sessions/wake.stuck-not-started', {
-    minutes: String(BOT_STALL_CHECK_DELAY_MS / 60_000),
+    minutes: String(Duration.milliseconds(BOT_STALL_CHECK_DELAY_MS).toMinutes()),
   }),
   not_working: promptText('sessions/wake.stuck-not-working', {
-    minutes: String(BOT_STALL_CHECK_DELAY_MS / 60_000),
+    minutes: String(Duration.milliseconds(BOT_STALL_CHECK_DELAY_MS).toMinutes()),
   }),
 };
 
@@ -536,7 +537,7 @@ function headline(session: string, cause: SessionWakeCause): string {
       return promptText('sessions/wake.quiet-a-day', {
         session,
         seq: String(cause.task.seq),
-        hours: String(BOT_QUIET_CEILING_MS / 3_600_000),
+        hours: String(Duration.milliseconds(BOT_QUIET_CEILING_MS).toHours()),
       });
     case 'match':
       return cause.count === 1

@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Duration } from '@oppenheimer/backend-core';
 import type { BotStreamEvent, BotStreamSnapshot } from '@oppenheimer/shared';
 import type Redis from 'ioredis';
 import type { RedisPubSubPort } from '../../redis/infrastructure/redis-pub-sub.port';
@@ -32,7 +33,7 @@ function placeKeyOf(turnId: string): string {
  * How long a turn's kept text outlives its last write. Far past a turn's time
  * limit: it is only there for a worker that died before it could forget.
  */
-export const BOT_LIVE_TEXT_TTL_SECONDS = 60 * 60;
+export const BOT_LIVE_TEXT_TTL_SECONDS = Duration.hours(1).toSeconds();
 
 /**
  * A bot's chat on Redis pub/sub (`RedisPubSubPort`), the workspace stream's

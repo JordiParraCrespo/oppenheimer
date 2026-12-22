@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ScopedRepositoryBase } from '@oppenheimer/backend-authz';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import {
   type KeysetCursor,
   type KeysetOrder,
@@ -46,7 +47,9 @@ export async function claimAttachmentsWithin(
 ): Promise<boolean> {
   const ids = message.attachments.map((attachment) => attachment.id);
   if (ids.length === 0) return true;
-  const uploadedAfter = new Date(sentAt.getTime() - BOT_ATTACHMENT_SEND_WINDOW_MS);
+  const uploadedAfter = Time.fromDate(sentAt)
+    .subtract(Duration.milliseconds(BOT_ATTACHMENT_SEND_WINDOW_MS))
+    .toDate();
   // PK_bot_attachment.
   const [, affected]: [unknown[], number] = await manager.query(
     `UPDATE bot_attachment SET "messageId" = $1, "updatedAt" = now()
