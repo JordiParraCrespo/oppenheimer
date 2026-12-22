@@ -14,7 +14,8 @@ export interface InboxFilter {
  * its sessions, a bot's with the bots'
  * approvals under Bots. A report comes from an agent that is neither a
  * session nor a bot of the workspace, so it has an option of its own, and so
- * does a task an agent made.
+ * does a task an agent made. A WhatsApp number and a Gmail account that
+ * dropped are both Connections.
  */
 const TYPE_OF: Record<InboxItem['kind'], Exclude<InboxTypeFilter, 'all'>> = {
   session: 'session',
@@ -26,6 +27,8 @@ const TYPE_OF: Record<InboxItem['kind'], Exclude<InboxTypeFilter, 'all'>> = {
   run: 'run',
   report: 'report',
   task: 'task',
+  whatsapp: 'connection',
+  gmail: 'connection',
 };
 
 function matchesType(item: InboxItem, type: InboxTypeFilter): boolean {

@@ -66,6 +66,10 @@ export class WhatsappAccountOrmEntity {
   @Column({ type: 'varchar', length: 200, nullable: true })
   statusReason!: string | null;
 
+  /** When the paired number was lost; null while it is linked (`AddWhatsappDisconnectedAt`). */
+  @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
+  disconnectedAt!: Date | null;
+
   /**
    * The Oppenheimer bot that answers the owner here by default
    * (`1794256897181-AnswerOnWhatsapp`); null while none does. A bot that is

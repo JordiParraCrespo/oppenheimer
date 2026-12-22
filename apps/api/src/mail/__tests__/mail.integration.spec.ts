@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import type { MailPlan } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
@@ -43,13 +44,19 @@ describe('mail (integration)', () => {
     dataSource = new DataSource({
       type: 'postgres',
       url: db.url,
-      entities: [GmailConnectionOrmEntity, GmailWatchCheckOrmEntity, MailSendOrmEntity],
+      entities: [
+        GmailConnectionOrmEntity,
+        GmailWatchCheckOrmEntity,
+        MailSendOrmEntity,
+        OutboxMessageSchema,
+      ],
       synchronize: false,
     });
     await dataSource.initialize();
     connections = new GmailConnectionRepository(
       dataSource.getRepository(GmailConnectionOrmEntity),
       new GmailConnectionMapper(),
+      new OutboxService(dataSource),
     );
     sends = new MailSendRepository(
       dataSource.getRepository(MailSendOrmEntity),

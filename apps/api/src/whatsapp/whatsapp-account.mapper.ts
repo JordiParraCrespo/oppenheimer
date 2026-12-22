@@ -24,6 +24,7 @@ export class WhatsappAccountMapper
     record.qr = entity.qr;
     record.qrExpiresAt = entity.qrExpiresAt;
     record.statusReason = entity.statusReason;
+    record.disconnectedAt = entity.disconnectedAt;
     record.answeringBotId = entity.answeringBotId;
     record.ownerPhone = entity.ownerPhone;
     record.ownerPendingPhone = entity.ownerPendingPhone;
@@ -52,6 +53,7 @@ export class WhatsappAccountMapper
         qr: record.qr,
         qrExpiresAt: record.qrExpiresAt,
         statusReason: record.statusReason,
+        disconnectedAt: record.disconnectedAt,
         answeringBotId: record.answeringBotId,
         ownerPhone: record.ownerPhone,
         ownerPendingPhone: record.ownerPendingPhone,
@@ -90,6 +92,7 @@ export class WhatsappAccountMapper
     dto.qr = qrValid ? entity.qr : null;
     dto.qrExpiresAt = qrValid ? (entity.qrExpiresAt?.toISOString() ?? null) : null;
     dto.statusReason = entity.statusReason;
+    dto.disconnectedAt = entity.disconnectedAt?.toISOString() ?? null;
     dto.answeringBotId = entity.answeringBotId;
     dto.ownerNumber = whatsappNumberOf(entity.ownerPhone);
     dto.ownerPendingNumber = whatsappNumberOf(entity.ownerPendingPhone);

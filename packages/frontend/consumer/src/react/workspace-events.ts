@@ -11,9 +11,11 @@ import { botsKeys } from './bots.keys';
 import { useConsumerApp } from './context';
 import { hostsKeys } from './hosts.keys';
 import { inboxKeys } from './inbox.keys';
+import { mailKeys } from './mail.keys';
 import { projectsKeys } from './projects.keys';
 import { sessionsKeys } from './sessions.keys';
 import { tasksKeys } from './tasks.keys';
+import { whatsappKeys } from './whatsapp.keys';
 import { setWorkspaceStream } from './workspace-stream-status';
 
 /**
@@ -134,6 +136,10 @@ const REFRESHES: RefreshTable = {
   'inboxMark.changed': [{ prefix: inboxKeys.marks(), announcesEvery: true }],
   // A report posted and a report answered each raise it: the Inbox's open reports.
   'inboxReport.changed': [{ prefix: inboxKeys.reports(), announcesEvery: true }],
+  // A number or a Gmail account dropped, or came back: the Inbox's items and
+  // Settings. Pairing codes and renames are not announced.
+  'whatsappAccount.changed': [{ prefix: whatsappKeys.accounts(), announcesEvery: false }],
+  'gmailConnection.changed': [{ prefix: mailKeys.connections(), announcesEvery: false }],
   'artifact.changed': [
     { prefix: artifactsKeys.list(), announcesEvery: true },
     {

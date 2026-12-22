@@ -4460,7 +4460,8 @@
       "session": "Sesiones",
       "run": "Automatizaciones",
       "report": "Informes",
-      "task": "Tareas"
+      "task": "Tareas",
+      "connection": "Conexiones"
     },
     "project": {
       "all": "Todos los proyectos",
@@ -4482,7 +4483,9 @@
       "run": "Automatización",
       "botNotice": "Bot",
       "report": "Informe",
-      "task": "Tarea"
+      "task": "Tarea",
+      "whatsapp": "WhatsApp",
+      "gmail": "Gmail"
     },
     "session": {
       "blockedShort": "{{name}} te está esperando",
@@ -4606,6 +4609,17 @@
       "start": "Empezar sesión",
       "today": "Poner para hoy",
       "planning": "Poniéndola para hoy…"
+    },
+    "whatsapp": {
+      "title": "{{name}} se ha desconectado de WhatsApp",
+      "body": "Tus bots no pueden leer ni responder en este número hasta que lo emparejes de nuevo. Escanea un código nuevo desde Ajustes.",
+      "bodyHostOffline": "Tus bots no pueden leer ni responder en este número hasta que lo emparejes de nuevo. Su host está desconectado: enciéndelo primero y luego escanea un código nuevo desde Ajustes.",
+      "open": "Emparejar de nuevo en Ajustes"
+    },
+    "gmail": {
+      "title": "{{name}} se ha desconectado de Gmail",
+      "body": "Google ya no acepta su acceso, así que tus bots no pueden leer ni enviar su correo. Vuelve a conectarla para devolverles el acceso.",
+      "open": "Abrir ajustes de correo"
     },
     "question": {
       "step": "Pregunta {{n}} de {{total}}",

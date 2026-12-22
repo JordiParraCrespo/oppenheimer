@@ -58,6 +58,14 @@ export class GmailConnectionResponseDto {
   })
   status!: 'active' | 'revoked';
 
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'When Google dropped the grant. Null while the account is active.',
+  })
+  disconnectedAt!: string | null;
+
   @ApiProperty({ type: String, format: 'date-time', description: 'When it was first connected.' })
   connectedAt!: string;
 

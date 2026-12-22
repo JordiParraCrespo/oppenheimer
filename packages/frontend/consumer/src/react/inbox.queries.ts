@@ -35,10 +35,12 @@ import { useBotNoticesQuery } from './bot-notices.queries';
 import { useConsumerApp } from './context';
 import { inboxKeys } from './inbox.keys';
 import { pollWhile } from './live-poll';
+import { useGmailConnectionsQuery } from './mail.queries';
 import { useProjectListQuery } from './projects.queries';
 import { usePullRequestQueueQuery } from './pull-requests.queries';
 import { useSessionListPoll, useSessionListQuery } from './sessions.queries';
 import { useTaskWalkQuery } from './tasks.queries';
+import { useWhatsappAccountsQuery } from './whatsapp.queries';
 
 /**
  * The failed runs the Inbox shows: every one of the last day's (Decided 2),
@@ -172,8 +174,8 @@ function useFailedRunsQuery() {
 /**
  * The Inbox's sources, side by side: what needs you, and the projects every
  * item is filed under. Each keeps its own key, poll and stream coverage, so
- * a session, a run, an approval, a bot's notice or a report that changes
- * moves the Inbox with it.
+ * a session, a run, an approval, a bot's notice, a report, or a number or
+ * Gmail account that drops or comes back, moves the Inbox with it.
  */
 function useInboxSourceQueries() {
   return [
@@ -184,6 +186,8 @@ function useInboxSourceQueries() {
     useInboxReportsQuery(),
     useProjectListQuery(),
     useTaskWalkQuery(AWAITING_TRIAGE),
+    useWhatsappAccountsQuery(),
+    useGmailConnectionsQuery(),
   ] as const;
 }
 
@@ -200,11 +204,31 @@ type Answer<I extends number> = Awaited<ReturnType<SourceQueries[I]['queryFn']>>
 type PullAnswer = Awaited<ReturnType<PullQueries[number]['queryFn']>>;
 
 /** The sources' answers, in `useInboxSourceQueries`'s order. */
-type SourceAnswers = [Answer<0>, Answer<1>, Answer<2>, Answer<3>, Answer<4>, Answer<5>, Answer<6>];
+type SourceAnswers = [
+  Answer<0>,
+  Answer<1>,
+  Answer<2>,
+  Answer<3>,
+  Answer<4>,
+  Answer<5>,
+  Answer<6>,
+  Answer<7>,
+  Answer<8>,
+];
 
 /** The reads' answers as the composition takes them. */
 function sourcesOf(
-  [sessions, approvals, runs, botNotices, reports, projects, tasks]: SourceAnswers,
+  [
+    sessions,
+    approvals,
+    runs,
+    botNotices,
+    reports,
+    projects,
+    tasks,
+    whatsappAccounts,
+    gmailConnections,
+  ]: SourceAnswers,
   pulls: readonly (PullAnswer | undefined)[],
 ): InboxSources {
   // In `usePullQueries`'s order; the one place that order is read.
@@ -218,6 +242,8 @@ function sourcesOf(
     botNotices,
     reports: reports.reports,
     tasks: tasks.tasks,
+    whatsappAccounts,
+    gmailConnections,
     projects: projects.items,
   };
 }
@@ -247,6 +273,8 @@ function useInboxMarksQuery(sources: SourceQueries, pulls: PullQueries) {
           read(sources[4]),
           read(sources[5]),
           read(sources[6]),
+          read(sources[7]),
+          read(sources[8]),
         ]),
         Promise.all(pulls.map(read)),
       ]);
@@ -348,8 +376,18 @@ export function useSuspenseInbox(now: number): InboxView & {
   useInboxPoll(pullsShown);
   const reads = useInboxQueries(pullsShown);
   // The lookup joins the sources' fetches, so they are under way together.
-  const [sessions, approvals, runs, botNotices, reports, projects, tasks, marks] =
-    useSuspenseQueries({ queries: [...reads.sources, reads.marks] });
+  const [
+    sessions,
+    approvals,
+    runs,
+    botNotices,
+    reports,
+    projects,
+    tasks,
+    whatsappAccounts,
+    gmailConnections,
+    marks,
+  ] = useSuspenseQueries({ queries: [...reads.sources, reads.marks] });
   const pullResults = useSuspenseQueries({ queries: reads.pullQueries });
   const [requested, mine] = pullResults.map((result) => result.data);
   const answered = useAnsweredKeys();
@@ -365,6 +403,8 @@ export function useSuspenseInbox(now: number): InboxView & {
           reports.data,
           projects.data,
           tasks.data,
+          whatsappAccounts.data,
+          gmailConnections.data,
         ],
         [requested, mine],
       ),
@@ -376,6 +416,8 @@ export function useSuspenseInbox(now: number): InboxView & {
       reports.data,
       projects.data,
       tasks.data,
+      whatsappAccounts.data,
+      gmailConnections.data,
       requested,
       mine,
     ],
@@ -398,6 +440,8 @@ export function useSuspenseInbox(now: number): InboxView & {
     reports.error ??
     projects.error ??
     tasks.error ??
+    whatsappAccounts.error ??
+    gmailConnections.error ??
     marks.error ??
     stoppedShort(runs.data, reports.data, projects.data, tasks.data, [requested, mine]);
   // A watched repository not read whole yet: the pull requests drawn may not be all of them.

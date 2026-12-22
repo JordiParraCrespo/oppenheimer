@@ -52,6 +52,8 @@ function harness(answer: Record<string, unknown> = {}) {
     [TOKENS.ProjectsRepository]: {
       findEvery: vi.fn().mockResolvedValue({ items: [], stoppedShort: null }),
     },
+    [TOKENS.WhatsappRepository]: { findAccounts: vi.fn().mockResolvedValue([]) },
+    [TOKENS.MailRepository]: { findConnections: vi.fn().mockResolvedValue([]) },
     [TOKENS.TasksRepository]: {
       findEvery: vi.fn().mockResolvedValue({ tasks: [], stoppedShort: null }),
     },

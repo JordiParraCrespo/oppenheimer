@@ -50429,6 +50429,12 @@
             ],
             "description": "`revoked` when Google dropped the grant: the account offers Reconnect."
           },
+          "disconnectedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When Google dropped the grant. Null while the account is active."
+          },
           "connectedAt": {
             "type": "string",
             "format": "date-time",
@@ -50443,6 +50449,7 @@
           "accountEmail",
           "label",
           "status",
+          "disconnectedAt",
           "connectedAt",
           "watch"
         ]
@@ -50641,6 +50648,12 @@
             "nullable": true,
             "description": "Why the device is logged out or unlinked, in the host’s words."
           },
+          "disconnectedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the paired number was lost (logged out, or unlinked on its host). Null while it is linked, and for a number never paired."
+          },
           "answeringBotId": {
             "type": "string",
             "format": "uuid",
@@ -50688,6 +50701,7 @@
           "qr",
           "qrExpiresAt",
           "statusReason",
+          "disconnectedAt",
           "answeringBotId",
           "ownerNumber",
           "ownerPendingNumber",

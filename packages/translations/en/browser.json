@@ -4346,7 +4346,8 @@
       "session": "Sessions",
       "run": "Automations",
       "report": "Reports",
-      "task": "Tasks"
+      "task": "Tasks",
+      "connection": "Connections"
     },
     "project": {
       "all": "All projects",
@@ -4368,7 +4369,9 @@
       "run": "Automation",
       "botNotice": "Bot",
       "report": "Report",
-      "task": "Task"
+      "task": "Task",
+      "whatsapp": "WhatsApp",
+      "gmail": "Gmail"
     },
     "session": {
       "blockedShort": "{{name}} is waiting on you",
@@ -4487,6 +4490,17 @@
       "start": "Start session",
       "today": "Put on today",
       "planning": "Putting on today…"
+    },
+    "whatsapp": {
+      "title": "{{name}} disconnected from WhatsApp",
+      "body": "Your bots cannot read or answer on this number until you pair it again. Scan a new code from Settings.",
+      "bodyHostOffline": "Your bots cannot read or answer on this number until you pair it again. Its host is offline: turn it on first, then scan a new code from Settings.",
+      "open": "Pair again in Settings"
+    },
+    "gmail": {
+      "title": "{{name}} disconnected from Gmail",
+      "body": "Google no longer accepts its sign-in, so your bots cannot read or send its mail. Reconnect it to give them access again.",
+      "open": "Open mail settings"
     },
     "question": {
       "step": "Question {{n}} of {{total}}",

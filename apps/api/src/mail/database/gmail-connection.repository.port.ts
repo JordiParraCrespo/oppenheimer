@@ -38,6 +38,12 @@ export interface GmailConnectionRepositoryPort {
   recordWatchRead(connectionId: string, at: Date, historyReset: boolean): Promise<void>;
   /** The poll could not read the account at `at`; an older failure never replaces a newer one. */
   recordWatchFailure(connectionId: string, at: Date, failure: GmailWatchFailure): Promise<void>;
+  /**
+   * Writes a grant Google dropped (`revoke`), once: only while the row is
+   * active and still holds the grant the call was made with. A second call
+   * that failed the same way, or one that failed on the old grant after a
+   * reconnect, changes and announces nothing.
+   */
   markRevoked(connection: GmailConnectionEntity): Promise<void>;
   delete(connection: GmailConnectionEntity): Promise<void>;
 }
