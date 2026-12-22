@@ -41,6 +41,13 @@ export interface StageJobParams {
   availableAt?: Date;
 }
 
+/**
+ * Rows one `INSERT` of `stageJobs` carries. A row binds at most ten values and
+ * Postgres takes 65,535 per statement, so a chunk is far from either limit and
+ * a sweep's whole batch is one or two statements.
+ */
+const STAGE_CHUNK = 500;
+
 export interface ClaimOptions {
   batchSize?: number;
   /** Lease duration; a claim whose owner dies is reclaimable after this. */
@@ -207,18 +214,25 @@ export class OutboxService {
    */
   async stageJob(manager: EntityManager, params: StageJobParams): Promise<void> {
     const repository = manager.getRepository(OutboxMessageSchema);
-    const row = this.buildRow({
-      channel: 'queue',
-      topic: params.queue,
-      eventName: params.jobName,
-      aggregateId: params.aggregateId ?? null,
-      payload: params.payload,
-      reason: params.reason,
-      correlationId: params.correlationId,
-      availableAt: params.availableAt,
-    });
     // Same `QueryDeepPartialEntity` cast as `stageEvents`.
-    await repository.insert(row as Parameters<typeof repository.insert>[0]);
+    await repository.insert(this.jobRow(params) as Parameters<typeof repository.insert>[0]);
+    this.markStaged(manager);
+  }
+
+  /**
+   * `stageJob` for many jobs, in one multi-row insert per `STAGE_CHUNK`: what a
+   * sweep that owes a job per row it claimed calls. All on the caller's
+   * transaction, so a chunk that fails takes the earlier ones, and the claim,
+   * back with it. No jobs stages nothing and wakes nothing.
+   */
+  async stageJobs(manager: EntityManager, jobs: readonly StageJobParams[]): Promise<void> {
+    if (jobs.length === 0) return;
+    const repository = manager.getRepository(OutboxMessageSchema);
+    for (let start = 0; start < jobs.length; start += STAGE_CHUNK) {
+      const rows = jobs.slice(start, start + STAGE_CHUNK).map((job) => this.jobRow(job));
+      // Same `QueryDeepPartialEntity` cast as `stageEvents`.
+      await repository.insert(rows as Parameters<typeof repository.insert>[0]);
+    }
     this.markStaged(manager);
   }
 
@@ -417,6 +431,19 @@ export class OutboxService {
     this.logger?.warn({
       message: 'Outbox drain failed; rows stay pending for the next poll',
       error: loggedError(error),
+    });
+  }
+
+  private jobRow(params: StageJobParams) {
+    return this.buildRow({
+      channel: 'queue',
+      topic: params.queue,
+      eventName: params.jobName,
+      aggregateId: params.aggregateId ?? null,
+      payload: params.payload,
+      reason: params.reason,
+      correlationId: params.correlationId,
+      availableAt: params.availableAt,
     });
   }
 

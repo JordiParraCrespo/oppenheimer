@@ -40,6 +40,12 @@ export interface BotMemoryDreamRepositoryPort {
    */
   undo(organizationId: string, botId: string, max: number): Promise<StoredDream | null>;
   /**
+   * Whether no curation was staged for the bot within `intervalMs`: the cheap
+   * question to ask before reading its skills. An answer, not a claim; the
+   * day is claimed by `stageCuration`.
+   */
+  isCurationDue(organizationId: string, botId: string, intervalMs: number): Promise<boolean>;
+  /**
    * Stages the skill curator's run, `delayMs` from now so the bot is idle by
    * then, unless one was staged within `intervalMs`: the day is claimed in the
    * bot's upkeep row's own write, as the dream's is. Whether this call staged it.

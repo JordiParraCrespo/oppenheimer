@@ -54,7 +54,7 @@ src/
   the public surface as stable; many modules depend on it.
 - The transactional outbox (`outbox/`) is the durability layer for domain
   events and queued jobs: repositories stage rows via
-  `OutboxService.stageEvents` / `stageJob` **inside the same TypeORM
+  `OutboxService.stageEvents` / `stageJob` / `stageJobs` **inside the same TypeORM
   transaction** as the aggregate write, opened with `OutboxService.transaction`
   (or `writeWithEvents` for a single write), which wakes the relay after
   commit when something was staged and never after a rollback;

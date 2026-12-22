@@ -77,6 +77,13 @@ export class BotDreamTriggerPolicy {
     correlationId: string | null,
   ): Promise<void> {
     if (!learns) return;
+    // Asked first: most turns end within the day, and need no skill read.
+    const due = await this.dreams.isCurationDue(
+      turn.organizationId,
+      turn.botId,
+      BOT_SKILL_CURATE_INTERVAL_MS,
+    );
+    if (!due) return;
     const skills = await this.skills.findAllForTurn(turn.organizationId, turn.botId);
     if (curationCandidates(skills).length === 0) return;
     await this.dreams.stageCuration(

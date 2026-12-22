@@ -246,6 +246,25 @@ describe('OutboxService', () => {
       expect(log).toEqual(['commit', 'drain']);
     });
 
+    // What breaks this: one statement with more parameters than Postgres takes,
+    // a job lost at a chunk's edge, or a sweep that found nothing waking the relay.
+    it('stages many jobs in bounded inserts, in order, and none for no jobs', async () => {
+      const { service, drainer, insert } = harness();
+      const jobs = Array.from({ length: 1001 }, (_, n) => ({ ...job, aggregateId: `agg-${n}` }));
+
+      await service.transaction((manager) => service.stageJobs(manager, []));
+      expect(insert).not.toHaveBeenCalled();
+      expect(drainer).not.toHaveBeenCalled();
+
+      await service.transaction((manager) => service.stageJobs(manager, jobs));
+      const chunks = insert.mock.calls.map(([rows]) => rows as { aggregateId: string }[]);
+      expect(chunks.map((rows) => rows.length)).toEqual([500, 500, 1]);
+      expect(chunks.flat().map((row) => row.aggregateId)).toEqual(
+        jobs.map((each) => each.aggregateId),
+      );
+      expect(drainer).toHaveBeenCalledTimes(1);
+    });
+
     it('does not wake when nothing was staged', async () => {
       const { service, drainer } = harness();
 
