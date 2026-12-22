@@ -21,7 +21,7 @@ export type HostExecOutcome =
   | { kind: 'failed'; code: string; detail?: string };
 
 /**
- * What the module that owns the runner link implements so a bot can run a
+ * What a relay adapter answers over the runner link so a bot can run a
  * program on a host. Like `HostFoldersPort` it waits for the runner's answer, for as long
  * as the run may take; whether the program may run at all is the host's own
  * policy, which nothing here sees.
