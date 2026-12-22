@@ -1,7 +1,7 @@
 import { AppError } from '@oppenheimer/backend-core';
 import type { HostPreferencesDto } from '@oppenheimer/shared';
+import type { HostSettingsOutcome } from '../../hosts/application/host-settings.port';
 import { SessionErrors } from '../domain/sessions.errors';
-import type { HostSettingsOutcome } from './host-settings.port';
 
 /**
  * The preferences a host answered with, or the problem for why there are

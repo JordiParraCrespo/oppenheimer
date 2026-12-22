@@ -22,7 +22,7 @@ export type HostBrowserOutcome =
   | { kind: 'failed'; code: string; detail?: string };
 
 /**
- * What the module that owns the runner link implements so a bot can drive a
+ * What a relay adapter answers over the runner link so a bot can drive a
  * browser of its own on a host. It waits for the runner's answer; whether the host
  * lets bots browse from it at all is the host's own setting, which nothing
  * here sees. The page and its picture are never stored.

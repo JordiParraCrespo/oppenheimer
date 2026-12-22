@@ -65,6 +65,7 @@ import {
   HOST_PRESENCE,
   HOST_REMOTE_CONTROL,
   HOST_REPOSITORY,
+  HOST_SETTINGS,
   HOST_VITALS,
   IP_GEOLOCATION,
   LEGACY_REPLAY_MARKER,
@@ -73,6 +74,7 @@ import { HostResource } from './hosts.resource';
 import { DbipGeolocationAdapter } from './infrastructure/dbip-geolocation.adapter';
 import { HostRetentionProcessor } from './infrastructure/host-retention.processor';
 import { RedisLegacyReplayMarker } from './infrastructure/redis-legacy-replay-marker.adapter';
+import { RelayHostSettingsAdapter } from './infrastructure/relay-host-settings.adapter';
 import { RunnerReleaseConfig } from './infrastructure/runner-release.config';
 import { FindHostHttpController } from './queries/find-host/find-host.http.controller';
 import { FindHostQueryHandler } from './queries/find-host/find-host.query-handler';
@@ -159,6 +161,7 @@ const resolvers: Provider[] = [
   { provide: HOST_VITALS, useClass: HostVitalsResolver },
   { provide: HOST_KEY, useClass: HostKeyResolver },
   { provide: HOST_REMOTE_CONTROL, useClass: HostRemoteControlResolver },
+  { provide: HOST_SETTINGS, useClass: RelayHostSettingsAdapter },
 ];
 
 /**
@@ -228,6 +231,7 @@ const resolvers: Provider[] = [
     HOST_VITALS,
     HOST_KEY,
     HOST_REMOTE_CONTROL,
+    HOST_SETTINGS,
     HostUsageRegistry,
   ],
 })

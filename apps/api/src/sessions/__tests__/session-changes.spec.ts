@@ -3,13 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HostAccessPort } from '../../hosts/application/host-access.port';
 import type { LinkRegistryPort } from '../../links/application/link-registry.port';
 import type { LinkRepliesPort, LinkReply } from '../../links/application/link-replies.port';
-import { RelaySessionChangesAdapter } from '../../links/infrastructure/relay-session-changes.adapter';
 import type {
   SessionChangesOutcome,
   SessionChangesPort,
 } from '../application/session-changes.port';
 import { SessionLoaderResolver } from '../application/session-loader.resolver';
 import { WorkSessionEntity } from '../domain/work-session.entity';
+import { RelaySessionChangesAdapter } from '../infrastructure/relay-session-changes.adapter';
 import { FindSessionChangesQuery } from '../queries/find-session-changes/find-session-changes.query';
 import { FindSessionChangesQueryHandler } from '../queries/find-session-changes/find-session-changes.query-handler';
 import { workSessionRepositoryFake } from './session-repository.spec-support';
