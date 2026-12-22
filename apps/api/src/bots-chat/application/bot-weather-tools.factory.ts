@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { z } from 'zod';
 import { WEATHER_FORECAST, WEATHER_LOCATOR, WORLD_WEATHER_FORECAST } from '../bots-chat.di-tokens';
 import { promptText } from '../domain/bot-prompt-text.policy';
@@ -36,7 +37,6 @@ import { type BotToolArea, type BotToolDefinition, defineBotTool } from './bot-t
 
 /** Forecasts one turn may ask for. */
 export const WEATHER_CALLS_PER_TURN = 6;
-const HOUR = 3_600_000;
 
 /** AEMET's levels, in English first, with AEMET's own word kept. */
 const LEVELS: Readonly<Record<string, string>> = {
@@ -75,7 +75,7 @@ export class BotWeatherToolsFactory implements BotToolArea {
   ) {}
 
   definitions(): readonly BotToolDefinition[] {
-    const windowMaxHours = String(WEATHER_WINDOW_MAX_MS / HOUR);
+    const windowMaxHours = String(Duration.milliseconds(WEATHER_WINDOW_MAX_MS).toHours());
     return [
       defineBotTool({
         name: 'weather_forecast',
@@ -125,7 +125,11 @@ export class BotWeatherToolsFactory implements BotToolArea {
           if (!start) return promptText('weather/tools.refused-time', { value: input.start });
           if (!end) return promptText('weather/tools.refused-time', { value: input.end });
           if (end <= start) return promptText('weather/tools.refused-window-order');
-          if (end.getTime() - start.getTime() > WEATHER_WINDOW_MAX_MS) {
+          if (
+            Time.fromDate(end)
+              .since(Time.fromDate(start))
+              .compareTo(Duration.milliseconds(WEATHER_WINDOW_MAX_MS)) > 0
+          ) {
             return promptText('weather/tools.refused-window-wide', { windowMaxHours });
           }
           const now = new Date();
@@ -204,7 +208,7 @@ function forecastLines(
     return [
       promptText('weather/tools.forecast-stale', {
         issuedAt: local(answer.issuedAt),
-        staleHours: String(FORECAST_STALE_AFTER_MS / HOUR),
+        staleHours: String(Duration.milliseconds(FORECAST_STALE_AFTER_MS).toHours()),
       }),
     ];
   }

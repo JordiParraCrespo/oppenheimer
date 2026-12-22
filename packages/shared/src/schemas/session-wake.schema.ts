@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Duration } from '../time/index.js';
 import { instantSchema } from './scalars.js';
 
 /**
@@ -34,7 +35,7 @@ export type SessionWatchedPull = z.infer<typeof sessionWatchedPullSchema>;
 export const WAKE_REQUESTED_EVENT_KIND = 'wake.requested';
 
 /** The longest an agent may sleep: a week. */
-export const SESSION_WAKE_MAX_DELAY_MS = 7 * 24 * 60 * 60 * 1000;
+export const SESSION_WAKE_MAX_DELAY_MS = Duration.days(7).toMilliseconds();
 
 /** The agent's note to itself, in bytes. */
 export const SESSION_WAKE_TEXT_MAX = 1000;

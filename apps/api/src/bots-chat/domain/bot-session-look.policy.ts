@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { Duration } from '@oppenheimer/shared/time';
 
 /**
  * The looks at a task a bot handed off (#1342, "babysitting"): what counts
@@ -14,8 +15,8 @@ import { createHash } from 'node:crypto';
  * activity starts them over at 10 (#1342, "babysitting"). A look with
  * nothing new runs no turn at all.
  */
-export const BOT_LOOK_GAPS_MS: readonly number[] = [10, 20, 40, 60].map(
-  (minutes) => minutes * 60_000,
+export const BOT_LOOK_GAPS_MS: readonly number[] = [10, 20, 40, 60].map((minutes) =>
+  Duration.minutes(minutes).toMilliseconds(),
 );
 
 /**
@@ -23,7 +24,7 @@ export const BOT_LOOK_GAPS_MS: readonly number[] = [10, 20, 40, 60].map(
  * woken once to tell the person, and the regular looks stop; the task's
  * events still wake it.
  */
-export const BOT_QUIET_CEILING_MS = 24 * 60 * 60_000;
+export const BOT_QUIET_CEILING_MS = Duration.days(1).toMilliseconds();
 
 /**
  * The highest number a regular check reaches: one every ten minutes for the

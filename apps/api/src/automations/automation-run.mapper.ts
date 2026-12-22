@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import type { ListAutomationRunsQueryDto } from '@oppenheimer/shared';
 import {
   AUTOMATION_RUN_CAUSES,
@@ -70,7 +71,7 @@ export class AutomationRunMapper {
     }
     return {
       ...facets,
-      since: new Date(now.getTime() - RUN_WINDOW_DAYS[query.window] * 86_400_000),
+      since: Time.fromDate(now).subtract(Duration.days(RUN_WINDOW_DAYS[query.window])).toDate(),
     };
   }
 
@@ -262,7 +263,9 @@ export class AutomationRunMapper {
     dto.startedAt = run.turn?.startedAt ?? null;
     dto.endedAt = run.turn?.endedAt ?? null;
     dto.durationMs =
-      dto.startedAt && dto.endedAt ? dto.endedAt.getTime() - dto.startedAt.getTime() : null;
+      dto.startedAt && dto.endedAt
+        ? Time.fromDate(dto.endedAt).since(Time.fromDate(dto.startedAt)).toMilliseconds()
+        : null;
     dto.turn = run.turn
       ? Object.assign(new RunTurnResponseDto(), {
           state: run.turn.state,
