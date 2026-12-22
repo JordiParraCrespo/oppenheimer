@@ -125,13 +125,12 @@ describe('named errors', () => {
 
   it('raises a plain AppError only for a code another module owns', () => {
     const plain: string[] = [];
+    // Parsing every file of the API outlasts the test's time on a busy machine.
+    const raisers = ['AppError', ...Object.keys(RAISES_FOR_ITS_CALLER), ...UPLOAD_REFUSALS];
     for (const file of FILES) {
-      const source = ts.createSourceFile(
-        file,
-        readFileSync(file, 'utf8'),
-        ts.ScriptTarget.Latest,
-        true,
-      );
+      const text = readFileSync(file, 'utf8');
+      if (!raisers.some((name) => text.includes(name))) continue;
+      const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
       const own = ADOPTED[moduleOf(file)] ?? moduleOf(file);
       const visit = (node: ts.Node): void => {
         const raised = plainlyRaised(node);
