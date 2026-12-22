@@ -1,5 +1,5 @@
-import { AppError, type AppErrorOptions, type ErrorDefinition } from './app.error';
-import type { NamedAppErrorClass } from './named-error-class';
+import type { AppErrorOptions } from './app.error';
+import { type AppErrorSource, appErrorOf } from './named-error-class';
 
 /**
  * What `requireFound` accepts: an `Option` from `oxide.ts`, typed by its shape
@@ -25,11 +25,9 @@ export interface Maybe<T> {
  */
 export function requireFound<T>(
   found: Maybe<T>,
-  error: ErrorDefinition | NamedAppErrorClass,
+  error: AppErrorSource,
   options?: AppErrorOptions,
 ): T {
-  if (found.isNone()) {
-    throw typeof error === 'function' ? new error(options) : new AppError(error, options);
-  }
+  if (found.isNone()) throw appErrorOf(error, options);
   return found.unwrap();
 }

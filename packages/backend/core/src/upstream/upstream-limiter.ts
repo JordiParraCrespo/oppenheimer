@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import type { ErrorDefinition } from '../errors/app.error';
+import type { AppErrorSource } from '../errors/named-error-class';
 import {
   ConcurrencyLimit,
   type ConcurrencyLimitOptions,
@@ -68,7 +68,7 @@ export class UpstreamLimiter {
 
   constructor(
     private readonly system: string,
-    private readonly error: ErrorDefinition,
+    private readonly error: AppErrorSource,
     store: UpstreamPauseStore | undefined,
     private readonly options: UpstreamLimiterOptions,
   ) {
