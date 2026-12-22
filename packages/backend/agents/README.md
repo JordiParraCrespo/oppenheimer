@@ -73,6 +73,46 @@ it never logs a key; an error or a tool result that echoes one has it
 replaced with `[redacted]` before it leaves the engine, and a tool result
 before the model reads it.
 
+## The bot turn SDK
+
+`@oppenheimer/backend-agents/sdk` runs one turn on Oppenheimer's own loop
+inside any Node process, with no agent SDK and no NestJS loaded. It is an
+entry of this private package, not something published.
+
+```ts
+import { runBotTurn } from '@oppenheimer/backend-agents/sdk';
+
+for await (const event of runBotTurn(
+  { model, systemPrompt, history, message },   // read from the host's storage
+  {
+    account: { provider: 'glm', apiKey },       // the host's provider account
+    tools,                                      // BotEngineTool[], run by the host under its policy
+    steering,                                   // optional: what the person sends meanwhile
+    models,                                     // optional: how an account's model is reached
+    failover,                                   // optional: whether a failed call is sent again
+  },
+  signal,                                       // Stop
+)) {
+  // store and show it; the stream never throws and ends with one `done`
+}
+```
+
+The events are the ones below. The host keeps everything else: accounts,
+storage, policy and what a tool does (`../engine/CONTRACT.md` §7). For a
+model in memory, `models.open` answers `createModelProvider(account,
+transport)` over a `Transport` of the host's, as
+`apps/api/src/bots-chat/__tests__/standalone-bot-turn.spec-support.ts`
+does.
+
+The API is one host of it: `OwnLoopBotEngine` (`apps/api/src/bots-chat/infrastructure/own-loop-bot-engine.adapter.ts`),
+which `BotsChatModule` hands to `createBotEngine` for the turns that ask for
+`engine: 'own'`. A caller with no adapter gets `OwnBotEngine`, the same call.
+
+**Taking it back.** Turning a workspace's `bot_engine` flag to `sdk` moves its
+turns off the own loop with no deploy. To drop only the adapter, bind
+`INNER_BOT_ENGINE` to `createBotEngine(hosts)` again. Nothing is stored, so
+reverting the change needs no migration.
+
 ## The event contract
 
 `run(request)` returns an `AsyncIterable<BotEngineEvent>`:

@@ -21,7 +21,8 @@ src/
 ├── turn.ts                # guardTurn (the stream contract), runTool, key scrubbing
 ├── claude/                # Claude Agent SDK: options + env, MCP tool server, message translation
 ├── openai/                # OpenAI Agents SDK: agent and run, stream translation
-├── own/                   # OwnBotEngine: Oppenheimer's own loop (@oppenheimer/backend-engine) behind the port
+├── sdk/                   # the ./sdk entry: runBotTurn, one turn on @oppenheimer/backend-engine over the host's ports
+├── own/                   # OwnBotEngine: runBotTurn behind the port
 ├── __tests__/             # fake, routing, the live GLM spec
 └── index.ts
 ```
@@ -32,6 +33,11 @@ src/
   zod schema, a message shape) appears in what `index.ts` exports;
   `pnpm check:public-api` holds it, and its `ALLOWED` list gets nothing for
   this package.
+- **`sdk/` runs in any Node host.** It imports no agent SDK, no engine built
+  on one and, at runtime, not `bot-engine.ts` (whose `backend-llm` import
+  loads NestJS): types from it only. `sdk-reaches-no-vendor` in
+  `.dependency-cruiser.cjs` holds the first two, the API's
+  `own-loop-bot-engine.adapter.spec.ts` the last.
 - **zod 4 is this package's own.** Both SDKs peer-depend on zod ^4 while
   the rest of the repo is on zod 3; the package depends on `zod@^4` itself
   and takes no zod value in or out.
