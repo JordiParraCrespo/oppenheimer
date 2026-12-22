@@ -11,10 +11,12 @@ import {
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, In, Repository } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
-import { AutomationMapper, storedTrack, workspaceLimitsOf } from '../automation.mapper';
+import { AutomationMapper } from '../automation.mapper';
 import { AutomationRunMapper } from '../automation-run.mapper';
+import { AutomationTriggerMapper, storedTrack } from '../automation-trigger.mapper';
 import { AutomationResource } from '../automations.resource';
 import type { AutomationEntity } from '../domain/automation.entity';
+import { workspaceLimitsOf } from '../domain/automation-limits.policy';
 import type {
   AutomationFacets,
   AutomationListFilter,
@@ -22,6 +24,7 @@ import type {
 } from '../domain/automation-read.types';
 import type { AutomationRunEntity } from '../domain/automation-run.entity';
 import { routineActivityEvents } from '../domain/routine-activity.policy';
+import { subjectsOf } from '../domain/trigger-address.policy';
 import { AutomationOrmEntity } from './automation.orm-entity';
 import type {
   AutomationRepositoryPort,
@@ -502,7 +505,7 @@ export class AutomationRepository
       .andWhere(kept.length > 0 ? '"id" NOT IN (:...kept)' : 'TRUE', { kept })
       .execute();
     for (const trigger of entity.triggers) {
-      const row = this.mapper.triggerToRecord(entity, trigger);
+      const row = AutomationTriggerMapper.toRecord(entity, trigger);
       await manager.query(
         `INSERT INTO "automation_trigger"
            ("id", "organizationId", "automationId", "position", "source", "eventType", "config",
@@ -526,7 +529,7 @@ export class AutomationRepository
         ],
       );
       await manager.delete(AutomationTriggerSubjectOrmEntity, { triggerId: trigger.id });
-      const subjects = this.mapper.subjectsOf(trigger).map((subject) => ({
+      const subjects = subjectsOf(trigger).map((subject) => ({
         ...subject,
         triggerId: trigger.id,
         organizationId: entity.organizationId,

@@ -3,7 +3,7 @@ import { BOT_GOAL_PAUSE_REASONS, SCOPES, type Scope } from '@oppenheimer/shared'
 import { BotGoalOrmEntity } from './database/bot-goal.orm-entity';
 import { BotGoalEntity } from './domain/bot-goal.entity';
 import { promptText } from './domain/bot-prompt-text.policy';
-import { BotGoalResponseDto } from './dtos/bot-goal.response.dto';
+import { BotGoalResponseDto, BotGoalStateResponseDto } from './dtos/bot-goal.response.dto';
 
 @Injectable()
 export class BotGoalMapper {
@@ -76,6 +76,13 @@ export class BotGoalMapper {
     dto.waiting = entity.waiting
       ? { system: entity.waiting.system, until: entity.waiting.resetAt.toISOString() }
       : null;
+    return dto;
+  }
+
+  /** The goal a bot works toward, or null under its key when it has none. */
+  toStateResponse(goal: BotGoalEntity | null): BotGoalStateResponseDto {
+    const dto = new BotGoalStateResponseDto();
+    dto.goal = goal ? this.toResponse(goal) : null;
     return dto;
   }
 

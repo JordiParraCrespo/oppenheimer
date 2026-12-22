@@ -5,13 +5,14 @@ import type { GithubInstallationEntity } from '../../github/domain/github-instal
 import { FindInstallationsQuery } from '../../github/queries/find-installations/find-installations.query';
 import { ListInstallationRepositoriesQuery } from '../../github/queries/list-installation-repositories/list-installation-repositories.query';
 import { FindPullRequestQuery } from '../../pull-requests/queries/find-pull-request/find-pull-request.query';
-import type { PullRequestDetailView, RepositoryView } from '../bot-github-tool.mapper';
 import { BotSubscriptionMapper } from '../bot-subscription.mapper';
 import { BOT_SUBSCRIPTION_REPOSITORY } from '../bots-chat.di-tokens';
 import type { BotSubscriptionRepositoryPort } from '../database/bot-subscription.repository.port';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import { BotSubscriptionEntity } from '../domain/bot-subscription.entity';
 import { BOT_SUBSCRIPTIONS_PER_BOT } from '../domain/bot-subscription.policy';
+import type { RepositoryView } from './bot-github-text.policy';
+import type { PullRequestDetailView } from './bot-pull-request-text.policy';
 import { type BotToolCallContext, BotToolRefusal } from './bot-tool.factory';
 
 /** A repository as the bot names it: GitHub's id, or `owner/name`. */

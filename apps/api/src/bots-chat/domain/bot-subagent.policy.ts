@@ -1,4 +1,10 @@
-import type { BotSubagentRun, BotSubagentStatus } from '@oppenheimer/shared';
+import {
+  BOT_SUBAGENT_PROGRESS_TASK_MAX,
+  BOT_SUBAGENT_STATUSES,
+  type BotSubagentProgress,
+  type BotSubagentRun,
+  type BotSubagentStatus,
+} from '@oppenheimer/shared';
 import { promptText } from './bot-prompt-text.policy';
 import { BOT_TOOL_OUTPUT_MAX, cut, fenceUntrusted } from './bot-tool-text.policy';
 
@@ -103,3 +109,65 @@ export function subagentReport(runs: readonly BotSubagentRun[]): string {
 
 /** A tool's data carries strings only, so the runs travel as JSON under one key. */
 export const SUBAGENT_DATA_KEY = 'subagents';
+
+/**
+ * The runs a `delegate` step holds, narrowed once: from the step's stored
+ * column, or from the JSON its call's data carried (a tool's data is
+ * strings only). Anything else reads as none, and a run it cannot read is
+ * dropped.
+ */
+export function toSubagentRuns(raw: unknown): BotSubagentRun[] | null {
+  let parsed: unknown = raw;
+  if (typeof raw === 'string') {
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
+  if (!Array.isArray(parsed)) return null;
+  return parsed.flatMap((item): BotSubagentRun[] => {
+    if (!item || typeof item !== 'object') return [];
+    const row = item as Record<string, unknown>;
+    const status = BOT_SUBAGENT_STATUSES.find((known) => known === row.status);
+    if (!status || typeof row.task !== 'string') return [];
+    return [
+      {
+        task: row.task,
+        status,
+        result: typeof row.result === 'string' ? row.result : '',
+        toolCalls: Array.isArray(row.toolCalls)
+          ? row.toolCalls.filter((name): name is string => typeof name === 'string')
+          : [],
+        inputTokens: count(row.inputTokens),
+        outputTokens: count(row.outputTokens),
+        cacheReadTokens: count(row.cacheReadTokens),
+        cacheWriteTokens: count(row.cacheWriteTokens),
+        durationMs: count(row.durationMs),
+      },
+    ];
+  });
+}
+
+/**
+ * A `delegate` child as the stream first tells of it: waiting, nothing
+ * called, its task cut to the frame's limit with the mark inside it, so a
+ * long task never makes the console drop the frame as malformed.
+ */
+export function toQueuedSubagentProgress(task: string): BotSubagentProgress {
+  return {
+    task:
+      task.length > BOT_SUBAGENT_PROGRESS_TASK_MAX
+        ? `${task.slice(0, BOT_SUBAGENT_PROGRESS_TASK_MAX - 1)}…`
+        : task,
+    state: 'queued',
+    toolCalls: [],
+    startedAt: null,
+    durationMs: null,
+  };
+}
+
+/** A stored count: a whole, non-negative number, else zero. */
+function count(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.round(value) : 0;
+}

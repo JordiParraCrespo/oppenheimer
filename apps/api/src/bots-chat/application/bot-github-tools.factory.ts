@@ -11,29 +11,33 @@ import { FindPullRequestActivityQuery } from '../../pull-requests/queries/find-p
 import { FindPullRequestCommentsQuery } from '../../pull-requests/queries/find-pull-request-comments/find-pull-request-comments.query';
 import { FindPullRequestFilesQuery } from '../../pull-requests/queries/find-pull-request-files/find-pull-request-files.query';
 import { FindPullRequestsQuery } from '../../pull-requests/queries/find-pull-requests/find-pull-requests.query';
+import { promptText } from '../domain/bot-prompt-text.policy';
+import { formatToolList } from '../domain/bot-tool-text.policy';
 import {
-  ACTIVITY_SHOWN,
-  describeConversation,
-  describeFiles,
-  describePullRequest,
-  describePullRequestRow,
   describeRepository,
-  FILES_SHOWN,
-  LINE_COMMENTS_SHOWN,
   NONE_USABLE,
   NOT_CONNECTED,
-  PULL_REQUESTS_LIMIT_MAX,
-  type PullRequestActivityView,
-  type PullRequestCommentView,
-  type PullRequestDetailView,
-  type PullRequestFileView,
-  type PullRequestQueueView,
   REPOSITORIES_LIMIT_MAX,
   type RepositoryView,
   UNTRUSTED_NOTE,
-} from '../bot-github-tool.mapper';
-import { promptText } from '../domain/bot-prompt-text.policy';
-import { formatToolList } from '../domain/bot-tool-text.policy';
+} from './bot-github-text.policy';
+import {
+  ACTIVITY_SHOWN,
+  describeConversation,
+  LINE_COMMENTS_SHOWN,
+  type PullRequestActivityView,
+  type PullRequestCommentView,
+} from './bot-pull-request-conversation.policy';
+import {
+  describeFiles,
+  describePullRequest,
+  describePullRequestRow,
+  FILES_SHOWN,
+  PULL_REQUESTS_LIMIT_MAX,
+  type PullRequestDetailView,
+  type PullRequestFileView,
+  type PullRequestQueueView,
+} from './bot-pull-request-text.policy';
 import {
   type BotToolArea,
   type BotToolDefinition,

@@ -2,12 +2,11 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { AutomationPausedReason, AutomationSkipReason } from '@oppenheimer/shared/automations';
 import type { InboundEventLookupPort } from '../../inbound-events/application/inbound-event-lookup.port';
 import { INBOUND_EVENT_LOOKUP } from '../../inbound-events/inbound-events.di-tokens';
-import { AutomationRunMapper } from '../automation-run.mapper';
 import type { AutomationEntity } from '../domain/automation.entity';
 import type { AutomationRunTargetKind, RunDispatchRef } from '../domain/automation.types';
 import type { AutomationRunEntity } from '../domain/automation-run.entity';
 import { firstRefusal, pausedGuard, staleGuard } from '../domain/fire-guard.policy';
-import type { RunEventView } from '../domain/run-launch.policy';
+import { eventViewOf, type RunEventView, webhookEventViewOf } from '../domain/run-launch.policy';
 import type { RunRefusal } from '../domain/run-refusal.policy';
 import { AutomationLimitsResolver } from './automation-limits.resolver';
 import type { AutomationRunTargetPort, RunTargetContext } from './automation-run-target.port';
@@ -41,7 +40,6 @@ export class RunDispatchResolver {
     private readonly targets: AutomationRunTargetRegistry,
     @Inject(INBOUND_EVENT_LOOKUP)
     private readonly events: InboundEventLookupPort,
-    private readonly mapper: AutomationRunMapper,
   ) {}
 
   async decide(
@@ -78,10 +76,10 @@ export class RunDispatchResolver {
     automation: AutomationEntity,
   ): Promise<RunEventView | null> {
     // A webhook's run carries what was posted itself.
-    if (run.webhookPayload) return this.mapper.webhookEventViewOf(automation, run.webhookPayload);
+    if (run.webhookPayload) return webhookEventViewOf(automation, run.webhookPayload);
     if (!run.inboundEventId) return null;
     const found = await this.events.findOne(run.organizationId, run.inboundEventId);
-    return found.isSome() ? this.mapper.eventViewOf(found.unwrap()) : null;
+    return found.isSome() ? eventViewOf(found.unwrap()) : null;
   }
 }
 

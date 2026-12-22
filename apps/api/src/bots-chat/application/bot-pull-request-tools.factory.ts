@@ -27,12 +27,13 @@ import { StartReviewSessionCommand } from '../../pull-requests/commands/start-re
 import { SubmitPullRequestReviewCommand } from '../../pull-requests/commands/submit-pull-request-review/submit-pull-request-review.command';
 import { FindPullRequestQuery } from '../../pull-requests/queries/find-pull-request/find-pull-request.query';
 import type { SessionCommandResult } from '../../sessions/domain/session-command.types';
-import { describeTarget, type PullRequestDetailView } from '../bot-github-tool.mapper';
 import { NOT_ON_A_GITHUB_ASK } from '../domain/bot-github-ask.policy';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import { idempotencyKeyOf } from '../domain/bot-tool-idempotency.policy';
 import type { BotToolSubject } from '../domain/bot-tool-permission.entity';
 import { cut } from '../domain/bot-tool-text.policy';
+import { describeTarget } from './bot-github-text.policy';
+import type { PullRequestDetailView } from './bot-pull-request-text.policy';
 import { BotSessionWatchResolver } from './bot-session-watch.resolver';
 import {
   type BotToolArea,

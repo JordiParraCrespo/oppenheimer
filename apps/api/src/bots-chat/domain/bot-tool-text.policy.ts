@@ -91,6 +91,15 @@ export function cut(text: string, max: number): string {
   return text.length > max ? `${startOf(text, max)}… (cut)` : text;
 }
 
+/** How much of a task, a prompt or an answer a Needs input card shows. */
+const WORDS_ON_CARD_MAX = 200;
+
+/** Someone's words in one line, cut to fit a Needs input card, the mark among what is kept. */
+export function clippedForCard(text: string): string {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  return flat.length > WORDS_ON_CARD_MAX ? `${flat.slice(0, WORDS_ON_CARD_MAX - 1)}…` : flat;
+}
+
 /**
  * Text from outside (a web page, a pull request, a session's output) fenced
  * in `<tag>…</tag>`, so the prompt's rule that fenced text is data holds.

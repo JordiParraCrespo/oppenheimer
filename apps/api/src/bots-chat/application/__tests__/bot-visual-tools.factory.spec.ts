@@ -6,10 +6,9 @@
  */
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { FlagEvaluatorPort } from '../../../feature-flags/application/flag-evaluator.port';
-import { toVisual } from '../../bot-message.mapper';
 import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import { VISUAL_DATA_KEY, VISUALS_PER_TURN } from '../../domain/bot-visual.policy';
+import { toVisual, VISUAL_DATA_KEY, VISUALS_PER_TURN } from '../../domain/bot-visual.policy';
 import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
 import type { BotToolContext } from '../bot-tool.factory';
 import { BotVisualToolsFactory } from '../bot-visual-tools.factory';

@@ -36,6 +36,7 @@ import { routineRunReportOf } from '../domain/routine-run-report.policy';
 import { triggerFromInput } from '../domain/trigger-config.policy';
 import { FindAutomationRunQuery } from '../queries/find-automation-run/find-automation-run.query';
 import { FindAutomationRunQueryHandler } from '../queries/find-automation-run/find-automation-run.query-handler';
+import { storedEvent as anExternalEvent } from './automation-rows.spec-support';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -124,19 +125,8 @@ describe('automations: firing under the caps, and the runs list (integration)', 
     } as unknown as ConfigService);
     tick = new FireDueSchedulesCommandHandler(automations, limits);
     const lookup = {
-      findOne: async () => Some({ subject: { name: 'acme/atlas' } }),
+      findOne: async () => Some(anExternalEvent()),
     } as unknown as InboundEventLookupPort;
-    const eventViews = {
-      eventViewOf: () => ({
-        type: 'pr_opened',
-        source: 'github',
-        subjectRef: '101',
-        subjectName: 'acme/atlas',
-        actorLogin: 'octocat',
-        attributes: {},
-        context: {},
-      }),
-    } as unknown as AutomationRunMapper;
     // No session on any branch here: the bus's answer for `ownSessionGuard`.
     const queries = { execute: async () => [] } as unknown as QueryBus;
     events = new FireEventTriggersCommandHandler(
@@ -144,7 +134,6 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       runs,
       lookup,
       limits,
-      eventViews,
       new BranchSessionBotsResolver(queries),
     );
   }, 180000);

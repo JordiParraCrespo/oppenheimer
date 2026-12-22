@@ -8,8 +8,8 @@ import {
 } from '@oppenheimer/shared';
 import { BotErrors } from '../../bots/domain/bots.errors';
 import { MAIL_DRAFT_DATA_KEY } from '../bot-mail-tool.mapper';
-import { toMailDraft, toShownImages, toSubagentRuns, toVisual } from '../bot-message.mapper';
 import { ALLOWED_BY_DATA_KEY, BOT_ALLOWED_BY_MAX } from '../domain/bot-approval.policy';
+import { toMailDraft } from '../domain/bot-mail-draft.policy';
 import {
   BOT_TOOL_OUTPUT_MAX,
   BotMessageEntity,
@@ -23,9 +23,9 @@ import {
   rateLimitOfData,
 } from '../domain/bot-rate-limit.policy';
 import { QUIET_DATA_KEY, QuietTurn } from '../domain/bot-routine.policy';
-import { SHOWN_IMAGES_DATA_KEY } from '../domain/bot-shown-image.policy';
+import { SHOWN_IMAGES_DATA_KEY, toShownImages } from '../domain/bot-shown-image.policy';
 import { withoutSkillNudge } from '../domain/bot-skill-learning.policy';
-import { SUBAGENT_DATA_KEY } from '../domain/bot-subagent.policy';
+import { SUBAGENT_DATA_KEY, toSubagentRuns } from '../domain/bot-subagent.policy';
 import { startOf } from '../domain/bot-tool-text.policy';
 import {
   BOT_TURN_LOOP_REFUSALS,
@@ -34,7 +34,7 @@ import {
   type BotTurnEntity,
   type BotTurnPlanLimits,
 } from '../domain/bot-turn.entity';
-import { VISUAL_DATA_KEY } from '../domain/bot-visual.policy';
+import { toVisual, VISUAL_DATA_KEY } from '../domain/bot-visual.policy';
 import type { BotStreamNudge } from '../infrastructure/bot-stream.port';
 import type { TurnInterruption } from './turn-cancel-watch.factory';
 

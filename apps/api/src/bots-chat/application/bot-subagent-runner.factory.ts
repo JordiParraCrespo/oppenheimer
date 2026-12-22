@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { Inject, Injectable } from '@nestjs/common';
 import type { BotEngine, BotEngineTool, BotTurnRequest } from '@oppenheimer/backend-agents';
 import type { BotSubagentProgress, BotSubagentRun } from '@oppenheimer/shared';
-import { toQueuedSubagentProgress } from '../bot-message.mapper';
 import { BOT_ENGINE, BOT_STREAM } from '../bots-chat.di-tokens';
 import {
   composeSubagentPrompt,
@@ -15,6 +14,7 @@ import {
   SUBAGENT_TIME_LIMIT_MS,
   subagentFailure,
   subagentStatusOf,
+  toQueuedSubagentProgress,
 } from '../domain/bot-subagent.policy';
 import { cut } from '../domain/bot-tool-text.policy';
 import type { BotStreamPort } from '../infrastructure/bot-stream.port';

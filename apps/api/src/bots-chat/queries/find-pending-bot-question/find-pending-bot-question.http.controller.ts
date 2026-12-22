@@ -53,8 +53,6 @@ export class FindPendingBotQuestionHttpController {
       FindPendingBotQuestionQuery,
       BotQuestionEntity | null
     >(new FindPendingBotQuestionQuery(scope, botId));
-    const dto = new BotPendingQuestionResponseDto();
-    dto.question = question ? this.mapper.toResponse(question) : null;
-    return dto;
+    return this.mapper.toPendingResponse(question);
   }
 }

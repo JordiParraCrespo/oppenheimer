@@ -1,4 +1,7 @@
-import type { AutomationOverlapPolicy } from '@oppenheimer/shared/automations';
+import {
+  AUTOMATION_OVERLAP_POLICIES,
+  type AutomationOverlapPolicy,
+} from '@oppenheimer/shared/automations';
 
 /**
  * The three-level configuration: the tightest of the platform
@@ -27,6 +30,29 @@ export interface PlatformLimits {
 export type WorkspaceLimits = Partial<{
   [K in keyof AutomationLimits]: AutomationLimits[K] | null;
 }>;
+
+/** The workspace's limits as they are stored: the overlap is any word the row holds. */
+export type StoredWorkspaceLimits = {
+  [K in keyof Omit<AutomationLimits, 'overlap' | 'diskFloorBytes'>]: AutomationLimits[K] | null;
+} & { overlap: string | null };
+
+/**
+ * A workspace's `automation_settings` row as the limits it sets; no row is no
+ * override. Pure, so the settings store and the scheduler's claim — which
+ * reads the rows inside its own transaction — shape them the same way.
+ */
+export function workspaceLimitsOf(record: StoredWorkspaceLimits | null): WorkspaceLimits {
+  if (!record) return {};
+  return {
+    maxRunsPerAutomationHour: record.maxRunsPerAutomationHour,
+    maxRunsPerWorkspaceHour: record.maxRunsPerWorkspaceHour,
+    liveRunsPerHost: record.liveRunsPerHost,
+    overlap: AUTOMATION_OVERLAP_POLICIES.find((policy) => policy === record.overlap) ?? null,
+    staleTtlSeconds: record.staleTtlSeconds,
+    missedGraceSeconds: record.missedGraceSeconds,
+    maxRunSeconds: record.maxRunSeconds,
+  };
+}
 
 export interface AutomationOverrides {
   maxRunsPerHour: number | null;

@@ -1,5 +1,6 @@
-import type { BotPermission, SessionDecision } from '@oppenheimer/shared';
+import type { AnswerSessionDecisionDto, BotPermission, SessionDecision } from '@oppenheimer/shared';
 import { promptText } from './bot-prompt-text.policy';
+import { clippedForCard, cut } from './bot-tool-text.policy';
 
 /**
  * What a bot may answer on its own when a session it follows is blocked
@@ -9,7 +10,8 @@ import { promptText } from './bot-prompt-text.policy';
  * the bot's preset: under Full access the bot does, destructive approvals
  * included; under Auto the person does, and letting the agent run
  * something destructive is put to them on a card of its own even past what
- * they allowed before.
+ * they allowed before. And how that goes in words: the decision as the bot
+ * reads it, and its answer as the card says it.
  */
 
 /**
@@ -103,4 +105,105 @@ export function answerNeedsPerson(
   const option = decision.options[answer.option];
   if (!option || refuses(option.label)) return false;
   return isDestructiveDecision(decision);
+}
+
+/** The pending decision of a session, as lines a bot reads before answering it. */
+export function describeDecision(decision: SessionDecision): string[] {
+  if (decision.kind === 'permission') {
+    return [
+      promptText('sessions/tools.describe-decision', { id: decision.id, title: decision.title }),
+      ...(decision.detail ? [`  about: ${cut(decision.detail, 500)}`] : []),
+      ...decision.options.map((option, index) => `  option ${index}: ${option.label}`),
+    ];
+  }
+  return [
+    `- waiting on ${decision.questions.length === 1 ? 'a question' : `${decision.questions.length} questions`} (decision ${decision.id}):`,
+    ...decision.questions.flatMap((question, index) => [
+      `  question ${index}${question.multiSelect ? ' (several may be picked)' : ''}: ${question.question}`,
+      ...question.options.map(
+        (option, pick) =>
+          `    pick ${pick}: ${option.label}${option.description ? ` (${cut(option.description, 120)})` : ''}`,
+      ),
+    ]),
+  ];
+}
+
+/** An `answer_session` call, as its input names it. */
+export interface DecisionAnswerInput {
+  decision_id: string;
+  answers?: { picks: number[]; other?: string }[];
+  option?: number;
+}
+
+/** A session as a card names it. */
+export interface NamedSession {
+  id: string;
+  name: string;
+  pendingDecision: SessionDecision | null;
+}
+
+/**
+ * The Needs input card's line for `answer_session`, read against what the
+ * session waits on now, so the card names the options rather than their
+ * indexes: "Answer "Fix login"'s permission dialog "Run pnpm test?": Yes".
+ * A refusal when nothing it names is pending, or the answer does not fit.
+ */
+export function decisionAnswerSummary(
+  input: DecisionAnswerInput,
+  session: NamedSession,
+): { line: string } | { refusal: string } {
+  const decision = session.pendingDecision;
+  if (!decision || decision.id !== input.decision_id) {
+    return {
+      refusal: decision
+        ? promptText('sessions/tools.decision-changed', {
+            id: session.id,
+            id2: decision.id,
+            decisionId: input.decision_id,
+          })
+        : promptText('sessions/tools.decision-none', {
+            id: session.id,
+          }),
+    };
+  }
+  if (decision.kind === 'permission') {
+    const option = input.option === undefined ? undefined : decision.options[input.option];
+    if (!option) {
+      return {
+        refusal: promptText('sessions/tools.decision-needs-option', {
+          optionsCount: String(decision.options.length - 1),
+        }),
+      };
+    }
+    return {
+      line: `Answer "${session.name}"'s dialog "${clippedForCard(decision.title)}": ${option.label}`,
+    };
+  }
+  const answers = input.answers;
+  if (!answers || answers.length !== decision.questions.length) {
+    return {
+      refusal: promptText('sessions/tools.decision-needs-answers', {
+        questionsCount: String(decision.questions.length),
+      }),
+    };
+  }
+  const said = decision.questions.map((question, index) => {
+    const answer = answers[index] ?? { picks: [] };
+    const labels = answer.picks.map((pick) => question.options[pick]?.label ?? `option ${pick}`);
+    if (answer.other?.trim()) labels.push(`"${answer.other.trim()}"`);
+    return `${clippedForCard(question.question)} ${labels.join(', ') || '(nothing)'}`;
+  });
+  return { line: `Answer "${session.name}": ${clippedForCard(said.join('; '))}` };
+}
+
+/** An `answer_session` call as the sessions' answer: words of the bot's own trimmed, none as null. */
+export function decisionAnswerOf(input: DecisionAnswerInput): AnswerSessionDecisionDto {
+  return {
+    id: input.decision_id,
+    answers: input.answers?.map((answer) => ({
+      picks: answer.picks,
+      other: answer.other?.trim() || null,
+    })),
+    option: input.option,
+  };
 }

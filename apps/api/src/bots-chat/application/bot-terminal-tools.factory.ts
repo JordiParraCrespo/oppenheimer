@@ -13,7 +13,6 @@ import type { SessionTerminalOutcome } from '../../sessions/application/session-
 import { CreateSessionCommand } from '../../sessions/commands/create-session/create-session.command';
 import { DriveSessionTerminalCommand } from '../../sessions/commands/drive-session-terminal/drive-session-terminal.command';
 import type { SessionCommandResult } from '../../sessions/domain/session-command.types';
-import { invalidBodyRefusal } from '../bot-session-tool.mapper';
 import {
   DEFAULT_TERMINAL_WAIT_SECONDS,
   type TerminalToolInput,
@@ -24,6 +23,7 @@ import { promptText } from '../domain/bot-prompt-text.policy';
 import { BOT_SESSION_PERMISSION } from '../domain/bot-session-launch.policy';
 import { idempotencyKeyOf } from '../domain/bot-tool-idempotency.policy';
 import { BotHostTargetResolver } from './bot-host-target.resolver';
+import { invalidBodyRefusal } from './bot-session-plan.policy';
 import { describeTerminal, terminalTypeSummary } from './bot-terminal.policy';
 import {
   type BotToolArea,

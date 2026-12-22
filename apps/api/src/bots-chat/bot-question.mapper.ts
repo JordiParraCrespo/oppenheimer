@@ -11,7 +11,10 @@ import {
 } from '@oppenheimer/shared';
 import { BotQuestionOrmEntity } from './database/bot-question.orm-entity';
 import { BotQuestionEntity } from './domain/bot-question.entity';
-import { BotQuestionResponseDto } from './dtos/bot-question.response.dto';
+import {
+  BotPendingQuestionResponseDto,
+  BotQuestionResponseDto,
+} from './dtos/bot-question.response.dto';
 
 @Injectable()
 export class BotQuestionMapper
@@ -73,6 +76,13 @@ export class BotQuestionMapper
     dto.note = entity.note;
     dto.decidedAt = entity.decidedAt?.toISOString() ?? null;
     dto.createdAt = entity.createdAt.toISOString();
+    return dto;
+  }
+
+  /** The card a bot waits on, or null under its key when none waits. */
+  toPendingResponse(question: BotQuestionEntity | null): BotPendingQuestionResponseDto {
+    const dto = new BotPendingQuestionResponseDto();
+    dto.question = question ? this.toResponse(question) : null;
     return dto;
   }
 }

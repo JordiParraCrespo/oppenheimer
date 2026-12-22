@@ -1,3 +1,6 @@
+import type { BotAttachment } from '@oppenheimer/shared';
+import { toAttachment } from './bot-message-media.policy';
+
 /**
  * Images a bot shows the person (`show_image`): fetched
  * from the web by their address, stored as the chat's own images, and drawn
@@ -23,4 +26,23 @@ export function shownImageName(url: string, caption: string | undefined): string
   } catch {
     return 'image';
   }
+}
+
+/**
+ * The images a `show_image` call stored, narrowed once from the JSON its
+ * data carried (a tool's data is strings only). Anything else reads as none,
+ * and an image it cannot read is dropped.
+ */
+export function toShownImages(raw: string | undefined): BotAttachment[] {
+  if (!raw) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(parsed)) return [];
+  return parsed.flatMap((item) =>
+    item && typeof item === 'object' ? toAttachment(item as Record<string, unknown>) : [],
+  );
 }
