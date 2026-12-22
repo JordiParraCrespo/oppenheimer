@@ -580,7 +580,7 @@ describe('a turn through the public entry, over an in-memory transport', () => {
     ]);
     const total = { inputTokens: 80, outputTokens: 2, cacheReadTokens: 0, cacheWriteTokens: 0 };
     expect(endOf(events).usage).toEqual(total);
-    const last = events.findLast((event) => event.type === 'usage');
+    const last = events.filter((event) => event.type === 'usage').at(-1);
     expect(last?.type === 'usage' && last.total).toEqual(total);
   });
 

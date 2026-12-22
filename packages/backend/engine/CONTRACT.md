@@ -45,6 +45,9 @@ These are read from the source and not pinned:
 - how `OwnBotEngine` flattens a tool result whose text has several parts,
   or whose call id repeats (§1): the turn's tool runner makes one text
   part per call;
+- cached input counted inside `inputTokens` on Chat Completions (§3):
+  its recordings cache nothing, so only Anthropic Messages and OpenAI
+  Responses are pinned;
 - the absences in §4's "Not on the own loop yet" list, apart from
   `engineCapabilities`. A test cannot pin a feature that is not there.
 
@@ -118,7 +121,7 @@ Anything after `done` is dropped. `OwnBotEngine` maps the turn as follows:
 | `end_turn`, `tool_use` with no call | `answered` | `completed`                                  | resolves with the text                       |
 | `tool_use` or `end_turn`, with calls | goes on |                                                         |                                              |
 | —                  | `max_steps`      | `max_steps`                                             | `BotCompletionError`, `failure: null`        |
-| `max_tokens`       | `max_tokens`     | `failed`, `failure: other`, "…cut off…"                 | `BotCompletionError`, `other`                |
+| `max_tokens`       | `max_tokens`     | `failed`, `failure: other`, "…output limit…"            | `BotCompletionError`, `other`                |
 | `refused`          | `refused`, no `error` | `failed`, `failure: refused`                       | `BotCompletionError`, `refused`              |
 | `aborted`          | `stopped`        | `cancelled`                                             | `BotCompletionError`, `failure: null`        |
 | `error`            | `failed`, `error: ModelError` | `failed`, the kind's failure (below)       | `LlmRateLimitError` for `rate_limit`, else `BotCompletionError` |
