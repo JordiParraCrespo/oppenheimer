@@ -46,6 +46,22 @@ const logger = new Logger('BetterAuthSessionStore');
 let client: Redis | null = null;
 
 /**
+ * Replaces the copy at `KEYS[1]` (with `ARGV[2]`, for `ARGV[3]` seconds) only
+ * while it is still the one that was read (`ARGV[1]`). One that changed since
+ * is dropped, and one that is gone stays gone.
+ */
+const REPLACE_SCRIPT = `
+local held = redis.call('GET', KEYS[1])
+if not held then return 0 end
+if held ~= ARGV[1] then
+  redis.call('DEL', KEYS[1])
+  return 0
+end
+redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3])
+return 1
+`;
+
+/**
  * Attach the session store to a Redis client, for as long as the returned
  * handle's owner lives. Nest calls `onModuleDestroy` on it at shutdown, before
  * `RedisModule` closes the connection, so nothing is sent on a closing client.
@@ -80,6 +96,15 @@ export const sessionStore = {
     } else {
       await redis.set(sessionStoreKey(key), value);
     }
+  },
+
+  /**
+   * Put `value` in place of the `read` copy, in one atomic command. A copy that
+   * another write changed meanwhile is dropped instead, since which of the two
+   * is newer cannot be told, and one that was deleted is not brought back.
+   */
+  async replace(key: string, read: string, value: string, ttlSeconds: number): Promise<void> {
+    await bound(key)?.eval(REPLACE_SCRIPT, 1, sessionStoreKey(key), read, value, ttlSeconds);
   },
 
   async delete(key: string): Promise<void> {

@@ -34,6 +34,19 @@ function fakeRedis() {
       store.set(key, value);
       return 'OK';
     }),
+    /** `sessionStore.replace`: only over the copy that was read; one that changed is dropped. */
+    eval: vi.fn(
+      async (_script: string, _keys: number, key: string, ...args: [string, string, number]) => {
+        const [read, value] = args;
+        if (!store.has(key)) return 0;
+        if (store.get(key) !== read) {
+          store.delete(key);
+          return 0;
+        }
+        store.set(key, value);
+        return 1;
+      },
+    ),
     del: vi.fn(async (key: string) => (store.delete(key) ? 1 : 0)),
   };
 }
@@ -83,8 +96,7 @@ describe('BetterAuthSessionCacheAdapter', () => {
         user: { name: 'New Name', isActive: false },
       });
       // A TTL that runs out with the session.
-      const [, , ex, ttl] = redis.set.mock.calls[0] as unknown[];
-      expect(ex).toBe('EX');
+      const ttl = redis.eval.mock.calls[0]?.[5];
       expect(ttl).toBeGreaterThan(3500);
       expect(ttl).toBeLessThanOrEqual(3600);
     });
@@ -93,12 +105,14 @@ describe('BetterAuthSessionCacheAdapter', () => {
       await adapter.refreshUser('user-1');
 
       expect(cached('uncached')).toBeUndefined();
-      expect(redis.set).not.toHaveBeenCalled();
+      expect(redis.eval).not.toHaveBeenCalled();
+      // Nothing to rewrite, so the rows are read once, to look for the copies.
+      expect(findMany).toHaveBeenCalledTimes(1);
     });
 
     it('evicts a copy it cannot rewrite rather than leave it stale', async () => {
       cache('cached', { session: row('cached'), user: { id: 'user-1' } });
-      redis.set.mockRejectedValueOnce(new Error('OOM'));
+      redis.eval.mockRejectedValueOnce(new Error('OOM'));
 
       await adapter.refreshUser('user-1');
 
@@ -107,7 +121,7 @@ describe('BetterAuthSessionCacheAdapter', () => {
 
     it('fails loudly when Redis can do neither', async () => {
       cache('cached', { session: row('cached'), user: { id: 'user-1' } });
-      redis.set.mockRejectedValueOnce(new Error('down'));
+      redis.eval.mockRejectedValueOnce(new Error('down'));
       redis.del.mockRejectedValueOnce(new Error('down'));
 
       await expect(adapter.refreshUser('user-1')).rejects.toThrow('down');
