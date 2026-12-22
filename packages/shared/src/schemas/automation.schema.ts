@@ -18,6 +18,7 @@ import {
 } from '../automations/catalog.js';
 import { CRON_EXPRESSION_MAX, cronProblem } from '../automations/cron.js';
 import { isValidTimeZone } from '../automations/schedule.js';
+import { Duration } from '../time/index.js';
 import { CLOUD_AGENT_IDS } from './cloud-agent.schema.js';
 import { paginationSchema } from './pagination.schema.js';
 import {
@@ -497,27 +498,15 @@ export const updateAutomationSettingsSchema = z.object({
   maxRunsPerWorkspaceHour: z.number().int().min(1).max(100_000).nullable().optional(),
   liveRunsPerHost: z.number().int().min(1).max(100).nullable().optional(),
   overlap: z.enum(AUTOMATION_OVERLAP_POLICIES).nullable().optional(),
-  staleTtlSeconds: z
-    .number()
-    .int()
-    .min(60)
-    .max(7 * 24 * 3600)
-    .nullable()
-    .optional(),
+  staleTtlSeconds: z.number().int().min(60).max(Duration.days(7).toSeconds()).nullable().optional(),
   missedGraceSeconds: z
     .number()
     .int()
     .min(0)
-    .max(24 * 3600)
+    .max(Duration.days(1).toSeconds())
     .nullable()
     .optional(),
-  maxRunSeconds: z
-    .number()
-    .int()
-    .min(60)
-    .max(7 * 24 * 3600)
-    .nullable()
-    .optional(),
+  maxRunSeconds: z.number().int().min(60).max(Duration.days(7).toSeconds()).nullable().optional(),
 });
 
 export type UpdateAutomationSettingsDto = z.infer<typeof updateAutomationSettingsSchema>;
