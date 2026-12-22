@@ -26,10 +26,12 @@ it('reads the whole body of an answer that spent the last call, however long the
   const pauses = {
     get: async () => undefined,
     setMax: vi.fn(async (_key: string, value: number) => {
-      for (let turn = 0; turn < 10; turn += 1) {
+      // The second lets what the first collected be finalized.
+      for (let turn = 0; turn < 2; turn += 1) {
         await wait(5);
         collect();
       }
+      await wait(5);
       return value;
     }),
   };
