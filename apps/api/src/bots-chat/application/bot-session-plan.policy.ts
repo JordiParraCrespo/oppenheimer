@@ -62,7 +62,7 @@ export function planSession(
       refusal: promptText('sessions/tools.launch-folder-takes-no-branch'),
     };
   }
-  const picked = input.folder ? null : pickRepository(project as ProjectEntity, input.repository);
+  const picked = input.folder || !project ? null : pickRepository(project, input.repository);
   if (picked && 'reason' in picked) return { refusal: picked.reason };
   const agent = sessionAgentOf(input, project);
   const launch = planBotSessionLaunch(agent, input);
