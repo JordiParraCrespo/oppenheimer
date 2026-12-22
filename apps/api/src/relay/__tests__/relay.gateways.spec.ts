@@ -1,31 +1,38 @@
+import { flagEvaluatorFake } from '../../feature-flags/__tests__/feature-flags-ports.spec-support';
+import { repositoryAccessFake } from '../../github/__tests__/github-ports.spec-support';
+import { activeOwner } from '../../hosts/__tests__/host-rows.spec-support';
+import { hostAssertionFake, hostKeyFake } from '../../hosts/__tests__/hosts-ports.spec-support';
+import {
+  type SessionSpawnFake,
+  sessionLookupFake,
+  sessionSpawnFake,
+} from '../../sessions/__tests__/sessions-ports.spec-support';
 import 'reflect-metadata';
-import { EventEmitter } from 'node:events';
-import { createServer, type Server } from 'node:http';
-import { type AddressInfo, connect, type Socket } from 'node:net';
+import { createServer, IncomingMessage, type Server } from 'node:http';
+import { type AddressInfo, connect, Socket } from 'node:net';
 import { Logger } from '@nestjs/common';
-import type { ConfigService } from '@nestjs/config';
-import type { HttpAdapterHost } from '@nestjs/core';
+import { ConfigService } from '@nestjs/config';
+import { HttpAdapterHost } from '@nestjs/core';
 import type { ScopeResolverPort } from '@oppenheimer/backend-authz';
-import type { CacheService } from '@oppenheimer/backend-cache';
 import { AppError } from '@oppenheimer/backend-core';
 import { defineAbilitiesFromPermissions } from '@oppenheimer/shared';
 import {
   ATTACH_CLOSE_CODES,
   ATTACHMENT_CREDIT_WINDOW_BYTES,
-  helloSchema,
   PROTOCOL_VERSION,
   RUNNER_LINK_CLOSE_CODES,
 } from '@oppenheimer/shared/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { WebSocket } from 'ws';
+import { WebSocket, WebSocketServer } from 'ws';
+import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
+import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
+import { credentialOwnerFake } from '../../auth/__tests__/auth-ports.spec-support';
 import type { AbilityPort } from '../../auth/application/ability.port';
 import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
 import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-evaluator.port';
-import type { RepositoryAccessPort } from '../../github/application/repository-access.port';
 import type { DesktopTicket } from '../../hosts/application/desktop-ticket.port';
 import type { HostAccessPort } from '../../hosts/application/host-access.port';
 import type { HostAssertionPort } from '../../hosts/application/host-assertion.port';
-import type { HostKeyPort } from '../../hosts/application/host-key.port';
 import type { HostPresencePort } from '../../hosts/application/host-presence.port';
 import type { HostRemoteControlPort } from '../../hosts/application/host-remote-control.port';
 import { HostErrors } from '../../hosts/domain/hosts.errors';
@@ -42,9 +49,8 @@ import type {
   SessionLookupPort,
 } from '../../sessions/application/session-lookup.port';
 import type { SessionReconciliationPort } from '../../sessions/application/session-reconciliation.port';
-import type { SessionSpawnPort } from '../../sessions/application/session-spawn.port';
 import { SessionErrors } from '../../sessions/domain/sessions.errors';
-import type { BotHomeLinkProcessor } from '../infrastructure/bot-home-link.processor';
+import { BotHomeLinkProcessor } from '../infrastructure/bot-home-link.processor';
 import {
   BrowserAttachGateway,
   REAUTHORIZE_INTERVAL_MS,
@@ -59,9 +65,15 @@ import {
   RunnerLinkGateway,
 } from '../infrastructure/runner-link.gateway';
 import { SessionSpawnProcessor } from '../infrastructure/session-spawn.processor';
-import type { TelegramLinkProcessor } from '../infrastructure/telegram-link.processor';
-import type { WhatsappLinkProcessor } from '../infrastructure/whatsapp-link.processor';
-import { type Held, held, readByServer, settled } from './relay-sockets.spec-support';
+import { TelegramLinkProcessor } from '../infrastructure/telegram-link.processor';
+import { WhatsappLinkProcessor } from '../infrastructure/whatsapp-link.processor';
+import {
+  type Held,
+  held,
+  openSocketFake,
+  readByServer,
+  settled,
+} from './relay-sockets.spec-support';
 
 /** The owner's remote control switch, sent at each hello; nothing here reads what it sends. */
 const remoteControl: HostRemoteControlPort = {
@@ -112,7 +124,7 @@ function hello(overrides: Record<string, unknown> = {}) {
 
 interface Harness {
   server: Server;
-  spawnPort: { spawn: ReturnType<typeof vi.fn> };
+  spawnPort: SessionSpawnFake;
   /** Holds the `valid.slow` bearer's verification until the test releases it. */
   slowAssertion: Held<void>;
   origin: string;
@@ -172,28 +184,24 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
     findCredentialTarget: vi.fn().mockResolvedValue(null),
   };
   const tickets = new Map<string, AttachTicket | DesktopTicket>();
-  const cache = {
-    take: vi.fn(async (key: string) => {
-      const value = tickets.get(key);
-      tickets.delete(key);
-      return value;
-    }),
-  } as unknown as CacheService;
+  const cache = memoryCacheFake();
+  cache.take.mockImplementation(async (key) => {
+    const value = tickets.get(key);
+    tickets.delete(key);
+    return value;
+  });
   const workspaces: WorkspaceLookupPort = {
     slugOf: vi.fn().mockResolvedValue('jordi'),
     isMember: vi.fn().mockResolvedValue(true),
     ownedBy: vi.fn().mockResolvedValue([]),
     ownerOf: vi.fn().mockResolvedValue(null),
   };
-  const config = {
-    get: (key: string) =>
-      ({
-        'hosts.signingKeyFingerprint':
-          options.fingerprint === undefined ? FINGERPRINT : options.fingerprint,
-        'app.frontendUrl': 'http://localhost:3000',
-        'relay.iceServers': ['stun:stun.example.com:3478'],
-      })[key],
-  } as unknown as ConfigService;
+  const config = new ConfigService({
+    'hosts.signingKeyFingerprint':
+      options.fingerprint === undefined ? FINGERPRINT : options.fingerprint,
+    'app.frontendUrl': 'http://localhost:3000',
+    'relay.iceServers': ['stun:stun.example.com:3478'],
+  });
 
   const registry = new InProcessLinkRegistry(() => 0);
   const reconciliation: SessionReconciliationPort = {
@@ -225,16 +233,16 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
     permissionsForUser: vi.fn(),
   };
   // `terminal_direct_path` off unless a test turns it on.
-  const flags = { isEnabled: vi.fn().mockReturnValue(false) } as unknown as FlagEvaluatorPort;
+  const flags = flagEvaluatorFake({ isEnabled: vi.fn().mockReturnValue(false) });
   const processor = new RelayEventsProcessor(events, presence, reconciliation, remoteControl);
   const credentials = new CredentialsProcessor(
     lookup,
-    { mintRepositoryToken: vi.fn() } as unknown as RepositoryAccessPort,
-    { publicKeyOf: vi.fn().mockResolvedValue(null) } as unknown as HostKeyPort,
+    repositoryAccessFake(),
+    hostKeyFake({ publicKeyOf: vi.fn().mockResolvedValue(null) }),
     owners,
   );
-  const spawnPort = { spawn: vi.fn() };
-  const spawns = new SessionSpawnProcessor(spawnPort as unknown as SessionSpawnPort);
+  const spawnPort = sessionSpawnFake();
+  const spawns = new SessionSpawnProcessor(spawnPort);
   const replies = new InProcessLinkReplies();
   const runners = new RunnerLinkGateway(
     assertions,
@@ -244,10 +252,10 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
     spawns,
     config,
     replies,
-    {} as WhatsappLinkProcessor,
-    {} as TelegramLinkProcessor,
+    new WhatsappLinkProcessor(commandBusFake()),
+    new TelegramLinkProcessor(commandBusFake()),
     new InProcessLinkStreams(),
-    {} as BotHomeLinkProcessor,
+    new BotHomeLinkProcessor(commandBusFake()),
   );
   const browsers = new BrowserAttachGateway(
     cache,
@@ -272,7 +280,7 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
     flags,
   );
   const server = createServer((_request, response) => response.writeHead(404).end());
-  const upgrade = new RelayUpgradeGateway({} as HttpAdapterHost, runners, browsers, desktops);
+  const upgrade = new RelayUpgradeGateway(new HttpAdapterHost(), runners, browsers, desktops);
   upgrade.mount(server);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
@@ -300,13 +308,18 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
   };
 }
 
+/** The TCP socket each client was upgraded on (`rawSocket`). */
+const rawSockets = new WeakMap<WebSocket, Socket>();
+
 function ws(
   origin: string,
   path: string,
   options: ConstructorParameters<typeof WebSocket>[2] = {},
   protocols?: string[],
 ) {
-  return new WebSocket(`${origin.replace('http', 'ws')}${path}`, protocols, options);
+  const socket = new WebSocket(`${origin.replace('http', 'ws')}${path}`, protocols, options);
+  socket.once('upgrade', (response) => rawSockets.set(socket, response.socket));
+  return socket;
 }
 
 function opened(socket: WebSocket): Promise<void> {
@@ -363,7 +376,9 @@ const INVALID_UTF8_FRAME = Buffer.from([0x81, 0x81, 0x00, 0x00, 0x00, 0x00, 0xff
 
 /** The TCP socket under a client, to write what `ws` itself would never send. */
 function rawSocket(socket: WebSocket): Socket {
-  return (socket as unknown as { _socket: Socket })._socket;
+  const raw = rawSockets.get(socket);
+  if (!raw) throw new Error('rawSocket was asked for a client that has not been upgraded');
+  return raw;
 }
 
 /** The server is still up: a fresh ticket attaches on a live runner. */
@@ -639,19 +654,8 @@ describe('runner link', () => {
   });
 
   describe('when the log cannot keep up', () => {
-    /** A socket the gateway drives, so the test can hold the database and the clock. */
-    class FakeSocket extends EventEmitter {
-      readonly OPEN = 1;
-      readonly CONNECTING = 0;
-      readyState = 1;
-      bufferedAmount = 0;
-      readonly send = vi.fn();
-      readonly close = vi.fn();
-      readonly ping = vi.fn();
-      readonly pause = vi.fn();
-      readonly resume = vi.fn();
-      readonly terminate = vi.fn();
-    }
+    /** The socket the gateway drives, so the test can hold the database and the clock. */
+    type FakeSocket = ReturnType<typeof openSocketFake>;
 
     const gates: (() => void)[] = [];
 
@@ -674,24 +678,38 @@ describe('runner link', () => {
         remoteControl,
       );
       const gateway = new RunnerLinkGateway(
-        {} as HostAssertionPort,
+        hostAssertionFake({
+          recognises: () => true,
+          verify: async () => ({ hostId: HOST, expiresAt: new Date(), unpaired: false }),
+        }),
         new InProcessLinkRegistry(() => 0),
         processor,
-        {} as CredentialsProcessor,
-        {} as SessionSpawnProcessor,
-        { get: () => FINGERPRINT } as unknown as ConfigService,
+        new CredentialsProcessor(
+          sessionLookupFake(),
+          repositoryAccessFake(),
+          hostKeyFake(),
+          credentialOwnerFake(),
+        ),
+        new SessionSpawnProcessor(sessionSpawnFake()),
+        new ConfigService({ 'hosts.signingKeyFingerprint': FINGERPRINT }),
         new InProcessLinkReplies(),
-        {} as WhatsappLinkProcessor,
-        {} as TelegramLinkProcessor,
+        new WhatsappLinkProcessor(commandBusFake()),
+        new TelegramLinkProcessor(commandBusFake()),
         new InProcessLinkStreams(),
-        {} as BotHomeLinkProcessor,
+        new BotHomeLinkProcessor(commandBusFake()),
       );
-      const socket = new FakeSocket();
-      await (
-        gateway as unknown as {
-          open(ws: unknown, hostId: string, hello: unknown, address: null): Promise<void>;
-        }
-      ).open(socket, HOST, helloSchema.parse(JSON.parse(hello())), null);
+      const socket = openSocketFake();
+      const dial = new IncomingMessage(new Socket());
+      dial.headers.authorization = 'Bearer valid.host';
+      // The handshake is `ws`'s own; the gateway is handed this socket instead of its result.
+      const handshake = vi
+        .spyOn(WebSocketServer.prototype, 'handleUpgrade')
+        .mockImplementationOnce((request, _socket, _head, accept) => accept(socket, request));
+      await gateway.handleUpgrade(dial, dial.socket, Buffer.alloc(0));
+      handshake.mockRestore();
+      socket.emit('message', Buffer.from(hello()), false);
+      await settled();
+      expect(socket.send).toHaveBeenCalledWith(expect.stringContaining('"type":"welcome"'));
       return socket;
     }
 
@@ -778,13 +796,14 @@ describe('runner link', () => {
       commandId,
       sessionId: SESSION,
       organizationSlug: 'jordi',
+      workspaceId: ORG,
       sessionSlug: 'swift-wren-7gyezw',
       agent: 'claude-code',
       launch: { permission: 'ask' },
       branch: 'oppenheimer/xrp/swift-wren-7gyezw',
       checkouts: [],
       cwdCheckoutId: null,
-    } as never);
+    });
     await nextMessage(runner);
     runner.send(
       JSON.stringify({
@@ -1629,15 +1648,16 @@ describe('browser attach socket', () => {
       expect(REAUTHORIZE_INTERVAL_MS).toBe(60_000);
       expect(
         new BrowserAttachGateway(
-          {} as CacheService,
+          memoryCacheFake(),
           h.lookup,
           h.registry,
           h.workspaces,
-          {} as ConfigService,
+          new ConfigService({}),
           h.scopes,
           h.hostAccess,
           h.owners,
           h.abilities,
+          h.flags,
         ).reauthorizeIntervalMs,
       ).toBe(REAUTHORIZE_INTERVAL_MS);
     });
@@ -2139,9 +2159,7 @@ describe('browser attach socket', () => {
     it('asks the share about the guest as their account is now', async () => {
       shareIs(true);
       vi.mocked(h.owners.findActiveOwner).mockImplementation(async (id) =>
-        id === VIEWER
-          ? ({ id, email: 'ada@example.com', emailVerified: true } as never)
-          : ({ id } as never),
+        id === VIEWER ? activeOwner({ id, email: 'ada@example.com' }) : activeOwner({ id }),
       );
       await attachedThrough(shareTicket(true, VIEWER));
 
@@ -2159,7 +2177,7 @@ describe('browser attach socket', () => {
     it('closes when the guest’s own account may no longer act', async () => {
       shareIs(true);
       vi.mocked(h.owners.findActiveOwner).mockImplementation(async (id) =>
-        id === VIEWER ? null : ({ id } as never),
+        id === VIEWER ? null : activeOwner({ id }),
       );
       const browser = ws(h.origin, '/api/v1/relay/attach', {}, [shareTicket(true, VIEWER)]);
       sockets.push(browser);
@@ -2337,11 +2355,9 @@ describe('device attach socket', () => {
   it('drops a watcher’s input and picks: a read-only share sees the device and cannot touch or switch it', async () => {
     vi.mocked(h.flags.isEnabled).mockReturnValue(true);
     vi.mocked(h.lookup.shareAdmits).mockResolvedValue(true);
-    vi.mocked(h.owners.findActiveOwner).mockResolvedValue({
-      id: USER,
-      email: 'guest@example.com',
-      emailVerified: true,
-    } as never);
+    vi.mocked(h.owners.findActiveOwner).mockResolvedValue(
+      activeOwner({ id: USER, email: 'guest@example.com' }),
+    );
     const runner = await runnerUp(h, { capabilities: ['device.screen'] });
     sockets.push(runner);
     const sent: unknown[] = [];

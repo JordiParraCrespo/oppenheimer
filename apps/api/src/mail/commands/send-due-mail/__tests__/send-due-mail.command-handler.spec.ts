@@ -1,13 +1,19 @@
 import { Logger } from '@nestjs/common';
 import { AppError } from '@oppenheimer/backend-core';
 import type { MailPlan } from '@oppenheimer/shared';
-import type { GmailCallResolver } from '../../../application/gmail-call.resolver';
+import {
+  gmailCallResolverFake,
+  mailComposeResolverFake,
+} from '../../../__tests__/mail-collaborators.spec-support';
+import {
+  gmailProviderFake,
+  mailSendRepositoryFake,
+} from '../../../__tests__/mail-ports.spec-support';
 import type { MailComposeResolver } from '../../../application/mail-compose.resolver';
 import type { MailSendRepositoryPort } from '../../../database/mail-send.repository.port';
 import { GmailConnectionEntity } from '../../../domain/gmail-connection.entity';
 import { MailErrors } from '../../../domain/mail.errors';
 import { MailSendEntity } from '../../../domain/mail-send.entity';
-import type { GmailProviderPort } from '../../../infrastructure/gmail-provider.port';
 import { SendDueMailCommand } from '../send-due-mail.command';
 import { SendDueMailCommandHandler } from '../send-due-mail.command-handler';
 
@@ -70,34 +76,24 @@ function scheduled(subject: string): MailSendEntity {
 }
 
 function setup(due: MailSendEntity[]) {
-  const sends = {
-    findByApproval: vi.fn(),
-    claim: vi.fn(),
+  const sends = mailSendRepositoryFake({
     save: vi.fn(async () => undefined),
-    countSince: vi.fn(),
-    findRecentOwn: vi.fn(),
     findDue: vi.fn<MailSendRepositoryPort['findDue']>(async () => []),
     claimDueUnderCap: vi.fn<MailSendRepositoryPort['claimDueUnderCap']>(async () => ({
       outcome: 'claimed',
     })),
-    cancelOwn: vi.fn(),
-    findScheduledOwn: vi.fn(),
-  } satisfies MailSendRepositoryPort;
+  });
   sends.findDue.mockResolvedValueOnce(due);
-  const deliver = vi.fn(async (_p: unknown, _g: unknown, plan: MailPlan) => ({
+  const deliver = vi.fn<MailComposeResolver['deliver']>(async (_provider, _grant, plan) => ({
     messageId: `g-${plan.subject}`,
     threadId: 't1',
   }));
-  const gmail = {
+  const gmail = gmailCallResolverFake({
     activeConnection: vi.fn(async () => CONNECTION),
-    call: async <T>(_c: unknown, run: (p: GmailProviderPort, g: unknown) => Promise<T>) =>
-      run({} as GmailProviderPort, {}),
-  } as unknown as GmailCallResolver;
-  const handler = new SendDueMailCommandHandler(
-    gmail,
-    { deliver } as unknown as MailComposeResolver,
-    sends,
-  );
+    call: async (connection, run) =>
+      run(gmailProviderFake(), { connectionId: connection.id, refreshToken: '1//ana' }),
+  });
+  const handler = new SendDueMailCommandHandler(gmail, mailComposeResolverFake({ deliver }), sends);
   const tick = () => handler.execute(new SendDueMailCommand({ now: new Date() }));
   return { tick, sends, deliver };
 }

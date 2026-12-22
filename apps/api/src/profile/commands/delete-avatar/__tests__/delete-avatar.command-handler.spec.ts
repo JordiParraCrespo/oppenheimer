@@ -1,10 +1,12 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { sessionCacheFake } from '../../../../auth/__tests__/auth-ports.spec-support';
+import { userRepositoryFake } from '../../../../users/__tests__/users-ports.spec-support';
 import type { UserRepositoryPort } from '../../../../users/database/user.repository.port';
 import { UserEntity } from '../../../../users/domain/user.entity';
 import { Email } from '../../../../users/domain/value-objects/email.value-object';
-import type { AvatarStorageAdapter } from '../../../infrastructure/avatar-storage.adapter';
+import { avatarStorageAdapterFake } from '../../../__tests__/profile-collaborators.spec-support';
 import { DeleteAvatarCommand } from '../delete-avatar.command';
 import { DeleteAvatarCommandHandler } from '../delete-avatar.command-handler';
 
@@ -30,7 +32,7 @@ function makeUser(avatarUrl: string | null): UserEntity {
 
 describe('DeleteAvatarCommandHandler', () => {
   let repo: Pick<UserRepositoryPort, 'findOneById' | 'save'>;
-  let avatars: { remove: ReturnType<typeof vi.fn> };
+  let avatars: ReturnType<typeof avatarStorageAdapterFake>;
   const sessionCache = { refreshUser: vi.fn().mockResolvedValue(undefined) };
   let service: DeleteAvatarCommandHandler;
   let user: UserEntity;
@@ -41,11 +43,11 @@ describe('DeleteAvatarCommandHandler', () => {
       findOneById: vi.fn().mockResolvedValue(Some(user)),
       save: vi.fn().mockImplementation(async (entity) => entity),
     };
-    avatars = { remove: vi.fn().mockResolvedValue(undefined) };
+    avatars = avatarStorageAdapterFake({ remove: async () => undefined });
     service = new DeleteAvatarCommandHandler(
-      repo as UserRepositoryPort,
-      avatars as unknown as AvatarStorageAdapter,
-      sessionCache as never,
+      userRepositoryFake(repo),
+      avatars,
+      sessionCacheFake(sessionCache),
     );
   });
 
@@ -53,7 +55,7 @@ describe('DeleteAvatarCommandHandler', () => {
     const order: string[] = [];
     vi.mocked(repo.save).mockImplementation(async (entity) => {
       order.push('save');
-      return entity as never;
+      return entity;
     });
     sessionCache.refreshUser.mockImplementation(async () => {
       order.push('refresh');
@@ -77,7 +79,7 @@ describe('DeleteAvatarCommandHandler', () => {
 
   it('succeeds when there is no avatar to clear', async () => {
     user = makeUser(null);
-    repo.findOneById = vi.fn().mockResolvedValue(Some(user));
+    vi.mocked(repo.findOneById).mockResolvedValue(Some(user));
 
     await expect(service.execute(new DeleteAvatarCommand({ userId: 'user-uuid' }))).resolves.toBe(
       'user-uuid',
@@ -86,7 +88,7 @@ describe('DeleteAvatarCommandHandler', () => {
   });
 
   it('reports a missing profile', async () => {
-    repo.findOneById = vi.fn().mockResolvedValue(None);
+    vi.mocked(repo.findOneById).mockResolvedValue(None);
 
     const error = await service
       .execute(new DeleteAvatarCommand({ userId: 'ghost' }))

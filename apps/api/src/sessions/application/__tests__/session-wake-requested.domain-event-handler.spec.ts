@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { sessionWakesFake } from '../../__tests__/sessions-ports.spec-support';
 import { SessionWakeRequestedDomainEventHandler } from '../event-handlers/session-wake-requested.domain-event-handler';
-import type { SessionWakesPort } from '../session-wakes.port';
 
 /**
  * A wake an agent set for itself is staged for its time, framed as the host's,
@@ -10,7 +10,7 @@ import type { SessionWakesPort } from '../session-wakes.port';
 const NOW = Date.parse('2026-11-02T20:00:00.000Z');
 
 function harness() {
-  const wakes = { schedule: vi.fn().mockResolvedValue(undefined) } as unknown as SessionWakesPort;
+  const wakes = sessionWakesFake({ schedule: vi.fn().mockResolvedValue(undefined) });
   return { handler: new SessionWakeRequestedDomainEventHandler(wakes), wakes };
 }
 

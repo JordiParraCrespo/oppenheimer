@@ -1,4 +1,4 @@
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GmailGateway, gmailUnitsOf } from '../infrastructure/gmail.gateway';
 import {
@@ -24,10 +24,7 @@ const CONFIG: Record<string, string> = {
   'app.frontendUrl': 'https://console.example.test',
 };
 
-const config = {
-  get: (key: string) => CONFIG[key],
-  getOrThrow: (key: string) => CONFIG[key],
-} as unknown as ConfigService;
+const config = new ConfigService(CONFIG);
 
 const ANA = { connectionId: 'c-ana', refreshToken: '1//ana' };
 const BEN = { connectionId: 'c-ben', refreshToken: '1//ben' };

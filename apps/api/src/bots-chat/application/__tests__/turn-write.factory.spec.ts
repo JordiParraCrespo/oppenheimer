@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import {
+  botMessageRepositoryFake,
+  botStreamFake,
+} from '../../__tests__/bot-chat-ports.spec-support';
+import {
   type BotMessageRepositoryPort,
   UnstorableStepsError,
 } from '../../database/bot-message.repository.port';
@@ -42,8 +46,8 @@ function setup(saveSteps: BotMessageRepositoryPort['saveSteps']) {
     publish: vi.fn().mockResolvedValue(undefined),
   };
   const write = new TurnWriteFactory(
-    messages as BotMessageRepositoryPort,
-    stream as unknown as BotStreamPort,
+    botMessageRepositoryFake(messages),
+    botStreamFake(stream),
   ).writer(turn);
   const transcript = new TurnTranscript(turn);
   const started = transcript.apply({

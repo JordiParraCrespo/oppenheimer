@@ -1,7 +1,7 @@
 import {
   cardView,
   type MilestoneEntity,
-  type ProjectEntity,
+  ProjectEntity,
   type TaskEntity,
 } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
@@ -14,11 +14,25 @@ import { cardContext } from '../lib/card-context';
  */
 describe('a task row on the phone', () => {
   const words = { today: 'Today', tomorrow: 'Tomorrow', yesterday: 'Yesterday' };
+  const at = new Date('2026-11-01T09:00:00Z');
   const projects = [
-    { id: 'p', name: 'XRP Mobile', isUnassigned: false },
-    { id: 'u', name: 'Unassigned', isUnassigned: true },
-  ] as unknown as ProjectEntity[];
-  const milestones = [{ id: 'm', name: 'TestFlight beta' }] as unknown as MilestoneEntity[];
+    new ProjectEntity('p', 'XRP Mobile', 'xrp-mobile', false, null, null, [], at, at),
+    new ProjectEntity('u', 'Unassigned', 'unassigned', true, null, null, [], at, at),
+  ];
+  const milestones: MilestoneEntity[] = [
+    {
+      id: 'm',
+      projectId: 'p',
+      name: 'TestFlight beta',
+      startDate: null,
+      targetDate: null,
+      doneCount: 0,
+      totalCount: 0,
+      percent: 0,
+      isComplete: false,
+      createdAt: at,
+    },
+  ];
   const context = cardContext({
     filter: {},
     today: '2026-11-16',

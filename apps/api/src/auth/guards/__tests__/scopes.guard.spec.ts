@@ -1,8 +1,12 @@
-import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host';
 import { toResourceScope } from '@oppenheimer/shared';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CredentialScopeResolver } from '../../application/credential-scope.resolver';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { httpContext, routeDeclaring } from '../../../__tests__/http-context.spec-support';
+import {
+  type CredentialScopeFake,
+  credentialScopeFake,
+} from '../../__tests__/auth-ports.spec-support';
 import { RequestTenantResolver } from '../../application/request-tenant.resolver';
 import { ORGANIZATION_PARAM_KEY } from '../../decorators/organization-scoped.decorator';
 import { ALLOW_ANY_SCOPE_KEY, REQUIRE_SCOPES_KEY } from '../../decorators/require-scopes.decorator';
@@ -35,37 +39,22 @@ const ORG_2 = '22222222-2222-4222-8222-222222222222';
 
 describe('ScopesGuard', () => {
   let guard: ScopesGuard;
-  let reflector: Reflector;
-  let credentials: Pick<CredentialScopeResolver, 'resolve'>;
+  let credentials: CredentialScopeFake;
   let request: Record<string, unknown>;
   let metadata: Record<string, unknown>;
 
-  const context = () =>
-    ({
-      getType: () => 'http',
-      getHandler: () => () => undefined,
-      getClass: () => class {},
-      switchToHttp: () => ({ getRequest: () => request }),
-    }) as unknown as ExecutionContext;
+  const context = () => httpContext(request, { handler: routeDeclaring(metadata) });
 
   beforeEach(() => {
     request = { params: {}, body: {}, query: {} };
     metadata = {};
-    reflector = new Reflector();
-    // `getAllAndOverride` is heavily overloaded; the cast keeps the stub simple.
-    vi.spyOn(reflector, 'getAllAndOverride').mockImplementation(
-      ((key: string) => metadata[key]) as never,
-    );
-    credentials = { resolve: vi.fn().mockResolvedValue(null) };
-    guard = new ScopesGuard(
-      reflector,
-      credentials as CredentialScopeResolver,
-      new RequestTenantResolver(reflector),
-    );
+    const reflector = new Reflector();
+    credentials = credentialScopeFake({ resolve: async () => null });
+    guard = new ScopesGuard(reflector, credentials, new RequestTenantResolver(reflector));
   });
 
   const useCredential = (ctx: ScopeContext | null) => {
-    vi.mocked(credentials.resolve).mockResolvedValue(ctx);
+    credentials.resolve.mockResolvedValue(ctx);
   };
 
   describe('browser sessions', () => {
@@ -229,7 +218,8 @@ describe('ScopesGuard', () => {
   });
 
   it('ignores non-HTTP execution contexts', async () => {
-    const rpcContext = { getType: () => 'rpc' } as unknown as ExecutionContext;
+    const rpcContext = new ExecutionContextHost([]);
+    rpcContext.setType('rpc');
     await expect(guard.canActivate(rpcContext)).resolves.toBe(true);
     expect(credentials.resolve).not.toHaveBeenCalled();
   });

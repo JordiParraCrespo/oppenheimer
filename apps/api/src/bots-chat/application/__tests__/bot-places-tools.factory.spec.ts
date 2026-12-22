@@ -1,4 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { turnCredentialsFake } from '../../../bots/__tests__/bots-ports.spec-support';
 import type { TurnCredentialsPort } from '../../../bots/application/turn-credentials.port';
 import type { PlacesUsageRepositoryPort } from '../../database/places-usage.repository.port';
 import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
@@ -130,7 +131,7 @@ function setup(details: PlaceDetails | null = placeDetailsOf(PHARMACY), configur
   };
   const [search, lookup] = new BotPlacesToolsFactory(
     places,
-    credentials as unknown as TurnCredentialsPort,
+    turnCredentialsFake(credentials),
     usage,
   ).definitions();
   return { places, credentials, usage, search, lookup };

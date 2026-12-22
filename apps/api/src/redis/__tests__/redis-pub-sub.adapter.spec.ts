@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
-import type { ConfigService } from '@nestjs/config';
-import type Redis from 'ioredis';
-import { describe, expect, it, vi } from 'vitest';
+import { ConfigService } from '@nestjs/config';
+import { describe, expect, it, type Mock, vi } from 'vitest';
+import { redisFake } from '../../__tests__/store-fakes.spec-support';
 import { RedisPubSubAdapter } from '../infrastructure/redis-pub-sub.adapter';
 
 /**
@@ -12,25 +12,34 @@ import { RedisPubSubAdapter } from '../infrastructure/redis-pub-sub.adapter';
  * new connection once the old one has ended. What each stream passes on is
  * its adapter's spec (`redis-workspace-events.adapter.spec.ts`).
  */
-const subscriber = vi.hoisted(() => {
-  const state = {
-    last: null as null | (EventEmitter & Record<string, unknown>),
-    opened: 0,
-    /** When set, a `SUBSCRIBE` waits for it, as one Redis has not acknowledged yet does. */
-    gate: null as null | Promise<void>,
-  };
-  return state;
-});
+interface SubscriberConnection {
+  subscribe: Mock<(channel: string) => Promise<void>>;
+  unsubscribe: Mock<(channel: string) => Promise<void>>;
+  quit: Mock<() => Promise<void>>;
+  emit(event: string, ...args: unknown[]): boolean;
+}
 
-vi.mock('ioredis', () => ({
-  default: class {
-    readonly subscribe = vi.fn(() => subscriber.gate ?? Promise.resolve());
-    readonly unsubscribe = vi.fn(async () => undefined);
+interface SubscriberState {
+  last: SubscriberConnection | null;
+  opened: number;
+  /** When set, a `SUBSCRIBE` waits for it, as one Redis has not acknowledged yet does. */
+  gate: Promise<void> | null;
+}
+
+const subscriber = vi.hoisted((): SubscriberState => ({ last: null, opened: 0, gate: null }));
+
+vi.mock('ioredis', async (importOriginal) => ({
+  // The adapter opens its subscriber through the default export; the publisher's
+  // client is the real class, over no connection.
+  ...(await importOriginal<typeof import('ioredis')>()),
+  default: class implements SubscriberConnection {
+    readonly subscribe = vi.fn((_channel: string) => subscriber.gate ?? Promise.resolve());
+    readonly unsubscribe = vi.fn(async (_channel: string) => undefined);
     readonly quit = vi.fn(async () => undefined);
     readonly disconnect = vi.fn();
     private readonly emitter = new EventEmitter();
     constructor() {
-      subscriber.last = this as never;
+      subscriber.last = this;
       subscriber.opened += 1;
     }
     on(event: string, listener: (...args: unknown[]) => void) {
@@ -45,15 +54,12 @@ vi.mock('ioredis', () => ({
 
 function setup() {
   const publish = vi.fn(async () => 1);
-  const config = { get: () => ({ host: 'redis', port: 6379 }) } as unknown as ConfigService;
-  const pubSub = new RedisPubSubAdapter({ publish } as unknown as Redis, config);
-  const connection = () =>
-    subscriber.last as unknown as {
-      subscribe: ReturnType<typeof vi.fn>;
-      unsubscribe: ReturnType<typeof vi.fn>;
-      quit: ReturnType<typeof vi.fn>;
-      emit: (event: string, ...args: unknown[]) => void;
-    };
+  const config = new ConfigService({ redis: { host: 'redis', port: 6379 } });
+  const pubSub = new RedisPubSubAdapter(redisFake({ publish }), config);
+  const connection = (): SubscriberConnection => {
+    if (!subscriber.last) throw new Error('The adapter opened no subscriber connection');
+    return subscriber.last;
+  };
   return { pubSub, publish, connection };
 }
 

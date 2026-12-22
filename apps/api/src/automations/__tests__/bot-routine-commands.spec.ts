@@ -9,6 +9,10 @@ import type { AutomationRepositoryPort } from '../database/automation.repository
 import type { AutomationRunRepositoryPort } from '../database/automation-run.repository.port';
 import { AutomationEntity } from '../domain/automation.entity';
 import { triggerFromInput } from '../domain/trigger-config.policy';
+import {
+  automationRepositoryFake,
+  automationRunRepositoryFake,
+} from './automations-ports.spec-support';
 
 /**
  * Run now and Delete for a bot (its Routines tab and its own tool) name the
@@ -36,15 +40,15 @@ function setup() {
     now: new Date(),
   });
   const save = vi.fn<AutomationRepositoryPort['save']>(async () => 'saved');
-  const automations = {
+  const automations = automationRepositoryFake({
     findOneById: vi.fn(async () => Some(routine)),
     save,
-  } as unknown as AutomationRepositoryPort;
+  });
   const insertFiring = vi.fn<AutomationRunRepositoryPort['insertFiring']>(async () => ({
     runId: 'run-1',
     inserted: true,
   }));
-  const runs = { insertFiring } as unknown as AutomationRunRepositoryPort;
+  const runs = automationRunRepositoryFake({ insertFiring });
   return {
     routine,
     save,

@@ -1,21 +1,35 @@
-import type { ExecutionContext } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import { AppError } from '@oppenheimer/backend-core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { httpContext } from '../../../__tests__/http-context.spec-support';
+import {
+  credentialScopeFake,
+  delegatedSessionFake,
+  type RequestTenantFake,
+  requestTenantFake,
+} from '../../__tests__/auth-ports.spec-support';
 import { AuthErrors } from '../../domain/auth.errors';
 import { ApiAuthGuard } from '../api-auth.guard';
 import { OptionalApiAuthGuard } from '../optional-api-auth.guard';
 
-function contextFor(request: object): ExecutionContext {
-  return { switchToHttp: () => ({ getRequest: () => request }) } as unknown as ExecutionContext;
-}
-
-const tenants = { stamp: vi.fn().mockReturnValue({ organizationId: null }) };
-
 describe('OptionalApiAuthGuard', () => {
   let guard: OptionalApiAuthGuard;
+  let tenants: RequestTenantFake;
 
   beforeEach(() => {
-    guard = new OptionalApiAuthGuard({} as never, {} as never, tenants as never, {} as never);
+    tenants = requestTenantFake({ stamp: () => ({ organizationId: null }) });
+    guard = new OptionalApiAuthGuard(
+      credentialScopeFake(),
+      delegatedSessionFake(),
+      tenants,
+      new Reflector(),
+    );
+  });
+
+  // The guards share one module graph with the other specs, so a stubbed
+  // `ApiAuthGuard` must not outlive its test.
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('lets an anonymous caller through with no identity', async () => {
@@ -24,7 +38,7 @@ describe('OptionalApiAuthGuard', () => {
     );
     const request: Record<string, unknown> = { headers: {} };
 
-    await expect(guard.canActivate(contextFor(request))).resolves.toBe(true);
+    await expect(guard.canActivate(httpContext(request))).resolves.toBe(true);
     expect(request).toMatchObject({ user: null, session: null, scopeContext: null });
     expect(tenants.stamp).toHaveBeenCalledWith(expect.anything(), request);
   });
@@ -33,11 +47,11 @@ describe('OptionalApiAuthGuard', () => {
     const broken = new AppError({ code: 'TOKEN_003', message: 'Invalid token', httpStatus: 401 });
     vi.spyOn(ApiAuthGuard.prototype, 'canActivate').mockRejectedValue(broken);
 
-    await expect(guard.canActivate(contextFor({ headers: {} }))).rejects.toBe(broken);
+    await expect(guard.canActivate(httpContext({ headers: {} }))).rejects.toBe(broken);
   });
 
   it('passes an authenticated caller straight through', async () => {
     vi.spyOn(ApiAuthGuard.prototype, 'canActivate').mockResolvedValue(true);
-    await expect(guard.canActivate(contextFor({ headers: {} }))).resolves.toBe(true);
+    await expect(guard.canActivate(httpContext({ headers: {} }))).resolves.toBe(true);
   });
 });

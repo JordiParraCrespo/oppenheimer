@@ -167,7 +167,7 @@ describe('a pull request wake', () => {
         effort: null,
         timeZone: 'UTC',
         credentialScopes: null,
-      } as unknown as Parameters<typeof pullRequestWakeTurn>[0],
+      },
       wake(),
     );
     expect(turn).toMatchObject({

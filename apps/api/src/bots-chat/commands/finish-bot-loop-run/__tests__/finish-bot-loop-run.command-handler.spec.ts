@@ -6,10 +6,14 @@
  * on after it was read (the end is conditional). The decision table itself is
  * `bot-loop.policy.spec.ts`; this proves the handler acts on it.
  */
+
 import { Some } from 'oxide.ts';
-import type { BotLoopResolver } from '../../../application/bot-loop.resolver';
+import {
+  botLoopRepositoryFake,
+  botTurnRepositoryFake,
+} from '../../../__tests__/bot-chat-ports.spec-support';
+import { botLoopResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotLoopRepositoryPort } from '../../../database/bot-loop.repository.port';
-import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
 import { BotLoopEntity } from '../../../domain/bot-loop.entity';
 import { BotTurnEntity } from '../../../domain/bot-turn.entity';
 import { FinishBotLoopRunCommand } from '../finish-bot-loop-run.command';
@@ -60,9 +64,9 @@ function setup(stored: BotLoopEntity | null, turn: BotTurnEntity) {
   };
   const loopsOf = { end: vi.fn(async () => true) };
   const handler = new FinishBotLoopRunCommandHandler(
-    turns as unknown as BotTurnRepositoryPort,
-    loops as unknown as BotLoopRepositoryPort,
-    loopsOf as unknown as BotLoopResolver,
+    botTurnRepositoryFake(turns),
+    botLoopRepositoryFake(loops),
+    botLoopResolverFake(loopsOf),
   );
   return { handler, loops, loopsOf };
 }

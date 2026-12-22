@@ -4,11 +4,13 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { CapabilitiesService } from '@oppenheimer/backend-core';
 import { EmailService } from '@oppenheimer/backend-email';
-import { QUEUE_NAMES } from '@oppenheimer/shared';
+import { type HostFactsDto, QUEUE_NAMES } from '@oppenheimer/shared';
 import type { Queue } from 'bullmq';
 import { DataSource } from 'typeorm';
 import { PostgresQueryRunner } from 'typeorm/driver/postgres/PostgresQueryRunner';
+import { z } from 'zod';
 import { useTestDatabase, useTestRedis } from '../../__tests__/integration-services';
+import { emailServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import type { SessionCachePort } from '../../auth/application/session-cache.port';
 import { SESSION_CACHE } from '../../auth/auth.di-tokens';
 import type { HostClaudeAccountsPort } from '../application/host-claude-accounts.port';
@@ -21,6 +23,9 @@ import {
   HOST_PRESENCE,
   HOST_REPOSITORY,
 } from '../hosts.di-tokens';
+
+/** A listing's body, as far as these tests read it. */
+const rowsWithId = z.array(z.object({ id: z.string() }));
 
 /**
  * Pairing, against a real Postgres and Redis, for two properties only the database
@@ -198,7 +203,7 @@ describe('Hosts & pairing (integration)', () => {
    * schema takes that struct verbatim, so this is the payload a real
    * `runner register` sends, not an API-shaped approximation of it.
    */
-  const FACTS = {
+  const FACTS: HostFactsDto = {
     platform: 'macos',
     osVersion: '15.2',
     arch: 'arm64',
@@ -1142,7 +1147,7 @@ describe('Hosts & pairing (integration)', () => {
       const stranger = await signUp('host-stranger@example.com');
 
       const listed = await call('/api/v1/hosts', { token: stranger.sessionToken });
-      const hosts = listed.body as unknown as { id: string }[];
+      const hosts = rowsWithId.parse(listed.body);
       expect(hosts.some((host) => host.id === registered.body?.hostId)).toBe(false);
 
       // And the detail route agrees with the list, because both read through the
@@ -1159,7 +1164,7 @@ describe('Hosts & pairing (integration)', () => {
       const stranger = await signUp('token-stranger@example.com');
 
       const listed = await call('/api/v1/hosts/pairing', { token: stranger.sessionToken });
-      const tokens = listed.body as unknown as { id: string }[];
+      const tokens = rowsWithId.parse(listed.body);
       expect(tokens.some((token) => token.id === minted.id)).toBe(false);
     });
   });
@@ -1167,7 +1172,7 @@ describe('Hosts & pairing (integration)', () => {
 
 /** An `EmailService` whose every send succeeds and goes nowhere. */
 function deliveredNowhere(): EmailService {
-  return new Proxy({} as EmailService, {
+  return new Proxy(emailServiceFake(), {
     get: (_target, key) =>
       typeof key === 'string' && key.startsWith('send') ? async () => undefined : undefined,
   });

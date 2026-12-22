@@ -1,7 +1,7 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import type { ProjectPlanSummary } from '@oppenheimer/shared/plan';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { ProjectEntity } from '../../../projects/domain/project.entity';
 import { FindProjectsQuery } from '../../../projects/queries/find-projects/find-projects.query';
 import { CreateTaskCommand } from '../../../tasks/commands/create-task/create-task.command';
@@ -48,8 +48,8 @@ function setup(answers: { query?: (query: unknown) => unknown; command?: () => u
   const queryBus = { execute: vi.fn(async (query: unknown) => answers.query?.(query)) };
   const commandBus = { execute: vi.fn(async () => answers.command?.()) };
   const factory = new BotPlanToolsFactory(
-    queryBus as unknown as QueryBus,
-    commandBus as unknown as CommandBus,
+    queryBusFake(queryBus.execute),
+    commandBusFake(commandBus.execute),
   );
   const call = (name: string, input: unknown) => {
     const found = factory.definitions().find((definition) => definition.name === name);
@@ -373,7 +373,7 @@ describe('BotPlanToolsFactory', () => {
   // The legend was written by hand in three fragments and could drift from
   // the names the console shows; it is now read from COLUMN_NAMES.
   it('names every column by its status and the name the console shows', () => {
-    const factory = new BotPlanToolsFactory({} as QueryBus, {} as CommandBus);
+    const factory = new BotPlanToolsFactory(queryBusFake(), commandBusFake());
     const schemas = JSON.stringify(
       ['list_tasks', 'create_task', 'move_task'].map(
         (name) =>

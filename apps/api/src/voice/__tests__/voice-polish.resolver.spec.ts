@@ -5,7 +5,7 @@
  * transcript (null), never a thrown dictation. What a tidied answer may look
  * like is `voice-polish.policy.spec.ts`.
  */
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { type BotTurnRequest, FakeBotEngine } from '@oppenheimer/backend-agents';
 import {
   type LlmCompletion,
@@ -51,14 +51,10 @@ function setup(options: {
 }) {
   const engine = options.engine ?? new FakeBotEngine(() => [{ type: 'text.done', text: 'unused' }]);
   const deployment = options.deployment ?? new FakeDeploymentLlm(undefined, () => 'unused');
-  const config = {
-    get: (key: string) =>
-      key === 'voice.polishModel'
-        ? options.polishModel
-        : key === 'voice.polishTimeoutMs'
-          ? 5_000
-          : undefined,
-  } as unknown as ConfigService;
+  const config = new ConfigService({
+    'voice.polishModel': options.polishModel,
+    'voice.polishTimeoutMs': 5_000,
+  });
   return new VoicePolishResolver(new PolishLlmAdapter(engine, deployment), config);
 }
 

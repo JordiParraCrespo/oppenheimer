@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CredentialOwnerPort } from '../../../auth/application/credential-owner.port';
 import { AuthErrors } from '../../../auth/domain/auth.errors';
 import type { CredentialOwner, ScopedRequest } from '../../../auth/domain/scope-context.types';
+import { apiTokenRepositoryFake } from '../../__tests__/api-tokens-ports.spec-support';
 import type { ApiTokenRepositoryPort } from '../../database/api-token.repository.port';
 import type { OrganizationMembershipReaderPort } from '../../database/organization-membership.repository.port';
 import { ApiTokenEntity } from '../../domain/api-token.entity';
@@ -32,10 +33,9 @@ describe('ApiTokenCredentialResolver', () => {
 
   beforeEach(() => {
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    apiTokens = {
-      findOneByHash: vi.fn(),
+    apiTokens = apiTokenRepositoryFake({
       touchLastUsedAt: vi.fn().mockResolvedValue(undefined),
-    } as unknown as ApiTokenRepositoryPort;
+    });
     owners = {
       findActiveOwner: vi.fn(),
       requireActiveOwner: vi.fn().mockResolvedValue(owner),

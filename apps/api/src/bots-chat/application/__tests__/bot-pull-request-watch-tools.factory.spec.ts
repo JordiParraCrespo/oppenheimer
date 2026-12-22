@@ -5,12 +5,14 @@
  * per-bot limit is shared with sessions; and unwatch touches only the bot's own
  * subscription. The upsert and its unique index are the integration suite's.
  */
-import type { QueryBus } from '@nestjs/cqrs';
+
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import type { GithubInstallationEntity } from '../../../github/domain/github-installation.entity';
 import { FindInstallationsQuery } from '../../../github/queries/find-installations/find-installations.query';
 import { ListInstallationRepositoriesQuery } from '../../../github/queries/list-installation-repositories/list-installation-repositories.query';
 import { FindPullRequestQuery } from '../../../pull-requests/queries/find-pull-request/find-pull-request.query';
+import { botSubscriptionRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
 import { BotSubscriptionMapper } from '../../bot-subscription.mapper';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
 import { BotSubscriptionEntity } from '../../domain/bot-subscription.entity';
@@ -59,8 +61,8 @@ function setup(
   };
   const factory = new BotPullRequestWatchToolsFactory(
     new BotPullRequestWatchResolver(
-      subscriptions as unknown as BotSubscriptionRepositoryPort,
-      queries as unknown as QueryBus,
+      botSubscriptionRepositoryFake(subscriptions),
+      queryBusFake(queries.execute),
       new BotSubscriptionMapper(),
     ),
   );

@@ -5,12 +5,13 @@
  * breaks it: a cutoff read per batch, or counted in calendar days. Which rows
  * a cutoff deletes is `inbound-events.integration.spec.ts`.
  */
-import type { CommandBus } from '@nestjs/cqrs';
-import type { Job, Queue } from 'bullmq';
+import { Job } from 'bullmq';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
+import { queueFake } from '../../__tests__/store-fakes.spec-support';
 import { configDefaults, configStub } from '../../config/__tests__/config-stub';
-import type { InboundEventRepositoryPort } from '../database/inbound-event.repository.port';
 import { InboundEventsProcessor } from '../infrastructure/inbound-events.processor';
+import { inboundEventRepositoryFake } from './inbound-events-ports.spec-support';
 
 const BATCH = configDefaults().retention.batchSize;
 
@@ -21,18 +22,14 @@ const slowly = (rows: number) => async () => {
 };
 
 function processor() {
-  const store = {
-    deleteDeliveriesBefore: vi.fn(async (_cutoff: Date, _limit: number) => 0),
-    deleteEventsBefore: vi.fn(async (_cutoff: Date, _limit: number) => 0),
-    restageUnprocessed: vi.fn(async (_stale: Date, _abandoned: Date, _limit: number) => 0),
-  };
-  const subject = new InboundEventsProcessor(
-    {} as CommandBus,
-    store as unknown as InboundEventRepositoryPort,
-    {} as Queue,
-    configStub(),
-  );
-  return { store, run: (name: string) => subject.process({ name, data: {} } as Job) };
+  const store = inboundEventRepositoryFake({
+    deleteDeliveriesBefore: async () => 0,
+    deleteEventsBefore: async () => 0,
+    restageUnprocessed: async () => ({ restaged: 0, abandoned: 0 }),
+  });
+  const queue = queueFake({});
+  const subject = new InboundEventsProcessor(commandBusFake(), store, queue, configStub());
+  return { store, run: (name: string) => subject.process(new Job(queue, name, {})) };
 }
 
 describe('InboundEventsProcessor', () => {
