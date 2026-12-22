@@ -102,7 +102,7 @@ function build(
   const connected = installation();
   const store = new Map<string, { value: unknown; ttl?: number }>();
   const cache = {
-    get: vi.fn(async (key: string) => store.get(key)?.value),
+    mget: vi.fn(async (keys: string[]) => keys.map((key) => store.get(key)?.value)),
     set: vi.fn(
       async (key: string, value: unknown, ttl?: number) => void store.set(key, { value, ttl }),
     ),
@@ -143,11 +143,10 @@ function build(
   // and a pull request's own screen share its cache keys and its single flight.
   const snapshots = new PullRequestSnapshotResolver(port, redis);
   const listings = new PullRequestListingResolver(
-    redis,
     new PullRequestSourceResolver(port, redis, access),
     snapshots,
   );
-  const reads = new PullRequestReadResolver(port, redis, access, snapshots);
+  const reads = new PullRequestReadResolver(port, access, snapshots);
   const writes = new PullRequestWriteResolver(port, redis, access);
   const repository: WorkspaceRepository = {
     kind: 'installation',
@@ -158,7 +157,7 @@ function build(
     defaultBranch: 'main',
     private: true,
   };
-  return { listings, reads, writes, repository, store };
+  return { listings, reads, writes, repository, store, cache };
 }
 
 describe('a pull request GitHub answers only in part', () => {
@@ -792,5 +791,48 @@ describe('a repository read through the person’s own token', () => {
     await expect(
       reads.pullRequest(SCOPE, { kind: 'tokens', githubRepoId: 7, number: 1 }),
     ).rejects.toMatchObject({ code: 'GITHUB_023' });
+  });
+});
+
+/**
+ * The cache holds copies of GitHub's answers, so losing it costs a read of
+ * GitHub, never the page; and a write GitHub took is not reported as failed.
+ */
+describe('with Redis down', () => {
+  const down = () => Promise.reject(new Error("Stream isn't writeable"));
+
+  it('reads a pull request and the queue from GitHub', async () => {
+    const { reads, listings, repository, cache } = build({
+      ...BY_REST(),
+      listPullRequests: vi.fn().mockResolvedValue([PULL]),
+      readPullRequest: vi.fn().mockResolvedValue(PULL),
+      listFiles: vi.fn().mockResolvedValue([]),
+      readChecks: vi.fn().mockResolvedValue({ state: 'success', runs: [] }),
+      listReviews: vi.fn().mockResolvedValue([]),
+    });
+    cache.mget.mockImplementation(down);
+    cache.set.mockImplementation(down);
+
+    await expect(
+      reads.pullRequest(SCOPE, { ...repository, number: PULL.number }),
+    ).resolves.toMatchObject({ pull: { number: PULL.number } });
+    const queue = await listings.openPullRequests(SCOPE, repository, listings.readBudget());
+    expect(queue.snapshots).toHaveLength(1);
+    expect(queue.gaps).toEqual([]);
+  });
+
+  it('answers a merge GitHub made, though the listing could not be forgotten', async () => {
+    const merge = vi.fn().mockResolvedValue(undefined);
+    const { writes, repository, cache } = build(
+      { readPullRequest: vi.fn().mockResolvedValue(PULL), merge },
+      { actorFor: vi.fn().mockResolvedValue({ token: 'ghu', login: 'ana', githubUserId: 1 }) },
+    );
+    cache.del.mockImplementation(down);
+    if (repository.kind !== 'installation') throw new Error('the fixture is an installation’s');
+
+    await expect(
+      writes.merge(SCOPE, 'ana', { ...repository, number: PULL.number }, 'squash'),
+    ).resolves.toBeUndefined();
+    expect(merge).toHaveBeenCalledTimes(1);
   });
 });

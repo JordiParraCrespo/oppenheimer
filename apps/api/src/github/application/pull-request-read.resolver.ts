@@ -1,6 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { CacheService } from '@oppenheimer/backend-cache';
 import { GITHUB_PULLS } from '../github.di-tokens';
 import type {
   GithubPullRequestFile,
@@ -25,7 +24,6 @@ export class PullRequestReadResolver implements PullRequestReadPort {
   constructor(
     @Inject(GITHUB_PULLS)
     private readonly pulls: GithubPullsPort,
-    private readonly cache: CacheService,
     private readonly access: GithubAccessResolver,
     private readonly snapshots: PullRequestSnapshotResolver,
   ) {}
@@ -35,11 +33,12 @@ export class PullRequestReadResolver implements PullRequestReadPort {
     const credential = await this.access.readCredential(scope, address);
     // Read live once to learn `updated_at`, so the snapshot key changes the moment GitHub's answer does.
     const pull = await this.pulls.readPullRequest(credential, repository.fullName, address.number);
-    const key = snapshotKey(credential, repository, pull.number, pull.updatedAt, true);
+    const key = snapshotKey(credential, repository, pull.number, pull.updatedAt);
     // One pull request on its own screen draws on no budget: it is the whole
     // of what the reader asked for.
+    const [kept] = await this.snapshots.kept([key]);
     return (
-      (await this.cache.get<PullRequestSnapshot>(key)) ??
+      kept ??
       (await this.snapshots.fill(credential, repository, pull.number, pull, key, OPEN_TTL_SECONDS))
     );
   }
