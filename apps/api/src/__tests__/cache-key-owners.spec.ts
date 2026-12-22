@@ -1,18 +1,18 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { GithubCredential } from '../github/application/github-access.resolver';
+import type { WorkspaceRepository } from '../github/application/pull-request-access.port';
 import {
   closedSnapshotKey,
   listingKey,
   openListingKeys,
   snapshotKey,
 } from '../github/application/pull-request-cache.policy';
-import type { WorkspaceRepository } from '../github/application/repository-access.resolver';
 import {
   installationRepositoriesKey,
   repositoryKey,
 } from '../github/application/repository-cache.policy';
+import type { GithubCredential } from '../github/infrastructure/github-pulls.port';
 import { desktopTicketKey } from '../hosts/application/desktop-ticket.port';
 import { attachTicketKey } from '../sessions/application/session-lookup.port';
 
@@ -107,8 +107,8 @@ describe('Cache key owners', () => {
   });
 
   it('writes the shared keys as the running release does', () => {
-    const credential = { bucket: 'installation:7' } as GithubCredential;
-    const scoped = { ...credential, cacheScope: 'user:ana' } as GithubCredential;
+    const credential: GithubCredential = { token: 't', bucket: 'installation:7' };
+    const scoped: GithubCredential = { ...credential, cacheScope: 'user:ana' };
     const repository = { githubRepoId: 42 } as WorkspaceRepository;
     const at = '2026-01-01T00:00:00Z';
 

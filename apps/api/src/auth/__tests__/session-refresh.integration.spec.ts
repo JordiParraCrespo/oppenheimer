@@ -49,7 +49,7 @@ describe('A session copy refreshed while it changes (integration)', () => {
 
   beforeEach(async () => {
     vi.resetAllMocks();
-    await redis.del(await redis.keys('ba:*').then((keys) => ['ba:none', ...keys]));
+    await redis.del('ba:none', ...(await redis.keys('ba:*')));
     findMany.mockResolvedValue([session]);
     await sessionStore.set(session.token, copyOf({ name: 'before' }), 3600);
   });
