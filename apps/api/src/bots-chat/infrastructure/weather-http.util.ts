@@ -30,24 +30,17 @@ export async function fetchWeatherBytes(
       AbortSignal.timeout(TIMEOUT_MS),
       ...(signal ? [signal] : []),
     ]);
-    const {
-      ok,
-      status,
-      headers: answered,
-      body,
-    } = await fetch(url, {
-      headers,
-      redirect: 'error',
-      signal: deadline,
-    });
-    const read = () => readBody(body, deadline);
+    const answer = await fetch(url, { headers, redirect: 'error', signal: deadline });
+    // Holds the whole `answer`, not its body alone: Node cancels the unread
+    // body of a `Response` it collects, and that reads as an empty one.
+    const read = () => readBody(answer, deadline);
     return {
-      ok,
-      status,
-      headers: answered,
+      ok: answer.ok,
+      status: answer.status,
+      headers: answer.headers,
       read,
       // What the limiter reads of a refusal, inside its slot.
-      text: async () => Buffer.from(await read()).toString(),
+      text: async () => new TextDecoder().decode(await read()),
     };
   });
   if (!response.ok) throw new WeatherFetchError(`${provider} answered ${response.status}.`);
@@ -59,10 +52,7 @@ export async function fetchWeatherBytes(
  * here as well as in `fetch`: once the headers are in, Node may collect what
  * ties a request to its signal, and a body that stalls would then hang.
  */
-async function readBody(
-  body: ReadableStream<Uint8Array> | null,
-  deadline: AbortSignal,
-): Promise<Uint8Array> {
+async function readBody({ body }: Response, deadline: AbortSignal): Promise<Uint8Array> {
   if (!body) return new Uint8Array();
   const reader = body.getReader();
   const drop = () => void reader.cancel(deadline.reason).catch(() => undefined);
