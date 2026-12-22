@@ -66,7 +66,8 @@ export interface GoogleOAuthClientOptions {
   /** The integration's own errors: a grant that is gone, and any other fault. */
   errors: {
     grantRevoked: (message: string) => Error;
-    provider: (message: string) => Error;
+    /** `cause` is what kept Google from answering, when it was not an answer. */
+    provider: (message: string, cause?: unknown) => Error;
   };
 }
 
@@ -167,6 +168,7 @@ export class GoogleOAuthClient {
       if (error instanceof AppError) throw error;
       throw this.options.errors.provider(
         error instanceof Error ? error.message : this.options.unreachableMessage,
+        error,
       );
     }
   }

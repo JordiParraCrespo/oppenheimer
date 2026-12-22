@@ -127,7 +127,7 @@ export class GmailGateway implements GmailProviderPort {
       unreachableMessage: 'Gmail unreachable',
       errors: {
         grantRevoked: (message) => new GmailGrantRevokedError(message),
-        provider: (message) => new GmailProviderError(message),
+        provider: (message, cause) => new GmailProviderError(message, { cause }),
       },
     });
   }

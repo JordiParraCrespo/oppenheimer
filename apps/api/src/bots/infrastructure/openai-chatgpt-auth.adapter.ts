@@ -177,6 +177,7 @@ export class OpenAiChatgptAuthAdapter implements ChatgptAuthPort {
       if (error instanceof AppError) throw error;
       throw new AppError(BotErrors.CHATGPT_UNREACHABLE, {
         detail: error instanceof Error ? error.message : 'ChatGPT unreachable',
+        cause: error,
       });
     }
   }

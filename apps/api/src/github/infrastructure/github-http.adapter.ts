@@ -152,6 +152,7 @@ export class GithubHttp {
       throw new AppError(GithubErrors.UPSTREAM_FAILED, {
         detail: 'GitHub could not be reached.',
         extensions: { upstreamStatus: null },
+        cause: error,
       });
     }
 

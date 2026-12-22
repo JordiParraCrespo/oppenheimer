@@ -202,6 +202,7 @@ export class GooglePlacesGateway implements PlacesPort {
         error instanceof Error
           ? `Google Places unreachable: ${error.message}`
           : 'Google Places unreachable',
+        { cause: error },
       );
     }
     if (errorBody !== null) {

@@ -64,7 +64,7 @@ export class GoogleCalendarGateway implements CalendarProviderPort {
       unreachableMessage: 'Google unreachable',
       errors: {
         grantRevoked: (message) => new CalendarGrantRevokedError(message),
-        provider: (message) => new CalendarProviderError(message),
+        provider: (message, cause) => new CalendarProviderError(message, { cause }),
       },
     });
   }

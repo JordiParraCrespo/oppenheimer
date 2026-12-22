@@ -209,6 +209,7 @@ export class SlackWebApiGateway implements SlackWebApiPort {
       if (error instanceof AppError) throw error;
       throw new AppError(SlackErrors.UNAVAILABLE, {
         detail: `Slack did not hand over a file: ${error instanceof Error ? error.message : String(error)}`,
+        cause: error,
       });
     }
   }
@@ -284,6 +285,7 @@ export class SlackWebApiGateway implements SlackWebApiPort {
       if (error instanceof AppError) throw error;
       throw new AppError(SlackErrors.UNAVAILABLE, {
         detail: `Slack did not answer ${method}: ${error instanceof Error ? error.message : String(error)}`,
+        cause: error,
       });
     }
     const body = jsonOf(text);

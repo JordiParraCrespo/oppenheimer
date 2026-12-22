@@ -262,6 +262,7 @@ async function exchangeBounded(
     if (error instanceof AppError) throw error;
     throw new AppError(unavailable, {
       detail: `${who} could not be reached: ${error instanceof Error ? error.message : 'unknown error'}`,
+      cause: error,
     });
   }
 }
