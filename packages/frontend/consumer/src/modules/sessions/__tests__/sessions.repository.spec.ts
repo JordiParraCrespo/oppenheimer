@@ -1,15 +1,45 @@
-import { heyApiSdk } from '@oppenheimer/api-client';
-import { AppError } from '@oppenheimer/frontend-core';
+import {
+  heyApiSdk,
+  type PaginatedSessionsResponseDto,
+  type SessionEventResponseDto,
+  type SessionPageMetaDto,
+  type SessionResponseDto,
+} from '@oppenheimer/api-client';
+import { AppError, type SdkResult } from '@oppenheimer/frontend-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ok } from '../../../__tests__/sdk-answers';
 import {
   SessionsRepository,
   toCreateSessionRequest,
   toStartCloudSessionRequest,
 } from '../sessions.repository';
 
+/** A question as the runner asks it, before anything fills in what it left out. */
+interface SparseQuestion {
+  kind: 'question';
+  id: string;
+  questions: {
+    question: string;
+    multiSelect: boolean;
+    options: { label: string; description?: string }[];
+  }[];
+}
+type SessionsPage = Omit<PaginatedSessionsResponseDto, 'data'> & {
+  data: (Omit<SessionResponseDto, 'decision'> & {
+    decision: SessionResponseDto['decision'] | SparseQuestion;
+  })[];
+};
+type FindSessions = (
+  ...args: Parameters<typeof heyApiSdk.findSessions>
+) => Promise<SdkResult<SessionsPage>>;
+
+// Typed as the repository reads an answer, where the body, or a question's
+// header, may be missing: the generated signature promises both.
+const findSessions = vi.hoisted(() => vi.fn<FindSessions>());
+
 vi.mock('@oppenheimer/api-client', () => ({
   heyApiSdk: {
-    findSessions: vi.fn(),
+    findSessions,
     findSessionEvents: vi.fn(),
     closeSession: vi.fn(),
     answerSessionDecision: vi.fn(),
@@ -17,10 +47,7 @@ vi.mock('@oppenheimer/api-client', () => ({
   },
 }));
 
-/** What the generated SDK resolves to on success. */
-const ok = (data: unknown) => ({ data, response: { status: 200 } }) as never;
-
-function session(id: string) {
+function session(id: string): SessionResponseDto {
   return {
     id,
     organizationId: 'org-1',
@@ -29,7 +56,7 @@ function session(id: string) {
     name: id,
     slug: 'bold-otter-a1b2c3',
     agent: 'claude-code',
-    launch: { model: null, permission: 'ask', effort: null },
+    launch: { model: null, permission: 'ask', effort: null, remoteProject: null },
     state: 'working',
     lifecycle: 'open',
     cwdCheckoutId: null,
@@ -39,13 +66,26 @@ function session(id: string) {
     place: 'worktree',
     folderPath: null,
     checkouts: [],
+    stateSeq: 1,
+    cloud: null,
+    hidden: false,
+    botId: null,
+    parentSessionId: null,
+    unreadReport: null,
+    lastReport: null,
+    lastActivityAt: null,
+    muted: false,
+    unattended: null,
+    decision: null,
+    agentReport: null,
+    notice: null,
     hints: [],
     createdAt: '2026-09-28T10:00:00.000Z',
     updatedAt: '2026-09-28T10:00:00.000Z',
   };
 }
 
-const page = (ids: string[], nextCursor: string | null, extra: object = {}) =>
+const page = (ids: string[], nextCursor: string | null, extra: Partial<SessionPageMetaDto> = {}) =>
   ok({ data: ids.map(session), meta: { limit: 100, nextCursor, ...extra } });
 
 describe('SessionsRepository.findAll', () => {
@@ -57,7 +97,7 @@ describe('SessionsRepository.findAll', () => {
   });
 
   it('follows nextCursor until it is null, and never asks for a page number', async () => {
-    vi.mocked(heyApiSdk.findSessions)
+    findSessions
       .mockResolvedValueOnce(page(['s1', 's2'], 'c1', { total: 5, page: 1, totalPages: 3 }))
       .mockResolvedValueOnce(page(['s3', 's4'], 'c2'))
       .mockResolvedValueOnce(page(['s5'], null));
@@ -65,23 +105,21 @@ describe('SessionsRepository.findAll', () => {
     const sessions = await repository.findAll();
 
     expect(sessions.map((each) => each.id)).toEqual(['s1', 's2', 's3', 's4', 's5']);
-    expect(vi.mocked(heyApiSdk.findSessions).mock.calls.map(([options]) => options?.query)).toEqual(
-      [
-        { limit: 100, resolved: 'false' },
-        { limit: 100, resolved: 'false', cursor: 'c1' },
-        { limit: 100, resolved: 'false', cursor: 'c2' },
-      ],
-    );
+    expect(findSessions.mock.calls.map(([options]) => options?.query)).toEqual([
+      { limit: 100, resolved: 'false' },
+      { limit: 100, resolved: 'false', cursor: 'c1' },
+      { limit: 100, resolved: 'false', cursor: 'c2' },
+    ]);
   });
 
   it('stops after one request when the first page is the last', async () => {
-    vi.mocked(heyApiSdk.findSessions).mockResolvedValueOnce(page([], null));
+    findSessions.mockResolvedValueOnce(page([], null));
     await expect(repository.findAll()).resolves.toEqual([]);
     expect(heyApiSdk.findSessions).toHaveBeenCalledTimes(1);
   });
 
   it('treats an absent body as a failed read, not an empty list', async () => {
-    vi.mocked(heyApiSdk.findSessions).mockResolvedValue(ok(undefined));
+    findSessions.mockResolvedValue({ response: new Response() });
 
     const error = await repository.findAll().catch((e) => e as AppError);
 
@@ -181,11 +219,22 @@ describe('SessionsRepository.openWindow', () => {
 });
 
 describe('SessionsRepository.findStartLog', () => {
-  const stepEntry = (seq: number, step: string, status: string) => ({
+  const entry = (
+    seq: number,
+    kind: string,
+    payload: Record<string, unknown> = {},
+  ): SessionEventResponseDto => ({
+    id: `e-${seq}`,
+    sessionId: 's1',
     seq,
-    kind: 'session.step',
-    payload: { step, status },
+    source: 'runner',
+    kind,
+    payload,
+    occurredAt: '2026-09-28T10:00:00.000Z',
+    recordedAt: '2026-09-28T10:00:00.000Z',
   });
+  const stepEntry = (seq: number, step: string, status: string) =>
+    entry(seq, 'session.step', { step, status });
 
   beforeEach(() => vi.clearAllMocks());
 
@@ -195,7 +244,7 @@ describe('SessionsRepository.findStartLog', () => {
         ok({
           data: [
             stepEntry(1, 'host', 'done'),
-            { seq: 2, kind: 'session.started', payload: {} },
+            entry(2, 'session.started'),
             stepEntry(3, 'clone', 'done'),
           ],
           nextSeq: 3,
@@ -279,7 +328,7 @@ describe('SessionsRepository decisions', () => {
   });
 
   it('reads a question with its absent header and descriptions as null', async () => {
-    vi.mocked(heyApiSdk.findSessions).mockResolvedValueOnce(
+    findSessions.mockResolvedValueOnce(
       ok({
         data: [
           {

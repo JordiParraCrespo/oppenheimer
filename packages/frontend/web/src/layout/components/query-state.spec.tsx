@@ -1,8 +1,8 @@
-import type { OppenheimerApp } from '@oppenheimer/frontend-core';
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
 import { QueryClient, QueryClientProvider, useSuspenseQuery } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { testKernel } from '../../__tests__/test-kernel.spec-support';
 import { LoadingAnnouncer } from './loading-status';
 import { QueryState } from './query-state';
 
@@ -140,8 +140,8 @@ describe('QueryState', () => {
   // Regression: a section that throws while rendering shows its failure and
   // nobody hears about it.
   it('offers what its boundary caught to error reporting', async () => {
-    const capture = vi.fn();
-    const app = { errors: { capture } } as unknown as OppenheimerApp;
+    const app = testKernel();
+    const capture = vi.spyOn(app.errors, 'capture');
     const broken = new TypeError("Cannot read properties of undefined (reading 'name')");
     function Throws(): never {
       throw broken;
