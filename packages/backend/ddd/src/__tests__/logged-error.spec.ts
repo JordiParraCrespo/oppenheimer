@@ -106,6 +106,64 @@ describe('loggedStack', () => {
   });
 });
 
+/** What a log that lists an error with its causes prints: each link through the helper. */
+function loggedLinks(error: Error, max = 4): string[] {
+  const links: string[] = [];
+  let link: unknown = error;
+  while (link instanceof Error && links.length < max) {
+    links.push(loggedStack(link));
+    link = link.cause;
+  }
+  return links;
+}
+
+describe('an error with causes', () => {
+  it('keeps the message and frames of an error that is its own cause, or its cause’s', () => {
+    const self = new Error('socket closed');
+    self.cause = self;
+    expect(loggedError(self)).toBe('socket closed');
+    expect(loggedStack(self)).toBe(self.stack);
+
+    const inner = new Error('terminated');
+    const outer = new Error('no answer: terminated', { cause: inner });
+    inner.cause = outer;
+    expect(loggedLinks(outer, 3)).toEqual([outer.stack, inner.stack, outer.stack]);
+  });
+
+  it('still cleans an error that is its own cause', () => {
+    const self = databaseError('22P02', `bad "${PRIVATE}"`);
+    self.cause = self;
+    expect(loggedStack(self)).toMatch(/^QueryFailedError: database error 22P02\n\s+at /);
+  });
+
+  it('keeps the message of an error at the top of a very long chain', () => {
+    let error = new Error('root');
+    for (let depth = 0; depth < 20_000; depth += 1) error = new Error('retry', { cause: error });
+    expect(loggedError(error)).toBe('retry');
+  });
+
+  it('bounds each cause by itself, so a huge one hides neither the outer message nor its own', () => {
+    const huge = new Error(`upstream said ${'x'.repeat(1_000_000)}`);
+    const links = loggedLinks(new Error('no answer', { cause: huge }));
+    expect(links[0]).toMatch(/^Error: no answer\n\s+at /);
+    expect(links[1]).toMatch(/^Error: upstream said x+…\n\s+at /);
+    for (const link of links) expect(link.length).toBeLessThanOrEqual(8_000);
+  });
+
+  it('keeps a private message out of every link, whichever level repeats it', () => {
+    const root = databaseError('22P02', `bad "${PRIVATE}"`);
+    const silent = new Error('could not save', { cause: root });
+    const outer = new Error(`turn failed: ${root.message}`, { cause: silent });
+    const links = loggedLinks(outer);
+    expect(links.join('\n')).not.toContain(PRIVATE);
+    expect(links.map((link) => link.split('\n')[0])).toEqual([
+      'Error: database error 22P02',
+      'Error: could not save',
+      'QueryFailedError: database error 22P02',
+    ]);
+  });
+});
+
 describe('boundLogText', () => {
   it('never cuts through a surrogate pair', () => {
     expect(boundLogText('ab😀cd', 4)).toBe('ab…');
