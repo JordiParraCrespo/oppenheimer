@@ -29,8 +29,6 @@ const schema = z.object({
   metricsToken: z.string().min(32, 'must be at least 32 characters').optional(),
 });
 
-export type HealthConfig = z.infer<typeof schema>;
-
 export const healthConfig = registerAs('health', () =>
   parseEnv('health', schema, {
     databaseTimeoutMs: 'HEALTH_DATABASE_TIMEOUT_MS',

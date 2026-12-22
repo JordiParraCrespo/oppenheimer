@@ -87,7 +87,6 @@ function setup(
         : { outcome: 'claimed' as const },
     ),
     save: vi.fn(async () => undefined),
-    countSince: vi.fn(async () => options.sentToday ?? 0),
     findRecentOwn: vi.fn(),
     findDue: vi.fn(),
     claimDueUnderCap: vi.fn(),

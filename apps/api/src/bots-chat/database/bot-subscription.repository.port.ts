@@ -34,8 +34,6 @@ export interface BotSubscriptionRepositoryPort {
     botId: string,
     limit: number,
   ): Promise<BotSubscriptionEntity[]>;
-  /** How many sessions and pull requests the bot follows now. */
-  countForBot(organizationId: string, botId: string): Promise<number>;
 
   /**
    * Records a wake, conditioned on the version the subscription was loaded

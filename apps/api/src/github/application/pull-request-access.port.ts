@@ -12,12 +12,7 @@ import type {
  * repositories and snapshots shared by the four ports beside this file —
  * the directory, the listings, one pull request's reads, and the writes.
  */
-export type {
-  InstallationAddress,
-  RepositoryAddress,
-  RepositorySource,
-  TokensAddress,
-} from '../domain/repository-address.types';
+export type { InstallationAddress, RepositoryAddress } from '../domain/repository-address.types';
 
 /** What the caller can read of one repository, besides where it is. */
 export interface RepositoryFacts {

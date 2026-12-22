@@ -3424,7 +3424,7 @@ describe('bots chat (integration)', () => {
           128,
         ),
       ).toEqual([]);
-      expect(await subscriptions.countForBot(bot.organizationId, bot.id)).toBe(3);
+      expect(await subscriptions.findForBot(bot.organizationId, bot.id, 10)).toHaveLength(3);
 
       expect(
         await subscriptions.unsubscribePullRequest(bot.organizationId, bot.id, {
@@ -3547,7 +3547,7 @@ describe('bots chat (integration)', () => {
       expect(
         await subscriptions.unsubscribePlan(bot.organizationId, bot.id, 'project', project),
       ).toBe(true);
-      expect(await subscriptions.countForBot(bot.organizationId, bot.id)).toBe(0);
+      expect(await subscriptions.findForBot(bot.organizationId, bot.id, 10)).toHaveLength(0);
     });
 
     it('names a terminal watch, answers the one it replaced, finds it by the watch, and keeps the newest count', async () => {

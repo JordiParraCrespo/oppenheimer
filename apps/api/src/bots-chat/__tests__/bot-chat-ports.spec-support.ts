@@ -171,7 +171,6 @@ export function botSubscriptionRepositoryFake(
     ),
     findIdsForPlan: vi.fn(answers.findIdsForPlan ?? unexpected('findIdsForPlan')),
     findForBot: vi.fn(answers.findForBot ?? unexpected('findForBot')),
-    countForBot: vi.fn(answers.countForBot ?? unexpected('countForBot')),
     recordWake: vi.fn(answers.recordWake ?? unexpected('recordWake')),
     claimWake: vi.fn(answers.claimWake ?? unexpected('claimWake')),
     countWake: vi.fn(answers.countWake ?? unexpected('countWake')),

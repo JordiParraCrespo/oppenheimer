@@ -74,7 +74,6 @@ function setup(due: MailSendEntity[]) {
     findByApproval: vi.fn(),
     claim: vi.fn(),
     save: vi.fn(async () => undefined),
-    countSince: vi.fn(),
     findRecentOwn: vi.fn(),
     findDue: vi.fn<MailSendRepositoryPort['findDue']>(async () => []),
     claimDueUnderCap: vi.fn<MailSendRepositoryPort['claimDueUnderCap']>(async () => ({

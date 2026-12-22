@@ -10,14 +10,6 @@ export interface BotToolPermissionRepositoryPort {
   setDecision(permission: BotToolPermissionEntity): Promise<'saved' | 'missing'>;
   /** Drops the tool's own decision: it follows the preset again. */
   clearDecision(organizationId: string, botId: string, tool: string): Promise<void>;
-  /**
-   * A standing grant, unless the bot already holds `max`: counted under a
-   * lock on the bot. One that exists already is kept (`exists`).
-   */
-  insertGrant(
-    grant: BotToolPermissionEntity,
-    max: number,
-  ): Promise<'inserted' | 'exists' | 'full' | 'missing'>;
   /** Removes one grant; whether there was one to remove. */
   deleteGrant(scope: AccessScope, botId: string, grantId: string): Promise<boolean>;
 }
