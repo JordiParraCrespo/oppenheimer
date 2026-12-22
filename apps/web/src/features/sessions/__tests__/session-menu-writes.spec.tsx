@@ -1,5 +1,4 @@
-import type { ProjectEntity } from '@oppenheimer/frontend-consumer';
-import { sessionEntity } from '@oppenheimer/frontend-consumer/testing';
+import { projectEntity, sessionEntity } from '@oppenheimer/frontend-consumer/testing';
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSessionMenuWrites } from '../hooks/use-session-menu-writes';
@@ -15,6 +14,7 @@ type Settle = {
   onError: (error: Error) => void;
 };
 const settle = vi.hoisted(() => ({}) as Record<'mute' | 'move' | 'hide', Settle>);
+const sent = vi.hoisted(() => ({ mute: vi.fn(), move: vi.fn(), hide: vi.fn() }));
 const walked = vi.hoisted(() => ({ projects: [] as unknown[] }));
 const notifySuccess = vi.hoisted(() => vi.fn());
 
@@ -28,7 +28,7 @@ vi.mock('@oppenheimer/frontend-web', () => ({ notifySuccess }));
 vi.mock('@oppenheimer/frontend-consumer/react', () => {
   const write = (name: 'mute' | 'move' | 'hide') => (options: Settle) => {
     settle[name] = options;
-    return { mutate: vi.fn() };
+    return { mutate: sent[name] };
   };
   return {
     useSetSessionsMuted: write('mute'),
@@ -38,8 +38,6 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => {
   };
 });
 
-const project = (id: string, name: string, isUnassigned = false) =>
-  ({ id, name, isUnassigned }) as ProjectEntity;
 const session = sessionEntity({ id: 's1', name: 'Fix login' });
 
 function writes() {
@@ -50,14 +48,26 @@ function writes() {
 
 beforeEach(() => {
   notifySuccess.mockReset();
+  for (const write of Object.values(sent)) write.mockReset();
   walked.projects = [];
 });
 
 describe('useSessionMenuWrites', () => {
+  it('sends each write for the session its menu is of, with what was picked', () => {
+    const { menu } = writes();
+    menu.setMuted(session, true);
+    menu.setHidden(session, true);
+    menu.move(session, 'Console');
+
+    expect(sent.mute.mock.calls).toEqual([[{ ids: ['s1'], muted: true }]]);
+    expect(sent.hide.mock.calls).toEqual([[{ id: 's1', hidden: true }]]);
+    expect(sent.move.mock.calls).toEqual([[{ id: 's1', projectId: 'Console' }]]);
+  });
+
   it('names the project picked, even one the walk of projects never reached', () => {
     const { menu, onWrite } = writes();
-    menu.pickProject(project('p9', 'Far away'));
-    settle.move.onSuccess(session, { projectId: 'p9' });
+    menu.pickProject(projectEntity('Far away'));
+    settle.move.onSuccess(session, { projectId: 'Far away' });
 
     expect(notifySuccess).toHaveBeenCalledWith('sessionMoved', {
       name: 'Fix login',
@@ -67,10 +77,10 @@ describe('useSessionMenuWrites', () => {
   });
 
   it('names the project a move landed in, not a later pick', () => {
-    walked.projects = [project('p1', 'Console')];
+    walked.projects = [projectEntity('Console')];
     const { menu } = writes();
-    menu.pickProject(project('p2', 'Runner'));
-    settle.move.onSuccess(session, { projectId: 'p1' });
+    menu.pickProject(projectEntity('Runner'));
+    settle.move.onSuccess(session, { projectId: 'Console' });
 
     expect(notifySuccess).toHaveBeenCalledWith('sessionMoved', {
       name: 'Fix login',
@@ -80,8 +90,8 @@ describe('useSessionMenuWrites', () => {
 
   it("says Unassigned in the reader's language", () => {
     const { menu } = writes();
-    menu.pickProject(project('p0', 'Unassigned', true));
-    settle.move.onSuccess(session, { projectId: 'p0' });
+    menu.pickProject(projectEntity('unassigned'));
+    settle.move.onSuccess(session, { projectId: 'unassigned' });
 
     expect(notifySuccess).toHaveBeenCalledWith('sessionMoved', {
       name: 'Fix login',

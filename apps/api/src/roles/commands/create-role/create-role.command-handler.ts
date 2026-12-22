@@ -2,7 +2,7 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
-import { RoleGrantPolicy } from '../../application/role-grant.policy';
+import { RoleGrantPolicy, roleActorOf } from '../../application/role-grant.policy';
 import type { RoleRepositoryPort } from '../../database/role.repository.port';
 import { RoleEntity } from '../../domain/role.entity';
 import { RoleErrors } from '../../domain/role.errors';
@@ -20,9 +20,7 @@ export class CreateRoleCommandHandler implements ICommandHandler<CreateRoleComma
 
   async execute(command: CreateRoleCommand): Promise<AggregateID> {
     const organizationId = command.organizationId ?? null;
-    const actor = command.actorId
-      ? { id: command.actorId, role: command.actorRole, organizationId }
-      : undefined;
+    const actor = roleActorOf(command);
 
     if (organizationId === null) {
       if (!command.global) {
