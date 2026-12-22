@@ -21,7 +21,7 @@ export type SessionTerminalOutcome =
   | { kind: 'failed'; code: string; detail?: string };
 
 /**
- * What the module that owns the runner link implements so a bot can type
+ * What a relay adapter answers over the runner link so a bot can type
  * into a blank terminal and read its screen. It waits for the runner's answer, for as long
  * as the drive's own wait; the screen is never stored.
  */
