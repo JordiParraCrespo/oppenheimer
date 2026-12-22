@@ -84,6 +84,14 @@ describe('coding agent catalog', () => {
     const levelsOf = (agent: CodingAgentId, model: string | null) =>
       effortFor(agent, model)?.levels;
     expect(levelsOf('claude-code', null)).toEqual(['low', 'medium', 'high', 'xhigh', 'max']);
+    expect(levelsOf('claude-code', 'claude-opus-5-6')).toEqual([
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max',
+    ]);
+    expect(effortFor('claude-code', 'claude-opus-5-6')?.default).toBe('medium');
     expect(effortFor('claude-code', 'claude-opus-5-5')?.default).toBe('medium');
     expect(effortFor('claude-code', 'claude-fable-5-2')?.default).toBe('high');
     expect(effortFor('claude-code', 'claude-fable-5-1')?.default).toBe('high');

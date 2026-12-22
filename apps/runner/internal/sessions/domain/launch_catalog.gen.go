@@ -21,6 +21,7 @@ var launchCatalog = map[string]launchMap{
 		},
 		effort: launchLevel{argv: []string{"--effort", "<effort>"}},
 		effortLevels: map[string][]string{
+			"claude-opus-5-6":   {"low", "medium", "high", "xhigh", "max"},
 			"claude-opus-5-5":   {"low", "medium", "high", "xhigh", "max"},
 			"claude-fable-5-2":  {"low", "medium", "high", "xhigh", "max"},
 			"claude-sonnet-5-5": {"low", "medium", "high", "xhigh", "max"},
@@ -81,6 +82,7 @@ var launchCatalog = map[string]launchMap{
 		effort:      launchLevel{env: map[string]string{"OPENCODE_CONFIG_CONTENT": "{\"agent\":{\"build\":{\"model\":\"<model>\",\"variant\":\"<effort>\"}}}"}},
 		effortUnset: "none",
 		effortLevels: map[string][]string{
+			"anthropic/claude-opus-5-6":         {"low", "medium", "high", "xhigh", "max"},
 			"anthropic/claude-opus-5-5":         {"low", "medium", "high", "xhigh", "max"},
 			"anthropic/claude-fable-5-2":        {"low", "medium", "high", "xhigh", "max"},
 			"anthropic/claude-sonnet-5-5":       {"low", "medium", "high", "xhigh", "max"},
@@ -143,6 +145,7 @@ var launchCatalog = map[string]launchMap{
 		defaultModel: "anthropic/claude-opus-5-5",
 		effort:       launchLevel{argv: []string{"--thinking", "<effort>"}},
 		effortLevels: map[string][]string{
+			"anthropic/claude-opus-5-6":   {"low", "medium", "high", "xhigh"},
 			"anthropic/claude-opus-5-5":   {"low", "medium", "high", "xhigh"},
 			"anthropic/claude-fable-5-2":  {"low", "medium", "high", "xhigh"},
 			"anthropic/claude-sonnet-5-5": {"low", "medium", "high", "xhigh"},
@@ -177,6 +180,7 @@ var launchCatalog = map[string]launchMap{
 		},
 		effort: launchLevel{argv: []string{"--thinking", "<effort>"}},
 		effortLevels: map[string][]string{
+			"anthropic/claude-opus-5-6":   {"low", "medium", "high", "xhigh", "max"},
 			"anthropic/claude-opus-5-5":   {"low", "medium", "high", "xhigh", "max"},
 			"anthropic/claude-fable-5-2":  {"low", "medium", "high", "xhigh", "max"},
 			"anthropic/claude-sonnet-5-5": {"low", "medium", "high", "xhigh", "max"},

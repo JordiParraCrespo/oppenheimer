@@ -59,6 +59,11 @@ const OPENCODE_OPENAI_MODELS: readonly CodingAgentModel[] = CODEX_MODELS.map(
  */
 export const OPENCODE_MODELS: readonly CodingAgentModel[] = Object.freeze([
   Object.freeze({
+    id: 'anthropic/claude-opus-5-6',
+    label: 'Opus 5.6',
+    effort: levels(CLAUDE_LEVELS, 'high'),
+  }),
+  Object.freeze({
     id: 'anthropic/claude-opus-5-5',
     label: 'Opus 5.5',
     default: true as const,
