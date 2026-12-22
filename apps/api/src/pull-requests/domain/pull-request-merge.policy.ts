@@ -26,10 +26,18 @@ export type MergeBlocker =
   | 'behind'
   | 'approval_required';
 
+/**
+ * GitHub says the branch does not merge cleanly. While it is still computing
+ * that (`mergeable` null) there is no conflict to report.
+ */
+export function hasConflicts(facts: Pick<MergeFacts, 'mergeable' | 'mergeableState'>): boolean {
+  return facts.mergeable === false || facts.mergeableState === 'dirty';
+}
+
 export function mergeBlocker(facts: MergeFacts): MergeBlocker | null {
   if (facts.merged || facts.state === 'closed') return null;
   if (facts.draft) return 'draft';
-  if (facts.mergeable === false || facts.mergeableState === 'dirty') return 'conflicts';
+  if (hasConflicts(facts)) return 'conflicts';
   if (facts.checks === 'failing') return 'checks_failing';
   if (facts.checks === 'running') return 'checks_running';
   if (facts.checks === 'unavailable') return 'checks_unavailable';
@@ -54,12 +62,7 @@ export function mergeGates(facts: MergeFacts): Record<'checks' | 'conflicts' | '
         : facts.checks === 'running' || facts.checks === 'unavailable'
           ? 'pending'
           : 'done',
-    conflicts:
-      facts.mergeable === false || facts.mergeableState === 'dirty'
-        ? 'failed'
-        : facts.mergeable === null
-          ? 'pending'
-          : 'done',
+    conflicts: hasConflicts(facts) ? 'failed' : facts.mergeable === null ? 'pending' : 'done',
     merge: facts.merged ? 'done' : 'pending',
   };
 }
@@ -77,6 +80,16 @@ export const SESSION_BRANCH_PREFIX = 'oppenheimer/';
 
 export function isSessionBranch(headRef: string): boolean {
   return headRef.startsWith(SESSION_BRANCH_PREFIX);
+}
+
+/** Who a row says wrote it: a session, by its branch, or a person. */
+export function authorKindOf(headRef: string): 'session' | 'person' {
+  return isSessionBranch(headRef) ? 'session' : 'person';
+}
+
+/** Whole seconds a pull request has waited since it was opened, never negative when clocks disagree. */
+export function waitingSecondsOf(openedAt: Date, now: Date): number {
+  return Math.max(0, Math.round((now.getTime() - openedAt.getTime()) / 1000));
 }
 
 /**

@@ -16,6 +16,7 @@ import type { CiFindingRepositoryPort } from '../../../database/ci-finding.repos
 import type { ReviewSessionRepositoryPort } from '../../../database/review-session.repository.port';
 import { PullRequestMapper } from '../../../pull-request.mapper';
 import { PullRequestKeptAnalyticsMapper } from '../../../pull-request-kept-analytics.mapper';
+import { PullRequestLiveAnalyticsMapper } from '../../../pull-request-live-analytics.mapper';
 import { FindPullRequestAnalyticsQuery } from '../find-pull-request-analytics.query';
 import { FindPullRequestAnalyticsQueryHandler } from '../find-pull-request-analytics.query-handler';
 
@@ -120,7 +121,7 @@ function handlerWith({
       anyWatched: vi.fn().mockResolvedValue(watched.length > 0),
       watched: vi.fn().mockResolvedValue(watched),
     } as unknown as WatchedRepositoriesResolver,
-    new PullRequestMapper(),
+    new PullRequestLiveAnalyticsMapper(new PullRequestMapper()),
     new ProjectRepositoriesResolver({ findOneById } as unknown as ProjectLookupPort),
     new KeptAnalyticsResolver(
       findings as unknown as CiFindingRepositoryPort,

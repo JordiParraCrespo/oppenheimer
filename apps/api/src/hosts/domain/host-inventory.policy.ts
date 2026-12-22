@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { HostFactsDto } from '@oppenheimer/shared';
-import type { HostInventory, HostTimelineEntry } from './host-metadata.types';
+import type { HostInventory, HostTimelineEntry, HostVitals } from './host-metadata.types';
 
 /**
  * The facts that change between heartbeats. They are presence, not inventory,
@@ -85,6 +85,21 @@ export function inventoryFromFacts(facts: HostFactsDto, channel: string | null):
     tools: facts.tools,
     facts: { ...facts },
   };
+}
+
+/**
+ * What a host answers as `capabilities`: the report the inventory kept, with
+ * the live readings replaced by presence's newer ones once a heartbeat has
+ * brought them. Before the first beat the report's own reading is the latest
+ * there is.
+ */
+export function capabilitiesOf(
+  inventory: HostInventory,
+  vitals: HostVitals | null,
+): Record<string, unknown> {
+  const capabilities: Record<string, unknown> = { ...inventory.facts };
+  if (vitals?.diskFreeBytes != null) capabilities.diskFreeBytes = vitals.diskFreeBytes;
+  return capabilities;
 }
 
 function comparable(value: unknown): unknown {

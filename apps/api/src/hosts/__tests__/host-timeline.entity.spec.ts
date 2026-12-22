@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { HostEntity } from '../domain/host.entity';
-import { HostMapper } from '../host.mapper';
 
 function host() {
   return HostEntity.create({
@@ -22,14 +21,12 @@ function host() {
   });
 }
 
-describe('HostMapper timeline', () => {
-  const mapper = new HostMapper();
-
+describe('HostEntity timeline', () => {
   it('projects a rename and an unpair onto the timeline, from the aggregate’s own events', () => {
     const renamed = host();
     renamed.rename('build-02');
     renamed.unpair();
-    expect(mapper.toTimelineEntries(renamed.domainEvents)).toEqual([
+    expect(renamed.timelineEntries()).toEqual([
       { kind: 'renamed', payload: { from: 'optimus', to: 'build-02' } },
       { kind: 'unpaired', payload: {} },
     ]);
@@ -38,6 +35,31 @@ describe('HostMapper timeline', () => {
   it('writes nothing for a rename to the same name', () => {
     const same = host();
     same.rename('optimus');
-    expect(mapper.toTimelineEntries(same.domainEvents)).toEqual([]);
+    expect(same.timelineEntries()).toEqual([]);
+  });
+
+  it('describes the machine as it paired', () => {
+    const paired = HostEntity.register({
+      id: 'host-1',
+      ownerUserId: 'jordi',
+      name: 'optimus',
+      publicKey: 'a'.repeat(44),
+      publicKeyFingerprint: 'f'.repeat(64),
+      hostname: 'optimus.local',
+      os: 'ubuntu 24.04',
+      pairingTokenId: 'token-1',
+      issuedVerified: true,
+    });
+    expect(paired.timelineEntries()).toEqual([
+      {
+        kind: 'paired',
+        payload: {
+          name: 'optimus',
+          hostname: 'optimus.local',
+          os: 'ubuntu 24.04',
+          fingerprint: 'f'.repeat(64),
+        },
+      },
+    ]);
   });
 });

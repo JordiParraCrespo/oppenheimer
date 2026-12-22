@@ -1,39 +1,25 @@
 import { Injectable } from '@nestjs/common';
-import type { PullRequestAnalyticsRange, PullRequestLane } from '@oppenheimer/shared';
 import type {
-  ClosedPullRequestSnapshot,
-  PullRequestRead,
   PullRequestSnapshot,
-  RepositoryPulls,
   WorkspaceRepository,
 } from '../github/application/pull-request-access.port';
-import { addressKeyOf, installationIdOf } from '../github/domain/repository-address.policy';
+import { installationIdOf } from '../github/domain/repository-address.policy';
 import type {
   GithubPullRequestFile,
-  GithubPullRequestSummary,
   GithubReviewComment,
   GithubTimelineItem,
 } from '../github/infrastructure/github-pulls.port';
+import { decideLane, foldersOf } from './domain/pull-request-lane.policy';
 import {
-  type AnalyticsWindow,
-  barOf,
-  barsOf,
-  bucketOf,
-  hoursBetween,
-  median,
-  periodOf,
-  reviewWaitOf,
-  timeToMergeOf,
-} from './domain/pull-request-analytics.policy';
-import { decideLane } from './domain/pull-request-lane.policy';
-import {
-  isSessionBranch,
+  authorKindOf,
+  hasConflicts,
   latestVerdicts,
   type MergeBlocker,
   type MergeFacts,
   mergeBlocker,
   mergeGates,
   scopeOf,
+  waitingSecondsOf,
 } from './domain/pull-request-merge.policy';
 import { reviewerStates } from './domain/pull-request-reviewer.policy';
 import type {
@@ -43,25 +29,13 @@ import type {
   PullRequestFileDto,
   PullRequestReviewerDto,
   PullRequestRowDto,
-  UnreadableRepositoryDto,
   WatchedRepositoryDto,
 } from './dtos/pull-request.response.dto';
-import type {
-  PullRequestAnalyticsProjectDto,
-  PullRequestAnalyticsResponseDto,
-} from './dtos/pull-request-analytics.response.dto';
-
-/** The period as GitHub's own answers draw it; what our own rows add is the kept analytics mapper's. */
-export type LivePullRequestAnalytics = Omit<
-  PullRequestAnalyticsResponseDto,
-  'ci' | 'agentFunnel' | 'reviewSessions'
->;
-
-const LANES: PullRequestLane[] = ['deep', 'medium', 'quick'];
 
 /**
- * Every shape the Pull requests area answers, built from GitHub's snapshots and
- * the domain's policies. Pure: no DI, no I/O.
+ * One pull request as the Pull requests area answers it (its row, detail,
+ * files, comments and activity) and a watched repository, built from GitHub's
+ * snapshots and the domain's policies. Pure: no DI, no I/O.
  */
 @Injectable()
 export class PullRequestMapper {
@@ -75,7 +49,7 @@ export class PullRequestMapper {
       number: pull.number,
       title: pull.title,
       author: pull.authorLogin,
-      authorKind: isSessionBranch(pull.headRef) ? 'session' : 'person',
+      authorKind: authorKindOf(pull.headRef),
       headRef: pull.headRef,
       headSha: pull.headSha,
       scope: scopeOf(pull, viewerLogin),
@@ -89,33 +63,12 @@ export class PullRequestMapper {
         ...(snapshot.files.refusal ? (['files'] as const) : []),
         ...(snapshot.reviews.refusal ? (['reviews'] as const) : []),
       ],
-      mergeable: pull.mergeable !== false && pull.mergeableState !== 'dirty',
-      blocker: mergeBlocker(this.factsOf(snapshot)),
-      waitingSeconds: Math.max(
-        0,
-        Math.round((now.getTime() - new Date(pull.createdAt).getTime()) / 1000),
-      ),
+      mergeable: !hasConflicts(pull),
+      blocker: this.blockerOf(snapshot),
+      waitingSeconds: waitingSecondsOf(new Date(pull.createdAt), now),
       draft: pull.draft,
       htmlUrl: pull.htmlUrl,
     };
-  }
-
-  /**
-   * Every gap the reads left, with GitHub's own refusal, once per part and
-   * refusal — deliberately not per repository. One toast says what
-   * GitHub did, so a second repository refusing the same part the same way
-   * adds nothing a reader could act on, and naming the repository would put
-   * it in the browser's persisted cache.
-   */
-  toUnreadable(reads: RepositoryPulls<PullRequestRead>[]): UnreadableRepositoryDto[] {
-    const gaps = new Map<string, UnreadableRepositoryDto>();
-    for (const read of reads) {
-      for (const gap of read.gaps) {
-        const entry = { what: gap.what, refusal: gap.refusal };
-        gaps.set(`${entry.what}|${entry.refusal}`, entry);
-      }
-    }
-    return [...gaps.values()];
   }
 
   toDetail(
@@ -194,130 +147,9 @@ export class PullRequestMapper {
     };
   }
 
-  /** A period over no repository: nothing was read, so nothing is missing. */
-  toEmptyAnalytics(input: {
-    range: PullRequestAnalyticsRange;
-    window: AnalyticsWindow;
-    now: Date;
-    project: PullRequestAnalyticsProjectDto | null;
-  }): LivePullRequestAnalytics {
-    return this.toAnalytics({
-      ...input,
-      open: [],
-      closed: [],
-      counted: [],
-      viewerLogin: null,
-      complete: true,
-      unreadable: [],
-    });
-  }
-
-  toAnalytics(input: {
-    range: PullRequestAnalyticsRange;
-    window: AnalyticsWindow;
-    open: PullRequestSnapshot[];
-    closed: ClosedPullRequestSnapshot[];
-    /** Every pull request the window holds, as its listing gave it: what the figures count. */
-    counted: GithubPullRequestSummary[];
-    viewerLogin: string | null;
-    now: Date;
-    complete: boolean;
-    unreadable: UnreadableRepositoryDto[];
-    /** The project the read was narrowed to, counted; absent for every watched repository. */
-    project?: PullRequestAnalyticsProjectDto | null;
-  }): LivePullRequestAnalytics {
-    const { window, viewerLogin, now } = input;
-    const all = dedupe([...input.open, ...input.closed]);
-    // A figure counts listings, not snapshots: a pull request this read had no
-    // budget to fill is still one that was opened or merged, and the numbers
-    // must not move with how much of it we happened to read. The
-    // medians and the lane mix below stay on what was read, and deepen.
-    const everyPull = dedupePulls([...all.map((s) => s.pull), ...input.counted]);
-    const figure = (at: (pull: GithubPullRequestSummary) => string | null) => ({
-      value: everyPull.filter((pull) => periodOf(at(pull), window) === 'current').length,
-      previous: everyPull.filter((pull) => periodOf(at(pull), window) === 'previous').length,
-    });
-    // What only a read can answer — who reviewed, and when — is counted over
-    // what was read, and grows as later views fill more.
-    const readFigure = (at: (s: PullRequestRead) => string | null) => ({
-      value: all.filter((s) => periodOf(at(s), window) === 'current').length,
-      previous: all.filter((s) => periodOf(at(s), window) === 'previous').length,
-    });
-    // Unread reviews count in neither review figure: GitHub saying no is not nobody reviewing.
-    const reviewedAt = (s: PullRequestRead) =>
-      viewerLogin
-        ? (s.reviews.value?.find((r) => r.login === viewerLogin && r.submittedAt)?.submittedAt ??
-          null)
-        : null;
-    const reviewFacts = all.map((s) => ({
-      createdAt: s.pull.createdAt,
-      authorLogin: s.pull.authorLogin,
-      headRef: s.pull.headRef,
-      reviews: s.reviews.value,
-    }));
-    const created = (pull: GithubPullRequestSummary) => pull.createdAt;
-    const merged = (pull: GithubPullRequestSummary) => pull.mergedAt;
-    // One bar per day, or per week over a quarter, as the artboard draws it.
-    const bucket = bucketOf(input.range);
-    const barOfMoment = (at: string) => barOf(at, window, bucket);
-    // Each bar counts this period only, the same test the headline figures use,
-    // so the bars sum to them. Over a quarter the first bar is the Monday of
-    // the week the window opens in, which is usually before `from`: without
-    // this, every pull request opened in the previous period's tail counted in
-    // the current quarter's first bar and the chart disagreed with the figure
-    // above it.
-    const inPeriod = (at: string | null) => at !== null && periodOf(at, window) === 'current';
-    const days = barsOf(window, bucket).map((date) => ({
-      date,
-      created: everyPull.filter(
-        (pull) => inPeriod(pull.createdAt) && barOfMoment(pull.createdAt) === date,
-      ).length,
-      merged: everyPull.filter(
-        (pull) => inPeriod(pull.mergedAt) && barOfMoment(pull.mergedAt as string) === date,
-      ).length,
-    }));
-    // The lane mix counts only pull requests whose files were read: a guessed lane would skew it.
-    const laneOf = (s: PullRequestRead) =>
-      s.files.value ? decideLane(s.files.value, s.pull.additions, s.pull.deletions).lane : null;
-    const waiting = new Map<MergeBlocker, number[]>();
-    for (const s of input.open) {
-      const blocker = mergeBlocker(this.factsOf(s));
-      if (!blocker) continue;
-      waiting.set(blocker, [...(waiting.get(blocker) ?? []), hoursBetween(s.pull.createdAt, now)]);
-    }
-
-    return {
-      range: input.range,
-      from: window.from.toISOString(),
-      to: window.to.toISOString(),
-      created: figure(created),
-      merged: figure(merged),
-      reviewedByYou: readFigure(reviewedAt),
-      waitForReview: reviewWaitOf(reviewFacts, window, 'all'),
-      waitForReviewAgents: reviewWaitOf(reviewFacts, window, 'agents'),
-      waitForReviewPeople: reviewWaitOf(reviewFacts, window, 'people'),
-      timeToMerge: timeToMergeOf(
-        all.map((s) => ({ createdAt: s.pull.createdAt, mergedAt: s.pull.mergedAt })),
-        window,
-      ),
-      days,
-      bucket,
-      lanes: LANES.map((lane) => ({
-        lane,
-        value: all.filter(
-          (s) => laneOf(s) === lane && periodOf(s.pull.mergedAt, window) === 'current',
-        ).length,
-        previous: all.filter(
-          (s) => laneOf(s) === lane && periodOf(s.pull.mergedAt, window) === 'previous',
-        ).length,
-      })),
-      waiting: [...waiting.entries()]
-        .map(([reason, hours]) => ({ reason, value: hours.length, medianHours: median(hours) }))
-        .sort((a, b) => b.value - a.value),
-      complete: input.complete,
-      unreadable: input.unreadable,
-      project: input.project ?? null,
-    };
+  /** What holds the pull request: the queue, the detail and the waiting breakdown name the same thing. */
+  blockerOf(snapshot: PullRequestSnapshot): MergeBlocker | null {
+    return mergeBlocker(this.factsOf(snapshot));
   }
 
   private factsOf(snapshot: PullRequestSnapshot): MergeFacts {
@@ -341,31 +173,4 @@ export class PullRequestMapper {
       pull.requestedReviewers,
     ).map(({ login, state }) => ({ login, state }));
   }
-}
-
-/** Top-level directories, most-touched first; a file at the root counts as `/`. */
-function foldersOf(paths: readonly string[]): string[] {
-  const counts = new Map<string, number>();
-  for (const path of paths) {
-    const folder = path.includes('/') ? `${path.split('/')[0]}/` : '/';
-    counts.set(folder, (counts.get(folder) ?? 0) + 1);
-  }
-  return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([folder]) => folder);
-}
-
-function dedupe<T extends PullRequestRead>(snapshots: T[]): T[] {
-  const seen = new Map<string, T>();
-  for (const s of snapshots) seen.set(`${addressKeyOf(s.repository)}:${s.pull.number}`, s);
-  return [...seen.values()];
-}
-
-/**
- * The same pull request reached twice — once as a snapshot's own detail, once
- * as a listing row — is one pull request. Keyed by the html URL, which names
- * the repository and the number without either being carried separately.
- */
-function dedupePulls(pulls: GithubPullRequestSummary[]): GithubPullRequestSummary[] {
-  const seen = new Map<string, GithubPullRequestSummary>();
-  for (const pull of pulls) seen.set(pull.htmlUrl, pull);
-  return [...seen.values()];
 }
