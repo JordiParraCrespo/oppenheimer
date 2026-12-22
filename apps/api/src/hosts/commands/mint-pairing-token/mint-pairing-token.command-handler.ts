@@ -78,11 +78,7 @@ export class MintPairingTokenCommandHandler
       issuedVerified: issuance.ownerEmailVerified,
     });
 
-    const minted = await this.tokens.insertWithinCap(token, {
-      cap,
-      now,
-      replacing,
-    });
+    const minted = await this.tokens.insertWithinCap(token, { cap, now, replacing });
     if (!minted) {
       throw new HostTooManyPairingTokensError({
         detail: `You already hold ${cap} unspent pairing tokens. Pair a machine with one, or wait for them to expire; each expires ${Math.ceil(lifetime.toMinutes())} minutes after it is created.`,
