@@ -1,4 +1,4 @@
-<!-- What the github tools tell a model: each tool's description (named for the tool), its parameters' (the tool, then the parameter), and its answers and refusals, from `bot-github-tools.factory.ts`, `bot-github-tool.mapper.ts`. The code reads each fragment by id and decides when it is said; the comment there says why. -->
+<!-- What the github tools tell a model: each tool's description (named for the tool), its parameters' (the tool, then the parameter), and its answers and refusals, from `bot-github-tools.factory.ts`, `bot-github-text.policy.ts`, `bot-issue-text.policy.ts`, `bot-pull-request-text.policy.ts`, `bot-pull-request-conversation.policy.ts`. The code reads each fragment by id and decides when it is said; the comment there says why. -->
 
 <!-- fragment: list-repositories -->
 
