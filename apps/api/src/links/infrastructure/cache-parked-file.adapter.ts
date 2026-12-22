@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { CacheService } from '@oppenheimer/backend-cache';
+import { Duration } from '@oppenheimer/backend-core';
 import type { SessionFileMediaType } from '@oppenheimer/shared/protocol';
 import type {
   ClaimedFile,
@@ -27,10 +28,10 @@ export const PARKED_FILE_TTL_SECONDS = 120;
  * An hour for a first task's files: they must outlast a create that waits for
  * its host to reconnect, and the log names them until then.
  */
-export const CLAIMED_FILE_TTL_SECONDS = 60 * 60;
+export const CLAIMED_FILE_TTL_SECONDS = Duration.hours(1).toSeconds();
 
 /** Ten minutes: uploads happen when the task is sent, so this only outlasts a create and its retry. */
-export const STAGED_FILE_TTL_SECONDS = 10 * 60;
+export const STAGED_FILE_TTL_SECONDS = Duration.minutes(10).toSeconds();
 
 /**
  * How many uploads one person may have waiting. Each is up to 5 MB in the

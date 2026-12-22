@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
+import { Duration } from '@oppenheimer/backend-core';
 import type { TerminalDriveMessage } from '@oppenheimer/shared/protocol';
 import type {
   SessionTerminalOutcome,
@@ -43,7 +44,7 @@ export class RelaySessionTerminalAdapter implements SessionTerminalPort {
       sessionId,
       ...request,
     };
-    const waitMs = request.waitSeconds * 1000 + TERMINAL_REPLY_GRACE_MS;
+    const waitMs = Duration.seconds(request.waitSeconds).toMilliseconds() + TERMINAL_REPLY_GRACE_MS;
     // Waiting before sending, so an answer faster than this line cannot be missed.
     const pending = this.replies.expect(hostId, message.commandId, waitMs);
     if (!link.send(message)) {

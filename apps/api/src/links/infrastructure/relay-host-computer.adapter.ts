@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
+import { Duration } from '@oppenheimer/backend-core';
 import type { ComputerActMessage } from '@oppenheimer/shared/protocol';
 import type {
   HostComputerOutcome,
@@ -47,7 +48,8 @@ export class RelayHostComputerAdapter implements HostComputerPort {
       commandId: commandId ?? randomUUID(),
       ...request,
     };
-    const waitMs = (request.seconds ?? 0) * 1000 + HOST_COMPUTER_REPLY_GRACE_MS;
+    const waitMs =
+      Duration.seconds(request.seconds ?? 0).toMilliseconds() + HOST_COMPUTER_REPLY_GRACE_MS;
     // Waiting before sending, so an answer faster than this line cannot be missed.
     const pending = this.replies.expect(hostId, message.commandId, waitMs);
     if (!link.send(message)) {

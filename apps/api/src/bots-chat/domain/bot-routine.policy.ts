@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { BotRoutineActivity } from '@oppenheimer/shared';
 import type { AutomationRunOutcome, AutomationSkipReason } from '@oppenheimer/shared/automations';
+import { Duration } from '@oppenheimer/shared/time';
 import { BotMessageEntity } from './bot-message.entity';
 import { WORTH_SAYING } from './bot-notice.policy';
 import { promptText } from './bot-prompt-text.policy';
@@ -166,7 +167,7 @@ export function routineFailureOf(
   return null;
 }
 
-const HOUR_MS = 60 * 60 * 1000;
+const HOUR_MS = Duration.hours(1).toMilliseconds();
 
 /** The skips that come in bursts: one line an hour says the cap was reached. */
 const RATE_LIMITED_SKIPS: readonly string[] = ['automation_rate_limited', 'workspace_rate_limited'];

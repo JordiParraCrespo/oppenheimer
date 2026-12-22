@@ -1,5 +1,6 @@
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger } from '@nestjs/common';
+import { Time } from '@oppenheimer/backend-core';
 import { EmailRateLimitedError, EmailService } from '@oppenheimer/backend-email';
 import { I18nService, type LocalizedFormatter } from '@oppenheimer/backend-i18n';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
@@ -56,7 +57,7 @@ export class EmailProcessor extends WorkerHost {
    * for it. `Worker.RateLimitError` is how BullMQ is told the job did not fail.
    */
   private async holdQueue(job: Job, resetAt: Date): Promise<never> {
-    const ms = Math.max(1_000, resetAt.getTime() - Date.now());
+    const ms = Math.max(1_000, Time.fromDate(resetAt).since(Time.now()).toMilliseconds());
     this.logger.warn(`Email provider rate limit: holding the queue ${ms}ms (job ${job.id})`);
     await this.queue.rateLimit(ms);
     throw Worker.RateLimitError();

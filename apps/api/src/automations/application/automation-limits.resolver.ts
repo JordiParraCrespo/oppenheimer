@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Duration } from '@oppenheimer/backend-core';
 import { AUTOMATION_SETTINGS_REPOSITORY } from '../automations.di-tokens';
 import type { AutomationSettingsRepositoryPort } from '../database/automation-settings.repository.port';
 import {
@@ -45,7 +46,7 @@ export class AutomationLimitsResolver {
 
   /** The platform's run-limit ceiling: no workspace lets a run live longer than this. */
   get maxRunCeilingMs(): number {
-    return this.platform.ceilings.maxRunSeconds * 1000;
+    return Duration.seconds(this.platform.ceilings.maxRunSeconds).toMilliseconds();
   }
 
   get schedulerBatch(): number {
