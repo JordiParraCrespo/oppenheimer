@@ -61,12 +61,11 @@ export class StartCloudSessionCommandHandler
     const project = await this.plan.resolveProject(scope, input);
     const source = await this.plan.cloudSourceOf(scope, input.checkout);
     const owner = { organizationId: scope.organizationId, userId: command.userId };
-    const id = cloudSessionIdOf(owner, command.idempotencyKey, {
-      ...source,
-      provider: input.provider,
-      prompt: input.prompt,
-      model: input.model ?? null,
-    });
+    const id = cloudSessionIdOf(
+      owner,
+      command.idempotencyKey,
+      command.origin === 'automation' ? null : input,
+    );
     const launched = await this.runs.launch(
       owner,
       input.provider,

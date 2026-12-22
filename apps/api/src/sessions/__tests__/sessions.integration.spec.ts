@@ -1645,6 +1645,32 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       }
     });
 
+    it('waits for the request creating under the same key', async () => {
+      const id = randomUUID();
+      const key = `retry:${id}`;
+      const first = dataSource.createQueryRunner();
+      await first.connect();
+      try {
+        await first.startTransaction();
+        await first.query(
+          `SELECT pg_advisory_xact_lock(hashtext('work_session.create:' || $1 || ':' || $2))`,
+          [organizationId, key],
+        );
+        let settled = false;
+        const second = repository
+          .createIfUnclaimed(cloudSession(run(), id, key), requested())
+          .finally(() => {
+            settled = true;
+          });
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        expect(settled).toBe(false);
+        await first.commitTransaction();
+        await expect(second).resolves.toMatchObject({ created: true });
+      } finally {
+        await first.release();
+      }
+    });
+
     it("names the bot whose cloud session pushed a branch, by the run's repository", async () => {
       const botId = randomUUID();
       await dataSource.query(

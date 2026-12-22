@@ -145,29 +145,23 @@ describe('StartCloudSessionCommandHandler', () => {
     expect(sessions.createIfUnclaimed).not.toHaveBeenCalled();
   });
 
-  // What breaks this: an id from the key alone, so an edited request is answered with the agent doing the first one.
-  it('asks for another agent when the request changed under the same key', async () => {
+  // What breaks this: an edit saved between two attempts of a run giving the second one its own agent.
+  it('asks for one agent per automation run, whatever changed between its attempts', async () => {
     const { handler, runs } = setup(async () => {
       throw new AppError(CloudAgentErrors.PROVIDER_UNAVAILABLE);
     });
-    const changes = [
-      {},
-      { prompt: 'Fix the logout redirect loop' },
-      { model: 'composer-2.5' },
-      { model: undefined },
-    ];
-    for (const change of changes) {
-      const edited = new StartCloudSessionCommand({
+    for (const prompt of ['Do it', 'Do it differently']) {
+      const attempt = new StartCloudSessionCommand({
         scope: SCOPE,
         userId: 'user-1',
-        input: { ...INPUT, ...change },
-        idempotencyKey: 'dialog-1',
-        origin: 'person',
+        input: { ...INPUT, prompt },
+        idempotencyKey: 'automation-run:1',
+        origin: 'automation',
       });
-      await expect(handler.execute(edited)).rejects.toMatchObject({ code: 'CLOUD_AGENTS_006' });
+      await expect(handler.execute(attempt)).rejects.toMatchObject({ code: 'CLOUD_AGENTS_006' });
     }
 
-    const ids = vi.mocked(runs.launch).mock.calls.map(([, , { id }]) => id);
-    expect(new Set(ids).size).toBe(changes.length);
+    const [first, retry] = vi.mocked(runs.launch).mock.calls.map(([, , { id }]) => id);
+    expect(retry).toBe(first);
   });
 });
