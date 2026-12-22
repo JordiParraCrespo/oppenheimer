@@ -5,7 +5,7 @@ import {
   type ServerResponse,
 } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { llmIsConfigured } from './llm.config';
 import { LlmError, LlmRateLimitError } from './llm.errors';
 import { createLlmService } from './llm.factory';
@@ -284,6 +284,29 @@ describe('OpenAiCompatibleLlmService', () => {
       llm.complete({ messages: [{ role: 'user', content: 'Hi' }], timeoutMs: 50 }),
     );
     expect(error.code).toBe('timeout');
+  });
+
+  // What breaks this: trusting `fetch` to carry the abort, which a garbage collection can undo.
+  it.each([200, 503])('ends a stalled %i though fetch has let go of its signal', async (status) => {
+    const platformFetch = globalThis.fetch;
+    vi.stubGlobal('fetch', (input: string, init?: RequestInit) =>
+      platformFetch(input, { ...init, signal: undefined }),
+    );
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    reply = { status, body: { choices: [] }, stallBodyMs: 4_000 };
+    const llm = createLlmService({ provider: 'openai-compatible', baseUrl, model: 'm' });
+    const stalled = llm.complete({ messages: [{ role: 'user', content: 'Hi' }], timeoutMs: 300 });
+    expect((await failure(stalled)).code).toBe('timeout');
+
+    const caller = new AbortController();
+    const stopped = llm.complete({
+      messages: [{ role: 'user', content: 'Hi' }],
+      signal: caller.signal,
+    });
+    setTimeout(() => caller.abort(), 300);
+    expect((await failure(stopped)).code).toBe('aborted');
   });
 
   // What breaks this: a dropped connection read as the model answering nonsense.

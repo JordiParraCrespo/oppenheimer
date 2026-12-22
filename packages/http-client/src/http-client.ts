@@ -71,9 +71,16 @@ export class HttpClient {
     }
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    // Node's `fetch` keeps only a weak hold on its signal, so the wait is ended here as well.
+    const expired = new Promise<never>((_resolve, reject) => {
+      timeout = setTimeout(() => {
+        controller.abort();
+        reject(controller.signal.reason);
+      }, this.timeoutMs);
+    });
     try {
-      const response = await this.fetchImpl(url.toString(), {
+      const sent = this.fetchImpl(url.toString(), {
         method: request.method,
         headers: {
           accept: 'application/json, application/problem+json',
@@ -84,7 +91,8 @@ export class HttpClient {
         body: request.body === undefined ? undefined : JSON.stringify(request.body),
         signal: controller.signal,
       });
-      const text = response.status === 204 ? '' : await response.text();
+      const response = await Promise.race([sent, expired]);
+      const text = response.status === 204 ? '' : await Promise.race([response.text(), expired]);
       return {
         status: response.status,
         ok: response.ok,

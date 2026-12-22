@@ -72,12 +72,36 @@ export async function fetchUpstream(
   const deadline = AbortSignal.timeout(limits.timeoutMs);
   const signal = limits.signal ? AbortSignal.any([limits.signal, deadline]) : deadline;
   const send = limits.fetch ?? globalThis.fetch;
-  const response = await send(url, { ...init, signal });
-  return new UpstreamAnswer(
-    response.status,
-    response.headers,
-    await readBody(response, limits.maxBytes),
-  );
+  const cut = cutBy([deadline, limits.signal]);
+  try {
+    const response = await Promise.race([send(url, { ...init, signal }), cut.off]);
+    return new UpstreamAnswer(
+      response.status,
+      response.headers,
+      await readBody(response, limits.maxBytes, cut.off),
+    );
+  } finally {
+    cut.release();
+  }
+}
+
+/**
+ * Rejects with the reason of the first of `signals` to abort. Node's `fetch`
+ * keeps only a weak hold on the signal it is given, so a body that stalls after
+ * the headers could outlive its deadline: the wait is ended here as well.
+ */
+function cutBy(signals: (AbortSignal | undefined)[]): { off: Promise<never>; release(): void } {
+  const listening = new AbortController();
+  const off = new Promise<never>((_resolve, reject) => {
+    for (const signal of signals) {
+      const cut = () => reject(signal?.reason);
+      if (signal?.aborted) cut();
+      signal?.addEventListener('abort', cut, { once: true, signal: listening.signal });
+    }
+  });
+  // It may reject with nobody waiting: between two reads, or beside a `fetch` that threw first.
+  off.catch(() => undefined);
+  return { off, release: () => listening.abort() };
 }
 
 /**
@@ -98,25 +122,31 @@ function refuseUnsendable(url: string | URL, headers: RequestInit['headers']): v
 }
 
 /** The body up to `maxBytes`; past it, or announced past it, the rest is cancelled, which frees the connection. */
-async function readBody(response: Response, maxBytes: number): Promise<Body> {
+async function readBody(
+  response: Response,
+  maxBytes: number,
+  cutOff: Promise<never>,
+): Promise<Body> {
   if (!response.body) return { kind: 'read', bytes: Buffer.alloc(0) };
   const reader = response.body.getReader();
-  const refuse = async (): Promise<Body> => {
-    await reader.cancel().catch(() => undefined);
+  const drop = () => void reader.cancel().catch(() => undefined);
+  const refuse = (): Body => {
+    drop();
     return { kind: 'too_large', maxBytes };
   };
   try {
-    if (Number(response.headers.get('content-length')) > maxBytes) return await refuse();
+    if (Number(response.headers.get('content-length')) > maxBytes) return refuse();
     const chunks: Uint8Array[] = [];
     let size = 0;
     for (;;) {
-      const { done, value } = await reader.read();
+      const { done, value } = await Promise.race([reader.read(), cutOff]);
       if (done) return { kind: 'read', bytes: Buffer.concat(chunks, size) };
       size += value.byteLength;
-      if (size > maxBytes) return await refuse();
+      if (size > maxBytes) return refuse();
       chunks.push(value);
     }
   } catch (error) {
+    drop();
     return { kind: 'failed', error };
   }
 }

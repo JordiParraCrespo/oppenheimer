@@ -143,6 +143,69 @@ describe('fetchUpstream', () => {
   });
 });
 
+/** Node's `fetch` once its weak hold on the signal is gone: it sends, and nothing aborts it. */
+const deafFetch: typeof fetch = (input, init) => fetch(input, { ...init, signal: undefined });
+
+// What breaks these: trusting `fetch` to carry the abort, which a garbage collection can undo.
+describe('fetchUpstream when fetch has let go of its signal', () => {
+  const DEAF = { ...LIMITS, fetch: deafFetch };
+
+  it('ends a stalled body at the deadline, keeps no half of it and frees the connection', async () => {
+    let gone = false;
+    respond = (response) => {
+      response.write('{"half":');
+      response.on('close', () => {
+        gone = true;
+      });
+    };
+
+    const answer = await fetchUpstream(url, {}, { ...DEAF, timeoutMs: 500 });
+
+    expect(() => answer.bytes()).toThrow(expect.objectContaining({ name: 'TimeoutError' }));
+    await vi.waitFor(() => expect(gone).toBe(true));
+  });
+
+  it('stops a stalled body for the caller, with the caller’s own reason', async () => {
+    const caller = new AbortController();
+    const stopped = new Error('turn stopped');
+    respond = (response) => {
+      response.write('{');
+      setTimeout(() => caller.abort(stopped), 200);
+    };
+
+    const answer = await fetchUpstream(url, {}, { ...DEAF, signal: caller.signal });
+
+    expect(() => answer.bytes()).toThrow(stopped);
+  });
+
+  it('ends a call whose headers never come', async () => {
+    respond = () => undefined;
+
+    await expect(fetchUpstream(url, {}, { ...DEAF, timeoutMs: 200 })).rejects.toMatchObject({
+      name: 'TimeoutError',
+    });
+  });
+
+  it('gives the limiter’s only slot back at the deadline', async () => {
+    const limiter = new UpstreamLimiter('Example', LIMITED, undefined, {
+      maxInFlight: 1,
+      maxQueued: 10,
+      maxWaitMs: 2_000,
+    });
+    respond = (response) => {
+      if (requests === 1) response.write('{');
+      else response.end('{}');
+    };
+    const call = (timeoutMs: number) =>
+      limiter.exchange('app', () => fetchUpstream(url, {}, { ...DEAF, timeoutMs }));
+
+    const [stalled, next] = await Promise.all([call(500), call(5_000)]);
+
+    await expect(stalled.response.text()).rejects.toMatchObject({ name: 'TimeoutError' });
+    expect(await next.response.text()).toBe('{}');
+  });
+});
+
 describe('fetchUpstream inside the limiter', () => {
   const OPTIONS = { maxInFlight: 1, maxQueued: 10, maxWaitMs: 1_000 };
 

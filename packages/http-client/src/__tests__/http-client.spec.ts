@@ -168,6 +168,21 @@ describe('an answer cut off, over a real connection', () => {
     await vi.waitFor(() => expect(closed).toBe(true));
   });
 
+  // What breaks this: trusting `fetch` to carry the abort, which a garbage collection can undo.
+  it('is a timeout when the body stalls and fetch has let go of its signal', async () => {
+    const { apiUrl } = await serve((_request, response) => void response.write('{"data":'));
+    const client = new HttpClient({
+      apiUrl,
+      timeoutMs: 200,
+      fetchImpl: (input, init) => fetch(input, { ...init, signal: undefined }),
+    });
+
+    await expect(client.request({ method: 'GET', path: '/hosts' })).rejects.toMatchObject({
+      name: 'HttpTransportError',
+      kind: 'timeout',
+    });
+  });
+
   // What breaks this: a retry slipped into the transport, which cannot know a write is safe to repeat.
   it('is unreachable when the connection drops, and a write is never sent twice', async () => {
     let requests = 0;

@@ -12,9 +12,10 @@ const MAX_ANSWER_BYTES = 16 * 1024 * 1024;
  * One JSON POST with a deadline, and every way it can fail turned into an
  * {@link LlmError}.
  *
- * The deadline covers reading the body as well as the headers: the signal is
- * handed to `fetch`, and reading the body rejects when it fires. That is what
- * makes `timeoutMs` an end-to-end budget rather than a connect timeout.
+ * The deadline covers reading the body as well as the headers, which is what
+ * makes `timeoutMs` an end-to-end budget rather than a connect timeout. Node's
+ * `fetch` keeps only a weak hold on the signal it is given, so each wait is
+ * ended here as well when it fires.
  *
  * Over `fetch` rather than a vendor SDK: every provider here is one POST, and a
  * dependency per vendor would buy retries and streaming nothing uses yet.
@@ -33,16 +34,48 @@ export async function postJson(
   if (options.timeoutMs && options.timeoutMs > 0) {
     signals.push(AbortSignal.timeout(options.timeoutMs));
   }
-  const signal = signals.length > 0 ? AbortSignal.any(signals) : undefined;
+  const cut = cutBy(signals);
+  try {
+    return await exchange(provider, url, headers, body, options, signals, cut.off);
+  } finally {
+    cut.release();
+  }
+}
 
+/** Rejects with the reason of the first of `signals` to abort. */
+function cutBy(signals: AbortSignal[]): { off: Promise<never>; release(): void } {
+  const listening = new AbortController();
+  const off = new Promise<never>((_resolve, reject) => {
+    for (const signal of signals) {
+      const cut = () => reject(signal.reason);
+      if (signal.aborted) cut();
+      signal.addEventListener('abort', cut, { once: true, signal: listening.signal });
+    }
+  });
+  // It may reject with nobody waiting: between two reads, or beside a `fetch` that threw first.
+  off.catch(() => undefined);
+  return { off, release: () => listening.abort() };
+}
+
+async function exchange(
+  provider: LlmProviderId,
+  url: string,
+  headers: Record<string, string>,
+  body: unknown,
+  options: { timeoutMs?: number; signal?: AbortSignal; pause?: ProviderPause },
+  signals: AbortSignal[],
+  cutOff: Promise<never>,
+): Promise<unknown> {
+  const signal = signals.length > 0 ? AbortSignal.any(signals) : undefined;
   let response: Response;
   try {
-    response = await fetch(url, {
+    const sent = fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...headers },
       body: JSON.stringify(body),
       signal,
     });
+    response = await Promise.race([sent, cutOff]);
   } catch (error) {
     throw failureFrom(provider, error, options);
   }
@@ -52,11 +85,11 @@ export async function postJson(
     // worth modelling, and a body that will not read is not worth failing on.
     let detail = '';
     try {
-      detail = (await readText(response)) ?? '';
+      detail = (await readText(response, cutOff)) ?? '';
     } catch (error) {
       // A stalled body that the deadline or the caller cut off is a timeout or a
       // cancellation, not an HTTP failure a caller might retry on status.
-      if (signal?.aborted) throw failureFrom(provider, error, options);
+      if (signals.some(({ aborted }) => aborted)) throw failureFrom(provider, error, options);
     }
     const limited = options.pause?.refusal(provider, response, detail.slice(0, 300));
     if (limited) throw limited;
@@ -70,7 +103,7 @@ export async function postJson(
 
   let text: string | null;
   try {
-    text = await readText(response);
+    text = await readText(response, cutOff);
   } catch (error) {
     throw failureFrom(provider, error, options);
   }
@@ -97,19 +130,26 @@ export async function postJson(
 }
 
 /**
- * The body as text, or null past {@link MAX_ANSWER_BYTES}, where leaving the
- * loop cancels the rest and frees the connection.
+ * The body as text, or null past {@link MAX_ANSWER_BYTES}. Leaving before its
+ * end cancels the rest, which frees the connection.
  */
-async function readText(response: Response): Promise<string | null> {
+async function readText(response: Response, cutOff: Promise<never>): Promise<string | null> {
+  if (!response.body) return '';
+  const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let text = '';
   let size = 0;
-  for await (const chunk of response.body ?? []) {
-    size += chunk.byteLength;
-    if (size > MAX_ANSWER_BYTES) return null;
-    text += decoder.decode(chunk, { stream: true });
+  try {
+    for (;;) {
+      const { done, value } = await Promise.race([reader.read(), cutOff]);
+      if (done) return text + decoder.decode();
+      size += value.byteLength;
+      if (size > MAX_ANSWER_BYTES) return null;
+      text += decoder.decode(value, { stream: true });
+    }
+  } finally {
+    void reader.cancel().catch(() => undefined);
   }
-  return text + decoder.decode();
 }
 
 /** A thrown `fetch`, or a body cut off, is a timeout, the caller's cancellation, or the network. */

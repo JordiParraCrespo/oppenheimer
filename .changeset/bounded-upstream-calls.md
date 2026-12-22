@@ -3,6 +3,7 @@
 "@oppenheimer/backend-ddd": minor
 "@oppenheimer/api": patch
 "@oppenheimer/backend-llm": patch
+"@oppenheimer/http-client": patch
 ---
 
 Every call the API makes to GitHub, Google, Cursor, Slack, ChatGPT sign-in,
@@ -13,6 +14,10 @@ in (`fetchUpstream`). An answer cut off half-way is the integration's own
 without spending the provider's budget, and a `Retry-After` too large for a
 date no longer pauses an integration for good. A model provider's answer is
 bounded too, and a dropped connection reads as `network`.
+
+These clients, and the one `opp` and the MCP server call the API through, end a
+stalled answer at the deadline themselves: Node's `fetch` can let go of its
+abort signal once the headers are in.
 
 A cloud session's launch whose answer was lost is retried under the same agent
 id and picks up the agent Cursor already started, where each retry used to
