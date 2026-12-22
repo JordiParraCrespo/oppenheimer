@@ -1,5 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
+import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { pullRequestReadFake } from '../../../../github/__tests__/github-ports.spec-support';
 import type { PullRequestReadPort } from '../../../../github/application/pull-request-read.port';
 import type { ReviewSessionRepositoryPort } from '../../../database/review-session.repository.port';
 import { StartReviewSessionCommand } from '../start-review-session.command';
@@ -46,9 +48,9 @@ function setup(fromFork = false) {
   } satisfies ReviewSessionRepositoryPort;
   const commandBus = { execute: vi.fn().mockResolvedValue({ sessionId: 'session-1', hints: [] }) };
   const handler = new StartReviewSessionCommandHandler(
-    reads as unknown as PullRequestReadPort,
+    pullRequestReadFake(reads),
     reviews,
-    commandBus as never,
+    commandBusFake(commandBus.execute),
   );
   const run = (key: string | null = 'key-1') =>
     handler.execute(

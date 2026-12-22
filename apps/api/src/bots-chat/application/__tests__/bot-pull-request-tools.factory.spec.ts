@@ -1,11 +1,12 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { AddPullRequestCommentCommand } from '../../../pull-requests/commands/add-pull-request-comment/add-pull-request-comment.command';
 import { AddPullRequestConversationCommentCommand } from '../../../pull-requests/commands/add-pull-request-conversation-comment/add-pull-request-conversation-comment.command';
 import { MergePullRequestCommand } from '../../../pull-requests/commands/merge-pull-request/merge-pull-request.command';
 import { RecordCiFindingsCommand } from '../../../pull-requests/commands/record-ci-findings/record-ci-findings.command';
 import { StartReviewSessionCommand } from '../../../pull-requests/commands/start-review-session/start-review-session.command';
 import { SubmitPullRequestReviewCommand } from '../../../pull-requests/commands/submit-pull-request-review/submit-pull-request-review.command';
+import { botSessionWatchResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
 import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
@@ -62,6 +63,7 @@ function setup(
     owner,
     organizationId: 'org-1',
     botId: 'bot-1',
+    conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId,
     timeZone: 'UTC',
@@ -69,14 +71,15 @@ function setup(
     permissions: NO_PERMISSIONS,
     approvals,
     budget: new BotTurnBudget(),
+    credentialScopes: null,
   };
   const watches = {
     follow: vi.fn<BotSessionWatchResolver['follow']>(async () => 'You are subscribed to it.'),
   };
   const factory = new BotPullRequestToolsFactory(
-    queryBus as unknown as QueryBus,
-    commandBus as unknown as CommandBus,
-    watches as unknown as BotSessionWatchResolver,
+    queryBusFake(queryBus.execute),
+    commandBusFake(commandBus.execute),
+    botSessionWatchResolverFake(watches),
   );
   const definition = (name: string) => {
     const found = factory.definitions().find((candidate) => candidate.name === name);

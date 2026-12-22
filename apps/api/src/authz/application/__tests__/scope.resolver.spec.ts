@@ -1,6 +1,10 @@
 import { ResourceRegistry } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
-import type { PrincipalRepositoryPort } from '../../database/principal.repository.port';
+import { userRoleRepositoryFake } from '../../../roles/__tests__/roles-ports.spec-support';
+import {
+  accessGrantRepositoryFake,
+  principalRepositoryFake,
+} from '../../__tests__/authz-ports.spec-support';
 import { ScopeResolver } from '../scope.resolver';
 
 function grant(resourceType: string, resourceId: string | null) {
@@ -12,12 +16,7 @@ function grant(resourceType: string, resourceId: string | null) {
  * in the organization, and a single grant is addressed to that role.
  */
 function resolverWith() {
-  const principals = {
-    findTeamIdsForUser: vi.fn<PrincipalRepositoryPort['findTeamIdsForUser']>(async () => [
-      'team-1',
-    ]),
-    existsInOrganization: vi.fn<PrincipalRepositoryPort['existsInOrganization']>(),
-  } satisfies PrincipalRepositoryPort;
+  const principals = principalRepositoryFake({ findTeamIdsForUser: async () => ['team-1'] });
   const grants = {
     findActiveForPrincipals: vi.fn().mockResolvedValue([grant('Project', 'project-1')]),
   };
@@ -25,16 +24,27 @@ function resolverWith() {
   const registry = new ResourceRegistry();
   registry.register({
     subject: 'Project',
+    label: 'Projects',
+    group: 'control-plane',
+    actions: [{ name: 'read' }],
     keys: { organization: 'organizationId', owner: 'ownerUserId' },
     scopes: ['own', 'grant'],
-  } as never);
+  });
   // A person's own rows: no organization key, like a host.
   registry.register({
     subject: 'Host',
+    label: 'Hosts',
+    group: 'control-plane',
+    actions: [{ name: 'read' }],
     keys: { owner: 'ownerUserId' },
     scopes: ['own', 'grant'],
-  } as never);
-  const resolver = new ScopeResolver(principals, grants as never, userRoles as never, registry);
+  });
+  const resolver = new ScopeResolver(
+    principals,
+    accessGrantRepositoryFake(grants),
+    userRoleRepositoryFake(userRoles),
+    registry,
+  );
   return { resolver, principals, grants, userRoles };
 }
 

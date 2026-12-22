@@ -4,19 +4,21 @@
  * started it, and nothing for a host that is not the bot's home, a turn of
  * another bot or a bot whose owner left.
  */
+
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { BotJobEndedMessage } from '@oppenheimer/shared/protocol';
 import { None, Some } from 'oxide.ts';
-import type { BotRepositoryPort } from '../../../../bots/database/bot.repository.port';
-import type { BotEntity } from '../../../../bots/domain/bot.entity';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
+import { botRepositoryFake } from '../../../../bots/__tests__/bots-ports.spec-support';
+import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import {
   botStreamFake,
   botTurnRepositoryFake,
-  watchUnexpectedCalls,
 } from '../../../__tests__/bot-chat-ports.spec-support';
+import { botOwnerScopeResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
 import { BotTurnMapper } from '../../../bot-turn.mapper';
-import type { BotTurnEntity } from '../../../domain/bot-turn.entity';
+import { BotTurnEntity } from '../../../domain/bot-turn.entity';
 import { WakeOnJobEndCommand } from '../wake-on-job-end.command';
 import { WakeOnJobEndCommandHandler } from '../wake-on-job-end.command-handler';
 
@@ -39,41 +41,37 @@ const ENDED: BotJobEndedMessage = {
   },
 };
 
-const BOT = {
-  id: ENDED.bot,
-  organizationId: 'org-1',
-  createdByUserId: 'owner-1',
-  provider: 'anthropic',
-  model: 'claude-sonnet-5-5',
-  effort: null,
-};
-
-const STARTED_BY = {
-  botId: ENDED.bot,
-  organizationId: 'org-1',
-  conversationId: 'conv-7',
-  credentialScopes: ['bots:write', 'sessions:read'],
-  timeZone: 'Europe/Madrid',
-};
+/** The turn that started the job, of `botId`. */
+function startedBy(botId: string): BotTurnEntity {
+  return BotTurnEntity.queue({
+    organizationId: 'org-1',
+    botId,
+    conversationId: 'conv-7',
+    requestedByUserId: 'owner-1',
+    provider: 'anthropic',
+    model: 'claude-sonnet-5-5',
+    effort: null,
+    credentialScopes: ['bots:write', 'sessions:read'],
+    timeZone: 'Europe/Madrid',
+  });
+}
 
 function setup(options: {
   home?: boolean;
-  startedBy?: Partial<typeof STARTED_BY> | null;
+  startedBy?: { botId: string } | null;
   member?: boolean;
   queued?: 'staged' | 'existing';
   ended?: BotJobEndedMessage;
 }) {
   const bots = {
     findForHomeHost: vi.fn(async () =>
-      options.home === false ? None : Some(BOT as unknown as BotEntity),
+      options.home === false ? None : Some(storedBot({ id: ENDED.bot })),
     ),
   };
   const turns = watched(
     botTurnRepositoryFake({
       findForRun: async () =>
-        options.startedBy === null
-          ? None
-          : Some({ ...STARTED_BY, ...options.startedBy } as unknown as BotTurnEntity),
+        options.startedBy === null ? None : Some(startedBy(options.startedBy?.botId ?? ENDED.bot)),
       enqueueOnce: async (turn) => ({ outcome: options.queued ?? 'staged', turnId: turn.id }),
     }),
   );
@@ -84,10 +82,10 @@ function setup(options: {
     ),
   };
   const handler = new WakeOnJobEndCommandHandler(
-    bots as unknown as BotRepositoryPort,
+    botRepositoryFake(bots),
     turns,
     stream,
-    owners as unknown as BotOwnerScopeResolver,
+    botOwnerScopeResolverFake(owners),
     new BotTurnMapper(),
   );
   const run = () =>

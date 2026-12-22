@@ -1,35 +1,36 @@
-import type { OutboxService } from '@oppenheimer/backend-ddd';
-import type { EntityManager, Repository } from 'typeorm';
+import type { EntityManager } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
-import type { FeatureFlagOrmEntity } from '../database/feature-flag.orm-entity';
+import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
+import { entityManagerFake, ormRepositoryFake } from '../../__tests__/store-fakes.spec-support';
+import { FeatureFlagOrmEntity } from '../database/feature-flag.orm-entity';
 import { FeatureFlagRepository } from '../database/feature-flag.repository';
 import { FeatureFlagEntity } from '../domain/feature-flag.entity';
-import type { FeatureFlagMapper } from '../feature-flag.mapper';
+import { FeatureFlagMapper } from '../feature-flag.mapper';
 
 /** A repository whose transaction is one fake manager that records what runs on it. */
 function repository() {
   const locks: unknown[] = [];
   const saved: unknown[] = [];
-  const manager = {
+  const manager = entityManagerFake({
     query: vi.fn(async (_sql: string, params: unknown[]) => {
       locks.push(params[0]);
     }),
     getRepository: vi.fn(() => ({
-      save: vi.fn(async (record: unknown) => {
+      save: vi.fn(async (record: FeatureFlagOrmEntity) => {
         saved.push(record);
         return record;
       }),
     })),
-  } as unknown as EntityManager;
-  const outbox = {
-    transaction: vi.fn((work: (manager: EntityManager) => Promise<unknown>) => work(manager)),
-    stageEvents: vi.fn(async () => {}),
-  };
-  const mapper = { toPersistence: vi.fn((e) => ({ key: e.key })), toDomain: vi.fn((r) => r) };
+  });
+  const outbox = outboxServiceFake({
+    transaction: <T>(work: (manager: EntityManager) => Promise<T>) => work(manager),
+    stageEvents: async () => {},
+  });
+  vi.spyOn(outbox, 'transaction');
   const flags = new FeatureFlagRepository(
-    {} as Repository<FeatureFlagOrmEntity>,
-    mapper as unknown as FeatureFlagMapper,
-    outbox as unknown as OutboxService,
+    ormRepositoryFake(FeatureFlagOrmEntity, {}),
+    new FeatureFlagMapper(),
+    outbox,
   );
   return { flags, manager, locks, saved, outbox };
 }

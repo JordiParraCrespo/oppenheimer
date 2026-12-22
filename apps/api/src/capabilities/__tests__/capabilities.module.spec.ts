@@ -1,9 +1,9 @@
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { describe, expect, it } from 'vitest';
 import { resolveCapabilities } from '../capabilities.module';
 
 function configWith(values: Record<string, unknown>): ConfigService {
-  return { get: (key: string) => values[key] } as ConfigService;
+  return new ConfigService(values);
 }
 
 describe('resolveCapabilities', () => {

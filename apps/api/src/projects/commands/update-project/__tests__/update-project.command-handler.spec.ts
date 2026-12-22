@@ -7,6 +7,7 @@ import {
   type ProjectRepositoryFake,
   projectRepositoryFake,
 } from '../../../__tests__/project-repository.spec-support';
+import { projectSettingsResolverFake } from '../../../__tests__/projects-collaborators.spec-support';
 import {
   ProjectNameReservedError,
   ProjectNotFoundError,
@@ -64,7 +65,7 @@ describe('UpdateProjectCommandHandler', () => {
       ),
       assertUsableHost: vi.fn(async () => undefined),
     };
-    handler = new UpdateProjectCommandHandler(projects, settings as ProjectSettingsResolver);
+    handler = new UpdateProjectCommandHandler(projects, projectSettingsResolverFake(settings));
   });
 
   const command = (changes: UpdateProjectCommand['changes'] = { name: 'XRP Mobile' }) =>

@@ -1,6 +1,8 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
-import type { GmailCallResolver } from '../../../application/gmail-call.resolver';
+import { gmailCallResolverFake } from '../../../__tests__/mail-collaborators.spec-support';
+import { gmailProviderFake } from '../../../__tests__/mail-ports.spec-support';
+import { GmailConnectionEntity } from '../../../domain/gmail-connection.entity';
 import { MailErrors } from '../../../domain/mail.errors';
 import type { GmailProviderPort } from '../../../infrastructure/gmail-provider.port';
 import { OrganizeMailCommand } from '../organize-mail.command';
@@ -17,11 +19,22 @@ const limited = new AppError(MailErrors.GMAIL_RATE_LIMITED, {
   extensions: { upstream: 'Gmail', retryAfterSeconds: 60, resetAt: resetAt.toISOString() },
 });
 
+const CONNECTION = GmailConnectionEntity.connect({
+  organizationId: 'org-1',
+  userId: 'user-1',
+  googleSubject: 'sub-1',
+  accountEmail: 'ana@gmail.test',
+  label: 'Personal',
+  refreshTokenSealed: Buffer.from('sealed'),
+  scopes: [],
+});
+
 function setup(provider: Pick<GmailProviderPort, 'modifyThreads' | 'modifyMessages'>) {
-  const gmail = {
-    activeConnection: vi.fn(async () => ({ id: 'c-1' })),
-    call: vi.fn(async (_connection, work) => work(provider, { connectionId: 'c-1' })),
-  } as unknown as GmailCallResolver;
+  const gmail = gmailCallResolverFake({
+    activeConnection: vi.fn(async () => CONNECTION),
+    call: async (_connection, run) =>
+      run(gmailProviderFake(provider), { connectionId: 'c-1', refreshToken: '1//ana' }),
+  });
   const handler = new OrganizeMailCommandHandler(gmail);
   const command = new OrganizeMailCommand({
     scope: emptyScope('user-1', 'org-1'),

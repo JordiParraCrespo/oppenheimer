@@ -1,10 +1,11 @@
-import type { InboxItem } from '@oppenheimer/frontend-consumer';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InboxSlotsContext } from '../hooks/use-inbox-slot';
+import type { InboxCopy } from '../lib/inbox-copy';
 import { InboxBotNoticeCard } from '../sections/inbox-bot-notice-card';
 import { InboxItemMessage } from '../sections/inbox-item-message';
+import { botNotice, botNoticeItem } from './inbox-items.spec-support';
 
 /**
  * A bot's notice is answered on its card: Reply here opens that bot's chat
@@ -27,16 +28,15 @@ vi.mock('@tanstack/react-router', () => ({
 
 afterEach(cleanup);
 
-const item = {
-  kind: 'botNotice',
-  key: 'botNotice:b1:n1',
-  since: new Date(0),
-  projectIds: [],
-  low: false,
-  notice: { id: 'n1', botId: 'b1' },
-} as unknown as Extract<InboxItem, { kind: 'botNotice' }>;
+const item = botNoticeItem({ notice: botNotice({ id: 'n1', botId: 'b1' }) });
 
-const copy = { sender: 'Adri', title: 'Adri has news for you', body: 'The send failed.' } as never;
+const copy: InboxCopy = {
+  sender: 'Adri',
+  short: 'The send failed.',
+  source: 'Bot',
+  title: 'Adri has news for you',
+  body: 'The send failed.',
+};
 
 function renderCard(chat: ((botId: string) => ReactNode) | null) {
   render(
@@ -76,7 +76,7 @@ describe('a bot notice answered in place', () => {
     const shown = (notice: { id: string; botId: string }) => (
       <InboxSlotsContext value={{ bot: chat, session: null }}>
         <InboxItemMessage
-          item={{ ...item, key: `botNotice:${notice.botId}:${notice.id}`, notice } as never}
+          item={botNoticeItem({ notice: botNotice(notice) })}
           copy={copy}
           from="Bot"
           age="now"

@@ -1,3 +1,4 @@
+import { runnerLinkFake } from '../../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import type {
   HostTurnChunk,
@@ -45,11 +46,11 @@ const START: HostTurnStart = {
 };
 
 function harness(capabilities: RunnerCapability[] = ['bot.turn'], present = true) {
-  const link = {
+  const link = runnerLinkFake({
     hostId: HOST,
     capabilities,
     send: vi.fn().mockReturnValue(true),
-  } as unknown as RunnerLink;
+  });
   let current: RunnerLink | undefined = present ? link : undefined;
   const links: LinkRegistryPort = {
     register: vi.fn(),

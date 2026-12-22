@@ -1,5 +1,8 @@
-import type { ArgumentsHost } from '@nestjs/common';
+import { IncomingMessage, ServerResponse } from 'node:http';
+import { Socket } from 'node:net';
 import { BadRequestException, ForbiddenException, HttpException, HttpStatus } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host';
 import { ConflictException, NotFoundException } from '@oppenheimer/backend-ddd';
 import { ErrorReporter } from '@oppenheimer/backend-error-reporting';
 import { ZodValidationException, ZodValidationPipe } from 'nestjs-zod';
@@ -26,16 +29,13 @@ function capture() {
   const contentType = vi.fn().mockReturnValue({ json });
   const status = vi.fn().mockReturnValue({ contentType });
   const setHeader = vi.fn();
-  const response = { status, setHeader };
-  const host = {
-    switchToHttp: () => ({
-      getResponse: () => response,
-      getRequest: () => ({ originalUrl: '/api/v1/users/42' }),
-    }),
-  } as unknown as ArgumentsHost;
+  const request = new IncomingMessage(new Socket());
+  const response = Object.assign(new ServerResponse(request), { status, setHeader });
+  const host = new ExecutionContextHost([{ originalUrl: '/api/v1/users/42' }, response]);
 
   return {
     host,
+    request,
     status,
     contentType,
     setHeader,
@@ -54,15 +54,13 @@ describe('AllExceptionsFilter', () => {
   // Without it a 404 for a route that does not exist and one for a row that
   // does not exist read alike in the request log.
   it("puts the problem's code on the request's log line", () => {
-    const lineProps = buildPinoHttpOptions().customProps as unknown as (
-      req: object,
-      res: object,
-    ) => Record<string, unknown>;
+    const linePropsOf = ({ request, response }: ReturnType<typeof handle>) =>
+      buildPinoHttpOptions().customProps?.(request, response);
 
-    expect(lineProps({}, handle(new AppError(USER_NOT_FOUND)).response)).toEqual({
+    expect(linePropsOf(handle(new AppError(USER_NOT_FOUND)))).toEqual({
       errorCode: 'USER_001',
     });
-    expect(lineProps({}, handle(new Error('boom')).response)).toEqual({});
+    expect(linePropsOf(handle(new Error('boom')))).toEqual({});
   });
 
   it('tells the client when an upstream rate limit lifts, as Retry-After', () => {
@@ -285,16 +283,12 @@ describe('AllExceptionsFilter', () => {
   });
 
   it('points type URIs at the configured error reference', () => {
-    const configService = {
-      get: vi.fn().mockReturnValue('https://errors.acme.test/catalog'),
-    };
+    const configService = new ConfigService({
+      'app.errorTypeBaseUrl': 'https://errors.acme.test/catalog',
+    });
     const recorder = capture();
 
-    // biome-ignore lint/suspicious/noExplicitAny: a stub standing in for ConfigService
-    new AllExceptionsFilter(configService as any).catch(
-      new AppError(USER_NOT_FOUND),
-      recorder.host,
-    );
+    new AllExceptionsFilter(configService).catch(new AppError(USER_NOT_FOUND), recorder.host);
 
     expect(recorder.problem().type).toBe('https://errors.acme.test/catalog#user_001');
   });
@@ -316,21 +310,16 @@ describe('AllExceptionsFilter', () => {
     function report(exception: unknown) {
       const reporter = new RecordingReporter();
       const json = vi.fn();
-      const host = {
-        switchToHttp: () => ({
-          getResponse: () => ({
-            status: () => ({ contentType: () => ({ json }) }),
-            setHeader: vi.fn(),
-          }),
-          getRequest: () => ({
-            originalUrl: '/api/v1/bots/b1/messages',
-            method: 'POST',
-            route: { path: '/api/v1/bots/:id/messages' },
-            user: { id: 'u1' },
-            session: { activeOrganizationId: 'w1' },
-          }),
-        }),
-      } as unknown as ArgumentsHost;
+      const host = new ExecutionContextHost([
+        {
+          originalUrl: '/api/v1/bots/b1/messages',
+          method: 'POST',
+          route: { path: '/api/v1/bots/:id/messages' },
+          user: { id: 'u1' },
+          session: { activeOrganizationId: 'w1' },
+        },
+        { status: () => ({ contentType: () => ({ json }) }), setHeader: vi.fn() },
+      ]);
       new AllExceptionsFilter(undefined, reporter).catch(exception, host);
       return reporter.reports;
     }

@@ -1,5 +1,5 @@
-import type Redis from 'ioredis';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { redisFake } from '../../__tests__/store-fakes.spec-support';
 
 const findUserById = vi.fn();
 const deleteSessions = vi.fn();
@@ -29,12 +29,14 @@ function fakeRedis() {
   const store = new Map<string, string>();
   return {
     store,
-    get: vi.fn(async (key: string) => store.get(key) ?? null),
-    set: vi.fn(async (key: string, value: string) => {
-      store.set(key, value);
-      return 'OK';
+    client: redisFake({
+      get: vi.fn(async (key: string) => store.get(key) ?? null),
+      set: vi.fn(async (key: string, value: string, ..._expiry: [mode?: 'EX', ttl?: number]) => {
+        store.set(key, value);
+        return 'OK';
+      }),
+      del: vi.fn(async (key: string) => (store.delete(key) ? 1 : 0)),
     }),
-    del: vi.fn(async (key: string) => (store.delete(key) ? 1 : 0)),
   };
 }
 
@@ -62,7 +64,7 @@ describe('BetterAuthSessionCacheAdapter', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     redis = fakeRedis();
-    binding = bindSessionStore(redis as unknown as Redis);
+    binding = bindSessionStore(redis.client);
     findUserById.mockResolvedValue({ id: 'user-1', name: 'New Name', isActive: false });
     findMany.mockResolvedValue([row('cached'), row('uncached')]);
   });
@@ -83,7 +85,7 @@ describe('BetterAuthSessionCacheAdapter', () => {
         user: { name: 'New Name', isActive: false },
       });
       // A TTL that runs out with the session.
-      const [, , ex, ttl] = redis.set.mock.calls[0] as unknown[];
+      const [, , ex, ttl] = redis.client.set.mock.calls[0];
       expect(ex).toBe('EX');
       expect(ttl).toBeGreaterThan(3500);
       expect(ttl).toBeLessThanOrEqual(3600);
@@ -93,12 +95,12 @@ describe('BetterAuthSessionCacheAdapter', () => {
       await adapter.refreshUser('user-1');
 
       expect(cached('uncached')).toBeUndefined();
-      expect(redis.set).not.toHaveBeenCalled();
+      expect(redis.client.set).not.toHaveBeenCalled();
     });
 
     it('evicts a copy it cannot rewrite rather than leave it stale', async () => {
       cache('cached', { session: row('cached'), user: { id: 'user-1' } });
-      redis.set.mockRejectedValueOnce(new Error('OOM'));
+      redis.client.set.mockRejectedValueOnce(new Error('OOM'));
 
       await adapter.refreshUser('user-1');
 
@@ -107,8 +109,8 @@ describe('BetterAuthSessionCacheAdapter', () => {
 
     it('fails loudly when Redis can do neither', async () => {
       cache('cached', { session: row('cached'), user: { id: 'user-1' } });
-      redis.set.mockRejectedValueOnce(new Error('down'));
-      redis.del.mockRejectedValueOnce(new Error('down'));
+      redis.client.set.mockRejectedValueOnce(new Error('down'));
+      redis.client.del.mockRejectedValueOnce(new Error('down'));
 
       await expect(adapter.refreshUser('user-1')).rejects.toThrow('down');
     });
@@ -141,7 +143,7 @@ describe('BetterAuthSessionCacheAdapter', () => {
     });
 
     it('fails loudly when a copy cannot be dropped', async () => {
-      redis.del.mockRejectedValue(new Error('down'));
+      redis.client.del.mockRejectedValue(new Error('down'));
 
       await expect(adapter.evictUser('user-1')).rejects.toThrow('down');
     });

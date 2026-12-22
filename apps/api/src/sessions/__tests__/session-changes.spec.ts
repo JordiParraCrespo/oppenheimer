@@ -1,18 +1,19 @@
+import type { ProtocolMessage, RunnerCapability } from '@oppenheimer/shared/protocol';
 import { Some } from 'oxide.ts';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { hostAccessFake } from '../../hosts/__tests__/hosts-ports.spec-support';
 import type { HostAccessPort } from '../../hosts/application/host-access.port';
-import type { LinkRegistryPort } from '../../links/application/link-registry.port';
-import type { LinkRepliesPort, LinkReply } from '../../links/application/link-replies.port';
-import type {
-  SessionChangesOutcome,
-  SessionChangesPort,
-} from '../application/session-changes.port';
+import { linkRegistryFake, linkRepliesFake } from '../../links/__tests__/links-ports.spec-support';
+import { runnerLinkFake } from '../../links/__tests__/runner-link.spec-support';
+import type { LinkReply } from '../../links/application/link-replies.port';
+import type { SessionChangesOutcome } from '../application/session-changes.port';
 import { SessionLoaderResolver } from '../application/session-loader.resolver';
 import { WorkSessionEntity } from '../domain/work-session.entity';
 import { RelaySessionChangesAdapter } from '../infrastructure/relay-session-changes.adapter';
 import { FindSessionChangesQuery } from '../queries/find-session-changes/find-session-changes.query';
 import { FindSessionChangesQueryHandler } from '../queries/find-session-changes/find-session-changes.query-handler';
 import { workSessionRepositoryFake } from './session-repository.spec-support';
+import { type SessionChangesFake, sessionChangesFake } from './sessions-ports.spec-support';
 
 /**
  * The Review's read of a session's changes: asked of the session's own host
@@ -32,7 +33,7 @@ const SCOPE = {
 
 describe('reading a session’s changes', () => {
   let outcome: SessionChangesOutcome;
-  let read: ReturnType<typeof vi.fn>;
+  let changes: SessionChangesFake;
   let work: WorkSessionEntity;
   let loader: SessionLoaderResolver;
   let hosts: HostAccessPort;
@@ -47,15 +48,13 @@ describe('reading a session’s changes', () => {
       agent: 'claude-code',
     });
     const sessions = workSessionRepositoryFake({ findOneById: async () => Some(work) });
-    read = vi.fn(async () => outcome);
+    changes = sessionChangesFake({ read: async () => outcome });
     loader = new SessionLoaderResolver(sessions);
-    hosts = { assertUsable: vi.fn().mockResolvedValue({}) } as unknown as HostAccessPort;
+    hosts = hostAccessFake({ assertUsable: async () => ({ probedTools: null }) });
   });
 
   const execute = (compare: 'base' | 'uncommitted' = 'base') =>
-    new FindSessionChangesQueryHandler(loader, hosts, {
-      read,
-    } as unknown as SessionChangesPort).execute(
+    new FindSessionChangesQueryHandler(loader, hosts, changes).execute(
       new FindSessionChangesQuery({ scope: SCOPE, sessionId: work.id, compare }),
     );
 
@@ -89,7 +88,7 @@ describe('reading a session’s changes', () => {
     };
     const answer = await execute('uncommitted');
 
-    expect(read).toHaveBeenCalledWith('host-1', work.id, 'uncommitted');
+    expect(changes.read).toHaveBeenCalledWith('host-1', work.id, 'uncommitted');
     expect(answer.state).toBe('listed');
     expect(answer.scope).toBe('uncommitted');
     const [checkout] = answer.checkouts;
@@ -132,25 +131,29 @@ describe('reading a session’s changes', () => {
 describe('the relay’s read of a session’s changes', () => {
   const sessionId = '3f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40';
 
-  function relay(capabilities: string[], answer: (commandId: string) => LinkReply | null) {
-    const sent: unknown[] = [];
+  function relay(
+    capabilities: RunnerCapability[],
+    answer: (commandId: string) => LinkReply | null,
+  ) {
+    const sent: ProtocolMessage[] = [];
     let commandId = '';
-    const links = {
-      find: () => ({
-        capabilities,
-        send: (message: { commandId: string }) => {
-          sent.push(message);
-          commandId = message.commandId;
-          return true;
-        },
-      }),
-    } as unknown as LinkRegistryPort;
-    const replies = {
+    const links = linkRegistryFake({
+      find: () =>
+        runnerLinkFake({
+          capabilities,
+          send: (message) => {
+            sent.push(message);
+            if (message.type === 'session.changes.read') commandId = message.commandId;
+            return true;
+          },
+        }),
+    });
+    const replies = linkRepliesFake({
       expect: () => ({
         reply: Promise.resolve().then(() => answer(commandId)),
         cancel: () => {},
       }),
-    } as unknown as LinkRepliesPort;
+    });
     return { adapter: new RelaySessionChangesAdapter(links, replies), sent };
   }
 

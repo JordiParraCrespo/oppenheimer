@@ -4,7 +4,9 @@
  * waits, of either kind, leaving the person two things to answer; the tool
  * offered on a turn nobody is waiting on.
  */
+
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { botQuestionRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
 import type { BotQuestionRepositoryPort } from '../../database/bot-question.repository.port';
 import type { BotQuestionEntity } from '../../domain/bot-question.entity';
 import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
@@ -31,10 +33,7 @@ function setup(stored: 'inserted' | { waiting: string } = 'inserted') {
   } satisfies Partial<BotQuestionRepositoryPort>;
   const stream: BotStreamPort = { publish: vi.fn(async () => undefined), subscribe: vi.fn() };
   const approvals = { request: vi.fn<BotApprovalRequesterPort['request']>() };
-  const factory = new BotQuestionToolsFactory(
-    questions as unknown as BotQuestionRepositoryPort,
-    stream,
-  );
+  const factory = new BotQuestionToolsFactory(botQuestionRepositoryFake(questions), stream);
   const context: BotToolContext = {
     owner: emptyScope('owner-1', 'org-1'),
     organizationId: 'org-1',

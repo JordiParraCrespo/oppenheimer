@@ -1,6 +1,10 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { BOT_IMAGE_MAX_BYTES } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
+import {
+  botAttachmentFilesFake,
+  botAttachmentRepositoryFake,
+} from '../../__tests__/bot-chat-ports.spec-support';
 import { BotAttachmentMapper } from '../../bot-attachment.mapper';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
 import { BotAttachmentEntity } from '../../domain/bot-attachment.entity';
@@ -70,10 +74,7 @@ function setup(found: BotAttachmentEntity | null, bytes: Buffer | Error = PNG) {
     }),
   };
   const [tool] = new BotImageToolsFactory(
-    new BotChatImageResolver(
-      images as unknown as BotAttachmentRepositoryPort,
-      files as unknown as BotAttachmentFilesPort,
-    ),
+    new BotChatImageResolver(botAttachmentRepositoryFake(images), botAttachmentFilesFake(files)),
     new BotAttachmentMapper(),
   ).definitions();
   if (!tool) throw new Error('no view_image');

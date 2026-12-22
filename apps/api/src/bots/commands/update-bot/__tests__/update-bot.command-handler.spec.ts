@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
-import { expectTypeOf, type Mock, vi } from 'vitest';
+import { vi } from 'vitest';
 import type { HostAccessPort } from '../../../../hosts/application/host-access.port';
+import {
+  botGroupRepositoryFake,
+  botRepositoryFake,
+} from '../../../__tests__/bots-ports.spec-support';
 import { BotLookupResolver } from '../../../application/bot-lookup.resolver';
-import type { BotRepositoryPort } from '../../../database/bot.repository.port';
-import type { BotGroupRepositoryPort } from '../../../database/bot-group.repository.port';
 import { BotEntity } from '../../../domain/bot.entity';
 import { BotGroupEntity } from '../../../domain/bot-group.entity';
 import { UpdateBotCommand } from '../update-bot.command';
@@ -24,55 +26,6 @@ const scope: AccessScope = {
   grants: new Map(),
   bypass: false,
 };
-
-/** A repository port whose every method is a `vi.fn` of its own signature. */
-type Fake<Port> = { [K in keyof Port]: Mock<Extract<Port[K], (...args: never[]) => unknown>> };
-
-/**
- * Fresh fakes for one test. Only the methods a test passes answer; any other
- * throws, naming the method, so a handler that starts reaching a repository
- * somewhere new fails here instead of reading `undefined`. The return types
- * name every method of the port, so a method added there does not compile
- * here until it is listed.
- */
-function botRepositoryFake(answers: Partial<BotRepositoryPort> = {}): Fake<BotRepositoryPort> {
-  const unexpected = unexpectedOn<BotRepositoryPort>('BotRepositoryPort');
-  return {
-    findAll: vi.fn(answers.findAll ?? unexpected('findAll')),
-    findPage: vi.fn(answers.findPage ?? unexpected('findPage')),
-    findOneById: vi.fn(answers.findOneById ?? unexpected('findOneById')),
-    findForTurn: vi.fn(answers.findForTurn ?? unexpected('findForTurn')),
-    findForHomeHost: vi.fn(answers.findForHomeHost ?? unexpected('findForHomeHost')),
-    findOneByIdempotencyKey: vi.fn(
-      answers.findOneByIdempotencyKey ?? unexpected('findOneByIdempotencyKey'),
-    ),
-    namesIn: vi.fn(answers.namesIn ?? unexpected('namesIn')),
-    insert: vi.fn(answers.insert ?? unexpected('insert')),
-    save: vi.fn(answers.save ?? unexpected('save')),
-    acknowledge: vi.fn(answers.acknowledge ?? unexpected('acknowledge')),
-    delete: vi.fn(answers.delete ?? unexpected('delete')),
-  };
-}
-
-function botGroupRepositoryFake(
-  answers: Partial<BotGroupRepositoryPort> = {},
-): Fake<BotGroupRepositoryPort> {
-  const unexpected = unexpectedOn<BotGroupRepositoryPort>('BotGroupRepositoryPort');
-  return {
-    findAll: vi.fn(answers.findAll ?? unexpected('findAll')),
-    findPage: vi.fn(answers.findPage ?? unexpected('findPage')),
-    findOneById: vi.fn(answers.findOneById ?? unexpected('findOneById')),
-    insert: vi.fn(answers.insert ?? unexpected('insert')),
-    save: vi.fn(answers.save ?? unexpected('save')),
-    delete: vi.fn(answers.delete ?? unexpected('delete')),
-  };
-}
-
-function unexpectedOn<Port>(port: string) {
-  return (method: keyof Port & string) => (): never => {
-    throw new Error(`${port}.${method} was called, and this test did not expect it`);
-  };
-}
 
 function setup() {
   const bot = BotEntity.createNew({
@@ -136,25 +89,5 @@ describe('UpdateBotCommandHandler', () => {
     const { bots, update } = setup();
     bots.save.mockResolvedValueOnce('missing');
     await expect(update({ name: 'Bea' })).rejects.toMatchObject({ code: 'BOTS_001' });
-  });
-
-  it('builds over fakes that throw, naming the method, on a call no test planned for', () => {
-    const { bots, groups } = setup();
-    expect(() => bots.namesIn(scope)).toThrow(
-      'BotRepositoryPort.namesIn was called, and this test did not expect it',
-    );
-    expect(() => groups.findAll(scope)).toThrow(
-      'BotGroupRepositoryPort.findAll was called, and this test did not expect it',
-    );
-  });
-
-  it('builds over fakes that carry every method of each port, fresh for each test', () => {
-    expectTypeOf<keyof Fake<BotRepositoryPort>>().toEqualTypeOf<keyof BotRepositoryPort>();
-    expectTypeOf<keyof Fake<BotGroupRepositoryPort>>().toEqualTypeOf<
-      keyof BotGroupRepositoryPort
-    >();
-    expectTypeOf(botRepositoryFake()).toExtend<BotRepositoryPort>();
-    expectTypeOf(botGroupRepositoryFake()).toExtend<BotGroupRepositoryPort>();
-    expect(setup().bots.save).not.toBe(setup().bots.save);
   });
 });

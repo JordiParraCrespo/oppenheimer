@@ -4,13 +4,19 @@
  * and zone of the turn that set it, and nothing when the bot or its owner is
  * gone. When each look is due is `bot-check-back.policy.spec.ts`.
  */
+
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
+import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotEntity } from '../../../../bots/domain/bot.entity';
 import {
   botStreamFake,
   botTurnRepositoryFake,
-  watchUnexpectedCalls,
 } from '../../../__tests__/bot-chat-ports.spec-support';
+import {
+  botModelAccessResolverFake,
+  botOwnerScopeResolverFake,
+} from '../../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
 import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
 import { BotTurnMapper } from '../../../bot-turn.mapper';
@@ -34,20 +40,11 @@ const LOOK: CheckBack = {
 };
 
 function setup(options: {
-  bot?: Partial<BotEntity> | null;
+  bot?: BotEntity | null;
   member?: boolean;
   queued?: 'staged' | 'existing';
 }) {
-  const bot =
-    options.bot === undefined
-      ? {
-          id: 'bot-1',
-          createdByUserId: 'owner-1',
-          provider: 'anthropic',
-          model: 'claude-sonnet-5-5',
-          effort: null,
-        }
-      : options.bot;
+  const bot = options.bot === undefined ? storedBot() : options.bot;
   const turns = watched(
     botTurnRepositoryFake({
       enqueueOnce: async (turn) => ({ outcome: options.queued ?? 'staged', turnId: turn.id }),
@@ -55,7 +52,7 @@ function setup(options: {
   );
   const stream = watched(botStreamFake({ publish: async () => undefined }));
   const access = {
-    findBot: vi.fn<BotModelAccessResolver['findBot']>(async () => bot as unknown as BotEntity),
+    findBot: vi.fn<BotModelAccessResolver['findBot']>(async () => bot),
   };
   const owners = {
     resolve: vi.fn<BotOwnerScopeResolver['resolve']>(async () =>
@@ -65,8 +62,8 @@ function setup(options: {
   const handler = new WakeOnCheckBackCommandHandler(
     turns,
     stream,
-    access as unknown as BotModelAccessResolver,
-    owners as unknown as BotOwnerScopeResolver,
+    botModelAccessResolverFake(access),
+    botOwnerScopeResolverFake(owners),
     new BotTurnMapper(),
   );
   const run = () => handler.execute(new WakeOnCheckBackCommand({ look: LOOK }));

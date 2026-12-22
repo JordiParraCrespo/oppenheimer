@@ -1,6 +1,7 @@
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RoleGrantPolicy } from '../../../application/role-grant.policy';
+import { roleGrantPolicyFake } from '../../../__tests__/roles-collaborators.spec-support';
+import { roleRepositoryFake } from '../../../__tests__/roles-ports.spec-support';
 import type { RoleRepositoryPort } from '../../../database/role.repository.port';
 import { RoleEntity } from '../../../domain/role.entity';
 import { RoleErrors } from '../../../domain/role.errors';
@@ -23,18 +24,15 @@ function makeRole(isSystem: boolean): RoleEntity {
 describe('DeleteRoleCommandHandler', () => {
   let service: DeleteRoleCommandHandler;
   let repo: Pick<RoleRepositoryPort, 'findOneById' | 'delete'>;
-  let policy: { assertCanModify: ReturnType<typeof vi.fn> };
+  let policy: ReturnType<typeof roleGrantPolicyFake>;
 
   beforeEach(() => {
     repo = {
       findOneById: vi.fn().mockResolvedValue(Some(makeRole(false))),
       delete: vi.fn().mockResolvedValue(true),
     };
-    policy = { assertCanModify: vi.fn().mockResolvedValue(undefined) };
-    service = new DeleteRoleCommandHandler(
-      repo as RoleRepositoryPort,
-      policy as unknown as RoleGrantPolicy,
-    );
+    policy = roleGrantPolicyFake({ assertCanModify: async () => undefined });
+    service = new DeleteRoleCommandHandler(roleRepositoryFake(repo), policy);
   });
 
   it("deletes nothing when the actor may not modify the role (another tenant's, or global)", async () => {

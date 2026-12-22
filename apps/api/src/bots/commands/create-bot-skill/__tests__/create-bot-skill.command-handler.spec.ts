@@ -2,6 +2,10 @@ import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { BOT_SKILLS_MAX } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
+import {
+  botRepositoryFake,
+  botSkillRepositoryFake,
+} from '../../../__tests__/bots-ports.spec-support';
 import { BotLookupResolver } from '../../../application/bot-lookup.resolver';
 import type { BotRepositoryPort } from '../../../database/bot.repository.port';
 import type { BotSkillRepositoryPort } from '../../../database/bot-skill.repository.port';
@@ -40,8 +44,8 @@ function setup(outcome: Awaited<ReturnType<BotSkillRepositoryPort['insert']>> = 
     insert: vi.fn<BotSkillRepositoryPort['insert']>(async () => outcome),
   } satisfies Pick<BotSkillRepositoryPort, 'insert'>;
   const handler = new CreateBotSkillCommandHandler(
-    new BotLookupResolver(bots as unknown as BotRepositoryPort),
-    skills as unknown as BotSkillRepositoryPort,
+    new BotLookupResolver(botRepositoryFake(bots)),
+    botSkillRepositoryFake(skills),
   );
   const add = (extra: Partial<ConstructorParameters<typeof CreateBotSkillCommand>[0]> = {}) =>
     handler.execute(

@@ -10,22 +10,25 @@
  * WebSocket (a dev server's hot reload) passes; and a host that is not a
  * preview gets nothing. The runner's half is `link_ports_test.go`.
  */
+
 import { createServer, type IncomingMessage, request, type Server } from 'node:http';
 import { connect, type Socket } from 'node:net';
-import type { ConfigService } from '@nestjs/config';
-import type { CacheService } from '@oppenheimer/backend-cache';
-import type { ProtocolMessage } from '@oppenheimer/shared/protocol';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ConfigService } from '@nestjs/config';
+import type { ProtocolMessage, RunnerCapability } from '@oppenheimer/shared/protocol';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket, WebSocketServer } from 'ws';
-import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-evaluator.port';
-import type {
-  AttachmentSink,
-  LinkRegistryPort,
-  RunnerLink,
-} from '../../links/application/link-registry.port';
+import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
+import { scopeResolverFake } from '../../__tests__/platform-fakes.spec-support';
+import { abilityFake, credentialOwnerFake } from '../../auth/__tests__/auth-ports.spec-support';
+import { flagEvaluatorFake } from '../../feature-flags/__tests__/feature-flags-ports.spec-support';
+import { hostAccessFake } from '../../hosts/__tests__/hosts-ports.spec-support';
+import { linkRegistryFake } from '../../links/__tests__/links-ports.spec-support';
+import type { AttachmentSink, RunnerLink } from '../../links/application/link-registry.port';
+import { workspaceLookupFake } from '../../organizations/__tests__/organizations-ports.spec-support';
+import { sessionLookupFake } from '../../sessions/__tests__/sessions-ports.spec-support';
 import type { AttachTicket } from '../../sessions/application/session-lookup.port';
 import { previewOrigin } from '../../sessions/domain/session-preview.policy';
-import type { BrowserAttachGateway } from '../infrastructure/browser-attach.gateway';
+import { BrowserAttachGateway } from '../infrastructure/browser-attach.gateway';
 import { PreviewProxyGateway } from '../infrastructure/preview-proxy.gateway';
 
 const BASE = 'http://preview.localhost:3011';
@@ -41,7 +44,7 @@ function bridgeLink(): RunnerLink & { opened: number } {
     hostId: 'host-1',
     runId: 'run-1',
     epoch: 1,
-    capabilities: ['port.forward'],
+    capabilities: ['port.forward'] satisfies RunnerCapability[],
     attachmentCount: 0,
     opened: 0,
     send(message: ProtocolMessage): boolean {
@@ -152,28 +155,39 @@ describe('preview proxy', () => {
     tickets = new Map();
     allowed = true;
     link = bridgeLink();
-    const settings: Record<string, string> = {
-      'relay.previewBaseUrl': BASE,
-      'app.frontendUrl': CONSOLE,
-      'app.betterAuthSecret': 'a-secret-for-the-preview-cookie',
-    };
+    const cache = memoryCacheFake();
+    cache.take.mockImplementation(async (key) => {
+      const claim = tickets.get(key.replace('attach:', ''));
+      tickets.delete(key.replace('attach:', ''));
+      return claim;
+    });
+    const attach = new BrowserAttachGateway(
+      memoryCacheFake(),
+      sessionLookupFake(),
+      linkRegistryFake(),
+      workspaceLookupFake(),
+      new ConfigService({}),
+      scopeResolverFake(),
+      hostAccessFake(),
+      credentialOwnerFake(),
+      abilityFake(),
+      flagEvaluatorFake(),
+    );
+    vi.spyOn(attach, 'authorize').mockImplementation(async () =>
+      allowed
+        ? { allowed: true, hostId: 'host-1' }
+        : { allowed: false, reason: 'forbidden', code: 4403 },
+    );
     gateway = new PreviewProxyGateway(
-      { get: (key: string) => settings[key] } as unknown as ConfigService,
-      {
-        take: async (key: string) => {
-          const claim = tickets.get(key.replace('attach:', ''));
-          tickets.delete(key.replace('attach:', ''));
-          return claim ?? null;
-        },
-      } as unknown as CacheService,
-      { find: () => link } as unknown as LinkRegistryPort,
-      { isEnabled: () => true } as unknown as FlagEvaluatorPort,
-      {
-        authorize: async () =>
-          allowed
-            ? { allowed: true, hostId: 'host-1' }
-            : { allowed: false, reason: 'forbidden', code: 4403 },
-      } as unknown as BrowserAttachGateway,
+      new ConfigService({
+        'relay.previewBaseUrl': BASE,
+        'app.frontendUrl': CONSOLE,
+        'app.betterAuthSecret': 'a-secret-for-the-preview-cookie',
+      }),
+      cache,
+      linkRegistryFake({ find: () => link }),
+      flagEvaluatorFake({ isEnabled: () => true }),
+      attach,
     );
     // Judged again every 50 ms here, rather than every minute.
     gateway.reauthorizeIntervalMs = 50;
