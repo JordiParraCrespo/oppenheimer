@@ -31,6 +31,11 @@ describe('loggedError', () => {
     ['a provider answer', new ProviderError(`400: <prompt>${PRIVATE}</prompt>`)],
     ['text that is not JSON', jsonFault(PRIVATE)],
     ['a wrapper repeating a database error', wrapped(databaseError('22P02', `bad "${PRIVATE}"`))],
+    [
+      'a wrapper cutting a long database error',
+      wrapped(databaseError('22P02', `bad "${PRIVATE}" ${'x'.repeat(900)}`), 500),
+    ],
+    ['a wrapper repeating a provider answer', wrapped(new ProviderError(`400: ${PRIVATE}`))],
   ])('keeps what %s quotes out of the message and the stack', (_name, error) => {
     expect(error.message).toContain(PRIVATE);
     expect(loggedError(error)).not.toContain(PRIVATE);
@@ -64,7 +69,19 @@ describe('loggedError', () => {
       },
     });
     expect(loggedError(broken)).toBe('unreadable error');
-    expect(() => loggedStack(Object.assign(new Error('x'), { message: 42 }))).not.toThrow();
+    const unreadable = Object.defineProperty(new Error('boom'), 'message', {
+      get: () => {
+        throw new Error('again');
+      },
+    });
+    for (const thrown of [unreadable, Object.create(null)]) {
+      expect(loggedError(thrown)).toBe('unreadable error');
+      expect(loggedStack(thrown)).toBe('unreadable error');
+    }
+  });
+
+  it('keeps a wrapper its own words when what it wraps needed no cleaning', () => {
+    expect(loggedError(wrapped(new Error('disk full')))).toBe('could not save: disk full');
   });
 
   it('bounds the message and the stack of a fault of any size', () => {
@@ -95,8 +112,8 @@ describe('boundLogText', () => {
   });
 });
 
-function wrapped(cause: Error): Error {
-  return new Error(cause.message, { cause });
+function wrapped(cause: Error, max = Number.POSITIVE_INFINITY): Error {
+  return new Error(`could not save: ${cause.message.slice(0, max)}`, { cause });
 }
 
 function jsonFault(text: string): Error {

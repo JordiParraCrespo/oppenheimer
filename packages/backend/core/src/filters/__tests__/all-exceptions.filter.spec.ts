@@ -407,6 +407,12 @@ describe('AllExceptionsFilter', () => {
       expect(stack).not.toContain('payroll for Ana');
     });
 
+    it('answers a request that failed on a value nothing can read', () => {
+      expect(logged(Object.create(null), { method: 'GET' })).toEqual([
+        [expect.objectContaining({ message: 'A request failed', status: 500 }), 'unreadable error'],
+      ]);
+    });
+
     it('carries the code of a curated 5xx, and no route when none matched', () => {
       const down: ErrorDefinition = { code: 'X_020', message: 'X is down', httpStatus: 503 };
       const [[record]] = logged(new AppError(down), { method: 'GET', originalUrl: '/api/x?t=1' });

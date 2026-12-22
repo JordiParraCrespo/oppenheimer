@@ -29,7 +29,7 @@ export const emailQueue = new Queue(QUEUE_NAMES.EMAIL, {
 // and would take the process down. The queue reconnects on its own, so log and
 // carry on.
 emailQueue.on('error', (error: Error) => {
-  new Logger('EmailQueue').warn(authFaultLog('Redis connection error', error.message));
+  new Logger('EmailQueue').warn(authFaultLog('Redis connection error', loggedError(error)));
 });
 
 /**

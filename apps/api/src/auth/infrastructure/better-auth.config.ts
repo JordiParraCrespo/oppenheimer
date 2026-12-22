@@ -2,6 +2,7 @@ import '@oppenheimer/env/load';
 import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { organizationSharedOptions, userAdditionalFields } from '@oppenheimer/auth';
+import { loggedError } from '@oppenheimer/backend-core';
 import {
   DEFAULT_OAUTH_SCOPES,
   DEVICE_ACCOUNTS_MAX,
@@ -76,7 +77,7 @@ const pool = new Pool({
 // Node treats that as an uncaught exception and takes the process down, even
 // though the pool recovers on its own by discarding the client.
 pool.on('error', (error: Error) => {
-  new Logger('BetterAuth').warn(authFaultLog('Idle database client dropped', error.message));
+  new Logger('BetterAuth').warn(authFaultLog('Idle database client dropped', loggedError(error)));
 });
 
 // The `email_delivery` capability, read the way `resolveCapabilities` reads
