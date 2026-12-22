@@ -1,6 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { emptyScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it } from 'vitest';
+import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
+import { hostVitalsFake } from '../../hosts/__tests__/hosts-ports.spec-support';
+import { AutomationRunEntity } from '../domain/automation-run.entity';
+import { SessionRunTarget } from '../infrastructure/session-run-target.adapter';
+import { sessionAutomation, sessionRevision } from './automation-rows.spec-support';
+import { automationRunRepositoryFake } from './automations-ports.spec-support';
 
 /**
  * The slot a run takes is reserved, not inferred from a count.
@@ -46,13 +53,62 @@ describe('reserving an automation run’s slot', () => {
     expect(repository).toContain(`WHERE "id" = $1 AND "outcome" = 'pending'`);
   });
 
-  it('honours a claim only while it is fresh, so a dead process frees its slot', () => {
-    const target = readFileSync(
-      fileURLToPath(new URL('../infrastructure/session-run-target.adapter.ts', import.meta.url)),
-      'utf8',
+  it('honours a claim only while it is fresh, so a dead process frees its slot', async () => {
+    const now = new Date('2028-02-29T00:01:00.000Z');
+    const runs = automationRunRepositoryFake({
+      countLiveForAutomation: async () => 0,
+      claimSlot: async () => false,
+    });
+    const target = new SessionRunTarget(runs, hostVitalsFake(), commandBusFake());
+    const automation = sessionAutomation({
+      target: {
+        kind: 'session',
+        projectId: 'project-1',
+        revision: { ...sessionRevision(), place: 'cursor', hostId: null, agent: 'cursor' },
+      },
+    });
+
+    const decision = await target.decide({
+      run: AutomationRunEntity.fire(
+        {
+          organizationId: 'org-1',
+          automationId: automation.id,
+          revisionId: 'revision-3',
+          triggerId: null,
+          cause: 'manual',
+          causeKey: 'manual:1',
+          causeSummary: { label: 'Nightly', text: '', eventType: 'manual' },
+          inboundEventId: null,
+          scheduledFor: null,
+          requestedByUserId: 'user-1',
+        },
+        now,
+      ),
+      automation,
+      scope: emptyScope('user-1', 'org-1'),
+      limits: {
+        maxRunsPerAutomationHour: 4,
+        maxRunsPerWorkspaceHour: 40,
+        liveRunsPerHost: 4,
+        overlap: 'skip',
+        staleTtlSeconds: 3_600,
+        missedGraceSeconds: 600,
+        maxRunSeconds: 3_600,
+        diskFloorBytes: 0,
+      },
+      event: null,
+      now,
+    });
+
+    // Two minutes back, over the leap day's midnight; the run limit an hour back.
+    expect(runs.claimSlot).toHaveBeenCalledWith(
+      expect.objectContaining({
+        claimFloor: new Date('2028-02-28T23:59:00.000Z'),
+        liveSince: new Date('2028-02-28T23:01:00.000Z'),
+        now,
+      }),
     );
-    expect(target).toContain('CLAIM_TTL_MS');
-    expect(target).toContain('claimFloor: new Date(now.getTime() - CLAIM_TTL_MS)');
+    expect(decision).toEqual({ kind: 'defer', until: new Date('2028-02-29T00:01:05.000Z') });
   });
 
   it('is namespaced per host, so other hosts dispatch in parallel', () => {

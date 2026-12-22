@@ -8,6 +8,7 @@ import type {
   BotTurnFailure,
   BotTurnStatus,
 } from '@oppenheimer/shared';
+import { Duration, Time } from '@oppenheimer/shared/time';
 
 /**
  * The bots' ledger: what a turn, a card or a goal leaves behind when it ends,
@@ -15,7 +16,7 @@ import type {
  * rules every writer of it shares; the tables are `1796627850050-AddBotLedger`'s.
  */
 
-const HOUR_MS = 3_600_000;
+const HOUR_MS = Duration.hours(1).toMilliseconds();
 
 /** The UTC hour a moment falls in: the ledger's buckets are hourly, as the sessions' meters are. */
 export function hourStartOf(at: Date): Date {
@@ -101,7 +102,9 @@ export function turnLedgerEntry(turn: LedgerTurn, now: Date): TurnLedgerEntry {
     automationRunId: automationRunIdOf(turn.sourceKey),
     startedAt: turn.startedAt,
     endedAt,
-    activeMs: turn.startedAt ? Math.max(0, endedAt.getTime() - turn.startedAt.getTime()) : 0,
+    activeMs: turn.startedAt
+      ? Math.max(0, Time.fromDate(endedAt).since(Time.fromDate(turn.startedAt)).toMilliseconds())
+      : 0,
     freshInputTokens: freshInputTokens(turn),
     outputTokens: turn.outputTokens,
     cacheReadTokens: turn.cacheReadTokens,

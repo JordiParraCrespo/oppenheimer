@@ -1,7 +1,6 @@
 import { missingScopes, type Scope } from '@oppenheimer/shared';
+import { Duration, Time } from '@oppenheimer/shared/time';
 import { allowlistWithin } from './ip-allowlist.policy';
-
-const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /**
  * The reach of the credential a token is minted with, when it is minted with
@@ -81,7 +80,7 @@ export function mintingRefusal(
 /** Whether a token of this lifetime (none: never expires) would outlive `end`. */
 function outlives(end: Date, expiresInDays: number | null | undefined, now: Date): boolean {
   if (expiresInDays == null) return true;
-  return now.getTime() + expiresInDays * MILLISECONDS_PER_DAY > end.getTime();
+  return Time.fromDate(now).add(Duration.days(expiresInDays)).isAfter(Time.fromDate(end));
 }
 
 /** No pin, or one outside the minting credential's; a credential with no pin reaches all. */

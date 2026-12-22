@@ -2,6 +2,7 @@ import {
   AUTOMATION_OVERLAP_POLICIES,
   type AutomationOverlapPolicy,
 } from '@oppenheimer/shared/automations';
+import { Duration } from '@oppenheimer/shared/time';
 
 /**
  * The three-level configuration: the tightest of the platform
@@ -65,17 +66,17 @@ export const DEFAULT_PLATFORM_LIMITS: PlatformLimits = {
     maxRunsPerWorkspaceHour: 100,
     liveRunsPerHost: 2,
     overlap: 'skip',
-    staleTtlSeconds: 60 * 60,
-    missedGraceSeconds: 15 * 60,
-    maxRunSeconds: 60 * 60,
+    staleTtlSeconds: Duration.hours(1).toSeconds(),
+    missedGraceSeconds: Duration.minutes(15).toSeconds(),
+    maxRunSeconds: Duration.hours(1).toSeconds(),
     diskFloorBytes: 5 * 1024 ** 3,
   },
   ceilings: {
     maxRunsPerAutomationHour: 60,
     maxRunsPerWorkspaceHour: 500,
     liveRunsPerHost: 20,
-    staleTtlSeconds: 24 * 60 * 60,
-    maxRunSeconds: 6 * 60 * 60,
+    staleTtlSeconds: Duration.days(1).toSeconds(),
+    maxRunSeconds: Duration.hours(6).toSeconds(),
   },
 };
 

@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CommandBus, type ICommand } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Duration, Time } from '@oppenheimer/backend-core';
 import { hostHeldBy } from '@oppenheimer/shared/automations';
 import type { HostVitalsPort } from '../../hosts/application/host-vitals.port';
 import { HOST_VITALS } from '../../hosts/hosts.di-tokens';
@@ -31,7 +31,7 @@ const CLAIM_LOST_DELAY_MS = 5_000;
  * double-booked, short enough that a process dying between the claim and the
  * session frees the slot without anything having to clean up.
  */
-const CLAIM_TTL_MS = 2 * 60_000;
+const CLAIM_TTL = Duration.minutes(2);
 
 /**
  * A run that starts a session where the automation runs: on its host,
@@ -62,7 +62,7 @@ export class SessionRunTarget implements AutomationRunTargetPort<RunSessionLaunc
     // The host whose slots and disk the session takes; none in the cloud.
     const hostId = hostHeldBy(sessionTargetOf(automation).revision);
     // A run live past the run limit is being stopped; it holds no place.
-    const liveSince = new Date(now.getTime() - limits.maxRunSeconds * 1000);
+    const liveSince = Time.fromDate(now).subtract(Duration.seconds(limits.maxRunSeconds)).toDate();
     const [otherLive, liveOnHost, freeDisk] = await Promise.all([
       this.runs.countLiveForAutomation(automation.id, run.id, liveSince),
       hostId ? this.runs.countLiveOnHost(hostId, run.id, liveSince) : 0,
@@ -75,7 +75,10 @@ export class SessionRunTarget implements AutomationRunTargetPort<RunSessionLaunc
     );
     if (verdict.kind === 'skip') return { kind: 'skip', reason: verdict.reason, pause: null };
     if (verdict.kind === 'defer') {
-      return { kind: 'defer', until: new Date(now.getTime() + verdict.delayMs) };
+      return {
+        kind: 'defer',
+        until: Time.fromDate(now).add(Duration.milliseconds(verdict.delayMs)).toDate(),
+      };
     }
 
     // The counts above are a moment old, and the queue dispatches four runs at
@@ -93,11 +96,14 @@ export class SessionRunTarget implements AutomationRunTargetPort<RunSessionLaunc
       liveSince,
       // A claim is only honoured while it is fresher than the run limit, so a
       // process that died between claiming and launching frees its slot.
-      claimFloor: new Date(now.getTime() - CLAIM_TTL_MS),
+      claimFloor: Time.fromDate(now).subtract(CLAIM_TTL).toDate(),
       now,
     });
     if (!claimed) {
-      return { kind: 'defer', until: new Date(now.getTime() + CLAIM_LOST_DELAY_MS) };
+      return {
+        kind: 'defer',
+        until: Time.fromDate(now).add(Duration.milliseconds(CLAIM_LOST_DELAY_MS)).toDate(),
+      };
     }
 
     return this.sessionOf(context);

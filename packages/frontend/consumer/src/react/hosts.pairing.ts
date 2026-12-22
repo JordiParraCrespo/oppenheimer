@@ -1,5 +1,6 @@
 'use client';
 
+import { Time } from '@oppenheimer/shared/time';
 import { useEffect, useState } from 'react';
 import type { HostEntity, HostPairing } from '../modules/hosts/host.entity';
 import { hostsKeys } from './hosts.keys';
@@ -70,7 +71,7 @@ export function useHostPairing(
   useEffect(() => {
     if (!pairing) return;
 
-    const remaining = pairing.expiresAt.getTime() - Date.now();
+    const remaining = Time.fromDate(pairing.expiresAt).since(Time.now()).toMilliseconds();
     if (remaining > MAX_TIMEOUT_MS) return;
     const timer = setTimeout(() => setExpiredId(pairing.id), Math.max(0, remaining));
     return () => clearTimeout(timer);
