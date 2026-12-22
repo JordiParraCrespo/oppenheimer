@@ -73,9 +73,9 @@ factory in the module's `__tests__/*.spec-support.ts` that takes the answers a
 test expects and throws from every other method
 (`projects/__tests__/project-repository.spec-support.ts`,
 `sessions/__tests__/session-repository.spec-support.ts`). A
-`Pick<Port, 'findOneById' | 'save'>` literal is typed too, but **nothing in CI
-compiles a spec** (the build leaves them out and Vitest strips types), so a
-drifted one is seen only in an editor or when the test calls the missing
+`Pick<Port, 'findOneById' | 'save'>` literal is typed too, but **CI does not
+compile the specs of `apps/api`**, nor of any backend package but `ddd` and
+`core` (the build leaves them out and Vitest strips types), so a drifted one is seen only in an editor or when the test calls the missing
 method. `as unknown as Port` is the shortcut much of the codebase uses, and it
 hides the drift from the editor too. Never `{} as Port` for a dependency the
 path exercises.
@@ -143,7 +143,8 @@ integration tier.
   stages its events, the loser answers that it lost and stages nothing.
 - Builders are local to the spec and derived from production types
   (`Partial<Parameters<typeof WorkSessionEntity.request>[0]>`), so a signature
-  change shows in the editor; CI does not compile specs. No shared mock bags.
+  change shows in the editor (CI compiles few specs, see above). No shared
+  mock bags.
 - Test names are sentences about behavior ("refuses a second repository with
   SESSIONS_010 and writes nothing"), not method names.
 - No test-only production seams: an export, flag or constructor parameter that

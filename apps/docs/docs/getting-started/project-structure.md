@@ -54,7 +54,7 @@ oppenheimer/
 
 ```
 packages/tsconfig         → all apps and packages (tsconfig extends)
-packages/shared           → every app but docs, auth, http-client, backend/core and authz, frontend/*
+packages/shared           → every app but docs, auth, http-client, backend/core and authz, frontend/{core,consumer,web,mobile}
 packages/backend/ddd      → api, backend/core, backend/error-reporting
 packages/backend/authz    → api
 packages/backend/engine   → backend/agents
@@ -63,11 +63,11 @@ packages/http-client      → cli, mcp
 packages/backend/core     → api, other backend packages
 packages/backend/email    → api
 packages/backend/cache    → api
-packages/backend/llm      → api
+packages/backend/llm      → api, backend/agents
 packages/backend/agents   → api
 packages/backend/storage  → api
-packages/translations     → web, api (email copy)
-packages/frontend/design-system/web    → web, web-showcase, frontend/web
+packages/translations     → api (email copy), web, mobile, extension, frontend/{web,mobile}
+packages/frontend/design-system/web    → web, web-showcase, extension, frontend/web
 packages/frontend/api-client  → frontend/core, frontend/consumer
 packages/frontend/core        → every frontend package and app
 packages/frontend/consumer    → web, mobile

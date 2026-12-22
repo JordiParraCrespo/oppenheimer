@@ -9,7 +9,7 @@ and after the architecture refactor. How to work inside the contract is
 | Before | `04cacce07` | the last commit before the refactor, with 38 known exceptions |
 | After | `d031e7219` | `api-arch-refactor`, with the refactor's pull requests up to #1461 merged |
 
-Every number below comes from a command at [the end of this
+The numbers below come from the commands at [the end of this
 page](#how-to-measure). This is a snapshot: it is refreshed when the remaining
 workflows merge.
 
@@ -148,6 +148,17 @@ documentation only.
 9. **`scripts/evals/README.md` says `writeReport` records a green eval.**
    Importing `bot-turn.ts` does. The file is outside this change's paths.
 
+10. **A forged inbox cursor answers a 500.** `inbox-report-cursor.policy.ts`
+    builds its cursor without `key: isPrintedTimestamptz`, so a key that is no
+    instant reaches Postgres's cast instead of being refused with a 400.
+11. **`oppctl restore` cannot undo a completed deploy's migration.** It
+    restarts the current release, which migrates the restored database again;
+    `deploy/dev/README.md` offers it for that case.
+12. **Four files outside this change's paths describe a persistence deny-list
+    that no longer exists**: `packages/frontend/core/AGENTS.md`,
+    `packages/frontend/mobile/{README,ARCHITECTURE}.md` and
+    `apps/web/ARCHITECTURE.md`. The `scaffold-feature` skill does too.
+
 ## How to measure
 
 From the repository root, on the commit you want to measure. For the before
@@ -182,6 +193,10 @@ prod | xargs grep -o 'new Date()' | wc -l
 prod | xargs grep -l '@oppenheimer/math' | wc -l
 prod | xargs grep -hE '^\s*@OnEvent\(' | wc -l
 prod | xargs grep -hA1 -E '^\s*@OnEvent\(' | grep -c suppressErrors
+
+ls $A/*/domain/*.errors.ts | cut -d/ -f4 | sort -u | wc -l
+prod | xargs grep -nE 'new (NotFound|Forbidden|Unauthorized|BadRequest|Conflict|Http)Exception\(' | wc -l
+node -p "require('./apps/api/.dependency-cruiser.cjs').forbidden.length"   # needs pnpm install
 
 # Tests, and duplication
 find $A -name '*.spec.ts' | xargs grep -hE 'as unknown as \w+Port\b' | wc -l

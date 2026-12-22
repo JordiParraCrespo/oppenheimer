@@ -89,7 +89,9 @@ declares no scope.
 ### Authorization
 
 Roles decide what a person may do (`@CheckPolicies`), scopes what a credential
-may do (`@RequireScopes`); a route declares both:
+may do (`@RequireScopes`). A route declares both. One that needs no role says
+so with `@NoPolicy('<why>')`, and one with no scope is reachable from a browser
+session only:
 
 ```typescript
 @UseGuards(ApiAuthGuard, PoliciesGuard)

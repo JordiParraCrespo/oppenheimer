@@ -5,10 +5,11 @@ title: Error reference
 
 # Error reference
 
-Every error the Oppenheimer API answers with is an **RFC 7807 problem document**
+Every error from the API's `/api/v1` routes is an **RFC 7807 problem document**
 ([Problem Details for HTTP APIs](https://datatracker.ietf.org/doc/html/rfc7807))
-served as `application/problem+json`. The one exception is `GET /ready`, whose
-`503` is the readiness report itself:
+served as `application/problem+json`. Two things answer otherwise: Better
+Auth's routes under `/api/auth/*`, which have their own JSON body, and
+`GET /ready`, whose `503` is the readiness report itself:
 
 ```json
 {

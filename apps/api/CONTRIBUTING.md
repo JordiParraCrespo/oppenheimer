@@ -177,7 +177,7 @@ and its summary cannot disagree about what a filter means.
 
 | You have | Use | Copy |
 | --- | --- | --- |
-| rows ordered by time that keep arriving | a keyset page: `keysetAfter` and `keysetPage` on a unique `(key, id)` | [`inbox-report.repository.ts`](./src/inbox/database/inbox-report.repository.ts) with [`inbox-report-cursor.policy.ts`](./src/inbox/domain/inbox-report-cursor.policy.ts) |
+| rows ordered by time that keep arriving | a keyset page: `keysetAfter` and `keysetPage` on a unique `(key, id)` | [`project.repository.ts`](./src/projects/database/project.repository.ts) with [`project-list-cursor.policy.ts`](./src/projects/domain/project-list-cursor.policy.ts) |
 | a stable order and a total the reader shows | an offset page: `paginationSchema`, `Paginated<T>`, `toPageMeta` | [`find-users/`](./src/users/queries/find-users/) |
 | a list something keeps small on write | a bare array with a `// Bounded: <why>` line among the route's decorators | [`find-bot-skills.http.controller.ts`](./src/bots/queries/find-bot-skills/find-bot-skills.http.controller.ts) |
 
@@ -237,7 +237,8 @@ events to stage. A write of several statements that may carry none uses
 > No check looks for a bare `save` on an existing row.
 > **Status:** partial. `HostRepository` is the only caller of the shared
 > `writeVersioned`; `automations`, `tasks` and the bots' follow-ups version
-> their rows with their own SQL, and most of the rest still use `save`.
+> their rows with their own SQL, most others write targeted SQL, and about
+> nine (roles, users, API tokens, feature flags…) still use a blind `save`.
 > `TypeOrmRepositoryBase.saveIf` and `saveVersioned` exist and no API
 > repository calls them. **Pending:** REF-073 owns the SQL.
 > Rules: [`nestjs-architecture.md`](../../.agents/rules/nestjs-architecture.md)
@@ -316,7 +317,7 @@ sequenceDiagram
 
 | You owe | Stage with | Retries belong to |
 | --- | --- | --- |
-| a reaction other modules may add to | the aggregate's event, `stageEvents` | the outbox: 8 attempts, from 5 s up to 15 min apart |
+| a reaction other modules may add to | the aggregate's event, `stageEvents` | the outbox: 8 attempts, from 5 s up to about 5 min apart, about 10 min in all |
 | one piece of work on a queue | `stageJob` | the queue's own options once it is added |
 
 Rules that are easy to miss:
@@ -400,8 +401,9 @@ No CI step notices when you forget.
 > [`openapi-document.spec.ts`](./src/__tests__/openapi-document.spec.ts).
 > **Status:** mapper limits shipped with no exceptions. Four controllers still
 > build a response themselves (three GitHub token routes, the Telegram owner
-> link). Commands answer an id, except `create-project` and
-> `archive-project`, which answer the entity. **Pending:** REF-061 owns the
+> link). Most commands answer an id; four answer an entity (create,
+> update and archive a project, react to a bot message) and a few a result
+> object. Do not copy those. **Pending:** REF-061 owns the
 > four response DTOs, REF-062 the generated clients, REF-067 Zod.
 
 ## 8. Errors
@@ -657,7 +659,7 @@ takes the answers a test expects; any other method throws
 const projects = projectRepositoryFake({ findOneById: async () => Some(project) });
 ```
 
-This matters more than usual here because **nothing in CI type-checks a spec**:
+This matters more than usual here because **nothing in CI type-checks an API spec**:
 the build excludes them and Vitest strips types. `{} as unknown as FooPort`
 keeps passing after the port changes, and so does a `Pick<…>` literal. Compile
 the one you are writing in your editor. A fake of `manager.query` answers in
@@ -755,10 +757,16 @@ flowchart LR
 | --- | --- | --- |
 | a bad change, not urgent | revert the pull request; the merge deploys as usual where deploys are on | migrations that have already run stay |
 | a bad release on the dev server | `sudo -u deploy oppctl rollback`: the previous images and config | the schema and `api.env` stay as they are |
-| the previous release cannot read the new schema | `oppctl restore`, from the dump taken before the deploy | everything written since the dump is lost |
+| a deploy failed its health check after migrating, and the previous release cannot read the new schema | `oppctl restore`, from the dump taken before the deploy | everything written since the dump is lost |
+| the same, after a deploy that completed | fix forward | — |
 | a feature behind a flag | turn the flag off | rows it has already written stay |
 | a bad migration on your own database | `pnpm --filter @oppenheimer/api migration:revert` | — |
 | a stuck outbox row | read its `reason` and `lastError`; `failed` rows are kept for this | — |
+
+`oppctl restore` restarts the *current* release, and an API runs its pending
+migrations at boot. After a completed deploy the current release is the new
+one, so restoring the dump loses the writes and brings the new schema straight
+back.
 
 A deploy that fails its health check goes back to the previous release on its
 own. The commands and their checks are in
@@ -766,7 +774,7 @@ own. The commands and their checks are in
 
 So plan it before you merge: say in the pull request how to undo the change,
 and keep the schema readable by the release before. A change that rewrites
-stored data has no rollback but the dump; put it in a pull request of its own.
+stored data has no clean rollback; put it in a pull request of its own.
 
 > **Enforced by** nothing before the deploy. A reviewer asks "what happens if
 > we roll back an hour after this?"
@@ -786,9 +794,11 @@ stored data has no rollback but the dump; put it in a pull request of its own.
 | migrations: names, `down()`, `timestamptz`, indexes | `migration-timestamps.spec.ts`, `schema.integration.spec.ts` | a list in the spec |
 | prompts current, used and out of strings | `prompt-files.spec.ts`, `pnpm check:prompt-strings` | `LEDGER` in [`check-prompt-strings.mjs`](../../scripts/check-prompt-strings.mjs) |
 
-An entry in a ledger names a known breach and its reason; an entry that no
-longer matches fails too, so a ledger only shrinks. Adding one deserves the
-scrutiny of deleting the rule.
+An entry in a ledger names a known breach and its reason. Adding one deserves
+the scrutiny of deleting the rule. An entry that no longer matches fails in
+the structure check, the module graph and the prompt-strings check, so those
+only shrink. The dependency-cruiser entries and the public-API `ALLOWED` list
+have no such check: remove a dead one yourself.
 
 **Nothing catches these. Look for them in review:**
 
