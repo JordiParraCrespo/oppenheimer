@@ -156,14 +156,11 @@ function setup(count: number, table: ReturnType<typeof storedTable>) {
       readCredential: vi.fn().mockResolvedValue({ bucket: 'b', token: 't', cacheScope: 'c' }),
     } as unknown as GithubAccessResolver,
   );
-  const listings = new PullRequestListingResolver(
-    {
-      get: async (key: string) => cache.get(key) ?? null,
-      set: async (key: string, value: unknown) => void cache.set(key, value),
-    } as unknown as CacheService,
-    source,
-    { fill } as unknown as PullRequestSnapshotResolver,
-  );
+  const listings = new PullRequestListingResolver(source, {
+    fill,
+    kept: async (keys: string[]) => keys.map((key) => cache.get(key)),
+    keep: async (key: string, value: unknown) => void cache.set(key, value),
+  } as unknown as PullRequestSnapshotResolver);
   const watches = {
     readerForSystem: vi.fn().mockResolvedValue({
       userId: 'user-1',

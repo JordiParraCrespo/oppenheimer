@@ -24,7 +24,7 @@ describe('RedisThrottlerStorage', () => {
     expect(redis.defineCommand).toHaveBeenCalledTimes(1);
     expect(redis.defineCommand).toHaveBeenCalledWith(
       'throttleIncrement',
-      expect.objectContaining({ numberOfKeys: 1, lua: expect.stringContaining("'INCR'") }),
+      expect.objectContaining({ numberOfKeys: 2, lua: expect.stringContaining("'INCR'") }),
     );
   });
 
@@ -36,6 +36,7 @@ describe('RedisThrottlerStorage', () => {
 
     expect(redis.throttleIncrement).toHaveBeenCalledWith(
       'throttle:default:user:ana',
+      'throttle:default:user:ana:blocked',
       60_000,
       60_000,
       100,
