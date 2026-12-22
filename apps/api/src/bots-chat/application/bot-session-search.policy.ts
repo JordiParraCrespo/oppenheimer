@@ -1,8 +1,8 @@
 import type { SessionSearchMatch } from '../../sessions/database/work-session.repository.port';
 import { SESSION_NAME_HIT } from '../../sessions/domain/session-search.policy';
-import { SESSION_GROUP_PHRASES } from '../bot-session-tool.mapper';
 import { searchWords, snippetAround } from '../domain/bot-chat-search.policy';
 import { promptText } from '../domain/bot-prompt-text.policy';
+import { SESSION_GROUP_PHRASES } from '../domain/bot-session-group.policy';
 import { fenceUntrusted, formatToolTime } from '../domain/bot-tool-text.policy';
 
 /**

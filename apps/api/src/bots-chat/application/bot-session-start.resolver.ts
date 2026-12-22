@@ -12,14 +12,7 @@ import { LinkTaskSessionCommand } from '../../tasks/commands/link-task-session/l
 import type { TaskEntity } from '../../tasks/domain/task.entity';
 import { FindTaskQuery } from '../../tasks/queries/find-task/find-task.query';
 import { botActor } from '../bot-plan-tool.mapper';
-import {
-  planSession,
-  type StartSessionInput,
-  sessionHostId,
-  sessionLaunchRefusal,
-  sessionPlaceRefusal,
-  sessionSummary,
-} from '../bot-session-tool.mapper';
+import { sessionSummary } from '../bot-session-tool.mapper';
 import { BOT_APPROVAL_SUMMARY_MAX } from '../domain/bot-approval.entity';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import { idempotencyKeyOf } from '../domain/bot-tool-idempotency.policy';
@@ -42,6 +35,13 @@ import {
   type StartCloudSessionInput,
 } from './bot-cloud-session.policy';
 import { BotSessionLinkResolver } from './bot-session-link.resolver';
+import {
+  planSession,
+  type StartSessionInput,
+  sessionHostId,
+  sessionLaunchRefusal,
+  sessionPlaceRefusal,
+} from './bot-session-plan.policy';
 import { BotSessionWaitResolver } from './bot-session-wait.resolver';
 import { BotSessionWatchResolver } from './bot-session-watch.resolver';
 import { type BotToolCallContext, BotToolRefusal, describeToolFailure } from './bot-tool.factory';

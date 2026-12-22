@@ -2,11 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import type { WorkSessionEntity } from '../../sessions/domain/work-session.entity';
 import { FindSessionQuery } from '../../sessions/queries/find-session/find-session.query';
-import { waitViewOf } from '../bot-session-tool.mapper';
 import {
   BOT_SESSION_WAIT_POLL_MS,
   sessionWaitAnswer,
   sessionWaitOutcome,
+  waitViewOf,
 } from '../domain/bot-session-wait.policy';
 import { cloudLinkOf } from './bot-cloud-session.policy';
 import type { BotToolCallContext } from './bot-tool.factory';

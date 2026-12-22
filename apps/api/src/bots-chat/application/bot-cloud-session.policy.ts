@@ -18,18 +18,18 @@ import {
 } from '@oppenheimer/shared/agents';
 import type { ProjectEntity } from '../../projects/domain/project.entity';
 import type { WorkSessionEntity } from '../../sessions/domain/work-session.entity';
+import { promptText } from '../domain/bot-prompt-text.policy';
+import { launchPhrase, planBotSessionLaunch } from '../domain/bot-session-launch.policy';
+import { BOT_TOOL_PLACES } from '../domain/bot-tool-permission.policy';
+import { clippedForCard } from '../domain/bot-tool-text.policy';
 import {
-  clippedTask,
   invalidBodyRefusal,
   pickRepository,
   repositoryOf,
   type StartSessionInput,
   sessionHostId,
   sessionPlaceRefusal,
-} from '../bot-session-tool.mapper';
-import { promptText } from '../domain/bot-prompt-text.policy';
-import { launchPhrase, planBotSessionLaunch } from '../domain/bot-session-launch.policy';
-import { BOT_TOOL_PLACES } from '../domain/bot-tool-permission.policy';
+} from './bot-session-plan.policy';
 
 /**
  * `sessions_start` in the cloud, decided in one place: which cloud a call names,
@@ -281,7 +281,7 @@ export function cloudSessionSummary(
   hostName: string | null,
 ): string {
   const place = cloudSessionPlace(input, project, hostName);
-  return `Start a ${place.label} cloud session${fromHost(place.host)} in ${place.repository}${keyPhrase(place, place.model === null ? [] : [place.model])}${launchOnCard(input)}: ${clippedTask(input.task)}`;
+  return `Start a ${place.label} cloud session${fromHost(place.host)} in ${place.repository}${keyPhrase(place, place.model === null ? [] : [place.model])}${launchOnCard(input)}: ${clippedForCard(input.task)}`;
 }
 
 /**

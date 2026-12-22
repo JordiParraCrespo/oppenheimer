@@ -410,12 +410,6 @@ const LEDGER = [
       'the message and the jsonb shapes it carries (mail drafts, subagent runs, images), each narrowed from unknown; the jsonb readers can move beside the entity',
   },
   {
-    path: 'apps/api/src/bots-chat/bot-session-tool.mapper.ts',
-    kind: 'mapper-over-cap',
-    reason:
-      "plans a session from the bot's input and words the session for the bot; `planSession` and the decision answers are rules that want a policy",
-  },
-  {
     path: 'apps/api/src/github/commands/add-github-token/add-github-token.http.controller.ts',
     kind: 'response-dto-outside-mapper',
     reason:

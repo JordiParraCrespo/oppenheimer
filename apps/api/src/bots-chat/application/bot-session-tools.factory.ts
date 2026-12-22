@@ -13,20 +13,18 @@ import { StopSessionCommand } from '../../sessions/commands/stop-session/stop-se
 import type { SessionCommandResult } from '../../sessions/domain/session-command.types';
 import type { WorkSessionEntity } from '../../sessions/domain/work-session.entity';
 import { FindSessionQuery } from '../../sessions/queries/find-session/find-session.query';
+import { closeSummary, promptSummary } from '../bot-session-tool.mapper';
+import { promptText } from '../domain/bot-prompt-text.policy';
+import { type SessionActionVerb, sessionActionAnswer } from '../domain/bot-session-action.policy';
 import {
-  closeSummary,
+  answerNeedsPerson,
   decisionAnswerOf,
   decisionAnswerSummary,
-  promptSummary,
-  readAfterHint,
-  type SessionActionVerb,
-  sentTurnOf,
-  sessionActionAnswer,
-} from '../bot-session-tool.mapper';
-import { promptText } from '../domain/bot-prompt-text.policy';
-import { answerNeedsPerson, SESSION_UNBLOCK_RULE } from '../domain/bot-session-decision.policy';
+  SESSION_UNBLOCK_RULE,
+} from '../domain/bot-session-decision.policy';
 import { modelChoicesByAgent } from '../domain/bot-session-launch.policy';
 import { botSessionRefusal } from '../domain/bot-session-ownership.policy';
+import { readAfterHint, sentTurnOf } from '../domain/bot-session-prompt.policy';
 import {
   CLOUD_SESSION_AGENTS,
   CLOUD_SESSION_PERMISSIONS,

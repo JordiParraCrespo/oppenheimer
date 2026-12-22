@@ -33,9 +33,10 @@ import { FindSessionEventsQuery } from '../../sessions/queries/find-session-even
 import { FindSessionTranscriptQuery } from '../../sessions/queries/find-session-transcript/find-session-transcript.query';
 import { FindSessionsQuery } from '../../sessions/queries/find-sessions/find-sessions.query';
 import { SearchSessionsQuery } from '../../sessions/queries/search-sessions/search-sessions.query';
-import { describeDecision, groupScanOf, SESSION_GROUP_PHRASES } from '../bot-session-tool.mapper';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import { describeSessionActivity } from '../domain/bot-session-activity.policy';
+import { describeDecision } from '../domain/bot-session-decision.policy';
+import { groupScanOf, SESSION_GROUP_PHRASES } from '../domain/bot-session-group.policy';
 import {
   SESSION_READ_BUDGET_KEY,
   SESSION_READ_CHARS_PER_TURN,

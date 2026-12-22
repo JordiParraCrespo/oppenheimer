@@ -38,6 +38,14 @@ export interface SessionWaitView {
   latestTurn: { seq: number; state: string } | null;
 }
 
+/** A session as `wait_for_session` reads it: closed or not, and its latest task. */
+export function waitViewOf(session: {
+  isResolved: boolean;
+  latestTurn: { seq: number; state: string } | null;
+}): SessionWaitView {
+  return { resolved: session.isResolved, latestTurn: session.latestTurn };
+}
+
 /** Whether the session has settled: resolved, or its current task in a state a watch wakes for. */
 export function sessionWaitOutcome(session: SessionWaitView): SessionWaitOutcome {
   if (session.resolved) {
