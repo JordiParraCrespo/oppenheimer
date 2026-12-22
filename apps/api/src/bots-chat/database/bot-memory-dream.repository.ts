@@ -17,6 +17,10 @@ export const DREAM_BOT_MEMORY_JOB = 'dream-bot-memory';
 /** The skill curator's job, on the same queue: the dream's second half. */
 export const CURATE_BOT_SKILLS_JOB = 'curate-bot-skills';
 
+/** The bot's last curation is `$3` milliseconds old, or it never had one. */
+const CURATION_DUE = `("skillsCuratedAt" IS NULL
+  OR "skillsCuratedAt" <= now() - make_interval(secs => $3::double precision / 1000))`;
+
 /** How long a Tidy now reads as under way without its job settling it: a lost job does not hold the row. */
 const PENDING_FOR = '10 minutes';
 
@@ -145,6 +149,15 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
     });
   }
 
+  async isCurationDue(organizationId: string, botId: string, intervalMs: number): Promise<boolean> {
+    // UQ_bot_organization_id.
+    const due: unknown[] = await this.dataSource.query(
+      `SELECT 1 FROM bot WHERE "organizationId" = $1 AND id = $2 AND ${CURATION_DUE}`,
+      [organizationId, botId, intervalMs],
+    );
+    return due.length > 0;
+  }
+
   async stageCuration(
     organizationId: string,
     botId: string,
@@ -157,8 +170,7 @@ export class BotMemoryDreamRepository implements BotMemoryDreamRepositoryPort {
       const [claimed]: [unknown[], number] = await manager.query(
         `UPDATE bot SET "skillsCuratedAt" = now()
           WHERE "organizationId" = $1 AND id = $2
-            AND ("skillsCuratedAt" IS NULL
-              OR "skillsCuratedAt" <= now() - make_interval(secs => $3::double precision / 1000))
+            AND ${CURATION_DUE}
          RETURNING 1`,
         [organizationId, botId, timing.intervalMs],
       );

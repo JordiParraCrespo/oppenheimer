@@ -160,6 +160,18 @@ export class BotApprovalRepository
     return records.map((record) => this.mapper.toDomain(record));
   }
 
+  async findPendingBotIds(scope: AccessScope): Promise<string[]> {
+    // IDX_bot_approval_org_status, read backwards; UQ_bot_approval_pending: one
+    // pending card per bot at most.
+    const rows: { botId: string }[] = await this.scopedQuery(scope)
+      .select('approval.botId', 'botId')
+      .andWhere(`approval.status = 'pending'`)
+      .orderBy('approval.createdAt', 'DESC')
+      .addOrderBy('approval.id', 'DESC')
+      .getRawMany();
+    return rows.map((row) => row.botId);
+  }
+
   saveTransition(
     approval: BotApprovalEntity,
     effects: BotApprovalEffects = {},
