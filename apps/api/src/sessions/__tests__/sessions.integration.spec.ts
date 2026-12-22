@@ -1667,6 +1667,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
         await first.commitTransaction();
         await expect(second).resolves.toMatchObject({ created: true });
       } finally {
+        if (first.isTransactionActive) await first.rollbackTransaction();
         await first.release();
       }
     });

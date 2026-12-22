@@ -22,7 +22,12 @@ export interface RunTargetContext {
 export type RunTargetDecision<TInput> =
   | { kind: 'skip'; reason: AutomationSkipReason; pause: AutomationPausedReason | null }
   | { kind: 'defer'; until: Date }
-  | { kind: 'launch'; input: TInput };
+  | {
+      kind: 'launch';
+      input: TInput;
+      /** The revision `input` was read off, which the run records. */
+      revisionId: string;
+    };
 
 /**
  * How a run of one kind of automation is carried out. The dispatcher runs the

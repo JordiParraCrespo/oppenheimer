@@ -118,9 +118,11 @@ export interface AutomationRunRepositoryPort {
    * is none. Counts and writes under one lock, so concurrent dispatches cannot
    * all pass the same count — see the adapter. A run whose session holds no
    * place on a host (one in the cloud) passes `null`: only the automation's
-   * own overlap is counted, under a lock of the automation's.
+   * own overlap is counted, under a lock of the automation's. The claim also
+   * records the revision the run is about to launch.
    */
   claimSlot(params: {
+    revisionId: string;
     runId: string;
     automationId: string;
     hostId: string | null;

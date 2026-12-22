@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CommandBus, type ICommand } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
-import { hostHeldBy } from '@oppenheimer/shared/automations';
+import { hostHeldBy, isVendorPlace } from '@oppenheimer/shared/automations';
 import type { HostVitalsPort } from '../../hosts/application/host-vitals.port';
 import { HOST_VITALS } from '../../hosts/hosts.di-tokens';
 import type { SessionCommandResult } from '../../sessions/domain/session-command.types';
@@ -12,8 +12,10 @@ import type {
 } from '../application/automation-run-target.port';
 import { toLaunchCommand, toSessionLaunch } from '../application/run-session-launch.factory';
 import { sessionTargetOf } from '../application/session-target.policy';
-import { AUTOMATION_RUN_REPOSITORY } from '../automations.di-tokens';
+import { AUTOMATION_REPOSITORY, AUTOMATION_RUN_REPOSITORY } from '../automations.di-tokens';
+import type { AutomationRepositoryPort } from '../database/automation.repository.port';
 import type { AutomationRunRepositoryPort } from '../database/automation-run.repository.port';
+import type { AutomationEntity } from '../domain/automation.entity';
 import type { RunDispatchRef, RunSessionLaunch } from '../domain/automation.types';
 import { capacityGuard, diskGuard, firstRefusal, overlapGuard } from '../domain/fire-guard.policy';
 import { composeRunPrompt, runCheckout } from '../domain/run-launch.policy';
@@ -44,6 +46,10 @@ const CLAIM_TTL_MS = 2 * 60_000;
  * run's id, so a job the queue runs twice — or a crash between the create
  * and the run's write — finds the session already made instead of making a
  * second.
+ *
+ * A vendor's agent may be running though its answer never came, so a run that
+ * already asked a vendor is launched again as it was then: an automation
+ * edited or moved to a host in between changes the next run, not this one.
  */
 @Injectable()
 export class SessionRunTarget implements AutomationRunTargetPort<RunSessionLaunch> {
@@ -52,13 +58,16 @@ export class SessionRunTarget implements AutomationRunTargetPort<RunSessionLaunc
   constructor(
     @Inject(AUTOMATION_RUN_REPOSITORY)
     private readonly runs: AutomationRunRepositoryPort,
+    @Inject(AUTOMATION_REPOSITORY)
+    private readonly automations: AutomationRepositoryPort,
     @Inject(HOST_VITALS)
     private readonly vitals: HostVitalsPort,
     private readonly commandBus: CommandBus,
   ) {}
 
   async decide(context: RunTargetContext): Promise<RunTargetDecision<RunSessionLaunch>> {
-    const { run, automation, limits, now } = context;
+    const { run, limits, now } = context;
+    const automation = await this.toLaunch(context);
     // The host whose slots and disk the session takes; none in the cloud.
     const hostId = hostHeldBy(sessionTargetOf(automation).revision);
     // A run live past the run limit is being stopped; it holds no place.
@@ -87,6 +96,7 @@ export class SessionRunTarget implements AutomationRunTargetPort<RunSessionLaunc
     const claimed = await this.runs.claimSlot({
       runId: run.id,
       automationId: automation.id,
+      revisionId: automation.revision.id,
       hostId,
       liveRunsPerHost: limits.liveRunsPerHost,
       overlap: limits.overlap,
@@ -100,7 +110,7 @@ export class SessionRunTarget implements AutomationRunTargetPort<RunSessionLaunc
       return { kind: 'defer', until: new Date(now.getTime() + CLAIM_LOST_DELAY_MS) };
     }
 
-    return this.sessionOf(context);
+    return this.sessionOf(automation, context.event);
   }
 
   async launch(context: RunTargetContext, launch: RunSessionLaunch): Promise<RunDispatchRef> {
@@ -120,15 +130,26 @@ export class SessionRunTarget implements AutomationRunTargetPort<RunSessionLaunc
     return runRefusalOf(error instanceof AppError ? error.code : undefined);
   }
 
+  /** The automation as this run launches it: as it is now, unless a vendor was already asked. */
+  private async toLaunch({ run, automation }: RunTargetContext): Promise<AutomationEntity> {
+    const claimed = await this.automations.findOneClaimedByRunForSystem(run.id);
+    if (claimed.isNone()) return automation;
+    const earlier = claimed.unwrap();
+    return isVendorPlace(sessionTargetOf(earlier).revision.place) ? earlier : automation;
+  }
+
   /** The session a run that passed every guard starts, or why it cannot. */
-  private sessionOf(context: RunTargetContext): RunTargetDecision<RunSessionLaunch> {
-    const { automation, event } = context;
+  private sessionOf(
+    automation: AutomationEntity,
+    event: RunTargetContext['event'],
+  ): RunTargetDecision<RunSessionLaunch> {
     const { revision } = sessionTargetOf(automation);
     const prompt = composeRunPrompt(revision.prompt, event);
     if (prompt === null) return { kind: 'skip', reason: 'not_launchable', pause: null };
     try {
       return {
         kind: 'launch',
+        revisionId: revision.id,
         input: toSessionLaunch(automation, runCheckout(revision.repositories, event), prompt),
       };
     } catch (error) {

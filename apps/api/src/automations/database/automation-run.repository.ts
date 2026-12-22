@@ -511,6 +511,7 @@ export class AutomationRunRepository
    * update.
    */
   async claimSlot(params: {
+    revisionId: string;
     runId: string;
     automationId: string;
     hostId: string | null;
@@ -540,9 +541,9 @@ export class AutomationRunRepository
       if (Number(counts.host) >= params.liveRunsPerHost) return false;
 
       const [, affected]: [unknown[], number] = await manager.query(
-        `UPDATE "automation_run" SET "claimedAt" = $2, "updatedAt" = now()
+        `UPDATE "automation_run" SET "claimedAt" = $2, "revisionId" = $3, "updatedAt" = now()
           WHERE "id" = $1 AND "outcome" = 'pending'`,
-        [params.runId, params.now],
+        [params.runId, params.now, params.revisionId],
       );
       return affected > 0;
     });

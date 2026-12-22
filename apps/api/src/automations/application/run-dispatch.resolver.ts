@@ -20,6 +20,7 @@ export type DispatchDecision =
   | {
       kind: 'launch';
       target: AutomationRunTargetKind;
+      revisionId: string;
       /** The target's launch, bound to what it decided to launch. */
       launch: () => Promise<RunDispatchRef>;
       /** What an error thrown by `launch` means for the run, in the target's terms. */
@@ -96,6 +97,7 @@ async function decideWith<TInput>(
   return {
     kind: 'launch',
     target: target.kind,
+    revisionId: decision.revisionId,
     launch: () => target.launch(context, decision.input),
     refusalOf: (error) => target.refusalOf(error),
   };

@@ -83,7 +83,11 @@ function stubTarget(
   return {
     kind: 'session',
     decide: vi.fn(
-      async (): Promise<RunTargetDecision<string>> => ({ kind: 'launch', input: 'the input' }),
+      async (): Promise<RunTargetDecision<string>> => ({
+        kind: 'launch',
+        input: 'the input',
+        revisionId: 'r-launched',
+      }),
     ),
     launch: vi.fn(async () => ({ kind: 'session' as const, sessionId: 'session-1' })),
     refusalOf: (error: unknown) => runRefusalOf(error instanceof AppError ? error.code : undefined),
@@ -139,7 +143,11 @@ describe('dispatching a run through its target', () => {
       expect.objectContaining({ run, automation: entity, scope: { userId: 'user-1' } }),
       'the input',
     );
-    expect(run).toMatchObject({ outcome: 'dispatched', sessionId: 'session-1' });
+    expect(run).toMatchObject({
+      outcome: 'dispatched',
+      sessionId: 'session-1',
+      revisionId: 'r-launched',
+    });
   });
 
   it('never asks the target about a run the shared guards turned away', async () => {

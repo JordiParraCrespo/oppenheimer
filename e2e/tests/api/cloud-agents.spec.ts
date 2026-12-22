@@ -1,5 +1,10 @@
 import { type APIRequestContext, expect, test } from '@playwright/test';
-import { DROP_MARKER, REFUSE_MARKER, STUB_KEY_PREFIX } from '../../support/cursor-stub';
+import {
+  CURSOR_STUB_URL,
+  DROP_MARKER,
+  REFUSE_MARKER,
+  STUB_KEY_PREFIX,
+} from '../../support/cursor-stub';
 import { connectInstallation, createProject, STUB_REPOSITORIES } from '../../support/sessions';
 import { provisionedUser } from '../../support/web';
 
@@ -163,6 +168,59 @@ test.describe('Cloud sessions', () => {
     expect(edited.status(), await edited.text()).toBe(201);
     // The stub names an agent from its prompt, so this is the edited one's agent.
     expect(await edited.json()).toMatchObject({ name: expect.stringContaining('changelog') });
+  });
+
+  test('an automation run whose launch answer was lost keeps its one agent, though the automation was edited', async () => {
+    const owner = await provisionedUser('cloud-run-edited');
+    const { projectId, body } = await ready(owner.api);
+    const { installationId, githubRepoId } = body().checkout;
+    const name = `Digest ${crypto.randomUUID()}`;
+    const agentsStarted = async (): Promise<{ id: string }[]> => {
+      const listed = await owner.api.get(`${CURSOR_STUB_URL}/v1/agents`, {
+        headers: { authorization: `Bearer ${KEY}` },
+      });
+      const { items } = (await listed.json()) as { items: { id: string; name: string }[] };
+      return items.filter((agent) => agent.name.includes(name));
+    };
+    const created = await owner.api.post('/api/v1/automations', {
+      data: {
+        projectId,
+        repositories: [{ installationId, githubRepoId }],
+        place: 'cursor',
+        hostId: null,
+        name,
+        prompt: `${name} ${DROP_MARKER}`,
+        agent: 'cursor',
+        triggers: [
+          { source: 'schedule', frequency: 'daily', hour: 3, minute: 7, timezone: 'Europe/Madrid' },
+        ],
+      },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    const automation = await created.json();
+
+    const ran = await owner.api.post(`/api/v1/automations/${automation.id}/run`, {
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+    });
+    expect(ran.status(), await ran.text()).toBe(201);
+    await expect.poll(async () => (await agentsStarted()).length).toBe(1);
+    // Saved before the queue's first retry, five seconds after the lost answer.
+    const edited = await owner.api.patch(`/api/v1/automations/${automation.id}`, {
+      data: { version: automation.version, prompt: `${name}, differently` },
+    });
+    expect(edited.status(), await edited.text()).toBe(200);
+
+    const runOf = async () => {
+      const runs = await owner.api.get(`/api/v1/automation-runs?automationId=${automation.id}`);
+      return (await runs.json()).data[0];
+    };
+    await expect.poll(async () => (await runOf()).outcome, { timeout: 30_000 }).toBe('dispatched');
+    const agents = await agentsStarted();
+    expect(agents).toHaveLength(1);
+    const run = await runOf();
+    expect(run.revisionNumber).toBe(1);
+    const session = await owner.api.get(`/api/v1/sessions/${run.sessionId}`);
+    expect((await session.json()).cloud.url).toContain(agents[0].id);
   });
 
   test('refuses what only a host has, and closes at once', async () => {

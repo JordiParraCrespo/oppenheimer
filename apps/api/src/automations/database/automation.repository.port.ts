@@ -76,6 +76,13 @@ export interface AutomationRepositoryPort {
   findOneByIdForSystem(id: string): Promise<Option<AutomationEntity>>;
 
   /**
+   * A pending run's automation as it stood when the run last claimed its slot
+   * to launch, at the revision it claimed with; `None` before it has. To
+   * launch from and never to save, since it may hold an older revision.
+   */
+  findOneClaimedByRunForSystem(runId: string): Promise<Option<AutomationEntity>>;
+
+  /**
    * Every subject live, unpaused triggers of a source watch, across workspaces,
    * with their filters; with `only`, just that subject, when it is watched.
    */

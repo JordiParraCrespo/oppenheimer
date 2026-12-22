@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { ConfigService } from '@nestjs/config';
-import type { QueryBus } from '@nestjs/cqrs';
-import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { type AccessScope, emptyScope } from '@oppenheimer/backend-authz';
 import type { OutboxService } from '@oppenheimer/backend-ddd';
 import { AUTOMATION_RUN_STATUSES, type AutomationRunStatus } from '@oppenheimer/shared/automations';
 import { Some } from 'oxide.ts';
 import { DataSource, type EntityManager } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import type { HostVitalsPort } from '../../hosts/application/host-vitals.port';
 import type { InboundEventLookupPort } from '../../inbound-events/application/inbound-event-lookup.port';
 import type { WorkspaceLookupPort } from '../../organizations/application/workspace-lookup.port';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
@@ -31,9 +32,11 @@ import { AutomationWebhookOrmEntity } from '../database/automation-webhook.orm-e
 import { AutomationWebhookRepository } from '../database/automation-webhook.repository';
 import { AutomationEntity, type RevisionInput } from '../domain/automation.entity';
 import type { AutomationTriggerProps } from '../domain/automation.types';
+import { DEFAULT_PLATFORM_LIMITS } from '../domain/automation-limits.policy';
 import { AutomationRunEntity } from '../domain/automation-run.entity';
 import { routineRunReportOf } from '../domain/routine-run-report.policy';
 import { triggerFromInput } from '../domain/trigger-config.policy';
+import { SessionRunTarget } from '../infrastructure/session-run-target.adapter';
 import { FindAutomationRunQuery } from '../queries/find-automation-run/find-automation-run.query';
 import { FindAutomationRunQueryHandler } from '../queries/find-automation-run/find-automation-run.query-handler';
 import { storedEvent as anExternalEvent } from './automation-rows.spec-support';
@@ -1295,6 +1298,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         return runs.claimSlot({
           runId: pending.id,
           automationId: automation.id,
+          revisionId: automation.revision.id,
           hostId: host,
           liveRunsPerHost: 1,
           overlap: 'skip',
@@ -1307,6 +1311,55 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       expect(await claim(onHost, hostId)).toBe(true);
       // With no host, only the automation's own runs are counted.
       expect(await claim(vendor, null)).toBe(true);
+    });
+
+    it('launches a vendor’s run again as it was first asked for, though the automation moved to a host', async () => {
+      const automation = await createAutomation([hourly(0)], {
+        where: { place: 'cursor', hostId: null, agent: 'cursor' },
+      });
+      await run(automation, 0, 'pending');
+      const [{ id }]: { id: string }[] = await dataSource.query(
+        `SELECT "id" FROM "automation_run" WHERE "automationId" = $1`,
+        [automation.id],
+      );
+      const execute = vi.fn().mockRejectedValue(new Error('the answer was lost'));
+      const target = new SessionRunTarget(
+        runs,
+        automations,
+        { lastFreeDisk: async () => null } as unknown as HostVitalsPort,
+        { execute } as unknown as CommandBus,
+      );
+      const attempt = async () => {
+        const context = {
+          run: (await runs.findOneForSystem(id)).unwrap(),
+          automation: (await automations.findOneByIdForSystem(automation.id)).unwrap(),
+          scope: emptyScope(),
+          limits: DEFAULT_PLATFORM_LIMITS.defaults,
+          event: null,
+          now: new Date(),
+        };
+        const decision = await target.decide(context);
+        if (decision.kind !== 'launch')
+          throw new Error(`the run was not launched: ${decision.kind}`);
+        await expect(target.launch(context, decision.input)).rejects.toThrow('lost');
+        return decision;
+      };
+
+      const first = await attempt();
+      const edited = (await automations.findOneByIdForSystem(automation.id)).unwrap();
+      edited.reviseSession(
+        { revision: { place: 'host', hostId, agent: 'claude-code', prompt: 'Something else.' } },
+        userId,
+        new Date(),
+      );
+      expect(await automations.save(edited, edited.version)).toBe('saved');
+
+      await expect(attempt()).resolves.toEqual(first);
+      expect(first.revisionId).toBe(automation.revision.id);
+      expect(first.input).toMatchObject({ kind: 'vendor' });
+      // The next run is the edited automation's.
+      const now = (await automations.findOneByIdForSystem(automation.id)).unwrap();
+      expect(now.revision.id).toBe(edited.revision.id);
     });
   });
 

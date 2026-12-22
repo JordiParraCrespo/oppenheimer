@@ -21,6 +21,8 @@ export const STUB_KEY_PREFIX = 'crsr_stub_';
 export const REFUSE_MARKER = '[refuse]';
 /** A launch Cursor carries out, but whose answer is cut off on the way back. */
 export const DROP_MARKER = '[drop]';
+/** Where the stack runs the stub, for a spec that counts the agents it started. */
+export const CURSOR_STUB_URL = `http://127.0.0.1:${process.env.CURSOR_STUB_PORT ?? 4321}`;
 const RUN_MS = Number(process.env.CURSOR_STUB_RUN_MS ?? 6_000);
 
 interface StubRun {
@@ -168,6 +170,9 @@ export async function startCursorStub(port = 0): Promise<CursorStub> {
           { url: 'https://github.com/acme/infra' },
         ],
       });
+    }
+    if (request.method === 'GET' && path === '/v1/agents') {
+      return json(response, 200, { items: [...agents.values()].map(agentBody) });
     }
     if (request.method === 'POST' && path === '/v1/agents') {
       const body = await bodyOf(request);

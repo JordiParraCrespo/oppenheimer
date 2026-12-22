@@ -68,12 +68,12 @@ export class DispatchAutomationRunCommandHandler
   private async launch(
     run: AutomationRunEntity,
     automation: AutomationEntity,
-    { target, launch, refusalOf }: Extract<DispatchDecision, { kind: 'launch' }>,
+    { target, revisionId, launch, refusalOf }: Extract<DispatchDecision, { kind: 'launch' }>,
     now: Date,
     correlationId: string,
   ): Promise<string> {
     try {
-      run.dispatched(await launch(), automation.revision.id, new Date());
+      run.dispatched(await launch(), revisionId, new Date());
       await this.runs.save(run, correlationId);
       return 'dispatched';
     } catch (error) {

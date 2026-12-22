@@ -207,7 +207,8 @@ export class AutomationRunEntity extends AggregateRoot<AutomationRunProps> {
 
   /**
    * What the run launched exists. `revisionId` is the revision it was launched
-   * with — the current one at dispatch, which is what actually ran.
+   * with, which is what actually ran: the current one at dispatch, or the one
+   * a vendor had already been asked for.
    */
   dispatched(ref: RunDispatchRef, revisionId: string, at: Date): void {
     this.assertPending();
