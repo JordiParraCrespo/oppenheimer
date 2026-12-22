@@ -41,6 +41,10 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => {
 
 const session = sessionEntity({ id: 's1', name: 'Fix login' });
 
+/** A project named apart from its id, so a message that said the id would show. */
+const projectNamed = (id: string, name: string) =>
+  new ProjectEntity(id, name, id, false, null, null, [], session.createdAt, session.createdAt);
+
 function writes() {
   const onWrite = vi.fn();
   const { result } = renderHook(() => useSessionMenuWrites(onWrite));
@@ -67,8 +71,8 @@ describe('useSessionMenuWrites', () => {
 
   it('names the project picked, even one the walk of projects never reached', () => {
     const { menu, onWrite } = writes();
-    menu.pickProject(projectEntity('Far away'));
-    settle.move.onSuccess(session, { projectId: 'Far away' });
+    menu.pickProject(projectNamed('p9', 'Far away'));
+    settle.move.onSuccess(session, { projectId: 'p9' });
 
     expect(notifySuccess).toHaveBeenCalledWith('sessionMoved', {
       name: 'Fix login',
@@ -78,12 +82,8 @@ describe('useSessionMenuWrites', () => {
   });
 
   it('names the project a move landed in, not a later pick', () => {
-    const { createdAt } = session;
-    // Named apart from its id, and not the first the walk holds.
-    walked.projects = [
-      projectEntity('Relay'),
-      new ProjectEntity('p2', 'Console', 'console', false, null, null, [], createdAt, createdAt),
-    ];
+    // Not the first the walk holds.
+    walked.projects = [projectEntity('Relay'), projectNamed('p2', 'Console')];
     const { menu } = writes();
     menu.pickProject(projectEntity('Runner'));
     settle.move.onSuccess(session, { projectId: 'p2' });

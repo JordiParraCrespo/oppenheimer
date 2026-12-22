@@ -126,10 +126,11 @@ describe.each([
     expect(screen.getByText(`${copy}.unnamedProject`)).toBeTruthy();
   });
 
-  it('leaves the project rows unnamed while their names load, not called nameless', () => {
+  it('leaves the project rows unnamed while their names load, neither nameless nor failed', () => {
     reads.rows = [row('p1')];
     render(<Table locale="en" />);
     expect(screen.queryByText(`${copy}.unnamedProject`)).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('says a page that could not be read again, over the rows it still has', () => {
