@@ -13,17 +13,12 @@ import { NEW_SESSION_NAME, newSessionTexts } from '../lib/new-session-task';
  * keystroke re-renders this line and not the composer.
  */
 export function NewSessionMissing() {
-  const { control } = useNewSessionDraft();
-  const refused = useWatch({ control, name: 'refused' });
-  return refused ? <MissingLine /> : null;
-}
-
-function MissingLine() {
   const { t } = useTranslation();
   const { control } = useNewSessionDraft();
+  const refused = useWatch({ control, name: 'refused' });
   const project = useDraftProject(useWatch({ control, name: 'projectId' })).filed;
   const named = useStoredText(newSessionTexts, NEW_SESSION_NAME).trim() !== '';
-  if (project && named) return null;
+  if (!refused || (project && named)) return null;
   const missing = project ? 'name' : named ? 'project' : 'both';
   return <FieldError className="mx-4.5">{t(`sessions.new.missing.${missing}`)}</FieldError>;
 }
