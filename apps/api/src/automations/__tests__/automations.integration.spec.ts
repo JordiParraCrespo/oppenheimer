@@ -1477,6 +1477,83 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       expect(await claim(moved.revision.id, new Date(now.getTime() + 2 * HOUR))).toBe(true);
     });
 
+    // What breaks this: a claim that replaces the revision another job is already launching.
+    it.each([
+      ['its prompt changed', () => ({ prompt: 'Something else.' })],
+      [
+        'it moved to a host',
+        () => ({ place: 'host' as const, hostId, agent: 'claude-code' as const }),
+      ],
+    ])(
+      'launches once when two jobs for one run claim it at the same moment, though %s',
+      async (_name, change) => {
+        const before = await createAutomation([hourly(0)], {
+          where: { place: 'cursor', hostId: null, agent: 'cursor' },
+        });
+        await run(before, 0, 'pending');
+        const [{ id }]: { id: string }[] = await dataSource.query(
+          `SELECT "id" FROM "automation_run" WHERE "automationId" = $1`,
+          [before.id],
+        );
+        const edited = (await automations.findOneByIdForSystem(before.id)).unwrap();
+        edited.reviseSession({ revision: change() }, userId, new Date());
+        expect(await automations.save(edited, edited.version)).toBe('saved');
+
+        const execute = vi.fn().mockResolvedValue({ sessionId: randomUUID() });
+        const target = new SessionRunTarget(
+          runs,
+          automations,
+          { lastFreeDisk: async () => null } as unknown as HostVitalsPort,
+          { execute } as unknown as CommandBus,
+        );
+        const job = async (automation: AutomationEntity) => {
+          const context = {
+            run: (await runs.findOneForSystem(id)).unwrap(),
+            automation,
+            scope: emptyScope(),
+            limits: DEFAULT_PLATFORM_LIMITS.defaults,
+            event: null,
+            now: new Date(),
+          };
+          const decision = await target.decide(context);
+          if (decision.kind === 'launch') await target.launch(context, decision.input);
+          return decision;
+        };
+
+        // The run's row is held until Postgres has both claims waiting, so each
+        // job has chosen its revision before either claim is written.
+        const holder = dataSource.createQueryRunner();
+        await holder.startTransaction();
+        let jobs: ReturnType<typeof job>[] = [];
+        try {
+          await holder.query(`SELECT 1 FROM "automation_run" WHERE "id" = $1 FOR UPDATE`, [id]);
+          jobs = [job(before), job(edited)];
+          await expect
+            .poll(async () => {
+              const [{ waiting }]: { waiting: string }[] = await dataSource.query(
+                `SELECT count(*) AS "waiting" FROM pg_stat_activity
+                  WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+              );
+              return Number(waiting);
+            })
+            .toBe(2);
+        } finally {
+          await holder.rollbackTransaction();
+          await holder.release();
+        }
+        const decisions = await Promise.all(jobs);
+
+        expect(decisions.map((decision) => decision.kind).sort()).toEqual(['defer', 'launch']);
+        expect(execute).toHaveBeenCalledTimes(1);
+        const launched = decisions.find((decision) => decision.kind === 'launch');
+        const [{ revisionId }]: { revisionId: string }[] = await dataSource.query(
+          `SELECT "revisionId" FROM "automation_run" WHERE "id" = $1`,
+          [id],
+        );
+        expect(launched).toMatchObject({ revisionId });
+      },
+    );
+
     it('keeps what one job settled when another, slower one puts the run off', async () => {
       const automation = await createAutomation([hourly(0)]);
       await run(automation, 0, 'pending');
