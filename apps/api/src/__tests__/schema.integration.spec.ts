@@ -4,6 +4,7 @@ import { USERNAME_PATTERN } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { createTestDatabase } from './integration-services';
 import { loadMigrations } from './run-migrations';
+import { planOf } from './sent-statements.spec-support';
 
 /**
  * Rules the schema holds as a whole, checked on what the migrations build rather than
@@ -291,6 +292,16 @@ describe('the migrated schema (integration)', () => {
       expect(text).toContain('BitmapOr');
       expect(text.match(/Bitmap Index Scan on "IDX_user_search_trgm"/g)).toHaveLength(3);
     });
+  });
+
+  // What breaks this: every refresh of every MCP client's token scanning all
+  // the grants ever issued, twice.
+  it('finds the grant a refresh token names from its index', async () => {
+    const plan = await planOf(dataSource, {
+      sql: `SELECT * FROM "oauthAccessToken" WHERE "refreshToken" = $1`,
+      parameters: ['a-refresh-token'],
+    });
+    expect(plan).toContain('IDX_oauthAccessToken_refreshToken');
   });
 
   // Last, because it takes every table away and puts it back empty.

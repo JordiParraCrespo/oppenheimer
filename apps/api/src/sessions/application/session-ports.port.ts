@@ -17,7 +17,7 @@ export type SessionPortsOutcome =
   | { kind: 'failed'; code: string; detail?: string };
 
 /**
- * What the module that owns the runner link implements so the Browser tab can
+ * What a relay adapter answers over the runner link so the Browser tab can
  * list the ports a session listens on. Like `HostFoldersPort` it
  * waits for the runner's answer, and nothing is cached.
  */

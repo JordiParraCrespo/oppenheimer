@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 import { Inject, Logger } from '@nestjs/common';
-import { CommandBus, CommandHandler, type ICommandHandler, QueryBus } from '@nestjs/cqrs';
-import type { WatchedSubject } from '../../../automations/domain/automation-read.types';
-import { FindWatchedSubjectsQuery } from '../../../automations/queries/find-watched-subjects/find-watched-subjects.query';
+import { CommandBus, CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import type { WatchedSubjectsPort } from '../../../inbound-events/application/watched-subjects.port';
 import { ReceiveInboundDeliveryCommand } from '../../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
+import type { WatchedSubject } from '../../../inbound-events/domain/watched-subject.types';
+import { WATCHED_SUBJECTS } from '../../../inbound-events/inbound-events.di-tokens';
 import { MailTrackResolver } from '../../application/mail-track.resolver';
 import { MailWatchResolver } from '../../application/mail-watch.resolver';
 import { watchedMailUnreadableLog } from '../../application/watched-mail-log.factory';
@@ -37,7 +38,7 @@ export class PollWatchedMailCommandHandler
   private readonly logger = new Logger(PollWatchedMailCommandHandler.name);
 
   constructor(
-    private readonly queryBus: QueryBus,
+    @Inject(WATCHED_SUBJECTS) private readonly subjects: WatchedSubjectsPort,
     private readonly commandBus: CommandBus,
     private readonly watch: MailWatchResolver,
     private readonly track: MailTrackResolver,
@@ -46,9 +47,7 @@ export class PollWatchedMailCommandHandler
   ) {}
 
   async execute(command: PollWatchedMailCommand): Promise<number> {
-    const watched = await this.queryBus.execute<FindWatchedSubjectsQuery, WatchedSubject[]>(
-      new FindWatchedSubjectsQuery({ source: 'gmail' }),
-    );
+    const watched = await this.subjects.findWatchedSubjects('gmail');
     const connections =
       watched.length > 0
         ? await this.connections.findManyForSystem(watched.map((subject) => subject.subjectRef))

@@ -11,17 +11,14 @@ import {
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, In, Repository } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
+import type { WatchedSubject } from '../../inbound-events/domain/watched-subject.types';
 import { AutomationMapper } from '../automation.mapper';
 import { AutomationRunMapper } from '../automation-run.mapper';
 import { AutomationTriggerMapper, storedTrack } from '../automation-trigger.mapper';
 import { AutomationResource } from '../automations.resource';
 import type { AutomationEntity } from '../domain/automation.entity';
 import { workspaceLimitsOf } from '../domain/automation-limits.policy';
-import type {
-  AutomationFacets,
-  AutomationListFilter,
-  WatchedSubject,
-} from '../domain/automation-read.types';
+import type { AutomationFacets, AutomationListFilter } from '../domain/automation-read.types';
 import type { AutomationRunEntity } from '../domain/automation-run.entity';
 import { routineActivityEvents } from '../domain/routine-activity.policy';
 import { subjectsOf } from '../domain/trigger-address.policy';
@@ -406,6 +403,7 @@ export class AutomationRepository
         settings.map((record) => [record.organizationId, workspaceLimitsOf(record)]),
       );
       const runs: AutomationRunEntity[] = [];
+      const nextFireAt: (Date | null)[] = [];
       for (const record of due) {
         const automation = byId.get(record.automationId);
         const trigger = automation?.triggers.find((candidate) => candidate.id === record.id);
@@ -437,11 +435,16 @@ export class AutomationRepository
           counts.byWorkspace.set(organizationId, (counts.byWorkspace.get(organizationId) ?? 0) + 1);
           runs.push(decision.run);
         }
-        await manager.query(
-          `UPDATE "automation_trigger" SET "nextFireAt" = $2, "updatedAt" = now() WHERE "id" = $1`,
-          [record.id, decision.nextFireAt],
-        );
+        nextFireAt.push(decision.nextFireAt);
       }
+      // The whole claim's next times in one statement: the workspaces' firing
+      // locks are held until it commits.
+      await manager.query(
+        `UPDATE "automation_trigger" t SET "nextFireAt" = next."at", "updatedAt" = now()
+           FROM unnest($1::uuid[], $2::timestamptz[]) AS next("id", "at")
+          WHERE t."id" = next."id"`,
+        [due.map((record) => record.id), nextFireAt],
+      );
       return runs;
     });
   }
@@ -504,36 +507,46 @@ export class AutomationRepository
       .where('"automationId" = :id', { id: entity.id })
       .andWhere(kept.length > 0 ? '"id" NOT IN (:...kept)' : 'TRUE', { kept })
       .execute();
-    for (const trigger of entity.triggers) {
-      const row = AutomationTriggerMapper.toRecord(entity, trigger);
+    if (kept.length > 0) {
+      const rows = entity.triggers.map((trigger) =>
+        AutomationTriggerMapper.toRecord(entity, trigger),
+      );
+      // One statement for the set, not one per trigger: at most
+      // MAX_AUTOMATION_TRIGGERS rows, each id once.
       await manager.query(
         `INSERT INTO "automation_trigger"
            ("id", "organizationId", "automationId", "position", "source", "eventType", "config",
             "timezone", "nextFireAt")
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+         SELECT t."id", $1, $2, t."position", t."source", t."eventType", t."config"::jsonb,
+                t."timezone", t."nextFireAt"
+           FROM unnest($3::uuid[], $4::integer[], $5::varchar[], $6::varchar[], $7::text[],
+                       $8::varchar[], $9::timestamptz[])
+             AS t("id", "position", "source", "eventType", "config", "timezone", "nextFireAt")
          ON CONFLICT ("id") DO UPDATE SET
            "position" = EXCLUDED."position", "source" = EXCLUDED."source",
            "eventType" = EXCLUDED."eventType", "config" = EXCLUDED."config",
            "timezone" = EXCLUDED."timezone", "nextFireAt" = EXCLUDED."nextFireAt",
            "updatedAt" = now()`,
         [
-          row.id,
-          row.organizationId,
-          row.automationId,
-          row.position,
-          row.source,
-          row.eventType,
-          row.config,
-          row.timezone,
-          row.nextFireAt,
+          entity.organizationId,
+          entity.id,
+          rows.map((row) => row.id),
+          rows.map((row) => row.position),
+          rows.map((row) => row.source),
+          rows.map((row) => row.eventType),
+          rows.map((row) => JSON.stringify(row.config)),
+          rows.map((row) => row.timezone),
+          rows.map((row) => row.nextFireAt),
         ],
       );
-      await manager.delete(AutomationTriggerSubjectOrmEntity, { triggerId: trigger.id });
-      const subjects = subjectsOf(trigger).map((subject) => ({
-        ...subject,
-        triggerId: trigger.id,
-        organizationId: entity.organizationId,
-      }));
+      await manager.delete(AutomationTriggerSubjectOrmEntity, { triggerId: In(kept) });
+      const subjects = entity.triggers.flatMap((trigger) =>
+        subjectsOf(trigger).map((subject) => ({
+          ...subject,
+          triggerId: trigger.id,
+          organizationId: entity.organizationId,
+        })),
+      );
       if (subjects.length > 0) await manager.insert(AutomationTriggerSubjectOrmEntity, subjects);
     }
     // A routine's URL goes with its webhook trigger, in the same transaction,

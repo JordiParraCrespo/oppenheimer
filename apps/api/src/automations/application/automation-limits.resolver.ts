@@ -35,6 +35,12 @@ export class AutomationLimitsResolver {
     return this.settings.find(organizationId);
   }
 
+  /** Many workspaces' effective limits, with no automation's overrides, in one read. */
+  async resolveMany(organizationIds: readonly string[]): Promise<Map<string, AutomationLimits>> {
+    const workspaces = await this.settings.findMany(organizationIds);
+    return new Map([...workspaces].map(([id, limits]) => [id, this.resolveWith(limits)]));
+  }
+
   /** {@link resolve} over overrides the caller already read: pure, no I/O. */
   resolveWith(
     workspace: WorkspaceLimits,

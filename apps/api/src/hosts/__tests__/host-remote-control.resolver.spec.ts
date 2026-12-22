@@ -8,8 +8,8 @@ import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import type { UserSettingsRepositoryPort } from '../../profile/database/user-settings.repository.port';
 import { UserSettingsEntity } from '../../profile/domain/user-settings.entity';
-import type { HostSettingsPort } from '../../sessions/application/host-settings.port';
 import { HostRemoteControlResolver } from '../application/host-remote-control.resolver';
+import type { HostSettingsPort } from '../application/host-settings.port';
 import type { HostRepositoryPort } from '../database/host.repository.port';
 import type { HostEntity } from '../domain/host.entity';
 

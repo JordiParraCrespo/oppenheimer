@@ -237,8 +237,9 @@ export class InboundEventRepository implements InboundEventRepositoryPort {
           RETURNING d."id", d."source", d."deliveryId"`,
           [staleBefore, batch],
         );
-      for (const row of due) {
-        await this.outbox.stageJob(manager, {
+      await this.outbox.stageJobs(
+        manager,
+        due.map((row) => ({
           queue: QUEUE_NAMES.INBOUND_EVENTS,
           jobName: PROCESS_DELIVERY_JOB,
           payload: { inboundDeliveryId: row.id },
@@ -246,8 +247,8 @@ export class InboundEventRepository implements InboundEventRepositoryPort {
           aggregateId: row.id,
           // A sweep: no request owes this job, so it carries no correlation.
           correlationId: null,
-        });
-      }
+        })),
+      );
       return { restaged: due.length, abandoned: abandoned.length };
     });
   }
