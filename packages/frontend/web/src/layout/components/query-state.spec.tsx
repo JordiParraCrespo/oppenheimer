@@ -2,7 +2,7 @@ import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
 import { QueryClient, QueryClientProvider, useSuspenseQuery } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { testKernel } from '../../__tests__/test-kernel.spec-support';
+import { testKernel } from '../../test-kernel.spec-support';
 import { LoadingAnnouncer } from './loading-status';
 import { QueryState } from './query-state';
 
