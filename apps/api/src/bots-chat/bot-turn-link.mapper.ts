@@ -16,6 +16,7 @@ import {
   type BotTurnMessage,
   LINK_MAX_FRAME_BYTES,
 } from '@oppenheimer/shared/protocol';
+import { promptText } from './domain/bot-prompt-text.policy';
 
 /** How long the host may run a turn: the protocol's ceiling. */
 export const BOT_HOST_TURN_SECONDS = BOT_TURN_MAX_SECONDS;
@@ -105,7 +106,11 @@ export class BotTurnLinkMapper {
       .slice(0, BOT_TOOL_RESULT_IMAGES_MAX);
     const left = answer.images.length - images.length;
     const note =
-      left > 0 ? `\n\n(${left} image${left === 1 ? '' : 's'} too large to pass to the host.)` : '';
+      left > 0
+        ? `\n\n${promptText('core/tools-host-turn.images-left-out', {
+            images: `${left} image${left === 1 ? '' : 's'}`,
+          })}`
+        : '';
     return fitResult(
       {
         type: 'bot.tool.result',
@@ -196,12 +201,12 @@ function fitResult(result: BotToolResultMessage, steered: string): BotToolResult
     fitted = {
       ...fitted,
       images,
-      text: `${fitted.text}\n\n(An image was too large to pass to the host.)`,
+      text: `${fitted.text}\n\n${promptText('core/tools-host-turn.image-dropped')}`,
     };
     if (images.length === 0) delete fitted.images;
   }
   if (fits(fitted)) return { ...fitted, text: fitted.text + steered };
-  const note = '\n\n(The result was cut: too long to pass to the host.)';
+  const note = `\n\n${promptText('core/tools-host-turn.result-cut')}`;
   const cut = (
     chars: string[],
     fitsWith: (text: string) => boolean,
@@ -224,7 +229,7 @@ function fitResult(result: BotToolResultMessage, steered: string): BotToolResult
   }
   // What the person sent is itself past the line: its start, saying so. It
   // is whole in the chat, and the call still ends there.
-  const rest = '\n(The rest of what the person sent is too long to pass here; it is in the chat.)';
+  const rest = `\n${promptText('core/tools-host-turn.steered-cut')}`;
   const steer = cut(
     Array.from(steered),
     (start) => fits({ ...fitted, text: note }, start + rest),

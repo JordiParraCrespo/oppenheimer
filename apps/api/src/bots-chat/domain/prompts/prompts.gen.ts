@@ -314,6 +314,12 @@ export type PromptId =
   | "core/tools-guide.index"
   | "core/tools-guide.read-oppenheimer-docs"
   | "core/tools-guide.read-oppenheimer-docs-page"
+  | "core/tools-host-turn.no-tools"
+  | "core/tools-host-turn.arguments-not-json"
+  | "core/tools-host-turn.images-left-out"
+  | "core/tools-host-turn.image-dropped"
+  | "core/tools-host-turn.result-cut"
+  | "core/tools-host-turn.steered-cut"
   | "core/tools-images.view-image"
   | "core/tools-images.view-image-id"
   | "core/tools-images.viewed"
@@ -1792,6 +1798,7 @@ export interface PromptSlots {
   "core/tools-forms.form-invalid": { problem: string };
   "core/tools-guide.index": { guidePagesCount: string; site: string; lines: string };
   "core/tools-guide.read-oppenheimer-docs": { pageNameMax: string };
+  "core/tools-host-turn.images-left-out": { images: string };
   "core/tools-images.view-image": { viewsPerTurn: string };
   "core/tools-images.viewed": { name: string };
   "core/tools-images.not-found": { id: string };
@@ -2731,6 +2738,12 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "core/tools-guide.index": "Oppenheimer's guide, {{guidePagesCount}} pages.{{site}} Read a page with `read_oppenheimer_docs` and its id.\n\n{{lines}}",
   "core/tools-guide.read-oppenheimer-docs": "Reads a page of Oppenheimer's own guide; use it before answering about the product.\n\nReads Oppenheimer's own guide: what Oppenheimer is, how its hosts, sessions, projects, bots, routines, automations, inbox, GitHub, CLI and MCP work, where things are in the console and how to set them up. Use it before answering any question about Oppenheimer itself or about what bots can do in it, and answer from what it says. With no page it lists the pages and what each covers; with a page id it returns that page.\n\nLimits: one page a call, its name at most {{pageNameMax}} characters.",
   "core/tools-guide.read-oppenheimer-docs-page": "The page to read, by its id from the index (\"sessions\"); a `./sessions.md` link works too. Leave it out for the index.",
+  "core/tools-host-turn.no-tools": "This turn has no Oppenheimer tools.",
+  "core/tools-host-turn.arguments-not-json": "The call’s arguments are not JSON.",
+  "core/tools-host-turn.images-left-out": "({{images}} too large to pass to the host.)",
+  "core/tools-host-turn.image-dropped": "(An image was too large to pass to the host.)",
+  "core/tools-host-turn.result-cut": "(The result was cut: too long to pass to the host.)",
+  "core/tools-host-turn.steered-cut": "(The rest of what the person sent is too long to pass here; it is in the chat.)",
   "core/tools-images.view-image": "Looks again at an image sent earlier in this chat, so you see it.\n\nLoads an image from an earlier message of this chat: you see it as a picture in the answer. A turn is shown only its own message's images; an earlier one is a note on its message with its image id. When the person asks about, or you need, such an image, call this with that id instead of asking them to send it again. Do not call it when the chat already says what you need. Only images of this chat, one id a call.\n\nLimits: {{viewsPerTurn}} images a turn.",
   "core/tools-images.view-image-id": "The image id, from the note on the earlier message (\"image id …\").",
   "core/tools-images.viewed": "The image \"{{name}}\" from earlier in this chat, as it was sent.",

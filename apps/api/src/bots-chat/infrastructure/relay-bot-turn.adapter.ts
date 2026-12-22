@@ -19,6 +19,7 @@ import type {
 } from '../../links/application/link-streams.port';
 import { LINK_REGISTRY, LINK_STREAMS } from '../../links/links.di-tokens';
 import { BOT_HOST_TURN_SECONDS, BotTurnLinkMapper } from '../bot-turn-link.mapper';
+import { promptText } from '../domain/bot-prompt-text.policy';
 
 /** Past the run's own limit, how long its end may take to arrive before the turn is given up. */
 export const BOT_HOST_TURN_GRACE_MS = 30_000;
@@ -163,12 +164,12 @@ export async function answerToolCall(
 ): Promise<BotToolResultMessage> {
   const answer = (text: string, isError: boolean, from?: Omit<ToolAnswer, 'text' | 'isError'>) =>
     BotTurnLinkMapper.toToolResult(call, { text, isError, images: [], steered: '', ...from });
-  if (!tools) return answer('This turn has no Oppenheimer tools.', true);
+  if (!tools) return answer(promptText('core/tools-host-turn.no-tools'), true);
   let input: unknown;
   try {
     input = JSON.parse(call.arguments || '{}');
   } catch {
-    return answer('The call’s arguments are not JSON.', true);
+    return answer(promptText('core/tools-host-turn.arguments-not-json'), true);
   }
   try {
     const result = await tools.call(call.name, input, call.toolUseId, signal);
