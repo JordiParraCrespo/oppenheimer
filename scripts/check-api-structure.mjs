@@ -404,12 +404,6 @@ const LEDGER = [
     reason: `one Slack account per bot, and bots are not capped${LIST_DEBT}`,
   },
   {
-    path: 'apps/api/src/bots-chat/bot-message.mapper.ts',
-    kind: 'mapper-over-cap',
-    reason:
-      'the message and the jsonb shapes it carries (mail drafts, subagent runs, images), each narrowed from unknown; the jsonb readers can move beside the entity',
-  },
-  {
     path: 'apps/api/src/github/commands/add-github-token/add-github-token.http.controller.ts',
     kind: 'response-dto-outside-mapper',
     reason:

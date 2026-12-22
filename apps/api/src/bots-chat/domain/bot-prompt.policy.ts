@@ -412,7 +412,7 @@ function eventPrompt(event: BotMessageEvent, content: string): string {
     case 'dream':
     case 'compaction':
       return eventNote(content);
-    // The mapper reads a kind it does not know as no event (`toEvent`), so none
+    // The reader takes a kind it does not know as no event (`toMessageEvent`), so none
     // gets here; `never` is what makes a new kind a case the compiler asks for.
     default:
       throw new Error(
