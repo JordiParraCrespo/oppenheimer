@@ -6,6 +6,7 @@ import type {
   GithubTokenResponseDto,
 } from './dtos/github-token.response.dto';
 import type { GithubTokenInspection } from './infrastructure/github-tokens.port';
+import type { GithubTokenView } from './queries/find-github-tokens/find-github-tokens.query';
 
 /** A person's tokens on the wire (everything but the secret) and as they are kept. Pure: no DI, no I/O. */
 @Injectable()
@@ -30,6 +31,11 @@ export class GithubTokenMapper {
         })),
       createdAt: token.createdAt.toISOString(),
     };
+  }
+
+  /** A token as its reads answer it: with whether it can be chosen to read now. */
+  toView(token: GithubTokenRecord, usable: boolean): GithubTokenView {
+    return { token, usable };
   }
 
   /** What a check of the token found, in the shape it is kept in. */

@@ -20,7 +20,11 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { GithubTokenProblemResponses } from '../../decorators/github-token-problem-responses.decorator';
 import { GithubTokenResponseDto } from '../../dtos/github-token.response.dto';
-import { FindGithubTokensQuery } from '../../queries/find-github-tokens/find-github-tokens.query';
+import { GithubTokenMapper } from '../../github-token.mapper';
+import {
+  FindGithubTokensQuery,
+  type GithubTokenView,
+} from '../../queries/find-github-tokens/find-github-tokens.query';
 import { RenameGithubTokenCommand } from './rename-github-token.command';
 import { RenameGithubTokenRequest } from './rename-github-token.request.dto';
 
@@ -35,6 +39,7 @@ export class RenameGithubTokenHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
+    private readonly mapper: GithubTokenMapper,
   ) {}
 
   @Patch(':id')
@@ -57,9 +62,10 @@ export class RenameGithubTokenHttpController {
     await this.commandBus.execute(
       new RenameGithubTokenCommand({ userId: scope.userId, tokenId, label: body.label }),
     );
-    const [token] = await this.queryBus.execute<FindGithubTokensQuery, GithubTokenResponseDto[]>(
+    const [view] = await this.queryBus.execute<FindGithubTokensQuery, GithubTokenView[]>(
       new FindGithubTokensQuery({ userId: scope.userId, tokenId }),
     );
-    return token as GithubTokenResponseDto;
+    if (!view) throw new Error('a renamed GitHub token could not be read back');
+    return this.mapper.toResponse(view.token, view.usable);
   }
 }

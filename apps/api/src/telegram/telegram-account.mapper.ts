@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import type { Mapper } from '@oppenheimer/backend-ddd';
 import type { TelegramStateMessage } from '@oppenheimer/shared/protocol';
+import type { OpenedTelegramOwnerLink } from './commands/open-telegram-owner-link/open-telegram-owner-link.command';
 import { TelegramAccountOrmEntity } from './database/telegram-account.orm-entity';
 import { TelegramAccountEntity, type TelegramBotReport } from './domain/telegram-account.entity';
 import { TelegramAccountResponseDto } from './dtos/telegram-account.response.dto';
+import { TelegramOwnerLinkResponseDto } from './dtos/telegram-owner-link.response.dto';
 import type { TelegramAccountView } from './queries/find-telegram-accounts/find-telegram-accounts.query';
 
 @Injectable()
@@ -67,6 +69,13 @@ export class TelegramAccountMapper
     dto.answeringBotId = entity.answeringBotId;
     dto.ownerLinked = entity.ownerTelegramId !== null;
     dto.linkedAt = entity.createdAt.toISOString();
+    return dto;
+  }
+
+  toOwnerLinkResponse(link: OpenedTelegramOwnerLink): TelegramOwnerLinkResponseDto {
+    const dto = new TelegramOwnerLinkResponseDto();
+    dto.url = link.url;
+    dto.expiresAt = link.expiresAt.toISOString();
     return dto;
   }
 

@@ -23,7 +23,11 @@ import {
   GithubTokenProblemResponses,
 } from '../../decorators/github-token-problem-responses.decorator';
 import { GithubTokenResponseDto } from '../../dtos/github-token.response.dto';
-import { FindGithubTokensQuery } from '../../queries/find-github-tokens/find-github-tokens.query';
+import { GithubTokenMapper } from '../../github-token.mapper';
+import {
+  FindGithubTokensQuery,
+  type GithubTokenView,
+} from '../../queries/find-github-tokens/find-github-tokens.query';
 import { CheckGithubTokenCommand } from './check-github-token.command';
 
 @ApiTags('GitHub tokens')
@@ -37,6 +41,7 @@ export class CheckGithubTokenHttpController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly queryBus: QueryBus,
+    private readonly mapper: GithubTokenMapper,
   ) {}
 
   @Post(':id/check')
@@ -56,9 +61,10 @@ export class CheckGithubTokenHttpController {
     @Param('id', ParseUUIDPipe) tokenId: string,
   ): Promise<GithubTokenResponseDto> {
     await this.commandBus.execute(new CheckGithubTokenCommand({ userId: scope.userId, tokenId }));
-    const [token] = await this.queryBus.execute<FindGithubTokensQuery, GithubTokenResponseDto[]>(
+    const [view] = await this.queryBus.execute<FindGithubTokensQuery, GithubTokenView[]>(
       new FindGithubTokensQuery({ userId: scope.userId, tokenId }),
     );
-    return token as GithubTokenResponseDto;
+    if (!view) throw new Error('a checked GitHub token could not be read back');
+    return this.mapper.toResponse(view.token, view.usable);
   }
 }

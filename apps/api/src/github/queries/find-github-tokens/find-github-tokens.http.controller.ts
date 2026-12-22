@@ -11,7 +11,8 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { GithubTokenProblemResponses } from '../../decorators/github-token-problem-responses.decorator';
 import { GithubTokenResponseDto } from '../../dtos/github-token.response.dto';
-import { FindGithubTokensQuery } from './find-github-tokens.query';
+import { GithubTokenMapper } from '../../github-token.mapper';
+import { FindGithubTokensQuery, type GithubTokenView } from './find-github-tokens.query';
 
 @ApiTags('GitHub tokens')
 @ApiBearerAuth()
@@ -21,7 +22,10 @@ import { FindGithubTokensQuery } from './find-github-tokens.query';
 @UseInterceptors(AccessScopeInterceptor)
 @Controller('github/tokens')
 export class FindGithubTokensHttpController {
-  constructor(private readonly queryBus: QueryBus) {}
+  constructor(
+    private readonly queryBus: QueryBus,
+    private readonly mapper: GithubTokenMapper,
+  ) {}
 
   @Get()
   @Version('1')
@@ -34,6 +38,9 @@ export class FindGithubTokensHttpController {
   })
   @ApiResponse({ status: 200, type: [GithubTokenResponseDto] })
   async list(@CurrentAccessScope() scope: AccessScope): Promise<GithubTokenResponseDto[]> {
-    return this.queryBus.execute(new FindGithubTokensQuery({ userId: scope.userId }));
+    const views = await this.queryBus.execute<FindGithubTokensQuery, GithubTokenView[]>(
+      new FindGithubTokensQuery({ userId: scope.userId }),
+    );
+    return views.map(({ token, usable }) => this.mapper.toResponse(token, usable));
   }
 }
