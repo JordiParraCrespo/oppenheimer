@@ -79,7 +79,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         `${problem.status} on ${problem.instance ?? 'unknown route'}${
           problem.correlationId ? ` [${problem.correlationId}]` : ''
         }`,
-        exception instanceof Error ? exception.stack : String(exception),
+        stackOf(exception),
       );
       if (this.reporter?.enabled) {
         this.reporter.capture(exception, errorReportOf(exception, problem, request));
@@ -183,6 +183,21 @@ export class AllExceptionsFilter implements ExceptionFilter {
       context,
     );
   }
+}
+
+/** How many causes of an error are logged under it. */
+const CAUSES_LOGGED = 3;
+
+/** An error's stack with its causes' under it: a dependency's failure says what it was only there. */
+function stackOf(exception: unknown): string {
+  if (!(exception instanceof Error)) return String(exception);
+  const stacks = [exception.stack ?? String(exception)];
+  let { cause } = exception;
+  while (cause instanceof Error && stacks.length <= CAUSES_LOGGED) {
+    stacks.push(`Caused by: ${cause.stack ?? String(cause)}`);
+    ({ cause } = cause);
+  }
+  return stacks.join('\n');
 }
 
 /**

@@ -1,5 +1,11 @@
 import type { ArgumentsHost } from '@nestjs/common';
-import { BadRequestException, ForbiddenException, HttpException, HttpStatus } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Logger,
+} from '@nestjs/common';
 import { ConflictException, NotFoundException } from '@oppenheimer/backend-ddd';
 import { ErrorReporter } from '@oppenheimer/backend-error-reporting';
 import { ZodValidationException } from 'nestjs-zod';
@@ -262,6 +268,27 @@ describe('AllExceptionsFilter', () => {
       title: 'Hosts are not configured on this server',
       code: 'HOSTS_004',
     });
+  });
+
+  // Without it the log says a vendor did not answer, and never whether the deadline or the connection ended it.
+  it('logs what caused a 5xx under its own stack, and never tells the client', () => {
+    const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const looped = new Error('socket closed');
+    looped.cause = looped;
+    const { problem } = handle(
+      new AppError(
+        { code: 'VENDOR_001', message: 'The vendor did not answer', httpStatus: 502 },
+        { cause: new Error('terminated', { cause: looped }) },
+      ),
+    );
+
+    const [, stack] = logged.mock.calls[0];
+    logged.mockRestore();
+    expect(stack).toContain('The vendor did not answer');
+    expect(stack).toContain('Caused by: Error: terminated');
+    expect(stack).toContain('Caused by: Error: socket closed');
+    expect(stack.split('Caused by:')).toHaveLength(4);
+    expect(JSON.stringify(problem())).not.toMatch(/terminated|socket closed/);
   });
 
   it('points type URIs at the configured error reference', () => {
