@@ -61,7 +61,7 @@ function setup(launch: CloudRunsPort['launch'], existing?: WorkSessionEntity) {
     record: vi.fn(),
   } as unknown as SessionNamingResolver;
   const handler = new StartCloudSessionCommandHandler(sessions, runs, plan, naming);
-  return { handler, sessions, runs };
+  return { handler, sessions, runs, plan };
 }
 
 const command = (idempotencyKey: string | null = null) =>
@@ -164,4 +164,34 @@ describe('StartCloudSessionCommandHandler', () => {
     const [first, retry] = vi.mocked(runs.launch).mock.calls.map(([, , { id }]) => id);
     expect(retry).toBe(first);
   });
+
+  // What breaks this: GitHub's answer in the id, where a renamed repository or default branch starts a second agent.
+  it.each(['person', 'automation'] as const)(
+    'asks a %s’s retry for the same agent when GitHub names another default branch and repository',
+    async (origin) => {
+      const { handler, runs, plan } = setup(async () => {
+        throw new AppError(CloudAgentErrors.PROVIDER_UNAVAILABLE);
+      });
+      const attempt = () =>
+        handler.execute(
+          new StartCloudSessionCommand({
+            scope: SCOPE,
+            userId: 'user-1',
+            input: INPUT,
+            idempotencyKey: 'key-1',
+            origin,
+          }),
+        );
+      await expect(attempt()).rejects.toMatchObject({ code: 'CLOUD_AGENTS_006' });
+      vi.mocked(plan.cloudSourceOf).mockResolvedValue({
+        repositoryUrl: 'https://github.com/acme/renamed',
+        startingRef: 'trunk',
+      });
+      await expect(attempt()).rejects.toMatchObject({ code: 'CLOUD_AGENTS_006' });
+
+      const [first, retry] = vi.mocked(runs.launch).mock.calls.map(([, , launch]) => launch);
+      expect(retry.startingRef).toBe('trunk');
+      expect(retry.id).toBe(first.id);
+    },
+  );
 });

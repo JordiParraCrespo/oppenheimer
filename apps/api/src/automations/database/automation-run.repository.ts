@@ -394,8 +394,9 @@ export class AutomationRunRepository
           RETURNING r."id", r."automationId", r."cause"`,
           [staleBefore, batch],
         );
-      for (const row of due) {
-        await this.outbox.stageJob(manager, {
+      await this.outbox.stageJobs(
+        manager,
+        due.map((row) => ({
           queue: QUEUE_NAMES.AUTOMATION_RUNS,
           jobName: DISPATCH_RUN_JOB,
           payload: { runId: row.id },
@@ -403,8 +404,8 @@ export class AutomationRunRepository
           aggregateId: row.id,
           // A sweep: no request owes this job, so it carries no correlation.
           correlationId: null,
-        });
-      }
+        })),
+      );
       return due.length;
     });
   }
@@ -425,7 +426,7 @@ export class AutomationRunRepository
       await manager.query(
         `UPDATE "automation_run"
             SET "outcome" = $2, "skipReason" = $3, "availableAt" = $4, "attempts" = $5,
-                "sessionId" = $6, "dispatchedAt" = $7, "revisionId" = $8, "botTurnId" = $9,
+                "sessionId" = $6, "dispatchedAt" = $7, "revisionId" = COALESCE($8, "revisionId"), "botTurnId" = $9,
                 "updatedAt" = now()
           WHERE "id" = $1`,
         [
@@ -436,7 +437,8 @@ export class AutomationRunRepository
           record.attempts,
           record.sessionId,
           record.dispatchedAt,
-          record.revisionId,
+          // Until it is launched, the revision is the slot claim's to write.
+          run.isPending ? null : record.revisionId,
           record.botTurnId,
         ],
       );
@@ -524,6 +526,11 @@ export class AutomationRunRepository
     return this.outbox.transaction(async (manager) => {
       // With no host, the runs that could contend are the automation's own.
       await lockHostDispatch(manager, params.hostId ?? `automation:${params.automationId}`);
+      // Each arm names its outcome, which is what lets Postgres answer it from
+      // IDX_automation_run_dispatched and IDX_automation_run_claimed instead of
+      // reading every run ever kept, under the host's lock. A run is dispatched
+      // after its claim, so one a fresh claim admits was dispatched since the
+      // earlier of the two floors; the two floors themselves still decide.
       const countable = `(${LIVE_WHERE} OR (run."outcome" = 'pending' AND run."claimedAt" >= $5))`;
       const [counts]: { automation: string; host: string }[] = await manager.query(
         `SELECT
@@ -533,6 +540,9 @@ export class AutomationRunRepository
            JOIN "automation_revision" rev ON rev."id" = run."revisionId"
            ${LIVE_JOINS}
           WHERE run."id" <> $3
+            AND ((run."outcome" = 'dispatched'
+                  AND run."dispatchedAt" >= LEAST($4::timestamptz, $5::timestamptz))
+              OR (run."outcome" = 'pending' AND run."claimedAt" >= $5))
             AND (run."dispatchedAt" >= $4 OR run."claimedAt" >= $5)
             AND ${countable}`,
         [params.automationId, params.hostId, params.runId, params.liveSince, params.claimFloor],

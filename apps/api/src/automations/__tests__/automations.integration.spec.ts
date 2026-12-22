@@ -7,6 +7,7 @@ import { AUTOMATION_RUN_STATUSES, type AutomationRunStatus } from '@oppenheimer/
 import { Some } from 'oxide.ts';
 import { DataSource, type EntityManager } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { planOf, sentStatements } from '../../__tests__/sent-statements.spec-support';
 import type { HostVitalsPort } from '../../hosts/application/host-vitals.port';
 import type { InboundEventLookupPort } from '../../inbound-events/application/inbound-event-lookup.port';
 import type { WorkspaceLookupPort } from '../../organizations/application/workspace-lookup.port';
@@ -74,6 +75,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
     transaction: (work: (manager: EntityManager) => Promise<unknown>) =>
       dataSource.transaction(work),
     stageJob: async () => undefined,
+    stageJobs: async () => undefined,
     stageEvents: async () => undefined,
   } as unknown as OutboxService;
 
@@ -364,6 +366,131 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       await makeDue();
       expect(await tick.execute(new FireDueSchedulesCommand({ now: new Date() }))).toBe(2);
       expect(await outcomes()).toEqual({ 'pending:': 2, 'skipped:automation_rate_limited': 1 });
+    });
+  });
+
+  describe('the writes of a tick and of an edit', () => {
+    const triggersOf = async (automation: AutomationEntity) =>
+      (await automations.findOneByIdForSystem(automation.id)).unwrap().triggers;
+
+    // What breaks this: a trigger left due, so the next tick fires it again, or
+    // moved to another trigger's time; or an update per trigger while the
+    // workspaces' locks are held.
+    it('moves every trigger it fired to its own next time, in one update', async () => {
+      const created = await Promise.all(
+        [5, 20, 40].map((minute) => createAutomation([hourly(minute)])),
+      );
+      await makeDue();
+
+      const statements = await sentStatements(() =>
+        tick.execute(new FireDueSchedulesCommand({ now: new Date() })),
+      );
+
+      expect(
+        statements.filter(({ sql }) => sql.startsWith('UPDATE "automation_trigger"')),
+      ).toHaveLength(1);
+      const next = await Promise.all(created.map(triggersOf));
+      expect(next.map(([trigger]) => trigger?.nextFireAt?.getUTCMinutes())).toEqual([5, 20, 40]);
+      expect(next.every(([trigger]) => (trigger?.nextFireAt?.getTime() ?? 0) > Date.now())).toBe(
+        true,
+      );
+    });
+
+    // What breaks this: a trigger's config, order or repositories written on
+    // another, or left behind by an edit.
+    it('stores the triggers of an edit whole and in order, in one upsert and one insert of subjects', async () => {
+      const automation = await createAutomation([hourly(5), prOpened()]);
+      const edited = (await automations.findOneByIdForSystem(automation.id)).unwrap();
+      const wanted = [prOpened(), hourly(10), hourly(50)];
+      edited.change({ triggers: wanted }, new Date());
+
+      const statements = await sentStatements(async () => {
+        expect(await automations.save(edited, edited.version)).toBe('saved');
+      });
+
+      const written = (table: string) =>
+        statements.filter(({ sql }) => sql.startsWith(`INSERT INTO "${table}"`));
+      expect(written('automation_trigger')).toHaveLength(1);
+      expect(written('automation_trigger_subject')).toHaveLength(1);
+      const stored = await triggersOf(automation);
+      expect(stored.map(({ id: _, ...trigger }) => trigger)).toEqual(
+        edited.triggers.map(({ id: _, ...trigger }) => trigger),
+      );
+      const subjects: unknown[] = await dataSource.query(
+        `SELECT "triggerId", "subjectRef" FROM "automation_trigger_subject" WHERE "triggerId" = ANY($1)`,
+        [stored.map((trigger) => trigger.id)],
+      );
+      expect(subjects).toEqual([{ triggerId: stored[0]?.id, subjectRef: '101' }]);
+    });
+  });
+
+  describe("a host's slots", () => {
+    const pendingRun = async (automation: AutomationEntity): Promise<string> => {
+      await run(automation, 0, 'pending');
+      const [row]: { id: string }[] = await dataSource.query(
+        `SELECT "id" FROM "automation_run" WHERE "automationId" = $1 AND "outcome" = 'pending'`,
+        [automation.id],
+      );
+      return row.id;
+    };
+    const claim = async (automation: AutomationEntity, runId: string, liveSince = DAY) => {
+      const now = new Date();
+      return runs.claimSlot({
+        runId,
+        automationId: automation.id,
+        revisionId: automation.revision.id,
+        hostId,
+        liveRunsPerHost: 2,
+        overlap: 'allow',
+        liveSince: new Date(now.getTime() - liveSince),
+        claimFloor: new Date(now.getTime() - HOUR),
+        now,
+      });
+    };
+
+    it('gives out no more than the host has, to claims made at once and to one retried', async () => {
+      const waiting = await Promise.all(
+        Array.from({ length: 6 }, async () => {
+          const automation = await createAutomation([hourly(0)]);
+          return { automation, runId: await pendingRun(automation) };
+        }),
+      );
+      const answers = await Promise.all(
+        waiting.map(({ automation, runId }) => claim(automation, runId)),
+      );
+      expect(answers.filter(Boolean)).toHaveLength(2);
+      const refused = waiting[answers.indexOf(false)];
+      if (!refused) throw new Error('four of the six are refused');
+      expect(await claim(refused.automation, refused.runId)).toBe(false);
+    });
+
+    // What breaks this: the count, taken under the host's lock before every
+    // dispatch, reading every run ever kept; or a run dispatched since the
+    // claims' floor missed because the live window is the shorter one.
+    it('counts from the live and claimed runs’ own indexes, whichever window is longer', async () => {
+      const automation = await createAutomation([hourly(0)]);
+      for (const minutesAgo of [30, 40]) {
+        const live = await createAutomation([hourly(0)]);
+        await run(live, minutesAgo / (24 * 60), 'dispatched', { turn: 'in_progress' });
+        await dataSource.query(
+          `UPDATE "automation_run" SET "claimedAt" = "dispatchedAt" WHERE "automationId" = $1`,
+          [live.id],
+        );
+      }
+      const runId = await pendingRun(automation);
+
+      let claimed = true;
+      const statements = await sentStatements(async () => {
+        claimed = await claim(automation, runId, 60_000);
+      });
+      expect(claimed).toBe(false);
+
+      const count = statements.find(({ sql }) => sql.startsWith('SELECT count(*) FILTER'));
+      if (!count) throw new Error('the claim counts first');
+      const plan = await planOf(dataSource, count);
+      expect(plan).toContain('IDX_automation_run_dispatched');
+      // Both are partial on the pending runs, and a table this small has either.
+      expect(plan).toMatch(/IDX_automation_run_(claimed|pending)/);
     });
   });
 
@@ -1313,54 +1440,72 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       expect(await claim(vendor, null)).toBe(true);
     });
 
-    it('launches a vendor’s run again as it was first asked for, though the automation moved to a host', async () => {
-      const automation = await createAutomation([hourly(0)], {
-        where: { place: 'cursor', hostId: null, agent: 'cursor' },
-      });
-      await run(automation, 0, 'pending');
-      const [{ id }]: { id: string }[] = await dataSource.query(
-        `SELECT "id" FROM "automation_run" WHERE "automationId" = $1`,
-        [automation.id],
-      );
-      const execute = vi.fn().mockRejectedValue(new Error('the answer was lost'));
-      const target = new SessionRunTarget(
-        runs,
-        automations,
-        { lastFreeDisk: async () => null } as unknown as HostVitalsPort,
-        { execute } as unknown as CommandBus,
-      );
-      const attempt = async () => {
-        const context = {
-          run: (await runs.findOneForSystem(id)).unwrap(),
-          automation: (await automations.findOneByIdForSystem(automation.id)).unwrap(),
-          scope: emptyScope(),
-          limits: DEFAULT_PLATFORM_LIMITS.defaults,
-          event: null,
-          now: new Date(),
+    it.each([
+      ['its prompt changed', () => ({ prompt: 'Something else.' })],
+      [
+        'its repository changed',
+        () => ({
+          repositories: [
+            { installationId: randomUUID(), githubRepoId: '202', fullName: 'acme/other' },
+          ],
+        }),
+      ],
+      [
+        'it moved to a host',
+        () => ({ place: 'host' as const, hostId, agent: 'claude-code' as const }),
+      ],
+    ])(
+      'launches a vendor’s run again as it was first asked for, though %s',
+      async (_name, change) => {
+        const automation = await createAutomation([hourly(0)], {
+          where: { place: 'cursor', hostId: null, agent: 'cursor' },
+        });
+        await run(automation, 0, 'pending');
+        const [{ id }]: { id: string }[] = await dataSource.query(
+          `SELECT "id" FROM "automation_run" WHERE "automationId" = $1`,
+          [automation.id],
+        );
+        const execute = vi.fn().mockRejectedValue(new Error('the answer was lost'));
+        const target = new SessionRunTarget(
+          runs,
+          automations,
+          { lastFreeDisk: async () => null } as unknown as HostVitalsPort,
+          { execute } as unknown as CommandBus,
+        );
+        const attempt = async () => {
+          const context = {
+            run: (await runs.findOneForSystem(id)).unwrap(),
+            automation: (await automations.findOneByIdForSystem(automation.id)).unwrap(),
+            scope: emptyScope(),
+            limits: DEFAULT_PLATFORM_LIMITS.defaults,
+            event: null,
+            now: new Date(),
+          };
+          const decision = await target.decide(context);
+          if (decision.kind !== 'launch')
+            throw new Error(`the run was not launched: ${decision.kind}`);
+          await expect(target.launch(context, decision.input)).rejects.toThrow('lost');
+          return decision;
         };
-        const decision = await target.decide(context);
-        if (decision.kind !== 'launch')
-          throw new Error(`the run was not launched: ${decision.kind}`);
-        await expect(target.launch(context, decision.input)).rejects.toThrow('lost');
-        return decision;
-      };
 
-      const first = await attempt();
-      const edited = (await automations.findOneByIdForSystem(automation.id)).unwrap();
-      edited.reviseSession(
-        { revision: { place: 'host', hostId, agent: 'claude-code', prompt: 'Something else.' } },
-        userId,
-        new Date(),
-      );
-      expect(await automations.save(edited, edited.version)).toBe('saved');
+        const loadedBefore = (await runs.findOneForSystem(id)).unwrap();
+        const first = await attempt();
+        const edited = (await automations.findOneByIdForSystem(automation.id)).unwrap();
+        edited.reviseSession({ revision: change() }, userId, new Date());
+        expect(await automations.save(edited, edited.version)).toBe('saved');
 
-      await expect(attempt()).resolves.toEqual(first);
-      expect(first.revisionId).toBe(automation.revision.id);
-      expect(first.input).toMatchObject({ kind: 'vendor' });
-      // The next run is the edited automation's.
-      const now = (await automations.findOneByIdForSystem(automation.id)).unwrap();
-      expect(now.revision.id).toBe(edited.revision.id);
-    });
+        await expect(attempt()).resolves.toEqual(first);
+        // Another job, which read the run before it was claimed, puts it off.
+        loadedBefore.defer(new Date());
+        await runs.save(loadedBefore, 'correlation');
+        await expect(attempt()).resolves.toEqual(first);
+        expect(first.revisionId).toBe(automation.revision.id);
+        expect(first.input).toMatchObject({ kind: 'vendor' });
+        // The next run is the edited automation's.
+        const now = (await automations.findOneByIdForSystem(automation.id)).unwrap();
+        expect(now.revision.id).toBe(edited.revision.id);
+      },
+    );
   });
 
   describe('project archive', () => {

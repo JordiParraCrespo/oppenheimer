@@ -76,6 +76,9 @@ export function workSessionRepositoryFake(
       answers.findOneByIdempotencyKey ?? none('findOneByIdempotencyKey'),
     ),
     findOneByIdForMachine: vi.fn(answers.findOneByIdForMachine ?? none('findOneByIdForMachine')),
+    findAttachTargetForMachine: vi.fn(
+      answers.findAttachTargetForMachine ?? none('findAttachTargetForMachine'),
+    ),
     findFirstPrompt: vi.fn(answers.findFirstPrompt ?? none('findFirstPrompt')),
     findConversationNameMark: vi.fn(
       answers.findConversationNameMark ?? none('findConversationNameMark'),

@@ -46,6 +46,7 @@ import type {
   NewSessionEvent,
   RecentFolder,
   SessionAppendOutcome,
+  SessionAttachRow,
   SessionCreateOutcome,
   SessionEventPage,
   SessionFilters,
@@ -579,6 +580,30 @@ export class WorkSessionRepository
     return this.withCheckouts(record);
   }
 
+  async findAttachTargetForMachine(id: string): Promise<SessionAttachRow | null> {
+    const record = await this.unscopedQuery(
+      'an attachment is checked against the access its opener holds on the host, by the caller; this read only says where the session runs and whether it still does',
+    )
+      .select([
+        'session.id',
+        'session.organizationId',
+        'session.hostId',
+        'session.state',
+        'session.stoppedAt',
+      ])
+      .where('session.id = :id', { id })
+      .getOne();
+    return record
+      ? {
+          id: record.id,
+          organizationId: record.organizationId,
+          hostId: record.hostId,
+          state: record.state,
+          stoppedAt: record.stoppedAt,
+        }
+      : null;
+  }
+
   async findUnresolvedForHostForMachine(hostId: string): Promise<HostSessionRow[]> {
     const records = await this.unscopedQuery(
       "the link reconciles a host's hello against what this host should hold; the host proved who it is with a signature and there is no person on the frame",
@@ -590,9 +615,11 @@ export class WorkSessionRepository
     if (records.length === 0) return [];
 
     const ids = records.map((record) => record.id);
+    // Only a session still starting is launched again, with its first task.
+    const starting = records.filter((record) => record.state === 'starting');
     const [checkouts, firstPrompts] = await Promise.all([
       this.checkouts.findForSessions(ids),
-      this.log.findFirstPrompts(ids),
+      this.log.findFirstPrompts(starting.map((record) => record.id)),
     ]);
     return records.flatMap((record) => {
       const first = firstPrompts.get(record.id);

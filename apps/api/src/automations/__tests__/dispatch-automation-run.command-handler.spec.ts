@@ -83,10 +83,10 @@ function stubTarget(
   return {
     kind: 'session',
     decide: vi.fn(
-      async (): Promise<RunTargetDecision<string>> => ({
+      async ({ automation }): Promise<RunTargetDecision<string>> => ({
         kind: 'launch',
         input: 'the input',
-        revisionId: 'r-launched',
+        revisionId: automation.revision.id,
       }),
     ),
     launch: vi.fn(async () => ({ kind: 'session' as const, sessionId: 'session-1' })),
@@ -146,7 +146,7 @@ describe('dispatching a run through its target', () => {
     expect(run).toMatchObject({
       outcome: 'dispatched',
       sessionId: 'session-1',
-      revisionId: 'r-launched',
+      revisionId: entity.revision.id,
     });
   });
 
@@ -192,6 +192,30 @@ describe('dispatching a run through its target', () => {
     expect(run).toMatchObject({ outcome: 'skipped', skipReason: 'not_launchable' });
     expect(entity.isPaused).toBe(true);
     expect(saveForSystem).toHaveBeenCalledWith(entity);
+  });
+
+  // What breaks this: a retry of what an automation used to run pausing it for a key it no longer needs.
+  it('does not pause an automation edited since the revision that was refused', async () => {
+    const entity = automation();
+    const run = pendingRun(entity.id);
+    const { dispatch, saveForSystem } = setup(
+      entity,
+      run,
+      stubTarget({
+        decide: vi.fn(async () => ({
+          kind: 'launch' as const,
+          input: 'the input',
+          revisionId: 'r-earlier',
+        })),
+        launch: vi.fn(async () => Promise.reject(new AppError(HostErrors.NOT_FOUND))),
+      }),
+    );
+
+    await expect(dispatch()).resolves.toBe('not_launchable');
+
+    expect(run).toMatchObject({ outcome: 'skipped', skipReason: 'not_launchable' });
+    expect(entity.isPaused).toBe(false);
+    expect(saveForSystem).not.toHaveBeenCalled();
   });
 
   it('leaves the run pending on a fault the target does not recognise, so the queue retries it', async () => {

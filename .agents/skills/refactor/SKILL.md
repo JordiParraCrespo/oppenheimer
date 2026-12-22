@@ -7,6 +7,10 @@ description: Plan, dispatch and reconcile Oppenheimer refactoring campaigns in C
 
 Operate from the repository root. Read [the campaign plan](references/plan.md) and [assignments](references/work.json). The plan includes deferred work. Only a defined, ready assignment can launch. One coordinator owns dispatch across machines. Each worker gets one bounded assignment and [the shared brief](references/brief.md). Keep session IDs and operational state outside Git.
 
+## Design contract
+
+Before dispatch or review, read the [decisions](references/decisions.md), relevant [design](references/design.md) sections and [acceptance criteria](references/acceptance-criteria.md). Check that all three exist at the assigned base. Use the same revision for the worker and independent reviewer. For work already in progress, supply a pinned design commit separately and record both revisions. Check the rendered preview for these instructions even when using a campaign-specific brief. Collect Design evidence before marking a PR ready. Keep historical feedback separate from accepted rules.
+
 ## Commands
 
 Use `node .agents/skills/refactor/scripts/campaign.mjs` as the command prefix below.
