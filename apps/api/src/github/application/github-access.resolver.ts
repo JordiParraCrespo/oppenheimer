@@ -1,13 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { AppError } from '@oppenheimer/backend-core';
 import type { GithubInstallationRepositoryPort } from '../database/github-installation.repository.port';
-import { GithubErrors } from '../domain/github.errors';
 import type { GithubInstallationEntity } from '../domain/github-installation.entity';
 import { GITHUB_APP, GITHUB_INSTALLATION_REPOSITORY } from '../github.di-tokens';
 import type { GithubAppPort } from '../infrastructure/github-app.port';
 import type { GithubCredential } from '../infrastructure/github-pulls.port';
+import {
+  GithubInstallationNotFoundError,
+  GithubInstallationSuspendedError,
+  GithubRepositoryNotInInstallationError,
+  GithubUserNotConnectedError,
+} from './github-errors.factory';
 import { GithubTokenResolver } from './github-token.resolver';
 import { GithubUserGrantResolver } from './github-user-grant.resolver';
 import type {
@@ -59,7 +63,7 @@ export class GithubAccessResolver {
       (candidate) => candidate.githubRepoId === address.githubRepoId,
     );
     if (!repository) {
-      throw new AppError(GithubErrors.REPOSITORY_NOT_IN_INSTALLATION, {
+      throw new GithubRepositoryNotInInstallationError({
         detail: `Repository ${address.githubRepoId} is not covered by this installation`,
       });
     }
@@ -108,7 +112,7 @@ export class GithubAccessResolver {
   ): Promise<GithubCredential> {
     const actor = await this.userGrants.actorFor(userId);
     if (!actor) {
-      throw new AppError(GithubErrors.USER_NOT_CONNECTED, {
+      throw new GithubUserNotConnectedError({
         detail: 'Connect GitHub from Settings so reviews, merges and issues are made in your name.',
       });
     }
@@ -167,13 +171,13 @@ export class GithubAccessResolver {
   ): Promise<GithubInstallationEntity> {
     const found = await this.installations.findOneById(scope, installationId);
     if (found.isNone()) {
-      throw new AppError(GithubErrors.INSTALLATION_NOT_FOUND, {
+      throw new GithubInstallationNotFoundError({
         detail: `No GitHub installation with id ${installationId}`,
       });
     }
     const installation = found.unwrap();
     if (!installation.isUsable) {
-      throw new AppError(GithubErrors.INSTALLATION_SUSPENDED, {
+      throw new GithubInstallationSuspendedError({
         detail: `Installation ${installation.accountLogin} is suspended or no longer installed`,
       });
     }

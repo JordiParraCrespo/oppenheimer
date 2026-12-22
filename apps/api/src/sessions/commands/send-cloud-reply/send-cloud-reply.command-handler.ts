@@ -1,11 +1,10 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import { CLOUD_REPLY_WAKE_AFTER_SECONDS } from '@oppenheimer/shared';
+import { SessionNoCloudChatError } from '../../application/session-errors.factory';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type { SessionCloudChatRepositoryPort } from '../../database/session-cloud-chat.repository.port';
 import { hasCloudChat } from '../../domain/cloud-chat.policy';
-import { SessionErrors } from '../../domain/sessions.errors';
 import { SESSION_CLOUD_CHAT_REPOSITORY } from '../../sessions.di-tokens';
 import { SendCloudReplyCommand } from './send-cloud-reply.command';
 
@@ -30,7 +29,7 @@ export class SendCloudReplyCommandHandler
   async execute(command: SendCloudReplyCommand): Promise<string> {
     const session = await this.loader.requireLive(command.scope, command.sessionId);
     if (!hasCloudChat(session)) {
-      throw new AppError(SessionErrors.NO_CLOUD_CHAT, {
+      throw new SessionNoCloudChatError({
         detail: `Session ${session.slug} is not a Claude Code cloud session`,
       });
     }

@@ -13,6 +13,12 @@ import { GithubTokenMapper } from '../github-token.mapper';
 import type { GithubCredential } from '../infrastructure/github-pulls.port';
 import type { GithubTokenInspection, GithubTokensPort } from '../infrastructure/github-tokens.port';
 import type { UserTokenSealerPort } from '../infrastructure/user-token-sealer.port';
+import {
+  GithubNoTokenForRepositoryError,
+  GithubTokenLabelTakenError,
+  GithubTokenNotFoundError,
+  GithubTokensNotConfiguredError,
+} from './github-errors.factory';
 
 /**
  * A person's own GitHub tokens: adding and checking them against GitHub, and
@@ -86,7 +92,7 @@ export class GithubTokenResolver {
   async pin(userId: string, githubRepoId: number, tokenId: string): Promise<void> {
     const token = await this.requireOwn(userId, tokenId);
     if (!token.repositories.some((repository) => repository.githubRepoId === githubRepoId)) {
-      throw new AppError(GithubErrors.NO_TOKEN_FOR_REPOSITORY, {
+      throw new GithubNoTokenForRepositoryError({
         detail: `Token ${token.label} does not open repository ${githubRepoId}`,
       });
     }
@@ -179,7 +185,7 @@ export class GithubTokenResolver {
 
   private assertConfigured(): void {
     if (this.isConfigured()) return;
-    throw new AppError(GithubErrors.TOKENS_NOT_CONFIGURED, {
+    throw new GithubTokensNotConfiguredError({
       detail: 'Set GITHUB_USER_TOKEN_KEY to keep GitHub tokens on this server.',
     });
   }
@@ -205,7 +211,7 @@ function toTokenRepository({ repository, token, pinned }: TokenChoice): TokenRep
 }
 
 function noToken(githubRepoId: number): AppError {
-  return new AppError(GithubErrors.NO_TOKEN_FOR_REPOSITORY, {
+  return new GithubNoTokenForRepositoryError({
     detail: `No GitHub token of yours that still works opens repository ${githubRepoId}`,
   });
 }
@@ -221,11 +227,11 @@ function candidateOf(token: GithubTokenRecord): TokenCandidate {
 }
 
 function notFound(id: string): AppError {
-  return new AppError(GithubErrors.TOKEN_NOT_FOUND, { detail: `No GitHub token with id ${id}` });
+  return new GithubTokenNotFoundError({ detail: `No GitHub token with id ${id}` });
 }
 
 function labelTaken(label: string): AppError {
-  return new AppError(GithubErrors.TOKEN_LABEL_TAKEN, {
+  return new GithubTokenLabelTakenError({
     detail: `You already have a GitHub token labelled "${label}"`,
   });
 }

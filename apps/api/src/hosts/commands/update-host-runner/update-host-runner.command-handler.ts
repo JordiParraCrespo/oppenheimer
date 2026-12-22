@@ -1,12 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { HostUpdateMessage } from '@oppenheimer/shared/protocol';
 import type { LinkRegistryPort } from '../../../links/application/link-registry.port';
 import { LINK_REGISTRY } from '../../../links/links.di-tokens';
+import { HostNotFoundError, HostOfflineError } from '../../application/host-errors.factory';
 import type { HostRepositoryPort } from '../../database/host.repository.port';
-import { HostErrors } from '../../domain/hosts.errors';
 import { HOST_REPOSITORY } from '../../hosts.di-tokens';
 import { RunnerReleaseConfig } from '../../infrastructure/runner-release.config';
 import { UpdateHostRunnerCommand } from './update-host-runner.command';
@@ -36,7 +35,7 @@ export class UpdateHostRunnerCommandHandler
   async execute(command: UpdateHostRunnerCommand): Promise<void> {
     const found = await this.hosts.findOneById(command.scope, command.hostId);
     if (found.isNone() || found.unwrap().isUnpaired) {
-      throw new AppError(HostErrors.NOT_FOUND, { detail: `No host with id ${command.hostId}` });
+      throw new HostNotFoundError({ detail: `No host with id ${command.hostId}` });
     }
 
     const message: HostUpdateMessage = {
@@ -45,7 +44,7 @@ export class UpdateHostRunnerCommandHandler
       channel: this.release.channel,
     };
     if (!this.links.find(command.hostId)?.send(message)) {
-      throw new AppError(HostErrors.OFFLINE, {
+      throw new HostOfflineError({
         detail: 'The host is not connected; its runner updates itself the next time it is.',
       });
     }

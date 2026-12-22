@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
 import { AppError, type RefusalReader, UpstreamLimiter } from '@oppenheimer/backend-core';
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
+import { GithubUpstreamFailedError } from '../application/github-errors.factory';
 import { GithubErrors } from '../domain/github.errors';
 import { GITHUB_FETCH } from '../github.di-tokens';
 import type { GithubBucket } from './github-pulls.port';
@@ -133,7 +134,7 @@ export class GithubHttp {
         { message: 'GitHub could not be reached', url: pathOf(url) },
         error instanceof Error ? error.stack : String(error),
       );
-      throw new AppError(GithubErrors.UPSTREAM_FAILED, {
+      throw new GithubUpstreamFailedError({
         detail: 'GitHub could not be reached.',
         extensions: { upstreamStatus: null },
       });

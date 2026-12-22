@@ -2,6 +2,11 @@ import { createSign } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AppError, CapabilitiesService } from '@oppenheimer/backend-core';
+import {
+  GithubAppNotConfiguredError,
+  GithubAuthorizationCodeRejectedError,
+  GithubUpstreamFailedError,
+} from '../application/github-errors.factory';
 import { GithubErrors } from '../domain/github.errors';
 import type {
   GithubAppPort,
@@ -364,7 +369,7 @@ export class GithubRestAdapter implements GithubAppPort {
     });
 
     if (!body.access_token) {
-      throw new AppError(GithubErrors.AUTHORIZATION_CODE_REJECTED, {
+      throw new GithubAuthorizationCodeRejectedError({
         detail: 'GitHub would not exchange the authorization code from the install redirect.',
         // `bad_verification_code`, `incorrect_client_credentials`: diagnostic,
         // and carrying no secret.
@@ -439,7 +444,7 @@ export class GithubRestAdapter implements GithubAppPort {
 
   private assertConfigured(): void {
     if (this.isConfigured()) return;
-    throw new AppError(GithubErrors.APP_NOT_CONFIGURED, {
+    throw new GithubAppNotConfiguredError({
       detail:
         'Set GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY, GITHUB_APP_WEBHOOK_SECRET, GITHUB_APP_CLIENT_ID, GITHUB_APP_CLIENT_SECRET and GITHUB_APP_SLUG.',
     });
@@ -506,7 +511,7 @@ function accountLoginOf(installation: RawInstallation): string {
   const account = installation.account;
   if (typeof account?.login === 'string' && account.login) return account.login;
   if (typeof account?.slug === 'string' && account.slug) return account.slug;
-  throw new AppError(GithubErrors.UPSTREAM_FAILED, {
+  throw new GithubUpstreamFailedError({
     detail: 'GitHub described this installation without an account.',
     extensions: { githubInstallationId: installation.id },
   });
@@ -519,7 +524,7 @@ function accountLoginOf(installation: RawInstallation): string {
 function accountIdOf(installation: RawInstallation): number {
   const id = installation.account?.id;
   if (typeof id === 'number' && Number.isSafeInteger(id) && id > 0) return id;
-  throw new AppError(GithubErrors.UPSTREAM_FAILED, {
+  throw new GithubUpstreamFailedError({
     detail: 'GitHub described this installation without an account id.',
     extensions: { githubInstallationId: installation.id },
   });
@@ -529,7 +534,7 @@ function accountIdOf(installation: RawInstallation): number {
 function accountTypeOf(installation: RawInstallation): 'User' | 'Organization' {
   const type = installation.account?.type;
   if (type === 'User' || type === 'Organization') return type;
-  throw new AppError(GithubErrors.UPSTREAM_FAILED, {
+  throw new GithubUpstreamFailedError({
     detail: 'GitHub described this installation with an account type this app does not know.',
     extensions: { githubInstallationId: installation.id, accountType: String(type ?? '') },
   });

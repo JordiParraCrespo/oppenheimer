@@ -3,6 +3,10 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
 import { QUESTION_KEY_GAP_MS } from '@oppenheimer/shared/sessions';
 import type { SessionDispatchPort } from '../../application/session-dispatch.port';
+import {
+  SessionDecisionHostOfflineError,
+  SessionDecisionStaleError,
+} from '../../application/session-errors.factory';
 import { requireOnHost, SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
 import type { SessionCommandResult } from '../../domain/session-command.types';
@@ -70,7 +74,7 @@ export class AnswerSessionDecisionCommandHandler
       (fold) => fold.pendingDecision?.id === command.answer.id,
     );
     if (!claimed) {
-      throw new AppError(SessionErrors.DECISION_STALE, {
+      throw new SessionDecisionStaleError({
         detail: 'Another answer to this decision was taken first.',
       });
     }
@@ -86,7 +90,7 @@ export class AnswerSessionDecisionCommandHandler
         [this.entry(command, SESSION_EVENT_KINDS.AGENT_DECISION, { decision })],
         (fold) => fold.pendingDecision === null,
       );
-      throw new AppError(SessionErrors.DECISION_HOST_OFFLINE, {
+      throw new SessionDecisionHostOfflineError({
         detail: 'Nothing is kept for a host that comes back: answer again once it is online.',
       });
     }

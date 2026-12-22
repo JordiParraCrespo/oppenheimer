@@ -5,7 +5,6 @@ import { AppError } from '@oppenheimer/backend-core';
 import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
 import { CREDENTIAL_OWNER } from '../../auth/auth.di-tokens';
 import type { HostRepositoryPort } from '../database/host.repository.port';
-import { HostErrors } from '../domain/hosts.errors';
 import { HOST_REPOSITORY, LEGACY_REPLAY_MARKER } from '../hosts.di-tokens';
 import {
   assertionIsSignedBy,
@@ -15,6 +14,7 @@ import {
 } from '../infrastructure/host-assertion.util';
 import type { LegacyReplayMarkerPort } from '../infrastructure/legacy-replay-marker.port';
 import type { HostAssertionPort, HostPrincipalIdentity } from './host-assertion.port';
+import { HostAssertionRejectedError } from './host-errors.factory';
 
 /**
  * The longest a boot assertion may live. The runner mints one per dial with a
@@ -186,7 +186,7 @@ export class HostAssertionResolver implements HostAssertionPort {
 
   /** The reason is a `detail` for an operator's log, never a branch a caller can take. */
   private rejected(reason: string): AppError {
-    return new AppError(HostErrors.ASSERTION_REJECTED, { detail: reason });
+    return new HostAssertionRejectedError({ detail: reason });
   }
 }
 

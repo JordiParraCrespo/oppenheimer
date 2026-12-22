@@ -1,7 +1,6 @@
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import { GithubTokenNotFoundError } from '../../application/github-errors.factory';
 import { GithubTokenResolver } from '../../application/github-token.resolver';
-import { GithubErrors } from '../../domain/github.errors';
 import type { GithubTokenResponseDto } from '../../dtos/github-token.response.dto';
 import { GithubTokenMapper } from '../../github-token.mapper';
 import { FindGithubTokensQuery } from './find-github-tokens.query';
@@ -20,7 +19,7 @@ export class FindGithubTokensQueryHandler
     const own = await this.tokens.findOwn(userId);
     const picked = tokenId === null ? own : own.filter((token) => token.id === tokenId);
     if (tokenId !== null && picked.length === 0) {
-      throw new AppError(GithubErrors.TOKEN_NOT_FOUND, {
+      throw new GithubTokenNotFoundError({
         detail: `No GitHub token with id ${tokenId}`,
       });
     }

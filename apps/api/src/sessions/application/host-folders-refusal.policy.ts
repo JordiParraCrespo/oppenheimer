@@ -1,6 +1,11 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { SessionErrors } from '../domain/sessions.errors';
 import type { HostFolderListing, HostFoldersOutcome } from './host-folders.port';
+import {
+  SessionFoldersHostOfflineError,
+  SessionFoldersTimedOutError,
+  SessionFoldersUnsupportedByRunnerError,
+} from './session-errors.factory';
 
 /**
  * The listing a host answered with, or the problem for why there is none.
@@ -20,15 +25,15 @@ export function listedOrThrow<T = HostFolderListing>(
     case 'listed':
       return outcome.listing;
     case 'host_offline':
-      throw new AppError(SessionErrors.FOLDERS_HOST_OFFLINE, {
+      throw new SessionFoldersHostOfflineError({
         detail: `Host ${hostId} holds no link right now`,
       });
     case 'not_supported':
-      throw new AppError(SessionErrors.FOLDERS_UNSUPPORTED_BY_RUNNER, {
+      throw new SessionFoldersUnsupportedByRunnerError({
         detail: `Update the runner on host ${hostId} to pick a folder on it`,
       });
     case 'timed_out':
-      throw new AppError(SessionErrors.FOLDERS_TIMED_OUT, {
+      throw new SessionFoldersTimedOutError({
         detail: `Host ${hostId} did not list ${where} in time`,
       });
     case 'failed': {

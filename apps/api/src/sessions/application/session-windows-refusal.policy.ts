@@ -2,6 +2,12 @@ import { AppError } from '@oppenheimer/backend-core';
 import type { SessionTerminalWindow } from '@oppenheimer/shared';
 import { SessionErrors } from '../domain/sessions.errors';
 import { SessionWindowMapper } from '../session-window.mapper';
+import {
+  SessionFoldersTimedOutError,
+  SessionHostOfflineError,
+  SessionWindowAgentUnsupportedByRunnerError,
+  SessionWindowsUnsupportedByRunnerError,
+} from './session-errors.factory';
 import type { SessionWindowOpenOutcome } from './session-windows.port';
 
 /** The runner's `SESS_001`: no such session or window on the host. */
@@ -27,19 +33,19 @@ export function changedOrThrow(
         ...(outcome.opened !== undefined ? { opened: outcome.opened } : {}),
       };
     case 'host_offline':
-      throw new AppError(SessionErrors.HOST_OFFLINE, {
+      throw new SessionHostOfflineError({
         detail: `Host ${hostId} holds no link right now`,
       });
     case 'not_supported':
-      throw new AppError(SessionErrors.WINDOWS_UNSUPPORTED_BY_RUNNER, {
+      throw new SessionWindowsUnsupportedByRunnerError({
         detail: `Update the runner on host ${hostId} to open terminals in a session`,
       });
     case 'agent_not_supported':
-      throw new AppError(SessionErrors.WINDOW_AGENT_UNSUPPORTED_BY_RUNNER, {
+      throw new SessionWindowAgentUnsupportedByRunnerError({
         detail: `Update the runner on host ${hostId} to start a second agent in a session`,
       });
     case 'timed_out':
-      throw new AppError(SessionErrors.FOLDERS_TIMED_OUT, {
+      throw new SessionFoldersTimedOutError({
         detail: `Host ${hostId} did not answer in time`,
       });
     case 'failed':

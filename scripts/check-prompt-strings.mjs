@@ -291,6 +291,23 @@ function isSentence(node) {
 
 const NOT_WORDS_CALLS = /(logger\.|console\.|\.query$|^promptText$)/;
 const NOT_WORDS_NEW = /(Exception$|^Error$|^AppError$|^RegExp$|^Logger$|DomainEvent$)/;
+/** Where a module's named `AppError` classes are built, whatever each is called. */
+const NAMED_ERRORS_MODULE = /-errors\.factory$/;
+
+/** Whether the file imports the class from a module's error factory. */
+function isNamedAppError(name, source) {
+  return source.statements.some((statement) => {
+    if (!ts.isImportDeclaration(statement)) return false;
+    if (!NAMED_ERRORS_MODULE.test(statement.moduleSpecifier.text)) return false;
+    const bindings = statement.importClause?.namedBindings;
+    if (!bindings || !ts.isNamedImports(bindings)) return false;
+    return bindings.elements.some((element) => element.name.text === name);
+  });
+}
+
+const isExceptionClass = (name, source) =>
+  NOT_WORDS_NEW.test(name) || isNamedAppError(name, source);
+
 const COMPARISONS = new Set([
   ts.SyntaxKind.EqualsEqualsEqualsToken,
   ts.SyntaxKind.ExclamationEqualsEqualsToken,
@@ -347,7 +364,7 @@ const NOT_WORDS = [
     name: "an exception's message, a pattern or a domain event",
     direct: true,
     is: (parent, _child, source) =>
-      ts.isNewExpression(parent) && NOT_WORDS_NEW.test(parent.expression.getText(source)),
+      ts.isNewExpression(parent) && isExceptionClass(parent.expression.getText(source), source),
   },
   {
     name: "a log line, a query or a prompt's id",

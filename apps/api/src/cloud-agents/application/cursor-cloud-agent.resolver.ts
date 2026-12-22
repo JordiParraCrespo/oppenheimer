@@ -1,17 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { AppError } from '@oppenheimer/backend-core';
 import {
   CLOUD_AGENT_CREDENTIAL_REPOSITORY,
   CURSOR_CLOUD_AGENTS,
   KEY_SEALER,
 } from '../cloud-agents.di-tokens';
 import type { CloudAgentCredentialRepositoryPort } from '../database/cloud-agent-credential.repository.port';
-import { CloudAgentErrors } from '../domain/cloud-agents.errors';
 import type {
   CursorAccess,
   CursorCloudAgentsPort,
 } from '../infrastructure/cursor-cloud-agents.port';
 import type { KeySealerPort } from '../infrastructure/key-sealer.port';
+import { CloudAgentNotConnectedError } from './cloud-agent-errors.factory';
 import type {
   CloudAgentKeyOwner,
   CloudAgentLaunch,
@@ -50,7 +49,7 @@ export class CursorCloudAgentResolver implements CloudAgentProvider<CursorAccess
   async grantFor(organizationId: string, userId: string): Promise<CursorAccess> {
     const stored = await this.credentials.findFor(organizationId, userId, this.id);
     if (stored.isNone() || !this.sealer.isConfigured()) {
-      throw new AppError(CloudAgentErrors.NOT_CONNECTED, { detail: 'No Cursor key is stored' });
+      throw new CloudAgentNotConnectedError({ detail: 'No Cursor key is stored' });
     }
     const credential = stored.unwrap();
     let apiKey: string;
@@ -58,7 +57,7 @@ export class CursorCloudAgentResolver implements CloudAgentProvider<CursorAccess
       apiKey = this.sealer.open(credential.sealedKey);
     } catch {
       // Sealed under a key the server no longer has: as good as none.
-      throw new AppError(CloudAgentErrors.NOT_CONNECTED, {
+      throw new CloudAgentNotConnectedError({
         detail: 'The stored Cursor key can no longer be opened; connect it again',
       });
     }
