@@ -1,11 +1,13 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import {
+  RoleNameTakenError,
+  RoleOrganizationRequiredError,
+} from '../../application/role-errors.factory';
 import { RoleGrantPolicy, roleActorOf } from '../../application/role-grant.policy';
 import type { RoleRepositoryPort } from '../../database/role.repository.port';
 import { RoleEntity } from '../../domain/role.entity';
-import { RoleErrors } from '../../domain/role.errors';
 import { Permission } from '../../domain/value-objects/permission.value-object';
 import { ROLE_REPOSITORY } from '../../roles.di-tokens';
 import { CreateRoleCommand } from './create-role.command';
@@ -24,7 +26,7 @@ export class CreateRoleCommandHandler implements ICommandHandler<CreateRoleComma
 
     if (organizationId === null) {
       if (!command.global) {
-        throw new AppError(RoleErrors.ORGANIZATION_REQUIRED, {
+        throw new RoleOrganizationRequiredError({
           detail: 'Switch to an organization to create a role in it.',
         });
       }
@@ -34,7 +36,7 @@ export class CreateRoleCommandHandler implements ICommandHandler<CreateRoleComma
     await this.grantPolicy.assertGrantable(actor, command.permissions);
 
     const existing = await this.roleRepository.findOneByName(command.name, organizationId);
-    if (existing.isSome()) throw new AppError(RoleErrors.NAME_TAKEN);
+    if (existing.isSome()) throw new RoleNameTakenError();
 
     const role = RoleEntity.createNew({
       name: command.name,

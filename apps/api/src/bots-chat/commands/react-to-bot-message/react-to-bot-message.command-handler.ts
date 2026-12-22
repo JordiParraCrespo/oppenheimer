@@ -1,7 +1,9 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
-import { BotErrors } from '../../../bots/domain/bots.errors';
+import {
+  BotsChatMessageNotFoundError,
+  BotsChatMessageNotReactableError,
+} from '../../application/bots-chat-errors.factory';
 import { BOT_MESSAGE_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
 import type { BotMessageEntity } from '../../domain/bot-message.entity';
@@ -26,8 +28,8 @@ export class ReactToBotMessageCommandHandler
     emoji,
   }: ReactToBotMessageCommand): Promise<BotMessageEntity> {
     const message = await this.messages.findOne(scope, botId, messageId);
-    if (!message) throw new AppError(BotErrors.MESSAGE_NOT_FOUND);
-    if (!message.reactable) throw new AppError(BotErrors.MESSAGE_NOT_REACTABLE);
+    if (!message) throw new BotsChatMessageNotFoundError();
+    if (!message.reactable) throw new BotsChatMessageNotReactableError();
     if (message.reaction === emoji) return message;
     message.react(emoji);
     await this.messages.saveReaction(message);

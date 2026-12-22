@@ -2,11 +2,11 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { AutomationNotFoundError } from '../../application/automation-errors.factory';
 import { AUTOMATION_REPOSITORY, AUTOMATION_RUN_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
 import type { AutomationRunRepositoryPort } from '../../database/automation-run.repository.port';
 import { AutomationRunEntity } from '../../domain/automation-run.entity';
-import { AutomationErrors } from '../../domain/automations.errors';
 import { manualFiring } from '../../domain/run-launch.policy';
 import { RunAutomationCommand } from './run-automation.command';
 
@@ -29,7 +29,7 @@ export class RunAutomationCommandHandler
   async execute(command: RunAutomationCommand): Promise<AggregateID> {
     const automation = requireFound(
       await this.automations.findOneById(command.scope, command.automationId),
-      AutomationErrors.NOT_FOUND,
+      AutomationNotFoundError,
     );
     const run = AutomationRunEntity.fire(
       manualFiring(automation, command.scope.userId, command.idempotencyKey ?? command.id),

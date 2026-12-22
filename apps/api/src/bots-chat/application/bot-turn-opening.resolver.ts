@@ -1,8 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { BotTurnImage } from '@oppenheimer/backend-agents';
-import { AppError } from '@oppenheimer/backend-core';
 import { type BotSlashCommand, parseBotSlashCommand } from '@oppenheimer/shared';
-import { BotErrors } from '../../bots/domain/bots.errors';
 import { BotAttachmentMapper } from '../bot-attachment.mapper';
 import {
   BOT_ATTACHMENT_FILES,
@@ -17,6 +15,7 @@ import { botTurnPrompt } from '../domain/bot-prompt.policy';
 import type { BotTurnEntity } from '../domain/bot-turn.entity';
 import type { BotAttachmentFilesPort } from '../infrastructure/bot-attachment-files.port';
 import { BotOpeningMediaResolver } from './bot-opening-media.resolver';
+import { BotsChatAttachmentNotFoundError } from './bots-chat-errors.factory';
 
 /** What a turn is asked: the words, and the images that came with them. */
 export interface BotTurnOpening {
@@ -68,7 +67,7 @@ export class BotTurnOpeningResolver {
           ? await this.files.read(attachment.storageKey).catch(() => null)
           : null;
         if (!attachment || !data) {
-          throw new AppError(BotErrors.ATTACHMENT_NOT_FOUND, {
+          throw new BotsChatAttachmentNotFoundError({
             detail: `An image the message carries (${id}) could not be read`,
           });
         }

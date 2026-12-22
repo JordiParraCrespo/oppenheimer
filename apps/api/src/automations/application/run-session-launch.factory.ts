@@ -1,4 +1,3 @@
-import { AppError } from '@oppenheimer/backend-core';
 import type { CommandProps } from '@oppenheimer/backend-ddd';
 import { SESSION_EFFORTS } from '@oppenheimer/shared';
 import { isCodingAgentId } from '@oppenheimer/shared/agents';
@@ -7,8 +6,8 @@ import { CreateSessionCommand } from '../../sessions/commands/create-session/cre
 import { StartCloudSessionCommand } from '../../sessions/commands/start-cloud-session/start-cloud-session.command';
 import type { AutomationEntity } from '../domain/automation.entity';
 import type { RunSessionLaunch } from '../domain/automation.types';
-import { AutomationErrors } from '../domain/automations.errors';
 import type { RunCheckout } from '../domain/run-launch.policy';
+import { AutomationAgentUnsupportedError } from './automation-errors.factory';
 import { sessionTargetOf } from './session-target.policy';
 
 /**
@@ -42,7 +41,7 @@ export function toSessionLaunch(
   // type's half of what CHK_automation_revision_place_host already holds.
   if (!isCodingAgentId(revision.agent) || !revision.hostId) {
     // A refusal the dispatcher records as a skip, not a fault to retry.
-    throw new AppError(AutomationErrors.AGENT_UNSUPPORTED, {
+    throw new AutomationAgentUnsupportedError({
       detail: `Automation ${automation.id} names an agent this build does not know`,
     });
   }

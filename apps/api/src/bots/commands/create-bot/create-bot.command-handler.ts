@@ -1,11 +1,12 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { type AccessScope, requireTenant } from '@oppenheimer/backend-authz';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import { requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import type { BotPermission } from '@oppenheimer/shared';
 import type { HostAccessPort } from '../../../hosts/application/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
+import { BotGroupNotFoundError, BotNotFoundError } from '../../application/bot-errors.factory';
 import { NewBotProviderResolver } from '../../application/new-bot-provider.resolver';
 import { BOT_GROUP_REPOSITORY, BOT_REPOSITORY } from '../../bots.di-tokens';
 import type { BotCreatorCheck, BotRepositoryPort } from '../../database/bot.repository.port';
@@ -18,7 +19,6 @@ import {
 } from '../../domain/bot-creation.policy';
 import { BotDocumentEntity } from '../../domain/bot-document.entity';
 import { avatarColorFor, nameForNewBot } from '../../domain/bot-naming.policy';
-import { BotErrors } from '../../domain/bots.errors';
 import { CreateBotCommand, firstDocumentsOf } from './create-bot.command';
 
 /**
@@ -54,7 +54,7 @@ export class CreateBotCommandHandler implements ICommandHandler<CreateBotCommand
       : undefined;
     const groupId = input.groupId ?? null;
     if (groupId) {
-      requireFound(await this.groups.findOneById(scope, groupId), BotErrors.GROUP_NOT_FOUND);
+      requireFound(await this.groups.findOneById(scope, groupId), BotGroupNotFoundError);
     }
     const homeHostId = input.homeHostId ?? null;
     if (homeHostId) await this.hosts.assertUsable(scope, homeHostId);
@@ -78,7 +78,7 @@ export class CreateBotCommandHandler implements ICommandHandler<CreateBotCommand
     const author = userActor(scope.userId);
     const documents = BotDocumentEntity.firstOf(bot, author, firstDocumentsOf(command));
     const outcome = await this.bots.insert(bot, documents, { creator });
-    if (outcome === 'group-missing') throw new AppError(BotErrors.GROUP_NOT_FOUND);
+    if (outcome === 'group-missing') throw new BotGroupNotFoundError();
     if (outcome === 'creator-changed') throw new BotLooserThanCreatorException();
     if (outcome === 'taken') {
       // A racing creation with this key made it first: that bot is the answer.
@@ -109,7 +109,7 @@ export class CreateBotCommandHandler implements ICommandHandler<CreateBotCommand
   ): Promise<BotCreatorCheck> {
     const creator = requireFound(
       await this.bots.findOneById(scope, creatorBotId),
-      BotErrors.NOT_FOUND,
+      BotNotFoundError,
     );
     if ('refused' in permissionForBotMadeBy(creator.permission, permission)) {
       throw new BotLooserThanCreatorException();

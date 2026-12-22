@@ -1,11 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { AppError } from '@oppenheimer/backend-core';
 import type { BotDocumentName } from '@oppenheimer/shared';
 import { BOT_HOME_FILES } from '../bots.di-tokens';
 import type { BotEntity } from '../domain/bot.entity';
 import { BOT_HOME_FILE_OF, botDocumentsOnHost, botHomeName } from '../domain/bot-home.policy';
-import { BotErrors } from '../domain/bots.errors';
+import { BotDocumentConflictError, BotHomeUnreachableError } from './bot-errors.factory';
 import type { BotHomeFilesPort } from './bot-home-files.port';
 
 /**
@@ -34,13 +33,13 @@ export class BotHomeDocumentPolicy {
       step: randomUUID(),
     });
     if (onHost.kind === 'changed') {
-      throw new AppError(BotErrors.DOCUMENT_CONFLICT, {
+      throw new BotDocumentConflictError({
         detail: `${name} changed on the bot's host since it was loaded; reload it to see the bot's edit`,
         extensions: { revision: change.revision },
       });
     }
     if (onHost.kind !== 'written' && onHost.kind !== 'no_home') {
-      throw new AppError(BotErrors.HOME_UNREACHABLE, {
+      throw new BotHomeUnreachableError({
         detail: 'detail' in onHost && onHost.detail ? onHost.detail : onHost.kind,
         extensions: { reason: onHost.kind },
       });

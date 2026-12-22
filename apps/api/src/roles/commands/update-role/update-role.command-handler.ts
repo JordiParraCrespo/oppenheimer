@@ -2,10 +2,10 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { RoleNotFoundError } from '../../application/role-errors.factory';
 import { RoleGrantPolicy, roleActorOf } from '../../application/role-grant.policy';
 import { replaceRolePermissions } from '../../application/role-permissions.policy';
 import type { RoleRepositoryPort } from '../../database/role.repository.port';
-import { RoleErrors } from '../../domain/role.errors';
 import { ROLE_REPOSITORY } from '../../roles.di-tokens';
 import { UpdateRoleCommand } from './update-role.command';
 
@@ -24,7 +24,7 @@ export class UpdateRoleCommandHandler implements ICommandHandler<UpdateRoleComma
     }
 
     const found = await this.roleRepository.findOneById(command.roleId, command.organizationId);
-    const role = requireFound(found, RoleErrors.NOT_FOUND);
+    const role = requireFound(found, RoleNotFoundError);
     await this.grantPolicy.assertCanModify(actor, role);
 
     if (command.description !== undefined) {
