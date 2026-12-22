@@ -3,11 +3,17 @@ import type { LlmProviderId } from './llm.types';
 import type { ProviderPause } from './rate-limit';
 
 /**
+ * The largest answer read. A completion is at most a few hundred kilobytes, and
+ * the server may be any base URL a person typed, so its size is not taken on trust.
+ */
+const MAX_ANSWER_BYTES = 16 * 1024 * 1024;
+
+/**
  * One JSON POST with a deadline, and every way it can fail turned into an
  * {@link LlmError}.
  *
  * The deadline covers reading the body as well as the headers: the signal is
- * handed to `fetch`, and `response.json()` rejects when it fires. That is what
+ * handed to `fetch`, and reading the body rejects when it fires. That is what
  * makes `timeoutMs` an end-to-end budget rather than a connect timeout.
  *
  * Over `fetch` rather than a vendor SDK: every provider here is one POST, and a
@@ -46,7 +52,7 @@ export async function postJson(
     // worth modelling, and a body that will not read is not worth failing on.
     let detail = '';
     try {
-      detail = await response.text();
+      detail = (await readText(response)) ?? '';
     } catch (error) {
       // A stalled body that the deadline or the caller cut off is a timeout or a
       // cancellation, not an HTTP failure a caller might retry on status.
@@ -62,10 +68,22 @@ export async function postJson(
     );
   }
 
+  let text: string | null;
   try {
-    return await response.json();
+    text = await readText(response);
   } catch (error) {
-    if (signal?.aborted) throw failureFrom(provider, error, options);
+    throw failureFrom(provider, error, options);
+  }
+  if (text === null) {
+    throw new LlmError(
+      'invalid_response',
+      provider,
+      `${provider} answered more than ${MAX_ANSWER_BYTES} bytes`,
+    );
+  }
+  try {
+    return JSON.parse(text);
+  } catch (error) {
     throw new LlmError(
       'invalid_response',
       provider,
@@ -78,7 +96,23 @@ export async function postJson(
   }
 }
 
-/** A thrown `fetch` is a timeout, the caller's cancellation, or the network. */
+/**
+ * The body as text, or null past {@link MAX_ANSWER_BYTES}, where leaving the
+ * loop cancels the rest and frees the connection.
+ */
+async function readText(response: Response): Promise<string | null> {
+  const decoder = new TextDecoder();
+  let text = '';
+  let size = 0;
+  for await (const chunk of response.body ?? []) {
+    size += chunk.byteLength;
+    if (size > MAX_ANSWER_BYTES) return null;
+    text += decoder.decode(chunk, { stream: true });
+  }
+  return text + decoder.decode();
+}
+
+/** A thrown `fetch`, or a body cut off, is a timeout, the caller's cancellation, or the network. */
 function failureFrom(
   provider: LlmProviderId,
   error: unknown,

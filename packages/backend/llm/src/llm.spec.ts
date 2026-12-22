@@ -1,6 +1,11 @@
-import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
+import {
+  createServer,
+  type IncomingHttpHeaders,
+  type Server,
+  type ServerResponse,
+} from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { llmIsConfigured } from './llm.config';
 import { LlmError, LlmRateLimitError } from './llm.errors';
 import { createLlmService } from './llm.factory';
@@ -29,8 +34,27 @@ let reply: {
   body: unknown;
   delayMs?: number;
   stallBodyMs?: number;
+  /** Sends this much of the body, then drops the connection or pours without end. */
+  after?: 'drop' | 'pour';
   headers?: Record<string, string>;
 };
+
+/** Whether the client dropped the last endless body, which is what stops it. */
+let poured: { closed: boolean };
+
+function pour(response: ServerResponse): void {
+  const mine = { closed: false };
+  poured = mine;
+  const chunk = Buffer.alloc(1024 * 1024, 0x20);
+  const more = () => {
+    while (!mine.closed && response.write(chunk));
+  };
+  response.on('drain', more);
+  response.on('close', () => {
+    mine.closed = true;
+  });
+  more();
+}
 
 beforeAll(async () => {
   server = createServer((request, response) => {
@@ -47,6 +71,12 @@ beforeAll(async () => {
       const send = () => {
         const payload = typeof reply.body === 'string' ? reply.body : JSON.stringify(reply.body);
         response.writeHead(reply.status, { 'content-type': 'application/json', ...reply.headers });
+        if (reply.after) {
+          response.write(payload.slice(0, 5));
+          if (reply.after === 'drop') setTimeout(() => response.destroy(), 5);
+          else pour(response);
+          return;
+        }
         // Headers now, body later: the case where only reading the body is slow.
         if (reply.stallBodyMs) {
           response.flushHeaders();
@@ -247,6 +277,27 @@ describe('OpenAiCompatibleLlmService', () => {
       llm.complete({ messages: [{ role: 'user', content: 'Hi' }], timeoutMs: 50 }),
     );
     expect(error.code).toBe('timeout');
+  });
+
+  // What breaks this: a dropped connection read as the model answering nonsense.
+  it('reports a body the connection dropped as a network failure, and sends once', async () => {
+    reply = { status: 200, body: { choices: [] }, after: 'drop' };
+    const llm = createLlmService({ provider: 'openai-compatible', baseUrl, model: 'm' });
+    const error = await failure(llm.complete({ messages: [{ role: 'user', content: 'Hi' }] }));
+    expect(error.code).toBe('network');
+    expect(seen).toHaveLength(1);
+  });
+
+  // What breaks this: a server someone pointed the base URL at filling the process's memory.
+  it.each([
+    [200, 'invalid_response'],
+    [500, 'http'],
+  ])('stops reading an endless %i and drops the connection', async (status, code) => {
+    reply = { status, body: {}, after: 'pour' };
+    const llm = createLlmService({ provider: 'openai-compatible', baseUrl, model: 'm' });
+    const error = await failure(llm.complete({ messages: [{ role: 'user', content: 'Hi' }] }));
+    expect(error.code).toBe(code);
+    await vi.waitFor(() => expect(poured.closed).toBe(true));
   });
 
   it('treats a body of the wrong shape as an invalid response', async () => {
