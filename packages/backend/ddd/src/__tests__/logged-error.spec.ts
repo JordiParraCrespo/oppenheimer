@@ -30,6 +30,7 @@ describe('loggedError', () => {
     ['a raised exception', databaseError('P0001', `refused ${PRIVATE}`)],
     ['a provider answer', new ProviderError(`400: <prompt>${PRIVATE}</prompt>`)],
     ['text that is not JSON', jsonFault(PRIVATE)],
+    ['a wrapper repeating a database error', wrapped(databaseError('22P02', `bad "${PRIVATE}"`))],
   ])('keeps what %s quotes out of the message and the stack', (_name, error) => {
     expect(error.message).toContain(PRIVATE);
     expect(loggedError(error)).not.toContain(PRIVATE);
@@ -47,6 +48,23 @@ describe('loggedError', () => {
     expect(loggedError(Object.assign(new Error('write EPIPE'), { code: 'EPIPE' }))).toBe(
       'write EPIPE',
     );
+  });
+
+  it('names a fault with no message by its code: a connection refused on every address', () => {
+    const refused = Object.assign(new AggregateError([]), { code: 'ECONNREFUSED' });
+    expect(loggedError(refused)).toBe('ECONNREFUSED');
+    expect(loggedStack(refused)).toMatch(/^AggregateError: ECONNREFUSED\n\s+at /);
+    expect(loggedError(new AggregateError([]))).toBe('AggregateError');
+  });
+
+  it('answers for a fault it cannot read, rather than throw over it', () => {
+    const broken = Object.assign(new Error('boom'), {
+      logText: () => {
+        throw new Error('again');
+      },
+    });
+    expect(loggedError(broken)).toBe('unreadable error');
+    expect(() => loggedStack(Object.assign(new Error('x'), { message: 42 }))).not.toThrow();
   });
 
   it('bounds the message and the stack of a fault of any size', () => {
@@ -76,6 +94,10 @@ describe('boundLogText', () => {
     expect(boundLogText('ab😀cd', 4)).toBe('ab…');
   });
 });
+
+function wrapped(cause: Error): Error {
+  return new Error(cause.message, { cause });
+}
 
 function jsonFault(text: string): Error {
   try {
