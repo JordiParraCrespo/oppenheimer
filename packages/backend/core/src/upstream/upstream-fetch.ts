@@ -74,7 +74,7 @@ export async function fetchUpstream(
   const send = limits.fetch ?? globalThis.fetch;
   const cut = cutBy([deadline, limits.signal]);
   try {
-    const response = await Promise.race([send(url, { ...init, signal }), cut.off]);
+    const response = await firstOf(send(url, { ...init, signal }), cut.off);
     return new UpstreamAnswer(
       response.status,
       response.headers,
@@ -121,6 +121,16 @@ function refuseUnsendable(url: string | URL, headers: RequestInit['headers']): v
   }
 }
 
+/** The answer, or the cut; one that comes after the cut is dropped, which frees its connection. */
+async function firstOf(sent: Promise<Response>, cutOff: Promise<never>): Promise<Response> {
+  try {
+    return await Promise.race([sent, cutOff]);
+  } catch (error) {
+    sent.then((late) => late.body?.cancel()).catch(() => undefined);
+    throw error;
+  }
+}
+
 /** The body up to `maxBytes`; past it, or announced past it, the rest is cancelled, which frees the connection. */
 async function readBody(
   response: Response,
@@ -134,17 +144,21 @@ async function readBody(
     drop();
     return { kind: 'too_large', maxBytes };
   };
-  try {
+  const whole = async (): Promise<Body> => {
     if (Number(response.headers.get('content-length')) > maxBytes) return refuse();
     const chunks: Uint8Array[] = [];
     let size = 0;
     for (;;) {
-      const { done, value } = await Promise.race([reader.read(), cutOff]);
+      const { done, value } = await reader.read();
       if (done) return { kind: 'read', bytes: Buffer.concat(chunks, size) };
       size += value.byteLength;
       if (size > maxBytes) return refuse();
       chunks.push(value);
     }
+  };
+  try {
+    // One race over the whole read: one a chunk would keep every chunk until the call ends.
+    return await Promise.race([whole(), cutOff]);
   } catch (error) {
     drop();
     return { kind: 'failed', error };

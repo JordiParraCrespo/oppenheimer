@@ -91,8 +91,10 @@ export class HttpClient {
         body: request.body === undefined ? undefined : JSON.stringify(request.body),
         signal: controller.signal,
       });
+      // An answer that comes after the time ran out is dropped, which frees its connection.
+      expired.catch(() => sent.then((late) => late.body?.cancel()).catch(() => undefined));
       const response = await Promise.race([sent, expired]);
-      const text = response.status === 204 ? '' : await Promise.race([response.text(), expired]);
+      const text = response.status === 204 ? '' : await textOf(response, controller.signal);
       return {
         status: response.status,
         ok: response.ok,
@@ -112,6 +114,12 @@ export class HttpClient {
       clearTimeout(timeout);
     }
   }
+}
+
+/** The body as text; `signal` ends the read and drops the rest, whatever `fetch` still does with it. */
+function textOf(response: Response, signal: AbortSignal): Promise<string> {
+  const body = response.body?.pipeThrough(new TransformStream(), { signal });
+  return new Response(body).text();
 }
 
 function parseBody(text: string): unknown {

@@ -178,12 +178,22 @@ describe('fetchUpstream when fetch has let go of its signal', () => {
     expect(() => answer.bytes()).toThrow(stopped);
   });
 
-  it('ends a call whose headers never come', async () => {
-    respond = () => undefined;
+  it('ends a call whose headers are late, and drops the answer when it comes', async () => {
+    let gone = false;
+    let late: ServerResponse | undefined;
+    respond = (response) => {
+      late = response;
+      response.on('close', () => {
+        gone = true;
+      });
+    };
 
     await expect(fetchUpstream(url, {}, { ...DEAF, timeoutMs: 200 })).rejects.toMatchObject({
       name: 'TimeoutError',
     });
+    expect(gone).toBe(false);
+    late?.write('{');
+    await vi.waitFor(() => expect(gone).toBe(true));
   });
 
   it('gives the limiter’s only slot back at the deadline', async () => {

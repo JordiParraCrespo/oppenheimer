@@ -75,6 +75,8 @@ async function exchange(
       body: JSON.stringify(body),
       signal,
     });
+    // An answer that comes after the cut is dropped, which frees its connection.
+    cutOff.catch(() => sent.then((late) => late.body?.cancel()).catch(() => undefined));
     response = await Promise.race([sent, cutOff]);
   } catch (error) {
     throw failureFrom(provider, error, options);
@@ -137,16 +139,20 @@ async function readText(response: Response, cutOff: Promise<never>): Promise<str
   if (!response.body) return '';
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
-  let text = '';
-  let size = 0;
-  try {
+  const whole = async (): Promise<string | null> => {
+    let text = '';
+    let size = 0;
     for (;;) {
-      const { done, value } = await Promise.race([reader.read(), cutOff]);
+      const { done, value } = await reader.read();
       if (done) return text + decoder.decode();
       size += value.byteLength;
       if (size > MAX_ANSWER_BYTES) return null;
       text += decoder.decode(value, { stream: true });
     }
+  };
+  try {
+    // One race over the whole read: one a chunk would keep every chunk until the call ends.
+    return await Promise.race([whole(), cutOff]);
   } finally {
     void reader.cancel().catch(() => undefined);
   }
