@@ -2,6 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { queueFake } from '../../../__tests__/store-fakes.spec-support';
+import { storedUser } from '../../../users/__tests__/user-rows.spec-support';
 import { userRepositoryFake } from '../../../users/__tests__/users-ports.spec-support';
 import { HostNetworkChangedDomainEventHandler } from '../event-handlers/host-network-changed.domain-event-handler';
 
@@ -24,9 +25,7 @@ const EVENT = {
 
 function handler(options: { owner?: boolean; frontendUrl?: string } = {}) {
   const users = userRepositoryFake({
-    findOneById: vi
-      .fn()
-      .mockResolvedValue(options.owner === false ? None : Some({ email: 'jordi@example.com' })),
+    findOneById: async () => (options.owner === false ? None : Some(storedUser('user-1'))),
   });
   const queue = queueFake({ add: vi.fn().mockResolvedValue(undefined) });
   const frontendUrl =
@@ -44,7 +43,7 @@ describe('HostNetworkChangedDomainEventHandler', () => {
     expect(queue.add).toHaveBeenCalledWith(
       'host-network-changed',
       {
-        to: 'jordi@example.com',
+        to: 'user-1@example.com',
         userId: 'user-1',
         hostId: 'host-1',
         hostName: 'optimus',

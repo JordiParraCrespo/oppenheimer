@@ -70,21 +70,16 @@ describe('ExportBotConversationQueryHandler', () => {
   });
 
   it('answers BOTS_001 for a bot the caller cannot see, before reading a message', async () => {
-    const findExportPage = vi.fn();
+    const messages = botMessageRepositoryFake();
     const lookup: BotLookupPort = {
       bot: async () => {
         throw new AppError(BotErrors.NOT_FOUND);
       },
     };
-    const handler = new ExportBotConversationQueryHandler(
-      lookup,
-      botMessageRepositoryFake({
-        findExportPage,
-      }),
-    );
+    const handler = new ExportBotConversationQueryHandler(lookup, messages);
     await expect(
       handler.execute(new ExportBotConversationQuery(scope, botId)),
     ).rejects.toMatchObject({ code: 'BOTS_001' });
-    expect(findExportPage).not.toHaveBeenCalled();
+    expect(messages.findExportPage).not.toHaveBeenCalled();
   });
 });

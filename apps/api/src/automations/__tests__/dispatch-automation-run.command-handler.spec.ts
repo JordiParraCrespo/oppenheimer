@@ -125,7 +125,7 @@ function setup(entity: AutomationEntity, run: AutomationRunEntity, target = stub
       owners,
       registry,
       // These runs fire on a schedule, so no event is ever looked up.
-      inboundEventLookupFake({ findOne: vi.fn() }),
+      inboundEventLookupFake(),
     ),
   );
   const dispatch = () => handler.execute(new DispatchAutomationRunCommand({ runId: run.id }));

@@ -1,5 +1,5 @@
 import { AppError } from '@oppenheimer/backend-core';
-import type { CreateSessionDto } from '@oppenheimer/shared';
+import type { CreateSessionDto, SessionCheckoutInputDto } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { repositoryAccessFake } from '../../../../github/__tests__/github-ports.spec-support';
@@ -36,6 +36,7 @@ import type { SessionDispatchPort } from '../../../application/session-dispatch.
 import { SessionLaunchSpecFactory } from '../../../application/session-launch.factory';
 import type { SessionNameProposal } from '../../../application/session-naming.resolver';
 import { SessionPlanFactory } from '../../../application/session-plan.factory';
+import { SessionCheckoutEntity } from '../../../domain/session-checkout.entity';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { CreateSessionCommand } from '../create-session.command';
 import { CreateSessionCommandHandler } from '../create-session.command-handler';
@@ -75,6 +76,19 @@ function project() {
         isDefault: true,
       },
     ],
+  });
+}
+
+function checkoutOf(sessionId: string, input: SessionCheckoutInputDto): SessionCheckoutEntity {
+  return SessionCheckoutEntity.createNew({
+    organizationId: 'org-acme',
+    sessionId,
+    installationId: 'installation-1',
+    githubRepoId: String(input.githubRepoId),
+    repositoryFullName: 'acme/xrp-mobile',
+    directoryName: 'xrp-mobile',
+    baseBranch: 'main',
+    branch: 'oppenheimer/swift-wren-7gyezw',
   });
 }
 
@@ -161,7 +175,7 @@ describe('CreateSessionCommandHandler', () => {
     });
     plan = sessionPlanFactoryFake({
       resolveProject: vi.fn().mockResolvedValue(project()),
-      attachCheckout: vi.fn().mockResolvedValue(undefined),
+      attachCheckout: async (_scope, session, input) => checkoutOf(session.id, input),
       cwdCheckoutIdFor: vi.fn().mockReturnValue(null),
     });
 

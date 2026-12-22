@@ -82,7 +82,7 @@ describe('WhatsappLinkProcessor', () => {
       order.push('messages');
       return Promise.resolve((command.messages ?? []).map((m) => m.key));
     });
-    const link = runnerLinkFake({ hostId: 'host-1', send: vi.fn() });
+    const link = runnerLinkFake({ hostId: 'host-1', send: () => true });
     const processor = new WhatsappLinkProcessor(commandBusFake(execute));
     const moved = processor.onIdentities(link, {
       type: 'whatsapp.identities',
@@ -132,7 +132,7 @@ describe('WhatsappLinkProcessor', () => {
   // database write without bound, or a list is never taken again after a burst.
   it('records a chat list frame by frame, up to the minute’s allowance', async () => {
     const execute = vi.fn().mockResolvedValue(undefined);
-    const link = runnerLinkFake({ hostId: 'host-1', send: vi.fn() });
+    const link = runnerLinkFake({ hostId: 'host-1', send: () => true });
     const processor = new WhatsappLinkProcessor(commandBusFake(execute));
     const now = Date.parse('2026-10-30T10:00:00Z');
     const list = {

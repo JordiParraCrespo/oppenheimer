@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path';
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { HttpAdapterHost } from '@nestjs/core';
+import { emptyScope } from '@oppenheimer/backend-authz';
 import { Some } from 'oxide.ts';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
@@ -224,12 +225,7 @@ async function boot(): Promise<World> {
     assertions,
     registry,
     new RelayEventsProcessor(events, presence, reconciliation, remoteControl),
-    new CredentialsProcessor(
-      lookup,
-      repositoryAccessFake({ mintRepositoryToken: vi.fn() }),
-      hostKeyFake({ publicKeyOf: vi.fn() }),
-      owners,
-    ),
+    new CredentialsProcessor(lookup, repositoryAccessFake(), hostKeyFake(), owners),
     new SessionSpawnProcessor(sessionSpawnFake()),
     config,
     replies,
@@ -244,10 +240,10 @@ async function boot(): Promise<World> {
     registry,
     workspaces_,
     config,
-    scopeResolverFake({ resolve: vi.fn().mockResolvedValue({}) }),
+    scopeResolverFake({ resolve: async () => emptyScope(USER, ORG) }),
     hostAccessFake({ assertUsable: vi.fn().mockResolvedValue({ probedTools: null }) }),
     owners,
-    abilityFake({ forRequest: vi.fn() }),
+    abilityFake(),
     // The direct path (`product/design/runner/direct-terminal-path.md`) stays off here: this suite proves the relay's.
     flagEvaluatorFake({ isEnabled: () => false }),
   );
@@ -256,7 +252,7 @@ async function boot(): Promise<World> {
     registry,
     workspaces_,
     config,
-    scopeResolverFake({ resolve: vi.fn().mockResolvedValue({}) }),
+    scopeResolverFake({ resolve: async () => emptyScope(USER, ORG) }),
     hostAccessFake({ assertUsable: vi.fn().mockResolvedValue({ probedTools: null }) }),
     owners,
     flagEvaluatorFake({ isEnabled: () => true }),

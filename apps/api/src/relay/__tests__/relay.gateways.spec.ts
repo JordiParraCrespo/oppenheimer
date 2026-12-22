@@ -236,7 +236,7 @@ async function harness(options: { fingerprint?: string | null } = {}): Promise<H
   const processor = new RelayEventsProcessor(events, presence, reconciliation, remoteControl);
   const credentials = new CredentialsProcessor(
     lookup,
-    repositoryAccessFake({ mintRepositoryToken: vi.fn() }),
+    repositoryAccessFake(),
     hostKeyFake({ publicKeyOf: vi.fn().mockResolvedValue(null) }),
     owners,
   );

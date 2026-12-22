@@ -1,6 +1,6 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
+import { cacheServiceFake, memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
 import {
   githubAccessResolverFake,
   pullRequestSnapshotResolverFake,
@@ -155,9 +155,9 @@ function setup(count: number, table: ReturnType<typeof storedTable>) {
   const fill = vi.fn(fillsWhole);
   const source = new PullRequestSourceResolver(
     githubPullsFake(github.port),
-    memoryCacheFake(),
+    cacheServiceFake(),
     githubAccessResolverFake({
-      readCredential: vi.fn().mockResolvedValue({ bucket: 'b', token: 't', cacheScope: 'c' }),
+      readCredential: async () => ({ bucket: 'installation:1', token: 't', cacheScope: 'c' }),
     }),
   );
   const listings = new PullRequestListingResolver(
@@ -166,7 +166,7 @@ function setup(count: number, table: ReturnType<typeof storedTable>) {
     pullRequestSnapshotResolverFake({ fill }),
   );
   const watches = watchedRepositoryRepositoryFake({
-    readerForSystem: vi.fn().mockResolvedValue({
+    readerForSystem: async () => ({
       userId: 'user-1',
       address: { kind: 'installation', installationId: INSTALLATION, githubRepoId: REPO },
     }),

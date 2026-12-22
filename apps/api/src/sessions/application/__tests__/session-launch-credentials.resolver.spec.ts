@@ -59,14 +59,10 @@ describe('SessionLaunchCredentials', () => {
   });
 
   it('asks nothing for a worktree session: its git asks by its live checkout', async () => {
-    const seal = vi.fn();
-    const credentials = new SessionLaunchCredentials(
-      repositoryTokenFactoryFake({
-        sealed: seal,
-      }),
-    );
+    const tokens = repositoryTokenFactoryFake();
+    const credentials = new SessionLaunchCredentials(tokens);
 
     await expect(credentials.for(session('worktree'))).resolves.toEqual({});
-    expect(seal).not.toHaveBeenCalled();
+    expect(tokens.sealed).not.toHaveBeenCalled();
   });
 });

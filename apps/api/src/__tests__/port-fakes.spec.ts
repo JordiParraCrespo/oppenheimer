@@ -147,12 +147,6 @@ const fakes = globSync(`${SRC}/**/*.spec-support.ts`).flatMap(fakesIn);
 /** The fakes of what this repository declares; Nest's and the stores' classes are not. */
 const owned = fakes.filter((fake) => fake.declaration);
 
-/**
- * What a fake answers without being told: a link's facts and its open socket.
- * Anything else that stops throwing by default is a change to say so here.
- */
-const ANSWERED_BY_DEFAULT: Record<string, string[]> = { RunnerLink: ['send'] };
-
 describe('the typed fakes', () => {
   // A support file imports the module it stands in for, some with a large graph
   // behind them: loading it is not what a test's own time limit is about.
@@ -187,7 +181,7 @@ describe('the typed fakes', () => {
       if (!declaration) throw new Error(`${port} has no declaration`);
       const declared = methodsOf(declaration);
       expect(declared.length).toBeGreaterThan(0);
-      expect([...listed, ...(ANSWERED_BY_DEFAULT[port] ?? [])].sort(), fake.file).toEqual(declared);
+      expect(listed, fake.file).toEqual(declared);
     },
   );
 

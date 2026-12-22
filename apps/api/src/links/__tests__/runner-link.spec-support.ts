@@ -14,9 +14,9 @@ type LinkFact =
 export type RunnerLinkFake = PortFake<RunnerLink, LinkFact>;
 
 /**
- * A fresh link to one runner, on its first epoch with nothing advertised.
- * `send` takes every frame, as an open socket does; any other method a spec
- * gives no answer for throws, naming itself.
+ * A fresh link to one runner, on its first epoch with nothing advertised. A
+ * method a spec gives no answer for throws, `send` included: a frame no test
+ * planned is a frame the runner would have acted on.
  */
 export function runnerLinkFake(answers: Partial<RunnerLink> = {}): RunnerLinkFake {
   const fake = fakeOf<RunnerLink>('RunnerLink');
@@ -27,7 +27,7 @@ export function runnerLinkFake(answers: Partial<RunnerLink> = {}): RunnerLinkFak
     capabilities: answers.capabilities ?? [],
     roundTripMillis: answers.roundTripMillis,
     attachmentCount: answers.attachmentCount ?? 0,
-    send: vi.fn(answers.send ?? (() => true)),
+    send: vi.fn(answers.send ?? fake.unexpected('send')),
     sendBinary: vi.fn(answers.sendBinary ?? fake.unexpected('sendBinary')),
     openAttachment: vi.fn(answers.openAttachment ?? fake.unexpected('openAttachment')),
     closeAttachment: vi.fn(answers.closeAttachment ?? fake.unexpected('closeAttachment')),

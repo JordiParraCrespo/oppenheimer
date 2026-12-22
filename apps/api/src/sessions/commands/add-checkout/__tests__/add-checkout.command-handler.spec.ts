@@ -2,6 +2,7 @@ import { MAX_SESSION_CHECKOUTS } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { projectLookupFake } from '../../../../projects/__tests__/projects-ports.spec-support';
+import { ProjectEntity } from '../../../../projects/domain/project.entity';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import {
   sessionLaunchSpecFactoryFake,
@@ -28,6 +29,13 @@ const SCOPE = {
   grants: new Map(),
   bypass: false,
 };
+
+const PROJECT = ProjectEntity.createNew({
+  organizationId: 'org-acme',
+  name: 'xrp',
+  slug: 'xrp',
+  repositories: [],
+});
 
 function checkoutOf(work: WorkSessionEntity, index: number) {
   return SessionCheckoutEntity.createNew({
@@ -67,7 +75,7 @@ function harness(work: WorkSessionEntity) {
     addCheckout: vi.fn().mockResolvedValue({ delivered: true, hints: [] }),
   });
   const projects = projectLookupFake({
-    findOneById: vi.fn().mockResolvedValue(Some({ isArchived: false, slug: 'xrp' })),
+    findOneById: async () => Some(PROJECT),
   });
   const handler = new AddCheckoutCommandHandler(
     new SessionLoaderResolver(sessions),
@@ -75,7 +83,7 @@ function harness(work: WorkSessionEntity) {
     projects,
     dispatch,
     plan,
-    sessionLaunchSpecFactoryFake({ build: vi.fn().mockResolvedValue({}) }),
+    sessionLaunchSpecFactoryFake(),
   );
   const add = () =>
     handler.execute(

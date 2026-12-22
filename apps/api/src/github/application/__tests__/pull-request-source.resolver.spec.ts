@@ -1,11 +1,11 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
-import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
+import { cacheServiceFake, memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
 import { githubAccessResolverFake } from '../../__tests__/github-collaborators.spec-support';
 import { githubPullsFake } from '../../__tests__/github-ports.spec-support';
 import { GithubErrors } from '../../domain/github.errors';
-import type { GithubPullsPort } from '../../infrastructure/github-pulls.port';
+import type { GithubCredential, GithubPullsPort } from '../../infrastructure/github-pulls.port';
 import type { WorkspaceRepository } from '../pull-request-access.port';
 import { PullRequestSourceResolver } from '../pull-request-source.resolver';
 
@@ -29,10 +29,10 @@ const REPOSITORY: WorkspaceRepository = {
 
 describe('the open pull requests of a repository with no credential to read it', () => {
   it('answers the refusal and asks GitHub nothing', async () => {
-    const pulls = { listOpenPullRequests: vi.fn(), listPullRequests: vi.fn() };
+    const pulls = githubPullsFake();
     const source = new PullRequestSourceResolver(
-      githubPullsFake(pulls),
-      memoryCacheFake(),
+      pulls,
+      cacheServiceFake(),
       githubAccessResolverFake({
         readCredential: vi
           .fn()
@@ -53,7 +53,7 @@ describe('the open pull requests read falling back to REST', () => {
   // The fallback used to resolve the credential a second time, through the
   // same lookup the GraphQL read had just made.
   it('lists with the credential the GraphQL read resolved, asking for it once', async () => {
-    const credential = { token: 'ghs_read', bucket: 'installation:1' };
+    const credential: GithubCredential = { token: 'ghs_read', bucket: 'installation:1' };
     const readCredential = vi.fn().mockResolvedValue(credential);
     const pulls = {
       listOpenPullRequests: vi
@@ -83,11 +83,11 @@ describe('the open pull requests read falling back to REST', () => {
  * and a listing past the stretch resumes there next pass.
  */
 describe('the walk over every open pull request', () => {
-  const credential = { token: 'ghs_read', bucket: 'installation:1' };
+  const credential: GithubCredential = { token: 'ghs_read', bucket: 'installation:1' };
   const sourceWith = (pulls: Partial<GithubPullsPort>) =>
     new PullRequestSourceResolver(
       githubPullsFake(pulls),
-      memoryCacheFake(),
+      cacheServiceFake(),
       githubAccessResolverFake({ readCredential: vi.fn().mockResolvedValue(credential) }),
     );
 

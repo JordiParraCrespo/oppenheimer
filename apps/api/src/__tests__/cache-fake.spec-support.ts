@@ -1,5 +1,6 @@
 import { CacheService } from '@oppenheimer/backend-cache';
 import { vi } from 'vitest';
+import { fakeOf } from './port-fake.spec-support';
 
 /**
  * The cache port in memory, with what a caller of it can rely on: a value is
@@ -85,5 +86,25 @@ export function memoryCacheFake() {
     take: vi.spyOn(cache, 'take'),
     setMax: vi.spyOn(cache, 'setMax'),
     incrementBy: vi.spyOn(cache, 'incrementBy'),
+  });
+}
+
+/**
+ * The cache port for code that must not touch it: a method given no answer
+ * throws, where `memoryCacheFake` would quietly serve the call. The reads are
+ * not spies: their type parameter is one a `Mock` cannot carry.
+ */
+export function cacheServiceFake(answers: Partial<CacheService> = {}): CacheService {
+  const fake = fakeOf<CacheService>('CacheService');
+  return fake.track({
+    get: answers.get ?? fake.unexpected('get'),
+    mget: answers.mget ?? fake.unexpected('mget'),
+    set: vi.fn(answers.set ?? fake.unexpected('set')),
+    del: vi.fn(answers.del ?? fake.unexpected('del')),
+    getOrSet: answers.getOrSet ?? fake.unexpected('getOrSet'),
+    setIfAbsent: vi.fn(answers.setIfAbsent ?? fake.unexpected('setIfAbsent')),
+    take: answers.take ?? fake.unexpected('take'),
+    setMax: vi.fn(answers.setMax ?? fake.unexpected('setMax')),
+    incrementBy: vi.fn(answers.incrementBy ?? fake.unexpected('incrementBy')),
   });
 }

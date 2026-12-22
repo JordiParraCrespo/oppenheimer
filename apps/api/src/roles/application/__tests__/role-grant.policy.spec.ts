@@ -168,9 +168,7 @@ describe('RoleGrantPolicy', () => {
   });
 
   it('skips the lookup entirely for an empty permission set', async () => {
-    const abilityFactory = abilityFactoryFake({
-      createForUser: vi.fn(),
-    });
+    const abilityFactory = abilityFactoryFake();
     const policy = new RoleGrantPolicy(abilityFactory);
 
     await policy.assertGrantable(ACTOR, []);

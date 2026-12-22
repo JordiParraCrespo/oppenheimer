@@ -34,7 +34,6 @@ describe('ApiTokenCredentialResolver', () => {
   beforeEach(() => {
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     apiTokens = apiTokenRepositoryFake({
-      findOneByHash: vi.fn(),
       touchLastUsedAt: vi.fn().mockResolvedValue(undefined),
     });
     owners = {

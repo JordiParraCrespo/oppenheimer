@@ -6,6 +6,7 @@
  */
 
 import { None } from 'oxide.ts';
+import { workspaceLookupFake } from '../../../organizations/__tests__/organizations-ports.spec-support';
 import { userRepositoryFake } from '../../../users/__tests__/users-ports.spec-support';
 import { sessionLaunchCredentialsFake } from '../../__tests__/sessions-collaborators.spec-support';
 import { sessionDispatchFake } from '../../__tests__/sessions-ports.spec-support';
@@ -80,11 +81,7 @@ function harness(rows: HostSessionRow[], watches: SessionTerminalWatchEntity[] =
     findForSessions: async () => watches,
   });
   const launches = new SessionLaunchSpecFactory(
-    {
-      slugOf: vi.fn().mockResolvedValue('jordi'),
-      isMember: vi.fn(),
-      ownedBy: vi.fn().mockResolvedValue([]),
-    },
+    workspaceLookupFake({ slugOf: async () => 'jordi' }),
     sessionLaunchCredentialsFake({ for: vi.fn().mockResolvedValue({}) }),
     new CloudTaskFactory(cloudFiles),
     userRepositoryFake({ findOneById: async () => None }),
