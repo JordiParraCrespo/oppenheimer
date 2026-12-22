@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { AppError, type KeySealer } from '@oppenheimer/backend-core';
+import { type KeySealer } from '@oppenheimer/backend-core';
 import {
   AUTOMATION_REPOSITORY,
   AUTOMATION_WEBHOOK_REPOSITORY,
@@ -13,7 +13,6 @@ import type {
 } from '../database/automation-webhook.repository.port';
 import type { AutomationEntity } from '../domain/automation.entity';
 import type { AutomationTriggerProps } from '../domain/automation.types';
-import { AutomationErrors } from '../domain/automations.errors';
 import {
   isWebhookTokenShaped,
   SIGNATURE_REPLAY_TTL_SECONDS,
@@ -22,6 +21,11 @@ import {
   verifyWebhookSignature,
   webhookTokenHash,
 } from '../domain/routine-webhook.policy';
+import {
+  AutomationWebhookNotFoundError,
+  AutomationWebhookSignatureInvalidError,
+  AutomationWebhookSigningUnavailableError,
+} from './automation-errors.factory';
 
 /** What a POST to a routine's URL is checked with: exactly the bytes sent, and their signature. */
 export interface WebhookRequest {
@@ -65,10 +69,10 @@ export class RoutineWebhookResolver {
 
   async require(request: WebhookRequest, now: Date): Promise<WebhookTarget> {
     if (!isWebhookTokenShaped(request.token)) {
-      throw new AppError(AutomationErrors.WEBHOOK_NOT_FOUND);
+      throw new AutomationWebhookNotFoundError();
     }
     const webhook = await this.webhooks.findByTokenHash(webhookTokenHash(request.token));
-    if (!webhook) throw new AppError(AutomationErrors.WEBHOOK_NOT_FOUND);
+    if (!webhook) throw new AutomationWebhookNotFoundError();
 
     const found = await this.automations.findOneByIdForSystem(webhook.automationId);
     const routine = found.isSome() ? found.unwrap() : null;
@@ -76,7 +80,7 @@ export class RoutineWebhookResolver {
       (candidate): candidate is WebhookTarget['trigger'] => candidate.source === 'webhook',
     );
     if (!routine || routine.isDeleted || routine.target.kind !== 'bot' || !trigger) {
-      throw new AppError(AutomationErrors.WEBHOOK_NOT_FOUND);
+      throw new AutomationWebhookNotFoundError();
     }
     await this.assertSigned(webhook, request, now);
     return { routine, trigger };
@@ -98,11 +102,11 @@ export class RoutineWebhookResolver {
         automationId: webhook.automationId,
         error: error instanceof Error ? error.message : String(error),
       });
-      throw new AppError(AutomationErrors.WEBHOOK_SIGNING_UNAVAILABLE);
+      throw new AutomationWebhookSigningUnavailableError();
     }
     const check = verifyWebhookSignature(secret, request.signature, request.body, now);
     if (check.verdict !== 'valid') {
-      throw new AppError(AutomationErrors.WEBHOOK_SIGNATURE_INVALID, {
+      throw new AutomationWebhookSignatureInvalidError({
         detail: SIGNATURE_DETAIL[check.verdict],
       });
     }
@@ -113,7 +117,7 @@ export class RoutineWebhookResolver {
       SIGNATURE_REPLAY_TTL_SECONDS,
     );
     if (!first) {
-      throw new AppError(AutomationErrors.WEBHOOK_SIGNATURE_INVALID, { detail: REPLAYED_DETAIL });
+      throw new AutomationWebhookSignatureInvalidError({ detail: REPLAYED_DETAIL });
     }
   }
 }

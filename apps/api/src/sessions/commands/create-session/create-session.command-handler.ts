@@ -1,6 +1,5 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import { placeOfCreate } from '@oppenheimer/shared';
 import type { HostAccessPort } from '../../../hosts/application/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
@@ -11,6 +10,7 @@ import { requireLaunchableHost } from '../../application/require-launchable-host
 import { SessionAttachmentsResolver } from '../../application/session-attachments.resolver';
 import { throwIfRefused } from '../../application/session-create-refusal.policy';
 import type { SessionDispatchPort } from '../../application/session-dispatch.port';
+import { SessionNoActiveOrganizationError } from '../../application/session-errors.factory';
 import { SessionLaunchSpecFactory } from '../../application/session-launch.factory';
 import { SessionNamingResolver } from '../../application/session-naming.resolver';
 import { SessionPlanFactory } from '../../application/session-plan.factory';
@@ -18,7 +18,6 @@ import type { WorkSessionRepositoryPort } from '../../database/work-session.repo
 import type { SessionCommandResult } from '../../domain/session-command.types';
 import { firstPromptKey, requestEntries } from '../../domain/session-log-entry.factory';
 import { mintSessionSlug } from '../../domain/session-slug.policy';
-import { SessionErrors } from '../../domain/sessions.errors';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
 import { SESSION_DISPATCH, WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
 import { CreateSessionCommand } from './create-session.command';
@@ -52,7 +51,7 @@ export class CreateSessionCommandHandler
 
   async execute(command: CreateSessionCommand): Promise<SessionCommandResult> {
     const { scope, input } = command;
-    if (!scope.organizationId) throw new AppError(SessionErrors.NO_ACTIVE_ORGANIZATION);
+    if (!scope.organizationId) throw new SessionNoActiveOrganizationError();
 
     // A retry that already has a session gets that session, without touching
     // GitHub, the project or the host.

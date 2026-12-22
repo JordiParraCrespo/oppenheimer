@@ -2,6 +2,7 @@ import type { Logger } from '@nestjs/common';
 import { AppError } from '@oppenheimer/backend-core';
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
 import { chosenFirst } from '../domain/voice-preference.policy';
+import { voiceErrorOf } from './voice-errors.factory';
 
 /** What the walk needs of a provider: its id and the cheap question it asks first. */
 interface Walked {
@@ -64,5 +65,5 @@ export async function firstProviderAnswer<P extends Walked, R>(
     }
   }
   if (tried) throw first;
-  throw new AppError(walk.notConfigured);
+  throw voiceErrorOf(walk.notConfigured);
 }

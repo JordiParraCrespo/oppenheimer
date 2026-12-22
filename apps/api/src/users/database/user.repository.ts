@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { AppError, likeContains } from '@oppenheimer/backend-core';
+import { likeContains } from '@oppenheimer/backend-core';
 import { OutboxService, Paginated, TypeOrmRepositoryBase } from '@oppenheimer/backend-ddd';
 import type { Option } from 'oxide.ts';
 import { type FindOptionsWhere, ILike, type Repository } from 'typeorm';
+import { UserUsernameTakenError } from '../application/user-errors.factory';
 import type { UserEntity } from '../domain/user.entity';
-import { UserErrors } from '../domain/user.errors';
 import { UserMapper } from '../user.mapper';
 import { UserOrmEntity } from './user.orm-entity';
 import type { FindUsersParams, UserRepositoryPort } from './user.repository.port';
@@ -34,7 +34,7 @@ export class UserRepository
     } catch (error) {
       // The constraint is the rule; this is where a taken handle becomes the
       // catalog's answer rather than a 500.
-      if (isUsernameTaken(error)) throw new AppError(UserErrors.USERNAME_TAKEN);
+      if (isUsernameTaken(error)) throw new UserUsernameTakenError();
       throw error;
     }
   }

@@ -1,14 +1,16 @@
 import { type ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { AppError } from '@oppenheimer/backend-core';
 import { uuidSchema } from '@oppenheimer/shared';
 import {
   ORGANIZATION_PARAM_KEY,
   type OrganizationScope,
 } from '../decorators/organization-scoped.decorator';
-import { AuthErrors } from '../domain/auth.errors';
 import type { RequestTenant } from '../domain/request-tenant.types';
 import { pinnedOrganizationIdOf, type ScopeContext } from '../domain/scope-context.types';
+import {
+  AuthRouteOrganizationInvalidError,
+  AuthRouteOrganizationMissingError,
+} from './auth-errors.factory';
 import type { RequestTenantPort, TenantSourceRequest } from './request-tenant.port';
 
 /** The same check `ParseUUIDPipe` makes, before anything reaches Postgres. */
@@ -63,12 +65,12 @@ export class RequestTenantResolver implements RequestTenantPort {
       if (scope.from !== 'path') return undefined;
       // The decorator names a path parameter the route does not declare.
       // Nothing a client sent can cause this, so it is the server's fault.
-      throw new AppError(AuthErrors.ROUTE_ORGANIZATION_MISSING, {
+      throw new AuthRouteOrganizationMissingError({
         detail: `The route declares @OrganizationScoped('${scope.param}') but has no "${scope.param}" parameter.`,
       });
     }
     if (!ORGANIZATION_ID.safeParse(value).success) {
-      throw new AppError(AuthErrors.ROUTE_ORGANIZATION_INVALID, {
+      throw new AuthRouteOrganizationInvalidError({
         detail: `"${scope.param}" must be an organization id (a UUID).`,
         extensions: { param: scope.param },
       });

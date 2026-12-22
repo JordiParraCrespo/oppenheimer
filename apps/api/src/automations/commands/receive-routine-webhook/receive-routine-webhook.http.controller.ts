@@ -8,12 +8,12 @@ import {
   ApiSecurity,
   ApiTags,
 } from '@nestjs/swagger';
-import { ApiProblemResponse, AppError } from '@oppenheimer/backend-core';
+import { ApiProblemResponse } from '@oppenheimer/backend-core';
 import { WEBHOOK_SIGNATURE_HEADER } from '@oppenheimer/shared/automations';
 import type { Request } from 'express';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { isBodyTooLarge, rawBodyOf } from '../../../config/raw-body-parser';
-import { AutomationErrors } from '../../domain/automations.errors';
+import { AutomationWebhookBodyTooLargeError } from '../../application/automation-errors.factory';
 import type { ReceivedWebhook } from '../../domain/routine-webhook.types';
 import { RoutineWebhookReceivedResponseDto } from '../../dtos/routine-webhook.response.dto';
 import { RoutineWebhookMapper } from '../../routine-webhook.mapper';
@@ -61,7 +61,7 @@ export class ReceiveRoutineWebhookHttpController {
     @Headers(WEBHOOK_SIGNATURE_HEADER) signature: string | undefined,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
   ): Promise<RoutineWebhookReceivedResponseDto> {
-    if (isBodyTooLarge(request)) throw new AppError(AutomationErrors.WEBHOOK_BODY_TOO_LARGE);
+    if (isBodyTooLarge(request)) throw new AutomationWebhookBodyTooLargeError();
     const received = await this.commandBus.execute<ReceiveRoutineWebhookCommand, ReceivedWebhook>(
       new ReceiveRoutineWebhookCommand({
         token,

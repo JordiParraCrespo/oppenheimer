@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
-import { BotErrors } from '../../../bots/domain/bots.errors';
+import { BotsChatQuestionNotFoundError } from '../../application/bots-chat-errors.factory';
 import { BOT_QUESTION_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotQuestionRepositoryPort } from '../../database/bot-question.repository.port';
 import type { BotQuestionEntity } from '../../domain/bot-question.entity';
@@ -19,7 +19,7 @@ export class FindBotQuestionQueryHandler
   async execute({ scope, botId, questionId }: FindBotQuestionQuery): Promise<BotQuestionEntity> {
     return requireFound(
       await this.questions.findOne(scope, botId, questionId),
-      BotErrors.QUESTION_NOT_FOUND,
+      BotsChatQuestionNotFoundError,
     );
   }
 }

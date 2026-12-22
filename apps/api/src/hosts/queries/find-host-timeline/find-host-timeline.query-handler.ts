@@ -1,12 +1,11 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import { HostNotFoundError } from '../../application/host-errors.factory';
 import type { HostRepositoryPort } from '../../database/host.repository.port';
 import type {
   HostMetadataRepositoryPort,
   TimelinePage,
 } from '../../database/host-metadata.repository.port';
-import { HostErrors } from '../../domain/hosts.errors';
 import { HOST_METADATA_REPOSITORY, HOST_REPOSITORY } from '../../hosts.di-tokens';
 import { FindHostTimelineQuery } from './find-host-timeline.query';
 
@@ -29,7 +28,7 @@ export class FindHostTimelineQueryHandler
   async execute(query: FindHostTimelineQuery): Promise<TimelinePage> {
     const found = await this.hosts.findOneById(query.scope, query.hostId);
     if (found.isNone()) {
-      throw new AppError(HostErrors.NOT_FOUND, { detail: `No host with id ${query.hostId}` });
+      throw new HostNotFoundError({ detail: `No host with id ${query.hostId}` });
     }
     return this.metadata.findTimeline(query.hostId, query.before, query.limit);
   }

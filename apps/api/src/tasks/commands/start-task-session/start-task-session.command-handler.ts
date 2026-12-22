@@ -5,8 +5,8 @@ import { FIELD_BOUNDS } from '@oppenheimer/shared';
 import { CreateSessionCommand } from '../../../sessions/commands/create-session/create-session.command';
 import { StartCloudSessionCommand } from '../../../sessions/commands/start-cloud-session/start-cloud-session.command';
 import type { SessionCommandResult } from '../../../sessions/domain/session-command.types';
+import { TaskNotFoundError } from '../../application/task-errors.factory';
 import type { TaskRepositoryPort } from '../../database/task.repository.port';
-import { TaskErrors } from '../../domain/tasks.errors';
 import { TASK_REPOSITORY } from '../../tasks.di-tokens';
 import { StartTaskSessionCommand } from './start-task-session.command';
 
@@ -37,7 +37,7 @@ export class StartTaskSessionCommandHandler
 
   async execute(command: StartTaskSessionCommand): Promise<SessionCommandResult> {
     const { scope, userId, taskId, input } = command;
-    const task = requireFound(await this.tasks.findOneById(scope, taskId), TaskErrors.NOT_FOUND, {
+    const task = requireFound(await this.tasks.findOneById(scope, taskId), TaskNotFoundError, {
       detail: `No task with id ${taskId}`,
     });
 

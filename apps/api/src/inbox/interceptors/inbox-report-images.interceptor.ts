@@ -6,11 +6,13 @@ import {
   PayloadTooLargeException,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
-import { AppError } from '@oppenheimer/backend-core';
 import { INBOX_REPORT_IMAGE_MAX_BYTES, INBOX_REPORT_IMAGES_MAX } from '@oppenheimer/shared';
 import { memoryStorage } from 'multer';
 import type { Observable } from 'rxjs';
-import { InboxErrors } from '../domain/inbox.errors';
+import {
+  InboxReportImageTooLargeError,
+  InboxTooManyReportImagesError,
+} from '../application/inbox-errors.factory';
 
 /** Multer's message for a part past `limits.files`, which Nest passes on as a bare 400. */
 const TOO_MANY_FILES = 'Too many files';
@@ -34,14 +36,14 @@ export class InboxReportImagesInterceptor extends Base {
       return (await super.intercept(context, next)) as Observable<unknown>;
     } catch (error) {
       if (isTooLarge(error)) {
-        throw new AppError(InboxErrors.REPORT_IMAGE_TOO_LARGE, {
+        throw new InboxReportImageTooLargeError({
           detail: `A picture is over the ${INBOX_REPORT_IMAGE_MAX_BYTES} byte limit.`,
           extensions: { maxBytes: INBOX_REPORT_IMAGE_MAX_BYTES },
           cause: error,
         });
       }
       if (isTooMany(error)) {
-        throw new AppError(InboxErrors.TOO_MANY_REPORT_IMAGES, {
+        throw new InboxTooManyReportImagesError({
           detail: `A report carries at most ${INBOX_REPORT_IMAGES_MAX} pictures.`,
           extensions: { maxImages: INBOX_REPORT_IMAGES_MAX },
           cause: error,

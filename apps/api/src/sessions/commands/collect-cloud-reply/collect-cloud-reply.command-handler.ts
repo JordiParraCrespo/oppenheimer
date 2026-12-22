@@ -1,13 +1,13 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError, Duration, Time } from '@oppenheimer/backend-core';
+import { Duration, Time } from '@oppenheimer/backend-core';
+import { SessionCloudChatSessionNotFoundError } from '../../application/session-errors.factory';
 import type {
   CloudChatReply,
   SessionCloudChatRepositoryPort,
 } from '../../database/session-cloud-chat.repository.port';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
 import { hasCloudChat } from '../../domain/cloud-chat.policy';
-import { SessionErrors } from '../../domain/sessions.errors';
 import { SESSION_CLOUD_CHAT_REPOSITORY, WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
 import { CollectCloudReplyCommand } from './collect-cloud-reply.command';
 
@@ -37,7 +37,7 @@ export class CollectCloudReplyCommandHandler
       command.cloudSessionId,
     ]);
     if (!session || !hasCloudChat(session)) {
-      throw new AppError(SessionErrors.CLOUD_CHAT_SESSION_NOT_FOUND, {
+      throw new SessionCloudChatSessionNotFoundError({
         detail: `No Claude Code cloud session ${command.cloudSessionId} in this workspace`,
       });
     }

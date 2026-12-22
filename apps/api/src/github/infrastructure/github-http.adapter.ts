@@ -3,6 +3,11 @@ import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
 import { AppError, type RefusalReader, UpstreamLimiter } from '@oppenheimer/backend-core';
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
+import {
+  GithubRateLimitedError,
+  GithubUpstreamFailedError,
+  githubErrorOf,
+} from '../application/github-errors.factory';
 import { GithubErrors } from '../domain/github.errors';
 import { GITHUB_FETCH } from '../github.di-tokens';
 import type { GithubBucket } from './github-pulls.port';
@@ -82,7 +87,7 @@ export class GithubHttp {
     cache?: CacheService,
   ) {
     this.fetch = fetchImpl ?? globalThis.fetch;
-    this.limiter = new UpstreamLimiter('GitHub', GithubErrors.RATE_LIMITED, cache, LIMITS);
+    this.limiter = new UpstreamLimiter('GitHub', GithubRateLimitedError, cache, LIMITS);
   }
 
   /**
@@ -133,7 +138,7 @@ export class GithubHttp {
         { message: 'GitHub could not be reached', url: pathOf(url) },
         error instanceof Error ? error.stack : String(error),
       );
-      throw new AppError(GithubErrors.UPSTREAM_FAILED, {
+      throw new GithubUpstreamFailedError({
         detail: 'GitHub could not be reached.',
         extensions: { upstreamStatus: null },
       });
@@ -159,7 +164,7 @@ export class GithubHttp {
       const named =
         options.onStatus?.[response.status] ??
         (response.status === 401 ? options.unauthorized : GithubErrors.UPSTREAM_FAILED);
-      throw new AppError(named, {
+      throw githubErrorOf(named, {
         detail: messageOf(errorBody) ?? 'GitHub answered this request with an error.',
         extensions: { upstreamStatus: response.status },
       });

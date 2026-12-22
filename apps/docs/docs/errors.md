@@ -1752,14 +1752,26 @@ not be reached at all.
 
 1. Add an entry to the module's catalog in
    `apps/api/src/<module>/domain/<module>.errors.ts`.
-2. Throw it with `AppError`:
+2. Export its class from the module's
+   `application/<module>-errors.factory.ts`, where the shared
+   `namedCatalogErrors` builds one for every entry, and throw it:
 
    ```ts
-   throw new AppError(UserErrors.NOT_FOUND, {
+   const { classes } = namedCatalogErrors('User', UserErrors);
+   export const UserNotFoundError = classes.NOT_FOUND;
+
+   throw new UserNotFoundError({
      detail: `No user with id ${id}`,
      extensions: { userId: id },
    });
    ```
+
+   An entry chosen while running (a policy's refusal, a mapped upstream
+   status) goes through the factory's `raise`, exported as `sessionErrorOf`
+   and the like, and comes out as the same class.
+   `requireFound(found, UserNotFoundError, { detail })` does the same for an
+   empty lookup. The class is an `AppError` of the entry and nothing more, so
+   the problem document is the entry's.
 
 3. Document it on the endpoint with
    `@ApiProblemResponse({ status, description, code })` so it reaches the
@@ -1787,6 +1799,35 @@ The practical consequence is that **`throw new ForbiddenException(...)` or
 Use `AppError` with a catalog entry instead. Domain invariants raised by
 `@oppenheimer/backend-ddd` (`ArgumentInvalidException` and friends) are the
 exception — they carry their own `code` and `httpStatus`, and are listed above.
+
+### What is raised without a named class
+
+A module raises its own catalog through its named classes
+(`src/__tests__/named-errors.spec.ts` fails one that does not). These stay a
+plain `AppError`, with the same code and the same problem document:
+
+- **Another module's code.** A class belongs to the module that owns the
+  entry, and one module does not import another's error factory. Sessions
+  raising `PROJECTS_001` or API tokens raising `TOKEN_003` name the catalog
+  entry, and a pull request's route raises GitHub's own refusal (`GITHUB_022`)
+  as it is handed it.
+
+So code that handles a failure compares `error.code` with the catalog entry's
+code. `instanceof` a named class holds only for an error the same module
+raised.
+
+These are not an `AppError` at all:
+
+- **Domain invariants**, the `GENERIC.*` codes above.
+- **A webhook body over its size limit** (413), **the metrics endpoint without
+  its token** (404) and **an invalid key in local file storage** (400): the
+  framework's own exceptions, answered with no `code`.
+- **Faults**, a plain `Error`: a broken invariant in the code, a missing
+  setting at boot, a queue job or the relay failing. One that reaches a
+  request is a `500` that says nothing but its correlation id.
+- **Errors a port or a package answers its caller with** (a revoked Gmail or
+  Calendar grant, a bot's engine, the LLM and email packages). They are caught
+  inside and folded onto a catalog entry, or recorded as the job's failure.
 
 ### Wrapping a third-party service
 

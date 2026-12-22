@@ -1,5 +1,5 @@
 import type { IncomingHttpHeaders } from 'node:http';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, type CatalogRaiser } from '@oppenheimer/backend-core';
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
 import { APIError } from 'better-auth/api';
 import { fromNodeHeaders } from 'better-auth/node';
@@ -104,18 +104,22 @@ export function upstreamCodeOf(err: APIError): string | undefined {
  * its message the problem `detail`.
  *
  * ```ts
- * const invokeOrganizationApi = betterAuthInvoker(mapOrganizationError);
+ * const { raise } = namedCatalogErrors('Organization', OrganizationErrors);
+ * const invokeOrganizationApi = betterAuthInvoker(mapOrganizationError, raise);
  * const org = await invokeOrganizationApi(() => auth.api.createOrganization({ … }));
  * ```
  */
-export function betterAuthInvoker(mapper: BetterAuthErrorMapper) {
+export function betterAuthInvoker(
+  mapper: BetterAuthErrorMapper,
+  raise: CatalogRaiser = (definition, options) => new AppError(definition, options),
+) {
   return async function invoke<T>(fn: () => Promise<T>): Promise<T> {
     try {
       return await fn();
     } catch (err) {
       if (err instanceof APIError) {
         const failure = readApiError(err);
-        throw new AppError(mapper(failure), {
+        throw raise(mapper(failure), {
           detail: failure.message,
           extensions: failure.upstreamCode ? { upstreamCode: failure.upstreamCode } : undefined,
           cause: err,
@@ -125,7 +129,7 @@ export function betterAuthInvoker(mapper: BetterAuthErrorMapper) {
       // Not an `APIError` at all — a transport failure, or a bug in the plugin.
       // The module's own upstream-failure entry keeps it inside the catalog;
       // the filter blanks the detail of a 5xx, so the cause only reaches the log.
-      throw new AppError(mapper({ status: 500 }), { cause: err });
+      throw raise(mapper({ status: 500 }), { cause: err });
     }
   };
 }
