@@ -549,13 +549,19 @@ export const CODING_AGENTS: Readonly<Record<CodingAgentId, CodingAgentDefinition
         effort: levels(CLAUDE_LEVELS, 'high'),
       }),
       Object.freeze({
-        id: 'claude-sonnet-5-5',
-        label: 'Sonnet 5.5',
+        id: 'claude-sonnet-5-6',
+        label: 'Sonnet 5.6',
         effort: levels(CLAUDE_LEVELS, 'medium'),
       }),
       Object.freeze({
         id: 'claude-haiku-5-5',
         label: 'Haiku 5.5',
+        effort: levels(CLAUDE_LEVELS, 'medium'),
+      }),
+      Object.freeze({
+        id: 'claude-sonnet-5-5',
+        label: 'Sonnet 5.5',
+        legacy: true as const,
         effort: levels(CLAUDE_LEVELS, 'medium'),
       }),
       Object.freeze({
