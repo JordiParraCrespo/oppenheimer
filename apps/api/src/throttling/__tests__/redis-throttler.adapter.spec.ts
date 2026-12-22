@@ -1,25 +1,24 @@
-import type Redis from 'ioredis';
 import { describe, expect, it, vi } from 'vitest';
+import { redisFake } from '../../__tests__/store-fakes.spec-support';
 import { RedisThrottlerStorage } from '../infrastructure/redis-throttler.adapter';
 
-function fakeRedis(reply: () => Promise<unknown>) {
-  const redis = {
-    defineCommand: vi.fn((name: string) => {
-      (redis as Record<string, unknown>)[name] = vi.fn(reply);
-    }),
-  };
-  return redis;
+/** A client on which defining a command makes `run` answer it, as ioredis adds a method per script. */
+function scriptedRedis(reply: () => Promise<unknown>) {
+  const run = vi.fn(reply);
+  const defineCommand = vi.fn((name: string) => {
+    Object.assign(redis, { [name]: run });
+  });
+  const redis = redisFake({ defineCommand });
+  return { redis, run };
 }
-
-type Fake = ReturnType<typeof fakeRedis> & { throttleIncrement?: ReturnType<typeof vi.fn> };
 
 describe('RedisThrottlerStorage', () => {
   it('registers the increment script once, as a command', () => {
-    const redis = fakeRedis(async () => [1, 60_000, 0, 0]);
+    const { redis } = scriptedRedis(async () => [1, 60_000, 0, 0]);
 
-    new RedisThrottlerStorage(redis as unknown as Redis);
+    new RedisThrottlerStorage(redis);
     // A second storage on the same shared client reuses the command.
-    new RedisThrottlerStorage(redis as unknown as Redis);
+    new RedisThrottlerStorage(redis);
 
     expect(redis.defineCommand).toHaveBeenCalledTimes(1);
     expect(redis.defineCommand).toHaveBeenCalledWith(
@@ -29,17 +28,12 @@ describe('RedisThrottlerStorage', () => {
   });
 
   it('runs the command on the throttle key and maps its reply', async () => {
-    const redis: Fake = fakeRedis(async () => [101, 30_500, 1, 59_001]);
-    const storage = new RedisThrottlerStorage(redis as unknown as Redis);
+    const { redis, run } = scriptedRedis(async () => [101, 30_500, 1, 59_001]);
+    const storage = new RedisThrottlerStorage(redis);
 
     const record = await storage.increment('user:ana', 60_000, 100, 60_000, 'default');
 
-    expect(redis.throttleIncrement).toHaveBeenCalledWith(
-      'throttle:default:user:ana',
-      60_000,
-      60_000,
-      100,
-    );
+    expect(run).toHaveBeenCalledWith('throttle:default:user:ana', 60_000, 60_000, 100);
     expect(record).toEqual({
       totalHits: 101,
       timeToExpire: 31,
@@ -49,10 +43,10 @@ describe('RedisThrottlerStorage', () => {
   });
 
   it('fails open when Redis is unavailable', async () => {
-    const redis = fakeRedis(async () => {
+    const { redis } = scriptedRedis(async () => {
       throw new Error("Stream isn't writeable and enableOfflineQueue options is false");
     });
-    const storage = new RedisThrottlerStorage(redis as unknown as Redis);
+    const storage = new RedisThrottlerStorage(redis);
 
     await expect(storage.increment('ip:1.2.3.4', 60_000, 100, 0, 'default')).resolves.toEqual({
       totalHits: 0,

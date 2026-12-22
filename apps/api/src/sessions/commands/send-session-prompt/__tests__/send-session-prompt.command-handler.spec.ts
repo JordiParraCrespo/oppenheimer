@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { CloudRunsPort } from '../../../../cloud-agents/application/cloud-runs.port';
 import { CloudAgentErrors } from '../../../../cloud-agents/domain/cloud-agents.errors';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
+import { sessionDispatchFake } from '../../../__tests__/sessions-ports.spec-support';
 import { CloudFollowUpResolver } from '../../../application/cloud-follow-up.resolver';
-import type { SessionDispatchPort } from '../../../application/session-dispatch.port';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
 import { SessionPromptTyperResolver } from '../../../application/session-prompt-typer.resolver';
 import type { SessionAppendOutcome } from '../../../database/work-session.repository.port';
@@ -101,13 +101,13 @@ function harness(
     appendEventsIf: async (_session, _events, holds) =>
       claims && holds(session.fold, session.latestTurn) ? appended(session) : null,
   });
-  const dispatch = {
+  const dispatch = sessionDispatchFake({
     typeKeys: vi
       .fn()
       .mockResolvedValue(
         delivered ? { delivered, hints: [] } : { delivered, hints: ['host_offline'] },
       ),
-  } as unknown as SessionDispatchPort;
+  });
   const runs = { launch: vi.fn(), read: vi.fn(), followUp: vi.fn(followUp) };
   const handler = new SendSessionPromptCommandHandler(
     new SessionLoaderResolver(sessions),
@@ -185,11 +185,17 @@ describe('SendSessionPromptCommandHandler', () => {
     const { handler, sessions } = harness(session);
     await handler.execute(prompt(session));
     const holds = vi.mocked(sessions.appendEventsIf).mock.calls[0][2];
-    const justSent = { seq: 1, origin: 'follow_up', state: 'queued' } as const;
+    const prompted = sessionAt('idle');
+    prompted.recordEvent({
+      seq: 3,
+      kind: SESSION_EVENT_KINDS.PROMPT_SENT,
+      payload: { text: 'Now run the tests' },
+      occurredAt: new Date(),
+    });
+    const justSent = prompted.latestTurn;
+    expect(justSent).toMatchObject({ origin: 'follow_up', state: 'queued' });
     expect(holds({ ...session.fold, lastEventAt: new Date() }, null)).toBe(true);
-    expect(holds({ ...session.fold, lastEventAt: new Date() }, { ...justSent } as never)).toBe(
-      false,
-    );
+    expect(holds({ ...session.fold, lastEventAt: new Date() }, justSent)).toBe(false);
   });
 
   it('refuses a stopped session with SESSIONS_014', async () => {

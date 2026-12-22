@@ -5,8 +5,11 @@ import type { CloudRunsPort } from '../../../../cloud-agents/application/cloud-r
 import { CloudAgentErrors } from '../../../../cloud-agents/domain/cloud-agents.errors';
 import { ProjectEntity } from '../../../../projects/domain/project.entity';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
-import type { SessionNamingResolver } from '../../../application/session-naming.resolver';
-import type { SessionPlanFactory } from '../../../application/session-plan.factory';
+import { storedSession } from '../../../__tests__/session-rows.spec-support';
+import {
+  sessionNamingResolverFake,
+  sessionPlanFactoryFake,
+} from '../../../__tests__/sessions-collaborators.spec-support';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import type { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { StartCloudSessionCommand } from '../start-cloud-session.command';
@@ -49,17 +52,17 @@ function setup(launch: CloudRunsPort['launch'], existing?: WorkSessionEntity) {
     createIfUnclaimed: async (session) => ({ session, created: true, refused: null }),
   });
   const runs: CloudRunsPort = { launch: vi.fn(launch), read: vi.fn() };
-  const plan = {
+  const plan = sessionPlanFactoryFake({
     resolveProject: vi.fn().mockResolvedValue(project),
     cloudSourceOf: vi.fn().mockResolvedValue({
       repositoryUrl: 'https://github.com/acme/api',
       startingRef: 'main',
     }),
-  } as unknown as SessionPlanFactory;
-  const naming = {
+  });
+  const naming = sessionNamingResolverFake({
     propose: vi.fn().mockResolvedValue(null),
     record: vi.fn(),
-  } as unknown as SessionNamingResolver;
+  });
   const handler = new StartCloudSessionCommandHandler(sessions, runs, plan, naming);
   return { handler, sessions, runs, plan };
 }
@@ -116,7 +119,7 @@ describe('StartCloudSessionCommandHandler', () => {
   });
 
   it('answers a retry with the session it already started, without asking the vendor again', async () => {
-    const existing = { id: 'session-1' } as WorkSessionEntity;
+    const existing = storedSession('session-1', { hostId: null, place: 'cloud' });
     const { handler, runs, sessions } = setup(vi.fn(), existing);
 
     await expect(handler.execute(command('key-1'))).resolves.toEqual({

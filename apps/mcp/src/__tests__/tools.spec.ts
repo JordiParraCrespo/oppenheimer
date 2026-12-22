@@ -89,9 +89,11 @@ const clientAnswering = (answer: (path: string) => unknown) =>
   new OppenheimerClient({
     apiUrl: 'https://api.example.com',
     token: 't',
-    fetchImpl: vi.fn(async (url: string) =>
-      Response.json(answer(new URL(url).pathname.replace('/api/v1', ''))),
-    ) as unknown as typeof fetch,
+    fetchImpl: vi.fn<typeof fetch>(async (url) =>
+      Response.json(
+        answer(new URL(url instanceof Request ? url.url : url).pathname.replace('/api/v1', '')),
+      ),
+    ),
   });
 
 describe('waitForSession', () => {

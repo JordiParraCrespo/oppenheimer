@@ -1,4 +1,4 @@
-import type { AccessScope } from '@oppenheimer/backend-authz';
+import { emptyScope } from '@oppenheimer/backend-authz';
 import { Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
 import { workSessionRepositoryFake } from '../../__tests__/session-repository.spec-support';
@@ -12,7 +12,7 @@ import { SessionLoaderResolver } from '../session-loader.resolver';
  * `SESSIONS_039` before anything is sent anywhere; a host session passes.
  */
 
-const SCOPE = { userId: 'user-1', organizationId: 'org-acme' } as unknown as AccessScope;
+const SCOPE = emptyScope('user-1', 'org-acme');
 
 const cloud = WorkSessionEntity.requestCloud({
   id: 'cloud-1',

@@ -2,6 +2,11 @@ import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
+import {
+  calendarConnectionRepositoryFake,
+  calendarProviderFake,
+  tokenSealerFake,
+} from '../../../__tests__/calendar-ports.spec-support';
 import type { CalendarConnectionRepositoryPort } from '../../../database/calendar-connection.repository.port';
 import { CalendarErrors } from '../../../domain/calendar.errors';
 import { CalendarConnectionEntity } from '../../../domain/calendar-connection.entity';
@@ -79,9 +84,9 @@ function build(
     open: (sealed: Buffer) => sealed.toString(),
   };
   const handler = new FindGoogleCalendarEventsQueryHandler(
-    provider as CalendarProviderPort,
-    sealer as TokenSealerPort,
-    connections as CalendarConnectionRepositoryPort,
+    calendarProviderFake(provider),
+    tokenSealerFake(sealer),
+    calendarConnectionRepositoryFake(connections),
   );
   return {
     connections,

@@ -1,3 +1,4 @@
+import { inboxReportRepositoryFake } from '../../../__tests__/inbox-ports.spec-support';
 import type { InboxReportRepositoryPort } from '../../../database/inbox-report.repository.port';
 import type { InboxReportEntity } from '../../../domain/inbox-report.entity';
 import type { InboxReportFilesPort } from '../../../infrastructure/inbox-report-files.port';
@@ -22,10 +23,7 @@ function setup() {
     read: vi.fn(),
     remove: vi.fn(async (_key: string) => undefined),
   } satisfies InboxReportFilesPort;
-  const handler = new PostInboxReportCommandHandler(
-    reports as unknown as InboxReportRepositoryPort,
-    files,
-  );
+  const handler = new PostInboxReportCommandHandler(inboxReportRepositoryFake(reports), files);
   const post = (
     images: { data: Buffer; name: string }[],
     organizationId: string | null = 'org-1',

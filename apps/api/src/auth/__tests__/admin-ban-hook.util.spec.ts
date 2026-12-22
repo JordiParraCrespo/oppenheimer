@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { RotateDelegatedSessionsCommand } from '../commands/rotate-delegated-sessions/rotate-delegated-sessions.command';
 import { RotateDelegatedSessionsCommandHandler } from '../commands/rotate-delegated-sessions/rotate-delegated-sessions.command-handler';
 import { standingChangeOf } from '../infrastructure/admin-ban-hook.util';
-import type { DelegatedSessionPort } from '../infrastructure/delegated-session.port';
+import { delegatedSessionFake } from './auth-ports.spec-support';
 
 /** It must fire for a ban or an unban that happened, and for nothing else. */
 describe('standingChangeOf', () => {
@@ -41,9 +41,7 @@ describe('standingChangeOf', () => {
 describe('RotateDelegatedSessionsCommandHandler', () => {
   it("rotates the account's delegated-session generation", async () => {
     const delegated = { invalidateForUser: vi.fn().mockResolvedValue(undefined) };
-    const handler = new RotateDelegatedSessionsCommandHandler(
-      delegated as unknown as DelegatedSessionPort,
-    );
+    const handler = new RotateDelegatedSessionsCommandHandler(delegatedSessionFake(delegated));
 
     await handler.execute(new RotateDelegatedSessionsCommand({ userId: 'user-1' }));
 

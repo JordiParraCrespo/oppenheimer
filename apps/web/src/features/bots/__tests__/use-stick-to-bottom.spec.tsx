@@ -1,5 +1,6 @@
 import { act, cleanup, render } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ResizeObserverStub } from '@/__tests__/support/resize-observer';
 import { useStickToBottom } from '../hooks/use-stick-to-bottom';
 
 /**
@@ -12,14 +13,15 @@ import { useStickToBottom } from '../hooks/use-stick-to-bottom';
 let grow: (() => void) | undefined;
 
 beforeEach(() => {
-  globalThis.ResizeObserver = class {
-    constructor(callback: () => void) {
-      grow = callback;
-    }
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  } as unknown as typeof ResizeObserver;
+  vi.stubGlobal(
+    'ResizeObserver',
+    class extends ResizeObserverStub {
+      constructor(callback: ResizeObserverCallback) {
+        super(callback);
+        grow = () => this.resize();
+      }
+    },
+  );
 });
 
 afterEach(() => {

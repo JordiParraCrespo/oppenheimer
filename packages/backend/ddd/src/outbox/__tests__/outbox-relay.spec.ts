@@ -1,5 +1,5 @@
-import type { DataSource } from 'typeorm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { dataSourceFake } from '../../__tests__/typeorm-fakes.spec-support';
 import { OutboxService } from '../outbox.service';
 import type { OutboxMessageRecord } from '../outbox-message';
 import { OutboxRelay } from '../outbox-relay';
@@ -26,26 +26,23 @@ describe('OutboxRelay', () => {
     ...overrides,
   });
 
-  let outbox: {
-    claim: ReturnType<typeof vi.fn>;
-    markProcessed: ReturnType<typeof vi.fn>;
-    markFailed: ReturnType<typeof vi.fn>;
-    extendLease: ReturnType<typeof vi.fn>;
-    registerDrainer: ReturnType<typeof vi.fn>;
-  };
+  /** The service with nothing due, whose marks and renewals keep every row they are given. */
+  const emptyOutbox = () =>
+    Object.assign(new OutboxService(dataSourceFake({})), {
+      claim: vi.fn<OutboxService['claim']>(async () => []),
+      markProcessed: vi.fn<OutboxService['markProcessed']>(async (ids) => [...ids]),
+      markFailed: vi.fn<OutboxService['markFailed']>(async () => {}),
+      extendLease: vi.fn<OutboxService['extendLease']>(async (_owner, ids) => [...ids]),
+      registerDrainer: vi.fn<OutboxService['registerDrainer']>(),
+    });
+  let outbox: ReturnType<typeof emptyOutbox>;
 
   beforeEach(() => {
-    outbox = {
-      claim: vi.fn().mockResolvedValue([]),
-      markProcessed: vi.fn(async (ids: string[]) => ids),
-      markFailed: vi.fn().mockResolvedValue(undefined),
-      extendLease: vi.fn(async (_owner: string, ids: string[]) => ids),
-      registerDrainer: vi.fn(),
-    };
+    outbox = emptyOutbox();
   });
 
   const relayWith = (publisher: (m: OutboxMessageRecord) => Promise<void>) =>
-    new OutboxRelay(outbox as unknown as OutboxService, publisher, {
+    new OutboxRelay(outbox, publisher, {
       owner: 'test:1',
     });
 
@@ -113,9 +110,7 @@ describe('OutboxRelay', () => {
     outbox.claim.mockResolvedValueOnce(rows).mockResolvedValue([]);
     // Another relay claimed `stolen` while it was delivered: the fenced mark
     // leaves it alone and does not return it.
-    outbox.markProcessed.mockImplementationOnce(async (ids: string[]) =>
-      ids.filter((id) => id !== 'stolen'),
-    );
+    outbox.markProcessed.mockImplementationOnce(async (ids) => ids.filter((id) => id !== 'stolen'));
     const relay = relayWith(async () => {});
 
     await expect(relay.drainOnce()).resolves.toBe(2);
@@ -254,7 +249,7 @@ describe('OutboxRelay', () => {
     const slow = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const service = new OutboxService({} as DataSource);
+    const service = new OutboxService(dataSourceFake({}));
     vi.spyOn(service, 'claim')
       .mockResolvedValueOnce([message({ id: 'slow' })])
       .mockResolvedValue([]);
@@ -297,7 +292,7 @@ describe('OutboxRelay', () => {
   });
 
   it('drains on a wake once started, and no longer once stopped', async () => {
-    const service = new OutboxService({} as DataSource);
+    const service = new OutboxService(dataSourceFake({}));
     const claim = vi.spyOn(service, 'claim').mockResolvedValue([]);
     const relay = new OutboxRelay(service, async () => {}, { owner: 'test:1' });
 
@@ -337,7 +332,7 @@ describe('OutboxRelay', () => {
       });
       const logger = { warn: vi.fn() };
       const relay = new OutboxRelay(
-        outbox as unknown as OutboxService,
+        outbox,
         (m) => (m.id === 'bad' ? Promise.reject(new Error('listener threw')) : gate),
         { owner: 'test:1', logger, ...options },
       );

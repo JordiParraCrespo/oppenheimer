@@ -108,14 +108,14 @@ describe('no answer at all', () => {
   });
 
   it('is a timeout once the time runs out', async () => {
-    const fetchImpl = vi.fn(
-      (_url: string, init: RequestInit) =>
-        new Promise<Response>((_resolve, reject) => {
-          init.signal?.addEventListener('abort', () =>
+    const fetchImpl = vi.fn<typeof fetch>(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
             reject(Object.assign(new Error('aborted'), { name: 'AbortError' })),
           );
         }),
-    ) as unknown as typeof fetch;
+    );
     const client = new HttpClient({ apiUrl: 'https://api.example.com', timeoutMs: 10, fetchImpl });
 
     const error = await client.request({ method: 'GET', path: '/hosts' }).catch((e) => e);

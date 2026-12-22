@@ -1,4 +1,4 @@
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CalendarProviderError } from '../infrastructure/calendar-provider.port';
 import { GoogleCalendarGateway } from '../infrastructure/google-calendar.gateway';
@@ -19,10 +19,7 @@ const CONFIG: Record<string, string> = {
   'app.frontendUrl': 'https://console.example.test',
 };
 
-const config = {
-  get: (key: string) => CONFIG[key],
-  getOrThrow: (key: string) => CONFIG[key],
-} as unknown as ConfigService;
+const config = new ConfigService(CONFIG);
 
 const RANGE = { from: '2026-10-01', to: '2026-10-31', timeZone: 'Europe/Madrid' };
 const ANA = { connectionId: 'c-ana', refreshToken: '1//ana' };

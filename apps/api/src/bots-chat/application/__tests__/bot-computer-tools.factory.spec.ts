@@ -1,6 +1,6 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { UseHostComputerCommand } from '../../../sessions/commands/use-host-computer/use-host-computer.command';
 import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
@@ -44,8 +44,8 @@ function setup(overrides: Partial<BotToolContext> = {}, outcome?: unknown) {
     ),
   };
   const tool = new BotComputerToolsFactory(
-    commandBus as unknown as CommandBus,
-    new BotHostTargetResolver(queryBus as unknown as QueryBus),
+    commandBusFake(commandBus.execute),
+    new BotHostTargetResolver(queryBusFake(queryBus.execute)),
   ).definitions()[0];
   if (!tool) throw new Error('no use_computer');
   const call = (input: unknown) =>

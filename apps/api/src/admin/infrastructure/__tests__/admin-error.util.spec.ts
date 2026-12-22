@@ -1,8 +1,8 @@
-import type { ArgumentsHost } from '@nestjs/common';
 import { AllExceptionsFilter, AppError } from '@oppenheimer/backend-core';
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
 import { APIError } from 'better-auth/api';
 import { describe, expect, it, vi } from 'vitest';
+import { httpContext } from '../../../__tests__/http-context.spec-support';
 import { AdminErrors } from '../../domain/admin.errors';
 import * as adminErrorUtil from '../admin-error.util';
 import {
@@ -78,12 +78,10 @@ function render(exception: unknown) {
   vi.useFakeTimers({ now: new Date('2026-01-01T00:00:00Z'), toFake: ['Date'] });
   const json = vi.fn();
   const status = vi.fn().mockReturnValue({ contentType: () => ({ json }) });
-  const host = {
-    switchToHttp: () => ({
-      getResponse: () => ({ status, setHeader: vi.fn() }),
-      getRequest: () => ({ originalUrl: '/api/v1/admin/users' }),
-    }),
-  } as unknown as ArgumentsHost;
+  const host = httpContext(
+    { originalUrl: '/api/v1/admin/users' },
+    { response: { status, setHeader: vi.fn() } },
+  );
   new AllExceptionsFilter().catch(exception, host);
   vi.useRealTimers();
   return { status: status.mock.calls[0][0], problem: json.mock.calls[0][0] };
@@ -205,6 +203,7 @@ describe('the named admin errors', () => {
       Object.values(ADMIN_ERROR_CLASSES).sort(),
     );
     for (const [exportName, Named] of exported) {
+      if (typeof Named !== 'function') throw new Error(`${exportName} is not a class`);
       const error = new (Named as typeof AdminNotAllowedError)();
       expect(Named.name).toBe(exportName);
       expect(error.name).toBe(exportName);

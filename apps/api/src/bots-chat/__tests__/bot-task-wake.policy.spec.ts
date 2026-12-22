@@ -168,7 +168,7 @@ describe('what a task wake tells the bot', () => {
         effort: null,
         timeZone: 'UTC',
         credentialScopes: null,
-      } as unknown as Parameters<typeof taskWakeTurn>[0],
+      },
       wake({ scope: 'milestone', milestoneId: 'm-1', kind: 'blocked', from: null }),
     );
     expect(turn).toMatchObject({ origin: 'subscription', lane: 'background' });

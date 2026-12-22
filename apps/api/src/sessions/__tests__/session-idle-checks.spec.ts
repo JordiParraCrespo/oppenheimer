@@ -1,4 +1,4 @@
-import type { EventEmitter2 } from '@nestjs/event-emitter';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { None, Some } from 'oxide.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SessionCloudActivityDomainEventHandler } from '../application/event-handlers/session-cloud-activity.domain-event-handler';
@@ -60,7 +60,8 @@ describe('CheckSessionIdleCommandHandler', () => {
     const sessions = workSessionRepositoryFake({
       findOneByIdForMachine: async () => (session ? Some(session) : None),
     });
-    const events = { emitAsync: vi.fn().mockResolvedValue([]) } as unknown as EventEmitter2;
+    const events = new EventEmitter2();
+    vi.spyOn(events, 'emitAsync').mockResolvedValue([]);
     const idleChecks: SessionIdleChecksPort = { schedule: vi.fn().mockResolvedValue(undefined) };
     const handler = new CheckSessionIdleCommandHandler(sessions, idleChecks, events, afterMinutes);
     const fired = await handler.execute(
@@ -204,7 +205,7 @@ describe('SessionIdleCheckScheduledDomainEventHandler', () => {
       organizationId: 'org-1',
       activitySeq: 4,
       dueAt: '2026-12-03T18:30:00.000Z',
-      metadata: { correlationId: 'c1' } as SessionIdleCheckScheduledDomainEvent['metadata'],
+      metadata: { correlationId: 'c1', timestamp: Date.parse('2026-12-03T18:00:00.000Z') },
     });
     expect(checks.schedule).toHaveBeenCalledWith(
       { sessionId: 's1', organizationId: 'org-1', activitySeq: 4 },

@@ -5,9 +5,12 @@ import { botSoulFor } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import type { HostAccessPort } from '../../../../hosts/application/host-access.port';
 import { HostErrors } from '../../../../hosts/domain/hosts.errors';
+import {
+  botDocumentRepositoryFake,
+  botRepositoryFake,
+  botSkillRepositoryFake,
+} from '../../../__tests__/bots-ports.spec-support';
 import type { BotRepositoryPort } from '../../../database/bot.repository.port';
-import type { BotDocumentRepositoryPort } from '../../../database/bot-document.repository.port';
-import type { BotSkillRepositoryPort } from '../../../database/bot-skill.repository.port';
 import { BotEntity } from '../../../domain/bot.entity';
 import { userActor } from '../../../domain/bot.types';
 import { BotDocumentEntity } from '../../../domain/bot-document.entity';
@@ -78,9 +81,9 @@ function setup(source: BotEntity | undefined, soul: string, hostUsable = true) {
     }),
   } satisfies HostAccessPort;
   const handler = new DuplicateBotCommandHandler(
-    bots as unknown as BotRepositoryPort,
-    docs as unknown as BotDocumentRepositoryPort,
-    skills as unknown as BotSkillRepositoryPort,
+    botRepositoryFake(bots),
+    botDocumentRepositoryFake(docs),
+    botSkillRepositoryFake(skills),
     hosts,
   );
   const written = () => {

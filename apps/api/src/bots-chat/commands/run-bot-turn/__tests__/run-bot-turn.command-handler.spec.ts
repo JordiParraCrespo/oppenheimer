@@ -7,10 +7,15 @@ import {
 import { AppError } from '@oppenheimer/backend-core';
 import { type ErrorReportContext, ErrorReporter } from '@oppenheimer/backend-error-reporting';
 import { None, Some } from 'oxide.ts';
+import { turnCredentialsFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import type { TurnCredentialsPort } from '../../../../bots/application/turn-credentials.port';
 import { BotErrors } from '../../../../bots/domain/bots.errors';
+import {
+  botMessageRepositoryFake,
+  botTurnRepositoryFake,
+} from '../../../__tests__/bot-chat-ports.spec-support';
+import { botChannelReplyResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import { BotChannelAsItGoesFactory } from '../../../application/bot-channel-as-it-goes.factory';
-import type { BotChannelReplyResolver } from '../../../application/bot-channel-reply.resolver';
 import { BotSteeringFactory } from '../../../application/bot-steering.factory';
 import type { BotTurnAftermathPolicy } from '../../../application/bot-turn-aftermath.policy';
 import type { BotTurnContextResolver } from '../../../application/bot-turn-context.resolver';
@@ -160,22 +165,24 @@ function setup(
     BotTurnAftermathPolicy,
     'afterTurn'
   >;
+  // An exception: the real resolver reads through some twenty collaborators, none of them in play here.
+  const contexts = context as unknown as BotTurnContextResolver;
   const reporter = new RecordingReporter();
   const handler = new RunBotTurnCommandHandler(
-    turns as unknown as BotTurnRepositoryPort,
+    botTurnRepositoryFake(turns),
     stream,
-    context as unknown as BotTurnContextResolver,
-    new TurnCancelWatchFactory(turns as unknown as BotTurnRepositoryPort),
+    contexts,
+    new TurnCancelWatchFactory(botTurnRepositoryFake(turns)),
     summaries,
     new BotTurnKeyFailoverResolver(
       new FakeBotEngine(script),
-      credentials as unknown as TurnCredentialsPort,
-      context as unknown as BotTurnContextResolver,
-      new BotSteeringFactory(turns as unknown as BotTurnRepositoryPort, new BotMessageMapper()),
+      turnCredentialsFake(credentials),
+      contexts,
+      new BotSteeringFactory(botTurnRepositoryFake(turns), new BotMessageMapper()),
     ),
-    new TurnWriteFactory(messages as unknown as BotMessageRepositoryPort, stream),
+    new TurnWriteFactory(botMessageRepositoryFake(messages), stream),
     new BotTurnFailureReportPolicy(reporter),
-    new BotChannelAsItGoesFactory({} as BotChannelReplyResolver),
+    new BotChannelAsItGoesFactory(botChannelReplyResolverFake()),
   );
   return { handler, turns, messages, stream, summaries, heard, context, reporter, credentials };
 }

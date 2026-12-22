@@ -1,5 +1,5 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { OrganizeMailCommand } from '../../../mail/commands/organize-mail/organize-mail.command';
 import { TrashMailCommand } from '../../../mail/commands/trash-mail/trash-mail.command';
 import { GmailConnectionEntity } from '../../../mail/domain/gmail-connection.entity';
@@ -69,13 +69,13 @@ function setup(
     credentialScopes: null,
     approvals: { request },
   };
-  const queryBus = {
-    execute: vi.fn(async (query: unknown) => {
+  const queryBus = queryBusFake(
+    vi.fn(async (query: unknown) => {
       if (query instanceof FindGmailConnectionsQuery) return [ACCOUNT];
       if (query instanceof FindMailLabelsQuery) return LABELS;
       throw new Error('unexpected query');
     }),
-  } as unknown as QueryBus;
+  );
   const commands = vi.fn(async (command: unknown) =>
     command instanceof TrashMailCommand || command instanceof OrganizeMailCommand
       ? { changed: ['t1'], missing: ['gone'] }
@@ -83,7 +83,7 @@ function setup(
   );
   const tools = new BotMailOrganizeToolsFactory(
     queryBus,
-    { execute: commands } as unknown as CommandBus,
+    commandBusFake(commands),
     new BotMailAccountsResolver(queryBus),
   ).definitions();
   const tool = (name: string) => {

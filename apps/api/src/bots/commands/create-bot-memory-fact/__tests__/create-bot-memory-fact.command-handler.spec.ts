@@ -2,6 +2,10 @@ import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { BOT_MEMORY_FACTS_MAX } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
+import {
+  botMemoryFactRepositoryFake,
+  botRepositoryFake,
+} from '../../../__tests__/bots-ports.spec-support';
 import { BotLookupResolver } from '../../../application/bot-lookup.resolver';
 import type { BotRepositoryPort } from '../../../database/bot.repository.port';
 import type { BotMemoryFactRepositoryPort } from '../../../database/bot-memory-fact.repository.port';
@@ -41,8 +45,8 @@ function setup() {
     insert: vi.fn<BotMemoryFactRepositoryPort['insert']>(async () => 'inserted'),
   } satisfies Pick<BotMemoryFactRepositoryPort, 'insert'>;
   const handler = new CreateBotMemoryFactCommandHandler(
-    new BotLookupResolver(bots as unknown as BotRepositoryPort),
-    memory as unknown as BotMemoryFactRepositoryPort,
+    new BotLookupResolver(botRepositoryFake(bots)),
+    botMemoryFactRepositoryFake(memory),
   );
   const add = (content: string, author?: 'bot') =>
     handler.execute(new CreateBotMemoryFactCommand({ scope, botId: bot.id, content, author }));

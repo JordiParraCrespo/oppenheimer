@@ -1,6 +1,6 @@
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { OpenAiChatgptAuthAdapter } from '../bots/infrastructure/openai-chatgpt-auth.adapter';
 import { AemetWeatherGateway } from '../bots-chat/infrastructure/aemet-weather.gateway';
 import { GooglePlacesGateway } from '../bots-chat/infrastructure/google-places.gateway';
@@ -100,10 +100,10 @@ function fireDeadlines(): void {
   }
 }
 
-const config = {
+const config = Object.assign(new ConfigService(), {
   get: () => 'https://vendor.test',
   getOrThrow: () => 'https://vendor.test',
-} as unknown as ConfigService;
+});
 const live = new AbortController().signal;
 const GRANT = { connectionId: 'c-ana', refreshToken: '1//ana' };
 

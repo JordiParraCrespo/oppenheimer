@@ -17,7 +17,7 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
-const state = vi.hoisted(() => ({ data: null as unknown as VoiceSettingsDto }));
+const state = vi.hoisted((): { data: VoiceSettingsDto | null } => ({ data: null }));
 
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useSuspenseVoiceSettings: () => ({ data: state.data }),

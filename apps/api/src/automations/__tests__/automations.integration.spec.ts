@@ -1,16 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import type { ConfigService } from '@nestjs/config';
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { ConfigService } from '@nestjs/config';
 import { type AccessScope, emptyScope } from '@oppenheimer/backend-authz';
-import type { OutboxService } from '@oppenheimer/backend-ddd';
 import { AUTOMATION_RUN_STATUSES, type AutomationRunStatus } from '@oppenheimer/shared/automations';
 import { Some } from 'oxide.ts';
 import { DataSource, type EntityManager } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { commandBusFake, queryBusFake } from '../../__tests__/nest-fakes.spec-support';
+import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { planOf, sentStatements } from '../../__tests__/sent-statements.spec-support';
-import type { HostVitalsPort } from '../../hosts/application/host-vitals.port';
-import type { InboundEventLookupPort } from '../../inbound-events/application/inbound-event-lookup.port';
-import type { WorkspaceLookupPort } from '../../organizations/application/workspace-lookup.port';
+import { hostVitalsFake } from '../../hosts/__tests__/hosts-ports.spec-support';
+import { inboundEventLookupFake } from '../../inbound-events/__tests__/inbound-events-ports.spec-support';
+import { workspaceLookupFake } from '../../organizations/__tests__/organizations-ports.spec-support';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
 import { BranchSessionBotsResolver } from '../application/branch-session-bots.resolver';
 import { PasswordResetRevokesWebhooksDomainEventHandler } from '../application/event-handlers/password-reset.domain-event-handler';
@@ -71,23 +71,17 @@ describe('automations: firing under the caps, and the runs list (integration)', 
    * No queue here: the outbox's transaction is the data source's own, a staged
    * dispatch inserts nothing, and there is no relay to wake.
    */
-  const outbox = {
-    transaction: (work: (manager: EntityManager) => Promise<unknown>) =>
-      dataSource.transaction(work),
+  const outbox = outboxServiceFake({
+    transaction: <T>(work: (manager: EntityManager) => Promise<T>) => dataSource.transaction(work),
     stageJob: async () => undefined,
     stageJobs: async () => undefined,
     stageEvents: async () => undefined,
-  } as unknown as OutboxService;
+  });
 
-  const scope = (overrides: Partial<AccessScope> = {}): AccessScope =>
-    ({
-      userId,
-      organizationId,
-      teamIds: [],
-      grants: new Map(),
-      bypass: false,
-      ...overrides,
-    }) as AccessScope;
+  const scope = (overrides: Partial<AccessScope> = {}): AccessScope => ({
+    ...emptyScope(userId, organizationId),
+    ...overrides,
+  });
 
   beforeAll(async () => {
     const db = await useTestDatabase();
@@ -125,15 +119,13 @@ describe('automations: firing under the caps, and the runs list (integration)', 
     settings = new AutomationSettingsRepository(
       dataSource.getRepository(AutomationSettingsOrmEntity),
     );
-    const limits = new AutomationLimitsResolver(settings, {
-      get: () => undefined,
-    } as unknown as ConfigService);
+    const limits = new AutomationLimitsResolver(settings, new ConfigService({}));
     tick = new FireDueSchedulesCommandHandler(automations, limits);
-    const lookup = {
+    const lookup = inboundEventLookupFake({
       findOne: async () => Some(anExternalEvent()),
-    } as unknown as InboundEventLookupPort;
+    });
     // No session on any branch here: the bus's answer for `ownSessionGuard`.
-    const queries = { execute: async () => [] } as unknown as QueryBus;
+    const queries = queryBusFake(async () => []);
     events = new FireEventTriggersCommandHandler(
       automations,
       runs,
@@ -1031,7 +1023,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       await new Promise((resolve) => setTimeout(resolve, 5));
       await issue(later, 'e', false);
       const handler = new PasswordResetRevokesWebhooksDomainEventHandler(
-        { ownedBy: async () => [organizationId] } as unknown as WorkspaceLookupPort,
+        workspaceLookupFake({ ownedBy: async () => [organizationId] }),
         webhooks,
       );
       await handler.handle({ userId, resetAt: resetAt.toISOString() });
@@ -1043,7 +1035,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       expect((await webhooks.findViews(organizationId, [proven, later])).size).toBe(2);
       // A workspace the account does not own is not touched.
       const none = new PasswordResetRevokesWebhooksDomainEventHandler(
-        { ownedBy: async () => [] } as unknown as WorkspaceLookupPort,
+        workspaceLookupFake({ ownedBy: async () => [] }),
         webhooks,
       );
       await none.handle({ userId, resetAt: new Date().toISOString() });
@@ -1503,14 +1495,14 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         const target = new SessionRunTarget(
           runs,
           automations,
-          { lastFreeDisk: async () => null } as unknown as HostVitalsPort,
-          { execute } as unknown as CommandBus,
+          hostVitalsFake({ lastFreeDisk: async () => null }),
+          commandBusFake(execute),
         );
         const job = async (automation: AutomationEntity) => {
           const context = {
             run: (await runs.findOneForSystem(id)).unwrap(),
             automation,
-            scope: emptyScope(),
+            scope: emptyScope(userId, organizationId),
             limits: DEFAULT_PLATFORM_LIMITS.defaults,
             event: null,
             now: new Date(),
@@ -1625,14 +1617,14 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         const target = new SessionRunTarget(
           runs,
           automations,
-          { lastFreeDisk: async () => null } as unknown as HostVitalsPort,
-          { execute } as unknown as CommandBus,
+          hostVitalsFake({ lastFreeDisk: async () => null }),
+          commandBusFake(execute),
         );
         const attempt = async () => {
           const context = {
             run: (await runs.findOneForSystem(id)).unwrap(),
             automation: (await automations.findOneByIdForSystem(automation.id)).unwrap(),
-            scope: emptyScope(),
+            scope: emptyScope(userId, organizationId),
             limits: DEFAULT_PLATFORM_LIMITS.defaults,
             event: null,
             now: new Date(),
@@ -1659,7 +1651,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
           runId: id,
           automationId: automation.id,
           revisionId: edited.revision.id,
-          hostId: edited.revision.hostId,
+          hostId: edited.revision.kind === 'session' ? edited.revision.hostId : null,
           liveRunsPerHost: 2,
           overlap: 'skip',
           liveSince: new Date(now.getTime() - DAY),

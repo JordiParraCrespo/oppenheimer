@@ -1,4 +1,5 @@
-import type { SessionEntity, TaskEntity } from '@oppenheimer/frontend-consumer';
+import { type SessionEntity, TaskEntity } from '@oppenheimer/frontend-consumer';
+import { sessionEntity } from '@oppenheimer/frontend-consumer/testing';
 import { describe, expect, it } from 'vitest';
 import {
   projectNeedsInputRows,
@@ -12,14 +13,26 @@ import {
  * sessions and tasks: a waiting session elsewhere never marks this card, and
  * a blocked task sits under Needs input, never under In progress as well.
  */
-const session = (projectId: string, state: SessionEntity['state']) => ({ projectId, state });
+const AT = new Date('2026-10-15T09:00:00Z');
+const session = (projectId: string, state: SessionEntity['state']) =>
+  sessionEntity({ projectId, state });
 const task = (projectId: string, status: TaskEntity['status'], blocked = false) =>
-  ({
-    id: `${projectId}-${status}-${blocked}`,
+  new TaskEntity(
+    `${projectId}-${status}-${blocked}`,
     projectId,
+    null,
     status,
-    isBlocked: blocked,
-  }) as unknown as TaskEntity;
+    'a',
+    'Ship it',
+    '',
+    null,
+    null,
+    null,
+    [],
+    AT,
+    AT,
+    blocked ? 'Waits on a review' : null,
+  );
 
 describe('projectStatusOf', () => {
   it('says Needs input before Running, and only for its own sessions', () => {
@@ -54,11 +67,11 @@ describe('projectWaitingSessions', () => {
   });
 
   it("puts the project's waiting sessions before its blocked tasks under Needs input", () => {
-    const waiting = session('a', 'waiting-on-you') as unknown as SessionEntity;
+    const waiting = session('a', 'waiting-on-you');
     const blocked = task('a', 'doing', true);
     const rows = projectNeedsInputRows(
       'a',
-      [waiting, session('b', 'waiting-on-you') as unknown as SessionEntity],
+      [waiting, session('b', 'waiting-on-you')],
       [blocked, task('a', 'doing')],
     );
     expect(rows).toEqual([

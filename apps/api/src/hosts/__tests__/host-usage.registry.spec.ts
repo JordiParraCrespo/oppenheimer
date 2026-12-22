@@ -1,12 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { HostUsagePort } from '../application/host-usage.port';
 import { HostUsageRegistry } from '../application/host-usage.registry';
-import type { HostPresence } from '../database/host.repository.port';
-import type { HostEntity } from '../domain/host.entity';
-
-function presence(id: string, online = true): HostPresence {
-  return { host: { id } as HostEntity, online, inventory: null, vitals: null, network: null };
-}
+import { presenceOf } from './host-rows.spec-support';
 
 function usage(counts: Record<string, number>): HostUsagePort {
   return { countRunningSessions: vi.fn(async () => new Map(Object.entries(counts))) };
@@ -17,16 +12,16 @@ describe('HostUsageRegistry', () => {
     const registry = new HostUsageRegistry();
     registry.register(usage({ a: 2 }));
 
-    const overview = await registry.overview([presence('a'), presence('b', false)]);
+    const overview = await registry.overview([presenceOf('a'), presenceOf('b', false)]);
 
     expect(overview).toEqual([
-      { ...presence('a'), runningSessions: 2 },
-      { ...presence('b', false), runningSessions: 0 },
+      { ...presenceOf('a'), runningSessions: 2 },
+      { ...presenceOf('b', false), runningSessions: 0 },
     ]);
   });
 
   it('answers with nothing running when no module contributed, rather than refusing', async () => {
-    const [bare] = await new HostUsageRegistry().overview([presence('a')]);
+    const [bare] = await new HostUsageRegistry().overview([presenceOf('a')]);
 
     expect(bare.runningSessions).toBe(0);
   });
@@ -35,7 +30,7 @@ describe('HostUsageRegistry', () => {
     const registry = new HostUsageRegistry();
     registry.registerAll([usage({ a: 2 }), usage({ a: 1 })]);
 
-    const [a] = await registry.overview([presence('a')]);
+    const [a] = await registry.overview([presenceOf('a')]);
 
     expect(a.runningSessions).toBe(3);
   });
@@ -45,7 +40,7 @@ describe('HostUsageRegistry', () => {
     const sessions = usage({});
     registry.register(sessions);
 
-    await registry.overview([presence('a'), presence('b'), presence('c')]);
+    await registry.overview([presenceOf('a'), presenceOf('b'), presenceOf('c')]);
 
     expect(sessions.countRunningSessions).toHaveBeenCalledTimes(1);
     expect(sessions.countRunningSessions).toHaveBeenCalledWith(['a', 'b', 'c']);

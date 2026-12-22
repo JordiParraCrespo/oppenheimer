@@ -1,10 +1,14 @@
-import type { QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { SessionSharedFile } from '@oppenheimer/shared';
+import { queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import {
   FindSessionSharedPreviewQuery,
   type SessionSharedPreviewRead,
 } from '../../../sessions/queries/find-session-shared-preview/find-session-shared-preview.query';
+import {
+  botAttachmentFilesFake,
+  botAttachmentRepositoryFake,
+} from '../../__tests__/bot-chat-ports.spec-support';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
 import { SHOWN_IMAGES_DATA_KEY, SHOWN_IMAGES_PER_TURN } from '../../domain/bot-shown-image.policy';
 import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
@@ -57,9 +61,9 @@ function setup(read: SessionSharedPreviewRead) {
     remove: vi.fn<BotAttachmentFilesPort['remove']>(async () => {}),
   };
   const [tool] = new BotSessionFileToolsFactory(
-    queryBus as unknown as QueryBus,
-    attachments as unknown as BotAttachmentRepositoryPort,
-    files as unknown as BotAttachmentFilesPort,
+    queryBusFake(queryBus.execute),
+    botAttachmentRepositoryFake(attachments),
+    botAttachmentFilesFake(files),
   ).definitions();
   if (!tool) throw new Error('no show_session_file');
   return { queryBus, attachments, files, tool };
