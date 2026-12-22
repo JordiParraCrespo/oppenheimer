@@ -19,7 +19,7 @@ export interface HourlyWork {
   agent: string;
   /** Epoch milliseconds, on the hour. */
   hourStart: number;
-  /** At API prices; null when none of its models has a price. */
+  /** At API prices, as a float: a weight, never shown. Null when none of its models has a price. */
   costUsd: number | null;
   tokens: number;
 }

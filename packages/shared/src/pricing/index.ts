@@ -156,3 +156,20 @@ export function costOf({ model, tokens, reportedCostUsd }: CostInput): number | 
   tally.add(model, tokens);
   return tally.usd();
 }
+
+/**
+ * The same price as a float: a weight to split a measured percent by, over
+ * every hour of a range, where exact decimals cost time and change nothing.
+ * Never a dollar figure; that is `costOf` or a `CostTally`.
+ */
+export function costWeightOf(model: string, tokens: TokenCounts): number | null {
+  const price = priceOf(model);
+  if (!price) return null;
+  return (
+    (tokens.inputTokens * price.input +
+      tokens.outputTokens * price.output +
+      tokens.cacheReadTokens * price.cacheRead +
+      tokens.cacheWriteTokens * price.cacheWrite) /
+    1_000_000
+  );
+}

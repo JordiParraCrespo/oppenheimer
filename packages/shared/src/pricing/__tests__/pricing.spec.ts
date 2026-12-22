@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CostTally, costOf, priceOf } from '../index';
+import { CostTally, costOf, costWeightOf, priceOf } from '../index';
 
 const tokens = (over: Partial<Parameters<typeof costOf>[0]['tokens']> = {}) => ({
   inputTokens: 0,
@@ -80,6 +80,22 @@ describe('exact costs', () => {
     expect(tally.usd()).toBe(0);
     tally.add('claude-opus-5-5', tokens({ outputTokens: 1 }));
     expect(row.outputTokens).toBe(0);
+  });
+});
+
+describe('costWeightOf', () => {
+  // The plan's share is split by it. Regression: a rate left out or swapped here
+  // would split the week by other prices than the ones the screen shows.
+  it('weighs tokens as costOf prices them, and answers null with no price', () => {
+    const spent = tokens({
+      inputTokens: 1_234,
+      outputTokens: 567,
+      cacheReadTokens: 89_012,
+      cacheWriteTokens: 3_456,
+    });
+    const cost = costOf({ model: 'claude-opus-5-5', tokens: spent });
+    expect(costWeightOf('claude-opus-5-5', spent)).toBeCloseTo(cost ?? 0, 12);
+    expect(costWeightOf('some-new-model', spent)).toBeNull();
   });
 });
 

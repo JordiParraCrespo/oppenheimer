@@ -82,11 +82,12 @@ number back. That is exact up to 15 significant digits.
 
 | Boundary | What is lost |
 | --- | --- |
-| `costUsd`, `costByDay` and the other cost fields the API answers with | Numbers of dollars, rounded to cents half up in the mappers. Digits past the 15th. |
+| `costUsd`, `costByDay` and the other cost fields of Analytics, Stats and Work | Numbers of dollars, rounded to cents half up in the mappers. |
+| `turn.costUsd` of an automation's run | A number of dollars at the six decimals it is stored with. |
 | `costUsd` in the runner's `turn.ended` payload | A JSON number the agent computed; stored as `numeric(12,6)`, half up at the sixth digit. |
 | A turn's `costUsd` and Stats' weekly `sum("costUsd")`, `numeric` in Postgres | Read with `Number`: digits past the 15th, which is a billion dollars at six decimals. |
 | Token counts | Integers summed as numbers: exact below 2^53. |
-| The plan's percents (`fiveHourPercent`, `sevenDayPercent`, the Limits page) and hours | Measured floats, split and summed as floats and rounded with `Math.round`. Not money. |
+| The plan's percents (`fiveHourPercent`, `sevenDayPercent`, the Limits page) and hours | Measured floats, split and summed as floats and rounded with `Math.round`. A share is split by `costWeightOf`, a float too. Not money. |
 | `Formatter.currency` in `@oppenheimer/backend-i18n` | A `number` that is a fraction or past 2^53 is divided as a float; a string or a `bigint` is exact. |
 | `formatUsd` in `@oppenheimer/frontend-web` | Shows cents the API already rounded; it computes nothing. |
 | A price on a retailer's page (`product_lookup`) | JSON-LD numbers; totalled exactly from the number as printed. |

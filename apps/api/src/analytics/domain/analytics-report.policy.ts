@@ -6,7 +6,7 @@ import {
   mcpServerOf,
 } from '@oppenheimer/shared';
 import { sumExact } from '@oppenheimer/shared/decimal';
-import { CostTally, type TokenCounts } from '@oppenheimer/shared/pricing';
+import { CostTally, costWeightOf, type TokenCounts } from '@oppenheimer/shared/pricing';
 import type { PlanLimitWindow } from '@oppenheimer/shared/protocol';
 import { type HourlyWork, planShares } from './plan-share.policy';
 
@@ -541,7 +541,7 @@ function botTotals(bots: AnalyticsSourceFigures): AnalyticsTotals {
 
 /** Each session's cost and tokens per hour on its account, what the plan's share is split by. */
 function hourlyWork(tokens: readonly TokenHour[]): HourlyWork[] {
-  const work = new Map<string, Omit<HourlyWork, 'costUsd'> & { cost: CostTally }>();
+  const work = new Map<string, HourlyWork>();
   for (const row of tokens) {
     if (!row.hostId) continue;
     const key = `${row.sessionId}\u0000${row.hourStart}`;
@@ -550,14 +550,15 @@ function hourlyWork(tokens: readonly TokenHour[]): HourlyWork[] {
       hostId: row.hostId,
       agent: row.agent,
       hourStart: row.hourStart,
-      cost: new CostTally(),
+      costUsd: null,
       tokens: 0,
     };
     found.tokens += tokensOf(row);
-    found.cost.add(row.model, row);
+    const weight = costWeightOf(row.model, row);
+    if (weight !== null) found.costUsd = (found.costUsd ?? 0) + weight;
     work.set(key, found);
   }
-  return [...work.values()].map(({ cost, ...row }) => ({ ...row, costUsd: cost.usd() }));
+  return [...work.values()];
 }
 
 function accountKey(hostId: string, agent: string): string {
