@@ -1,12 +1,12 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
+import type { CommandBus } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
 import { externalEventDefinition } from '@oppenheimer/shared/automations';
 import type { AutomationTriggerProps } from '../../../../automations/domain/automation.types';
-import type { WatchedSubject } from '../../../../automations/domain/automation-read.types';
 import { triggerTakesEvent } from '../../../../automations/domain/trigger-address.policy';
 import { triggerFromInput } from '../../../../automations/domain/trigger-config.policy';
 import type { ReceiveInboundDeliveryCommand } from '../../../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
 import type { ExternalEvent } from '../../../../inbound-events/domain/external-event.types';
+import type { WatchedSubject } from '../../../../inbound-events/domain/watched-subject.types';
 import { GmailCallResolver } from '../../../application/gmail-call.resolver';
 import { MailTrackResolver } from '../../../application/mail-track.resolver';
 import { MailWatchResolver } from '../../../application/mail-watch.resolver';
@@ -281,7 +281,7 @@ function setup() {
   };
   const ledger = new LedgerRows();
   const handler = new PollWatchedMailCommandHandler(
-    { execute: async () => watched() } as unknown as QueryBus,
+    { findWatchedSubjects: async () => watched() },
     { execute: hub } as unknown as CommandBus,
     new MailWatchResolver(gmail),
     new MailTrackResolver(gmail, { execute: hub } as unknown as CommandBus, ledger),
