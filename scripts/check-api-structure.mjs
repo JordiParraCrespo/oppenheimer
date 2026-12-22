@@ -404,12 +404,6 @@ const LEDGER = [
     reason: `one Slack account per bot, and bots are not capped${LIST_DEBT}`,
   },
   {
-    path: 'apps/api/src/automations/automation.mapper.ts',
-    kind: 'mapper-over-cap',
-    reason:
-      'the automation, its revision, targets and triggers, the trigger subjects index and the workspace limits; the subjects and limits are rules, not mapping',
-  },
-  {
     path: 'apps/api/src/bots-chat/bot-github-tool.mapper.ts',
     kind: 'mapper-over-cap',
     reason:
@@ -420,12 +414,6 @@ const LEDGER = [
     kind: 'mapper-over-cap',
     reason:
       'the message and the jsonb shapes it carries (mail drafts, subagent runs, images), each narrowed from unknown; the jsonb readers can move beside the entity',
-  },
-  {
-    path: 'apps/api/src/automations/automation-run.mapper.ts',
-    kind: 'mapper-over-cap',
-    reason:
-      'the run, its read model and the session launch it asks for; the launch command, the webhook event view and the run title are decisions, not mapping',
   },
   {
     path: 'apps/api/src/bots-chat/bot-session-tool.mapper.ts',

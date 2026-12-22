@@ -5,7 +5,6 @@ import type { InboundEventLookupPort } from '../../../inbound-events/application
 import { INBOUND_EVENT_LOOKUP } from '../../../inbound-events/inbound-events.di-tokens';
 import { AutomationLimitsResolver } from '../../application/automation-limits.resolver';
 import { BranchSessionBotsResolver } from '../../application/branch-session-bots.resolver';
-import { AutomationRunMapper } from '../../automation-run.mapper';
 import { AUTOMATION_REPOSITORY, AUTOMATION_RUN_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
 import type { AutomationRunRepositoryPort } from '../../database/automation-run.repository.port';
@@ -17,7 +16,7 @@ import {
   ownSessionGuard,
   rateGuard,
 } from '../../domain/fire-guard.policy';
-import { eventCauseSummary } from '../../domain/run-launch.policy';
+import { eventCauseSummary, eventViewOf } from '../../domain/run-launch.policy';
 import { triggerTakesEvent } from '../../domain/trigger-address.policy';
 import { FireEventTriggersCommand } from './fire-event-triggers.command';
 
@@ -44,7 +43,6 @@ export class FireEventTriggersCommandHandler
     @Inject(INBOUND_EVENT_LOOKUP)
     private readonly events: InboundEventLookupPort,
     private readonly limits: AutomationLimitsResolver,
-    private readonly mapper: AutomationRunMapper,
     private readonly branchBots: BranchSessionBotsResolver,
   ) {}
 
@@ -66,7 +64,7 @@ export class FireEventTriggersCommandHandler
 
     const found = await this.events.findOne(command.organizationId, command.inboundEventId);
     if (found.isNone()) return 0;
-    const causeSummary = eventCauseSummary(this.mapper.eventViewOf(found.unwrap()));
+    const causeSummary = eventCauseSummary(eventViewOf(found.unwrap()));
     const now = new Date();
     const since = new Date(now.getTime() - HOUR);
     // Every candidate is of this workspace: its overrides are read once.

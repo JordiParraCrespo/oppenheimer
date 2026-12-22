@@ -1,8 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { workspaceLimitsOf } from '../automation.mapper';
-import type { WorkspaceLimits } from '../domain/automation-limits.policy';
+import { type WorkspaceLimits, workspaceLimitsOf } from '../domain/automation-limits.policy';
 import { AutomationSettingsOrmEntity } from './automation-settings.orm-entity';
 import type { AutomationSettingsRepositoryPort } from './automation-settings.repository.port';
 

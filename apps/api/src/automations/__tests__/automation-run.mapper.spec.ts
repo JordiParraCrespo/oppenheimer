@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { StoredExternalEvent } from '../../inbound-events/domain/external-event.types';
 import { AutomationRunMapper } from '../automation-run.mapper';
 import type { AutomationRunOrmEntity } from '../database/automation-run.orm-entity';
-import { AutomationEntity } from '../domain/automation.entity';
 import type { RunReadModel } from '../domain/automation-read.types';
+import { storedEvent } from './automation-rows.spec-support';
 
 /**
  * A run between its row, the runs read model and what the console reads, and
- * the event it was fired by as a launch and the trigger preview read it. What
+ * the event it was fired by as the trigger preview lists it. What
  * breaks it: an unknown status drawn as a live one, a column read from the
  * wrong name, a named session losing its name, or a field of an answer lost
  * or reordered. A stored cause's words are `run-cause.policy.spec.ts`'s, the
@@ -238,47 +237,7 @@ describe('a run’s own row', () => {
   });
 });
 
-function storedEvent(overrides: Partial<StoredExternalEvent> = {}): StoredExternalEvent {
-  return {
-    id: 'event-1',
-    organizationId: 'org-1',
-    source: 'github',
-    type: 'pr_opened',
-    externalId: 'delivery-1:pr_opened',
-    subject: { kind: 'repository', ref: '101', name: 'acme/atlas' },
-    actor: { login: 'jordiparra', isOwnApp: false, id: '7' },
-    attributes: { baseBranch: 'main', number: 124 },
-    context: {
-      ref: '#124',
-      title: 'Harden API config loading',
-      body: 'Not shown in a preview.',
-      url: 'https://github.com/acme/atlas/pull/124',
-    },
-    occurredAt: new Date('2026-12-01T08:00:00.000Z'),
-    receivedAt: new Date('2026-12-01T08:00:01.000Z'),
-    schemaVersion: 1,
-    ...overrides,
-  };
-}
-
 describe('a stored event', () => {
-  it('is read by a launch without its ids, its account or its times', () => {
-    expect(mapper().eventViewOf(storedEvent())).toStrictEqual({
-      type: 'pr_opened',
-      source: 'github',
-      subjectRef: '101',
-      subjectName: 'acme/atlas',
-      actorLogin: 'jordiparra',
-      attributes: { baseBranch: 'main', number: 124 },
-      context: {
-        ref: '#124',
-        title: 'Harden API config loading',
-        body: 'Not shown in a preview.',
-        url: 'https://github.com/acme/atlas/pull/124',
-      },
-    });
-  });
-
   it('is listed by the trigger preview without its body', () => {
     expect(JSON.stringify(mapper().toPreviewMatch(storedEvent()))).toBe(
       '{"repository":"acme/atlas","ref":"#124","title":"Harden API config loading","actor":"jordiparra","url":"https://github.com/acme/atlas/pull/124","occurredAt":"2026-12-01T08:00:00.000Z"}',
@@ -292,82 +251,6 @@ describe('a stored event', () => {
     });
     expect(JSON.stringify(mapper().toPreviewMatch(silent))).toBe(
       '{"repository":"acme/atlas","occurredAt":"2026-12-01T08:00:00.000Z"}',
-    );
-  });
-});
-
-describe('what was posted to a webhook, as its run’s event', () => {
-  const routine = () =>
-    AutomationEntity.create({
-      id: 'routine-1',
-      props: {
-        organizationId: 'org-1',
-        target: {
-          kind: 'bot',
-          botId: 'bot-1',
-          credentialScopes: null,
-          revision: {
-            kind: 'bot',
-            id: 'revision-1',
-            number: 1,
-            prompt: 'Say whether the deploy went out.',
-            createdByUserId: 'user-1',
-            createdAt: new Date(0),
-          },
-        },
-        ownerUserId: 'user-1',
-        name: 'Deploy watch',
-        triggers: [
-          {
-            id: 'trigger-1',
-            position: 0,
-            source: 'webhook',
-            eventType: 'webhook_received',
-            config: {},
-            timezone: null,
-            nextFireAt: null,
-          },
-        ],
-        pausedAt: null,
-        pausedReason: null,
-        deletedAt: null,
-        overlap: null,
-        maxRunsPerHour: null,
-        version: 1,
-      },
-    });
-
-  it('is the routine’s, with its body, its type and that it was cut', () => {
-    expect(
-      mapper().webhookEventViewOf(routine(), {
-        contentType: 'application/json',
-        body: '{"ok":true}',
-        bodyTruncated: true,
-      }),
-    ).toStrictEqual({
-      type: 'webhook_received',
-      source: 'webhook',
-      subjectRef: 'routine-1',
-      subjectName: 'Deploy watch',
-      actorLogin: null,
-      attributes: {},
-      context: { contentType: 'application/json', body: '{"ok":true}', bodyTruncated: true },
-    });
-  });
-
-  it('says neither when there was no type and the body is whole', () => {
-    const payload = { contentType: null, body: '', bodyTruncated: false };
-    expect(mapper().webhookEventViewOf(routine(), payload).context).toStrictEqual({ body: '' });
-  });
-});
-
-describe('what a run is called', () => {
-  it('is its session’s given name, else the automation’s and what started it', () => {
-    expect(mapper().titleOf(fullRun())).toBe('Fix flaky test');
-    expect(mapper().titleOf(fullRun({ sessionNamed: false }))).toBe('Nightly audit · push');
-    expect(mapper().titleOf(fullRun({ sessionName: null }))).toBe('Nightly audit · push');
-    expect(mapper().titleOf(fullRun({ sessionNamed: false, cause: 'manual' }))).toBe(
-      'Nightly audit · manual run',
     );
   });
 });

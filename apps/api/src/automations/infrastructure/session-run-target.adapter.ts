@@ -10,8 +10,8 @@ import type {
   RunTargetContext,
   RunTargetDecision,
 } from '../application/automation-run-target.port';
+import { toLaunchCommand, toSessionLaunch } from '../application/run-session-launch.factory';
 import { sessionTargetOf } from '../application/session-target.policy';
-import { AutomationRunMapper } from '../automation-run.mapper';
 import { AUTOMATION_RUN_REPOSITORY } from '../automations.di-tokens';
 import type { AutomationRunRepositoryPort } from '../database/automation-run.repository.port';
 import type { RunDispatchRef, RunSessionLaunch } from '../domain/automation.types';
@@ -54,7 +54,6 @@ export class SessionRunTarget implements AutomationRunTargetPort<RunSessionLaunc
     private readonly runs: AutomationRunRepositoryPort,
     @Inject(HOST_VITALS)
     private readonly vitals: HostVitalsPort,
-    private readonly mapper: AutomationRunMapper,
     private readonly commandBus: CommandBus,
   ) {}
 
@@ -107,7 +106,7 @@ export class SessionRunTarget implements AutomationRunTargetPort<RunSessionLaunc
   async launch(context: RunTargetContext, launch: RunSessionLaunch): Promise<RunDispatchRef> {
     const { run, automation, scope } = context;
     const result = await this.commandBus.execute<ICommand, SessionCommandResult>(
-      this.mapper.toLaunchCommand(launch, {
+      toLaunchCommand(launch, {
         scope,
         userId: automation.ownerUserId,
         idempotencyKey: `automation-run:${run.id}`,
@@ -130,11 +129,7 @@ export class SessionRunTarget implements AutomationRunTargetPort<RunSessionLaunc
     try {
       return {
         kind: 'launch',
-        input: this.mapper.toSessionLaunch(
-          automation,
-          runCheckout(revision.repositories, event),
-          prompt,
-        ),
+        input: toSessionLaunch(automation, runCheckout(revision.repositories, event), prompt),
       };
     } catch (error) {
       const refusal = this.refusalOf(error);
