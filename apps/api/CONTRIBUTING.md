@@ -18,7 +18,8 @@ it stands. *Shipped* means the code does this today and a check or a spec
 holds it. *Partial* means the pattern exists and some of the code uses it:
 copy it in new code, and do not assume the module you are reading has it.
 *Pending* means it is not on this branch; the `REF-` id is the refactor
-assignment that owns it.
+assignment that owns it, named in the
+[scorecard's pending table](./SCORECARD.md#shipped-and-pending).
 
 Contents: [Structure](#1-module-structure) ·
 [Module edges](#2-dependencies-between-modules) ·
@@ -401,9 +402,10 @@ No CI step notices when you forget.
 > [`openapi-document.spec.ts`](./src/__tests__/openapi-document.spec.ts).
 > **Status:** mapper limits shipped with no exceptions. Four controllers still
 > build a response themselves (three GitHub token routes, the Telegram owner
-> link). Most commands answer an id; four answer an entity (create,
-> update and archive a project, react to a bot message) and a few a result
-> object. Do not copy those. **Pending:** REF-061 owns the
+> link). The rule is that a command answers an id or nothing,
+> and what no query can read back. About two thirds of the handlers answer an
+> id or nothing, about a quarter a result object, and four an entity (create,
+> update and archive a project, react to a bot message): do not copy the four. **Pending:** REF-061 owns the
 > four response DTOs, REF-062 the generated clients, REF-067 Zod.
 
 ## 8. Errors
@@ -758,15 +760,17 @@ flowchart LR
 | a bad change, not urgent | revert the pull request; the merge deploys as usual where deploys are on | migrations that have already run stay |
 | a bad release on the dev server | `sudo -u deploy oppctl rollback`: the previous images and config | the schema and `api.env` stay as they are |
 | a deploy failed its health check after migrating, and the previous release cannot read the new schema | `oppctl restore`, from the dump taken before the deploy | everything written since the dump is lost |
-| the same, after a deploy that completed | fix forward | — |
+| the same, after a deploy that completed | `oppctl rollback`, then `oppctl restore` from that dump | the same |
 | a feature behind a flag | turn the flag off | rows it has already written stay |
 | a bad migration on your own database | `pnpm --filter @oppenheimer/api migration:revert` | — |
 | a stuck outbox row | read its `reason` and `lastError`; `failed` rows are kept for this | — |
 
-`oppctl restore` restarts the *current* release, and an API runs its pending
-migrations at boot. After a completed deploy the current release is the new
-one, so restoring the dump loses the writes and brings the new schema straight
-back.
+The order matters after a completed deploy. `oppctl restore` starts the
+*current* release, and an API runs its pending migrations at boot: restore
+while the new release is current, and you lose the writes and get the new
+schema straight back. `oppctl rollback` makes the previous release current
+first. It refuses when that release does not come up healthy on the new
+schema; then fix forward.
 
 A deploy that fails its health check goes back to the previous release on its
 own. The commands and their checks are in
@@ -774,7 +778,7 @@ own. The commands and their checks are in
 
 So plan it before you merge: say in the pull request how to undo the change,
 and keep the schema readable by the release before. A change that rewrites
-stored data has no clean rollback; put it in a pull request of its own.
+stored data has no rollback but the dump; put it in a pull request of its own.
 
 > **Enforced by** nothing before the deploy. A reviewer asks "what happens if
 > we roll back an hour after this?"

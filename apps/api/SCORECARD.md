@@ -151,12 +151,9 @@ documentation only.
 10. **A forged inbox cursor answers a 500.** `inbox-report-cursor.policy.ts`
     builds its cursor without `key: isPrintedTimestamptz`, so a key that is no
     instant reaches Postgres's cast instead of being refused with a 400.
-11. **`oppctl restore` cannot undo a completed deploy's migration.** It
-    restarts the current release, which migrates the restored database again;
-    `deploy/dev/README.md` offers it for that case.
-12. **Four files outside this change's paths describe a persistence deny-list
+11. **Five files outside this change's paths describe a persistence deny-list
     that no longer exists**: `packages/frontend/core/AGENTS.md`,
-    `packages/frontend/mobile/{README,ARCHITECTURE}.md` and
+    `packages/frontend/mobile/{AGENTS,README,ARCHITECTURE}.md` and
     `apps/web/ARCHITECTURE.md`. The `scaffold-feature` skill does too.
 
 ## How to measure
