@@ -36,5 +36,6 @@ export function inboxMarkRepositoryFake(
     findByKeys: vi.fn(answers.findByKeys ?? fake.unexpected('findByKeys')),
     delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
     clear: vi.fn(answers.clear ?? fake.unexpected('clear')),
+    findInForcePage: vi.fn(answers.findInForcePage ?? fake.unexpected('findInForcePage')),
   });
 }

@@ -27,5 +27,8 @@ export function adminAuthFake(answers: Partial<AdminAuthPort> = {}): AdminAuthFa
     endSessions: vi.fn(answers.endSessions ?? fake.unexpected('endSessions')),
     impersonate: vi.fn(answers.impersonate ?? fake.unexpected('impersonate')),
     stopImpersonating: vi.fn(answers.stopImpersonating ?? fake.unexpected('stopImpersonating')),
+    assertMayListSessions: vi.fn(
+      answers.assertMayListSessions ?? fake.unexpected('assertMayListSessions'),
+    ),
   });
 }

@@ -104,6 +104,7 @@ export function botMemoryFactRepositoryFake(
     save: vi.fn(answers.save ?? fake.unexpected('save')),
     delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
     clear: vi.fn(answers.clear ?? fake.unexpected('clear')),
+    findPageForBot: vi.fn(answers.findPageForBot ?? fake.unexpected('findPageForBot')),
   });
 }
 

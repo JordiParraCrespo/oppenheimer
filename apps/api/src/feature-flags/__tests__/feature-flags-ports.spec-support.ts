@@ -63,5 +63,6 @@ export function flagSegmentRepositoryFake(
     insert: vi.fn(answers.insert ?? fake.unexpected('insert')),
     save: vi.fn(answers.save ?? fake.unexpected('save')),
     findOneById: vi.fn(answers.findOneById ?? fake.unexpected('findOneById')),
+    findPage: vi.fn(answers.findPage ?? fake.unexpected('findPage')),
   });
 }
