@@ -1186,7 +1186,7 @@ describe('BotSessionToolsFactory', () => {
       expect(bodies).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
-            launch: { model: 'claude-sonnet-5-5', permission: 'auto' },
+            launch: { model: 'claude-sonnet-5-6', permission: 'auto' },
             checkouts: [expect.objectContaining({ baseBranch: 'develop' })],
           }),
           expect.objectContaining({ launch: { effort: 'max' } }),

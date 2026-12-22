@@ -10,7 +10,7 @@
     {
       "id": "model-by-family",
       "message": "Use sonnet for this one: open a session on {{project}} and make the README's install section shorter.",
-      "card": ["Sonnet 5.5"],
+      "card": ["Sonnet 5.6"],
       "absent": ["permission"]
     },
     {
