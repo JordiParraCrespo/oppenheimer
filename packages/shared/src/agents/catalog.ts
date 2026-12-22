@@ -522,7 +522,8 @@ export const CODING_AGENTS: Readonly<Record<CodingAgentId, CodingAgentDefinition
     // A pinned id can only go stale in the open.
     //
     // The newest of each line, in the order Claude's own model picker lists
-    // them; Opus 5.5, the everyday model of the four, is the default. Then,
+    // them, with Opus 5.5 kept beside Opus 5.6 because it is the default: 5.6
+    // needs 30-day data retention, which not every account has. Then,
     // marked `legacy`, the earlier generations the picker keeps under "More
     // models", in its order.
     //
@@ -531,6 +532,11 @@ export const CODING_AGENTS: Readonly<Record<CodingAgentId, CodingAgentDefinition
     // Haiku 4.5 has no effort at all, since `--effort` changes nothing claude
     // sends for it.
     models: Object.freeze([
+      Object.freeze({
+        id: 'claude-opus-5-6',
+        label: 'Opus 5.6',
+        effort: levels(CLAUDE_LEVELS, 'medium'),
+      }),
       Object.freeze({
         id: 'claude-opus-5-5',
         label: 'Opus 5.5',
