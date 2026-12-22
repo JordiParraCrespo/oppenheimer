@@ -52,15 +52,15 @@ const CASES: { rule: string; refused: Record<string, string>; allowed: Record<st
         'src/slack/queries/find-account/find-account.query-handler.ts': ormEntity(
           '../../../mail/database/mail.orm-entity',
         ),
+        'src/slack/application/__tests__/account.resolver.spec.ts': ormEntity(
+          '../../../mail/database/mail.orm-entity',
+        ),
       },
       allowed: {
         'src/slack/database/account.repository.ts': ormEntity(
           '../../mail/database/mail.orm-entity',
         ),
         'src/mail/mail.mapper.ts': ormEntity('./database/mail.orm-entity'),
-        'src/slack/application/__tests__/account.resolver.spec.ts': ormEntity(
-          '../../../mail/database/mail.orm-entity',
-        ),
       },
     },
     {

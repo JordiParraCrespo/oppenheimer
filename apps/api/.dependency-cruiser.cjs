@@ -149,7 +149,6 @@ module.exports = {
       severity: 'error',
       from: {
         path: '^src/[^/]+/(domain|commands|queries|application|dtos|guards|decorators|interceptors)/',
-        pathNot: TESTS,
       },
       to: { path: '\\.orm-entity\\.ts$' },
     },
