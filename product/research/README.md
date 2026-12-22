@@ -12,6 +12,7 @@ are in [`spikes/`](spikes/), one folder each.
 
 | Note | What it is |
 |------|------------|
+| [API and web quality handoff](quality-review-handoff.md) | API and web specifications, database measurements, query audit and the proposed web migration in ten milestones |
 | [Lessons from Grok Bot](lessons-from-grok-bot.md) | Reads of xAI's Grok Bot desktop agent, version by version: its box and connection layer, its bots, routines and wakes, and its agent harness, with what `../design/bots/bots.md`, `../design/bots/bot-routines.md` and `../design/bots/bot-subscriptions.md` took and what our bots could take next (§9) |
 | [Lessons from herdr](lessons-from-herdr.md) | herdr's source read in full: where it puts the process boundary and what that costs, agent manifests as versioned data with priorities and guards, hooks over scraping; a 340-line SSH web terminal as the list of what not to do; §4 (2026-11-02) reads herdr-core, benchmarks it against the runner's tmux (`spikes/herdr-bench/`), and lists what was ported: OSC 7501 status, agents running agents, typing like a program, kept sessions, a link that only grows |
 | [Bun in place of pnpm, Node or Vitest](bun.md) | Bun measured as our package manager (installs 13× faster, but resolves a different tree that breaks one build), runtime (no faster, more memory) and test runner (jsdom suites crash); only the package manager is a candidate (`spikes/bun/`) |
