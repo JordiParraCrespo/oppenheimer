@@ -495,7 +495,9 @@ A metric is a `ModuleMetrics` constant, registered with
 
 ## 10. Time and money
 
-**Time.** `Time`, `Duration`, `Clock` and `FakeClock` come from
+**Time.** `Time`, `Duration`, `Clock` and `FakeClock` are defined in
+`@oppenheimer/shared/time`, which depends on nothing. `domain/` imports them from
+there; everything else in the API imports the same classes from
 `@oppenheimer/backend-core`. Arithmetic on instants reads:
 
 ```ts
@@ -507,8 +509,8 @@ A `Duration` is elapsed milliseconds, so `Duration.days(1)` is 24 hours and
 not "tomorrow at the same time"; a calendar day needs the reader's time zone.
 Ports and persistence keep taking `Date`: convert at the edge.
 
-`domain/` may not import `backend-core`. A rule that depends on now takes the
-instant as an argument, which is also what makes it testable.
+A domain rule that depends on now takes the instant as an argument, which is
+also what makes it testable.
 
 **Money and exact numbers.** `@oppenheimer/math` holds amounts as decimal
 strings. `SafeMath.divide` and `round` make you name the scale and the
@@ -520,10 +522,10 @@ a person is billed or shown as a cost.
 
 > **Enforced by** the packages' own specs. Nothing rejects `Date.now()`
 > arithmetic or float money.
-> **Status:** partial. Ten production files use `Time` and `Duration`; 43
-> still call `Date.now()`. `Clock` is not bound in the API, and `Money` has no
-> consumer: analytics rounds dollars as floats. **Pending:** REF-065 owns
-> time, REF-066 monetary arithmetic.
+> **Status:** time is shipped: 125 production files use `Time` or `Duration`.
+> 25 still call `Date.now()`, and `Clock` is not bound in the API. Money is
+> partial: `Money` has no consumer, and analytics rounds dollars as floats.
+> **Pending:** REF-066 owns monetary arithmetic.
 
 ## 11. Cache and shared state
 

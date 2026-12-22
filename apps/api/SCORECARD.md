@@ -7,7 +7,7 @@ and after the architecture refactor. How to work inside the contract is
 | | Commit | What it is |
 | --- | --- | --- |
 | Before | `04cacce07` | the last commit before the refactor, with 38 known exceptions |
-| After | `3d7776b3a` | `api-arch-refactor`, with #1462, #1468, #1473 and #1474 merged since this page was first written at `d031e7219` |
+| After | `056bbe4e9` | `api-arch-refactor`, with #1462, #1468, #1469, #1473 and #1474 merged since this page was first written at `d031e7219` |
 
 The numbers below come from the commands at [the end of this
 page](#how-to-measure). This is a snapshot: it is refreshed again when the
@@ -50,7 +50,7 @@ The other pull requests in the range changed no ledger entry.
 | `bots-chat/bot-session-tool` | 474 | 60 |
 | `bots-chat/bot-github-tool` | 452 | removed: what it held were rules, now domain policies |
 | `hosts/host` | 425 | 187 |
-| `automations/automation-run` | 421 | 279 |
+| `automations/automation-run` | 421 | 282 |
 | `pull-requests/pull-request` | 403 | 176 |
 
 ## Adoption of the shared patterns
@@ -64,9 +64,9 @@ number could reach, where that is known.
 | Domain files that load the ddd root, and TypeORM with it | 152 | 9 | 0 is the goal | paging helpers in `./domain` |
 | Modules that raise named error classes | 0 | 4 | 28 with a catalog | REF-069 |
 | Typed log builders | 0 | 12 | 238 logger calls, not all worth one | REF-070 |
-| Files using `Time` or `Duration` | 0 | 10 | 43 files still call `Date.now()` | REF-065 |
+| Files using `Time` or `Duration` | 0 | 125 | 25 files still call `Date.now()`; #1469 says which raw time stays, and why | |
 | Files using `@oppenheimer/math` | 0 | 1 | — | REF-066 |
-| Port fakes cast with `as unknown as …Port` (lines in specs) | 372 | 293 | 0 is the goal | REF-068 |
+| Port fakes cast with `as unknown as …Port` (lines in specs) | 372 | 294 | 0 is the goal | REF-068 |
 | Boundary rules in the API's dependency-cruiser config | 12 | 16 | — | |
 
 The four new boundary rules are `production-imports-no-tests`,
@@ -90,11 +90,11 @@ The three files in the last row were `authz`'s.
 | Measure | Before | After | Reading |
 | --- | ---: | ---: | --- |
 | Production files, API | 3,368 | 3,409 | up 41: the split mappers became more files |
-| Production lines, API | 243,342 | 244,803 | up 0.6 %. The rules moved, they did not shrink |
-| Mapper lines | 14,406 | 12,891 | down 11 %, while the total above rose |
+| Production lines, API | 243,342 | 245,058 | up 0.7 %. The rules moved, they did not shrink |
+| Mapper lines | 14,406 | 12,896 | down 11 %, while the total above rose |
 | Duplicated production code | 0.83 % | 0.83 % | unchanged, budget 0.85 % |
 | Duplicated test code | 2.38 % | 2.43 % | **slightly worse**, budget 2.64 % |
-| `as never` in specs | 162 | 164 | **slightly worse** |
+| `as never` in specs | 162 | 168 | **slightly worse** |
 | Listeners whose failure is not retried | 33 of 58 | 33 of 58 | unchanged. [Tracked on its own](#residual-the-33-listeners) |
 | Bare Nest exceptions | 2 | 2 | unchanged, both on the metrics probe |
 | `new Date()` in production | 262 | 263 | one more |
@@ -107,7 +107,8 @@ of them means moving a rule out first.
 
 **Shipped on this branch**: the mapper limits and the response DTOs with no
 exceptions, module boundaries without cycles, the pure ddd entrypoint, the
-guard that keeps test code out of production, the batched inbound-event insert,
+guard that keeps test code out of production, `Time` and `Duration` for elapsed
+time, the batched inbound-event insert,
 the owner-local task filters, bounded voice transport, the reads and writes of
 #1468, the typed fakes in `projects`, `sessions`, `bots-chat` and `update-bot`,
 and the engine's written contract.
@@ -118,10 +119,9 @@ and the engine's written contract.
 | --- | --- | --- |
 | List contracts, generated clients | REF-062 | 22 ledger entries. #1472 |
 | Portable bot SDK | REF-063 | the engine and its contract; no consumer outside the API. #1463 |
-| Time | REF-065 | 10 files; `Clock` is not bound. #1469 |
 | Monetary arithmetic | REF-066 | 1 file, a rate; `Money` has no consumer. #1470 |
 | Zod | REF-067 | not measured here. #1476 |
-| Test doubles | REF-068 | 293 casts. #1482 |
+| Test doubles | REF-068 | 294 casts. #1482 |
 | Errors | REF-069 | 4 of 28 modules. #1466 |
 | Logs | REF-070 | 4 modules, 12 builders. #1464 |
 | Cache | REF-071 | the contract is shipped; see the guide. #1465 |
@@ -131,9 +131,11 @@ and the engine's written contract.
 Each number is that assignment's open pull request; none of them is counted on
 this page.
 
-**Landed since the first version of this page**: REF-061 (#1462), REF-073
-(#1468) and REF-075 (#1473). What each left behind:
+**Landed since the first version of this page**: REF-061 (#1462), REF-065
+(#1469), REF-073 (#1468) and REF-075 (#1473). What each left behind:
 
+- **REF-065** left `Clock` bound nowhere in the API, and nothing rejects new raw
+  time arithmetic.
 - **REF-073** changed the hottest reads and writes and added two indexes; its
   measurements are in #1468. It did not move writes onto the shared helpers:
   `writeVersioned` still has one caller and the base's `saveIf` none.
@@ -259,4 +261,5 @@ itself, once each. They are not entries.
 
 **To refresh this page**: merge the target into the branch, run the block, move
 the "After" commit, and move each finished row from *pending* to *shipped* with
-its pull request. Leave the "Before" column alone.
+its pull request. Then check every relative link and heading anchor in the
+changed pages: no CI step does. Leave the "Before" column alone.
