@@ -46,7 +46,9 @@ export function loggedStack(error: unknown): string {
   return readable(() => {
     if (!(error instanceof Error) || !error.stack) return loggedError(error);
     const said = loggedError(error);
-    if (said === error.message) return boundLogText(error.stack, LOGGED_STACK_MAX);
+    if (said === error.message && error.stack.includes(said)) {
+      return boundLogText(error.stack, LOGGED_STACK_MAX);
+    }
     const frames = framesOf(error.stack, String(error.message));
     return boundLogText(`${error.name}: ${said}${frames}`, LOGGED_STACK_MAX);
   });
@@ -67,7 +69,12 @@ export function boundLogText(text: string, max: number = LOGGED_ERROR_MAX): stri
   return `${text.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, '')}…`;
 }
 
-function cleanMessageOf(error: Error, wrappers: readonly Error[] = []): string {
+function cleanMessageOf(error: Error): string {
+  return ownTextOf(error) ?? quotedCauseOf(error) ?? error.message;
+}
+
+/** What a log says of an error whose own message must not be in it, or null when the message may. */
+function ownTextOf(error: Error): string | null {
   if (hasLogText(error)) return error.logText();
   // A refused connection to a name with two addresses has a code and no message.
   if (!error.message) return String((error as { code?: unknown }).code ?? error.name);
@@ -75,7 +82,7 @@ function cleanMessageOf(error: Error, wrappers: readonly Error[] = []): string {
   if (sqlState && !VALUE_FREE_SQLSTATE.test(sqlState)) return `database error ${sqlState}`;
   // `JSON.parse` quotes the text it could not read.
   if (error instanceof SyntaxError && /\bJSON\b/.test(error.message)) return 'invalid JSON';
-  return quotedCauseOf(error, wrappers) ?? error.message;
+  return null;
 }
 
 function hasLogText(error: Error): error is Error & LogTextSource {
@@ -94,18 +101,24 @@ function sqlStateOf(error: Error): string | null {
 }
 
 /**
- * The clean text of the cause whose message this error repeats, as a wrapper
- * does, or null when it repeats none or one that needed no cleaning. The
- * opening is compared, since a wrapper may cut what it repeats. A cause that
- * is one of its own wrappers ends the walk.
+ * The clean text of the cause, at any depth, whose message this error repeats,
+ * directly or through a wrapper between them, or null when it repeats none
+ * that needed cleaning. The opening is compared, since a wrapper may cut what
+ * it repeats. A chain that comes back to an error in it ends there.
  */
-function quotedCauseOf(error: Error, wrappers: readonly Error[]): string | null {
-  const { cause } = error;
-  const seen = [...wrappers, error];
-  if (!(cause instanceof Error) || !cause.message || seen.includes(cause)) return null;
-  if (!error.message.includes(cause.message.slice(0, QUOTED_OPENING))) return null;
-  const said = cleanMessageOf(cause, seen);
-  return said === cause.message ? null : said;
+function quotedCauseOf(error: Error): string | null {
+  const seen = new Set<unknown>([error]);
+  let quotes = false;
+  let { cause } = error;
+  while (cause instanceof Error && !seen.has(cause)) {
+    seen.add(cause);
+    quotes ||=
+      cause.message !== '' && error.message.includes(cause.message.slice(0, QUOTED_OPENING));
+    const said = quotes && cause.message ? ownTextOf(cause) : null;
+    if (said !== null) return said;
+    ({ cause } = cause);
+  }
+  return null;
 }
 
 /** What follows the message in a stack, or nothing when the message is not in it as thrown. */

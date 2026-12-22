@@ -35,6 +35,16 @@ describe('loggedError', () => {
       'a wrapper cutting a long database error',
       wrapped(databaseError('22P02', `bad "${PRIVATE}" ${'x'.repeat(900)}`), 500),
     ],
+    [
+      'a wrapper repeating a database error two causes down',
+      new Error(`could not save: bad "${PRIVATE}"`, {
+        cause: new Error('step failed', { cause: databaseError('22P02', `bad "${PRIVATE}"`) }),
+      }),
+    ],
+    [
+      'a wrapper cutting a wrapper of a database error',
+      wrapped(wrapped(databaseError('22P02', `bad "${PRIVATE}" ${'x'.repeat(900)}`)), 90),
+    ],
     ['a wrapper repeating a provider answer', wrapped(new ProviderError(`400: ${PRIVATE}`))],
   ])('keeps what %s quotes out of the message and the stack', (_name, error) => {
     expect(error.message).toContain(PRIVATE);
@@ -88,7 +98,7 @@ describe('loggedError', () => {
     const own = new Error('socket closed');
     own.cause = own;
     const outer = new Error('could not save: bad');
-    outer.cause = Object.assign(new Error('bad'), { cause: outer });
+    outer.cause = new Error('bad', { cause: new Error('worse', { cause: outer }) });
     expect(loggedError(own)).toBe('socket closed');
     expect(loggedError(outer)).toBe('could not save: bad');
     expect(loggedStack(own)).toMatch(/^Error: socket closed\n\s+at /);
@@ -113,6 +123,10 @@ describe('loggedStack', () => {
     error.message = `rewritten ${PRIVATE}`;
     error.stack = `Error: other ${PRIVATE}\n    at somewhere`;
     expect(loggedStack(error)).toBe('QueryFailedError: database error 22P02');
+
+    const renamed = new Error('saved nothing');
+    renamed.stack = `Error: ${PRIVATE}\n    at somewhere`;
+    expect(loggedStack(renamed)).toBe('Error: saved nothing');
   });
 });
 
