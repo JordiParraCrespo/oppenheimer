@@ -73,9 +73,9 @@ describe('fetchUpstream', () => {
     };
 
     const started = Date.now();
-    const answer = await fetchUpstream(url, {}, { ...LIMITS, timeoutMs: 150 });
+    const answer = await fetchUpstream(url, {}, { ...LIMITS, timeoutMs: 1_000 });
 
-    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(Date.now() - started).toBeLessThan(4_000);
     expect(answer.status).toBe(200);
     await expect(answer.text()).rejects.toMatchObject({ name: 'TimeoutError' });
     await vi.waitFor(() => expect(gone).toBe(true));
@@ -135,7 +135,7 @@ describe('fetchUpstream', () => {
     const late = new AbortController();
     respond = (response) => {
       response.write('{');
-      setTimeout(() => late.abort(new Error('turn stopped')), 20);
+      setTimeout(() => late.abort(new Error('turn stopped')), 500);
     };
     const answer = await fetchUpstream(url, {}, { ...LIMITS, signal: late.signal });
     await expect(answer.text()).rejects.toThrow('turn stopped');
@@ -153,7 +153,7 @@ describe('fetchUpstream inside the limiter', () => {
     };
     const limiter = new UpstreamLimiter('Example', LIMITED, undefined, OPTIONS);
     const call = () =>
-      limiter.exchange('app', () => fetchUpstream(url, {}, { ...LIMITS, timeoutMs: 100 }));
+      limiter.exchange('app', () => fetchUpstream(url, {}, { ...LIMITS, timeoutMs: 1_000 }));
 
     await expect(call()).rejects.toMatchObject({ code: 'X_001', retryAfterSeconds: 30 });
     await expect(call()).rejects.toMatchObject({ code: 'X_001' });

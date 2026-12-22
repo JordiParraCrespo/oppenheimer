@@ -128,11 +128,11 @@ describe('no answer at all', () => {
 describe('an answer cut off, over a real connection', () => {
   let server: Server;
 
-  const serve = async (listener: RequestListener) => {
+  const serve = async (listener: RequestListener, timeoutMs = 10_000) => {
     server = createServer(listener);
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const apiUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    return new HttpClient({ apiUrl, timeoutMs: 200 });
+    return new HttpClient({ apiUrl, timeoutMs });
   };
 
   afterEach(async () => {
@@ -159,7 +159,7 @@ describe('an answer cut off, over a real connection', () => {
         closed = true;
       });
       response.write('{"data":');
-    });
+    }, 200);
 
     await expect(client.request({ method: 'GET', path: '/hosts' })).rejects.toMatchObject({
       name: 'HttpTransportError',

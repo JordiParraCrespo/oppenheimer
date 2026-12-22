@@ -58,6 +58,8 @@ function pour(response: ServerResponse): void {
 
 beforeAll(async () => {
   server = createServer((request, response) => {
+    // The case's own reply: a delayed one outlives the case that set it.
+    const answer = reply;
     let raw = '';
     request.on('data', (chunk) => {
       raw += chunk;
@@ -69,21 +71,24 @@ beforeAll(async () => {
         body: JSON.parse(raw || '{}'),
       });
       const send = () => {
-        const payload = typeof reply.body === 'string' ? reply.body : JSON.stringify(reply.body);
-        response.writeHead(reply.status, { 'content-type': 'application/json', ...reply.headers });
-        if (reply.after) {
+        const payload = typeof answer.body === 'string' ? answer.body : JSON.stringify(answer.body);
+        response.writeHead(answer.status, {
+          'content-type': 'application/json',
+          ...answer.headers,
+        });
+        if (answer.after) {
           response.write(payload.slice(0, 5));
-          if (reply.after === 'drop') setTimeout(() => response.destroy(), 5);
+          if (answer.after === 'drop') setTimeout(() => response.destroy(), 5);
           else pour(response);
           return;
         }
         // Headers now, body later: the case where only reading the body is slow.
-        if (reply.stallBodyMs) {
+        if (answer.stallBodyMs) {
           response.flushHeaders();
-          setTimeout(() => response.end(payload), reply.stallBodyMs);
+          setTimeout(() => response.end(payload), answer.stallBodyMs);
         } else response.end(payload);
       };
-      if (reply.delayMs) setTimeout(send, reply.delayMs);
+      if (answer.delayMs) setTimeout(send, answer.delayMs);
       else send();
     });
   });
