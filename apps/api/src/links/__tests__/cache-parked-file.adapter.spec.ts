@@ -1,11 +1,14 @@
-import type { CacheService } from '@oppenheimer/backend-cache';
+import type { BoundedEntry, CacheService } from '@oppenheimer/backend-cache';
 import { describe, expect, it } from 'vitest';
 import {
   CacheParkedFileAdapter,
   STAGED_FILES_PER_OWNER,
 } from '../infrastructure/cache-parked-file.adapter';
 
-/** A cache with `take` as one read-and-delete, which is all the adapter relies on. */
+/**
+ * A cache with `take` as one read-and-delete, which is all the adapter relies on. That
+ * `setWithinLimit` is one step is `cache-consistency.integration.spec.ts`'s to prove.
+ */
 function memoryCache(): CacheService {
   const store = new Map<string, unknown>();
   return {
@@ -17,8 +20,14 @@ function memoryCache(): CacheService {
       store.delete(key);
       return value;
     },
-    del: async (key: string) => void store.delete(key),
-    setIfAbsent: async () => true,
+    setWithinLimit: async ({ index, namespace, id, limit }: BoundedEntry, value: unknown) => {
+      const listed = (store.get(index) as string[] | undefined) ?? [];
+      const held = listed.filter((other) => other !== id && store.has(`${namespace}:${other}`));
+      if (held.length >= limit) return false;
+      store.set(`${namespace}:${id}`, value);
+      store.set(index, [...held, id]);
+      return true;
+    },
   } as unknown as CacheService;
 }
 
