@@ -48,7 +48,8 @@ export const TOOL_SEARCH_TOOL = 'ToolSearch';
  * the binary `@anthropic-ai/claude-agent-sdk` 0.3.355 ships, offers
  * (`sdk-tools.d.ts`, then the `init` message's `tools` of a run with none
  * chosen: `strings` no longer finds them all), and the ones earlier releases
- * did. Recheck the list when the SDK is upgraded.
+ * did. The skills proposer in `sdk-tools.d.ts` is left out: no run offers it.
+ * Recheck the list when the SDK is upgraded.
  * `StructuredOutput` stays off it: it is how Claude Code answers an
  * `outputFormat`, which a completion may ask for.
  */

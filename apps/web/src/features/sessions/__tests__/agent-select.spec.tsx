@@ -178,7 +178,7 @@ describe('the engine popup’s arrow keys', () => {
     fireEvent.keyDown(search(), { key: 'ArrowRight' });
     expect(selectedTab()).toBe(claude);
 
-    // Down past the four current models to More models, then → opens it.
+    // Down past the current models to More models, then → opens it.
     for (let step = 0; step < 5; step++) fireEvent.keyDown(search(), { key: 'ArrowDown' });
     fireEvent.keyDown(search(), { key: 'ArrowRight' });
     expect(more().getAttribute('aria-expanded')).toBe('true');
