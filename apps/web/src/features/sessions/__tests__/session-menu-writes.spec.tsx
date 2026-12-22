@@ -112,11 +112,12 @@ describe('useSessionMenuWrites', () => {
     expect(notifySuccess).not.toHaveBeenCalled();
   });
 
-  it('says whether the session was hidden or shown', () => {
-    writes();
+  it('says whether the session was hidden or shown, and clears an earlier refusal', () => {
+    const { onWrite } = writes();
     settle.hide.onSuccess(session, { hidden: true });
     settle.hide.onSuccess(session, { hidden: false });
 
     expect(notifySuccess.mock.calls.map(([key]) => key)).toEqual(['sessionHidden', 'sessionShown']);
+    expect(onWrite.mock.calls).toEqual([[null], [null]]);
   });
 });

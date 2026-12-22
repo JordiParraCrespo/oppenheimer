@@ -22,11 +22,29 @@ vi.mock('react-i18next', () => ({
 }));
 
 const writes = vi.hoisted(() => ({ mute: vi.fn(), hide: vi.fn(), move: vi.fn() }));
+const answers = vi.hoisted(() => ({ refusal: null as Error | null }));
+const notifySuccess = vi.hoisted(() => vi.fn());
+
+vi.mock('@oppenheimer/frontend-web', async (original) => ({
+  ...(await original<typeof import('@oppenheimer/frontend-web')>()),
+  notifySuccess,
+}));
 
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
-  useSetSessionsMuted: () => ({ mutate: writes.mute }),
+  // Answers as the API does: with why not, or with nothing to say.
+  useSetSessionsMuted: (options: { onSuccess: (answer: { reason: Error | null }) => void }) => ({
+    mutate: (write: unknown) => {
+      writes.mute(write);
+      options.onSuccess({ reason: answers.refusal });
+    },
+  }),
   useSetSessionHidden: () => ({ mutate: writes.hide }),
-  useMoveSession: () => ({ mutate: writes.move }),
+  useMoveSession: (options: { onSuccess: (moved: { name: string }, write: unknown) => void }) => ({
+    mutate: (write: unknown) => {
+      writes.move(write);
+      options.onSuccess({ name: 'Fix login' }, write);
+    },
+  }),
   useProjectsSnapshot: () => () => [],
   useRenameSession: () => ({ mutate: vi.fn() }),
   useAcknowledgeSessionReport: () => ({ mutate: vi.fn() }),
@@ -67,9 +85,14 @@ vi.mock('../sections/move-project-picker', () => ({
   ),
 }));
 
+const onWrite = vi.fn();
+
 afterEach(() => {
   cleanup();
   for (const write of Object.values(writes)) write.mockReset();
+  notifySuccess.mockReset();
+  onWrite.mockReset();
+  answers.refusal = null;
 });
 
 /** The row where the sidebar draws it: under the list's selection, with nothing picked. */
@@ -83,7 +106,7 @@ function Row({ session }: { session: SessionEntity }) {
         dragDisabled
         onShare={() => {}}
         onDelete={() => {}}
-        onWrite={() => {}}
+        onWrite={onWrite}
       />
     </SessionSelectionContext>
   );
@@ -108,14 +131,32 @@ describe("a session row's menu", () => {
     expect(writes.mute).toHaveBeenLastCalledWith({ ids: ['s1'], muted: false });
   });
 
-  it('hides its session', async () => {
+  it('hides its session and shows it again', async () => {
     await pick('sessions.sidebar.hide');
     expect(writes.hide.mock.calls).toEqual([[{ id: 's1', hidden: true }]]);
+
+    cleanup();
+    await pick(
+      'sessions.sidebar.show',
+      sessionEntity({ id: 's1', name: 'Fix login', hidden: true }),
+    );
+    expect(writes.hide).toHaveBeenLastCalledWith({ id: 's1', hidden: false });
   });
 
-  it('moves its session to the project picked', async () => {
+  it('hands a refused write to the sidebar, which shows it', async () => {
+    answers.refusal = new Error('refused');
+    await pick('sessions.sidebar.mute');
+    expect(onWrite).toHaveBeenCalledWith(answers.refusal);
+  });
+
+  // The projects' walk holds none here, so the toast's name is the pick's own.
+  it('moves its session to the project picked, and names it', async () => {
     await pick('sessions.sidebar.move');
     fireEvent.click(await screen.findByRole('button', { name: 'Console' }));
     expect(writes.move.mock.calls).toEqual([[{ id: 's1', projectId: 'Console' }]]);
+    expect(notifySuccess).toHaveBeenCalledWith('sessionMoved', {
+      name: 'Fix login',
+      project: 'Console',
+    });
   });
 });

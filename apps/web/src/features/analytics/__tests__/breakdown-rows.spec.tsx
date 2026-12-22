@@ -69,4 +69,8 @@ describe('BreakdownRowName', () => {
     expect(link?.getAttribute('href')).toBe('/sessions/s1');
     expect(link?.textContent).toBe('unnamed session');
   });
+
+  it('names a task by its title', () => {
+    expect(name('tasks', { id: 't1', name: 'Ship the relay' }).textContent).toBe('Ship the relay');
+  });
 });
