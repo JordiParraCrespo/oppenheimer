@@ -5,12 +5,12 @@ import { AppError, Duration, loggedError, Time } from '@oppenheimer/backend-core
 import { MAIL_SENDS_PER_DAY } from '@oppenheimer/shared';
 import { GmailCallResolver } from '../../application/gmail-call.resolver';
 import { MailComposeResolver } from '../../application/mail-compose.resolver';
+import { MailGmailNotConnectedError } from '../../application/mail-errors.factory';
 import {
   scheduledMailFailedLog,
   scheduledMailOverCapLog,
 } from '../../application/scheduled-mail-log.factory';
 import type { MailSendRepositoryPort } from '../../database/mail-send.repository.port';
-import { MailErrors } from '../../domain/mail.errors';
 import type { MailSendEntity } from '../../domain/mail-send.entity';
 import { dayBefore } from '../../domain/mail-send.policy';
 import { MAIL_SEND_REPOSITORY } from '../../mail.di-tokens';
@@ -85,7 +85,7 @@ export class SendDueMailCommandHandler implements ICommandHandler<SendDueMailCom
   private async deliver(send: MailSendEntity): Promise<void> {
     const plan = send.plan;
     if (!plan || !send.connectionId) {
-      throw new AppError(MailErrors.GMAIL_NOT_CONNECTED, {
+      throw new MailGmailNotConnectedError({
         detail: 'The account it was to go from is gone',
       });
     }

@@ -1,10 +1,14 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import { requireFound } from '@oppenheimer/backend-core';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
-import { BotErrors } from '../../../bots/domain/bots.errors';
 import { decideApproval } from '../../application/bot-approval-decision.policy';
+import {
+  BotsChatApprovalDecidedError,
+  BotsChatApprovalNotFoundError,
+  BotsChatToolPerCallError,
+} from '../../application/bots-chat-errors.factory';
 import {
   BOT_APPROVAL_REPOSITORY,
   BOT_STREAM,
@@ -40,12 +44,12 @@ export class DecideBotApprovalCommandHandler
     const bot = await this.lookup.bot(scope, botId);
     const approval = requireFound(
       await this.approvals.findOne(scope, bot.id, approvalId),
-      BotErrors.APPROVAL_NOT_FOUND,
+      BotsChatApprovalNotFoundError,
     );
-    if (approval.status !== 'pending') throw new AppError(BotErrors.APPROVAL_DECIDED);
+    if (approval.status !== 'pending') throw new BotsChatApprovalDecidedError();
     const offered = approval.availableDecisions;
     if (!offered.includes(decision)) {
-      throw new AppError(BotErrors.TOOL_PER_CALL, {
+      throw new BotsChatToolPerCallError({
         detail: `This card offers ${offered.join(', ')}, not ${decision}`,
       });
     }
@@ -64,7 +68,7 @@ export class DecideBotApprovalCommandHandler
       { bot, asked, now },
     );
     if (!(await this.approvals.saveTransition(approval, effects, command.metadata.correlationId))) {
-      throw new AppError(BotErrors.APPROVAL_DECIDED);
+      throw new BotsChatApprovalDecidedError();
     }
     if (cancelAsking && asked) await this.turns.requestCancel(asked, now);
 

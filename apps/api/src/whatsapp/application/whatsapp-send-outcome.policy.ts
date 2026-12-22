@@ -1,6 +1,11 @@
-import { AppError } from '@oppenheimer/backend-core';
-import { WhatsappErrors } from '../domain/whatsapp.errors';
 import type { WhatsappSendOutcome } from './whatsapp-device.port';
+import {
+  WhatsappHostOfflineError,
+  WhatsappHostUnsupportedError,
+  WhatsappNotConnectedError,
+  WhatsappSendFailedError,
+  WhatsappSendLimitReachedError,
+} from './whatsapp-errors.factory';
 
 /**
  * The host's answer to a send someone is waiting on (a bot's tool, a person
@@ -14,27 +19,27 @@ export function whatsappSentOrThrow(outcome: WhatsappSendOutcome): { id: string;
     case 'sent':
       return outcome;
     case 'host_offline':
-      throw new AppError(WhatsappErrors.HOST_OFFLINE);
+      throw new WhatsappHostOfflineError();
     case 'not_supported':
-      throw new AppError(WhatsappErrors.HOST_UNSUPPORTED);
+      throw new WhatsappHostUnsupportedError();
     case 'timed_out':
-      throw new AppError(WhatsappErrors.SEND_FAILED, {
+      throw new WhatsappSendFailedError({
         detail: 'The host did not answer in time; the message may still have gone.',
       });
     case 'failed':
-      if (outcome.code === 'WA_002') throw new AppError(WhatsappErrors.NOT_CONNECTED);
+      if (outcome.code === 'WA_002') throw new WhatsappNotConnectedError();
       if (outcome.code === 'WA_004') {
-        throw new AppError(WhatsappErrors.SEND_LIMIT_REACHED, {
+        throw new WhatsappSendLimitReachedError({
           detail: 'The host’s own send budget is spent.',
         });
       }
       if (outcome.code === 'WA_006' || outcome.code === 'WA_008') {
-        throw new AppError(WhatsappErrors.SEND_FAILED, {
+        throw new WhatsappSendFailedError({
           detail: `The host would not send that audio as a voice note: ${outcome.detail ?? outcome.code}`,
           extensions: { upstreamCode: outcome.code },
         });
       }
-      throw new AppError(WhatsappErrors.SEND_FAILED, {
+      throw new WhatsappSendFailedError({
         detail: outcome.detail ?? outcome.code,
         extensions: { upstreamCode: outcome.code },
       });

@@ -3,6 +3,14 @@ import { AppError, type AppErrorOptions, type ErrorDefinition } from './app.erro
 /** A class `namedErrorClass` builds: an `AppError` of one catalog entry. */
 export type NamedAppErrorClass = new (options?: AppErrorOptions) => AppError;
 
+/** What a helper that raises on a caller's behalf is handed: a named class, or a bare entry. */
+export type AppErrorSource = ErrorDefinition | NamedAppErrorClass;
+
+/** The error of `source`: an instance of the class, or a plain `AppError` of the entry. */
+export function appErrorOf(source: AppErrorSource, options?: AppErrorOptions): AppError {
+  return typeof source === 'function' ? new source(options) : new AppError(source, options);
+}
+
 const CATALOG_KEY = /^[A-Z0-9]+(?:_[A-Z0-9]+)*$/;
 
 /**

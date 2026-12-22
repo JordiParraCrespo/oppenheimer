@@ -1,12 +1,12 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { CacheService } from '@oppenheimer/backend-cache';
 import { loggedError, UpstreamLimiter, upstreamRateLimitOf } from '@oppenheimer/backend-core';
-import { BotErrors } from '../../bots/domain/bots.errors';
 import {
   AemetFeedUnreadableError,
   AemetForecastMapper,
   type AemetWarningItem,
 } from '../aemet-forecast.mapper';
+import { BotsChatWeatherRateLimitedError } from '../application/bots-chat-errors.factory';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import type { WeatherWarning, WeatherWarnings } from '../domain/weather-forecast.policy';
 import type { WeatherPlace } from '../domain/weather-place.policy';
@@ -49,7 +49,7 @@ export class AemetWeatherGateway implements WeatherForecastPort<WeatherPlace> {
   private readonly limiter: UpstreamLimiter;
 
   constructor(@Optional() private readonly cache?: CacheService) {
-    this.limiter = new UpstreamLimiter('AEMET', BotErrors.WEATHER_RATE_LIMITED, cache, LIMITS);
+    this.limiter = new UpstreamLimiter('AEMET', BotsChatWeatherRateLimitedError, cache, LIMITS);
   }
 
   async forecast(place: WeatherPlace, signal: AbortSignal): Promise<WeatherForecastRead> {

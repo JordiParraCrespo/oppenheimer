@@ -10,8 +10,8 @@ import type { ApiTokenRepositoryPort } from '../database/api-token.repository.po
 import type { OrganizationMembershipReaderPort } from '../database/organization-membership.repository.port';
 import type { ApiTokenEntity } from '../domain/api-token.entity';
 import { API_TOKEN_CREDENTIAL_KIND, isLastUseStale } from '../domain/api-token.entity';
-import { ApiTokenErrors } from '../domain/api-token.errors';
 import { hashApiTokenSecret, isApiTokenSecret } from '../domain/api-token-secret.factory';
+import { ApiTokenIpNotAllowedError } from './api-token-errors.factory';
 import { apiTokenUsageNotRecordedLog } from './api-token-log.factory';
 
 /**
@@ -51,7 +51,7 @@ export class ApiTokenCredentialResolver implements CredentialResolverPort {
       ipAddress: sourceAddress(request),
     });
 
-    if (rejection === 'ip-not-allowed') throw new AppError(ApiTokenErrors.IP_NOT_ALLOWED);
+    if (rejection === 'ip-not-allowed') throw new ApiTokenIpNotAllowedError();
     // Revoked and expired share the credential error: distinguishing them
     // would tell an attacker which of their guesses used to be real.
     if (rejection) throw new AppError(AuthErrors.INVALID_CREDENTIAL);

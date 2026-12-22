@@ -2,10 +2,13 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
 import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
+import {
+  HostNotConfiguredError,
+  HostPairingTokenRejectedError,
+} from '../../application/host-errors.factory';
 import type { HostRepositoryPort } from '../../database/host.repository.port';
 import type { HostPairingTokenRepositoryPort } from '../../database/host-pairing-token.repository.port';
 import { HostEntity } from '../../domain/host.entity';
-import { HostErrors } from '../../domain/hosts.errors';
 import { hashPairingTokenSecret } from '../../domain/pairing-token-secret.factory';
 import { HostMapper } from '../../host.mapper';
 import { HOST_PAIRING_TOKEN_REPOSITORY, HOST_REPOSITORY } from '../../hosts.di-tokens';
@@ -50,7 +53,7 @@ export class RegisterHostCommandHandler
     // host that cannot pin the control plane would talk to anyone.
     if (!this.release.isConfigured || !controlPlaneFingerprint) {
       const detail = 'This deployment has no runner release or signing key configured.';
-      throw new AppError(HostErrors.NOT_CONFIGURED, { detail });
+      throw new HostNotConfiguredError({ detail });
     }
 
     const fingerprint = keyFingerprint(command.publicKey);
@@ -111,6 +114,6 @@ export class RegisterHostCommandHandler
   }
 
   private rejected(): AppError {
-    return new AppError(HostErrors.PAIRING_TOKEN_REJECTED, { detail: REJECTION_DETAIL });
+    return new HostPairingTokenRejectedError({ detail: REJECTION_DETAIL });
   }
 }
