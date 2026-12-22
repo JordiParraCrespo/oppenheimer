@@ -76,6 +76,9 @@ export const analyticsSearchSchema = z
       : { ...rest, from: undefined, to: undefined },
   );
 
+/** What a link to a tab may carry: the range or the picked days, and the project. */
+export type AnalyticsAddress = z.input<typeof analyticsSearchSchema>;
+
 /** The AI tab's own grouping of the table under its charts, and the table's page. */
 export const analyticsAiSearchSchema = z.object({
   group: z.enum(ANALYTICS_GROUPS).optional().catch(undefined),
