@@ -1,11 +1,14 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import { BOT_IMAGE_MAX_BYTES, BOT_IMAGE_MIME_TYPES, botTakesImages } from '@oppenheimer/shared';
 import { SESSION_FILE_TYPES, sniffSessionFile } from '@oppenheimer/shared/protocol';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
-import { BotErrors } from '../../../bots/domain/bots.errors';
+import {
+  BotsChatAttachmentTooLargeError,
+  BotsChatAttachmentTypeUnsupportedError,
+  BotsChatModelTakesNoImagesError,
+} from '../../application/bots-chat-errors.factory';
 import { BOT_ATTACHMENT_FILES, BOT_ATTACHMENT_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
 import { BotAttachmentEntity, isBotImageMimeType } from '../../domain/bot-attachment.entity';
@@ -33,20 +36,20 @@ export class UploadBotAttachmentCommandHandler
   async execute({ scope, botId, file, name }: UploadBotAttachmentCommand): Promise<string> {
     const bot = await this.lookup.bot(scope, botId);
     if (!botTakesImages(bot.provider)) {
-      throw new AppError(BotErrors.MODEL_TAKES_NO_IMAGES, {
+      throw new BotsChatModelTakesNoImagesError({
         detail: `A bot on ${bot.provider} reads no images`,
         extensions: { provider: bot.provider },
       });
     }
     if (file.length > BOT_IMAGE_MAX_BYTES) {
-      throw new AppError(BotErrors.ATTACHMENT_TOO_LARGE, {
+      throw new BotsChatAttachmentTooLargeError({
         detail: `That image is ${file.length} bytes; the limit is ${BOT_IMAGE_MAX_BYTES}.`,
         extensions: { maxBytes: BOT_IMAGE_MAX_BYTES },
       });
     }
     const mimeType = sniffSessionFile(file);
     if (!mimeType || !isBotImageMimeType(mimeType)) {
-      throw new AppError(BotErrors.ATTACHMENT_TYPE_UNSUPPORTED, {
+      throw new BotsChatAttachmentTypeUnsupportedError({
         detail: `Use one of: ${BOT_IMAGE_MIME_TYPES.join(', ')}.`,
         extensions: { acceptedMimeTypes: [...BOT_IMAGE_MIME_TYPES] },
       });

@@ -1,9 +1,8 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { MailScheduledNotFoundError } from '../../application/mail-errors.factory';
 import type { MailSendRepositoryPort } from '../../database/mail-send.repository.port';
-import { MailErrors } from '../../domain/mail.errors';
 import { MAIL_SEND_REPOSITORY } from '../../mail.di-tokens';
 import { CancelScheduledMailCommand } from './cancel-scheduled-mail.command';
 
@@ -20,7 +19,7 @@ export class CancelScheduledMailCommandHandler
 
   async execute({ scope, sendId }: CancelScheduledMailCommand): Promise<AggregateID> {
     if (!(await this.sends.cancelOwn(scope, sendId))) {
-      throw new AppError(MailErrors.SCHEDULED_NOT_FOUND, {
+      throw new MailScheduledNotFoundError({
         detail: 'It was sent, cancelled, or never scheduled by you',
       });
     }

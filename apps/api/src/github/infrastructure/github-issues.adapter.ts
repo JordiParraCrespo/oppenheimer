@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { AppError } from '@oppenheimer/backend-core';
+import { GithubIssueNotFoundError } from '../application/github-errors.factory';
 import { GithubErrors } from '../domain/github.errors';
 import { GithubHttp, type StatusMap } from './github-http.adapter';
 import type {
@@ -111,7 +111,7 @@ export class GithubIssuesAdapter implements GithubIssuesPort {
       onStatus: ISSUE_STATUS,
     });
     if (body.pull_request !== undefined) {
-      throw new AppError(GithubErrors.ISSUE_NOT_FOUND, {
+      throw new GithubIssueNotFoundError({
         detail: `#${number} in ${fullName} is a pull request, not an issue`,
       });
     }

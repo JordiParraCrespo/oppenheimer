@@ -1,11 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
-import { GithubErrors } from '../domain/github.errors';
+import { GithubInstallationAlreadyConnectedError } from '../application/github-errors.factory';
 import type { GithubInstallationEntity } from '../domain/github-installation.entity';
 import { InstallationResource } from '../github.resource';
 import { GithubInstallationMapper } from '../github-installation.mapper';
@@ -170,7 +169,7 @@ export class GithubInstallationRepository
       return await write();
     } catch (error) {
       if (!isUniqueViolation(error)) throw error;
-      throw new AppError(GithubErrors.INSTALLATION_ALREADY_CONNECTED, {
+      throw new GithubInstallationAlreadyConnectedError({
         detail: 'Another workspace connected that installation a moment ago.',
         extensions: { githubInstallationId: entity.githubInstallationId },
       });

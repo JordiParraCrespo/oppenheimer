@@ -1,9 +1,8 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import { SessionShareNotFoundError } from '../../application/session-errors.factory';
 import { requireOnHost, SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type { SessionShareRepositoryPort } from '../../database/session-share.repository.port';
-import { SessionErrors } from '../../domain/sessions.errors';
 import { SESSION_SHARE_REPOSITORY } from '../../sessions.di-tokens';
 import { SetSessionSharePeopleCommand } from './set-session-share-people.command';
 
@@ -26,7 +25,7 @@ export class SetSessionSharePeopleCommandHandler
   async execute(command: SetSessionSharePeopleCommand): Promise<string> {
     const session = requireOnHost(await this.loader.find(command.scope, command.sessionId));
     const found = await this.shares.findOneBySession(session.organizationId, session.id);
-    if (found.isNone()) throw new AppError(SessionErrors.SHARE_NOT_FOUND);
+    if (found.isNone()) throw new SessionShareNotFoundError();
     const share = found.unwrap();
     share.setPeople(command.people);
     const stored = await this.shares.upsert(share);

@@ -1,10 +1,12 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import {
+  FeatureFlagInvalidSegmentError,
+  FeatureFlagSegmentKeyTakenError,
+} from '../../application/feature-flag-errors.factory';
 import type { FlagSegmentRepositoryPort } from '../../database/flag-segment.repository.port';
 import { segmentProblems } from '../../domain/feature-flag.policy';
-import { FeatureFlagErrors } from '../../domain/feature-flags.errors';
 import { FlagSegmentEntity } from '../../domain/flag-segment.entity';
 import { FLAG_SEGMENT_REPOSITORY } from '../../feature-flags.di-tokens';
 import { CreateFlagSegmentCommand } from './create-flag-segment.command';
@@ -21,14 +23,14 @@ export class CreateFlagSegmentCommandHandler
   async execute(command: CreateFlagSegmentCommand): Promise<AggregateID> {
     const problems = segmentProblems(command.conditions);
     if (problems.length > 0) {
-      throw new AppError(FeatureFlagErrors.INVALID_SEGMENT, {
+      throw new FeatureFlagInvalidSegmentError({
         detail: problems.join('; '),
         extensions: { segment: command.key, problems },
       });
     }
 
     if ((await this.segments.findOneByKey(command.key)).isSome()) {
-      throw new AppError(FeatureFlagErrors.SEGMENT_KEY_TAKEN, {
+      throw new FeatureFlagSegmentKeyTakenError({
         detail: `A segment "${command.key}" already exists.`,
         extensions: { segment: command.key },
       });

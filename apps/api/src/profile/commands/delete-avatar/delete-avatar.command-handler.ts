@@ -6,9 +6,9 @@ import type { SessionCachePort } from '../../../auth/application/session-cache.p
 import { SESSION_CACHE } from '../../../auth/auth.di-tokens';
 import type { UserRepositoryPort } from '../../../users/database/user.repository.port';
 import { USER_REPOSITORY } from '../../../users/user.di-tokens';
-import { ProfileErrors } from '../../domain/profile.errors';
 import type { AvatarStoragePort } from '../../infrastructure/avatar-storage.port';
 import { AVATAR_STORAGE } from '../../profile.di-tokens';
+import { ProfileNotFoundError } from '../../profile-error.mapper';
 import { DeleteAvatarCommand } from './delete-avatar.command';
 
 /**
@@ -33,7 +33,7 @@ export class DeleteAvatarCommandHandler
 
   async execute(command: DeleteAvatarCommand): Promise<AggregateID> {
     const found = await this.userRepository.findOneById(command.userId);
-    const user = requireFound(found, ProfileErrors.NOT_FOUND);
+    const user = requireFound(found, ProfileNotFoundError);
     const previousKey = user.avatarUrl;
 
     user.updateProfile({ avatarUrl: null });

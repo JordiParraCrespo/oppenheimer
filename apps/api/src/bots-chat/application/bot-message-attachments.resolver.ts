@@ -1,10 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { AppError } from '@oppenheimer/backend-core';
 import { type BotAttachment, botTakesImages } from '@oppenheimer/shared';
 import type { BotEntity } from '../../bots/domain/bot.entity';
-import { BotErrors } from '../../bots/domain/bots.errors';
 import { BOT_ATTACHMENT_REPOSITORY } from '../bots-chat.di-tokens';
 import type { BotAttachmentRepositoryPort } from '../database/bot-attachment.repository.port';
+import {
+  BotsChatAttachmentNotFoundError,
+  BotsChatModelTakesNoImagesError,
+} from './bots-chat-errors.factory';
 
 /**
  * The images a message to a bot names, in the order they
@@ -22,7 +24,7 @@ export class BotMessageAttachmentsResolver {
   async sendable(bot: BotEntity, ids: readonly string[]): Promise<BotAttachment[]> {
     if (ids.length === 0) return [];
     if (!botTakesImages(bot.provider)) {
-      throw new AppError(BotErrors.MODEL_TAKES_NO_IMAGES, {
+      throw new BotsChatModelTakesNoImagesError({
         detail: `A bot on ${bot.provider} reads no images`,
         extensions: { provider: bot.provider },
       });
@@ -31,7 +33,7 @@ export class BotMessageAttachmentsResolver {
     return ids.map((id) => {
       const attachment = found.find((candidate) => candidate.id === id);
       if (!attachment) {
-        throw new AppError(BotErrors.ATTACHMENT_NOT_FOUND, { extensions: { attachmentId: id } });
+        throw new BotsChatAttachmentNotFoundError({ extensions: { attachmentId: id } });
       }
       return attachment.toMessageAttachment();
     });

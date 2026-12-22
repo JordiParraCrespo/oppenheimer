@@ -1,7 +1,11 @@
-import { AppError } from '@oppenheimer/backend-core';
 import type { HostPreferencesDto } from '@oppenheimer/shared';
 import type { HostSettingsOutcome } from '../../hosts/application/host-settings.port';
-import { SessionErrors } from '../domain/sessions.errors';
+import {
+  SessionHostPreferencesOfflineError,
+  SessionHostPreferencesRefusedError,
+  SessionHostPreferencesTimedOutError,
+  SessionHostPreferencesUnsupportedError,
+} from './session-errors.factory';
 
 /**
  * The preferences a host answered with, or the problem for why there are
@@ -15,26 +19,26 @@ export function preferencesOrThrow(
   switch (outcome.kind) {
     case 'set': {
       if (!outcome.settings.preferences) {
-        throw new AppError(SessionErrors.HOST_PREFERENCES_UNSUPPORTED, {
+        throw new SessionHostPreferencesUnsupportedError({
           detail: `Update the runner on host ${hostId} to change its settings from here`,
         });
       }
       return outcome.settings.preferences;
     }
     case 'host_offline':
-      throw new AppError(SessionErrors.HOST_PREFERENCES_OFFLINE, {
+      throw new SessionHostPreferencesOfflineError({
         detail: `Host ${hostId} holds no link right now`,
       });
     case 'not_supported':
-      throw new AppError(SessionErrors.HOST_PREFERENCES_UNSUPPORTED, {
+      throw new SessionHostPreferencesUnsupportedError({
         detail: `Update the runner on host ${hostId} to change its settings from here`,
       });
     case 'timed_out':
-      throw new AppError(SessionErrors.HOST_PREFERENCES_TIMED_OUT, {
+      throw new SessionHostPreferencesTimedOutError({
         detail: `Host ${hostId} did not answer about its settings in time`,
       });
     case 'failed':
-      throw new AppError(SessionErrors.HOST_PREFERENCES_REFUSED, {
+      throw new SessionHostPreferencesRefusedError({
         detail: outcome.detail ?? `Host ${hostId} refused the settings`,
         extensions: { upstreamCode: outcome.code },
       });

@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import { CLOUD_PROVIDER_AGENT } from '@oppenheimer/shared';
 import type { CloudRunsPort } from '../../../cloud-agents/application/cloud-runs.port';
 import { CLOUD_RUNS } from '../../../cloud-agents/cloud-agents.di-tokens';
 import { throwIfRefused } from '../../application/session-create-refusal.policy';
+import { SessionNoActiveOrganizationError } from '../../application/session-errors.factory';
 import { SessionNamingResolver } from '../../application/session-naming.resolver';
 import { SessionPlanFactory } from '../../application/session-plan.factory';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
@@ -16,7 +16,6 @@ import {
   firstPromptKey,
 } from '../../domain/session-log-entry.factory';
 import { mintSessionSlug } from '../../domain/session-slug.policy';
-import { SessionErrors } from '../../domain/sessions.errors';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
 import { SessionCloudRunMapper } from '../../session-cloud-run.mapper';
 import { WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
@@ -49,7 +48,7 @@ export class StartCloudSessionCommandHandler
 
   async execute(command: StartCloudSessionCommand): Promise<SessionCommandResult> {
     const { scope, input } = command;
-    if (!scope.organizationId) throw new AppError(SessionErrors.NO_ACTIVE_ORGANIZATION);
+    if (!scope.organizationId) throw new SessionNoActiveOrganizationError();
 
     if (command.idempotencyKey) {
       const existing = await this.sessions.findOneByIdempotencyKey(scope, command.idempotencyKey);
