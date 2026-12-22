@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { storableText } from '@oppenheimer/backend-core';
+import { Duration, storableText } from '@oppenheimer/backend-core';
 import {
   BOT_CHECK_BACK_ABOUT_MAX,
   BOT_FOLLOW_UP_CONDITION_MAX,
@@ -38,7 +38,7 @@ import {
   defineBotTool,
 } from './bot-tool.factory';
 
-const HORIZON_HOURS = String(BOT_CHECK_BACK_HORIZON_MS / 3_600_000);
+const HORIZON_HOURS = String(Duration.milliseconds(BOT_CHECK_BACK_HORIZON_MS).toHours());
 
 /**
  * What the model wrote, as Postgres can store it (no NUL), before the

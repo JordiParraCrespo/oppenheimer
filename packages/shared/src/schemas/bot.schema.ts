@@ -16,6 +16,7 @@ import {
 import type { GithubEventType } from '../automations/catalog.js';
 import { isValidTimeZone } from '../automations/schedule.js';
 import { PAGINATION } from '../constants/index.js';
+import { Duration } from '../time/index.js';
 import { PLAN_TASK_CHANGE_KINDS, type PlanTaskEventKind, type TaskStatus } from './task.schema.js';
 
 /**
@@ -134,7 +135,7 @@ export const BOT_MEMORY_LOG_IN_PROMPT_CHARS = 2_000;
  */
 export const BOT_DREAM_FACTS_MIN = 8;
 export const BOT_DREAM_WRITES_MIN = 10;
-export const BOT_DREAM_INTERVAL_MS = 24 * 60 * 60 * 1000;
+export const BOT_DREAM_INTERVAL_MS = Duration.days(1).toMilliseconds();
 /** The longest note a dream leaves on what it changed. */
 export const BOT_DREAM_NOTE_MAX = 300;
 
@@ -690,7 +691,7 @@ export const BOT_TURN_STATUSES = ['queued', 'running', 'completed', 'cancelled',
 export type BotTurnStatus = (typeof BOT_TURN_STATUSES)[number];
 
 /** How long a turn's model may send nothing, while none of its tools runs, before the turn fails `stalled`. */
-export const BOT_TURN_IDLE_LIMIT_MS = 5 * 60_000;
+export const BOT_TURN_IDLE_LIMIT_MS = Duration.minutes(5).toMilliseconds();
 
 /**
  * Why a failed turn failed, as a kind the chat can act on: whether sending it

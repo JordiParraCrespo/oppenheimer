@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CacheService } from '@oppenheimer/backend-cache';
+import { Duration } from '@oppenheimer/backend-core';
 import type { GithubInstallationRepositoryPort } from '../database/github-installation.repository.port';
 import type { GithubInstallationEntity } from '../domain/github-installation.entity';
 import { GITHUB_APP, GITHUB_INSTALLATION_REPOSITORY } from '../github.di-tokens';
@@ -22,7 +23,7 @@ import type {
 
 const REPOSITORIES_TTL_SECONDS = 60;
 /** An installation token is reused until this close to GitHub's one-hour expiry. */
-const TOKEN_MARGIN_MS = 5 * 60_000;
+const TOKEN_MARGIN_MS = Duration.minutes(5).toMilliseconds();
 
 /**
  * What every scoped read and write of a workspace's repositories starts from,

@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { AutomationWebhookRoutinePausedError } from '../../application/automation-errors.factory';
 import { AutomationLimitsResolver } from '../../application/automation-limits.resolver';
 import { RoutineWebhookResolver } from '../../application/routine-webhook.resolver';
@@ -16,7 +17,6 @@ import type { ReceivedWebhook } from '../../domain/routine-webhook.types';
 import { webhookCauseSummary } from '../../domain/run-launch.policy';
 import { ReceiveRoutineWebhookCommand } from './receive-routine-webhook.command';
 
-const HOUR = 60 * 60 * 1000;
 /** The longest `Idempotency-Key` kept as part of a run's cause key. */
 const IDEMPOTENCY_KEY_MAX = 128;
 
@@ -66,7 +66,7 @@ export class ReceiveRoutineWebhookCommandHandler
     const { run, runId, inserted } = await this.runs.fireUnderCaps(
       routine.organizationId,
       routine.id,
-      new Date(now.getTime() - HOUR),
+      Time.fromDate(now).subtract(Duration.hours(1)).toDate(),
       (recent) => {
         const verdict = rateGuard(limits, recent, false);
         return verdict.kind === 'skip'

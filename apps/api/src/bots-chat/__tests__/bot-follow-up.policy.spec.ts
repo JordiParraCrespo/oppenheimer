@@ -78,6 +78,24 @@ describe('firstFollowUpJob and nextFollowUpJob', () => {
   });
 });
 
+describe('how close to its deadline a look counts as the last', () => {
+  const deadlineAt = new Date('2026-06-01T12:00:00.000Z');
+  const followUp = { id: 'follow-up-1', organizationId: 'org-1', deadlineAt };
+  const jobAt = (iso: string) => nextFollowUpJob(followUp, 0, new Date(iso));
+
+  it('stages the expiry from exactly a minute before, a grace after the later of the two', () => {
+    expect(jobAt('2026-06-01T11:58:59.999Z')).toMatchObject({ kind: 'look', at: deadlineAt });
+    expect(jobAt('2026-06-01T11:59:00.000Z')).toMatchObject({
+      kind: 'expire',
+      at: new Date('2026-06-01T12:10:00.000Z'),
+    });
+    expect(jobAt('2026-06-01T12:05:00.000Z')).toMatchObject({
+      kind: 'expire',
+      at: new Date('2026-06-01T12:15:00.000Z'),
+    });
+  });
+});
+
 describe('followUpJobAction', () => {
   const active = (looks: number) => ({ status: 'active', looks });
 

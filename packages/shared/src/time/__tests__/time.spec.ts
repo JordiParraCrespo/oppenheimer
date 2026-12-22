@@ -192,6 +192,17 @@ describe('ranges are checked, never wrapped or clamped', () => {
   });
 });
 
+describe('a span read in a larger unit', () => {
+  it('keeps its fraction, so a caller that needs a whole count rounds on purpose', () => {
+    expect(Duration.hours(36).toDays()).toBe(1.5);
+    expect(Duration.minutes(90).toHours()).toBe(1.5);
+    expect(Duration.seconds(90).toMinutes()).toBe(1.5);
+    expect(Duration.milliseconds(1_500).toSeconds()).toBe(1.5);
+    expect(Duration.milliseconds(-1).toSeconds()).toBe(-0.001);
+    expect(Duration.days(7).toSeconds()).toBe(604_800);
+  });
+});
+
 describe('comparison', () => {
   it('orders instants and spans, and signs a span by direction', () => {
     const earlier = at('2026-01-01T00:00:00.000Z');

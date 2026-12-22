@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
+import { Duration, requireFound, Time } from '@oppenheimer/backend-core';
 import type { CredentialIssuancePort } from '../../../auth/application/credential-issuance.port';
 import { CREDENTIAL_ISSUANCE } from '../../../auth/auth.di-tokens';
 import {
@@ -65,7 +65,7 @@ export class MintPairingTokenCommandHandler
     const replacing = await this.replacedToken(command);
     replacing?.revoke(now);
 
-    const lifetimeMs = this.lifetimeMs;
+    const lifetime = this.lifetime;
     const cap = this.maxSpendableTokens;
     const secret = generatePairingTokenSecret();
     const token = HostPairingTokenEntity.mint({
@@ -74,14 +74,18 @@ export class MintPairingTokenCommandHandler
       prefix: secret.prefix,
       tokenHash: secret.hash,
       createdFromIp: command.createdFromIp,
-      expiresAt: new Date(now.getTime() + lifetimeMs),
+      expiresAt: Time.fromDate(now).add(lifetime).toDate(),
       issuedVerified: issuance.ownerEmailVerified,
     });
 
-    const minted = await this.tokens.insertWithinCap(token, { cap, now, replacing });
+    const minted = await this.tokens.insertWithinCap(token, {
+      cap,
+      now,
+      replacing,
+    });
     if (!minted) {
       throw new HostTooManyPairingTokensError({
-        detail: `You already hold ${cap} unspent pairing tokens. Pair a machine with one, or wait for them to expire; each expires ${Math.ceil(lifetimeMs / 60_000)} minutes after it is created.`,
+        detail: `You already hold ${cap} unspent pairing tokens. Pair a machine with one, or wait for them to expire; each expires ${Math.ceil(lifetime.toMinutes())} minutes after it is created.`,
       });
     }
 
@@ -94,8 +98,8 @@ export class MintPairingTokenCommandHandler
   }
 
   /** Short-lived on purpose: why is on `pairingTokenTtlSeconds` in hosts.config.ts. */
-  private get lifetimeMs(): number {
-    return this.configService.getOrThrow<number>('hosts.pairingTokenTtlSeconds') * 1000;
+  private get lifetime(): Duration {
+    return Duration.seconds(this.configService.getOrThrow('hosts.pairingTokenTtlSeconds'));
   }
 
   /** A handful, not a drawer: why is on `maxUnspentPairingTokens` in hosts.config.ts. */

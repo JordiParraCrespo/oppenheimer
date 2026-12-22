@@ -1,3 +1,5 @@
+import { Duration } from '../time/index.js';
+
 /**
  * The trigger catalog: every event an automation can start on, as data.
  *
@@ -176,7 +178,7 @@ export const WEBHOOK_BODY_KEPT_CHARS = 16 * 1024;
  * How far a signed webhook's timestamp may be from the server's clock, in
  * seconds, before it is refused as stale (a replay of an old request).
  */
-export const WEBHOOK_SIGNATURE_TOLERANCE_SECONDS = 5 * 60;
+export const WEBHOOK_SIGNATURE_TOLERANCE_SECONDS = Duration.minutes(5).toSeconds();
 
 /** The header a signed webhook carries: `t=<unix seconds>,v1=<hex HMAC-SHA256>`. */
 export const WEBHOOK_SIGNATURE_HEADER = 'x-oppenheimer-signature';
