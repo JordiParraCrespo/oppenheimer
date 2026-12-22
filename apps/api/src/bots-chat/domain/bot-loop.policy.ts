@@ -8,6 +8,7 @@ import {
   parseBotSlashCommand,
   type Scope,
 } from '@oppenheimer/shared';
+import { Duration, Time } from '@oppenheimer/shared/time';
 import type { EndedTurn } from './bot-goal.policy';
 import { BotLoopEntity } from './bot-loop.entity';
 import { isTurnLimitFailure } from './bot-turn.entity';
@@ -143,23 +144,27 @@ export function loopRunDecision(
  */
 export function nextRunAfter(loop: BotLoopEntity, now: Date): Date | null {
   if (loop.intervalMinutes === null) return null;
-  const step = loop.intervalMinutes * 60_000;
-  const from = (loop.nextRunAt ?? now).getTime();
-  const slots = Math.max(1, Math.floor((now.getTime() - from) / step) + 1);
-  return earlier(new Date(from + slots * step), loop.expiresAt);
+  const from = Time.fromDate(loop.nextRunAt ?? now);
+  const waited = Time.fromDate(now).since(from).toMinutes();
+  const slots = Math.max(1, Math.floor(waited / loop.intervalMinutes) + 1);
+  return earlier(from.add(Duration.minutes(slots * loop.intervalMinutes)).toDate(), loop.expiresAt);
 }
 
 /** When a run due while the bot is busy is tried again: a fixed loop's next slot, a self-paced one a minute on. */
 export function nextRunWhenBusy(loop: BotLoopEntity, now: Date): Date {
   return (
-    nextRunAfter(loop, now) ?? earlier(new Date(now.getTime() + LOOP_BUSY_RETRY_MS), loop.expiresAt)
+    nextRunAfter(loop, now) ??
+    earlier(
+      Time.fromDate(now).add(Duration.milliseconds(LOOP_BUSY_RETRY_MS)).toDate(),
+      loop.expiresAt,
+    )
   );
 }
 
 /** When a self-paced loop runs next, as the bot asked: 1 to 60 minutes from now, never past its expiry. */
 export function selfPacedRunAt(loop: BotLoopEntity, minutes: number, now: Date): Date {
   const bounded = Math.min(Math.max(1, Math.round(minutes)), BOT_LOOP_SELF_PACED_MAX_MINUTES);
-  return earlier(new Date(now.getTime() + bounded * 60_000), loop.expiresAt);
+  return earlier(Time.fromDate(now).add(Duration.minutes(bounded)).toDate(), loop.expiresAt);
 }
 
 function earlier(a: Date, b: Date): Date {

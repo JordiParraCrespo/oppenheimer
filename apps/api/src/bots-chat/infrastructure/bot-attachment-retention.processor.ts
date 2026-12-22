@@ -1,6 +1,7 @@
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import type { KeysetCursor } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import type { Queue } from 'bullmq';
@@ -55,7 +56,9 @@ export class BotAttachmentRetentionProcessor extends WorkerHost implements OnApp
   }
 
   async process(): Promise<{ attachments: number }> {
-    const cutoff = new Date(Date.now() - BOT_ATTACHMENT_UNSENT_TTL_MS);
+    const cutoff = Time.now()
+      .subtract(Duration.milliseconds(BOT_ATTACHMENT_UNSENT_TTL_MS))
+      .toDate();
     const { batchSize, maxBatches } = this.config.getOrThrow<RetentionConfig>('retention');
     let attachments = 0;
     let after: KeysetCursor | undefined;

@@ -1,4 +1,4 @@
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Duration } from '@oppenheimer/backend-core';
 import { GithubErrors } from '../domain/github.errors';
 import type { GithubCredential, GithubRefusal } from '../infrastructure/github-pulls.port';
 import type { WorkspaceRepository } from './pull-request-access.port';
@@ -19,7 +19,7 @@ const PARTIAL_TTL_SECONDS = 15;
  * seconds later earns another refusal and nothing else: the gap caches itself
  * out of existence and re-creates itself on every view.
  */
-const RATE_LIMITED_TTL_SECONDS = 5 * 60;
+const RATE_LIMITED_TTL_SECONDS = Duration.minutes(5).toSeconds();
 
 /**
  * Whose answers a read may share: the installation, or the one token of a

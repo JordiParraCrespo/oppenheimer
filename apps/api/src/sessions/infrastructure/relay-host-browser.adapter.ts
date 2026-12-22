@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
+import { Duration } from '@oppenheimer/backend-core';
 import { BROWSER_UNVERIFIED_ACTIONS, type BrowserActMessage } from '@oppenheimer/shared/protocol';
 import type { LinkRegistryPort } from '../../links/application/link-registry.port';
 import type { LinkRepliesPort } from '../../links/application/link-replies.port';
@@ -54,7 +55,8 @@ export class RelayHostBrowserAdapter implements HostBrowserPort {
       ...rest,
       ...(verified && snapshot ? { snapshot } : {}),
     };
-    const waitMs = (request.seconds ?? 0) * 1000 + HOST_BROWSER_REPLY_GRACE_MS;
+    const waitMs =
+      Duration.seconds(request.seconds ?? 0).toMilliseconds() + HOST_BROWSER_REPLY_GRACE_MS;
     // Waiting before sending, so an answer faster than this line cannot be missed.
     const pending = this.replies.expect(hostId, message.commandId, waitMs);
     if (!link.send(message)) {
