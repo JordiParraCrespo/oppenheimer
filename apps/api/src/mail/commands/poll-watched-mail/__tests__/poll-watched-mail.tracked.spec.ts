@@ -1,12 +1,18 @@
-import type { CommandBus } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
 import { externalEventDefinition } from '@oppenheimer/shared/automations';
+import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import type { AutomationTriggerProps } from '../../../../automations/domain/automation.types';
 import { triggerTakesEvent } from '../../../../automations/domain/trigger-address.policy';
 import { triggerFromInput } from '../../../../automations/domain/trigger-config.policy';
+import { watchedSubjectsFake } from '../../../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import type { ReceiveInboundDeliveryCommand } from '../../../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
 import type { ExternalEvent } from '../../../../inbound-events/domain/external-event.types';
 import type { WatchedSubject } from '../../../../inbound-events/domain/watched-subject.types';
+import {
+  gmailConnectionRepositoryFake,
+  gmailProviderFake,
+  tokenSealerFake,
+} from '../../../__tests__/mail-ports.spec-support';
 import { GmailCallResolver } from '../../../application/gmail-call.resolver';
 import { MailTrackResolver } from '../../../application/mail-track.resolver';
 import { MailWatchResolver } from '../../../application/mail-watch.resolver';
@@ -21,7 +27,6 @@ import {
   type GmailMessageSummary,
   type GmailProviderPort,
 } from '../../../infrastructure/gmail-provider.port';
-import type { TokenSealerPort } from '../../../infrastructure/token-sealer.port';
 import { PollWatchedMailCommand } from '../poll-watched-mail.command';
 import { PollWatchedMailCommandHandler } from '../poll-watched-mail.command-handler';
 
@@ -207,11 +212,11 @@ function setup() {
     recordWatchRead: vi.fn(async () => undefined),
     recordWatchFailure: vi.fn(async () => undefined),
   };
-  const sealer = { isConfigured: () => true, open: () => 'refresh' } as unknown as TokenSealerPort;
+  const sealer = tokenSealerFake({ isConfigured: () => true, open: () => 'refresh' });
   const gmail = new GmailCallResolver(
-    mailbox.provider() as GmailProviderPort,
+    gmailProviderFake(mailbox.provider()),
     sealer,
-    connections as GmailConnectionRepositoryPort,
+    gmailConnectionRepositoryFake(connections),
   );
 
   const triggers: AutomationTriggerProps[] = [];
@@ -281,11 +286,11 @@ function setup() {
   };
   const ledger = new LedgerRows();
   const handler = new PollWatchedMailCommandHandler(
-    { findWatchedSubjects: async () => watched() },
-    { execute: hub } as unknown as CommandBus,
+    watchedSubjectsFake({ findWatchedSubjects: async () => watched() }),
+    commandBusFake(hub),
     new MailWatchResolver(gmail),
-    new MailTrackResolver(gmail, { execute: hub } as unknown as CommandBus, ledger),
-    connections as GmailConnectionRepositoryPort,
+    new MailTrackResolver(gmail, commandBusFake(hub), ledger),
+    gmailConnectionRepositoryFake(connections),
   );
   const poll = async (minutes = 1) => {
     now = new Date(now.getTime() + minutes * 60_000);

@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { loggedError } from '@oppenheimer/backend-core';
 import type { BotUrgentChannel } from '@oppenheimer/shared';
 import type { BotEntity } from '../../bots/domain/bot.entity';
 import { FindBotQuery } from '../../bots/queries/find-bot/find-bot.query';
@@ -51,7 +52,7 @@ export class BotUrgentNoticeResolver {
         message: 'An urgent notice was not sent to its channel',
         botId,
         channel,
-        error: error instanceof Error ? error.message : String(error),
+        error: loggedError(error),
       });
       return { kind: 'unreachable', channel };
     }

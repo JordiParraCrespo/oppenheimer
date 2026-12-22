@@ -1,6 +1,6 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { Duration, Time } from '@oppenheimer/backend-core';
+import { Duration, loggedStack, Time } from '@oppenheimer/backend-core';
 import { TELEGRAM_MESSAGES_KEPT_MAX, TELEGRAM_RETENTION_DAYS } from '@oppenheimer/shared';
 import { TelegramAnswerResolver } from '../../application/telegram-answer.resolver';
 import { telegramAnsweringFailedLog } from '../../application/telegram-delivery-log.factory';
@@ -74,7 +74,7 @@ export class ReceiveTelegramMessagesCommandHandler
         .catch((error: unknown) =>
           this.logger.error(
             telegramAnsweringFailedLog({ accountId: account.id }),
-            error instanceof Error ? error.stack : String(error),
+            loggedStack(error),
           ),
         );
     }

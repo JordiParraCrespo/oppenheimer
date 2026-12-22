@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import {
   FindWhatsappAccountsQuery,
   type WhatsappAccountView,

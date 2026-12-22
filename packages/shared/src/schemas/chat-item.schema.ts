@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { instantSchema } from './scalars.js';
 
 /**
  * One chat item model for every conversation the console draws: a bot's chat
@@ -18,7 +19,7 @@ export const CHAT_ITEM_STATUSES = ['in_progress', 'completed', 'failed'] as cons
 export const chatItemStatusSchema = z.enum(CHAT_ITEM_STATUSES);
 export type ChatItemStatus = z.infer<typeof chatItemStatusSchema>;
 
-const at = z.string().datetime().nullable();
+const at = instantSchema.nullable();
 
 const itemBase = {
   id: z.string().min(1),

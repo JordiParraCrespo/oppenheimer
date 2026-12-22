@@ -1,10 +1,14 @@
+import { telegramAnswerResolverFake } from './telegram-collaborators.spec-support';
+import {
+  telegramAccountRepositoryFake,
+  telegramMessageRepositoryFake,
+} from './telegram-ports.spec-support';
 import 'reflect-metadata';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { TELEGRAM_RETENTION_DAYS, TELEGRAM_SENDS_PER_DAY } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { TelegramAnswerResolver } from '../application/telegram-answer.resolver';
 import type { TelegramDevicePort } from '../application/telegram-device.port';
 import { ReceiveTelegramMessagesCommand } from '../commands/receive-telegram-messages/receive-telegram-messages.command';
 import { ReceiveTelegramMessagesCommandHandler } from '../commands/receive-telegram-messages/receive-telegram-messages.command-handler';
@@ -68,10 +72,10 @@ function connectedAccount(): TelegramAccountEntity {
 }
 
 function accountsHolding(account: TelegramAccountEntity): TelegramAccountRepositoryPort {
-  return {
+  return telegramAccountRepositoryFake({
     findOwnById: async (_scope, id) => (id === account.id ? Some(account) : None),
     findByHostForSystem: async (hostId) => (hostId === account.hostId ? Some(account) : None),
-  } as Partial<TelegramAccountRepositoryPort> as TelegramAccountRepositoryPort;
+  });
 }
 
 /** Messages as `sentAt`s in memory, counted and pruned with the repository's comparisons. */
@@ -92,7 +96,7 @@ function messagesAt(sentAts: Date[]) {
     recordBotSend: vi.fn(async () => {}),
   } satisfies Partial<TelegramMessageRepositoryPort>;
   return {
-    port: port as Partial<TelegramMessageRepositoryPort> as TelegramMessageRepositoryPort,
+    port: telegramMessageRepositoryFake(port),
     rows,
   };
 }
@@ -193,14 +197,13 @@ describe('ReceiveTelegramMessagesCommandHandler: the retention cutoff', () => {
   const NOW = '2026-04-01T09:00:00.000Z';
   const CUTOFF = '2026-01-01T09:00:00.000Z';
 
-  const answers = {
-    decide: async () => new Map(),
-    quoted: async () => new Map(),
-    answer: vi.fn(async () => {}),
-  } as Partial<TelegramAnswerResolver> as TelegramAnswerResolver;
-
   async function receive(sentAts: Date[]) {
     const messages = messagesAt(sentAts);
+    const answers = telegramAnswerResolverFake({
+      decide: async () => new Map(),
+      quoted: async () => new Map(),
+      answer: vi.fn(async () => {}),
+    });
     await new ReceiveTelegramMessagesCommandHandler(
       accountsHolding(connectedAccount()),
       messages.port,

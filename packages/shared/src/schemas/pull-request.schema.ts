@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { timeZoneSchema } from './automation.schema.js';
 import { paginationSchema } from './pagination.schema.js';
+import { uuidSchema } from './scalars.js';
 
 /**
  * The Pull requests area. Pull requests are GitHub's: a request names one by
@@ -69,7 +70,7 @@ export const pullRequestsQuerySchema = paginationSchema.extend({
     .pipe(z.string().trim().max(PULL_REQUESTS_QUERY_MAX))
     .optional(),
   limit: z.coerce
-    .number()
+    .number<number>()
     .int()
     .min(1)
     .max(PULL_REQUESTS_MAX_LIMIT)
@@ -144,7 +145,12 @@ export const findRepositoriesQuerySchema = paginationSchema.extend({
     .transform((value) => value === 'true')
     .optional(),
   q: z.string().trim().max(REPOSITORIES_QUERY_MAX).optional(),
-  limit: z.coerce.number().int().min(1).max(REPOSITORIES_MAX_LIMIT).default(REPOSITORIES_PAGE_SIZE),
+  limit: z.coerce
+    .number<number>()
+    .int()
+    .min(1)
+    .max(REPOSITORIES_MAX_LIMIT)
+    .default(REPOSITORIES_PAGE_SIZE),
 });
 export type FindRepositoriesQueryDto = z.infer<typeof findRepositoriesQuerySchema>;
 export type FindRepositoriesQueryInput = z.input<typeof findRepositoriesQuerySchema>;
@@ -155,7 +161,7 @@ export const pullRequestAnalyticsQuerySchema = z.object({
   /** The reader's zone: what `today` starts at, and the day its one bar is. */
   timeZone: timeZoneSchema.default('UTC'),
   /** Only the watched repositories this project holds. */
-  projectId: z.string().uuid().optional(),
+  projectId: uuidSchema.optional(),
 });
 export type PullRequestAnalyticsQueryDto = z.infer<typeof pullRequestAnalyticsQuerySchema>;
 

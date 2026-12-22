@@ -1,6 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { defineAbilitiesFromPermissions } from '@oppenheimer/shared';
-import type { AbilityFactory } from '../../../roles/application/ability.factory';
+import { abilityFactoryFake } from '../../../roles/__tests__/roles-collaborators.spec-support';
 import { BotOwnerPermissionsResolver } from '../bot-owner-permissions.resolver';
 
 /**
@@ -18,9 +18,11 @@ describe('BotOwnerPermissionsResolver', () => {
         activeTeamId: null,
       }),
     );
-    const resolver = new BotOwnerPermissionsResolver({
-      createForUser,
-    } as unknown as AbilityFactory);
+    const resolver = new BotOwnerPermissionsResolver(
+      abilityFactoryFake({
+        createForUser,
+      }),
+    );
 
     const held = await resolver.heldScopes(emptyScope('owner-1', 'org-1'));
 

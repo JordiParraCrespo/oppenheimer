@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { changePasswordSchema } from './auth.schema.js';
+import { absoluteUrlSchema, instantSchema, uuidSchema } from './scalars.js';
 
 /**
  * The caller's own account: the profile fields they may edit themselves.
@@ -71,7 +72,7 @@ export const changeEmailSchema = z.object({
    * Where the link returns once followed. The client names its own screen;
    * Better Auth refuses one outside the deployment's trusted origins.
    */
-  callbackURL: z.string().url().max(2048).optional(),
+  callbackURL: absoluteUrlSchema.max(2048).optional(),
 });
 
 /**
@@ -112,7 +113,7 @@ export const updateUserSettingsSchema = z.object({
 export const userSettingsSchema = updateUserSettingsSchema;
 
 export const profileResponseSchema = z.object({
-  id: z.string().uuid(),
+  id: uuidSchema,
   email: z.string().email(),
   firstName: z.string(),
   lastName: z.string(),
@@ -128,19 +129,19 @@ export const profileResponseSchema = z.object({
    * its off state without branching on whether the field exists.
    */
   twoFactorEnabled: z.boolean(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
+  createdAt: instantSchema,
+  updatedAt: instantSchema,
 });
 
 export const userSessionResponseSchema = z.object({
-  id: z.string().uuid(),
+  id: uuidSchema,
   ipAddress: z.string().nullable(),
   userAgent: z.string().nullable(),
   /** True for the session the request was made with — it cannot be revoked. */
   current: z.boolean(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
-  expiresAt: z.string().datetime(),
+  createdAt: instantSchema,
+  updatedAt: instantSchema,
+  expiresAt: instantSchema,
 });
 
 /**
@@ -165,11 +166,11 @@ export const updateAttentionIdleSchema = z.object({
 });
 
 export const userSettingsResponseSchema = updateUserSettingsSchema.extend({
-  userId: z.string().uuid(),
+  userId: uuidSchema,
   claudeRemoteControl: z.boolean(),
   attentionIdleSeconds: z.number().int(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
+  createdAt: instantSchema,
+  updatedAt: instantSchema,
 });
 
 export type UpdateProfileDto = z.infer<typeof updateProfileSchema>;

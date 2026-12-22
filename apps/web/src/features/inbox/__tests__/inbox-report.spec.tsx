@@ -1,10 +1,10 @@
-import type { InboxItem } from '@oppenheimer/frontend-consumer';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { TFunction } from 'i18next';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { echoTranslator } from '@/__tests__/support/echo-translator';
 import { ReportAnswerForm } from '../forms/report-answer-form';
 import { inboxCopy, matchesQuery } from '../lib/inbox-copy';
 import { listedItems } from '../lib/inbox-filter';
+import { approvalItem, reportItem as report } from './inbox-items.spec-support';
 
 /**
  * A report in the Inbox: a problem an agent sent, read as a row and answered
@@ -21,24 +21,7 @@ vi.mock('react-i18next', () => ({
 
 afterEach(cleanup);
 
-const t = ((key: string) => key) as unknown as TFunction;
-
-function report(patch: { source?: string; body?: string } = {}): InboxItem {
-  return {
-    kind: 'report',
-    key: 'report:rep1',
-    since: new Date(0),
-    projectIds: [],
-    low: false,
-    report: {
-      id: 'rep1',
-      title: 'Checkout shows a blank page',
-      body: 'Seen on the nightly run.\nSafari only.',
-      source: 'qa-explorer',
-      ...patch,
-    },
-  } as unknown as InboxItem;
-}
+const t = echoTranslator();
 
 describe('a report as a row', () => {
   it('reads as its sender, its title and its body, and is found by any of them', () => {
@@ -60,7 +43,7 @@ describe('a report as a row', () => {
   });
 
   it('is counted under its own type, not with sessions or bots', () => {
-    const rows = [report(), { ...report(), key: 'approval:a1', kind: 'approval' } as InboxItem];
+    const rows = [report(), approvalItem({ key: 'approval:a1' })];
     const pick = (type: 'report' | 'bots') =>
       listedItems(
         { open: rows, done: [] },

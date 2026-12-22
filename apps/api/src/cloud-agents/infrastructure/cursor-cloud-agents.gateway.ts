@@ -2,9 +2,15 @@ import { createHash } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { AppError, type RefusalReader, UpstreamLimiter } from '@oppenheimer/backend-core';
+import { AppError, Duration, type RefusalReader, UpstreamLimiter } from '@oppenheimer/backend-core';
+import {
+  CloudAgentAgentBusyError,
+  CloudAgentKeyRefusedError,
+  CloudAgentProviderUnavailableError,
+  CloudAgentRateLimitedError,
+  CloudAgentRequestRefusedError,
+} from '../application/cloud-agent-errors.factory';
 import type { CloudAgentRunState } from '../application/cloud-agent-provider.port';
-import { CloudAgentErrors } from '../domain/cloud-agents.errors';
 import type {
   CursorAccess,
   CursorAgentRun,
@@ -22,9 +28,9 @@ const TIMEOUT_MS = 30_000;
  * waiting answers `CLOUD_AGENTS_007` rather than hanging the console.
  */
 const LIMITS = { maxInFlight: 8, maxQueued: 40, maxWaitMs: 5_000 };
-const MODELS_TTL_SECONDS = 60 * 60;
+const MODELS_TTL_SECONDS = Duration.hours(1).toSeconds();
 /** Cursor allows one repository listing a minute and thirty an hour per person. */
-const REPOSITORIES_TTL_SECONDS = 10 * 60;
+const REPOSITORIES_TTL_SECONDS = Duration.minutes(10).toSeconds();
 
 /**
  * Cursor's Cloud Agents API, v1 (`https://cursor.com/docs/cloud-agent/api/endpoints`),
@@ -57,7 +63,7 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
     private readonly configService: ConfigService,
     @Optional() private readonly cache?: CacheService,
   ) {
-    this.limiter = new UpstreamLimiter('Cursor', CloudAgentErrors.RATE_LIMITED, cache, LIMITS);
+    this.limiter = new UpstreamLimiter('Cursor', CloudAgentRateLimitedError, cache, LIMITS);
   }
 
   async me(apiKey: string): Promise<CursorKeyOwner> {
@@ -89,7 +95,7 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
     const agentId = stringOf(agent.id);
     const runId = stringOf(run.id) ?? stringOf(agent.latestRunId);
     if (!agentId || !runId) {
-      throw new AppError(CloudAgentErrors.PROVIDER_UNAVAILABLE, {
+      throw new CloudAgentProviderUnavailableError({
         detail: 'Cursor answered a launch with no agent or run id',
       });
     }
@@ -121,7 +127,7 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
     const run = recordOf(body.run);
     const runId = stringOf(run.id);
     if (!runId) {
-      throw new AppError(CloudAgentErrors.PROVIDER_UNAVAILABLE, {
+      throw new CloudAgentProviderUnavailableError({
         detail: 'Cursor answered a follow-up with no run id',
       });
     }
@@ -196,7 +202,7 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
       );
     } catch (error) {
       if (error instanceof AppError) throw error;
-      throw new AppError(CloudAgentErrors.PROVIDER_UNAVAILABLE, {
+      throw new CloudAgentProviderUnavailableError({
         detail:
           error instanceof Error ? `Cursor unreachable: ${error.message}` : 'Cursor unreachable',
       });
@@ -208,7 +214,7 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
     try {
       return recordOf(JSON.parse(text));
     } catch {
-      throw new AppError(CloudAgentErrors.PROVIDER_UNAVAILABLE, {
+      throw new CloudAgentProviderUnavailableError({
         detail: `Cursor answered ${response.status} with a body that is not JSON`,
       });
     }
@@ -241,13 +247,13 @@ function refusalOf(status: number, errorBody: string): AppError {
   const extensions = code ? { upstreamCode: code } : undefined;
   // Checked before the generic 409: the agent is on a run, which is a wait.
   if (code === 'agent_busy') {
-    return new AppError(CloudAgentErrors.AGENT_BUSY, { detail, extensions });
+    return new CloudAgentAgentBusyError({ detail, extensions });
   }
   if (status === 401 || code === 'key_not_supported') {
-    return new AppError(CloudAgentErrors.KEY_REFUSED, { detail, extensions });
+    return new CloudAgentKeyRefusedError({ detail, extensions });
   }
   if (REQUEST_REFUSED_STATUSES.has(status)) {
-    return new AppError(CloudAgentErrors.REQUEST_REFUSED, { detail, extensions });
+    return new CloudAgentRequestRefusedError({ detail, extensions });
   }
-  return new AppError(CloudAgentErrors.PROVIDER_UNAVAILABLE, { detail, extensions });
+  return new CloudAgentProviderUnavailableError({ detail, extensions });
 }

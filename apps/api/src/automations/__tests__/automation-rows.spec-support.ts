@@ -101,9 +101,9 @@ export function sessionRevision(): SessionRevisionProps {
   };
 }
 
-export function sessionAutomation(overrides: Partial<AutomationProps> = {}) {
+export function sessionAutomation(overrides: Partial<AutomationProps> = {}, id = 'automation-1') {
   return AutomationEntity.create({
-    id: 'automation-1',
+    id,
     createdAt: CREATED,
     updatedAt: UPDATED,
     props: {

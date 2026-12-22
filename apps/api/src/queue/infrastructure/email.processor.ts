@@ -1,5 +1,6 @@
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger } from '@nestjs/common';
+import { Time } from '@oppenheimer/backend-core';
 import { EmailRateLimitedError, EmailService } from '@oppenheimer/backend-email';
 import { I18nService, type LocalizedFormatter } from '@oppenheimer/backend-i18n';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
@@ -7,6 +8,7 @@ import { type Job, type Queue, Worker } from 'bullmq';
 import type { LocaleResolverPort } from '../../profile/application/locale-resolver.port';
 import { LOCALE_RESOLVER } from '../../profile/profile.di-tokens';
 import { EmailJobMapper, type EmailLocaleTarget } from '../email-job.mapper';
+import { emailQueueHeldLog, unknownEmailJobLog } from './email-log.util';
 
 /**
  * A ceiling, not a pace: BullMQ honours a manual rate limit
@@ -56,8 +58,8 @@ export class EmailProcessor extends WorkerHost {
    * for it. `Worker.RateLimitError` is how BullMQ is told the job did not fail.
    */
   private async holdQueue(job: Job, resetAt: Date): Promise<never> {
-    const ms = Math.max(1_000, resetAt.getTime() - Date.now());
-    this.logger.warn(`Email provider rate limit: holding the queue ${ms}ms (job ${job.id})`);
+    const ms = Math.max(1_000, Time.fromDate(resetAt).since(Time.now()).toMilliseconds());
+    this.logger.warn(emailQueueHeldLog({ jobId: job.id, jobName: job.name, holdMs: ms, resetAt }));
     await this.queue.rateLimit(ms);
     throw Worker.RateLimitError();
   }
@@ -110,7 +112,7 @@ export class EmailProcessor extends WorkerHost {
         break;
       }
       default:
-        this.logger.warn(`Unknown email job: ${job.name}`);
+        this.logger.warn(unknownEmailJobLog({ jobId: job.id, jobName: job.name }));
     }
   }
 

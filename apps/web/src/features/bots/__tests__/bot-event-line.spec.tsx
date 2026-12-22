@@ -1,7 +1,8 @@
-import type { BotMessageEntity } from '@oppenheimer/frontend-consumer';
+import type { BotRoutineActivity } from '@oppenheimer/shared/schemas/bot';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BotEventLine } from '../components/bot-event-line';
+import { botMessage, goalEvent, routineEvent, sessionEvent } from './bot-entities.spec-support';
 
 /**
  * A decided approval's trace line, a routine's notice, a followed session's, and
@@ -31,12 +32,12 @@ const event = (
   content = 'Ana approved: x',
   sessionId: string | null = null,
 ) =>
-  ({
+  botMessage({
     id: 'e1',
     role: 'event',
     content,
     event: { kind: 'approval', outcome, tool: 'sessions_start', summary: 'Start it', sessionId },
-  }) as unknown as BotMessageEntity;
+  });
 
 describe('BotEventLine', () => {
   it('says what was decided from the event’s fields, whatever its words say', () => {
@@ -54,12 +55,12 @@ describe('BotEventLine', () => {
       outcome: 'answered' | 'dismissed',
       answers: { question: string; answer: string }[] = [],
     ) =>
-      ({
+      botMessage({
         id: `e-${outcome}`,
         role: 'event',
         content: 'Ana answered your questions.',
         event: { kind: 'question', outcome, summary: 'Which repository?', answers },
-      }) as unknown as BotMessageEntity;
+      });
     render(
       <BotEventLine
         message={asked('answered', [{ question: 'Which repository?', answer: 'acme/api' }])}
@@ -72,27 +73,26 @@ describe('BotEventLine', () => {
     expect(screen.getByText('bots.chat.question.dismissed|Which repository?')).toBeTruthy();
   });
 
-  const routine = (activity: string, reason: string | null) =>
-    ({
+  const routine = (activity: BotRoutineActivity, reason: string | null) =>
+    botMessage({
       id: 'e3',
       turnId: null,
       role: 'event',
       content: 'Your routine "Morning PR digest" was paused.',
-      event: {
-        kind: 'routine',
+      event: routineEvent({
         activity,
         automationId: 'a-1',
         runId: null,
         name: 'Morning PR digest',
         reason,
-      },
-    }) as unknown as BotMessageEntity;
+      }),
+    });
 
   // What breaks this: a pause the owner made, or a routine's run, drawn as a
   // line in the middle of the chat; or a pause the owner must fix, or a run
   // that never happened, drawn as nothing.
   it('draws nothing for what the owner did or a run, and a notice that says why for what needs them', () => {
-    for (const activity of ['ran', 'saved', 'changed', 'resumed', 'deleted']) {
+    for (const activity of ['ran', 'saved', 'changed', 'resumed', 'deleted'] as const) {
       const { container } = render(<BotEventLine message={routine(activity, null)} />);
       expect(container.textContent).toBe('');
       cleanup();
@@ -140,12 +140,12 @@ describe('BotEventLine', () => {
   });
 
   it('draws another bot’s ask as a card naming the recorded sender, with what it asked', () => {
-    const asked = {
+    const asked = botMessage({
       id: 'e2',
       role: 'event',
       content: 'Which task is PR 412?\nThanks.',
       event: { kind: 'bot_message', fromBotId: 'b1', fromBotName: 'Ada', expectsReply: true },
-    } as unknown as BotMessageEntity;
+    });
     const { container } = render(<BotEventLine message={asked} />);
     expect(screen.getByText('bots.chat.event.peerAsk|Ada')).toBeTruthy();
     expect(container.textContent).toContain('Which task is PR 412?\nThanks.');
@@ -154,12 +154,12 @@ describe('BotEventLine', () => {
 
   it('draws an answer by how it came back: replied, or could not answer', () => {
     const reply = (outcome: 'answered' | 'failed') =>
-      ({
+      botMessage({
         id: 'e3',
         role: 'event',
         content: 'Task 7.',
         event: { kind: 'bot_reply', fromBotId: 'b2', fromBotName: 'Grace', outcome },
-      }) as unknown as BotMessageEntity;
+      });
     render(<BotEventLine message={reply('answered')} />);
     expect(screen.getByText('bots.chat.event.peerAnswered|Grace')).toBeTruthy();
     cleanup();
@@ -169,12 +169,12 @@ describe('BotEventLine', () => {
   // What breaks this: a long answer from another bot spread open across the
   // transcript again, or a fold the person cannot open to read it.
   it('folds another bot’s answer to its lead until the person opens it', () => {
-    const answered = {
+    const answered = botMessage({
       id: 'e5',
       role: 'event',
       content: 'Automatic replies use a text-only path.',
       event: { kind: 'bot_reply', fromBotId: 'b2', fromBotName: 'Oppie', outcome: 'answered' },
-    } as unknown as BotMessageEntity;
+    });
     const { container } = render(<BotEventLine message={answered} />);
     const lead = screen.getByRole('button', { name: /bots\.chat\.event\.peerAnswered\|Oppie/ });
     expect(lead.getAttribute('aria-expanded')).toBe('false');
@@ -188,19 +188,18 @@ describe('BotEventLine', () => {
   // or a wake with no way to the session the person has to look at.
   it('draws a followed session that woke the bot by its state, with the session to open', () => {
     const woke = (state: 'completed' | 'failed') =>
-      ({
+      botMessage({
         id: 'e4',
         role: 'event',
         content: 'The session "Research" (s-2) you follow: its task #1 finished.',
-        event: {
-          kind: 'session',
+        event: sessionEvent({
           subscriptionId: 'sub-1',
           sessionId: 's-2',
           sessionName: 'Research',
           turn: 1,
           state,
-        },
-      }) as unknown as BotMessageEntity;
+        }),
+      });
     const { container } = render(<BotEventLine message={woke('completed')} />);
     expect(screen.getByText('bots.chat.event.session.completed|Research')).toBeTruthy();
     expect(screen.getByRole('link', { name: /bots\.chat\.openSession/ }).getAttribute('href')).toBe(
@@ -214,20 +213,19 @@ describe('BotEventLine', () => {
   });
   it('draws a goal’s continuation and how it ended from the event, a stop in red', () => {
     const goal = (activity: 'continued' | 'stopped') =>
-      ({
+      botMessage({
         id: `g-${activity}`,
         role: 'event',
         content: 'Continue toward your goal…',
-        event: {
-          kind: 'goal',
+        event: goalEvent({
           activity,
           goalId: 'goal-1',
           objective: 'Ship it',
           step: 2,
           limit: 5,
           reason: activity === 'stopped' ? 'failed' : null,
-        },
-      }) as unknown as BotMessageEntity;
+        }),
+      });
     render(<BotEventLine message={goal('continued')} />);
     expect(screen.getByText(/^bots\.chat\.event\.goal\.continued/)).toBeTruthy();
     const stopped = render(<BotEventLine message={goal('stopped')} />);
@@ -239,20 +237,19 @@ describe('BotEventLine', () => {
   // status code shown to the person as if it were a reason.
   it('draws a goal the reviewer found met with its reason, and no code beside a stop', () => {
     const goal = (activity: 'met' | 'stopped', reason: string) =>
-      ({
+      botMessage({
         id: `g-${activity}`,
         role: 'event',
         content: 'Goal ended',
-        event: {
-          kind: 'goal',
+        event: goalEvent({
           activity,
           goalId: 'goal-1',
           objective: 'Ship it',
           step: 2,
           limit: 20,
           reason,
-        },
-      }) as unknown as BotMessageEntity;
+        }),
+      });
     render(<BotEventLine message={goal('met', 'CI is green on main')} />);
     expect(screen.getByText(/^bots\.chat\.event\.goal\.met/)).toBeTruthy();
     expect(screen.getByText(/CI is green on main/)).toBeTruthy();

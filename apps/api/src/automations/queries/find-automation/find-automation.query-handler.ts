@@ -2,12 +2,12 @@ import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { Duration, requireFound, Time } from '@oppenheimer/backend-core';
 import { RUN_HISTORY_DAYS } from '@oppenheimer/shared/automations';
+import { AutomationNotFoundError } from '../../application/automation-errors.factory';
 import { sessionTargetOf } from '../../application/session-target.policy';
 import { AUTOMATION_REPOSITORY, AUTOMATION_RUN_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
 import type { AutomationRunRepositoryPort } from '../../database/automation-run.repository.port';
 import type { AutomationDetail } from '../../domain/automation-read.types';
-import { AutomationErrors } from '../../domain/automations.errors';
 import { FindAutomationQuery } from './find-automation.query';
 
 @QueryHandler(FindAutomationQuery)
@@ -24,7 +24,7 @@ export class FindAutomationQueryHandler
   async execute(query: FindAutomationQuery): Promise<AutomationDetail> {
     const automation = requireFound(
       await this.automations.findOneById(query.scope, query.automationId),
-      AutomationErrors.NOT_FOUND,
+      AutomationNotFoundError,
     );
     // The console's automation is a session's; a bot routine is read through its bot.
     sessionTargetOf(automation);

@@ -5,11 +5,13 @@
  * transcript (null), never a thrown dictation. What a tidied answer may look
  * like is `voice-polish.policy.spec.ts`.
  */
-import type { ConfigService } from '@nestjs/config';
+import { Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { type BotTurnRequest, FakeBotEngine } from '@oppenheimer/backend-agents';
 import {
   type LlmCompletion,
   type LlmCompletionRequest,
+  LlmError,
   LlmRateLimitError,
   LlmService,
 } from '@oppenheimer/backend-llm';
@@ -51,14 +53,10 @@ function setup(options: {
 }) {
   const engine = options.engine ?? new FakeBotEngine(() => [{ type: 'text.done', text: 'unused' }]);
   const deployment = options.deployment ?? new FakeDeploymentLlm(undefined, () => 'unused');
-  const config = {
-    get: (key: string) =>
-      key === 'voice.polishModel'
-        ? options.polishModel
-        : key === 'voice.polishTimeoutMs'
-          ? 5_000
-          : undefined,
-  } as unknown as ConfigService;
+  const config = new ConfigService({
+    'voice.polishModel': options.polishModel,
+    'voice.polishTimeoutMs': 5_000,
+  });
   return new VoicePolishResolver(new PolishLlmAdapter(engine, deployment), config);
 }
 
@@ -138,5 +136,19 @@ describe('VoicePolishResolver', () => {
 
     expect(await resolver.polish('fix the login page', [], SIGN_IN)).toBeNull();
     expect(await resolver.polish('fix the login page', [], null)).toBeNull();
+  });
+
+  it('warns once with the kind of a refusal, never the transcript the provider quoted', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const deployment = new FakeDeploymentLlm('m', () => {
+      throw new LlmError('http', 'openrouter', 'answered 400: call Ana about the biopsy', 400);
+    });
+
+    await setup({ deployment }).polish('call Ana about the biopsy', [], null);
+
+    expect(warn.mock.calls).toStrictEqual([
+      [{ message: 'No polish; using the transcript as heard', error: 'http', status: 400 }],
+    ]);
+    warn.mockRestore();
   });
 });

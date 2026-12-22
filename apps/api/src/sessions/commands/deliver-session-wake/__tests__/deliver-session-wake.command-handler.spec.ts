@@ -1,9 +1,12 @@
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
-import type { SessionDispatchPort } from '../../../application/session-dispatch.port';
+import {
+  sessionDispatchFake,
+  sessionWakesFake,
+} from '../../../__tests__/sessions-ports.spec-support';
 import { SessionPromptTyperResolver } from '../../../application/session-prompt-typer.resolver';
-import type { SessionWake, SessionWakesPort } from '../../../application/session-wakes.port';
+import type { SessionWake } from '../../../application/session-wakes.port';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { WorkSessionEventEntity } from '../../../domain/work-session-event.entity';
@@ -74,10 +77,10 @@ function harness(
           }
         : null,
   });
-  const dispatch = {
+  const dispatch = sessionDispatchFake({
     typeKeys: vi.fn().mockResolvedValue({ delivered, hints: delivered ? [] : ['host_offline'] }),
-  } as unknown as SessionDispatchPort;
-  const wakes = { schedule: vi.fn().mockResolvedValue(undefined) } as unknown as SessionWakesPort;
+  });
+  const wakes = sessionWakesFake({ schedule: vi.fn().mockResolvedValue(undefined) });
   const handler = new DeliverSessionWakeCommandHandler(
     sessions,
     wakes,

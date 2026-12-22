@@ -1,10 +1,13 @@
-import { EmailRateLimitedError, type EmailService } from '@oppenheimer/backend-email';
+import { Logger } from '@nestjs/common';
+import { EmailRateLimitedError } from '@oppenheimer/backend-email';
 import { I18nService } from '@oppenheimer/backend-i18n';
 import en from '@oppenheimer/translations/en/index.json';
 import es from '@oppenheimer/translations/es/index.json';
-import type { Job, Queue } from 'bullmq';
+import type { Job } from 'bullmq';
 import { describe, expect, it, vi } from 'vitest';
-import type { LocaleResolver } from '../../profile/application/locale.resolver';
+import { emailServiceFake } from '../../__tests__/platform-fakes.spec-support';
+import { queueFake } from '../../__tests__/store-fakes.spec-support';
+import { localeResolverFake } from '../../profile/__tests__/profile-collaborators.spec-support';
 import { EmailJobMapper } from '../email-job.mapper';
 import { EmailProcessor } from '../infrastructure/email.processor';
 
@@ -26,22 +29,25 @@ function setup() {
     defaultTimeZone: 'UTC',
     onMissingKey: () => {},
   });
-  const queue = { rateLimit: vi.fn().mockResolvedValue(undefined) };
+  const queue = queueFake({ rateLimit: vi.fn(async (_ms: number) => undefined) });
   const processor = new EmailProcessor(
-    email as unknown as EmailService,
+    emailServiceFake(email),
     i18n,
-    locales as unknown as LocaleResolver,
+    localeResolverFake(locales),
     new EmailJobMapper(),
-    queue as unknown as Queue,
+    queue,
   );
   return { email, locales, processor, queue };
 }
 
 describe('EmailProcessor', () => {
   it('holds the whole queue until the provider’s reset, without spending an attempt', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const { email, processor, queue } = setup();
     const resetAt = new Date(Date.now() + 30_000);
-    email.sendWelcome.mockRejectedValue(new EmailRateLimitedError('quota', resetAt));
+    email.sendWelcome.mockRejectedValue(
+      new EmailRateLimitedError('quota of ana@example.com', resetAt),
+    );
 
     // BullMQ's `RateLimitError` puts the job back to wait instead of failing it;
     // a plain rethrow would spend one of the five attempts on the same refusal.
@@ -54,6 +60,19 @@ describe('EmailProcessor', () => {
     ).rejects.toThrow('bullmq:rateLimitExceeded');
     expect(queue.rateLimit).toHaveBeenCalledWith(expect.any(Number));
     expect(queue.rateLimit.mock.calls[0][0]).toBeGreaterThan(29_000);
+    // The provider's adapter only throws, so this is the refusal's one report.
+    expect(warn.mock.calls).toStrictEqual([
+      [
+        {
+          message: 'Email provider rate limit: holding the queue',
+          jobId: 'job-9',
+          jobName: 'welcome',
+          holdMs: queue.rateLimit.mock.calls[0][0],
+          resetAt: resetAt.toISOString(),
+        },
+      ],
+    ]);
+    warn.mockRestore();
   });
 
   it('lets any other send failure take the job’s ordinary retry', async () => {

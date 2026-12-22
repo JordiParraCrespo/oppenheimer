@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { CacheService } from '@oppenheimer/backend-cache';
+import { Duration } from '@oppenheimer/backend-core';
 import {
   BOT_SUGGESTER_PROMPT,
   composeSuggestionRequest,
@@ -8,9 +9,10 @@ import {
 } from '../domain/bot-suggestion.policy';
 import { BotCompletionResolver } from './bot-completion.resolver';
 import { BotModelAccessResolver } from './bot-model-access.resolver';
+import { noSuggestionLog } from './bot-suggestion-log.factory';
 
 /** A suggestion answers one message of the bot's, which never changes: kept a day. */
-const SUGGESTION_TTL_SECONDS = 24 * 60 * 60;
+const SUGGESTION_TTL_SECONDS = Duration.days(1).toSeconds();
 /** The composer waits this long for the model before it shows no suggestion. */
 const SUGGESTION_TIMEOUT_MS = 20_000;
 
@@ -45,11 +47,7 @@ export class BotSuggestionResolver {
       }));
       return kept.text;
     } catch (error) {
-      this.logger.warn({
-        message: 'No suggestion for the composer',
-        botId: bot.id,
-        reason: error instanceof Error ? error.message : String(error),
-      });
+      this.logger.warn(noSuggestionLog({ botId: bot.id, error }));
       return null;
     }
   }

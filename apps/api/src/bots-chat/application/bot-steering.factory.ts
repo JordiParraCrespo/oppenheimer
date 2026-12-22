@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { BotSteer, BotSteering } from '@oppenheimer/backend-agents';
+import { loggedError } from '@oppenheimer/backend-core';
 import { BotMessageMapper } from '../bot-message.mapper';
 import { BOT_TURN_REPOSITORY } from '../bots-chat.di-tokens';
 import type { BotTurnRepositoryPort } from '../database/bot-turn.repository.port';
@@ -34,7 +35,7 @@ export class BotSteeringFactory {
       this.logger.warn({
         message: 'Could not take the steers of a bot turn',
         turnId: turn.id,
-        error: error instanceof Error ? error.message : String(error),
+        error: loggedError(error),
       });
       return [];
     }

@@ -12,9 +12,12 @@ wired into the API.
 | Export                                                    | Purpose                                                                 |
 | --------------------------------------------------------- | ----------------------------------------------------------------------- |
 | `AppError`, `ErrorDefinition`                             | Catalog error: code, stable title, per-occurrence detail                |
-| `requireFound`                                            | The value in an `Option` lookup, or the catalog error when it is empty  |
+| `requireFound`                                            | The value in an `Option` lookup, or its named class or catalog entry    |
 | `namedErrorClass`, `NamedAppErrorClass`                   | An `AppError` subclass of one catalog entry, named after its key        |
+| `namedCatalogErrors`                                      | A named class for every entry of a catalog, and `raise` for one chosen at run time |
+| `appErrorOf`, `AppErrorSource`                            | The error of a named class or a bare entry, for a helper that raises for its caller |
 | `AllExceptionsFilter`                                     | Global filter rendering every exception as an RFC 7807 problem document, and reporting every 5xx (`@oppenheimer/backend-error-reporting`) |
+| `loggedError`, `loggedStack`                               | What a log says of a caught error: capped, and without what a database or a model provider quoted. An error answers for its own text with `logText()` |
 | `ProblemDetails`, `InvalidParam`                          | The problem-document contract the filter renders                        |
 | `ProblemDetailsDto`, `ApiProblemResponse`                 | Swagger model + decorator for documenting failures                      |
 | `SanitizePipe`, `KeepsMarkup`                             | Input sanitization pipe; `@KeepsMarkup()` on a request DTO whose body carries code or transcript text keeps it as sent |
@@ -48,7 +51,9 @@ const user = requireFound(await repo.findOneById(id), UserErrors.NOT_FOUND, {
 return { data: page.data.map(toResponse), meta: toPageMeta(page) };
 ```
 
-Time is read from a clock, so a test can pin it:
+`Time`, `Duration` and `Clock` are the classes of `@oppenheimer/shared/time`,
+re-exported; here they throw this package's argument exceptions. Time is read
+from a clock, so a test can pin it:
 
 ```ts
 import { Clock, Duration, FakeClock, systemClock, Time } from "@oppenheimer/backend-core";

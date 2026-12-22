@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { storableText } from '@oppenheimer/backend-core';
+import { Duration, storableText } from '@oppenheimer/backend-core';
 import {
   BOT_CHECK_BACK_ABOUT_MAX,
   BOT_FOLLOW_UP_CONDITION_MAX,
@@ -7,8 +7,9 @@ import {
   BOT_FOLLOW_UP_NOTIFY,
   BOT_FOLLOW_UP_OUTCOMES,
   BOT_FOLLOW_UP_STATE_MAX,
+  rfc3339InstantSchema,
 } from '@oppenheimer/shared';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { BotFollowUpMapper } from '../bot-follow-up.mapper';
 import { BOT_FOLLOW_UP_REPOSITORY, BOT_MESSAGE_REPOSITORY } from '../bots-chat.di-tokens';
 import type { BotFollowUpRepositoryPort } from '../database/bot-follow-up.repository.port';
@@ -38,7 +39,7 @@ import {
   defineBotTool,
 } from './bot-tool.factory';
 
-const HORIZON_HOURS = String(BOT_CHECK_BACK_HORIZON_MS / 3_600_000);
+const HORIZON_HOURS = String(Duration.milliseconds(BOT_CHECK_BACK_HORIZON_MS).toHours());
 
 /**
  * What the model wrote, as Postgres can store it (no NUL), before the
@@ -116,14 +117,11 @@ export class BotCheckBackToolsFactory implements BotToolArea {
           .max(BOT_FOLLOW_UP_CONDITION_MAX)
           .optional()
           .describe(promptText('core/tools-check-back.check-back-condition')),
-        deadline: z.iso
-          .datetime({ offset: true })
-          .optional()
-          .describe(
-            promptText('core/tools-check-back.check-back-deadline', {
-              horizonHours: HORIZON_HOURS,
-            }),
-          ),
+        deadline: rfc3339InstantSchema.optional().describe(
+          promptText('core/tools-check-back.check-back-deadline', {
+            horizonHours: HORIZON_HOURS,
+          }),
+        ),
         notify: z
           .enum(BOT_FOLLOW_UP_NOTIFY)
           .optional()

@@ -1,12 +1,16 @@
 import { Logger } from '@nestjs/common';
-import type { Mock } from 'vitest';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
+import {
+  whatsappAccountRepositoryFake,
+  whatsappChatGrantRepositoryFake,
+  whatsappDeviceFake,
+  whatsappMessageRepositoryFake,
+} from '../../../__tests__/whatsapp-ports.spec-support';
 import { WhatsappAnsweringBotResolver } from '../../../application/whatsapp-answering-bot.resolver';
 import type {
   WhatsappDevicePort,
   WhatsappSendOutcome,
 } from '../../../application/whatsapp-device.port';
-import type { WhatsappAccountRepositoryPort } from '../../../database/whatsapp-account.repository.port';
-import type { WhatsappChatGrantRepositoryPort } from '../../../database/whatsapp-chat-grant.repository.port';
 import type { WhatsappMessageRepositoryPort } from '../../../database/whatsapp-message.repository.port';
 import { WhatsappAccountEntity } from '../../../domain/whatsapp-account.entity';
 import type { WhatsappMessage } from '../../../domain/whatsapp-message.types';
@@ -23,20 +27,11 @@ import { ReactOnWhatsappCommandHandler } from '../react-on-whatsapp.command-hand
  * offline doubles that throw on any call a case does not expect.
  */
 
-const strays: string[] = [];
+const guarded = watchUnexpectedCalls();
 
 afterEach(() => {
   vi.restoreAllMocks();
-  const seen = strays.splice(0);
-  expect(seen, 'calls no case expected').toEqual([]);
 });
-
-function unexpected(call: string): () => never {
-  return () => {
-    strays.push(call);
-    throw new Error(`Unexpected call: ${call}`);
-  };
-}
 
 const CHAT = '34600333444@s.whatsapp.net';
 
@@ -71,65 +66,27 @@ function stored(linked: WhatsappAccountEntity): WhatsappMessage {
   };
 }
 
-function messages(message: WhatsappMessage): WhatsappMessageRepositoryPort {
-  return {
-    insertMany: unexpected('messages.insertMany'),
-    recordBotSend: unexpected('messages.recordBotSend'),
-    pruneBefore: unexpected('messages.pruneBefore'),
-    pruneBeyond: unexpected('messages.pruneBeyond'),
-    findChats: unexpected('messages.findChats'),
-    findInChat: unexpected('messages.findInChat'),
-    search: unexpected('messages.search'),
-    findByExternalId: unexpected('messages.findByExternalId'),
-    findById: vi.fn<WhatsappMessageRepositoryPort['findById']>(async (_ref, id) =>
-      id === message.id ? message : null,
-    ),
-    saveTranscript: unexpected('messages.saveTranscript'),
-    findSwitchedBot: unexpected('messages.findSwitchedBot'),
-    findStored: unexpected('messages.findStored'),
-    findUnanswered: unexpected('messages.findUnanswered'),
-    countBotSendsSince: unexpected('messages.countBotSendsSince'),
-  };
+function messages(message: WhatsappMessage) {
+  return guarded(
+    whatsappMessageRepositoryFake({
+      findById: vi.fn<WhatsappMessageRepositoryPort['findById']>(async (_ref, id) =>
+        id === message.id ? message : null,
+      ),
+    }),
+  );
 }
 
-function device(outcome: WhatsappSendOutcome): WhatsappDevicePort & {
-  react: Mock<WhatsappDevicePort['react']>;
-} {
-  return {
-    reach: unexpected('device.reach'),
-    link: unexpected('device.link'),
-    unlink: unexpected('device.unlink'),
-    send: unexpected('device.send'),
-    sendVoice: unexpected('device.sendVoice'),
-    react: vi.fn<WhatsappDevicePort['react']>(async () => outcome),
-    voiceNote: unexpected('device.voiceNote'),
-    image: unexpected('device.image'),
-  };
+function device(outcome: WhatsappSendOutcome) {
+  return guarded(
+    whatsappDeviceFake({
+      react: vi.fn<WhatsappDevicePort['react']>(async () => outcome),
+    }),
+  );
 }
 
-const accounts: WhatsappAccountRepositoryPort = {
-  findAllOwn: unexpected('accounts.findAllOwn'),
-  findOwnById: unexpected('accounts.findOwnById'),
-  findByHostForSystem: unexpected('accounts.findByHostForSystem'),
-  findByIdForSystem: unexpected('accounts.findByIdForSystem'),
-  insert: unexpected('accounts.insert'),
-  save: unexpected('accounts.save'),
-  saveAnswering: unexpected('accounts.saveAnswering'),
-  saveOwnerCode: unexpected('accounts.saveOwnerCode'),
-  saveOwnerMove: unexpected('accounts.saveOwnerMove'),
-  saveOwner: unexpected('accounts.saveOwner'),
-  delete: unexpected('accounts.delete'),
-};
+const accounts = () => guarded(whatsappAccountRepositoryFake());
 
-const grants: WhatsappChatGrantRepositoryPort = {
-  findAll: unexpected('grants.findAll'),
-  findById: unexpected('grants.findById'),
-  findByChat: unexpected('grants.findByChat'),
-  count: unexpected('grants.count'),
-  insert: unexpected('grants.insert'),
-  save: unexpected('grants.save'),
-  delete: unexpected('grants.delete'),
-};
+const grants = () => guarded(whatsappChatGrantRepositoryFake());
 
 /** A reaction in a chat the bot still answers, with what the host makes of it set by the case. */
 function setup(outcome: WhatsappSendOutcome) {
@@ -137,7 +94,7 @@ function setup(outcome: WhatsappSendOutcome) {
   const message = stored(linked);
   const rows = messages(message);
   const host = device(outcome);
-  const answering = new WhatsappAnsweringBotResolver(accounts, rows, grants);
+  const answering = new WhatsappAnsweringBotResolver(accounts(), rows, grants());
   vi.spyOn(answering, 'answering').mockResolvedValue({ account: linked });
   const handler = new ReactOnWhatsappCommandHandler(host, rows, answering);
   const react = () =>

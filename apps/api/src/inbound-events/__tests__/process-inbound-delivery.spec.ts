@@ -5,8 +5,8 @@ import type { ExternalEventSourcePort } from '../application/external-event-sour
 import { ExternalEventSourceRegistry } from '../application/external-event-source.registry';
 import { ProcessInboundDeliveryCommand } from '../commands/process-inbound-delivery/process-inbound-delivery.command';
 import { ProcessInboundDeliveryCommandHandler } from '../commands/process-inbound-delivery/process-inbound-delivery.command-handler';
-import type { InboundEventRepositoryPort } from '../database/inbound-event.repository.port';
 import type { ExternalEvent, InboundDelivery } from '../domain/external-event.types';
+import { inboundEventRepositoryFake } from './inbound-events-ports.spec-support';
 
 const DAY = 24 * 60 * 60 * 1000;
 const RECEIVED_AT = new Date('2026-09-28T12:00:00Z');
@@ -43,16 +43,16 @@ function build(events: ExternalEvent[]) {
     markFailed: vi.fn(),
   };
   const source = {
-    id: 'github',
+    id: 'github' as const,
     accepts: () => true,
     normalize: () => events,
-    resolveTenants: vi.fn().mockResolvedValue(['org-1']),
-  } as unknown as ExternalEventSourcePort;
+    resolveTenants: vi.fn(async () => ['org-1']),
+  } satisfies ExternalEventSourcePort;
   const registry = new ExternalEventSourceRegistry();
   registry.registerAll([source]);
   const handler = new ProcessInboundDeliveryCommandHandler(
     registry,
-    store as unknown as InboundEventRepositoryPort,
+    inboundEventRepositoryFake(store),
   );
   return { handler, store, source };
 }

@@ -3,8 +3,13 @@ import { CommandHandler, type ICommandHandler, QueryBus } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
 import { FindBotQuery } from '../../../bots/queries/find-bot/find-bot.query';
 import { WhatsappChatRoutesResolver } from '../../application/whatsapp-chat-routes.resolver';
+import {
+  WhatsappChatNotFoundError,
+  WhatsappChatNotGrantableError,
+  WhatsappGrantLimitReachedError,
+  WhatsappOwnerNotConfirmedError,
+} from '../../application/whatsapp-errors.factory';
 import type { WhatsappChatGrantRepositoryPort } from '../../database/whatsapp-chat-grant.repository.port';
-import { WhatsappErrors } from '../../domain/whatsapp.errors';
 import {
   type WhatsappRouteRefusal,
   whatsappRouteChanges,
@@ -37,7 +42,7 @@ export class RouteWhatsappChatsCommandHandler
   async execute(command: RouteWhatsappChatsCommand): Promise<void> {
     const { scope, route, botId } = command;
     const { account, rows } = await this.routes.byIds(scope, command.accountId, command.chatIds);
-    if (!account.ownerPhone) throw new AppError(WhatsappErrors.OWNER_NOT_CONFIRMED);
+    if (!account.ownerPhone) throw new WhatsappOwnerNotConfirmedError();
     if (route === 'bot' && botId) await this.queryBus.execute(new FindBotQuery({ scope, botId }));
     const of = { organizationId: account.organizationId, accountId: account.id };
     const allowed = await this.grants.count(of);
@@ -50,15 +55,15 @@ export class RouteWhatsappChatsCommandHandler
 function refusalOf(refusal: WhatsappRouteRefusal): AppError {
   switch (refusal.kind) {
     case 'unknown':
-      return new AppError(WhatsappErrors.CHAT_NOT_FOUND, {
+      return new WhatsappChatNotFoundError({
         detail: `The number has not seen the chat ${refusal.chatId}.`,
       });
     case 'not_routable':
-      return new AppError(WhatsappErrors.CHAT_NOT_GRANTABLE, {
+      return new WhatsappChatNotGrantableError({
         detail:
           'Your own chat with the number is always yours, and the number cannot talk to itself.',
       });
     case 'limit':
-      return new AppError(WhatsappErrors.GRANT_LIMIT_REACHED);
+      return new WhatsappGrantLimitReachedError();
   }
 }

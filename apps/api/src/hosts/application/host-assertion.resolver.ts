@@ -1,11 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Duration, Time } from '@oppenheimer/backend-core';
 import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
 import { CREDENTIAL_OWNER } from '../../auth/auth.di-tokens';
 import type { HostRepositoryPort } from '../database/host.repository.port';
-import { HostErrors } from '../domain/hosts.errors';
 import { HOST_REPOSITORY, LEGACY_REPLAY_MARKER } from '../hosts.di-tokens';
 import {
   assertionIsSignedBy,
@@ -15,6 +14,7 @@ import {
 } from '../infrastructure/host-assertion.util';
 import type { LegacyReplayMarkerPort } from '../infrastructure/legacy-replay-marker.port';
 import type { HostAssertionPort, HostPrincipalIdentity } from './host-assertion.port';
+import { HostAssertionRejectedError } from './host-errors.factory';
 
 /**
  * The longest a boot assertion may live. The runner mints one per dial with a
@@ -25,7 +25,7 @@ import type { HostAssertionPort, HostPrincipalIdentity } from './host-assertion.
  * the replay guard below is what refuses a captured token — a shorter window
  * would only fail a slow dial from a phone tethering a laptop.
  */
-const MAX_LIFETIME_SECONDS = 5 * 60;
+const MAX_LIFETIME_SECONDS = Duration.minutes(5).toSeconds();
 
 const CLOCK_SKEW_SECONDS = 30;
 
@@ -110,31 +110,34 @@ export class HostAssertionResolver implements HostAssertionPort {
   }
 
   private expiryOf(decoded: DecodedHostAssertion, now: Date): Date {
-    const exp = numberClaim(decoded.claims.exp);
-    const iat = numberClaim(decoded.claims.iat);
-    if (exp === null) throw this.rejected('no expiry');
-    if (iat === null) throw this.rejected('no issued-at');
+    const expiresAt = instantClaim(decoded.claims.exp);
+    const issuedAt = instantClaim(decoded.claims.iat);
+    if (expiresAt === null) throw this.rejected('no expiry');
+    if (issuedAt === null) throw this.rejected('no issued-at');
 
-    const expiresAt = new Date(exp * 1000);
-    const issuedAt = new Date(iat * 1000);
-    const secondsLeft = (expiresAt.getTime() - now.getTime()) / 1000;
+    const secondsLeft = Time.fromDate(expiresAt).since(Time.fromDate(now)).toSeconds();
     if (secondsLeft <= -CLOCK_SKEW_SECONDS) throw this.rejected('expired');
-
-    // **Claimed life, not remaining life.** A token issued last week with four
-    // minutes left on it was not minted as a boot token, and capping only what
-    // is left would accept it. Both bounds matter: the first is what the token
-    // says about itself, the second is what the replay window below is sized
-    // against.
-    const claimedLifetime = (expiresAt.getTime() - issuedAt.getTime()) / 1000;
-    if (claimedLifetime > MAX_LIFETIME_SECONDS + CLOCK_SKEW_SECONDS) {
-      throw this.rejected('minted with a longer life than a boot token');
-    }
     if (secondsLeft > MAX_LIFETIME_SECONDS + CLOCK_SKEW_SECONDS) {
       throw this.rejected('lives longer than a boot token');
     }
+
+    // **Claimed life, not remaining life.** A token issued last week with four
+    // minutes left on it was not minted as a boot token, and capping only what
+    // is left would accept it. Both bounds matter: this one is what the token
+    // says about itself, the one above is what the replay window is sized
+    // against. That one goes first, so the span measured here is one a
+    // `Duration` can hold.
+    const claimedLifetime = Time.fromDate(expiresAt).since(Time.fromDate(issuedAt)).toSeconds();
+    if (claimedLifetime > MAX_LIFETIME_SECONDS + CLOCK_SKEW_SECONDS) {
+      throw this.rejected('minted with a longer life than a boot token');
+    }
     // A future `iat` is either a clock that is wrong by more than the skew we
     // tolerate, or a token minted to outlive this check.
-    if (issuedAt.getTime() - now.getTime() > CLOCK_SKEW_SECONDS * 1000) {
+    if (
+      Time.fromDate(issuedAt)
+        .since(Time.fromDate(now))
+        .compareTo(Duration.seconds(CLOCK_SKEW_SECONDS)) > 0
+    ) {
       throw this.rejected('issued in the future');
     }
     return expiresAt;
@@ -170,7 +173,8 @@ export class HostAssertionResolver implements HostAssertionPort {
     if (await this.legacyMarkers.isBurned(hostId, jti)) throw this.rejected('already used');
     const ttlSeconds = Math.max(
       1,
-      Math.ceil((expiresAt.getTime() - now.getTime()) / 1000) + CLOCK_SKEW_SECONDS,
+      Math.ceil(Time.fromDate(expiresAt).since(Time.fromDate(now)).toSeconds()) +
+        CLOCK_SKEW_SECONDS,
     );
     const claimed = await this.cache.setIfAbsent(
       `${REPLAY_KEY_PREFIX}:${hostId}:${jti}`,
@@ -186,7 +190,7 @@ export class HostAssertionResolver implements HostAssertionPort {
 
   /** The reason is a `detail` for an operator's log, never a branch a caller can take. */
   private rejected(reason: string): AppError {
-    return new AppError(HostErrors.ASSERTION_REJECTED, { detail: reason });
+    return new HostAssertionRejectedError({ detail: reason });
   }
 }
 
@@ -194,6 +198,13 @@ function stringClaim(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value : null;
 }
 
-function numberClaim(value: unknown): number | null {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+/**
+ * The instant a NumericDate claim names; null when it names none. A number past
+ * the `Date` range counts as none: every bound compared against an invalid
+ * date is false, so it would read as inside all of them.
+ */
+function instantClaim(value: unknown): Date | null {
+  if (typeof value !== 'number') return null;
+  const at = new Date(value * 1000);
+  return Number.isNaN(at.getTime()) ? null : at;
 }

@@ -1,5 +1,9 @@
 import { AppError } from '@oppenheimer/backend-core';
-import { GithubErrors } from '../domain/github.errors';
+import {
+  GithubPullRequestNotFoundError,
+  GithubRateLimitedError,
+  GithubUpstreamFailedError,
+} from '../application/github-errors.factory';
 import {
   checkRunOutcome,
   checksOf,
@@ -306,9 +310,9 @@ function refusalOfType(type: string | undefined): GithubRefusal {
 /** An answer with something this read cannot place: GitHub failing, so the caller falls back. */
 function unplaced(what: string, errors: GraphError[]): AppError {
   if (errors.some((error) => error.type === 'RATE_LIMITED')) {
-    return new AppError(GithubErrors.RATE_LIMITED, { detail: describe(errors) });
+    return new GithubRateLimitedError({ detail: describe(errors) });
   }
-  return new AppError(GithubErrors.UPSTREAM_FAILED, {
+  return new GithubUpstreamFailedError({
     detail: `GitHub answered the open pull requests with ${what}: ${describe(errors)}`,
     extensions: { upstreamStatus: 200 },
   });
@@ -324,14 +328,14 @@ function refusedRead(errors: GraphError[]): AppError {
     errors.map((error) => error.message ?? error.type ?? 'unknown').join('; ') ||
     'GitHub answered with no repository.';
   const types = errors.map((error) => error.type);
-  if (types.includes('RATE_LIMITED')) return new AppError(GithubErrors.RATE_LIMITED, { detail });
+  if (types.includes('RATE_LIMITED')) return new GithubRateLimitedError({ detail });
   if (types.includes('NOT_FOUND')) {
-    return new AppError(GithubErrors.PULL_REQUEST_NOT_FOUND, {
+    return new GithubPullRequestNotFoundError({
       detail,
       extensions: { upstreamStatus: 404 },
     });
   }
-  return new AppError(GithubErrors.UPSTREAM_FAILED, {
+  return new GithubUpstreamFailedError({
     detail,
     extensions: { upstreamStatus: types.includes('FORBIDDEN') ? 403 : 200 },
   });

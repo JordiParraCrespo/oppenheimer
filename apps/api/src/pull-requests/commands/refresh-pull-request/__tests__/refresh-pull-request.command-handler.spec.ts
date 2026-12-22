@@ -1,15 +1,17 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
-import type { PullRequestReadPort } from '../../../../github/application/pull-request-read.port';
+import { pullRequestReadFake } from '../../../../github/__tests__/github-ports.spec-support';
 import { GithubErrors } from '../../../../github/domain/github.errors';
+import {
+  pullRequestRepositoryFake,
+  watchedRepositoryRepositoryFake,
+} from '../../../__tests__/pull-requests-ports.spec-support';
 import {
   INSTALLATION,
   ORG,
   openSnapshot,
   REPO,
 } from '../../../__tests__/stored-pull-request.spec-support';
-import type { PullRequestRepositoryPort } from '../../../database/pull-request.repository.port';
-import type { WatchedRepositoryRepositoryPort } from '../../../database/watched-repository.repository.port';
 import { PullRequestMapper } from '../../../pull-request.mapper';
 import { PullRequestQueueMapper } from '../../../pull-request-queue.mapper';
 import { RefreshPullRequestCommand } from '../refresh-pull-request.command';
@@ -33,9 +35,9 @@ function setup(read: ReturnType<typeof openSnapshot> | Error, watched = true) {
       read instanceof Error ? vi.fn().mockRejectedValue(read) : vi.fn().mockResolvedValue(read),
   };
   const handler = new RefreshPullRequestCommandHandler(
-    watches as unknown as WatchedRepositoryRepositoryPort,
-    pulls as unknown as PullRequestRepositoryPort,
-    reads as unknown as PullRequestReadPort,
+    watchedRepositoryRepositoryFake(watches),
+    pullRequestRepositoryFake(pulls),
+    pullRequestReadFake(reads),
     new PullRequestQueueMapper(new PullRequestMapper()),
   );
   const run = () =>

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { instantSchema, uuidSchema } from './scalars.js';
 
 /**
  * A single CASL rule on a role. `action` and `subject` are free-form so admins
@@ -8,7 +9,7 @@ import { z } from 'zod';
 export const permissionSchema = z.object({
   action: z.string().min(1),
   subject: z.string().min(1),
-  conditions: z.record(z.unknown()).optional(),
+  conditions: z.record(z.string(), z.unknown()).optional(),
   fields: z.array(z.string().min(1)).optional(),
   inverted: z.boolean().optional(),
   reason: z.string().optional(),
@@ -36,11 +37,11 @@ export const updateRolePermissionsSchema = z.object({
 
 /** Replace the set of roles assigned to a user. */
 export const assignUserRolesSchema = z.object({
-  roleIds: z.array(z.string().uuid()),
+  roleIds: z.array(uuidSchema),
 });
 
 export const memberRoleFormSchema = z.object({
-  roleId: z.string().uuid().nullable(),
+  roleId: uuidSchema.nullable(),
 });
 
 export const roleEditorSchema = z.object({
@@ -50,14 +51,14 @@ export const roleEditorSchema = z.object({
 });
 
 export const roleResponseSchema = z.object({
-  id: z.string().uuid(),
+  id: uuidSchema,
   name: z.string(),
   description: z.string().nullable(),
   isSystem: z.boolean(),
-  organizationId: z.string().uuid().nullable(),
+  organizationId: uuidSchema.nullable(),
   permissions: z.array(permissionSchema),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
+  createdAt: instantSchema,
+  updatedAt: instantSchema,
 });
 
 export type PermissionDto = z.infer<typeof permissionSchema>;

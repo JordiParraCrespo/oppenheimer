@@ -1,5 +1,6 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandBus, CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { loggedStack } from '@oppenheimer/backend-core';
 import { CompletePasswordResetCommand } from '../../../auth/commands/complete-password-reset/complete-password-reset.command';
 import { ADMIN_AUTH } from '../../admin.di-tokens';
 import type { AdminSuccessResponseDto } from '../../dtos/admin-user.response.dto';
@@ -50,7 +51,7 @@ export class SetUserPasswordCommandHandler
           message: 'Could not revoke the credentials of an account whose password was set',
           userId: command.userId,
         },
-        error instanceof Error ? error.stack : String(error),
+        loggedStack(error),
       );
       throw new AdminUpstreamFailedError({
         detail:

@@ -90,8 +90,8 @@ describe('on time', () => {
       }),
     ];
     const [completion] = completionsOf(log, row({ dueDate: '2026-12-09' }), () => true);
-    expect(completion?.dueDate).toBe('2026-11-30');
-    expect(isOnTime(completion as never)).toBe(false);
+    expect(completion.dueDate).toBe('2026-11-30');
+    expect(isOnTime(completion)).toBe(false);
   });
 
   it('leaves a task with no due date out of the count', () => {

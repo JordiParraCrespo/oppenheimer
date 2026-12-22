@@ -1,4 +1,5 @@
-import { z } from 'zod/v4';
+import { z } from 'zod';
+import { wireInstant } from './formats.js';
 import { commandIdSchema } from './primitives.js';
 
 /**
@@ -131,7 +132,7 @@ export const telegramInboundSchema = z.object({
     .string()
     .regex(/^\d{1,20}$/)
     .optional(),
-  sentAt: z.iso.datetime(),
+  sentAt: wireInstant(),
 });
 
 export type TelegramInbound = z.infer<typeof telegramInboundSchema>;
@@ -181,7 +182,7 @@ export const telegramSentSchema = z.object({
   type: z.literal('telegram.sent'),
   commandId: commandIdSchema,
   id: z.string().regex(/^\d{1,20}$/),
-  sentAt: z.iso.datetime(),
+  sentAt: wireInstant(),
 });
 
 export type TelegramSentMessage = z.infer<typeof telegramSentSchema>;

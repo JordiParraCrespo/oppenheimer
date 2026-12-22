@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import type { OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource, type EntityManager } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { SessionCheckoutOrmEntity } from '../database/session-checkout.orm-entity';
 import { SessionTerminalWatchOrmEntity } from '../database/session-terminal-watch.orm-entity';
 import { SessionTerminalWatchRepository } from '../database/session-terminal-watch.repository';
@@ -31,11 +31,11 @@ describe('sessions: terminal watches (integration)', () => {
   let userId: string;
 
   const outbox = () =>
-    ({
-      transaction: (work: (manager: EntityManager) => Promise<unknown>) =>
+    outboxServiceFake({
+      transaction: <T>(work: (manager: EntityManager) => Promise<T>) =>
         dataSource.transaction(work),
       stageEvents: async () => undefined,
-    }) as unknown as OutboxService;
+    });
 
   async function liveSession(): Promise<WorkSessionEntity> {
     const work = WorkSessionEntity.request({

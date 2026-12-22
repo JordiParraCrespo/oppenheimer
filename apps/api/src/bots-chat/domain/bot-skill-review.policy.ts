@@ -6,6 +6,7 @@ import {
   type BotAuthor,
   type BotMessageRole,
 } from '@oppenheimer/shared';
+import { Duration, Time } from '@oppenheimer/shared/time';
 import { estimateTokens } from './bot-history.policy';
 import { jobAnswerObject, storableText } from './bot-job-answer.policy';
 import { secretIn } from './bot-peer-message.policy';
@@ -93,14 +94,14 @@ export const BOT_SKILL_REVIEW_SKILL_TOKENS = 12_000;
  * that ends meanwhile is reviewed instead, with this one in view, so a chat
  * of quick turns pays one review when it goes quiet, not one a turn.
  */
-export const BOT_SKILL_REVIEW_DELAY_MS = 5 * 60_000;
+export const BOT_SKILL_REVIEW_DELAY_MS = Duration.minutes(5).toMilliseconds();
 
 /**
  * The least time between two of a bot's reviews, unless the turn follows
  * one that used a skill: the person correcting a skill's work is never
  * waited out.
  */
-export const BOT_SKILL_REVIEW_INTERVAL_MS = 30 * 60_000;
+export const BOT_SKILL_REVIEW_INTERVAL_MS = Duration.minutes(30).toMilliseconds();
 
 /** What the owner lets the review do: the skill tools set to Allow. */
 export interface SkillReviewAllowed {
@@ -181,7 +182,10 @@ export function shouldReviewSkills(
   const window = messages.filter((message) => message.turnId && recent.has(message.turnId));
   if (skillsUsed(window, skillNames).length > 0) return true;
   const spaced =
-    !lastReviewAt || now.getTime() - lastReviewAt.getTime() >= BOT_SKILL_REVIEW_INTERVAL_MS;
+    !lastReviewAt ||
+    Time.fromDate(now)
+      .since(Time.fromDate(lastReviewAt))
+      .compareTo(Duration.milliseconds(BOT_SKILL_REVIEW_INTERVAL_MS)) >= 0;
   return spaced && steps.length >= BOT_SKILL_NUDGE_AFTER_STEPS;
 }
 

@@ -1,9 +1,4 @@
-import {
-  AppError,
-  type AppErrorOptions,
-  type NamedAppErrorClass,
-  namedErrorClass,
-} from '@oppenheimer/backend-core';
+import { namedCatalogErrors } from '@oppenheimer/backend-core';
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
 import {
   type BetterAuthFailure,
@@ -56,7 +51,7 @@ export function mapAdminError({ upstreamCode, status }: BetterAuthFailure): Erro
   return fallbackFor(status);
 }
 
-type AdminErrorKey = keyof typeof AdminErrors;
+const { classes, raise } = namedCatalogErrors('Admin', AdminErrors);
 
 /**
  * One class per `AdminErrors` entry, built from the catalog so none can drift
@@ -65,12 +60,7 @@ type AdminErrorKey = keyof typeof AdminErrors;
  * `AppError` of its entry and nothing more, so the problem document a client
  * reads is the one a plain `AppError` of the entry renders.
  */
-export const ADMIN_ERROR_CLASSES = Object.fromEntries(
-  (Object.keys(AdminErrors) as AdminErrorKey[]).map((key) => [
-    key,
-    namedErrorClass('Admin', key, AdminErrors[key]),
-  ]),
-) as Readonly<Record<AdminErrorKey, NamedAppErrorClass>>;
+export const ADMIN_ERROR_CLASSES = classes;
 
 export const AdminUserNotFoundError = ADMIN_ERROR_CLASSES.USER_NOT_FOUND;
 export const AdminUserAlreadyExistsError = ADMIN_ERROR_CLASSES.USER_ALREADY_EXISTS;
@@ -82,39 +72,4 @@ export const AdminRequestRejectedError = ADMIN_ERROR_CLASSES.REQUEST_REJECTED;
 export const AdminUpstreamFailedError = ADMIN_ERROR_CLASSES.UPSTREAM_FAILED;
 export const AdminSessionNotFoundError = ADMIN_ERROR_CLASSES.SESSION_NOT_FOUND;
 
-const CLASS_BY_CODE: ReadonlyMap<string, NamedAppErrorClass> = new Map(
-  (Object.keys(AdminErrors) as AdminErrorKey[]).map((key) => [
-    AdminErrors[key].code,
-    ADMIN_ERROR_CLASSES[key],
-  ]),
-);
-
-/**
- * Every `AppErrorOptions` member, none optional: a member added to
- * `AppError` fails to compile here until the re-raise below carries it.
- */
-type EveryAppErrorOption = { [K in keyof Required<AppErrorOptions>]: AppErrorOptions[K] };
-
-/** The invoker's catalog `AppError`, raised again as its named class with everything it carried. */
-function asNamedAdminError(err: unknown): unknown {
-  if (!(err instanceof AppError)) return err;
-  const Named = CLASS_BY_CODE.get(err.code);
-  if (!Named) return err;
-  const options: EveryAppErrorOption = {
-    detail: err.detail,
-    extensions: err.extensions,
-    cause: err.cause,
-    retryAfterSeconds: err.retryAfterSeconds,
-  };
-  return new Named(options);
-}
-
-const invokeCatalogApi = betterAuthInvoker(mapAdminError);
-
-export async function invokeAdminApi<T>(fn: () => Promise<T>): Promise<T> {
-  try {
-    return await invokeCatalogApi(fn);
-  } catch (err) {
-    throw asNamedAdminError(err);
-  }
-}
+export const invokeAdminApi = betterAuthInvoker(mapAdminError, raise);

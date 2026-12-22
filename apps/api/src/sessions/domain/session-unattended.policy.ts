@@ -1,4 +1,5 @@
 import { unattendedOccurrenceKey } from '@oppenheimer/shared/sessions';
+import { Duration, Time } from '@oppenheimer/shared/time';
 import type { SessionFold } from './session-state.policy';
 
 /**
@@ -76,7 +77,12 @@ export function sessionUnattended(
   now: Date = new Date(),
 ): SessionUnattended | null {
   if (!isSessionIdleEligible(fold) || fold.lastActivityAt === null) return null;
-  if (now.getTime() - fold.lastActivityAt.getTime() < afterMinutes * 60_000) return null;
+  if (
+    Time.fromDate(now)
+      .since(Time.fromDate(fold.lastActivityAt))
+      .compareTo(Duration.minutes(afterMinutes)) < 0
+  )
+    return null;
   return {
     key: unattendedOccurrenceKey(sessionId, fold.lastActivitySeq, fold.reportHash),
     since: fold.lastActivityAt,
@@ -111,9 +117,12 @@ const MAX_CLOCK_SKEW_MS = 60_000;
  * staged, rescheduled just past the current due time.
  */
 export function idleCheckRetryAt(due: Date, now: Date): Date {
-  const remainingMs = due.getTime() - now.getTime();
+  const remainingMs = Time.fromDate(due).since(Time.fromDate(now)).toMilliseconds();
   const skewMs = remainingMs <= MAX_CLOCK_SKEW_MS ? remainingMs : 0;
-  return new Date(due.getTime() + Math.max(skewMs, CLOCK_SKEW_BUFFER_MS) + CLOCK_SKEW_BUFFER_MS);
+  return Time.fromDate(due)
+    .add(Duration.milliseconds(Math.max(skewMs, CLOCK_SKEW_BUFFER_MS)))
+    .add(Duration.milliseconds(CLOCK_SKEW_BUFFER_MS))
+    .toDate();
 }
 
 /** The moment a quiet period that began at `since` crosses `afterMinutes`. */
@@ -122,5 +131,5 @@ export function idleCheckDueAt(
   afterMinutes: number,
   activitySeq: number,
 ): SessionIdleDue {
-  return { at: new Date(since.getTime() + afterMinutes * 60_000), activitySeq };
+  return { at: Time.fromDate(since).add(Duration.minutes(afterMinutes)).toDate(), activitySeq };
 }

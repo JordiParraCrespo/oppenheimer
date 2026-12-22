@@ -2,7 +2,10 @@ import { Injectable, Optional } from '@nestjs/common';
 import { CacheService } from '@oppenheimer/backend-cache';
 import { UpstreamLimiter } from '@oppenheimer/backend-core';
 import { TRANSCRIPTION_MODELS, voiceModelFor } from '@oppenheimer/shared';
-import { VoiceErrors } from '../domain/voice.errors';
+import {
+  VoiceRateLimitedError,
+  VoiceSynthesisRateLimitedError,
+} from '../application/voice-errors.factory';
 import {
   exchangeSpeech,
   exchangeSynthesis,
@@ -45,13 +48,13 @@ export class ElevenlabsSpeechGateway implements ElevenlabsSpeechPort {
   constructor(@Optional() cache?: CacheService) {
     this.hearing = new UpstreamLimiter(
       'ElevenLabs speech-to-text',
-      VoiceErrors.RATE_LIMITED,
+      VoiceRateLimitedError,
       cache,
       HEAR_LIMITS,
     );
     this.speaking = new UpstreamLimiter(
       'ElevenLabs text-to-speech',
-      VoiceErrors.SYNTHESIS_RATE_LIMITED,
+      VoiceSynthesisRateLimitedError,
       cache,
       SPEAK_LIMITS,
     );

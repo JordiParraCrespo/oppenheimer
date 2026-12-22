@@ -1,4 +1,4 @@
-import type { SessionEntity } from '@oppenheimer/frontend-consumer';
+import { sessionCheckout, sessionEntity } from '@oppenheimer/frontend-consumer/testing';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SessionProvisioning } from '../sections/session-provisioning';
@@ -47,20 +47,19 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   }),
 }));
 
-const SESSION = {
-  id: 's-1',
-  hostId: 'h-1',
-  lifecycle: 'failed',
-  agent: 'codex',
-  slug: 'oppenheimer',
-  scopeLabel: 'acme-labs/oppenheimer',
-  isHostOffline: false,
-  isFolder: false,
-  isCloud: true,
-  folderPath: null,
-  cwdCheckout: null,
-  createdAt: new Date(),
-} as unknown as SessionEntity;
+const cloudSession = (overrides: Parameters<typeof sessionEntity>[0] = {}) =>
+  sessionEntity({
+    id: 's-1',
+    hostId: 'h-1',
+    lifecycle: 'failed',
+    agent: 'codex',
+    slug: 'oppenheimer',
+    place: 'cloud',
+    checkouts: [sessionCheckout({ repositoryFullName: 'acme-labs/oppenheimer' })],
+    createdAt: new Date(),
+    ...overrides,
+  });
+const SESSION = cloudSession();
 
 afterEach(() => {
   steps = [];
@@ -109,14 +108,7 @@ describe('SessionProvisioning after a failed Codex cloud start', () => {
     ];
     render(
       <SessionProvisioning
-        session={
-          {
-            ...SESSION,
-            lifecycle: 'starting',
-            agent: 'antigravity',
-            isCloud: true,
-          } as unknown as SessionEntity
-        }
+        session={cloudSession({ lifecycle: 'starting', agent: 'antigravity' })}
       />,
     );
 

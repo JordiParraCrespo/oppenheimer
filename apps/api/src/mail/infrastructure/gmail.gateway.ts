@@ -7,7 +7,7 @@ import {
   UpstreamLimiter,
   upstreamRateLimitOf,
 } from '@oppenheimer/backend-core';
-import { MailErrors } from '../domain/mail.errors';
+import { MailGmailRateLimitedError } from '../application/mail-errors.factory';
 import {
   accountOfIdToken,
   draftOf,
@@ -119,7 +119,7 @@ export class GmailGateway implements GmailProviderPort {
     this.google = new GoogleOAuthClient(configService, {
       configPrefix: 'mail',
       redirectPath: '/settings/mail/google',
-      limiter: new UpstreamLimiter('Gmail', MailErrors.GMAIL_RATE_LIMITED, cache, LIMITS),
+      limiter: new UpstreamLimiter('Gmail', MailGmailRateLimitedError, cache, LIMITS),
       timeoutMs: TIMEOUT_MS,
       unreachableMessage: 'Gmail unreachable',
       errors: {

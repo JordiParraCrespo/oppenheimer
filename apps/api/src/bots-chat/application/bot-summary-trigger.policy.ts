@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { loggedError } from '@oppenheimer/backend-core';
 import {
   BOT_CONVERSATION_SUMMARY_REPOSITORY,
   BOT_MESSAGE_REPOSITORY,
@@ -43,7 +44,7 @@ export class BotSummaryTriggerPolicy {
       this.logger.warn({
         message: 'Could not decide whether a bot conversation needs summarizing',
         turnId: turn.id,
-        error: error instanceof Error ? error.message : String(error),
+        error: loggedError(error),
       });
       return false;
     }

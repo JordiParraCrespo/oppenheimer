@@ -1,16 +1,16 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Duration, loggedError, Time } from '@oppenheimer/backend-core';
 import { MAIL_SENDS_PER_DAY } from '@oppenheimer/shared';
 import { GmailCallResolver } from '../../application/gmail-call.resolver';
 import { MailComposeResolver } from '../../application/mail-compose.resolver';
+import { MailGmailNotConnectedError } from '../../application/mail-errors.factory';
 import {
   scheduledMailFailedLog,
   scheduledMailOverCapLog,
 } from '../../application/scheduled-mail-log.factory';
 import type { MailSendRepositoryPort } from '../../database/mail-send.repository.port';
-import { MailErrors } from '../../domain/mail.errors';
 import type { MailSendEntity } from '../../domain/mail-send.entity';
 import { dayBefore } from '../../domain/mail-send.policy';
 import { MAIL_SEND_REPOSITORY } from '../../mail.di-tokens';
@@ -41,14 +41,17 @@ export class SendDueMailCommandHandler implements ICommandHandler<SendDueMailCom
   ) {}
 
   async execute({ now }: SendDueMailCommand): Promise<number> {
-    const started = Date.now();
+    const started = Time.now();
     let sent = 0;
     let due: MailSendEntity[];
     // Batch after batch while the tick has time: a busy minute still goes within it.
     do {
       due = await this.sends.findDue(now, DUE_PER_BATCH);
       for (const send of due) sent += await this.sendOne(send, now);
-    } while (due.length === DUE_PER_BATCH && Date.now() - started <= TICK_BUDGET_MS);
+    } while (
+      due.length === DUE_PER_BATCH &&
+      Time.now().since(started).compareTo(Duration.milliseconds(TICK_BUDGET_MS)) <= 0
+    );
     return sent;
   }
 
@@ -72,7 +75,7 @@ export class SendDueMailCommandHandler implements ICommandHandler<SendDueMailCom
         scheduledMailFailedLog({
           sendId: send.id,
           code: error instanceof AppError ? error.code : undefined,
-          error: error instanceof Error ? error.message : String(error),
+          error: loggedError(error),
         }),
       );
       return 0;
@@ -82,7 +85,7 @@ export class SendDueMailCommandHandler implements ICommandHandler<SendDueMailCom
   private async deliver(send: MailSendEntity): Promise<void> {
     const plan = send.plan;
     if (!plan || !send.connectionId) {
-      throw new AppError(MailErrors.GMAIL_NOT_CONNECTED, {
+      throw new MailGmailNotConnectedError({
         detail: 'The account it was to go from is gone',
       });
     }

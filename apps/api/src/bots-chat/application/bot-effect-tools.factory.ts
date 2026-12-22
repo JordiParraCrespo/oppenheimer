@@ -5,7 +5,7 @@ import {
   CHAT_EFFECTS,
   chatEffectSequence,
 } from '@oppenheimer/shared';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { EFFECT_SEQUENCES_PER_TURN, EFFECTS_PER_TURN } from '../domain/bot-effect.policy';
 import { NOT_ON_A_GITHUB_ASK } from '../domain/bot-github-ask.policy';
 import { promptText } from '../domain/bot-prompt-text.policy';

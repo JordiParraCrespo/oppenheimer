@@ -1,31 +1,33 @@
+import { emptyScope } from '@oppenheimer/backend-authz';
+import { queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { workspaceLookupFake } from '../../../organizations/__tests__/organizations-ports.spec-support';
+import { botOf } from '../../__tests__/bot-entities.spec-support';
+import { botOwnerScopeResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import 'reflect-metadata';
-import type { QueryBus } from '@nestjs/cqrs';
 import { describe, expect, it, vi } from 'vitest';
 import { botPageOf } from '../../../bots/__tests__/bot-page.spec-support';
 import { BOTS_READ_MAX } from '../../../bots/domain/bot-list.policy';
 import type { FindBotsQuery } from '../../../bots/queries/find-bots/find-bots.query';
-import type { WorkspaceLookupPort } from '../../../organizations/application/workspace-lookup.port';
 import { BotGithubAskResolver, type GithubAskOwner } from '../bot-github-ask.resolver';
-import type { BotOwnerScopeResolver } from '../bot-owner-scope.resolver';
 
-const owner: GithubAskOwner = { userId: 'owner-1', scope: {} as never, login: 'octocat' };
+const owner: GithubAskOwner = {
+  userId: 'owner-1',
+  scope: emptyScope('owner-1', 'org-1'),
+  login: 'octocat',
+};
 
 /** The owner's bots: a thousand before the one asked, and one of someone else's of its name. */
 const bots = [
-  ...Array.from({ length: BOTS_READ_MAX }, (_, at) => ({
-    id: `filler-${at}`,
-    name: `Filler ${at}`,
-    createdByUserId: 'owner-1',
-  })),
-  { id: 'feynman', name: 'Feynman', createdByUserId: 'owner-1' },
-  { id: 'theirs', name: 'Feynman', createdByUserId: 'someone-else' },
+  ...Array.from({ length: BOTS_READ_MAX }, (_, at) =>
+    botOf({ id: `filler-${at}`, name: `Filler ${at}` }),
+  ),
+  botOf({ id: 'feynman', name: 'Feynman' }),
+  botOf({ id: 'theirs', name: 'Feynman', createdByUserId: 'someone-else' }),
 ];
 
 function resolver() {
-  const queryBus = {
-    execute: vi.fn(async (query: FindBotsQuery) => botPageOf(bots, query)),
-  } as unknown as QueryBus;
-  return new BotGithubAskResolver({} as WorkspaceLookupPort, {} as BotOwnerScopeResolver, queryBus);
+  const queryBus = queryBusFake(vi.fn(async (query: FindBotsQuery) => botPageOf(bots, query)));
+  return new BotGithubAskResolver(workspaceLookupFake(), botOwnerScopeResolverFake(), queryBus);
 }
 
 describe('BotGithubAskResolver.botsAsked', () => {

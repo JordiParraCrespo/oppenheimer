@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { z } from 'zod/v4';
+import { Duration } from '@oppenheimer/backend-core';
+import { z } from 'zod';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import {
   SUBAGENT_CALLS_PER_TURN,
@@ -36,7 +37,9 @@ export class BotSubagentToolsFactory implements BotToolArea {
         scope: 'bots:write',
         description: promptText('web/tools-subagents.delegate', {
           subagentTasksMax: String(SUBAGENT_TASKS_MAX),
-          subagentTimeLimitSeconds: String(SUBAGENT_TIME_LIMIT_MS / 1_000),
+          subagentTimeLimitSeconds: String(
+            Duration.milliseconds(SUBAGENT_TIME_LIMIT_MS).toSeconds(),
+          ),
           subagentConcurrency: String(SUBAGENT_CONCURRENCY),
           subagentCallsPerTurn: String(SUBAGENT_CALLS_PER_TURN),
         }),

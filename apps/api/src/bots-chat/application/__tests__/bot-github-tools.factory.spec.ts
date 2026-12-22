@@ -1,6 +1,6 @@
-import type { QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { FindInstallationsQuery } from '../../../github/queries/find-installations/find-installations.query';
 import { ListInstallationRepositoriesQuery } from '../../../github/queries/list-installation-repositories/list-installation-repositories.query';
 import { FindPullRequestQuery } from '../../../pull-requests/queries/find-pull-request/find-pull-request.query';
@@ -45,7 +45,7 @@ const installation = (id: string, accountLogin: string, isUsable: boolean) => ({
 
 function setup(answer: (query: unknown) => unknown) {
   const queryBus = { execute: vi.fn(async (query: unknown) => answer(query)) };
-  const factory = new BotGithubToolsFactory(queryBus as unknown as QueryBus);
+  const factory = new BotGithubToolsFactory(queryBusFake(queryBus.execute));
   const call = (name: string, input: unknown) => {
     const found = factory.definitions().find((definition) => definition.name === name);
     if (!found) throw new Error(`no tool ${name}`);

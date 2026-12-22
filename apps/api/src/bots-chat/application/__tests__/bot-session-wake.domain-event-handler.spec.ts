@@ -4,7 +4,8 @@
  * session to wake; a task merely starting or working asks none. What each wake
  * then does is `wake-subscribed-bot.command-handler.spec.ts`.
  */
-import type { CommandBus } from '@nestjs/cqrs';
+import { commandBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { botSubscriptionRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
 import { WakeOnAgentNoticeCommand } from '../../commands/wake-on-agent-notice/wake-on-agent-notice.command';
 import { WakeSubscribedBotCommand } from '../../commands/wake-subscribed-bot/wake-subscribed-bot.command';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
@@ -16,8 +17,8 @@ function setup(ids: string[]) {
   };
   const commands = { execute: vi.fn(async () => undefined) };
   const handler = new BotSessionWakeDomainEventHandler(
-    subscriptions as unknown as BotSubscriptionRepositoryPort,
-    commands as unknown as CommandBus,
+    botSubscriptionRepositoryFake(subscriptions),
+    commandBusFake(commands.execute),
   );
   return { subscriptions, commands, handler };
 }

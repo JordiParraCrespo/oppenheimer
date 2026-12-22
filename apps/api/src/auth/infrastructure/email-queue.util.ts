@@ -1,8 +1,10 @@
 import { Logger } from '@nestjs/common';
+import { loggedError } from '@oppenheimer/backend-core';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { Queue } from 'bullmq';
 import { EMAIL_JOB_OPTIONS } from '../../config/queue-options.config';
 import { redisConfigFromEnv, redisConnectionOptions } from '../../config/redis.config';
+import { authFaultLog, emailNotEnqueuedLog } from './auth-log.util';
 
 /**
  * BullMQ queue the Better Auth instance enqueues transactional emails on,
@@ -27,7 +29,7 @@ export const emailQueue = new Queue(QUEUE_NAMES.EMAIL, {
 // and would take the process down. The queue reconnects on its own, so log and
 // carry on.
 emailQueue.on('error', (error: Error) => {
-  new Logger('EmailQueue').warn(`Redis connection error: ${error.message}`);
+  new Logger('EmailQueue').warn(authFaultLog('Redis connection error', loggedError(error)));
 });
 
 /**
@@ -45,7 +47,8 @@ export async function enqueueEmailBestEffort(
   try {
     await emailQueue.add(name, data);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    new Logger('EmailQueue').warn(`Could not enqueue "${name}" email: ${message}`);
+    new Logger('EmailQueue').warn(
+      emailNotEnqueuedLog({ jobName: name, error: loggedError(error) }),
+    );
   }
 }

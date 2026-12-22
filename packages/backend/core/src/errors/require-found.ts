@@ -1,4 +1,5 @@
-import { AppError, type AppErrorOptions, type ErrorDefinition } from './app.error';
+import type { AppErrorOptions } from './app.error';
+import { type AppErrorSource, appErrorOf } from './named-error-class';
 
 /**
  * What `requireFound` accepts: an `Option` from `oxide.ts`, typed by its shape
@@ -10,20 +11,23 @@ export interface Maybe<T> {
 }
 
 /**
- * The value a lookup found, or the catalog error for its absence:
+ * The value a lookup found, or the error for its absence: the named class of a
+ * catalog entry, or the entry itself, raised as a plain `AppError`, when the
+ * entry belongs to another module and so has no class here:
  *
  * ```ts
- * const automation = requireFound(found, AutomationErrors.NOT_FOUND);
+ * const automation = requireFound(found, AutomationNotFoundError);
+ * const user = requireFound(foundUser, UserErrors.NOT_FOUND);
  * ```
  *
- * It throws an `AppError` built from exactly what it is given, so the problem
- * document is the one a hand-written `if (found.isNone()) throw …` produced.
+ * The error is built from exactly what it is given, so the problem document is
+ * the one a hand-written `if (found.isNone()) throw …` produced.
  */
 export function requireFound<T>(
   found: Maybe<T>,
-  error: ErrorDefinition,
+  error: AppErrorSource,
   options?: AppErrorOptions,
 ): T {
-  if (found.isNone()) throw new AppError(error, options);
+  if (found.isNone()) throw appErrorOf(error, options);
   return found.unwrap();
 }

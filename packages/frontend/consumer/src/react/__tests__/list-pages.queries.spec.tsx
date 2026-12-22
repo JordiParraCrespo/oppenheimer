@@ -48,14 +48,13 @@ const routinePage = (ids: string[], page: number, pages: number) => ({
   pages,
 });
 
-const repository = (githubRepoId: number) =>
-  ({
-    installationId: 'i-1',
-    githubRepoId,
-    fullName: `acme/repo-${githubRepoId}`,
-    isPrivate: false,
-    watching: true,
-  }) as WatchedRepository;
+const repository = (githubRepoId: number): WatchedRepository => ({
+  installationId: 'i-1',
+  githubRepoId,
+  fullName: `acme/repo-${githubRepoId}`,
+  isPrivate: false,
+  watching: true,
+});
 const repositoryPage = (ids: number[], page: number, total: number): RepositoryPage => ({
   items: ids.map(repository),
   total,

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
+import { z } from 'zod';
 import {
   type CredentialApi,
   credentialFlows,
@@ -47,11 +48,9 @@ describe('API tokens & scopes (integration)', () => {
     });
 
     expect(created.status).toBe(201);
-    return created.body as unknown as {
-      id: string;
-      token: string;
-      scopes: string[];
-    };
+    return z
+      .object({ id: z.string(), token: z.string(), scopes: z.array(z.string()) })
+      .parse(created.body);
   }
 
   /** Give the owner a role carrying these permissions, replacing any previous. */
@@ -191,7 +190,7 @@ describe('API tokens & scopes (integration)', () => {
       expect(created.token).toMatch(/^oppenheimer_pat_/);
 
       const listed = await call('/api/v1/tokens', { token: user.sessionToken });
-      const tokens = listed.body as unknown as Record<string, unknown>[];
+      const tokens = z.array(z.record(z.string(), z.unknown())).parse(listed.body);
       const mine = tokens.find((token) => token.id === created.id);
 
       expect(mine).toBeDefined();
@@ -648,7 +647,10 @@ describe('API tokens & scopes (integration)', () => {
 
       expect(listed.status).toBe(200);
       expect(Array.isArray(listed.body)).toBe(true);
-      const ids = (listed.body as unknown as { id: string }[]).map((token) => token.id);
+      const ids = z
+        .array(z.object({ id: z.string() }))
+        .parse(listed.body)
+        .map((token) => token.id);
       expect(ids).toEqual([...tied.slice(0, 50).map((row) => row.id), usable]);
       expect(ids).not.toContain(tied[50].id);
       expect(ids).not.toContain(oldestSpent);

@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { AppError } from '@oppenheimer/backend-core';
-import { MailErrors } from '../domain/mail.errors';
+import { Duration, Time } from '@oppenheimer/backend-core';
+import { MailGmailStateRejectedError } from './mail-errors.factory';
 
 const STATE_PREFIX = 'mail:gmail-state:';
 /** Long enough to read Google's consent screen; single use is the real control. */
@@ -30,14 +30,14 @@ export class GmailConnectStateResolver {
       { userId, organizationId },
       STATE_TTL_SECONDS,
     );
-    if (!stored) throw new AppError(MailErrors.GMAIL_STATE_REJECTED);
-    return { state, expiresAt: new Date(Date.now() + STATE_TTL_SECONDS * 1000) };
+    if (!stored) throw new MailGmailStateRejectedError();
+    return { state, expiresAt: Time.now().add(Duration.seconds(STATE_TTL_SECONDS)).toDate() };
   }
 
   async redeem(state: string, userId: string, organizationId: string): Promise<void> {
     const claim = await this.cache.take<ConnectState>(`${STATE_PREFIX}${state}`);
     if (!claim || claim.userId !== userId || claim.organizationId !== organizationId) {
-      throw new AppError(MailErrors.GMAIL_STATE_REJECTED);
+      throw new MailGmailStateRejectedError();
     }
   }
 }

@@ -2,8 +2,13 @@ import { setImmediate as settled } from 'node:timers/promises';
 import { Logger } from '@nestjs/common';
 import type { TelegramInbound } from '@oppenheimer/shared/protocol';
 import { Some } from 'oxide.ts';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
+import {
+  telegramAccountRepositoryFake,
+  telegramDeviceFake,
+  telegramMessageRepositoryFake,
+} from '../../../__tests__/telegram-ports.spec-support';
 import { TelegramAnswerResolver } from '../../../application/telegram-answer.resolver';
-import type { TelegramDevicePort } from '../../../application/telegram-device.port';
 import { TelegramReplyResolver } from '../../../application/telegram-reply.resolver';
 import type { TelegramAccountRepositoryPort } from '../../../database/telegram-account.repository.port';
 import type { TelegramMessageRepositoryPort } from '../../../database/telegram-message.repository.port';
@@ -23,20 +28,11 @@ import { ReceiveTelegramMessagesCommandHandler } from '../receive-telegram-messa
  * not expect; what each message comes to is the answer resolver's spec.
  */
 
-const strays: string[] = [];
+const guarded = watchUnexpectedCalls();
 
 afterEach(() => {
   vi.restoreAllMocks();
-  const seen = strays.splice(0);
-  expect(seen, 'calls no case expected').toEqual([]);
 });
-
-function unexpected(call: string): () => never {
-  return () => {
-    strays.push(call);
-    throw new Error(`Unexpected call: ${call}`);
-  };
-}
 
 const HOST = 'host-1';
 
@@ -49,47 +45,29 @@ function account(): TelegramAccountEntity {
   });
 }
 
-function accounts(linked: TelegramAccountEntity): TelegramAccountRepositoryPort {
-  return {
-    findAllOwn: unexpected('accounts.findAllOwn'),
-    findOwnById: unexpected('accounts.findOwnById'),
-    findByHostForSystem: vi.fn<TelegramAccountRepositoryPort['findByHostForSystem']>(async () =>
-      Some(linked),
-    ),
-    findByIdForSystem: unexpected('accounts.findByIdForSystem'),
-    insert: unexpected('accounts.insert'),
-    save: unexpected('accounts.save'),
-    saveAnswering: unexpected('accounts.saveAnswering'),
-    saveOwnerLink: unexpected('accounts.saveOwnerLink'),
-    delete: unexpected('accounts.delete'),
-    saveOwner: unexpected('accounts.saveOwner'),
-  };
+function accounts(linked: TelegramAccountEntity) {
+  return guarded(
+    telegramAccountRepositoryFake({
+      findByHostForSystem: vi.fn<TelegramAccountRepositoryPort['findByHostForSystem']>(async () =>
+        Some(linked),
+      ),
+    }),
+  );
 }
 
-function messages(): TelegramMessageRepositoryPort {
-  return {
-    insertMany: vi.fn<TelegramMessageRepositoryPort['insertMany']>(
-      async (drafts: readonly TelegramMessageDraft[]) => [...drafts],
-    ),
-    wroteInChatSince: unexpected('messages.wroteInChatSince'),
-    recordBotSend: unexpected('messages.recordBotSend'),
-    pruneBefore: vi.fn<TelegramMessageRepositoryPort['pruneBefore']>(async () => 0),
-    pruneBeyond: vi.fn<TelegramMessageRepositoryPort['pruneBeyond']>(async () => 0),
-    findChats: unexpected('messages.findChats'),
-    findChat: unexpected('messages.findChat'),
-    findInChat: unexpected('messages.findInChat'),
-    search: unexpected('messages.search'),
-    findByExternalId: unexpected('messages.findByExternalId'),
-    countBotSendsSince: unexpected('messages.countBotSendsSince'),
-  };
+function messages() {
+  return guarded(
+    telegramMessageRepositoryFake({
+      insertMany: vi.fn<TelegramMessageRepositoryPort['insertMany']>(
+        async (drafts: readonly TelegramMessageDraft[]) => [...drafts],
+      ),
+      pruneBefore: vi.fn<TelegramMessageRepositoryPort['pruneBefore']>(async () => 0),
+      pruneBeyond: vi.fn<TelegramMessageRepositoryPort['pruneBeyond']>(async () => 0),
+    }),
+  );
 }
 
-const device: TelegramDevicePort = {
-  reach: unexpected('device.reach'),
-  link: unexpected('device.link'),
-  unlink: unexpected('device.unlink'),
-  send: unexpected('device.send'),
-};
+const device = () => guarded(telegramDeviceFake());
 
 /** The intake over offline doubles, with what answering comes to set by the case. */
 function setup(answered: () => Promise<void>) {
@@ -100,7 +78,7 @@ function setup(answered: () => Promise<void>) {
   const answers = new TelegramAnswerResolver(
     accountRows,
     messageRows,
-    new TelegramReplyResolver(device, messageRows, mapper),
+    new TelegramReplyResolver(device(), messageRows, mapper),
   );
   vi.spyOn(answers, 'decide').mockResolvedValue(new Map());
   vi.spyOn(answers, 'quoted').mockResolvedValue(new Map());

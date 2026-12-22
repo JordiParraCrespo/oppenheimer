@@ -43,10 +43,9 @@ function edit(caseId, file, anchor, replacement) {
 const p12 = api('hosts/commands/rename-host/rename-host.command-handler.ts');
 const p12Edits = [
   [`import { Inject } from '@nestjs/common';`, `import { Inject, NotFoundException } from '@nestjs/common';`],
-  [`import { AppError } from '@oppenheimer/backend-core';\n`, ''],
-  [`import { HostErrors } from '../../domain/hosts.errors';\n`, ''],
+  [`import { HostNotFoundError } from '../../application/host-errors.factory';\n`, ''],
   [
-    `throw new AppError(HostErrors.NOT_FOUND, { detail: \`No host with id \${command.hostId}\` });`,
+    `throw new HostNotFoundError({ detail: \`No host with id \${command.hostId}\` });`,
     `throw new NotFoundException(\`No host with id \${command.hostId}\`);`,
   ],
 ];
@@ -85,8 +84,10 @@ edit(
 edit(
   'P1',
   api('users/commands/update-user/update-user.command-handler.ts'),
-  `import { UserErrors } from '../../domain/user.errors';`,
-  `import type { UserEntity } from '../../domain/user.entity';
+  `import { UserNotFoundError } from '../../application/user-errors.factory';
+import type { UserRepositoryPort } from '../../database/user.repository.port';`,
+  `import type { UserRepositoryPort } from '../../database/user.repository.port';
+import type { UserEntity } from '../../domain/user.entity';
 import { UserErrors } from '../../domain/user.errors';`,
 );
 
@@ -128,11 +129,11 @@ edit(
 edit(
   'P3',
   api('users/commands/delete-user/delete-user.command-handler.ts'),
-  `    const user = requireFound(found, UserErrors.NOT_FOUND);
+  `    const user = requireFound(found, UserNotFoundError);
 
     if (
       command.confirmation`,
-  `    const user = requireFound(found, UserErrors.NOT_FOUND);
+  `    const user = requireFound(found, UserNotFoundError);
     if (user.role === 'admin') {
       throw new ForbiddenException('Admins cannot be deleted through this endpoint');
     }
@@ -161,8 +162,8 @@ edit(
 edit(
   'P5',
   api('users/queries/find-user-by-id/find-user-by-id.query-handler.ts'),
-  `    return requireFound(found, UserErrors.NOT_FOUND);`,
-  `    const user = requireFound(found, UserErrors.NOT_FOUND);
+  `    return requireFound(found, UserNotFoundError);`,
+  `    const user = requireFound(found, UserNotFoundError);
     // Reading a profile counts as activity: re-activate dormant accounts.
     if (!user.isActive) {
       user.getProps().isActive = true;
@@ -175,7 +176,7 @@ edit(
 edit(
   'P6',
   api('users/commands/update-user/update-user.command-handler.ts'),
-  `    const user = requireFound(found, UserErrors.NOT_FOUND);`,
+  `    const user = requireFound(found, UserNotFoundError);`,
   `    const user = requireFound(found, {
       ...UserErrors.NOT_FOUND,
       message: \`User \${command.userId} not found\`,
@@ -206,10 +207,10 @@ edit(
 edit(
   'P7',
   api('users/commands/delete-user/delete-user.command-handler.ts'),
-  `import { UserErrors } from '../../domain/user.errors';`,
+  `import { USER_REPOSITORY } from '../../user.di-tokens';`,
   `import { EventEmitter2 } from '@nestjs/event-emitter';
 import { UserDeletedDomainEvent } from '../../domain/events/user-deleted.domain-event';
-import { UserErrors } from '../../domain/user.errors';`,
+import { USER_REPOSITORY } from '../../user.di-tokens';`,
 );
 
 // P8 mechanical (domain-stays-pure): a value object throws a Nest exception.

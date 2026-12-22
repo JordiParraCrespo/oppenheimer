@@ -16,6 +16,8 @@ import {
 import type { GithubEventType } from '../automations/catalog.js';
 import { isValidTimeZone } from '../automations/schedule.js';
 import { PAGINATION } from '../constants/index.js';
+import { Duration } from '../time/index.js';
+import { instantSchema, uuidSchema } from './scalars.js';
 import { PLAN_TASK_CHANGE_KINDS, type PlanTaskEventKind, type TaskStatus } from './task.schema.js';
 
 /**
@@ -134,7 +136,7 @@ export const BOT_MEMORY_LOG_IN_PROMPT_CHARS = 2_000;
  */
 export const BOT_DREAM_FACTS_MIN = 8;
 export const BOT_DREAM_WRITES_MIN = 10;
-export const BOT_DREAM_INTERVAL_MS = 24 * 60 * 60 * 1000;
+export const BOT_DREAM_INTERVAL_MS = Duration.days(1).toMilliseconds();
 /** The longest note a dream leaves on what it changed. */
 export const BOT_DREAM_NOTE_MAX = 300;
 
@@ -545,8 +547,8 @@ export const createBotSchema = z.object({
   name: botNameSchema.optional(),
   description: botDescriptionSchema.optional(),
   avatarColor: botAvatarColorSchema.optional(),
-  groupId: z.string().uuid().nullable().optional(),
-  homeHostId: z.string().uuid().nullable().optional(),
+  groupId: uuidSchema.nullable().optional(),
+  homeHostId: uuidSchema.nullable().optional(),
   /**
    * Unless named, the workspace's default provider (Settings → Model providers),
    * else the one it stored a key for first, else Anthropic. The model is then
@@ -598,9 +600,9 @@ export const updateBotSchema = z.object({
   avatarColor: botAvatarColorSchema.optional(),
   /** The face it wears; `null` goes back to the one its id draws. */
   avatarFace: botFaceSchema.nullable().optional(),
-  groupId: z.string().uuid().nullable().optional(),
+  groupId: uuidSchema.nullable().optional(),
   position: positionSchema.optional(),
-  homeHostId: z.string().uuid().nullable().optional(),
+  homeHostId: uuidSchema.nullable().optional(),
   /** Who answers the bot. A change of provider resets the model to that provider's default. */
   provider: botProviderSchema.optional(),
   /** A model id the provider's catalog lists; `null` is the provider's default. */
@@ -651,7 +653,7 @@ export type UpdateBotDocumentDto = z.infer<typeof updateBotDocumentSchema>;
  */
 export const findBotDocumentRevisionsSchema = z.object({
   limit: z.coerce
-    .number()
+    .number<number>()
     .int()
     .min(1)
     .max(BOT_REVISIONS_PAGE_MAX)
@@ -690,7 +692,7 @@ export const BOT_TURN_STATUSES = ['queued', 'running', 'completed', 'cancelled',
 export type BotTurnStatus = (typeof BOT_TURN_STATUSES)[number];
 
 /** How long a turn's model may send nothing, while none of its tools runs, before the turn fails `stalled`. */
-export const BOT_TURN_IDLE_LIMIT_MS = 5 * 60_000;
+export const BOT_TURN_IDLE_LIMIT_MS = Duration.minutes(5).toMilliseconds();
 
 /**
  * Why a failed turn failed, as a kind the chat can act on: whether sending it
@@ -1193,7 +1195,7 @@ export const BOT_FOLLOW_UPS_PAGE_MAX = 50;
 export const findBotFollowUpsSchema = z.object({
   status: z.enum(BOT_FOLLOW_UP_STATUSES).optional(),
   limit: z.coerce
-    .number()
+    .number<number>()
     .int()
     .min(1)
     .max(BOT_FOLLOW_UPS_PAGE_MAX)
@@ -1493,7 +1495,7 @@ export const botSubagentProgressSchema = z.object({
   state: z.enum(BOT_SUBAGENT_PROGRESS_STATES),
   toolCalls: z.array(z.string()),
   /** Null while it waits for a slot. */
-  startedAt: z.string().datetime().nullable(),
+  startedAt: instantSchema.nullable(),
   /** Null until it has ended. */
   durationMs: z.number().int().nonnegative().nullable(),
 });
@@ -1622,7 +1624,7 @@ export interface BotAttachment {
 export const sendBotMessageSchema = z
   .object({
     content: z.string().trim().max(BOT_MESSAGE_MAX).default(''),
-    attachmentIds: z.array(z.string().uuid()).max(BOT_MESSAGE_IMAGES_MAX).default([]),
+    attachmentIds: z.array(uuidSchema).max(BOT_MESSAGE_IMAGES_MAX).default([]),
     /**
      * The sender's IANA time zone, from their browser. The turn tells the bot
      * the time there, so "tomorrow at 9" means the sender's 9. UTC when absent.
@@ -1652,13 +1654,13 @@ export type SendBotMessageDto = z.infer<typeof sendBotMessageSchema>;
  */
 export const findBotConversationSchema = z.object({
   limit: z.coerce
-    .number()
+    .number<number>()
     .int()
     .min(1)
     .max(BOT_CONVERSATION_PAGE_MAX)
     .default(BOT_CONVERSATION_PAGE_DEFAULT),
   /** A message of the chat, the oldest the reader holds: the page ends just before it. */
-  before: z.string().uuid().optional(),
+  before: uuidSchema.optional(),
 });
 export type FindBotConversationDto = z.infer<typeof findBotConversationSchema>;
 
@@ -1958,7 +1960,7 @@ function isFormNumber(text: string): boolean {
  * within its bounds, an option it lists, an address, a day. The API decides
  * again on what is sent; this is what lets the form say so before.
  */
-function formFieldInputSchema(field: BotFormField): z.ZodType<string, z.ZodTypeDef, string> {
+function formFieldInputSchema(field: BotFormField): z.ZodType<string, string> {
   const base = z.string().trim();
   const filled = field.required ? base.min(1) : base;
   switch (field.kind) {
@@ -1995,7 +1997,7 @@ function formFieldInputSchema(field: BotFormField): z.ZodType<string, z.ZodTypeD
 /** A form's inputs as the person fills them: one entry of words per field id. */
 export function botFormInputSchema(
   spec: BotFormSpec,
-): z.ZodObject<Record<string, z.ZodType<string, z.ZodTypeDef, string>>> {
+): z.ZodObject<Record<string, z.ZodType<string, string>>> {
   return z.object(
     Object.fromEntries(spec.fields.map((field) => [field.id, formFieldInputSchema(field)])),
   );
@@ -2105,7 +2107,12 @@ export const BOT_APPROVALS_PAGE_MAX = 50;
  */
 export const findBotApprovalsSchema = z.object({
   status: z.enum(BOT_APPROVAL_STATUSES).optional(),
-  limit: z.coerce.number().int().min(1).max(BOT_APPROVALS_PAGE_MAX).default(BOT_APPROVALS_PAGE_MAX),
+  limit: z.coerce
+    .number<number>()
+    .int()
+    .min(1)
+    .max(BOT_APPROVALS_PAGE_MAX)
+    .default(BOT_APPROVALS_PAGE_MAX),
   cursor: z.string().min(1).max(512).optional(),
 });
 export type FindBotApprovalsDto = z.infer<typeof findBotApprovalsSchema>;
@@ -2137,12 +2144,12 @@ export const BOT_NOTICE_TEXT_MAX = 500;
 
 /** One bot's latest notice, as the workspace read answers it. */
 export const workspaceBotNoticeSchema = z.object({
-  id: z.string().uuid(),
-  botId: z.string().uuid(),
+  id: uuidSchema,
+  botId: uuidSchema,
   botName: z.string(),
   text: z.string().min(1).max(BOT_NOTICE_TEXT_MAX),
   /** When it came. */
-  at: z.string().datetime(),
+  at: instantSchema,
 });
 export type WorkspaceBotNotice = z.infer<typeof workspaceBotNoticeSchema>;
 
@@ -2261,7 +2268,7 @@ export const PERSON_FACTS_PAGE_DEFAULT = 50;
  */
 export const findPersonFactsSchema = z.object({
   limit: z.coerce
-    .number()
+    .number<number>()
     .int()
     .min(1)
     .max(PERSON_FACTS_PAGE_MAX)
@@ -2313,8 +2320,8 @@ export const listBotsQuerySchema = z.object({
     .transform((value) => value.replaceAll('\u0000', ''))
     .pipe(z.string().trim().max(BOTS_QUERY_MAX))
     .optional(),
-  page: z.coerce.number().int().min(1).max(10_000).default(1),
-  limit: z.coerce.number().int().min(1).max(PAGINATION.MAX_LIMIT).default(BOTS_PAGE_SIZE),
+  page: z.coerce.number<number>().int().min(1).max(10_000).default(1),
+  limit: z.coerce.number<number>().int().min(1).max(PAGINATION.MAX_LIMIT).default(BOTS_PAGE_SIZE),
 });
 
 export type ListBotsQueryDto = z.infer<typeof listBotsQuerySchema>;

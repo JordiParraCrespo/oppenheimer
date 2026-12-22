@@ -1,21 +1,24 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { Scope } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
-import { z } from 'zod/v4';
+import { z } from 'zod';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
+import { botRepositoryFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import type { BotRepositoryPort } from '../../../../bots/database/bot.repository.port';
 import { BotEntity } from '../../../../bots/domain/bot.entity';
 import {
   botApprovalRepositoryFake,
   botStreamFake,
   botTurnRepositoryFake,
-  watchUnexpectedCalls,
 } from '../../../__tests__/bot-chat-ports.spec-support';
+import { botToolboxOver } from '../../../__tests__/bot-toolbox.spec-support';
+import {
+  botOwnerPermissionsResolverFake,
+  botOwnerScopeResolverFake,
+  botPermissionsResolverFake,
+} from '../../../__tests__/bots-chat-collaborators.spec-support';
 import { BotApprovedCallResolver } from '../../../application/bot-approved-call.resolver';
-import type { BotOwnerPermissionsResolver } from '../../../application/bot-owner-permissions.resolver';
-import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
-import { BotPermissionsResolver } from '../../../application/bot-permissions.resolver';
 import { type BotToolArea, defineBotTool } from '../../../application/bot-tool.factory';
-import { BotToolboxFactory } from '../../../application/bot-toolbox.factory';
 import type { BotApprovalEffects } from '../../../database/bot-approval.repository.port';
 import { BotApprovalEntity } from '../../../domain/bot-approval.entity';
 import { NO_PERMISSIONS } from '../../../domain/bot-tool-permission.policy';
@@ -83,6 +86,7 @@ function setup(
     return { content: `Started session for ${input.task}.`, sessionId: SESSION };
   });
   const area: BotToolArea = {
+    group: 'sessions',
     definitions: () => [
       defineBotTool({
         name: 'sessions_start',
@@ -94,17 +98,10 @@ function setup(
       }),
     ],
   };
-  const none: BotToolArea = { definitions: () => [] };
-  // Every other positional area offers nothing, however many the toolbox takes.
-  const areas = Array.from({ length: BotToolboxFactory.length }, (_, i) => (i === 0 ? area : none));
-  const toolbox = new (
-    BotToolboxFactory as unknown as new (
-      ...areas: BotToolArea[]
-    ) => BotToolboxFactory
-  )(...areas);
-  const owners = {
+  const toolbox = botToolboxOver(area);
+  const owners = botOwnerScopeResolverFake({
     resolve: vi.fn(async () => emptyScope(OWNER, 'org-1')),
-  } as unknown as BotOwnerScopeResolver;
+  });
 
   const approvals = watched(
     botApprovalRepositoryFake({
@@ -117,19 +114,19 @@ function setup(
   const stream = watched(botStreamFake({ publish: async () => undefined }));
   const handler = new RunApprovedCallCommandHandler(
     approvals,
-    bots as unknown as BotRepositoryPort,
+    botRepositoryFake(bots),
     turns,
     stream,
     new BotApprovedCallResolver(
       owners,
       toolbox,
-      {
+      botOwnerPermissionsResolverFake({
         // The owner's roles cover the tool: what runs is the scopes' call.
         heldScopes: async () => new Set<Scope>(['sessions:read', 'sessions:write']),
-      } as unknown as BotOwnerPermissionsResolver,
-      {
+      }),
+      botPermissionsResolverFake({
         forBot: async () => NO_PERMISSIONS,
-      } as unknown as BotPermissionsResolver,
+      }),
     ),
   );
   const execute = () =>

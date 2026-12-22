@@ -10,6 +10,7 @@ import { BOT_REPOSITORY, TURN_CREDENTIALS } from '../../bots/bots.di-tokens';
 import type { BotRepositoryPort } from '../../bots/database/bot.repository.port';
 import type { BotEntity } from '../../bots/domain/bot.entity';
 import { BotErrors } from '../../bots/domain/bots.errors';
+import { BotsChatNotFoundError } from './bots-chat-errors.factory';
 
 /** What a call for a bot runs on: a provider, a model, and the credential its provider takes. */
 export type BotModelTarget = Pick<
@@ -35,7 +36,7 @@ export class BotModelAccessResolver {
   /** The workspace's bot; `BOTS_001` when it is gone or another workspace's. */
   async bot(organizationId: string, botId: string): Promise<BotEntity> {
     const found = await this.bots.findForTurn(organizationId, botId);
-    return requireFound(found, BotErrors.NOT_FOUND);
+    return requireFound(found, BotsChatNotFoundError);
   }
 
   /** The workspace's bot, or null when it is gone or another workspace's. */

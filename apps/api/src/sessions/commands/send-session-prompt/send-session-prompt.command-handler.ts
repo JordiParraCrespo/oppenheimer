@@ -1,6 +1,12 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import { CloudFollowUpResolver } from '../../application/cloud-follow-up.resolver';
+import {
+  SessionAgentNotAtPromptError,
+  SessionAlreadyResolvedError,
+  SessionCloudFollowUpNotLauncherError,
+  SessionHostOfflineError,
+  sessionErrorOf,
+} from '../../application/session-errors.factory';
 import { requireOnHost, SessionLoaderResolver } from '../../application/session-loader.resolver';
 import {
   SessionPromptTyperResolver,
@@ -8,7 +14,6 @@ import {
 } from '../../application/session-prompt-typer.resolver';
 import type { SessionCloudRunEntity } from '../../domain/session-cloud-run.entity';
 import type { SessionCommandResult } from '../../domain/session-command.types';
-import { SessionErrors } from '../../domain/sessions.errors';
 import type { WorkSessionEntity } from '../../domain/work-session.entity';
 import { SendSessionPromptCommand } from './send-session-prompt.command';
 
@@ -51,7 +56,9 @@ export class SendSessionPromptCommandHandler
     const refusal = session.inputRefusal;
     if (refusal) {
       const where = session.vendorUrl ? `; answer it at ${session.vendorUrl}` : '';
-      throw new AppError(refusal, { detail: `Session ${session.slug} cannot take input${where}` });
+      throw sessionErrorOf(refusal, {
+        detail: `Session ${session.slug} cannot take input${where}`,
+      });
     }
     return this.answer(session, await this.typer.type(session, prompt));
   }
@@ -63,12 +70,12 @@ export class SendSessionPromptCommandHandler
     prompt: Parameters<CloudFollowUpResolver['send']>[2],
   ): Promise<TypedPrompt> {
     if (session.isResolved) {
-      throw new AppError(SessionErrors.ALREADY_RESOLVED, {
+      throw new SessionAlreadyResolvedError({
         detail: `Session ${session.slug} is closed`,
       });
     }
     if (command.scope.userId !== session.createdByUserId) {
-      throw new AppError(SessionErrors.CLOUD_FOLLOW_UP_NOT_LAUNCHER, {
+      throw new SessionCloudFollowUpNotLauncherError({
         detail: `Session ${session.slug} runs on its launcher's ${run.provider} key`,
       });
     }
@@ -78,9 +85,9 @@ export class SendSessionPromptCommandHandler
   private answer(session: WorkSessionEntity, typed: TypedPrompt): SessionCommandResult {
     switch (typed.outcome) {
       case 'not-ready':
-        throw new AppError(SessionErrors.AGENT_NOT_AT_PROMPT, { detail: typed.reason });
+        throw new SessionAgentNotAtPromptError({ detail: typed.reason });
       case 'undelivered':
-        throw new AppError(SessionErrors.HOST_OFFLINE, {
+        throw new SessionHostOfflineError({
           detail: 'The prompt was not sent: send it again once the host is online.',
         });
       case 'claimed-before':
