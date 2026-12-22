@@ -33,7 +33,7 @@ import { StartCloudSessionCommand } from './start-cloud-session.command';
  * row, its vendor half and its first entries — the request, the task, and
  * what the vendor said about the run it started — then commit together. A
  * retry with the same `Idempotency-Key` returns the session already there, and
- * one after a launch whose answer was lost asks for the same agent again, so the
+ * the same request after a launch whose answer was lost asks for that agent again, so the
  * vendor never runs the task twice.
  */
 @CommandHandler(StartCloudSessionCommand)
@@ -61,7 +61,12 @@ export class StartCloudSessionCommandHandler
     const project = await this.plan.resolveProject(scope, input);
     const source = await this.plan.cloudSourceOf(scope, input.checkout);
     const owner = { organizationId: scope.organizationId, userId: command.userId };
-    const id = cloudSessionIdOf(owner, command.idempotencyKey);
+    const id = cloudSessionIdOf(owner, command.idempotencyKey, {
+      ...source,
+      provider: input.provider,
+      prompt: input.prompt,
+      model: input.model ?? null,
+    });
     const launched = await this.runs.launch(
       owner,
       input.provider,

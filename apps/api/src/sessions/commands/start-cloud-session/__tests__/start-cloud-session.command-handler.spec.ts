@@ -144,4 +144,30 @@ describe('StartCloudSessionCommandHandler', () => {
     expect(first).toMatch(/^[\da-f]{8}-[\da-f]{4}-8[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/);
     expect(sessions.createIfUnclaimed).not.toHaveBeenCalled();
   });
+
+  // What breaks this: an id from the key alone, so an edited request is answered with the agent doing the first one.
+  it('asks for another agent when the request changed under the same key', async () => {
+    const { handler, runs } = setup(async () => {
+      throw new AppError(CloudAgentErrors.PROVIDER_UNAVAILABLE);
+    });
+    const changes = [
+      {},
+      { prompt: 'Fix the logout redirect loop' },
+      { model: 'composer-2.5' },
+      { model: undefined },
+    ];
+    for (const change of changes) {
+      const edited = new StartCloudSessionCommand({
+        scope: SCOPE,
+        userId: 'user-1',
+        input: { ...INPUT, ...change },
+        idempotencyKey: 'dialog-1',
+        origin: 'person',
+      });
+      await expect(handler.execute(edited)).rejects.toMatchObject({ code: 'CLOUD_AGENTS_006' });
+    }
+
+    const ids = vi.mocked(runs.launch).mock.calls.map(([, , { id }]) => id);
+    expect(new Set(ids).size).toBe(changes.length);
+  });
 });

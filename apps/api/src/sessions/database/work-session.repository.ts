@@ -101,6 +101,16 @@ export class WorkSessionRepository
     const record = this.mapper.toPersistence(session);
 
     const created = await this.outbox.transaction(async (manager) => {
+      // A cloud session's id comes from its key (`cloudSessionIdOf`), so two
+      // requests under one key also share a primary key, which the insert's
+      // conflict target does not name. The second waits here and then reads the
+      // first as taken, instead of failing on the id.
+      if (record.place === 'cloud' && record.idempotencyKey !== null) {
+        await manager.query(
+          `SELECT pg_advisory_xact_lock(hashtext('work_session.create:' || $1 || ':' || $2))`,
+          [record.organizationId, record.idempotencyKey],
+        );
+      }
       // The project is locked **in this transaction**, before the insert, and the
       // archive command takes `FOR UPDATE` on the same row. That is what makes
       // "an archived project holds no unresolved session" true rather than

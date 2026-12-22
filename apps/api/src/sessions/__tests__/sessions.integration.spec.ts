@@ -1599,8 +1599,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       summary: null,
     });
 
-    function cloudSession(report = run()) {
-      const id = randomUUID();
+    function cloudSession(report = run(), id = randomUUID(), idempotencyKey?: string) {
       return WorkSessionEntity.requestCloud({
         id,
         cloudRun: SessionCloudRunEntity.launched(
@@ -1620,6 +1619,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
         createdByUserId: userId,
         slug: mintSessionSlug(),
         agent: 'cursor',
+        idempotencyKey,
       });
     }
 
@@ -1628,6 +1628,22 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
         ...entry,
         source: 'api' as const,
       }));
+
+    it('answers one session to two requests under one key, which share the id it gives them', async () => {
+      // The insert's conflict target is the key's index, so without the lock the
+      // slower request can fail on the primary key instead of reading the first.
+      for (let round = 0; round < 15; round += 1) {
+        const id = randomUUID();
+        const key = `retry:${id}`;
+        const outcomes = await Promise.all(
+          Array.from({ length: 4 }, () =>
+            repository.createIfUnclaimed(cloudSession(run(), id, key), requested()),
+          ),
+        );
+        expect(outcomes.filter((outcome) => outcome.created)).toHaveLength(1);
+        expect(new Set(outcomes.map((outcome) => outcome.session.id))).toEqual(new Set([id]));
+      }
+    });
 
     it("names the bot whose cloud session pushed a branch, by the run's repository", async () => {
       const botId = randomUUID();
