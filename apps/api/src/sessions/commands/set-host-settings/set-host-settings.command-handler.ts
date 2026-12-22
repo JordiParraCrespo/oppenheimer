@@ -1,9 +1,11 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { HostAccessPort } from '../../../hosts/application/host-access.port';
-import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
-import type { HostSettingsOutcome, HostSettingsPort } from '../../application/host-settings.port';
-import { HOST_SETTINGS } from '../../sessions.di-tokens';
+import type {
+  HostSettingsOutcome,
+  HostSettingsPort,
+} from '../../../hosts/application/host-settings.port';
+import { HOST_ACCESS, HOST_SETTINGS } from '../../../hosts/hosts.di-tokens';
 import { SetHostSettingsCommand } from './set-host-settings.command';
 
 /**
