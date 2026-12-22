@@ -1,5 +1,9 @@
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
-import { type BetterAuthFailure, betterAuthInvoker } from '../auth/infrastructure/better-auth.util';
+import {
+  type BetterAuthFailure,
+  betterAuthInvoker,
+  namedCatalogErrors,
+} from '../auth/infrastructure/better-auth.util';
 import { ProfileErrors } from './domain/profile.errors';
 
 /**
@@ -46,4 +50,18 @@ export function mapProfileError({ upstreamCode, status }: BetterAuthFailure): Er
   return fallbackFor(status);
 }
 
-export const invokeProfileApi = betterAuthInvoker(mapProfileError);
+const { classes, raise } = namedCatalogErrors('Profile', ProfileErrors);
+
+/**
+ * The named classes of the `ProfileErrors` entries this module's handlers and avatar
+ * storage raise, the same ones {@link invokeProfileApi} raises. The upload interceptor,
+ * which other modules share, raises the entry it is handed as a plain `AppError`.
+ */
+export const ProfileNotFoundError = classes.NOT_FOUND;
+export const ProfileSessionNotFoundError = classes.SESSION_NOT_FOUND;
+export const ProfileUnsupportedImageTypeError = classes.UNSUPPORTED_IMAGE_TYPE;
+export const ProfileFileTooLargeError = classes.FILE_TOO_LARGE;
+export const ProfileCannotRevokeCurrentSessionError = classes.CANNOT_REVOKE_CURRENT_SESSION;
+export const ProfileEmailUnchangedError = classes.EMAIL_UNCHANGED;
+
+export const invokeProfileApi = betterAuthInvoker(mapProfileError, raise);
