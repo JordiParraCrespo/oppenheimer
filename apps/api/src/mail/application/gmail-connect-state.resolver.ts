@@ -5,8 +5,7 @@ import {
   cacheKey,
   issueSingleUseTicket,
 } from '@oppenheimer/backend-cache';
-import { AppError } from '@oppenheimer/backend-core';
-import { MailErrors } from '../domain/mail.errors';
+import { MailGmailStateRejectedError } from './mail-errors.factory';
 
 /** Long enough to read Google's consent screen; single use is the real control. */
 const STATE_TTL_SECONDS = 900;
@@ -37,14 +36,14 @@ export class GmailConnectStateResolver {
       { userId, organizationId },
       STATE_TTL_SECONDS,
     );
-    if (!issued) throw new AppError(MailErrors.GMAIL_STATE_REJECTED);
+    if (!issued) throw new MailGmailStateRejectedError();
     return { state: issued.ticket, expiresAt: issued.expiresAt };
   }
 
   async redeem(state: string, userId: string, organizationId: string): Promise<void> {
     const claim = await this.cache.take(stateKey(state));
     if (!claim || claim.userId !== userId || claim.organizationId !== organizationId) {
-      throw new AppError(MailErrors.GMAIL_STATE_REJECTED);
+      throw new MailGmailStateRejectedError();
     }
   }
 }

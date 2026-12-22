@@ -1,7 +1,6 @@
-import { AppError } from '@oppenheimer/backend-core';
 import type { AutomationEntity } from '../domain/automation.entity';
 import type { BotTarget } from '../domain/automation.types';
-import { AutomationErrors } from '../domain/automations.errors';
+import { AutomationNotFoundError } from './automation-errors.factory';
 
 /**
  * A routine's own part (its bot, its credential's scopes, its prompt), for
@@ -11,6 +10,6 @@ import { AutomationErrors } from '../domain/automations.errors';
  */
 export function botTargetOf(automation: AutomationEntity): BotTarget {
   const { target } = automation;
-  if (target.kind !== 'bot') throw new AppError(AutomationErrors.NOT_FOUND);
+  if (target.kind !== 'bot') throw new AutomationNotFoundError();
   return target;
 }

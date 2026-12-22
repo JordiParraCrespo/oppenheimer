@@ -1,11 +1,11 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import { requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { RoleAdminLockoutError, RoleNotFoundError } from '../../application/role-errors.factory';
 import { RoleGrantPolicy } from '../../application/role-grant.policy';
 import type { RoleRepositoryPort } from '../../database/role.repository.port';
 import { RoleEntity } from '../../domain/role.entity';
-import { RoleErrors } from '../../domain/role.errors';
 import { Permission } from '../../domain/value-objects/permission.value-object';
 import { ROLE_REPOSITORY } from '../../roles.di-tokens';
 import { UpdateRoleCommand } from './update-role.command';
@@ -33,7 +33,7 @@ export class UpdateRoleCommandHandler implements ICommandHandler<UpdateRoleComma
     }
 
     const found = await this.roleRepository.findOneById(command.roleId, command.organizationId);
-    const role = requireFound(found, RoleErrors.NOT_FOUND);
+    const role = requireFound(found, RoleNotFoundError);
     await this.grantPolicy.assertCanModify(
       command.actorId
         ? {
@@ -53,7 +53,7 @@ export class UpdateRoleCommandHandler implements ICommandHandler<UpdateRoleComma
         Permission.fromDefinition(permission),
       );
       if (role.isSystem && role.hasFullAccess() && !RoleEntity.grantsFullAccess(permissions)) {
-        throw new AppError(RoleErrors.ADMIN_LOCKOUT);
+        throw new RoleAdminLockoutError();
       }
       role.replacePermissions(permissions);
     }

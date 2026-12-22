@@ -1,11 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { AppError } from '@oppenheimer/backend-core';
 import type { GithubInstallationRepositoryPort } from '../database/github-installation.repository.port';
-import { GithubErrors } from '../domain/github.errors';
 import { GITHUB_APP, GITHUB_INSTALLATION_REPOSITORY } from '../github.di-tokens';
 import type { GithubAppPort, GithubRepository } from '../infrastructure/github-app.port';
+import {
+  GithubInstallationNotFoundError,
+  GithubInstallationSuspendedError,
+} from './github-errors.factory';
 import type { RepositoryAccessPort, RepositoryToken } from './repository-access.port';
 import { REPOSITORIES_TTL_SECONDS, repositoryKey } from './repository-cache.policy';
 
@@ -32,13 +34,13 @@ export class RepositoryAccessResolver implements RepositoryAccessPort {
   ): Promise<GithubRepository> {
     const found = await this.installations.findOneById(scope, installationId);
     if (found.isNone()) {
-      throw new AppError(GithubErrors.INSTALLATION_NOT_FOUND, {
+      throw new GithubInstallationNotFoundError({
         detail: `No GitHub installation with id ${installationId}`,
       });
     }
     const installation = found.unwrap();
     if (!installation.isUsable) {
-      throw new AppError(GithubErrors.INSTALLATION_SUSPENDED, {
+      throw new GithubInstallationSuspendedError({
         detail: `Installation ${installation.accountLogin} is suspended or no longer installed`,
       });
     }
@@ -59,7 +61,7 @@ export class RepositoryAccessResolver implements RepositoryAccessPort {
   ): Promise<RepositoryToken> {
     const found = await this.installations.findOneByIdForTokenMint(installationId);
     if (found.isNone()) {
-      throw new AppError(GithubErrors.INSTALLATION_NOT_FOUND, {
+      throw new GithubInstallationNotFoundError({
         detail: `No GitHub installation with id ${installationId}`,
       });
     }
@@ -69,7 +71,7 @@ export class RepositoryAccessResolver implements RepositoryAccessPort {
     // so here is what turns GitHub's opaque refusal into an answer the console
     // and the runner can act on.
     if (!installation.isUsable) {
-      throw new AppError(GithubErrors.INSTALLATION_SUSPENDED, {
+      throw new GithubInstallationSuspendedError({
         detail: `Installation ${installation.accountLogin} is suspended or no longer installed`,
         extensions: { installationId },
       });

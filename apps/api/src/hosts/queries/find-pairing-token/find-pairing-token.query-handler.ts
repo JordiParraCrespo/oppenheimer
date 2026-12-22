@@ -1,11 +1,10 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import { HostPairingTokenNotFoundError } from '../../application/host-errors.factory';
 import { type HostRead, HostReadResolver } from '../../application/host-read.resolver';
 import type { HostRepositoryPort } from '../../database/host.repository.port';
 import type { HostPairingTokenRepositoryPort } from '../../database/host-pairing-token.repository.port';
 import type { HostPairingTokenEntity } from '../../domain/host-pairing-token.entity';
-import { HostErrors } from '../../domain/hosts.errors';
 import { HOST_PAIRING_TOKEN_REPOSITORY, HOST_REPOSITORY } from '../../hosts.di-tokens';
 import { FindPairingTokenQuery } from './find-pairing-token.query';
 
@@ -41,7 +40,7 @@ export class FindPairingTokenQueryHandler
   async execute(query: FindPairingTokenQuery): Promise<PairingTokenStatus> {
     const found = await this.tokens.findOneById(query.scope, query.tokenId);
     if (found.isNone()) {
-      throw new AppError(HostErrors.PAIRING_TOKEN_NOT_FOUND, {
+      throw new HostPairingTokenNotFoundError({
         detail: `No pairing token with id ${query.tokenId}`,
       });
     }

@@ -2,9 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
-import { AppError } from '@oppenheimer/backend-core';
+import {
+  GithubInstallationNotFoundError,
+  GithubInstallationSuspendedError,
+} from '../../application/github-errors.factory';
 import type { GithubInstallationRepositoryPort } from '../../database/github-installation.repository.port';
-import { GithubErrors } from '../../domain/github.errors';
 import { GITHUB_APP, GITHUB_INSTALLATION_REPOSITORY } from '../../github.di-tokens';
 import type { GithubAppPort, GithubBranch } from '../../infrastructure/github-app.port';
 import { ListRepositoryBranchesQuery } from './list-repository-branches.query';
@@ -40,14 +42,14 @@ export class ListRepositoryBranchesQueryHandler
   ): Promise<{ branches: GithubBranch[]; defaultBranch: string }> {
     const found = await this.installations.findOneById(query.scope, query.installationId);
     if (found.isNone()) {
-      throw new AppError(GithubErrors.INSTALLATION_NOT_FOUND, {
+      throw new GithubInstallationNotFoundError({
         detail: `No GitHub installation with id ${query.installationId}`,
       });
     }
 
     const installation = found.unwrap();
     if (!installation.isUsable) {
-      throw new AppError(GithubErrors.INSTALLATION_SUSPENDED, {
+      throw new GithubInstallationSuspendedError({
         detail: `Installation ${installation.accountLogin} is suspended or no longer installed`,
       });
     }

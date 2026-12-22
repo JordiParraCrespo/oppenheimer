@@ -1,13 +1,12 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { OpenedSessionWindowResponse } from '@oppenheimer/shared';
 import type { HostAccessPort } from '../../../hosts/application/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
+import { SessionWindowRefusedError } from '../../application/session-errors.factory';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type { SessionWindowsPort } from '../../application/session-windows.port';
 import { changedOrThrow } from '../../application/session-windows-refusal.policy';
-import { SessionErrors } from '../../domain/sessions.errors';
 import { SESSION_WINDOWS } from '../../sessions.di-tokens';
 import { OpenSessionWindowCommand } from './open-session-window.command';
 
@@ -44,7 +43,7 @@ export class OpenSessionWindowCommandHandler
     if (!window) {
       // The runner said it opened a window and then did not list it: the
       // shell or the agent exited at once. There is nothing to attach to.
-      throw new AppError(SessionErrors.WINDOW_REFUSED, {
+      throw new SessionWindowRefusedError({
         detail: 'The host opened a terminal that closed at once',
       });
     }

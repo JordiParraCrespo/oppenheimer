@@ -1,10 +1,9 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { HostNotFoundError } from '../../application/host-errors.factory';
 import { unpairHost } from '../../application/host-unpair.policy';
 import type { HostRepositoryPort } from '../../database/host.repository.port';
-import { HostErrors } from '../../domain/hosts.errors';
 import { HOST_REPOSITORY } from '../../hosts.di-tokens';
 import { UnpairHostCommand } from './unpair-host.command';
 
@@ -44,7 +43,7 @@ export class UnpairHostCommandHandler implements ICommandHandler<UnpairHostComma
       { now: new Date(), wipe: command.wipe },
     );
     if (outcome === 'not-found') {
-      throw new AppError(HostErrors.NOT_FOUND, { detail: `No host with id ${command.hostId}` });
+      throw new HostNotFoundError({ detail: `No host with id ${command.hostId}` });
     }
     return command.hostId;
   }

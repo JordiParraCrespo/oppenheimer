@@ -1,7 +1,7 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import { UpstreamLimiter, upstreamRateLimitOf } from '@oppenheimer/backend-core';
-import { BotErrors } from '../../bots/domain/bots.errors';
+import { BotsChatWeatherRateLimitedError } from '../application/bots-chat-errors.factory';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import type { WeatherWarnings } from '../domain/weather-forecast.policy';
 import type { WorldWeatherPlace } from '../domain/weather-place.policy';
@@ -54,11 +54,11 @@ export class WorldWeatherGateway
   private readonly met: UpstreamLimiter;
 
   constructor(@Optional() private readonly cache?: CacheService) {
-    this.geocoding = new UpstreamLimiter('Open-Meteo', BotErrors.WEATHER_RATE_LIMITED, cache, {
+    this.geocoding = new UpstreamLimiter('Open-Meteo', BotsChatWeatherRateLimitedError, cache, {
       ...LIMITS,
       budget: { units: 500, windowMs: 60_000 },
     });
-    this.met = new UpstreamLimiter('MET Norway', BotErrors.WEATHER_RATE_LIMITED, cache, LIMITS);
+    this.met = new UpstreamLimiter('MET Norway', BotsChatWeatherRateLimitedError, cache, LIMITS);
   }
 
   /**

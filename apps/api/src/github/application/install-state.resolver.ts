@@ -5,8 +5,7 @@ import {
   cacheKey,
   issueSingleUseTicket,
 } from '@oppenheimer/backend-cache';
-import { AppError } from '@oppenheimer/backend-core';
-import { GithubErrors } from '../domain/github.errors';
+import { GithubInstallStateRejectedError } from './github-errors.factory';
 
 /**
  * Fifteen minutes. The reader may spend a while on GitHub's repository picker,
@@ -51,7 +50,7 @@ export class InstallStateResolver {
       { userId, organizationId },
       INSTALL_STATE_TTL_SECONDS,
     );
-    if (!issued) throw new AppError(GithubErrors.INSTALL_STATE_REJECTED);
+    if (!issued) throw new GithubInstallStateRejectedError();
     return { state: issued.ticket, expiresAt: issued.expiresAt };
   }
 
@@ -64,7 +63,7 @@ export class InstallStateResolver {
   async redeem(state: string, userId: string, organizationId: string): Promise<void> {
     const claim = await this.cache.take(installStateKey(state));
     if (!claim || claim.userId !== userId || claim.organizationId !== organizationId) {
-      throw new AppError(GithubErrors.INSTALL_STATE_REJECTED);
+      throw new GithubInstallStateRejectedError();
     }
   }
 }

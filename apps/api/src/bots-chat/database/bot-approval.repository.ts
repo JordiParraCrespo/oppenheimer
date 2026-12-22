@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
 import {
   type KeysetCursor,
   type KeysetOrder,
@@ -16,7 +15,7 @@ import type { EntityManager } from 'typeorm';
 import { Repository } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { BotResource } from '../../bots/bots.resource';
-import { BotErrors } from '../../bots/domain/bots.errors';
+import { BotsChatToolGrantsFullError } from '../application/bots-chat-errors.factory';
 import { BotApprovalMapper } from '../bot-approval.mapper';
 import { BotMessageMapper } from '../bot-message.mapper';
 import { BotToolPermissionMapper } from '../bot-tool-permission.mapper';
@@ -246,7 +245,7 @@ export class BotApprovalRepository
       return;
     }
     if ((await insertGrantWithin(manager, record, maxGrants)) === 'full') {
-      throw new AppError(BotErrors.TOOL_GRANTS_FULL);
+      throw new BotsChatToolGrantsFullError();
     }
   }
 }

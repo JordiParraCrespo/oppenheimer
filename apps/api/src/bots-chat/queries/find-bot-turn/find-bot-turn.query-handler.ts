@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
-import { BotErrors } from '../../../bots/domain/bots.errors';
+import { BotsChatTurnNotFoundError } from '../../application/bots-chat-errors.factory';
 import { BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
 import type { BotTurnEntity } from '../../domain/bot-turn.entity';
@@ -24,10 +24,10 @@ export class FindBotTurnQueryHandler implements IQueryHandler<FindBotTurnQuery, 
     openingMessageId,
   }: FindBotTurnQuery): Promise<BotTurnEntity> {
     const found = await this.turns.findOne(scope, botId, turnId);
-    if (found.isSome() || !openingMessageId) return requireFound(found, BotErrors.TURN_NOT_FOUND);
+    if (found.isSome() || !openingMessageId) return requireFound(found, BotsChatTurnNotFoundError);
     return requireFound(
       await this.turns.findHolding(scope, botId, openingMessageId),
-      BotErrors.TURN_NOT_FOUND,
+      BotsChatTurnNotFoundError,
     );
   }
 }

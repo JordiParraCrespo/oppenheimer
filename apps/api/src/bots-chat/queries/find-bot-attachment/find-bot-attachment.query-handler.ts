@@ -1,9 +1,9 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import { requireFound } from '@oppenheimer/backend-core';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
-import { BotErrors } from '../../../bots/domain/bots.errors';
+import { BotsChatAttachmentNotFoundError } from '../../application/bots-chat-errors.factory';
 import { BOT_ATTACHMENT_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
 import type { BotAttachmentEntity } from '../../domain/bot-attachment.entity';
@@ -30,9 +30,9 @@ export class FindBotAttachmentQueryHandler
   }: FindBotAttachmentQuery): Promise<BotAttachmentEntity> {
     const bot = await this.lookup.bot(scope, botId);
     const found = await this.attachments.findForBot(bot.organizationId, bot.id, attachmentId);
-    const attachment = requireFound(found, BotErrors.ATTACHMENT_NOT_FOUND);
+    const attachment = requireFound(found, BotsChatAttachmentNotFoundError);
     if (attachment.messageId === null && attachment.uploadedByUserId !== scope.userId) {
-      throw new AppError(BotErrors.ATTACHMENT_NOT_FOUND);
+      throw new BotsChatAttachmentNotFoundError();
     }
     return attachment;
   }

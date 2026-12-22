@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { CacheService, issueSingleUseTicket } from '@oppenheimer/backend-cache';
-import { AppError } from '@oppenheimer/backend-core';
-import { SessionErrors } from '../domain/sessions.errors';
+import { SessionAttachTicketUnavailableError } from './session-errors.factory';
 import { type AttachTicket, attachTicketKey } from './session-lookup.port';
 
 /**
@@ -45,7 +44,7 @@ export class AttachTicketFactory {
       claim,
       ATTACH_TICKET_TTL_SECONDS,
     );
-    if (!issued) throw new AppError(SessionErrors.ATTACH_TICKET_UNAVAILABLE);
+    if (!issued) throw new SessionAttachTicketUnavailableError();
 
     // No hint here, deliberately: this never asks a dispatcher, so any hint it
     // invented would be a guess about a link it cannot see. Whether the host is
