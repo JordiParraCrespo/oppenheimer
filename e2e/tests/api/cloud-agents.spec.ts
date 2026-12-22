@@ -75,7 +75,15 @@ test.describe('Cloud sessions', () => {
     const models = await owner.api.get('/api/v1/cloud-agents/providers/cursor/models');
     expect(await models.json()).toContainEqual({ id: 'grok-4.7', label: 'Grok 4.7' });
     const repositories = await owner.api.get('/api/v1/cloud-agents/providers/cursor/repositories');
-    expect(await repositories.json()).toContainEqual({ url: 'https://github.com/acme/api' });
+    const urls = (await repositories.json()) as { url: string }[];
+    expect(urls).toContainEqual({ url: 'https://github.com/acme/api' });
+    const page = await owner.api.get('/api/v1/cloud-agents/providers/cursor/repositories/page', {
+      params: { limit: 1 },
+    });
+    expect(await page.json()).toMatchObject({
+      data: [{ url: urls.map(({ url }) => url).sort()[0] }],
+      meta: { page: 1, limit: 1, total: urls.length },
+    });
 
     const stranger = await provisionedUser('cloud-key-stranger');
     const theirs = await stranger.api.get('/api/v1/cloud-agents/status');

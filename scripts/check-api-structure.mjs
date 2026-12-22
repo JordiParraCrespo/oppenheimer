@@ -268,8 +268,9 @@ function arrayResponseAt(block) {
   return -1;
 }
 
-/** Where the unbounded list routes the check found when it landed wait to be paged. */
-const LIST_DEBT = '; waiting to be paged (JordiParraCrespo/oppenheimer#1383)';
+/** The array answers as it always has, for readers older than the page served beside it. */
+const LIST_DEBT =
+  '; paged at the same path with /page, the array kept until no older reader is left';
 
 /**
  * Known violations, waiting on a refactor. Each entry names one file, one
