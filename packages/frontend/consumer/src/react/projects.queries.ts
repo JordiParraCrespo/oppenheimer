@@ -223,6 +223,16 @@ export function useProjectGoneSnapshot(): (id: string) => boolean {
 }
 
 /**
+ * A project by its id as the cache holds it right now, without subscribing:
+ * the walk and a read by id both write it there. `undefined` for one nothing
+ * has read.
+ */
+export function useProjectSnapshot(): (id: string) => ProjectEntity | undefined {
+  const queryClient = useQueryClient();
+  return (id) => queryClient.getQueryData<ProjectEntity>(projectsKeys.detail(id));
+}
+
+/**
  * A picker's projects for what the reader typed (`search`, settled): the
  * first {@link PICKER_OPTIONS_LIMIT} matches, newest first, and how many match in
  * all. The answer on screen stays while the next search is on its way.

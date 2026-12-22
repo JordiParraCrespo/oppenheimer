@@ -219,25 +219,28 @@ let projectCounter = 0;
 
 /**
  * `POST /projects` holding the stub's `xrp-mobile` as its one default repository,
- * for a spec about projects or moving between them. A session that names none is
+ * for a spec about projects or moving between them; with no installation it
+ * holds none, so picking it in New session fills nothing in. A session that names none is
  * listed in the workspace's Unassigned project.
  */
 export async function createProject(
   api: APIRequestContext,
-  installationId: string,
+  installationId: string | null,
   name = `E2E project ${process.pid}-${++projectCounter}`,
 ): Promise<string> {
   const created = await api.post('/api/v1/projects', {
     data: {
       name,
-      repositories: [
-        {
-          installationId,
-          githubRepoId: STUB_REPOSITORIES.mobile.githubRepoId,
-          baseBranch: STUB_REPOSITORIES.mobile.defaultBranch,
-          isDefault: true,
-        },
-      ],
+      repositories: installationId
+        ? [
+            {
+              installationId,
+              githubRepoId: STUB_REPOSITORIES.mobile.githubRepoId,
+              baseBranch: STUB_REPOSITORIES.mobile.defaultBranch,
+              isDefault: true,
+            },
+          ]
+        : [],
     },
     failOnStatusCode: false,
   });
@@ -256,6 +259,8 @@ export interface SessionChoices {
   cloud?: boolean;
   /** Start it hidden from the console's sidebar. */
   hidden?: boolean;
+  /** The project it is filed under; Unassigned with none. */
+  projectId?: string;
 }
 
 /**

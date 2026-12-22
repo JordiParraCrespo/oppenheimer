@@ -8,7 +8,7 @@ import { useEffect, useRef } from 'react';
  * here.
  */
 export function useLandingPick<T extends { id: string }>(
-  /** The project the chip shows: the remembered one, or Unassigned. */
+  /** The project the chip shows: the remembered one, or none. */
   landing: string | null,
   items: readonly T[] | undefined,
   /** Whether everything the pick reads has settled; the decision waits for it. */

@@ -24,7 +24,9 @@ export function ProjectSelect({
   loading,
   failure,
   search,
+  searching,
   disabled,
+  invalid,
   variant,
 }: {
   projects: ChipSelectOption[];
@@ -36,7 +38,11 @@ export function ProjectSelect({
   failure?: ReactNode;
   /** The API searches: the typed text goes here, and `more` says what the answer left out. */
   search?: { onQueryChange: (query: string) => void; more?: ReactNode };
+  /** Something is typed, so no rows means no match rather than no project yet. */
+  searching?: boolean;
   disabled?: boolean;
+  /** Send was pressed with no project picked. */
+  invalid?: boolean;
   variant?: ChipSelectTriggerVariant;
 }) {
   const { t } = useTranslation();
@@ -50,11 +56,12 @@ export function ProjectSelect({
       loading={loading}
       loadingText={t('sessions.new.project.loading')}
       disabled={disabled}
+      invalid={invalid}
       variant={variant}
       aria-label={t('sessions.new.project.label')}
       placeholder={t('sessions.new.project.placeholder')}
       searchPlaceholder={t('sessions.new.project.search')}
-      emptyText={t('sessions.new.project.empty')}
+      emptyText={t(searching ? 'sessions.new.project.empty' : 'sessions.new.project.none')}
       onQueryChange={search?.onQueryChange}
       more={search?.more}
       failed={failure}

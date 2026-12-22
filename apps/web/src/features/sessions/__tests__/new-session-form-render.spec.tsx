@@ -173,12 +173,6 @@ const projectRead = vi.hoisted(() => ({
   },
 }));
 
-/** The read of Unassigned by its address name, which the walk here does not hold. */
-const unassignedRead = vi.hoisted(() => {
-  const none = { data: undefined, error: null as Error | null, refetch: vi.fn() };
-  return { none, current: none };
-});
-
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   // Each hook subscribes to its own slice, as a query observer subscribes to
   // its own key: settling the hosts must not look like a change to the projects.
@@ -189,8 +183,11 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
     return { data, isPending: false };
   },
   useProjectsSnapshot: () => () => reads.get().projects,
-  // Unassigned read by its address name: no answer yet, the same object each render.
-  useProjectsBySlugs: () => unassignedRead.current,
+  // Each list read writes its projects to the detail this reads.
+  useProjectSnapshot: () => (id: string) =>
+    [...reads.get().projects, ...reads.get().picked].find(
+      (project) => (project as { id: string }).id === id,
+    ),
   useProjectsStoppedShort: () =>
     useSyncExternalStore(reads.subscribe, () => reads.get().stoppedShort),
   // What the consumer's snapshot answers: gone only once the walk answered whole.
@@ -344,7 +341,6 @@ function renderForm() {
 
 afterEach(() => {
   cleanup();
-  unassignedRead.current = unassignedRead.none;
   projectRead.failing = undefined;
   projectRead.failed.refetch.mockClear();
 });
@@ -355,6 +351,24 @@ function taskField(): HTMLTextAreaElement {
     .getAllByRole('textbox')
     .filter((each): each is HTMLTextAreaElement => each instanceof HTMLTextAreaElement);
   if (!field) throw new Error('no task field');
+  return field;
+}
+
+/** The project picker answers with the workspace's projects. */
+function offerProjects() {
+  act(() => reads.set({ ...reads.get(), picked: PROJECTS }));
+}
+
+/** What every session started here needs, beside its place. */
+function fillRequired() {
+  offerProjects();
+  fireEvent.click(screen.getByRole('button', { name: 'project' }));
+  nameField('Release blockers');
+}
+
+function nameField(value: string) {
+  const field = screen.getByRole('textbox', { name: 'sessions.new.name.label' });
+  fireEvent.change(field, { target: { value } });
   return field;
 }
 
@@ -600,6 +614,7 @@ describe('NewSessionForm', () => {
     /** The blank terminal starts on no task: send is on with the field empty. */
     it('sends the blank terminal with no task, as a folder and no checkouts', async () => {
       created.mockClear();
+      fillRequired();
       fireEvent.click(screen.getByRole('button', { name: 'where' }));
       fireEvent.click(screen.getByRole('button', { name: 'host' }));
       fireEvent.click(screen.getByRole('button', { name: 'folder:use' }));
@@ -617,6 +632,8 @@ describe('NewSessionForm', () => {
         agent: 'shell',
         folder: '/home/me/code/atlas',
         launch: { model: null },
+        projectId: 'project-1',
+        name: 'Release blockers',
       });
     });
 
@@ -635,6 +652,7 @@ describe('NewSessionForm', () => {
       );
       created.mockClear();
       fireEvent.click(screen.getByRole('button', { name: 'project:far' }));
+      nameField('Release blockers');
       fireEvent.click(screen.getByRole('button', { name: 'where' }));
       fireEvent.click(screen.getByRole('button', { name: 'host' }));
       fireEvent.click(screen.getByRole('button', { name: 'folder:use' }));
@@ -668,8 +686,71 @@ describe('NewSessionForm', () => {
       expect(newSessionName()).toBe('Release blockers');
     });
 
+    describe('without a project or a name', () => {
+      const press = () =>
+        act(async () =>
+          fireEvent.click(screen.getByRole('button', { name: 'sessions.new.composer.send' })),
+        );
+
+      beforeEach(() => {
+        offerProjects();
+        created.mockClear();
+        fireEvent.click(screen.getByRole('button', { name: 'where' }));
+        fireEvent.click(screen.getByRole('button', { name: 'host' }));
+        fireEvent.click(screen.getByRole('button', { name: 'folder:use' }));
+        fireEvent.change(taskField(), { target: { value: 'Fix the wallet' } });
+      });
+
+      // Breaks if send files the session under Unassigned, or names it itself.
+      it('starts nothing, says what is missing until it is filled, then starts', async () => {
+        await press();
+        expect(created).not.toHaveBeenCalled();
+        expect(screen.getByRole('alert').textContent).toBe('sessions.new.missing.both');
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'project' }));
+
+        fireEvent.click(screen.getByRole('button', { name: 'project' }));
+        expect(screen.getByRole('alert').textContent).toBe('sessions.new.missing.name');
+        // Spaces are no name.
+        nameField('   ');
+        await press();
+        expect(created).not.toHaveBeenCalled();
+        const name = screen.getByRole('textbox', { name: 'sessions.new.name.label' });
+        expect(document.activeElement).toBe(name);
+        expect(name.getAttribute('aria-invalid')).toBe('true');
+
+        nameField('Wallet');
+        expect(screen.queryByRole('alert')).toBeNull();
+        await press();
+        expect(created.mock.calls[0]?.[0].input).toMatchObject({
+          projectId: 'project-1',
+          name: 'Wallet',
+          prompt: 'Fix the wallet',
+        });
+      });
+
+      // An earlier visit could remember Unassigned: it is not a pick.
+      it('takes a remembered Unassigned as no project', async () => {
+        const kept = accountStorage.getItem('oppenheimer.new-session.draft') ?? '{}';
+        cleanup();
+        accountStorage.setItem(
+          'oppenheimer.new-session.draft',
+          JSON.stringify({ ...JSON.parse(kept), projectId: 'project-0' }),
+        );
+        reads.set({
+          ...reads.get(),
+          projects: [...PROJECTS, { ...PROJECTS[0], id: 'project-0', isUnassigned: true }],
+        });
+        renderForm();
+        nameField('Wallet');
+        await press();
+        expect(created).not.toHaveBeenCalled();
+        expect(screen.getByRole('alert').textContent).toBe('sessions.new.missing.project');
+      });
+    });
+
     it('keeps a task rewritten while the start was in flight, which was not sent', async () => {
       created.mockClear();
+      fillRequired();
       fireEvent.click(screen.getByRole('button', { name: 'where' }));
       fireEvent.click(screen.getByRole('button', { name: 'host' }));
       fireEvent.click(screen.getByRole('button', { name: 'folder:use' }));
@@ -704,6 +785,7 @@ describe('NewSessionForm', () => {
 
     it('forgets the half-written task once a session starts from it, and not before', async () => {
       created.mockClear();
+      fillRequired();
       fireEvent.click(screen.getByRole('button', { name: 'where' }));
       fireEvent.click(screen.getByRole('button', { name: 'host' }));
       fireEvent.click(screen.getByRole('button', { name: 'folder:use' }));
@@ -721,22 +803,6 @@ describe('NewSessionForm', () => {
       expect(newSessionTask()).toBe('');
       expect(accountStorage.getItem('oppenheimer.new-session.task')).toBeNull();
     });
-  });
-});
-
-/**
- * The chip starts on Unassigned, read by its address name when the walk of
- * the projects stopped before it. A regression drew that read's failure as a
- * chip with nothing picked, with nothing said and no way to ask again.
- */
-describe('NewSessionForm when Unassigned cannot be read', () => {
-  it('says so on the project chip and asks again on Retry', () => {
-    cleanup();
-    unassignedRead.current = { ...unassignedRead.none, error: new Error('network down') };
-    renderForm();
-
-    fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
-    expect(unassignedRead.none.refetch).toHaveBeenCalled();
   });
 });
 

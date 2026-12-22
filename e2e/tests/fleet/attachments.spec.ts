@@ -4,8 +4,8 @@ import { expect, test } from '@playwright/test';
 import { WEB_URL } from '../../playwright.config';
 import { signedUpContext } from '../../support/auth';
 import { pairedHosts } from '../../support/fleet';
-import { connectInstallation, STUB_REPOSITORIES } from '../../support/sessions';
-import { linkLive, signInAs } from '../../support/web';
+import { connectInstallation, createProject, STUB_REPOSITORIES } from '../../support/sessions';
+import { fileNewSession, linkLive, signInAs } from '../../support/web';
 
 /**
  * Files attached to the first task (an image, a PDF, Markdown), end to end on
@@ -34,6 +34,7 @@ test('files attached to the first task reach the agent with it', async ({ page }
 
   const { api, user } = await signedUpContext('attach');
   await connectInstallation(api);
+  await createProject(api, null, 'Mockups');
   const [box] = await pairedHosts(api, 1, 'attach');
 
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -43,6 +44,7 @@ test('files attached to the first task reach the agent with it', async ({ page }
     page.getByRole('heading', { name: 'What should we work on?', level: 1 }),
   ).toBeVisible();
   await shot('1-new-session');
+  await fileNewSession(page, 'Mockups', 'Match the mockup');
 
   await page.getByRole('button', { name: 'Host' }).click();
   await page.getByRole('option', { name: new RegExp(box.host.name) }).click();

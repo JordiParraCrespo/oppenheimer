@@ -193,13 +193,18 @@
   changes a machine unattended); the agent and model and the effort on
   the right. The frame's cloud environments are not built. The project
   chip sits over the box, apart from the row, because picking a project
-  offers the rest; it starts on the workspace's **Unassigned** project,
-  which is where a session that names none is listed, so the chip and
-  the session never disagree. Beside it, the **name field** (added
-  2026-11-30): "Name (optional)" in the chip's muted style. Left empty,
-  nothing is sent and the session is named from its conversation
-  (`design/foundations/control-plane.md`); a name typed there is sent
-  with the create, trimmed, as the person's own, and never replaced. It
+  offers the rest; it opens on the last one picked. Beside it, the **name field** (added
+  2026-11-30), "Name" in the chip's muted style: a name typed there is sent
+  with the create, trimmed, as the person's own, and never replaced.
+  **Both are required** (since 2026-12-22; until then the chip started on
+  **Unassigned** and an empty name let the conversation name the session).
+  With no project remembered the chip reads "Project"; Unassigned is not
+  offered, and its sidebar group has no New session here. Send stays on:
+  a press without one of the two starts nothing, says under the box which
+  is missing, draws it in the danger ink and moves the focus to it. The
+  rule is this screen's: the API still takes a create without either, for
+  the bots, `opp`, the runner and Open terminal, files it under Unassigned
+  and names it from its conversation (`design/foundations/control-plane.md`). The name
   is kept where the half-written task is: leaving New session or
   reloading keeps both, and each is forgotten once a session starts with
   it. A name belongs to one session, so it is never offered to the next

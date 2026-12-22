@@ -1,5 +1,5 @@
 import { useSearch } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import { type ReactNode, useRef } from 'react';
 import {
   NewSessionFormContext,
   NewSessionLandingContext,
@@ -23,12 +23,12 @@ import { NewSessionSend } from './new-session-send';
  * leave them still; the shape does not lean on the React Compiler, and
  * `new-session-form-render.spec.tsx` holds it.
  *
- * The layout: the heading, the project over the box (it fills the rest in,
- * so it is picked first), the box, and under it one row of choices — where
- * it runs and what it may touch on the left (`NewSessionScope`, then the
- * permission level), the agent and effort on the right. The address can
- * seed the draft (`new-session-search.ts`): it is read once, for the
- * store's first values.
+ * The layout: the heading, over the box the project (it fills the rest in,
+ * so it is picked first) and the name, both required, the box, and under it
+ * one row of choices — where it runs and what it may touch on the left
+ * (`NewSessionScope`, then the permission level), the agent and effort on the
+ * right. The address can seed the draft (`new-session-search.ts`): it is read
+ * once, for the store's first values.
  */
 export function NewSessionForm({ heading }: { heading?: ReactNode }) {
   const search = useSearch({ from: '/_authenticated/sessions/new' });
@@ -39,16 +39,20 @@ export function NewSessionForm({ heading }: { heading?: ReactNode }) {
     path: search.path,
   });
 
+  const required = useRef<HTMLDivElement>(null);
+
   return (
     <NewSessionFormContext.Provider value={form}>
       <NewSessionLandingContext.Provider value={fillable}>
         <NewSessionPrepare />
         {heading}
-        <div className="-mb-2 flex min-w-0 items-center gap-1">
+        <div ref={required} className="-mb-2 flex min-w-0 items-center gap-1">
           <NewSessionProject />
           <NewSessionName />
         </div>
         <NewSessionSend
+          // Send moves the focus to the first of the two it finds missing.
+          required={required}
           // Pending is `loading`, settled-and-empty is the empty line plus the
           // chip's own foot action, and `disabled` is only for a chip this
           // screen forbids — which none of these are.

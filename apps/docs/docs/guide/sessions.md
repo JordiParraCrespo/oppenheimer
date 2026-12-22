@@ -8,11 +8,12 @@ A **session** is a terminal on one of your hosts with a coding agent in it. The 
 
 ## Starting a session
 
-Open **Sessions → New session**. The page is one box ("What should we work on?") with the project above it and a row of choices under it. Each choice opens on what you picked last time; picking a project fills in that project's defaults.
+Open **Sessions → New session**. The page is one box ("What should we work on?") with the project and the session's name above it and a row of choices under it. Each choice opens on what you picked last time; picking a project fills in that project's defaults.
 
 | Choice | Options |
 | --- | --- |
-| Project | Any project, or Unassigned. New project… at the foot. |
+| Project | Required. Any project; New project… at the foot makes one, with or without repositories. |
+| Name | Required. What the session is called in the sidebar; it is not renamed for you. |
 | Where it runs (one chip with the host, e.g. "mac-studio · New worktree") | **New worktree**: clone a repository onto a fresh branch. **Folder on host**: open a directory already on the host as it is; nothing is cloned. **Cloud**: Claude Code's, Codex's or Antigravity's cloud from a host, or Cursor's (below). |
 | Host | Your hosts with their online state. An offline host is allowed: the session waits as Queued. |
 | Repositories | For a new worktree, one to five repositories, each on its own base branch. The agent starts in the first. "Manage repository access" opens the GitHub App's settings. |
@@ -20,7 +21,7 @@ Open **Sessions → New session**. The page is one box ("What should we work on?
 | Permission level | **Ask for approval** (the agent asks before it runs anything), **Auto** (edits and safe commands run, the rest asks; the default), **Full access** (nothing is asked; it can change the machine unattended). Hidden for a blank terminal and Hermes, which runs as its own configuration says. |
 | Effort | How long the agent may think, where the model supports levels. |
 
-Write the first task and press Send. You can attach files to the first task (images, PDFs, text files, up to 5 MB each). For a blank terminal the text only names the session.
+Write the first task and press Send. Without a project or a name nothing starts, and the page says which is missing. You can attach files to the first task (images, PDFs, text files, up to 5 MB each).
 
 The host starts preparing the clone as soon as a host and repository are picked; a repository's first session on a host takes longer. While it starts, the pane shows the steps (connect, clone, check out, start the agent) and which one failed, if any.
 

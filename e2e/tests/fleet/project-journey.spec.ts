@@ -61,6 +61,7 @@ test('a project made in the console starts a session its host builds', async ({ 
   await expect(page.getByRole('button', { name: 'Repositories' })).toContainText(
     STUB_REPOSITORIES.mobile.name,
   );
+  await page.getByRole('textbox', { name: 'Session name' }).fill('Empty wallet state');
   await page.getByRole('textbox', { name: /Describe a task/ }).fill('Fix the empty wallet state');
   await page.getByRole('button', { name: /send/i }).click();
   await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/, { timeout: 30_000 });

@@ -6,14 +6,12 @@ import {
   useProject,
   useProjectPicker,
   useProjects,
-  useProjectsBySlugs,
   useProjectsStoppedShort,
 } from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
-import { UNASSIGNED_SLUG } from '@oppenheimer/frontend-web';
 import { useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
-import { useController } from 'react-hook-form';
+import { useController, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useConsoleDialog } from '@/lib/console';
 import { ProjectSelect } from '../components/project-select';
@@ -25,16 +23,18 @@ import { projectPrefill, toProjectOptions } from '../lib/session-options';
 
 /**
  * The project chip, over New session's box because picking a project prefills
- * the host, the repository and the agent; for a folder session it is optional
- * and only files the session. The hosts are read only at pick time, so a host
+ * the host, the repository and the agent; for a folder session it only files
+ * the session. Every session started here is filed under a project the person
+ * picked: with none remembered the chip starts empty, send asks for one
+ * (`NewSessionSend`), and Unassigned, where work that names no project goes,
+ * is never offered. The hosts are read only at pick time, so a host
  * refetch does not re-render it; it subscribes only to whether that list has
  * answered, because a pick before then would drop the project's default host
  * as if it were gone.
  *
  * The chip's rows are the API's answer to what is typed (the first matches,
- * and how many more there are), the picked project and Unassigned beside
- * them: the picked one is read by its id, so a pick past the first matches
- * still reads by name. Which project the draft holds, and what a pick fills,
+ * and how many more there are), the picked project beside them: the picked one
+ * is read by its id, so a pick past the first matches still reads by name. Which project the draft holds, and what a pick fills,
  * is looked up in the workspace's projects (`useProjects`) and in the projects
  * read by id, so a pick past the walk of every project keeps its place.
  */
@@ -49,21 +49,19 @@ export function NewSessionProject() {
   const search = useSearch({ from: '/_authenticated/sessions/new' });
   const resolveError = useErrorMessage();
   const projects = useProjects();
-  // Unassigned is the oldest project, so the walk (newest first) may stop before it: read by its
-  // address name then.
-  const walkedUnassigned = projects.data?.find((project) => project.isUnassigned);
-  const unassignedRead = useProjectsBySlugs(
-    projects.data && !walkedUnassigned ? [UNASSIGNED_SLUG] : [],
-  );
-  const unassigned =
-    walkedUnassigned ?? unassignedRead.data?.find((project) => project.isUnassigned);
-  const picker = useProjectPicker(t('projects.unassigned'));
+  const missing = useWatch({
+    control,
+    name: 'missing',
+    compute: (fields) => fields.includes('project'),
+  });
+  // No label for Unassigned, so a search never finds it.
+  const picker = useProjectPicker('');
   const hosts = useHostsSnapshot();
   // A boolean that flips once, so the settle re-renders this chip once and a
   // refetch that changes the rows never does.
   const { data: hostsReady } = useHosts({ select: () => true });
 
-  // A remembered project the workspace no longer has is shown as Unassigned
+  // A remembered project the workspace no longer has is shown as none
   // rather than as an id, but only once the walk of every project has
   // answered whole: one that stopped short knows nothing of a project past it,
   // and the pick is kept, named by its own read. The send leaves out only what
@@ -74,9 +72,12 @@ export function NewSessionProject() {
     projects.data !== undefined &&
     whole &&
     !projects.data.some((project) => project.id === field.value);
-  const value = field.value !== null && !gone ? field.value : (unassigned?.id ?? null);
+  const held = field.value !== null && !gone ? field.value : null;
 
-  const picked = useProject(value ?? undefined);
+  const picked = useProject(held ?? undefined);
+  // A visit from before a project was required may have remembered Unassigned: that is no pick.
+  const heldProject = projects.data?.find((project) => project.id === held) ?? picked.data;
+  const value = heldProject?.isUnassigned ? null : held;
   const named = useProject(created ?? search.project);
   // The walk, with the projects read by id: a pick past the walk still fills.
   const known = projects.data && [
@@ -85,28 +86,35 @@ export function NewSessionProject() {
     ),
     ...projects.data,
   ];
-  // The pick, then Unassigned while nothing is typed, then the answer, each once.
-  const offered = [
-    ...(picked.data ? [picked.data] : []),
-    ...(unassigned && !picker.query ? [unassigned] : []),
-    ...picker.items,
-  ].filter((project, index, all) => all.findIndex((row) => row.id === project.id) === index);
-  // Unassigned failing to load would leave the chip with nothing picked: it is said, with Retry.
-  const unassignedFailure = unassignedRead.data === undefined ? unassignedRead.error : null;
-  // So would the chip's project or the address's, read by id past the walk: the draft still files
-  // under the one, and the other would go unpicked. Either is said, with Retry, and waited for.
+  // The pick, then the answer, each once.
+  const offered = [...(picked.data ? [picked.data] : []), ...picker.items].filter(
+    (project, index, all) =>
+      !project.isUnassigned && all.findIndex((row) => row.id === project.id) === index,
+  );
+  // With nothing typed the API counts Unassigned, the oldest project, among the ones past the page.
+  const more = picker.query ? picker.more : picker.more - 1;
+  // The chip's project and the address's are read by id past the walk: were a failure silent, the
+  // draft would still file under the one, and the other would go unpicked. Either is said, with
+  // Retry, and waited for.
   const pickedFailure = value !== null && picked.data === undefined ? picked.error : null;
   const namedId = created ?? search.project;
   const namedFailure = namedId !== undefined && named.data === undefined ? named.error : null;
-  const failure =
-    projects.error ?? unassignedFailure ?? pickedFailure ?? namedFailure ?? picker.failed;
+  const failure = projects.error ?? pickedFailure ?? namedFailure ?? picker.failed;
   const reading =
     (value !== null && picked.data === undefined && picked.isPending) ||
     (namedId !== undefined && named.data === undefined && named.isPending);
 
   /** File the draft under the project and offer the chips `fields` of its defaults. */
   function apply(next: ProjectEntity, fields: readonly ProjectFilled[]) {
+    if (next.isUnassigned) return;
     field.onChange(next.id);
+    const left = getValues('missing');
+    if (left.includes('project')) {
+      setValue(
+        'missing',
+        left.filter((name) => name !== 'project'),
+      );
+    }
     // A folder session only files itself under the project: it clones none of
     // its repositories, and its host and agent are already the folder's.
     if (getValues('where') === 'folder') return;
@@ -133,19 +141,16 @@ export function NewSessionProject() {
   // dialog names the one it made. Either is picked once the lists can.
   useSearchPick(created ?? search.project, known, hostsReady === true, pick);
 
-  // With neither, the project the chip starts on — remembered, or Unassigned —
-  // fills only the chips the last visit left empty: the last choice wins over
-  // the project's default, so a visit opens on what was picked last.
+  // With neither, the project the chip remembers fills only the chips the last
+  // visit left empty: the last choice wins over the project's default, so a
+  // visit opens on what was picked last.
   useLandingPick(value, known, hostsReady === true, Boolean(search.project), (next) =>
     apply(next, fillable),
   );
 
   return (
     <ProjectSelect
-      projects={toProjectOptions(offered, {
-        noRepositories: t('sessions.new.project.noRepositories'),
-        unassigned: t('projects.unassigned'),
-      })}
+      projects={toProjectOptions(offered, t('sessions.new.project.noRepositories'))}
       value={value}
       onValueChange={(id) => {
         const next = offered.find((candidate) => candidate.id === id);
@@ -157,7 +162,7 @@ export function NewSessionProject() {
       loading={projects.isPending || reading || picker.loading}
       search={{
         onQueryChange: picker.search,
-        more: picker.more > 0 ? t('common.projectPicker.more', { count: picker.more }) : undefined,
+        more: more > 0 ? t('common.projectPicker.more', { count: more }) : undefined,
       }}
       failure={
         failure ? (
@@ -168,7 +173,6 @@ export function NewSessionProject() {
               variant="outline"
               onClick={() => {
                 if (projects.isError) void projects.refetch();
-                if (unassignedFailure) void unassignedRead.refetch();
                 if (pickedFailure) void picked.refetch();
                 if (namedFailure) void named.refetch();
                 if (picker.failed) picker.retry();
@@ -179,6 +183,8 @@ export function NewSessionProject() {
           </>
         ) : undefined
       }
+      searching={picker.query !== ''}
+      invalid={missing}
       variant="tab"
     />
   );

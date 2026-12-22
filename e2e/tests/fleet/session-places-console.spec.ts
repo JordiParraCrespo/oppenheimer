@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test';
 import { WEB_URL } from '../../playwright.config';
 import { signedUpContext } from '../../support/auth';
 import { pairedHosts } from '../../support/fleet';
-import { waitForLifecycle } from '../../support/sessions';
-import { signInAs } from '../../support/web';
+import { createProject, waitForLifecycle } from '../../support/sessions';
+import { fileNewSession, signInAs } from '../../support/web';
 
 /**
  * Where a session runs, from the console to a real runner: New session's Where
@@ -24,6 +24,7 @@ test('a folder session from the picker, and a blank terminal from Settings', asy
 
   const { api, user } = await signedUpContext('fleetplacesui');
   const [box] = await pairedHosts(api, 1, 'places-ui');
+  await createProject(api, null, 'Places');
   const home = box.host.exec('echo $HOME');
   const folder = `${home}/code/atlas`;
   box.host.exec(`mkdir -p ${folder}/apps && git -C ${folder} init -q -b port-121`);
@@ -39,9 +40,7 @@ test('a folder session from the picker, and a blank terminal from Settings', asy
   await expect(page.getByRole('button', { name: 'Host', exact: true })).toContainText(
     `${box.host.name} · Folder on host`,
   );
-  await expect(page.getByRole('button', { name: 'Project', exact: true })).toContainText(
-    'Unassigned',
-  );
+  await fileNewSession(page, 'Places', 'Atlas listing');
 
   // The picker lists the host's folders through its runner: drill into code,
   // then atlas, which is a repository on its own branch.

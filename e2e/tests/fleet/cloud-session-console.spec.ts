@@ -4,8 +4,13 @@ import { expect, test } from '@playwright/test';
 import { WEB_URL } from '../../playwright.config';
 import { signedUpContext } from '../../support/auth';
 import { pairedHosts } from '../../support/fleet';
-import { connectInstallation, STUB_REPOSITORIES, waitForLifecycle } from '../../support/sessions';
-import { signInAs } from '../../support/web';
+import {
+  connectInstallation,
+  createProject,
+  STUB_REPOSITORIES,
+  waitForLifecycle,
+} from '../../support/sessions';
+import { fileNewSession, signInAs } from '../../support/web';
 
 /**
  * A session in Claude Code's cloud, from the console to a real runner: New
@@ -31,11 +36,13 @@ test('New session starts a session in Claude Code cloud, and the console follows
 
   const { api, user } = await signedUpContext('fleetcloudui', { verified: true });
   await connectInstallation(api);
+  await createProject(api, null, 'Cloud work');
   const [box] = await pairedHosts(api, 1, 'cloud-ui');
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await signInAs(page, user);
   await page.goto('/sessions/new');
+  await fileNewSession(page, 'Cloud work', 'Wallet empty state');
 
   await page.getByRole('button', { name: 'Host', exact: true }).click();
   await page.getByRole('option', { name: new RegExp(box.host.name) }).click();

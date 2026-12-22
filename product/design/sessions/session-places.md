@@ -144,7 +144,7 @@ opens the browser's machine, not the host's.
   `GET /hosts/{id}/folders/search?q=` is the search.
 - **Console.** New session's first chip is **Where**: New worktree
   (Project, Host, Repository, Branch) or Folder on host (Host, Folder,
-  Project, optional, Unassigned by default). The agent picker's **Blank
+  Project, required since 2026-12-22). The agent picker's **Blank
   terminal** hides the permission chip. A folder session's row carries a
   folder icon, a terminal session's a terminal icon.
 

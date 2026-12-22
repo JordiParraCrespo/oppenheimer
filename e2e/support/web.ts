@@ -150,3 +150,12 @@ export async function pickDialogProject(page: Page, dialog: Locator, name: strin
   await page.getByRole('combobox', { name: 'Search projects' }).fill(name);
   await page.getByRole('option', { name, exact: true }).click();
 }
+
+/** New session's two required fields: the project, picked from its chip, and the name. */
+export async function fileNewSession(page: Page, project: string, name: string) {
+  const chip = page.getByRole('button', { name: 'Project', exact: true });
+  await chip.click();
+  await page.getByRole('option', { name: new RegExp(`^${project}`) }).click();
+  await expect(chip).toContainText(project);
+  await page.getByRole('textbox', { name: 'Session name' }).fill(name);
+}

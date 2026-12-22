@@ -1,18 +1,19 @@
 import { expect, test } from '@playwright/test';
 import {
   connectInstallation,
+  createProject,
   pairHost,
   STUB_BRANCH,
   STUB_INSTALL_URL,
   STUB_REPOSITORIES,
 } from '../../support/sessions';
-import { provisionedUser, signInAs } from '../../support/web';
+import { fileNewSession, provisionedUser, signInAs } from '../../support/web';
 
 /**
  * New session, in a browser, against the real control plane: a session created
  * here is a row the API actually holds — in the project the page made, with the
- * launch options the foot row was set to, the first task in its log, and a
- * name derived from that task.
+ * launch options the foot row was set to, the first task in its log, and the
+ * name typed beside the project.
  *
  * Only GitHub is faked (`support/github-stub.ts`); the run needs the stack up
  * and the API pointed at the stub.
@@ -44,14 +45,13 @@ test.describe('New session', () => {
     );
 
     // ── The project chip, and the dialog behind its foot row ─────────────────
-    // A fresh workspace has only its Unassigned project, and the chip starts
-    // there: it is where a session that names none is listed. The way to a
-    // named one is inside the chip, a dialog over the console (the
-    // 2026-09-27 export).
-    await expect(page.getByRole('button', { name: 'Project', exact: true })).toContainText(
-      'Unassigned',
-    );
+    // A fresh workspace has only its Unassigned project, which is no pick: the
+    // chip starts empty and does not offer it. The way to a named one is
+    // inside the chip, a dialog over the console (the 2026-09-27 export).
+    await expect(page.getByRole('button', { name: 'Project', exact: true })).toHaveText('Project');
     await page.getByRole('button', { name: 'Project', exact: true }).click();
+    await expect(page.getByText('No projects yet.')).toBeVisible();
+    await expect(page.getByRole('option', { name: /Unassigned/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'New project…' }).click();
     const projectDialog = page.getByRole('dialog', { name: 'New project' });
     await expect(projectDialog).toBeVisible();
@@ -109,6 +109,13 @@ test.describe('New session', () => {
     // ── The first task ───────────────────────────────────────────────────────
     const task = 'fix the wallet list empty state on mobile';
     await page.getByRole('textbox', { name: /Describe a task/ }).fill(task);
+    // A session needs a name: send says so and puts the caret in the field.
+    await page.getByRole('button', { name: /send/i }).click();
+    await expect(page.getByRole('alert')).toHaveText('Name this session to start it.');
+    const name = page.getByRole('textbox', { name: 'Session name' });
+    await expect(name).toBeFocused();
+    await name.fill('Wallet empty state');
+    await expect(page.getByRole('alert')).toHaveCount(0);
     await page.getByRole('button', { name: /send/i }).click();
 
     await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/, { timeout: 30_000 });
@@ -149,7 +156,7 @@ test.describe('New session', () => {
     expect(checkout?.baseBranch).toBe(STUB_BRANCH);
     expect(checkout?.branch).toBe(`oppenheimer/${session.slug}`);
 
-    // ── The first task is in the log, and it named the session ───────────────
+    // ── The first task is in the log ───────────────
     const log = await owner.api.get(`/api/v1/sessions/${sessionId}/events`, {
       failOnStatusCode: false,
     });
@@ -158,16 +165,7 @@ test.describe('New session', () => {
     if (!prompt) throw new Error('the composer’s task was not recorded as the first prompt');
     expect((prompt.payload as { text: string }).text).toBe(task);
 
-    // Named within the create call, from the model or the prompt's own words.
-    await expect
-      .poll(
-        async () => {
-          const again = await owner.api.get(`/api/v1/sessions/${sessionId}`);
-          return ((await again.json()) as { name: string }).name;
-        },
-        { timeout: 15_000 },
-      )
-      .not.toBe(session.slug);
+    expect(session.name, 'the name typed beside the project').toBe('Wallet empty state');
 
     await owner.api.dispose();
   });
@@ -178,11 +176,13 @@ test.describe('New session', () => {
     test.slow();
     const owner = await provisionedUser('namedsession');
     await pairHost(owner.api, 'Named box');
+    await createProject(owner.api, null, 'Wallet');
     await connectInstallation(owner.api);
 
     await signInAs(page, owner.user);
     await page.goto('/sessions/new');
 
+    await fileNewSession(page, 'Wallet', '  Release blockers  ');
     await page.getByRole('button', { name: 'Host' }).click();
     await page.getByRole('option', { name: /Named box/ }).click();
     await page.getByRole('option', { name: /New worktree/ }).click();
@@ -191,8 +191,7 @@ test.describe('New session', () => {
     await page.keyboard.press('Escape');
 
     const name = page.getByRole('textbox', { name: 'Session name' });
-    await expect(name).toHaveAttribute('placeholder', 'Name (optional)');
-    await name.fill('  Release blockers  ');
+    await expect(name).toHaveAttribute('placeholder', 'Name');
     await page
       .getByRole('textbox', { name: /Describe a task/ })
       .fill('fix the wallet list empty state on mobile');

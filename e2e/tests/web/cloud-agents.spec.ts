@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { STUB_KEY_PREFIX } from '../../support/cursor-stub';
-import { connectInstallation, STUB_REPOSITORIES } from '../../support/sessions';
-import { provisionedUser, signInAs } from '../../support/web';
+import { connectInstallation, createProject, STUB_REPOSITORIES } from '../../support/sessions';
+import { fileNewSession, provisionedUser, signInAs } from '../../support/web';
 
 /**
  * A cloud session in a browser, on the Cursor stub (`support/cursor-stub.ts`),
@@ -20,6 +20,7 @@ test('starts a session in Cursor’s cloud from New session and follows it', asy
   test.setTimeout(90_000);
   const owner = await provisionedUser('cloud-web');
   await connectInstallation(owner.api);
+  await createProject(owner.api, null, 'Cloud work');
   await signInAs(page, owner.user);
 
   // ── The key, in Settings ──────────────────────────────────────────────────
@@ -31,6 +32,7 @@ test('starts a session in Cursor’s cloud from New session and follows it', asy
 
   // ── Where it runs: Cursor, on Cloud ───────────────────────────────────────
   await page.goto('/sessions/new');
+  await fileNewSession(page, 'Cloud work', 'Login redirect loop');
   await page.getByRole('button', { name: 'Host' }).click();
   await page.getByRole('tab', { name: /Cloud/ }).click();
   await page.getByRole('option', { name: 'Cursor' }).click();

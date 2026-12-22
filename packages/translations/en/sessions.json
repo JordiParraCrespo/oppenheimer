@@ -117,6 +117,7 @@
       "placeholder": "Project",
       "search": "Search projects…",
       "empty": "No project matches.",
+      "none": "No projects yet.",
       "loading": "Loading projects…",
       "add": "New project…",
       "noRepositories": "No repositories",
@@ -182,7 +183,12 @@
     },
     "name": {
       "label": "Session name",
-      "placeholder": "Name (optional)"
+      "placeholder": "Name"
+    },
+    "missing": {
+      "project": "Pick a project to start this session.",
+      "name": "Name this session to start it.",
+      "both": "Pick a project and name this session to start it."
     }
   },
   "session": {

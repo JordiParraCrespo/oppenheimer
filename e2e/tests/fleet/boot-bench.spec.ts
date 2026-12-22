@@ -5,8 +5,8 @@ import { WEB_URL } from '../../playwright.config';
 import { signedUpContext } from '../../support/auth';
 import { BootRecorder, CLAUDE_MARKER, SHIM_MARKER } from '../../support/boot-hops';
 import { pairedHosts } from '../../support/fleet';
-import { connectInstallation, STUB_REPOSITORIES } from '../../support/sessions';
-import { signInAs } from '../../support/web';
+import { connectInstallation, createProject, STUB_REPOSITORIES } from '../../support/sessions';
+import { fileNewSession, signInAs } from '../../support/web';
 
 /**
  * A measurement, not a test of behaviour: how long New session takes from the
@@ -43,6 +43,7 @@ test('boot: Send → first agent bytes on the console', async ({ page, context }
   }
   const { api, user } = await signedUpContext('bootbench');
   await connectInstallation(api);
+  await createProject(api, null, 'Bench');
   const [box] = await pairedHosts(api, 1, 'bench');
   if (AGENT === 'claude') {
     // Resolved here, not on the host, where the shim is first on the PATH.
@@ -63,6 +64,7 @@ test('boot: Send → first agent bytes on the console', async ({ page, context }
       await expect(
         page.getByRole('heading', { name: 'What should we work on?', level: 1 }),
       ).toBeVisible();
+      await fileNewSession(page, 'Bench', `bench run ${run}`);
       await page.getByRole('button', { name: 'Host' }).click();
       await page.getByRole('option', { name: new RegExp(box.host.name) }).click();
       await page.getByRole('option', { name: /New worktree/ }).click();

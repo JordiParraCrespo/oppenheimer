@@ -74,9 +74,7 @@ describe('projectPrefill', () => {
 
 describe('toProjectOptions', () => {
   it('names the project and, under it, what every new session clones', () => {
-    expect(
-      toProjectOptions([project()], { noRepositories: 'none', unassigned: 'Unassigned' }),
-    ).toEqual([
+    expect(toProjectOptions([project()], 'none')).toEqual([
       expect.objectContaining({ value: 'p-1', label: 'XRP Mobile', description: 'xrp-mobile' }),
     ]);
     const bare = new ProjectEntity(
@@ -90,9 +88,6 @@ describe('toProjectOptions', () => {
       new Date(),
       new Date(),
     );
-    expect(
-      toProjectOptions([bare], { noRepositories: 'none', unassigned: 'Unassigned' })[0]
-        ?.description,
-    ).toBe('none');
+    expect(toProjectOptions([bare], 'none')[0]?.description).toBe('none');
   });
 });

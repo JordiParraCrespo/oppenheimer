@@ -574,21 +574,16 @@ export function capRepositories(next: RepositoryScope[]): RepositoryScope[] {
  */
 export function toProjectOptions(
   projects: readonly ProjectEntity[],
-  labels: { noRepositories: string; unassigned: string },
+  noRepositories: string,
 ): ChipSelectOption[] {
-  // Unassigned first: it is where work that names no project goes.
-  const ordered = [
-    ...projects.filter((project) => project.isUnassigned),
-    ...projects.filter((project) => !project.isUnassigned),
-  ];
-  return ordered.map((project) => {
+  return projects.map((project) => {
     const defaults = project.defaultRepositories.map((repository) =>
       shortName(repository.fullName),
     );
     return {
       value: project.id,
-      label: project.isUnassigned ? labels.unassigned : project.name,
-      description: defaults.length ? defaults.join(' · ') : labels.noRepositories,
+      label: project.name,
+      description: defaults.length ? defaults.join(' · ') : noRepositories,
       keywords: project.repositories.map((repository) => repository.fullName).join(' '),
     };
   });

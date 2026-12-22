@@ -311,6 +311,7 @@ export {
   useProjectGoneSnapshot,
   useProjectOptions,
   useProjectPicker,
+  useProjectSnapshot,
   useProjects,
   useProjectsByIds,
   useProjectsBySlugs,

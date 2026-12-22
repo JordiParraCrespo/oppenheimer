@@ -169,12 +169,15 @@ function ChipSelectTrigger({
   open,
   placeholder,
   variant = 'chip',
+  invalid = false,
   children,
   className,
   ...props
 }: React.ComponentProps<'button'> & {
   icon?: React.ReactNode;
   open?: boolean;
+  /** A pick is needed and there is none: the chip reads in the danger ink. Say why beside it. */
+  invalid?: boolean;
   placeholder?: React.ReactNode;
   variant?: ChipSelectTriggerVariant;
 }) {
@@ -188,12 +191,13 @@ function ChipSelectTrigger({
       data-popup-open={open ? '' : undefined}
       aria-haspopup="listbox"
       aria-expanded={open}
-      className={cn(tab ? TAB_TRIGGER_CLASSES : TRIGGER_CLASSES, className)}
+      data-invalid={invalid || undefined}
+      className={cn(tab ? TAB_TRIGGER_CLASSES : TRIGGER_CLASSES, invalid && 'text-danger', className)}
       {...props}
     >
       <span
         data-slot="chip-select-value"
-        className={cn('truncate', empty && 'text-field-placeholder')}
+        className={cn('truncate', empty && !invalid && 'text-field-placeholder')}
       >
         {icon ? (
           <span className={cn(ICON_ON_CAPS, tab ? 'mr-1.5 text-inherit' : 'mr-[7px] text-fg-subtle')}>
@@ -840,6 +844,7 @@ function ChipSelect({
   width,
   maxHeight,
   variant,
+  invalid,
   disabled,
   className,
   'aria-label': ariaLabel,
@@ -875,6 +880,8 @@ function ChipSelect({
   width?: number;
   maxHeight?: number;
   variant?: ChipSelectTriggerVariant;
+  /** A pick is needed and there is none (`ChipSelectTrigger`). */
+  invalid?: boolean;
   disabled?: boolean;
   className?: string;
   'aria-label'?: string;
@@ -915,6 +922,7 @@ function ChipSelect({
             open={open}
             placeholder={placeholder}
             variant={variant}
+            invalid={invalid}
             aria-label={ariaLabel}
             disabled={disabled}
             className={className}

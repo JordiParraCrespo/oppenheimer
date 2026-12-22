@@ -66,6 +66,8 @@ export function ProjectGroup({
       ? t('projects.unassigned')
       : project.name
     : t('sessions.sidebar.unfiled');
+  // New session files under a project the person picks, which Unassigned is not.
+  const startable = project && !project.isUnassigned ? project : null;
   const menu = useGroupSessionsMenu({ label, sessions, onDeleteAll, onWrite });
   const current = useRouterState({
     select: (state) =>
@@ -91,15 +93,15 @@ export function ProjectGroup({
         onContextMenu={menu.onContextMenu}
         menuOpen={menu.menuOpen}
         actions={
-          project || menu.action ? (
+          startable || menu.action ? (
             <>
               {menu.action}
-              {project ? (
+              {startable ? (
                 <IconButton
                   size="xs"
                   variant="quiet"
                   aria-label={t('sessions.sidebar.newSessionHere', { name: label })}
-                  onClick={() => onNewSessionHere(project)}
+                  onClick={() => onNewSessionHere(startable)}
                 >
                   <Plus />
                 </IconButton>
@@ -111,8 +113,8 @@ export function ProjectGroup({
       {!open ? null : sessions.length === 0 ? (
         <SidebarEmptyRow>
           {emptyMessage(t, narrowed, query)}{' '}
-          {project && !narrowed ? (
-            <button type="button" onClick={() => onNewSessionHere(project)}>
+          {startable && !narrowed ? (
+            <button type="button" onClick={() => onNewSessionHere(startable)}>
               {t('sessions.sidebar.startOne')}
             </button>
           ) : null}

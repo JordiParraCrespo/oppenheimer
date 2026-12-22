@@ -5,6 +5,7 @@ import {
   useHosts,
   useHostsSnapshot,
   useProjectGoneSnapshot,
+  useProjectSnapshot,
   useProjectsSnapshot,
   useStartCloudSession,
   useUploadSessionAttachment,
@@ -14,7 +15,7 @@ import { lastFailure } from '@oppenheimer/frontend-core/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { CODING_AGENTS, isCodingAgentId } from '@oppenheimer/shared/agents';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useRef, useState } from 'react';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { CloudLaunchAlert } from '../components/cloud-launch-alert';
@@ -24,8 +25,10 @@ import { useNewSessionDraft } from '../hooks/use-new-session-form';
 import { useNewSessionTab } from '../hooks/use-new-session-tab';
 import { cloudLaunchFailure } from '../lib/cloud-launch-failure';
 import { dictationVocabulary } from '../lib/dictation-vocabulary';
+import type { RequiredField } from '../lib/new-session-draft';
 import { forgetSentName, forgetSentTask, newSessionName } from '../lib/new-session-task';
 import { hasPlace, toCreateInput, toStartCloudInput } from '../lib/session-options';
+import { NewSessionMissing } from './new-session-missing';
 
 /**
  * The composer of New session and the requests the draft makes: an upload per
@@ -37,12 +40,19 @@ import { hasPlace, toCreateInput, toStartCloudInput } from '../lib/session-optio
  * the draft and the projects are read once, on send, so an effort pick or a
  * projects refetch never reaches it. The chips arrive as elements so a host
  * pick, which re-renders this section, does not re-render them.
+ *
+ * A session a person starts here has a project and a name: a press without
+ * either starts nothing, says which is missing (`NewSessionMissing`) and moves
+ * the focus to it. Send stays on, so the press can say so.
  */
 export function NewSessionSend({
+  required,
   scope,
   tools,
   engine,
 }: {
+  /** The row holding the project chip and the name field, in that order. */
+  required: RefObject<HTMLDivElement | null>;
   scope: ReactNode;
   tools: ReactNode;
   engine: ReactNode;
@@ -52,7 +62,7 @@ export function NewSessionSend({
   // The session created takes the New session tab's place in the strip.
   const newTab = useNewSessionTab();
   const search = useSearch({ from: '/_authenticated/sessions/new' });
-  const { control, getValues } = useNewSessionDraft();
+  const { control, getValues, setValue } = useNewSessionDraft();
   const hostId = useWatch({ control, name: 'hostId' });
   // A vendor picked: the session is launched there, with no host.
   const cloudProvider = useWatch({ control, name: 'cloudProvider' });
@@ -84,10 +94,9 @@ export function NewSessionSend({
   const { data: hostKnown } = useHosts({
     select: (hosts) => hosts.some((host) => host.id === hostId),
   });
-  // Needed only to send a remembered project the workspace no longer has as
-  // none.
   const projects = useProjectsSnapshot();
   const projectGone = useProjectGoneSnapshot();
+  const projectOf = useProjectSnapshot();
   const hosts = useHostsSnapshot();
   const voice = useVoiceDictation(() => dictationVocabulary(projects(), hosts()));
 
@@ -127,6 +136,14 @@ export function NewSessionSend({
   const [filesRefused, setFilesRefused] = useState(false);
 
   /**
+   * The project a draft's pick files the session under: none for a remembered
+   * one the workspace no longer has, or for Unassigned, as the chip shows them.
+   */
+  function filedProject(id: string | null): string | null {
+    return id && !projectGone(id) && !projectOf(id)?.isUnassigned ? id : null;
+  }
+
+  /**
    * Launches `input` at its vendor. It is kept as the last launch, so Try
    * again sends this very request — its task, its repository and its key —
    * whatever the chips hold by then.
@@ -147,8 +164,11 @@ export function NewSessionSend({
    */
   function sendToCloud(prompt: string, files: File[]) {
     const draft = getValues();
-    const projectId = draft.projectId && !projectGone(draft.projectId) ? draft.projectId : null;
-    const input = toStartCloudInput({ ...draft, projectId }, prompt, newSessionName());
+    const input = toStartCloudInput(
+      { ...draft, projectId: filedProject(draft.projectId) },
+      prompt,
+      newSessionName(),
+    );
     setFilesRefused(files.length > 0);
     if (!input || files.length > 0) return;
     launchInCloud(input);
@@ -185,19 +205,33 @@ export function NewSessionSend({
     upload.reset();
     const attachmentIds = await attach(files);
     if (!attachmentIds) return;
-    const projectId = draft.projectId && !projectGone(draft.projectId) ? draft.projectId : null;
-    const input = toCreateInput({ ...draft, projectId }, { prompt, attachmentIds, name });
+    const input = toCreateInput(
+      { ...draft, projectId: filedProject(draft.projectId) },
+      { prompt, attachmentIds, name },
+    );
     if (!input) return;
     const body = JSON.stringify(input);
     if (attempt.current?.body !== body) attempt.current = { key: crypto.randomUUID(), body };
     create.mutate({ idempotencyKey: attempt.current.key, input });
   }
 
+  /** The person's press: starts the session once it has a project and a name. */
+  function send(prompt: string, files: File[]) {
+    const missing: RequiredField[] = [];
+    if (!filedProject(getValues('projectId'))) missing.push('project');
+    if (!newSessionName()) missing.push('name');
+    setValue('missing', missing);
+    if (missing.length === 0) return start(prompt, files);
+    const first = missing[0] === 'project' ? 'button' : 'input';
+    required.current?.querySelector<HTMLElement>(first)?.focus();
+  }
+
   useAutoStart(
     search.start === true,
     !atVendor && Boolean(hostId) && hostKnown === true && placed,
-    // Another screen's Open terminal starts a blank terminal through here: the
-    // name held for the session being written is not this one's, and is kept.
+    // Another screen's Open terminal starts a blank terminal through here, with
+    // nobody to ask for a project or a name: the name held for the session being
+    // written is not this one's, and is kept.
     () => start('', [], ''),
   );
 
@@ -211,7 +245,7 @@ export function NewSessionSend({
   return (
     <div className="flex flex-col gap-4.5">
       <NewSessionComposer
-        onSubmit={start}
+        onSubmit={send}
         busy={upload.isPending || create.isPending || startCloud.isPending}
         taskOptional={taskOptional}
         disabled={atVendor ? !connected || !placed : !hostId || hostKnown === false || !placed}
@@ -221,6 +255,7 @@ export function NewSessionSend({
         voice={voice}
       />
 
+      <NewSessionMissing />
       <ErrorAlert
         message={atVendor && filesRefused ? t('sessions.new.cloudNoFiles') : null}
         onDismiss={() => setFilesRefused(false)}

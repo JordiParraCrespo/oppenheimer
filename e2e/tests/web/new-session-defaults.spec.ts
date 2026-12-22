@@ -1,5 +1,10 @@
 import { expect, type Page, test } from '@playwright/test';
-import { connectInstallation, pairHost, STUB_REPOSITORIES } from '../../support/sessions';
+import {
+  connectInstallation,
+  createProject,
+  pairHost,
+  STUB_REPOSITORIES,
+} from '../../support/sessions';
 import { provisionedUser, signInAs } from '../../support/web';
 
 /**
@@ -20,6 +25,7 @@ test.describe('New session: project defaults', () => {
     await pairHost(owner.api, 'Other box');
     const hostId = await pairHost(owner.api, 'Default box');
     const installationId = await connectInstallation(owner.api);
+    await createProject(owner.api, null, 'Other work');
 
     const created = await owner.api.post('/api/v1/projects', {
       data: {
@@ -55,9 +61,9 @@ test.describe('New session: project defaults', () => {
     // having named Wallet already, or "New session in Wallet" — which changes
     // only the search on the mounted screen — would be ignored.
     await page.getByRole('button', { name: 'Project', exact: true }).click();
-    await page.getByRole('option', { name: /Unassigned/ }).click();
+    await page.getByRole('option', { name: /Other work/ }).click();
     await expect(page.getByRole('button', { name: 'Project', exact: true })).toContainText(
-      'Unassigned',
+      'Other work',
     );
     await page.getByRole('button', { name: 'Repositories' }).click();
     await page.getByRole('option', { name: new RegExp(STUB_REPOSITORIES.mobile.name) }).click();
@@ -67,6 +73,7 @@ test.describe('New session: project defaults', () => {
     await expectDefaults(page);
 
     // ── Sent as it stands: the session is the one the defaults describe ─────
+    await page.getByRole('textbox', { name: 'Session name' }).fill('Wallet header');
     await page.getByRole('textbox', { name: /Describe a task/ }).fill('tidy the wallet header');
     await page.getByRole('button', { name: /send/i }).click();
     await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/, { timeout: 30_000 });

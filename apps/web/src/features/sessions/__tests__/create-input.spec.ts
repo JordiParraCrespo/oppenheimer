@@ -15,6 +15,7 @@ const draft: NewSessionDraft = {
   hostId: 'host-1',
   scope: [{ id: 'installation-1:42', branch: 'main' }],
   scopeChosen: true,
+  missing: [],
   folder: '/home/jordi/notes',
   agent: 'claude-code',
   model: null,

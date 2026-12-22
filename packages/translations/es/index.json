@@ -1192,6 +1192,7 @@
         "placeholder": "Proyecto",
         "search": "Buscar proyectos…",
         "empty": "Ningún proyecto coincide.",
+        "none": "Aún no hay proyectos.",
         "loading": "Cargando proyectos…",
         "add": "Nuevo proyecto…",
         "noRepositories": "Sin repositorios",
@@ -1257,7 +1258,12 @@
       },
       "name": {
         "label": "Nombre de la sesión",
-        "placeholder": "Nombre (opcional)"
+        "placeholder": "Nombre"
+      },
+      "missing": {
+        "project": "Elige un proyecto para iniciar esta sesión.",
+        "name": "Ponle nombre a esta sesión para iniciarla.",
+        "both": "Elige un proyecto y ponle nombre a esta sesión para iniciarla."
       }
     },
     "session": {
