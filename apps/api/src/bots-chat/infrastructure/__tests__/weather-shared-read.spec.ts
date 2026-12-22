@@ -1,5 +1,5 @@
 import { RedisCacheService } from '@oppenheimer/backend-cache';
-import type Redis from 'ioredis';
+import { redisFake } from '../../../__tests__/store-fakes.spec-support';
 import { aemetFile } from '../../__tests__/aemet-feeds.spec-support';
 import {
   GEOCODING_ANSWERS,
@@ -21,7 +21,7 @@ import { WorldWeatherGateway } from '../world-weather.gateway';
 /** The process's cache over a map: what a load stores is found by the next read. */
 function cacheOverMap() {
   const entries = new Map<string, string>();
-  const redis = {
+  const redis = redisFake({
     get: vi.fn(async (key: string) => entries.get(key) ?? null),
     mget: vi.fn(async (...keys: string[]) => keys.map((key) => entries.get(key) ?? null)),
     eval: vi.fn(async (_script: string, keys: number, key: string, ...args: unknown[]) => {
@@ -29,13 +29,16 @@ function cacheOverMap() {
       if (keys === 2) entries.set(key, String(args[1]));
       return 1;
     }),
-  };
-  return new RedisCacheService(redis as unknown as Redis);
+  });
+  return new RedisCacheService(redis);
 }
+
+/** What a provider answers with: AEMET's bytes, MET Norway's text. */
+type Body = ConstructorParameters<typeof Response>[0];
 
 /** A provider that answers when told to, and gives up on a request whose signal aborts, as `fetch` does. */
 function heldProvider() {
-  const requests: { url: string; signal: AbortSignal; answer: (body: BodyInit) => void }[] = [];
+  const requests: { url: string; signal: AbortSignal; answer: (body: Body) => void }[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string, { signal }: { signal: AbortSignal }) => {
@@ -65,7 +68,7 @@ function worldPlace() {
 const PROVIDERS = [
   {
     provider: 'AEMET',
-    body: () => aemetFile('localidad_h_08019.xml') as BodyInit,
+    body: () => aemetFile('localidad_h_08019.xml'),
     reader: () => {
       const gateway = new AemetWeatherGateway(cacheOverMap());
       return (signal: AbortSignal) => gateway.forecast(aemetPlace(), signal);
@@ -73,7 +76,7 @@ const PROVIDERS = [
   },
   {
     provider: 'MET Norway',
-    body: () => MET_NORWAY_LISBON as BodyInit,
+    body: () => MET_NORWAY_LISBON,
     reader: () => {
       const gateway = new WorldWeatherGateway(cacheOverMap());
       return (signal: AbortSignal) => gateway.forecast(worldPlace(), signal);

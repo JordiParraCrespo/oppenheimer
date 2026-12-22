@@ -1,9 +1,9 @@
-import type { CacheService } from '@oppenheimer/backend-cache';
-import type {
-  GithubUserGrantRecord,
-  GithubUserGrantRepositoryPort,
-} from '../../database/github-user-grant.repository.port';
-import type { GithubAppPort } from '../../infrastructure/github-app.port';
+import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
+import {
+  githubAppFake,
+  githubUserGrantRepositoryFake,
+} from '../../__tests__/github-ports.spec-support';
+import type { GithubUserGrantRecord } from '../../database/github-user-grant.repository.port';
 import type { UserTokenSealerPort } from '../../infrastructure/user-token-sealer.port';
 import { GithubUserGrantResolver } from '../github-user-grant.resolver';
 
@@ -34,29 +34,21 @@ const grant = (access: string, refresh: string, expiresInMs: number): GithubUser
 
 /** What each read of the grant answers in turn, the last one from then on. */
 function setup(...reads: GithubUserGrantRecord[]) {
-  const grants = {
+  const grants = githubUserGrantRepositoryFake({
     findByUserId: vi.fn(async () => (reads.length > 1 ? reads.shift() : reads[0]) ?? null),
     upsert: vi.fn(async () => {}),
     deleteByUserId: vi.fn(async () => {}),
-  } satisfies Partial<GithubUserGrantRepositoryPort>;
-  const github = {
+  });
+  const github = githubAppFake({
     refreshUserToken: vi.fn(async () => ({
       accessToken: 'new-access',
       accessExpiresAt: new Date(Date.now() + 8 * HOUR),
       refreshToken: 'new-refresh',
       refreshExpiresAt: new Date(Date.now() + 1_000 * HOUR),
     })),
-  } satisfies Partial<GithubAppPort>;
-  const cache = {
-    setIfAbsent: vi.fn(async (_key: string, _value: unknown, _ttlSeconds: number) => true),
-    delIfEqual: vi.fn(async (_key: string, _value: unknown) => true),
-  } satisfies Partial<Record<keyof CacheService, unknown>>;
-  const resolver = new GithubUserGrantResolver(
-    grants as unknown as GithubUserGrantRepositoryPort,
-    sealer,
-    github as unknown as GithubAppPort,
-    cache as unknown as CacheService,
-  );
+  });
+  const cache = memoryCacheFake();
+  const resolver = new GithubUserGrantResolver(grants, sealer, github, cache);
   return { resolver, grants, github, cache };
 }
 
@@ -85,7 +77,9 @@ describe('GithubUserGrantResolver.actorFor', () => {
       const due = setup(grant('access', 'refresh', 5 * 60_000));
       await expect(due.resolver.actorFor('ana')).resolves.toMatchObject({ token: 'new-access' });
       // Thirty seconds, not milliseconds: it must outlast the call to GitHub.
-      expect(due.cache.setIfAbsent.mock.calls[0]?.[2]).toBe(30);
+      expect(due.cache.setIfAbsent.mock.calls).toEqual([
+        ['github:user-grant:refresh:ana', expect.any(String), 30],
+      ]);
     } finally {
       vi.useRealTimers();
     }

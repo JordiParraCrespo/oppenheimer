@@ -1,8 +1,12 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { type CacheService, RedisCacheService } from '@oppenheimer/backend-cache';
-import type Redis from 'ioredis';
+import { RedisCacheService } from '@oppenheimer/backend-cache';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { redisFake } from '../../../../__tests__/store-fakes.spec-support';
+import {
+  githubAppFake,
+  githubInstallationRepositoryFake,
+} from '../../../__tests__/github-ports.spec-support';
 import type { GithubInstallationRepositoryPort } from '../../../database/github-installation.repository.port';
 import { GithubInstallationEntity } from '../../../domain/github-installation.entity';
 import type { GithubAppPort, GithubRepository } from '../../../infrastructure/github-app.port';
@@ -54,19 +58,19 @@ function installation(githubInstallationId = 45678901): GithubInstallationEntity
  */
 function fakeCache() {
   const store = new Map<string, string>();
-  const redis = {
+  const redis = redisFake({
     mget: vi.fn(async (...keys: string[]) => keys.map((key) => store.get(key) ?? null)),
     /** The store of a loaded value, unless the key's invalidation stamp moved since the read. */
     eval: vi.fn(
       async (_script: string, _keys: number, key: string, stampKey: string, ...args: unknown[]) => {
         const [value, , stamp] = args;
         if ((store.get(stampKey) ?? '') !== stamp) return 0;
-        store.set(key, value as string);
+        store.set(key, String(value));
         return 1;
       },
     ),
-  };
-  return { cache: new RedisCacheService(redis as unknown as Redis), redis };
+  });
+  return { cache: new RedisCacheService(redis), redis };
 }
 
 function build(...found: GithubInstallationEntity[]) {
@@ -84,9 +88,9 @@ function build(...found: GithubInstallationEntity[]) {
   const { cache, redis } = fakeCache();
 
   const handler = new ListInstallationRepositoriesQueryHandler(
-    installations as unknown as GithubInstallationRepositoryPort,
-    github as unknown as GithubAppPort,
-    cache as unknown as CacheService,
+    githubInstallationRepositoryFake(installations),
+    githubAppFake(github),
+    cache,
   );
 
   return { handler, installations, github, redis };

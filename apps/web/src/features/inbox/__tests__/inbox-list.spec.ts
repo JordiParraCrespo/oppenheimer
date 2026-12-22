@@ -1,9 +1,10 @@
-import type { InboxItem } from '@oppenheimer/frontend-consumer';
+import type { InboxItemKind } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
 import { currentItem } from '../lib/inbox-current';
 import { facetCounts, listedItems } from '../lib/inbox-filter';
 import { inboxSearchSchema, offeredType, typesFor } from '../lib/inbox-search';
 import type { InboxVisit } from '../lib/inbox-visit';
+import { inboxItem } from './inbox-items.spec-support';
 
 /**
  * What the Inbox's list shows and the pane takes its item from: Later sends
@@ -12,8 +13,8 @@ import type { InboxVisit } from '../lib/inbox-visit';
  * holds it.
  */
 
-const item = (key: string, kind: InboxItem['kind'], projectIds: string[] = []) =>
-  ({ key, kind, projectIds, since: new Date(0), low: false }) as unknown as InboxItem;
+const item = (key: string, kind: InboxItemKind, projectIds: string[] = []) =>
+  inboxItem(kind, { key, projectIds });
 
 const visit = (patch: Partial<InboxVisit> = {}): InboxVisit => ({
   later: [],

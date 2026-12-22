@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { CacheService } from '@oppenheimer/backend-cache';
 import { None, Some } from 'oxide.ts';
+import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
 import { ChatgptCredentialResolver } from '../application/chatgpt-credential.resolver';
 import { ChatgptSignInMapper } from '../chatgpt-sign-in.mapper';
 import type { ModelProviderCredentialRepositoryPort } from '../database/model-provider-credential.repository.port';
@@ -11,6 +11,7 @@ import {
   type ChatgptTokens,
 } from '../infrastructure/chatgpt-auth.port';
 import type { ProviderKeySealerPort } from '../infrastructure/provider-key-sealer.port';
+import { chatgptAuthFake, modelProviderCredentialRepositoryFake } from './bots-ports.spec-support';
 
 /**
  * A workspace's ChatGPT sign-in as a turn reads it: a fresh token is used as
@@ -65,16 +66,14 @@ function setup(
     deleteIfUnchanged: vi.fn(async () => rotated),
   };
   const auth: Pick<ChatgptAuthPort, 'refresh'> = { refresh: vi.fn(refresh) };
-  const cache: Pick<CacheService, 'setIfAbsent' | 'delIfEqual'> = {
-    setIfAbsent: vi.fn(async () => !locked),
-    delIfEqual: vi.fn(async () => true),
-  };
+  const cache = memoryCacheFake();
+  cache.setIfAbsent.mockResolvedValue(!locked);
   const resolver = new ChatgptCredentialResolver(
-    auth as ChatgptAuthPort,
+    chatgptAuthFake(auth),
     sealer,
-    credentials as ModelProviderCredentialRepositoryPort,
+    modelProviderCredentialRepositoryFake(credentials),
     mapper,
-    cache as CacheService,
+    cache,
   );
   return { resolver, credentials, auth, cache };
 }

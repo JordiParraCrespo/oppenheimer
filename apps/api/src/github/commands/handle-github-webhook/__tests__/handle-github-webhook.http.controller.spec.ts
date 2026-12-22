@@ -4,6 +4,7 @@ import { CommandBus } from '@nestjs/cqrs';
 import { Test } from '@nestjs/testing';
 import { AllExceptionsFilter } from '@oppenheimer/backend-core';
 import { AuthModule as BetterAuthModule } from '@thallesp/nestjs-better-auth';
+import { betterAuth } from 'better-auth';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GithubModule } from '../../../github.module';
 import { GITHUB_WEBHOOK_BODY_LIMIT_BYTES } from '../../../infrastructure/github-webhook-body.util';
@@ -24,7 +25,10 @@ const execute = vi.fn();
 @Module({
   imports: [
     BetterAuthModule.forRoot({
-      auth: { options: {}, handler: async () => new Response(null, { status: 404 }) } as never,
+      auth: betterAuth({
+        secret: 'a-secret-only-this-test-signs-with',
+        baseURL: 'http://localhost',
+      }),
       disableGlobalAuthGuard: true,
     }),
   ],

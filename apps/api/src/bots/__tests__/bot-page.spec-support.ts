@@ -1,4 +1,3 @@
-import type { BotListPage } from '../database/bot.repository.port';
 import type { BotGroupEntity } from '../domain/bot-group.entity';
 import { comparableBotName } from '../domain/bot-list.policy';
 import type { FindBotGroupsQuery } from '../queries/find-bot-groups/find-bot-groups.query';
@@ -19,7 +18,7 @@ interface ListedBot {
 export function botPageOf<B extends ListedBot>(
   bots: readonly B[],
   query: FindBotsQuery,
-): BotListPage {
+): { items: B[]; total: number } {
   const { filter } = query;
   const q = filter.q?.toLocaleLowerCase();
   const names = filter.names?.map(comparableBotName);
@@ -32,7 +31,7 @@ export function botPageOf<B extends ListedBot>(
   );
   const from = (query.page - 1) * query.limit;
   return {
-    items: kept.slice(from, from + query.limit) as unknown as BotListPage['items'],
+    items: kept.slice(from, from + query.limit),
     total: kept.length,
   };
 }

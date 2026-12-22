@@ -1,12 +1,12 @@
 import { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
-import type Redis from 'ioredis';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { redisFake } from '../../__tests__/store-fakes.spec-support';
 import { configStub } from '../../config/__tests__/config-stub';
 import { RedisAuthFailureLimiter } from '../infrastructure/redis-auth-failure-limiter.adapter';
-import type { RedisThrottlerStorage } from '../infrastructure/redis-throttler.adapter';
+import { RedisThrottlerStorage } from '../infrastructure/redis-throttler.adapter';
 
-function fakeRedis(
+function pipelinedRedis(
   replies: [Error | null, unknown][] = [
     [null, -2],
     [null, 0],
@@ -18,29 +18,33 @@ function fakeRedis(
     exec: vi.fn().mockResolvedValue(replies),
   };
   return {
-    multi: vi.fn(() => multi),
+    client: redisFake({
+      multi: vi.fn(() => multi),
+      set: vi.fn(async () => 'OK' as const),
+    }),
     multiChain: multi,
-    set: vi.fn().mockResolvedValue('OK'),
   };
 }
 
 describe('RedisAuthFailureLimiter', () => {
-  let storage: { increment: ReturnType<typeof vi.fn> };
-  let redis: ReturnType<typeof fakeRedis>;
+  let storage: RedisThrottlerStorage;
+  let redis: ReturnType<typeof pipelinedRedis>;
   let limiter: RedisAuthFailureLimiter;
 
   // The `throttling` section at its defaults unless a test passes its own.
   const build = (config: ConfigService = configStub()) =>
-    new RedisAuthFailureLimiter(
-      storage as unknown as RedisThrottlerStorage,
-      redis as unknown as Redis,
-      config,
-    );
+    new RedisAuthFailureLimiter(storage, redis.client, config);
 
   beforeEach(() => {
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    storage = { increment: vi.fn().mockResolvedValue({}) };
-    redis = fakeRedis();
+    storage = new RedisThrottlerStorage(redisFake());
+    vi.spyOn(storage, 'increment').mockResolvedValue({
+      totalHits: 1,
+      timeToExpire: 60,
+      isBlocked: false,
+      timeToBlockExpire: 0,
+    });
+    redis = pipelinedRedis();
     limiter = build();
   });
 
@@ -68,14 +72,14 @@ describe('RedisAuthFailureLimiter', () => {
   });
 
   it('answers the block and the voucher in one round trip', async () => {
-    redis = fakeRedis([
+    redis = pipelinedRedis([
       [null, 42_500],
       [null, 0],
     ]);
     limiter = build();
 
     await expect(limiter.retryAfter('6.6.6.6', 'cred:abc')).resolves.toBe(43);
-    expect(redis.multi).toHaveBeenCalledTimes(1);
+    expect(redis.client.multi).toHaveBeenCalledTimes(1);
     expect(redis.multiChain.pttl).toHaveBeenCalledWith('throttle:auth-failures:ip:6.6.6.6:blocked');
     expect(redis.multiChain.exists).toHaveBeenCalledWith('throttle:auth-ok:cred:abc');
   });
@@ -83,7 +87,7 @@ describe('RedisAuthFailureLimiter', () => {
   it('lets a vouched credential through a blocked address', async () => {
     // One broken client behind a shared address must not lock out the callers
     // beside it whose credentials work.
-    redis = fakeRedis([
+    redis = pipelinedRedis([
       [null, 42_500],
       [null, 1],
     ]);
@@ -107,7 +111,7 @@ describe('RedisAuthFailureLimiter', () => {
     limiter.recordSuccess('cred:abc');
     limiter.recordSuccess('cred:other');
 
-    expect(redis.set).toHaveBeenCalledTimes(2);
-    expect(redis.set).toHaveBeenCalledWith('throttle:auth-ok:cred:abc', '1', 'EX', 600);
+    expect(redis.client.set).toHaveBeenCalledTimes(2);
+    expect(redis.client.set).toHaveBeenCalledWith('throttle:auth-ok:cred:abc', '1', 'EX', 600);
   });
 });

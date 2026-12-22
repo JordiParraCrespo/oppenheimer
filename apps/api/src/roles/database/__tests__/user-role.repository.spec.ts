@@ -1,5 +1,7 @@
 import { In, IsNull } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
+import { entityManagerFake, ormRepositoryFake } from '../../../__tests__/store-fakes.spec-support';
+import { RoleMapper } from '../../roles.mapper';
 import { RoleOrmEntity } from '../role.orm-entity';
 import { UserRoleOrmEntity } from '../user-role.orm-entity';
 import { UserRoleRepository } from '../user-role.repository';
@@ -21,19 +23,23 @@ function repositoryWith() {
     orIgnore: () => insertBuilder,
     execute: vi.fn().mockResolvedValue(undefined),
   };
-  const manager = {
+  const manager = entityManagerFake({
     find: vi.fn().mockResolvedValue([{ id: 'owner-role' }, { id: 'user-role' }]),
     delete: vi.fn().mockResolvedValue({ affected: 1 }),
     insert: vi.fn().mockResolvedValue(undefined),
     createQueryBuilder: () => insertBuilder,
     query: vi.fn().mockResolvedValue(undefined),
-  };
-  const userRoles = {
+  });
+  const userRoles = ormRepositoryFake(UserRoleOrmEntity, {
     manager: {
       transaction: vi.fn(async (work: (m: typeof manager) => Promise<void>) => work(manager)),
     },
-  };
-  const repository = new UserRoleRepository(userRoles as never, {} as never, {} as never);
+  });
+  const repository = new UserRoleRepository(
+    userRoles,
+    ormRepositoryFake(RoleOrmEntity, {}),
+    new RoleMapper(),
+  );
   return { repository, manager, userRoles, inserted };
 }
 
@@ -117,7 +123,7 @@ describe('UserRoleRepository: version bumps', () => {
   it('a grant enlisted in the caller’s transaction bumps on that manager', async () => {
     const { repository, manager, userRoles } = repositoryWith();
 
-    await repository.assignRoleToUser('u1', 'user-role', null, manager as never);
+    await repository.assignRoleToUser('u1', 'user-role', null, manager);
 
     expect(userRoles.manager.transaction).not.toHaveBeenCalled();
     expect(manager.query.mock.calls).toEqual([userBump('u1')]);

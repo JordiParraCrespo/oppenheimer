@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
+import {
+  botDocumentRepositoryFake,
+  botRepositoryFake,
+} from '../../../__tests__/bots-ports.spec-support';
 import { BotHomeDocumentPolicy } from '../../../application/bot-home-document.policy';
 import type { BotHomeFilesPort } from '../../../application/bot-home-files.port';
 import { BotLookupResolver } from '../../../application/bot-lookup.resolver';
@@ -74,8 +78,8 @@ function setup(onHost?: Awaited<ReturnType<BotHomeFilesPort['write']>>) {
     read: vi.fn<BotHomeFilesPort['read']>(),
   } satisfies BotHomeFilesPort;
   const handler = new RevertBotDocumentCommandHandler(
-    new BotLookupResolver(bots as unknown as BotRepositoryPort),
-    documents as unknown as BotDocumentRepositoryPort,
+    new BotLookupResolver(botRepositoryFake(bots)),
+    botDocumentRepositoryFake(documents),
     new BotHomeDocumentPolicy(homes),
   );
   const revert = (revision: number) =>

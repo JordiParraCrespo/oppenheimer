@@ -1,8 +1,8 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { botSessionWatchResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { BotPeerToolsFactory } from '../bot-bots-tools.factory';
 import { BotIssueToolsFactory } from '../bot-issue-tools.factory';
 import { BotPullRequestToolsFactory } from '../bot-pull-request-tools.factory';
-import type { BotSessionWatchResolver } from '../bot-session-watch.resolver';
 
 /**
  * What a turn an ask on GitHub opened is not offered: every tool that writes
@@ -13,19 +13,13 @@ import type { BotSessionWatchResolver } from '../bot-session-watch.resolver';
  */
 const bus = { execute: vi.fn() };
 const definitions = [
-  ...new BotIssueToolsFactory(
-    bus as unknown as QueryBus,
-    bus as unknown as CommandBus,
-  ).definitions(),
+  ...new BotIssueToolsFactory(queryBusFake(bus.execute), commandBusFake(bus.execute)).definitions(),
   ...new BotPullRequestToolsFactory(
-    bus as unknown as QueryBus,
-    bus as unknown as CommandBus,
-    {} as BotSessionWatchResolver,
+    queryBusFake(bus.execute),
+    commandBusFake(bus.execute),
+    botSessionWatchResolverFake(),
   ).definitions(),
-  ...new BotPeerToolsFactory(
-    bus as unknown as QueryBus,
-    bus as unknown as CommandBus,
-  ).definitions(),
+  ...new BotPeerToolsFactory(queryBusFake(bus.execute), commandBusFake(bus.execute)).definitions(),
 ];
 
 describe('the tools a GitHub ask is not offered', () => {

@@ -10,7 +10,12 @@
 
 import type { ProtocolMessage, RunnerCapability } from '@oppenheimer/shared/protocol';
 import { describe, expect, it, vi } from 'vitest';
-import type { LinkRegistryPort, RunnerLink } from '../../../links/application/link-registry.port';
+import {
+  linkRegistryFake,
+  linkRepliesFake,
+} from '../../../links/__tests__/links-ports.spec-support';
+import { runnerLinkFake } from '../../../links/__tests__/runner-link.spec-support';
+import type { LinkRegistryPort } from '../../../links/application/link-registry.port';
 import type { LinkRepliesPort, LinkReply } from '../../../links/application/link-replies.port';
 import { RelayWhatsappDeviceAdapter } from '../relay-whatsapp-device.adapter';
 
@@ -23,24 +28,21 @@ function setup(opts: {
   reply?: LinkReply | null;
 }) {
   const sent: ProtocolMessage[] = [];
-  const link = {
+  const link = runnerLinkFake({
     hostId: HOST,
     capabilities: opts.capabilities ?? ['whatsapp', 'whatsapp.voice'],
     send: (message: ProtocolMessage) => {
       sent.push(message);
       return true;
     },
-  } as unknown as RunnerLink;
+  });
   const links: Pick<LinkRegistryPort, 'find'> = {
     find: (hostId) => (opts.online === false || hostId !== HOST ? undefined : link),
   };
   const replies: Pick<LinkRepliesPort, 'expect'> = {
     expect: vi.fn(() => ({ reply: Promise.resolve(opts.reply ?? null), cancel: () => {} })),
   };
-  const adapter = new RelayWhatsappDeviceAdapter(
-    links as LinkRegistryPort,
-    replies as LinkRepliesPort,
-  );
+  const adapter = new RelayWhatsappDeviceAdapter(linkRegistryFake(links), linkRepliesFake(replies));
   return { adapter, sent, replies };
 }
 

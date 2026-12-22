@@ -1,5 +1,7 @@
 import { IsNull } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
+import { outboxServiceFake } from '../../../__tests__/platform-fakes.spec-support';
+import { entityManagerFake, ormRepositoryFake } from '../../../__tests__/store-fakes.spec-support';
 import { RoleEntity } from '../../domain/role.entity';
 import { Permission } from '../../domain/value-objects/permission.value-object';
 import { RoleMapper } from '../../roles.mapper';
@@ -26,7 +28,7 @@ function roleIn(organizationId: string | null): RoleEntity {
  */
 function repositoryWith() {
   const log: string[] = [];
-  const roles = {
+  const roles = ormRepositoryFake(RoleOrmEntity, {
     insert: vi.fn(async () => {
       log.push('insert');
       return {};
@@ -39,20 +41,21 @@ function repositoryWith() {
       log.push('delete');
       return { affected: 1 };
     }),
-  };
-  const manager = {
+  });
+  const manager = entityManagerFake({
     getRepository: vi.fn(() => roles),
     query: vi.fn(async (sql: string) => {
       log.push(sql.includes('user_role_version') ? 'bump:users' : sql);
     }),
-  };
-  const outbox = {
-    writeWithEvents: vi.fn(async (_entities: unknown, work: (m: typeof manager) => unknown) =>
-      work(manager),
-    ),
-  };
+  });
+  const outbox = outboxServiceFake({ writeWithEvents: (_entities, work) => work(manager) });
+  vi.spyOn(outbox, 'writeWithEvents');
   const find = vi.fn().mockResolvedValue([]);
-  const repository = new RoleRepository({ find } as never, new RoleMapper(), outbox as never);
+  const repository = new RoleRepository(
+    ormRepositoryFake(RoleOrmEntity, { find }),
+    new RoleMapper(),
+    outbox,
+  );
   return { repository, manager, outbox, log, find };
 }
 

@@ -3,21 +3,22 @@
  * runner writes is `link_settings_test.go`; who sends the account's Remote
  * Control switch is the hosts module's resolver.
  */
+import { runnerLinkFake } from '../../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import { hostSettingsSetSchema, type RunnerCapability } from '@oppenheimer/shared/protocol';
 import { describe, expect, it, vi } from 'vitest';
-import type { LinkRegistryPort, RunnerLink } from '../../../links/application/link-registry.port';
+import type { LinkRegistryPort } from '../../../links/application/link-registry.port';
 import { InProcessLinkReplies } from '../../../links/infrastructure/in-process-link-replies.adapter';
 import { RelayHostSettingsAdapter } from '../relay-host-settings.adapter';
 
 const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
 
 function harness(capabilities: RunnerCapability[]) {
-  const link = {
+  const link = runnerLinkFake({
     hostId: HOST,
     capabilities,
     send: vi.fn().mockReturnValue(true),
-  } as unknown as RunnerLink;
+  });
   const links: LinkRegistryPort = {
     register: vi.fn(),
     unregister: vi.fn(),

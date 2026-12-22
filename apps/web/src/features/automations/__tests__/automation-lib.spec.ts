@@ -9,8 +9,8 @@ import {
   scheduleText,
 } from '@oppenheimer/frontend-consumer';
 import { dayOffset } from '@oppenheimer/frontend-web';
-import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
+import { echoTranslator } from '@/__tests__/support/echo-translator';
 import {
   AUTOMATION_AGENTS,
   draftOf,
@@ -34,8 +34,7 @@ import { automationTriggerText } from '../lib/trigger-text';
  */
 
 // Key plus arguments, so an assertion reads which string and with what.
-const t = ((key: string, args?: Record<string, unknown>) =>
-  args ? `${key}${JSON.stringify(args)}` : key) as unknown as TFunction;
+const t = echoTranslator((key, args) => (args ? `${key}${JSON.stringify(args)}` : key));
 
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const NOW = Date.UTC(2026, 8, 28, 10, 0); // Mon 28 Sep 2026, 10:00Z

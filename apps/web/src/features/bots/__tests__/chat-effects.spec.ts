@@ -1,11 +1,10 @@
-// @vitest-environment node
 import { BotMessageEntity, type BotToolStep } from '@oppenheimer/frontend-consumer';
 import {
   CHAT_EFFECT_SEQUENCE_MAX,
   CHAT_EFFECTS,
   type ChatEffect,
 } from '@oppenheimer/shared/schemas/chat-effect';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createEffectQueue,
   EFFECT_FRESH_MS,
@@ -179,6 +178,10 @@ describe('an effect', () => {
 });
 
 describe('playChatEffect', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('lets go of its canvas and says so when the effect ends on its own', () => {
     const frames: Array<(now: number) => void> = [];
     // Any drawing call or setting on the 2D context is accepted and ignored.
@@ -186,38 +189,20 @@ describe('playChatEffect', () => {
       get: () => () => {},
       set: () => true,
     });
-    const canvas = {
-      width: 0,
-      height: 0,
-      dataset: {} as DOMStringMap,
-      style: {},
-      removed: false,
-      setAttribute: () => {},
-      getContext: () => context,
-      remove() {
-        this.removed = true;
-      },
-    };
-    const document = {
-      defaultView: {
-        innerWidth: 1280,
-        innerHeight: 800,
-        devicePixelRatio: 2,
-        requestAnimationFrame: (tick: (now: number) => void) => frames.push(tick),
-        cancelAnimationFrame: () => {},
-      },
-      createElement: () => canvas,
-      body: { append: () => {} },
-    } as unknown as Document;
+    const canvas = document.createElement('canvas');
+    vi.spyOn(canvas, 'getContext').mockReturnValue(context);
+    vi.spyOn(document, 'createElement').mockReturnValue(canvas);
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((tick) => frames.push(tick));
     let ended = 0;
 
     playChatEffect('confetti', document, () => {
       ended += 1;
     });
+    expect(canvas.isConnected).toBe(true);
     for (let now = 0; frames.length > 0 && now < 20_000; now += 16) frames.shift()?.(now);
 
     expect(ended).toBe(1);
-    expect(canvas.removed).toBe(true);
+    expect(canvas.isConnected).toBe(false);
     expect([canvas.width, canvas.height]).toEqual([0, 0]);
   });
 });

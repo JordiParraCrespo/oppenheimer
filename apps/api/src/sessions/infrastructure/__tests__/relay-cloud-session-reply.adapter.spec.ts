@@ -1,3 +1,4 @@
+import { runnerLinkFake } from '../../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import { cloudReplySchema, type RunnerCapability } from '@oppenheimer/shared/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -19,7 +20,7 @@ const NEW = 'b2c6e4f2-3041-4c5d-8e6f-70819203b4c5';
 const CLOUD_ID = 'session_014a8EH8DJs95X1iK8ZH9Y82';
 
 function linkOf(hostId: string, capabilities: RunnerCapability[]) {
-  return { hostId, capabilities, send: vi.fn().mockReturnValue(true) } as unknown as RunnerLink;
+  return runnerLinkFake({ hostId, capabilities, send: vi.fn().mockReturnValue(true) });
 }
 
 function harness(online: RunnerLink[]) {

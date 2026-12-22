@@ -5,7 +5,9 @@
  * no queues, a page that 404s on its assets, or a dashboard open to guessing.
  */
 import { getQueueToken } from '@nestjs/bullmq';
-import type { INestApplication } from '@nestjs/common';
+import { ExpressAdapter } from '@nestjs/platform-express';
+import { Test } from '@nestjs/testing';
+import express from 'express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const createBullBoard = vi.fn();
@@ -36,23 +38,19 @@ const { BULL_BOARD_MIN_PASSWORD_LENGTH, setupBullBoard } = await import(
   '../infrastructure/bull-board.util'
 );
 
-function app() {
+/** An application with the `email` and `webhook` queues registered, over an Express that mounts nothing. */
+async function app() {
+  const moduleRef = await Test.createTestingModule({
+    providers: ['email', 'webhook'].map((name) => ({
+      provide: getQueueToken(name),
+      useValue: { name: getQueueToken(name) },
+    })),
+  }).compile();
+  const server = express();
+  const instance = moduleRef.createNestApplication(new ExpressAdapter(server));
   const use = vi.fn();
-  const queues = new Map<string, { name: string }>();
-  const get = vi.fn((token: unknown) => {
-    const queue = { name: String(token) };
-    queues.set(String(token), queue);
-    return queue;
-  });
-
-  return {
-    instance: {
-      get,
-      getHttpAdapter: () => ({ getInstance: () => ({ use }) }),
-    } as unknown as INestApplication,
-    get,
-    use,
-  };
+  Object.assign(server, { use });
+  return { instance, get: vi.spyOn(instance, 'get'), use };
 }
 
 describe('setupBullBoard', () => {
@@ -62,11 +60,11 @@ describe('setupBullBoard', () => {
     vi.clearAllMocks();
   });
 
-  it('resolves each queue by its BullMQ DI token and hands it to the board', () => {
+  it('resolves each queue by its BullMQ DI token and hands it to the board', async () => {
     // `app.get('email')` returns nothing useful — the queue is registered under
     // `getQueueToken('email')`. Getting this wrong yields a board with no
     // queues rather than an error.
-    const { instance, get } = app();
+    const { instance, get } = await app();
 
     setupBullBoard(instance, ['email', 'webhook'], { auth });
 
@@ -82,10 +80,10 @@ describe('setupBullBoard', () => {
     for (const [index, adapter] of boarded.entries()) expect(adapter.queue).toBe(resolved[index]);
   });
 
-  it('mounts the router at the same base path the adapter was given', () => {
+  it('mounts the router at the same base path the adapter was given', async () => {
     // The adapter builds its own asset and API URLs from the base path. Mounting
     // elsewhere produces a page that loads and then 404s on everything it needs.
-    const { instance, use } = app();
+    const { instance, use } = await app();
 
     setupBullBoard(instance, ['email'], { basePath: '/ops/queues', auth });
 
@@ -93,8 +91,8 @@ describe('setupBullBoard', () => {
     expect(use).toHaveBeenCalledWith('/ops/queues', expect.any(Function), 'the-router');
   });
 
-  it('defaults the base path to /admin/queues', () => {
-    const { instance, use } = app();
+  it('defaults the base path to /admin/queues', async () => {
+    const { instance, use } = await app();
 
     setupBullBoard(instance, ['email'], { auth });
 
@@ -102,8 +100,8 @@ describe('setupBullBoard', () => {
     expect(use).toHaveBeenCalledWith('/admin/queues', expect.any(Function), 'the-router');
   });
 
-  it('does not mount the dashboard when credentials are omitted', () => {
-    const { instance, get, use } = app();
+  it('does not mount the dashboard when credentials are omitted', async () => {
+    const { instance, get, use } = await app();
 
     expect(setupBullBoard(instance, ['email'])).toBe(false);
     expect(get).not.toHaveBeenCalled();
@@ -111,8 +109,8 @@ describe('setupBullBoard', () => {
     expect(use).not.toHaveBeenCalled();
   });
 
-  it('guards the dashboard with HTTP Basic authentication', () => {
-    const { instance, use } = app();
+  it('guards the dashboard with HTTP Basic authentication', async () => {
+    const { instance, use } = await app();
     setupBullBoard(instance, ['email'], { auth });
     const middleware = use.mock.calls[0]?.[1] as (
       request: { headers: { authorization?: string } },
@@ -139,8 +137,8 @@ describe('setupBullBoard', () => {
     expect(next).not.toHaveBeenCalled();
   });
 
-  it('allows valid HTTP Basic credentials, including colons in the password', () => {
-    const { instance, use } = app();
+  it('allows valid HTTP Basic credentials, including colons in the password', async () => {
+    const { instance, use } = await app();
     setupBullBoard(instance, ['email'], {
       auth: { username: 'operator', password: 'part-one-long:two' },
     });
@@ -163,8 +161,8 @@ describe('setupBullBoard', () => {
     expect(response.status).not.toHaveBeenCalled();
   });
 
-  it('refuses to mount behind a password short enough to guess', () => {
-    const { instance, use } = app();
+  it('refuses to mount behind a password short enough to guess', async () => {
+    const { instance, use } = await app();
 
     expect(
       setupBullBoard(instance, ['email'], {
@@ -207,8 +205,8 @@ describe('setupBullBoard', () => {
       return r;
     }
 
-    function mounted(options: { maxTrackedClients?: number } = {}): Middleware {
-      const { instance, use } = app();
+    async function mounted(options: { maxTrackedClients?: number } = {}): Promise<Middleware> {
+      const { instance, use } = await app();
       setupBullBoard(instance, ['email'], { auth, ...options });
       return use.mock.calls[0]?.[1] as Middleware;
     }
@@ -227,8 +225,8 @@ describe('setupBullBoard', () => {
       vi.useRealTimers();
     });
 
-    it('answers 429 with Retry-After from the eleventh failure, without checking the credentials', () => {
-      const middleware = mounted();
+    it('answers 429 with Retry-After from the eleventh failure, without checking the credentials', async () => {
+      const middleware = await mounted();
       for (let i = 0; i < 10; i += 1) {
         expect(attempt(middleware, '203.0.113.7').status).toBe(401);
       }
@@ -242,17 +240,17 @@ describe('setupBullBoard', () => {
       expect(right.next).not.toHaveBeenCalled();
     });
 
-    it('limits one address, not everyone', () => {
-      const middleware = mounted();
+    it('limits one address, not everyone', async () => {
+      const middleware = await mounted();
       for (let i = 0; i < 11; i += 1) attempt(middleware, '203.0.113.7');
 
       expect(attempt(middleware, '198.51.100.2').status).toBe(401);
       expect(attempt(middleware, '198.51.100.2', auth.password).next).toHaveBeenCalledOnce();
     });
 
-    it('lets the address in again once the window has passed', () => {
+    it('lets the address in again once the window has passed', async () => {
       vi.useFakeTimers();
-      const middleware = mounted();
+      const middleware = await mounted();
       for (let i = 0; i < 11; i += 1) attempt(middleware, '203.0.113.7');
       expect(attempt(middleware, '203.0.113.7', auth.password).status).toBe(429);
 
@@ -261,8 +259,8 @@ describe('setupBullBoard', () => {
       expect(attempt(middleware, '203.0.113.7', auth.password).next).toHaveBeenCalledOnce();
     });
 
-    it('does not count a request that presents no credential', () => {
-      const middleware = mounted();
+    it('does not count a request that presents no credential', async () => {
+      const middleware = await mounted();
       for (let i = 0; i < 20; i += 1) {
         const response = reply();
         middleware({ ip: '203.0.113.7', headers: {} }, response, vi.fn());
@@ -271,8 +269,8 @@ describe('setupBullBoard', () => {
       expect(attempt(middleware, '203.0.113.7', auth.password).next).toHaveBeenCalledOnce();
     });
 
-    it('forgets the oldest address once it tracks as many as it may', () => {
-      const middleware = mounted({ maxTrackedClients: 2 });
+    it('forgets the oldest address once it tracks as many as it may', async () => {
+      const middleware = await mounted({ maxTrackedClients: 2 });
       for (let i = 0; i < 10; i += 1) attempt(middleware, '203.0.113.1');
       // Two more addresses: the first is dropped to make room, so its count is
       // gone rather than the map growing.

@@ -1,27 +1,31 @@
-import type { CacheService } from '@oppenheimer/backend-cache';
 import { AppError } from '@oppenheimer/backend-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GithubAccessResolver } from '../../github/application/github-access.resolver';
-import type { PullRequestDirectoryPort } from '../../github/application/pull-request-directory.port';
+import { cacheServiceFake, memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
+import {
+  githubAccessResolverFake,
+  pullRequestSnapshotResolverFake,
+} from '../../github/__tests__/github-collaborators.spec-support';
+import {
+  githubPullsFake,
+  pullRequestDirectoryFake,
+  pullRequestReadFake,
+} from '../../github/__tests__/github-ports.spec-support';
 import { PullRequestListingResolver } from '../../github/application/pull-request-listing.resolver';
-import type { PullRequestReadPort } from '../../github/application/pull-request-read.port';
-import type { PullRequestSnapshotResolver } from '../../github/application/pull-request-snapshot.resolver';
 import { PullRequestSourceResolver } from '../../github/application/pull-request-source.resolver';
 import { GithubErrors } from '../../github/domain/github.errors';
-import type { GithubPullsPort } from '../../github/infrastructure/github-pulls.port';
 import { RepositoryWalkResolver } from '../application/repository-walk.resolver';
 import { ReconcilePullRequestsCommand } from '../commands/reconcile-pull-requests/reconcile-pull-requests.command';
 import { ReconcilePullRequestsCommandHandler } from '../commands/reconcile-pull-requests/reconcile-pull-requests.command-handler';
 import { RefreshPullRequestCommand } from '../commands/refresh-pull-request/refresh-pull-request.command';
 import { RefreshPullRequestCommandHandler } from '../commands/refresh-pull-request/refresh-pull-request.command-handler';
-import type {
-  PullRequestRepositoryPort,
-  StoredPullRequest,
-} from '../database/pull-request.repository.port';
-import type { WatchedRepositoryRepositoryPort } from '../database/watched-repository.repository.port';
+import type { StoredPullRequest } from '../database/pull-request.repository.port';
 import { IDLE_WALK, READ_FRESH_MS, type RepositoryWalk } from '../domain/pull-request-sync.policy';
 import { PullRequestMapper } from '../pull-request.mapper';
 import { PullRequestQueueMapper } from '../pull-request-queue.mapper';
+import {
+  pullRequestRepositoryFake,
+  watchedRepositoryRepositoryFake,
+} from './pull-requests-ports.spec-support';
 import {
   INSTALLATION,
   ORG,
@@ -141,38 +145,41 @@ function githubWith(count: number) {
 }
 
 function setup(count: number, table: ReturnType<typeof storedTable>) {
-  const cache = new Map<string, unknown>();
+  const cache = memoryCacheFake();
   const github = githubWith(count);
   const fillsWhole = async (_c: unknown, _r: unknown, number: number, _k: unknown, key: string) => {
     const snapshot = openSnapshot(number);
-    cache.set(key, snapshot);
+    await cache.set(key, snapshot);
     return snapshot;
   };
   const fill = vi.fn(fillsWhole);
   const source = new PullRequestSourceResolver(
-    github.port as unknown as GithubPullsPort,
-    {} as CacheService,
-    {
-      readCredential: vi.fn().mockResolvedValue({ bucket: 'b', token: 't', cacheScope: 'c' }),
-    } as unknown as GithubAccessResolver,
+    githubPullsFake(github.port),
+    cacheServiceFake(),
+    githubAccessResolverFake({
+      readCredential: async () => ({ bucket: 'installation:1', token: 't', cacheScope: 'c' }),
+    }),
   );
-  const listings = new PullRequestListingResolver(source, {
-    fill,
-    kept: async (keys: string[]) => keys.map((key) => cache.get(key)),
-    keep: async (key: string, value: unknown) => void cache.set(key, value),
-  } as unknown as PullRequestSnapshotResolver);
-  const watches = {
-    readerForSystem: vi.fn().mockResolvedValue({
+  const listings = new PullRequestListingResolver(
+    source,
+    pullRequestSnapshotResolverFake({
+      fill,
+      kept: (keys) => cache.mget(keys),
+      keep: (key, snapshot) => cache.set(key, snapshot),
+    }),
+  );
+  const watches = watchedRepositoryRepositoryFake({
+    readerForSystem: async () => ({
       userId: 'user-1',
       address: { kind: 'installation', installationId: INSTALLATION, githubRepoId: REPO },
     }),
-  } as unknown as WatchedRepositoryRepositoryPort;
+  });
   const handler = new ReconcilePullRequestsCommandHandler(
     watches,
-    table.port as unknown as PullRequestRepositoryPort,
-    {
+    pullRequestRepositoryFake(table.port),
+    pullRequestDirectoryFake({
       repository: vi.fn().mockResolvedValue(repositoryOf()),
-    } as unknown as PullRequestDirectoryPort,
+    }),
     new RepositoryWalkResolver(listings),
     new PullRequestQueueMapper(new PullRequestMapper()),
   );
@@ -181,7 +188,8 @@ function setup(count: number, table: ReturnType<typeof storedTable>) {
       new ReconcilePullRequestsCommand({ organizationId: ORG, githubRepoId: REPO }),
     );
     // A minute between passes: the snapshot cache has let go of every fill.
-    cache.clear();
+    for (const [key] of cache.set.mock.calls) await cache.del(key);
+    cache.set.mockClear();
     vi.advanceTimersByTime(60_000);
     return outcome;
   };
@@ -191,8 +199,8 @@ function setup(count: number, table: ReturnType<typeof storedTable>) {
   const refresh = (snapshot: ReturnType<typeof openSnapshot>) =>
     new RefreshPullRequestCommandHandler(
       watches,
-      table.port as unknown as PullRequestRepositoryPort,
-      { pullRequest: vi.fn().mockResolvedValue(snapshot) } as unknown as PullRequestReadPort,
+      pullRequestRepositoryFake(table.port),
+      pullRequestReadFake({ pullRequest: vi.fn().mockResolvedValue(snapshot) }),
       new PullRequestQueueMapper(new PullRequestMapper()),
     ).execute(
       new RefreshPullRequestCommand({

@@ -2,13 +2,13 @@ import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { BotApprovalDecision, BotStreamEvent, Scope } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
-import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
+import { botLookupFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import { BotEntity } from '../../../../bots/domain/bot.entity';
 import {
   botApprovalRepositoryFake,
   botStreamFake,
   botTurnRepositoryFake,
-  watchUnexpectedCalls,
 } from '../../../__tests__/bot-chat-ports.spec-support';
 import type { BotApprovalEffects } from '../../../database/bot-approval.repository.port';
 import { BotApprovalEntity } from '../../../domain/bot-approval.entity';
@@ -91,7 +91,7 @@ function setup(
   );
   const stream = watched(botStreamFake({ publish: async () => undefined }));
   const handler = new DecideBotApprovalCommandHandler(
-    { bot: async () => bot } as BotLookupPort,
+    botLookupFake({ bot: async () => bot }),
     approvals,
     turns,
     stream,

@@ -1,4 +1,4 @@
-import type { BotDocumentEntity } from '@oppenheimer/frontend-consumer';
+import { BotDocumentEntity } from '@oppenheimer/frontend-consumer';
 import { AppError } from '@oppenheimer/frontend-core';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -31,12 +31,13 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useVoiceDictation: () => ({ available: false, transcribe: vi.fn() }),
 }));
 
-const document = {
-  name: 'instructions',
-  content: '# Job',
-  revision: 2,
-  isBlank: false,
-} as unknown as BotDocumentEntity;
+const document = new BotDocumentEntity(
+  'instructions',
+  '# Job',
+  2,
+  'user',
+  new Date('2026-10-15T09:00:00Z'),
+);
 
 beforeEach(() => {
   save.mutate.mockClear();

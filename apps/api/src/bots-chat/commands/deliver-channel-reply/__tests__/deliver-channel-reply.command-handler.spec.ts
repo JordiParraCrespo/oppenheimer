@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import type { ConfigService } from '@nestjs/config';
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { ConfigService } from '@nestjs/config';
 import { type BotPermission, botFormSpecSchema } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
+import { commandBusFake, queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
+import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import { MarkSlackWorkingCommand } from '../../../../slack/commands/mark-slack-working/mark-slack-working.command';
 import { ReactOnSlackCommand } from '../../../../slack/commands/react-on-slack/react-on-slack.command';
 import { ReplyOnSlackCommand } from '../../../../slack/commands/reply-on-slack/reply-on-slack.command';
@@ -20,12 +22,13 @@ import {
   botMessageRepositoryFake,
   botQuestionRepositoryFake,
   botTurnRepositoryFake,
-  watchUnexpectedCalls,
 } from '../../../__tests__/bot-chat-ports.spec-support';
+import {
+  botModelAccessResolverFake,
+  botPermissionsResolverFake,
+} from '../../../__tests__/bots-chat-collaborators.spec-support';
 import { BotChannelReplyResolver } from '../../../application/bot-channel-reply.resolver';
 import { BotHeldReplyResolver } from '../../../application/bot-held-reply.resolver';
-import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
-import type { BotPermissionsResolver } from '../../../application/bot-permissions.resolver';
 import { BotVoiceReplyResolver } from '../../../application/bot-voice-reply.resolver';
 import type { BotChannelChat } from '../../../database/bot-conversation.repository.port';
 import { BotApprovalEntity } from '../../../domain/bot-approval.entity';
@@ -218,7 +221,6 @@ function setup(
   const turns = turnsDouble(turn);
   const messages = messagesDouble(lines);
   const conversations = conversationsAt(chat);
-  const config = { get: vi.fn(() => 'https://console.example/') };
   const bus = {
     execute: vi.fn(async (command: { voice?: unknown }) =>
       command.voice ? (voice.voiceSent ?? 1) : 1,
@@ -231,32 +233,48 @@ function setup(
   };
   const voiceReplies = new BotVoiceReplyResolver(
     conversations,
-    {
+    botPermissionsResolverFake({
       forBot: async () => voice.permissions ?? NO_PERMISSIONS,
-    } as unknown as BotPermissionsResolver,
-    {
-      findBot: async () => ({ permission: voice.preset ?? 'auto' }),
-    } as unknown as BotModelAccessResolver,
-    { execute: async () => voice.speaks ?? true } as unknown as QueryBus,
-    speech as unknown as CommandBus,
+    }),
+    botModelAccessResolverFake({
+      findBot: async () => storedBot({ permission: voice.preset ?? 'auto' }),
+    }),
+    queryBusFake(async () => voice.speaks ?? true),
+    commandBusFake(speech.execute),
   );
   const handler = new DeliverChannelReplyCommandHandler(
     turns,
     messages,
-    new BotChannelReplyResolver(conversations, bus as unknown as CommandBus),
+    new BotChannelReplyResolver(conversations, commandBusFake(bus.execute)),
     new BotHeldReplyResolver(
       turns,
       messages,
       approvalsPendingFor(pendingApprovalOf),
       formsPendingFor(pendingFormOf),
       noQuestionsPending(),
-      config as unknown as ConfigService,
+      new ConfigService({ 'app.frontendUrl': 'https://console.example/' }),
     ),
     voiceReplies,
   );
   const deliver = () =>
     handler.execute(new DeliverChannelReplyCommand({ turnId: turn?.id ?? randomUUID() }));
   return { bus, deliver, messages, speech, turns };
+}
+
+/** A bus double, by the calls it kept. */
+interface DispatchedTo {
+  execute: { mock: { calls: unknown[][] } };
+}
+
+/** The command the bus was sent at `index`, which must be a `type`: the wrong channel's fails. */
+function commandAt<Command extends object>(
+  bus: DispatchedTo,
+  index: number,
+  type: new (props: never) => Command,
+): Command {
+  const command = bus.execute.mock.calls[index]?.[0];
+  if (!(command instanceof type)) throw new Error(`Command ${index} is not a ${type.name}`);
+  return command;
 }
 
 const telegramChat: BotChannelChat = {
@@ -300,7 +318,7 @@ describe('DeliverChannelReplyCommandHandler', () => {
     await deliver();
 
     expect(bus.execute).toHaveBeenCalledTimes(1);
-    const [sent] = bus.execute.mock.calls[0] as unknown as [ReplyOnTelegramCommand];
+    const sent = commandAt(bus, 0, ReplyOnTelegramCommand);
     expect(sent).toBeInstanceOf(ReplyOnTelegramCommand);
     expect(sent).toMatchObject({
       organizationId,
@@ -367,7 +385,7 @@ describe('DeliverChannelReplyCommandHandler', () => {
     await deliver();
 
     expect(bus.execute).toHaveBeenCalledTimes(1);
-    const [sent] = bus.execute.mock.calls[0] as unknown as [ReplyOnWhatsappCommand];
+    const sent = commandAt(bus, 0, ReplyOnWhatsappCommand);
     expect(sent).toBeInstanceOf(ReplyOnWhatsappCommand);
     expect(sent).toMatchObject({
       organizationId,
@@ -385,10 +403,8 @@ describe('DeliverChannelReplyCommandHandler', () => {
     const { bus, deliver } = setup(ended(slack()), slackChat);
     await deliver();
 
-    const [answer, off] = bus.execute.mock.calls.map(([command]) => command) as unknown as [
-      ReplyOnSlackCommand,
-      MarkSlackWorkingCommand,
-    ];
+    const answer = commandAt(bus, 0, ReplyOnSlackCommand);
+    const off = commandAt(bus, 1, MarkSlackWorkingCommand);
     expect(answer).toBeInstanceOf(ReplyOnSlackCommand);
     expect(answer).toMatchObject({ chatId: 'C1:1700000000.000100', text: 'Green since 10:12.' });
     expect(off).toBeInstanceOf(MarkSlackWorkingCommand);
@@ -418,7 +434,7 @@ describe('DeliverChannelReplyCommandHandler', () => {
     const turn = ended(telegram());
     const waiting = setup(turn, telegramChat, LINES, turn.id);
     await waiting.deliver();
-    const [sent] = waiting.bus.execute.mock.calls[0] as unknown as [ReplyOnTelegramCommand];
+    const sent = commandAt(waiting.bus, 0, ReplyOnTelegramCommand);
     expect(sent.text).toMatch(
       new RegExp(
         `Waiting for your approval in Oppenheimer: https://console\\.example/bots/${botId}$`,
@@ -427,7 +443,7 @@ describe('DeliverChannelReplyCommandHandler', () => {
 
     const other = setup(turn, telegramChat, LINES, randomUUID());
     await other.deliver();
-    const [plain] = other.bus.execute.mock.calls[0] as unknown as [ReplyOnTelegramCommand];
+    const plain = commandAt(other.bus, 0, ReplyOnTelegramCommand);
     expect(plain.text).not.toMatch(/approval/);
   });
 
@@ -437,7 +453,7 @@ describe('DeliverChannelReplyCommandHandler', () => {
     const turn = ended(telegram());
     const waiting = setup(turn, telegramChat, LINES, null, {}, turn.id);
     await waiting.deliver();
-    const [sent] = waiting.bus.execute.mock.calls[0] as unknown as [ReplyOnTelegramCommand];
+    const sent = commandAt(waiting.bus, 0, ReplyOnTelegramCommand);
     expect(sent.text).toMatch(
       new RegExp(
         `Waiting for your answers in Oppenheimer: https://console\\.example/bots/${botId}$`,
@@ -446,14 +462,14 @@ describe('DeliverChannelReplyCommandHandler', () => {
 
     const other = setup(turn, telegramChat, LINES, null, {}, randomUUID());
     await other.deliver();
-    const [plain] = other.bus.execute.mock.calls[0] as unknown as [ReplyOnTelegramCommand];
+    const plain = commandAt(other.bus, 0, ReplyOnTelegramCommand);
     expect(plain.text).not.toMatch(/Oppenheimer:/);
   });
 
   it('tells the owner a failed turn failed, with why', async () => {
     const { bus, deliver } = setup(ended(telegram(), 'failed'), telegramChat);
     await deliver();
-    const [sent] = bus.execute.mock.calls[0] as unknown as [ReplyOnTelegramCommand];
+    const sent = commandAt(bus, 0, ReplyOnTelegramCommand);
     expect(sent.text).toBe('I could not finish that: The key was refused.');
   });
 
@@ -507,11 +523,11 @@ describe('DeliverChannelReplyCommandHandler', () => {
   // Breaks if the working reaction goes on another message than the turn's own,
   // or a Telegram turn is sent a Slack command.
   it('marks the Slack message a turn is on as being worked on, and nothing on another channel', async () => {
-    const bus = { execute: vi.fn(async () => undefined) };
+    const bus = { execute: vi.fn(async (_command: unknown) => undefined) };
     const resolverFor = (chat: BotChannelChat) =>
-      new BotChannelReplyResolver(conversationsAt(chat), bus as unknown as CommandBus);
+      new BotChannelReplyResolver(conversationsAt(chat), commandBusFake(bus.execute));
     await resolverFor(slackChat).started(slack());
-    const [sent] = bus.execute.mock.calls[0] as unknown as [MarkSlackWorkingCommand];
+    const sent = commandAt(bus, 0, MarkSlackWorkingCommand);
     expect(sent).toBeInstanceOf(MarkSlackWorkingCommand);
     expect(sent).toMatchObject({
       accountId: slackAccountId,
@@ -558,8 +574,8 @@ describe('DeliverChannelReplyCommandHandler', () => {
       rules: [],
     });
     const allowed = { permissions: voiceGrant(whatsappAccountId, groupChat.chatId) };
-    const sent = (bus: { execute: { mock: { calls: unknown[][] } } }) =>
-      bus.execute.mock.calls.map(([command]) => command as ReplyOnWhatsappCommand);
+    const sent = (bus: DispatchedTo) =>
+      bus.execute.mock.calls.map((_, index) => commandAt(bus, index, ReplyOnWhatsappCommand));
 
     // Breaks if the voice preference spreads to every reply: a greeting the
     // bot answered in words stays words, even where voice is allowed.
@@ -789,7 +805,7 @@ describe('DeliverChannelReplyCommandHandler, an answer held back for the next me
     return run.bus.execute.mock.calls
       .map(([command]) => command)
       .filter((command) => command instanceof ReplyOnWhatsappCommand)
-      .map((command) => (command as ReplyOnWhatsappCommand).text);
+      .map((command) => command.text);
   }
 
   // Breaks if the stale route still goes out once the person has corrected
@@ -838,10 +854,10 @@ describe('DeliverChannelReplyCommandHandler, an answer held back for the next me
 
 describe('BotChannelReplyResolver.react', () => {
   function resolverFor(chat: BotChannelChat | null, answer: unknown = 'reacted') {
-    const bus = { execute: vi.fn(async () => answer) };
+    const bus = { execute: vi.fn(async (_command: unknown) => answer) };
     const resolver = new BotChannelReplyResolver(
       conversationsAt(chat),
-      bus as unknown as CommandBus,
+      commandBusFake(bus.execute),
     );
     return { bus, resolver };
   }
@@ -851,7 +867,7 @@ describe('BotChannelReplyResolver.react', () => {
   it('reacts on the Slack message or the stored WhatsApp row the turn opened on', async () => {
     const onSlack = resolverFor(slackChat);
     await expect(onSlack.resolver.react(slack(), '🎉', '👍')).resolves.toBe('reacted');
-    const [toSlack] = onSlack.bus.execute.mock.calls[0] as unknown as [ReactOnSlackCommand];
+    const toSlack = commandAt(onSlack.bus, 0, ReactOnSlackCommand);
     expect(toSlack).toBeInstanceOf(ReactOnSlackCommand);
     expect(toSlack).toMatchObject({
       accountId: slackAccountId,
@@ -863,9 +879,7 @@ describe('BotChannelReplyResolver.react', () => {
 
     const onWhatsapp = resolverFor(whatsappChat, true);
     await expect(onWhatsapp.resolver.react(whatsapp(), null, '👍')).resolves.toBe('reacted');
-    const [toWhatsapp] = onWhatsapp.bus.execute.mock.calls[0] as unknown as [
-      ReactOnWhatsappCommand,
-    ];
+    const toWhatsapp = commandAt(onWhatsapp.bus, 0, ReactOnWhatsappCommand);
     expect(toWhatsapp).toBeInstanceOf(ReactOnWhatsappCommand);
     expect(toWhatsapp).toMatchObject({ accountId: whatsappAccountId, messageRowId, emoji: '' });
   });
@@ -877,7 +891,18 @@ describe('BotChannelReplyResolver.react', () => {
     ).resolves.toBe('not_sent');
     const keyless = resolverFor(slackChat);
     await expect(
-      keyless.resolver.react({ ...slack(), sourceKey: null } as BotTurnEntity, '👍', null),
+      keyless.resolver.react(
+        BotTurnEntity.queue({
+          organizationId,
+          botId,
+          requestedByUserId: userId,
+          ...engine,
+          conversationId,
+          origin: 'slack',
+        }),
+        '👍',
+        null,
+      ),
     ).resolves.toBe('unreachable');
     expect(keyless.bus.execute).not.toHaveBeenCalled();
     await expect(resolverFor(telegramChat).resolver.react(telegram(), '👍', null)).resolves.toBe(

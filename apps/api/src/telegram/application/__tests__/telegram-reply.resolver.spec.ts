@@ -1,9 +1,13 @@
 import { Logger } from '@nestjs/common';
-import type { Mock } from 'vitest';
+import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
+import {
+  telegramDeviceFake,
+  telegramMessageRepositoryFake,
+} from '../../__tests__/telegram-ports.spec-support';
 import type { TelegramMessageRepositoryPort } from '../../database/telegram-message.repository.port';
 import { TelegramAccountEntity } from '../../domain/telegram-account.entity';
 import { TelegramMessageMapper } from '../../telegram-message.mapper';
-import type { TelegramDevicePort, TelegramSendOutcome } from '../telegram-device.port';
+import type { TelegramSendOutcome } from '../telegram-device.port';
 import { TelegramReplyResolver } from '../telegram-reply.resolver';
 
 /**
@@ -16,20 +20,11 @@ import { TelegramReplyResolver } from '../telegram-reply.resolver';
  * expect.
  */
 
-const strays: string[] = [];
+const guarded = watchUnexpectedCalls();
 
 afterEach(() => {
   vi.restoreAllMocks();
-  const seen = strays.splice(0);
-  expect(seen, 'calls no case expected').toEqual([]);
 });
-
-function unexpected(call: string): () => never {
-  return () => {
-    strays.push(call);
-    throw new Error(`Unexpected call: ${call}`);
-  };
-}
 
 function account(): TelegramAccountEntity {
   return TelegramAccountEntity.link({
@@ -40,37 +35,18 @@ function account(): TelegramAccountEntity {
   });
 }
 
-function device(outcomes: TelegramSendOutcome[]): TelegramDevicePort & {
-  send: Mock<TelegramDevicePort['send']>;
-} {
-  return {
-    reach: unexpected('device.reach'),
-    link: unexpected('device.link'),
-    unlink: unexpected('device.unlink'),
-    send: vi.fn<TelegramDevicePort['send']>(async () => {
-      const next = outcomes.shift();
-      if (!next) return unexpected('device.send past the outcomes given')();
-      return next;
-    }),
-  };
+function device(outcomes: TelegramSendOutcome[]) {
+  const host = guarded(telegramDeviceFake());
+  for (const outcome of outcomes) host.send.mockResolvedValueOnce(outcome);
+  return host;
 }
 
-function messages(): TelegramMessageRepositoryPort & {
-  recordBotSend: Mock<TelegramMessageRepositoryPort['recordBotSend']>;
-} {
-  return {
-    insertMany: unexpected('messages.insertMany'),
-    wroteInChatSince: unexpected('messages.wroteInChatSince'),
-    recordBotSend: vi.fn<TelegramMessageRepositoryPort['recordBotSend']>(async () => undefined),
-    pruneBefore: unexpected('messages.pruneBefore'),
-    pruneBeyond: unexpected('messages.pruneBeyond'),
-    findChats: unexpected('messages.findChats'),
-    findChat: unexpected('messages.findChat'),
-    findInChat: unexpected('messages.findInChat'),
-    search: unexpected('messages.search'),
-    findByExternalId: unexpected('messages.findByExternalId'),
-    countBotSendsSince: unexpected('messages.countBotSendsSince'),
-  };
+function messages() {
+  return guarded(
+    telegramMessageRepositoryFake({
+      recordBotSend: vi.fn<TelegramMessageRepositoryPort['recordBotSend']>(async () => undefined),
+    }),
+  );
 }
 
 function spyOnLogs() {

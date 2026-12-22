@@ -1,7 +1,14 @@
-import { heyApiSdk } from '@oppenheimer/api-client';
-import { AppError } from '@oppenheimer/frontend-core';
+import { heyApiSdk, type UserSessionResponseDto } from '@oppenheimer/api-client';
+import { AppError, type SdkResult } from '@oppenheimer/frontend-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ok, refused } from '../../../__tests__/sdk-answers';
 import { ProfileRepository } from '../profile.repository';
+
+// Typed as `unwrap` reads an answer, where the body may be missing: the
+// generated signature promises one with every success.
+const findProfileSessions = vi.hoisted(() =>
+  vi.fn<() => Promise<SdkResult<UserSessionResponseDto[]>>>(),
+);
 
 vi.mock('@oppenheimer/api-client', () => ({
   heyApiSdk: {
@@ -12,14 +19,11 @@ vi.mock('@oppenheimer/api-client', () => ({
     changePassword: vi.fn(),
     changeEmail: vi.fn(),
     deleteOwnAccount: vi.fn(),
-    findProfileSessions: vi.fn(),
+    findProfileSessions,
     revokeProfileSession: vi.fn(),
     revokeOtherSessions: vi.fn(),
   },
 }));
-
-/** What the generated SDK resolves to on success. */
-const ok = (data: unknown) => ({ data, response: { status: 200 } }) as never;
 
 const PROFILE = {
   id: 'user-1',
@@ -59,7 +63,7 @@ describe('ProfileRepository', () => {
   });
 
   it('maps a session’s updatedAt onto lastSeenAt', async () => {
-    vi.mocked(heyApiSdk.findProfileSessions).mockResolvedValue(
+    findProfileSessions.mockResolvedValue(
       ok([
         {
           id: 'session-1',
@@ -80,7 +84,7 @@ describe('ProfileRepository', () => {
   });
 
   it('treats an absent body as a failed read, not an empty list', async () => {
-    vi.mocked(heyApiSdk.findProfileSessions).mockResolvedValue(ok(undefined));
+    findProfileSessions.mockResolvedValue({ response: new Response() });
 
     const error = await repository.getSessions().catch((e) => e as AppError);
 
@@ -114,15 +118,13 @@ describe('ProfileRepository', () => {
   });
 
   it('keeps the problem the API sent when deleting the account is refused', async () => {
-    vi.mocked(heyApiSdk.deleteOwnAccount).mockResolvedValue({
-      error: {
+    vi.mocked(heyApiSdk.deleteOwnAccount).mockResolvedValue(
+      refused(400, {
         type: 'https://oppenheimer.dev/errors#user_003',
         title: 'The confirmation does not match your email address',
-        status: 400,
         code: 'USER_003',
-      },
-      response: { status: 400 },
-    } as never);
+      }),
+    );
 
     const error = await repository
       .deleteAccount({ confirmation: 'nope' })
