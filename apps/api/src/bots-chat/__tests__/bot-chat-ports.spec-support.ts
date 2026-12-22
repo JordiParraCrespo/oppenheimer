@@ -7,6 +7,7 @@ import type { BotConversationSummaryRepositoryPort } from '../database/bot-conve
 import type { BotFormRepositoryPort } from '../database/bot-form.repository.port';
 import type { BotGoalRepositoryPort } from '../database/bot-goal.repository.port';
 import type { BotLoopRepositoryPort } from '../database/bot-loop.repository.port';
+import type { BotMemoryDreamRepositoryPort } from '../database/bot-memory-dream.repository.port';
 import type { BotMessageRepositoryPort } from '../database/bot-message.repository.port';
 import { type BotNoticeRepositoryPort } from '../database/bot-notice.repository.port';
 import type { BotPermissionRuleRepositoryPort } from '../database/bot-permission-rule.repository.port';
@@ -318,6 +319,7 @@ export function botApprovalRepositoryFake(
     findPending: vi.fn(answers.findPending ?? fake.unexpected('findPending')),
     findForBot: vi.fn(answers.findForBot ?? fake.unexpected('findForBot')),
     findInWorkspace: vi.fn(answers.findInWorkspace ?? fake.unexpected('findInWorkspace')),
+    findPendingBotIds: vi.fn(answers.findPendingBotIds ?? fake.unexpected('findPendingBotIds')),
     saveTransition: vi.fn(answers.saveTransition ?? fake.unexpected('saveTransition')),
   });
 }
@@ -344,5 +346,24 @@ export function botNoticeRepositoryFake(
   return fake.track({
     put: vi.fn(answers.put ?? fake.unexpected('put')),
     findInWorkspace: vi.fn(answers.findInWorkspace ?? fake.unexpected('findInWorkspace')),
+  });
+}
+
+export type BotMemoryDreamRepositoryFake = PortFake<BotMemoryDreamRepositoryPort>;
+
+export function botMemoryDreamRepositoryFake(
+  answers: Partial<BotMemoryDreamRepositoryPort> = {},
+): BotMemoryDreamRepositoryFake {
+  const fake = fakeOf<BotMemoryDreamRepositoryPort>('BotMemoryDreamRepositoryPort');
+  return fake.track({
+    findState: vi.fn(answers.findState ?? fake.unexpected('findState')),
+    weigh: vi.fn(answers.weigh ?? fake.unexpected('weigh')),
+    apply: vi.fn(answers.apply ?? fake.unexpected('apply')),
+    undo: vi.fn(answers.undo ?? fake.unexpected('undo')),
+    isCurationDue: vi.fn(answers.isCurationDue ?? fake.unexpected('isCurationDue')),
+    stageCuration: vi.fn(answers.stageCuration ?? fake.unexpected('stageCuration')),
+    stageDream: vi.fn(answers.stageDream ?? fake.unexpected('stageDream')),
+    requestDream: vi.fn(answers.requestDream ?? fake.unexpected('requestDream')),
+    settle: vi.fn(answers.settle ?? fake.unexpected('settle')),
   });
 }

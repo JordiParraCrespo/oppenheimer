@@ -94,6 +94,7 @@ function harness(account: WhatsappAccountEntity, existing = 0) {
     delete: vi.fn(async (grant) => {
       rows.splice(rows.indexOf(grant), 1);
     }),
+    route: vi.fn(async () => {}),
   };
   const queryBus = queryBusFake(vi.fn(async () => ({})));
   const resolver = new WhatsappChatResolver(accounts, messages);

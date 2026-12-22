@@ -104,8 +104,21 @@ export class TelegramMessageRepository implements TelegramMessageRepositoryPort 
     return affected;
   }
 
-  /** The batch past the newest `keep`, picked by a backward walk of `IDX_telegram_message_account_sent`. */
+  /**
+   * The batch past the newest `keep`, picked by a backward walk of
+   * `IDX_telegram_message_account_sent`. Whether there is one is asked first, off
+   * the index alone: every inbound batch asks, nearly none is past the cap, and
+   * picking `ctid`s fetches each of the `keep` rows it walks over.
+   */
   async pruneBeyond(account: TelegramAccountRef, keep: number, limit: number): Promise<number> {
+    const past: unknown[] = await this.repository.query(
+      `SELECT 1 FROM telegram_message
+        WHERE "organizationId" = $1 AND "accountId" = $2
+        ORDER BY "sentAt" DESC
+        OFFSET $3 LIMIT 1`,
+      [account.organizationId, account.accountId, keep],
+    );
+    if (past.length === 0) return 0;
     const [, affected]: [unknown, number] = await this.repository.query(
       `DELETE FROM telegram_message WHERE ctid = ANY (ARRAY(
          SELECT ctid FROM telegram_message
@@ -147,8 +160,9 @@ export class TelegramMessageRepository implements TelegramMessageRepositoryPort 
     limit: number,
     chatId: string | null,
   ): Promise<TelegramChat[]> {
-    // One pass over the account's slice of `IDX_telegram_message_account_sent`,
-    // or of one chat's rows within it.
+    // One pass over the account's messages, or one chat's, of the columns that
+    // decide, then each chat's one whole row by its key. The sort never carries
+    // a text.
     const rows: Array<
       TelegramMessageOrmEntity & {
         messageCount: string;
@@ -156,8 +170,9 @@ export class TelegramMessageRepository implements TelegramMessageRepositoryPort 
         handle: string | null;
       }
     > = await this.repository.query(
-      `SELECT * FROM (
-           SELECT DISTINCT ON ("chatId") m.*,
+      `SELECT m.*, newest."messageCount", newest."lastName", newest."handle" FROM (
+         SELECT * FROM (
+           SELECT DISTINCT ON ("chatId") id, "sentAt",
                   count(*) OVER (PARTITION BY "chatId") AS "messageCount",
                   (array_agg("chatName") FILTER (WHERE "chatName" IS NOT NULL)
                      OVER (PARTITION BY "chatId" ORDER BY "sentAt" DESC
@@ -167,13 +182,15 @@ export class TelegramMessageRepository implements TelegramMessageRepositoryPort 
                                                          AND "senderId" = "chatId")
                      OVER (PARTITION BY "chatId" ORDER BY "sentAt" DESC
                            ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING))[1] AS "handle"
-             FROM telegram_message m
+             FROM telegram_message
             WHERE "organizationId" = $1 AND "accountId" = $2
               AND ($4::varchar IS NULL OR "chatId" = $4)
             ORDER BY "chatId", "sentAt" DESC, id DESC
          ) chats
          ORDER BY "sentAt" DESC
-         LIMIT $3`,
+         LIMIT $3) newest
+       JOIN telegram_message m ON m.id = newest.id
+       ORDER BY newest."sentAt" DESC`,
       [account.organizationId, account.accountId, limit, chatId],
     );
     return rows.map((row) => ({

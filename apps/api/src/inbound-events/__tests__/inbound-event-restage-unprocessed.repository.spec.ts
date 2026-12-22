@@ -30,11 +30,8 @@ function harness(
   });
   const outbox = outboxServiceFake({
     transaction: <T>(work: (manager: EntityManager) => Promise<T>) => work(manager),
-    stageJob: async (
-      _manager: EntityManager,
-      params: { queue: string; jobName: string; payload: Record<string, unknown> },
-    ) => {
-      staged.push({ queue: params.queue, jobName: params.jobName, payload: params.payload });
+    stageJobs: async (_manager, jobs) => {
+      for (const { queue, jobName, payload } of jobs) staged.push({ queue, jobName, payload });
     },
   });
   const repository = new InboundEventRepository(

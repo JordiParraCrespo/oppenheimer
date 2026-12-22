@@ -125,6 +125,39 @@ describe('sessions: the usage meter (integration)', () => {
     expect(rows).toEqual([{ agent: 'claude-code', usedPercent: 23.5 }]);
   });
 
+  // What breaks this: an agent or a window the retention never visits, which
+  // keeps its readings for ever; or one that reaches another host's.
+  it('drops the readings past retention of every agent and window of the host, and of no other', async () => {
+    await dataSource.query(`DELETE FROM "plan_limit_sample"`);
+    await dataSource.query(
+      `INSERT INTO "plan_limit_sample" ("organizationId", "hostId", "agent", "window", "observedAt", "usedPercent")
+       SELECT $2, host, agent, "window", now() - days * interval '1 day', 10
+         FROM unnest($1::uuid[]) AS host
+        CROSS JOIN unnest(ARRAY['claude-code', 'codex', 'zcode']) AS agent
+        CROSS JOIN unnest(ARRAY['five_hour', 'seven_day']) AS "window"
+        CROSS JOIN unnest(ARRAY[1, 401, 402]) AS days`,
+      [[hostId, otherHostId], organizationId],
+    );
+    await meter.recordForHost(
+      hostId,
+      sessionId,
+      report({
+        limits: [
+          { window: 'five_hour', usedPercent: 1, observedAt: Math.floor(Date.now() / 1000) },
+        ],
+      }),
+    );
+
+    const kept: { hostId: string; old: number; recent: number }[] = await dataSource.query(
+      `SELECT "hostId", count(*) FILTER (WHERE "observedAt" < now() - interval '300 days')::int AS old,
+              count(*) FILTER (WHERE "observedAt" >= now() - interval '300 days')::int AS recent
+         FROM "plan_limit_sample" GROUP BY 1`,
+    );
+    const of = (id: string) => kept.find((row) => row.hostId === id);
+    expect(of(hostId)).toMatchObject({ old: 0, recent: 7 });
+    expect(of(otherHostId)).toMatchObject({ old: 12, recent: 6 });
+  });
+
   it('writes nothing for a session another host holds', async () => {
     await expect(
       meter.recordForHost(otherHostId, sessionId, report({ tokens: [tokens(9, 900)] })),

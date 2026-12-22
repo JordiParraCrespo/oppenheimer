@@ -84,14 +84,24 @@ export interface SessionEventPage {
 
 /**
  * A session on a host as the link's hello reconciliation reads it: the row, and
- * the first prompt if the log holds one — everything a re-dispatched
- * `session.create` needs.
+ * for one still `starting` the first prompt if the log holds one — everything a
+ * re-dispatched `session.create` needs. No other state is launched again, so
+ * theirs is not read.
  */
 export interface HostSessionRow {
   session: WorkSessionEntity;
   prompt?: string;
   /** The images the first task carries, off the same `prompt.first` entry. */
   images?: SessionLaunchFile[];
+}
+
+/** What an attachment is checked against: where the session runs, and whether it still does. */
+export interface SessionAttachRow {
+  id: string;
+  organizationId: string;
+  hostId: string | null;
+  state: SessionState;
+  stoppedAt: Date | null;
 }
 
 /** What a search across the caller's sessions looks for (`sessions_list`). */
@@ -357,6 +367,13 @@ export interface WorkSessionRepositoryPort {
    * scope. The caller must check the session against what that proof covers.
    */
   findOneByIdForMachine(id: string): Promise<Option<WorkSessionEntity>>;
+
+  /**
+   * `findOneByIdForMachine` for an attachment's repeated check, which asks once
+   * a minute for each open terminal: five columns of the row, with no checkouts
+   * and no turns. Unscoped for the same reason, and read fresh every time.
+   */
+  findAttachTargetForMachine(id: string): Promise<SessionAttachRow | null>;
 
   /**
    * The session's first task, with the images it names, off its `prompt.first`

@@ -71,6 +71,7 @@ export function whatsappChatGrantRepositoryFake(
     insert: vi.fn(answers.insert ?? fake.unexpected('insert')),
     save: vi.fn(answers.save ?? fake.unexpected('save')),
     delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
+    route: vi.fn(answers.route ?? fake.unexpected('route')),
   });
 }
 

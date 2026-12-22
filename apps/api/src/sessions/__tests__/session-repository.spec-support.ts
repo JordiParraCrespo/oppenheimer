@@ -63,6 +63,9 @@ export function workSessionRepositoryFake(
     findOneByIdForMachine: vi.fn(
       answers.findOneByIdForMachine ?? fake.unexpected('findOneByIdForMachine'),
     ),
+    findAttachTargetForMachine: vi.fn(
+      answers.findAttachTargetForMachine ?? fake.unexpected('findAttachTargetForMachine'),
+    ),
     findFirstPrompt: vi.fn(answers.findFirstPrompt ?? fake.unexpected('findFirstPrompt')),
     findConversationNameMark: vi.fn(
       answers.findConversationNameMark ?? fake.unexpected('findConversationNameMark'),

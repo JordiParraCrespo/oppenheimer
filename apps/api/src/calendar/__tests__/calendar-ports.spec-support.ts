@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
 import { type CalendarConnectionRepositoryPort } from '../database/calendar-connection.repository.port';
+import type { CalendarEventRepositoryPort } from '../database/calendar-event.repository.port';
 import { type CalendarProviderPort } from '../infrastructure/calendar-provider.port';
 import type { TokenSealerPort } from '../infrastructure/token-sealer.port';
 
@@ -48,6 +49,21 @@ export function calendarConnectionRepositoryFake(
     save: vi.fn(answers.save ?? fake.unexpected('save')),
     markRevoked: vi.fn(answers.markRevoked ?? fake.unexpected('markRevoked')),
     fillSubject: vi.fn(answers.fillSubject ?? fake.unexpected('fillSubject')),
+    delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
+  });
+}
+
+export type CalendarEventRepositoryFake = PortFake<CalendarEventRepositoryPort>;
+
+export function calendarEventRepositoryFake(
+  answers: Partial<CalendarEventRepositoryPort> = {},
+): CalendarEventRepositoryFake {
+  const fake = fakeOf<CalendarEventRepositoryPort>('CalendarEventRepositoryPort');
+  return fake.track({
+    findInRange: vi.fn(answers.findInRange ?? fake.unexpected('findInRange')),
+    findOneById: vi.fn(answers.findOneById ?? fake.unexpected('findOneById')),
+    insert: vi.fn(answers.insert ?? fake.unexpected('insert')),
+    save: vi.fn(answers.save ?? fake.unexpected('save')),
     delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
   });
 }

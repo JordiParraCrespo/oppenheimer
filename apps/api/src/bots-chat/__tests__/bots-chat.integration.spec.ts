@@ -5,6 +5,7 @@ import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { botFormSpecSchema, type PlanTaskEventKind } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { planOf, sentStatements } from '../../__tests__/sent-statements.spec-support';
 import { chatgptCredentialResolverFake } from '../../bots/__tests__/bots-collaborators.spec-support';
 import { turnCredentialsFake } from '../../bots/__tests__/bots-ports.spec-support';
 import { BotCopyRegistry } from '../../bots/application/bot-copy.registry';
@@ -71,7 +72,11 @@ import { BotGoalRepository } from '../database/bot-goal.repository';
 import { BotLoopOrmEntity } from '../database/bot-loop.orm-entity';
 import { BotLoopRepository } from '../database/bot-loop.repository';
 import { BotMessageOrmEntity } from '../database/bot-message.orm-entity';
-import { BotMessageRepository, isDataException } from '../database/bot-message.repository';
+import {
+  BotMessageRepository,
+  insertMessageWithin,
+  isDataException,
+} from '../database/bot-message.repository';
 import { TurnGoneError } from '../database/bot-message.repository.port';
 import { BotModelCallOrmEntity } from '../database/bot-model-call.orm-entity';
 import { BotQuestionOrmEntity } from '../database/bot-question.orm-entity';
@@ -616,6 +621,9 @@ describe('bots chat (integration)', () => {
     });
     const other = await create('Unmetered');
     expect(await turns.findLastContext(other.organizationId, other.id)).toBeNull();
+    // Asked before every turn: one row, not every turn the bot ever had.
+    const [read] = await sentStatements(() => turns.findLastContext(bot.organizationId, bot.id));
+    expect(read?.sql).toMatch(/LIMIT 1$/);
   });
 
   // What breaks this: a heartbeat that reads its own turns, another routine's
@@ -739,6 +747,92 @@ describe('bots chat (integration)', () => {
     expect(await turns.findLastOnProvider(bot.organizationId, bot.id, 'anthropic')).toBeNull();
     const answered = await ended('Two', 'completed', { inputTokens: 10, outputTokens: 2 });
     expect((await turns.findLastOnProvider(bot.organizationId, bot.id, 'glm'))?.id).toBe(answered);
+    // By when it ended, whatever order they were sent in; and read off that
+    // order's own index, not by sorting every turn the bot ever had.
+    await dataSource.query(
+      `UPDATE bot_turn SET "endedAt" = now() + interval '1 minute' WHERE id = $1`,
+      [refused],
+    );
+    expect((await turns.findLastOnProvider(bot.organizationId, bot.id, 'glm'))?.id).toBe(refused);
+    const [read] = await sentStatements(() =>
+      turns.findLastOnProvider(bot.organizationId, bot.id, 'glm'),
+    );
+    if (!read) throw new Error('the read sends one statement');
+    expect(await planOf(dataSource, read)).toContain('IDX_bot_turn_ended');
+  });
+
+  // What breaks this: a turn's line stored outside its turn's conversation, or
+  // a look for the bot's console conversation before each of them.
+  it('stores a turn’s line in the turn’s conversation without looking for the console’s', async () => {
+    const bot = await create('Writer');
+    const { turn, message } = sent(bot, 'One');
+    await turns.enqueue(turn, message, null);
+    const line = BotMessageEntity.createNew({
+      organizationId: bot.organizationId,
+      botId: bot.id,
+      turnId: turn.id,
+      role: 'user',
+      content: 'Two',
+      steps: [],
+      position: 1,
+    });
+    const statements = await sentStatements(() =>
+      dataSource.transaction((manager) =>
+        insertMessageWithin(manager, new BotMessageMapper(), line),
+      ),
+    );
+    expect(statements.filter(({ sql }) => /bot_conversation/.test(sql))).toEqual([]);
+    const stored: { same: boolean }[] = await dataSource.query(
+      `SELECT m."conversationId" = t."conversationId" AS same
+         FROM bot_message m JOIN bot_turn t ON t.id = m."turnId" WHERE m.id = $1`,
+      [line.id],
+    );
+    expect(stored).toEqual([{ same: true }]);
+  });
+
+  // What breaks this: a contact past the hour's cap still reaching the bot, a
+  // quiet chat paying for a busy one, or yesterday's messages counted.
+  it('caps the turns a conversation starts in an hour, counting only its own and only that hour’s', async () => {
+    const bot = await create('Capped');
+    const [{ id: chat }]: { id: string }[] = await dataSource.query(
+      `INSERT INTO bot_conversation ("organizationId", "botId", kind, "telegramAccountId", "chatId", "startsAtMessageId")
+       VALUES ($1, $2, 'telegram', $3, '123', 0) RETURNING id`,
+      [bot.organizationId, bot.id, await insertTelegramAccount()],
+    );
+    const write = async (sourceKey: string, conversationId: string) => {
+      const turn = BotTurnEntity.queue({
+        organizationId: bot.organizationId,
+        botId: bot.id,
+        requestedByUserId: userId,
+        provider: 'glm',
+        model: 'glm-5.3',
+        effort: null,
+        sourceKey,
+        conversationId,
+      });
+      const opening = BotMessageEntity.createNew({
+        organizationId: bot.organizationId,
+        botId: bot.id,
+        conversationId,
+        turnId: turn.id,
+        role: 'user',
+        content: sourceKey,
+        steps: [],
+        position: 0,
+      });
+      return (await turns.enqueueOnce(turn, opening, null, null, 2)).outcome;
+    };
+    await write('cap:other', bot.id);
+    expect(await write('cap:one', chat)).toBe('waiting');
+    expect(await write('cap:two', chat)).toBe('waiting');
+    expect(await write('cap:three', chat)).toBe('busy');
+    expect(await write('cap:other-again', bot.id)).toBe('waiting');
+    await dataSource.query(
+      `UPDATE bot_turn SET "createdAt" = now() - interval '2 hours'
+        WHERE "botId" = $1 AND "sourceKey" = 'cap:one'`,
+      [bot.id],
+    );
+    expect(await write('cap:four', chat)).toBe('waiting');
   });
 
   it('makes the end of a turn wait for the bot row a send holds', async () => {
@@ -2202,6 +2296,8 @@ describe('bots chat (integration)', () => {
       (await approvals.findInWorkspace(scope(), 'pending', limit)).map((card) => card.id);
     expect(await pendingIds()).toEqual([second.id, first.id]);
     expect(await pendingIds(1)).toEqual([second.id]);
+    // The sidebar's own read: the same cards' bots, in the same order, no card read.
+    expect(await approvals.findPendingBotIds(scope())).toEqual([docs.id, ops.id]);
 
     const stale = (await approvals.findOne(scope(), ops.id, first.id)).unwrap();
     const decided = (await approvals.findOne(scope(), ops.id, first.id)).unwrap();

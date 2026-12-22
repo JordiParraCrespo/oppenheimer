@@ -77,6 +77,7 @@ export function githubTokenResolverFake(answers: Partial<GithubTokenResolver> = 
         repositoryOf: vi.fn(answers.repositoryOf ?? fake.unexpected('repositoryOf')),
         credentialFor: vi.fn(answers.credentialFor ?? fake.unexpected('credentialFor')),
         isUsable: vi.fn(answers.isUsable ?? fake.unexpected('isUsable')),
+        requireOwn: vi.fn(answers.requireOwn ?? fake.unexpected('requireOwn')),
       },
     ),
   );

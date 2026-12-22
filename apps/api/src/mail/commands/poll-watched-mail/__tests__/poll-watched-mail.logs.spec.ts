@@ -1,6 +1,12 @@
 import { Logger } from '@nestjs/common';
 import { commandBusFake, queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import type { WatchedSubject } from '../../../../automations/domain/automation-read.types';
+import {
+  gmailConnectionRepositoryFake,
+  gmailProviderFake,
+  tokenSealerFake,
+} from '../../../__tests__/mail-ports.spec-support';
 import { GmailCallResolver } from '../../../application/gmail-call.resolver';
 import { MailTrackResolver } from '../../../application/mail-track.resolver';
 import { MailWatchResolver } from '../../../application/mail-watch.resolver';
@@ -12,7 +18,6 @@ import {
   GmailGrantRevokedError,
   type GmailProviderPort,
 } from '../../../infrastructure/gmail-provider.port';
-import type { TokenSealerPort } from '../../../infrastructure/token-sealer.port';
 import { PollWatchedMailCommand } from '../poll-watched-mail.command';
 import { PollWatchedMailCommandHandler } from '../poll-watched-mail.command-handler';
 
@@ -28,20 +33,11 @@ import { PollWatchedMailCommandHandler } from '../poll-watched-mail.command-hand
  * records on the account is `poll-watched-mail.tracked.spec.ts`.
  */
 
-const strays: string[] = [];
+const guarded = watchUnexpectedCalls();
 
 afterEach(() => {
   vi.restoreAllMocks();
-  const seen = strays.splice(0);
-  expect(seen, 'calls no case expected').toEqual([]);
 });
-
-function unexpected(call: string): () => never {
-  return () => {
-    strays.push(call);
-    throw new Error(`Unexpected call: ${call}`);
-  };
-}
 
 const NOW = new Date('2026-12-21T12:00:00Z');
 const SHIPMENTS = {
@@ -67,60 +63,41 @@ function connection(accountEmail: string): GmailConnectionEntity {
 function gmail(answers: {
   currentHistoryId: GmailProviderPort['currentHistoryId'];
   search?: GmailProviderPort['search'];
-}): GmailProviderPort {
-  return {
-    isConfigured: unexpected('gmail.isConfigured'),
-    authorizationUrl: unexpected('gmail.authorizationUrl'),
-    exchange: unexpected('gmail.exchange'),
-    search: vi.fn(answers.search ?? unexpected('gmail.search')),
-    readThread: unexpected('gmail.readThread'),
-    listLabels: unexpected('gmail.listLabels'),
-    listDrafts: unexpected('gmail.listDrafts'),
-    readAttachment: unexpected('gmail.readAttachment'),
-    listSendAs: unexpected('gmail.listSendAs'),
-    readMessage: unexpected('gmail.readMessage'),
-    readDraft: unexpected('gmail.readDraft'),
-    createDraft: unexpected('gmail.createDraft'),
-    updateDraft: unexpected('gmail.updateDraft'),
-    deleteDraft: unexpected('gmail.deleteDraft'),
-    sendDraft: unexpected('gmail.sendDraft'),
-    sendMessage: unexpected('gmail.sendMessage'),
-    modifyThreads: unexpected('gmail.modifyThreads'),
-    modifyMessages: unexpected('gmail.modifyMessages'),
-    trashThreads: unexpected('gmail.trashThreads'),
-    createLabel: unexpected('gmail.createLabel'),
-    currentHistoryId: vi.fn(answers.currentHistoryId),
-    newMessages: unexpected('gmail.newMessages'),
-    readSummaries: unexpected('gmail.readSummaries'),
-    matchingIds: unexpected('gmail.matchingIds'),
-    revoke: unexpected('gmail.revoke'),
-  };
+}) {
+  return guarded(
+    gmailProviderFake({
+      search: answers.search,
+      currentHistoryId: answers.currentHistoryId,
+    }),
+  );
 }
 
-const sealer: TokenSealerPort = {
-  isConfigured: unexpected('sealer.isConfigured'),
-  seal: unexpected('sealer.seal'),
-  open: () => 'refresh',
-};
+const sealer = () =>
+  guarded(
+    tokenSealerFake({
+      open: () => 'refresh',
+    }),
+  );
 
-function connectionRows(read: GmailConnectionEntity[]): GmailConnectionRepositoryPort {
-  return {
-    findAllOwn: unexpected('connections.findAllOwn'),
-    findOwnById: unexpected('connections.findOwnById'),
-    insert: unexpected('connections.insert'),
-    save: unexpected('connections.save'),
-    markHistory: vi.fn<GmailConnectionRepositoryPort['markHistory']>(async () => true),
-    forgetHistoryExcept: vi.fn<GmailConnectionRepositoryPort['forgetHistoryExcept']>(async () => 0),
-    findManyForSystem: vi.fn<GmailConnectionRepositoryPort['findManyForSystem']>(async (ids) =>
-      read.filter((row) => ids.includes(row.id)),
-    ),
-    recordWatchRead: vi.fn<GmailConnectionRepositoryPort['recordWatchRead']>(async () => undefined),
-    recordWatchFailure: vi.fn<GmailConnectionRepositoryPort['recordWatchFailure']>(
-      async () => undefined,
-    ),
-    markRevoked: vi.fn<GmailConnectionRepositoryPort['markRevoked']>(async () => undefined),
-    delete: unexpected('connections.delete'),
-  };
+function connectionRows(read: GmailConnectionEntity[]) {
+  return guarded(
+    gmailConnectionRepositoryFake({
+      markHistory: vi.fn<GmailConnectionRepositoryPort['markHistory']>(async () => true),
+      forgetHistoryExcept: vi.fn<GmailConnectionRepositoryPort['forgetHistoryExcept']>(
+        async () => 0,
+      ),
+      findManyForSystem: vi.fn<GmailConnectionRepositoryPort['findManyForSystem']>(async (ids) =>
+        read.filter((row) => ids.includes(row.id)),
+      ),
+      recordWatchRead: vi.fn<GmailConnectionRepositoryPort['recordWatchRead']>(
+        async () => undefined,
+      ),
+      recordWatchFailure: vi.fn<GmailConnectionRepositoryPort['recordWatchFailure']>(
+        async () => undefined,
+      ),
+      markRevoked: vi.fn<GmailConnectionRepositoryPort['markRevoked']>(async () => undefined),
+    }),
+  );
 }
 
 function ledger(): MailWatchStateRepositoryPort {
@@ -140,8 +117,8 @@ function poller(
   rows: GmailConnectionRepositoryPort,
   watched: WatchedSubject[],
 ) {
-  const calls = new GmailCallResolver(provider, sealer, rows);
-  const hub = commandBusFake(unexpected('commandBus.execute'));
+  const calls = new GmailCallResolver(provider, sealer(), rows);
+  const hub = guarded(commandBusFake());
   return new PollWatchedMailCommandHandler(
     queryBusFake(async () => watched),
     hub,

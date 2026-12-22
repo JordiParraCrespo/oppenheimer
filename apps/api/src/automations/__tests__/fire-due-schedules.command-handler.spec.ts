@@ -9,12 +9,14 @@ import type {
   FiringContext,
   TriggerCandidate,
 } from '../database/automation.repository.port';
-import type { AutomationSettingsRepositoryPort } from '../database/automation-settings.repository.port';
 import { AutomationEntity } from '../domain/automation.entity';
 import type { WorkspaceLimits } from '../domain/automation-limits.policy';
 import type { AutomationRunEntity } from '../domain/automation-run.entity';
 import { triggerFromInput } from '../domain/trigger-config.policy';
-import { automationRepositoryFake } from './automations-ports.spec-support';
+import {
+  automationRepositoryFake,
+  automationSettingsRepositoryFake,
+} from './automations-ports.spec-support';
 
 const now = new Date('2026-09-27T10:00:00Z');
 
@@ -88,12 +90,11 @@ function fakeRepository(
 }
 
 function handler(repository: AutomationRepositoryPort) {
-  const settings: AutomationSettingsRepositoryPort = {
+  const settings = automationSettingsRepositoryFake({
     find: vi.fn(async () => {
       throw new Error('the tick reads its settings inside the claim, not through the store');
     }),
-    upsert: vi.fn(),
-  };
+  });
   const config = new ConfigService({});
   return new FireDueSchedulesCommandHandler(
     repository,

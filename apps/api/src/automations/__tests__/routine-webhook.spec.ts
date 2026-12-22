@@ -27,6 +27,7 @@ import { triggerFromInput } from '../domain/trigger-config.policy';
 import {
   automationRepositoryFake,
   automationRunRepositoryFake,
+  automationSettingsRepositoryFake,
 } from './automations-ports.spec-support';
 
 /**
@@ -122,13 +123,12 @@ function setup(
     ),
   });
   const limits = new AutomationLimitsResolver(
-    {
+    automationSettingsRepositoryFake({
       find: async () => ({
         maxRunsPerAutomationHour: options.cap ?? 10,
         maxRunsPerWorkspaceHour: 100,
       }),
-      upsert: vi.fn(),
-    },
+    }),
     new ConfigService({}),
   );
   const owners: CredentialOwnerPort = {

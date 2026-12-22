@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { SESSION_CHILD_MAX_RUNNING, SYSTEM_ROLE_PERMISSIONS } from '@oppenheimer/shared';
 import { DataSource, type EntityManager } from 'typeorm';
-import { PostgresQueryRunner } from 'typeorm/driver/postgres/PostgresQueryRunner';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
+import { sentStatements } from '../../__tests__/sent-statements.spec-support';
 import { ProjectOrmEntity } from '../../projects/database/project.orm-entity';
 import { ProjectRepository } from '../../projects/database/project.repository';
 import { ProjectRepositoryOrmEntity } from '../../projects/database/project-repository.orm-entity';
 import { ProjectMapper } from '../../projects/project.mapper';
+import { SessionLookupResolver } from '../application/session-lookup.resolver';
 import { SessionCheckoutOrmEntity } from '../database/session-checkout.orm-entity';
 import { SessionCloudRunOrmEntity } from '../database/session-cloud-run.orm-entity';
 import { WorkSessionOrmEntity } from '../database/work-session.orm-entity';
@@ -24,6 +25,7 @@ import { mintSessionSlug } from '../domain/session-slug.policy';
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
 import { WorkSessionEntity } from '../domain/work-session.entity';
 import { WorkSessionMapper } from '../work-session.mapper';
+import { sessionShareRepositoryFake } from './sessions-ports.spec-support';
 
 /**
  * The log, the fold and the composite keys, against a real Postgres: what the
@@ -216,15 +218,8 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
     ) as Promise<{ seq: number; kind: string; idempotencyKey: string; source: string }[]>;
 
   /** Every statement `run` sends to Postgres, in order. */
-  async function statementsOf(run: () => Promise<unknown>): Promise<string[]> {
-    const spy = vi.spyOn(PostgresQueryRunner.prototype, 'query');
-    try {
-      await run();
-      return spy.mock.calls.map(([sql]) => String(sql).replace(/\s+/g, ' ').trim());
-    } finally {
-      spy.mockRestore();
-    }
-  }
+  const statementsOf = async (run: () => Promise<unknown>): Promise<string[]> =>
+    (await sentStatements(run)).map((statement) => statement.sql);
 
   const observed = (key: string) => ({
     idempotencyKey: key,
@@ -1125,6 +1120,83 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
         (each) => each.id === work.id,
       );
       expect(listed?.latestTurn).toMatchObject({ seq: stored.seq, state: stored.state });
+    });
+
+    // What breaks this: a turn read off the wrong end of a session's turns, or
+    // off another session of the same page.
+    it('gives each session of a page its own latest turn, however many it had', async () => {
+      const [many, one, none] = [session(), session(), session()];
+      for (const work of [many, one, none]) await repository.createIfUnclaimed(work, requested());
+      await dataSource.query(
+        `INSERT INTO "session_turn" ("organizationId", "sessionId", "seq", "origin", "state")
+         SELECT $1::uuid, $2::uuid, n, 'person', CASE n WHEN 12 THEN 'in_progress' ELSE 'completed' END
+           FROM generate_series(1, 12) AS n
+         UNION ALL SELECT $1::uuid, $3::uuid, 1, 'person', 'failed'`,
+        [organizationId, many.id, one.id],
+      );
+
+      const { data } = await repository.findAllPaginated(scope(), { page: 1, limit: 50 });
+      const turnOf = (id: string) => data.find((each) => each.id === id)?.latestTurn ?? null;
+      expect(turnOf(many.id)).toMatchObject({ seq: 12, state: 'in_progress' });
+      expect(turnOf(one.id)).toMatchObject({ seq: 1, state: 'failed' });
+      expect(turnOf(none.id)).toBeNull();
+    });
+
+    // What breaks this: a session re-dispatched on a hello without its task, or
+    // every open session's prompt and images read to be thrown away.
+    it('reads for a hello the first task of the sessions still starting, and of no other', async () => {
+      const withPrompt = async (text: string) => {
+        const work = session();
+        await repository.createIfUnclaimed(work, [
+          ...requested(),
+          {
+            idempotencyKey: `prompt.first:${randomUUID()}`,
+            source: 'api' as const,
+            kind: SESSION_EVENT_KINDS.PROMPT_FIRST,
+            payload: { text },
+          },
+        ]);
+        return work;
+      };
+      const starting = await withPrompt('Start me');
+      const open = await withPrompt('Already running');
+      await repository.appendEvents(open, [
+        {
+          idempotencyKey: `started:${randomUUID()}`,
+          source: 'runner',
+          kind: SESSION_EVENT_KINDS.STARTED,
+          payload: {},
+        },
+      ]);
+
+      const rows = await repository.findUnresolvedForHostForMachine(hostId);
+      const rowOf = (id: string) => rows.find((row) => row.session.id === id);
+      expect(rowOf(starting.id)?.prompt).toBe('Start me');
+      expect(rowOf(open.id)).toBeDefined();
+      expect(rowOf(open.id)?.prompt).toBeUndefined();
+    });
+
+    // What breaks this: a terminal kept open on a session that was stopped or
+    // closed, or its check loading the session's checkouts and turns each minute.
+    it('answers where a session runs and whether it still does, off its one row', async () => {
+      const work = session();
+      await repository.createIfUnclaimed(work, requested());
+      const lookup = new SessionLookupResolver(repository, sessionShareRepositoryFake());
+      const attach = () => lookup.findAttachTarget(work.id);
+      const target = { id: work.id, organizationId, hostId };
+
+      const statements = await statementsOf(attach);
+      expect(statements).toHaveLength(1);
+      expect(await attach()).toEqual({ ...target, state: 'live' });
+      await dataSource.query(`UPDATE "work_session" SET "stoppedAt" = now() WHERE "id" = $1`, [
+        work.id,
+      ]);
+      expect(await attach()).toEqual({ ...target, state: 'stopped' });
+      await dataSource.query(`UPDATE "work_session" SET "state" = 'resolved' WHERE "id" = $1`, [
+        work.id,
+      ]);
+      expect(await attach()).toEqual({ ...target, state: 'resolved' });
+      expect(await lookup.findAttachTarget(randomUUID())).toBeNull();
     });
 
     it('reads a folder session back with its place and its path', async () => {

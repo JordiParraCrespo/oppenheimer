@@ -8,7 +8,6 @@ import { AutomationLimitsResolver } from '../application/automation-limits.resol
 import { BranchSessionBotsResolver } from '../application/branch-session-bots.resolver';
 import { FireEventTriggersCommand } from '../commands/fire-event-triggers/fire-event-triggers.command';
 import { FireEventTriggersCommandHandler } from '../commands/fire-event-triggers/fire-event-triggers.command-handler';
-import type { AutomationSettingsRepositoryPort } from '../database/automation-settings.repository.port';
 import { AutomationEntity } from '../domain/automation.entity';
 import type { AutomationRunEntity } from '../domain/automation-run.entity';
 import { triggerFromInput } from '../domain/trigger-config.policy';
@@ -16,6 +15,7 @@ import { storedEvent } from './automation-rows.spec-support';
 import {
   automationRepositoryFake,
   automationRunRepositoryFake,
+  automationSettingsRepositoryFake,
 } from './automations-ports.spec-support';
 
 const now = new Date('2026-09-27T10:00:00Z');
@@ -175,7 +175,7 @@ function setup(
     findOne: vi.fn(async () => Some(storedEvent())),
   });
   const find = vi.fn(async () => ({ maxRunsPerWorkspaceHour: 7 }));
-  const settings: AutomationSettingsRepositoryPort = { find, upsert: vi.fn() };
+  const settings = automationSettingsRepositoryFake({ find });
   const config = new ConfigService({});
   const queryBus = queryBusFake(async () => branchBots);
   const handler = new FireEventTriggersCommandHandler(

@@ -1,8 +1,8 @@
 import { ConfigService } from '@nestjs/config';
 import { describe, expect, it, vi } from 'vitest';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
-import type { AutomationSettingsRepositoryPort } from '../database/automation-settings.repository.port';
 import type { WorkspaceLimits } from '../domain/automation-limits.policy';
+import { automationSettingsRepositoryFake } from './automations-ports.spec-support';
 
 const saved: WorkspaceLimits = {
   maxRunsPerAutomationHour: 4,
@@ -12,10 +12,9 @@ const saved: WorkspaceLimits = {
 };
 
 function resolver(config: Record<string, number> = {}) {
-  const settings: AutomationSettingsRepositoryPort = {
+  const settings = automationSettingsRepositoryFake({
     find: vi.fn(async () => saved),
-    upsert: vi.fn(),
-  };
+  });
   const configService = new ConfigService({ automations: config });
   return { limits: new AutomationLimitsResolver(settings, configService) };
 }

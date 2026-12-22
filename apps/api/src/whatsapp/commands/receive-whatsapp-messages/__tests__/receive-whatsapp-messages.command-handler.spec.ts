@@ -1,17 +1,22 @@
 import { setImmediate as settled } from 'node:timers/promises';
 import { Logger } from '@nestjs/common';
-import type { ScopeResolverPort } from '@oppenheimer/backend-authz';
 import type { WhatsappInbound } from '@oppenheimer/shared/protocol';
 import { Some } from 'oxide.ts';
 import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { scopeResolverFake } from '../../../../__tests__/platform-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
+import {
+  whatsappAccountRepositoryFake,
+  whatsappChatGrantRepositoryFake,
+  whatsappDeviceFake,
+  whatsappMessageRepositoryFake,
+} from '../../../__tests__/whatsapp-ports.spec-support';
 import {
   WhatsappAnswerResolver,
   type WhatsappDecidedAction,
 } from '../../../application/whatsapp-answer.resolver';
-import type { WhatsappDevicePort } from '../../../application/whatsapp-device.port';
 import { WhatsappReplyResolver } from '../../../application/whatsapp-reply.resolver';
 import type { WhatsappAccountRepositoryPort } from '../../../database/whatsapp-account.repository.port';
-import type { WhatsappChatGrantRepositoryPort } from '../../../database/whatsapp-chat-grant.repository.port';
 import type { WhatsappMessageRepositoryPort } from '../../../database/whatsapp-message.repository.port';
 import { WhatsappAccountEntity } from '../../../domain/whatsapp-account.entity';
 import { WhatsappMessageMapper } from '../../../whatsapp-message.mapper';
@@ -28,20 +33,11 @@ import { ReceiveWhatsappMessagesCommandHandler } from '../receive-whatsapp-messa
  * not expect; what each message comes to is the answer resolver's spec.
  */
 
-const strays: string[] = [];
+const guarded = watchUnexpectedCalls();
 
 afterEach(() => {
   vi.restoreAllMocks();
-  const seen = strays.splice(0);
-  expect(seen, 'calls no case expected').toEqual([]);
 });
-
-function unexpected(call: string): () => never {
-  return () => {
-    strays.push(call);
-    throw new Error(`Unexpected call: ${call}`);
-  };
-}
 
 const HOST = 'host-1';
 
@@ -54,72 +50,38 @@ function account(): WhatsappAccountEntity {
   });
 }
 
-function accounts(linked: WhatsappAccountEntity): WhatsappAccountRepositoryPort {
-  return {
-    findAllOwn: unexpected('accounts.findAllOwn'),
-    findOwnById: unexpected('accounts.findOwnById'),
-    findByHostForSystem: vi.fn<WhatsappAccountRepositoryPort['findByHostForSystem']>(async () =>
-      Some(linked),
-    ),
-    findByIdForSystem: unexpected('accounts.findByIdForSystem'),
-    insert: unexpected('accounts.insert'),
-    save: unexpected('accounts.save'),
-    saveAnswering: unexpected('accounts.saveAnswering'),
-    saveOwnerCode: unexpected('accounts.saveOwnerCode'),
-    saveOwnerMove: unexpected('accounts.saveOwnerMove'),
-    saveOwner: unexpected('accounts.saveOwner'),
-    delete: unexpected('accounts.delete'),
-  };
+function accounts(linked: WhatsappAccountEntity) {
+  return guarded(
+    whatsappAccountRepositoryFake({
+      findByHostForSystem: vi.fn<WhatsappAccountRepositoryPort['findByHostForSystem']>(async () =>
+        Some(linked),
+      ),
+    }),
+  );
 }
 
-function messages(): WhatsappMessageRepositoryPort {
-  return {
-    insertMany: vi.fn<WhatsappMessageRepositoryPort['insertMany']>(async (drafts) =>
-      drafts.map((draft, index) => ({
-        ...draft,
-        id: `row-${index}`,
-        seq: `${index}`,
-        place: null,
-      })),
-    ),
-    recordBotSend: unexpected('messages.recordBotSend'),
-    pruneBefore: vi.fn<WhatsappMessageRepositoryPort['pruneBefore']>(async () => 0),
-    pruneBeyond: vi.fn<WhatsappMessageRepositoryPort['pruneBeyond']>(async () => 0),
-    findChats: unexpected('messages.findChats'),
-    findInChat: unexpected('messages.findInChat'),
-    search: unexpected('messages.search'),
-    findByExternalId: unexpected('messages.findByExternalId'),
-    findById: unexpected('messages.findById'),
-    saveTranscript: unexpected('messages.saveTranscript'),
-    findSwitchedBot: unexpected('messages.findSwitchedBot'),
-    findStored: unexpected('messages.findStored'),
-    findUnanswered: unexpected('messages.findUnanswered'),
-    countBotSendsSince: unexpected('messages.countBotSendsSince'),
-  };
+function messages() {
+  return guarded(
+    whatsappMessageRepositoryFake({
+      insertMany: vi.fn<WhatsappMessageRepositoryPort['insertMany']>(async (drafts) =>
+        drafts.map((draft, index) => ({
+          ...draft,
+          id: `row-${index}`,
+          seq: `${index}`,
+          place: null,
+        })),
+      ),
+      pruneBefore: vi.fn<WhatsappMessageRepositoryPort['pruneBefore']>(async () => 0),
+      pruneBeyond: vi.fn<WhatsappMessageRepositoryPort['pruneBeyond']>(async () => 0),
+    }),
+  );
 }
 
-const grants: WhatsappChatGrantRepositoryPort = {
-  findAll: unexpected('grants.findAll'),
-  findById: unexpected('grants.findById'),
-  findByChat: unexpected('grants.findByChat'),
-  count: unexpected('grants.count'),
-  insert: unexpected('grants.insert'),
-  save: unexpected('grants.save'),
-  delete: unexpected('grants.delete'),
-};
+const grants = () => guarded(whatsappChatGrantRepositoryFake());
 
-const device: WhatsappDevicePort = {
-  reach: unexpected('device.reach'),
-  link: unexpected('device.link'),
-  unlink: unexpected('device.unlink'),
-  send: unexpected('device.send'),
-  sendVoice: unexpected('device.sendVoice'),
-  react: unexpected('device.react'),
-  voiceNote: unexpected('device.voiceNote'),
-  image: unexpected('device.image'),
-};
+const device = () => guarded(whatsappDeviceFake());
 
-const scopes: ScopeResolverPort = { resolve: unexpected('scopes.resolve') };
+const scopes = () => guarded(scopeResolverFake());
 
 /** The intake over offline doubles: every message a "stop", so the batch is answered. */
 function setup(answered: () => Promise<void>) {
@@ -129,10 +91,10 @@ function setup(answered: () => Promise<void>) {
   const mapper = new WhatsappMessageMapper();
   const answers = new WhatsappAnswerResolver(
     // The bus is Nest's class, not a port: nothing on this path may ask it anything.
-    queryBusFake(unexpected('queryBus.execute')),
-    scopes,
-    new WhatsappReplyResolver(device, messageRows, mapper),
-    grants,
+    guarded(queryBusFake()),
+    scopes(),
+    new WhatsappReplyResolver(device(), messageRows, mapper),
+    grants(),
     accountRows,
     messageRows,
   );

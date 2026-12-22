@@ -20,6 +20,7 @@ export function outboxServiceFake(answers: Partial<OutboxService> = {}) {
       writeWithEvents: answers.writeWithEvents ?? fake.unexpected('writeWithEvents'),
       stageEvents: vi.fn(answers.stageEvents ?? fake.unexpected('stageEvents')),
       stageJob: vi.fn(answers.stageJob ?? fake.unexpected('stageJob')),
+      stageJobs: vi.fn(answers.stageJobs ?? fake.unexpected('stageJobs')),
       claim: vi.fn(answers.claim ?? fake.unexpected('claim')),
       extendLease: vi.fn(answers.extendLease ?? fake.unexpected('extendLease')),
       markProcessed: vi.fn(answers.markProcessed ?? fake.unexpected('markProcessed')),

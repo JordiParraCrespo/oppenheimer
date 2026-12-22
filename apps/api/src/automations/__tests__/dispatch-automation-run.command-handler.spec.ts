@@ -15,7 +15,6 @@ import { AutomationRunTargetRegistry } from '../application/automation-run-targe
 import { RunDispatchResolver } from '../application/run-dispatch.resolver';
 import { DispatchAutomationRunCommand } from '../commands/dispatch-automation-run/dispatch-automation-run.command';
 import { DispatchAutomationRunCommandHandler } from '../commands/dispatch-automation-run/dispatch-automation-run.command-handler';
-import type { AutomationSettingsRepositoryPort } from '../database/automation-settings.repository.port';
 import { AutomationEntity } from '../domain/automation.entity';
 import { AutomationRunEntity } from '../domain/automation-run.entity';
 import { runRefusalOf } from '../domain/run-refusal.policy';
@@ -24,6 +23,7 @@ import { ownerScopeResolverFake } from './automations-collaborators.spec-support
 import {
   automationRepositoryFake,
   automationRunRepositoryFake,
+  automationSettingsRepositoryFake,
 } from './automations-ports.spec-support';
 
 const ownerScope = emptyScope('user-1', 'org-1');
@@ -107,10 +107,9 @@ function setup(entity: AutomationEntity, run: AutomationRunEntity, target = stub
     findOneByIdForSystem: vi.fn(async () => Some(entity)),
     saveForSystem,
   });
-  const settings: AutomationSettingsRepositoryPort = {
+  const settings = automationSettingsRepositoryFake({
     find: vi.fn(async () => ({})),
-    upsert: vi.fn(),
-  };
+  });
   const config = new ConfigService({});
   const owners = ownerScopeResolverFake({
     resolve: vi.fn(async () => ownerScope),

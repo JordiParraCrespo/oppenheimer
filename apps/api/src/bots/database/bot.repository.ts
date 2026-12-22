@@ -177,8 +177,11 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
             .insert(this.documents.revisionToRecord(revision));
         }
       }
-      for (const skill of skills) {
-        await manager.getRepository(BotSkillOrmEntity).insert(this.skills.toPersistence(skill));
+      if (skills.length > 0) {
+        // At most BOT_SKILLS_MAX rows.
+        await manager
+          .getRepository(BotSkillOrmEntity)
+          .insert(skills.map((skill) => this.skills.toPersistence(skill)));
       }
       if (copyOf) {
         await this.copies.copyWithin(manager, {

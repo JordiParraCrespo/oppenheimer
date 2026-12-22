@@ -2,6 +2,7 @@ import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
 import type { AutomationRepositoryPort } from '../database/automation.repository.port';
 import type { AutomationRunRepositoryPort } from '../database/automation-run.repository.port';
+import type { AutomationSettingsRepositoryPort } from '../database/automation-settings.repository.port';
 import { type AutomationWebhookRepositoryPort } from '../database/automation-webhook.repository.port';
 
 /**
@@ -93,5 +94,18 @@ export function automationWebhookRepositoryFake(
     findByTokenHash: vi.fn(answers.findByTokenHash ?? fake.unexpected('findByTokenHash')),
     findViews: vi.fn(answers.findViews ?? fake.unexpected('findViews')),
     markReceived: vi.fn(answers.markReceived ?? fake.unexpected('markReceived')),
+  });
+}
+
+export type AutomationSettingsRepositoryFake = PortFake<AutomationSettingsRepositoryPort>;
+
+export function automationSettingsRepositoryFake(
+  answers: Partial<AutomationSettingsRepositoryPort> = {},
+): AutomationSettingsRepositoryFake {
+  const fake = fakeOf<AutomationSettingsRepositoryPort>('AutomationSettingsRepositoryPort');
+  return fake.track({
+    find: vi.fn(answers.find ?? fake.unexpected('find')),
+    findMany: vi.fn(answers.findMany ?? fake.unexpected('findMany')),
+    upsert: vi.fn(answers.upsert ?? fake.unexpected('upsert')),
   });
 }

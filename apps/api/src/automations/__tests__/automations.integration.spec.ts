@@ -7,6 +7,7 @@ import { DataSource, type EntityManager } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { queryBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
+import { planOf, sentStatements } from '../../__tests__/sent-statements.spec-support';
 import { inboundEventLookupFake } from '../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import { workspaceLookupFake } from '../../organizations/__tests__/organizations-ports.spec-support';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
@@ -70,6 +71,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
   const outbox = outboxServiceFake({
     transaction: <T>(work: (manager: EntityManager) => Promise<T>) => dataSource.transaction(work),
     stageJob: async () => undefined,
+    stageJobs: async () => undefined,
     stageEvents: async () => undefined,
   });
 
@@ -353,6 +355,130 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       await makeDue();
       expect(await tick.execute(new FireDueSchedulesCommand({ now: new Date() }))).toBe(2);
       expect(await outcomes()).toEqual({ 'pending:': 2, 'skipped:automation_rate_limited': 1 });
+    });
+  });
+
+  describe('the writes of a tick and of an edit', () => {
+    const triggersOf = async (automation: AutomationEntity) =>
+      (await automations.findOneByIdForSystem(automation.id)).unwrap().triggers;
+
+    // What breaks this: a trigger left due, so the next tick fires it again, or
+    // moved to another trigger's time; or an update per trigger while the
+    // workspaces' locks are held.
+    it('moves every trigger it fired to its own next time, in one update', async () => {
+      const created = await Promise.all(
+        [5, 20, 40].map((minute) => createAutomation([hourly(minute)])),
+      );
+      await makeDue();
+
+      const statements = await sentStatements(() =>
+        tick.execute(new FireDueSchedulesCommand({ now: new Date() })),
+      );
+
+      expect(
+        statements.filter(({ sql }) => sql.startsWith('UPDATE "automation_trigger"')),
+      ).toHaveLength(1);
+      const next = await Promise.all(created.map(triggersOf));
+      expect(next.map(([trigger]) => trigger?.nextFireAt?.getUTCMinutes())).toEqual([5, 20, 40]);
+      expect(next.every(([trigger]) => (trigger?.nextFireAt?.getTime() ?? 0) > Date.now())).toBe(
+        true,
+      );
+    });
+
+    // What breaks this: a trigger's config, order or repositories written on
+    // another, or left behind by an edit.
+    it('stores the triggers of an edit whole and in order, in one upsert and one insert of subjects', async () => {
+      const automation = await createAutomation([hourly(5), prOpened()]);
+      const edited = (await automations.findOneByIdForSystem(automation.id)).unwrap();
+      const wanted = [prOpened(), hourly(10), hourly(50)];
+      edited.change({ triggers: wanted }, new Date());
+
+      const statements = await sentStatements(async () => {
+        expect(await automations.save(edited, edited.version)).toBe('saved');
+      });
+
+      const written = (table: string) =>
+        statements.filter(({ sql }) => sql.startsWith(`INSERT INTO "${table}"`));
+      expect(written('automation_trigger')).toHaveLength(1);
+      expect(written('automation_trigger_subject')).toHaveLength(1);
+      const stored = await triggersOf(automation);
+      expect(stored.map(({ id: _, ...trigger }) => trigger)).toEqual(
+        edited.triggers.map(({ id: _, ...trigger }) => trigger),
+      );
+      const subjects: unknown[] = await dataSource.query(
+        `SELECT "triggerId", "subjectRef" FROM "automation_trigger_subject" WHERE "triggerId" = ANY($1)`,
+        [stored.map((trigger) => trigger.id)],
+      );
+      expect(subjects).toEqual([{ triggerId: stored[0]?.id, subjectRef: '101' }]);
+    });
+  });
+
+  describe("a host's slots", () => {
+    const pendingRun = async (automation: AutomationEntity): Promise<string> => {
+      await run(automation, 0, 'pending');
+      const [row]: { id: string }[] = await dataSource.query(
+        `SELECT "id" FROM "automation_run" WHERE "automationId" = $1 AND "outcome" = 'pending'`,
+        [automation.id],
+      );
+      return row.id;
+    };
+    const claim = async (automation: AutomationEntity, runId: string, liveSince = DAY) => {
+      const now = new Date();
+      return runs.claimSlot({
+        runId,
+        automationId: automation.id,
+        hostId,
+        liveRunsPerHost: 2,
+        overlap: 'allow',
+        liveSince: new Date(now.getTime() - liveSince),
+        claimFloor: new Date(now.getTime() - HOUR),
+        now,
+      });
+    };
+
+    it('gives out no more than the host has, to claims made at once and to one retried', async () => {
+      const waiting = await Promise.all(
+        Array.from({ length: 6 }, async () => {
+          const automation = await createAutomation([hourly(0)]);
+          return { automation, runId: await pendingRun(automation) };
+        }),
+      );
+      const answers = await Promise.all(
+        waiting.map(({ automation, runId }) => claim(automation, runId)),
+      );
+      expect(answers.filter(Boolean)).toHaveLength(2);
+      const refused = waiting[answers.indexOf(false)];
+      if (!refused) throw new Error('four of the six are refused');
+      expect(await claim(refused.automation, refused.runId)).toBe(false);
+    });
+
+    // What breaks this: the count, taken under the host's lock before every
+    // dispatch, reading every run ever kept; or a run dispatched since the
+    // claims' floor missed because the live window is the shorter one.
+    it('counts from the live and claimed runs’ own indexes, whichever window is longer', async () => {
+      const automation = await createAutomation([hourly(0)]);
+      for (const minutesAgo of [30, 40]) {
+        const live = await createAutomation([hourly(0)]);
+        await run(live, minutesAgo / (24 * 60), 'dispatched', { turn: 'in_progress' });
+        await dataSource.query(
+          `UPDATE "automation_run" SET "claimedAt" = "dispatchedAt" WHERE "automationId" = $1`,
+          [live.id],
+        );
+      }
+      const runId = await pendingRun(automation);
+
+      let claimed = true;
+      const statements = await sentStatements(async () => {
+        claimed = await claim(automation, runId, 60_000);
+      });
+      expect(claimed).toBe(false);
+
+      const count = statements.find(({ sql }) => sql.startsWith('SELECT count(*) FILTER'));
+      if (!count) throw new Error('the claim counts first');
+      const plan = await planOf(dataSource, count);
+      expect(plan).toContain('IDX_automation_run_dispatched');
+      // Both are partial on the pending runs, and a table this small has either.
+      expect(plan).toMatch(/IDX_automation_run_(claimed|pending)/);
     });
   });
 
