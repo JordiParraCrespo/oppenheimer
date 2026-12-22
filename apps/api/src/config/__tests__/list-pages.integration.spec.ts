@@ -550,6 +550,19 @@ describe('Lists walked by key (integration)', () => {
   describe('what a page leaves out', () => {
     const ids = (body: PageBody) => body.data.map((row) => row.id);
 
+    // A platform administrator's rules allow every workspace and invitation, and
+    // the arrays still refuse one who is not in the organization.
+    it.each([
+      ['workspaces', (id: string, tail: string) => `/workspaces${tail}?organizationId=${id}`],
+      ['invitations', (id: string, tail: string) => `/organizations/${id}/invitations${tail}`],
+    ])('is an organization’s %s, to an administrator who is not in it', async (_name, path) => {
+      const array = await read(path(me.organizationId, ''), admin.sessionToken);
+      const paged = await read(path(me.organizationId, '/page'), admin.sessionToken);
+
+      expect([paged.status, paged.body?.code]).toEqual([403, 'ORG_003']);
+      expect(array.status).toBe(403);
+    });
+
     it('is every organization a pinned token was not given', async () => {
       const minted = await call('/api/v1/tokens', {
         method: 'POST',

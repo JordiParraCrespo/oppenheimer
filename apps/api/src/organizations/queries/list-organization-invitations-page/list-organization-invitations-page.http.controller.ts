@@ -3,6 +3,7 @@ import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
+import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { OrganizationScoped } from '../../../auth/decorators/organization-scoped.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
@@ -38,12 +39,13 @@ export class ListOrganizationInvitationsPageHttpController {
   @ApiResponse({ status: 200, type: InvitationPageResponseDto })
   async find(
     @Param('orgId', ParseUUIDPipe) organizationId: string,
+    @CurrentUser('id') userId: string,
     @Query() query: ListPageRequestDto,
   ): Promise<InvitationPageResponseDto> {
     const page = await this.queryBus.execute<
       ListOrganizationInvitationsPageQuery,
       ListPage<Invitation>
-    >(new ListOrganizationInvitationsPageQuery({ organizationId, page: query }));
+    >(new ListOrganizationInvitationsPageQuery({ organizationId, userId, page: query }));
     return OrganizationMapper.toInvitationPage(page, query.limit);
   }
 }

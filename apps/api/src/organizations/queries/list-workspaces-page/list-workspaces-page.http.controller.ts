@@ -3,6 +3,7 @@ import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
+import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { OrganizationScoped } from '../../../auth/decorators/organization-scoped.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import {
@@ -44,10 +45,15 @@ export class ListWorkspacesPageHttpController {
   @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
   async find(
     @Req() request: TenantRequest,
+    @CurrentUser('id') userId: string,
     @Query() query: ListPageRequestDto,
   ): Promise<WorkspacePageResponseDto> {
     const page = await this.queryBus.execute<ListWorkspacesPageQuery, ListPage<Workspace>>(
-      new ListWorkspacesPageQuery({ organizationId: tenantOrganizationIdOf(request), page: query }),
+      new ListWorkspacesPageQuery({
+        organizationId: tenantOrganizationIdOf(request),
+        userId,
+        page: query,
+      }),
     );
     return OrganizationMapper.toWorkspacePage(page, query.limit);
   }
