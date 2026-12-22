@@ -32,6 +32,7 @@ import { GITHUB_TOKEN_REPOSITORY, GITHUB_TOKENS, USER_TOKEN_SEALER } from '../gi
 import { GithubTokenMapper } from '../github-token.mapper';
 import type { GithubTokenInspection, GithubTokensPort } from '../infrastructure/github-tokens.port';
 import type { UserTokenSealerPort } from '../infrastructure/user-token-sealer.port';
+import { FindGithubTokenQueryHandler } from '../queries/find-github-token/find-github-token.query-handler';
 import { FindGithubTokensHttpController } from '../queries/find-github-tokens/find-github-tokens.http.controller';
 import { FindGithubTokensQueryHandler } from '../queries/find-github-tokens/find-github-tokens.query-handler';
 
@@ -158,6 +159,7 @@ describe('a person’s GitHub token over HTTP', () => {
         AddGithubTokenCommandHandler,
         CheckGithubTokenCommandHandler,
         RenameGithubTokenCommandHandler,
+        FindGithubTokenQueryHandler,
         FindGithubTokensQueryHandler,
         GithubTokenResolver,
         GithubTokenMapper,
