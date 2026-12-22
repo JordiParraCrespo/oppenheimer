@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import {
   connectInstallation,
   createProject,
+  createSession,
   pairHost,
   STUB_REPOSITORIES,
 } from '../../support/sessions';
@@ -45,6 +46,8 @@ test.describe('New session: project defaults', () => {
     });
     expect(created.status(), await created.text()).toBe(201);
     const projectId = ((await created.json()) as { id: string }).id;
+    // The sidebar lists a project, with its New session here, once it has a session.
+    await createSession(owner.api, hostId, installationId, { projectId });
 
     await signInAs(page, owner.user);
 

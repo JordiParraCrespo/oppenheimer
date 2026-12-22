@@ -54,7 +54,7 @@ test('files attached to the first task reach the agent with it', async ({ page }
   await page.keyboard.press('Escape');
 
   // A file over the cap is refused under the field, with the reason.
-  const picker = page.locator('input[type="file"]');
+  const picker = page.locator('input[type="file"][aria-label="Attach files"]');
   await picker.setInputFiles({
     name: 'too-big.png',
     mimeType: 'image/png',

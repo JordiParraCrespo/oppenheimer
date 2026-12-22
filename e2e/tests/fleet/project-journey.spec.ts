@@ -45,6 +45,8 @@ test('a project made in the console starts a session its host builds', async ({ 
     .getByRole('listbox')
     .getByRole('option', { name: new RegExp(STUB_REPOSITORIES.mobile.name) })
     .click();
+  // The picker stays open for another repository; Escape closes it.
+  await page.keyboard.press('Escape');
   await dialog.getByRole('button', { name: /^Defaults/ }).click();
   await dialog.getByRole('button', { name: box.host.name }).click();
   await dialog.getByRole('button', { name: 'Create project' }).click();
@@ -75,7 +77,7 @@ test('a project made in the console starts a session its host builds', async ({ 
   await row.hover();
   await row.getByRole('button', { name: 'Session actions' }).click();
   await page.getByRole('menuitem', { name: 'Move to project…' }).click();
-  await page.getByRole('menuitem', { name: 'Unassigned' }).click();
+  await page.getByRole('option', { name: 'Unassigned' }).click();
   await expect(page.getByRole('button', { name: 'Unassigned 1' })).toBeVisible();
   // A project with no session left is not listed in the sidebar.
   await expect(header(1)).toHaveCount(0);

@@ -47,7 +47,7 @@ test('New session starts a session in Claude Code cloud, and the console follows
   await page.getByRole('button', { name: 'Host', exact: true }).click();
   await page.getByRole('option', { name: new RegExp(box.host.name) }).click();
   await shot('cloud-1-where');
-  await page.getByRole('option', { name: /Claude Code cloud/ }).click();
+  await page.getByRole('option', { name: /^Cloud/ }).click();
   await expect(page.getByRole('button', { name: 'Host', exact: true })).toContainText(
     `${box.host.name} · Claude Code cloud`,
   );
