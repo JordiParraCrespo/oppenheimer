@@ -17,4 +17,5 @@ In the API: a session revoked while its copy is being refreshed stays revoked,
 uploads sent at once cannot pass the waiting-files cap together, two requests
 at once no longer spend one GitHub or ChatGPT refresh token, and a Redis outage no longer
 deletes a person's GitHub grant, fails a pull request read, or reports a merge
-GitHub made as failed.
+GitHub made as failed. Stopping one bot turn no
+longer fails the weather forecast another turn is waiting for.

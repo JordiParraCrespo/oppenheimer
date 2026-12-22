@@ -7,6 +7,7 @@ import { BotProductOfferMapper } from '../bot-product-offer.mapper';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import { isPublicAddress, refuseUrl } from '../domain/web-address.policy';
 import { readPage } from '../domain/web-page-text.policy';
+import { untilAborted } from './until-aborted.util';
 import type { WebImageResult, WebPagePort, WebPageResult } from './web-page.port';
 
 /** Redirects followed before giving up. */
@@ -80,8 +81,8 @@ export class GuardedWebPageAdapter implements WebPagePort {
       if (refusal) return { kind: 'refused', reason: refusal };
       let pinned: Awaited<ReturnType<GuardedWebPageAdapter['resolve']>>;
       try {
-        pinned = await beforeDeadline(
-          this.resolve(current.hostname.replace(/^\[|\]$/g, '')),
+        pinned = await untilAborted(
+          () => this.resolve(current.hostname.replace(/^\[|\]$/g, '')),
           deadline,
         );
       } catch {
@@ -208,25 +209,6 @@ function readBody(incoming: IncomingMessage, maxBytes: number): Promise<Response
     });
     incoming.on('end', done);
     incoming.on('error', (error) => (truncated ? undefined : reject(error)));
-  });
-}
-
-/** `work`, or a rejection once `signal` aborts: a slow name lookup is held to the fetch's deadline. */
-function beforeDeadline<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
-  if (signal.aborted) return Promise.reject(signal.reason);
-  return new Promise<T>((resolve, reject) => {
-    const onAbort = () => reject(signal.reason);
-    signal.addEventListener('abort', onAbort, { once: true });
-    work.then(
-      (value) => {
-        signal.removeEventListener('abort', onAbort);
-        resolve(value);
-      },
-      (error) => {
-        signal.removeEventListener('abort', onAbort);
-        reject(error);
-      },
-    );
   });
 }
 

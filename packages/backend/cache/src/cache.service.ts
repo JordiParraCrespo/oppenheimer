@@ -57,6 +57,8 @@ export abstract class CacheService {
    * Concurrent callers for the same key share one `load` (single-flight), so an
    * entry that expires under load costs one recomputation, not one per request.
    * The guarantee is per process: with R replicas, at most R loads per expiry.
+   * So `load` never closes over one caller's `AbortSignal`: aborting it would
+   * fail the others. A caller that may give up stops waiting for the answer.
    *
    * A cache that is down never fails the caller: a failed read falls through
    * to `load`, and a failed write is ignored. A `load` that throws is not
