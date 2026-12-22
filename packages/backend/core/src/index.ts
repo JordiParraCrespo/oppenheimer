@@ -19,7 +19,13 @@ export {
   type ErrorDefinition,
 } from './errors/app.error';
 export { describeError } from './errors/describe-error';
-export { type NamedAppErrorClass, namedErrorClass } from './errors/named-error-class';
+export { type CatalogRaiser, namedCatalogErrors } from './errors/named-catalog-errors';
+export {
+  type AppErrorSource,
+  appErrorOf,
+  type NamedAppErrorClass,
+  namedErrorClass,
+} from './errors/named-error-class';
 export type { InvalidParam, ProblemDetails } from './errors/problem-details';
 export { type Maybe, requireFound } from './errors/require-found';
 export { AllExceptionsFilter } from './filters/all-exceptions.filter';

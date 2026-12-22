@@ -1,12 +1,16 @@
 import { Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError, Duration, Time } from '@oppenheimer/backend-core';
+import { Duration, requireFound, Time } from '@oppenheimer/backend-core';
 import type { CredentialIssuancePort } from '../../../auth/application/credential-issuance.port';
 import { CREDENTIAL_ISSUANCE } from '../../../auth/auth.di-tokens';
+import {
+  HostNotConfiguredError,
+  HostPairingTokenNotFoundError,
+  HostTooManyPairingTokensError,
+} from '../../application/host-errors.factory';
 import type { HostPairingTokenRepositoryPort } from '../../database/host-pairing-token.repository.port';
 import { HostPairingTokenEntity } from '../../domain/host-pairing-token.entity';
-import { HostErrors } from '../../domain/hosts.errors';
 import { generatePairingTokenSecret } from '../../domain/pairing-token-secret.factory';
 import { HOST_PAIRING_TOKEN_REPOSITORY } from '../../hosts.di-tokens';
 import { RunnerReleaseConfig } from '../../infrastructure/runner-release.config';
@@ -47,7 +51,7 @@ export class MintPairingTokenCommandHandler
     // With no runner release to point at there is nothing to hand the machine,
     // and minting a credential nobody could spend would be worse than refusing.
     if (!this.release.isConfigured) {
-      throw new AppError(HostErrors.NOT_CONFIGURED, {
+      throw new HostNotConfiguredError({
         detail:
           'No runner release is configured, so there is no install command to hand a machine.',
       });
@@ -74,13 +78,9 @@ export class MintPairingTokenCommandHandler
       issuedVerified: issuance.ownerEmailVerified,
     });
 
-    const minted = await this.tokens.insertWithinCap(token, {
-      cap,
-      now,
-      replacing,
-    });
+    const minted = await this.tokens.insertWithinCap(token, { cap, now, replacing });
     if (!minted) {
-      throw new AppError(HostErrors.TOO_MANY_PAIRING_TOKENS, {
+      throw new HostTooManyPairingTokensError({
         detail: `You already hold ${cap} unspent pairing tokens. Pair a machine with one, or wait for them to expire; each expires ${Math.ceil(lifetime.toMinutes())} minutes after it is created.`,
       });
     }
@@ -109,11 +109,8 @@ export class MintPairingTokenCommandHandler
   ): Promise<HostPairingTokenEntity | undefined> {
     if (!command.replaces) return undefined;
     const found = await this.tokens.findOneById(command.scope, command.replaces);
-    if (found.isNone()) {
-      throw new AppError(HostErrors.PAIRING_TOKEN_NOT_FOUND, {
-        detail: `No pairing token with id ${command.replaces}`,
-      });
-    }
-    return found.unwrap();
+    return requireFound(found, HostPairingTokenNotFoundError, {
+      detail: `No pairing token with id ${command.replaces}`,
+    });
   }
 }

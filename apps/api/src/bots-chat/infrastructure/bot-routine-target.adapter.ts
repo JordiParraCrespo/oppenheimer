@@ -17,6 +17,7 @@ import type { SlackChannelsCheck } from '../../slack/domain/slack-channel-watch.
 import { CheckSlackChannelsQuery } from '../../slack/queries/check-slack-channels/check-slack-channels.query';
 import { BotModelAccessResolver } from '../application/bot-model-access.resolver';
 import { BotTurnHoldPolicy } from '../application/bot-turn-hold.policy';
+import { BotsChatNotFoundError } from '../application/bots-chat-errors.factory';
 import { BOT_STREAM, BOT_TURN_REPOSITORY } from '../bots-chat.di-tokens';
 import type { BotTurnRepositoryPort } from '../database/bot-turn.repository.port';
 import { routineIsIdle } from '../domain/bot-heartbeat.policy';
@@ -157,7 +158,7 @@ export class BotRoutineTarget implements AutomationRunTargetPort<RoutineLaunch> 
     const busyPrefix =
       context.limits.overlap === 'skip' ? routinePrefix(context.automation.id) : null;
     const { outcome, turnId } = await this.turns.enqueueOnce(turn, opening, null, busyPrefix);
-    if (outcome === 'missing') throw new AppError(BotErrors.NOT_FOUND);
+    if (outcome === 'missing') throw new BotsChatNotFoundError();
     if (outcome === 'busy') throw new RoutineBusyError(context.automation.id);
     if (outcome !== 'existing') {
       await this.stream.publish(turn.botId, { type: 'turn', turnId, status: 'queued' });

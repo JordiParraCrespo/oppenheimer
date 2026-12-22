@@ -6,6 +6,11 @@ import {
   type RefusalReader,
   type UpstreamLimiter,
 } from '@oppenheimer/backend-core';
+import {
+  VoiceProviderUnavailableError,
+  VoiceSynthesisUnavailableError,
+  voiceErrorOf,
+} from '../application/voice-errors.factory';
 import { VoiceErrors } from '../domain/voice.errors';
 import type { VoiceClip } from './speech-to-text.port';
 
@@ -105,7 +110,7 @@ export async function exchangeSpeech(
   });
   const text = bytes === null ? null : transcriptOf(new TextDecoder().decode(bytes));
   if (text === null) {
-    throw new AppError(VoiceErrors.PROVIDER_UNAVAILABLE, {
+    throw new VoiceProviderUnavailableError({
       // A challenge page can come back as a 200, so this says as what, too.
       detail: `${who} answered ${status} with something that is not a transcript (${kind}).`,
     });
@@ -159,7 +164,7 @@ export async function exchangeSynthesis(
     kindOf: audioKind,
   });
   if (!bytes || bytes.length === 0) {
-    throw new AppError(VoiceErrors.SYNTHESIS_UNAVAILABLE, {
+    throw new VoiceSynthesisUnavailableError({
       detail: `${who} answered ${bytes ? 'no audio' : `more than ${MAX_AUDIO_BYTES} bytes`} (${kind}), which is not a voice note.`,
     });
   }
@@ -255,12 +260,12 @@ async function exchangeBounded(
     const { status } = response;
     const kind = kindOf(response);
     if (errorBody !== null) {
-      throw new AppError(unavailable, { detail: `${who} answered ${status} (${kind}).` });
+      throw voiceErrorOf(unavailable, { detail: `${who} answered ${status} (${kind}).` });
     }
     return { status, kind, bytes: response.tooLarge ? null : response.bytes() };
   } catch (error) {
     if (error instanceof AppError) throw error;
-    throw new AppError(unavailable, {
+    throw voiceErrorOf(unavailable, {
       detail: `${who} could not be reached: ${error instanceof Error ? error.message : 'unknown error'}`,
       cause: error,
     });

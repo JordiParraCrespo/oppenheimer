@@ -1,7 +1,6 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
-import { BotErrors } from '../../../bots/domain/bots.errors';
 import { BotQuestionDecisionResolver } from '../../application/bot-question-decision.resolver';
+import { BotsChatAnswersInvalidError } from '../../application/bots-chat-errors.factory';
 import { AnswerBotQuestionCommand } from './answer-bot-question.command';
 
 /**
@@ -28,7 +27,7 @@ export class AnswerBotQuestionCommandHandler
       },
       (question) => {
         const problem = question.answersProblem(answers);
-        if (problem) throw new AppError(BotErrors.ANSWERS_INVALID, { detail: problem });
+        if (problem) throw new BotsChatAnswersInvalidError({ detail: problem });
         question.answer(scope.userId, new Date(), answers, credentialScopes);
       },
     );

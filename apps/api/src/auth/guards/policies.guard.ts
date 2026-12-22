@@ -1,11 +1,14 @@
 import { type CanActivate, type ExecutionContext, Inject, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { NO_POLICY_KEY } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AbilityPort } from '../application/ability.port';
+import {
+  AuthForbiddenError,
+  AuthRouteHasNoPolicyError,
+  AuthUnauthenticatedError,
+} from '../application/auth-errors.factory';
 import { ABILITY } from '../auth.di-tokens';
 import { CHECK_POLICIES_KEY, type PolicyRule } from '../decorators/check-policies.decorator';
-import { AuthErrors } from '../domain/auth.errors';
 
 /**
  * Resolves the caller's CASL ability from their database-backed roles, checks
@@ -37,7 +40,7 @@ export class PoliciesGuard implements CanActivate {
 
     if (!rules || rules.length === 0) {
       if (exemption) return true;
-      throw new AppError(AuthErrors.ROUTE_HAS_NO_POLICY);
+      throw new AuthRouteHasNoPolicyError();
     }
 
     const request = context.switchToHttp().getRequest();
@@ -47,7 +50,7 @@ export class PoliciesGuard implements CanActivate {
     // one — 401 tells a client to re-authenticate, where a 403 would have it
     // give up on a request that a fresh session would satisfy.
     if (!user) {
-      throw new AppError(AuthErrors.UNAUTHENTICATED, {
+      throw new AuthUnauthenticatedError({
         detail: 'This endpoint requires an authenticated caller.',
       });
     }
@@ -61,7 +64,7 @@ export class PoliciesGuard implements CanActivate {
     // catalog error instead so the response carries `AUTH_002` like every other
     // failure. The rule that failed is deliberately not named — see the catalog.
     if (!rules.every((rule) => ability.can(rule.action, rule.subject))) {
-      throw new AppError(AuthErrors.FORBIDDEN);
+      throw new AuthForbiddenError();
     }
 
     return true;

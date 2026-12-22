@@ -1,6 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { AppError } from '@oppenheimer/backend-core';
 import {
   CHATGPT_AUTH,
   MODEL_PROVIDER_CREDENTIAL_REPOSITORY,
@@ -8,7 +7,6 @@ import {
 } from '../bots.di-tokens';
 import { ChatgptSignInMapper } from '../chatgpt-sign-in.mapper';
 import type { ModelProviderCredentialRepositoryPort } from '../database/model-provider-credential.repository.port';
-import { BotErrors } from '../domain/bots.errors';
 import { isChatgptTokenFresh } from '../domain/chatgpt-login.policy';
 import {
   keyHintOf,
@@ -20,6 +18,7 @@ import {
   type ChatgptTokens,
 } from '../infrastructure/chatgpt-auth.port';
 import type { ProviderKeySealerPort } from '../infrastructure/provider-key-sealer.port';
+import { BotChatgptRefreshingError, BotProviderKeyMissingError } from './bot-errors.factory';
 import type { TurnCredential } from './turn-credentials.port';
 
 /**
@@ -100,7 +99,7 @@ export class ChatgptCredentialResolver {
     if (!(await this.cache.setIfAbsent(lock, 1, REFRESH_LOCK_SECONDS))) {
       const stored = this.tokensOf(await this.read(credential.organizationId));
       if (isChatgptTokenFresh(stored.expiresAt, now)) return credentialOf(stored);
-      throw new AppError(BotErrors.CHATGPT_REFRESHING);
+      throw new BotChatgptRefreshingError();
     }
     try {
       return await this.refresh(credential, tokens);
@@ -125,7 +124,7 @@ export class ChatgptCredentialResolver {
         removed,
       });
       if (!removed) return credentialOf(this.tokensOf(await this.read(credential.organizationId)));
-      throw new AppError(BotErrors.PROVIDER_KEY_MISSING, {
+      throw new BotProviderKeyMissingError({
         detail: 'The ChatGPT sign-in has lapsed. Sign in again in Settings → Model providers.',
       });
     }
@@ -141,7 +140,7 @@ export class ChatgptCredentialResolver {
   private async read(organizationId: string): Promise<ModelProviderCredentialEntity> {
     const stored = await this.credentials.findForRun(organizationId, 'chatgpt');
     if (stored.isNone() || !this.sealer.isConfigured()) {
-      throw new AppError(BotErrors.PROVIDER_KEY_MISSING);
+      throw new BotProviderKeyMissingError();
     }
     return stored.unwrap();
   }
@@ -155,7 +154,7 @@ export class ChatgptCredentialResolver {
       tokens = null;
     }
     if (!tokens) {
-      throw new AppError(BotErrors.PROVIDER_KEY_MISSING, {
+      throw new BotProviderKeyMissingError({
         detail:
           'The stored ChatGPT sign-in cannot be read. Sign in again in Settings → Model providers.',
       });

@@ -8,7 +8,7 @@ import {
   type RefusalReader,
   UpstreamLimiter,
 } from '@oppenheimer/backend-core';
-import { BotErrors } from '../../bots/domain/bots.errors';
+import { BotsChatPlacesRateLimitedError } from '../application/bots-chat-errors.factory';
 import {
   isPlacesRateRefusal,
   placeCandidatesOf,
@@ -104,7 +104,7 @@ export class GooglePlacesGateway implements PlacesPort {
   ) {
     this.limiter = new UpstreamLimiter(
       'Google Places',
-      BotErrors.PLACES_RATE_LIMITED,
+      BotsChatPlacesRateLimitedError,
       cache,
       LIMITS,
     );

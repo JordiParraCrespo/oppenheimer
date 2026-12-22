@@ -1,8 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { AppError } from '@oppenheimer/backend-core';
 import { type MailPlan, type MailPlanAttachment, mailAttachmentKey } from '@oppenheimer/shared';
 import type { GmailConnectionEntity } from '../domain/gmail-connection.entity';
-import { MailErrors } from '../domain/mail.errors';
 import { addressesOf, isMailAddress, type MailAddress } from '../domain/mail-address.policy';
 import { replyRecipients } from '../domain/mail-reply.policy';
 import {
@@ -22,6 +20,13 @@ import type {
 } from '../infrastructure/gmail-provider.port';
 import { MailPlanMapper } from '../mail-plan.mapper';
 import { GmailCallResolver } from './gmail-call.resolver';
+import {
+  MailAliasNotFoundError,
+  MailDraftChangedError,
+  MailGmailItemNotFoundError,
+  MailMessageTooLargeError,
+  MailRecipientsRefusedError,
+} from './mail-errors.factory';
 
 /**
  * Turns what a bot asks to write into a {@link MailPlan}, every default
@@ -41,7 +46,7 @@ export class MailComposeResolver {
         ? await provider.readMessage(grant, request.messageId)
         : null;
       if (request.kind !== 'new' && !original) {
-        throw new AppError(MailErrors.GMAIL_ITEM_NOT_FOUND, {
+        throw new MailGmailItemNotFoundError({
           detail: 'An answer or a forward names the message it answers',
         });
       }
@@ -59,7 +64,7 @@ export class MailComposeResolver {
       const to = [...answered.to, ...given.to];
       const cc = [...answered.cc, ...given.cc];
       const refusal = recipientsRefusal(to.length + cc.length + given.bcc.length);
-      if (refusal) throw new AppError(MailErrors.RECIPIENTS_REFUSED, { detail: refusal });
+      if (refusal) throw new MailRecipientsRefusedError({ detail: refusal });
 
       const attachments = [
         ...(original && request.kind === 'forward' ? MailPlanMapper.attachmentsOf(original) : []),
@@ -70,7 +75,7 @@ export class MailComposeResolver {
         attachments.reduce((sum, file) => sum + file.sizeBytes, 0),
         Buffer.byteLength(request.body, 'utf8'),
       );
-      if (tooLarge) throw new AppError(MailErrors.MESSAGE_TOO_LARGE, { detail: tooLarge });
+      if (tooLarge) throw new MailMessageTooLargeError({ detail: tooLarge });
 
       return MailPlanMapper.toPlan({
         request,
@@ -93,7 +98,7 @@ export class MailComposeResolver {
       const plan = MailPlanMapper.draftToPlan(connection, draft);
       // A draft written in Gmail is held to the same limit as one a bot writes.
       const refusal = recipientsRefusal(plan.to.length + plan.cc.length + plan.bcc.length);
-      if (refusal) throw new AppError(MailErrors.RECIPIENTS_REFUSED, { detail: refusal });
+      if (refusal) throw new MailRecipientsRefusedError({ detail: refusal });
       return plan;
     });
   }
@@ -141,10 +146,10 @@ export class MailComposeResolver {
     if (plan.kind !== 'draft') {
       return provider.sendMessage(grant, await this.build(provider, grant, plan, local));
     }
-    if (!plan.draftId) throw new AppError(MailErrors.DRAFT_CHANGED);
+    if (!plan.draftId) throw new MailDraftChangedError();
     const draft = await provider.readDraft(grant, plan.draftId);
     if (draft.message.id !== plan.draftMessageId) {
-      throw new AppError(MailErrors.DRAFT_CHANGED, {
+      throw new MailDraftChangedError({
         detail: 'The draft was edited after the card was shown; ask again to send it as it is now',
       });
     }
@@ -169,7 +174,7 @@ export class MailComposeResolver {
         (attachment) => attachment.partId === partId,
       );
       if (!file) {
-        throw new AppError(MailErrors.GMAIL_ITEM_NOT_FOUND, {
+        throw new MailGmailItemNotFoundError({
           detail: `Message ${messageId} has no attachment in part ${partId}`,
         });
       }
@@ -189,7 +194,7 @@ function senderOf(
     ? aliases.find((alias) => alias.email.toLowerCase() === wanted.trim().toLowerCase())
     : (aliases.find((alias) => alias.isDefault) ?? aliases[0]);
   if (wanted && !chosen) {
-    throw new AppError(MailErrors.ALIAS_NOT_FOUND, {
+    throw new MailAliasNotFoundError({
       detail: `${wanted} is not ${accountEmail} or one of its send-as addresses`,
     });
   }
@@ -203,7 +208,7 @@ function parsedRecipients(given: readonly string[]): MailAddress[] {
   return given.flatMap((entry) => {
     const parsed = addressesOf(entry);
     if (parsed.length === 0 || !parsed.every((address) => isMailAddress(address.email))) {
-      throw new AppError(MailErrors.RECIPIENTS_REFUSED, {
+      throw new MailRecipientsRefusedError({
         detail: `"${entry}" is not an email address`,
       });
     }
@@ -230,7 +235,7 @@ async function bytesOf(
   }
   const bytes = local.get(mailAttachmentKey(file));
   if (!bytes) {
-    throw new AppError(MailErrors.GMAIL_ITEM_NOT_FOUND, {
+    throw new MailGmailItemNotFoundError({
       detail: `The file "${file.filename}" could not be read`,
     });
   }

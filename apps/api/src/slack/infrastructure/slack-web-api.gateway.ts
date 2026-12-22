@@ -7,7 +7,11 @@ import {
   type RefusalReader,
   UpstreamLimiter,
 } from '@oppenheimer/backend-core';
-import { SlackErrors } from '../domain/slack.errors';
+import {
+  SlackRateLimitedError,
+  SlackTokenRefusedError,
+  SlackUnavailableError,
+} from '../application/slack-errors.factory';
 import type { SlackIdentity } from '../domain/slack-account.entity';
 import { isSlackFileUrl, slackUserName } from '../domain/slack-inbound.policy';
 import type {
@@ -89,7 +93,7 @@ export class SlackWebApiGateway implements SlackWebApiPort {
     private readonly configService: ConfigService,
     @Optional() private readonly cache?: CacheService,
   ) {
-    this.limiter = new UpstreamLimiter('Slack', SlackErrors.RATE_LIMITED, cache, {
+    this.limiter = new UpstreamLimiter('Slack', SlackRateLimitedError, cache, {
       ...LIMITS,
       budget: BUDGET,
     });
@@ -105,7 +109,7 @@ export class SlackWebApiGateway implements SlackWebApiPort {
     const teamId = stringOf(body.team_id);
     const botUserId = stringOf(body.user_id);
     if (!teamId || !botUserId || !stringOf(body.bot_id)) {
-      throw new AppError(SlackErrors.TOKEN_REFUSED, {
+      throw new SlackTokenRefusedError({
         detail: 'That token is not a bot token: use the Bot User OAuth Token (xoxb-…).',
       });
     }
@@ -176,7 +180,7 @@ export class SlackWebApiGateway implements SlackWebApiPort {
 
   async download(access: SlackAppAccess, url: string, maxBytes: number): Promise<Buffer> {
     if (!isSlackFileUrl(url)) {
-      throw new AppError(SlackErrors.UNAVAILABLE, { detail: 'Not a file on Slack’s file host' });
+      throw new SlackUnavailableError({ detail: 'Not a file on Slack’s file host' });
     }
     const files = `${access.bucket}:files`;
     try {
@@ -195,19 +199,19 @@ export class SlackWebApiGateway implements SlackWebApiPort {
         readRefusal,
       );
       if (errorBody !== null) {
-        throw new AppError(SlackErrors.UNAVAILABLE, {
+        throw new SlackUnavailableError({
           detail: `Slack answered a file with ${response.status}`,
         });
       }
       if (response.tooLarge) {
-        throw new AppError(SlackErrors.UNAVAILABLE, {
+        throw new SlackUnavailableError({
           detail: `The file is over ${maxBytes} bytes`,
         });
       }
       return response.bytes();
     } catch (error) {
       if (error instanceof AppError) throw error;
-      throw new AppError(SlackErrors.UNAVAILABLE, {
+      throw new SlackUnavailableError({
         detail: `Slack did not hand over a file: ${error instanceof Error ? error.message : String(error)}`,
         cause: error,
       });
@@ -276,14 +280,14 @@ export class SlackWebApiGateway implements SlackWebApiPort {
         cost,
       );
       if (errorBody !== null) {
-        throw new AppError(SlackErrors.UNAVAILABLE, {
+        throw new SlackUnavailableError({
           detail: `Slack answered ${method} with ${response.status}`,
         });
       }
       text = await response.text();
     } catch (error) {
       if (error instanceof AppError) throw error;
-      throw new AppError(SlackErrors.UNAVAILABLE, {
+      throw new SlackUnavailableError({
         detail: `Slack did not answer ${method}: ${error instanceof Error ? error.message : String(error)}`,
         cause: error,
       });
@@ -292,12 +296,12 @@ export class SlackWebApiGateway implements SlackWebApiPort {
     if (body.ok === true) return body;
     const error = stringOf(body.error) ?? 'unknown_error';
     if (REFUSED_TOKEN.has(error)) {
-      throw new AppError(SlackErrors.TOKEN_REFUSED, {
+      throw new SlackTokenRefusedError({
         detail: `Slack refused the bot token: ${error}`,
         extensions: { upstreamCode: error },
       });
     }
-    throw new AppError(SlackErrors.UNAVAILABLE, {
+    throw new SlackUnavailableError({
       detail: `Slack refused ${method}: ${error}`,
       extensions: { upstreamCode: error },
     });

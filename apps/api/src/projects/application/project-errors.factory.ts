@@ -1,8 +1,7 @@
-import { namedErrorClass } from '@oppenheimer/backend-core';
+import { namedCatalogErrors } from '@oppenheimer/backend-core';
 import { ProjectErrors } from '../domain/projects.errors';
 
-const projectErrorClass = (key: keyof typeof ProjectErrors) =>
-  namedErrorClass('Project', key, ProjectErrors[key]);
+const { classes } = namedCatalogErrors('Project', ProjectErrors);
 
 /**
  * The named classes of the `ProjectErrors` entries this module raises: every command,
@@ -15,10 +14,10 @@ const projectErrorClass = (key: keyof typeof ProjectErrors) =>
  * handles a project failure it did not raise itself compares `error.code` with the
  * catalog entry's code, which stays the discriminator across modules.
  */
-export const ProjectNotFoundError = projectErrorClass('NOT_FOUND');
-export const ProjectArchiveUnavailableError = projectErrorClass('ARCHIVE_UNAVAILABLE');
-export const ProjectHasOpenSessionsError = projectErrorClass('HAS_OPEN_SESSIONS');
-export const ProjectSlugUnavailableError = projectErrorClass('SLUG_UNAVAILABLE');
-export const ProjectUnassignedFixedError = projectErrorClass('UNASSIGNED_FIXED');
-export const ProjectNameReservedError = projectErrorClass('NAME_RESERVED');
-export const ProjectInvalidRepositoriesError = projectErrorClass('INVALID_REPOSITORIES');
+export const ProjectNotFoundError = classes.NOT_FOUND;
+export const ProjectArchiveUnavailableError = classes.ARCHIVE_UNAVAILABLE;
+export const ProjectHasOpenSessionsError = classes.HAS_OPEN_SESSIONS;
+export const ProjectSlugUnavailableError = classes.SLUG_UNAVAILABLE;
+export const ProjectUnassignedFixedError = classes.UNASSIGNED_FIXED;
+export const ProjectNameReservedError = classes.NAME_RESERVED;
+export const ProjectInvalidRepositoriesError = classes.INVALID_REPOSITORIES;

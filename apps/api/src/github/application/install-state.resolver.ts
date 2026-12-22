@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { AppError, Duration, Time } from '@oppenheimer/backend-core';
-import { GithubErrors } from '../domain/github.errors';
+import { Duration, Time } from '@oppenheimer/backend-core';
+import { GithubInstallStateRejectedError } from './github-errors.factory';
 
 export const INSTALL_STATE_PREFIX = 'github:install-state:';
 /**
@@ -47,7 +47,7 @@ export class InstallStateResolver {
       INSTALL_STATE_TTL_SECONDS,
     );
     // Only a collision on 256 random bits gets here.
-    if (!stored) throw new AppError(GithubErrors.INSTALL_STATE_REJECTED);
+    if (!stored) throw new GithubInstallStateRejectedError();
     return {
       state,
       expiresAt: Time.now().add(Duration.seconds(INSTALL_STATE_TTL_SECONDS)).toDate(),
@@ -63,7 +63,7 @@ export class InstallStateResolver {
   async redeem(state: string, userId: string, organizationId: string): Promise<void> {
     const claim = await this.cache.take<InstallState>(`${INSTALL_STATE_PREFIX}${state}`);
     if (!claim || claim.userId !== userId || claim.organizationId !== organizationId) {
-      throw new AppError(GithubErrors.INSTALL_STATE_REJECTED);
+      throw new GithubInstallStateRejectedError();
     }
   }
 }
