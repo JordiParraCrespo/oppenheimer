@@ -1,3 +1,4 @@
+import { runnerLinkFake } from '../../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import {
   type RunnerCapability,
@@ -26,11 +27,11 @@ const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
 const SESSION = '3f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40';
 
 function harness(withLink: boolean, capabilities: RunnerCapability[] = ['session.windows.list']) {
-  const link = {
+  const link = runnerLinkFake({
     hostId: HOST,
     capabilities,
     send: vi.fn().mockReturnValue(true),
-  } as unknown as RunnerLink;
+  });
   const links: LinkRegistryPort = {
     register: vi.fn(),
     unregister: vi.fn(),

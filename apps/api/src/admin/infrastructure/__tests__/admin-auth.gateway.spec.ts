@@ -6,34 +6,34 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const findMany = vi.hoisted(() => vi.fn());
 const findOne = vi.hoisted(() => vi.fn());
 
+const api = vi.hoisted(() => ({
+  listUsers: vi.fn(),
+  getUser: vi.fn(),
+  createUser: vi.fn(),
+  adminUpdateUser: vi.fn(),
+  setRole: vi.fn(),
+  banUser: vi.fn(),
+  unbanUser: vi.fn(),
+  removeUser: vi.fn(),
+  userHasPermission: vi.fn(),
+  revokeUserSession: vi.fn(),
+  revokeUserSessions: vi.fn(),
+  setUserPassword: vi.fn(),
+  impersonateUser: vi.fn(),
+  stopImpersonating: vi.fn(),
+}));
+
 vi.mock('../../../auth/infrastructure/better-auth.config', () => ({
   auth: {
     // Better Auth's database adapter: the session rows, never the Redis copy.
     $context: Promise.resolve({ adapter: { findMany, findOne } }),
-    api: {
-      listUsers: vi.fn(),
-      getUser: vi.fn(),
-      createUser: vi.fn(),
-      adminUpdateUser: vi.fn(),
-      setRole: vi.fn(),
-      banUser: vi.fn(),
-      unbanUser: vi.fn(),
-      removeUser: vi.fn(),
-      userHasPermission: vi.fn(),
-      revokeUserSession: vi.fn(),
-      revokeUserSessions: vi.fn(),
-      setUserPassword: vi.fn(),
-      impersonateUser: vi.fn(),
-      stopImpersonating: vi.fn(),
-    },
+    api,
   },
 }));
 
-import { auth } from '../../../auth/infrastructure/better-auth.config';
 import type { DelegatedSessionPort } from '../../../auth/infrastructure/delegated-session.port';
 import { AdminAuthGateway } from '../admin-auth.gateway';
 
-const api = auth.api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const headers: IncomingHttpHeaders = {
   authorization: 'Bearer token',
   cookie: 'session=abc',

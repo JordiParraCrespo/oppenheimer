@@ -1,7 +1,8 @@
 import { type AccessScope, applyAccessScope } from '@oppenheimer/backend-authz';
 import { expectAbility } from '@oppenheimer/backend-authz/testing';
 import type { PermissionDefinition } from '@oppenheimer/shared';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { dataSourceFake } from '../../__tests__/nest-fakes.spec-support';
 import { SessionResource } from '../sessions.resource';
 
 /**
@@ -25,24 +26,20 @@ function scope(overrides: Partial<AccessScope> = {}): AccessScope {
   };
 }
 
-function fakeQueryBuilder() {
-  const calls: { clause: string; parameters?: Record<string, unknown> }[] = [];
-  const qb = {
-    alias: 'session',
-    andWhere(clause: string, parameters?: Record<string, unknown>) {
-      calls.push({ clause, parameters });
-      return qb;
-    },
-    calls,
+/** A query over no connection: the builder is TypeORM's own, and only its clauses are read. */
+function queryOn(alias: string) {
+  const qb = dataSourceFake().createQueryBuilder().from(alias, alias);
+  const andWhere = vi.spyOn(qb, 'andWhere');
+  return {
+    qb,
+    clauses: () => andWhere.mock.calls.map(([clause, parameters]) => ({ clause, parameters })),
   };
-  // biome-ignore lint/suspicious/noExplicitAny: structural double for the query builder
-  return qb as any;
 }
 
-function whereClausesFor(callerScope: AccessScope): string[] {
-  const qb = fakeQueryBuilder();
+function whereClausesFor(callerScope: AccessScope) {
+  const { qb, clauses } = queryOn('session');
   applyAccessScope(qb, SessionResource, callerScope);
-  return qb.calls.map((call: { clause: string }) => call.clause);
+  return clauses().map(({ clause }) => clause);
 }
 
 /** What the org-scoped `owner` role holds over sessions, as its migration writes it. */

@@ -1,6 +1,7 @@
 import { AppError } from '@oppenheimer/frontend-core';
 import { AVATAR_MAX_BYTES } from '@oppenheimer/shared/schemas/profile';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
+import { ProfileEntity } from '../profile.entity';
 import type { ProfileRepository } from '../profile.repository';
 import { ProfileService } from '../profile.service';
 
@@ -10,22 +11,41 @@ function blob(type: string, size: number): Blob {
   return { type, size } as Blob;
 }
 
+const AT = new Date('2026-01-01T00:00:00Z');
+const PROFILE = new ProfileEntity(
+  'user-1',
+  'adri@example.com',
+  'Adri',
+  'Rodrigo',
+  null,
+  null,
+  null,
+  null,
+  'owner',
+  true,
+  false,
+  AT,
+  AT,
+);
+
 describe('ProfileService', () => {
-  let repository: Record<string, ReturnType<typeof vi.fn>>;
+  let repository: { [Method in keyof ProfileRepository]: Mock<ProfileRepository[Method]> };
   let service: ProfileService;
 
   beforeEach(() => {
     repository = {
-      get: vi.fn().mockResolvedValue({ id: 'user-1' }),
-      update: vi.fn().mockResolvedValue({ id: 'user-1' }),
-      uploadAvatar: vi.fn().mockResolvedValue({ id: 'user-1' }),
-      deleteAvatar: vi.fn().mockResolvedValue({ id: 'user-1' }),
-      changePassword: vi.fn().mockResolvedValue(undefined),
-      getSessions: vi.fn().mockResolvedValue([]),
-      revokeSession: vi.fn().mockResolvedValue(undefined),
-      revokeOtherSessions: vi.fn().mockResolvedValue(undefined),
+      get: vi.fn<ProfileRepository['get']>().mockResolvedValue(PROFILE),
+      update: vi.fn<ProfileRepository['update']>().mockResolvedValue(PROFILE),
+      uploadAvatar: vi.fn<ProfileRepository['uploadAvatar']>().mockResolvedValue(PROFILE),
+      deleteAvatar: vi.fn<ProfileRepository['deleteAvatar']>().mockResolvedValue(PROFILE),
+      changePassword: vi.fn<ProfileRepository['changePassword']>().mockResolvedValue(),
+      changeEmail: vi.fn<ProfileRepository['changeEmail']>().mockResolvedValue(),
+      deleteAccount: vi.fn<ProfileRepository['deleteAccount']>().mockResolvedValue(),
+      getSessions: vi.fn<ProfileRepository['getSessions']>().mockResolvedValue([]),
+      revokeSession: vi.fn<ProfileRepository['revokeSession']>().mockResolvedValue(),
+      revokeOtherSessions: vi.fn<ProfileRepository['revokeOtherSessions']>().mockResolvedValue(),
     };
-    service = new ProfileService(repository as unknown as ProfileRepository);
+    service = new ProfileService(repository);
   });
 
   describe('uploadAvatar', () => {

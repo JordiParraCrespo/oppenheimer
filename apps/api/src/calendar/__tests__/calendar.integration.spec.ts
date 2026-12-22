@@ -2,7 +2,6 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
-import type { GoogleConnectStateResolver } from '../application/google-connect-state.resolver';
 import { CalendarConnectionMapper } from '../calendar-connection.mapper';
 import { CalendarEventMapper } from '../calendar-event.mapper';
 import { ConnectGoogleCalendarCommand } from '../commands/connect-google-calendar/connect-google-calendar.command';
@@ -27,6 +26,8 @@ import { googleEventsToProvider } from '../infrastructure/google-calendar-event.
 import type { TokenSealerPort } from '../infrastructure/token-sealer.port';
 import { FindGoogleCalendarEventsQuery } from '../queries/find-google-calendar-events/find-google-calendar-events.query';
 import { FindGoogleCalendarEventsQueryHandler } from '../queries/find-google-calendar-events/find-google-calendar-events.query-handler';
+import { googleConnectStateResolverFake } from './calendar-collaborators.spec-support';
+import { tokenSealerFake } from './calendar-ports.spec-support';
 
 /**
  * Plan's calendar against a real Postgres: the event times the database holds, the
@@ -138,11 +139,11 @@ describe('calendar (integration)', () => {
   let nextGrant: CalendarGrant;
   let calendars: Map<string, () => Promise<ProviderEventsRead>>;
   const range = { from: '2026-10-01', to: '2026-10-31', timeZone: 'UTC' };
-  const sealer: TokenSealerPort = {
+  const sealer: TokenSealerPort = tokenSealerFake({
     isConfigured: () => true,
     seal: (token: string) => Buffer.from(`sealed:${token}`),
     open: (sealed: Buffer) => sealed.toString().replace(/^sealed:/, ''),
-  } as TokenSealerPort;
+  });
   const provider = {
     isConfigured: () => true,
     authorizationUrl: () => 'https://accounts.example.test',
@@ -151,7 +152,7 @@ describe('calendar (integration)', () => {
       (calendars.get(grant.refreshToken) ?? (async () => ({ events: [], account: null })))(),
     revoke: async () => undefined,
   } satisfies CalendarProviderPort;
-  const states = { redeem: async () => undefined } as unknown as GoogleConnectStateResolver;
+  const states = googleConnectStateResolverFake({ redeem: async () => undefined });
 
   async function connectAccount(subject: string, email = `${subject}@example.com`, user = userId) {
     nextGrant = {

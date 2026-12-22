@@ -1,8 +1,12 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { type CacheService, RedisCacheService } from '@oppenheimer/backend-cache';
-import type Redis from 'ioredis';
+import { RedisCacheService } from '@oppenheimer/backend-cache';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { redisFake } from '../../../../__tests__/store-fakes.spec-support';
+import {
+  githubAppFake,
+  githubInstallationRepositoryFake,
+} from '../../../__tests__/github-ports.spec-support';
 import type { GithubInstallationRepositoryPort } from '../../../database/github-installation.repository.port';
 import { GithubInstallationEntity } from '../../../domain/github-installation.entity';
 import type { GithubAppPort, GithubBranch } from '../../../infrastructure/github-app.port';
@@ -101,9 +105,9 @@ function replica(redis: object, github: ReturnType<typeof fakeGithub>) {
     ),
   } satisfies Pick<GithubInstallationRepositoryPort, 'findOneById'>;
   return new ListRepositoryBranchesQueryHandler(
-    installations as unknown as GithubInstallationRepositoryPort,
-    github as unknown as GithubAppPort,
-    new RedisCacheService(redis as unknown as Redis) as unknown as CacheService,
+    githubInstallationRepositoryFake(installations),
+    githubAppFake(github),
+    new RedisCacheService(redisFake(redis)),
   );
 }
 

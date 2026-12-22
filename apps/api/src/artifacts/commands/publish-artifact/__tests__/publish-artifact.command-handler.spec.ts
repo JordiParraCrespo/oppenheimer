@@ -1,6 +1,7 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { ARTIFACTS_PER_WORKSPACE_MAX } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
+import { artifactRepositoryFake } from '../../../__tests__/artifacts-ports.spec-support';
 import type { ArtifactRepositoryPort } from '../../../database/artifact.repository.port';
 import { ArtifactEntity } from '../../../domain/artifact.entity';
 import { PublishArtifactCommand } from '../publish-artifact.command';
@@ -17,7 +18,7 @@ function setup(stored: ArtifactEntity | null, { room = true, revised = true } = 
     revise: vi.fn(async (_artifact: ArtifactEntity, _botId: string) => revised),
     findOne: vi.fn(async (_organizationId: string, _id: string) => (stored ? Some(stored) : None)),
   } satisfies Partial<ArtifactRepositoryPort>;
-  const handler = new PublishArtifactCommandHandler(artifacts as unknown as ArtifactRepositoryPort);
+  const handler = new PublishArtifactCommandHandler(artifactRepositoryFake(artifacts));
   const publish = (botId: string, artifactId: string | null) =>
     handler.execute(
       new PublishArtifactCommand({

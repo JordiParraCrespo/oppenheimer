@@ -1,4 +1,4 @@
-import type { MilestoneEntity, ProjectEntity } from '@oppenheimer/frontend-consumer';
+import type { MilestoneEntity } from '@oppenheimer/frontend-consumer';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TaskEditor } from '../sections/task-editor';
@@ -30,9 +30,24 @@ const { P_FAR, M_FAR, P_NEAR, M_NEAR, P_NONE, M_PAST, P_FOUND } = vi.hoisted(() 
   P_FOUND: '00000000-0000-4000-8000-000000000007',
 }));
 
+const FAR = vi.hoisted(
+  (): MilestoneEntity => ({
+    id: M_FAR,
+    projectId: P_FAR,
+    name: 'Far milestone',
+    startDate: null,
+    targetDate: null,
+    doneCount: 0,
+    totalCount: 1,
+    createdAt: new Date('2026-10-15T09:00:00Z'),
+    percent: 0,
+    isComplete: false,
+  }),
+);
+
 const state = vi.hoisted(() => ({
   create: vi.fn(),
-  far: { id: M_FAR, name: 'Far milestone', projectId: P_FAR } as unknown as MilestoneEntity,
+  far: FAR,
   farPending: false,
   /** Whether the walk of the projects reached Unassigned, the oldest. */
   walkHasUnassigned: true,
@@ -60,6 +75,10 @@ vi.mock('../sections/task-sessions-row', () => ({ TaskSessionsRow: () => null })
 
 vi.mock('@oppenheimer/frontend-consumer/react', async () => {
   const { useState } = await import('react');
+  const { ProjectEntity } = await import('@oppenheimer/frontend-consumer');
+  const at = new Date('2026-10-15T09:00:00Z');
+  const project = (id: string, name: string, isUnassigned = false) =>
+    new ProjectEntity(id, name, name.toLowerCase(), isUnassigned, null, null, [], at, at);
   return {
     useCreateTask: () => writer(),
     useUpdateTask: () => writer(),
@@ -68,11 +87,9 @@ vi.mock('@oppenheimer/frontend-consumer/react', async () => {
     useSuspenseTaskDialog: () => ({
       task: state.task,
       projects: [
-        ...(state.walkHasUnassigned
-          ? [{ id: P_NONE, name: 'Unassigned', isUnassigned: true }]
-          : []),
-        { id: P_NEAR, name: 'Near', isUnassigned: false },
-      ] as unknown as ProjectEntity[],
+        ...(state.walkHasUnassigned ? [project(P_NONE, 'Unassigned', true)] : []),
+        project(P_NEAR, 'Near'),
+      ],
       milestones: [{ id: M_NEAR, name: 'Near milestone', projectId: P_NEAR }],
       error: null,
     }),
@@ -88,9 +105,9 @@ vi.mock('@oppenheimer/frontend-consumer/react', async () => {
         : {
             data:
               id === P_FAR
-                ? { id: P_FAR, name: 'Far project', isUnassigned: false }
+                ? project(P_FAR, 'Far project')
                 : id === P_NONE
-                  ? { id: P_NONE, name: 'Unassigned', isUnassigned: true }
+                  ? project(P_NONE, 'Unassigned', true)
                   : undefined,
           },
     useProjectsBySlugs: (slugs: string[]) =>
@@ -105,7 +122,7 @@ vi.mock('@oppenheimer/frontend-consumer/react', async () => {
           }
         : slugs.includes('unassigned') && !state.unassignedPending
           ? {
-              data: [{ id: P_NONE, name: 'Unassigned', isUnassigned: true }],
+              data: [project(P_NONE, 'Unassigned', true)],
               isPlaceholderData: false,
               isFetching: false,
             }
@@ -142,9 +159,7 @@ vi.mock('@oppenheimer/frontend-consumer/react', async () => {
       const [query, search] = useState('');
       return {
         items:
-          query && 'far found'.includes(query.toLowerCase())
-            ? [{ id: P_FOUND, name: 'Far found', isUnassigned: false }]
-            : [],
+          query && 'far found'.includes(query.toLowerCase()) ? [project(P_FOUND, 'Far found')] : [],
         search,
         query,
         loading: false,

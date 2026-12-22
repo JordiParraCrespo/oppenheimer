@@ -1,4 +1,4 @@
-import type { UserSessionEntity } from '@oppenheimer/frontend-consumer';
+import { UserSessionEntity } from '@oppenheimer/frontend-consumer';
 import { shareEntities } from '@oppenheimer/frontend-core/react';
 import { act, cleanup, render } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -67,16 +67,22 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
 const MINUTE = 60_000;
 const START = Date.parse('2026-09-26T10:00:00Z');
 
-function device(id: string, current: boolean, minutesAgo: number): UserSessionEntity {
-  return {
-    id,
+function device(userAgent: string, current: boolean, minutesAgo: number): UserSessionEntity {
+  return new UserSessionEntity(
+    userAgent,
+    null,
+    userAgent,
     current,
-    deviceLabel: id,
-    lastSeenAt: new Date(START - minutesAgo * MINUTE),
-  } as unknown as UserSessionEntity;
+    new Date(START),
+    new Date(START - minutesAgo * MINUTE),
+    new Date(START + 60 * MINUTE),
+  );
 }
 
-const fresh = () => [device('This Mac', true, 2), device('Phone', false, 40)];
+const fresh = () => [
+  device('Macintosh Chrome/140', true, 2),
+  device('iPhone Safari/605', false, 40),
+];
 
 function rendered(): string[] {
   const names = [...renders.keys()].filter((name) => (renders.get(name) ?? 0) > 0).sort();

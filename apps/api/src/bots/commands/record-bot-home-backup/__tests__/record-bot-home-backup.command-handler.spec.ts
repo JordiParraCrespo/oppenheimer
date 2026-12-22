@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { BotHomeBackupMessage } from '@oppenheimer/shared/protocol';
 import { None, Some } from 'oxide.ts';
+import {
+  botDocumentRepositoryFake,
+  botRepositoryFake,
+} from '../../../__tests__/bots-ports.spec-support';
 import type { BotRepositoryPort } from '../../../database/bot.repository.port';
 import type { BotDocumentRepositoryPort } from '../../../database/bot-document.repository.port';
 import { BotEntity } from '../../../domain/bot.entity';
@@ -55,8 +59,8 @@ function setup(options: { home?: boolean; runtime?: 'host' | 'oppenheimer' } = {
     save: vi.fn<BotDocumentRepositoryPort['save']>(async () => 'saved'),
   } satisfies Pick<BotDocumentRepositoryPort, 'findAllForTurn' | 'save'>;
   const handler = new RecordBotHomeBackupCommandHandler(
-    bots as unknown as BotRepositoryPort,
-    documents as unknown as BotDocumentRepositoryPort,
+    botRepositoryFake(bots),
+    botDocumentRepositoryFake(documents),
   );
   const backup = (step: string, soulOnHost: string | null): BotHomeBackupMessage => ({
     type: 'bot.home.backup',

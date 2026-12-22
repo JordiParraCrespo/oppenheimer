@@ -1,14 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type {
-  TurnCredential,
-  TurnCredentialsPort,
-} from '../../../bots/application/turn-credentials.port';
+import { turnCredentialsFake } from '../../../bots/__tests__/bots-ports.spec-support';
+import type { TurnCredential } from '../../../bots/application/turn-credentials.port';
 import { expectVoiceError } from '../../__tests__/voice-errors.spec-support';
+import { elevenlabsSpeechFake, openAiSpeechFake } from '../../__tests__/voice-ports.spec-support';
 import { VoiceErrors } from '../../domain/voice.errors';
-import type {
-  ElevenlabsSpeechPort,
-  OpenAiSpeechPort,
-} from '../../infrastructure/workspace-speech.port';
 import { ElevenlabsSynthesisResolver } from '../elevenlabs-synthesis.resolver';
 import { OpenAiSynthesisResolver } from '../openai-synthesis.resolver';
 import { VoiceSynthesisNotConfiguredError } from '../voice-errors.factory';
@@ -22,29 +17,15 @@ import { VoiceSynthesisNotConfiguredError } from '../voice-errors.factory';
 
 const ACCESS: TurnCredential = { apiKey: 'sk-placeholder' };
 
-function unexpected(name: string): () => never {
-  return () => {
-    throw new Error(`${name} was called, and this test did not expect it`);
-  };
-}
-
 /** Synthesizing reads no credential: the grant comes in. */
-const credentials = (): TurnCredentialsPort => ({
-  forTurn: unexpected('TurnCredentialsPort.forTurn'),
-  has: unexpected('TurnCredentialsPort.has'),
-  spent: unexpected('TurnCredentialsPort.spent'),
-  keyLeftAfter: unexpected('TurnCredentialsPort.keyLeftAfter'),
-  worked: unexpected('TurnCredentialsPort.worked'),
-});
-
-const gateway = (): OpenAiSpeechPort & ElevenlabsSpeechPort => ({
-  transcribe: unexpected('speech gateway transcribe'),
-  synthesize: unexpected('speech gateway synthesize'),
-});
+const credentials = () => turnCredentialsFake();
 
 describe.each([
-  ['OpenAiSynthesisResolver', () => new OpenAiSynthesisResolver(credentials(), gateway())],
-  ['ElevenlabsSynthesisResolver', () => new ElevenlabsSynthesisResolver(credentials(), gateway())],
+  ['OpenAiSynthesisResolver', () => new OpenAiSynthesisResolver(credentials(), openAiSpeechFake())],
+  [
+    'ElevenlabsSynthesisResolver',
+    () => new ElevenlabsSynthesisResolver(credentials(), elevenlabsSpeechFake()),
+  ],
 ])('%s', (_name, voice) => {
   it.each([
     ['no model', { model: null, voice: 'alloy' }],

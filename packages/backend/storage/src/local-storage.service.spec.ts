@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { BadRequestException } from '@nestjs/common';
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LocalStorageService } from './local-storage.service';
 
@@ -17,10 +17,7 @@ import { LocalStorageService } from './local-storage.service';
 let uploadDir: string;
 
 function storage(publicUrl = 'https://api.example.com') {
-  const config = {
-    get: (key: string) =>
-      key === 'storage.uploadDir' ? uploadDir : key === 'storage.publicUrl' ? publicUrl : undefined,
-  } as unknown as ConfigService;
+  const config = new ConfigService({ storage: { uploadDir, publicUrl } });
   return new LocalStorageService(config);
 }
 

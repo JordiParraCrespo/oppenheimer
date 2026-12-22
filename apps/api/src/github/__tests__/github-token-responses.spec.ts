@@ -23,10 +23,7 @@ import { CheckGithubTokenCommandHandler } from '../commands/check-github-token/c
 import { CheckGithubTokenHttpController } from '../commands/check-github-token/check-github-token.http.controller';
 import { RenameGithubTokenCommandHandler } from '../commands/rename-github-token/rename-github-token.command-handler';
 import { RenameGithubTokenHttpController } from '../commands/rename-github-token/rename-github-token.http.controller';
-import type {
-  GithubTokenRecord,
-  GithubTokenRepositoryPort,
-} from '../database/github-token.repository.port';
+import type { GithubTokenRecord } from '../database/github-token.repository.port';
 import { GithubErrors } from '../domain/github.errors';
 import { GITHUB_TOKEN_REPOSITORY, GITHUB_TOKENS, USER_TOKEN_SEALER } from '../github.di-tokens';
 import { GithubTokenMapper } from '../github-token.mapper';
@@ -35,6 +32,7 @@ import type { UserTokenSealerPort } from '../infrastructure/user-token-sealer.po
 import { FindGithubTokenQueryHandler } from '../queries/find-github-token/find-github-token.query-handler';
 import { FindGithubTokensHttpController } from '../queries/find-github-tokens/find-github-tokens.http.controller';
 import { FindGithubTokensQueryHandler } from '../queries/find-github-tokens/find-github-tokens.query-handler';
+import { githubTokenRepositoryFake } from './github-ports.spec-support';
 
 /**
  * What the routes that answer a person's own GitHub token send, over HTTP:
@@ -88,15 +86,11 @@ const kept = (over: Partial<GithubTokenRecord> = {}): GithubTokenRecord => ({
   ...over,
 });
 
-const unexpected = (call: string) => (): never => {
-  throw new Error(`Unexpected call: ${call}`);
-};
-
 /** The person's tokens in memory, answered to that person only. */
-function tokensOf(rows: GithubTokenRecord[]): GithubTokenRepositoryPort {
+function tokensOf(rows: GithubTokenRecord[]) {
   const own = (userId: string, id: string) =>
     rows.find((row) => row.userId === userId && row.id === id);
-  return {
+  return githubTokenRepositoryFake({
     findOwn: async (userId) => rows.filter((row) => row.userId === userId),
     findOneOwn: async (userId, id) => own(userId, id) ?? null,
     insert: async (token) => {
@@ -120,11 +114,7 @@ function tokensOf(rows: GithubTokenRecord[]): GithubTokenRepositoryPort {
       const row = own(userId, id);
       if (row) row.refusedAt = at;
     },
-    delete: unexpected('delete'),
-    findPins: unexpected('findPins'),
-    pin: unexpected('pin'),
-    unpin: unexpected('unpin'),
-  };
+  });
 }
 
 const sealer: UserTokenSealerPort = {

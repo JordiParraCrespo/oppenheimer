@@ -1,10 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
+import { outboxServiceFake } from '../../../__tests__/platform-fakes.spec-support';
+import { ormRepositoryFake } from '../../../__tests__/store-fakes.spec-support';
 import { UserMapper } from '../../user.mapper';
+import { UserOrmEntity } from '../user.orm-entity';
 import { UserRepository } from '../user.repository';
 
 function repositoryWith() {
   const findAndCount = vi.fn().mockResolvedValue([[], 0]);
-  const repository = new UserRepository({ findAndCount } as never, new UserMapper(), {} as never);
+  const repository = new UserRepository(
+    ormRepositoryFake(UserOrmEntity, { findAndCount }),
+    new UserMapper(),
+    outboxServiceFake(),
+  );
   return { repository, findAndCount };
 }
 

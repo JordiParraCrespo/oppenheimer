@@ -1,6 +1,8 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { sessionCacheFake } from '../../../../auth/__tests__/auth-ports.spec-support';
+import { userRepositoryFake } from '../../../../users/__tests__/users-ports.spec-support';
 import type { UserRepositoryPort } from '../../../../users/database/user.repository.port';
 import { UserEntity } from '../../../../users/domain/user.entity';
 import { UserErrors } from '../../../../users/domain/user.errors';
@@ -40,14 +42,17 @@ describe('UpdateProfileCommandHandler', () => {
       findOneById: vi.fn().mockResolvedValue(Some(user)),
       save: vi.fn().mockImplementation(async (entity) => entity),
     };
-    service = new UpdateProfileCommandHandler(repo as UserRepositoryPort, sessionCache as never);
+    service = new UpdateProfileCommandHandler(
+      userRepositoryFake(repo),
+      sessionCacheFake(sessionCache),
+    );
   });
 
   it('refreshes the cached sessions after the row is written', async () => {
     const order: string[] = [];
     vi.mocked(repo.save).mockImplementation(async (entity) => {
       order.push('save');
-      return entity as never;
+      return entity;
     });
     sessionCache.refreshUser.mockImplementation(async () => {
       order.push('refresh');
@@ -117,7 +122,7 @@ describe('UpdateProfileCommandHandler', () => {
   });
 
   it('lets a taken username surface as the repository reports it', async () => {
-    repo.save = vi.fn().mockRejectedValue(new AppError(UserErrors.USERNAME_TAKEN));
+    vi.mocked(repo.save).mockRejectedValue(new AppError(UserErrors.USERNAME_TAKEN));
 
     const error = await service
       .execute(new UpdateProfileCommand({ userId: 'user-uuid', username: 'taken' }))
@@ -142,7 +147,7 @@ describe('UpdateProfileCommandHandler', () => {
   });
 
   it('reports a missing profile', async () => {
-    repo.findOneById = vi.fn().mockResolvedValue(None);
+    vi.mocked(repo.findOneById).mockResolvedValue(None);
 
     const error = await service
       .execute(new UpdateProfileCommand({ userId: 'ghost' }))

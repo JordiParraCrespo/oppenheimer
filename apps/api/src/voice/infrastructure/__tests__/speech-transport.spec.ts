@@ -1,4 +1,4 @@
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OpenAiCompatibleSpeechGateway } from '../openai-compatible-speech.gateway';
 import { OpenAiCompatibleSpeechSynthesisGateway } from '../openai-compatible-speech-synthesis.gateway';
@@ -15,7 +15,7 @@ import { OpenAiCompatibleSpeechSynthesisGateway } from '../openai-compatible-spe
 const MiB = 1024 * 1024;
 
 function config(values: Record<string, string>): ConfigService {
-  return { get: (key: string) => values[key] } as ConfigService;
+  return new ConfigService(values);
 }
 
 interface Direction {

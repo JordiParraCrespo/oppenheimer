@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { workSessionRepositoryFake } from '../../__tests__/session-repository.spec-support';
+import { storedSession } from '../../__tests__/session-rows.spec-support';
 import { SESSION_EVENT_KINDS } from '../../domain/session-state.policy';
 import type { WorkSessionEntity } from '../../domain/work-session.entity';
 import { HostUnpairedClosesSessionsDomainEventHandler } from '../event-handlers/host-unpaired-wipe.domain-event-handler';
@@ -19,7 +20,7 @@ function repository(found: WorkSessionEntity[]) {
   });
 }
 
-const session = (id: string) => ({ id }) as WorkSessionEntity;
+const session = (id: string) => storedSession(id, { hostId: HOST });
 
 describe('HostUnpairedClosesSessionsDomainEventHandler', () => {
   it('closes every unresolved session, stopped ones too, one keyed entry each', async () => {

@@ -6,10 +6,11 @@
  * rows a cutoff deletes (delivered only, never `pending` or `failed`) is
  * `outbox.integration.spec.ts`.
  */
+
 import { Logger } from '@nestjs/common';
-import type { OutboxService } from '@oppenheimer/backend-ddd';
-import type { Queue } from 'bullmq';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
+import { queueFake } from '../../__tests__/store-fakes.spec-support';
 import { configDefaults, configStub } from '../../config/__tests__/config-stub';
 import { OutboxRetentionProcessor } from '../infrastructure/outbox-retention.processor';
 
@@ -28,10 +29,10 @@ const DAY_MS = 86_400_000;
 const EXPECTED_CUTOFF = new Date(RUN_STARTED.getTime() - OUTBOX_RETENTION_DAYS * DAY_MS);
 
 function processor() {
-  const outbox = {
+  const outbox = outboxServiceFake({
     deleteProcessedBefore: vi.fn(async () => 0),
-  } as unknown as OutboxService;
-  const queue = { upsertJobScheduler: vi.fn().mockResolvedValue(undefined) } as unknown as Queue;
+  });
+  const queue = queueFake({ upsertJobScheduler: vi.fn(async () => undefined) });
   return { outbox, queue, subject: new OutboxRetentionProcessor(outbox, queue, config) };
 }
 

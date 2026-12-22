@@ -8,9 +8,14 @@
  * `bot-follow-up.policy.spec.ts`; the job itself is
  * `wake-on-follow-up.command-handler.spec.ts`.
  */
+
 import { randomUUID } from 'node:crypto';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { BotTurnOrigin } from '@oppenheimer/shared';
+import {
+  botMessageRepositoryFake,
+  botTurnRepositoryFake,
+} from '../../__tests__/bot-chat-ports.spec-support';
 import { FollowUpStore } from '../../__tests__/follow-up-store.spec-support';
 import { BotTurnMapper } from '../../bot-turn.mapper';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
@@ -65,14 +70,9 @@ function setup() {
   } satisfies Partial<BotTurnRepositoryPort>;
   const stream = { publish: vi.fn<BotStreamPort['publish']>(async () => undefined) };
   const factory = new BotCheckBackToolsFactory(
-    messages as unknown as BotMessageRepositoryPort,
+    botMessageRepositoryFake(messages),
     store,
-    new BotFollowUpResolver(
-      store,
-      turns as unknown as BotTurnRepositoryPort,
-      stream,
-      new BotTurnMapper(),
-    ),
+    new BotFollowUpResolver(store, botTurnRepositoryFake(turns), stream, new BotTurnMapper()),
   );
   const tools = new Map(factory.definitions().map((tool) => [tool.name, tool]));
 

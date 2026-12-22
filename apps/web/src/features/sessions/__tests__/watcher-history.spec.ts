@@ -11,7 +11,7 @@ import { bindWatcherHistory } from '../lib/watcher-history';
  * the live grid.
  */
 
-type Page = { text: string; truncated: boolean; failed?: boolean };
+type Page = Parameters<Parameters<NonNullable<SessionStream['onHistory']>>[0]>[0];
 
 /**
  * A watcher's stream. `host` is what its host can do: answer asks, or, an
@@ -21,7 +21,17 @@ type Page = { text: string; truncated: boolean; failed?: boolean };
 function watcherStream(host: 'answers' | 'older' | 'none' = 'answers') {
   let deliver: ((page: Page) => void) | null = null;
   const asked: number[] = [];
-  const stream = {
+  const unplanned = (method: string) => () => {
+    throw new Error(`SessionStream.${method}: a watcher's history never calls it`);
+  };
+  const stream: SessionStream = {
+    onData: unplanned('onData'),
+    onEnd: unplanned('onEnd'),
+    onStatus: unplanned('onStatus'),
+    send: unplanned('send'),
+    resize: unplanned('resize'),
+    reconnectNow: unplanned('reconnectNow'),
+    dispose: unplanned('dispose'),
     onHistory: (listener: (page: Page) => void) => {
       deliver = listener;
       return () => {
@@ -36,7 +46,7 @@ function watcherStream(host: 'answers' | 'older' | 'none' = 'answers') {
             asked.push(lines);
             return true;
           },
-  } as unknown as SessionStream;
+  };
   return { stream, asked, answer: (page: Page) => deliver?.(page) };
 }
 
@@ -81,7 +91,7 @@ describe('bindWatcherHistory', () => {
     history.wheel(-3);
     expect(asked).toEqual([5000]);
 
-    answer({ text: `${scrollback}\n`, truncated: false });
+    answer({ text: `${scrollback}\n`, truncated: false, failed: false });
     await settle();
     expect(container.querySelector('[data-slot="terminal-history"]')).not.toBeNull();
     const state = onChange.mock.lastCall?.[0];
@@ -105,7 +115,11 @@ describe('bindWatcherHistory', () => {
 
     history.wheel(-3);
     const screen = ['$ clear', '$ ', ...Array.from({ length: term.rows - 2 }, () => '')];
-    answer({ text: `old 1\nold 2\nold 3\n${screen.join('\n')}\n`, truncated: false });
+    answer({
+      text: `old 1\nold 2\nold 3\n${screen.join('\n')}\n`,
+      truncated: false,
+      failed: false,
+    });
     await settle();
     expect(onChange.mock.lastCall?.[0]).toMatchObject({ kind: 'open' });
     history.dispose();
@@ -119,7 +133,7 @@ describe('bindWatcherHistory', () => {
     const history = bindWatcherHistory(term, container, stream, onChange);
 
     history.wheel(-3);
-    answer({ text: 'only the screen\n', truncated: false });
+    answer({ text: 'only the screen\n', truncated: false, failed: false });
     await settle();
     expect(container.querySelector('[data-slot="terminal-history"]')).toBeNull();
     expect(onChange).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'open' }));
@@ -143,7 +157,7 @@ describe('bindWatcherHistory', () => {
 
     state.retry();
     expect(asked).toEqual([5000, 5000]);
-    answer({ text: `${scrollback}\n`, truncated: false });
+    answer({ text: `${scrollback}\n`, truncated: false, failed: false });
     await settle();
     expect(onChange.mock.lastCall?.[0]).toMatchObject({ kind: 'open' });
     history.dispose();
@@ -163,7 +177,7 @@ describe('bindWatcherHistory', () => {
     answer({ text: '', truncated: false, failed: true });
     onChange.mock.lastCall?.[0].retry();
     term.resize(term.cols, term.rows + 2);
-    answer({ text: `${scrollback}\n`, truncated: false });
+    answer({ text: `${scrollback}\n`, truncated: false, failed: false });
     await settle();
     expect(onChange.mock.lastCall?.[0]).toMatchObject({ kind: 'open' });
 
