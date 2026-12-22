@@ -1,10 +1,6 @@
 import type { CacheService } from '@oppenheimer/backend-cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  INSTALL_STATE_PREFIX,
-  INSTALL_STATE_TTL_SECONDS,
-  InstallStateResolver,
-} from '../install-state.resolver';
+import { INSTALL_STATE_TTL_SECONDS, InstallStateResolver } from '../install-state.resolver';
 
 /**
  * The state is the only thing tying a GitHub install redirect to the console
@@ -48,7 +44,7 @@ describe('InstallStateResolver', () => {
     const { state, expiresAt } = await resolver.mint('ana', 'org-acme');
 
     expect(state).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    const key = `${INSTALL_STATE_PREFIX}${state}`;
+    const key = `github:install-state:${state}`;
     expect(cache.store.get(key)).toEqual({ userId: 'ana', organizationId: 'org-acme' });
     expect(cache.ttls.get(key)).toBe(INSTALL_STATE_TTL_SECONDS);
     expect(INSTALL_STATE_TTL_SECONDS).toBe(900);

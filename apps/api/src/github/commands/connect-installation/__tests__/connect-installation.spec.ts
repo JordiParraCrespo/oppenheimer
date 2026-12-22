@@ -3,10 +3,7 @@ import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GithubUserGrantResolver } from '../../../application/github-user-grant.resolver';
-import {
-  INSTALL_STATE_PREFIX,
-  InstallStateResolver,
-} from '../../../application/install-state.resolver';
+import { InstallStateResolver } from '../../../application/install-state.resolver';
 import { InstallationClaimResolver } from '../../../application/installation-claim.resolver';
 import type { GithubInstallationRepositoryPort } from '../../../database/github-installation.repository.port';
 import { GithubErrors } from '../../../domain/github.errors';
@@ -130,7 +127,7 @@ function build(rows: Rows = {}) {
   >;
 
   const cache = memoryCache();
-  cache.store.set(`${INSTALL_STATE_PREFIX}${STATE}`, { userId: 'ana', organizationId: 'org-acme' });
+  cache.store.set(`github:install-state:${STATE}`, { userId: 'ana', organizationId: 'org-acme' });
   const installState = new InstallStateResolver(cache as unknown as CacheService);
 
   const handler = new ConnectInstallationCommandHandler(

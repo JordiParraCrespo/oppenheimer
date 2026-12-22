@@ -141,7 +141,7 @@ export class ScriptedStateCache extends CacheService {
     return unexpected('CacheService.mget')();
   }
 
-  async set<T>(_key: string, _value: T, _ttl?: number): Promise<void> {
+  async set<T>(_key: string, _value: T, _ttlSeconds: number): Promise<void> {
     return unexpected('CacheService.set')();
   }
 
@@ -159,5 +159,13 @@ export class ScriptedStateCache extends CacheService {
 
   async incrementBy(_key: string, _by: number, _ttlSeconds: number): Promise<number> {
     return unexpected('CacheService.incrementBy')();
+  }
+
+  async delIfEqual<T>(_key: string, _value: T): Promise<boolean> {
+    return unexpected('CacheService.delIfEqual')();
+  }
+
+  async setWithinLimit(_entry: unknown, _value: unknown, _ttlSeconds: number): Promise<boolean> {
+    return unexpected('CacheService.setWithinLimit')();
   }
 }

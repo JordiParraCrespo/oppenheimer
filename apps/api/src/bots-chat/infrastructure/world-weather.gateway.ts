@@ -1,5 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
-import { CacheService } from '@oppenheimer/backend-cache';
+import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import { UpstreamLimiter, upstreamRateLimitOf } from '@oppenheimer/backend-core';
 import { BotErrors } from '../../bots/domain/bots.errors';
 import { promptText } from '../domain/bot-prompt-text.policy';
@@ -140,7 +140,9 @@ export class WorldWeatherGateway
         );
       }
     };
-    return this.cache ? this.cache.getOrSet(`weather:world:${url}`, ttlSeconds, load) : load();
+    return this.cache
+      ? this.cache.getOrSet(cacheKey<unknown>('weather:world', url), ttlSeconds, load)
+      : load();
   }
 
   /** In words for the model; a rate limit is rethrown for the tool to answer as a wait. */

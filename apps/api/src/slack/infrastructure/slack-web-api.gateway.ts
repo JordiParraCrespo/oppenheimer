@@ -1,6 +1,6 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { CacheService } from '@oppenheimer/backend-cache';
+import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import { AppError, type RefusalReader, UpstreamLimiter } from '@oppenheimer/backend-core';
 import { SlackErrors } from '../domain/slack.errors';
 import type { SlackIdentity } from '../domain/slack-account.entity';
@@ -126,12 +126,16 @@ export class SlackWebApiGateway implements SlackWebApiPort {
   }
 
   async userName(access: SlackAppAccess, userId: string): Promise<string | null> {
-    const unscoped = `slack:unscoped-names:${access.bucket}`;
-    if (await this.cache?.get<boolean>(unscoped)) return null;
+    const unscoped = cacheKey<boolean>('slack:unscoped-names', access.bucket);
+    if (await this.cache?.get(unscoped)) return null;
     const load = async () => (await this.lookUpName(access, userId)) ?? '';
     try {
       const name = this.cache
-        ? await this.cache.getOrSet(`slack:name:${access.bucket}:${userId}`, NAME_TTL_SECONDS, load)
+        ? await this.cache.getOrSet(
+            cacheKey<string>('slack:name', access.bucket, userId),
+            NAME_TTL_SECONDS,
+            load,
+          )
         : await load();
       return name || null;
     } catch (error) {

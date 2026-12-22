@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { CacheService } from '@oppenheimer/backend-cache';
+import { type CacheKey, CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import { requestMemo } from '@oppenheimer/backend-core';
 import {
   type AppAbility,
@@ -198,14 +198,14 @@ export class AbilityFactory implements AbilityPort {
     organizationId: string | null,
     versions: AuthzVersions,
   ): Promise<RoleSet> {
-    const key = [
+    const key = cacheKey<RoleSet>(
       'authz:roles:v1',
       userId,
       organizationId ?? '-',
       versions.organization ?? '-',
       versions.catalog,
       versions.user,
-    ].join(':');
+    );
 
     // Not `CacheService.getOrSet`: it fails open silently, and this read must
     // see a Redis failure to warn once per outage and say when it recovered.
@@ -255,9 +255,9 @@ export class AbilityFactory implements AbilityPort {
     return permissions;
   }
 
-  private async cacheGet(key: string): Promise<RoleSet | undefined> {
+  private async cacheGet(key: CacheKey<RoleSet>): Promise<RoleSet | undefined> {
     try {
-      const value = await this.cache.get<RoleSet>(key);
+      const value = await this.cache.get(key);
       this.cacheRecovered();
       return value;
     } catch (error) {
@@ -266,7 +266,7 @@ export class AbilityFactory implements AbilityPort {
     }
   }
 
-  private async cacheSet(key: string, value: RoleSet): Promise<void> {
+  private async cacheSet(key: CacheKey<RoleSet>, value: RoleSet): Promise<void> {
     try {
       await this.cache.set(key, value, ROLE_SET_TTL_SECONDS);
       this.cacheRecovered();

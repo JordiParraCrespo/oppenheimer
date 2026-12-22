@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
-import { CacheService } from '@oppenheimer/backend-cache';
+import { type CacheKey, CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import { describeError } from '@oppenheimer/backend-core';
 import { auth } from './better-auth.config';
 import type { DelegatedSessionPort, DelegatedSessionRequest } from './delegated-session.port';
@@ -74,7 +74,7 @@ export class DelegatedSessionAdapter implements DelegatedSessionPort {
   constructor(private readonly cache: CacheService) {}
 
   async resolveSessionToken(options: DelegatedSessionRequest): Promise<string | null> {
-    const key = this.cacheKey(options.credentialId);
+    const key = this.sessionKey(options.credentialId);
     let generation: string;
 
     try {
@@ -121,7 +121,7 @@ export class DelegatedSessionAdapter implements DelegatedSessionPort {
       );
 
       await this.cache
-        .set<CachedDelegatedSession>(key, { token: session.token, generation }, CACHE_TTL_SECONDS)
+        .set(key, { token: session.token, generation }, CACHE_TTL_SECONDS)
         .catch((error) =>
           this.logger.warn(`Delegated session cache write failed: ${describeError(error)}`),
         );
@@ -175,7 +175,7 @@ export class DelegatedSessionAdapter implements DelegatedSessionPort {
 
   async invalidate(credentialId: string, _userId: string): Promise<void> {
     await this.cache
-      .del(this.cacheKey(credentialId))
+      .del(this.sessionKey(credentialId))
       .catch((error) =>
         this.logger.warn(`Delegated session eviction failed: ${describeError(error)}`),
       );
@@ -198,12 +198,12 @@ export class DelegatedSessionAdapter implements DelegatedSessionPort {
       );
   }
 
-  private cacheKey(credentialId: string): string {
-    return `delegated-session:${credentialId}`;
+  private sessionKey(credentialId: string): CacheKey<CachedDelegatedSession> {
+    return cacheKey('delegated-session', credentialId);
   }
 
-  private generationKey(userId: string): string {
-    return `delegated-session-generation:${userId}`;
+  private generationKey(userId: string): CacheKey<string> {
+    return cacheKey('delegated-session-generation', userId);
   }
 }
 

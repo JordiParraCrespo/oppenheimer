@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { CacheService } from '@oppenheimer/backend-cache';
+import { type CacheKey, CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import { AppError, type RefusalReader, UpstreamLimiter } from '@oppenheimer/backend-core';
 import type { CloudAgentRunState } from '../application/cloud-agent-provider.port';
 import { CloudAgentErrors } from '../domain/cloud-agents.errors';
@@ -130,7 +130,7 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
 
   models(access: CursorAccess): Promise<CursorModel[]> {
     return this.cached(
-      `cloud-agents:cursor:models:${access.bucket}`,
+      cacheKey<CursorModel[]>('cloud-agents:cursor:models', access.bucket),
       MODELS_TTL_SECONDS,
       async () => {
         const body = await this.call(access, 'GET', '/v1/models');
@@ -148,7 +148,7 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
 
   repositories(access: CursorAccess): Promise<string[]> {
     return this.cached(
-      `cloud-agents:cursor:repositories:${access.bucket}`,
+      cacheKey<string[]>('cloud-agents:cursor:repositories', access.bucket),
       REPOSITORIES_TTL_SECONDS,
       async () => {
         const body = await this.call(access, 'GET', '/v1/repositories');
@@ -161,7 +161,7 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
     );
   }
 
-  private cached<T>(key: string, ttlSeconds: number, load: () => Promise<T>): Promise<T> {
+  private cached<T>(key: CacheKey<T>, ttlSeconds: number, load: () => Promise<T>): Promise<T> {
     return this.cache ? this.cache.getOrSet(key, ttlSeconds, load) : load();
   }
 

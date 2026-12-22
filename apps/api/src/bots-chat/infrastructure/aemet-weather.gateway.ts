@@ -1,5 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
-import { CacheService } from '@oppenheimer/backend-cache';
+import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import { UpstreamLimiter, upstreamRateLimitOf } from '@oppenheimer/backend-core';
 import { BotErrors } from '../../bots/domain/bots.errors';
 import {
@@ -108,7 +108,9 @@ export class AemetWeatherGateway implements WeatherForecastPort<WeatherPlace> {
   /** A feed's text, from the cache or AEMET. A rate limit is thrown; any other failure is an error. */
   private read(url: string, ttlSeconds: number, signal: AbortSignal): Promise<string> {
     const load = () => this.fetchText(url, signal);
-    return this.cache ? this.cache.getOrSet(`weather:aemet:${url}`, ttlSeconds, load) : load();
+    return this.cache
+      ? this.cache.getOrSet(cacheKey<string>('weather:aemet', url), ttlSeconds, load)
+      : load();
   }
 
   private async fetchText(url: string, signal: AbortSignal): Promise<string> {

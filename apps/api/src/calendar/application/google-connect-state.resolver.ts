@@ -1,15 +1,22 @@
-import { randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { CacheService } from '@oppenheimer/backend-cache';
+import {
+  type CacheKey,
+  CacheService,
+  cacheKey,
+  issueSingleUseTicket,
+} from '@oppenheimer/backend-cache';
 import { CalendarGoogleStateRejectedError } from './calendar-errors.factory';
 
-const STATE_PREFIX = 'calendar:google-state:';
 /** Long enough to read Google's consent screen; single use is the real control. */
 const STATE_TTL_SECONDS = 900;
 
 interface ConnectState {
   userId: string;
   organizationId: string;
+}
+
+function stateKey(state: string): CacheKey<ConnectState> {
+  return cacheKey('calendar:google-state', state);
 }
 
 /**
@@ -23,18 +30,18 @@ export class GoogleConnectStateResolver {
   constructor(private readonly cache: CacheService) {}
 
   async mint(userId: string, organizationId: string): Promise<{ state: string; expiresAt: Date }> {
-    const state = randomBytes(32).toString('base64url');
-    const stored = await this.cache.setIfAbsent<ConnectState>(
-      `${STATE_PREFIX}${state}`,
+    const issued = await issueSingleUseTicket(
+      this.cache,
+      stateKey,
       { userId, organizationId },
       STATE_TTL_SECONDS,
     );
-    if (!stored) throw new CalendarGoogleStateRejectedError();
-    return { state, expiresAt: new Date(Date.now() + STATE_TTL_SECONDS * 1000) };
+    if (!issued) throw new CalendarGoogleStateRejectedError();
+    return { state: issued.ticket, expiresAt: issued.expiresAt };
   }
 
   async redeem(state: string, userId: string, organizationId: string): Promise<void> {
-    const claim = await this.cache.take<ConnectState>(`${STATE_PREFIX}${state}`);
+    const claim = await this.cache.take(stateKey(state));
     if (!claim || claim.userId !== userId || claim.organizationId !== organizationId) {
       throw new CalendarGoogleStateRejectedError();
     }

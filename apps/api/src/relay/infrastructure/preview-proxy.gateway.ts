@@ -20,10 +20,7 @@ import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-eva
 import { FLAG_EVALUATOR } from '../../feature-flags/feature-flags.di-tokens';
 import type { LinkRegistryPort, RunnerLink } from '../../links/application/link-registry.port';
 import { LINK_REGISTRY } from '../../links/links.di-tokens';
-import {
-  ATTACH_TICKET_PREFIX,
-  type AttachTicket,
-} from '../../sessions/application/session-lookup.port';
+import { type AttachTicket, attachTicketKey } from '../../sessions/application/session-lookup.port';
 import {
   PREVIEW_ENTER_PATH,
   type PreviewAddress,
@@ -270,12 +267,9 @@ export class PreviewProxyGateway implements OnApplicationBootstrap, OnApplicatio
     address: PreviewAddress,
   ): Promise<void> {
     const ticket = url.searchParams.get('ticket');
-    const claim = ticket
-      ? await this.cache.take<AttachTicket>(`${ATTACH_TICKET_PREFIX}${ticket}`)
-      : null;
+    const claim = ticket ? await this.cache.take(attachTicketKey(ticket)) : null;
     if (
-      !claim ||
-      claim.target !== 'preview' ||
+      claim?.target !== 'preview' ||
       claim.sessionId !== address.sessionId ||
       claim.port !== address.port
     ) {

@@ -55,11 +55,16 @@ function installation(githubInstallationId = 45678901): GithubInstallationEntity
 function fakeCache() {
   const store = new Map<string, string>();
   const redis = {
-    get: vi.fn(async (key: string) => store.get(key) ?? null),
-    set: vi.fn(async (key: string, value: string, ..._expiry: unknown[]) => {
-      store.set(key, value);
-      return 'OK';
-    }),
+    mget: vi.fn(async (...keys: string[]) => keys.map((key) => store.get(key) ?? null)),
+    /** The store of a loaded value, unless the key's invalidation stamp moved since the read. */
+    eval: vi.fn(
+      async (_script: string, _keys: number, key: string, stampKey: string, ...args: unknown[]) => {
+        const [value, , stamp] = args;
+        if ((store.get(stampKey) ?? '') !== stamp) return 0;
+        store.set(key, value as string);
+        return 1;
+      },
+    ),
   };
   return { cache: new RedisCacheService(redis as unknown as Redis), redis };
 }
@@ -134,10 +139,11 @@ describe('list installation repositories', () => {
       [45678901],
       [99999999],
     ]);
-    for (const call of subject.redis.set.mock.calls) {
-      expect(call.slice(2)).toEqual(['EX', 60]);
-    }
-    expect(subject.redis.set).toHaveBeenCalledTimes(2);
+    const stored = subject.redis.eval.mock.calls.map(([, , key, , , ttl]) => ({ key, ttl }));
+    expect(stored).toEqual([
+      { key: `cache:github:repositories:${connected.id}`, ttl: 60 },
+      { key: `cache:github:repositories:${other.id}`, ttl: 60 },
+    ]);
   });
 
   it('re-reads the installation under the caller’s scope every time', async () => {
