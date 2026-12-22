@@ -4,7 +4,7 @@ sidebar_position: 2
 
 # Backend Packages
 
-The backend is split into reusable packages under `packages/backend/`. Each follows a **pluggable service pattern**: an abstract class defines the interface, concrete implementations provide behavior, and a `@Global` DynamicModule with a factory reads config to select the active implementation at runtime.
+The backend is split into reusable packages under `packages/backend/`. There are two kinds. Some are libraries (`core`, `ddd`, `authz`…): they export building blocks. The others (`email`, `storage`, `cache`, `llm`) follow a **pluggable service pattern**: an abstract class defines the interface, concrete implementations provide behavior, and a `@Global` DynamicModule with a factory reads config to select the active implementation at runtime.
 
 ## `@oppenheimer/backend-core`
 
@@ -94,6 +94,8 @@ the rate limiter's `throttle:*` in the same database.
 | `getOrSet`    | `getOrSet<T>(key: string, ttlSeconds: number, load: () => Promise<T>): Promise<T>` |
 | `setIfAbsent` | `setIfAbsent<T>(key: string, value: T, ttlSeconds: number): Promise<boolean>` |
 | `take`        | `take<T>(key: string): Promise<T \| undefined>`                               |
+| `setMax`      | `setMax(key: string, value: number, ttlSeconds: number): Promise<number>`     |
+| `incrementBy` | `incrementBy(key: string, by: number, ttlSeconds: number): Promise<number>`   |
 
 `getOrSet` is single-flight per process: concurrent callers for one key share
 one `load`. There is no flush: the database also holds queued jobs and
@@ -139,12 +141,15 @@ File storage abstraction with local filesystem and S3 implementations.
 | Method   | Signature                                                              |
 | -------- | ---------------------------------------------------------------------- |
 | `upload` | `upload(file: Buffer, key: string, mimeType: string): Promise<string>` |
+| `download` | `download(key: string): Promise<Buffer>`                             |
 | `delete` | `delete(key: string): Promise<void>`                                   |
 | `getUrl` | `getUrl(key: string, expiresIn?: number): Promise<string>`             |
 
 `upload` resolves to the key on every back-end. Persist the key, never a URL,
 and resolve it with `getUrl` when responding: S3 signs the URL for `expiresIn`
-seconds, the local back-end serves `<publicUrl>/uploads/<key>`.
+seconds, the local back-end answers `<publicUrl>/uploads/<key>`. The API serves only
+`avatars/` there; any other local file is read with `download` behind a
+guarded route.
 
 Set `STORAGE_PROVIDER` to `local` or `s3`.
 

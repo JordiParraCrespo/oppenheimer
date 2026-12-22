@@ -5,9 +5,10 @@ title: Error reference
 
 # Error reference
 
-Every non-2xx response from the Oppenheimer API is an **RFC 7807 problem document**
+Every error the Oppenheimer API answers with is an **RFC 7807 problem document**
 ([Problem Details for HTTP APIs](https://datatracker.ietf.org/doc/html/rfc7807))
-served as `application/problem+json`:
+served as `application/problem+json`. The one exception is `GET /ready`, whose
+`503` is the readiness report itself:
 
 ```json
 {
@@ -41,7 +42,7 @@ Individual errors may add further extension members (for example
 as an error.
 
 An unexpected `5xx` never carries an internal message — the status is preserved
-(a readiness failure still answers `503`) but the `detail` always reads
+but the `detail` always reads
 `"An unexpected error occurred. Quote the correlation id when reporting it."`
 The specifics are in the server log, keyed by `correlationId`. Catalog errors
 that are themselves `5xx` (e.g. `HOSTS_004`) keep their curated title, since
