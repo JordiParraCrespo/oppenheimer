@@ -27,7 +27,7 @@ const STATE_NONCE = /^[A-Za-z0-9_-]{16,128}$/;
  *   refuses to post rather than letting the API say so.
  */
 export const githubCallbackSearchSchema = z.object({
-  installation_id: z.coerce.number().int().positive().optional().catch(undefined),
+  installation_id: z.coerce.number<number>().int().positive().optional().catch(undefined),
   code: searchText,
   setup_action: searchText,
   state: z.string().regex(STATE_NONCE).optional().catch(undefined),

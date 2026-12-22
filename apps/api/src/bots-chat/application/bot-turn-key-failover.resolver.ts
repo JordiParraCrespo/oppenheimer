@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { BotEngine, BotEngineEvent, BotSteering } from '@oppenheimer/backend-agents';
+import { loggedError } from '@oppenheimer/backend-core';
 import { MODEL_PROVIDER_KEYS_MAX } from '@oppenheimer/shared';
 import type {
   TurnCredential,
@@ -101,7 +102,7 @@ export class BotTurnKeyFailoverResolver {
       this.logger.warn({
         message: "Could not clear a provider key's spent mark",
         turnId: turn.id,
-        error: error instanceof Error ? error.message : String(error),
+        error: loggedError(error),
       });
     }
   }

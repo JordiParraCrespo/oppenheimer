@@ -1,7 +1,12 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { AppError, type RefusalReader, UpstreamLimiter } from '@oppenheimer/backend-core';
+import {
+  AppError,
+  loggedStack,
+  type RefusalReader,
+  UpstreamLimiter,
+} from '@oppenheimer/backend-core';
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
 import {
   GithubRateLimitedError,
@@ -136,7 +141,7 @@ export class GithubHttp {
       // never a 4xx no matter what the call site expected.
       this.logger.warn(
         { message: 'GitHub could not be reached', url: pathOf(url) },
-        error instanceof Error ? error.stack : String(error),
+        loggedStack(error),
       );
       throw new GithubUpstreamFailedError({
         detail: 'GitHub could not be reached.',
@@ -157,7 +162,7 @@ export class GithubHttp {
           .catch((error: unknown) =>
             this.logger.warn(
               { message: 'A refused GitHub credential could not be marked', url: pathOf(url) },
-              error instanceof Error ? error.stack : String(error),
+              loggedStack(error),
             ),
           );
       }

@@ -101,9 +101,14 @@ describe('RedisAuthFailureLimiter', () => {
   });
 
   it('fails open when Redis cannot answer', async () => {
+    const warn = vi.mocked(Logger.prototype.warn);
+    warn.mockClear();
     redis.multiChain.exec.mockRejectedValue(new Error('Connection is closed'));
 
     await expect(limiter.retryAfter('6.6.6.6', 'cred:abc')).resolves.toBe(0);
+    expect(warn.mock.calls).toStrictEqual([
+      [{ message: 'Auth failure budget unavailable; allowing', error: 'Connection is closed' }],
+    ]);
   });
 
   it('writes a voucher once per refresh interval, not once per request', () => {
@@ -113,5 +118,19 @@ describe('RedisAuthFailureLimiter', () => {
 
     expect(redis.client.set).toHaveBeenCalledTimes(2);
     expect(redis.client.set).toHaveBeenCalledWith('throttle:auth-ok:cred:abc', '1', 'EX', 600);
+  });
+
+  it('warns once when it cannot count a refusal, never with the caller’s address', async () => {
+    const warn = vi.mocked(Logger.prototype.warn);
+    warn.mockClear();
+    vi.spyOn(storage, 'increment').mockRejectedValue(new Error('redis down'));
+
+    limiter.recordFailure('6.6.6.6');
+
+    await vi.waitFor(() =>
+      expect(warn.mock.calls).toStrictEqual([
+        [{ message: 'Auth failure not counted', error: 'redis down' }],
+      ]),
+    );
   });
 });

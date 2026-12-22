@@ -6,7 +6,7 @@ import {
   HOST_EXEC_MAX_ARG_LENGTH,
   HOST_EXEC_MAX_ARGS,
 } from '@oppenheimer/shared/protocol';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import type { HostExecOutcome } from '../../sessions/application/host-exec.port';
 import { RunHostCommandCommand } from '../../sessions/commands/run-host-command/run-host-command.command';
 import { promptText } from '../domain/bot-prompt-text.policy';

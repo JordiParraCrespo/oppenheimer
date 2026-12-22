@@ -17,6 +17,7 @@ wired into the API.
 | `namedCatalogErrors`                                      | A named class for every entry of a catalog, and `raise` for one chosen at run time |
 | `appErrorOf`, `AppErrorSource`                            | The error of a named class or a bare entry, for a helper that raises for its caller |
 | `AllExceptionsFilter`                                     | Global filter rendering every exception as an RFC 7807 problem document, and reporting every 5xx (`@oppenheimer/backend-error-reporting`) |
+| `loggedError`, `loggedStack`                               | What a log says of a caught error: capped, and without what a database or a model provider quoted. An error answers for its own text with `logText()` |
 | `ProblemDetails`, `InvalidParam`                          | The problem-document contract the filter renders                        |
 | `ProblemDetailsDto`, `ApiProblemResponse`                 | Swagger model + decorator for documenting failures                      |
 | `SanitizePipe`, `KeepsMarkup`                             | Input sanitization pipe; `@KeepsMarkup()` on a request DTO whose body carries code or transcript text keeps it as sent |

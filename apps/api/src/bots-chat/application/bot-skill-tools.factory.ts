@@ -7,7 +7,7 @@ import {
   BOT_SKILL_NAME_PATTERN,
   BOT_SKILLS_MAX,
 } from '@oppenheimer/shared';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { BOT_SKILL_REPOSITORY } from '../../bots/bots.di-tokens';
 import { CreateBotSkillCommand } from '../../bots/commands/create-bot-skill/create-bot-skill.command';
 import { DeleteBotSkillCommand } from '../../bots/commands/delete-bot-skill/delete-bot-skill.command';

@@ -4,7 +4,7 @@ import {
   BOT_GOAL_OBJECTIVE_MAX,
   BOT_GOAL_TOKEN_BUDGET_MIN,
 } from '@oppenheimer/shared';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { BotGoalMapper } from '../bot-goal.mapper';
 import { BOT_GOAL_REPOSITORY } from '../bots-chat.di-tokens';
 import type { BotGoalRepositoryPort } from '../database/bot-goal.repository.port';

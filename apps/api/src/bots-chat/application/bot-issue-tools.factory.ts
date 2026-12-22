@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { REVIEW_COMMENT_MAX } from '@oppenheimer/shared';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { AddIssueCommentCommand } from '../../github/commands/add-issue-comment/add-issue-comment.command';
 import {
   type CreatedIssue,

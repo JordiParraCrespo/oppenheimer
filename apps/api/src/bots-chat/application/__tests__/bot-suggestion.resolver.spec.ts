@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { type BotTurnRequest, FakeBotEngine } from '@oppenheimer/backend-agents';
 import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
 import { botUsageRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
@@ -86,5 +87,14 @@ describe('BotSuggestionResolver', () => {
     const { suggest, cache } = setup({ fails: true });
     await expect(suggest()).resolves.toBeNull();
     await expect(cache.get(KEY)).resolves.toBeUndefined();
+  });
+
+  it('warns once with the bot and the kind of the failure, never the provider’s words', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    await setup({ fails: true }).suggest();
+    expect(warn.mock.calls).toStrictEqual([
+      [{ message: 'No suggestion for the composer', botId: 'bot-1', reason: 'unnamed' }],
+    ]);
+    warn.mockRestore();
   });
 });

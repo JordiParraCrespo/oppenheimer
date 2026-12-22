@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { loggedError } from '@oppenheimer/backend-core';
 import type { BotPermission } from '@oppenheimer/shared';
 import {
   type SpokenAudio,
@@ -86,7 +87,7 @@ export class BotVoiceReplyResolver {
       this.logger.warn({
         message: 'A voice reply could not be spoken; it goes as text',
         botId: turn.botId,
-        error: error instanceof Error ? error.message : String(error),
+        error: loggedError(error),
       });
       return { text: choice.text, voice: null };
     }

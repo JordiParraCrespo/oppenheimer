@@ -1,6 +1,6 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { UpstreamLimiter, upstreamRateLimitOf } from '@oppenheimer/backend-core';
+import { loggedError, UpstreamLimiter, upstreamRateLimitOf } from '@oppenheimer/backend-core';
 import { BotsChatWeatherRateLimitedError } from '../application/bots-chat-errors.factory';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import type { WeatherWarnings } from '../domain/weather-forecast.policy';
@@ -149,7 +149,10 @@ export class WorldWeatherGateway
     if (error instanceof WorldWeatherUnreadableError || error instanceof WeatherFetchError) {
       return error.message;
     }
-    this.logger.warn({ message: 'A weather provider could not be reached', error: String(error) });
+    this.logger.warn({
+      message: 'A weather provider could not be reached',
+      error: loggedError(error),
+    });
     return promptText('weather/tools.world-unreachable');
   }
 }
