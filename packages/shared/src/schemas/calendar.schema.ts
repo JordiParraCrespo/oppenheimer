@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { uuidSchema } from './scalars.js';
 import { calendarDateSchema, timeOfDaySchema } from './task.schema.js';
 
 /**
@@ -95,14 +96,14 @@ export const GOOGLE_CALENDAR_ACCOUNTS_MAX = 5;
  * `connectionId`, reconnect that one (Google's account chooser opens on it).
  */
 export const startGoogleCalendarConnectionSchema = z.object({
-  connectionId: z.string().uuid().optional(),
+  connectionId: uuidSchema.optional(),
 });
 
 export type StartGoogleCalendarConnectionDto = z.infer<typeof startGoogleCalendarConnectionSchema>;
 
 /** One of the caller's Google accounts, as the sidebar lists it. */
 export const googleCalendarConnectionSchema = z.object({
-  id: z.string().uuid(),
+  id: uuidSchema,
   accountEmail: z.string(),
   status: z.enum(['active', 'revoked']),
   colorIndex: z

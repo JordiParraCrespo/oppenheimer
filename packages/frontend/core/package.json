@@ -59,7 +59,7 @@
     "@tanstack/query-core": "^5.102.8",
     "inversify": "^8.2.3",
     "reflect-metadata": "^0.2.2",
-    "zod": "^3.25.76",
+    "zod": "^4.6.5",
     "zustand": "^5.0.14"
   },
   "devDependencies": {

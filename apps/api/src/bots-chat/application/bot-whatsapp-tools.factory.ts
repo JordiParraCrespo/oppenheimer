@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { WHATSAPP_RETENTION_DAYS } from '@oppenheimer/shared';
+import { rfc3339InstantSchema, WHATSAPP_RETENTION_DAYS } from '@oppenheimer/shared';
 import { WHATSAPP_TEXT_MAX_CHARS } from '@oppenheimer/shared/protocol';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import {
   type SpokenAudio,
   SynthesizeSpeechCommand,
@@ -182,8 +182,7 @@ export class BotWhatsappToolsFactory implements BotToolArea {
         account: account.optional(),
         chat,
         limit: whatsappLimit(WHATSAPP_READ_LIMIT_MAX, WHATSAPP_READ_LIMIT_DEFAULT),
-        before: z.iso
-          .datetime({ offset: true })
+        before: rfc3339InstantSchema
           .optional()
           .describe(promptText('whatsapp/tools.read-whatsapp-chat-before')),
       }),

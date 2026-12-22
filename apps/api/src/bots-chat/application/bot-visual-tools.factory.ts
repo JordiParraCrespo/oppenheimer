@@ -5,7 +5,7 @@ import {
   VISUAL_BLOCKS_MAX,
   VISUAL_SERIES_MAX,
 } from '@oppenheimer/shared';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-evaluator.port';
 import { FLAG_EVALUATOR } from '../../feature-flags/feature-flags.di-tokens';
 import { NOT_ON_A_GITHUB_ASK } from '../domain/bot-github-ask.policy';

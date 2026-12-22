@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { guideIndexText, guidePageText } from '../domain/bot-guide.policy';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import { type BotToolArea, type BotToolDefinition, defineBotTool } from './bot-tool.factory';

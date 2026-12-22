@@ -34,7 +34,7 @@ served as `application/problem+json`:
 | `code`          | extension | Machine-readable catalog code (`USER_001`). This is what clients should branch on.                                                  |
 | `correlationId` | extension | Quote it in a bug report — it ties the response to the server-side log entry.                                                       |
 | `timestamp`     | extension | When the problem was produced (ISO 8601).                                                                                           |
-| `invalidParams` | extension | Per-field validation failures: `[{ "name": "email", "reason": "Invalid email" }]`.                                                  |
+| `invalidParams` | extension | Per-field validation failures: `[{ "name": "email", "reason": "Invalid email address" }]`.                                                  |
 
 Individual errors may add further extension members (for example
 `missingScopes` on `TOKEN_005`). Unknown members should be ignored, not treated
@@ -63,7 +63,7 @@ the endpoint's Zod schema. Every rejected field is listed in `invalidParams`:
   "detail": "The request body or query string did not match the expected schema.",
   "code": "VALIDATION_FAILED",
   "invalidParams": [
-    { "name": "email", "reason": "Invalid email" },
+    { "name": "email", "reason": "Invalid email address" },
     { "name": "scopes.0", "reason": "Invalid scope" }
   ]
 }

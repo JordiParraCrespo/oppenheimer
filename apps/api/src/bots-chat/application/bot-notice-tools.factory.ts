@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { BOT_ATTENDED_ORIGINS, BOT_NOTICE_TEXT_MAX } from '@oppenheimer/shared';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { BOT_NOTICE_REPOSITORY } from '../bots-chat.di-tokens';
 import type { BotNoticeRepositoryPort } from '../database/bot-notice.repository.port';
 import { BotNoticeEntity } from '../domain/bot-notice.entity';

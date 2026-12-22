@@ -37,10 +37,8 @@ const outputPath = join(
 
 /** Each block type's fields that are not optional, but `type`, read off its object schema. */
 function requiredFields() {
-  const object = visualSchema._def.schema ?? visualSchema;
-  const blocks = object.shape.blocks._def.type;
   const required = {};
-  for (const option of blocks.options) {
+  for (const option of visualSchema.shape.blocks.element.options) {
     const type = option.shape.type.value;
     required[type] = Object.entries(option.shape)
       .filter(([name, field]) => name !== 'type' && !field.isOptional())

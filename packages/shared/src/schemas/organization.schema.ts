@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ORGANIZATION_ROLES } from '../constants/index.js';
+import { absoluteUrlSchema, uuidSchema } from './scalars.js';
 
 /**
  * Request contracts for the organization, member, invitation and workspace
@@ -25,7 +26,7 @@ export const createOrganizationSchema = z.object({
     // rather than from English pinned here.
     .regex(/^[a-z0-9-]+$/)
     .optional(),
-  logo: z.string().url().optional(),
+  logo: absoluteUrlSchema.optional(),
 });
 
 export const updateOrganizationSchema = z.object({
@@ -41,7 +42,7 @@ export const updateOrganizationSchema = z.object({
    * was set once — omitting the key means "leave it alone", which is a
    * different intent and cannot express removal.
    */
-  logo: z.string().url().nullable().optional(),
+  logo: absoluteUrlSchema.nullable().optional(),
 });
 
 export const checkSlugSchema = z.object({
@@ -71,16 +72,16 @@ export const listMembersSchema = z.object({
    * value, which is what `URLSearchParams` produces for one selected option.
    */
   roleIds: z
-    .union([z.string().uuid(), z.array(z.string().uuid())])
-    .optional()
-    .transform((value) => (value === undefined ? undefined : [value].flat())),
+    .union([uuidSchema, z.array(uuidSchema)])
+    .transform((value) => [value].flat())
+    .optional(),
 });
 
 /** Invite a member to an organization (optionally scoped to a team/workspace). */
 export const inviteMemberSchema = z.object({
   email: z.string().email(),
   role: organizationRole.default(ORGANIZATION_ROLES.MEMBER),
-  teamId: z.string().uuid().optional(),
+  teamId: uuidSchema.optional(),
 });
 
 export const inviteMembersFormSchema = z.object({
@@ -99,9 +100,9 @@ export const inviteMembersFormSchema = z.object({
 
 /** Directly add an existing user as a member (server-side add, no invitation). */
 export const addMemberSchema = z.object({
-  userId: z.string().uuid(),
+  userId: uuidSchema,
   role: organizationRole.default(ORGANIZATION_ROLES.MEMBER),
-  teamId: z.string().uuid().optional(),
+  teamId: uuidSchema.optional(),
 });
 
 /** Change a member's organization role (member id is a path parameter). */
@@ -112,7 +113,7 @@ export const updateMemberRoleSchema = z.object({
 /** Create a workspace (Better Auth team) inside an organization. */
 export const createWorkspaceSchema = z.object({
   name: z.string().min(1).max(100),
-  organizationId: z.string().uuid().optional(),
+  organizationId: uuidSchema.optional(),
 });
 
 export const updateWorkspaceSchema = z.object({
@@ -121,7 +122,7 @@ export const updateWorkspaceSchema = z.object({
 
 /** Add a user to a workspace (user id in the body, team id in the path). */
 export const addWorkspaceMemberSchema = z.object({
-  userId: z.string().uuid(),
+  userId: uuidSchema,
 });
 
 export type CreateOrganizationDto = z.infer<typeof createOrganizationSchema>;

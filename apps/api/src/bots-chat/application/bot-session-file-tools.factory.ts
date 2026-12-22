@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import type { BotAttachment } from '@oppenheimer/shared';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import {
   FindSessionSharedPreviewQuery,
   type SessionSharedPreviewRead,

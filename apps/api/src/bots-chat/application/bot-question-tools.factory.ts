@@ -9,7 +9,7 @@ import {
   BOT_QUESTIONS_MAX,
   botQuestionsSchema,
 } from '@oppenheimer/shared';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { BOT_QUESTION_REPOSITORY, BOT_STREAM } from '../bots-chat.di-tokens';
 import type { BotQuestionRepositoryPort } from '../database/bot-question.repository.port';
 import { promptText } from '../domain/bot-prompt-text.policy';
