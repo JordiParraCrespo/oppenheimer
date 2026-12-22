@@ -9,7 +9,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ExceptionBase, RequestContextService } from '@oppenheimer/backend-ddd';
+import { ExceptionBase, loggedStack, RequestContextService } from '@oppenheimer/backend-ddd';
 import { ErrorReporter } from '@oppenheimer/backend-error-reporting';
 import type { Request, Response } from 'express';
 import { ZodValidationException } from 'nestjs-zod';
@@ -188,16 +188,30 @@ export class AllExceptionsFilter implements ExceptionFilter {
 /** How many causes of an error are logged under it. */
 const CAUSES_LOGGED = 3;
 
-/** An error's stack with its causes' under it: a dependency's failure says what it was only there. */
+/**
+ * An error's stack with its causes' under it: a dependency's failure says what
+ * it was only there. Each is bounded and kept free of quoted data by
+ * `loggedStack`, and a cause already logged ends the list.
+ */
 function stackOf(exception: unknown): string {
-  if (!(exception instanceof Error)) return String(exception);
-  const stacks = [exception.stack ?? String(exception)];
-  let { cause } = exception;
-  while (cause instanceof Error && stacks.length <= CAUSES_LOGGED) {
-    stacks.push(`Caused by: ${cause.stack ?? String(cause)}`);
-    ({ cause } = cause);
+  const logged = new Set<unknown>([exception]);
+  const stacks = [loggedStack(exception)];
+  let cause = causeOf(exception);
+  while (cause && !logged.has(cause) && logged.size <= CAUSES_LOGGED) {
+    logged.add(cause);
+    stacks.push(`Caused by: ${loggedStack(cause)}`);
+    cause = causeOf(cause);
   }
   return stacks.join('\n');
+}
+
+/** The error `error` was raised from, or null, also when reading it throws: the request is not answered yet. */
+function causeOf(error: unknown): Error | null {
+  try {
+    return error instanceof Error && error.cause instanceof Error ? error.cause : null;
+  } catch {
+    return null;
+  }
 }
 
 /**

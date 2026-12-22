@@ -35,6 +35,7 @@ src/
 │   └── keyset-cursor.ts        # keysetCursorOf(allowed, label, { key? }): every keyset list's `{ s, k, i }` cursor, uuid id, key and scope checked, its 400s
 ├── request-context.service.ts  # request-scoped context
 ├── exceptions.ts               # domain exceptions
+├── logged-error.ts             # loggedError, loggedStack: what a log line says of a caught value, bounded and without the data a message quotes
 ├── guard.ts                    # invariant guards
 └── utils.ts
 ```

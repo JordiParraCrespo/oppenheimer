@@ -287,8 +287,50 @@ describe('AllExceptionsFilter', () => {
     expect(stack).toContain('The vendor did not answer');
     expect(stack).toContain('Caused by: Error: terminated');
     expect(stack).toContain('Caused by: Error: socket closed');
-    expect(stack.split('Caused by:')).toHaveLength(4);
+    // `looped` is its own cause, and is logged once.
+    expect(stack.split('Caused by:')).toHaveLength(3);
     expect(JSON.stringify(problem())).not.toMatch(/terminated|socket closed/);
+  });
+
+  // What breaks this: a cause logged as thrown, where Postgres quotes the value it refused.
+  it('keeps what a cause quotes out of the log, and bounds a chain of any size', () => {
+    const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const refused = Object.assign(new Error('invalid input syntax for type uuid: "PRIVATE"'), {
+      code: '22P02',
+      severity: 'ERROR',
+    });
+    const huge = () => new Error('x'.repeat(200_000));
+    const definition = { code: 'VENDOR_001', message: 'The vendor failed', httpStatus: 502 };
+    const chain = [huge(), huge(), huge(), huge(), new Error('too deep')];
+    chain.slice(1).forEach((cause, index) => {
+      chain[index].cause = cause;
+    });
+    const wrapper = new Error(`could not save: ${refused.message}`, { cause: refused });
+    handle(new AppError(definition, { cause: wrapper }));
+    handle(refused);
+    handle(new AppError(definition, { cause: chain[0] }));
+
+    const stacks = logged.mock.calls.map(([, stack]) => String(stack));
+    logged.mockRestore();
+    expect(stacks).toHaveLength(3);
+    expect(stacks.join()).not.toContain('PRIVATE');
+    expect(stacks[0]).toContain('Caused by: Error: database error 22P02');
+    expect(stacks[1]).toContain('database error 22P02');
+    expect(stacks[2].length).toBeLessThan(40_000);
+    expect(stacks[2].split('Caused by:')).toHaveLength(4);
+    expect(stacks[2]).not.toContain('too deep');
+  });
+
+  it('answers the request though reading the cause throws', () => {
+    const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const broken = Object.defineProperty(new Error('boom'), 'cause', {
+      get: () => {
+        throw new Error('again');
+      },
+    });
+    const { problem } = handle(broken);
+    logged.mockRestore();
+    expect(problem().status).toBe(500);
   });
 
   it('points type URIs at the configured error reference', () => {

@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest';
+import { boundLogText, loggedError, loggedStack } from '../logged-error';
+
+const PRIVATE = 'payroll for Ana';
+
+/** What `pg` raises, and TypeORM wraps with the same fields. */
+function databaseError(code: string, message: string): Error {
+  return Object.assign(new Error(message), {
+    name: 'QueryFailedError',
+    code,
+    severity: 'ERROR',
+  });
+}
+
+class ProviderError extends Error {
+  logText(): string {
+    return 'http 400';
+  }
+}
+
+describe('loggedError', () => {
+  it('keeps an ordinary fault its message, and anything thrown as a string', () => {
+    expect(loggedError(new TypeError('boom'))).toBe('boom');
+    expect(loggedError('plain')).toBe('plain');
+    expect(loggedError(undefined)).toBe('undefined');
+  });
+
+  it.each([
+    ['a cast error', databaseError('22P02', `invalid input syntax for type uuid: "${PRIVATE}"`)],
+    ['a raised exception', databaseError('P0001', `refused ${PRIVATE}`)],
+    ['a provider answer', new ProviderError(`400: <prompt>${PRIVATE}</prompt>`)],
+    ['text that is not JSON', jsonFault(PRIVATE)],
+    ['a wrapper repeating a database error', wrapped(databaseError('22P02', `bad "${PRIVATE}"`))],
+    [
+      'a wrapper cutting a long database error',
+      wrapped(databaseError('22P02', `bad "${PRIVATE}" ${'x'.repeat(900)}`), 500),
+    ],
+    ['a wrapper repeating a provider answer', wrapped(new ProviderError(`400: ${PRIVATE}`))],
+  ])('keeps what %s quotes out of the message and the stack', (_name, error) => {
+    expect(error.message).toContain(PRIVATE);
+    expect(loggedError(error)).not.toContain(PRIVATE);
+    expect(loggedStack(error)).not.toContain(PRIVATE);
+    expect(loggedStack(error)).toMatch(/\n\s+at /);
+  });
+
+  it('names a database error by its SQLSTATE, and keeps a message that quotes no value', () => {
+    expect(loggedError(databaseError('22P02', 'x'))).toBe('database error 22P02');
+    const missing = 'relation "host" does not exist';
+    expect(loggedError(databaseError('42P01', missing))).toBe(missing);
+  });
+
+  it('reads a Node code of five letters as no SQLSTATE', () => {
+    expect(loggedError(Object.assign(new Error('write EPIPE'), { code: 'EPIPE' }))).toBe(
+      'write EPIPE',
+    );
+  });
+
+  it('names a fault with no message by its code: a connection refused on every address', () => {
+    const refused = Object.assign(new AggregateError([]), { code: 'ECONNREFUSED' });
+    expect(loggedError(refused)).toBe('ECONNREFUSED');
+    expect(loggedStack(refused)).toMatch(/^AggregateError: ECONNREFUSED\n\s+at /);
+    expect(loggedError(new AggregateError([]))).toBe('AggregateError');
+  });
+
+  it('answers for a fault it cannot read, rather than throw over it', () => {
+    const broken = Object.assign(new Error('boom'), {
+      logText: () => {
+        throw new Error('again');
+      },
+    });
+    expect(loggedError(broken)).toBe('unreadable error');
+    const unreadable = Object.defineProperty(new Error('boom'), 'message', {
+      get: () => {
+        throw new Error('again');
+      },
+    });
+    for (const thrown of [unreadable, Object.create(null)]) {
+      expect(loggedError(thrown)).toBe('unreadable error');
+      expect(loggedStack(thrown)).toBe('unreadable error');
+    }
+  });
+
+  it('keeps a wrapper its own words when what it wraps needed no cleaning', () => {
+    expect(loggedError(wrapped(new Error('disk full')))).toBe('could not save: disk full');
+  });
+
+  it('reads an error that is its own cause, directly or through another', () => {
+    const own = new Error('socket closed');
+    own.cause = own;
+    const outer = new Error('could not save: bad');
+    outer.cause = Object.assign(new Error('bad'), { cause: outer });
+    expect(loggedError(own)).toBe('socket closed');
+    expect(loggedError(outer)).toBe('could not save: bad');
+    expect(loggedStack(own)).toMatch(/^Error: socket closed\n\s+at /);
+  });
+
+  it('bounds the message and the stack of a fault of any size', () => {
+    const error = new Error('x'.repeat(1_000_000));
+    expect(loggedError(error)).toHaveLength(500);
+    expect(loggedStack(error).length).toBeLessThanOrEqual(8_000);
+    expect(loggedStack(error)).toMatch(/\n\s+at /);
+  });
+});
+
+describe('loggedStack', () => {
+  it('is the stack as thrown for an ordinary fault', () => {
+    const error = new Error('boom');
+    expect(loggedStack(error)).toBe(error.stack);
+  });
+
+  it('drops a stack that does not hold the message as thrown, rather than guess where it ends', () => {
+    const error = databaseError('22P02', 'first');
+    error.message = `rewritten ${PRIVATE}`;
+    error.stack = `Error: other ${PRIVATE}\n    at somewhere`;
+    expect(loggedStack(error)).toBe('QueryFailedError: database error 22P02');
+  });
+});
+
+describe('boundLogText', () => {
+  it('never cuts through a surrogate pair', () => {
+    expect(boundLogText('ab😀cd', 4)).toBe('ab…');
+  });
+});
+
+function wrapped(cause: Error, max = Number.POSITIVE_INFINITY): Error {
+  return new Error(`could not save: ${cause.message.slice(0, max)}`, { cause });
+}
+
+function jsonFault(text: string): Error {
+  try {
+    JSON.parse(text);
+  } catch (error) {
+    return error as Error;
+  }
+  throw new Error('parsed');
+}

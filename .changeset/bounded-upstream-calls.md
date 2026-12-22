@@ -1,5 +1,6 @@
 ---
 "@oppenheimer/backend-core": minor
+"@oppenheimer/backend-ddd": minor
 "@oppenheimer/api": patch
 "@oppenheimer/backend-llm": patch
 ---
@@ -16,6 +17,7 @@ bounded too, and a dropped connection reads as `network`.
 A cloud session's launch whose answer was lost is retried under the same agent
 id and picks up the agent Cursor already started, where each retry used to
 start another one. What cut an answer off is kept as the error's cause, so the
-log says whether it was the deadline or the connection. An automation run
+log says whether it was the deadline or the connection; a logged error and its
+causes are bounded, and a value a database error quotes is left out. An automation run
 that already asked Cursor is launched again as it was then, though the
 automation was edited or moved to a host in between.
