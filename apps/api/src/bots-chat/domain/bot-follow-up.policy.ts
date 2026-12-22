@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { BotFollowUpNotify, BotFollowUpOutcome } from '@oppenheimer/shared';
+import { Duration, Time } from '@oppenheimer/shared/time';
 import {
   BOT_CHECK_BACK_HORIZON_MS,
   CHECK_BACK_KEY_PREFIX,
@@ -18,19 +19,17 @@ import {
  * first, a different condition on the same target is a row of its own.
  */
 
-const MINUTE_MS = 60_000;
-
 /**
  * How long after the check at the deadline the follow-up expires, unless
  * that check verified the condition: room for its turn to run and report.
  */
-export const BOT_FOLLOW_UP_EXPIRY_GRACE_MS = 10 * MINUTE_MS;
+export const BOT_FOLLOW_UP_EXPIRY_GRACE_MS = Duration.minutes(10).toMilliseconds();
 
 /**
  * A check due this close to the deadline, or later, is the last one: the
  * next thing due is the expiry.
  */
-const DEADLINE_SLACK_MS = MINUTE_MS;
+const DEADLINE_SLACK = Duration.minutes(1);
 
 /** The `bot-check-backs` job of a follow-up; its payload is a `FollowUpJob`, the time as ISO 8601. */
 export const FOLLOW_UP_JOB = 'check-follow-up';
@@ -70,7 +69,9 @@ export function followUpDeadline(
       kind: 'beyond_horizon';
       horizonAt: Date;
     } {
-  const horizonAt = new Date(now.getTime() + BOT_CHECK_BACK_HORIZON_MS);
+  const horizonAt = Time.fromDate(now)
+    .add(Duration.milliseconds(BOT_CHECK_BACK_HORIZON_MS))
+    .toDate();
   if (!deadline) return { kind: 'ok', deadlineAt: horizonAt };
   if (deadline.getTime() <= now.getTime()) return { kind: 'past', deadlineAt: deadline };
   if (deadline.getTime() > horizonAt.getTime()) return { kind: 'beyond_horizon', horizonAt };
@@ -89,16 +90,18 @@ export function nextFollowUpJob(
   minutes: number | null = null,
 ): FollowUpJob {
   const base = { followUpId: followUp.id, organizationId: followUp.organizationId, step: step + 1 };
-  const deadline = followUp.deadlineAt.getTime();
-  if (now.getTime() >= deadline - DEADLINE_SLACK_MS) {
+  const current = Time.fromDate(now);
+  const deadline = Time.fromDate(followUp.deadlineAt);
+  if (deadline.since(current).compareTo(DEADLINE_SLACK) <= 0) {
+    const ended = current.isAfter(deadline) ? current : deadline;
     return {
       ...base,
       kind: 'expire',
-      at: new Date(Math.max(now.getTime(), deadline) + BOT_FOLLOW_UP_EXPIRY_GRACE_MS),
+      at: ended.add(Duration.milliseconds(BOT_FOLLOW_UP_EXPIRY_GRACE_MS)).toDate(),
     };
   }
-  const gap = (minutes ?? checkBackDelayMinutes(step + 1)) * MINUTE_MS;
-  return { ...base, kind: 'look', at: new Date(Math.min(now.getTime() + gap, deadline)) };
+  const gap = Duration.minutes(minutes ?? checkBackDelayMinutes(step + 1));
+  return { ...base, kind: 'look', at: notAfter(current.add(gap), deadline) };
 }
 
 /** The first job of a follow-up made now: its first look, at the time given or the backoff's first. */
@@ -107,14 +110,18 @@ export function firstFollowUpJob(
   now: Date,
   minutes: number | null,
 ): FollowUpJob {
-  const gap = (minutes ?? checkBackDelayMinutes(0)) * MINUTE_MS;
+  const gap = Duration.minutes(minutes ?? checkBackDelayMinutes(0));
   return {
     followUpId: followUp.id,
     organizationId: followUp.organizationId,
     step: 0,
     kind: 'look',
-    at: new Date(Math.min(now.getTime() + gap, followUp.deadlineAt.getTime())),
+    at: notAfter(Time.fromDate(now).add(gap), Time.fromDate(followUp.deadlineAt)),
   };
+}
+
+function notAfter(at: Time, limit: Time): Date {
+  return (at.isAfter(limit) ? limit : at).toDate();
 }
 
 /**

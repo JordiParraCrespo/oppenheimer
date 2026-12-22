@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import type { PullRequestSyncJobsPort } from '../../application/pull-request-sync-jobs.port';
 import type { PullRequestRepositoryPort } from '../../database/pull-request.repository.port';
 import { RECONCILE_BATCH, RECONCILE_LEASE_MS } from '../../domain/pull-request-sync.policy';
@@ -26,7 +27,7 @@ export class ClaimDueReconcilesCommandHandler
   async execute({ now }: ClaimDueReconcilesCommand): Promise<number> {
     const due = await this.pulls.claimDue(
       now,
-      new Date(now.getTime() + RECONCILE_LEASE_MS),
+      Time.fromDate(now).add(Duration.milliseconds(RECONCILE_LEASE_MS)).toDate(),
       RECONCILE_BATCH,
     );
     for (const repository of due) {

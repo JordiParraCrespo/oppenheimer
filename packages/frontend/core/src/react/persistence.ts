@@ -1,5 +1,6 @@
 'use client';
 
+import { Duration } from '@oppenheimer/shared/time';
 import type { Query, QueryClient } from '@tanstack/query-core';
 import { CORE_CONFIG } from '../config';
 import { capabilitiesKeys } from './capabilities.queries';
@@ -12,7 +13,7 @@ import { authKeys } from './query-keys';
  * away. Entries older than this are dropped on restore, so a user who comes
  * back after a week never sees week-old data flash on screen.
  */
-export const QUERY_PERSIST_MAX_AGE = 24 * 60 * 60 * 1000;
+export const QUERY_PERSIST_MAX_AGE = Duration.days(1).toMilliseconds();
 
 /**
  * Features whose queries reach storage, whatever the product: the flags the

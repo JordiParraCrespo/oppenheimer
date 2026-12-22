@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import type { WorkSessionEntity } from '../../sessions/domain/work-session.entity';
 import { FindSessionQuery } from '../../sessions/queries/find-session/find-session.query';
 import {
@@ -28,15 +29,18 @@ export class BotSessionWaitResolver {
     seconds: number,
     signal: AbortSignal,
   ): Promise<string> {
-    const started = Date.now();
-    const deadline = started + seconds * 1_000;
+    const started = Time.now();
+    const deadline = started.add(Duration.seconds(seconds));
     for (;;) {
       const session = await this.queryBus.execute<FindSessionQuery, WorkSessionEntity>(
         new FindSessionQuery({ scope: context.owner, sessionId }),
       );
       const outcome = sessionWaitOutcome(waitViewOf(session));
-      const waited = Math.round((Date.now() - started) / 1_000);
-      if (outcome.settled || Date.now() + BOT_SESSION_WAIT_POLL_MS > deadline) {
+      const waited = Math.round(Time.now().since(started).toSeconds());
+      if (
+        outcome.settled ||
+        Time.now().add(Duration.milliseconds(BOT_SESSION_WAIT_POLL_MS)).isAfter(deadline)
+      ) {
         return sessionWaitAnswer(sessionId, outcome, waited);
       }
       await pause(BOT_SESSION_WAIT_POLL_MS, signal);
@@ -57,14 +61,18 @@ export class BotSessionWaitResolver {
     seconds: number,
     signal: AbortSignal,
   ): Promise<WorkSessionEntity> {
-    const deadline = Date.now() + seconds * 1_000;
+    const deadline = Time.now().add(Duration.seconds(seconds));
     for (;;) {
       const session = await this.queryBus.execute<FindSessionQuery, WorkSessionEntity>(
         new FindSessionQuery({ scope: context.owner, sessionId }),
       );
       const settled =
         cloudLinkOf(session) !== null || session.state === 'failed' || session.isResolved;
-      if (settled || Date.now() + BOT_SESSION_WAIT_POLL_MS > deadline) return session;
+      if (
+        settled ||
+        Time.now().add(Duration.milliseconds(BOT_SESSION_WAIT_POLL_MS)).isAfter(deadline)
+      )
+        return session;
       await pause(BOT_SESSION_WAIT_POLL_MS, signal);
     }
   }

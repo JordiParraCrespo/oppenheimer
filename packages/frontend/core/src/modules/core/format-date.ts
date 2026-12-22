@@ -1,6 +1,7 @@
 import { wallTimeAt } from '@oppenheimer/shared/automations';
+import { Duration } from '@oppenheimer/shared/time';
 
-const DAY = 24 * 60 * 60_000;
+const DAY = Duration.days(1).toMilliseconds();
 const pad2 = (value: number) => String(value).padStart(2, '0');
 
 /**

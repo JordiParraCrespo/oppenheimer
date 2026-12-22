@@ -1,5 +1,6 @@
 import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
 import type { IncomingHttpHeaders, OutgoingHttpHeaders } from 'node:http';
+import { Duration } from '@oppenheimer/backend-core';
 import {
   PREVIEW_COOKIE_NAMES,
   previewCookieName,
@@ -12,7 +13,7 @@ import {
  */
 
 /** How long a reader stays in a preview without opening it again from the console. */
-export const PREVIEW_COOKIE_TTL_MS = 12 * 60 * 60 * 1000;
+export const PREVIEW_COOKIE_TTL_MS = Duration.hours(12).toMilliseconds();
 
 /** What a preview's cookie says: whose reading of which session's port, until when. */
 export interface PreviewCookieClaim {
@@ -105,7 +106,7 @@ export function previewSetCookie(
     `${previewCookieName(options.secure)}=${value}`,
     'Path=/',
     'HttpOnly',
-    `Max-Age=${Math.floor(PREVIEW_COOKIE_TTL_MS / 1000)}`,
+    `Max-Age=${Math.floor(Duration.milliseconds(PREVIEW_COOKIE_TTL_MS).toSeconds())}`,
   ];
   if (options.embed && options.secure) parts.push('SameSite=None', 'Secure', 'Partitioned');
   else {
