@@ -218,6 +218,18 @@ code, keeping the upstream code as an `upstreamCode` extension. Throwing a bare
 `HttpException` here loses the code entirely — see "Structured errors" in
 `.agents/rules/nestjs-architecture.md`.
 
+## Raise a catalog entry as its named class
+
+A module raises its own `<module>.errors.ts` entries as classes built by
+`namedErrorClass` in `application/<module>-errors.factory.ts`
+(`throw new SessionNotFoundError({ detail })`,
+`requireFound(found, SessionNotFoundError)`); the three Better Auth façades
+build theirs from the whole catalog with `namedCatalogErrors`, beside the
+invoker. Another module's entry, or one picked while running, is
+`new AppError(XErrors.KEY, …)`, so a caller matches `error.code` and never a
+class from elsewhere. `src/__tests__/named-errors.spec.ts` holds this; what
+stays plain, and why, is in `apps/docs/docs/errors.md`.
+
 ## Third-party services are providers
 
 A capability more than one vendor can provide (speech, messages, a model) is
