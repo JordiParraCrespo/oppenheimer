@@ -25,25 +25,67 @@ export async function fetchWeatherBytes(
   headers: Record<string, string>,
   signal: AbortSignal | undefined,
 ): Promise<Uint8Array> {
-  const { response } = await limiter.exchange(bucket, () =>
-    fetch(url, {
+  const { response } = await limiter.exchange(bucket, async () => {
+    const deadline = AbortSignal.any([
+      AbortSignal.timeout(TIMEOUT_MS),
+      ...(signal ? [signal] : []),
+    ]);
+    const {
+      ok,
+      status,
+      headers: answered,
+      body,
+    } = await fetch(url, {
       headers,
       redirect: 'error',
-      signal: AbortSignal.any([AbortSignal.timeout(TIMEOUT_MS), ...(signal ? [signal] : [])]),
-    }),
-  );
+      signal: deadline,
+    });
+    const read = () => readBody(body, deadline);
+    return {
+      ok,
+      status,
+      headers: answered,
+      read,
+      // What the limiter reads of a refusal, inside its slot.
+      text: async () => Buffer.from(await read()).toString(),
+    };
+  });
   if (!response.ok) throw new WeatherFetchError(`${provider} answered ${response.status}.`);
-  if (!response.body) return new Uint8Array();
+  return response.read();
+}
+
+/**
+ * The whole body, up to its cap and until `deadline`. The deadline is enforced
+ * here as well as in `fetch`: once the headers are in, Node may collect what
+ * ties a request to its signal, and a body that stalls would then hang.
+ */
+async function readBody(
+  body: ReadableStream<Uint8Array> | null,
+  deadline: AbortSignal,
+): Promise<Uint8Array> {
+  if (!body) return new Uint8Array();
+  const reader = body.getReader();
+  const drop = () => void reader.cancel(deadline.reason).catch(() => undefined);
+  deadline.addEventListener('abort', drop, { once: true });
   const chunks: Uint8Array[] = [];
   let size = 0;
-  for await (const chunk of response.body) {
-    size += chunk.byteLength;
-    if (size > BODY_MAX_BYTES) {
-      throw new WeatherFetchError(promptText('weather/tools.feed-too-large'));
+  try {
+    while (true) {
+      deadline.throwIfAborted();
+      const { done, value } = await reader.read();
+      // Dropping the reader ends its read as `done`, on a body cut short.
+      deadline.throwIfAborted();
+      if (done) return Buffer.concat(chunks);
+      size += value.byteLength;
+      if (size > BODY_MAX_BYTES) {
+        throw new WeatherFetchError(promptText('weather/tools.feed-too-large'));
+      }
+      chunks.push(value);
     }
-    chunks.push(chunk);
+  } finally {
+    deadline.removeEventListener('abort', drop);
+    drop();
   }
-  return Buffer.concat(chunks);
 }
 
 /**

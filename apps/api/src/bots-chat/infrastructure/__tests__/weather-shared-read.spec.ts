@@ -83,6 +83,7 @@ const PROVIDERS = [
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe.each(PROVIDERS)('A $provider forecast two turns ask for at once', ({ body, reader }) => {
@@ -134,6 +135,33 @@ describe.each(PROVIDERS)('A $provider forecast two turns ask for at once', ({ bo
     await expect(read(new AbortController().signal)).resolves.toMatchObject({ kind: 'forecast' });
     expect(requests).toHaveLength(1);
   });
+
+  it.each([200, 503])(
+    'is asked for again once a %i whose body stalls is out of time',
+    async (status) => {
+      // `fetch` can stop heeding its signal once the headers are in, so nothing
+      // here ends the body but the reader's own deadline.
+      const time = new AbortController();
+      vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(time.signal);
+      const dropped = vi.fn();
+      const stalled = new ReadableStream({
+        start: (stream) => stream.enqueue(new Uint8Array([60])),
+        cancel: dropped,
+      });
+      const fetched = vi.fn().mockResolvedValueOnce(new Response(stalled, { status }));
+      vi.stubGlobal('fetch', fetched);
+      const read = reader();
+      const first = read(new AbortController().signal);
+      await vi.waitFor(() => expect(stalled.locked).toBe(true));
+
+      time.abort(new DOMException('Out of time', 'TimeoutError'));
+
+      await expect(first).resolves.toMatchObject({ kind: 'failed' });
+      expect(dropped).toHaveBeenCalledTimes(1);
+      fetched.mockResolvedValueOnce(new Response(body()));
+      await expect(read(new AbortController().signal)).resolves.toMatchObject({ kind: 'forecast' });
+    },
+  );
 
   it('is not asked for by a turn already stopped', async () => {
     const requests = heldProvider();
