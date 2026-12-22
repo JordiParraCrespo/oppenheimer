@@ -53,6 +53,7 @@ export const MODEL_PRICES: Readonly<Record<string, ModelPrice>> = {
   'claude-opus-4-5': anthropic(5, 6.25, 0.5, 25),
   'claude-opus-4-1': anthropic(15, 18.75, 1.5, 75),
   'claude-opus-4': anthropic(15, 18.75, 1.5, 75),
+  'claude-sonnet-5-6': anthropic(2, 2.5, 0.1, 10),
   'claude-sonnet-5-5': anthropic(2, 2.5, 0.1, 10),
   'claude-sonnet-5': anthropic(2, 2.5, 0.2, 10),
   'claude-sonnet-4-6': anthropic(3, 3.75, 0.3, 15),

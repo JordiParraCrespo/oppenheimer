@@ -43,18 +43,19 @@ const more = () => screen.getByRole('button', { name: 'common.launch.agent.moreM
 describe('the engine button’s Claude Code tab', () => {
   it('lists the current models, and the earlier ones in a list beside More models', () => {
     const { onValueChange } = open('claude-opus-5-5');
-    expect(options()).toEqual(['Opus 5.6', 'Opus 5.5', 'Fable 5.2', 'Sonnet 5.5', 'Haiku 5.5']);
+    expect(options()).toEqual(['Opus 5.6', 'Opus 5.5', 'Fable 5.2', 'Sonnet 5.6', 'Haiku 5.5']);
     expect(more().getAttribute('aria-expanded')).toBe('false');
 
     fireEvent.click(more());
     // Beside the list, not in it: the tab still lists the current models.
-    expect(options()).toEqual(['Opus 5.6', 'Opus 5.5', 'Fable 5.2', 'Sonnet 5.5', 'Haiku 5.5']);
+    expect(options()).toEqual(['Opus 5.6', 'Opus 5.5', 'Fable 5.2', 'Sonnet 5.6', 'Haiku 5.5']);
     const earlier = screen.getByRole('menu', { name: 'common.launch.agent.moreModels' });
     expect(
       Array.from(earlier.querySelectorAll('[role="menuitemradio"]')).map(
         (item) => item.textContent,
       ),
     ).toEqual([
+      'Sonnet 5.5',
       'Fable 5.1',
       'Haiku 4.5',
       'Sonnet 5',
@@ -85,16 +86,16 @@ describe('the engine button’s Claude Code tab', () => {
     const search = document.activeElement as HTMLInputElement;
     for (let step = 0; step < 5; step++) fireEvent.keyDown(search, { key: 'ArrowDown' });
     fireEvent.keyDown(search, { key: 'ArrowRight' });
-    await waitFor(() => expect(document.activeElement?.textContent).toBe('Fable 5.1'));
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Sonnet 5.5'));
 
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' });
-    expect(document.activeElement?.textContent).toBe('Haiku 4.5');
+    expect(document.activeElement?.textContent).toBe('Fable 5.1');
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowLeft' });
     expect(screen.queryByRole('menu')).toBeNull();
     expect(document.activeElement).toBe(search);
 
     fireEvent.keyDown(search, { key: 'ArrowRight' });
-    await waitFor(() => expect(document.activeElement?.textContent).toBe('Fable 5.1'));
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Sonnet 5.5'));
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowUp' });
     fireEvent.click(document.activeElement as HTMLElement);
     expect(onValueChange).toHaveBeenCalledWith({
